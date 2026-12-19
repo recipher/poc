@@ -21,6 +21,20 @@ const tools = [
         ? notFound("guest")
         : { greeting: `Hello ${name}, from ${email}`, aside: "undeclared" },
   }),
+  defineTool({
+    name: "wave",
+    description: "Waves at someone.",
+    kind: "acts",
+    action: "Wave",
+    input: z.object({ at: z.string() }),
+    output: z.object({ waved: z.boolean() }),
+    propose: async ({ at }) => ({
+      summary: `A wave at ${at}`,
+      fingerprint: at,
+    }),
+    done: async () => undefined,
+    do: async () => ({ waved: true }),
+  }),
 ];
 
 /** Runs the script with `argv`, as one who may use the Tools unless `grants` say otherwise. */
@@ -63,6 +77,49 @@ describe("the tool script", () => {
     expect(printed).toMatch(/greet answered 200: 45 bytes of the 16,384/);
   });
 
+  it("runs a Tool that acts at the step --step names, and prints what it would do", async () => {
+    const { code, printed } = await script([
+      "wave",
+      '{"at":"Al"}',
+      "--step",
+      "propose",
+      "--as",
+      "ada@example.com",
+    ]);
+    expect(code).toBe(0);
+    expect(JSON.parse(printed.slice(0, printed.lastIndexOf("}") + 1))).toEqual({
+      proposal: { action: "Wave", summary: "A wave at Al", fingerprint: "Al" },
+    });
+    expect(printed).toMatch(/wave answered 200, what it would do\./);
+  });
+
+  it("proposes, then does it, at --step do", async () => {
+    const { code, printed } = await script([
+      "wave",
+      '{"at":"Al"}',
+      "--step",
+      "do",
+      "--as",
+      "ada@example.com",
+    ]);
+    expect(code).toBe(0);
+    expect(printed).toContain('"summary": "A wave at Al"');
+    expect(printed).toContain('"waved": true');
+    expect(printed).toMatch(/wave answered 200: /);
+  });
+
+  it("prints the usage for a step that isn't one", async () => {
+    const { code, printed } = await script([
+      "wave",
+      "--step",
+      "wave",
+      "--as",
+      "ada@example.com",
+    ]);
+    expect(code).toBe(1);
+    expect(printed).toMatch(/^Usage: /);
+  });
+
   it("takes no input as an empty one", async () => {
     const { printed } = await script(["greet", "--as", "ada@example.com"]);
     expect(printed).toContain("Hello you");
@@ -90,7 +147,11 @@ describe("the tool script", () => {
   });
 
   it("names the Tools there are for one there isn't, as the endpoint's 404", async () => {
-    const { code, printed } = await script(["wave", "--as", "ada@example.com"]);
+    const { code, printed } = await script([
+      "shout",
+      "--as",
+      "ada@example.com",
+    ]);
     expect(code).toBe(1);
     expect(printed).toMatch(/404.*greet/);
   });
@@ -103,7 +164,7 @@ describe("the tool script", () => {
   ])("says how to use it, given %j", async (argv) => {
     const { code, printed } = await script(argv);
     expect(code).toBe(1);
-    expect(printed).toMatch(/<tool> \['<input as JSON>'\] --as <email>/);
+    expect(printed).toMatch(/^Usage: <tool> \[.<input as JSON>.\] /);
     expect(printed).toContain("greet");
   });
 });

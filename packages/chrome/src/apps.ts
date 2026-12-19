@@ -47,6 +47,7 @@ export const apps = [
     icon: ClockIcon,
     gated: true,
     notifies: true,
+    tools: true,
   },
   {
     slug: "account",

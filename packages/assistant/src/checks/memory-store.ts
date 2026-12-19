@@ -3,6 +3,7 @@ import type {
   ConversationStore,
   Message,
   Replying,
+  StoredProposal,
   StoredToolCall,
 } from "../server/store.ts";
 
@@ -14,7 +15,24 @@ export function memoryStore(): ConversationStore {
   const conversations = new Map<string, Conversation>();
   const messages = new Map<string, Message[]>();
   const toolCalls = new Map<string, StoredToolCall[]>();
+  const proposals = new Map<string, StoredProposal[]>();
   const replying = new Map<string, Replying>();
+  /** Changes the Proposal `id` where `fits` holds: false where it doesn't. */
+  const changeProposal = (
+    conversationId: string,
+    id: string,
+    fits: (proposal: StoredProposal) => boolean,
+    change: (proposal: StoredProposal) => StoredProposal,
+  ) => {
+    const kept = proposals.get(conversationId) ?? [];
+    const found = kept.find((each) => each.id === id);
+    if (!found || !fits(found)) return false;
+    proposals.set(
+      conversationId,
+      kept.map((each) => (each === found ? change(found) : each)),
+    );
+    return true;
+  };
   const owned = (userSub: string, id: string) => {
     const found = conversations.get(id);
     return found?.userSub === userSub ? found : undefined;
@@ -46,6 +64,7 @@ export function memoryStore(): ConversationStore {
       conversations.delete(id);
       messages.delete(id);
       toolCalls.delete(id);
+      proposals.delete(id);
     },
     async addMessage(userSub, conversationId, message) {
       const found = owned(userSub, conversationId);
@@ -68,6 +87,48 @@ export function memoryStore(): ConversationStore {
     },
     async toolCalls(conversationId) {
       return [...(toolCalls.get(conversationId) ?? [])];
+    },
+    async addProposal(conversationId, proposal) {
+      proposals.set(conversationId, [
+        ...(proposals.get(conversationId) ?? []),
+        proposal,
+      ]);
+    },
+    async proposals(conversationId) {
+      return [...(proposals.get(conversationId) ?? [])];
+    },
+    async endProposal(conversationId, id, state) {
+      return changeProposal(
+        conversationId,
+        id,
+        (proposal) => proposal.state === "to confirm",
+        (proposal) => ({ ...proposal, state }),
+      );
+    },
+    async askProposal(conversationId, from, asked) {
+      return changeProposal(
+        conversationId,
+        from.id,
+        (proposal) =>
+          proposal.state === from.state && proposal.asked === from.asked,
+        (proposal) => {
+          const asking: StoredProposal = {
+            ...proposal,
+            state: "asking",
+            asked,
+          };
+          delete asking.outcome;
+          return asking;
+        },
+      );
+    },
+    async settleProposal(conversationId, id, asked, outcome) {
+      return changeProposal(
+        conversationId,
+        id,
+        (proposal) => proposal.state === "asking" && proposal.asked === asked,
+        (proposal) => ({ ...proposal, state: outcome.state, outcome }),
+      );
     },
     async dailySpend() {
       return 0;

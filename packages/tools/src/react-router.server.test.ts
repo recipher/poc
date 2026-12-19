@@ -12,10 +12,12 @@ import {
   type MiddlewareFunction,
   RouterContextProvider,
 } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { credentialHeader, defineTool, notFound } from "./index.ts";
+import { FgaUnavailable } from "@poc/fga";
+
+import { credentialHeader, defineTool, DoFailed, notFound } from "./index.ts";
 import { toolEndpoints } from "./react-router.server.ts";
 import { appServer } from "./react-router.testing.ts";
 
@@ -60,6 +62,35 @@ const getBook = defineTool({
     // Asks FGA about the record, as an App's data layer does.
     await fga.check(`book:${id}`, "can_view");
     return notFound("book");
+  },
+});
+
+/** The keys `borrow_book` has lent a book for. */
+const borrowed: string[] = [];
+
+const borrowBook = defineTool({
+  name: "borrow_book",
+  description: "Borrows a book for the User.",
+  kind: "acts",
+  action: "Borrow a book",
+  input: z.object({ id: z.string() }),
+  output: z.object({ borrowed: z.boolean() }),
+  async propose({ id }, { reader, fga }: Library) {
+    if (id === "unsure") {
+      // FGA goes silent once the gate has asked it, as the Tool asks.
+      fga.unavailable = true;
+      await fga.check(`book:${id}`, "can_view");
+    }
+    return { summary: `Book ${id}, for ${reader}`, fingerprint: `${id}` };
+  },
+  async done(key) {
+    return borrowed.includes(key) ? { borrowed: true } : undefined;
+  },
+  async do({ id }, _context, key) {
+    // As if FGA went silent after the loan was written.
+    if (id === "written") throw new FgaUnavailable();
+    borrowed.push(key);
+    return { borrowed: true };
   },
 });
 
@@ -109,7 +140,7 @@ async function ask(
   const pages = { signIn: vi.fn(), gate: vi.fn() };
   const endpoints = toolEndpoints<Library>({
     slug: "library",
-    tools: [whoAmI, getBook],
+    tools: [whoAmI, getBook, borrowBook],
     checkCredential: async (credential) =>
       credentials[credential] ?? { kind: "refused", reason: "assertion" },
     context: (context) => ({
@@ -195,6 +226,17 @@ function run(
   });
 }
 
+/**
+ * Runs the acting Tool `borrow_book` on book 7, with `step` as the call's
+ * and whatever else of a call `at` holds.
+ */
+const borrow = (step?: unknown, at: Record<string, unknown> = {}) =>
+  ask("/tools/borrow_book", {
+    method: "POST",
+    headers: asAlice,
+    body: { input: { id: "7" }, ...(step !== undefined && { step }), ...at },
+  });
+
 describe("the listing endpoint", () => {
   it("lists the App's Tools to a request with the credential", async () => {
     const { status, body, headers } = await ask("/tools", { headers: asAlice });
@@ -203,6 +245,7 @@ describe("the listing endpoint", () => {
       tools: [
         expect.objectContaining({ name: "who_am_i", kind: "reads" }),
         expect.objectContaining({ name: "get_book", holidays: false }),
+        expect.objectContaining({ name: "borrow_book", kind: "acts" }),
       ],
     });
     expect(headers.get("Cache-Control")).toBe("no-store");
@@ -444,6 +487,117 @@ describe.each([
     expect(body).toEqual({ error: "maintenance", maintenance: true });
     expect(headers.get("Retry-After")).toBe("120");
     expect(headers.get("Content-Type")).toMatch(/json/);
+  });
+});
+
+describe("the running endpoint, for a Tool that acts", () => {
+  beforeEach(() => {
+    borrowed.length = 0;
+  });
+
+  it("refuses a call with no step, or with one it doesn't know, and does nothing", async () => {
+    for (const step of [undefined, "run", true]) {
+      expect(await borrow(step)).toMatchObject({
+        status: 200,
+        body: { refusal: { reason: "invalid_call" } },
+      });
+    }
+    expect(borrowed).toEqual([]);
+  });
+
+  it("answers the propose step with what it would do, as the credential's User, and does nothing", async () => {
+    const { status, body, logCall } = await borrow("propose");
+    expect(status).toBe(200);
+    expect(body).toEqual({
+      proposal: {
+        action: "Borrow a book",
+        summary: "Book 7, for alice@example.com",
+        fingerprint: "7",
+      },
+    });
+    expect(borrowed).toEqual([]);
+    expect(logCall).toHaveBeenCalledWith(
+      expect.objectContaining({ tool: "borrow_book", outcome: "proposal" }),
+    );
+  });
+
+  it("does it at the do step, once for the call's key", async () => {
+    const at = { key: "01KEY", fingerprint: "7" };
+    const { body, logCall } = await borrow("do", at);
+    expect(body).toEqual({ result: { borrowed: true } });
+    expect(logCall).toHaveBeenCalledWith(
+      expect.objectContaining({ tool: "borrow_book", outcome: "result" }),
+    );
+
+    expect(await borrow("do", at)).toMatchObject({
+      status: 200,
+      body: { result: { borrowed: true } },
+    });
+    expect(borrowed).toEqual(["01KEY"]);
+  });
+
+  it("does nothing at the do step without a key and a fingerprint that are strings", async () => {
+    for (const at of [{}, { key: 7, fingerprint: "7" }, { key: "01KEY" }]) {
+      expect(await borrow("do", at)).toMatchObject({
+        status: 200,
+        body: { refusal: { reason: "invalid_call" } },
+      });
+    }
+    expect(borrowed).toEqual([]);
+  });
+
+  it("does nothing where the fingerprint isn't what it would do now, and answers that", async () => {
+    const { status, body, logCall } = await borrow("do", {
+      key: "01KEY",
+      fingerprint: "6",
+    });
+    expect(status).toBe(200);
+    expect(body).toEqual({
+      proposal: {
+        action: "Borrow a book",
+        summary: "Book 7, for alice@example.com",
+        fingerprint: "7",
+      },
+    });
+    expect(borrowed).toEqual([]);
+    expect(logCall).toHaveBeenCalledWith(
+      expect.objectContaining({ tool: "borrow_book", outcome: "out_of_date" }),
+    );
+  });
+
+  const borrowing = (id: string) =>
+    ask("/tools/borrow_book", {
+      method: "POST",
+      headers: asAlice,
+      body: { input: { id }, step: "do", key: "01KEY", fingerprint: id },
+    });
+
+  it("answers 503, its word that it did nothing, where FGA doesn't answer before do begins", async () => {
+    const { status, body } = await borrowing("unsure");
+    expect(status).toBe(503);
+    expect(body).toEqual({ error: "unavailable" });
+    expect(borrowed).toEqual([]);
+  });
+
+  it("never answers that 503 for what do throws, FGA's silence included: it may have been done", async () => {
+    await expect(borrowing("written")).rejects.toBeInstanceOf(DoFailed);
+  });
+
+  it("asks the tool gate afresh at the do step", async () => {
+    expect(
+      await ask("/tools/borrow_book", {
+        method: "POST",
+        headers: asAlice,
+        body: {
+          input: { id: "7" },
+          step: "do",
+          key: "01KEY",
+          fingerprint: "7",
+        },
+        grants: {},
+      }),
+    ).toMatchObject({ status: 403 });
+    expect(borrowed).toEqual([]);
   });
 });
 

@@ -151,3 +151,16 @@ export function defaultTypeOf(
   const family = firstDay !== "" && firstDay < today ? "absence" : "leave";
   return types.find((type) => type.family === family) ?? types[0];
 }
+
+/**
+ * What becomes of Time off a Worker enters themself, by whether its Type
+ * needs approval, as the form says it before it's sent.
+ */
+export const enteredText = (approval: boolean) =>
+  approval
+    ? "Goes to an Approver to approve or decline."
+    : "Recorded straight away: nobody needs to approve it.";
+
+/** The days Time off passes over (`passedOverText`), as the form says them. */
+export const notCountedText = (passedOver: string) =>
+  `Not counted: ${passedOver}`;

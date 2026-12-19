@@ -5,6 +5,8 @@
 
 import { isDeepStrictEqual } from "node:util";
 
+import { FgaUnavailable } from "@poc/fga";
+
 import { z } from "zod";
 
 import type {
@@ -14,8 +16,8 @@ import type {
   ToolOutcome,
   ToolsListed,
 } from "./client.ts";
-import { resultBytes, resultLimitBytes } from "./envelope.ts";
-import { type AnyTool, callTool, listTools } from "./tool.ts";
+import { callStepOf, resultBytes, resultLimitBytes } from "./envelope.ts";
+import { type AnyTool, callTool, DoFailed, listTools } from "./tool.ts";
 
 export { type Ran, toolsAs } from "./as-user.ts";
 
@@ -55,7 +57,8 @@ export interface FakeAppTools extends AppTools {
 
 /**
  * {@link FakeAppTools} for `apps`, by slug. Each runs its Tools through the
- * input's check and the output's stripping, as its endpoint does. An App
+ * input's check and the output's stripping, as its endpoint does, and
+ * answers a Tool that throws as its endpoint would. An App
  * that isn't among them has no address: it never answers.
  */
 export function fakeAppTools(apps: Record<string, FakeApp>): FakeAppTools {
@@ -104,13 +107,34 @@ export function fakeAppTools(apps: Record<string, FakeApp>): FakeAppTools {
       const not = await unanswered(app, signal);
       if (not) return not;
       const { tools, context } = apps[app];
-      const called = await callTool(tools, call.name, call.input, context);
-      return called.kind === "no-such-tool" ? { kind: "no-such-tool" } : called;
+      try {
+        const called = await callTool(
+          tools,
+          call.name,
+          call.input,
+          context,
+          callStepOf(call),
+        );
+        return called.kind === "no-such-tool"
+          ? { kind: "no-such-tool" }
+          : called;
+      } catch (error) {
+        // As the running endpoint answers them: FGA's silence before a
+        // `do`, its own 503; a `do` that failed, a 500.
+        if (error instanceof FgaUnavailable) {
+          return { ...failed, status: 503, ranNothing: true };
+        }
+        if (error instanceof DoFailed) return { ...failed, status: 500 };
+        throw error;
+      }
     },
   };
 }
 
 const noAddress: NotAnswered = { kind: "unavailable", why: "network" };
+
+/** An App's answer with a status that says it failed. */
+const failed = { kind: "unavailable", why: "status" } as const;
 
 /** An App's committed examples: each Tool's results, by a name of their own. */
 const committedExamples = z.record(

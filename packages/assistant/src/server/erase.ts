@@ -28,6 +28,8 @@ export interface Erased {
   impersonatorReplies: number;
   /** Those replies' tool calls, and the tool calls of a reply never saved. */
   impersonatorToolCalls: number;
+  /** Those replies' Proposals. */
+  impersonatorProposals: number;
   /** The other Users' Conversations that held those messages. */
   impersonatedConversations: number;
   /** Those of them left with no message, so deleted whole. */
@@ -65,8 +67,10 @@ interface FoundAsImpersonator {
   messages: Item[];
   /** The replies to those messages. */
   replies: Item[];
-  /** What those replies kept beside themselves. */
+  /** Those replies' tool calls, and the tool calls of a reply never saved. */
   toolCalls: Item[];
+  /** Those replies' Proposals. */
+  proposals: Item[];
   /**
    * The Conversation's own row, in its owner's partition, where they began
    * it: its title was cut from their words.
@@ -83,12 +87,13 @@ interface FoundAsImpersonator {
  * `sub`), for good:
  *
  * - everything they own: their Conversations, each with its messages and
- *   tool calls, their Daily limit counters and their in-flight marker;
+ *   tool calls and Proposals, their Daily limit counters and their
+ *   in-flight marker;
  * - each message they sent as an Impersonator in another User's
  *   Conversation, with every reply to it (a reply tried again has several)
  *   and whatever those replies kept: any item of that Conversation carrying
- *   a reply's id as its `replyId`, as a tool call does, the reply's own
- *   message saved or not. The rest of the Conversation stays, with no
+ *   a reply's id as its `replyId`, as a tool call and a Proposal do, the
+ *   reply's own message saved or not. The rest of the Conversation stays, with no
  *   placeholder, but one they began is titled again from the first message
  *   left, and one left with no message is deleted whole.
  *
@@ -153,6 +158,7 @@ export async function findUser(
       impersonatorMessages: total(({ messages }) => messages.length),
       impersonatorReplies: total(({ replies }) => replies.length),
       impersonatorToolCalls: total(({ toolCalls }) => toolCalls.length),
+      impersonatorProposals: total(({ proposals }) => proposals.length),
       impersonatedConversations: impersonated.length,
       emptiedConversations: total((found) => (emptied(found) ? 1 : 0)),
     },
@@ -229,11 +235,14 @@ async function findImpersonatorIn(
   const replies = messages.filter(
     (message) => message.role?.S !== "user" && toTheirs(idOf(message)),
   );
-  // Whatever a reply keeps beside itself carries its id, as a tool call does.
-  const toolCalls = items.filter(
+  // Whatever a reply keeps beside itself carries its id, as a tool call
+  // and a Proposal do.
+  const besideReplies = items.filter(
     (item) =>
       !isA("message")(item) && item.replyId?.S && toTheirs(item.replyId.S),
   );
+  const toolCalls = besideReplies.filter(isA("toolCall"));
+  const proposals = besideReplies.filter(isA("proposal"));
 
   const erasedMessages = new Set([...theirMessages, ...replies]);
   const remaining = messages.filter((message) => !erasedMessages.has(message));
@@ -256,6 +265,7 @@ async function findImpersonatorIn(
     messages: theirMessages,
     replies,
     toolCalls,
+    proposals,
     ...(conversation && { conversation }),
     ...(firstRemaining && { firstRemaining }),
     items,
@@ -269,12 +279,19 @@ async function eraseImpersonatorFrom(
   found: FoundAsImpersonator,
 ): Promise<void> {
   const remove = (items: Item[]) => deleteKeys(client, tableName, items);
-  const { messages, replies, toolCalls, conversation, firstRemaining } = found;
+  const {
+    messages,
+    replies,
+    toolCalls,
+    proposals,
+    conversation,
+    firstRemaining,
+  } = found;
 
   // Their messages go last, so a run that stops halfway leaves them to
   // lead the next to whatever is left: nothing else says whose a reply,
-  // a tool call or a title is.
-  await remove([...toolCalls, ...replies]);
+  // a tool call, a Proposal or a title is.
+  await remove([...toolCalls, ...proposals, ...replies]);
 
   if (conversation && !firstRemaining) {
     // Nothing of the owner's is in it, so it goes whole.

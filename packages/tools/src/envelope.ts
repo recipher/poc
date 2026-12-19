@@ -5,8 +5,10 @@
  *
  * - `GET /tools` answers 200 with a {@link ToolListing}.
  * - `POST /tools/<name>`, with a {@link ToolCall} as JSON, answers 200 with
- *   a {@link ToolAnswer}: the Tool's result, or a refusal the model can
- *   correct or explain.
+ *   a {@link ToolAnswer}: the Tool's result, a refusal the model can
+ *   correct or explain, or, of a Tool that acts, what it would do: at its
+ *   `propose` step, and at its `do` step where that's no longer what the
+ *   call's fingerprint is of, when nothing was done.
  * - Either answers a {@link ToolError} otherwise: 401 for a refused
  *   credential or a signed-out User, 403 when the User may not use the
  *   App's Tools, 404 for no such Tool, and 503 under Maintenance, marked
@@ -66,11 +68,66 @@ export function isToolPath(pathname: string): boolean {
 }
 
 /**
- * Whether a Tool only looks things up or does something. A Tool that
- * doesn't say is listed as one that acts.
+ * Whether a Tool only looks things up or does something. One listed
+ * without a kind counts as one that acts.
  */
 const toolKinds = ["reads", "acts"] as const;
 export type ToolKind = (typeof toolKinds)[number];
+
+/**
+ * Which half of a Tool that acts a call runs: `propose` checks the input
+ * and says what would be done, writing nothing, and `do` does it, once for
+ * the call's `key` and only if what it would do still has the call's
+ * `fingerprint`. One that acts is refused without a step; one that reads
+ * takes none.
+ */
+export type ToolStep = "propose" | "do";
+
+/** The steps, for reading one off a call. */
+const toolSteps: readonly ToolStep[] = ["propose", "do"];
+
+/** `value` as a call's step, or none where it isn't one. */
+export function stepOf(value: unknown): ToolStep | undefined {
+  return toolSteps.find((step) => step === value);
+}
+
+/** How a call runs a Tool that acts: its step, and what `do` takes with it. */
+export type ToolCallStep = Pick<ToolCall, "step" | "key" | "fingerprint">;
+
+/**
+ * How `call` runs a Tool that acts, whatever its body holds: a step that
+ * is one, and a key and a fingerprint that are strings.
+ */
+export function callStepOf(call: ToolCall): ToolCallStep {
+  const { key, fingerprint } = call as Record<string, unknown>;
+  return {
+    step: stepOf(call.step),
+    ...(typeof key === "string" && { key }),
+    ...(typeof fingerprint === "string" && { fingerprint }),
+  };
+}
+
+/**
+ * What a Tool that acts would do, from its `propose` step, with nothing
+ * done: the App's words, never the model's.
+ */
+export interface Proposed {
+  /** What the Tool does, as a heading: "Request Leave". */
+  action: string;
+  /** Everything it would do with this input, in a line. */
+  summary: string;
+  /**
+   * What the summary was worked out from, in a form the App chooses: the
+   * App compares it with a fresh one before it does anything.
+   */
+  fingerprint: string;
+  /**
+   * The Shell path where the User would see it once done, inside the
+   * Tool's own App: what they're sent to check when nobody can say whether
+   * it was done.
+   */
+  link?: string;
+}
 
 /** A Tool as the listing endpoint gives it. */
 export interface ListedTool {
@@ -107,6 +164,18 @@ export interface ToolListing {
 /** What the running endpoint takes. */
 export interface ToolCall {
   input?: unknown;
+  /** The step of a Tool that acts. */
+  step?: ToolStep;
+  /**
+   * With `do`: what the App does only once. A later call with the same key
+   * does nothing, and is answered what the first did.
+   */
+  key?: string;
+  /**
+   * With `do`: the fingerprint of the proposal the User confirmed. The App
+   * does nothing if what it would do now has another.
+   */
+  fingerprint?: string;
   /**
    * The Conversation and reply the call is for, by their ids, which the App
    * only logs beside the call. Optional: a call without them runs the same.
@@ -122,18 +191,24 @@ export interface ToolCall {
  * - `not_found`: no such record, or one the User may not see, in the one
  *   wording for both.
  * - `refused`: anything else the Tool won't do, in its own words.
+ * - `invalid_call`: the call can't be run as it was made, which is its
+ *   caller's mistake and never the model's: a Tool that acts called with no
+ *   step, or `do` without its key and fingerprint.
  */
 export interface Refusal {
-  reason: "invalid_input" | "not_found" | "refused";
+  reason: "invalid_input" | "not_found" | "refused" | "invalid_call";
   message: string;
 }
 
 /** What the running endpoint answers with 200. */
-export type ToolAnswer = { result: unknown } | { refusal: Refusal };
+export type ToolAnswer =
+  { result: unknown } | { refusal: Refusal } | { proposal: Proposed };
 
 /**
  * What either endpoint answers when it isn't 200. `maintenance` marks a 503
- * that is Maintenance (ADR 0048), not FGA's or a record's silence.
+ * that is Maintenance (ADR 0048), not FGA's or a record's silence, which is
+ * `unavailable`. Either is the App's word that the call ran nothing: an
+ * endpoint never answers one once a Tool's `do` has begun.
  */
 export interface ToolError {
   error:
@@ -180,12 +255,21 @@ export interface ToolCallLog {
   reply?: string;
   ms: number;
   /**
-   * `result`, a refusal's reason (`invalid_input`, `not_found`, `refused`),
-   * or why there was neither (such as `no_such_tool` or `unavailable`).
+   * `result`, `proposal`, `out_of_date` for a `do` whose proposal had
+   * changed ({@link loggedOutOfDate}), a refusal's reason (`invalid_input`,
+   * `not_found`, `refused`, `invalid_call`),
+   * or why there was none of them (such as `no_such_tool` or
+   * `unavailable`).
    */
   outcome: string;
   rows?: number;
 }
+
+/**
+ * A call's `outcome` in the log where a `do` did nothing because what it
+ * would do was no longer what the User confirmed.
+ */
+export const loggedOutOfDate = "out_of_date";
 
 /**
  * A result's row count, for the log: how many rows its list holds (the

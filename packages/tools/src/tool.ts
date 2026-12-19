@@ -4,7 +4,13 @@
  */
 import { z } from "zod";
 
-import type { ListedTool, Refusal, ToolKind, ToolListing } from "./envelope.ts";
+import type {
+  ListedTool,
+  Proposed,
+  Refusal,
+  ToolCallStep,
+  ToolListing,
+} from "./envelope.ts";
 
 /** A refusal a Tool's function returns in place of its result. */
 export class ToolRefusal {
@@ -62,22 +68,12 @@ export const recordId = z
   .trim()
   .regex(/^[\w-]{1,64}$/, notAnId);
 
-/**
- * A Tool. Its function is given the validated input and whatever `Context`
- * its App hands its Tools (its data, read as the User, and their asker),
- * and returns its result or a {@link ToolRefusal}. It has no permission or
- * validation rule of its own: those sit in the App's data layer.
- */
-export interface Tool<Context, Input = unknown, Output = unknown> {
+/** What every Tool has, whether it reads or acts. */
+interface ToolBase<Input, Output> {
   /** Its name within its App, such as `find_workers`. */
   name: string;
-  /** What it answers and when to use it, for the model. */
+  /** What it answers or does and when to use it, for the model. */
   description: string;
-  /**
-   * Whether it only `reads` or `acts`. One that doesn't say counts as one
-   * that acts.
-   */
-  kind?: ToolKind;
   /** Whether its results carry Holidays' data. */
   carriesHolidays?: boolean;
   /** What it takes. */
@@ -87,8 +83,99 @@ export interface Tool<Context, Input = unknown, Output = unknown> {
    * leaves the App.
    */
   output: z.ZodType<Output>;
-  run(input: Input, context: Context): Promise<Output | ToolRefusal>;
 }
+
+/**
+ * A Tool that only looks things up. Its function is given the validated
+ * input and whatever `Context` its App hands its Tools (its data, read as
+ * the User, and their asker), and returns its result or a
+ * {@link ToolRefusal}. It has no permission or validation rule of its own:
+ * those sit in the App's data layer.
+ */
+export interface ReadingTool<
+  Context,
+  Input = unknown,
+  Output = unknown,
+> extends ToolBase<Input, Output> {
+  kind: "reads";
+  run(input: Input, context: Context): Promise<NoInfer<Output> | ToolRefusal>;
+}
+
+/** What a Tool's `propose` returns: a proposal, but for its `action`. */
+type ProposedByTool = Pick<Proposed, "summary" | "fingerprint" | "link">;
+
+/**
+ * What a Tool's `do` returns in place of its result where it did nothing
+ * because what it was about to do wasn't what the User confirmed.
+ */
+export class OutOfDate {
+  /** What it would do now. */
+  readonly proposed: ProposedByTool;
+  constructor(proposed: ProposedByTool) {
+    this.proposed = proposed;
+  }
+}
+
+/**
+ * For a `do` that works out what it's about to do where it writes, in its
+ * own transaction, and finds it isn't what the User confirmed: it writes
+ * nothing and returns this, with what it would do now. The call answers
+ * it as `callTool` answers its own fresh look that differs.
+ */
+export function outOfDate(proposed: ProposedByTool): OutOfDate {
+  return new OutOfDate(proposed);
+}
+
+/**
+ * A Tool that does something, in two halves, so nothing is done that the
+ * User hasn't been shown. Both are given what a {@link ReadingTool}'s
+ * function is.
+ */
+export interface ActingTool<
+  Context,
+  Input = unknown,
+  Output = unknown,
+> extends ToolBase<Input, Output> {
+  kind: "acts";
+  /** What it does, as the heading the User confirms under: "Request Leave". */
+  action: string;
+  /**
+   * Runs every check `do` would and writes nothing: what it would do with
+   * this input, as a summary that states all of it, and a fingerprint of
+   * what the summary was worked out from, with the `link` to where the
+   * User would see it once done, if there's a page for that. Or its
+   * refusal.
+   */
+  propose(
+    input: Input,
+    context: Context,
+  ): Promise<ProposedByTool | ToolRefusal>;
+  /**
+   * What the call with `key` did, as `do` returned it then, or nothing if
+   * no call with that key has done anything: read from where `do` stored
+   * the key (`@poc/tools/keys`). A call with a key that has been used does
+   * nothing more, and answers this.
+   */
+  done(key: string, context: Context): Promise<NoInfer<Output> | undefined>;
+  /**
+   * Does it, and returns its result. It stores `key` in the same
+   * transaction as what it writes, so it happens once for a key however
+   * often it's asked. `fingerprint` is the one the User confirmed, which
+   * what it would do had a moment ago: a `do` whose records can change in
+   * that moment works it out again where it writes, and returns
+   * {@link outOfDate}, having written nothing, where it differs.
+   */
+  do(
+    input: Input,
+    context: Context,
+    key: string,
+    fingerprint: string,
+  ): Promise<NoInfer<Output> | ToolRefusal | OutOfDate>;
+}
+
+/** A Tool: one that reads, or one that acts. */
+export type Tool<Context, Input = unknown, Output = unknown> =
+  ReadingTool<Context, Input, Output> | ActingTool<Context, Input, Output>;
 
 /**
  * Any Tool an App with `Context` offers.
@@ -98,17 +185,19 @@ export type AnyTool<Context> = Tool<Context, any, any>;
 
 /**
  * Defines a Tool: its types come from its schemas, and its `Context` from
- * its function's second parameter.
+ * its function's second parameter. One that acts can't be defined without
+ * its `propose`, its `do` and its `done`.
  */
+export function defineTool<Context, Input, Output>(
+  tool: ReadingTool<Context, Input, Output>,
+): ReadingTool<Context, Input, Output>;
+export function defineTool<Context, Input, Output>(
+  tool: ActingTool<Context, Input, Output>,
+): ActingTool<Context, Input, Output>;
 export function defineTool<Context, Input, Output>(
   tool: Tool<Context, Input, Output>,
 ): Tool<Context, Input, Output> {
   return tool;
-}
-
-/** A Tool's kind: `acts`, unless it says it reads. */
-function kindOf(tool: AnyTool<never>): ToolKind {
-  return tool.kind === "reads" ? "reads" : "acts";
 }
 
 /**
@@ -127,7 +216,7 @@ export function listTools(tools: readonly AnyTool<never>[]): ToolListing {
         name: tool.name,
         description: tool.description,
         input: z.toJSONSchema(tool.input, { io: "input" }),
-        kind: kindOf(tool),
+        kind: tool.kind,
         holidays: tool.carriesHolidays === true,
       };
     }),
@@ -138,6 +227,7 @@ export function listTools(tools: readonly AnyTool<never>[]): ToolListing {
 export type Called =
   | { kind: "result"; result: unknown }
   | { kind: "refusal"; refusal: Refusal }
+  | { kind: "proposal"; proposal: Proposed }
   | { kind: "no-such-tool" };
 
 /** What the model is told to do about input that doesn't fit, by what's wrong. */
@@ -175,37 +265,135 @@ export function invalidInput(error: z.ZodError): Refusal {
  * declared output. A result that doesn't fit its output throws, so nothing
  * undeclared leaves the App. Asks nothing of who's calling: that's the
  * credential's and the gate's, before this.
+ *
+ * A Tool that acts runs only the half `step` names, and is refused without
+ * one: `propose` answers what it would do, and writes nothing. `do` takes
+ * the call's `key` and `fingerprint`, and:
+ *
+ * - answers what the first call with that key did, doing nothing more;
+ * - else works out afresh what it would do, as `propose` does, and passes
+ *   on its refusal;
+ * - answers that as a proposal, doing nothing, where its fingerprint isn't
+ *   the call's: what the User confirmed is out of date;
+ * - else does it. What `do` throws is thrown as a {@link DoFailed}, and a
+ *   `do` that found it {@link outOfDate} itself is answered as a proposal
+ *   too.
+ *
+ * Before it answers that it did nothing (a refusal, or a proposal), it
+ * asks what the key did once more: another call with the same key may have
+ * done it meanwhile, after which a fresh look would refuse or differ.
+ *
+ * A Tool that reads takes no step.
  */
 export async function callTool<Context>(
   tools: readonly AnyTool<Context>[],
   name: string,
   input: unknown,
   context: Context,
+  { step, key, fingerprint }: ToolCallStep = {},
 ): Promise<Called> {
   const tool = tools.find((each) => each.name === name);
   if (!tool) return { kind: "no-such-tool" };
-  if (kindOf(tool) === "acts") {
-    return {
-      kind: "refusal",
-      refusal: {
-        reason: "refused",
-        message: "This tool acts, so it can't be run.",
-      },
-    };
+  if (tool.kind === "acts" && !step) {
+    return miscalled("This tool acts, so it can't be run without a step.");
   }
   const parsed = tool.input.safeParse(input ?? {});
   if (!parsed.success) {
     return { kind: "refusal", refusal: invalidInput(parsed.error) };
   }
-  const returned = await tool.run(parsed.data, context);
-  if (returned instanceof ToolRefusal) {
-    return { kind: "refusal", refusal: returned.refusal };
+  /** `returned`, stripped to the Tool's declared output. */
+  const result = (returned: unknown): Called => {
+    const declared = tool.output.safeParse(returned);
+    if (!declared.success) {
+      throw new Error(
+        `The Tool ${name} returned what its output doesn't declare: ${z.prettifyError(declared.error)}`,
+      );
+    }
+    return { kind: "result", result: declared.data };
+  };
+  if (tool.kind === "reads") {
+    const returned = await tool.run(parsed.data, context);
+    return returned instanceof ToolRefusal
+      ? { kind: "refusal", refusal: returned.refusal }
+      : result(returned);
   }
-  const declared = tool.output.safeParse(returned);
-  if (!declared.success) {
-    throw new Error(
-      `The Tool ${name} returned what its output doesn't declare: ${z.prettifyError(declared.error)}`,
+
+  if (step !== "do") {
+    const proposed = await tool.propose(parsed.data, context);
+    return proposed instanceof ToolRefusal
+      ? { kind: "refusal", refusal: proposed.refusal }
+      : proposal(tool, proposed);
+  }
+
+  if (!key || fingerprint === undefined) {
+    return miscalled(
+      "This tool does nothing without the key and the fingerprint of what was confirmed.",
     );
   }
-  return { kind: "result", result: declared.data };
+  /** What the call with this key did, if one has done anything by now. */
+  const first = async () => {
+    const made = await tool.done(key, context);
+    return made === undefined ? undefined : result(made);
+  };
+  /**
+   * `answer`, that this call did nothing, unless another with its key has
+   * done it meanwhile: then what that one did, which is what became of it.
+   */
+  const unlessDoneMeanwhile = async (answer: Called) =>
+    (await first()) ?? answer;
+
+  const already = await first();
+  if (already) return already;
+  const proposed = await tool.propose(parsed.data, context);
+  if (proposed instanceof ToolRefusal) {
+    return unlessDoneMeanwhile({ kind: "refusal", refusal: proposed.refusal });
+  }
+  if (proposed.fingerprint !== fingerprint) {
+    return unlessDoneMeanwhile(proposal(tool, proposed));
+  }
+  let returned: unknown;
+  try {
+    returned = await tool.do(parsed.data, context, key, fingerprint);
+  } catch (error) {
+    throw new DoFailed(name, error);
+  }
+  if (returned instanceof OutOfDate) {
+    return unlessDoneMeanwhile(proposal(tool, returned.proposed));
+  }
+  return returned instanceof ToolRefusal
+    ? unlessDoneMeanwhile({ kind: "refusal", refusal: returned.refusal })
+    : result(returned);
+}
+
+/**
+ * Thrown in place of whatever a Tool's `do` threw, its `cause`. Once `do`
+ * has begun, nobody can say that nothing was done, whatever went wrong: so
+ * it's never answered as the App's own "unavailable", which says just that.
+ */
+export class DoFailed extends Error {
+  constructor(tool: string, cause: unknown) {
+    super(`The Tool ${tool} failed once its do had begun.`, { cause });
+    this.name = "DoFailed";
+  }
+}
+
+/** What `tool` would do, as its call answers it. */
+function proposal(
+  tool: ActingTool<never>,
+  { summary, fingerprint, link }: ProposedByTool,
+): Called {
+  return {
+    kind: "proposal",
+    proposal: {
+      action: tool.action,
+      summary,
+      fingerprint,
+      ...(link !== undefined && { link }),
+    },
+  };
+}
+
+/** A refusal in `@poc/tools`' own words, of a call it can't run as asked. */
+function miscalled(message: string): Called {
+  return { kind: "refusal", refusal: { reason: "invalid_call", message } };
 }

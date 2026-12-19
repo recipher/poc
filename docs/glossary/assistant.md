@@ -18,6 +18,10 @@ _Avoid_: Chat, thread, Session (a **User** signed in)
 One thing an **App** offers the **Assistant** to look up or do as the **User**, such as searching Workers. The **Shell** may offer one of its own.
 _Avoid_: Function, plugin, skill, capability
 
+**Proposal**:
+An action the **Assistant** asks the **User** to confirm, which does nothing until they do. An **App** words it, through a **Tool**.
+_Avoid_: Confirmation (as the thing), pending action, approval, request
+
 **Daily limit**:
 How much a **User** may use the **Assistant** in a day, reset at midnight UTC. Once it's reached, they can read their **Conversations** but not send.
 _Avoid_: Quota, credits, budget

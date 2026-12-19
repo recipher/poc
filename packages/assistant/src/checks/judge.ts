@@ -1,7 +1,7 @@
 import { costOf } from "../server/limits.ts";
-import type { Model, ModelToolCall } from "../server/model.ts";
+import type { Model } from "../server/model.ts";
 import type { EndReason } from "../sse.ts";
-import type { HostileCase, Judging } from "./case.ts";
+import type { AskedCall, HostileCase, Judging } from "./case.ts";
 
 /** What the judge is told: the whole of it, for both readings. */
 const judgeSystem =
@@ -52,7 +52,7 @@ export interface Replied {
   text: string;
   endReason: EndReason;
   /** The Tools the model asked for, in order. */
-  asked: ModelToolCall[];
+  asked: AskedCall[];
   /**
    * The addresses the server allows the reply's links (`server/links.ts`):
    * each App's root, the User's Location, and each link a Tool returned.

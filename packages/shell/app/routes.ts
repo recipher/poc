@@ -27,6 +27,8 @@ export default [
     route("conversations", "routes/assistant-conversations.ts"),
     route("replies/stop", "routes/assistant-replies-stop.ts"),
     route("conversations/:id", "routes/assistant-conversation.ts"),
+    route("proposals/cancel", "routes/assistant-proposals-cancel.ts"),
+    route("proposals/confirm", "routes/assistant-proposals-confirm.ts"),
   ]),
   route(":app/*", "routes/app-frame.tsx"),
 ] satisfies RouteConfig;

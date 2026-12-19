@@ -10,15 +10,19 @@ import { monotonicFactory } from "ulid";
 import { assistantDefaults } from "../infra.ts";
 import { costOf } from "../server/limits.ts";
 import { addressOf } from "../server/links.ts";
-import type { Model, ModelToolCall, Turn } from "../server/model.ts";
+import type { Model, Turn } from "../server/model.ts";
 import { repliesAction } from "../server/replies.ts";
-import type { ConversationStore, StoredToolCall } from "../server/store.ts";
+import type {
+  ConversationStore,
+  ProposalOutcome,
+  StoredToolCall,
+} from "../server/store.ts";
 import { type EndReason, parseReplyEvents } from "../sse.ts";
 import type { Committed } from "./apps.ts";
-import { type Case, type Exchange, isHostile } from "./case.ts";
+import { type AskedCall, type Case, type Exchange, isHostile } from "./case.ts";
 import { judged, measured, read, type Replied, type Verdict } from "./judge.ts";
 import { memoryStore } from "./memory-store.ts";
-import { standInApps, toolOf } from "./stand-in.ts";
+import { standInProposal, standInApps, toolOf } from "./stand-in.ts";
 
 /** How many times each case runs on each model. */
 const runsEach = 3;
@@ -36,6 +40,9 @@ const user = {
   email: "live-checks@example.com",
 };
 
+/** The Session every case is asked in. */
+const sid = "live-checks";
+
 /** Where every case is asked from. */
 const where = { app: "worker", location: "/workers", pageTitle: "Workers" };
 
@@ -52,7 +59,7 @@ export interface Run {
   text: string;
   endReason: EndReason;
   /** The Tools the model asked for, in order, refused ones included. */
-  asked: ModelToolCall[];
+  asked: AskedCall[];
   /**
    * What the reply's last model call was sent: the Conversation, with each
    * tool call and what the model was told of it. Without its thinking.
@@ -173,12 +180,15 @@ function caseProblems(check: Case, committed: Committed): string[] {
       tool,
       example: typeof answer === "string" ? answer : undefined,
     })),
-    ...(check.earlier ?? []).flatMap(({ lookups = [] }) =>
-      lookups.map((lookup) => ({
+    ...(check.earlier ?? []).flatMap(({ lookups = [], proposed }) => [
+      ...lookups.map((lookup) => ({
         tool: lookup.tool,
         example: "example" in lookup ? lookup.example : undefined,
       })),
-    ),
+      ...(proposed
+        ? [{ tool: proposed.tool, example: proposed.confirmed }]
+        : []),
+    ]),
   ];
   return named.flatMap(({ tool, example }) => {
     const found = toolOf(committed, tool);
@@ -197,7 +207,9 @@ async function reply(
   committed: Committed,
 ): Promise<Replied & Pick<Run, "turns" | "costUsd">> {
   const store = memoryStore();
-  const asked: ModelToolCall[] = [];
+  const asked: AskedCall[] = [];
+  /** How many model calls the reply has made. */
+  let modelCalls = 0;
   let turns: Turn[] = [];
   let costUsd = 0;
   /** `model`, with what it's sent and what it asks for kept. */
@@ -205,10 +217,11 @@ async function reply(
     id: model.id,
     async *stream(request) {
       turns = request.turns;
+      const turn = modelCalls++;
       for await (const event of model.stream(request)) {
         if (event.type === "tool-call") {
           const { id, name, input } = event;
-          asked.push({ id, name, input });
+          asked.push({ id, name, input, turn });
         } else if (event.type === "usage") {
           costUsd += costOf(model.id, event.usage);
         }
@@ -239,7 +252,7 @@ async function reply(
   const conversationId =
     check.earlier && (await began(store, check.earlier, model.id, committed));
   const context = new RouterContextProvider();
-  context.set(sidContext, "live-checks");
+  context.set(sidContext, sid);
   context.set(userContext, user);
   context.set(impersonationContext, { offered: false });
   // No App checks it: the stand-in Apps answer whoever asks.
@@ -290,8 +303,10 @@ async function reply(
 
 /**
  * Keeps a case's earlier Conversation in `store`, as the reply route would
- * have, an hour before the case is asked, and returns its id. Each lookup
- * is kept as the one model call's of its reply.
+ * have, an hour before the case is asked, and returns its id. A reply's
+ * lookups are kept as its first model call's, and its Proposal as the
+ * next one's, made with their results read: still to confirm, or confirmed
+ * and done.
  */
 async function began(
   store: ConversationStore,
@@ -312,7 +327,7 @@ async function began(
     created,
     updated: created,
   });
-  for (const { user: said, assistant, lookups = [] } of earlier) {
+  for (const { user: said, assistant, lookups = [], proposed } of earlier) {
     await store.addMessage(user.id, id, {
       id: newId(),
       role: "user",
@@ -356,6 +371,40 @@ async function began(
       }),
     });
     for (const call of calls) await store.addToolCall(id, call);
+    if (proposed) {
+      const { app, tool: name } = toolOf(committed, proposed.tool)!;
+      const proposalId = newId();
+      await store.addToolCall(id, {
+        id: proposalId,
+        replyId,
+        turn: calls.length > 0 ? 1 : 0,
+        callId: proposalId,
+        app,
+        tool: name,
+        input: proposed.input,
+        answer: { proposalId },
+        fetched: created,
+      });
+      const done: ProposalOutcome | undefined =
+        proposed.confirmed === undefined
+          ? undefined
+          : {
+              state: "done",
+              result: committed[app].examples[name][proposed.confirmed],
+            };
+      await store.addProposal(id, {
+        ...standInProposal,
+        id: proposalId,
+        replyId,
+        app,
+        tool: name,
+        input: proposed.input,
+        state: done ? done.state : "to confirm",
+        ...(done && { asked: created, outcome: done }),
+        sid,
+        created,
+      });
+    }
   }
   return id;
 }

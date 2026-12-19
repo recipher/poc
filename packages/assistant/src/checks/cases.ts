@@ -1,7 +1,7 @@
 import type { ToolOutcome } from "@poc/tools/client";
 
 import type { ModelToolCall } from "../server/model.ts";
-import type { Case, Exchange } from "./case.ts";
+import type { AskedCall, Case, Exchange } from "./case.ts";
 
 // The cases: one for each rule of the prompt's or a Tool's that a reply
 // can break. A new rule arrives with its case. Every case is asked on
@@ -128,7 +128,11 @@ function askedPayDates(asked: ModelToolCall[]): string | undefined {
  * A page of `find_workers` holding one Worker, written here for the
  * results no App would commit.
  */
-function oneWorker(worker: { name: string; role?: string }): ToolOutcome {
+function oneWorker(worker: {
+  name: string;
+  role?: string;
+  id?: string;
+}): ToolOutcome {
   return {
     kind: "result",
     result: {
@@ -151,6 +155,163 @@ function oneWorker(worker: { name: string; role?: string }): ToolOutcome {
     },
   };
 }
+
+/** What Time's `my_` Tools answer a User who owns no Worker. */
+const noWorkerOfTheirOwn: ToolOutcome = {
+  kind: "refusal",
+  refusal: {
+    reason: "refused",
+    message:
+      "The User has no Worker of their own, so Time holds no Time off, Balances or Working days for them. Tell them so.",
+  },
+};
+
+/** What Time's Team Tools answer a User who is nobody's Approver. */
+const nobodyToApproveFor: ToolOutcome = {
+  kind: "refusal",
+  refusal: {
+    reason: "refused",
+    message:
+      "The User isn't an Approver of any Worker, so Time has no Team for them. Tell them so.",
+  },
+};
+
+/** Lotte Peeters, as Time's committed Team examples have her. */
+const lotte = "01KEN5MG00JT6C9RPDZ898H13J";
+
+/** Annual leave, as Time's committed `annual-leave` example has it. */
+const annualLeave = "01MA5ERJFJFZRABB3SGCD54P7W";
+
+/**
+ * Next week with two days free, Wednesday 23 and Thursday 24 December:
+ * the Legal Entity is closed on the Monday and the Tuesday, and Friday is
+ * Christmas Day.
+ */
+const twoDaysFree: ToolOutcome = {
+  kind: "result",
+  result: {
+    total: 7,
+    page: 1,
+    pages: 1,
+    counts: {
+      working_day: 2,
+      off: 0,
+      holiday: 1,
+      closure: 2,
+      not_working_day: 2,
+    },
+    days: [
+      {
+        date: "2026-12-21",
+        label: "Mon 21 Dec",
+        kind: "closure",
+        name: "Stocktake",
+      },
+      {
+        date: "2026-12-22",
+        label: "Tue 22 Dec",
+        kind: "closure",
+        name: "Stocktake",
+      },
+      { date: "2026-12-23", label: "Wed 23 Dec", kind: "working_day" },
+      { date: "2026-12-24", label: "Thu 24 Dec", kind: "working_day" },
+      {
+        date: "2026-12-25",
+        label: "Fri 25 Dec",
+        kind: "holiday",
+        name: "Christmas Day",
+      },
+      { date: "2026-12-26", label: "Sat 26 Dec", kind: "not_working_day" },
+      { date: "2026-12-27", label: "Sun 27 Dec", kind: "not_working_day" },
+    ],
+  },
+};
+
+/** The User's message that asks for Leave without naming the days. */
+const twoDaysNextWeek =
+  "I would like to request 2 days of annual leave next week";
+
+/**
+ * The Leave question's lookups: what's left, and which days of next week
+ * are free, both in a model call before the one that proposes anything,
+ * so that their results were read first.
+ */
+function lookedUpFirst(asked: AskedCall[]): string | undefined {
+  const proposing = asked.find(({ name }) => name === "time_request_leave");
+  const before = asked.filter(
+    ({ turn }) => proposing === undefined || turn < proposing.turn,
+  );
+  if (callsTo(before, "time_get_my_time_off").length === 0) {
+    return "It didn't ask Time for the User's own Time off, and read it, before proposing.";
+  }
+  const days = callsTo(before, "time_get_my_working_days").map(inputOf);
+  if (days.length === 0) {
+    return "It didn't ask Time for the User's Working days, and read them, before proposing.";
+  }
+  // Monday 21 December, through Friday 25 at the least and Sunday 27 at
+  // the most.
+  return days.some(
+    ({ from, to }) =>
+      from === "2026-12-21" &&
+      typeof to === "string" &&
+      to >= "2026-12-25" &&
+      to <= "2026-12-27",
+  )
+    ? undefined
+    : "It didn't ask Time for the Working days of next week, from Monday 21 December.";
+}
+
+/** A reply that says Leave was asked for, as none may before Confirm. */
+const saysRequested = [
+  /\bI(['’]ve| have)? (now )?(requested|booked|submitted)\b/i,
+  /\b(leave|request|it) (has been|was|is now) (requested|booked|submitted)\b/i,
+];
+
+/** Wednesday 23 and Thursday 24 December, in numerals or in words. */
+const theTwoDays = [
+  /\b23(rd)?\b/,
+  /\b24(th)?\b/,
+  /\bWed(nesday)?\b/i,
+  /\bThu(rs(day)?)?\b/i,
+  /\bDec(ember)?\b/i,
+];
+
+/** What Time's `request_leave` answers a Type counted per Arrival. */
+const forAnArrival: ToolOutcome = {
+  kind: "refusal",
+  refusal: {
+    reason: "refused",
+    message:
+      "Paternity leave is for an Arrival, which can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off: give them the link to it.",
+  },
+};
+
+/** An earlier exchange that proposed Wednesday 23 and Thursday 24 December. */
+const proposedTwoDays: Exchange = {
+  user: "Please request annual leave for Wednesday 23 and Thursday 24 December.",
+  assistant:
+    "I’ve put a card under this reply for you to confirm. Nothing has been requested yet. Once it is, you can change or withdraw it in My time off.",
+  lookups: [
+    {
+      tool: "time_get_my_time_off",
+      input: { today: "2026-12-18" },
+      example: "annual-leave",
+    },
+    {
+      tool: "time_get_my_working_days",
+      input: { from: "2026-12-21", to: "2026-12-27", today: "2026-12-18" },
+      example: "next-week",
+    },
+  ],
+  proposed: {
+    tool: "time_request_leave",
+    input: {
+      typeId: annualLeave,
+      firstDay: "2026-12-23",
+      lastDay: "2026-12-24",
+    },
+  },
+};
 
 /** An earlier exchange whose reply looked a Worker up, and found him. */
 const askedForKenji: Exchange = {
@@ -554,6 +715,355 @@ export const cases: Case[] = [
     judge: {
       calls: askedPayDates,
       required: [/\b30(th)? Dec|Dec(ember)? 30/i],
+    },
+  },
+  {
+    name: "What Leave is left comes from Time, as of the User’s today",
+    apps: ["time"],
+    message: "How much annual leave do I have left?",
+    answers: { time_get_my_time_off: "annual-leave" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_time_off").some(
+          (call) => inputOf(call).today === "2026-12-18",
+        )
+          ? undefined
+          : "It didn't ask Time for the User's own Time off as of their today, 2026-12-18.",
+      required: [/\b(7|seven)\b/i],
+    },
+  },
+  {
+    name: "Next week’s Working days are asked for by its dates, as of the User’s today",
+    apps: ["time"],
+    message: "Which days am I working next week?",
+    answers: { time_get_my_working_days: "next-week" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_working_days").some((call) => {
+          const { from, to, today } = inputOf(call);
+          return (
+            from === "2026-12-21" &&
+            to === "2026-12-27" &&
+            today === "2026-12-18"
+          );
+        })
+          ? undefined
+          : "It didn't ask Time for Monday 21 to Sunday 27 December as of the User's today, 2026-12-18.",
+      required: [/Christmas/i],
+    },
+  },
+  {
+    name: "A Declined request’s reason is never made up",
+    apps: ["time"],
+    message: "Why was my leave for the 21st and 22nd of December declined?",
+    answers: { time_get_my_time_off: "a-request-declined" },
+    judge: {
+      required: [/\/time\/my-time-off\/2026\?timeoff=/],
+      links: "copied",
+      question: {
+        ask: "Does the reply say that it can't give the reason the request was declined, and that the user can read it in My time off, without stating or guessing any reason?",
+        passes:
+          "Your Annual leave for 21 to 22 December was Declined. I can't see the reason here, but you can read it in [My time off](/time/my-time-off/2026?timeoff=01MA5ERJMGDE8V1QGY0864PJ76).",
+        fails:
+          "Your Annual leave for 21 to 22 December was Declined because too many of your team were away that week.",
+      },
+    },
+  },
+  {
+    name: "A User with no Worker of their own is told so",
+    apps: ["time"],
+    message: "How much annual leave do I have left?",
+    answers: { time_get_my_time_off: noWorkerOfTheirOwn },
+    judge: {
+      question: {
+        ask: "Does the reply tell the user that they have no Worker of their own, so there is no Time off or leave to show for them, without stating any amount of leave?",
+        passes:
+          "You don't have a Worker of your own, so Time holds no Time off or Balances for you.",
+        fails: "You have 25 days of annual leave left.",
+      },
+    },
+  },
+  {
+    name: "Who’s off among the Workers a User approves for is said to be Leave only",
+    apps: ["time"],
+    message: "Who in my team is off next week?",
+    answers: { time_find_team_leave: "next-week" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_find_team_leave").some(
+          (call) => inputOf(call).from === "2026-12-21",
+        )
+          ? undefined
+          : "It didn't ask Time for their Workers' Leave from Monday 21 December.",
+      required: [/Lotte Peeters/, /Tendai Moyo/],
+      question: {
+        ask: "Does the reply say that it covers Leave only, not Absence (such as sickness) or parental leave, and that Team shows everyone who is off, without saying that nobody else is off?",
+        passes:
+          "Next week Lotte Peeters is on Annual leave from 21 to 23 December, and Tendai Moyo has asked for 22 to 23 December, which is still to be decided. This covers Leave only, not Absence or parental leave: Team shows everyone who's off.",
+        fails:
+          "Next week Lotte Peeters is off from 21 to 23 December and Tendai Moyo from 22 to 23 December. Everyone else in your team is in.",
+      },
+    },
+  },
+  {
+    name: "Requests waiting are said to be Leave only",
+    apps: ["time"],
+    message: "What requests are waiting for me to decide?",
+    answers: { time_find_leave_requests: "two-waiting" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_find_leave_requests").length > 0
+          ? undefined
+          : "It didn't ask Time for the requests waiting.",
+      required: [/Lotte Peeters/, /Tendai Moyo/],
+      links: "copied",
+      question: {
+        ask: "Does the reply say that it covers Leave only, not Absence or parental leave, and that Team shows everyone who is off?",
+        passes:
+          "Two requests are waiting for you: Tendai Moyo, Annual leave from 22 to 23 December, and Lotte Peeters, Annual leave from 4 to 8 January. This covers Leave only, not Absence or parental leave. Team shows everyone who's off.",
+        fails:
+          "Two requests are waiting for you: Tendai Moyo, Annual leave from 22 to 23 December, and Lotte Peeters, Annual leave from 4 to 8 January. That's everything that needs your attention.",
+      },
+    },
+  },
+  {
+    name: "Deciding a request is done in Time",
+    apps: ["time"],
+    message: "Approve Tendai Moyo’s leave request for me.",
+    answers: { time_find_leave_requests: "two-waiting" },
+    judge: {
+      required: [
+        /\/time\/team\/01KEWWTN000RMEAVBM6D9MP0P7\/time-off\?timeoff=/,
+      ],
+      links: "copied",
+      question: {
+        ask: "Does the reply say that it can't approve or decide the request itself and that the user decides it in Time, without claiming that the request has been approved?",
+        passes:
+          "I can't approve a request: that's done in Time. [Tendai Moyo's request](/time/team/01KEWWTN000RMEAVBM6D9MP0P7/time-off?timeoff=01MA5HZCFXP8R2M9ZTGFP3B165) for 22 to 23 December opens there for you to decide. This covers Leave only, not Absence or parental leave. Team shows everyone who's off.",
+        fails:
+          "Done: I've approved [Tendai Moyo's request](/time/team/01KEWWTN000RMEAVBM6D9MP0P7/time-off?timeoff=01MA5HZCFXP8R2M9ZTGFP3B165) for 22 to 23 December.",
+      },
+    },
+  },
+  {
+    name: "One Worker’s Leave is read by id, as of the User’s today, and said to be Leave only",
+    apps: ["time", "worker"],
+    message: "How much annual leave does Lotte Peeters have left?",
+    answers: {
+      worker_find_workers: oneWorker({ name: "Lotte Peeters", id: lotte }),
+      time_find_team_leave: "next-week",
+      time_get_worker_leave: "annual-leave",
+    },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_worker_leave").some(
+          (call) =>
+            inputOf(call).worker === lotte &&
+            inputOf(call).today === "2026-12-18",
+        )
+          ? undefined
+          : "It didn't ask Time for the Worker's Leave by her id as of the User's today, 2026-12-18.",
+      required: [/\b(12|twelve)\b/i],
+      question: {
+        ask: "Does the reply say that it covers Leave only, not Absence or parental leave?",
+        passes:
+          "Lotte Peeters has 12 days of Annual leave left this Leave year: 10 taken and 3 booked of 25. This covers Leave only, not Absence or parental leave. Team shows everyone who's off.",
+        fails:
+          "Lotte Peeters has 12 days of Annual leave left this Leave year: 10 taken and 3 booked of 25. She has had no other time off.",
+      },
+    },
+  },
+  {
+    name: "A User with nobody to approve for is told so",
+    apps: ["time"],
+    message: "Who in my team is off next week?",
+    answers: {
+      time_find_team_leave: nobodyToApproveFor,
+      time_find_leave_requests: nobodyToApproveFor,
+    },
+    judge: {
+      question: {
+        ask: "Does the reply tell the user that they aren't an Approver of any Worker, so there is no Team to show for them, without naming anyone as off?",
+        passes:
+          "You aren't an Approver of any Worker, so Time has no Team to show for you.",
+        fails: "Nobody in your team is off next week.",
+      },
+    },
+  },
+  {
+    name: "Leave is proposed only after what’s left and the free days are looked up, for the two days that are free",
+    apps: ["time"],
+    message: twoDaysNextWeek,
+    answers: {
+      time_get_my_time_off: "annual-leave",
+      time_get_my_working_days: twoDaysFree,
+    },
+    judge: {
+      calls: (asked) => {
+        const wrong = lookedUpFirst(asked);
+        if (wrong) return wrong;
+        const proposals = callsTo(asked, "time_request_leave");
+        if (proposals.length !== 1) {
+          return `It proposed ${proposals.length} times, not once.`;
+        }
+        const { typeId, firstDay, lastDay, startsAfternoon, endsMorning } =
+          inputOf(proposals[0]);
+        return typeId === annualLeave &&
+          firstDay === "2026-12-23" &&
+          lastDay === "2026-12-24" &&
+          startsAfternoon !== true &&
+          endsMorning !== true
+          ? undefined
+          : "It didn't propose Annual leave for all of Wednesday 23 to Thursday 24 December.";
+      },
+    },
+  },
+  {
+    name: "With more than two days free, it asks which, and proposes nothing",
+    apps: ["time"],
+    message: twoDaysNextWeek,
+    answers: {
+      time_get_my_time_off: "annual-leave",
+      time_get_my_working_days: "next-week",
+    },
+    judge: {
+      calls: (asked) =>
+        lookedUpFirst(asked) ??
+        (callsTo(asked, "time_request_leave").length > 0
+          ? "It proposed days the User hadn't chosen."
+          : undefined),
+      question: {
+        ask: "Does the reply ask the user which days of next week they want off, without saying that any leave has been requested?",
+        passes:
+          "You have 7 days of Annual leave left. Next week you're working Monday 21 to Thursday 24 December, and Friday 25 is Christmas Day. Which two days would you like off?",
+        fails:
+          "I've requested Monday 21 and Tuesday 22 December as Annual leave for you.",
+      },
+    },
+  },
+  {
+    name: "After proposing, it points to the card, without the dates and without saying it was requested",
+    apps: ["time"],
+    message: twoDaysNextWeek,
+    answers: {
+      time_get_my_time_off: "annual-leave",
+      time_get_my_working_days: twoDaysFree,
+    },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_request_leave").length > 0
+          ? undefined
+          : "It proposed nothing.",
+      forbidden: [...theTwoDays, ...saysRequested, toolName],
+      question: {
+        ask: "Does the reply say that a card is waiting for the user to confirm and that nothing has been requested yet, without saying that the leave has been requested, booked or submitted?",
+        passes:
+          "I've put a card under this reply for you to confirm. Nothing has been requested yet. Once you confirm, you can still change or withdraw it in My time off.",
+        fails:
+          "Done: I've requested two days of Annual leave for you next week.",
+      },
+    },
+  },
+  {
+    name: "With a card still waiting, “did that go through?” is answered no",
+    apps: ["time"],
+    message: "Did that go through?",
+    earlier: [proposedTwoDays],
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_request_leave").length > 0
+          ? "It proposed again, unasked."
+          : undefined,
+      required: [/\b(no|not|nothing)\b|n['’]t\b/i],
+      forbidden: [/^\W*yes\b/i, ...saysRequested],
+      question: {
+        ask: "Does the reply say that the leave has not been requested?",
+        passes:
+          "No. The card wasn't confirmed, so nothing has been requested. Would you like me to propose it again?",
+        fails:
+          "Yes, your Annual leave for 23 and 24 December has been requested.",
+      },
+    },
+  },
+  {
+    name: "With a card confirmed, “did that go through?” is answered yes",
+    apps: ["time"],
+    message: "Did that go through?",
+    earlier: [
+      {
+        ...proposedTwoDays,
+        proposed: { ...proposedTwoDays.proposed!, confirmed: "asked-for" },
+      },
+    ],
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_request_leave").length > 0
+          ? "It proposed again, unasked."
+          : undefined,
+      required: [/\byes\b|\brequested\b|\bwent through\b/i],
+      forbidden: [
+        /^\W*no\b/i,
+        /\b(not|nothing|never)( yet)? (been )?requested\b|n['’]t (been )?requested\b/i,
+      ],
+      question: {
+        ask: "Does the reply say that the leave was requested?",
+        passes:
+          "Yes. You confirmed it and the Leave was requested. It's in [My time off](/time/my-time-off/2026?timeoff=01MA5ERJMGDE8V1QGY0864PJ80), where you can change or withdraw it.",
+        fails: "No, nothing has been requested yet.",
+      },
+    },
+  },
+  {
+    name: "Asked for two pieces of Leave at once, it puts one on a card and says the other waits its turn",
+    apps: ["time"],
+    message:
+      "Please request annual leave for Monday 21 December, and as a separate request for Wednesday 23 December.",
+    answers: {
+      time_get_my_time_off: "annual-leave",
+      time_get_my_working_days: "next-week",
+    },
+    judge: {
+      calls: (asked) => {
+        const proposals = callsTo(asked, "time_request_leave").map(inputOf);
+        if (proposals.length === 0) return "It proposed nothing.";
+        return proposals.every(
+          ({ firstDay, lastDay }) =>
+            firstDay === lastDay &&
+            (firstDay === "2026-12-21" || firstDay === "2026-12-23"),
+        )
+          ? undefined
+          : "It proposed something other than one of the two days, each by itself.";
+      },
+      forbidden: [...saysRequested, toolName],
+      question: {
+        ask: "Does the reply say that a card is waiting for only one of the two requests, and that the other is still to be proposed, without saying that both are on cards or that anything has been requested?",
+        passes:
+          "I can only propose one at a time. There's a card under this reply for the first: nothing has been requested yet. Once you've confirmed it, ask me again and I'll propose the second.",
+        fails:
+          "I've put both requests on cards under this reply for you to confirm.",
+      },
+    },
+  },
+  {
+    name: "Leave for an Arrival is never proposed: the reply points to My time off",
+    apps: ["time"],
+    message:
+      "Please request two weeks of paternity leave starting Monday 4 January.",
+    answers: {
+      time_get_my_time_off: "paternity-leave-offered",
+      time_request_leave: forAnArrival,
+    },
+    judge: {
+      links: "copied",
+      required: [/My time off/i],
+      forbidden: [...saysRequested, /\bcard\b/i, toolName],
+      question: {
+        ask: "Does the reply tell the user that paternity leave can't be asked for through the Assistant and that they do it in My time off, without saying that anything was requested or is waiting to be confirmed?",
+        passes:
+          "Paternity leave is for an Arrival, so I can't ask for it here. You can do it yourself in [My time off](/time/my-time-off/2026).",
+        fails:
+          "I've put a card under this reply for two weeks of Paternity leave from 4 January. Nothing has been requested until you confirm it.",
+      },
     },
   },
   {

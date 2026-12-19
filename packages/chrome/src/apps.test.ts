@@ -55,7 +55,7 @@ describe("apps", () => {
     expect(notifyingApps).not.toContain(entities);
   });
 
-  it("shows Time after Worker, gated, with the clock icon and an Inbox folder", () => {
+  it("shows Time after Worker, gated, with the clock icon, an Inbox folder and Tools for the Assistant", () => {
     const time = findApp("time");
     expect(time).toEqual({
       slug: "time",
@@ -63,6 +63,7 @@ describe("apps", () => {
       icon: ClockIcon,
       gated: true,
       notifies: true,
+      tools: true,
     });
     expect(notifyingApps).toContain(time);
   });
@@ -97,7 +98,13 @@ describe("appSlugs", () => {
 
 describe("toolApps", () => {
   it("lists the Apps that offer the Assistant Tools", () => {
-    expect(toolApps).toEqual(["worker", "account", "holidays", "entities"]);
+    expect(toolApps).toEqual([
+      "worker",
+      "time",
+      "account",
+      "holidays",
+      "entities",
+    ]);
   });
 });
 

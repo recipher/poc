@@ -647,8 +647,13 @@ describe("gathering the Apps' Tools", () => {
     expect(dropped.at(-1)).toContain("over 64 characters");
   });
 
-  it("offers no Tool that acts, and counts one that doesn't say as one that acts", async () => {
-    const { ask, client, model } = setUp();
+  it("offers a Tool that acts too, and takes one that doesn't say for one that acts: its App is only asked to propose", async () => {
+    const { ask, client, model } = setUp({
+      steps: [
+        [{ name: "worker_find_workers" }, { name: "worker_does_not_say" }],
+        "Done.",
+      ],
+    });
     const tool = {
       description: "Does things.",
       input: { type: "object", properties: {} },
@@ -663,6 +668,12 @@ describe("gathering the Apps' Tools", () => {
 
     expect(model.requests[0].tools!.map(({ name }) => name)).toEqual([
       "worker_find_workers",
+      "worker_request_leave",
+      "worker_does_not_say",
+    ]);
+    expect(client.calls.map(({ name, step }) => ({ name, step }))).toEqual([
+      { name: "find_workers", step: undefined },
+      { name: "does_not_say", step: "propose" },
     ]);
   });
 

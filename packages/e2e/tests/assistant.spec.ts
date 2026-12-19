@@ -26,6 +26,28 @@ function assistantOn(page: Page) {
 }
 
 /**
+ * Has the stand-in Time propose Leave with `input`, and gives the card,
+ * the panel's `count`th, once its reply has ended and it can be confirmed.
+ */
+async function propose(
+  { panel, message }: Pick<ReturnType<typeof assistantOn>, "panel" | "message">,
+  input: { days: number; ref: string; flaky?: true; lost?: true },
+  count = 1,
+) {
+  await message.fill(
+    `Some Leave, please\ncall time_request_leave ${JSON.stringify(input)}`,
+  );
+  await message.press("Enter");
+  const cards = panel.getByRole("group", { name: "Request Leave · Time" });
+  await expect(cards).toHaveCount(count, within(20_000));
+  const card = cards.nth(count - 1);
+  await expect(card.getByRole("button", { name: "Confirm" })).toBeEnabled(
+    within(20_000),
+  );
+  return card;
+}
+
+/**
  * Opens the Assistant's panel over Worker, on a screen wide enough for the
  * panel to float rather than fill it.
  */
@@ -215,7 +237,7 @@ test.describe("the Assistant", () => {
     await expect(panel.getByText(/^From /)).toHaveCount(0);
   });
 
-  test("says so, with Try again, when the App it asks doesn't answer", async ({
+  test("says so, with Try again, when the App it asks can't be reached", async ({
     page,
   }) => {
     // Holidays is flagged for Tools, and has no address in this suite.
@@ -246,6 +268,30 @@ test.describe("the Assistant", () => {
     await expect(
       panel.getByRole("alert").getByRole("button", { name: "Try again" }),
     ).toBeVisible();
+  });
+
+  test("says so, with Try again, when a Tool its App lists fails the call", async ({
+    page,
+  }) => {
+    const { panel, message } = await openAssistant(page);
+
+    // The stand-in Time lists this Tool and fails every call to it, over
+    // HTTP: a 500.
+    await message.fill(
+      "How much annual leave do I have left?\ncall time_get_my_time_off",
+    );
+    await message.press("Enter");
+
+    // Nothing is guessed: the fake repeats what the Shell told it.
+    await expect(panel.getByText(/time_get_my_time_off answered/)).toBeVisible(
+      within(20_000),
+    );
+    const alert = panel.getByRole("alert");
+    await expect(alert).toContainText("Time didn’t answer.");
+    await expect(
+      alert.getByRole("button", { name: "Try again" }),
+    ).toBeVisible();
+    await expect(panel.getByText(/^From /)).toHaveCount(0);
   });
 
   test("stops at the next tool call once the User has signed out in another tab", async ({
@@ -328,6 +374,222 @@ test.describe("the Assistant", () => {
     );
     await expect(
       appIn(page).getByRole("heading", { name: "Brightside Homes" }),
+    ).toBeVisible();
+  });
+
+  test("proposes an action on a card, which Cancel cancels and a later message puts out of date, and does nothing", async ({
+    page,
+  }) => {
+    const { panel, message } = await openAssistant(page);
+    const cards = panel.getByRole("group", { name: "Request Leave · Time" });
+
+    // The stand-in Time proposes: its own summary, and nothing done.
+    await message.fill(
+      'Two days off next week, please\ncall time_request_leave {"days":2}',
+    );
+    await message.press("Enter");
+
+    await expect(cards).toHaveCount(1, within(20_000));
+    const first = cards.first();
+    await expect(first.getByText("To confirm")).toBeVisible();
+    await expect(first.getByText("Annual leave, 2 days")).toBeVisible();
+    await expect(
+      first.getByText(
+        "Nothing is requested until you confirm. To change it, tell the Assistant.",
+      ),
+    ).toBeVisible();
+    await expect(panel.getByText("From Time")).toBeVisible(within(20_000));
+    await expect(first.getByRole("button", { name: "Confirm" })).toBeEnabled();
+    // The model was told only that it waits.
+    await expect(
+      panel.getByText(/time_request_leave answered: \{"proposed":/),
+    ).toBeVisible();
+
+    // Minimised, the pill asks for it.
+    await panel.getByRole("button", { name: "Minimise" }).click();
+    const pill = page.getByRole("button", {
+      name: "Show the Assistant: Confirm: Request Leave?",
+    });
+    await expect(pill).toBeVisible();
+    await pill.click();
+
+    // Another message puts it out of date, with a card of its own.
+    await message.fill('Make it three\ncall time_request_leave {"days":3}');
+    await message.press("Enter");
+
+    await expect(first.getByText("Out of date")).toBeVisible();
+    await expect(
+      first.getByText("Replaced by a later message. Nothing was requested."),
+    ).toBeVisible();
+    await expect(first.getByRole("button")).toHaveCount(0);
+    await expect(cards).toHaveCount(2, within(20_000));
+    const second = cards.nth(1);
+    await expect(second.getByText("Annual leave, 3 days")).toBeVisible();
+    await expect(second.getByRole("button", { name: "Confirm" })).toBeEnabled(
+      within(20_000),
+    );
+
+    await second.getByRole("button", { name: "Cancel" }).click();
+
+    await expect(second.getByText("Cancelled")).toBeVisible();
+    await expect(second.getByRole("button")).toHaveCount(0);
+
+    // Both stay in the Conversation, as they ended.
+    await page.reload();
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first().getByText("Out of date")).toBeVisible();
+    await expect(cards.nth(1).getByText("Cancelled")).toBeVisible();
+  });
+
+  test("requests the Leave once on Confirm, and the card keeps saying so", async ({
+    page,
+  }) => {
+    const { panel, message } = await openAssistant(page);
+    const ref = crypto.randomUUID();
+
+    const first = await propose({ panel, message }, { days: 2, ref });
+    await first.getByRole("button", { name: "Confirm" }).click();
+
+    await expect(first.getByText("Requested", { exact: true })).toBeVisible(
+      within(20_000),
+    );
+    await expect(first.getByRole("button")).toHaveCount(0);
+    await expect(
+      first.getByRole("link", { name: "See it in Time" }),
+    ).toHaveAttribute("href", "/time");
+
+    // It stays in the Conversation, as it ended.
+    await page.reload();
+    await expect(first.getByText("Requested", { exact: true })).toBeVisible();
+
+    // Time has it: a later request under the same ref counts its 2 days.
+    const second = await propose({ panel, message }, { days: 1, ref }, 2);
+    await expect(
+      second.getByText("Annual leave, 1 day, with 2 days already requested"),
+    ).toBeVisible();
+    await expect(first.getByText("Requested", { exact: true })).toBeVisible();
+  });
+
+  test("requests the Leave once when Confirm is sent twice at once", async ({
+    page,
+  }) => {
+    const { panel, message } = await openAssistant(page);
+    const ref = crypto.randomUUID();
+    // A double click the panel couldn't stop: the Shell gets Confirm twice.
+    let sent = 0;
+    await page.route("**/assistant/proposals/confirm", async (route) => {
+      const [answer] = await Promise.all([route.fetch(), route.fetch()]);
+      sent += 2;
+      await route.fulfill({ response: answer });
+    });
+
+    const first = await propose({ panel, message }, { days: 2, ref });
+    await first.getByRole("button", { name: "Confirm" }).dblclick();
+
+    // Whichever of the two the panel was answered, the card ends Requested.
+    await expect(first.getByText("Requested", { exact: true })).toBeVisible(
+      within(20_000),
+    );
+    expect(sent).toBe(2);
+
+    const second = await propose({ panel, message }, { days: 1, ref }, 2);
+    await expect(
+      second.getByText("Annual leave, 1 day, with 2 days already requested"),
+    ).toBeVisible();
+  });
+
+  test("puts a card out of date on Confirm when what Time would do has changed since", async ({
+    page,
+    context,
+  }) => {
+    // Three replies, in two tabs.
+    test.slow();
+    const { panel, message } = await openAssistant(page);
+    const ref = crypto.randomUUID();
+    const waiting = await propose({ panel, message }, { days: 2, ref });
+
+    // Meanwhile, in another tab, a day is requested under the same ref.
+    const other = await context.newPage();
+    const elsewhere = await openAssistant(other);
+    const quick = await propose(elsewhere, { days: 1, ref });
+    await quick.getByRole("button", { name: "Confirm" }).click();
+    await expect(quick.getByText("Requested", { exact: true })).toBeVisible(
+      within(20_000),
+    );
+    await other.close();
+
+    await waiting.getByRole("button", { name: "Confirm" }).click();
+
+    await expect(waiting.getByText("Out of date")).toBeVisible(within(20_000));
+    await expect(
+      waiting.getByText(
+        "It has changed since: it would now be “Annual leave, 2 days, with 1 day already requested”. Nothing was requested. To request that, tell the Assistant.",
+      ),
+    ).toBeVisible();
+    await expect(waiting.getByRole("button")).toHaveCount(0);
+
+    // Nothing was requested: only the other tab's day counts.
+    const next = await propose({ panel, message }, { days: 3, ref }, 2);
+    await expect(
+      next.getByText("Annual leave, 3 days, with 1 day already requested"),
+    ).toBeVisible();
+  });
+
+  test("says Not requested when Time can't answer for the User, and requests it on Try again", async ({
+    page,
+  }) => {
+    const { panel, message } = await openAssistant(page);
+    const ref = crypto.randomUUID();
+
+    const first = await propose(
+      { panel, message },
+      { days: 2, ref, flaky: true },
+    );
+    await first.getByRole("button", { name: "Confirm" }).click();
+
+    await expect(
+      first.getByText("Not requested: Time isn’t available just now."),
+    ).toBeVisible(within(20_000));
+    await first.getByRole("button", { name: "Try again" }).click();
+
+    await expect(first.getByText("Requested", { exact: true })).toBeVisible(
+      within(20_000),
+    );
+    const second = await propose({ panel, message }, { days: 1, ref }, 2);
+    await expect(
+      second.getByText("Annual leave, 1 day, with 2 days already requested"),
+    ).toBeVisible();
+  });
+
+  test("says it couldn't tell when Time fails once it has begun, and finds it requested, once, on Try again", async ({
+    page,
+  }) => {
+    const { panel, message } = await openAssistant(page);
+    const ref = crypto.randomUUID();
+
+    const first = await propose(
+      { panel, message },
+      { days: 2, ref, lost: true },
+    );
+    await first.getByRole("button", { name: "Confirm" }).click();
+
+    await expect(
+      first.getByText(
+        "Couldn’t tell whether it was requested: Time didn’t give a clear answer. Check in Time before you try again.",
+      ),
+    ).toBeVisible(within(20_000));
+    await expect(
+      first.getByRole("link", { name: "Check in Time" }),
+    ).toHaveAttribute("href", "/time");
+    await first.getByRole("button", { name: "Try again" }).click();
+
+    await expect(first.getByText("Requested", { exact: true })).toBeVisible(
+      within(20_000),
+    );
+    // Requested the first time, and not again: its 2 days count once.
+    const second = await propose({ panel, message }, { days: 1, ref }, 2);
+    await expect(
+      second.getByText("Annual leave, 1 day, with 2 days already requested"),
     ).toBeVisible();
   });
 

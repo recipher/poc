@@ -36,6 +36,26 @@ const committed: Committed = {
   },
 };
 
+/** `committed`, with a Time whose one Tool acts. */
+const withTime: Committed = {
+  ...committed,
+  time: {
+    tools: [
+      {
+        name: "request_leave",
+        description: "Asks for Leave.",
+        kind: "acts",
+        input: { type: "object", properties: { days: { type: "number" } } },
+      },
+    ],
+    examples: {
+      request_leave: {
+        "asked-for": { link: "/time/my-time-off/2026?timeoff=1" },
+      },
+    },
+  },
+};
+
 /** The Brightside Homes question, answered as the model should. */
 const counting: FakeStep[] = [
   [{ name: "account_find_accounts", input: { query: "Brightside" } }],
@@ -398,6 +418,160 @@ describe("runChecks", () => {
       { result: { total: 0, workers: [] } },
       { error: "The User doesn't have access to Account." },
     ]);
+  });
+
+  it("has a Tool that acts propose, so the model is told only that a card waits, unless the case has it refuse", async () => {
+    const asking: FakeStep[] = [
+      [{ name: "time_request_leave", input: { days: 2 } }],
+      ([told]) => JSON.stringify(told.content),
+    ];
+    const leave: RuleCase = {
+      name: "Leave",
+      apps: ["time"],
+      message: "Two days off next week, please.",
+      judge: {},
+    };
+    const refusal = { reason: "refused", message: "It overlaps." } as const;
+
+    const report = await check(
+      [
+        leave,
+        {
+          ...leave,
+          name: "Leave that overlaps",
+          answers: { time_request_leave: { kind: "refusal", refusal } },
+        },
+      ],
+      [{ name: "haiku", model: fakeModel({ reply: asking }) }],
+      { runs: 1, committed: withTime },
+    );
+
+    expect(report.runs.map(({ text }) => JSON.parse(text) as unknown)).toEqual([
+      {
+        proposed:
+          "A card now asks the User to confirm this. Nothing has been done, and nothing will be unless they confirm.",
+      },
+      { refusal },
+    ]);
+    expect(report.runs.map(({ endReason }) => endReason)).toEqual([
+      "complete",
+      "complete",
+    ]);
+  });
+
+  it("gives the model a case's earlier Proposal as it stands: never confirmed, or confirmed and done, with the Tool's committed result", async () => {
+    const model = fakeModel({ reply: "Let me look." });
+    const earlier = (confirmed?: string) => [
+      {
+        user: "Two days off next week, please.",
+        assistant: "A card is waiting for you to confirm.",
+        proposed: {
+          tool: "time_request_leave",
+          input: { days: 2 },
+          ...(confirmed && { confirmed }),
+        },
+      },
+    ];
+    const leave: RuleCase = {
+      name: "Did it go through?",
+      apps: ["time"],
+      message: "Did that go through?",
+      judge: {},
+    };
+
+    await check(
+      [
+        { ...leave, earlier: earlier() },
+        { ...leave, name: "It did", earlier: earlier("asked-for") },
+      ],
+      [{ name: "haiku", model }],
+      { runs: 1, committed: withTime },
+    );
+
+    const [waiting, confirmed] = model.requests.map(({ turns }) => turns);
+    expect(waiting[1].toolCalls).toMatchObject([
+      { name: "time_request_leave", input: { days: 2 } },
+    ]);
+    expect(waiting[2].toolResults![0].content).toEqual({
+      proposed:
+        "The User didn't confirm this, and it's out of date. Nothing was done.",
+    });
+    expect(confirmed[2].toolResults![0].content).toEqual({
+      proposed: "The User confirmed this, and it was done.",
+      result: { link: "/time/my-time-off/2026?timeoff=1" },
+    });
+  });
+
+  it("replays an earlier Proposal in a model call after its lookups', as the reply route stores them", async () => {
+    const model = fakeModel({ reply: "Let me look." });
+
+    await check(
+      [
+        {
+          name: "Did it go through?",
+          apps: ["time"],
+          message: "Did that go through?",
+          earlier: [
+            {
+              user: "Two days off next week, please.",
+              assistant: "A card is waiting for you to confirm.",
+              lookups: [
+                {
+                  tool: "worker_find_workers",
+                  input: { query: "me" },
+                  example: "six",
+                },
+              ],
+              proposed: { tool: "time_request_leave", input: { days: 2 } },
+            },
+          ],
+          judge: {},
+        },
+      ],
+      [{ name: "haiku", model }],
+      { runs: 1, committed: withTime },
+    );
+
+    const { turns } = model.requests[0];
+    expect(
+      turns.flatMap(({ toolCalls }) =>
+        toolCalls ? [toolCalls.map(({ name }) => name)] : [],
+      ),
+    ).toEqual([["worker_find_workers"], ["time_request_leave"]]);
+  });
+
+  it("tells a case's judge which of the reply's model calls asked for each Tool", async () => {
+    const turns: number[][] = [];
+    await check(
+      [
+        {
+          ...brightside,
+          judge: {
+            calls: (asked) => {
+              turns.push(asked.map(({ turn }) => turn));
+              return undefined;
+            },
+          },
+        },
+      ],
+      [
+        {
+          name: "haiku",
+          model: fakeModel({
+            reply: [
+              [
+                { name: "account_find_accounts", input: { query: "a" } },
+                { name: "account_find_accounts", input: { query: "b" } },
+              ],
+              [{ name: "worker_find_workers", input: { query: "c" } }],
+              "Six.",
+            ],
+          }),
+        },
+      ],
+      { runs: 1 },
+    );
+    expect(turns).toEqual([[0, 0, 1]]);
   });
 
   it("refuses a call whose input doesn't fit the Tool's committed schema, as its App would, whatever the case answers", async () => {

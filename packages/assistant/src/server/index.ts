@@ -50,6 +50,12 @@ export {
 } from "./conversations.ts";
 export { contextLine, systemPrompt } from "./prompt.ts";
 export {
+  cancelProposalAction,
+  type ConfirmProposalOptions,
+  confirmProposalAction,
+  type ProposalsOptions,
+} from "./proposals.ts";
+export {
   pingEveryMs,
   repliesAction,
   type RepliesOptions,
@@ -65,6 +71,7 @@ export {
   dynamoConversationStore,
   type Message,
   type Replying,
+  type StoredProposal,
   type StoredToolCall,
   type Usage,
   type UserMessage,

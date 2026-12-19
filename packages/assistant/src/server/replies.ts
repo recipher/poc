@@ -10,13 +10,12 @@ import {
   type ToolCallLog,
   type ToolCallLogLevel,
 } from "@poc/tools";
-import type { RouterContextProvider } from "react-router";
 import { monotonicFactory } from "ulid";
 import { z } from "zod";
 
 import {
   messageLimit,
-  type Refusal,
+  holdsItsReply,
   type RefusalError,
   type UnansweredApp,
   worthTryingAgain,
@@ -52,6 +51,12 @@ import {
 } from "./limits.ts";
 import { openPageTool, pageOpener } from "./open-page.ts";
 import { contextLine, knownTimeZone, systemPrompt } from "./prompt.ts";
+import { type ActionArgs, refuse } from "./action.ts";
+import {
+  type ProposalSession,
+  proposalSession,
+  putProposalsOutOfDate,
+} from "./proposals.ts";
 import {
   type Conversation,
   type ConversationStore,
@@ -172,15 +177,12 @@ export interface RepliesOptions {
   navigation?: Navigation;
 }
 
-type ActionArgs = {
-  request: Request;
-  context: Readonly<RouterContextProvider>;
-};
-
 /**
  * `POST /assistant/replies`'s action: saves the User's message to their
  * Conversation (a new one without `conversationId`), then streams the
- * model's reply as SSE (`../sse.ts`) and saves it once, when it ends.
+ * model's reply as SSE (`../sse.ts`) and saves it once, when it ends. A
+ * message to an existing Conversation, or Try again, puts any Proposal
+ * still waiting there out of date.
  *
  * The Conversation is the Session's User's: the Impersonated User's during
  * an Impersonation, with the Impersonator's `sub` on the message. The
@@ -283,6 +285,8 @@ export function repliesAction({
     };
     // A Conversation deleted since it was found takes nothing more.
     let saved: boolean;
+    // Try again can't replace a reply whose Proposal the User confirmed.
+    let held: boolean;
     try {
       if (parsed.retry) {
         saved = await store.touchConversation(
@@ -296,13 +300,24 @@ export function repliesAction({
         }
         saved = await store.addMessage(userSub, conversation.id, message);
       }
+      // A Proposal waits only until the User's next message, or until Try
+      // again replaces its reply.
+      if (saved && parsed.conversationId) {
+        await putProposalsOutOfDate(store, conversation.id);
+      }
+      // Asked once nothing waits any more, so a Confirm can't slip in
+      // between: it has either asked its App by now, or never will.
+      held =
+        saved &&
+        parsed.retry === true &&
+        (await holdsLastReply(store, conversation.id, history));
     } catch (error) {
       await store.endReply(userSub, replyId);
       throw error;
     }
-    if (!saved) {
+    if (!saved || held) {
       await store.endReply(userSub, replyId);
-      return refuse("not-found", 404);
+      return held ? refuse("invalid", 400) : refuse("not-found", 404);
     }
 
     const stream = replyStream();
@@ -316,6 +331,7 @@ export function repliesAction({
       spent,
       // Read now: the request's context is the middleware's for this request.
       credential: (app) => credentialFor(context, app),
+      session: proposalSession(context),
       apps: navigation
         ? navigationOf(navigation, context)
         : Promise.resolve([]),
@@ -350,6 +366,7 @@ export function repliesAction({
     messages,
     spent,
     credential,
+    session,
     apps: navigable,
     send,
   }: {
@@ -361,6 +378,8 @@ export function repliesAction({
     spent: number;
     /** Signs a credential for an App, as the request's User. */
     credential: CredentialFor;
+    /** The request's Session, which a Proposal the reply makes is held to. */
+    session: ProposalSession;
     /** The Apps in the User's navigation, by slug, as the reply began. */
     apps: Promise<readonly string[]>;
     send: (chunk: string) => void;
@@ -425,14 +444,16 @@ export function repliesAction({
     /** Whether the reply has asked the panel to open a page: its one. */
     let opened = false;
     const openPage = pageOpener({
-      nameOf: async (address) =>
-        pageName(
-          {
-            apps: await navigable,
-            toolCalls: await store.toolCalls(conversation.id),
-          },
+      nameOf: async (address) => {
+        const [toolCalls, proposals] = await Promise.all([
+          store.toolCalls(conversation.id),
+          store.proposals(conversation.id),
+        ]);
+        return pageName(
+          { apps: await navigable, toolCalls, proposals },
           address,
-        ),
+        );
+      },
       open(page) {
         if (opened) return false;
         opened = true;
@@ -491,6 +512,14 @@ export function repliesAction({
             onRefused: () => {
               signedOut = true;
             },
+            session,
+            proposal: { claimed: false },
+            // On its card at once, with nothing to confirm until the end.
+            onProposed: ({ id, app, action, summary }) =>
+              emit({
+                type: "proposal",
+                proposal: { id, app, action, summary, state: "to confirm" },
+              }),
           };
         // Earlier replies' lookups are read wherever one might have made
         // any. Its `apps` and `unanswered` don't say: a reply whose only
@@ -501,6 +530,7 @@ export function repliesAction({
           messages.some((message) => message.role === "assistant");
         const replay: Replay = {
           toolCalls: lookedUp ? await store.toolCalls(conversation.id) : [],
+          proposals: lookedUp ? await store.proposals(conversation.id) : [],
           offered: offered.map(({ name }) => name),
           now: now(),
         };
@@ -777,13 +807,25 @@ async function parse(request: Request): Promise<ReplyRequest | RefusalError> {
   return result.data;
 }
 
-function refuse(error: RefusalError, status: number): Response {
-  return Response.json({ error } satisfies Refusal, { status });
+/**
+ * Whether a Proposal of the Conversation's last reply holds it in place
+ * (`holdsItsReply`), so Try again can't replace it.
+ */
+async function holdsLastReply(
+  store: ConversationStore,
+  conversationId: string,
+  history: Message[],
+): Promise<boolean> {
+  const last = history.at(-1);
+  return (await store.proposals(conversationId)).some(
+    ({ replyId, state }) => replyId === last?.id && holdsItsReply(state),
+  );
 }
 
 /**
  * Whether the Conversation's last reply failed, timed out, or had an App
- * that didn't answer for a reason other than Maintenance.
+ * that didn't answer for a reason other than Maintenance. A reply whose
+ * Proposal the User confirmed is held all the same (`holdsLastReply`).
  */
 function canTryAgain(history: Message[]): boolean {
   const last = history.at(-1);

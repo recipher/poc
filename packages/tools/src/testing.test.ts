@@ -1,3 +1,4 @@
+import { FgaUnavailable } from "@poc/fga";
 import { fakeAsker } from "@poc/fga/testing";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -17,10 +18,22 @@ const greet = defineTool({
   }),
 });
 
+const wave = defineTool({
+  name: "wave",
+  description: "Waves at someone.",
+  kind: "acts",
+  action: "Wave",
+  input: z.object({ at: z.string() }),
+  output: z.object({ waved: z.boolean() }),
+  propose: async ({ at }) => ({ summary: `A wave at ${at}`, fingerprint: at }),
+  done: async () => undefined,
+  do: async () => ({ waved: true }),
+});
+
 const as = (grants: Parameters<typeof fakeAsker>[0], unavailable = false) =>
   toolsAs({
     slug: "library",
-    tools: [greet],
+    tools: [greet, wave],
     asker: fakeAsker(grants, { unavailable }),
     context: { from: "Zoë" },
   });
@@ -35,6 +48,28 @@ describe("toolsAs", () => {
     });
   });
 
+  it("runs a Tool that acts at the step given, and refuses it with none", async () => {
+    const tools = as({ "app:library": ["can_use_tools"] });
+    expect(await tools.run("wave", { at: "Al" }, { step: "propose" })).toEqual({
+      status: 200,
+      proposal: { action: "Wave", summary: "A wave at Al", fingerprint: "Al" },
+    });
+    expect(
+      await tools.run(
+        "wave",
+        { at: "Al" },
+        { step: "do", key: "k1", fingerprint: "Al" },
+      ),
+    ).toMatchObject({
+      status: 200,
+      result: { waved: true },
+    });
+    expect(await tools.run("wave", { at: "Al" })).toMatchObject({
+      status: 200,
+      refusal: { reason: "invalid_call" },
+    });
+  });
+
   it("answers a refusal as the endpoint would", async () => {
     const tools = as({ "app:library": ["can_use_tools"] });
     expect(await tools.run("greet", {})).toMatchObject({
@@ -46,7 +81,7 @@ describe("toolsAs", () => {
   it("answers 403 for a User who may not use the App's Tools, 404 for no such Tool, and 503 when FGA doesn't answer", async () => {
     expect(await as({}).run("greet", { name: "Al" })).toEqual({ status: 403 });
     expect(
-      await as({ "app:library": ["can_use_tools"] }).run("wave", {}),
+      await as({ "app:library": ["can_use_tools"] }).run("shout", {}),
     ).toEqual({ status: 404 });
     expect(await as({}, true).run("greet", { name: "Al" })).toEqual({
       status: 503,
@@ -57,7 +92,10 @@ describe("toolsAs", () => {
     const tools = as({ "app:library": ["can_use_tools"] });
     expect(await tools.list()).toMatchObject({
       status: 200,
-      tools: [{ name: "greet", kind: "reads", holidays: false }],
+      tools: [
+        { name: "greet", kind: "reads", holidays: false },
+        { name: "wave", kind: "acts" },
+      ],
     });
   });
 });
@@ -89,6 +127,41 @@ describe("fakeAppTools", () => {
         credential: "c2",
       },
     ]);
+  });
+
+  it("runs a Tool that acts at the call's step, as its endpoint would", async () => {
+    const apps = fakeAppTools({ library: { tools: [wave] } });
+
+    expect(
+      await apps.run(
+        "library",
+        { name: "wave", input: { at: "Ada" }, step: "propose" },
+        "c",
+      ),
+    ).toEqual({
+      kind: "proposal",
+      proposal: {
+        action: "Wave",
+        summary: "A wave at Ada",
+        fingerprint: "Ada",
+      },
+    });
+    expect(
+      await apps.run("library", { name: "wave", input: { at: "Ada" } }, "c"),
+    ).toMatchObject({ kind: "refusal", refusal: { reason: "invalid_call" } });
+    expect(apps.calls.map(({ step }) => step)).toEqual(["propose", undefined]);
+  });
+
+  it("does it at the do step with the call's key and fingerprint, and not without", async () => {
+    const apps = fakeAppTools({ library: { tools: [wave] } });
+    const call = { name: "wave", input: { at: "Ada" }, step: "do" as const };
+
+    expect(await apps.run("library", call, "c")).toMatchObject({
+      kind: "refusal",
+    });
+    expect(
+      await apps.run("library", { ...call, key: "k", fingerprint: "Ada" }, "c"),
+    ).toEqual({ kind: "result", result: { waved: true } });
   });
 
   it("answers a refusal for input that doesn't fit, and no such Tool for one it lacks", async () => {
@@ -175,5 +248,52 @@ describe("exampleProblems", () => {
     expect(exampleProblems([greet], { greet: [] })).toEqual([
       "The examples aren't results by name, by Tool.",
     ]);
+  });
+});
+
+describe("fakeAppTools, where a Tool throws", () => {
+  const failing = (failAt: "propose" | "do") =>
+    fakeAppTools({
+      library: {
+        tools: [
+          defineTool({
+            name: "wave",
+            description: "Waves at someone.",
+            kind: "acts",
+            action: "Wave",
+            input: z.object({}),
+            output: z.object({ waved: z.boolean() }),
+            propose: async () => {
+              if (failAt === "propose") throw new FgaUnavailable();
+              return { summary: "A wave", fingerprint: "1" };
+            },
+            done: async () => undefined,
+            do: async () => {
+              throw new FgaUnavailable();
+            },
+          }),
+        ],
+      },
+    }).run(
+      "library",
+      { name: "wave", input: {}, step: "do", key: "k1", fingerprint: "1" },
+      "c",
+    );
+
+  it("answers FGA's silence before do begins as the App's 503 that it ran nothing", async () => {
+    expect(await failing("propose")).toEqual({
+      kind: "unavailable",
+      why: "status",
+      status: 503,
+      ranNothing: true,
+    });
+  });
+
+  it("answers whatever do throws, FGA's silence included, as a 500: nobody knows what was done", async () => {
+    expect(await failing("do")).toEqual({
+      kind: "unavailable",
+      why: "status",
+      status: 500,
+    });
   });
 });

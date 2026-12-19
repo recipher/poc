@@ -6,8 +6,9 @@ import { ChatBubbleOvalLeftIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
-import { worthTryingAgain } from "../index.ts";
+import { holdsItsReply, type Proposal, worthTryingAgain } from "../index.ts";
 import { appNames, didntAnswer } from "./app-names.ts";
+import { ProposalCard } from "./proposal-card.tsx";
 import { loadMarkdown, ReplyText } from "./reply-text.tsx";
 import { statusLine } from "./status-line.ts";
 import type { PanelMessage } from "./use-conversation.ts";
@@ -32,17 +33,25 @@ import type { PanelMessage } from "./use-conversation.ts";
  * last one Try again (`onTryAgain`, unless a reply is running). A finished
  * reply whose App didn't answer has an alert too, while it's the last:
  * “Time didn’t answer.”, with Try again, or "Time is down for
- * maintenance.", with none when that's the only cause. With no
+ * maintenance.", with none when that's the only cause. A reply that made
+ * a Proposal has its card under it (`ProposalCard`), whose Cancel is
+ * `onCancelProposal`, and whose Confirm and Try again are
+ * `onConfirmProposal`; once Confirm has asked its App, the reply has no
+ * Try again of its own, which would take the card away. With no
  * messages it says what the Assistant is, unless they're `loading`.
  */
 export function Transcript({
   messages,
   loading = false,
   onTryAgain,
+  onCancelProposal,
+  onConfirmProposal,
 }: {
   messages: PanelMessage[];
   loading?: boolean;
   onTryAgain?: (replyKey: string) => void;
+  onCancelProposal: (proposalId: string) => void;
+  onConfirmProposal: (proposal: Proposal) => void;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLOListElement>(null);
@@ -105,6 +114,8 @@ export function Transcript({
                     ? () => onTryAgain(message.key)
                     : undefined
                 }
+                onCancelProposal={onCancelProposal}
+                onConfirmProposal={onConfirmProposal}
               />
             </li>
           ),
@@ -119,14 +130,28 @@ function toBottom(scroller: HTMLElement | null) {
 }
 
 function Reply({
-  message: { text, status, lookup, opening, opened, apps, unanswered, cutOff },
+  message: {
+    text,
+    status,
+    lookup,
+    opening,
+    opened,
+    apps,
+    unanswered,
+    cutOff,
+    proposal,
+  },
   last,
   onTryAgain,
+  onCancelProposal,
+  onConfirmProposal,
 }: {
   message: PanelMessage & { role: "assistant" };
   /** Whether it's the Conversation's last message. */
   last: boolean;
   onTryAgain: (() => void) | undefined;
+  onCancelProposal: (proposalId: string) => void;
+  onConfirmProposal: (proposal: Proposal) => void;
 }) {
   const line = statusLine({ opening, lookup });
   const failed = status === "failed" || status === "timed out";
@@ -135,14 +160,27 @@ function Reply({
     status === "complete" && last && unanswered && unanswered.length > 0
       ? unanswered
       : undefined;
+  const card = proposal && (
+    <ProposalCard
+      proposal={proposal}
+      ended={status !== "waiting" && status !== "streaming"}
+      onCancel={() => onCancelProposal(proposal.id)}
+      onConfirm={() => onConfirmProposal(proposal)}
+    />
+  );
   if (status === "waiting") {
-    return line ? (
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Thinking />
-        <span data-testid="status-line">{line}</span>
-      </div>
-    ) : (
-      <Thinking />
+    return (
+      <>
+        {line ? (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Thinking />
+            <span data-testid="status-line">{line}</span>
+          </div>
+        ) : (
+          <Thinking />
+        )}
+        {card}
+      </>
     );
   }
   if (status === "in flight") {
@@ -186,6 +224,7 @@ function Reply({
       {status === "stopped" && (
         <span className="text-xs text-muted-foreground">Stopped</span>
       )}
+      {card}
       {(failed || silent) && (
         <div
           role="alert"
@@ -199,16 +238,18 @@ function Reply({
                 ? "The reply stopped part-way."
                 : "The Assistant couldn’t reply."}
           </span>
-          {onTryAgain && (!silent || worthTryingAgain(silent)) && (
-            <Button
-              size="xs"
-              variant="outline"
-              className="cursor-pointer"
-              onClick={onTryAgain}
-            >
-              <ArrowPathIcon className="size-4" /> Try again
-            </Button>
-          )}
+          {onTryAgain &&
+            (!silent || worthTryingAgain(silent)) &&
+            !(proposal && holdsItsReply(proposal.state)) && (
+              <Button
+                size="xs"
+                variant="outline"
+                className="cursor-pointer"
+                onClick={onTryAgain}
+              >
+                <ArrowPathIcon className="size-4" /> Try again
+              </Button>
+            )}
         </div>
       )}
     </>

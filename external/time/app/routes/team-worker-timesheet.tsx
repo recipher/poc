@@ -7,6 +7,7 @@ import { WeekSheet } from "../components/week-sheet";
 import { approverSaveDayAction } from "../data/timesheet-actions.server";
 import { timesheetDataContext } from "../data/timesheet.server";
 import { timeDataContext } from "../data/workers.server";
+import { deciderOf, timeAccessOf } from "../lib/decider";
 import { keepTeamSearch } from "../lib/search";
 import { sectionPaths } from "../lib/sections";
 import { sectionsOf } from "../lib/sections.server";
@@ -27,11 +28,8 @@ import type { Route } from "./+types/team-worker-timesheet";
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const { workerId } = params;
-  const [manages, decides] = await askFga(context, (asker) =>
-    Promise.all([
-      asker.check(`worker:${workerId}`, "can_manage_time"),
-      asker.check(`worker:${workerId}`, "can_decide_time"),
-    ]),
+  const { manages, decides } = await askFga(context, (asker) =>
+    timeAccessOf(asker, workerId),
   );
   if (!manages) throw data(null, { status: 404 });
   const worker = await context.get(timeDataContext).findWorker(workerId);
@@ -47,7 +45,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     worker,
     own,
     ...sheet,
-    writable: access.writable && decides && !own,
+    writable: access.writable && deciderOf({ decides }, own) === "decide",
   };
 }
 

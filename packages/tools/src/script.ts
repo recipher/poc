@@ -3,23 +3,36 @@
 // and its size. The App's own script gives it the local database and the
 // local FGA store.
 
+import { randomUUID } from "node:crypto";
+
 import type { User } from "@poc/auth/react-router.server";
 import type { Asker } from "@poc/fga";
 
-import { resultLimitBytes } from "./envelope.ts";
+import { resultLimitBytes, stepOf } from "./envelope.ts";
 import type { AnyTool } from "./tool.ts";
 import { toolsAs } from "./as-user.ts";
 
 const number = new Intl.NumberFormat("en-GB");
 
-/** `<tool> ['<input as JSON>'] --as <email>`, or undefined if it isn't that. */
+const usage = "<tool> ['<input as JSON>'] [--step propose|do] --as <email>";
+
+/** {@link usage}, or undefined if it isn't that. */
 function parse(argv: string[]) {
   const as = argv.indexOf("--as");
   const email = as === -1 ? undefined : argv[as + 1];
-  const [name, json, ...rest] = as === -1 ? argv : argv.slice(0, as);
+  const before = as === -1 ? argv : argv.slice(0, as);
+  const flag = before.indexOf("--step");
+  const step = flag === -1 ? undefined : stepOf(before[flag + 1]);
+  const [name, json, ...rest] = flag === -1 ? before : before.slice(0, flag);
   if (!name || !email || rest.length > 0) return undefined;
+  if (flag !== -1 && (!step || before.length !== flag + 2)) return undefined;
   try {
-    return { name, email, input: json === undefined ? {} : JSON.parse(json) };
+    return {
+      name,
+      email,
+      step,
+      input: json === undefined ? {} : (JSON.parse(json) as unknown),
+    };
   } catch {
     return undefined;
   }
@@ -28,9 +41,11 @@ function parse(argv: string[]) {
 /**
  * Runs the Tool `argv` names, with the input it gives, as the User whose
  * email follows `--as`: through the tool gate, the input's check and the
- * output's stripping, as the running endpoint does. FGA knows a User by
- * their email, so that's all it takes: their id is made up, and their name
- * is their email.
+ * output's stripping, as the running endpoint does: a Tool that acts, at
+ * the step that follows `--step`. At `do` it proposes first, prints what
+ * it would do, then really does it, under a key of its own making. FGA
+ * knows a User by their email, so that's all it takes: their id is made
+ * up, and their name is their email.
  *
  * `asker` gives the User's asker, and `context` what the App hands its
  * Tools for them. Prints the answer and its size in bytes with `print`,
@@ -54,19 +69,28 @@ export async function runToolScript<Context>({
   const names = tools.map((tool) => tool.name).join(", ");
   const call = parse(argv);
   if (!call) {
-    print("Usage: <tool> ['<input as JSON>'] --as <email>");
+    print(`Usage: ${usage}`);
     print(`${slug}'s Tools: ${names}`);
     return 1;
   }
-  const { name, email, input } = call;
+  const { name, email, input, step } = call;
   const user = { id: `script|${email}`, name: email, email };
   const asker = askerFor(email);
-  const ran = await toolsAs({
+  const as = toolsAs({
     slug,
     tools,
     asker,
     context: await context(user, asker),
-  }).run(name, input);
+  });
+  let ran = await as.run(name, input, { step: step && "propose" });
+  if (step === "do" && ran.status === 200 && "proposal" in ran) {
+    print(JSON.stringify({ proposal: ran.proposal }, null, 2));
+    ran = await as.run(name, input, {
+      step,
+      key: randomUUID(),
+      fingerprint: ran.proposal.fingerprint,
+    });
+  }
 
   if (ran.status !== 200) {
     const why = {
@@ -80,6 +104,11 @@ export async function runToolScript<Context>({
   if ("refusal" in ran) {
     print(JSON.stringify({ refusal: ran.refusal }, null, 2));
     print(`${name} answered 200, a refusal.`);
+    return 0;
+  }
+  if ("proposal" in ran) {
+    print(JSON.stringify({ proposal: ran.proposal }, null, 2));
+    print(`${name} answered 200, what it would do.`);
     return 0;
   }
   print(JSON.stringify({ result: ran.result }, null, 2));

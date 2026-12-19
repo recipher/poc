@@ -4,6 +4,8 @@ import {
 } from "@poc/assistant/infra";
 import {
   bedrockModel,
+  cancelProposalAction,
+  confirmProposalAction,
   conversationAction,
   conversationLoader,
   conversationsLoader,
@@ -87,6 +89,8 @@ function assistantFromEnvironment(env: Environment = process.env) {
   const limits = limitsFromEnvironment(env);
   const navigation: Navigation = async (context) =>
     navigable(await visibleAppsOf(context));
+  // Each App is asked at its own address, where it has one on this stage.
+  const appTools = httpAppTools({ urlOf: (app) => appUrl(app as AppSlug) });
   return {
     ready,
     replies: repliesAction({
@@ -98,17 +102,15 @@ function assistantFromEnvironment(env: Environment = process.env) {
         assistantDefaults.timeoutMs,
       ),
       navigation,
-      // The Apps flagged `tools` in `@poc/chrome`, each asked for its Tools
-      // at its own address, where it has one on this stage.
-      tools: {
-        apps: toolApps,
-        client: httpAppTools({ urlOf: (app) => appUrl(app as AppSlug) }),
-      },
+      // The Apps flagged `tools` in `@poc/chrome`.
+      tools: { apps: toolApps, client: appTools },
     }),
     stop: stopAction({ store }),
     conversations: conversationsLoader({ store, limits }),
     conversation: conversationLoader({ store, limits, navigation }),
     deleteConversation: conversationAction({ store }),
+    cancelProposal: cancelProposalAction({ store }),
+    confirmProposal: confirmProposalAction({ store, client: appTools }),
   };
 }
 
@@ -166,3 +168,7 @@ export const assistantConversationsLoader = onAssistant("conversations");
 export const assistantConversationLoader = onAssistant("conversation");
 /** `DELETE /assistant/conversations/:id`. */
 export const assistantConversationAction = onAssistant("deleteConversation");
+/** `POST /assistant/proposals/cancel`. */
+export const assistantCancelProposalAction = onAssistant("cancelProposal");
+/** `POST /assistant/proposals/confirm`. */
+export const assistantConfirmProposalAction = onAssistant("confirmProposal");

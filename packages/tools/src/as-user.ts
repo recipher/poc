@@ -4,7 +4,13 @@
 
 import { type Asker, FgaUnavailable } from "@poc/fga";
 
-import { type ListedTool, type Refusal, resultBytes } from "./envelope.ts";
+import {
+  type ListedTool,
+  type Proposed,
+  type Refusal,
+  resultBytes,
+  type ToolCallStep,
+} from "./envelope.ts";
 import { mayUseTools } from "./gate.ts";
 import { type AnyTool, callTool, listTools } from "./tool.ts";
 
@@ -16,6 +22,7 @@ import { type AnyTool, callTool, listTools } from "./tool.ts";
 export type Ran =
   | { status: 200; result: unknown; bytes: number }
   | { status: 200; refusal: Refusal }
+  | { status: 200; proposal: Proposed }
   | { status: 403 | 404 | 503 };
 
 /**
@@ -48,11 +55,17 @@ export function toolsAs<Context>({
   }
 
   return {
-    /** Runs the Tool `name` with `input`. */
-    run: (name: string, input: unknown): Promise<Ran> =>
+    /**
+     * Runs the Tool `name` with `input`: one that acts, at `at`'s step,
+     * with the key and fingerprint its `do` takes.
+     */
+    run: (name: string, input: unknown, at?: ToolCallStep): Promise<Ran> =>
       gated(async (): Promise<Ran> => {
-        const called = await callTool(tools, name, input, context);
+        const called = await callTool(tools, name, input, context, at);
         if (called.kind === "no-such-tool") return { status: 404 };
+        if (called.kind === "proposal") {
+          return { status: 200, proposal: called.proposal };
+        }
         return called.kind === "result"
           ? {
               status: 200,

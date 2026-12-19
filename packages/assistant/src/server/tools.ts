@@ -27,6 +27,11 @@ export interface OfferedTool extends ModelTool {
   tool: string;
   /** Whether its results carry Holidays' data. */
   holidays: boolean;
+  /**
+   * Whether it acts: a reply only ever asks its App to propose. A Tool
+   * that doesn't say it reads acts.
+   */
+  acts: boolean;
 }
 
 /** The Tools gathered for one reply, the same for its every model call. */
@@ -68,8 +73,6 @@ const reserved: readonly string[] = [openPageTool.name];
  * name an earlier one has or the Shell keeps for its own, or one over
  * {@link toolNameLimit} with its prefix, is dropped and logged, and the
  * rest kept.
- *
- * A Tool that acts is left out: nothing in a reply may run one.
  */
 function offered(
   app: string,
@@ -101,8 +104,15 @@ function offered(
       log(`The Assistant dropped ${app}'s second Tool named ${tool}.`);
       continue;
     }
-    if (kind === "acts") continue;
-    tools.push({ app, tool, name, description, input, holidays });
+    tools.push({
+      app,
+      tool,
+      name,
+      description,
+      input,
+      holidays,
+      acts: kind === "acts",
+    });
   }
   return tools;
 }

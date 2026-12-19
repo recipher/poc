@@ -433,6 +433,43 @@ describe("time_app", () => {
     ]);
   });
 
+  it("can add a key one of its Tools has acted for and read it back, but never change or delete it", async () => {
+    await grantAppRole(owner, "time", "time_app");
+    const key = "01KH00000000000000000000KY";
+
+    await app
+      .insertInto("toolKeys")
+      .values({
+        key,
+        userSub: "auth0|tess",
+        tool: "request_leave",
+        recordId: "01KH00000000000000000000TF",
+      })
+      .execute();
+
+    expect(
+      await app
+        .selectFrom("toolKeys")
+        .select(["userSub", "tool", "recordId"])
+        .where("key", "=", key)
+        .execute(),
+    ).toEqual([
+      {
+        userSub: "auth0|tess",
+        tool: "request_leave",
+        recordId: "01KH00000000000000000000TF",
+      },
+    ]);
+    await expect(
+      sql`update tool_keys set record_id = 'another' where key = ${key}`.execute(
+        app,
+      ),
+    ).rejects.toThrow(/permission denied/);
+    await expect(app.deleteFrom("toolKeys").execute()).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+
   it("can't create tables, after the role step runs again", async () => {
     await grantAppRole(owner, "time", "time_app");
 

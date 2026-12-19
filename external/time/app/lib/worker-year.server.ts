@@ -1,8 +1,11 @@
 import { data, redirect, type RouterContextProvider } from "react-router";
 
 import { policiesDataContext } from "../data/policies.server";
+import type { PoliciesData } from "../data/policies-data";
+import type { TimeOffWorker } from "../data/time-off-core.server";
 import { timeOffDataContext } from "../data/time-off.server";
-import { timeDataContext } from "../data/workers.server";
+import type { TimeOffReads } from "../data/time-off-reads.server";
+import { type TimeData, timeDataContext } from "../data/workers.server";
 import { allowanceStripOf } from "./allowance-strip";
 import { arrivalHistoryLines } from "./arrival-history";
 import {
@@ -25,27 +28,26 @@ import { colourIndexes } from "./type-colours";
 import { workingDaysOf } from "./units";
 import { workingCalendarOf } from "./working-days";
 
+/** What a Worker's Leave year is read from: Time's data, as a User reads it. */
+interface WorkerYearReads {
+  time: TimeData;
+  timeOff: TimeOffReads;
+  policies: PoliciesData;
+}
+
 /**
  * A Worker's Leave year as My time off and their page in Team show it: in the
  * Leave year `year`, a page's `:year`, starts in, or without it the one
- * today falls in; their Leave year's start from their Effective Policy,
- * their Working days in it, their Standing Time off in it, the Types they
- * may ask for, their Balances in it and the Leave years either side,
- * Adjustments and Carry-overs included, its Declined and Cancelled Time off, the Time off
- * `?timeoff=<id>` opens, with its History, their Start date and Leaving
- * date (`employed`), and what of their Standing Time off falls outside the
- * two, in words (`outside`), in any Leave year. `path` is the page's address without its year.
+ * today falls in; what `readWorkerYear` reads of it, with the Time off
+ * `?timeoff=<id>` opens, with its History, and the Arrival `?arrival=<id>`
+ * opens, with its History, while it's shown. `path` is the page's address
+ * without its year.
  *
  * Not found for a Worker Time doesn't hold or a `:year` that isn't a year.
  * An opened id the Worker has no Time off with drops the parameter
  * quietly; one in another Leave year, or with no `:year`, goes to that
- * Leave year's address, keeping the query. Their Arrivals, each with the
- * setting it fixed for a Type and what it counts, for the form's "Which
- * arrival?", and the cards of each Type and Arrival the Leave year shows
- * beside the Balances (`arrivalCards`). The Arrival `?arrival=<id>` opens,
- * with its History, while it's shown (an id it isn't drops the
- * parameter quietly), and what of their Standing Time off falls outside
- * its Arrival's Window, in words (`arrivalOutside`).
+ * Leave year's address, keeping the query. An Arrival's id that isn't
+ * shown drops the parameter quietly too.
  */
 export async function workerYearOf(
   context: Readonly<RouterContextProvider>,
@@ -64,10 +66,9 @@ export async function workerYearOf(
   const timeOffData = context.get(timeOffDataContext);
   const found = await timeOffData.workerPolicy(workerId);
   if (!found) throw data(null, { status: 404 });
-  const { worker, policy } = found;
+  const { policy } = found;
   const year = yearOf(param, policy.leaveYear, today);
   if (year === undefined) throw data(null, { status: 404 });
-  const bounds = leaveYearBounds(policy.leaveYear, year);
   const url = new URL(request.url);
   const openedId = url.searchParams.get("timeoff");
   const opened =
@@ -93,6 +94,75 @@ export async function workerYearOf(
     url.searchParams.delete("arrival");
     throw redirect(`${url.pathname}${url.search}`);
   }
+  const read = await readWorkerYear(
+    {
+      time: context.get(timeDataContext),
+      timeOff: timeOffData,
+      policies: context.get(policiesDataContext),
+    },
+    found,
+    year,
+    today,
+  );
+  if (!read) throw data(null, { status: 404 });
+  const { view, colours } = read;
+  const arrivalOf = (arrivalId: string | null) => {
+    const arrival = view.arrivals.find(({ id }) => id === arrivalId);
+    return arrival ? { arrival: arrivalText(arrival) } : {};
+  };
+  return {
+    policy,
+    worker: read.worker,
+    colours,
+    adjustments: read.adjustments,
+    carryOvers: read.carryOvers,
+    floatingInto: read.floatingInto,
+    view: {
+      ...view,
+      openedArrival: openedArrival && {
+        id: openedArrival.arrival.id,
+        history: arrivalHistoryLines(openedArrival.history),
+      },
+      opened: opened && {
+        ...opened.timeOff,
+        // Leave not for an Arrival counts in its Type's unit today.
+        unit:
+          opened.timeOff.arrivalId === null
+            ? typeUnitOf(policy, opened.timeOff.typeId)
+            : opened.timeOff.unit,
+        counted: opened.counted,
+        ...arrivalOf(opened.timeOff.arrivalId),
+        ...(opened.open ? { open: opened.open } : {}),
+        colour: colours[opened.timeOff.typeId] ?? 0,
+        history: historyLines(opened.history),
+      },
+    },
+  };
+}
+
+/**
+ * The Leave year starting in `year` of a `worker` with their Effective
+ * `policy`, on `today`, whoever asks, a page or a Tool: their Leave year's
+ * start from their Effective Policy, their Working days in it, their
+ * Standing Time off in it, the Types they may ask for, their Balances in
+ * it and the Leave years either side, Adjustments and Carry-overs
+ * included, its Declined and Cancelled Time off, their Start date and
+ * Leaving date (`employed`), and what of their Standing Time off falls
+ * outside the two, in words (`outside`), in any Leave year. Their
+ * Arrivals, each with the setting it fixed for a Type and what it counts,
+ * for the form's "Which arrival?", the cards of each Type and Arrival the
+ * Leave year shows beside the Balances (`arrivalCards`), and what of their
+ * Standing Time off falls outside its Arrival's Window, in words
+ * (`arrivalOutside`). None when the Copy doesn't hold the Worker.
+ */
+export async function readWorkerYear(
+  { time, timeOff: timeOffData, policies }: WorkerYearReads,
+  { worker, policy }: { worker: TimeOffWorker; policy: EffectivePolicy },
+  year: number,
+  today: string,
+) {
+  const workerId = worker.id;
+  const bounds = leaveYearBounds(policy.leaveYear, year);
   const arrivals = await timeOffData.arrivals(workerId, today);
   // The year after too, so the form counts days picked past the Leave year,
   // and every year an Arrival's Standing Time off spans, to join its Blocks.
@@ -129,8 +199,8 @@ export async function workerYearOf(
     arrivalAfter,
     held,
   ] = await Promise.all([
-    context.get(timeDataContext).workingCalendarInput(workerId, years),
-    context.get(policiesDataContext).listTypes(),
+    time.workingCalendarInput(workerId, years),
+    policies.listTypes(),
     timeOffData.standingTimeOff(workerId, bounds.start, bounds.end),
     timeOffData.declinedAndCancelled(workerId, bounds.start, bounds.end),
     timeOffData.standingDays(
@@ -173,7 +243,7 @@ export async function workerYearOf(
     timeOffData.heldHolidays(workerId),
   ]);
 
-  if (!input) throw data(null, { status: 404 });
+  if (!input) return undefined;
   const floatingInto = held && floatingOf(policy, held);
   const colours = colourIndexes(types.map(({ id }) => id));
   const typeNames = new Map(types.map(({ id, name }) => [id, name]));
@@ -185,10 +255,6 @@ export async function workerYearOf(
       typeName: typeNames.get(typeId) ?? "Time off",
     }));
   const employed = { startDate, leavingDate };
-  const arrivalOf = (arrivalId: string | null) => {
-    const arrival = arrivals.find(({ id }) => id === arrivalId);
-    return arrival ? { arrival: arrivalText(arrival) } : {};
-  };
   const offered = policy.types.map(
     ({ type, settings: { counting, ...settings } }): OfferedType => ({
       id: type.id,
@@ -278,10 +344,6 @@ export async function workerYearOf(
     // Whether they're Archived, when nobody edits their Arrivals.
     archived: worker.archived,
     typeNames: Object.fromEntries(typeNames),
-    openedArrival: openedArrival && {
-      id: openedArrival.arrival.id,
-      history: arrivalHistoryLines(openedArrival.history),
-    },
     calendar,
     offered,
     // Theirs, so for the Worker and their Approvers alone: the pages that
@@ -302,29 +364,18 @@ export async function workerYearOf(
       colour: colours[piece.typeId] ?? 0,
     })),
     declinedAndCancelled: settled,
-    opened: opened && {
-      ...opened.timeOff,
-      // Leave not for an Arrival counts in its Type's unit today.
-      unit:
-        opened.timeOff.arrivalId === null
-          ? typeUnitOf(policy, opened.timeOff.typeId)
-          : opened.timeOff.unit,
-      counted: opened.counted,
-      ...arrivalOf(opened.timeOff.arrivalId),
-      ...(opened.open ? { open: opened.open } : {}),
-      colour: colours[opened.timeOff.typeId] ?? 0,
-      history: historyLines(opened.history),
-    },
     keyTypes: types
       .filter(({ id }) => shownTypes.has(id))
       .map(({ id, name }) => ({ id, name, colour: colours[id] ?? 0 })),
   };
   // The Effective Policy stays on the server, for what the page works out
   // of it, with the Worker, each Type's colour, their Adjustments and
-  // Carry-overs, and their Floating Holidays.
+  // Carry-overs, and their Floating Holidays; and every Type, for what
+  // a Tool says of one.
   return {
     policy,
     worker,
+    types,
     colours,
     adjustments,
     carryOvers,

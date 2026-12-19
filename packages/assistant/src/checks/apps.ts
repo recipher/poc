@@ -12,6 +12,7 @@ import { z } from "zod";
  */
 const committedApps: Record<string, string> = {
   worker: "packages/worker/app/tools",
+  time: "external/time/app/tools",
   account: "packages/account/app/tools",
   holidays: "external/holidays/app/tools",
   entities: "external/entities/app/tools",

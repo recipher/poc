@@ -11,7 +11,16 @@ import {
 import type { AppTools, NotAnswered, ToolOutcome } from "@poc/tools/client";
 
 import type { ModelToolCall, ModelToolResult } from "./model.ts";
-import type { ConversationStore, StoredToolCall } from "./store.ts";
+import {
+  oneAtATime,
+  proposedSentence,
+  type ProposalSession,
+} from "./proposals.ts";
+import type {
+  ConversationStore,
+  StoredProposal,
+  StoredToolCall,
+} from "./store.ts";
 import {
   type CredentialFor,
   loggedAs,
@@ -52,6 +61,15 @@ export interface ToolCalls {
    * once the turn's calls already running have finished.
    */
   onRefused: () => void;
+  /** The request's Session, which a Proposal is held to. */
+  session: ProposalSession;
+  /**
+   * Whether the reply has a Proposal, made or being asked for: it makes
+   * one at most.
+   */
+  proposal: { claimed: boolean };
+  /** Told of the Proposal the reply made, once it's kept. */
+  onProposed: (proposal: StoredProposal) => void;
 }
 
 /** How long a tool call waits for its App, in ms, unless it's given another. */
@@ -171,8 +189,8 @@ const noLongerOffered = "That tool is no longer offered.";
 
 /**
  * What the model is told a call came to, as the JSON of its tool-result
- * block: the Tool's `result`, its `refusal`, or an `error` in the Shell's
- * own words.
+ * block: the Tool's `result`, its `refusal`, an `error` in the Shell's own
+ * words, or, of a Proposal, only that it's `proposed` and waits.
  */
 export function toldOf(
   app: string,
@@ -180,6 +198,7 @@ export function toldOf(
 ): Record<string, unknown> {
   if (outcome.kind === "result") return { result: outcome.result };
   if (outcome.kind === "refusal") return { refusal: outcome.refusal };
+  if (outcome.kind === "proposal") return { proposed: proposedSentence };
   return { error: sentenceFor(app, outcome) };
 }
 
@@ -209,9 +228,9 @@ const tooMuch =
   "That result is too much to read. Narrow it down: ask for less at once.";
 
 /** A call's outcome as the log names it. */
-function loggedOutcome(outcome: ToolOutcome): string {
+export function loggedOutcome(outcome: ToolOutcome): string {
   if (outcome.kind === "refusal") return outcome.refusal.reason;
-  return outcome.kind === "result" ? outcome.kind : loggedAs(outcome);
+  return answered(outcome) ? outcome.kind : loggedAs(outcome);
 }
 
 /**
@@ -219,12 +238,35 @@ function loggedOutcome(outcome: ToolOutcome): string {
  * an error where the App refused the credential (a 401) or its answer
  * couldn't be read. A wait the reply's own end cut short is neither.
  */
-function levelOf(outcome: ToolOutcome): ToolCallLogLevel {
-  if (outcome.kind === "result" || outcome.kind === "refusal") return "info";
+export function levelOf(outcome: ToolOutcome): ToolCallLogLevel {
+  if (answered(outcome)) return "info";
   if (outcome.kind === "credential") return "error";
   if (outcome.kind !== "unavailable") return "warn";
   if (outcome.why === "aborted") return "info";
   return outcome.why === "unreadable" ? "error" : "warn";
+}
+
+/** Whether the App answered: with a result, a refusal or a proposal. */
+function answered(
+  outcome: ToolOutcome,
+): outcome is Exclude<ToolOutcome, NotAnswered> {
+  return (
+    outcome.kind === "result" ||
+    outcome.kind === "refusal" ||
+    outcome.kind === "proposal"
+  );
+}
+
+/**
+ * `outcome`, unless it's an answer of the wrong kind for the step asked,
+ * which counts as unreadable: a Tool asked to propose never has a result
+ * taken from it, and one that reads never makes a Proposal.
+ */
+function fitting(tool: OfferedTool, outcome: ToolOutcome): ToolOutcome {
+  const unfit = tool.acts
+    ? outcome.kind === "result"
+    : outcome.kind === "proposal";
+  return unfit ? { kind: "unavailable", why: "unreadable" } : outcome;
 }
 
 /** Whether the Shell answers the App's later calls in the reply itself. */
@@ -241,7 +283,7 @@ function silences(outcome: ToolOutcome): outcome is NotAnswered {
  * `signal` ends the reply: no moment longer, even for a client slow to
  * give up.
  */
-async function within(
+export async function within(
   waitMs: number,
   signal: AbortSignal,
   ask: (signal: AbortSignal) => Promise<ToolOutcome>,
@@ -278,9 +320,10 @@ async function within(
 /**
  * Why the Shell answered a call itself, asking no App, as the log names
  * it: the call was past the reply's cap, for a Tool that isn't on offer,
- * or to an App that hadn't answered, by how.
+ * a second one to act in a reply, or to an App that hadn't answered, by
+ * how.
  */
-type NotAsked = "past_cap" | "not_offered" | NotAnswered;
+type NotAsked = "past_cap" | "not_offered" | "one_at_a_time" | NotAnswered;
 
 /**
  * Logs a call the Shell answers itself, as a warning: the Tool, its App
@@ -312,10 +355,17 @@ export function logNotAsked(
   );
 }
 
-/** A call's outcome as it's stored: in full. */
-function storedAnswer(outcome: ToolOutcome): StoredToolCall["answer"] {
+/**
+ * A call's outcome as it's stored: in full, but for a Proposal, kept
+ * beside it under the call's own id, `id`.
+ */
+function storedAnswer(
+  outcome: ToolOutcome,
+  id: string,
+): StoredToolCall["answer"] {
   if (outcome.kind === "result") return { result: outcome.result };
   if (outcome.kind === "refusal") return { refusal: outcome.refusal };
+  if (outcome.kind === "proposal") return { proposalId: id };
   return { unanswered: outcome.kind };
 }
 
@@ -330,6 +380,12 @@ function storedAnswer(outcome: ToolOutcome): StoredToolCall["answer"] {
  * An App is asked nothing once it's silent for the reply, or when it was
  * left out of it: the Shell answers for it, logging that it did
  * (`logNotAsked`) and storing nothing.
+ *
+ * A Tool that acts is only ever asked to propose: nothing here asks an App
+ * to do anything. What it proposes is kept as the reply's Proposal, `to
+ * confirm`, and the model is told only that it waits. A reply makes one at
+ * most: a further call to a Tool that acts is answered by the Shell, "one
+ * at a time", unless the first came to no Proposal.
  */
 export async function runToolCall(
   call: ModelToolCall,
@@ -361,6 +417,15 @@ export async function runToolCall(
     logNotAsked(call, silent, calls);
     return { result: told(toldOf(app, silent)), app };
   }
+  const { proposal } = calls;
+  if (tool.acts) {
+    if (proposal.claimed) {
+      logNotAsked(call, "one_at_a_time", calls);
+      return { result: told({ error: oneAtATime }), app };
+    }
+    // Before anything is waited for, so of a turn's calls only one proposes.
+    proposal.claimed = true;
+  }
   // Taken before anything is waited for, so a turn's calls are kept in the
   // order the model made them, whichever is answered first.
   const id = calls.newId();
@@ -369,29 +434,40 @@ export async function runToolCall(
   const issued = await credentialFor(app);
   const outcome: ToolOutcome =
     issued.kind === "credential"
-      ? await within(calls.waitMs, signal, (waiting) =>
-          client.run(
-            app,
-            {
-              name: tool.tool,
-              input: call.input,
-              asked: {
-                conversation: calls.conversationId,
-                reply: calls.replyId,
+      ? fitting(
+          tool,
+          await within(calls.waitMs, signal, (waiting) =>
+            client.run(
+              app,
+              {
+                name: tool.tool,
+                input: call.input,
+                ...(tool.acts && { step: "propose" as const }),
+                asked: {
+                  conversation: calls.conversationId,
+                  reply: calls.replyId,
+                },
               },
-            },
-            issued.credential,
-            waiting,
+              issued.credential,
+              waiting,
+            ),
           ),
         )
       : { kind: "credential" };
-  if (outcome.kind === "result" || outcome.kind === "refusal") {
+  if (answered(outcome)) {
     apps.answered.add(app);
   } else if (silences(outcome) && !apps.silent.has(app)) {
     apps.silent.set(app, outcome);
   }
   const tooLarge =
-    outcome.kind === "result" && resultBytes(outcome.result) > resultLimitBytes;
+    (outcome.kind === "result" &&
+      resultBytes(outcome.result) > resultLimitBytes) ||
+    (outcome.kind === "proposal" &&
+      resultBytes(outcome.proposal) > resultLimitBytes);
+  // A call that came to no Proposal leaves the reply free to make one.
+  if (tool.acts && (outcome.kind !== "proposal" || tooLarge)) {
+    proposal.claimed = false;
+  }
 
   calls.log(
     {
@@ -420,9 +496,28 @@ export async function runToolCall(
     tool: tool.tool,
     ...(tool.holidays && { carriesHolidays: true as const }),
     input: call.input,
-    answer: storedAnswer(outcome),
+    answer: storedAnswer(outcome, id),
     fetched: calls.now().toISOString(),
   });
+  if (outcome.kind === "proposal") {
+    const { action, summary, fingerprint, link } = outcome.proposal;
+    const made: StoredProposal = {
+      id,
+      replyId: calls.replyId,
+      app,
+      tool: tool.tool,
+      action,
+      input: call.input,
+      summary,
+      fingerprint,
+      ...(link !== undefined && { link }),
+      state: "to confirm",
+      ...calls.session,
+      created: calls.now().toISOString(),
+    };
+    await store.addProposal(calls.conversationId, made);
+    calls.onProposed(made);
+  }
   // The User has signed out, or the credential is refused: nothing more
   // is asked of anyone in their name.
   if (outcome.kind === "credential") calls.onRefused();

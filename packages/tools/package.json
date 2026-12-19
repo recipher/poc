@@ -10,6 +10,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
+    "./keys": "./src/keys.ts",
     "./react-router.server": "./src/react-router.server.ts",
     "./react-router.testing": "./src/react-router.testing.ts",
     "./script": "./src/script.ts",
@@ -27,15 +28,21 @@
     "zod": "^4.6.7"
   },
   "peerDependencies": {
+    "kysely": "^0.29.9",
     "react-router": "^8.5.3"
   },
   "peerDependenciesMeta": {
+    "kysely": {
+      "optional": true
+    },
     "react-router": {
       "optional": true
     }
   },
   "devDependencies": {
+    "@poc/db": "*",
     "@types/node": "^24",
+    "kysely": "^0.29.9",
     "react-router": "^8.5.3",
     "typescript": "~6.0.3",
     "vite": "^8.4.1",

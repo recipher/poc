@@ -1,6 +1,12 @@
 import type { ModelToolCall, ModelToolResult, Turn } from "./model.ts";
 import { contextLine } from "./prompt.ts";
-import type { AssistantMessage, Message, StoredToolCall } from "./store.ts";
+import { laterToldOf } from "./proposals.ts";
+import type {
+  AssistantMessage,
+  Message,
+  StoredProposal,
+  StoredToolCall,
+} from "./store.ts";
 import { appLabel } from "@poc/chrome/apps";
 import { sentenceFor } from "./tool-calls.ts";
 import { offeredName } from "./tools.ts";
@@ -12,6 +18,8 @@ export const replayForMs = 24 * 60 * 60 * 1000;
 export interface Replay {
   /** The Conversation's stored tool calls, oldest first. */
   toolCalls: StoredToolCall[];
+  /** The Conversation's Proposals, which some of those calls made. */
+  proposals: StoredProposal[];
   /** The names of the Tools the model is offered for this reply. */
   offered: string[];
   now: Date;
@@ -26,12 +34,15 @@ export interface Replay {
  * With `replay`, a reply that's kept has its tool calls replayed before its
  * text, as the turns they were made in, each call with what the model was
  * told then, while they were fetched under {@link replayForMs} ago: after
- * that the reply's text stands alone. A stopped reply replays only the
+ * that the reply's text stands alone. A call that made a Proposal is
+ * replayed with what has become of the Proposal since. A stopped reply replays only the
  * calls an App answered, and no reply a call to a Tool the model isn't
- * offered now: of those, one its App refused the User (a 403) is told in
- * words instead ({@link refusedLine}), before the reply's text, so what
- * the reply says of it still stands on something. Nothing else of a model
- * call is replayed: never its thinking.
+ * offered now: of those, one its App refused the User (a 403) and one that
+ * made a Proposal are told in words instead ({@link refusedLine},
+ * {@link proposedLine}), before the reply's text, so what the reply says
+ * of it still stands on something, and the model still learns what became
+ * of the Proposal. Nothing else of a model call is replayed: never its
+ * thinking.
  */
 export function turnsOf(messages: Message[], replay?: Replay): Turn[] {
   const turns: Turn[] = [];
@@ -58,24 +69,38 @@ export function turnsOf(messages: Message[], replay?: Replay): Turn[] {
     ) {
       continue;
     }
-    for (const calls of replay ? replayed(message, replay) : []) {
-      const [call, results] = turnsOfCalls(calls);
+    if (!replay) {
+      add({ role: "assistant", text: message.text });
+      continue;
+    }
+    for (const calls of replayed(message, replay)) {
+      const [call, results] = turnsOfCalls(calls, replay.proposals);
       add(call);
       turns.push(results);
     }
-    const refused = replay ? refusedApps(message, replay) : [];
-    if (refused.length > 0) {
-      add({ role: "user", text: refused.map(refusedLine).join("\n") });
-    }
+    const inWords = [
+      ...refusedApps(message, replay).map(refusedLine),
+      ...proposedUnoffered(message, replay).map((call) =>
+        proposedLine(call, replay.proposals),
+      ),
+    ];
+    if (inWords.length > 0) add({ role: "user", text: inWords.join("\n") });
     add({ role: "assistant", text: message.text });
   }
   return turns;
 }
 
 /** One model call's stored tool calls as the two turns they're replayed as. */
-const turnsOfCalls = (calls: StoredToolCall[]): [Turn, Turn] => [
+const turnsOfCalls = (
+  calls: StoredToolCall[],
+  proposals: StoredProposal[],
+): [Turn, Turn] => [
   { role: "assistant", text: "", toolCalls: calls.map(asked) },
-  { role: "user", text: "", toolResults: calls.map(told) },
+  {
+    role: "user",
+    text: "",
+    toolResults: calls.map((call) => told(call, proposals)),
+  },
 ];
 
 /**
@@ -93,7 +118,7 @@ export function unreadTurnsOf(messages: Message[], replay: Replay): Turn[] {
   if (reply?.endReason !== "stopped" || reply.usageEstimated) return [];
   if (reply.text === "") return [];
   const last = replayed(reply, replay).at(-1);
-  return last ? turnsOfCalls(last) : [];
+  return last ? turnsOfCalls(last, replay.proposals) : [];
 }
 
 /**
@@ -161,6 +186,41 @@ function refusedLine(app: string): string {
 }
 
 /**
+ * The calls of `reply`'s that made a Proposal and whose Tool the model
+ * isn't offered now (its App refuses the User, or no longer lists it), so
+ * they can't be replayed: in the order made.
+ */
+const proposedUnoffered = (
+  reply: AssistantMessage,
+  replay: Replay,
+): StoredToolCall[] =>
+  recalled(reply, replay).filter(
+    (call) => !isOffered(call, replay) && "proposalId" in call.answer,
+  );
+
+/**
+ * The line that tells the model, before a reply's text, of a Proposal the
+ * reply made by a call that can't be replayed, with what has become of it
+ * since, as {@link told} would have: "[You proposed an action in Time
+ * then: The User cancelled this. Nothing was done.]", and the Tool's
+ * result after it where it was done.
+ */
+function proposedLine(
+  call: StoredToolCall,
+  proposals: StoredProposal[],
+): string {
+  const { proposed, result } = laterToldOf(proposalOf(call, proposals));
+  const done = result === undefined ? "" : ` ${JSON.stringify({ result })}`;
+  return `[You proposed an action in ${appLabel(call.app)} then: ${String(proposed)}${done}]`;
+}
+
+/** The Proposal a stored call made, if it made one that's still kept. */
+const proposalOf = ({ answer }: StoredToolCall, proposals: StoredProposal[]) =>
+  "proposalId" in answer
+    ? proposals.find((each) => each.id === answer.proposalId)
+    : undefined;
+
+/**
  * A stored call as the model asked for it. Its id is the stored one, not
  * the model's own, which may repeat from one reply to the next.
  */
@@ -170,8 +230,18 @@ const asked = ({ id, app, tool, input }: StoredToolCall): ModelToolCall => ({
   input,
 });
 
-/** What the model was told a stored call came to, to tell it again. */
-function told({ id, app, answer }: StoredToolCall): ModelToolResult {
+/**
+ * What the model was told a stored call came to, to tell it again: but of
+ * a Proposal, what has become of it since.
+ */
+function told(
+  call: StoredToolCall,
+  proposals: StoredProposal[],
+): ModelToolResult {
+  const { id, app, answer } = call;
+  if ("proposalId" in answer) {
+    return { id, content: laterToldOf(proposalOf(call, proposals)) };
+  }
   const content =
     "unanswered" in answer
       ? { error: sentenceFor(app, { kind: answer.unanswered }) }

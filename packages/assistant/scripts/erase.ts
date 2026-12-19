@@ -23,7 +23,7 @@ const usage =
 const lines = (counts: Erased) => [
   `- ${counts.conversations} of their Conversations, with everything in them`,
   `- ${counts.dailyLimitCounters} of their Daily limit counters`,
-  `- ${counts.impersonatorMessages} messages they sent as an Impersonator, in ${counts.impersonatedConversations} other Users’ Conversations, with ${counts.impersonatorReplies} replies and ${counts.impersonatorToolCalls} tool calls`,
+  `- ${counts.impersonatorMessages} messages they sent as an Impersonator, in ${counts.impersonatedConversations} other Users’ Conversations, with ${counts.impersonatorReplies} replies, ${counts.impersonatorToolCalls} tool calls and ${counts.impersonatorProposals} Proposals`,
   `- ${counts.emptiedConversations} of those Conversations whole, as nothing else was in them`,
 ];
 

@@ -15,12 +15,7 @@ import {
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
 import { typeColour } from "../lib/type-colours";
-
-/**
- * Who may decide a request on this page: the User (`decide`), or, on
- * their own page, someone else (`own`), or neither.
- */
-export type Decider = "decide" | "own" | "neither";
+import type { Decider } from "../lib/decider";
 
 /** What a request the User can't decide says instead of its buttons. */
 function NotYours({ decider }: { decider: Exclude<Decider, "decide"> }) {

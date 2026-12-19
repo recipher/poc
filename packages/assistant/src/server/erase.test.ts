@@ -3,7 +3,12 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { localTable } from "../testing/index.ts";
 import { eraseFound, eraseUser, findUser, isAuth0Sub } from "./erase.ts";
 import { withoutReplaced } from "./replaced.ts";
-import type { AssistantMessage, StoredToolCall, UserMessage } from "./store.ts";
+import type {
+  AssistantMessage,
+  StoredProposal,
+  StoredToolCall,
+  UserMessage,
+} from "./store.ts";
 
 const { store, client, tableName, ready } = localTable();
 beforeAll(() => ready);
@@ -73,6 +78,29 @@ async function toolCalls(
     };
     await store.addToolCall(conversationId, call);
   }
+}
+
+/** Keeps a Proposal of the reply `replyId` in the Conversation, made by `impersonatorSub` if given. */
+async function proposed(
+  conversationId: string,
+  replyId: string,
+  impersonatorSub?: string,
+) {
+  const proposal: StoredProposal = {
+    id: nextId(),
+    replyId,
+    app: "time",
+    tool: "request_leave",
+    action: "Request Leave",
+    input: { days: 2 },
+    summary: "Annual leave, 2 days",
+    fingerprint: "annual:2",
+    state: "to confirm",
+    sid: "sid-1",
+    ...(impersonatorSub && { impersonatorSub }),
+    created,
+  };
+  await store.addProposal(conversationId, proposal);
 }
 
 /** A reply `text` in `owner`'s Conversation, with `calls` tool calls; its id. */
@@ -180,6 +208,46 @@ describe("erasing a User", () => {
     expect(await store.findConversation(bob, id)).toMatchObject({
       title: "Who is on leave?",
     });
+  });
+
+  it("deletes the Proposal on a reply to their message, and leaves the User's own", async () => {
+    const ivy = "auth0|ivy-proposal";
+    const bob = "auth0|bob-proposal";
+    const id = await conversation(bob);
+    await said(bob, id, "Two days off, please");
+    const bobsReply = await replied(bob, id, "A card is waiting.");
+    await proposed(id, bobsReply);
+    await said(bob, id, "Make it three", ivy);
+    const ivysReply = await replied(bob, id, "A card is waiting.", {
+      calls: 1,
+    });
+    await proposed(id, ivysReply, ivy);
+
+    expect(await erase(ivy)).toMatchObject({
+      impersonatorMessages: 1,
+      impersonatorReplies: 1,
+      impersonatorToolCalls: 1,
+      impersonatorProposals: 1,
+    });
+
+    expect(await store.proposals(id)).toEqual([
+      expect.objectContaining({ replyId: bobsReply }),
+    ]);
+    expect(await erase(ivy)).toMatchObject({
+      impersonatedConversations: 0,
+      impersonatorProposals: 0,
+    });
+  });
+
+  it("deletes the Proposals in the Conversations they own", async () => {
+    const erin = "auth0|erin-proposal";
+    const id = await conversation(erin);
+    await said(erin, id, "Two days off, please");
+    await proposed(id, await replied(erin, id, "A card is waiting."));
+
+    await erase(erin);
+
+    expect(await store.proposals(id)).toEqual([]);
   });
 
   it("deletes every reply to their message, when it was tried again", async () => {
@@ -343,6 +411,7 @@ describe("erasing a User", () => {
       impersonatorMessages: 0,
       impersonatorReplies: 0,
       impersonatorToolCalls: 0,
+      impersonatorProposals: 0,
       impersonatedConversations: 0,
       emptiedConversations: 0,
     });
@@ -364,7 +433,8 @@ describe("finding what erasing a User would delete", () => {
     const bobsReply = await replied(bob, shared, "Hello Bob.", { calls: 1 });
     await said(bob, shared, "Ivy's", ivy);
     await replied(bob, shared, "Looking", { calls: 1, endReason: "failed" });
-    await replied(bob, shared, "Found.", { calls: 2 });
+    const found = await replied(bob, shared, "Found.", { calls: 2 });
+    await proposed(shared, found, ivy);
     const emptied = await conversation(bob, "Only Ivy's");
     await said(bob, emptied, "Only Ivy's", ivy);
     return { own, shared, emptied, bobsReply };
@@ -376,6 +446,7 @@ describe("finding what erasing a User would delete", () => {
     impersonatorMessages: 2,
     impersonatorReplies: 2,
     impersonatorToolCalls: 3,
+    impersonatorProposals: 1,
     impersonatedConversations: 2,
     emptiedConversations: 1,
   };
@@ -401,6 +472,7 @@ describe("finding what erasing a User would delete", () => {
     ]);
     expect(await callsFor(shared)).toHaveLength(4);
     expect(await callsFor(shared)).toContain(bobsReply);
+    expect(await store.proposals(shared)).toHaveLength(1);
     expect(await store.findConversation(bob, emptied)).toMatchObject({
       title: "Only Ivy's",
     });
@@ -421,6 +493,7 @@ describe("finding what erasing a User would delete", () => {
     expect(await texts(own)).toEqual([]);
     expect(await texts(shared)).toEqual(["Bob's", "Hello Bob."]);
     expect(await callsFor(shared)).toEqual([bobsReply]);
+    expect(await store.proposals(shared)).toEqual([]);
     expect(await store.findConversation(bob, emptied)).toBeUndefined();
     expect(await find(ivy)).toMatchObject({
       nothing: true,
@@ -430,6 +503,7 @@ describe("finding what erasing a User would delete", () => {
         impersonatorMessages: 0,
         impersonatorReplies: 0,
         impersonatorToolCalls: 0,
+        impersonatorProposals: 0,
         impersonatedConversations: 0,
         emptiedConversations: 0,
       },

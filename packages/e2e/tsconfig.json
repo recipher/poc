@@ -1,7 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node"],
+    // `vite/client` for `@poc/frame`'s source, which the stand-in Time's
+    // sign-in reaches, and which reads Vite's `import.meta.env`.
+    "types": ["node", "vite/client"],
     // The stub runs on Node directly, which needs the extensions.
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true
