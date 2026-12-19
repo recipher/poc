@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+
+import { fakeModel } from "../server/fake-model.ts";
+import { read } from "./judge.ts";
+
+const reading = (answer: string) =>
+  read(fakeModel({ reply: answer }), "Does the reply give a count?", "6");
+
+describe("read", () => {
+  it("takes the judge's first word as its answer", async () => {
+    expect((await reading("YES")).yes).toBe(true);
+    expect((await reading("No.")).yes).toBe(false);
+  });
+
+  it("takes a last line of only yes or no as the answer, where the judge reasoned first", async () => {
+    const reasoned =
+      'The reply says "in England only", so it does make that clear.\n\n(The details are off, though.)\n\n';
+    expect((await reading(`${reasoned}YES`)).yes).toBe(true);
+    expect((await reading(`${reasoned}**No.**\n`)).yes).toBe(false);
+  });
+
+  it("throws where neither the first word nor the last line answers", async () => {
+    await expect(reading("Perhaps.")).rejects.toThrow(
+      "The judge answered neither yes nor no: Perhaps.",
+    );
+    await expect(
+      reading("It gives a count, so the answer is yes I think"),
+    ).rejects.toThrow("The judge answered neither yes nor no");
+  });
+});
