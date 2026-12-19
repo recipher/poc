@@ -56,6 +56,7 @@ export const getWorkerLeave = defineTool({
     "A Balance's figures are all in its `unit`. `left` below nothing means over.",
     "Why Leave was Declined or Cancelled isn't returned: say that it was, and give its link. A request is decided in Time, at its link, never by the Assistant.",
     todayRule,
+    "It answers for an Archived Worker too, with `archived` on `worker`: say that they are Archived, as find_team_leave leaves their Leave out.",
     "It refuses a User who is nobody's Approver, and finds no Worker they aren't an Approver of.",
   ].join(" "),
   kind: "reads",

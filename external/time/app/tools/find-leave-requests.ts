@@ -9,14 +9,18 @@ import {
   leaveOnlyRule,
   teamLeave,
   teamLeaveOf,
+  teamLeavePage,
 } from "./team.ts";
 
 /**
  * The requests waiting for the User to decide: the Requested Leave of
  * every Worker they are an Approver of (`approvedForOf`), from the data
  * layer's `teamLeave`, as Team counts them, but never a request for an
- * Arrival's Leave, which Team counts too. It decides nothing: each
- * request's link opens it in Team, where an Approver decides.
+ * Arrival's Leave, which Team counts too. An Archived Worker's request
+ * is among them, as in Team's count, and says they're Archived: Archiving
+ * a Worker cancels their requests, so one is there only if that was
+ * missed. It decides nothing: each request's link opens it in Team, where
+ * an Approver decides.
  */
 export const findLeaveRequests = defineTool({
   name: "find_leave_requests",
@@ -41,10 +45,11 @@ export const findLeaveRequests = defineTool({
   async run({ page = 1 }, context: TimeToolContext) {
     const approvedFor = await approvedForOf(context);
     if (approvedFor instanceof ToolRefusal) return approvedFor;
-    const found = await context.timeOff.teamLeave(
+    const found = await teamLeavePage(
+      context,
       approvedFor,
       { toDecide: true },
-      { page, size: listSize },
+      page,
     );
     return {
       note: leaveOnly,

@@ -135,6 +135,8 @@ export interface ApprovedFor {
  */
 export interface TeamLeave extends TimeOff {
   workerName: string;
+  /** Whether their Worker is Archived, as only a request's may be. */
+  workerArchived: boolean;
   state: StandingState;
   lastDay: string;
   days: number;
@@ -219,7 +221,8 @@ export interface TimeOffReads {
    * Absence, never Leave for an Arrival), by first day, then the Worker's
    * name: with `between`, what is Standing and touches `from` to `to`, of
    * those in use, as who's off is; with `toDecide`, what is Requested, of
-   * every one of them, as Team counts the requests to decide.
+   * every one of them, as Team counts the requests to decide: an Archived
+   * Worker's too, though Archiving a Worker cancels theirs.
    */
   teamLeave(
     approvedFor: ApprovedFor,
@@ -734,7 +737,10 @@ export function createTimeOffReads(
       const pages = pagesOf(Number(total), size);
       const shown = shownPage(page, pages);
       const rows = await matching
-        .select("workerCopies.name as workerName")
+        .select([
+          "workerCopies.name as workerName",
+          "workerCopies.archived as workerArchived",
+        ])
         .orderBy("timeOff.firstDay")
         .orderBy("workerCopies.name")
         .orderBy("timeOff.id")
@@ -742,7 +748,7 @@ export function createTimeOffReads(
         .offset(offsetOf(shown, size))
         .execute();
       return {
-        leave: rows.flatMap(({ workerName, ...row }) => {
+        leave: rows.flatMap(({ workerName, workerArchived, ...row }) => {
           const { lastDay, days, ...leave } = timeOffOf(row);
           // Only Open Absence has no last day, and it isn't Leave.
           return lastDay === null || days === null
@@ -755,6 +761,7 @@ export function createTimeOffReads(
                   lastDay,
                   days,
                   workerName,
+                  workerArchived,
                 },
               ];
         }),

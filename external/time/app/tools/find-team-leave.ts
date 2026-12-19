@@ -10,13 +10,15 @@ import {
   leaveOnlyRule,
   teamLeave,
   teamLeaveOf,
+  teamLeavePage,
 } from "./team.ts";
 
 /**
  * Who's on Leave between two dates among the Workers the User is an
  * Approver of (`approvedForOf`), from the data layer's `teamLeave`: those
- * in use, as Team's who's off covers them, but never their Absence or
- * their Leave for an Arrival, which who's off shows.
+ * in use, as Team's who's off covers them, so never an Archived Worker's,
+ * but never their Absence or their Leave for an Arrival, which who's off
+ * shows.
  */
 export const findTeamLeave = defineTool({
   name: "find_team_leave",
@@ -25,7 +27,7 @@ export const findTeamLeave = defineTool({
     "Use it for who's off or away over some dates, for an Approver planning cover. `state` says whether Leave is still only Requested.",
     leaveOnlyRule,
     `\`total\` is the exact number of pieces of Leave and \`workers\` of Workers they are of, however many rows are returned: at most ${listSize} a page.`,
-    "It never includes the User's own Leave, and refuses a User who is nobody's Approver.",
+    "It never includes the User's own Leave, nor an Archived Worker's, and refuses a User who is nobody's Approver.",
   ].join(" "),
   kind: "reads",
   input: inOrderAndFew(
@@ -45,10 +47,11 @@ export const findTeamLeave = defineTool({
   async run({ from, to, page = 1 }, context: TimeToolContext) {
     const approvedFor = await approvedForOf(context);
     if (approvedFor instanceof ToolRefusal) return approvedFor;
-    const found = await context.timeOff.teamLeave(
+    const found = await teamLeavePage(
+      context,
       approvedFor,
       { between: { from, to } },
-      { page, size: listSize },
+      page,
     );
     return {
       note: leaveOnly,

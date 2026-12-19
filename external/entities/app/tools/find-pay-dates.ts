@@ -82,7 +82,11 @@ async function payGroupsOf(
  * Employer of record's Accounts get only the Pay groups their Workers are
  * in, and never a Draft. Coming is on or after `from`, the User's own
  * today, which the model passes from the date line of their message, as
- * the Tool is told nothing of their time zone: left out, today in UTC. The
+ * the Tool is told nothing of their time zone: left out, today in UTC. An
+ * Account's are the Schedules list's, so not those of every Worker
+ * `find_paid_workers` gives for it: a Misassigned Worker of the Account
+ * paid by another's Legal Entity is among its Workers paid, and that Pay
+ * group's Pay dates are only by its own id, which both descriptions say. The
  * reasons name Holidays from Entities' Copy, so it declares that it
  * carries Holidays' data.
  */
@@ -95,6 +99,7 @@ export const findPayDates = defineTool({
     `Returns at most ${listSize} Pay dates a page, soonest first, each with its Pay period, Pay group and Legal Entity; \`total\` is the exact number there are. The first row is the next Pay date.`,
     "A Pay date with no `cycle` is of its Pay group's Regular cycle. `cycle` names the Supplementary cycle, paid on its own Pay frequency, or the Off-cycle, a one-off payment with no Pay period, that it's of instead: say which when you give one. An Archived Supplementary cycle's or Off-cycle's are left out.",
     "`moved` is there when a Pay date isn't where its rule alone puts it, and says where from and why, such as a Holiday.",
+    "By an Account, they are those of its own Legal Entities' Pay groups and of the Pay groups its Employer of record pays its Workers in: never of another Account's Legal Entity, even one that pays a Worker of this Account, so they aren't the Pay dates of every Worker find_paid_workers gives for it. For when one Worker is paid, ask by their Pay group, which find_paid_workers gives.",
     "By an Account or a Legal Entity, an Archived Pay group's are left out. It takes ids, never names: find an Account's id with find_accounts, a Legal Entity's with find_legal_entities and a Pay group's with get_legal_entity.",
   ].join(" "),
   kind: "reads",
