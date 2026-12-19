@@ -240,17 +240,31 @@ describe("Show archived", () => {
   });
 });
 
-describe("Show archived, below the list", () => {
-  it("comes after the Pay groups and their cycles", async () => {
-    const { legalEntityId } = await addWithCycles();
+describe("Show archived, on the last Add line", () => {
+  it("sits on the same line as the last Pay group's Add supplementary cycle", async () => {
+    const { legalEntityId, weeklyId } = await addWithCycles();
     renderAt(`/entities/${legalEntityId}/supplementary-cycles`, data);
 
     await groups();
-    const list = screen.getByRole("list", { name: "Supplementary cycles" });
     const toggle = screen.getByRole("switch", { name: "Show archived" });
+    const line = toggle.closest("label")!.parentElement!;
     expect(
-      list.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+      within(line).getByRole("link", { name: "Add supplementary cycle" }),
+    ).toHaveAttribute(
+      "href",
+      expect.stringContaining(`/pay-groups/${weeklyId}/`),
+    );
+  });
+
+  it("still shows, on its own line, when the last Pay group has no Add", async () => {
+    const { legalEntityId } = await addWithCycles();
+    await data.archiveLegalEntity(legalEntityId);
+    renderAt(`/entities/${legalEntityId}/supplementary-cycles`, data);
+
+    await groups();
+    expect(
+      screen.getByRole("switch", { name: "Show archived" }),
+    ).toBeInTheDocument();
   });
 
   it("is on at first when the link that opened the tab goes to an Archived cycle", async () => {

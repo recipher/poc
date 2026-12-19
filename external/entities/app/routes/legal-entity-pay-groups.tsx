@@ -202,8 +202,8 @@ export async function clientAction({
  * Supplementary cycles tab, open ones first, then, with Show archived,
  * Archived ones with their badge, each with an actions menu, Edit, then
  * Archive, or Restore once Archived, with one Add pay group below them,
- * unless they can't be changed, and the Show archived switch, off at
- * first, unless the link that opened the tab goes to an Archived one.
+ * unless they can't be changed, and the Show archived switch on its
+ * line, off at first, unless the link that opened the tab goes to an Archived one.
  * Archive is disabled on the last open one. Each row's id is what links
  * to it go to. A Legal Entity with none, which a server a deploy behind
  * can still add, says so, linking to Add pay group if they can be.
@@ -329,7 +329,7 @@ export default function LegalEntityPayGroups({
             </li>
           ))}
       </ul>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center gap-3">
         {editable && (
           <Button variant="outline" size="sm" asChild>
             <Link to={addTo}>

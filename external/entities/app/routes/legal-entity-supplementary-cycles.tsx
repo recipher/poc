@@ -159,8 +159,9 @@ export async function clientAction({
  * Period start) and Pay date rule in words, and its Milestone set, linking
  * to the set's page for an Administrator; and, should they be editable,
  * Add supplementary cycle on each open Pay group, and each of its cycles'
- * actions menu. A Show archived switch below them is off at first, unless
- * the link that opened the tab goes to an Archived cycle. Each Pay
+ * actions menu. A Show archived switch, on the last Pay group's Add line,
+ * is off at first, unless the link that opened the tab goes to an
+ * Archived cycle. Each Pay
  * group's and cycle's id is what links to them go to.
  */
 export default function LegalEntitySupplementaryCycles({
@@ -182,7 +183,7 @@ export default function LegalEntitySupplementaryCycles({
   return (
     <div className="flex flex-col gap-4">
       <ul aria-label="Supplementary cycles" className="flex flex-col gap-6">
-        {payGroups.map((payGroup) => (
+        {payGroups.map((payGroup, index) => (
           <li
             key={payGroup.id}
             id={cyclesOfPayGroupAnchor(payGroup.id)}
@@ -258,28 +259,33 @@ export default function LegalEntitySupplementaryCycles({
                   ))}
               </ul>
             )}
-            {editable && !payGroup.archived && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="self-start"
-                asChild
-              >
-                <Link
-                  to={{
-                    pathname: `/entities/${params.id}/pay-groups/${payGroup.id}/supplementary-cycles/new`,
-                    search,
-                  }}
-                >
-                  <PlusIcon aria-hidden className="size-4" />
-                  Add supplementary cycle
-                </Link>
-              </Button>
+            {(index === payGroups.length - 1 ||
+              (editable && !payGroup.archived)) && (
+              <div className="flex items-center gap-3">
+                {editable && !payGroup.archived && (
+                  <Button variant="outline" size="sm" asChild>
+                    <Link
+                      to={{
+                        pathname: `/entities/${params.id}/pay-groups/${payGroup.id}/supplementary-cycles/new`,
+                        search,
+                      }}
+                    >
+                      <PlusIcon aria-hidden className="size-4" />
+                      Add supplementary cycle
+                    </Link>
+                  </Button>
+                )}
+                {index === payGroups.length - 1 && (
+                  <ShowArchived
+                    checked={archived}
+                    onCheckedChange={setArchived}
+                  />
+                )}
+              </div>
             )}
           </li>
         ))}
       </ul>
-      <ShowArchived checked={archived} onCheckedChange={setArchived} />
     </div>
   );
 }

@@ -291,7 +291,7 @@ describe("/entities/:id, its Pay groups", () => {
     ).toEqual(structures.map(([, words]) => words));
   });
 
-  it("puts Show archived below the list, beside Add pay group", async () => {
+  it("puts Show archived below the list, on Add pay group's line", async () => {
     const id = await addLegalEntity();
     await addPayGroup(id, "Monthly");
     renderAt(`/entities/${id}`, data);
