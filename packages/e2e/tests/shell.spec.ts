@@ -10,7 +10,7 @@ test.describe("an app at the shell's URL", () => {
 
     await expect(apps(page)).toBeVisible();
     await expect(
-      appIn(page).getByRole("heading", { name: "Workers" }),
+      appIn(page).getByRole("heading", { level: 1, name: "Worker" }),
     ).toBeVisible();
   });
 
@@ -31,7 +31,7 @@ test.describe("an app at the shell's URL", () => {
     ).toBeVisible();
     await apps(page).getByRole("link", { name: "Worker" }).click();
     await expect(
-      appIn(page).getByRole("heading", { name: "Workers" }),
+      appIn(page).getByRole("heading", { level: 1, name: "Worker" }),
     ).toBeVisible();
 
     expect(mismatches).toEqual([]);
@@ -59,7 +59,9 @@ test.describe("an app at the shell's URL", () => {
 
     await page.goBack();
     await expect(page).toHaveURL(`${urls.shell}/worker`);
-    await expect(app.getByRole("heading", { name: "Workers" })).toBeVisible();
+    await expect(
+      app.getByRole("heading", { level: 1, name: "Worker" }),
+    ).toBeVisible();
 
     await page.goForward();
     await expect(page).toHaveURL(

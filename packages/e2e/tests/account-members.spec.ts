@@ -137,7 +137,7 @@ test.describe("an Account member", () => {
     const rhyss = await pageAs(browser, "rhys");
     await rhyss.goto(`${urls.shell}/account`);
     await expect(
-      profileOf(rhyss).getByRole("heading", { level: 1, name }),
+      profileOf(rhyss).getByRole("heading", { level: 2, name }),
     ).toBeVisible();
     await expectReadOnly(rhyss, accountUrl, name, {
       member: "rhys@quillco.test",

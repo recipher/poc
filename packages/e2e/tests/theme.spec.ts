@@ -201,7 +201,7 @@ test.describe("the App in the Shell's frame", () => {
     await apps(page).getByRole("link", { name: "Worker" }).click();
     await expect(page).toHaveURL(`${urls.shell}/worker`);
     await expect(
-      appIn(page).getByRole("heading", { name: "Workers" }),
+      appIn(page).getByRole("heading", { level: 1, name: "Worker" }),
     ).toBeVisible();
     await expect(html(appIn(page))).toHaveClass(/\bdark\b/);
 
@@ -227,7 +227,7 @@ test.describe("the App in the Shell's frame", () => {
     await page.goForward();
     await expect(page).toHaveURL(`${urls.shell}/worker`);
     await expect(
-      appIn(page).getByRole("heading", { name: "Workers" }),
+      appIn(page).getByRole("heading", { level: 1, name: "Worker" }),
     ).toBeVisible();
     await expect(html(appIn(page))).toHaveClass(/\bdark\b/);
   });
@@ -238,7 +238,7 @@ test.describe("the App in the Shell's frame", () => {
   }) => {
     await page.goto(`${urls.shell}/worker`);
     await expect(
-      appIn(page).getByRole("heading", { name: "Workers" }),
+      appIn(page).getByRole("heading", { level: 1, name: "Worker" }),
     ).toBeVisible();
     await switchTo(page, "dark");
     await expect(html(appIn(page))).toHaveClass(/\bdark\b/);
@@ -252,7 +252,7 @@ test.describe("the App in the Shell's frame", () => {
     await apps(page).getByRole("link", { name: "Worker" }).click();
     await replaced;
     await expect(
-      appIn(page).getByRole("heading", { name: "Workers" }),
+      appIn(page).getByRole("heading", { level: 1, name: "Worker" }),
     ).toBeVisible();
     await expect(html(appIn(page))).toHaveClass(/\bdark\b/);
   });
@@ -295,7 +295,9 @@ test.describe("the toggle in a Bridged Shell", () => {
   test("switches the Bridged Shell and its App both ways", async ({ page }) => {
     await page.goto(`${urls.worker}/`);
     const { core, app } = bridged(page);
-    await expect(app.getByRole("heading", { name: "Workers" })).toBeVisible();
+    await expect(
+      app.getByRole("heading", { level: 1, name: "Worker" }),
+    ).toBeVisible();
     await expect(html(core)).not.toHaveClass(/\bdark\b/);
 
     await switchTo(core, "dark");
@@ -352,7 +354,9 @@ test.describe("the theme toggle in the Isolated Worker", () => {
     page,
   }) => {
     await page.goto(`${worker}/`);
-    await expect(page.getByRole("heading", { name: "Workers" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Worker" }),
+    ).toBeVisible();
 
     await switchTo(page, "dark");
     await expect(html(page)).toHaveClass(/\bdark\b/);

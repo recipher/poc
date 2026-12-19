@@ -40,7 +40,9 @@ test.describe("an app at its own URL", () => {
     await page.goBack();
     await expect(page).toHaveURL(`${urls.worker}/`);
     await expect(page).toHaveTitle("Workers");
-    await expect(app.getByRole("heading", { name: "Workers" })).toBeVisible();
+    await expect(
+      app.getByRole("heading", { level: 1, name: "Worker" }),
+    ).toBeVisible();
 
     await page.goForward();
     await expect(page).toHaveURL(`${urls.worker}/workers/${seededWorker.id}`);

@@ -155,7 +155,9 @@ test("an App in a Bridge whose silent sign-in is refused signs in at the top lev
 }) => {
   await page.goto(`${urls.worker}/`);
   const { core, app } = bridged(page);
-  await expect(app.getByRole("heading", { name: "Workers" })).toBeVisible();
+  await expect(
+    app.getByRole("heading", { level: 1, name: "Worker" }),
+  ).toBeVisible();
 
   // The Worker's Session lapses, and the stub now refuses it silently.
   await signInAtStub(context, "alice", { requireConsent: true });
@@ -178,7 +180,9 @@ test("a framed App whose Session lapsed signs in silently on its next navigation
 }) => {
   await page.goto(`${urls.shell}/worker`);
   const app = appIn(page);
-  await expect(app.getByRole("heading", { name: "Workers" })).toBeVisible();
+  await expect(
+    app.getByRole("heading", { level: 1, name: "Worker" }),
+  ).toBeVisible();
 
   await dropWorkerSession(context);
   const silent = page.waitForRequest((request) => {

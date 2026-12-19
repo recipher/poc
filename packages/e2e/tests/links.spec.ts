@@ -24,7 +24,7 @@ test.describe("a link to another App's Location", () => {
       .click();
 
     await expect(
-      appIn(page).getByRole("heading", { name: "Workers" }),
+      appIn(page).getByRole("heading", { level: 1, name: "Worker" }),
     ).toBeVisible();
     await expect(page).toHaveURL(`${urls.shell}/worker`);
     expect(

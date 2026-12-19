@@ -4,10 +4,10 @@ import { urls } from "../playwright.config";
 import { appIn, bridged, frameUrl } from "./frames";
 
 // Every app, not just the worker, shows its title and keeps a URL's hash in
-// both URL styles.
-for (const [slug, title] of [
+// both URL styles: its title, and its heading where that differs.
+for (const [slug, title, heading = title] of [
   ["home", "Home"],
-  ["worker", "Workers"],
+  ["worker", "Workers", "Worker"],
   ["account", "Accounts"],
   ["access", "Users"],
   ["service", "Trails"],
@@ -20,7 +20,7 @@ for (const [slug, title] of [
       await page.goto(`${urls.shell}/${slug}#top`);
 
       await expect(
-        appIn(page).getByRole("heading", { name: title }),
+        appIn(page).getByRole("heading", { name: heading }),
       ).toBeVisible();
       await expect(page).toHaveTitle(title);
       await expect(page).toHaveURL(`${urls.shell}/${slug}#top`);
@@ -39,7 +39,7 @@ for (const [slug, title] of [
 
       await page.goto(`${urls.shell}/${slug}`);
       await expect(
-        appIn(page).getByRole("heading", { name: title }),
+        appIn(page).getByRole("heading", { name: heading }),
       ).toBeVisible();
       // The app has hydrated once it has reported its location.
       await expect(page).toHaveTitle(title);
@@ -53,7 +53,7 @@ for (const [slug, title] of [
       await page.goto(`${urls[slug]}/#top`);
 
       await expect(
-        bridged(page).app.getByRole("heading", { name: title }),
+        bridged(page).app.getByRole("heading", { name: heading }),
       ).toBeVisible();
       await expect(page).toHaveTitle(title);
       await expect(page).toHaveURL(`${urls[slug]}/#top`);

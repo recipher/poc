@@ -26,7 +26,7 @@ const isolatedApps = [
     name: "Worker",
     url: worker,
     home: "/",
-    heading: "Workers",
+    heading: "Worker",
     deeper: {
       path: `/workers/${seededWorker.id}?tab=jobs`,
       heading: seededWorker.name,
@@ -327,7 +327,9 @@ test.describe("the Worker in Isolation", () => {
     const responses = served(page, worker);
 
     await page.goto(`${worker}/`);
-    await expect(page.getByRole("heading", { name: "Workers" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Worker" }),
+    ).toBeVisible();
     // A data request, once the page has hydrated and navigates client-side.
     await page.waitForLoadState("networkidle");
     await page.getByRole("link", { name: seededWorker.name }).click();

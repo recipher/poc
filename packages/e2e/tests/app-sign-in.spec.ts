@@ -6,10 +6,10 @@ import { appIn, bridged } from "./frames";
 import { expect, signInAtStub, test, user } from "./test";
 import { seededWorker } from "./workers";
 
-/** Each App, and its title. */
+/** Each App, and its heading. */
 const apps = [
   ["home", "Home"],
-  ["worker", "Workers"],
+  ["worker", "Worker"],
   ["account", "Accounts"],
   ["access", "Users"],
 ] as const;
@@ -141,14 +141,14 @@ for (const name of ["alice", "bob"] as const) {
     // FGA lets alice, an Administrator, see every App, and bob, who owns
     // nothing, only Home (who-sees-what.spec.ts).
     const shown = apps.filter(([slug]) => name === "alice" || slug === "home");
-    for (const [slug, title] of shown) {
+    for (const [slug, heading] of shown) {
       test(`the ${slug} App knows the User, framed in the Shell`, async ({
         page,
       }) => {
         await page.goto(`${urls.shell}/${slug}`);
 
         const app = appIn(page);
-        await expect(app.getByRole("heading", { name: title })).toBeVisible();
+        await expect(app.getByRole("heading", { name: heading })).toBeVisible();
         await expect(appUser(app)).toHaveText(user(name).name);
         await expect(appUser(app)).toBeHidden();
       });
@@ -157,7 +157,7 @@ for (const name of ["alice", "bob"] as const) {
         await page.goto(`${urls[slug]}/`);
 
         const { app } = bridged(page);
-        await expect(app.getByRole("heading", { name: title })).toBeVisible();
+        await expect(app.getByRole("heading", { name: heading })).toBeVisible();
         await expect(appUser(app)).toHaveText(user(name).name);
         await expect(page).toHaveURL(`${urls[slug]}/`);
       });

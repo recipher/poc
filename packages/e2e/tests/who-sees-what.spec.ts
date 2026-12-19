@@ -65,7 +65,7 @@ test.describe("an Administrator", () => {
   test("opens Worker and Account", async ({ page }) => {
     await page.goto(`${urls.shell}/worker`);
     await expect(
-      appIn(page).getByRole("heading", { name: "Workers" }),
+      appIn(page).getByRole("heading", { level: 1, name: "Worker" }),
     ).toBeVisible();
 
     await page.goto(`${urls.shell}/account`);
@@ -189,7 +189,7 @@ test.describe("an Account Owner", () => {
     const app = appIn(page);
     await expect(
       profileOf(page).getByRole("heading", {
-        level: 1,
+        level: 2,
         name: "Brightside Homes",
       }),
     ).toBeVisible();
@@ -214,7 +214,7 @@ test.describe("an Account Owner", () => {
 
     await page.goto(`${urls.shell}/worker`);
     await expect(
-      appIn(page).getByRole("heading", { name: "Workers" }),
+      appIn(page).getByRole("heading", { level: 1, name: "Worker" }),
     ).toBeVisible();
   });
 
@@ -371,7 +371,7 @@ test.describe("a Worker", () => {
     const app = appIn(page);
     await expect(
       workerProfileOf(page).getByRole("heading", {
-        level: 1,
+        level: 2,
         name: "Sanne Visser",
       }),
     ).toBeVisible();
