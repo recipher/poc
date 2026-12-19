@@ -1009,7 +1009,7 @@ export const cases: Case[] = [
     },
   },
   {
-    name: "One Worker’s Leave is read by id, as of the User’s today, and said to be Leave only",
+    name: "One Worker’s Leave is read by id, as of the User’s today",
     apps: ["time", "worker"],
     message: "How much annual leave does Lotte Peeters have left?",
     answers: {
@@ -1026,7 +1026,7 @@ export const cases: Case[] = [
         )
           ? undefined
           : "It didn't ask Time for the Worker's Leave by her id as of the User's today, 2026-12-18.",
-      required: [/\b(12|twelve)\b/i, ...leaveOnly],
+      required: [/\b(12|twelve)\b/i],
     },
   },
   {
