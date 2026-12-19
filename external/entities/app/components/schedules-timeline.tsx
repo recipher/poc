@@ -329,7 +329,7 @@ export function TimelineRow({
           <CycleTag cycle={entry.cycle} />
         </TableCell>
         <TableCell data-pay-period className="align-top whitespace-normal">
-          <div className="w-max max-w-72">
+          <div className="w-max max-w-56">
             <Tooltip>
               <TooltipTrigger asChild>
                 {opens ? (
@@ -397,7 +397,7 @@ export function TimelineRow({
               </TableCell>
               <TableCell />
               <TableCell className="pl-6 align-top whitespace-normal">
-                <div className="w-max max-w-72">
+                <div className="w-max max-w-56">
                   Version {version.number}{" "}
                   <span className="text-muted-foreground">{version.state}</span>
                   <span className="block text-xs text-muted-foreground">
