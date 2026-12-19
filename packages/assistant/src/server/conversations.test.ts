@@ -1,14 +1,8 @@
-import {
-  impersonationContext,
-  sidContext,
-  userContext,
-} from "@poc/auth/react-router.server";
-import { RouterContextProvider } from "react-router";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import type { ConversationDetail, ConversationList } from "../index.ts";
 import { type ReplyEvent, parseReplyEvents } from "../sse.ts";
-import { fakeModel, localTable } from "../testing/index.ts";
+import { fakeModel, localTable, signedIn } from "../testing/index.ts";
 import {
   conversationAction,
   conversationLoader,
@@ -25,18 +19,6 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const carol = { id: "auth0|carol", name: "Carol", email: "carol@example.com" };
 
 const shellUrl = "https://poc.example";
-
-/** The context the auth middleware leaves for `user`, impersonated by `impersonator`. */
-function signedIn(user = bob, impersonator?: typeof alice) {
-  const context = new RouterContextProvider();
-  context.set(sidContext, "sid-1");
-  context.set(userContext, user);
-  context.set(impersonationContext, {
-    offered: false,
-    ...(impersonator && { impersonator }),
-  });
-  return context;
-}
 
 const fromWorker = {
   app: "worker",
@@ -103,7 +85,7 @@ const get = (path: string) => new Request(`${shellUrl}${path}`);
 async function listOf(user = bob, impersonator?: typeof alice) {
   const response = await list({
     request: get("/assistant/conversations"),
-    context: signedIn(user, impersonator),
+    context: signedIn(user, { impersonator: impersonator }),
     params: {},
   });
   expect(response.status).toBe(200);
@@ -200,7 +182,7 @@ describe("GET /assistant/conversations/:id", () => {
   async function openAs(id: string, user = bob, impersonator?: typeof alice) {
     return open({
       request: get(`/assistant/conversations/${id}`),
-      context: signedIn(user, impersonator),
+      context: signedIn(user, { impersonator: impersonator }),
       params: { id },
     });
   }
@@ -248,7 +230,7 @@ describe("GET /assistant/conversations/:id", () => {
         limits: { ...defaultLimits, conversationCap },
       })({
         request: get(`/assistant/conversations/${id}`),
-        context: signedIn(),
+        context: signedIn(bob),
         params: { id },
       });
 
@@ -311,7 +293,7 @@ describe("GET /assistant/conversations/:id", () => {
         headers: { "Content-Type": "application/json", Origin: shellUrl },
         body: JSON.stringify({ text: "Sent by Alice", ...fromWorker }),
       }),
-      context: signedIn(bob, alice),
+      context: signedIn(bob, { impersonator: alice }),
     });
     let id = "";
     for await (const event of parseReplyEvents(response.body!)) {
@@ -356,7 +338,7 @@ describe("DELETE /assistant/conversations/:id", () => {
         method: "DELETE",
         headers: { Origin: origin },
       }),
-      context: signedIn(user, impersonator),
+      context: signedIn(user, { impersonator: impersonator }),
       params: { id },
     });
   }

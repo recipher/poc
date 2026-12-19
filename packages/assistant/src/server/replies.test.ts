@@ -1,13 +1,7 @@
-import {
-  impersonationContext,
-  sidContext,
-  userContext,
-} from "@poc/auth/react-router.server";
-import { RouterContextProvider } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { type ReplyEvent, parseReplyEvents } from "../sse.ts";
-import { fakeModel, localTable } from "../testing/index.ts";
+import { fakeModel, localTable, signedIn } from "../testing/index.ts";
 import { defaultLimits } from "./limits.ts";
 import { systemPrompt } from "./prompt.ts";
 import { repliesAction } from "./replies.ts";
@@ -25,18 +19,6 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 
 const shellUrl = "https://poc.example";
 const now = new Date("2026-12-20T10:00:00.000Z");
-
-/** The context the auth middleware leaves for `user`, impersonated by `impersonator`. */
-function signedIn(user = bob, impersonator?: typeof alice) {
-  const context = new RouterContextProvider();
-  context.set(sidContext, "sid-1");
-  context.set(userContext, user);
-  context.set(impersonationContext, {
-    offered: false,
-    ...(impersonator && { impersonator }),
-  });
-  return context;
-}
 
 const fromWorker = {
   app: "worker",
@@ -90,7 +72,7 @@ describe("POST /assistant/replies", () => {
 
     const response = await action({
       request: post({ text: "How do I add a Worker?", ...fromWorker }),
-      context: signedIn(),
+      context: signedIn(bob),
     });
 
     expect(response.status).toBe(200);
@@ -149,7 +131,7 @@ describe("POST /assistant/replies", () => {
     const [first] = await eventsOf(
       await action({
         request: post({ text, ...fromWorker }),
-        context: signedIn(),
+        context: signedIn(bob),
       }),
     );
 
@@ -165,7 +147,7 @@ describe("POST /assistant/replies", () => {
 
     const response = await action({
       request: post({ text: "What's this page?", ...fromWorker }),
-      context: signedIn(),
+      context: signedIn(bob),
     });
     const reader = parseReplyEvents(response.body!);
     const { value: first } = await reader.next();
@@ -189,7 +171,7 @@ describe("POST /assistant/replies", () => {
     const [first] = await eventsOf(
       await action({
         request: post({ text: "Hello", ...fromWorker }),
-        context: signedIn(bob, alice),
+        context: signedIn(bob, { impersonator: alice }),
       }),
     );
     const id = (first as { id: string }).id;
@@ -206,7 +188,7 @@ describe("POST /assistant/replies", () => {
     await eventsOf(
       await action({
         request: post({ text: "What can I do here?", ...fromWorker }),
-        context: signedIn(bob, alice),
+        context: signedIn(bob, { impersonator: alice }),
       }),
     );
 
@@ -225,7 +207,7 @@ describe("POST /assistant/replies", () => {
     const [first] = await eventsOf(
       await action({
         request: post({ text: "One", ...fromWorker }),
-        context: signedIn(),
+        context: signedIn(bob),
       }),
     );
     const conversationId = (first as { id: string }).id;
@@ -239,7 +221,7 @@ describe("POST /assistant/replies", () => {
           location: "/accounts",
           pageTitle: "Accounts",
         }),
-        context: signedIn(),
+        context: signedIn(bob),
       }),
     );
 
@@ -267,7 +249,7 @@ describe("POST /assistant/replies", () => {
     const [first] = await eventsOf(
       await action({
         request: post({ text: "Mine", ...fromWorker }),
-        context: signedIn(),
+        context: signedIn(bob),
       }),
     );
 
@@ -297,7 +279,7 @@ describe("POST /assistant/replies", () => {
     const [first] = await eventsOf(
       await action({
         request: post({ text: "Mine", ...fromWorker }),
-        context: signedIn(),
+        context: signedIn(bob),
       }),
     );
     const conversationId = (first as { id: string }).id;
@@ -320,7 +302,7 @@ describe("POST /assistant/replies", () => {
 
     const response = await racing({
       request: post({ conversationId, text: "Still there?", ...fromWorker }),
-      context: signedIn(),
+      context: signedIn(bob),
     });
 
     expect(response.status).toBe(404);
@@ -329,7 +311,7 @@ describe("POST /assistant/replies", () => {
     expect(await store.messages(conversationId)).toEqual([]);
     const next = await action({
       request: post({ text: "A new one", ...fromWorker }),
-      context: signedIn(),
+      context: signedIn(bob),
     });
     expect(next.status).toBe(200);
     await eventsOf(next);
@@ -340,7 +322,7 @@ describe("POST /assistant/replies", () => {
 
     const response = await action({
       request: post({ text: "a".repeat(8001), ...fromWorker }),
-      context: signedIn(),
+      context: signedIn(bob),
     });
 
     expect(response.status).toBe(400);
@@ -353,7 +335,7 @@ describe("POST /assistant/replies", () => {
 
     const response = await action({
       request: post({ text: "", ...fromWorker }),
-      context: signedIn(),
+      context: signedIn(bob),
     });
 
     expect(response.status).toBe(400);
@@ -365,7 +347,7 @@ describe("POST /assistant/replies", () => {
 
     const response = await action({
       request: post({ text: "Hello", ...fromWorker }, "https://evil.example"),
-      context: signedIn(),
+      context: signedIn(bob),
     });
 
     expect(response.status).toBe(403);
@@ -380,7 +362,7 @@ describe("POST /assistant/replies", () => {
 
     const response = await action({
       request: post({ text: "Hello", ...fromWorker }),
-      context: signedIn(),
+      context: signedIn(bob),
     });
     const reader = response
       .body!.pipeThrough(new TextDecoderStream())
@@ -413,7 +395,7 @@ describe("POST /assistant/replies", () => {
 
     const response = await action({
       request: post({ text: "Hello", ...fromWorker }),
-      context: signedIn(),
+      context: signedIn(bob),
     });
     const reader = response.body!.getReader();
     const { value } = await reader.read();
@@ -437,12 +419,12 @@ describe("POST /assistant/replies", () => {
     const { action } = setUp({ model });
     const first = await action({
       request: post({ text: "One", ...fromWorker }),
-      context: signedIn(),
+      context: signedIn(bob),
     });
 
     const second = await action({
       request: post({ text: "Two", ...fromWorker }),
-      context: signedIn(),
+      context: signedIn(bob),
     });
 
     expect(second.status).toBe(409);
@@ -459,13 +441,13 @@ describe("POST /assistant/replies", () => {
     await eventsOf(
       await action({
         request: post({ text: "One", ...fromWorker }),
-        context: signedIn(),
+        context: signedIn(bob),
       }),
     );
     const events = await eventsOf(
       await action({
         request: post({ text: "Two", ...fromWorker }),
-        context: signedIn(),
+        context: signedIn(bob),
       }),
     );
 
@@ -534,7 +516,7 @@ describe("how a reply ends", () => {
 
     const response = await replies({
       request: post({ text: "Count", ...fromWorker }),
-      context: signedIn(),
+      context: signedIn(bob),
     });
     let stoppedAt = 0;
     const events = await readUntil(
@@ -545,7 +527,7 @@ describe("how a reply ends", () => {
         model.hold();
         const stopped = await stop({
           request: stopRequest(),
-          context: signedIn(),
+          context: signedIn(bob),
         });
         expect(stopped.status).toBe(204);
         stoppedAt = Date.now();
@@ -571,12 +553,12 @@ describe("how a reply ends", () => {
 
     const response = await replies({
       request: post({ text: "Hello", ...fromWorker }),
-      context: signedIn(),
+      context: signedIn(bob),
     });
     const events = await readUntil(
       response,
       (events) => events.length === 1,
-      () => stop({ request: stopRequest(), context: signedIn() }),
+      () => stop({ request: stopRequest(), context: signedIn(bob) }),
     );
     model.release();
 
@@ -595,7 +577,7 @@ describe("how a reply ends", () => {
 
     const response = await replies({
       request: post({ text: "Hello", ...fromWorker }),
-      context: signedIn(),
+      context: signedIn(bob),
     });
     const events = await readUntil(
       response,
@@ -615,7 +597,7 @@ describe("how a reply ends", () => {
 
     const response = await stop({
       request: stopRequest("https://evil.example"),
-      context: signedIn(),
+      context: signedIn(bob),
     });
 
     expect(response.status).toBe(403);
@@ -630,7 +612,7 @@ describe("how a reply ends", () => {
     const events = await eventsOf(
       await replies({
         request: post({ text: "Hello", ...fromWorker }),
-        context: signedIn(),
+        context: signedIn(bob),
       }),
     );
 
@@ -656,7 +638,7 @@ describe("how a reply ends", () => {
     const events = await eventsOf(
       await replies({
         request: post({ text: "Hello", ...fromWorker }),
-        context: signedIn(),
+        context: signedIn(bob),
       }),
     );
 
@@ -677,7 +659,7 @@ describe("how a reply ends", () => {
     const failed = await eventsOf(
       await replies({
         request: post({ text: "Hello", ...fromWorker }),
-        context: signedIn(),
+        context: signedIn(bob),
       }),
     );
     const conversationId = idOf(failed);
@@ -690,7 +672,7 @@ describe("how a reply ends", () => {
           ...fromWorker,
           text: "Hello",
         }),
-        context: signedIn(),
+        context: signedIn(bob),
       }),
     );
 
@@ -722,7 +704,7 @@ describe("how a reply ends", () => {
     const [first] = await eventsOf(
       await replies({
         request: post({ text: "Hello", ...fromWorker }),
-        context: signedIn(),
+        context: signedIn(bob),
       }),
     );
 
@@ -733,7 +715,7 @@ describe("how a reply ends", () => {
         text: "Hello",
         ...fromWorker,
       }),
-      context: signedIn(),
+      context: signedIn(bob),
     });
 
     expect(response.status).toBe(400);
@@ -749,7 +731,7 @@ describe("how a reply ends", () => {
     const failed = await eventsOf(
       await replies({
         request: post({ text: "One", ...fromWorker }),
-        context: signedIn(),
+        context: signedIn(bob),
       }),
     );
 
@@ -760,7 +742,7 @@ describe("how a reply ends", () => {
           text: "Two",
           ...fromWorker,
         }),
-        context: signedIn(),
+        context: signedIn(bob),
       }),
     );
 
@@ -886,13 +868,13 @@ describe("how a reply ends", () => {
     });
     const orphaned = await replies({
       request: post({ text: "One", ...fromWorker }),
-      context: signedIn(),
+      context: signedIn(bob),
     });
 
     clock = new Date(now.getTime() + 120_000);
     const response = await replies({
       request: post({ text: "Two", ...fromWorker }),
-      context: signedIn(),
+      context: signedIn(bob),
     });
 
     expect(response.status).toBe(200);

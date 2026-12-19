@@ -1,14 +1,8 @@
 import { type DynamoDBClient, ScanCommand } from "@aws-sdk/client-dynamodb";
-import {
-  impersonationContext,
-  sidContext,
-  userContext,
-} from "@poc/auth/react-router.server";
-import { RouterContextProvider } from "react-router";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import type { ConversationList } from "../index.ts";
-import { fakeModel, localTable } from "../testing/index.ts";
+import { fakeModel, localTable, signedIn } from "../testing/index.ts";
 import { conversationLoader, conversationsLoader } from "./conversations.ts";
 import { deleteExpiredConversations } from "./expiry.ts";
 import { defaultLimits } from "./limits.ts";
@@ -136,17 +130,8 @@ describe("the routes, for a Conversation past its 90 days", () => {
   const model = fakeModel({ reply: "Sure." });
 
   /** The context the auth middleware leaves for the User `userSub`. */
-  function signedIn(userSub: string) {
-    const context = new RouterContextProvider();
-    context.set(sidContext, "sid-1");
-    context.set(userContext, {
-      id: userSub,
-      name: "Heidi",
-      email: "heidi@example.com",
-    });
-    context.set(impersonationContext, { offered: false });
-    return context;
-  }
+  const signedInAs = (id: string) =>
+    signedIn({ id, name: "Heidi", email: "heidi@example.com" });
 
   it("answer that it isn't found, and don't list it", async () => {
     const heidi = "auth0|heidi";
@@ -158,7 +143,7 @@ describe("the routes, for a Conversation past its 90 days", () => {
 
     const opened = await conversationLoader(routes)({
       request: new Request(`${shellUrl}/assistant/conversations/${id}`),
-      context: signedIn(heidi),
+      context: signedInAs(heidi),
       params: { id },
     });
     expect(opened.status).toBe(404);
@@ -176,7 +161,7 @@ describe("the routes, for a Conversation past its 90 days", () => {
           pageTitle: "Job 42",
         }),
       }),
-      context: signedIn(heidi),
+      context: signedInAs(heidi),
     });
     expect(replied.status).toBe(404);
     expect(await replied.json()).toEqual({ error: "not-found" });
@@ -185,7 +170,7 @@ describe("the routes, for a Conversation past its 90 days", () => {
 
     const listed = await conversationsLoader(routes)({
       request: new Request(`${shellUrl}/assistant/conversations`),
-      context: signedIn(heidi),
+      context: signedInAs(heidi),
       params: {},
     });
     expect(((await listed.json()) as ConversationList).conversations).toEqual(

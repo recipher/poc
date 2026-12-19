@@ -1,20 +1,12 @@
-import {
-  credentialContext,
-  impersonationContext,
-  type IssuedCredential,
-  sidContext,
-  userContext,
-} from "@poc/auth/react-router.server";
 import { defineTool, notFound, type ToolCallLog } from "@poc/tools";
 import type { NotAnswered } from "@poc/tools/client";
 import { fakeAppTools } from "@poc/tools/testing";
-import { RouterContextProvider } from "react-router";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import type { ConversationDetail } from "../index.ts";
 import { type ReplyEvent, parseReplyEvents } from "../sse.ts";
-import { fakeModel, localTable } from "../testing/index.ts";
+import { fakeModel, localTable, signedIn } from "../testing/index.ts";
 import { conversationLoader } from "./conversations.ts";
 import type { FakeStep } from "./fake-model.ts";
 import type { Turn } from "./model.ts";
@@ -84,18 +76,6 @@ const accountApp = {
 const findWorkers = { name: "worker_find_workers", input: {} };
 const findAccounts = { name: "account_find_accounts", input: {} };
 
-function signedIn() {
-  const context = new RouterContextProvider();
-  context.set(sidContext, "sid-1");
-  context.set(userContext, bob);
-  context.set(impersonationContext, { offered: false });
-  context.set(credentialContext, async (app): Promise<IssuedCredential> => ({
-    kind: "credential",
-    credential: `${app}-credential`,
-  }));
-  return context;
-}
-
 function post(body: { text: string; conversationId?: string; retry?: true }) {
   return new Request(`${shellUrl}/assistant/replies`, {
     method: "POST",
@@ -144,7 +124,10 @@ function setUp({
 
   /** Bob's message, or his Try again, to the reply's end. */
   async function send(body: Parameters<typeof post>[0]) {
-    const response = await action({ request: post(body), context: signedIn() });
+    const response = await action({
+      request: post(body),
+      context: signedIn(bob),
+    });
     if (response.status !== 200) {
       return { status: response.status } as never;
     }
@@ -174,7 +157,7 @@ function setUp({
   async function load(id: string) {
     const response = await loader({
       request: new Request(`${shellUrl}/assistant/conversations/${id}`),
-      context: signedIn(),
+      context: signedIn(bob),
       params: { id },
     });
     return (await response.json()) as ConversationDetail;

@@ -1,10 +1,4 @@
-import {
-  credentialContext,
-  impersonationContext,
-  type IssuedCredential,
-  sidContext,
-  userContext,
-} from "@poc/auth/react-router.server";
+import { type IssuedCredential } from "@poc/auth/react-router.server";
 import { defineTool, notFound, type ToolCallLog } from "@poc/tools";
 import { fakeAppTools } from "@poc/tools/testing";
 import { RouterContextProvider } from "react-router";
@@ -12,7 +6,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { type ReplyEvent, parseReplyEvents } from "../sse.ts";
-import { fakeModel, localTable } from "../testing/index.ts";
+import { fakeModel, localTable, signedIn } from "../testing/index.ts";
 import { conversationLoader } from "./conversations.ts";
 import type { FakeStep } from "./fake-model.ts";
 import { defaultLimits } from "./limits.ts";
@@ -91,21 +85,17 @@ const accountApp = {
 };
 
 /**
- * The context the auth middleware leaves for Bob, whose Session signs a new
- * credential for each call, numbered, or has none to sign with (`without`).
+ * Bob, signed in: each credential numbered as it's issued, or refused
+ * `without` an ID token or a configured client.
  */
-function signedIn(without?: "no-id-token" | "not-configured") {
-  const context = new RouterContextProvider();
-  context.set(sidContext, "sid-1");
-  context.set(userContext, bob);
-  context.set(impersonationContext, { offered: false });
+function signedInBob(without?: "no-id-token" | "not-configured") {
   let signed = 0;
-  context.set(credentialContext, async (app): Promise<IssuedCredential> =>
-    without
-      ? { kind: "unavailable", reason: without }
-      : { kind: "credential", credential: `${app}-credential-${++signed}` },
-  );
-  return context;
+  return signedIn(bob, {
+    credential: (app): IssuedCredential =>
+      without
+        ? { kind: "unavailable", reason: without }
+        : { kind: "credential", credential: `${app}-credential-${++signed}` },
+  });
 }
 
 function post(text: string, conversationId?: string) {
@@ -157,7 +147,7 @@ function setUp({
   async function ask(
     text: string,
     {
-      context = signedIn(),
+      context = signedInBob(),
       conversationId,
     }: { context?: RouterContextProvider; conversationId?: string } = {},
   ) {
@@ -457,7 +447,7 @@ describe("what a Conversation keeps of a lookup", () => {
       now: () => start,
     })({
       request: new Request(`${shellUrl}/assistant/conversations/${id}`),
-      context: signedIn(),
+      context: signedInBob(),
       params: { id },
     });
 
@@ -706,7 +696,7 @@ describe("a Session that can't prove its User to an App", () => {
 
     const { text, events, reply } = await ask(
       "How many Workers are called Kenji?",
-      { context: signedIn("no-id-token") },
+      { context: signedInBob("no-id-token") },
     );
 
     expect(text).toBe(signInAgainReply);
@@ -726,7 +716,7 @@ describe("a Session that can't prove its User to an App", () => {
     const { ask, model, client } = setUp();
 
     const { text } = await ask("Hello", {
-      context: signedIn("not-configured"),
+      context: signedInBob("not-configured"),
     });
 
     expect(text).toMatch(/^This is the Assistant's made-up reply/);

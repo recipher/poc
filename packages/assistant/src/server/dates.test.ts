@@ -1,14 +1,8 @@
-import {
-  impersonationContext,
-  sidContext,
-  userContext,
-} from "@poc/auth/react-router.server";
-import { RouterContextProvider } from "react-router";
 import { monotonicFactory } from "ulid";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { type ReplyEvent, parseReplyEvents } from "../sse.ts";
-import { fakeModel, localTable } from "../testing/index.ts";
+import { fakeModel, localTable, signedIn } from "../testing/index.ts";
 import { defaultLimits } from "./limits.ts";
 import { systemPrompt } from "./prompt.ts";
 import { repliesAction } from "./replies.ts";
@@ -18,14 +12,6 @@ beforeAll(() => ready);
 
 const bob = { id: "auth0|bob-dates", name: "Bob", email: "bob@example.com" };
 const shellUrl = "https://poc.example";
-
-function signedIn() {
-  const context = new RouterContextProvider();
-  context.set(sidContext, "sid-1");
-  context.set(userContext, bob);
-  context.set(impersonationContext, { offered: false });
-  return context;
-}
 
 const fromWorker = { app: "worker", location: "/jobs/42", pageTitle: "Job 42" };
 
@@ -47,7 +33,7 @@ function setUp(at: string, model = fakeModel({ reply: "Sure." })) {
         headers: { "Content-Type": "application/json", Origin: shellUrl },
         body: JSON.stringify({ ...fromWorker, ...body }),
       }),
-      context: signedIn(),
+      context: signedIn(bob),
     });
     expect(response.status).toBe(200);
     const events: ReplyEvent[] = [];
