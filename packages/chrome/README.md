@@ -31,6 +31,15 @@ A gated App shows `NotPermitted`, in place of any page, to a User FGA says may n
 - **`dev` shows a thrown `Error`'s stack**, which chrome can't tell for itself: a Vite App passes `import.meta.env.DEV`.
 - **It's `"use client"`**, for Try again's handler, so a Next server component can still render it, given a serialisable `error`.
 
+## The App header
+
+`components/app-header`'s `AppHeader` is what every App opens with, inside the frame below the Shell header ([ADR 0096](../../docs/adr/0096-every-app-opens-with-an-app-header-matching-its-status-page.md)): the App's label as the page's only `h1`, then its Sections and at most one action, closed by a full-width line. Its JSDoc says what it takes.
+
+- **Its heading takes `status-page.ts`'s `statusHeadingType` and `statusHeadingInset`**, as the status page's stylesheet does, so the loaded App's heading sits where its loading and error pages put theirs. A test compares the two in jsdom, and `packages/e2e`'s `app-header.spec.ts` in a browser.
+- **The framed status page draws the same line** under its heading row (`statusPageFrame`'s `heading`), so the line doesn't pop in as the App loads. The Maintenance page and the whole-document error page, with the top bar, keep their heading in the column.
+- **Sections are top-level only**, drawn with the App's router's link through `renderLink`, as `TabBar`'s tabs are; one Section, or none, draws no nav. Second-level tabs stay in the page, below the line.
+- **The App's list columns start at the line**: an App drops its column's heading and button, keeps the column's region labelled, and lets its divider run from the line down.
+
 ## The loading page
 
 `components/loading-page`'s `LoadingPage` is what the Shell shows while it replaces an App's frame: the status page's heading with a "Loading" pill. It draws `status-page.ts`'s strings as the error pages do, in the framed layout, so a load that ends in an App's error page changes only the pill and what's below it. The heading is hidden from assistive technology, which hears "Loading <App>…" instead: the App's own heading follows.
