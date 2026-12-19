@@ -1,28 +1,19 @@
 // @vitest-environment node
-import { testDb } from "@poc/db/testing";
-import { memoryPublisher } from "@poc/events/server";
-import type { Grants } from "@poc/fga/testing";
 import { resultLimitBytes } from "@poc/tools";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
-import type { DB } from "../../db/types.ts";
-import { createPoliciesData } from "../data/policies.server.ts";
-import { createTimeOffData } from "../data/time-off.server.ts";
-import { createTimeData } from "../data/workers.server.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
+import {
+  resultOf as shared,
+  toolFixtures,
+  type Worker,
+} from "../test/tool-fixtures.ts";
 import { timeToolsAs } from "../test/tools.ts";
 
-const db = await testDb<DB>();
-const owner = await testDb<DB>({ owner: true });
+const { owner, time, policies, approver, timeOffOf, toolsForOwner } =
+  await toolFixtures();
 
-const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const time = createTimeData(db);
-const policies = createPoliciesData(db, alice, memoryPublisher());
-/** Time off as an Approver writes it. */
-const approver = createTimeOffData(db, alice, memoryPublisher());
-
-type Worker = (typeof seededWorkers)[number];
 const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
 /** In England, on Acme Construction, since 2020. */
@@ -34,45 +25,22 @@ const hannah = worker("Hannah Price");
 const acmeLtd = "01KJNQKN5K5CZ3Z8HHS8STQ9GN";
 const acmeLtdMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG004";
 
-const timeOffOf = (worker: Worker) =>
-  createTimeOffData(
-    db,
-    { id: `auth0|${worker.id}`, name: worker.name, email: worker.email },
-    memoryPublisher(),
-  );
-
-const ownerGrants = (worker: Worker): Grants => ({
-  "app:time": ["can_use_tools"],
-  [`worker:${worker.id}`]: ["can_view", "owner"],
-});
-
 // The Friday the Assistant's live checks ask on.
 const today = "2026-12-18";
 
 /** `get_my_working_days` as the User who owns `worker`'s Worker. */
 const asked = (worker: Worker, input: unknown) =>
-  timeToolsAs(time, {
-    email: worker.email,
-    grants: ownerGrants(worker),
-    policies,
-    timeOff: timeOffOf(worker),
-    today,
-  }).run("get_my_working_days", input);
+  toolsForOwner(worker, today).run("get_my_working_days", input);
 
-/** The result of a call that gave one. */
-async function resultOf(ran: ReturnType<typeof asked>) {
-  const answered = await ran;
-  if (answered.status !== 200 || !("result" in answered)) {
-    throw new Error(`Answered ${JSON.stringify(answered)}`);
-  }
-  return answered.result as {
+/** What `get_my_working_days` answered with a result. */
+const resultOf = (ran: ReturnType<typeof asked>) =>
+  shared<{
     total: number;
     page: number;
     pages: number;
     counts: Record<string, number>;
     days: Record<string, unknown>[];
-  };
-}
+  }>(ran);
 
 const longName = "字".repeat(80);
 let annual: { id: string };

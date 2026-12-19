@@ -7,10 +7,10 @@ import {
   leaveOnly,
   nobodyToApproveFor,
   resultOf,
-  teamFixtures,
-} from "../test/team.ts";
+  toolFixtures,
+} from "../test/tool-fixtures.ts";
 
-const team = await teamFixtures();
+const team = await toolFixtures();
 const today = "2026-06-15";
 
 let annual: { id: string };
@@ -24,9 +24,9 @@ beforeAll(async () => {
 describe("find_leave_requests", () => {
   it("returns the requests waiting for the User to decide, by first day, each with its link into Team", async () => {
     const [first, second, notTheirs] = [
-      team.aWorker(),
-      team.aWorker(),
-      team.aWorker(),
+      await team.aWorker(),
+      await team.aWorker(),
+      await team.aWorker(),
     ];
     const later = await team.added(
       first,
@@ -94,7 +94,7 @@ describe("find_leave_requests", () => {
   });
 
   it("leaves a request for an Arrival's Leave, and Absence, out completely: the result is what it would be had they never existed", async () => {
-    const worker = team.aWorker();
+    const worker = await team.aWorker();
     await team.added(
       worker,
       { typeId: annual.id, firstDay: "2026-07-06", lastDay: "2026-07-07" },
@@ -129,7 +129,7 @@ describe("find_leave_requests", () => {
   });
 
   it("carries the same note when nothing is waiting", async () => {
-    const tools = team.toolsFor([team.aWorker()], today);
+    const tools = team.toolsFor([await team.aWorker()], today);
     expect(await resultOf(tools.run("find_leave_requests", {}))).toEqual({
       note: leaveOnly,
       total: 0,
@@ -140,7 +140,7 @@ describe("find_leave_requests", () => {
   });
 
   it("never returns the User's own request, which isn't theirs to decide", async () => {
-    const [own, other] = [team.aWorker(), team.aWorker()];
+    const [own, other] = [await team.aWorker(), await team.aWorker()];
     await team.added(
       own,
       { typeId: annual.id, firstDay: "2026-07-06", lastDay: "2026-07-06" },
@@ -170,7 +170,7 @@ describe("find_leave_requests", () => {
   });
 
   it("returns 25 a page with the exact total, under 16 KB with the longest Type name and a long Worker's name", async () => {
-    const worker = team.aWorker();
+    const worker = await team.aWorker();
     const long = await team.offered("字".repeat(80), "leave", {
       approval: true,
       backdating: "none",
@@ -204,7 +204,7 @@ describe("find_leave_requests", () => {
   });
 
   it("only reads: Time offers the Assistant nothing that decides a request", async () => {
-    const listed = await team.toolsFor([team.aWorker()], today).list();
+    const listed = await team.toolsFor([await team.aWorker()], today).list();
     if (listed.status !== 200) throw new Error(`Answered ${listed.status}.`);
     expect(
       listed.tools.find(({ name }) => name === "find_leave_requests"),

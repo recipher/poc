@@ -5,14 +5,13 @@ import { fakeAsker } from "@poc/fga/testing";
 import { credentialHeader } from "@poc/tools";
 import { appServer } from "@poc/tools/react-router.testing";
 import { alice } from "@poc/tools/testing";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server.ts";
 import { timeDb } from "../lib/db.server";
 import { noCarryOver } from "../lib/policies.ts";
-import { todayOf } from "../lib/today.server";
 import { loader as rootLoader, middleware } from "../root";
 import { action } from "./tool";
 import { loader } from "./tools";
@@ -173,6 +172,10 @@ describe("Time's Tools: a path under /tools that is neither endpoint's", () => {
 });
 
 describe("Time's Tools: request_leave during an Impersonation", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   /** A call to `request_leave` with the credential signed for the Impersonation. */
   const call = (body: object) =>
     askTools("/tools/request_leave", {
@@ -199,14 +202,14 @@ describe("Time's Tools: request_leave during an Impersonation", () => {
         counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
       },
     );
-    // A whole week, a fortnight on, so some day of it is a Working day.
-    const today = Date.parse(`${todayOf()}T00:00:00Z`);
-    const day = (ahead: number) =>
-      new Date(today + ahead * 86_400_000).toISOString().slice(0, 10);
+    // The root's middleware reads today itself: a dev server's, as a
+    // test's is, takes it from TIME_TODAY. Monday 15 June 2026, and a week
+    // of Working days a fortnight on.
+    vi.stubEnv("TIME_TODAY", "2026-06-15");
     const input = {
       typeId: annual.value.id,
-      firstDay: day(14),
-      lastDay: day(20),
+      firstDay: "2026-06-29",
+      lastDay: "2026-07-03",
     };
 
     const proposed = await call({ input, step: "propose" });

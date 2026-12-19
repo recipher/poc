@@ -78,3 +78,43 @@ export const balanceFieldsOf = ({
   awaiting,
   left,
 });
+
+/**
+ * The Types a Worker's Leave year names, in `types`' order: each of those
+ * `offered` them, as their Effective Policy offers it, and any other the
+ * result's Time off or Balances name by `named`, with how it's offered
+ * them, or `undefined` for one they may no longer ask for.
+ */
+export function typesShown<
+  Type extends { id: string },
+  Offered extends { id: string },
+>(
+  types: readonly Type[],
+  offered: readonly Offered[],
+  named: Iterable<string>,
+) {
+  const offeredById = new Map(offered.map((type) => [type.id, type]));
+  const shown = new Set([...offeredById.keys(), ...named]);
+  return types
+    .filter(({ id }) => shown.has(id))
+    .map((type) => ({ type, offered: offeredById.get(type.id) }));
+}
+
+/**
+ * Whether Time off starts in its first day's afternoon and ends in its
+ * last day's morning, each left out when it doesn't: Leave's, as a Team
+ * Tool gives it, and any Time off's, as `get_my_time_off` does.
+ */
+export const halves = {
+  startsAfternoon: z.literal(true).optional(),
+  endsMorning: z.literal(true).optional(),
+};
+
+/** `timeOff`'s {@link halves}. */
+export const halvesOf = (timeOff: {
+  startsAfternoon: boolean;
+  endsMorning: boolean;
+}) => ({
+  ...(timeOff.startsAfternoon && { startsAfternoon: true as const }),
+  ...(timeOff.endsMorning && { endsMorning: true as const }),
+});

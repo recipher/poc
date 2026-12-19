@@ -11,7 +11,7 @@ import { z } from "zod";
 
 import { deciderOf, timeAccessOf } from "../lib/decider.ts";
 import { leaveYearOn } from "../lib/leave-year.ts";
-import { isTeamLeave, timeOffStates } from "../lib/time-off.ts";
+import { asTeamLeave, timeOffStates } from "../lib/time-off.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
 import type { TimeToolContext } from "./context.server.ts";
 import { todayAsked, todayOf, todayRule } from "./dates.ts";
@@ -22,6 +22,7 @@ import {
   latestFirst,
   leaveYearOf,
   yearAsked,
+  typesShown,
 } from "./leave-year-fields.ts";
 import { listed, listOf, shortName } from "./lists.ts";
 import {
@@ -39,7 +40,7 @@ import {
  * One Worker's Leave year for their Approver, read by the page's own
  * function (`readWorkerYear`) as their Time off tab in Team is, for a
  * Worker the User decides the time of (`can_decide_time`, asked afresh as
- * the tab asks it): of what the tab shows, only their Leave (`isTeamLeave`)
+ * the tab asks it): of what the tab shows, only their Leave (`asTeamLeave`)
  * and the Balances of Leave Types. Their Absence, their Leave for an
  * Arrival and its Balance, and every Type of either are left out as if
  * they weren't there; so is why Leave was Declined or Cancelled, which is
@@ -118,23 +119,23 @@ export const getWorkerLeave = defineTool({
     const { view } = read;
 
     const leave = [...view.timeOff, ...view.declinedAndCancelled]
-      .filter(isTeamLeave)
+      .flatMap((piece) => asTeamLeave(piece) ?? [])
       .sort(latestFirst);
     const balances = view.balances.filter(
       (balance) => balance.year === year && balance.type.family === "leave",
     );
     // The Leave Types they may ask for that aren't for an Arrival, and any
     // their Leave or Balances name.
-    const offered = new Map(
-      view.offered
-        .filter(({ family, arrival }) => family === "leave" && !arrival)
-        .map((type) => [type.id, type]),
+    const types = typesShown(
+      read.types,
+      view.offered.filter(
+        ({ family, arrival }) => family === "leave" && !arrival,
+      ),
+      [
+        ...leave.map(({ typeId }) => typeId),
+        ...balances.map(({ type }) => type.id),
+      ],
     );
-    const shown = new Set([
-      ...offered.keys(),
-      ...leave.map(({ typeId }) => typeId),
-      ...balances.map(({ type }) => type.id),
-    ]);
 
     return {
       note: leaveOnly,
@@ -142,37 +143,24 @@ export const getWorkerLeave = defineTool({
       leaveYear: leaveYearOf(year, view.bounds),
       link: teamTimeOffLink(workerId, { year }),
       types: listed(
-        read.types
-          .filter(({ id }) => shown.has(id))
-          .map(({ id, name }) => ({
-            id,
-            name: shortName(name),
-            needsApproval: offered.get(id)?.approval,
-          })),
+        types.map(({ type: { id, name }, offered }) => ({
+          id,
+          name: shortName(name),
+          needsApproval: offered?.approval,
+        })),
       ),
       balances: listed(balances.map(balanceFieldsOf)),
       leave: listed(
-        leave.flatMap((piece) =>
-          // Only Open Absence has no last day, and it isn't Leave.
-          piece.lastDay === null || piece.days === null
-            ? []
-            : [
-                {
-                  typeId: piece.typeId,
-                  state: piece.state,
-                  ...leaveDaysOf({
-                    ...piece,
-                    lastDay: piece.lastDay,
-                    days: piece.days,
-                  }),
-                  // Opened in the Leave year it starts in, as the page opens it.
-                  link: teamTimeOffLink(workerId, {
-                    year: leaveYearOn(found.policy.leaveYear, piece.firstDay),
-                    timeOffId: piece.id,
-                  }),
-                },
-              ],
-        ),
+        leave.map((piece) => ({
+          typeId: piece.typeId,
+          state: piece.state,
+          ...leaveDaysOf(piece),
+          // Opened in the Leave year it starts in, as the page opens it.
+          link: teamTimeOffLink(workerId, {
+            year: leaveYearOn(found.policy.leaveYear, piece.firstDay),
+            timeOffId: piece.id,
+          }),
+        })),
       ),
     };
   },

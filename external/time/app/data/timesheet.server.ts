@@ -33,7 +33,11 @@ import {
 import { daysThatMayBeMissing, missingDays } from "../lib/missing-days.ts";
 import { type ExportRow, exportRowsOf } from "../lib/timesheet-export.ts";
 import type { Timesheet } from "../lib/policies.ts";
-import { halvesOn, type StandingState } from "../lib/time-off.ts";
+import {
+  halvesOn,
+  type StandingState,
+  standingState,
+} from "../lib/time-off.ts";
 import {
   expectedOf,
   inOrder,
@@ -490,7 +494,7 @@ export function createTimesheetData(
                     : morning
                       ? "morning"
                       : "afternoon",
-                state: piece.state as StandingState,
+                state: standingState(piece.state),
               },
             ];
           }),

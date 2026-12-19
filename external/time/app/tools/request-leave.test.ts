@@ -1,5 +1,4 @@
 // @vitest-environment node
-import { testDb } from "@poc/db/testing";
 import type { TimeEvent } from "@poc/events";
 import { type MemoryPublisher, memoryPublisher } from "@poc/events/server";
 import { FgaUnavailable } from "@poc/fga";
@@ -7,51 +6,22 @@ import { fakeAsker, type Grants } from "@poc/fga/testing";
 import { type Proposed, resultBytes, resultLimitBytes } from "@poc/tools";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
-import type { DB } from "../../db/types.ts";
-import { createPoliciesData } from "../data/policies.server.ts";
 import { createTimeOffData } from "../data/time-off.server.ts";
-import { createTimeData } from "../data/workers.server.ts";
 import {
   type ArrivalSetting,
   doesNotCount,
   noCarryOver,
-  type TypeSettings,
 } from "../lib/policies.ts";
+import {
+  authorOf,
+  ownerGrants,
+  toolFixtures,
+  type Worker,
+} from "../test/tool-fixtures.ts";
 import { timeToolsAs } from "../test/tools.ts";
 
-const db = await testDb<DB>();
-const owner = await testDb<DB>({ owner: true });
-
-const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const time = createTimeData(db);
-const policies = createPoliciesData(db, alice, memoryPublisher());
-
-// Workers on no Account in no Country Policy, employed all of 2026 and
-// 2027, each its own case's.
-const unused = seededWorkers.filter(
-  ({ name, leavingDate, startDate }) =>
-    !["Sanne Visser", "Kenji Watanabe"].includes(name) &&
-    leavingDate === null &&
-    startDate < "2026-01-01",
-);
-let next = 0;
-const aWorker = () => unused[(next += 1)]!;
-
-type Worker = (typeof seededWorkers)[number];
-
-/** The User who owns `worker`'s Worker, as Time's writes name their Author. */
-const authorOf = (worker: Worker) => ({
-  id: `auth0|${worker.id}`,
-  name: worker.name,
-  email: worker.email,
-});
-
-/** What the User who owns `worker`'s Worker holds, with Time's Tools. */
-const ownerGrants = (worker: Worker): Grants => ({
-  "app:time": ["can_use_tools"],
-  [`worker:${worker.id}`]: ["can_view", "owner"],
-});
+const { db, owner, time, policies, offered, aWorker, toolsForOwner } =
+  await toolFixtures();
 
 /** Acme Construction Ltd, in the UK, and its Monthly Pay group. */
 const acmeLtd = "01KJNQKN5K5CZ3Z8HHS8STQ9GN";
@@ -68,21 +38,8 @@ interface AskedAs {
 }
 
 /** Time's Tools as the User who owns `worker`'s Worker. */
-const as = (
-  worker: Worker,
-  { grants = ownerGrants(worker), on = today, published }: AskedAs = {},
-) =>
-  timeToolsAs(time, {
-    email: worker.email,
-    grants,
-    policies,
-    timeOff: createTimeOffData(
-      db,
-      authorOf(worker),
-      published ?? memoryPublisher(),
-    ),
-    today: on,
-  });
+const as = (worker: Worker, { grants, on = today, published }: AskedAs = {}) =>
+  toolsForOwner(worker, on, { grants, published });
 
 /** What `request_leave` would do with `input` for `worker`, or its refusal. */
 const proposed = (worker: Worker, input: unknown, asking?: AskedAs) =>
@@ -120,7 +77,7 @@ const confirmed = (
   });
 
 /** `worker`'s Time off in 2026, as `get_my_time_off` gives it them. */
-async function timeOffOf(worker: Worker, year = 2026) {
+async function timeOffShown(worker: Worker, year = 2026) {
   const answered = await as(worker).run("get_my_time_off", { year });
   if (answered.status !== 200 || !("result" in answered)) {
     throw new Error(`Answered ${JSON.stringify(answered)}`);
@@ -176,26 +133,12 @@ const maternitySetting: ArrivalSetting = {
   mostBlocks: 1,
 };
 
-let defaultPolicy: string;
 let annual: { id: string };
 let study: { id: string };
 let sickness: { id: string };
 let maternity: { id: string };
 
-/** Adds a Type, offered in the Default as `settings`. */
-async function offered(
-  name: string,
-  family: "leave" | "absence",
-  settings: TypeSettings,
-) {
-  const added = await policies.addType({ name, family });
-  if (!added.ok) throw new Error(`${name} was refused`);
-  await policies.setPolicyType(defaultPolicy, added.value.id, settings);
-  return added.value;
-}
-
 beforeAll(async () => {
-  defaultPolicy = (await policies.defaultPolicy()).id;
   annual = await offered("Annual leave", "leave", {
     approval: true,
     backdating: "none",
@@ -222,7 +165,7 @@ const twoDays = { firstDay: "2026-07-07", lastDay: "2026-07-08" };
 
 describe("request_leave, proposing", () => {
   it("says what it would ask for, in Time's words, with what it leaves, and writes nothing", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     const published = memoryPublisher<TimeEvent>();
     const before = await written();
 
@@ -243,11 +186,11 @@ describe("request_leave, proposing", () => {
     });
     expect(await written()).toEqual(before);
     expect(published.published).toEqual([]);
-    expect(await timeOffOf(worker)).toEqual({ total: 0, items: [] });
+    expect(await timeOffShown(worker)).toEqual({ total: 0, items: [] });
   });
 
   it("declares that it carries Holidays' data, as its summary names each Holiday it passes over", async () => {
-    const listed = await as(aWorker()).list();
+    const listed = await as(await aWorker()).list();
 
     expect(listed).toMatchObject({
       status: 200,
@@ -262,7 +205,7 @@ describe("request_leave, proposing", () => {
   });
 
   it("warns, and still proposes, when it's more than is left", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
 
     // 26 Working days, of an Allowance of 25.
     const proposal = await proposalOf(
@@ -279,7 +222,7 @@ describe("request_leave, proposing", () => {
   });
 
   it("says a Half day, a year that isn't this one, and Leave that needs no approval", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
 
     expect(
       (
@@ -313,7 +256,7 @@ describe("request_leave, proposing", () => {
   });
 
   it("refuses what the form refuses, in the form's words: an overlap, no Working days, days outside employment, a Type not offered", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     const theirs = createTimeOffData(db, authorOf(worker), memoryPublisher());
     const standing = await theirs.addTimeOff(
       {
@@ -394,7 +337,7 @@ describe("request_leave, proposing", () => {
   });
 
   it("refuses Absence and leave for an Arrival, sending the User to My time off", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
 
     expect(
       await refusalOf(
@@ -425,7 +368,7 @@ describe("request_leave, proposing", () => {
   });
 
   it("refuses a User who owns no Worker, and takes no dates but real ones", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
 
     expect(
       (
@@ -456,7 +399,7 @@ describe("request_leave, proposing", () => {
   });
 
   it("tells the model where an id comes from when it sends a Type's name for its id", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
 
     expect(
       await refusalOf(proposed(worker, { typeId: "Annual leave", ...twoDays })),
@@ -491,7 +434,7 @@ const shapeOf = (value: unknown, ...ids: string[]) =>
 
 describe("request_leave, doing", () => {
   it("adds the Leave as the form does, by the User, with the same History and Event, and links to it in My time off", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     const published = memoryPublisher<TimeEvent>();
     const input = { typeId: annual.id, ...twoDays };
     const { fingerprint } = await proposalOf(proposed(worker, input));
@@ -500,7 +443,7 @@ describe("request_leave, doing", () => {
       confirmed(worker, input, { key: aKey(), fingerprint }, { published }),
     );
 
-    const [added] = (await timeOffOf(worker)).items;
+    const [added] = (await timeOffShown(worker)).items;
     expect(added).toMatchObject({
       typeId: annual.id,
       state: "requested",
@@ -516,7 +459,7 @@ describe("request_leave, doing", () => {
     expect(answered.bytes).toBeLessThan(resultLimitBytes);
 
     // The same days through the form's own function, for another Worker.
-    const other = aWorker();
+    const other = await aWorker();
     const formPublished = memoryPublisher<TimeEvent>();
     const form = createTimeOffData(db, authorOf(other), formPublished);
     const formAdded = await form.addTimeOff(
@@ -581,7 +524,7 @@ describe("request_leave, doing", () => {
   });
 
   it("does nothing twice for a key: a repeat answers what the first did, whatever it's sent", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     const input = { typeId: annual.id, ...twoDays };
     const { fingerprint } = await proposalOf(proposed(worker, input));
     const key = aKey();
@@ -603,12 +546,12 @@ describe("request_leave, doing", () => {
     expect(stale.result).toEqual(first.result);
     expect(await written()).toEqual(after);
     expect(published.published).toEqual([]);
-    expect((await timeOffOf(worker)).total).toBe(1);
+    expect((await timeOffShown(worker)).total).toBe(1);
   });
 
   it("answers a key only to the User who used it, and never adds for another with it", async () => {
-    const worker = aWorker();
-    const other = aWorker();
+    const worker = await aWorker();
+    const other = await aWorker();
     const input = { typeId: annual.id, ...twoDays };
     const key = aKey();
     const { fingerprint } = await proposalOf(proposed(worker, input));
@@ -622,11 +565,11 @@ describe("request_leave, doing", () => {
     ).rejects.toThrow();
 
     expect(await written()).toEqual(after);
-    expect((await timeOffOf(other)).total).toBe(0);
+    expect((await timeOffShown(other)).total).toBe(0);
   });
 
   it("does nothing, and says what it would do now, when a warning has come to apply since it was proposed", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     const input = { typeId: annual.id, ...twoDays };
     const { fingerprint, summary } = await proposalOf(proposed(worker, input));
     expect(summary).toMatch(/Leaves 23 days of Annual leave\.$/);
@@ -662,11 +605,11 @@ describe("request_leave, doing", () => {
       },
     });
     expect(await written()).toEqual(before);
-    expect((await timeOffOf(worker)).total).toBe(1);
+    expect((await timeOffShown(worker)).total).toBe(1);
   });
 
   it("does nothing when a Closure has since taken one of its days", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     const input = { typeId: annual.id, ...twoDays };
     const { fingerprint } = await proposalOf(proposed(worker, input));
     // Their Legal Entity closes on the Wednesday.
@@ -701,7 +644,7 @@ describe("request_leave, doing", () => {
   });
 
   it("adds nothing when a Closure takes one of its days after the fresh look matched and before the write, and answers what it would do now", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     const input = {
       typeId: annual.id,
       firstDay: "2026-07-14",
@@ -725,7 +668,7 @@ describe("request_leave, doing", () => {
         addTimeOff: async (timeOff, on, options) => {
           // The write itself, once Confirm's fresh look has matched: their
           // Legal Entity closes on the Wednesday just before it.
-          if (!options?.dryRun) {
+          if (options?.toolKey) {
             const { closures } = await owner
               .selectFrom("legalEntityCopies")
               .select("closures")
@@ -757,7 +700,7 @@ describe("request_leave, doing", () => {
 
     expect(before).toBeDefined();
     expect(await written()).toEqual(before);
-    expect((await timeOffOf(worker)).total).toBe(0);
+    expect((await timeOffShown(worker)).total).toBe(0);
     expect(answered).toEqual({
       status: 200,
       proposal: {
@@ -771,7 +714,7 @@ describe("request_leave, doing", () => {
   });
 
   it("is refused, in the form's words, when it would now overlap, and when the User no longer owns the Worker", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     const input = { typeId: annual.id, ...twoDays };
     const { fingerprint } = await proposalOf(proposed(worker, input));
 
@@ -813,7 +756,7 @@ describe("request_leave, doing", () => {
   });
 
   it("answers 503, having written nothing, when FGA doesn't answer whether the User owns the Worker", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     const input = { typeId: annual.id, ...twoDays };
     const { fingerprint } = await proposalOf(proposed(worker, input));
     const before = await written();
@@ -844,7 +787,7 @@ describe("request_leave, doing", () => {
 });
 
 it("keeps a proposal and a result under the limit with the longest Type name", async () => {
-  const worker = aWorker();
+  const worker = await aWorker();
   const long = await offered("字".repeat(80), "leave", {
     approval: true,
     backdating: "none",
@@ -870,10 +813,9 @@ it("keeps a proposal and a result under the limit with the longest Type name", a
   expect(answered.bytes).toBeLessThan(resultLimitBytes);
 });
 
-// After the rest, which take the seeded Workers in order.
 describe("request_leave, at its edges", () => {
   it("refuses one day asked for as both its afternoon and its morning, in the form's words", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
 
     expect(
       await refusalOf(
@@ -903,7 +845,7 @@ describe("request_leave, at its edges", () => {
   });
 
   it("refuses an Archived Worker, in the form's words, and writes nothing", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     await owner
       .updateTable("workerCopies")
       .set({ archived: true })
@@ -921,7 +863,7 @@ describe("request_leave, at its edges", () => {
   });
 
   it("adds once when Confirm arrives twice at once with one key, as from two tabs, and answers both what was added", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     const input = { typeId: annual.id, ...twoDays };
     const { fingerprint } = await proposalOf(proposed(worker, input));
     const key = aKey();
@@ -942,6 +884,6 @@ describe("request_leave, at its edges", () => {
       toolKeys: before.toolKeys + 1,
     });
     expect(published.published).toHaveLength(1);
-    expect((await timeOffOf(worker)).total).toBe(1);
+    expect((await timeOffShown(worker)).total).toBe(1);
   });
 });

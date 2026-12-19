@@ -7,6 +7,7 @@ import { sectionPaths } from "../lib/sections.ts";
 import { slug } from "../lib/slug.ts";
 import { standingStates } from "../lib/time-off.ts";
 import type { TimeToolContext } from "./context.server.ts";
+import { halves, halvesOf } from "./leave-year-fields.ts";
 import { shortName } from "./lists.ts";
 
 /**
@@ -80,12 +81,14 @@ export const teamTimeOffLink = (
     timeOffId === undefined ? "" : `?timeoff=${timeOffId}`,
   );
 
-/** The days one piece of Leave runs for and counts. */
+/**
+ * The days one piece of Leave runs for and counts. Time off's are the
+ * same but for Open Absence, which has no last day (`get_my_time_off`).
+ */
 export const leaveDays = {
   firstDay: z.string(),
   lastDay: z.string(),
-  startsAfternoon: z.literal(true).optional(),
-  endsMorning: z.literal(true).optional(),
+  ...halves,
   days: z.number().describe("The Working days it counts."),
 };
 
@@ -99,8 +102,7 @@ export const leaveDaysOf = (leave: {
 }) => ({
   firstDay: leave.firstDay,
   lastDay: leave.lastDay,
-  ...(leave.startsAfternoon && { startsAfternoon: true as const }),
-  ...(leave.endsMorning && { endsMorning: true as const }),
+  ...halvesOf(leave),
   days: leave.days,
 });
 
