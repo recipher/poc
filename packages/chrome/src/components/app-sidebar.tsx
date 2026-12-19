@@ -170,7 +170,7 @@ function AppNavItem({
  * The Apps' navigation: `current` is the App being shown, if any, and `links`
  * says where each App's entry goes. It leaves out each gated App that isn't
  * among the User's `visibleApps` (ADR 0036), and the header Apps (reached
- * from the header), and pins the footer Apps to the bottom. While FGA is
+ * from the Shell header), and pins the footer Apps to the bottom. While FGA is
  * unavailable it shows only the Apps that aren't gated, with a retry that
  * calls `onRetry` (by default, reloading the page).
  *
@@ -257,7 +257,7 @@ export function AppSidebar({
   return (
     <Sidebar collapsible="icon">
       {/*
-        Same height as the page header, so the menu button lines up with it.
+        Same height as the Shell header, so the menu button lines up with it.
         12px each side centres the 32px button in the 56px collapsed sidebar,
         and keeps it there when the sidebar opens.
       */}

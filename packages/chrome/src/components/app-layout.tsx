@@ -18,7 +18,7 @@ export type { RouterLinks } from "./router-links";
 export type { ImpersonationState, LiveAssistant, LiveBell, TopWindowUrl, User };
 
 /**
- * The navigation and header around a page, from plain props: the User (the
+ * The navigation and Shell header around a page, from plain props: the User (the
  * Impersonated User, while `impersonation` has an Impersonator) and the
  * gated Apps they see, `visibleApps` (`@poc/fga`'s `visibleApps()`, or
  * `"unavailable"`, when the sidebar offers `onRetry`), the

@@ -15,7 +15,7 @@ import { SignOutForm, type User, UserMenu } from "./user-menu";
 export type { ImpersonationState, LiveAssistant, LiveBell, TopWindowUrl, User };
 
 /**
- * The header bar. `theme` is the chosen theme the server read (`readTheme`),
+ * The Shell header. `theme` is the chosen theme the server read (`readTheme`),
  * for the toggle's server-rendered icon. `impersonation` is the page's
  * Impersonation (ADR 0015), when the package has one to offer or honour:
  * while one is running, `user` is the Impersonated User, and switching back

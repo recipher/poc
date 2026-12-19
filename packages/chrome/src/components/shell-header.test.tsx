@@ -37,12 +37,12 @@ function renderHeader() {
   const form = screen
     .getByRole("banner")
     .querySelector<HTMLFormElement>("form");
-  if (!form) throw new Error("no sign-out form in the header");
+  if (!form) throw new Error("no sign-out form in the Shell header");
   return { form };
 }
 
 describe("the User menu", () => {
-  it("sits in the header as one form that signs out of the whole window", () => {
+  it("sits in the Shell header as one form that signs out of the whole window", () => {
     const { form } = renderHeader();
 
     expect(form).toHaveAttribute("method", "post");
@@ -114,7 +114,7 @@ describe("the User menu", () => {
 const bob = { id: "auth0|bob", name: "Bob Dylan", email: "bob@example.com" };
 
 /**
- * The header for ada, its Settings item going to `settings`, in a router
+ * The Shell header for ada, its Settings item going to `settings`, in a router
  * at `/home`.
  */
 function renderWithSettings(
@@ -400,7 +400,7 @@ describe("Sign in as…", () => {
   });
 });
 
-describe("the header while impersonating", () => {
+describe("the Shell header while impersonating", () => {
   const impersonating = { offered: false, impersonator: ada };
 
   it("reads 'Ada signed in as Bob', with Bob's email, Settings and Switch back to Ada", async () => {

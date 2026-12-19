@@ -37,7 +37,7 @@ describe("isolationData", () => {
     );
   });
 
-  it("hands on the page's Impersonation, for the header", () => {
+  it("hands on the page's Impersonation, for the Shell header", () => {
     const request = new Request("https://worker.example/");
     const impersonation = {
       offered: false,

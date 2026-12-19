@@ -68,7 +68,7 @@ describe("apps", () => {
     expect(notifyingApps).toContain(time);
   });
 
-  it("reaches Settings from the header, with the user icon", () => {
+  it("reaches Settings from the Shell header, with the user icon", () => {
     const settings = findApp("settings");
     expect(settings).toMatchObject({
       label: "Settings",

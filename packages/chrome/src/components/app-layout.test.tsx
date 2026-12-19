@@ -394,7 +394,7 @@ describe("AppLayout", () => {
     );
   });
 
-  it("leaves the Inbox, reached from the header, out of the sidebar", () => {
+  it("leaves the Inbox, reached from the Shell header, out of the sidebar", () => {
     renderLayout({ visibleApps: ownersApps });
 
     expect(

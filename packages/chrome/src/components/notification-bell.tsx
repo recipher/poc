@@ -70,7 +70,7 @@ export type LiveBell = {
 };
 
 /**
- * The header's bell: the unread count in a red badge (none at zero, "99+"
+ * The Shell header's bell: the unread count in a red badge (none at zero, "99+"
  * past 99), opening a sheet of the latest Notifications. Without `bell` (no
  * client, as in Isolation) it's drawn but inert: disabled, with no badge or
  * sheet. `data-connected` shows once its live connection is open.
