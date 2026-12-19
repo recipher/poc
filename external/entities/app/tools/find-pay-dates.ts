@@ -2,7 +2,9 @@ import { defineTool, listSize, note, refuse, ToolRefusal } from "@poc/tools";
 import { z } from "zod";
 
 import { listPayGroupsSeenAs } from "../data/legal-entity-access.server.ts";
+import type { PayDateOf } from "../data/pay-dates.server.ts";
 import { legalEntityLink, payGroupLink } from "../lib/pages.ts";
+import type { PayFrequency } from "../lib/pay-groups.ts";
 import { addDays } from "../lib/schedules/days.ts";
 import { movedInWords } from "../lib/schedules/moves.ts";
 import { payPeriodLabel, todayInUtc } from "../lib/schedules/pay-periods.ts";
@@ -26,6 +28,26 @@ function notToday(from: string): ToolRefusal | undefined {
         `\`from\` is the User's today, the date on their latest message, which is never more than a day from ${today}, today in UTC. Give that date, or leave \`from\` out.`,
       )
     : undefined;
+}
+
+/**
+ * A Pay date's Pay period, labelled at its own Cycle's Pay frequency
+ * (`frequency`, its Pay group's, for the Regular cycle), and, unless it's
+ * the Regular cycle's, the Supplementary cycle or Off-cycle it's of: an
+ * Off-cycle has no Pay period.
+ */
+function periodAndCycleOf(of: PayDateOf, frequency: PayFrequency) {
+  switch (of.kind) {
+    case "regular":
+      return { period: payPeriodLabel(of.period, frequency) };
+    case "supplementary":
+      return {
+        period: payPeriodLabel(of.period, of.frequency),
+        cycle: { kind: of.kind, name: of.name },
+      };
+    case "off-cycle":
+      return { cycle: { kind: of.kind, name: of.name } };
+  }
 }
 
 /**
@@ -53,8 +75,9 @@ async function payGroupsOf(
 }
 
 /**
- * The coming Pay dates of an Account, a Legal Entity or a Pay group, from
- * Live Schedules alone, with why each moved, as a Pay group's Schedules
+ * The coming Pay dates of an Account, a Legal Entity or a Pay group, of
+ * their Regular cycles, Supplementary cycles and Off-cycles, each but the
+ * Regular cycle's named by its `cycle`, from Live Schedules alone, with why each moved, as a Pay group's Schedules
  * page shows them: by the rules that page and a Legal Entity's ask, so an
  * Employer of record's Accounts get only the Pay groups their Workers are
  * in, and never a Draft. Coming is on or after `from`, the User's own
@@ -70,6 +93,7 @@ export const findPayDates = defineTool({
     "Always give `from`, the User's today: the date on their latest message, as an ISO date. Without it, today is taken in UTC, which near midnight is not the User's own date.",
     "They come from Live Schedules only: a Pay period with no Live Schedule, such as one whose Schedule is still a Draft, has no Pay date here, so say there's none set, never guess one from how often a Pay group is paid.",
     `Returns at most ${listSize} Pay dates a page, soonest first, each with its Pay period, Pay group and Legal Entity; \`total\` is the exact number there are. The first row is the next Pay date.`,
+    "A Pay date with no `cycle` is of its Pay group's Regular cycle. `cycle` names the Supplementary cycle, paid on its own Pay frequency, or the Off-cycle, a one-off payment with no Pay period, that it's of instead: say which when you give one. An Archived Supplementary cycle's or Off-cycle's are left out.",
     "`moved` is there when a Pay date isn't where its rule alone puts it, and says where from and why, such as a Holiday.",
     "By an Account or a Legal Entity, an Archived Pay group's are left out. It takes ids, never names: find an Account's id with find_accounts, a Legal Entity's with find_legal_entities and a Pay group's with get_legal_entity.",
   ].join(" "),
@@ -98,7 +122,13 @@ export const findPayDates = defineTool({
     payDates: z.array(
       z.object({
         payDate: z.string(),
-        period: z.string(),
+        period: z.string().optional(),
+        cycle: z
+          .object({
+            kind: z.enum(["supplementary", "off-cycle"]),
+            name: z.string(),
+          })
+          .optional(),
         moved: z.string().optional(),
         payGroup: z.object({
           id: z.string(),
@@ -131,9 +161,9 @@ export const findPayDates = defineTool({
       page: found.page,
       pages: found.pages,
       payDates: found.payDates.map(
-        ({ payDate, gapAlone, moved, period, payGroup, legalEntity }) => ({
+        ({ payDate, gapAlone, moved, of, payGroup, legalEntity }) => ({
           payDate,
-          period: payPeriodLabel(period, payGroup.frequency),
+          ...periodAndCycleOf(of, payGroup.frequency),
           ...(gapAlone !== payDate && {
             moved: movedInWords(gapAlone, moved),
           }),

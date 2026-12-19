@@ -9,11 +9,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server.ts";
-import { regularCycleOf } from "../lib/schedules/schedule-keys.ts";
+import { payDateMilestone } from "../lib/milestone-sets.ts";
+import {
+  regularCycleOf,
+  type SupplementaryCycleKey,
+} from "../lib/schedules/schedule-keys.ts";
+import { addMilestoneSet } from "../test/milestone-sets.ts";
 import { monthlyPayGroup } from "../test/pay-groups.ts";
 import {
   addAccountPayGroup,
   addSchedulablePayGroup,
+  addSupplementaryCycle,
+  funding,
   holdCountryYears,
 } from "../test/schedules.ts";
 import { entitiesToolsAs } from "../test/tools.ts";
@@ -61,6 +68,54 @@ async function schedule(
   if (!approved.ok) throw new Error(approved.failure);
 }
 
+/**
+ * Generates the Supplementary cycle `cycle`'s Schedules for the periods
+ * starting `from` to `to`, and approves them all.
+ */
+async function scheduleSupplementary(
+  cycle: SupplementaryCycleKey,
+  { from, to }: { from: string; to: string },
+) {
+  const generated = await data.generateSchedules(cycle, { from, to });
+  if (!generated.ok) throw new Error(generated.failure);
+  const drafts = (await data.listCycleSchedules(cycle)).flatMap(({ draft }) =>
+    draft ? [draft.id] : [],
+  );
+  const approved = await data.approveSchedules(cycle.payGroupId, drafts);
+  if (!approved.ok) throw new Error(approved.failure);
+}
+
+/**
+ * Adds the Pay group `payGroupId` an Off-cycle `name` picked for
+ * `payDate`, built against a new Off-cycle milestone set, and approves its
+ * Draft. Its id.
+ */
+async function addLiveOffCycle(
+  payGroupId: string,
+  { name, payDate }: { name: string; payDate: string },
+) {
+  const milestoneSetId = await addMilestoneSet(owner, {
+    name: `Off-cycle set ${newId()}`,
+    frequency: null,
+    milestones: [funding, payDateMilestone],
+  });
+  const added = await data.addOffCycle(payGroupId, {
+    name,
+    payDate,
+    milestoneSetId,
+  });
+  if (!added.ok) throw new Error(added.failure);
+  const offCycleId = added.value.offCycle.id;
+  const { draft } = await data.listOffCycleSchedules({
+    kind: "off-cycle",
+    payGroupId,
+    offCycleId,
+  });
+  const approved = await data.approveSchedules(payGroupId, [draft!.id]);
+  if (!approved.ok) throw new Error(approved.failure);
+  return offCycleId;
+}
+
 /** An Internal Legal Entity in `country`, no Holidays held, with one Monthly Pay group. */
 async function addPayGroupIn(country: Country) {
   const added = await addSchedulablePayGroup(owner, data, country);
@@ -81,7 +136,8 @@ interface Found {
   pages: number;
   payDates: {
     payDate: string;
-    period: string;
+    period?: string;
+    cycle?: { kind: "supplementary" | "off-cycle"; name: string };
     moved?: string;
     payGroup: { id: string; name: string; link: string };
     legalEntity: { id: string; legalName: string; link: string };
@@ -151,6 +207,80 @@ describe("find_pay_dates", () => {
         },
       ],
     });
+  });
+
+  it("returns a Supplementary cycle's Pay dates, labelled at its own Pay frequency, and an Off-cycle's, with no Pay period, beside the Regular cycle's, each named by its `cycle`, and leaves out an Archived one's", async () => {
+    const added = await addPayGroupIn("NO");
+    const { payGroupId, legalEntityId } = added;
+    await schedule(payGroupId, { to: "2027-01-01" });
+    const bonus = await addSupplementaryCycle(owner, data, added, {
+      name: "Bonus",
+    });
+    await scheduleSupplementary(bonus.cycle, {
+      from: "2026-10-01",
+      to: "2027-01-01",
+    });
+    // Sat 16 Jan 2027, which moves to the Friday.
+    await addLiveOffCycle(payGroupId, {
+      name: "Retention payment",
+      payDate: "2027-01-16",
+    });
+    const oldBonus = await addSupplementaryCycle(owner, data, added, {
+      name: "Old bonus",
+    });
+    await scheduleSupplementary(oldBonus.cycle, {
+      from: "2026-10-01",
+      to: "2026-10-01",
+    });
+    const archivedCycle = await data.archiveSupplementaryCycle(
+      legalEntityId,
+      payGroupId,
+      oldBonus.cycleId,
+    );
+    if (!archivedCycle.ok) throw new Error(archivedCycle.failure);
+    const calledOff = await addLiveOffCycle(payGroupId, {
+      name: "Called off",
+      payDate: "2027-01-20",
+    });
+    const archivedOffCycle = await data.archiveOffCycle(payGroupId, calledOff);
+    if (!archivedOffCycle.ok) throw new Error(archivedOffCycle.failure);
+
+    for (const found of [
+      await find({ payGroup: payGroupId }),
+      await find({ legalEntity: legalEntityId }),
+    ]) {
+      expect(found.total).toBe(5);
+      expect(
+        found.payDates.map(({ payDate, period, cycle, moved }) => ({
+          payDate,
+          period,
+          cycle,
+          moved,
+        })),
+      ).toEqual([
+        { payDate: "2026-12-31", period: "Dec 2026" },
+        {
+          payDate: "2026-12-31",
+          period: "Oct – Dec 2026",
+          cycle: { kind: "supplementary", name: "Bonus" },
+        },
+        {
+          payDate: "2027-01-15",
+          cycle: { kind: "off-cycle", name: "Retention payment" },
+          moved: expect.stringMatching(/^Moved from Sat 16 Jan \(Saturday/),
+        },
+        {
+          payDate: "2027-01-29",
+          period: "Jan 2027",
+          moved: expect.stringMatching(/^Moved from Sun 31 Jan \(Sunday/),
+        },
+        {
+          payDate: "2027-03-31",
+          period: "Jan – Mar 2027",
+          cycle: { kind: "supplementary", name: "Bonus" },
+        },
+      ]);
+    }
   });
 
   it("leaves out a Pay date that has passed", async () => {
