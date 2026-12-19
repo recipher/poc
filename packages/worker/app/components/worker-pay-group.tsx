@@ -1,10 +1,10 @@
 import { ExclamationTriangleIcon } from "@heroicons/react/16/solid";
+import { legalEntityPage, payGroupPage } from "@poc/chrome/record-pages";
 import { ShellLink } from "@poc/frame/react-router";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Badge } from "@poc/ui/components/badge";
 
 import { unknownCopy } from "../lib/copies";
-import { legalEntityPage, payGroupPage } from "../lib/pages";
 import type { MisassignedReason } from "../lib/pay-groups";
 
 /** A Pay group as a Worker's page or History names it. */

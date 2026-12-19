@@ -1,5 +1,6 @@
 "use client";
 
+import { accountPage, workerPage } from "@poc/chrome/record-pages";
 import { ShellLink } from "@poc/frame/next";
 import { useQuery } from "@tanstack/react-query";
 
@@ -60,14 +61,12 @@ function Owns({ permissions }: { permissions: Permissions }) {
   const owned = [
     ...workers.map((id, index) => ({
       key: `worker:${id}`,
-      app: "worker",
-      to: `/workers/${encodeURIComponent(id)}`,
+      ...workerPage(id),
       label: `Worker ${index + 1}`,
     })),
     ...accounts.map((id, index) => ({
       key: `account:${id}`,
-      app: "account",
-      to: `/accounts/${encodeURIComponent(id)}`,
+      ...accountPage(id),
       label: `Account ${index + 1}`,
     })),
   ];

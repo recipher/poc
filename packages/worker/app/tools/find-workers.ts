@@ -1,3 +1,4 @@
+import { pageLink, workerPage } from "@poc/chrome/record-pages";
 import {
   defineTool,
   listSize,
@@ -14,7 +15,6 @@ import { z } from "zod";
 import { workerStatuses } from "../../db/values.ts";
 import { workerCountBys } from "../data/workers.server.ts";
 import type { WorkerToolContext } from "./context.server.ts";
-import { toolLink, workerPage } from "../lib/pages.ts";
 import { accountOf, idAndName } from "./worker-fields.ts";
 
 /** The `account` that asks for the Workers with no Account. */
@@ -187,7 +187,7 @@ export const findWorkers = defineTool({
         ...worker,
         account: accountOf(worker),
         // Every Worker found is one the User may view, so may open.
-        link: toolLink(workerPage(worker.id)),
+        link: pageLink(workerPage(worker.id)),
       })),
     };
   },

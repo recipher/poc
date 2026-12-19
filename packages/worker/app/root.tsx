@@ -45,7 +45,7 @@ import { fga } from "./lib/fga.server";
 import { workerDb } from "./lib/db.server";
 import { workerWriter } from "./lib/fga-writer.server";
 import { notPermittedReason } from "./lib/not-permitted";
-import { slug } from "./lib/pages";
+import { slug } from "./lib/slug";
 import { workerPublisher } from "./lib/publisher.server";
 import { tools } from "./tools/endpoints.server";
 

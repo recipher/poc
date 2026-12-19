@@ -1,3 +1,4 @@
+import { accountPage, pageLink } from "@poc/chrome/record-pages";
 import {
   defineTool,
   listSize,
@@ -9,7 +10,6 @@ import { countries, isCountry } from "@poc/ui/lib/countries";
 import { z } from "zod";
 
 import { accountStatuses, plans } from "../../db/values.ts";
-import { accountLink } from "./account-link.ts";
 import type { AccountToolContext } from "./context.server.ts";
 
 /**
@@ -79,7 +79,7 @@ export const findAccounts = defineTool({
       pages: found.pages,
       accounts: found.accounts.map((account) => ({
         ...account,
-        link: accountLink(account.id),
+        link: pageLink(accountPage(account.id)),
       })),
     };
   },

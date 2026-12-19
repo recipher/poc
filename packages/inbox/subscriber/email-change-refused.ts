@@ -5,6 +5,7 @@
  * that's the fix. Worded here, in our code, so Novu's step only shows it.
  */
 
+import { accountPage, workerPage } from "@poc/chrome/record-pages";
 import type {
   EmailChangeRefusalReason,
   EmailChangeRefusedDetail,
@@ -50,11 +51,8 @@ function why(
   }
 }
 
-/** The record's path in its App. */
-const paths = {
-  account: (id: string) => `/accounts/${id}`,
-  worker: (id: string) => `/workers/${id}`,
-};
+/** The record's page in its App. */
+const pages = { account: accountPage, worker: workerPage };
 
 /**
  * The Notification an `Email change refused` makes, to whoever asked,
@@ -72,7 +70,7 @@ export function emailChangeRefusedNotification({
     body: why(detail.reason, from, asked),
     data: {
       app: detail.record.kind,
-      path: paths[detail.record.kind](detail.record.id),
+      path: pages[detail.record.kind](detail.record.id).to,
       reason: detail.reason,
     },
   };
