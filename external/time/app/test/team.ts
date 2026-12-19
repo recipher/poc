@@ -178,6 +178,30 @@ export async function teamFixtures() {
         .execute();
     },
 
+    /**
+     * Leaves Time's Copy of `worker` with the email of an Owner before, as
+     * until the Event of a change of Owner arrives.
+     */
+    async emailLags(worker: Worker) {
+      await db
+        .updateTable("workerCopies")
+        .set({ email: "owner-before@example.com" })
+        .where("id", "=", worker.id)
+        .execute();
+    },
+
+    /**
+     * Archives `worker` in Time's Copy alone, so that, unlike a Worker
+     * Event's Archiving, their requests stay Requested.
+     */
+    async archived(worker: Worker) {
+      await db
+        .updateTable("workerCopies")
+        .set({ archived: true })
+        .where("id", "=", worker.id)
+        .execute();
+    },
+
     /** Approves the request `id` of `worker`, as their Approver. */
     async approved(worker: Worker, id: string, on: string) {
       const decided = await approver.decideTimeOff(

@@ -163,6 +163,65 @@ describe("find_leave_requests", () => {
     ]);
   });
 
+  it("never returns or counts the User's own request while Time's Copy still holds their Worker's email before: FGA says whose the Worker is", async () => {
+    const [own, other] = [team.aWorker(), team.aWorker()];
+    await team.added(
+      own,
+      { typeId: annual.id, firstDay: "2026-08-03", lastDay: "2026-08-03" },
+      today,
+    );
+    const theirs = await team.added(
+      other,
+      { typeId: annual.id, firstDay: "2026-08-04", lastDay: "2026-08-04" },
+      today,
+    );
+    await team.emailLags(own);
+
+    for (const tools of [
+      team.toolsFor([other], today, own),
+      team.toolsForAdministrator(today, own),
+    ]) {
+      const found = await resultOf<{
+        requests: { worker: { id: string }; link: string }[];
+      }>(tools.run("find_leave_requests", {}));
+      const ids = found.requests.map(({ worker }) => worker.id);
+      expect(ids).toContain(other.id);
+      expect(ids).not.toContain(own.id);
+      expect(found.requests.map(({ link }) => link)).toContain(
+        `/time/team/${other.id}/time-off?timeoff=${theirs.id}`,
+      );
+    }
+    const approver = await resultOf<{ total: number }>(
+      team.toolsFor([other], today, own).run("find_leave_requests", {}),
+    );
+    expect(approver.total).toBe(1);
+  });
+
+  it("says a request is an Archived Worker's, where one is still waiting, as Team counts it", async () => {
+    const worker = team.aWorker();
+    await team.added(
+      worker,
+      { typeId: annual.id, firstDay: "2026-09-07", lastDay: "2026-09-07" },
+      today,
+    );
+    await team.archived(worker);
+
+    const found = await resultOf<{ total: number; requests: unknown[] }>(
+      team.toolsFor([worker], today).run("find_leave_requests", {}),
+    );
+    expect(found.total).toBe(1);
+    expect(found.requests).toEqual([
+      expect.objectContaining({
+        worker: {
+          id: worker.id,
+          name: worker.name,
+          archived: true,
+          link: `/time/team/${worker.id}`,
+        },
+      }),
+    ]);
+  });
+
   it("refuses a User with nobody to approve for", async () => {
     expect(
       await team.toolsFor([], today).run("find_leave_requests", {}),

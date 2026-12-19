@@ -29,6 +29,20 @@ export const ownsWorker = (asker: Asker, workerId: string) =>
   asker.check(`worker:${workerId}`, "owner", { mutation: true });
 
 /**
+ * Which of the Workers `workerIds` the User `asker` asks for owns, from one
+ * BatchCheck, whatever email Time's Copy holds for them: at most 50 Workers.
+ * It finds a Worker of theirs the Copy doesn't say is theirs, as just after
+ * their Owner changed, which `ownedWorkers` can't.
+ */
+export async function ownedAmong(asker: Asker, workerIds: readonly string[]) {
+  if (workerIds.length === 0) return [];
+  const owns = await asker.checkEach(
+    workerIds.map((id) => ({ object: `worker:${id}`, relation: "owner" })),
+  );
+  return workerIds.filter((_, index) => owns[index]);
+}
+
+/**
  * Who decides a Worker's time, for a User FGA says `decides` it or not:
  * never the User for a Worker of their `own`, whatever FGA answers
  * (ADR 0071).
