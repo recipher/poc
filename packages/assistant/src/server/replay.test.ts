@@ -395,7 +395,7 @@ describe("what the model is sent of earlier lookups", () => {
     });
     const id = await ask("How many Kenjis?");
     // The User loses their access to Worker's Tools, then gets it back.
-    client.answer("worker", { kind: "not-permitted" });
+    client.answer("worker", { kind: "not_permitted" });
     await ask("Count them again", id);
     client.answer("worker");
 
@@ -417,7 +417,7 @@ describe("what the model is sent of earlier lookups", () => {
         "How many Kenjis?": [
           // Once Worker's Tools are gathered: the call itself is refused.
           () => {
-            client.answer("worker", { kind: "not-permitted" });
+            client.answer("worker", { kind: "not_permitted" });
             return [findKenjis];
           },
           "Worker refused my search.",
@@ -458,7 +458,7 @@ describe("what the model is sent of earlier lookups", () => {
         "How many Kenjis?": [
           // Once Worker's Tools are gathered: the call itself is refused.
           () => {
-            client.answer("worker", { kind: "not-permitted" });
+            client.answer("worker", { kind: "not_permitted" });
             return [findKenjis];
           },
           "Worker refused my search.",
@@ -469,7 +469,7 @@ describe("what the model is sent of earlier lookups", () => {
 
     // Every App's list is asked for again, and each refuses the User.
     clock.now = hours(1);
-    client.answer("account", { kind: "not-permitted" });
+    client.answer("account", { kind: "not_permitted" });
     await ask("Thanks", id);
 
     expect(model.requests.at(-1)!.tools).toBeUndefined();

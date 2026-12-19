@@ -16,8 +16,8 @@ import {
  * Why an App gave neither a result nor a refusal:
  *
  * - `credential`: a 401, the credential refused or the User signed out.
- * - `not-permitted`: a 403, the User may not use the App's Tools.
- * - `no-such-tool`: a 404.
+ * - `not_permitted`: a 403, the User may not use the App's Tools.
+ * - `no_such_tool`: a 404.
  * - `maintenance`: a 503 with the Maintenance mark.
  * - `unavailable`: the App didn't answer, and `why`: any other `status`, a
  *   `network` failure (or an App with no address on this stage), a 200 whose
@@ -26,10 +26,10 @@ import {
  *   503 in the envelope's own words, `unavailable`, is the App saying that
  *   it `ranNothing`: of any other, nobody knows what the App did.
  */
-export type NotAnswered =
+export type Unanswered =
   | { kind: "credential" }
-  | { kind: "not-permitted" }
-  | { kind: "no-such-tool" }
+  | { kind: "not_permitted" }
+  | { kind: "no_such_tool" }
   | { kind: "maintenance" }
   | {
       kind: "unavailable";
@@ -39,14 +39,14 @@ export type NotAnswered =
     };
 
 /** What became of asking an App for its Tools: the list as it sent it. */
-export type ToolsListed = { kind: "listed"; tools: unknown[] } | NotAnswered;
+export type ToolsListed = { kind: "listed"; tools: unknown[] } | Unanswered;
 
 /** What became of running one of an App's Tools. */
 export type ToolOutcome =
   | { kind: "result"; result: unknown }
   | { kind: "refusal"; refusal: Refusal }
   | { kind: "proposal"; proposal: Proposed }
-  | NotAnswered;
+  | Unanswered;
 
 /** One call to an App's Tool, by the Tool's name within its App. */
 export interface AppToolCall extends ToolCall {
@@ -96,7 +96,7 @@ export function httpAppTools({
     credential: string,
     signal: AbortSignal | undefined,
     body?: ToolCall,
-  ): Promise<{ kind: "answered"; body: unknown } | NotAnswered> {
+  ): Promise<{ kind: "answered"; body: unknown } | Unanswered> {
     const origin = urlOf(app);
     if (!origin) return { kind: "unavailable", why: "network" };
     let response: Response;
@@ -134,9 +134,9 @@ export function httpAppTools({
       case 401:
         return { kind: "credential" };
       case 403:
-        return { kind: "not-permitted" };
+        return { kind: "not_permitted" };
       case 404:
-        return { kind: "no-such-tool" };
+        return { kind: "no_such_tool" };
       case 503: {
         const error = await errorOf(response);
         if (error?.maintenance === true) return { kind: "maintenance" };

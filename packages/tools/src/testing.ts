@@ -12,7 +12,7 @@ import { z } from "zod";
 import type {
   AppToolCall,
   AppTools,
-  NotAnswered,
+  Unanswered,
   ToolOutcome,
   ToolsListed,
 } from "./client.ts";
@@ -50,7 +50,7 @@ export interface FakeAppTools extends AppTools {
    * App doesn't answer, or `"never"`, when it's silent until the caller
    * gives up. With no `as` it answers as itself again.
    */
-  answer(app: string, as?: NotAnswered | "never"): void;
+  answer(app: string, as?: Unanswered | "never"): void;
   /** From now on `app` lists `tools`, as they are, whatever its own. */
   listing(app: string, tools: unknown[]): void;
 }
@@ -64,14 +64,14 @@ export interface FakeAppTools extends AppTools {
 export function fakeAppTools(apps: Record<string, FakeApp>): FakeAppTools {
   const calls: FakeAppTools["calls"] = [];
   const lists: FakeAppTools["lists"] = [];
-  const answers = new Map<string, NotAnswered | "never">();
+  const answers = new Map<string, Unanswered | "never">();
   const listings = new Map<string, unknown[]>();
 
   /** What `app` answers before its Tools are looked at, if anything. */
   async function unanswered(
     app: string,
     signal: AbortSignal | undefined,
-  ): Promise<NotAnswered | undefined> {
+  ): Promise<Unanswered | undefined> {
     const as = apps[app] ? answers.get(app) : noAddress;
     if (as !== "never") return as;
     await new Promise<void>((resolve) => {
@@ -115,8 +115,8 @@ export function fakeAppTools(apps: Record<string, FakeApp>): FakeAppTools {
           context,
           callStepOf(call),
         );
-        return called.kind === "no-such-tool"
-          ? { kind: "no-such-tool" }
+        return called.kind === "no_such_tool"
+          ? { kind: "no_such_tool" }
           : called;
       } catch (error) {
         // As the running endpoint answers them: FGA's silence before a
@@ -131,7 +131,7 @@ export function fakeAppTools(apps: Record<string, FakeApp>): FakeAppTools {
   };
 }
 
-const noAddress: NotAnswered = { kind: "unavailable", why: "network" };
+const noAddress: Unanswered = { kind: "unavailable", why: "network" };
 
 /** An App's answer with a status that says it failed. */
 const failed = { kind: "unavailable", why: "status" } as const;

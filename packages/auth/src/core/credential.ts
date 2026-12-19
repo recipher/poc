@@ -147,7 +147,7 @@ function refused(reason: CredentialRefusal): CheckedCredential {
 }
 
 /** A check that refuses every credential: the App lacks what it needs. */
-export const notConfigured: CredentialCheck = async () =>
+export const notConfiguredCheck: CredentialCheck = async () =>
   refused("not-configured");
 
 /** Whether `error` is jose's for a token that doesn't verify. */
@@ -193,7 +193,7 @@ export function credentialCheck({
   customFetch?: typeof fetch;
   now?: () => Date;
 }): CredentialCheck {
-  if (!publicKeys || publicKeys.length === 0) return notConfigured;
+  if (!publicKeys || publicKeys.length === 0) return notConfiguredCheck;
 
   const keys = publicKeys.map((key) => importSPKI(key, assertionAlgorithm));
   const auth0Issuer = `https://${auth0.domain}/`;

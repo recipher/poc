@@ -15,7 +15,7 @@ import {
 import {
   credentialCheck,
   type IssuedCredential,
-  notConfigured,
+  notConfiguredCheck,
   parsePublicKeys,
   signCredential,
 } from "./credential";
@@ -304,7 +304,7 @@ export function createClient(options: ClientOptions) {
         impersonations: setup?.record,
         customFetch: options.customFetch,
       })
-    : notConfigured;
+    : notConfiguredCheck;
 
   return {
     /**

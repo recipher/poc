@@ -31,10 +31,10 @@ export function didntAnswer(unanswered: readonly UnansweredApp[]): string {
         .map(({ app }) => appLabel(app)),
     ),
   ];
-  const silent = names(false);
+  const didnt = names(false);
   const down = names(true);
   return [
-    silent.length > 0 && `${phrase(silent)} didn’t answer.`,
+    didnt.length > 0 && `${phrase(didnt)} didn’t answer.`,
     down.length > 0 &&
       `${phrase(down)} ${down.length > 1 ? "are" : "is"} down for maintenance.`,
   ]

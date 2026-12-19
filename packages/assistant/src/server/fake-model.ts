@@ -1,3 +1,4 @@
+import { orAborted } from "./abort.ts";
 import type { CutOff, Model, ModelEvent, ModelRequest, Turn } from "./model.ts";
 import type { Usage } from "./store.ts";
 
@@ -197,14 +198,14 @@ export function fakeModel({
     for (const [index, delta] of deltas.entries()) {
       if (failing === index) throw new Error("The fake model failed");
       if (delayMs > 0) await sleep(delayMs, request.signal);
-      if (gate) await untilAborted(gate.promise, request.signal);
+      if (gate) await orAborted(gate.promise, request.signal, () => undefined);
       if (request.signal.aborted) return;
       yield { type: "text", text: delta };
     }
     if (failing !== undefined) throw new Error("The fake model failed");
     if (calls.length > 0) {
       if (delayMs > 0) await sleep(delayMs, request.signal);
-      if (gate) await untilAborted(gate.promise, request.signal);
+      if (gate) await orAborted(gate.promise, request.signal, () => undefined);
       if (request.signal.aborted) return;
     }
     for (const [index, { name, input = {} }] of calls.entries()) {
@@ -289,17 +290,6 @@ function soFar(turns: Turn[]) {
     step: since.filter((turn) => turn.role === "assistant").length,
     results,
   };
-}
-
-/** Waits for `promise`, or for `signal` to abort, whichever comes first. */
-function untilAborted(promise: Promise<void>, signal: AbortSignal) {
-  return Promise.race([
-    promise,
-    new Promise<void>((resolve) => {
-      if (signal.aborted) resolve();
-      signal.addEventListener("abort", () => resolve(), { once: true });
-    }),
-  ]);
 }
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
