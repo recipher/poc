@@ -13,10 +13,7 @@ test("an Administrator adds a Payroll provider, chooses it on a Legal Entity, gi
 
   // A new Payroll provider, added from the list.
   await open(page, `${entitiesUrl}/providers`);
-  await page
-    .getByRole("region", { name: "Payroll Providers" })
-    .getByRole("link", { name: "Add" })
-    .click();
+  await page.getByRole("link", { name: "Add payroll provider" }).click();
   const providerForm = page.getByRole("region", {
     name: "Selected payroll provider",
   });

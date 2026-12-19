@@ -21,7 +21,7 @@ export const switchBackForm = "switch-back";
 
 /**
  * The forms the user menu's Impersonation controls submit, beside the
- * sign-out form in the header, for the same reasons: the menu, sheet and
+ * sign-out form in the Shell header, for the same reasons: the menu, sheet and
  * dialog are portaled, and `target="_top"` takes a Bridged Shell's out of
  * the Bridge's frame. Only the one that applies is there.
  */
@@ -56,7 +56,7 @@ export function ImpersonationForms({
 
 /**
  * The address of the page in the top window, which switching back returns
- * it to: this window's own, unless the header is framed (a Bridged Shell's
+ * it to: this window's own, unless the Shell header is framed (a Bridged Shell's
  * is its Bridge's Own URL).
  */
 export type TopWindowUrl = () => string;

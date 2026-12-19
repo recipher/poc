@@ -17,7 +17,7 @@ export {
 } from "../isolation";
 
 /**
- * An Isolated App's navigation and header around its page (ADR 0006): its
+ * An Isolated App's navigation and Shell header around its page (ADR 0006): its
  * own entry is current on every page and goes to its own `/`, and the other
  * Apps' entries are inert, since they aren't running, as are the Unmigrated
  * Applications' (ADR 0041). It leaves out the gated entries the User
@@ -70,7 +70,7 @@ export function IsolatedLayout({
 /**
  * An App's page, in an {@link IsolatedLayout} given `isolation` (the root's
  * `isolationData`, in Isolation), and on its own otherwise:
- * in Shell mode, where the Shell draws the navigation and header, or when
+ * in Shell mode, where the Shell draws the navigation and Shell header, or when
  * the root's loader failed.
  */
 export function ChromeInIsolation({

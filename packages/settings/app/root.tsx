@@ -159,7 +159,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     // Where the window on top goes once an Email change ends the Session:
     // Auth0's sign-out, as the Shell's client, or its own in Isolation.
     signOutUrl: auth.signOutUrl,
-    // In Isolation, the navigation and header the Shell would draw (ADR
+    // In Isolation, the navigation and Shell header the Shell would draw (ADR
     // 0006), and the banners for the suite's Planned Maintenance and
     // Settings' own (ADR 0054), which in Shell mode the Shell shows.
     isolation: isolated()

@@ -149,10 +149,12 @@ async function openEdit(id: string, search = "") {
 }
 
 describe("/milestones/new", () => {
-  it("opens from the list's Add, keeping the list's search", async () => {
+  it("opens from Add milestone set, keeping the list's search", async () => {
     renderAt("/milestones?q=weekly&kind=external", data);
 
-    fireEvent.click(await screen.findByRole("link", { name: "Add" }));
+    fireEvent.click(
+      await screen.findByRole("link", { name: "Add milestone set" }),
+    );
 
     expect(
       await screen.findByRole("heading", { name: "Add a milestone set" }),

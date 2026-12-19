@@ -84,7 +84,7 @@ describe("IsolatedLayout", () => {
         <p>Page content</p>
       </IsolatedLayout>,
     );
-    // Reached from the header, it has no entry in the sidebar.
+    // Reached from the Shell header, it has no entry in the sidebar.
     expect(
       within(screen.getByRole("navigation", { name: "Apps" })).queryByRole(
         "link",
@@ -177,7 +177,7 @@ describe("IsolatedLayout", () => {
     ).toBeInTheDocument();
   });
 
-  it("has the theme toggle in its header, showing the chosen theme", () => {
+  it("has the theme toggle in its Shell header, showing the chosen theme", () => {
     renderAt(
       "/",
       <IsolatedLayout
@@ -200,7 +200,7 @@ describe("IsolatedLayout", () => {
 });
 
 describe("ChromeInIsolation", () => {
-  it("in Isolation, puts the page inside the navigation and header", () => {
+  it("in Isolation, puts the page inside the navigation and Shell header", () => {
     renderAt(
       "/",
       <ChromeInIsolation
@@ -293,7 +293,7 @@ describe("ChromeInIsolation, with Impersonation", () => {
   const bob = { id: "2", name: "Bob Dylan", email: "bob@example.com" };
 
   /**
-   * The form in the header posting to `action`, if there is one. Hidden
+   * The form in the Shell header posting to `action`, if there is one. Hidden
    * from the accessibility tree while a menu or dialog is open.
    */
   function formFor(action: string) {

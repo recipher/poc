@@ -10,6 +10,18 @@ Uses **User**, **Session**, **Impersonated User** and **Impersonator** from [Ide
 The frame around every **App**: it owns the navigation and the address the user sees, and shows one **App** at a time inside it.
 _Avoid_: Core, platform, host, container
 
+**Shell header**:
+The bar across the top of the **Shell**, above whichever **App** it shows, holding what belongs to the **Shell** rather than to any one **App**. An **App** in **Isolation** draws its own.
+_Avoid_: Header (alone), top bar, app bar
+
+**App header**:
+What every **App** opens with, inside the frame below the **Shell header**: the **App**'s label as the page's heading, then its **Sections** and at most one main action, closed by a line across the frame. Its heading sits exactly where the **App**'s loading and error pages put theirs.
+_Avoid_: Header (alone), page header, title bar
+
+**Sections**:
+An **App**'s top-level navigation, shown in its **App header** when the **User** may see more than one. Tabs within a page or a record are not **Sections**.
+_Avoid_: Tabs, section strip, subnav
+
 **App**:
 A separately deployed part of the product (Home, Worker, Account, Access, Service, Inbox, Settings) that the **Shell** shows. The **Shell** is not an **App**.
 _Avoid_: Sub-app, framed app, micro-frontend
@@ -50,7 +62,7 @@ _Avoid_: Scheduled maintenance, maintenance window, downtime notice
 Where the user is inside an **App**: its path, query and fragment. The **App** owns it; the **Shell** only follows it.
 
 **Isolation**:
-An **App** running on its own, without the **Shell**, a **Bridge** or the other **Apps**, so that it can be worked on locally. It shows navigation and a header that look like the **Shell**'s, but only its own entry in the navigation leads anywhere.
+An **App** running on its own, without the **Shell**, a **Bridge** or the other **Apps**, so that it can be worked on locally. It shows navigation and a **Shell header** of its own, like the **Shell**'s, but only its own entry in the navigation leads anywhere.
 _Avoid_: No-shell mode, standalone
 
 **Isolated App**:

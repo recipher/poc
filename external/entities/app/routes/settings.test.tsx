@@ -87,7 +87,7 @@ async function rowOf(name: string) {
   return row;
 }
 
-describe("the sections strip", () => {
+describe("the Sections", () => {
   /** The strip, once it shows. */
   const strip = () => screen.findByRole("navigation", { name: "Sections" });
 
@@ -115,13 +115,10 @@ describe("the sections strip", () => {
 });
 
 describe("/settings/working-weeks", () => {
-  it("shows the Working weeks tab, under the Settings heading", async () => {
+  it("shows the Working weeks tab, below the App header", async () => {
     renderAt("/settings/working-weeks", data);
 
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Settings" }),
-    ).toBeVisible();
-    const tabs = screen.getByRole("navigation", { name: "Settings" });
+    const tabs = await screen.findByRole("navigation", { name: "Settings" });
     expect(
       within(tabs).getByRole("link", { name: "Working weeks" }),
     ).toHaveAttribute("aria-current", "page");

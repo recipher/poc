@@ -113,25 +113,30 @@ function fillStretch(index: number, start: string, end: string) {
   enterTime(screen.getAllByLabelText("End")[index]!, end);
 }
 
+/** My timesheet's Section in the App header, once the page shows. */
+const timesheetShown = () =>
+  screen.findByRole("link", { name: "My timesheet", current: "page" });
+
 describe("who has My timesheet", () => {
   it("is a Worker whose Timesheet is Required, in the strip, at /my-timesheet", async () => {
     renderAt("/my-timesheet?week=2026-06-08", data, ownerOf(inigo));
 
+    const strip = await screen.findByRole("navigation", { name: "Sections" });
+    const link = within(strip).getByRole("link", { name: "My timesheet" });
+    expect(link).toHaveAttribute("href", "/my-timesheet");
+    expect(link).toHaveAttribute("aria-current", "page");
     expect(
-      await screen.findByRole("heading", { name: "My timesheet", level: 1 }),
-    ).toBeInTheDocument();
-    const strip = screen.getByRole("navigation", { name: "Sections" });
-    expect(
-      within(strip).getByRole("link", { name: "My timesheet" }),
-    ).toHaveAttribute("href", "/my-timesheet");
+      screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent),
+    ).toEqual(["Time"]);
+    expect(screen.getByRole("main")).toHaveTextContent(
+      "Click a day to record when you worked.",
+    );
   });
 
   it("is a Worker whose Timesheet is Optional", async () => {
     renderAt("/my-timesheet", data, ownerOf(sanne));
 
-    expect(
-      await screen.findByRole("heading", { name: "My timesheet", level: 1 }),
-    ).toBeInTheDocument();
+    expect(await timesheetShown()).toBeInTheDocument();
   });
 
   it("isn't a Worker whose Timesheet is Off with nothing recorded, who goes to /", async () => {
@@ -171,7 +176,7 @@ describe("who has My timesheet", () => {
   it("listens for Nudges about the Worker", async () => {
     renderAt("/my-timesheet", data, ownerOf(inigo));
 
-    await screen.findByRole("heading", { name: "My timesheet", level: 1 });
+    await timesheetShown();
     expect(useNudges).toHaveBeenCalledWith({ kinds: ["worker"], id: inigo.id });
   });
 });
@@ -180,7 +185,7 @@ describe("the Week sheet", () => {
   it("has a row per day, Monday to Sunday, of the week asked for, or today's", async () => {
     renderAt("/my-timesheet", data, ownerOf(inigo));
 
-    await screen.findByRole("heading", { name: "My timesheet", level: 1 });
+    await timesheetShown();
     expect(
       screen
         .getAllByRole("row")
@@ -516,7 +521,7 @@ describe("Missing days", () => {
   it("aren't listed for a Worker whose Timesheet is Optional", async () => {
     renderAt("/my-timesheet", data, ownerOf(sanne));
 
-    await screen.findByRole("heading", { name: "My timesheet", level: 1 });
+    await timesheetShown();
     expect(
       screen.queryByRole("region", { name: "Missing" }),
     ).not.toBeInTheDocument();

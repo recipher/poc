@@ -6,12 +6,12 @@ import { appIn, bridged } from "./frames";
 import { expect, signInAtStub, test, user } from "./test";
 import { seededWorker } from "./workers";
 
-/** Each App, and its title. */
+/** Each App, and its heading. */
 const apps = [
   ["home", "Home"],
-  ["worker", "Workers"],
-  ["account", "Accounts"],
-  ["access", "Users"],
+  ["worker", "Worker"],
+  ["account", "Account"],
+  ["access", "Access"],
 ] as const;
 
 /** The App's hidden User element, which proves its server knows the User. */
@@ -63,7 +63,9 @@ test.describe("signed out", () => {
 
     await expect(page).toHaveURL(ownUrl);
     const { app } = bridged(page);
-    await expect(app.getByRole("heading", { name: "Users" })).toBeVisible();
+    await expect(
+      app.getByRole("heading", { level: 1, name: "Access" }),
+    ).toBeVisible();
     await expect(appUser(app)).toHaveText(user("alice").name);
   });
 
@@ -141,14 +143,14 @@ for (const name of ["alice", "bob"] as const) {
     // FGA lets alice, an Administrator, see every App, and bob, who owns
     // nothing, only Home (who-sees-what.spec.ts).
     const shown = apps.filter(([slug]) => name === "alice" || slug === "home");
-    for (const [slug, title] of shown) {
+    for (const [slug, heading] of shown) {
       test(`the ${slug} App knows the User, framed in the Shell`, async ({
         page,
       }) => {
         await page.goto(`${urls.shell}/${slug}`);
 
         const app = appIn(page);
-        await expect(app.getByRole("heading", { name: title })).toBeVisible();
+        await expect(app.getByRole("heading", { name: heading })).toBeVisible();
         await expect(appUser(app)).toHaveText(user(name).name);
         await expect(appUser(app)).toBeHidden();
       });
@@ -157,7 +159,7 @@ for (const name of ["alice", "bob"] as const) {
         await page.goto(`${urls[slug]}/`);
 
         const { app } = bridged(page);
-        await expect(app.getByRole("heading", { name: title })).toBeVisible();
+        await expect(app.getByRole("heading", { name: heading })).toBeVisible();
         await expect(appUser(app)).toHaveText(user(name).name);
         await expect(page).toHaveURL(`${urls[slug]}/`);
       });

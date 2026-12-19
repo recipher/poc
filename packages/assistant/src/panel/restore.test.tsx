@@ -10,7 +10,7 @@ import { useAssistantPanel } from "./use-assistant-panel.tsx";
 /** The Shell's own navigation, which a reply's stream may ask to open a page. */
 const onOpenPage = vi.fn<(address: string) => void>();
 
-/** The header's button and the panel, as the Shell's layout places them. */
+/** The Shell header's button and the panel, as the Shell's layout places them. */
 function Shell({ userSub }: { userSub: string }) {
   const { button, panel } = useAssistantPanel("worker", {
     userSub,

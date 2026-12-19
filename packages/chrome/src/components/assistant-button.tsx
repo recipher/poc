@@ -3,7 +3,7 @@ import { Button } from "@poc/ui/components/button";
 import { useId } from "react";
 
 /**
- * The Assistant's panel, as the header's button sees it: whether it's open,
+ * The Assistant's panel, as the Shell header's button sees it: whether it's open,
  * whether a reply is streaming, and how to open or close it. The Shell owns
  * the panel (`@poc/assistant`).
  */
@@ -16,7 +16,7 @@ export type LiveAssistant = {
 };
 
 /**
- * The header's speech bubble, which opens and closes the Assistant's panel,
+ * The Shell header's speech bubble, which opens and closes the Assistant's panel,
  * shown as pressed while it's open, with a pulsing dot while a reply
  * streams and the panel isn't open. Without `assistant` (as in Isolation)
  * it's drawn but inert, as the bell is.

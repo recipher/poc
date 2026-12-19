@@ -130,7 +130,10 @@ export default function Sync({ loaderData }: Route.ComponentProps) {
   return (
     <section
       aria-labelledby="sync-heading"
-      className={cn("min-w-0 flex-1 flex-col gap-4", columnClasses(2, depth))}
+      className={cn(
+        "min-w-0 flex-1 flex-col gap-4 py-6",
+        columnClasses(2, depth),
+      )}
     >
       <div className="flex items-start gap-1">
         <BackLink

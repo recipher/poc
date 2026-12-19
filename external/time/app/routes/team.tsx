@@ -6,6 +6,7 @@ import { countryName } from "@poc/ui/lib/countries";
 import { cn } from "@poc/ui/lib/utils";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
+import { TimeHeader } from "../components/time-header";
 import { TimesheetExport } from "../components/timesheet-export";
 import { OffTodayMark, WhosOffFolded } from "../components/whos-off";
 import { policiesDataContext } from "../data/policies.server";
@@ -210,192 +211,205 @@ export default function Team({ loaderData }: Route.ComponentProps) {
   useNudges({ kinds: ["worker"] });
 
   return (
-    <main className="flex flex-1 flex-col gap-6 p-6 md:flex-row">
-      {!selected && (
-        <WhosOffFolded whosOff={whosOff} search={kept} className="md:hidden" />
-      )}
-      <section
-        aria-labelledby="team-heading"
-        className={cn(
-          "flex flex-col gap-4 md:flex md:w-80 md:shrink-0 md:border-r md:pr-6",
-          selected && "hidden",
+    <>
+      <TimeHeader />
+      {/* The columns start at the line, the list's divider running from it down. */}
+      <main className="flex flex-1 flex-col gap-6 p-6 md:flex-row md:py-0">
+        {!selected && (
+          <WhosOffFolded
+            whosOff={whosOff}
+            search={kept}
+            className="md:hidden"
+          />
         )}
-      >
-        <h1 id="team-heading" className="text-2xl font-semibold">
-          Team
-        </h1>
-        <SearchInput
-          label="Search workers"
-          placeholder="Name, role or account"
-          value={query}
-          onSearch={onSearch}
-        />
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={decide}
-            onChange={(event) =>
-              void navigate(
-                {
-                  pathname,
-                  search: searchFor({
-                    ...list,
-                    decide: event.target.checked,
-                    page: 1,
-                  }),
-                },
-                { preventScrollReset: true },
-              )
-            }
+        <section
+          aria-label="Team"
+          className={cn(
+            "flex flex-col gap-4 md:flex md:w-80 md:shrink-0 md:border-r md:py-6 md:pr-6",
+            selected && "hidden",
+          )}
+        >
+          <SearchInput
+            label="Search workers"
+            placeholder="Name, role or account"
+            value={query}
+            onSearch={onSearch}
           />
-          Only with something to decide ({waiting})
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={missing}
-            onChange={(event) =>
-              void navigate(
-                {
-                  pathname,
-                  search: searchFor({
-                    ...list,
-                    missing: event.target.checked,
-                    page: 1,
-                  }),
-                },
-                { preventScrollReset: true },
-              )
-            }
-          />
-          Only with missing days ({missingDays})
-        </label>
-        {filtered && (
-          <div
-            role="group"
-            aria-labelledby="team-account"
-            className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border px-3 py-2"
-          >
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span id="team-account" className="text-xs text-muted-foreground">
-                Account
-              </span>
-              <span className="truncate font-semibold">{filtered.name}</span>
-            </span>
-            <TimesheetExport
-              of={{ account: filtered.id }}
-              today={today}
-              description="A CSV of each Stretch, and each day Not worked or Missing, of every one of the Account's Workers with any."
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={decide}
+              onChange={(event) =>
+                void navigate(
+                  {
+                    pathname,
+                    search: searchFor({
+                      ...list,
+                      decide: event.target.checked,
+                      page: 1,
+                    }),
+                  },
+                  { preventScrollReset: true },
+                )
+              }
             />
+            Only with something to decide ({waiting})
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={missing}
+              onChange={(event) =>
+                void navigate(
+                  {
+                    pathname,
+                    search: searchFor({
+                      ...list,
+                      missing: event.target.checked,
+                      page: 1,
+                    }),
+                  },
+                  { preventScrollReset: true },
+                )
+              }
+            />
+            Only with missing days ({missingDays})
+          </label>
+          {filtered && (
+            <div
+              role="group"
+              aria-labelledby="team-account"
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border px-3 py-2"
+            >
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span
+                  id="team-account"
+                  className="text-xs text-muted-foreground"
+                >
+                  Account
+                </span>
+                <span className="truncate font-semibold">{filtered.name}</span>
+              </span>
+              <TimesheetExport
+                of={{ account: filtered.id }}
+                today={today}
+                description="A CSV of each Stretch, and each day Not worked or Missing, of every one of the Account's Workers with any."
+              />
+              <Link
+                to={{
+                  pathname: sectionPaths.team,
+                  search: searchFor({ ...list, account: "", page: 1 }),
+                }}
+                className={filterLink}
+              >
+                All accounts
+              </Link>
+            </div>
+          )}
+          {workers.length > 0 ? (
+            <div className="flex flex-col gap-3">
+              {groupsOf(workers).map((group) => (
+                <div key={group.key} className="flex flex-col gap-1">
+                  {group.key && group.name !== "Unknown account" ? (
+                    <Link
+                      to={{
+                        pathname: sectionPaths.team,
+                        search: searchFor({
+                          ...list,
+                          account: group.key,
+                          page: 1,
+                        }),
+                      }}
+                      aria-label={`Only ${group.name}`}
+                      className="self-start px-3 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                    >
+                      {group.name}
+                    </Link>
+                  ) : (
+                    <span className="px-3 text-xs font-medium text-muted-foreground">
+                      {group.name}
+                    </span>
+                  )}
+                  <ul aria-label={group.name} className="flex flex-col gap-1">
+                    {group.workers.map((worker) => (
+                      <li key={worker.id}>
+                        <NavLink
+                          to={{ pathname: `/team/${worker.id}`, search: kept }}
+                          className={({ isActive }) =>
+                            cn(
+                              "flex items-center gap-3 rounded-md px-3 py-2 hover:bg-muted",
+                              isActive && "bg-muted",
+                            )
+                          }
+                        >
+                          <Flag
+                            country={worker.country}
+                            className="h-4 w-auto shrink-0"
+                          />
+                          <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="truncate font-medium">
+                              {worker.name}
+                            </span>
+                            <span className="truncate text-sm text-muted-foreground">
+                              {worker.role} · {countryName(worker.country)}
+                            </span>
+                          </span>
+                          {worker.offToday && (
+                            <OffTodayMark off={worker.offToday} />
+                          )}
+                          {worker.toDecide > 0 && (
+                            <span className="shrink-0 rounded-full bg-amber-500 px-1.5 text-xs text-white">
+                              {worker.toDecide} to decide
+                            </span>
+                          )}
+                          {worker.missing > 0 && (
+                            <span className="shrink-0 rounded-full bg-rose-600 px-1.5 text-xs text-white">
+                              {worker.missing} missing
+                            </span>
+                          )}
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {emptyMessage(list)}
+            </p>
+          )}
+          {/* Previous and Next keep the path, so the selection stays open. */}
+          <Pager
+            page={page}
+            pages={pages}
+            href={(to) => pathname + searchFor({ ...list, page: to })}
+            renderLink={({ href, ...props }) => (
+              <Link to={href} preventScrollReset {...props} />
+            )}
+          />
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
             <Link
               to={{
                 pathname: sectionPaths.team,
-                search: searchFor({ ...list, account: "", page: 1 }),
+                search: searchFor({ ...list, archived: !archived, page: 1 }),
               }}
               className={filterLink}
             >
-              All accounts
+              {archived ? "Hide archived" : "Show archived"}
             </Link>
           </div>
-        )}
-        {workers.length > 0 ? (
-          <div className="flex flex-col gap-3">
-            {groupsOf(workers).map((group) => (
-              <div key={group.key} className="flex flex-col gap-1">
-                {group.key && group.name !== "Unknown account" ? (
-                  <Link
-                    to={{
-                      pathname: sectionPaths.team,
-                      search: searchFor({
-                        ...list,
-                        account: group.key,
-                        page: 1,
-                      }),
-                    }}
-                    aria-label={`Only ${group.name}`}
-                    className="self-start px-3 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                  >
-                    {group.name}
-                  </Link>
-                ) : (
-                  <span className="px-3 text-xs font-medium text-muted-foreground">
-                    {group.name}
-                  </span>
-                )}
-                <ul aria-label={group.name} className="flex flex-col gap-1">
-                  {group.workers.map((worker) => (
-                    <li key={worker.id}>
-                      <NavLink
-                        to={{ pathname: `/team/${worker.id}`, search: kept }}
-                        className={({ isActive }) =>
-                          cn(
-                            "flex items-center gap-3 rounded-md px-3 py-2 hover:bg-muted",
-                            isActive && "bg-muted",
-                          )
-                        }
-                      >
-                        <Flag
-                          country={worker.country}
-                          className="h-4 w-auto shrink-0"
-                        />
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="truncate font-medium">
-                            {worker.name}
-                          </span>
-                          <span className="truncate text-sm text-muted-foreground">
-                            {worker.role} · {countryName(worker.country)}
-                          </span>
-                        </span>
-                        {worker.offToday && (
-                          <OffTodayMark off={worker.offToday} />
-                        )}
-                        {worker.toDecide > 0 && (
-                          <span className="shrink-0 rounded-full bg-amber-500 px-1.5 text-xs text-white">
-                            {worker.toDecide} to decide
-                          </span>
-                        )}
-                        {worker.missing > 0 && (
-                          <span className="shrink-0 rounded-full bg-rose-600 px-1.5 text-xs text-white">
-                            {worker.missing} missing
-                          </span>
-                        )}
-                      </NavLink>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">{emptyMessage(list)}</p>
-        )}
-        {/* Previous and Next keep the path, so the selection stays open. */}
-        <Pager
-          page={page}
-          pages={pages}
-          href={(to) => pathname + searchFor({ ...list, page: to })}
-          renderLink={({ href, ...props }) => (
-            <Link to={href} preventScrollReset {...props} />
+        </section>
+        <section
+          aria-label="Selected worker"
+          className={cn(
+            "min-w-0 flex-1 md:block md:py-6",
+            !selected && "hidden",
           )}
-        />
-        <div className="flex flex-wrap gap-x-4 gap-y-1">
-          <Link
-            to={{
-              pathname: sectionPaths.team,
-              search: searchFor({ ...list, archived: !archived, page: 1 }),
-            }}
-            className={filterLink}
-          >
-            {archived ? "Hide archived" : "Show archived"}
-          </Link>
-        </div>
-      </section>
-      <section
-        aria-label="Selected worker"
-        className={cn("min-w-0 flex-1 md:block", !selected && "hidden")}
-      >
-        <Outlet context={{ whosOff, search: kept } satisfies TeamOutlet} />
-      </section>
-    </main>
+        >
+          <Outlet context={{ whosOff, search: kept } satisfies TeamOutlet} />
+        </section>
+      </main>
+    </>
   );
 }

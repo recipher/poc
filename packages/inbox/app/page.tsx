@@ -14,6 +14,7 @@ import {
   InboxIcon,
 } from "@heroicons/react/20/solid";
 import { findApp } from "@poc/chrome/apps";
+import { AppHeader } from "@poc/chrome/components/app-header";
 import { timeAgo } from "@poc/chrome/time-ago";
 import { ShellLink } from "@poc/frame/next";
 import {
@@ -60,7 +61,8 @@ const doneFolder = "done";
  * address. Rows can be selected, on this page, for Mark read, Mark unread
  * and Mark done (in Done, Move to Inbox). A row opens its record in its App
  * in the Shell, marking it read first; in Isolation, with no Shell to go
- * to, rows are disabled links. A page past the end shows the last.
+ * to, rows are disabled links. A page past the end shows the last. It
+ * opens with its App header, just "Inbox", the rail starting at the line.
  */
 export default function InboxPage() {
   const { settings, shellOrigin, visibleApps } = useInboxSetup();
@@ -164,220 +166,228 @@ export default function InboxPage() {
   }
 
   return (
-    <main className="flex min-h-svh flex-col gap-6 p-6 md:flex-row">
+    <div className="flex min-h-svh flex-col">
       <title>Inbox</title>
-      <nav
-        aria-label="Inbox folders"
-        className="flex flex-col gap-4 md:w-56 md:shrink-0 md:border-r md:pr-6"
-      >
-        <h1 className="text-2xl font-semibold">Inbox</h1>
-        {/* On a small screen, a select of the Apps with Unread beside it. */}
-        <div className="flex items-center gap-2 md:flex-col md:items-stretch">
-          <Select
-            value={done ? doneFolder : (app ?? allApps)}
-            onValueChange={(value) =>
-              router.push(
-                hrefFor(
-                  value === doneFolder
-                    ? { done: true, page: 1 }
-                    : {
-                        done: false,
-                        app: value === allApps ? undefined : value,
-                        page: 1,
-                      },
-                ),
-                { scroll: false },
-              )
-            }
-          >
-            <SelectTrigger aria-label="Folder" className="flex-1 md:hidden">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={allApps}>All Apps</SelectItem>
-              {appFolders.map((each) => (
-                <SelectItem key={each.slug} value={each.slug}>
-                  {each.label}
-                </SelectItem>
-              ))}
-              <SelectItem value={doneFolder}>Done</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button
-            variant="ghost"
-            aria-pressed={unread}
-            onClick={() =>
-              router.push(hrefFor({ done: false, unread: !unread, page: 1 }), {
-                scroll: false,
-              })
-            }
-            className={cn(
-              "cursor-pointer justify-start gap-2 px-3",
-              unread && "bg-muted font-medium",
-            )}
-          >
-            <EnvelopeIcon
-              aria-hidden
-              className="size-5 text-muted-foreground"
-            />
-            Unread
-          </Button>
-        </div>
-        <ul className="hidden flex-col gap-1 md:flex">
-          <RailEntry
-            href={hrefFor({ done: false, app: undefined, page: 1 })}
-            current={!done && !app}
-            icon={InboxIcon}
-            label="All Apps"
-            unread={counts?.total}
-          />
-          {appFolders.map((each) => (
-            <RailEntry
-              key={each.slug}
-              href={hrefFor({ done: false, app: each.slug, page: 1 })}
-              current={!done && app === each.slug}
-              icon={each.icon}
-              label={each.label}
-              unread={counts?.apps[each.slug]}
-            />
-          ))}
-          <RailEntry
-            href={hrefFor({ done: true, page: 1 })}
-            current={done}
-            icon={ArchiveBoxIcon}
-            label="Done"
-            className="mt-3 border-t pt-3"
-          />
-        </ul>
-      </nav>
-      <section
-        aria-label="Notifications"
-        // While new Notifications arrive live, for e2e to wait on.
-        data-connected={connected || undefined}
-        className="flex min-w-0 flex-1 flex-col gap-4"
-      >
-        <p className="text-sm text-muted-foreground">
-          The Inbox keeps the last 30 days.
-        </p>
-        {settings && (
-          <div
-            role="toolbar"
-            aria-label="Notification actions"
-            className="flex min-h-9 flex-wrap items-center gap-2 px-2"
-          >
-            <SelectAll
-              selected={selected.length}
-              of={listed.length}
-              onChange={(all) => select(all ? listed.map(({ id }) => id) : [])}
-            />
-            {selected.length > 0 && done ? (
-              <>
-                <span className="text-sm">{selected.length} selected</span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="cursor-pointer"
-                  onClick={() => bulk((ids) => client!.moveToInbox(ids))}
-                >
-                  <ArrowUturnLeftIcon aria-hidden />
-                  Move to Inbox
-                </Button>
-              </>
-            ) : selected.length > 0 ? (
-              <>
-                <span className="text-sm">{selected.length} selected</span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="cursor-pointer"
-                  onClick={() => bulk((ids) => client!.markRead(ids))}
-                >
-                  <EnvelopeOpenIcon aria-hidden />
-                  Mark read
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="cursor-pointer"
-                  onClick={() => bulk((ids) => client!.markUnread(ids))}
-                >
-                  <MarkUnreadIcon aria-hidden />
-                  Mark unread
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="cursor-pointer"
-                  onClick={() => bulk((ids) => client!.markDone(ids))}
-                >
-                  <ArchiveBoxArrowDownIcon aria-hidden />
-                  Mark done
-                </Button>
-              </>
-            ) : (
-              !done && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="ml-auto cursor-pointer"
-                  disabled={!unreadHere}
-                  onClick={markAllRead}
-                >
-                  <CheckIcon aria-hidden />
-                  {chosen
-                    ? `Mark all read in ${chosen.label}`
-                    : "Mark all read"}
-                </Button>
-              )
-            )}
+      <AppHeader label="Inbox" />
+      {/* The rail starts at the line, its divider running from it down. */}
+      <main className="flex flex-1 flex-col gap-6 px-6 md:flex-row">
+        <nav
+          aria-label="Inbox folders"
+          className="flex flex-col gap-4 pt-6 md:w-56 md:shrink-0 md:border-r md:py-6 md:pr-6"
+        >
+          {/* On a small screen, a select of the Apps with Unread beside it. */}
+          <div className="flex items-center gap-2 md:flex-col md:items-stretch">
+            <Select
+              value={done ? doneFolder : (app ?? allApps)}
+              onValueChange={(value) =>
+                router.push(
+                  hrefFor(
+                    value === doneFolder
+                      ? { done: true, page: 1 }
+                      : {
+                          done: false,
+                          app: value === allApps ? undefined : value,
+                          page: 1,
+                        },
+                  ),
+                  { scroll: false },
+                )
+              }
+            >
+              <SelectTrigger aria-label="Folder" className="flex-1 md:hidden">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={allApps}>All Apps</SelectItem>
+                {appFolders.map((each) => (
+                  <SelectItem key={each.slug} value={each.slug}>
+                    {each.label}
+                  </SelectItem>
+                ))}
+                <SelectItem value={doneFolder}>Done</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button
+              variant="ghost"
+              aria-pressed={unread}
+              onClick={() =>
+                router.push(
+                  hrefFor({ done: false, unread: !unread, page: 1 }),
+                  {
+                    scroll: false,
+                  },
+                )
+              }
+              className={cn(
+                "cursor-pointer justify-start gap-2 px-3",
+                unread && "bg-muted font-medium",
+              )}
+            >
+              <EnvelopeIcon
+                aria-hidden
+                className="size-5 text-muted-foreground"
+              />
+              Unread
+            </Button>
           </div>
-        )}
-        {!settings ? (
-          <Empty>Notifications aren’t set up here.</Empty>
-        ) : error ? (
-          <p role="alert" className="text-destructive">
-            Couldn’t load Notifications: {error.message}
-          </p>
-        ) : !data ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            Loading Notifications…
-          </p>
-        ) : data.total === 0 ? (
-          <Empty>
-            {done
-              ? "Nothing done yet"
-              : unread
-                ? "You're all caught up"
-                : chosen
-                  ? `Nothing from ${chosen.label} yet`
-                  : "Nothing yet: Changes to the Workers and Accounts you own appear here"}
-          </Empty>
-        ) : (
-          <>
-            <ul aria-label="Notifications" className="flex flex-col">
-              {data.notifications.map((notification) => (
-                <Row
-                  key={notification.id}
-                  notification={notification}
-                  showApp={!app}
-                  selected={selected.includes(notification.id)}
-                  onSelect={() => toggle(notification.id)}
-                  shellOrigin={shellOrigin}
-                  now={now}
-                  onOpen={() => open(notification)}
-                />
-              ))}
-            </ul>
-            <Pager
-              page={Math.min(page, pages)}
-              pages={pages}
-              href={(to) => hrefFor({ page: to })}
-              renderLink={(props) => <Link scroll={false} {...props} />}
+          <ul className="hidden flex-col gap-1 md:flex">
+            <RailEntry
+              href={hrefFor({ done: false, app: undefined, page: 1 })}
+              current={!done && !app}
+              icon={InboxIcon}
+              label="All Apps"
+              unread={counts?.total}
             />
-          </>
-        )}
-      </section>
-    </main>
+            {appFolders.map((each) => (
+              <RailEntry
+                key={each.slug}
+                href={hrefFor({ done: false, app: each.slug, page: 1 })}
+                current={!done && app === each.slug}
+                icon={each.icon}
+                label={each.label}
+                unread={counts?.apps[each.slug]}
+              />
+            ))}
+            <RailEntry
+              href={hrefFor({ done: true, page: 1 })}
+              current={done}
+              icon={ArchiveBoxIcon}
+              label="Done"
+              className="mt-3 border-t pt-3"
+            />
+          </ul>
+        </nav>
+        <section
+          aria-label="Notifications"
+          // While new Notifications arrive live, for e2e to wait on.
+          data-connected={connected || undefined}
+          className="flex min-w-0 flex-1 flex-col gap-4 pb-6 md:pt-6"
+        >
+          <p className="text-sm text-muted-foreground">
+            The Inbox keeps the last 30 days.
+          </p>
+          {settings && (
+            <div
+              role="toolbar"
+              aria-label="Notification actions"
+              className="flex min-h-9 flex-wrap items-center gap-2 px-2"
+            >
+              <SelectAll
+                selected={selected.length}
+                of={listed.length}
+                onChange={(all) =>
+                  select(all ? listed.map(({ id }) => id) : [])
+                }
+              />
+              {selected.length > 0 && done ? (
+                <>
+                  <span className="text-sm">{selected.length} selected</span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="cursor-pointer"
+                    onClick={() => bulk((ids) => client!.moveToInbox(ids))}
+                  >
+                    <ArrowUturnLeftIcon aria-hidden />
+                    Move to Inbox
+                  </Button>
+                </>
+              ) : selected.length > 0 ? (
+                <>
+                  <span className="text-sm">{selected.length} selected</span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="cursor-pointer"
+                    onClick={() => bulk((ids) => client!.markRead(ids))}
+                  >
+                    <EnvelopeOpenIcon aria-hidden />
+                    Mark read
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="cursor-pointer"
+                    onClick={() => bulk((ids) => client!.markUnread(ids))}
+                  >
+                    <MarkUnreadIcon aria-hidden />
+                    Mark unread
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="cursor-pointer"
+                    onClick={() => bulk((ids) => client!.markDone(ids))}
+                  >
+                    <ArchiveBoxArrowDownIcon aria-hidden />
+                    Mark done
+                  </Button>
+                </>
+              ) : (
+                !done && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="ml-auto cursor-pointer"
+                    disabled={!unreadHere}
+                    onClick={markAllRead}
+                  >
+                    <CheckIcon aria-hidden />
+                    {chosen
+                      ? `Mark all read in ${chosen.label}`
+                      : "Mark all read"}
+                  </Button>
+                )
+              )}
+            </div>
+          )}
+          {!settings ? (
+            <Empty>Notifications aren’t set up here.</Empty>
+          ) : error ? (
+            <p role="alert" className="text-destructive">
+              Couldn’t load Notifications: {error.message}
+            </p>
+          ) : !data ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              Loading Notifications…
+            </p>
+          ) : data.total === 0 ? (
+            <Empty>
+              {done
+                ? "Nothing done yet"
+                : unread
+                  ? "You're all caught up"
+                  : chosen
+                    ? `Nothing from ${chosen.label} yet`
+                    : "Nothing yet: Changes to the Workers and Accounts you own appear here"}
+            </Empty>
+          ) : (
+            <>
+              <ul aria-label="Notifications" className="flex flex-col">
+                {data.notifications.map((notification) => (
+                  <Row
+                    key={notification.id}
+                    notification={notification}
+                    showApp={!app}
+                    selected={selected.includes(notification.id)}
+                    onSelect={() => toggle(notification.id)}
+                    shellOrigin={shellOrigin}
+                    now={now}
+                    onOpen={() => open(notification)}
+                  />
+                ))}
+              </ul>
+              <Pager
+                page={Math.min(page, pages)}
+                pages={pages}
+                href={(to) => hrefFor({ page: to })}
+                renderLink={(props) => <Link scroll={false} {...props} />}
+              />
+            </>
+          )}
+        </section>
+      </main>
+    </div>
   );
 }
 

@@ -378,7 +378,7 @@ describe("the Misassigned filter", () => {
     await putIn(catalina.id, acmeMonthly.id);
     await archivePayGroup(recipherBv.id);
     renderAt("/");
-    await screen.findByRole("heading", { name: "Workers" });
+    await screen.findByRole("heading", { level: 1, name: "Worker" });
 
     const show = within(list()).getByRole("link", { name: "Show misassigned" });
     expect(show).toHaveAttribute("href", "/?misassigned");
@@ -412,7 +412,7 @@ describe("the Misassigned filter", () => {
     await putIn(sanne.id, recipherBv.id);
     await archivePayGroup(recipherBv.id);
     renderAt("/?misassigned", ownerOf([acme.id]));
-    await screen.findByRole("heading", { name: "Workers" });
+    await screen.findByRole("heading", { level: 1, name: "Worker" });
 
     expect(
       within(list()).queryByRole("link", { name: "Show misassigned" }),
@@ -444,7 +444,7 @@ describe("the EOR workers filter", () => {
   it("lists an Administrator exactly the EOR workers", async () => {
     await someEorWorkers();
     renderAt("/");
-    await screen.findByRole("heading", { name: "Workers" });
+    await screen.findByRole("heading", { level: 1, name: "Worker" });
 
     const show = within(list()).getByRole("link", { name: "Show EOR workers" });
     expect(show).toHaveAttribute("href", "/?eor");

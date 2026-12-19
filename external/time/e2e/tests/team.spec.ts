@@ -71,7 +71,7 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
     await expect(
       page.getByRole("heading", { name: "Kenji Watanabe" }),
     ).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Team" })).toBeHidden();
+    await expect(page.getByRole("region", { name: "Team" })).toBeHidden();
 
     await page.getByRole("link", { name: "Back to Team" }).click();
     await expect(page).toHaveURL(`${timeUrl}/team?q=Electrician`);

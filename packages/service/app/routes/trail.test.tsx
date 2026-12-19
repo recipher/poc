@@ -133,7 +133,9 @@ describe("a Session's Trail", () => {
     });
 
     const header = await screen.findByRole("region", { name: "Session" });
-    expect(within(header).getByRole("heading", { name: "Bob" })).toBeVisible();
+    expect(
+      within(header).getByRole("heading", { level: 2, name: "Bob" }),
+    ).toBeVisible();
     expect(within(header).getByText("sid-1")).toBeVisible();
     expect(header).toHaveTextContent(
       "20 Dec 2026, 10:00:00 to 20 Dec 2026, 10:06:00",
@@ -175,7 +177,7 @@ describe("a Session's Trail", () => {
     });
 
     expect(
-      await screen.findByRole("heading", { name: "auth0|gone" }),
+      await screen.findByRole("heading", { level: 2, name: "auth0|gone" }),
     ).toBeVisible();
   });
 
@@ -307,7 +309,9 @@ describe("a Session's Trail", () => {
     });
 
     const header = await screen.findByRole("region", { name: "Session" });
-    expect(within(header).getByRole("heading", { name: "Bob" })).toBeVisible();
+    expect(
+      within(header).getByRole("heading", { level: 2, name: "Bob" }),
+    ).toBeVisible();
     expect(within(header).getByText("Impersonated by Dev")).toBeVisible();
   });
 

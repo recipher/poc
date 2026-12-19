@@ -40,7 +40,7 @@ export type User = { id: string; name: string; email: string };
 const signOutForm = "sign-out";
 
 /**
- * The one sign-out control both surfaces submit. It sits in the header,
+ * The one sign-out control both surfaces submit. It sits in the Shell header,
  * and the menu and sheet reach it through `form` because they're portaled.
  * `target="_top"` takes a Bridged Shell's sign-out out of the Bridge's frame.
  * While impersonating there's no signing out, only switching back.

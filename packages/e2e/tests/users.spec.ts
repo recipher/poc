@@ -38,7 +38,9 @@ test.describe("the list of Users", () => {
     await page.goto(`${urls.shell}/access`);
     const app = appIn(page);
 
-    await expect(app.getByRole("heading", { name: "Users" })).toBeVisible();
+    await expect(
+      app.getByRole("heading", { level: 1, name: "Access" }),
+    ).toBeVisible();
     await expect(page).toHaveURL(`${urls.shell}/access`);
     await expect(page).toHaveTitle("Users");
     await expect(row(app, alice.name)).toContainText(alice.email);

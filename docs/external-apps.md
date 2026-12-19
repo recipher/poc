@@ -105,7 +105,7 @@ Sign-in, sign-out, the theme, navigation and Impersonation then work as for a Pl
 npm run dev:isolated
 ```
 
-It runs the App alone, without the Shell and with no platform process running ([ADR 0006](adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)): `sst shell --target <App>` hands it its links, then `react-router dev` runs with `POC_ISOLATED=1`. It draws the navigation and header itself, and signs itself in and out. It uses the same port as `npm run dev`, so it can't run alongside it.
+It runs the App alone, without the Shell and with no platform process running ([ADR 0006](adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)): `sst shell --target <App>` hands it its links, then `react-router dev` runs with `POC_ISOLATED=1`. It draws the navigation and Shell header itself, and signs itself in and out. It uses the same port as `npm run dev`, so it can't run alongside it.
 
 `sst shell` hands out the links your stage had when `npm run dev` last deployed it, so on a new stage, or whenever a change adds a link, run `npm run dev` until it's up, then stop it, before `npm run dev:isolated`. Otherwise it fails on its first request with `"<App>Fga" is not linked in your sst.config.ts`, naming whichever link is missing. Isolation doesn't start the database: after Docker restarts, run `npm run db:up` first, and run `npm run db:migrate` after pulling new migrations.
 

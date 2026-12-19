@@ -75,7 +75,7 @@ function csp(sources: string[]) {
  *
  * Without a Shell (`SHELL_URL` unset) there's no Bridge, and nothing may
  * frame the App: it can't tell the Shell from any other site. The same goes
- * in Isolation, where the App draws its own navigation and header, so the
+ * in Isolation, where the App draws its own navigation and Shell header, so the
  * Shell mustn't frame it either.
  */
 export function frameStep(request: Request, options: FrameOptions): Step {

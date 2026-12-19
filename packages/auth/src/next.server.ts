@@ -56,7 +56,7 @@ export function getUser(headers: Headers): User | undefined {
 }
 
 /**
- * A page's Impersonation (ADR 0015), for the header, from the request
+ * A page's Impersonation (ADR 0015), for the Shell header, from the request
  * headers the proxy handed on: whether "Sign in as…" is offered, and the
  * Impersonator while one is running, when {@link getUser} is the
  * Impersonated User. Not offered, and no Impersonator, where the sign-in

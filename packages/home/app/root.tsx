@@ -115,7 +115,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   return {
     ...frameLoader(frame),
     user,
-    // In Isolation, the navigation and header the Shell would draw (ADR
+    // In Isolation, the navigation and Shell header the Shell would draw (ADR
     // 0006), with the Apps the User sees, and the banners for the suite's
     // Planned Maintenance and Home's own (ADR 0054), which in Shell mode the
     // Shell shows.

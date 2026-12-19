@@ -147,6 +147,18 @@ describe("StatusPage", () => {
     expect(getComputedStyle(column).marginLeft).toBe("0px");
   });
 
+  it("closes its heading's row with a line, as an App header does", () => {
+    render(<StatusPage error={errorResponse(404)} app="Worker" />);
+
+    expect(lineUnder(screen.getByRole("heading", { level: 1 }))).toBe(true);
+  });
+
+  it("draws no line under its heading as a whole document", () => {
+    render(<StatusPage error={errorResponse(404)} app="Pock" topBar />);
+
+    expect(lineUnder(screen.getByRole("heading", { level: 1 }))).toBe(false);
+  });
+
   it("centres its column under the top bar, as a whole document", () => {
     render(<StatusPage error={errorResponse(404)} app="Pock" topBar />);
 
@@ -167,6 +179,15 @@ describe("StatusPage", () => {
     );
   });
 });
+
+/**
+ * Whether a 1px line closes the row `heading` sits in: its parent's bottom
+ * border.
+ */
+function lineUnder(heading: HTMLElement) {
+  const row = getComputedStyle(heading.parentElement!);
+  return row.borderBottomWidth === "1px" && row.borderBottomStyle === "solid";
+}
 
 /**
  * `element`'s elements as a tree of tags and their first classes, without

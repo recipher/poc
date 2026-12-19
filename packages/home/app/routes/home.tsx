@@ -1,4 +1,5 @@
 import { getUser } from "@poc/auth/react-router.server";
+import { AppHeader } from "@poc/chrome/components/app-header";
 import { FgaUnavailable } from "@poc/fga";
 import { fgaContext } from "@poc/fga/react-router.server";
 import { ShellLink } from "@poc/frame/react-router";
@@ -65,20 +66,23 @@ export function meta() {
   return [{ title: "Home" }];
 }
 
+/** Home: its App header, just "Home", then what the User sees below the line. */
 export default function Home({ loaderData }: Route.ComponentProps) {
   return (
-    <main className="flex min-h-svh flex-col gap-6 p-6">
-      <h1 className="text-2xl font-semibold">Home</h1>
-      {loaderData.view === "dashboard" ? (
-        <Dashboard stats={loaderData.stats} week={loaderData.week} />
-      ) : loaderData.unavailable ? (
-        <Unavailable />
-      ) : loaderData.apps.length > 0 ? (
-        <AppCards apps={loaderData.apps} />
-      ) : (
-        <OwnsNothing name={loaderData.name} />
-      )}
-    </main>
+    <div className="flex min-h-svh flex-col">
+      <AppHeader label="Home" />
+      <main className="flex flex-1 flex-col gap-6 p-6">
+        {loaderData.view === "dashboard" ? (
+          <Dashboard stats={loaderData.stats} week={loaderData.week} />
+        ) : loaderData.unavailable ? (
+          <Unavailable />
+        ) : loaderData.apps.length > 0 ? (
+          <AppCards apps={loaderData.apps} />
+        ) : (
+          <OwnsNothing name={loaderData.name} />
+        )}
+      </main>
+    </div>
   );
 }
 

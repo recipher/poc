@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <!-- The header's Logo: Heroicons' 24/solid CubeIcon in the primary colour. -->
+  <!-- The Shell header's Logo: Heroicons' 24/solid CubeIcon in the primary colour. -->
   <style>
     path { fill: #171717; }
     @media (prefers-color-scheme: dark) { path { fill: #e5e5e5; } }

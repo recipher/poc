@@ -187,7 +187,7 @@ describe("the root loader", () => {
     expect(data.isolation).toBeUndefined();
   });
 
-  it("gives the navigation and header's data in Isolation, with the Apps the User sees and the page's Impersonation", async () => {
+  it("gives the navigation and Shell header's data in Isolation, with the Apps the User sees and the page's Impersonation", async () => {
     vi.stubEnv("POC_ISOLATED", "1");
     expect(
       (await load(administrator, "sidebar_state=false")).isolation,
@@ -308,7 +308,7 @@ describe("the root route", () => {
       await screen.findByRole("heading", { level: 1, name: "Service" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Not found")).toBeInTheDocument();
-    // The Isolation chrome's header, with the User's menu.
+    // The Isolation chrome's Shell header, with the User's menu.
     expect(screen.getByRole("banner")).toBeInTheDocument();
   });
 

@@ -18,6 +18,7 @@ import { BalancesStrip } from "../components/balances-strip";
 import { DeclinedAndCancelled } from "../components/declined-and-cancelled";
 import { LeaveYears } from "../components/leave-years";
 import { OutsideNotes } from "../components/outside-notes";
+import { TimeHeader } from "../components/time-header";
 import { TimeOffDetail } from "../components/time-off-detail";
 import { TimeOffForm, type TimeOffDraft } from "../components/time-off-form";
 import { CalendarKey, YearCalendar } from "../components/year-calendar";
@@ -208,123 +209,124 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
   );
 
   return (
-    <main className="flex flex-1 flex-col gap-6 p-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold">My time off</h1>
+    <>
+      <TimeHeader
+        action={
+          <Button size="sm" onClick={() => compose(noDays, false)}>
+            Request time off
+          </Button>
+        }
+      />
+      <main className="flex flex-1 flex-col gap-6 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <p className="text-sm text-muted-foreground">
             Leave year {shortDayText(bounds.start)} – {shortDayText(bounds.end)}
           </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-4">
           <Link
             to={`${sectionPaths.myTime}/working-pattern`}
             className="text-sm font-medium underline"
           >
             My Working pattern
           </Link>
-          <Button onClick={() => compose(noDays, false)}>
-            Request time off
-          </Button>
         </div>
-      </header>
-      <BalancesStrip
-        balances={balances.filter((balance) => balance.year === year)}
-        arrivals={arrivalCards}
-        today={today}
-        arrivalActions={(card) => (
-          <ArrivalCardActions
-            arrival={arrivals.find(({ id }) => id === card.arrivalId)}
-            first={card.first}
-            editing={editing}
-            onOpen={openArrival}
-          />
-        )}
-      />
-      <OutsideNotes notes={outside} />
-      <OutsideNotes
-        notes={arrivalOutside}
-        label="Outside an Arrival’s Window"
-      />
-      <div className="flex flex-col gap-6 xl:flex-row">
-        <div className="flex min-w-0 flex-1 flex-col gap-6">
-          <div className="-mb-3 flex">
-            <LeaveYears
-              year={year}
-              pathOf={(to) => `${sectionPaths.myTime}/${to}`}
+        <BalancesStrip
+          balances={balances.filter((balance) => balance.year === year)}
+          arrivals={arrivalCards}
+          today={today}
+          arrivalActions={(card) => (
+            <ArrivalCardActions
+              arrival={arrivals.find(({ id }) => id === card.arrivalId)}
+              first={card.first}
+              editing={editing}
+              onOpen={openArrival}
             />
-          </div>
-          <YearCalendar
-            bounds={bounds}
-            today={today}
-            calendar={calendar}
-            timeOff={timeOff}
-            employed={employed}
-            picked={
-              composing && draft.firstDay
-                ? { firstDay: draft.firstDay, lastDay: draft.lastDay }
-                : undefined
-            }
-            onPickDay={pickDay}
-          />
-          <DeclinedAndCancelled timeOff={declinedAndCancelled} />
-        </div>
-        <aside className="flex flex-col gap-4 xl:sticky xl:top-6 xl:w-80 xl:shrink-0 xl:self-start">
-          {isWide && (
-            <section
-              aria-label="Panel"
-              className="flex min-h-40 flex-col gap-3 rounded-xl border p-4"
-            >
-              <p className="text-sm text-muted-foreground">
-                {awaitingLast
-                  ? "Now click the last day."
-                  : "Click a first and a last day on the calendar to ask for time off, or click your time off to open it."}
-              </p>
-            </section>
           )}
-          <CalendarKey types={keyTypes} />
-        </aside>
-      </div>
-      <Dialog
-        open={detail !== undefined}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) open(undefined);
-        }}
-      >
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Time off</DialogTitle>
-            <DialogDescription>
-              What it is, what happened to it, and what you can do.
-            </DialogDescription>
-          </DialogHeader>
-          {detail}
-        </DialogContent>
-      </Dialog>
-      <ArrivalDialog
-        arrival={arrivals.find(({ id }) => id === openedArrival?.id)}
-        history={openedArrival?.history ?? []}
-        editing={editing}
-        onClose={() => openArrival(undefined)}
-      />
-      <Dialog
-        // Opened once the last day is clicked, so the calendar can be.
-        open={composing && !awaitingLast}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) close();
-        }}
-      >
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Request time off</DialogTitle>
-            <DialogDescription>
-              Pick a Type and the days: the form says what they count and what
-              happens next.
-            </DialogDescription>
-          </DialogHeader>
-          {form}
-        </DialogContent>
-      </Dialog>
-    </main>
+        />
+        <OutsideNotes notes={outside} />
+        <OutsideNotes
+          notes={arrivalOutside}
+          label="Outside an Arrival’s Window"
+        />
+        <div className="flex flex-col gap-6 xl:flex-row">
+          <div className="flex min-w-0 flex-1 flex-col gap-6">
+            <div className="-mb-3 flex">
+              <LeaveYears
+                year={year}
+                pathOf={(to) => `${sectionPaths.myTime}/${to}`}
+              />
+            </div>
+            <YearCalendar
+              bounds={bounds}
+              today={today}
+              calendar={calendar}
+              timeOff={timeOff}
+              employed={employed}
+              picked={
+                composing && draft.firstDay
+                  ? { firstDay: draft.firstDay, lastDay: draft.lastDay }
+                  : undefined
+              }
+              onPickDay={pickDay}
+            />
+            <DeclinedAndCancelled timeOff={declinedAndCancelled} />
+          </div>
+          <aside className="flex flex-col gap-4 xl:sticky xl:top-6 xl:w-80 xl:shrink-0 xl:self-start">
+            {isWide && (
+              <section
+                aria-label="Panel"
+                className="flex min-h-40 flex-col gap-3 rounded-xl border p-4"
+              >
+                <p className="text-sm text-muted-foreground">
+                  {awaitingLast
+                    ? "Now click the last day."
+                    : "Click a first and a last day on the calendar to ask for time off, or click your time off to open it."}
+                </p>
+              </section>
+            )}
+            <CalendarKey types={keyTypes} />
+          </aside>
+        </div>
+        <Dialog
+          open={detail !== undefined}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) open(undefined);
+          }}
+        >
+          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Time off</DialogTitle>
+              <DialogDescription>
+                What it is, what happened to it, and what you can do.
+              </DialogDescription>
+            </DialogHeader>
+            {detail}
+          </DialogContent>
+        </Dialog>
+        <ArrivalDialog
+          arrival={arrivals.find(({ id }) => id === openedArrival?.id)}
+          history={openedArrival?.history ?? []}
+          editing={editing}
+          onClose={() => openArrival(undefined)}
+        />
+        <Dialog
+          // Opened once the last day is clicked, so the calendar can be.
+          open={composing && !awaitingLast}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) close();
+          }}
+        >
+          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Request time off</DialogTitle>
+              <DialogDescription>
+                Pick a Type and the days: the form says what they count and what
+                happens next.
+              </DialogDescription>
+            </DialogHeader>
+            {form}
+          </DialogContent>
+        </Dialog>
+      </main>
+    </>
   );
 }

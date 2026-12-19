@@ -21,7 +21,7 @@ import type { ComponentType } from "react";
  * Home, Inbox and Settings aren't gated, so every User sees them. An App
  * with `placement: "footer"` is pinned to the bottom of the sidebar, apart from the main list; one with
  * `placement: "header"` has no sidebar entry at all, being reached from the
- * header (the Inbox, from the Notification bell; Settings, from the user
+ * Shell header (the Inbox, from the Notification bell; Settings, from the user
  * menu). An App that's `separated`
  * has a line between it and the entries above it. An App that `notifies`
  * has Notifications made about its records, so it's a folder in the Inbox.

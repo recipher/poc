@@ -133,11 +133,11 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
   );
 
   return (
-    <div className="flex h-full gap-6">
+    <div className="flex flex-1 gap-6">
       <section
         aria-labelledby="country-heading"
         className={cn(
-          "min-w-0 flex-col gap-4",
+          "min-w-0 flex-col gap-4 py-6",
           depth === 2
             ? "flex-1 lg:w-80 lg:flex-none lg:shrink-0 lg:border-r lg:pr-6"
             : "flex-1 md:w-80 md:flex-none md:shrink-0 md:border-r md:pr-6",
@@ -267,11 +267,11 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
         </Link>
       </section>
       {outlet ? (
-        <div className="min-w-0 flex-1">{outlet}</div>
+        <div className="min-w-0 flex-1 py-6">{outlet}</div>
       ) : (
         <section
           aria-label="Calendar"
-          className="@container hidden min-w-0 flex-1 overflow-y-auto lg:block"
+          className="@container hidden min-w-0 flex-1 overflow-y-auto py-6 lg:block"
         >
           <YearCalendar
             year={year}
@@ -369,7 +369,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return (
     <section
       aria-labelledby="country-not-found"
-      className="flex min-w-0 flex-1 flex-col gap-4"
+      className="flex min-w-0 flex-1 flex-col gap-4 py-6"
     >
       <BackLink
         to={{ pathname: "/", search }}

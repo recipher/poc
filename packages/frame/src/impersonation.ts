@@ -1,7 +1,7 @@
 /**
- * What `@poc/auth`'s Impersonation (ADR 0015) and `@poc/chrome`'s header
- * agree on: the routes the header's dialog and forms reach, what the list
- * route answers, and the page's Impersonation the header is given. Here, as
+ * What `@poc/auth`'s Impersonation (ADR 0015) and `@poc/chrome`'s Shell header
+ * agree on: the routes the Shell header's dialog and forms reach, what the list
+ * route answers, and the page's Impersonation the Shell header is given. Here, as
  * `userHeader` is, so that neither package depends on the other.
  */
 

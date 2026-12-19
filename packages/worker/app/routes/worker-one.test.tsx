@@ -4,7 +4,7 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { platform } from "@poc/fga";
 import { administratorGrants, type Grants, fakeWriter } from "@poc/fga/testing";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
@@ -89,7 +89,9 @@ function expectNoList() {
     screen.queryByRole("region", { name: "Workers" }),
   ).not.toBeInTheDocument();
   expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: "Add" })).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: "Add worker" }),
+  ).not.toBeInTheDocument();
   expect(
     screen.queryByRole("link", { name: "All workers" }),
   ).not.toBeInTheDocument();
@@ -101,7 +103,7 @@ describe("a Worker who sees only themselves", () => {
 
     const left = await profile();
     expect(
-      left.getByRole("heading", { level: 1, name: "Sanne Visser" }),
+      left.getByRole("heading", { level: 2, name: "Sanne Visser" }),
     ).toBeInTheDocument();
     expect(left.getByText(sanne.role)).toBeInTheDocument();
     expect(left.getByText("Acme Construction")).toBeInTheDocument();
@@ -125,7 +127,7 @@ describe("a Worker who sees only themselves", () => {
 
     const left = await profile();
     expect(
-      left.getByRole("heading", { level: 1, name: "Sanne Visser" }),
+      left.getByRole("heading", { level: 2, name: "Sanne Visser" }),
     ).toBeInTheDocument();
     expect(left.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
     expect(
@@ -182,7 +184,7 @@ describe("an Account Owner of one Worker", () => {
 });
 
 describe("an Account Owner whose Accounts have no Workers", () => {
-  it("gets an empty state with Add", async () => {
+  it("gets an empty state with Add worker", async () => {
     renderAt("/", ownerOfNone());
 
     expect(
@@ -190,7 +192,7 @@ describe("an Account Owner whose Accounts have no Workers", () => {
         "No workers on your accounts yet. Add one to see them here.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Add" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Add worker" })).toHaveAttribute(
       "href",
       "/workers/new",
     );
@@ -218,7 +220,9 @@ describe("a User who sees no Worker and may not add one", () => {
     expect(
       screen.getByText("There are no workers here for you to see."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Add" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Add worker" }),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -251,5 +255,102 @@ describe("an Administrator who is a Worker", () => {
     expect(
       screen.queryByRole("complementary", { name: "Worker" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+/** The App header, closed by the line: the page's only `banner`. */
+const appHeader = () => within(screen.getByRole("banner"));
+
+/** Expects the page's one `h1` to be the App's label. */
+async function expectWorkerHeading() {
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Worker" }),
+  ).toBeInTheDocument();
+  expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+}
+
+describe("Worker's App header", () => {
+  const luka = worker("Luka Kovačević");
+  /** Two Workers to view, and nothing to add. */
+  const viewerOfTwo: Grants = {
+    "app:worker": ["can_view"],
+    [`worker:${sanne.id}`]: ["can_view"],
+    [`worker:${luka.id}`]: ["can_view"],
+  };
+
+  it("heads the list with Worker, offering Add worker with can_create", async () => {
+    renderAt("/?q=e", administratorGrants());
+
+    await expectWorkerHeading();
+    expect(
+      appHeader().getByRole("link", { name: "Add worker" }),
+    ).toHaveAttribute("href", "/workers/new?q=e");
+    // The list column's own heading and button are gone; it's still named.
+    const list = await screen.findByRole("region", { name: "Workers" });
+    expect(within(list).queryByRole("heading")).not.toBeInTheDocument();
+    expect(within(list).queryByRole("link", { name: /Add/ })).toBeNull();
+  });
+
+  it("offers no Add worker without can_create", async () => {
+    renderAt("/", viewerOfTwo);
+
+    await expectWorkerHeading();
+    expect(
+      await screen.findByRole("region", { name: "Workers" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Add worker" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps Add worker while the add form is open", async () => {
+    renderAt("/workers/new", administratorGrants());
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "New worker" }),
+    ).toBeInTheDocument();
+    await expectWorkerHeading();
+    expect(
+      appHeader().getByRole("link", { name: "Add worker" }),
+    ).toBeInTheDocument();
+  });
+
+  it("puts the open Worker's name under it, as an h2", async () => {
+    renderAt(`/workers/${sanne.id}`, viewerOfTwo);
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Sanne Visser" }),
+    ).toBeInTheDocument();
+    await expectWorkerHeading();
+  });
+
+  it("heads the one Worker's profile, its name an h2, with no action", async () => {
+    renderAt(`/workers/${sanne.id}`, workerSelf(sanne.id));
+
+    const left = await profile();
+    expect(
+      left.getByRole("heading", { level: 2, name: "Sanne Visser" }),
+    ).toBeInTheDocument();
+    await expectWorkerHeading();
+    expect(appHeader().queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("heads the no-Workers page, offering Add worker, and keeps it on the form", async () => {
+    renderAt("/", ownerOfNone());
+
+    await expectWorkerHeading();
+    expect(
+      appHeader().getByRole("link", { name: "Add worker" }),
+    ).toHaveAttribute("href", "/workers/new");
+    cleanup();
+
+    renderAt("/workers/new", ownerOfNone());
+    expect(
+      await screen.findByRole("heading", { name: "New worker" }),
+    ).toBeInTheDocument();
+    await expectWorkerHeading();
+    expect(
+      appHeader().getByRole("link", { name: "Add worker" }),
+    ).toBeInTheDocument();
   });
 });

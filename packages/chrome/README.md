@@ -1,6 +1,6 @@
 # @poc/chrome
 
-The navigation and header around a page, shared so an Isolated App can draw the Shell's ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)). Everything takes plain props: chrome never works out the current App from the router. The Shell's `ShellLayout` does that from its route.
+The navigation and Shell header around a page, shared so an Isolated App can draw the Shell's ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)). Everything takes plain props: chrome never works out the current App from the router. The Shell's `ShellLayout` does that from its route.
 
 `apps.ts` is the registry of Apps and Unmigrated Applications, which the Shell, the Inbox and each App's frame options all read. An App with `placement: "header"` (the Inbox, Settings) has no sidebar entry: while it's current the sidebar selects nothing. An Unmigrated Application ([ADR 0041](../../docs/adr/0041-unmigrated-applications-are-listed-as-links-that-leave-the-shell.md)) holds no address, since it differs per stage: the Shell passes the sidebar one, and without one its entry is inert. An App with `tools: true` offers the Assistant Tools ([ADR 0092](../../docs/adr/0092-apps-offer-the-assistant-tools-over-plain-http-asked-for-at-run-time.md)): `toolApps` lists them, and that line is the only switch.
 
@@ -31,6 +31,15 @@ A gated App shows `NotPermitted`, in place of any page, to a User FGA says may n
 - **`dev` shows a thrown `Error`'s stack**, which chrome can't tell for itself: a Vite App passes `import.meta.env.DEV`.
 - **It's `"use client"`**, for Try again's handler, so a Next server component can still render it, given a serialisable `error`.
 
+## The App header
+
+`components/app-header`'s `AppHeader` is what every App opens with, inside the frame below the Shell header ([ADR 0096](../../docs/adr/0096-every-app-opens-with-an-app-header-matching-its-status-page.md)): the App's label as the page's only `h1`, at most one action beside it, then its Sections, closed by a full-width line. Its JSDoc says what it takes.
+
+- **Its heading takes `status-page.ts`'s `statusHeadingType`, `statusHeadingInset` and `statusHeadingEnd`**, as the status page's stylesheet does, so the loaded App's heading sits where its loading and error pages put theirs. A test compares the two in jsdom, and `packages/e2e`'s `app-header.spec.ts` in a browser.
+- **The framed status page draws the same line** under its heading row (`statusPageFrame`'s `heading`), so the line doesn't pop in as the App loads. The Maintenance page and the whole-document error page, with the top bar, keep their heading in the column.
+- **Sections are top-level only**, drawn with the App's router's link through `renderLink`, as `TabBar`'s tabs are; one Section, or none, draws no nav. `sectionsAt` makes them from the App's own list at the current page, so an App doesn't work out which is current or what query each keeps. The action sits beside the heading, lined up above a list column's right edge, and the Sections start above the App's second column. Second-level tabs stay in the page, below the line.
+- **The App's list columns start at the line**: an App drops its column's heading and button, keeps the column's region labelled, and lets its divider run from the line down.
+
 ## The loading page
 
 `components/loading-page`'s `LoadingPage` is what the Shell shows while it replaces an App's frame: the status page's heading with a "Loading" pill. It draws `status-page.ts`'s strings as the error pages do, in the framed layout, so a load that ends in an App's error page changes only the pill and what's below it. The heading is hidden from assistive technology, which hears "Loading <App>…" instead: the App's own heading follows.
@@ -39,21 +48,21 @@ A gated App shows `NotPermitted`, in place of any page, to a User FGA says may n
 
 ## The Notification bell
 
-`components/notification-bell`'s `NotificationBell` is the header's bell ([ADR 0020](../../docs/adr/0020-notifications-go-through-novu-cloud-in-the-eu.md)), drawn from props only: chrome never imports Novu or `@poc/notifications`. `AppHeader` and `AppLayout` take it as `bell`.
+`components/notification-bell`'s `NotificationBell` is the Shell header's bell ([ADR 0020](../../docs/adr/0020-notifications-go-through-novu-cloud-in-the-eu.md)), drawn from props only: chrome never imports Novu or `@poc/notifications`. `ShellHeader` and `AppLayout` take it as `bell`.
 
-- **Without `bell`** it's an inert, disabled bell. That's what an Isolated App's header shows, so Worker, Account and Access never hold Novu's secret.
+- **Without `bell`** it's an inert, disabled bell. That's what an Isolated App's Shell header shows, so Worker, Account and Access never hold Novu's secret.
 - **With `bell`**, `data-connected="true"` marks it live, which e2e waits for. Opening the sheet calls `onOpen`, so the owner can load the latest each time; the owner passes only Notifications that aren't done, with `loadedAt`, which row times are shown as of.
 - **Each row is an `<a>`**, so modified and middle clicks open a new tab as links do. A plain click (`@poc/frame/click`'s `isPlainClick`) closes the sheet, and the handler may `preventDefault` to navigate itself, as the Shell does: in place, or in a Bridged Shell by a Navigation request to its Bridge.
 
 ## The Assistant's button
 
-`AssistantButton` toggles `@poc/assistant`'s panel, which the Shell places. Without `assistant` it's drawn but disabled, as the bell is: that's what an Isolated App's header shows, so no App depends on `@poc/assistant`.
+`AssistantButton` toggles `@poc/assistant`'s panel, which the Shell places. Without `assistant` it's drawn but disabled, as the bell is: that's what an Isolated App's Shell header shows, so no App depends on `@poc/assistant`.
 
 ## The user menu and Impersonation
 
-`AppLayout` and `AppHeader` take `impersonation` ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)) as `@poc/auth`'s `getImpersonation` hands it on. An Isolated App passes it through `isolationData(request, user, visibleApps, impersonation)`, so its header offers the same menu, dialog and "Switch back", posting to the App's own routes. While impersonating, the menu's only action is "Switch back", with no sign-out. Settings' entry (`settings`, an `AppLink`) is inert where it has nowhere to go, as in another App's Isolation.
+`AppLayout` and `ShellHeader` take `impersonation` ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)) as `@poc/auth`'s `getImpersonation` hands it on. An Isolated App passes it through `isolationData(request, user, visibleApps, impersonation)`, so its Shell header offers the same menu, dialog and "Switch back", posting to the App's own routes. While impersonating, the menu's only action is "Switch back", with no sign-out. Settings' entry (`settings`, an `AppLink`) is inert where it has nowhere to go, as in another App's Isolation.
 
-- **The start, switch-back and sign-out forms sit in the header** with `target="_top"`; the portaled menu, sheet and dialog reach them through `form`.
+- **The start, switch-back and sign-out forms sit in the Shell header** with `target="_top"`; the portaled menu, sheet and dialog reach them through `form`.
 - **Switching back notes the top window's address as it's clicked**, since the Shell follows its App's Location behind React's back: `window.location.href`, unless `AppLayout` is given `topWindowUrl`. A Bridged Shell gives it, so it returns to the Own URL the Bridge shows rather than its own marked Shell URL.
 
 ## The theme script

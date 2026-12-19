@@ -6,7 +6,7 @@ import {
 } from "@react-router/dev/routes";
 
 export default [
-  // The tabs, under their TabBar. `/` opens on My Information.
+  // The Sections, under their App header. `/` opens on My Information.
   layout("routes/settings.tsx", [
     index("routes/settings-index.tsx"),
     route("info", "routes/info.tsx"),

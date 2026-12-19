@@ -55,7 +55,7 @@ async function openAssistant(page: Page) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${urls.shell}/worker`);
   await expect(
-    appIn(page).getByRole("heading", { name: "Workers" }),
+    appIn(page).getByRole("heading", { level: 1, name: "Worker" }),
   ).toBeVisible();
   const assistant = assistantOn(page);
   await open(assistant.button, assistant.panel);
@@ -131,7 +131,7 @@ test.describe("the Assistant", () => {
     const tab = await context.newPage();
     await tab.goto(`${urls.shell}/worker`);
     await expect(
-      appIn(tab).getByRole("heading", { name: "Workers" }),
+      appIn(tab).getByRole("heading", { level: 1, name: "Worker" }),
     ).toBeVisible();
     const inTab = assistantOn(tab);
     await expect(inTab.button).toHaveAttribute("aria-pressed", "false");
@@ -317,7 +317,7 @@ test.describe("the Assistant", () => {
     // for once signed out sends the tab to sign in before the reply fails.
     await apps(page).getByRole("link", { name: "Access" }).click();
     await expect(
-      appIn(page).getByRole("heading", { name: "Users" }),
+      appIn(page).getByRole("heading", { level: 1, name: "Access" }),
     ).toBeVisible();
     await message.fill(
       'And Aiko?\nwait 6000\ncall worker_find_workers {"query":"aiko"}',
@@ -698,7 +698,9 @@ test.describe("the Assistant", () => {
   test("is drawn but disabled in an Isolated App", async ({ page }) => {
     await page.goto(`${isolatedWorkerUrl}/`);
 
-    await expect(page.getByRole("heading", { name: "Workers" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Worker" }),
+    ).toBeVisible();
     await expect(assistantOn(page).button).toBeDisabled();
   });
 });

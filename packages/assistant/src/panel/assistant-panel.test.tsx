@@ -7,7 +7,7 @@ import type { RefusalError } from "../index.ts";
 import { type EndReason, encodeReplyEvent, type ReplyEvent } from "../sse.ts";
 import { useAssistantPanel } from "./use-assistant-panel.tsx";
 
-/** The header's button and the panel, as the Shell's layout places them. */
+/** The Shell header's button and the panel, as the Shell's layout places them. */
 function Shell({ current = "worker" }: { current?: string }) {
   const { button, panel } = useAssistantPanel(current);
   return (
@@ -106,7 +106,7 @@ async function openPanel() {
 }
 
 describe("the Assistant's panel", () => {
-  it("opens from the header's button, which shows as pressed, and closes", async () => {
+  it("opens from the Shell header's button, which shows as pressed, and closes", async () => {
     const { user, panel } = await openPanel();
 
     expect(screen.getByRole("button", { name: "Assistant" })).toHaveAttribute(
@@ -417,7 +417,7 @@ describe("the Assistant's panel", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("restores from the header's button when minimised", async () => {
+  it("restores from the Shell header's button when minimised", async () => {
     const { user, panel } = await openPanel();
 
     await user.click(within(panel).getByRole("button", { name: "Minimise" }));
@@ -452,7 +452,7 @@ describe("the Assistant's panel", () => {
     ).toBeInTheDocument();
   });
 
-  it("puts a dot on the header's button while a reply streams with the panel minimised or closed", async () => {
+  it("puts a dot on the Shell header's button while a reply streams with the panel minimised or closed", async () => {
     const replies = stubReplies();
     const { user, panel } = await openPanel();
     const button = screen.getByRole("button", { name: "Assistant" });

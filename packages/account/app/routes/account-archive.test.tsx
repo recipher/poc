@@ -241,7 +241,7 @@ describe("showing archived Accounts", () => {
     await data.archiveAccount(seeded("Dunmore Estates").id);
     await data.archiveAccount(seeded("Evergreen Maintenance").id);
     renderAt("/");
-    await screen.findByRole("heading", { name: "Accounts" });
+    await screen.findByRole("region", { name: "Accounts" });
 
     const show = within(list()).getByRole("link", { name: "Show archived" });
     expect(show).toHaveAttribute("href", "/?archived");

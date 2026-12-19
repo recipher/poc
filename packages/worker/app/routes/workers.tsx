@@ -4,6 +4,7 @@ import { FgaUnavailable } from "@poc/fga";
 import { fgaContext, mayCreate } from "@poc/fga/react-router.server";
 import { Alert, AlertAction, AlertDescription } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
+import { AppHeader } from "@poc/chrome/components/app-header";
 import { NotPermitted } from "@poc/chrome/components/not-permitted";
 import { oneRecordOutlet } from "@poc/chrome/one-record";
 import { EmptyState } from "@poc/ui/components/empty-state";
@@ -13,6 +14,7 @@ import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
 import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
 import { useNudges } from "@poc/nudge/react-router";
+import type { ReactNode } from "react";
 import {
   Link,
   NavLink,
@@ -175,12 +177,49 @@ export default function Workers({ loaderData }: Route.ComponentProps) {
       : ["worker", "account"],
   });
   if (loaderData.view === "one") {
-    return <Outlet context={oneRecordOutlet} />;
+    return (
+      <WorkerPage>
+        <Outlet context={oneRecordOutlet} />
+      </WorkerPage>
+    );
   }
   if (loaderData.view === "none") {
     return <NoWorkers canCreate={loaderData.canCreate} />;
   }
   return <WorkersList {...loaderData} />;
+}
+
+/**
+ * Worker's page: its App header, "Worker", with Add worker as its action
+ * when `canCreate`, then `children` below the line, filling the rest of
+ * the frame's height.
+ */
+function WorkerPage({
+  canCreate = false,
+  children,
+}: {
+  canCreate?: boolean;
+  children: ReactNode;
+}) {
+  const { search } = useLocation();
+  return (
+    <div className="flex min-h-svh flex-col">
+      <AppHeader
+        label="Worker"
+        action={
+          canCreate && (
+            <Button size="sm" asChild>
+              <Link to={{ pathname: "/workers/new", search }}>
+                <PlusIcon aria-hidden className="size-4" />
+                Add worker
+              </Link>
+            </Button>
+          )
+        }
+      />
+      {children}
+    </div>
+  );
 }
 
 /**
@@ -190,32 +229,22 @@ export default function Workers({ loaderData }: Route.ComponentProps) {
  * the App gate, is Not permitted, as the gate would say.
  */
 function NoWorkers({ canCreate }: { canCreate: boolean }) {
-  const { pathname, search } = useLocation();
-  if (pathname !== "/") {
-    return (
-      <main className="flex min-h-svh flex-col p-6">
-        <Outlet />
-      </main>
-    );
-  }
-  if (!canCreate) {
+  const { pathname } = useLocation();
+  if (pathname === "/" && !canCreate) {
     return <NotPermitted app="Worker" reason={notPermittedReason} />;
   }
   return (
-    <main className="flex min-h-svh flex-col gap-4 p-6">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">Workers</h1>
-        <Button size="sm" asChild>
-          <Link to={{ pathname: "/workers/new", search }}>
-            <PlusIcon aria-hidden className="size-4" />
-            Add
-          </Link>
-        </Button>
-      </header>
-      <EmptyState icon={UsersIcon}>
-        No workers on your accounts yet. Add one to see them here.
-      </EmptyState>
-    </main>
+    <WorkerPage canCreate={canCreate}>
+      <main className="flex flex-1 flex-col p-6">
+        {pathname === "/" ? (
+          <EmptyState icon={UsersIcon}>
+            No workers on your accounts yet. Add one to see them here.
+          </EmptyState>
+        ) : (
+          <Outlet />
+        )}
+      </main>
+    </WorkerPage>
   );
 }
 
@@ -262,103 +291,95 @@ function WorkersList({
   });
 
   return (
-    <main className="flex min-h-svh flex-col gap-6 p-6 md:flex-row">
-      <section
-        aria-labelledby="workers-heading"
-        className={cn(
-          "flex flex-col gap-4 md:flex md:w-80 md:shrink-0 md:border-r md:pr-6",
-          selected && "hidden",
-        )}
-      >
-        <header className="flex items-center justify-between gap-4">
-          <h1 id="workers-heading" className="text-2xl font-semibold">
-            Workers
-          </h1>
-          {canCreate && (
-            <Button size="sm" asChild>
-              <Link to={{ pathname: "/workers/new", search }}>
-                <PlusIcon aria-hidden className="size-4" />
-                Add
-              </Link>
-            </Button>
+    <WorkerPage canCreate={canCreate}>
+      {/* The column starts at the line, its divider running from it down. */}
+      <main className="flex flex-1 flex-col gap-6 px-6 md:flex-row">
+        <section
+          aria-label="Workers"
+          className={cn(
+            "flex flex-col gap-4 py-6 md:flex md:w-80 md:shrink-0 md:border-r md:pr-6",
+            selected && "hidden",
           )}
-        </header>
-        <SearchInput
-          label="Search workers"
-          placeholder="Name or role"
-          value={query}
-          onSearch={onSearch}
-        />
-        {unavailable ? (
-          <Unavailable />
-        ) : workers.length > 0 ? (
-          <ul className="flex flex-col gap-1">
-            {workers.map((worker) => (
-              <li key={worker.id}>
-                <NavLink
-                  to={{ pathname: `/workers/${worker.id}`, search }}
-                  className={({ isActive }) =>
-                    cn(
-                      "flex items-center justify-between gap-3 rounded-md px-3 py-2 hover:bg-muted",
-                      isActive && "bg-muted",
-                    )
-                  }
-                >
-                  <span className="flex min-w-0 flex-1 items-center gap-3">
-                    <Flag
-                      country={worker.country}
-                      className="h-4 w-auto shrink-0"
-                    />
-                    <span className="flex flex-col">
-                      <span className="font-medium">{worker.name}</span>
-                      <span className="text-sm text-muted-foreground">
-                        {[
-                          worker.role,
-                          worker.accountId &&
-                            (worker.account?.name ?? unknownCopy.account),
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
+        >
+          <SearchInput
+            label="Search workers"
+            placeholder="Name or role"
+            value={query}
+            onSearch={onSearch}
+          />
+          {unavailable ? (
+            <Unavailable />
+          ) : workers.length > 0 ? (
+            <ul className="flex flex-col gap-1">
+              {workers.map((worker) => (
+                <li key={worker.id}>
+                  <NavLink
+                    to={{ pathname: `/workers/${worker.id}`, search }}
+                    className={({ isActive }) =>
+                      cn(
+                        "flex items-center justify-between gap-3 rounded-md px-3 py-2 hover:bg-muted",
+                        isActive && "bg-muted",
+                      )
+                    }
+                  >
+                    <span className="flex min-w-0 flex-1 items-center gap-3">
+                      <Flag
+                        country={worker.country}
+                        className="h-4 w-auto shrink-0"
+                      />
+                      <span className="flex flex-col">
+                        <span className="font-medium">{worker.name}</span>
+                        <span className="text-sm text-muted-foreground">
+                          {[
+                            worker.role,
+                            worker.accountId &&
+                              (worker.account?.name ?? unknownCopy.account),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
                       </span>
                     </span>
-                  </span>
-                  <WorkerStatusBadge status={worker.status} />
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">{emptyMessage(list)}</p>
-        )}
-        {/* Previous and Next keep the path, so the selection stays open. */}
-        <Pager
-          page={page}
-          pages={pages}
-          href={(to) => pathname + searchFor({ ...list, page: to })}
-          renderLink={({ href, ...props }) => (
-            <Link to={href} preventScrollReset {...props} />
+                    <WorkerStatusBadge status={worker.status} />
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {emptyMessage(list)}
+            </p>
           )}
-        />
-        <div className="flex flex-wrap gap-x-4 gap-y-1">
-          <Link to={toggled("archived")} className={filterLink}>
-            {archived ? "Hide archived" : "Show archived"}
-          </Link>
-          {administrator && (
-            <Link to={toggled("misassigned")} className={filterLink}>
-              {filterLabel("misassigned", list)}
+          {/* Previous and Next keep the path, so the selection stays open. */}
+          <Pager
+            page={page}
+            pages={pages}
+            href={(to) => pathname + searchFor({ ...list, page: to })}
+            renderLink={({ href, ...props }) => (
+              <Link to={href} preventScrollReset {...props} />
+            )}
+          />
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            <Link to={toggled("archived")} className={filterLink}>
+              {archived ? "Hide archived" : "Show archived"}
             </Link>
-          )}
-          <Link to={toggled("eor")} className={filterLink}>
-            {filterLabel("eor", list)}
-          </Link>
-        </div>
-      </section>
-      <section
-        aria-label="Selected worker"
-        className={cn("min-w-0 flex-1 md:block", !selected && "hidden")}
-      >
-        <Outlet />
-      </section>
-    </main>
+            {administrator && (
+              <Link to={toggled("misassigned")} className={filterLink}>
+                {filterLabel("misassigned", list)}
+              </Link>
+            )}
+            <Link to={toggled("eor")} className={filterLink}>
+              {filterLabel("eor", list)}
+            </Link>
+          </div>
+        </section>
+        <section
+          aria-label="Selected worker"
+          className={cn("min-w-0 flex-1 py-6 md:block", !selected && "hidden")}
+        >
+          <Outlet />
+        </section>
+      </main>
+    </WorkerPage>
   );
 }

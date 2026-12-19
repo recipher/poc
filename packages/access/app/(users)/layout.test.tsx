@@ -359,15 +359,56 @@ describe("the Administrators filter", () => {
   });
 });
 
-describe("inviting from the list", () => {
-  it("links to the Invite page, keeping the search", async () => {
+describe("inviting from the App header", () => {
+  it("offers Invite user, linking to the Invite page and keeping the search", async () => {
     fakeApi([alice]);
     renderAt("/?q=a&page=2");
 
-    expect(screen.getByRole("link", { name: "Invite" })).toHaveAttribute(
-      "href",
-      "/users/new?q=a&page=2",
-    );
+    expect(
+      within(screen.getByRole("banner")).getByRole("link", {
+        name: "Invite user",
+      }),
+    ).toHaveAttribute("href", "/users/new?q=a&page=2");
+    // It's the App header's alone: the list column has no Invite of its own.
+    expect(list().queryByRole("link", { name: /Invite/ })).toBeNull();
+  });
+
+  it("keeps Invite user while the Invite page is open", async () => {
+    fakeApi([alice]);
+    renderAt("/users/new");
+
+    expect(
+      within(screen.getByRole("banner")).getByRole("link", {
+        name: "Invite user",
+      }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("Access's App header", () => {
+  it("heads the page with Access, its one h1, the list still labelled", async () => {
+    fakeApi([alice]);
+    renderAt("/");
+
+    const banner = within(screen.getByRole("banner"));
+    expect(
+      banner.getByRole("heading", { level: 1, name: "Access" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    // The list column's own heading is gone; it's still named.
+    await list().findByRole("list");
+    expect(list().queryByRole("heading")).not.toBeInTheDocument();
+  });
+
+  it("starts the list column with its search box, the All or Administrators switch below it", () => {
+    fakeApi([alice]);
+    renderAt("/");
+
+    const search = list().getByRole("searchbox", { name: "Search Users" });
+    const show = list().getByRole("group", { name: "Show" });
+    expect(
+      search.compareDocumentPosition(show) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });
 

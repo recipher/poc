@@ -109,17 +109,10 @@ test("an Administrator adds an Operations team, gives it a Legal Entity and a Mi
   // before it, away from the Pay date, its tooltip naming the team. In the
   // years the seed holds, 2027 and 2028, 17 Mar is a Wednesday or a Friday.
   const grid = page.getByRole("table", { name: "Schedules" });
-  await expect(
-    grid.getByRole("columnheader", { name: "Team sign-off" }),
-  ).toBeVisible();
-  const column = await grid
-    .getByRole("columnheader")
-    .allInnerTexts()
-    .then((headings) => headings.indexOf("Team sign-off"));
   const march = grid.getByRole("row").filter({
     has: page.locator("[data-pay-period]", { hasText: `Mar ${nextYear}` }),
   });
-  const moved = march.locator("td").nth(column);
+  const moved = march.locator('[data-milestone="Team sign-off"]');
   const stPatricks = dayOf(3, 17);
   await expect(moved).toContainText(dayOf(3, 16));
   await moved.locator("[data-slot=tooltip-trigger]").focus();

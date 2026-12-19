@@ -38,7 +38,7 @@ import { usePlannedMaintenance } from "../lib/planned-maintenance";
 const router: RouterLinks = { Link, NavLink };
 
 /**
- * The Shell's navigation and header around a page. The App shown is the one
+ * The Shell's navigation and Shell header around a page. The App shown is the one
  * the route is in (any path under `/<slug>`). Each App's entry switches to it
  * in place or, given `shellUrl` (in a Bridged Shell), leaves the Bridge for
  * its Shell URL in the whole window (ADR 0002). It leaves out the gated
@@ -51,12 +51,12 @@ const router: RouterLinks = { Link, NavLink };
  * Shell, given `appUrls`, the Own URL its Bridge shows, since this window's
  * own address is the marked Shell URL inside the Bridge's frame.
  *
- * The header's bell is live given `notifications` (the root loader's), and
+ * The Shell header's bell is live given `notifications` (the root loader's), and
  * inert without. A new Notification shows in a toast, in this window, except
  * while the Inbox is shown. In a Bridged Shell, opening a Notification asks
  * the Bridge to leave for it, as an App's link to another App does.
  *
- * The header's speech bubble opens the Assistant's panel, which floats
+ * The Shell header's speech bubble opens the Assistant's panel, which floats
  * over the page and, living in this layout, stays open as the User moves
  * between Apps.
  *

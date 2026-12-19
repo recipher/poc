@@ -23,7 +23,7 @@ import { useNarrow } from "./use-narrow.ts";
 import { readWhere } from "./where.ts";
 
 /**
- * The Assistant for the Shell's layout: `button` for the header's
+ * The Assistant for the Shell's layout: `button` for the Shell header's
  * `AssistantButton` (through `AppLayout`'s `assistant`), and `panel` to
  * render over the page. `current` is the App shown, the Shell's.
  *

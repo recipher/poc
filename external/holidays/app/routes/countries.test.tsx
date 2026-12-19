@@ -88,6 +88,39 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("the App header", () => {
+  it("opens with Holidays as the page's one h1", async () => {
+    renderAt("/countries/gb/2026");
+    await screen.findByRole("heading", { level: 2, name: "United Kingdom" });
+
+    expect(screen.getAllByRole("heading", { level: 1 })).toEqual([
+      screen.getByRole("heading", { level: 1, name: "Holidays" }),
+    ]);
+  });
+
+  it("offers Sync as its primary action, keeping the lists' search", async () => {
+    renderAt("/?q=uni");
+    await screen.findByText("Page 1 of 1");
+
+    const sync = within(screen.getByRole("banner")).getByRole("link", {
+      name: "Sync",
+    });
+    expect(sync).toHaveAttribute("href", "/sync?q=uni");
+    expect(sync).toHaveAttribute("data-variant", "default");
+  });
+
+  it("leaves the Countries column labelled, with no heading of its own", async () => {
+    renderAt("/");
+    await screen.findByText("Page 1 of 25");
+
+    expect(list().queryByRole("heading")).toBeNull();
+    expect(list().queryByRole("link", { name: /Sync/ })).toBeNull();
+    expect(
+      list().getByRole("searchbox", { name: "Search countries" }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("the Countries column", () => {
   it("lists the first 10 of the 249 Countries by English name, each with its flag", async () => {
     renderAt("/");

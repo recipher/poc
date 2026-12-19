@@ -13,7 +13,7 @@ import { encodeReplyEvent, type ReplyEvent } from "../sse.ts";
 import { useAssistantPanel } from "./use-assistant-panel.tsx";
 
 /**
- * The Shell's layout, in a memory router: the header's button, the panel,
+ * The Shell's layout, in a memory router: the Shell header's button, the panel,
  * and the page, which says where the router is.
  */
 function Layout({ shellUrl }: { shellUrl?: string }) {

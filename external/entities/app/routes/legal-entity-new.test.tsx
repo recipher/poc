@@ -177,10 +177,10 @@ async function optionsOf(label: string) {
 }
 
 describe("/entities/new", () => {
-  it("opens from the list's Add, keeping the list's search", async () => {
+  it("opens from Add legal entity, keeping the list's search", async () => {
     renderAt("/entities?q=acme&belongs-to=internal", data);
 
-    const add = await screen.findByRole("link", { name: "Add" });
+    const add = await screen.findByRole("link", { name: "Add legal entity" });
     expect(add).toHaveAttribute(
       "href",
       "/entities/new?q=acme&belongs-to=internal",

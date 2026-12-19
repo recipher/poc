@@ -116,14 +116,20 @@ export function StatusPage({
     return () => element?.removeEventListener("click", click);
   }, []);
 
+  const heading = statusPageHeading({ name: app, pill, tone });
   const content = [
-    statusPageHeading({ name: app, pill, tone }),
+    // A whole document's heading sits in its column; a framed page's in a
+    // row of its own, closed by the App header's line.
+    topBar ? heading : "",
     `<p class="sentence">${escapeHtml(sentence)}</p>`,
     `<p class="links"><a href="${escapeHtml(home)}">Back to ${escapeHtml(app)}</a>${retry ? `<button type="button" data-retry>Try again</button>` : ""}</p>`,
     stack ? `<pre class="stack"><code>${escapeHtml(stack)}</code></pre>` : "",
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
   const html = `<style>${statusPageStyles}</style>${statusPageFrame({
     top: topBar ? { label: "Pock" } : undefined,
+    heading: topBar ? undefined : heading,
     content,
   })}`;
   return (

@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 
 import { SidebarProvider } from "@poc/ui/components/sidebar";
 
-import { AppHeader, type LiveAssistant } from "./app-header";
+import { ShellHeader, type LiveAssistant } from "./shell-header";
 
 const ada = { id: "auth0|ada", name: "Ada Lovelace", email: "ada@example.com" };
 
@@ -15,7 +15,7 @@ function renderHeader(assistant?: LiveAssistant) {
       path: "*",
       element: (
         <SidebarProvider>
-          <AppHeader user={ada} assistant={assistant} />
+          <ShellHeader user={ada} assistant={assistant} />
         </SidebarProvider>
       ),
     },

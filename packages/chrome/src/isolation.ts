@@ -1,6 +1,6 @@
 /**
  * What an Isolated App's root reads from the request for its navigation and
- * header (ADR 0006). No components here, so a server component, such as
+ * Shell header (ADR 0006). No components here, so a server component, such as
  * Access's root layout, can call it as well as a React Router root loader.
  */
 import type { VisibleApps } from "./apps";
@@ -33,7 +33,7 @@ export type PlannedInIsolation = PlannedFor & { now: number };
  * when FGA didn't answer, ADR 0036), and the sidebar's saved mode and the
  * chosen theme from the request's cookie.
  * Given the page's `impersonation` (`@poc/auth`'s `getImpersonation`: ADR
- * 0015), the header offers "Sign in as…", or, while one is running, reads
+ * 0015), the Shell header offers "Sign in as…", or, while one is running, reads
  * "<Impersonator> signed in as <User>" with only "Switch back".
  * Given what's `planned` (`@poc/auth`'s `plannedFor(slug)`: ADR 0054), it
  * shows the banner for the suite's Planned Maintenance and the App's own

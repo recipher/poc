@@ -84,9 +84,9 @@ async function expectReadOnly(
   await expect(profile.getByRole("heading", { name })).toBeVisible();
   await expect(profile.getByRole("link", { name: "Edit" })).toHaveCount(0);
   await expect(profile.getByRole("button", { name: "Archive" })).toHaveCount(0);
-  await expect(app.getByRole("link", { name: "Add", exact: true })).toHaveCount(
-    0,
-  );
+  await expect(
+    app.getByRole("link", { name: "Add account", exact: true }),
+  ).toHaveCount(0);
 
   await page.goto(`${accountUrl}/notes`);
   await expect(app.locator("#notes")).toBeVisible();
@@ -137,7 +137,7 @@ test.describe("an Account member", () => {
     const rhyss = await pageAs(browser, "rhys");
     await rhyss.goto(`${urls.shell}/account`);
     await expect(
-      profileOf(rhyss).getByRole("heading", { level: 1, name }),
+      profileOf(rhyss).getByRole("heading", { level: 2, name }),
     ).toBeVisible();
     await expectReadOnly(rhyss, accountUrl, name, {
       member: "rhys@quillco.test",

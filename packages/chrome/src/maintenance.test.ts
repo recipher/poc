@@ -219,6 +219,14 @@ describe("the maintenance page, framed or not", () => {
     expect(screen.getByText(rest)).toBeVisible();
   });
 
+  it("draws no line under its heading in the Shell's frame, as an App's status pages do", () => {
+    load(maintenancePage(worker), true);
+
+    const heading = screen.getByRole("heading", { level: 1 });
+    const row = getComputedStyle(heading.parentElement!);
+    expect(row.borderBottomStyle).not.toBe("solid");
+  });
+
   it("points nowhere else for the whole suite", () => {
     load(maintenancePage({ since: worker.since }), true);
 

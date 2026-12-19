@@ -18,7 +18,8 @@ export function LoadingPage({
   className?: string;
 }) {
   const html = `<style>${statusPageStyles}</style>${statusPageFrame({
-    content: statusPageHeading({ name: app, pill: "Loading", tone: "loading" }),
+    heading: statusPageHeading({ name: app, pill: "Loading", tone: "loading" }),
+    content: "",
   })}`;
   return (
     <div role="status" className={className}>

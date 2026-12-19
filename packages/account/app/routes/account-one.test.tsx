@@ -18,6 +18,7 @@ import { ownerOf } from "../test/fga";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
 import Account, { loader as accountLoader } from "./account";
 import AccountEdit, { loader as editLoader } from "./account-edit";
+import AccountNew from "./account-new";
 import AccountWorkers, { loader as workersLoader } from "./account-workers";
 import Accounts, { loader as accountsLoader } from "./accounts";
 import AccountsIndex from "./accounts-index";
@@ -49,6 +50,7 @@ function renderAt(url: string, asker: FakeAsker) {
         loader: accountsLoader,
         children: [
           { index: true, Component: AccountsIndex },
+          { path: "/accounts/new", Component: AccountNew },
           {
             path: "/accounts/:id",
             Component: Account,
@@ -80,7 +82,9 @@ function expectNoList() {
     screen.queryByRole("region", { name: "Accounts" }),
   ).not.toBeInTheDocument();
   expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: "Add" })).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: "Add account" }),
+  ).not.toBeInTheDocument();
   expect(
     screen.queryByRole("link", { name: "All accounts" }),
   ).not.toBeInTheDocument();
@@ -92,7 +96,7 @@ describe("an Account Owner of one Account", () => {
 
     const left = await profile();
     expect(
-      left.getByRole("heading", { level: 1, name: "Brightside Homes" }),
+      left.getByRole("heading", { level: 2, name: "Brightside Homes" }),
     ).toBeInTheDocument();
     expect(
       left.getByText(`Owned by ${brightside.ownerEmail}`),
@@ -118,7 +122,7 @@ describe("an Account Owner of one Account", () => {
 
     const left = await profile();
     expect(
-      left.getByRole("heading", { level: 1, name: "Brightside Homes" }),
+      left.getByRole("heading", { level: 2, name: "Brightside Homes" }),
     ).toBeInTheDocument();
     expect(left.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
     expect(
@@ -163,5 +167,78 @@ describe("an Administrator who owns one Account", () => {
     expect(
       screen.queryByRole("complementary", { name: "Account" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+/** The App header, closed by the line: the page's only `banner`. */
+const appHeader = () => within(screen.getByRole("banner"));
+
+/** Expects the page's one `h1` to be the App's label. */
+async function expectAccountHeading() {
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Account" }),
+  ).toBeInTheDocument();
+  expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+}
+
+describe("Account's App header", () => {
+  it("heads the list with Account, offering Add account with can_create", async () => {
+    renderAt("/?q=e", fakeAsker(administratorGrants()));
+
+    await expectAccountHeading();
+    expect(
+      appHeader().getByRole("link", { name: "Add account" }),
+    ).toHaveAttribute("href", "/accounts/new?q=e");
+    // The list column's own heading and button are gone; it's still named.
+    const list = await screen.findByRole("region", { name: "Accounts" });
+    expect(within(list).queryByRole("heading")).not.toBeInTheDocument();
+    expect(within(list).queryByRole("link", { name: /Add/ })).toBeNull();
+  });
+
+  it("offers no Add account without can_create", async () => {
+    renderAt("/", fakeAsker(ownerOf(acme.id, granite.id)));
+
+    await expectAccountHeading();
+    expect(
+      await screen.findByRole("region", { name: "Accounts" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Add account" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps Add account while the add form is open", async () => {
+    renderAt("/accounts/new", fakeAsker(administratorGrants()));
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "New account" }),
+    ).toBeInTheDocument();
+    await expectAccountHeading();
+    expect(
+      appHeader().getByRole("link", { name: "Add account" }),
+    ).toBeInTheDocument();
+  });
+
+  it("puts the open Account's name under it, as an h2", async () => {
+    renderAt(
+      `/accounts/${granite.id}`,
+      fakeAsker(ownerOf(acme.id, granite.id)),
+    );
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Granite & Co" }),
+    ).toBeInTheDocument();
+    await expectAccountHeading();
+  });
+
+  it("heads the one Account's profile, its name an h2, with no action", async () => {
+    renderAt(`/accounts/${brightside.id}`, fakeAsker(ownerOf(brightside.id)));
+
+    const left = await profile();
+    expect(
+      left.getByRole("heading", { level: 2, name: "Brightside Homes" }),
+    ).toBeInTheDocument();
+    await expectAccountHeading();
+    expect(appHeader().queryByRole("link")).not.toBeInTheDocument();
   });
 });

@@ -414,7 +414,7 @@ describe("the root route", () => {
     ).toBeVisible();
   });
 
-  it("renders the page inside the Shell's navigation and header", async () => {
+  it("renders the page inside the Shell's navigation and Shell header", async () => {
     renderRoot();
 
     expect(await screen.findByText("The page")).toBeVisible();
