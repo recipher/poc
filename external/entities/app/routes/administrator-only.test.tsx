@@ -26,16 +26,20 @@ import { action as addOperationsTeam } from "./operations-team-new";
 import { action as editPayGroup } from "./pay-group-edit";
 import { action as addPayGroup } from "./pay-group-new";
 import { action as archivePayrollProvider } from "./payroll-provider";
+import { action as addSupplementaryCycle } from "./supplementary-cycle-new";
+import { action as archiveSupplementaryCycle } from "./legal-entity-supplementary-cycles";
 import { action as editPayrollProvider } from "./payroll-provider-edit";
 import { action as changePayrollProviderDays } from "./payroll-provider-holidays";
 import { action as addPayrollProvider } from "./payroll-provider-new";
 import { action as generate } from "./schedules-generate";
+import { action as addOffCycle } from "./schedules-off-cycle";
 import { action as approve } from "./schedules-pay-group-schedules";
 import { action as changeWorkingWeek } from "./settings-working-weeks";
 import { renderAt } from "../test/render";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
 import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // Entities checks Administrator itself (ADR 0062): its App gate lets in
 // more than Administrators, so a User past it who isn't one may change
@@ -148,6 +152,10 @@ describe("a User who isn't an Administrator", () => {
       "a Pay group's Edit",
       `/entities/${payGroup.legalEntityId}/pay-groups/${payGroup.id}/edit`,
     ],
+    [
+      "Add supplementary cycle",
+      `/entities/${payGroup.legalEntityId}/pay-groups/${payGroup.id}/supplementary-cycles/new`,
+    ],
     ["a Pay group's Generate", `/schedules/${payGroup.id}/generate`],
     ["a Pay group's Generations", `/schedules/${payGroup.id}/generations`],
     ["a Pay group's Changes", `/schedules/${payGroup.id}/changes`],
@@ -164,6 +172,11 @@ describe("a User who isn't an Administrator", () => {
     ["editing a Legal Entity", editLegalEntity, { id: recipherLtd }],
     ["archiving a Legal Entity", archiveLegalEntity, { id: recipherLtd }],
     ["archiving a Pay group", archivePayGroup, { id: recipherLtd }],
+    [
+      "archiving a Supplementary cycle",
+      archiveSupplementaryCycle,
+      { id: recipherLtd },
+    ],
     ["changing a Legal Entity's Closures", changeClosures, { id: recipherLtd }],
     ["adding a Pay group", addPayGroup, { id: recipherLtd }],
     [
@@ -171,7 +184,13 @@ describe("a User who isn't an Administrator", () => {
       editPayGroup,
       { id: payGroup.legalEntityId, payGroupId: payGroup.id },
     ],
+    [
+      "adding a Supplementary cycle",
+      addSupplementaryCycle,
+      { id: payGroup.legalEntityId, payGroupId: payGroup.id },
+    ],
     ["generating Schedules", generate, { payGroupId: payGroup.id }],
+    ["adding an Off-cycle", addOffCycle, { payGroupId: payGroup.id }],
     ["approving Schedules", approve, { payGroupId: payGroup.id }],
     ["adding a Payroll provider", addPayrollProvider, {}],
     [
@@ -252,10 +271,13 @@ describe("the controls", () => {
       .where("id", "=", added.legalEntityId)
       .execute();
     await holdCountryYears(owner, "CY", { 2026: {}, 2027: {} });
-    const generated = await data.generateSchedules(added.payGroupId, {
-      from: "2026-12-01",
-      to: "2027-01-01",
-    });
+    const generated = await data.generateSchedules(
+      regularCycleOf(added.payGroupId),
+      {
+        from: "2026-12-01",
+        to: "2027-01-01",
+      },
+    );
     if (!generated.ok) throw new Error(generated.failure);
     return { ...added, generationId: generated.value.id };
   }

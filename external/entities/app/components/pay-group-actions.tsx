@@ -37,18 +37,21 @@ import type { PayGroup } from "../lib/pay-groups";
  * Each posts `intent`, the `payGroupId` and the `payGroupName` to the Pay
  * groups tab's action, so a failure's toast shows on the tab. On the Legal
  * Entity's `last` open Pay group, Archive is disabled, saying why beneath
- * it. Its dialog says it discards the Pay group's `drafts`, if any.
+ * it. Its dialog says it discards the Pay group's `drafts`, if any, and
+ * across how many of its `cycles`, should they be more than one.
  */
 export function PayGroupActions({
   payGroup,
   editTo,
   last,
   drafts = 0,
+  cycles = 1,
 }: {
   payGroup: PayGroup;
   editTo: To;
   last: boolean;
   drafts?: number;
+  cycles?: number;
 }) {
   const [archiving, setArchiving] = useState(false);
   const why = useId();
@@ -131,10 +134,12 @@ export function PayGroupActions({
           <DialogHeader>
             <DialogTitle>Archive {payGroup.name}?</DialogTitle>
             <DialogDescription>
-              It stays on the Pay groups tab, marked Archived. You can restore
-              it there.
+              It leaves the Pay groups tab, which shows it, marked Archived,
+              under Show archived. You can restore it there.
               {drafts > 0 &&
-                ` It discards its ${drafts} draft ${drafts === 1 ? "schedule" : "schedules"}, which restoring won’t bring back.`}
+                (cycles > 1
+                  ? ` It discards ${drafts} draft schedules across ${cycles} cycles, which restoring won’t bring back.`
+                  : ` It discards its ${drafts} draft ${drafts === 1 ? "schedule" : "schedules"}, which restoring won’t bring back.`)}
             </DialogDescription>
           </DialogHeader>
           <Form method="post" onSubmit={() => setArchiving(false)}>

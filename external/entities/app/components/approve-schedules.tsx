@@ -64,8 +64,8 @@ export function ApproveSchedules({
         </DialogHeader>
         {replacing.length > 0 && (
           <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto text-sm">
-            {replacing.map(({ first, label, draft }) => (
-              <li key={first}>
+            {replacing.map(({ label, draft }) => (
+              <li key={draft.id}>
                 <span className="font-medium">
                   {label} {draft.review.toLowerCase()}
                 </span>

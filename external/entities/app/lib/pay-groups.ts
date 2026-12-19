@@ -1,9 +1,10 @@
 import { formatDate } from "@poc/ui/lib/date";
 
 /**
- * The Pay frequencies, how often a Pay group is paid, in the order the
- * screens offer them. Monthly and Semi-monthly Pay periods follow the
- * calendar; the others are counted from the Pay group's period start.
+ * The Pay frequencies, how often a Cycle is paid, in the order the screens
+ * offer them, shortest first. Monthly and Semi-monthly Pay periods follow
+ * the calendar; the others are counted from the Cycle's Period start
+ * (ADR 0090).
  */
 export const payFrequencies = [
   "weekly",
@@ -11,6 +12,9 @@ export const payFrequencies = [
   "four-weekly",
   "semi-monthly",
   "monthly",
+  "quarterly",
+  "half-yearly",
+  "annually",
 ] as const;
 export type PayFrequency = (typeof payFrequencies)[number];
 
@@ -19,6 +23,9 @@ export const countedFrequencies = [
   "weekly",
   "fortnightly",
   "four-weekly",
+  "quarterly",
+  "half-yearly",
+  "annually",
 ] as const satisfies readonly PayFrequency[];
 export type CountedFrequency = (typeof countedFrequencies)[number];
 
@@ -30,8 +37,35 @@ export function isCounted(
 }
 
 /**
+ * The Pay frequencies counted in whole months from a Period start on the
+ * 1st of a month, each with its periods' length in months (ADR 0090).
+ */
+export const periodMonths = {
+  quarterly: 3,
+  "half-yearly": 6,
+  annually: 12,
+} as const satisfies Partial<Record<CountedFrequency, number>>;
+export type MonthlyCountedFrequency = keyof typeof periodMonths;
+
+/** Whether `frequency` is counted in whole months, from the 1st of a month. */
+export function isCountedInMonths(
+  frequency: PayFrequency,
+): frequency is MonthlyCountedFrequency {
+  return Object.hasOwn(periodMonths, frequency);
+}
+
+/** The Pay frequencies a day-of-the-month rule is for: a period of whole months. */
+export function takesDayOfMonth(frequency: PayFrequency) {
+  return frequency === "monthly" || isCountedInMonths(frequency);
+}
+
+/** Whether `iso`, an ISO date, is the 1st of a month. */
+export const isFirstOfMonth = (iso: string) => iso.endsWith("-01");
+
+/**
  * One Pay period's length in days, at most, for each Pay frequency: the
- * most days a Pay date may fall before or after its period ends.
+ * most days a Pay date may fall before or after its period ends, and a
+ * Milestone from its neighbour.
  */
 export const payPeriodDays = {
   weekly: 7,
@@ -39,6 +73,9 @@ export const payPeriodDays = {
   "four-weekly": 28,
   "semi-monthly": 15,
   monthly: 31,
+  quarterly: 92,
+  "half-yearly": 184,
+  annually: 366,
 } as const satisfies Record<PayFrequency, number>;
 
 /** Each Pay frequency's name, as the screens show it. */
@@ -48,6 +85,24 @@ export const payFrequencyNames = {
   "four-weekly": "Four-weekly",
   "semi-monthly": "Semi-monthly",
   monthly: "Monthly",
+  quarterly: "Quarterly",
+  "half-yearly": "Half-yearly",
+  annually: "Annually",
+} as const satisfies Record<PayFrequency, string>;
+
+/**
+ * Each Pay frequency's Pay period in a sentence: "no more than one
+ * annual pay period".
+ */
+export const payPeriodAdjectives = {
+  weekly: "weekly",
+  fortnightly: "fortnightly",
+  "four-weekly": "four-weekly",
+  "semi-monthly": "semi-monthly",
+  monthly: "monthly",
+  quarterly: "quarterly",
+  "half-yearly": "half-yearly",
+  annually: "annual",
 } as const satisfies Record<PayFrequency, string>;
 
 /** The kinds of Pay date rule, each relative to the Pay period. */
@@ -80,8 +135,8 @@ export const weekdayPlacements = ["last-of-period", "first-after-end"] as const;
 export type WeekdayPlacement = (typeof weekdayPlacements)[number];
 
 /**
- * Which month a day-of-the-month rule's day is in: the period's, or the
- * following one.
+ * Which month a day-of-the-month rule's day is in: the period's last, or
+ * the one after it.
  */
 export const monthPlacements = ["period-month", "following-month"] as const;
 export type MonthPlacement = (typeof monthPlacements)[number];
@@ -92,8 +147,8 @@ export const mostDayOfMonth = 31;
 /**
  * A Pay date rule: when, relative to its Pay period, a Pay group is paid.
  * `days` runs from 1 to one Pay period's length for its frequency
- * (`payPeriodDays`), and `day` from 1 to 31. `day-of-month` is for Monthly
- * Pay groups only.
+ * (`payPeriodDays`), and `day` from 1 to 31. `day-of-month` falls in the
+ * period's last month or the month after.
  */
 export type PayDateRule =
   | { kind: "last-day" }

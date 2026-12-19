@@ -31,7 +31,8 @@ export async function addMilestoneSet(
     milestones = [payDateMilestone],
   }: {
     name: string;
-    frequency?: PayFrequency;
+    /** `null` for an Off-cycle milestone set. */
+    frequency?: PayFrequency | null;
     kind?: MilestoneSetKind;
     archived?: boolean;
     versions?: number;
@@ -71,10 +72,18 @@ export async function addMilestoneSet(
   return id;
 }
 
-/** The seeded defaults' names, such as "Monthly (internal)". */
-const defaultNames = payFrequencies.flatMap((frequency) =>
-  milestoneSetKinds.map((kind) => `${payFrequencyNames[frequency]} (${kind})`),
-);
+/**
+ * The seeded defaults' names, such as "Monthly (internal)", and the
+ * Off-cycle pool's, "Off-cycle (internal)".
+ */
+const defaultNames = [
+  ...payFrequencies.flatMap((frequency) =>
+    milestoneSetKinds.map(
+      (kind) => `${payFrequencyNames[frequency]} (${kind})`,
+    ),
+  ),
+  ...milestoneSetKinds.map((kind) => `Off-cycle (${kind})`),
+];
 /** The seeded sets' names: the defaults' and the one beyond them. */
 const seededNames = [...defaultNames, seededMilestoneSet.name];
 
@@ -99,16 +108,30 @@ export async function removeAddedMilestoneSets(owner: Kysely<DB>) {
     .selectFrom("milestoneSets")
     .select("id")
     .where("name", "not in", seededNames);
-  // Any Pay group that names one follows the default again.
-  await owner
-    .updateTable("payGroups")
-    .set({ milestoneSetId: null })
-    .where("milestoneSetId", "in", added)
-    .execute();
+  // Any Pay group, Supplementary cycle or Off-cycle that names one follows the
+  // default again.
+  for (const table of [
+    "payGroups",
+    "supplementaryCycles",
+    "offCycles",
+  ] as const) {
+    await owner
+      .updateTable(table)
+      .set({ milestoneSetId: null })
+      .where("milestoneSetId", "in", added)
+      .execute();
+  }
   const versions = owner
     .selectFrom("milestoneSetVersions")
     .select("id")
     .where("milestoneSetId", "in", added);
+  // And any Draft built against one goes, as an Off-cycle's added with it,
+  // its dates with it.
+  await owner
+    .deleteFrom("schedules")
+    .where("milestoneSetVersionId", "in", versions)
+    .where("state", "=", "draft")
+    .execute();
   await owner
     .deleteFrom("milestones")
     .where("versionId", "in", versions)

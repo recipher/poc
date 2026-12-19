@@ -43,6 +43,23 @@ import LegalEntityPayGroups, {
   clientAction as payGroupsClientAction,
   loader as payGroupsLoader,
 } from "../routes/legal-entity-pay-groups";
+import LegalEntitySupplementaryCycles, {
+  action as supplementaryCyclesAction,
+  clientAction as supplementaryCyclesClientAction,
+  loader as supplementaryCyclesLoader,
+} from "../routes/legal-entity-supplementary-cycles";
+import SupplementaryCycleNew, {
+  action as supplementaryCycleNewAction,
+  clientAction as supplementaryCycleNewClientAction,
+  ErrorBoundary as SupplementaryCycleNewError,
+  loader as supplementaryCycleNewLoader,
+} from "../routes/supplementary-cycle-new";
+import SupplementaryCycleEdit, {
+  action as supplementaryCycleEditAction,
+  clientAction as supplementaryCycleEditClientAction,
+  ErrorBoundary as SupplementaryCycleEditError,
+  loader as supplementaryCycleEditLoader,
+} from "../routes/supplementary-cycle-edit";
 import LegalEntityWorkers, {
   loader as workersLoader,
 } from "../routes/legal-entity-workers";
@@ -140,6 +157,11 @@ import SchedulesGenerate, {
   loader as schedulesGenerateLoader,
 } from "../routes/schedules-generate";
 import SchedulesIndex from "../routes/schedules-index";
+import {
+  action as schedulesOffCycleAction,
+  clientAction as schedulesOffCycleClientAction,
+  loader as schedulesOffCycleLoader,
+} from "../routes/schedules-off-cycle";
 import SchedulesPayGroup, {
   ErrorBoundary as SchedulesPayGroupError,
   loader as schedulesPayGroupLoader,
@@ -268,6 +290,15 @@ export function renderAt(
                         ),
                       },
                       {
+                        path: "supplementary-cycles",
+                        Component: LegalEntitySupplementaryCycles,
+                        loader: supplementaryCyclesLoader,
+                        action: withServer(
+                          supplementaryCyclesClientAction,
+                          server ?? supplementaryCyclesAction,
+                        ),
+                      },
+                      {
                         path: "workers",
                         Component: LegalEntityWorkers,
                         loader: workersLoader,
@@ -313,6 +344,26 @@ export function renderAt(
                     action: withServer(
                       payGroupEditClientAction,
                       server ?? payGroupEditAction,
+                    ),
+                  },
+                  {
+                    path: ":id/pay-groups/:payGroupId/supplementary-cycles/new",
+                    Component: SupplementaryCycleNew,
+                    ErrorBoundary: SupplementaryCycleNewError,
+                    loader: supplementaryCycleNewLoader,
+                    action: withServer(
+                      supplementaryCycleNewClientAction,
+                      server ?? supplementaryCycleNewAction,
+                    ),
+                  },
+                  {
+                    path: ":id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edit",
+                    Component: SupplementaryCycleEdit,
+                    ErrorBoundary: SupplementaryCycleEditError,
+                    loader: supplementaryCycleEditLoader,
+                    action: withServer(
+                      supplementaryCycleEditClientAction,
+                      server ?? supplementaryCycleEditAction,
                     ),
                   },
                 ],
@@ -482,6 +533,14 @@ export function renderAt(
                     action: withServer(
                       schedulesGenerateClientAction,
                       server ?? schedulesGenerateAction,
+                    ),
+                  },
+                  {
+                    path: ":payGroupId/off-cycle",
+                    loader: schedulesOffCycleLoader,
+                    action: withServer(
+                      schedulesOffCycleClientAction,
+                      server ?? schedulesOffCycleAction,
                     ),
                   },
                 ],

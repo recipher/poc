@@ -19,11 +19,13 @@ import {
 } from "../lib/pay-group-checks";
 import {
   isCounted,
+  isCountedInMonths,
   monthPlacements,
   payDateRuleKinds,
   payFrequencies,
   payFrequencyNames,
   payPeriodDays,
+  takesDayOfMonth,
   weekdayPlacements,
   weekdays,
   type MonthPlacement,
@@ -32,7 +34,7 @@ import {
   type PayGroup,
   type PayGroupStructure,
   type Weekday,
-  fixedHint,
+  fixedHint as payGroupFixedHint,
   type WeekdayPlacement,
 } from "../lib/pay-groups";
 import type { MilestoneSetKind } from "../lib/milestone-sets";
@@ -48,8 +50,11 @@ type FieldOf = (name: Field) => { name: string; id: string; error?: string };
 type PayGroupFieldsProps = {
   /** The form's `useInlineChecks(...).field`, whose fields include the Pay group's. */
   field: FieldOf;
-  /** The Pay group to edit, its fields filled in; none to add one. */
-  payGroup?: PayGroup;
+  /**
+   * The Pay group, or Supplementary cycle, to edit, its fields filled in;
+   * none to add one.
+   */
+  payGroup?: Editable;
   /** What the last submission sent, if it didn't validate, by field. */
   values?: Record<string, string>;
   /**
@@ -59,9 +64,13 @@ type PayGroupFieldsProps = {
   prefillName?: boolean;
   /**
    * The Payroll providers it may name as its own: the open ones, and, to
-   * edit one, its own, if that's Archived.
+   * edit one, its own, if that's Archived. None, for a Supplementary
+   * cycle's fields, which take its Pay group's Parties, leaves the field
+   * out.
    */
-  payrollProviders: readonly PayrollProvider[];
+  payrollProviders?: readonly PayrollProvider[];
+  /** The line of help under the name: by default, a Pay group's. */
+  nameHint?: string;
   /**
    * Its Legal Entity's Country, whose Payroll providers come first: the
    * form's field of this name, as Add a legal entity's is chosen, or else
@@ -87,7 +96,19 @@ type PayGroupFieldsProps = {
    * a warning of the Drafts changing them discards (ADR 0060).
    */
   structure?: PayGroupStructure;
+  /** Beneath fields `structure` fixes: by default, a Pay group's. */
+  fixedHint?: string;
 };
+
+/**
+ * What the fields fill in from: a Pay group, or a Supplementary cycle,
+ * which has no Payroll provider of its own.
+ */
+type Editable = Pick<
+  PayGroup,
+  "name" | "frequency" | "periodStart" | "rule" | "milestoneSetId"
+> &
+  Partial<Pick<PayGroup, "payrollProviderId">>;
 
 /** Each kind of Pay date rule, as the form offers it. */
 const ruleKindLabels = {
@@ -118,12 +139,21 @@ const monthPlacementLabels = {
   "following-month": "The following month",
 } as const satisfies Record<MonthPlacement, string>;
 
+/** The same, for a period of several months: its last, or the one after (ADR 0090). */
+const lastMonthPlacementLabels = {
+  "period-month": "The period’s last month",
+  "following-month": "The month after it",
+} as const satisfies Record<MonthPlacement, string>;
+
 /** A line of help under each field, which an error replaces. */
 const hints: Partial<Record<Field, string>> = {
   payGroupName: "Unique within its legal entity",
   periodStart: "The first day of any of its pay periods",
   ruleDay: "Past a short month’s end, its last day",
 };
+
+/** Beneath the Period start of a frequency counted in months (ADR 0090). */
+const firstOfMonthHint = "The 1st of a month one of its pay periods starts on";
 
 /** Beneath the fields that feed a Pay group's Live Schedules' dates. */
 const keepTheirDates =
@@ -157,7 +187,7 @@ function Fixed({
 }
 
 /** A Pay group's fields as its form holds them. */
-function valuesOf(payGroup: PayGroup): Partial<Record<Field, string>> {
+function valuesOf(payGroup: Editable): Partial<Record<Field, string>> {
   const { name, frequency, periodStart, rule, payrollProviderId } = payGroup;
   return {
     payGroupPayrollProviderId: payrollProviderId ?? "",
@@ -256,11 +286,13 @@ export function PayGroupFields({
   values,
   prefillName = !payGroup,
   payrollProviders,
+  nameHint = hints.payGroupName,
   countryField,
   country,
   milestoneSets,
   milestoneSetKind,
   structure,
+  fixedHint = payGroupFixedHint,
 }: PayGroupFieldsProps) {
   const fixed = structure?.fixed ?? false;
   const structureHint = fixed
@@ -303,7 +335,7 @@ export function PayGroupFields({
 
   function changeFrequency(next: PayFrequency) {
     const cleared: Field[] = [];
-    if (ruleKind === "day-of-month" && next !== "monthly") {
+    if (ruleKind === "day-of-month" && !takesDayOfMonth(next)) {
       setRuleKind("");
       cleared.push("ruleKind");
     }
@@ -351,18 +383,23 @@ export function PayGroupFields({
 
   return (
     <>
-      {row("payGroupName", "Name", (control) => (
-        <Input
-          {...control}
-          name="payGroupName"
-          value={name}
-          onChange={(event) => {
-            setName(event.target.value);
-            setFollowsFrequency(prefillName && event.target.value === "");
-          }}
-          {...noSuggestions}
-        />
-      ))}
+      {row(
+        "payGroupName",
+        "Name",
+        (control) => (
+          <Input
+            {...control}
+            name="payGroupName"
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value);
+              setFollowsFrequency(prefillName && event.target.value === "");
+            }}
+            {...noSuggestions}
+          />
+        ),
+        nameHint,
+      )}
       {fixed && <input type="hidden" name="structure" value="fixed" />}
       {row(
         "frequency",
@@ -411,7 +448,10 @@ export function PayGroupFields({
                 className="w-full"
               />
             ),
-          structureHint ?? hints.periodStart,
+          structureHint ??
+            (isCountedInMonths(frequency)
+              ? firstOfMonthHint
+              : hints.periodStart),
         )}
       {row(
         "ruleKind",
@@ -422,9 +462,11 @@ export function PayGroupFields({
             name="ruleKind"
             placeholder="Choose a pay date rule"
             labels={ruleKindLabels}
-            // A day of the month only for Monthly.
+            // A day of the month only for a period of whole months.
             options={payDateRuleKinds.filter(
-              (kind) => kind !== "day-of-month" || frequency === "monthly",
+              (kind) =>
+                kind !== "day-of-month" ||
+                (frequency !== undefined && takesDayOfMonth(frequency)),
             )}
             value={ruleKind}
             onValueChange={setRuleKind}
@@ -480,7 +522,11 @@ export function PayGroupFields({
               control={control}
               name="ruleMonth"
               placeholder="Choose which month"
-              labels={monthPlacementLabels}
+              labels={
+                frequency && isCountedInMonths(frequency)
+                  ? lastMonthPlacementLabels
+                  : monthPlacementLabels
+              }
               options={monthPlacements}
               defaultValue={initial.ruleMonth}
             />
@@ -504,23 +550,24 @@ export function PayGroupFields({
         ),
         feedsDates,
       )}
-      {row(
-        "payGroupPayrollProviderId",
-        "Payroll provider",
-        (control) => (
-          <PayrollProviderPicker
-            {...control}
-            name="payGroupPayrollProviderId"
-            none="Same as legal entity"
-            payrollProviders={payrollProviders}
-            countryField={countryField}
-            country={country}
-            defaultValue={initial.payGroupPayrollProviderId}
-            className="w-full"
-          />
-        ),
-        feedsDates,
-      )}
+      {payrollProviders &&
+        row(
+          "payGroupPayrollProviderId",
+          "Payroll provider",
+          (control) => (
+            <PayrollProviderPicker
+              {...control}
+              name="payGroupPayrollProviderId"
+              none="Same as legal entity"
+              payrollProviders={payrollProviders}
+              countryField={countryField}
+              country={country}
+              defaultValue={initial.payGroupPayrollProviderId}
+              className="w-full"
+            />
+          ),
+          feedsDates,
+        )}
     </>
   );
 }

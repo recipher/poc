@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Calendar } from "../lib/schedules/schedule";
@@ -62,10 +63,16 @@ const parties: CalendarParty[] = [
   },
 ];
 
+/** The Regular cycle, and a Supplementary cycle, as the calendars tag them. */
+const regular = { name: "Regular", swatch: "bg-indigo-600" };
+const bonus = { name: "Quarterly bonus", swatch: "bg-orange-500" };
+
 /** Nov 2026 Out of date, Dec 2026 Live, Jan 2027 a Draft, Feb none. */
 const periods: CalendarPeriod[] = [
   {
     first: "2026-11-01",
+    key: "regular/2026-11-01",
+    cycle: regular,
     label: "Nov 2026",
     status: { kind: "draft", replaces: 1, outOfDate: true },
     dates: [
@@ -75,6 +82,8 @@ const periods: CalendarPeriod[] = [
   },
   {
     first: "2026-12-01",
+    key: "regular/2026-12-01",
+    cycle: regular,
     label: "Dec 2026",
     status: { kind: "live", number: 1 },
     dates: [
@@ -84,6 +93,8 @@ const periods: CalendarPeriod[] = [
   },
   {
     first: "2027-01-01",
+    key: "regular/2027-01-01",
+    cycle: regular,
     label: "Jan 2027",
     status: { kind: "draft" },
     dates: [
@@ -93,6 +104,8 @@ const periods: CalendarPeriod[] = [
   },
   {
     first: "2027-02-01",
+    key: "regular/2027-02-01",
+    cycle: regular,
     label: "Feb 2027",
     status: { kind: "none" },
     dates: [],
@@ -101,17 +114,24 @@ const periods: CalendarPeriod[] = [
 
 function renderYear(props: Partial<Parameters<typeof SchedulesYear>[0]> = {}) {
   const onPeriod = vi.fn();
-  render(
-    <SchedulesYear
-      parties={parties}
-      calendar={calendar}
-      periods={periods}
-      span={{ from: "2026-11-01", to: "2027-12-01" }}
-      today="2026-12-11"
-      onPeriod={onPeriod}
-      {...props}
-    />,
-  );
+  // The year shown is the Schedules tab's to keep: here, a page's.
+  function Page() {
+    const [year, setYear] = useState(2026);
+    return (
+      <SchedulesYear
+        parties={parties}
+        calendar={calendar}
+        periods={periods}
+        span={{ from: "2026-11-01", to: "2027-12-01" }}
+        today="2026-12-11"
+        year={year}
+        onYear={setYear}
+        onPeriod={onPeriod}
+        {...props}
+      />
+    );
+  }
+  render(<Page />);
   return { onPeriod };
 }
 
@@ -217,6 +237,8 @@ describe("the Year calendar", () => {
       periods: [
         {
           first: "2026-12-01",
+          key: "regular/2026-12-01",
+          cycle: regular,
           label: "Dec 2026",
           status: { kind: "draft", replaces: 1 },
           dates: [
@@ -259,7 +281,7 @@ describe("the Year calendar", () => {
     renderYear();
     const text = await tooltipOf(day("Mon 30 Nov 2026"));
     expect(text).toContain("St Andrew’s Day: Legal entity");
-    expect(text).toContain("Pay date · Nov 2026");
+    expect(text).toContain("Pay date · Regular Nov 2026");
   });
 
   it("colours a day's tooltip by its Schedule's status, as the Month calendar's are", async () => {
@@ -274,20 +296,20 @@ describe("the Year calendar", () => {
     const { onPeriod } = renderYear();
     const december = within(month("December 2026"));
     const [dec] = december.getAllByRole("listitem");
-    expect(dec).toHaveTextContent("Dec 2026Live v1");
+    expect(dec).toHaveTextContent("Regular Dec 2026Live v1");
     expect(
       within(month("November 2026")).getByRole("listitem"),
-    ).toHaveTextContent("Nov 2026Draft · Replaces v1 · Out of date");
+    ).toHaveTextContent("Regular Nov 2026Draft · Replaces v1 · Out of date");
     expect(within(month("October 2026")).queryAllByRole("listitem")).toEqual(
       [],
     );
     fireEvent.click(within(dec!).getByRole("button"));
-    expect(onPeriod).toHaveBeenCalledWith("2026-12-01");
+    expect(onPeriod).toHaveBeenCalledWith("regular/2026-12-01");
 
     fireEvent.click(screen.getByRole("button", { name: "2027" }));
     expect(
       within(month("February 2027")).getByRole("listitem"),
-    ).toHaveTextContent("Feb 2027No schedule");
+    ).toHaveTextContent("Regular Feb 2027No schedule");
   });
 
   it("lists the chosen day's Holidays, with whose, and its Milestones", () => {
@@ -310,11 +332,11 @@ describe("the Year calendar", () => {
       chosen().getByText("Legal entity, Acme Construction (Scotland) Ltd"),
     ).toBeInTheDocument();
     const milestone = chosen().getByRole("button", {
-      name: /Pay date · Nov 2026/,
+      name: /Pay date · Regular Nov 2026/,
     });
     expect(milestone).toHaveTextContent("Draft · Replaces v1 · Out of date");
     fireEvent.click(milestone);
-    expect(onPeriod).toHaveBeenCalledWith("2026-11-01");
+    expect(onPeriod).toHaveBeenCalledWith("regular/2026-11-01");
 
     fireEvent.click(day("Fri 25 Dec 2026"));
     expect(
@@ -322,5 +344,69 @@ describe("the Year calendar", () => {
         "Legal entity, Acme Construction (Scotland) Ltd; Account, Acme Construction; Payroll provider, Liffey Payroll Ltd",
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe("the Year calendar, by Cycle", () => {
+  /** Dec 2026, Live, and the Quarterly bonus's Oct – Dec 2026, both paid 31 Dec. */
+  const byCycle: CalendarPeriod[] = [
+    periods[1]!,
+    {
+      key: "bonus/2026-10-01",
+      cycle: bonus,
+      first: "2026-10-01",
+      label: "Oct – Dec 2026",
+      status: { kind: "draft" },
+      dates: [
+        { milestone: "Funding", on: "2026-12-22" },
+        { milestone: "Pay date", on: "2026-12-31", payDate: true },
+      ],
+    },
+  ];
+
+  /** The swatches marking day `label`'s Cycles. */
+  const swatchesOn = (label: string) =>
+    [...day(label).querySelectorAll("[data-swatch]")].map(
+      (swatch) => swatch.className.match(/bg-\w+-\d+/)?.[0],
+    );
+
+  it("marks each day with its Cycles' swatches, and names them in its tooltip", async () => {
+    renderYear({ periods: byCycle });
+    expect(swatchesOn("Thu 31 Dec 2026")).toEqual([
+      "bg-indigo-600",
+      "bg-orange-500",
+    ]);
+    expect(swatchesOn("Tue 22 Dec 2026")).toEqual(["bg-orange-500"]);
+    const text = await tooltipOf(day("Thu 31 Dec 2026"));
+    expect(text).toContain("Pay date · Regular Dec 2026");
+    expect(text).toContain("Pay date · Quarterly bonus Oct – Dec 2026");
+  });
+
+  it("lists the periods starting in a month and the chosen day's Milestones by Cycle, opening each by its key", () => {
+    const { onPeriod } = renderYear({ periods: byCycle });
+    const october = within(month("October 2026")).getByRole("listitem");
+    expect(october).toHaveTextContent("Quarterly bonus Oct – Dec 2026");
+    expect(october.querySelector("[data-swatch]")).toHaveClass("bg-orange-500");
+
+    fireEvent.click(day("Thu 31 Dec 2026"));
+    const chosen = within(screen.getByRole("region", { name: "Chosen day" }));
+    expect(
+      chosen.getByRole("button", { name: /Pay date · Regular Dec 2026/ }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      chosen.getByRole("button", {
+        name: /Pay date · Quarterly bonus Oct – Dec 2026/,
+      }),
+    );
+    expect(onPeriod).toHaveBeenCalledWith("bonus/2026-10-01");
+  });
+
+  it("marks a day with dates from more than one Cycle, saying so", async () => {
+    renderYear({ periods: byCycle, clashes: new Set(["2026-12-31"]) });
+    expect(day("Thu 31 Dec 2026")).toHaveAttribute("data-clash");
+    expect(day("Tue 22 Dec 2026")).not.toHaveAttribute("data-clash");
+    expect(await tooltipOf(day("Thu 31 Dec 2026"))).toContain(
+      "Dates from more than one cycle on this day",
+    );
   });
 });

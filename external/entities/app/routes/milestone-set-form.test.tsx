@@ -396,6 +396,31 @@ describe("/milestones/new", () => {
     ).toBeVisible();
   });
 
+  it("holds a Quarterly set's gaps to one quarterly pay period, 92 days", async () => {
+    await openAdd("/milestones/new?frequency=quarterly&kind=internal");
+    type(field("Name"), "Quarterly bonus");
+    addBefore();
+    fillRow(0, "Bonus pool agreed", "93");
+    fireEvent.focusOut(rowAt(0).days());
+    expect(errorFor(rowAt(0).days())).toBe(
+      "Enter 0 to 92 days: no more than one quarterly pay period",
+    );
+
+    type(rowAt(0).days(), "92");
+    save();
+
+    const page = await screen.findByRole("article");
+    expect(await screen.findByText("Added Quarterly bonus")).toBeVisible();
+    expect(
+      within(within(page).getByRole("list", { name: "Milestones" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "Bonus pool agreedLegal entity92 days before Pay date",
+      "Pay dateLegal entity",
+    ]);
+  });
+
   it("refuses a role two Milestones play", async () => {
     await openAdd("/milestones/new?frequency=weekly&kind=internal");
     type(field("Name"), "Twice");
@@ -410,6 +435,19 @@ describe("/milestones/new", () => {
 
     expect(errorFor(rowAt(2).role())).toBe(
       "Another milestone already has this role",
+    );
+  });
+
+  it("names an Annual set already called that", async () => {
+    await openAdd("/milestones/new?frequency=annually&kind=external");
+    type(field("Name"), "Annually (external)");
+
+    save();
+
+    await waitFor(() =>
+      expect(errorFor(field("Name"))).toBe(
+        "There’s already an annual external milestone set called Annually (external)",
+      ),
     );
   });
 
@@ -446,6 +484,68 @@ describe("/milestones/new", () => {
     await waitFor(() =>
       expect(errorFor(field("Name"))).toBe(
         "There’s already a weekly internal milestone set called Old weekly (archived)",
+      ),
+    );
+  });
+
+  it("offers the Off-cycle pool after each Pay frequency", async () => {
+    await openAdd();
+
+    const frequency = field("Pay frequency");
+    fireEvent.click(frequency);
+    fireEvent.keyDown(frequency, { key: "Enter" });
+
+    expect(
+      (await screen.findAllByRole("option")).map(
+        (option) => option.textContent,
+      ),
+    ).toEqual([
+      "Weekly",
+      "Fortnightly",
+      "Four-weekly",
+      "Semi-monthly",
+      "Monthly",
+      "Quarterly",
+      "Half-yearly",
+      "Annually",
+      "Off-cycle",
+    ]);
+  });
+
+  it("adds an Off-cycle milestone set, each gap capped at 31 days", async () => {
+    await openAdd("/milestones/new?frequency=off-cycle&kind=internal");
+    expect(field("Pay frequency")).toHaveTextContent("Off-cycle");
+    type(field("Name"), "Bonus run");
+    addBefore();
+    expect(within(rows()[0]!).getByText("0 to 31")).toBeVisible();
+    fillRow(0, "Funding", "32");
+    fireEvent.focusOut(rowAt(0).days());
+    expect(errorFor(rowAt(0).days())).toBe(
+      "Enter 0 to 31 days: no more than 31 days for an off-cycle",
+    );
+
+    type(rowAt(0).days(), "31");
+    save();
+
+    const page = await screen.findByRole("article");
+    expect(
+      within(page).getByRole("heading", { level: 2, name: "Bonus run" }),
+    ).toBeVisible();
+    expect(within(page).getByText("Off-cycle")).toBeVisible();
+    expect(location()).toMatch(
+      /^\/milestones\/[0-9A-Z]{26}\?frequency=off-cycle&kind=internal$/,
+    );
+  });
+
+  it("names the Off-cycle set already called that within the pool", async () => {
+    await openAdd("/milestones/new?frequency=off-cycle&kind=external");
+    type(field("Name"), "off-cycle (external)");
+
+    save();
+
+    await waitFor(() =>
+      expect(errorFor(field("Name"))).toBe(
+        "There’s already an off-cycle external milestone set called Off-cycle (external)",
       ),
     );
   });
@@ -544,6 +644,30 @@ describe("/milestones/:id/edit", () => {
     save();
 
     expect(await screen.findByText("Saved WEEKLY APPROVALS")).toBeVisible();
+  });
+
+  it("keeps an Off-cycle milestone set's pool read-only, and its gaps to 31 days", async () => {
+    const id = await addMilestoneSet(owner, {
+      ...approvals,
+      name: "Bonus approvals",
+      frequency: null,
+    });
+    await openEdit(id);
+
+    const set = within(form().getByRole("group", { name: "Milestone set" }));
+    expect(set.getByText("Off-cycle")).toBeVisible();
+    type(rowAt(0).days(), "32");
+    save();
+
+    await waitFor(() =>
+      expect(errorFor(rowAt(0).days())).toBe(
+        "Enter 0 to 31 days: no more than 31 days for an off-cycle",
+      ),
+    );
+    type(rowAt(0).days(), "31");
+    save();
+
+    expect(await screen.findByText("Saved Bonus approvals")).toBeVisible();
   });
 
   it("shows an Archived set's page instead", async () => {

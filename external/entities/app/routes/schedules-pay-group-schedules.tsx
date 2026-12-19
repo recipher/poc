@@ -1,31 +1,45 @@
+import {
+  Cog6ToothIcon,
+  ExclamationTriangleIcon,
+} from "@heroicons/react/16/solid";
+import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
-import { Checkbox } from "@poc/ui/components/checkbox";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@poc/ui/components/table";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@poc/ui/components/tooltip";
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@poc/ui/components/popover";
+import { Switch } from "@poc/ui/components/switch";
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
-import { Fragment, useEffect, useRef, useState } from "react";
-import { data, Link, redirect, useLocation } from "react-router";
+import { useId, useState } from "react";
+import {
+  data,
+  Link,
+  redirect,
+  useFetcher,
+  useLocation,
+  useParams,
+} from "react-router";
 
 import {
   isAdministrator,
   requireAdministratorToWrite,
 } from "../lib/fga.server";
 import { requirePayGroupView } from "../lib/legal-entity-access.server";
+import { AddOffCycle } from "../components/add-off-cycle";
+import {
+  OffCyclePanel,
+  type OffCyclePanelOf,
+} from "../components/off-cycle-panel";
 import { SchedulesApprovalBar } from "../components/schedules-approval-bar";
 import { SchedulesMonth } from "../components/schedules-month";
+import {
+  SchedulesTimeline,
+  type TimelineCell,
+  type TimelineCycle,
+  type TimelineEntry,
+} from "../components/schedules-timeline";
 import { SchedulesYear } from "../components/schedules-year";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import type { ApproveRefusal } from "../data/schedule-approval.server";
@@ -36,10 +50,30 @@ import {
 } from "../lib/schedule-search";
 import {
   calendarSpan,
-  toneOf,
-  tones,
+  monthOf,
   type CalendarPeriod,
 } from "../lib/schedules/calendar";
+import {
+  clashesOf,
+  type Clash,
+  type ClashingSchedule,
+} from "../lib/schedules/clashes";
+import { cycleSwatchesOf } from "../lib/schedules/cycle-colours";
+import {
+  offCycleKeyOf,
+  regularCycleOf,
+  supplementaryCycleIdOf,
+  supplementaryCycleKeyOf,
+} from "../lib/schedules/schedule-keys";
+import {
+  supplementaryCycleAnchor,
+  supplementaryCyclesTabOf,
+} from "../lib/supplementary-cycles";
+import {
+  payDateStructureInWords,
+  type PayDateStructure,
+  type PayFrequency,
+} from "../lib/pay-groups";
 import { partsOf } from "../lib/schedules/days";
 import {
   dayLabel,
@@ -47,32 +81,15 @@ import {
   payPeriodsFromTo,
   schedulablePayPeriods,
   todayInUtc,
+  type PayPeriod,
 } from "../lib/schedules/pay-periods";
 import { movedInWords } from "../lib/schedules/moves";
 import { draftReviewOf, replacementOf } from "../lib/schedules/replacement";
 import type { MoveReason } from "../lib/schedules/schedule";
-import {
-  statusColour,
-  statusInWords,
-  type PeriodStatus,
-} from "../lib/schedules/status";
+import type { PeriodStatus } from "../lib/schedules/status";
 import { toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/schedules-pay-group-schedules";
-
-/**
- * A date cell: its landed date, the Live one it replaces, if it does, and
- * where and why it moved, if it did.
- */
-interface Cell {
-  date: string;
-  /** Its landed date, ISO, for the calendars. */
-  on: string;
-  live?: string;
-  /** The Live date it replaces, ISO, for the calendars. */
-  liveOn?: string;
-  moved?: string;
-}
 
 /**
  * Each Milestone's cell, by name, from a Schedule's dates and why each
@@ -83,28 +100,52 @@ const cellsOf = (
   moves: readonly MoveReason[][] = [],
 ) =>
   Object.fromEntries(
-    dates.map(({ milestone, gapAlone, landed }, index): [string, Cell] => [
-      milestone,
-      {
-        date: dayLabel(landed),
-        on: landed,
-        ...(gapAlone !== landed && {
-          moved: movedInWords(gapAlone, moves[index] ?? []),
-        }),
-      },
-    ]),
+    dates.map(
+      ({ milestone, gapAlone, landed }, index): [string, TimelineCell] => [
+        milestone,
+        {
+          date: dayLabel(landed),
+          on: landed,
+          ...(gapAlone !== landed && {
+            moved: movedInWords(gapAlone, moves[index] ?? []),
+          }),
+        },
+      ],
+    ),
   );
 
+/** The Regular cycle's chip id. */
+const regularChip = "regular";
+
 /**
- * The Pay group's Pay periods, from the one containing today (UTC) to the
- * last starting by the end of next calendar year, each with its label,
- * its Draft, if it has one, reviewed against its Live Schedule (New, or
- * Replaces version n, with its changed dates and inputs), and its
- * versions, newest first; and its Milestone set's latest version's
- * Milestones, the grid's columns: the Pay date alone should it have no
- * set. Drafts are approved only while neither the Pay group nor its Legal
- * Entity is Archived. Its Employer of record's Accounts see none of its
- * Drafts. Not found for an unknown or malformed id.
+ * A Cycle or Off-cycle as the Schedules tab's Cycles strip shows it: its
+ * chip's id (`regular` for the Regular cycle), name and swatch, an
+ * Off-cycle's panel, and, for a Supplementary cycle, its read-only panel:
+ * its pattern in words, its Milestone set, and where it's managed, on its
+ * Legal Entity's Supplementary cycles tab.
+ */
+interface ShownCycle extends TimelineCycle {
+  offCycle?: OffCyclePanelOf;
+  panel?: { pattern: string; milestoneSet: string; manage: string };
+}
+
+/** An Off-cycle's rows' Cycle, as the timeline tags them. */
+const offCycleTag = "Off-cycle";
+
+/**
+ * The Pay group's Cycles, its Regular cycle first, then its Supplementary
+ * cycles, as added, Archived ones marked so, each with its Pay periods
+ * (only those with a Schedule, for an Archived one), from the one
+ * containing today (UTC), or its earliest Schedule's, should that be
+ * past, to the last starting by the end of next calendar year, by its own
+ * Pay frequency; each period with its label, its Draft, if it has one,
+ * reviewed against its Live Schedule (New, or Replaces version n, with its
+ * changed dates and inputs), and its versions, newest first; and each
+ * Cycle's Milestone set's latest version's Milestones, the Pay date alone
+ * should it have no set. Drafts, of every Cycle, are approved only while
+ * neither the Pay group nor its Legal Entity is Archived.
+ * Its Employer of record's Accounts see none of its Drafts. Not found for
+ * an unknown or malformed id.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
@@ -115,79 +156,235 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     payGroupId: payGroup.id,
     accountId: legalEntity.accountId,
   });
-  // An Employer of record's Drafts are its own: its EOR workers' Accounts
-  // see only the periods it has approved (ADR 0064).
-  const listed = (await entities.listSchedules(payGroup.id)).flatMap(
-    (period) =>
-      !employerOfRecord
-        ? [period]
-        : period.versions.length > 0
-          ? [{ ...period, draft: undefined }]
-          : [],
+  const today = todayInUtc();
+  const [supplementary, offCycles] = await Promise.all([
+    entities.listPayGroupCycles(payGroup.id),
+    entities.listPayGroupOffCycles(payGroup.id),
+  ]);
+  const swatches = cycleSwatchesOf([
+    { id: regularChip, kind: "regular", createdAt: "" },
+    ...supplementary.map(({ id, createdAt }) => ({
+      id,
+      kind: "supplementary" as const,
+      createdAt,
+    })),
+    ...offCycles.map(({ id, createdAt }) => ({
+      id,
+      kind: "off-cycle" as const,
+      createdAt,
+    })),
+  ]);
+  const cycles = await Promise.all([
+    {
+      key: regularCycleOf(payGroup.id),
+      shown: {
+        id: regularChip,
+        name: "Regular",
+        swatch: swatches.get(regularChip)!,
+        archived: false,
+      } satisfies ShownCycle,
+      structure: payGroup as PayDateStructure,
+      milestones: milestoneSet?.version.milestones,
+    },
+    ...supplementary.map(async (cycle) => {
+      const set =
+        cycle.milestoneSet &&
+        (await entities.findMilestoneSet(cycle.milestoneSet.id));
+      return {
+        key: supplementaryCycleKeyOf(payGroup.id, cycle.id),
+        shown: {
+          id: cycle.id,
+          name: cycle.name,
+          swatch: swatches.get(cycle.id)!,
+          archived: cycle.archived,
+          panel: {
+            pattern: payDateStructureInWords(cycle),
+            milestoneSet: cycle.milestoneSet?.name ?? "None",
+            manage: `${supplementaryCyclesTabOf(legalEntity.id)}#${supplementaryCycleAnchor(cycle.id)}`,
+          },
+        } satisfies ShownCycle,
+        structure: cycle as PayDateStructure,
+        milestones: set?.version.milestones,
+      };
+    }),
+  ]);
+  const listedOf = await Promise.all(
+    cycles.map(async ({ key }) =>
+      // An Employer of record's Drafts are its own: its EOR workers'
+      // Accounts see only the periods it has approved (ADR 0064).
+      (await entities.listCycleSchedules(key)).flatMap((period) =>
+        !employerOfRecord
+          ? [period]
+          : period.versions.length > 0
+            ? [{ ...period, draft: undefined }]
+            : [],
+      ),
+    ),
   );
-  const schedules = new Map(listed.map((period) => [period.first, period]));
-  const moves = await entities.explainMoves(
-    listed.flatMap(({ draft, versions }) => [
+  const offCyclesListed = await Promise.all(
+    offCycles.map(async (offCycle) => {
+      const { draft, versions } = await entities.listOffCycleSchedules(
+        offCycleKeyOf(payGroup.id, offCycle.id),
+      );
+      const set =
+        offCycle.milestoneSet &&
+        (await entities.findMilestoneSet(offCycle.milestoneSet.id));
+      return {
+        offCycle,
+        landing: await entities.offCyclePayDateLanding(
+          payGroup.id,
+          offCycle.id,
+        ),
+        // As for a Cycle's period (ADR 0064).
+        draft: employerOfRecord ? undefined : draft,
+        versions,
+        milestones: set?.version.milestones,
+      };
+    }),
+  );
+  const moves = await entities.explainMoves([
+    ...listedOf
+      .flat()
+      .flatMap(({ draft, versions }) => [
+        ...(draft ? [draft] : []),
+        ...versions,
+      ]),
+    ...offCyclesListed.flatMap(({ draft, versions }) => [
       ...(draft ? [draft] : []),
       ...versions,
     ]),
+  ]);
+  // From the earliest period with a Schedule, or Off-cycle's Pay date,
+  // should it be past.
+  const span = calendarSpan(
+    [
+      ...listedOf.flat().map(({ first }) => first),
+      ...offCyclesListed.flatMap(({ draft, versions }) =>
+        [draft, ...versions].flatMap((each) =>
+          each ? [each.dates[0]!.landed] : [],
+        ),
+      ),
+    ],
+    today,
   );
-  const milestones = milestoneSet?.version.milestones ?? [payDateMilestone];
-  const today = todayInUtc();
-  const schedulable = schedulablePayPeriods(payGroup, today);
-  // From the earliest period with a Schedule, should it be past.
-  const span = calendarSpan([...schedules.keys()], today);
-  const shownFrom = [
-    listed[0]?.first ?? today,
-    schedulable[0]!.first,
-  ].sort()[0]!;
   const { parties, calendar } = (await entities.findScheduleCalendar(
     payGroup.id,
     { from: partsOf(span.from).year, to: partsOf(span.to).year },
   )) ?? { parties: [], calendar: { workingWeeks: [], countryYears: [] } };
-  return {
-    payGroupName: payGroup.name,
-    today,
-    span,
-    parties,
-    calendar,
-    // Only an Administrator approves, and not while it or its Legal
-    // Entity is Archived.
-    approves:
-      !payGroup.archived &&
-      !legalEntity.archived &&
-      (await isAdministrator(context)),
-    columns: milestones.map(({ name, side }) => ({
-      name,
-      payDate: side === "pay-date",
-    })),
-    periods: payPeriodsFromTo(
-      payGroup,
-      shownFrom,
-      schedulable.at(-1)!.first,
-    ).map((period) => {
-      const label = payPeriodLabel(period, payGroup.frequency);
-      const { draft, versions = [] } = schedules.get(period.first) ?? {};
+  const shownCycles = cycles.map(({ shown, structure, milestones }, index) => {
+    const listed = listedOf[index]!;
+    const schedules = new Map(listed.map((period) => [period.first, period]));
+    const schedulable = schedulablePayPeriods(structure, today);
+    const shownFrom = [
+      listed[0]?.first ?? today,
+      schedulable[0]!.first,
+    ].sort()[0]!;
+    return {
+      cycle: shown,
+      columns: (milestones ?? [payDateMilestone]).map(({ name, side }) => ({
+        name,
+        payDate: side === "pay-date",
+      })),
+      periods: payPeriodsFromTo(structure, shownFrom, schedulable.at(-1)!.first)
+        // Nothing more is made for an Archived cycle: only its Schedules show.
+        .filter((period) => !shown.archived || schedules.has(period.first))
+        .map((period) => {
+          const label = payPeriodLabel(period, structure.frequency);
+          const { draft, versions = [] } = schedules.get(period.first) ?? {};
+          const live = versions[0]?.state === "live" ? versions[0] : undefined;
+          const replacement = draft && live && replacementOf(live, draft);
+          const shownSchedule = draft ?? live;
+          const cells =
+            shownSchedule &&
+            cellsOf(shownSchedule.dates, moves.get(shownSchedule.id));
+          for (const changed of replacement?.dates ?? []) {
+            cells![changed.milestone]!.live = dayLabel(changed.live);
+            cells![changed.milestone]!.liveOn = changed.live;
+          }
+          // What its status tooltip says.
+          const periodStatus: PeriodStatus = draft
+            ? {
+                kind: "draft",
+                replaces: live?.number,
+                outOfDate: draft.outOfDate,
+              }
+            : live
+              ? { kind: "live", number: live.number }
+              : { kind: "none" };
+          return {
+            first: period.first,
+            last: period.last,
+            label,
+            // Wholly past: its Drafts can no longer be approved.
+            past: period.first < schedulable[0]!.first,
+            status: (draft
+              ? "draft"
+              : live
+                ? "live"
+                : "none") as TimelineEntry["status"],
+            periodStatus,
+            cells,
+            draft: draft && {
+              ...draftReviewOf(draft, live),
+              outOfDate: draft.outOfDate,
+            },
+            versions: versions.map((version) => ({
+              number: version.number,
+              state: version.state === "live" ? "Live" : "Superseded",
+              approved: `Approved by ${version.approvedBy.name}, ${formatDate(version.approvedAt.toISOString().slice(0, 10))}`,
+              cells: cellsOf(version.dates, moves.get(version.id)),
+            })),
+          };
+        }),
+    };
+  });
+  // Each Off-cycle, a row of its own: its Draft, else its Live Schedule,
+  // or, with neither, its picked Pay date alone, as a period without one.
+  const offCycleEntries = offCyclesListed.map(
+    ({ offCycle, draft, versions, milestones }) => {
       const live = versions[0]?.state === "live" ? versions[0] : undefined;
       const replacement = draft && live && replacementOf(live, draft);
-      const shown = draft ?? live;
-      const cells = shown && cellsOf(shown.dates, moves.get(shown.id));
+      const shownSchedule = draft ?? live;
+      const cells =
+        shownSchedule &&
+        cellsOf(shownSchedule.dates, moves.get(shownSchedule.id));
       for (const changed of replacement?.dates ?? []) {
         cells![changed.milestone]!.live = dayLabel(changed.live);
         cells![changed.milestone]!.liveOn = changed.live;
       }
-      // What its status tooltip says.
+      const columns = (milestones ?? [payDateMilestone]).map(
+        ({ name, side }) => ({ name, payDate: side === "pay-date" }),
+      );
+      const payOn =
+        (shownSchedule &&
+          cells?.[columns.find(({ payDate }) => payDate)!.name]?.on) ??
+        offCycle.payDate;
       const periodStatus: PeriodStatus = draft
         ? { kind: "draft", replaces: live?.number, outOfDate: draft.outOfDate }
         : live
           ? { kind: "live", number: live.number }
           : { kind: "none" };
       return {
-        first: period.first,
-        label,
-        // Wholly past: its Drafts can no longer be approved.
-        past: period.first < schedulable[0]!.first,
-        status: draft ? "draft" : live ? "live" : "none",
+        key: entryKeyOf(offCycle.id, ""),
+        // Tagged as an Off-cycle, its Schedule named by the Off-cycle.
+        cycle: {
+          id: offCycle.id,
+          name: offCycleTag,
+          swatch: swatches.get(offCycle.id)!,
+          archived: offCycle.archived,
+        } satisfies TimelineCycle,
+        milestones: columns,
+        first: payOn,
+        last: offCycle.payDate,
+        label: offCycle.name,
+        alwaysShown: true,
+        // Its Pay date, as moved, past: its Draft can't be approved.
+        past: payOn < today,
+        status: (draft
+          ? "draft"
+          : live
+            ? "live"
+            : "none") as TimelineEntry["status"],
         periodStatus,
         cells,
         draft: draft && {
@@ -201,15 +398,84 @@ export async function loader({ params, context }: Route.LoaderArgs) {
           cells: cellsOf(version.dates, moves.get(version.id)),
         })),
       };
-    }),
+    },
+  );
+  return {
+    payGroupName: payGroup.name,
+    cycles: [
+      ...shownCycles.map(({ cycle }): ShownCycle => cycle),
+      ...offCycles.map((offCycle, index): ShownCycle => {
+        const { draft } = offCycleEntries[index]!;
+        const { landing } = offCyclesListed[index]!;
+        const shownSet = offCycle.milestoneSet?.name;
+        return {
+          id: offCycle.id,
+          name: offCycle.name,
+          swatch: swatches.get(offCycle.id)!,
+          archived: offCycle.archived,
+          offCycle: {
+            id: offCycle.id,
+            name: offCycle.name,
+            payDate: offCycle.payDate,
+            milestoneSetId: offCycle.milestoneSetId,
+            milestoneSetName: shownSet,
+            archived: offCycle.archived,
+            landed: landing === offCycle.payDate ? undefined : landing,
+            milestoneSet:
+              offCycle.milestoneSetId === null
+                ? shownSet
+                  ? `Default (${shownSet})`
+                  : "Default"
+                : (shownSet ?? "None"),
+            drafted: draft !== undefined,
+          },
+        };
+      }),
+    ],
+    today,
+    span,
+    parties,
+    calendar,
+    // Only an Administrator approves, or adds an Off-cycle, and not while
+    // it or its Legal Entity is Archived.
+    payGroupId: payGroup.id,
+    approves:
+      !payGroup.archived &&
+      !legalEntity.archived &&
+      (await isAdministrator(context)),
+    // Every Cycle's periods, then every Off-cycle, as the timeline shows
+    // them, each by its key.
+    entries: [
+      ...shownCycles.flatMap(({ cycle, columns, periods }) =>
+        periods.map((period) => ({
+          ...period,
+          key: entryKeyOf(cycle.id, period.first),
+          cycle: cycle as TimelineCycle,
+          milestones: columns,
+        })),
+      ),
+      ...offCycleEntries,
+    ],
   };
 }
+
+/**
+ * A row's key on the timeline: its Cycle's chip id and its period's first
+ * day, or, for an Off-cycle's one row, its id and `""`.
+ */
+const entryKeyOf = (cycleId: string, first: string) => `${cycleId}/${first}`;
 
 /** Why nothing was approved or discarded, as the page says it. */
 const refusals: Record<Exclude<ApproveRefusal, "notFound">, string> = {
   changed:
     "Some of these drafts have changed since the page loaded. Reload to see them as they are now.",
   periodPast: "A chosen pay period is past now. Reload to see today’s.",
+  supplementaryCycleArchived:
+    "A chosen draft’s supplementary cycle has been archived, so its schedules can’t be approved. Reload to see them as they are now.",
+  offCycleArchived:
+    "A chosen draft’s off-cycle has been archived, so its schedule can’t be approved. Reload to see them as they are now.",
+  payDatePast:
+    "A chosen off-cycle’s pay date is past now: pick a new one to generate it again.",
   payGroupArchived:
     "This pay group has been archived, so its schedules can’t be approved.",
   legalEntityArchived:
@@ -220,8 +486,10 @@ const refusals: Record<Exclude<ApproveRefusal, "notFound">, string> = {
  * Approves (`intent=approve`) or discards (`intent=discard`) the chosen
  * Drafts (`draft`, one per Draft) together, then shows the page again,
  * keeping the list's search; if any refusal applies, does nothing and
- * says why. Approving with Out of date Drafts chosen names them, offering
- * to generate their range again.
+ * says why. Approving with Out of date Drafts chosen names them, each but
+ * the Regular cycle's by its Cycle, an Off-cycle's as "Off-cycle" and its
+ * name, offering to generate each affected Cycle's range, and each
+ * affected Off-cycle, again.
  */
 export async function action({
   request,
@@ -244,9 +512,44 @@ export async function action({
   }
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
-  const labels = done.outOfDate.map((period) =>
-    payPeriodLabel(period, found.payGroup.frequency),
-  );
+  const [supplementary, offCycles] = await Promise.all([
+    entities.listPayGroupCycles(params.payGroupId),
+    entities.listPayGroupOffCycles(params.payGroupId),
+  ]);
+  // Each affected Cycle, in the refusal's order, with its periods.
+  const affected: {
+    // Its Supplementary cycle's id, `null` for the Regular cycle.
+    cycle: { id: string | null; name: string; frequency: PayFrequency };
+    periods: PayPeriod[];
+  }[] = [];
+  // Then each affected Off-cycle.
+  const offCyclesAffected: { id: string; name: string }[] = [];
+  for (const each of done.outOfDate) {
+    if ("offCycle" in each) {
+      const { offCycleId } = each.offCycle;
+      const offCycle = offCycles.find(({ id }) => id === offCycleId)!;
+      offCyclesAffected.push({ id: offCycleId, name: offCycle.name });
+      continue;
+    }
+    const { cycle, ...period } = each;
+    const id = supplementaryCycleIdOf(cycle);
+    const shown =
+      id === null
+        ? { id, name: "Regular", frequency: found.payGroup.frequency }
+        : supplementary.find((each) => each.id === id)!;
+    const last = affected.at(-1);
+    if (last?.cycle.id === shown.id) last.periods.push(period);
+    else affected.push({ cycle: shown, periods: [period] });
+  }
+  const labels = [
+    ...affected.flatMap(({ cycle, periods }) =>
+      periods.map((period) => {
+        const label = payPeriodLabel(period, cycle.frequency);
+        return cycle.id === null ? label : `${cycle.name} ${label}`;
+      }),
+    ),
+    ...offCyclesAffected.map(({ name }) => `${offCycleTag} ${name}`),
+  ];
   const named = new Intl.ListFormat("en-GB").format(labels);
   return data(
     {
@@ -254,10 +557,13 @@ export async function action({
         labels.length === 1
           ? `${named} is out of date: generate it again to approve it.`
           : `${named} are out of date: generate them again to approve them.`,
-      generateAgain: {
-        from: done.outOfDate[0]!.first,
-        to: done.outOfDate.at(-1)!.first,
-      },
+      generateAgain: affected.map(({ cycle, periods }) => ({
+        cycle: cycle.id,
+        name: cycle.name,
+        from: periods[0]!.first,
+        to: periods.at(-1)!.first,
+      })),
+      generateOffCyclesAgain: offCyclesAffected,
     },
     { status: 400 },
   );
@@ -274,41 +580,71 @@ export async function clientAction({
   return toastSubmission(serverAction, request, "payGroupName");
 }
 
-type Period = Route.ComponentProps["loaderData"]["periods"][number];
+type Entry = Route.ComponentProps["loaderData"]["entries"][number];
+
+/** A period with a Draft to choose, of any Cycle, its label naming its Cycle. */
+type Drafted = Entry & { draft: NonNullable<Entry["draft"]> };
 
 /**
- * A period's status stripe, as the calendars colour its Schedule: green
- * Live, amber a Draft, red an Out of date one; none with no Schedule.
- */
-const stripeOf = ({ periodStatus }: Period) =>
-  periodStatus.kind === "none" ? undefined : tones[toneOf(periodStatus)].stripe;
-
-/** A period with a Draft to choose. */
-type Drafted = Period & { draft: NonNullable<Period["draft"]> };
-
-/**
- * The Schedules tab: the approval bar, while there are Drafts to approve,
- * over a List | Month | Year switch, the List first. Choosing a period in
- * either calendar opens the List on it.
+ * The Schedules tab: the Cycles strip, then the approval bar, while there
+ * are Drafts to approve, over a List | Month | Year switch, the List (the
+ * one timeline) first, with its Periods without a schedule toggle, off at
+ * first, and the days with dates from more than one Cycle shown, should
+ * there be any. Choosing a period in either calendar opens the List on
+ * it. Approving or discarding keeps the view, and the month or year,
+ * shown.
  */
 export default function SchedulesPayGroupSchedules({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { periods, approves } = loaderData;
-  // Only a period not wholly past has a Draft to approve.
-  const drafts = periods.flatMap((period) =>
-    period.draft && !period.past ? [{ ...period, draft: period.draft }] : [],
+  const { entries, approves } = loaderData;
+  // Kept as the Drafts change, as is Periods without a schedule.
+  const [archived, setArchived] = useState(false);
+  // Only a period not wholly past has a Draft to approve, of any Cycle,
+  // each named by its Cycle but the Regular cycle's.
+  const drafts = entries.flatMap((entry) =>
+    entry.draft && !entry.past
+      ? [
+          {
+            ...entry,
+            label:
+              entry.cycle.id === regularChip
+                ? entry.label
+                : `${entry.cycle.name} ${entry.label}`,
+            draft: entry.draft,
+          },
+        ]
+      : [],
   );
   const refusal =
     actionData && "refusal" in actionData ? actionData : undefined;
+  // Kept as the Drafts change, so approving or discarding keeps them.
+  const [withoutSchedules, setWithoutSchedules] = useState(false);
+  const [place, setPlace] = useState<Place>(() => ({
+    view: "List",
+    month: monthOf(loaderData.today),
+    year: partsOf(loaderData.today).year,
+    hidden: new Set(),
+  }));
   // Every Draft chosen afresh whenever the Drafts change.
   return (
     <SchedulesTab
       key={drafts.map(({ draft }) => draft.id).join()}
       {...loaderData}
+      addsOffCycles={approves}
+      cycles={loaderData.cycles.filter((cycle) => archived || !cycle.archived)}
+      entries={loaderData.entries.filter(
+        ({ cycle }) => archived || !cycle.archived,
+      )}
+      archived={archived}
+      onArchived={setArchived}
       drafts={approves ? drafts : []}
       refusal={refusal}
+      withoutSchedules={withoutSchedules}
+      onWithoutSchedules={setWithoutSchedules}
+      place={place}
+      onPlace={(changes) => setPlace((was) => ({ ...was, ...changes }))}
     />
   );
 }
@@ -316,9 +652,20 @@ export default function SchedulesPayGroupSchedules({
 /** The Schedules tab's views. */
 const views = ["List", "Month", "Year"] as const;
 
+/**
+ * Where the tab is: its view, the month Month shows (its 1st), the year
+ * Year shows, and the Cycles whose Schedules it leaves out, by chip id.
+ */
+interface Place {
+  view: (typeof views)[number];
+  month: string;
+  year: number;
+  hidden: ReadonlySet<string>;
+}
+
 function SchedulesTab({
-  columns,
-  periods,
+  cycles,
+  entries,
   drafts,
   payGroupName,
   refusal,
@@ -326,21 +673,74 @@ function SchedulesTab({
   calendar,
   span,
   today,
+  withoutSchedules,
+  onWithoutSchedules,
+  place,
+  onPlace,
+  archived,
+  onArchived,
+  addsOffCycles,
+  payGroupId,
 }: Route.ComponentProps["loaderData"] & {
+  /** Whether it offers Add off-cycle. */
+  addsOffCycles: boolean;
   drafts: Drafted[];
   refusal: Refused | undefined;
+  /** Whether the List shows the periods without a schedule. */
+  withoutSchedules: boolean;
+  onWithoutSchedules: (on: boolean) => void;
+  place: Place;
+  onPlace: (changes: Partial<Place>) => void;
+  /** Whether Archived Supplementary cycles and their Schedules show. */
+  archived: boolean;
+  onArchived: (on: boolean) => void;
 }) {
   const [chosen, setChosen] = useState<ReadonlySet<string>>(
     () => new Set(drafts.map(({ draft }) => draft.id)),
   );
-  const [view, setView] = useState<(typeof views)[number]>("List");
-  // The period chosen in a calendar, opened in the List.
+  const { view, hidden } = place;
+  // The period chosen in a calendar, opened in the List, by its key.
   const [focus, setFocus] = useState<string>();
+  const shown = entries.filter(({ cycle }) => !hidden.has(cycle.id));
   const choosable = new Set(drafts.map(({ draft }) => draft.id));
-  const CalendarView = view === "Year" ? SchedulesYear : SchedulesMonth;
+  // Only the Cycles shown clash.
+  const clashes = clashesOf(
+    shown.map((entry) => ({
+      cycle: entry.cycle.id,
+      entry,
+      dates: datesOf(entry),
+    })),
+  );
+  const clashDays = new Set(clashes.map(({ day }) => day));
+  const calendarProps = {
+    parties,
+    calendar,
+    periods: calendarPeriodsOf(
+      shown,
+      (id) => choosable.has(id) && !chosen.has(id),
+    ),
+    span,
+    today,
+    clashes: clashDays,
+    onPeriod: (key: string) => {
+      setFocus(key);
+      onPlace({ view: "List", hidden: new Set() });
+    },
+  };
 
   return (
     <div className="flex flex-col gap-3">
+      <CyclesStrip
+        cycles={cycles}
+        payGroupId={payGroupId}
+        payGroupName={payGroupName}
+        manages={addsOffCycles}
+        today={today}
+        hidden={hidden}
+        onHidden={(next) => onPlace({ hidden: next })}
+        archived={archived}
+        onArchived={onArchived}
+      />
       <div className="flex flex-wrap items-center gap-3">
         {drafts.length > 0 && (
           <SchedulesApprovalBar
@@ -348,17 +748,32 @@ function SchedulesTab({
             payGroupName={payGroupName}
           />
         )}
+        {addsOffCycles && (
+          <AddOffCycle payGroupId={payGroupId} payGroupName={payGroupName} />
+        )}
+        {view === "List" && (
+          <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+            <Switch
+              checked={withoutSchedules}
+              onCheckedChange={onWithoutSchedules}
+            />
+            Periods without a schedule
+          </label>
+        )}
         <div
           role="group"
           aria-label="View"
-          className="ml-auto flex rounded-md border p-0.5 text-sm"
+          className={cn(
+            "flex rounded-md border p-0.5 text-sm",
+            view !== "List" && "ml-auto",
+          )}
         >
           {views.map((each) => (
             <button
               key={each}
               type="button"
               aria-pressed={view === each}
-              onClick={() => setView(each)}
+              onClick={() => onPlace({ view: each })}
               className={cn(
                 "cursor-pointer rounded px-3 py-1",
                 view === each
@@ -372,31 +787,35 @@ function SchedulesTab({
         </div>
       </div>
       {refusal && <Refusal {...refusal} />}
+      {clashes.length > 0 && <Clashes clashes={clashes} />}
       {view === "List" ? (
-        <Grid
+        <SchedulesTimeline
           key={focus}
-          columns={columns}
-          periods={periods}
+          entries={shown}
+          // A period focused from a calendar shows, Schedule or not.
+          withoutSchedules={
+            withoutSchedules ||
+            shown.some(
+              (entry) => entry.key === focus && entry.status === "none",
+            )
+          }
           choosable={choosable}
           chosen={chosen}
           onChosen={setChosen}
           focus={focus}
+          clashes={clashDays}
+        />
+      ) : view === "Month" ? (
+        <SchedulesMonth
+          {...calendarProps}
+          month={place.month}
+          onMonth={(month) => onPlace({ month })}
         />
       ) : (
-        <CalendarView
-          parties={parties}
-          calendar={calendar}
-          periods={calendarPeriodsOf(
-            periods,
-            columns,
-            (id) => choosable.has(id) && !chosen.has(id),
-          )}
-          span={span}
-          today={today}
-          onPeriod={(first) => {
-            setFocus(first);
-            setView("List");
-          }}
+        <SchedulesYear
+          {...calendarProps}
+          year={place.year}
+          onYear={(year) => onPlace({ year })}
         />
       )}
     </div>
@@ -404,335 +823,297 @@ function SchedulesTab({
 }
 
 /**
- * The periods as the calendars show them, each Milestone of a Schedule
- * in the columns' order (none without one), a Draft `unchosen` should it
- * be.
+ * The Cycles strip: a chip for each Cycle, in its swatch, that shows or
+ * hides its Schedules on the List, and, for a Supplementary cycle, a
+ * settings button opening its panel: its pattern and Milestone set,
+ * read-only, and a link to it on its Legal Entity's Supplementary cycles
+ * tab, where it's managed, and, for an Off-cycle, its panel, where it's
+ * managed; an Archived one's marked so. Then Show archived, which shows
+ * the Archived ones.
+ */
+function CyclesStrip({
+  cycles,
+  payGroupId,
+  payGroupName,
+  manages,
+  today,
+  hidden,
+  onHidden,
+  archived,
+  onArchived,
+}: {
+  cycles: readonly ShownCycle[];
+  payGroupId: string;
+  payGroupName: string;
+  /** Whether an Off-cycle's panel offers its actions. */
+  manages: boolean;
+  today: string;
+  hidden: ReadonlySet<string>;
+  onHidden: (hidden: ReadonlySet<string>) => void;
+  archived: boolean;
+  onArchived: (on: boolean) => void;
+}) {
+  function toggle(id: string) {
+    const next = new Set(hidden);
+    if (!next.delete(id)) next.add(id);
+    onHidden(next);
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-xs font-medium text-muted-foreground uppercase">
+        Cycles
+      </span>
+      <ul aria-label="Cycles" className="flex flex-wrap gap-2">
+        {cycles.map((cycle) => {
+          const showing = !hidden.has(cycle.id);
+          return (
+            <li
+              key={cycle.id}
+              className={cn(
+                "flex items-center rounded-full border",
+                !showing && "opacity-50",
+              )}
+            >
+              <button
+                type="button"
+                aria-pressed={showing}
+                onClick={() => toggle(cycle.id)}
+                className="flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-0.5 hover:bg-muted"
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "inline-block size-2.5 shrink-0 rounded-full",
+                    cycle.swatch,
+                  )}
+                />
+                {cycle.name}
+                {cycle.archived && <ArchivedBadge />}
+              </button>
+              {cycle.panel && (
+                <CyclePanel name={cycle.name} panel={cycle.panel} />
+              )}
+              {cycle.offCycle && (
+                <OffCyclePanel
+                  offCycle={cycle.offCycle}
+                  payGroupId={payGroupId}
+                  payGroupName={payGroupName}
+                  manages={manages}
+                  today={today}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <label className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Switch checked={archived} onCheckedChange={onArchived} />
+        Show archived
+      </label>
+    </div>
+  );
+}
+
+/** A Supplementary cycle's read-only panel, opened from its chip. */
+function CyclePanel({
+  name,
+  panel,
+}: {
+  name: string;
+  panel: NonNullable<ShownCycle["panel"]>;
+}) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`${name} settings`}
+          className="cursor-pointer rounded-full p-1 pr-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <Cog6ToothIcon aria-hidden className="size-4" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        aria-label={name}
+        className="flex w-80 flex-col gap-2 text-sm"
+      >
+        <span className="font-medium">{name}</span>
+        <span>{panel.pattern}</span>
+        <span className="text-muted-foreground">
+          Milestone set: {panel.milestoneSet}
+        </span>
+        <Link to={panel.manage} className="self-start underline">
+          Open on its legal entity
+        </Link>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** An entry as clashes are found among them. */
+type ClashingEntry = ClashingSchedule & { entry: Entry };
+
+/** An entry's shown Schedule's dates, each Milestone's, in its set's order. */
+const datesOf = (entry: Entry) =>
+  entry.milestones.flatMap(({ name, payDate }) => {
+    const cell = entry.cells?.[name];
+    return cell
+      ? [
+          {
+            milestone: name,
+            on: cell.on,
+            payDate,
+            live: cell.liveOn,
+            moved: cell.moved,
+          },
+        ]
+      : [];
+  });
+
+/**
+ * The entries as the calendars show them, each by its key and Cycle, its
+ * Schedule's Milestones in its set's order (none without one), a Draft
+ * `unchosen` should it be.
  */
 function calendarPeriodsOf(
-  periods: readonly Period[],
-  columns: readonly { name: string; payDate: boolean }[],
+  entries: readonly Entry[],
   unchosen: (draftId: string) => boolean,
 ): CalendarPeriod[] {
-  return periods.map((period) => ({
-    first: period.first,
-    label: period.label,
-    status: period.periodStatus,
-    unchosen: period.draft !== undefined && unchosen(period.draft.id),
-    dates: columns.flatMap(({ name, payDate }) => {
-      const cell = period.cells?.[name];
-      return cell
-        ? [
-            {
-              milestone: name,
-              on: cell.on,
-              payDate,
-              live: cell.liveOn,
-              moved: cell.moved,
-            },
-          ]
-        : [];
-    }),
+  return entries.map((entry) => ({
+    key: entry.key,
+    cycle: entry.cycle,
+    first: entry.first,
+    label: entry.label,
+    status: entry.periodStatus,
+    unchosen: entry.draft !== undefined && unchosen(entry.draft.id),
+    dates: datesOf(entry),
   }));
 }
 
 /**
- * The List: one row per Pay period, by its label, and a column per
- * Milestone of the version, the Pay date's shaded. A period with a Draft
- * shows its dates, with an amber status stripe, a checkbox (should it be
- * `choosable`, the header's choosing or unchoosing them all), and its review: New, or Replaces version n, with each
- * changed date as `Live → Draft` and each changed input named. One with
- * only a Live Schedule shows its dates, with a green stripe; one with no
- * Schedule is greyed, its dates blank. Choosing a period that has a Live
- * Schedule opens its versions beneath it. The period `focus`, should
- * there be one, is scrolled to and ringed, its versions open.
+ * The days with dates from more than one Cycle shown, "n days have dates
+ * from more than one cycle", each naming its Schedules, by Cycle and
+ * period, and Milestones. Nothing is refused for them.
  */
-function Grid({
-  columns,
-  periods,
-  choosable,
-  chosen,
-  onChosen,
-  focus,
-}: {
-  columns: { name: string; payDate: boolean }[];
-  periods: Period[];
-  choosable: ReadonlySet<string>;
-  chosen: ReadonlySet<string>;
-  onChosen: (chosen: ReadonlySet<string>) => void;
-  focus: string | undefined;
-}) {
-  const [open, setOpen] = useState(focus);
-  const focused = useRef<HTMLTableRowElement>(null);
-  useEffect(() => {
-    focused.current?.scrollIntoView({ block: "center" });
-  }, []);
-
-  const allChosen = [...choosable].every((id) => chosen.has(id));
-  const noneChosen = ![...choosable].some((id) => chosen.has(id));
-
-  function choose(id: string, on: boolean) {
-    const next = new Set(chosen);
-    if (on) next.add(id);
-    else next.delete(id);
-    onChosen(next);
-  }
-
+function Clashes({ clashes }: { clashes: readonly Clash<ClashingEntry>[] }) {
+  const heading = useId();
   return (
-    <div className="flex flex-col gap-3">
-      <TooltipProvider>
-        <Table aria-label="Schedules" className="rounded-md border">
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-1 p-0">
-                <span className="sr-only">Status</span>
-              </TableHead>
-              <TableHead className="w-8 px-2">
-                {choosable.size > 0 ? (
-                  <Checkbox
-                    aria-label="Choose all"
-                    checked={
-                      allChosen ? true : noneChosen ? false : "indeterminate"
-                    }
-                    // Mixed or none chooses every Draft; all, none.
-                    onCheckedChange={() =>
-                      onChosen(allChosen ? new Set() : new Set(choosable))
-                    }
-                  />
-                ) : (
-                  <span className="sr-only">Chosen</span>
-                )}
-              </TableHead>
-              <TableHead>Pay period</TableHead>
-              {columns.map((column) => (
-                <TableHead
-                  key={column.name}
-                  data-pay-date={column.payDate || undefined}
-                  className={cn(column.payDate && "bg-muted/50")}
-                >
-                  {column.name}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {periods.map((period) => {
-              const status = statusInWords(period.periodStatus);
-              const opens = period.versions.length > 0;
-              const opened = opens && open === period.first;
-              return (
-                <Fragment key={period.first}>
-                  <TableRow
-                    ref={focus === period.first ? focused : undefined}
-                    data-status={period.status}
-                    data-out-of-date={period.draft?.outOfDate || undefined}
-                    data-focused={focus === period.first || undefined}
-                    className={cn(
-                      period.status === "none" &&
-                        "bg-muted/40 text-muted-foreground",
-                      opened && "bg-muted",
-                      focus === period.first &&
-                        "ring-2 ring-sky-400 ring-inset",
-                    )}
-                  >
-                    <TableCell className={cn("w-1 p-0", stripeOf(period))}>
-                      {/* A table cell's width is only a hint: something
-                          4px wide keeps a wide grid from squeezing the
-                          stripe away. */}
-                      <div aria-hidden className="w-1" />
-                      <span className="sr-only">{status}</span>
-                    </TableCell>
-                    <TableCell className="w-8 px-2">
-                      {period.draft && choosable.has(period.draft.id) && (
-                        <Checkbox
-                          aria-label={`Choose ${period.label}`}
-                          checked={chosen.has(period.draft.id)}
-                          onCheckedChange={(on) =>
-                            choose(period.draft!.id, on === true)
-                          }
-                        />
-                      )}
-                    </TableCell>
-                    <TableCell
-                      data-pay-period
-                      className="align-top font-medium whitespace-nowrap"
-                    >
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          {opens ? (
-                            <button
-                              type="button"
-                              aria-expanded={opened}
-                              onClick={() =>
-                                setOpen(opened ? undefined : period.first)
-                              }
-                              className="cursor-pointer text-left hover:underline"
-                            >
-                              {period.label}
-                            </button>
-                          ) : (
-                            <span tabIndex={0} className="cursor-default">
-                              {period.label}
-                            </span>
-                          )}
-                        </TooltipTrigger>
-                        <TooltipContent
-                          side="right"
-                          colour={statusColour(period.periodStatus)}
-                        >
-                          {status}
-                        </TooltipContent>
-                      </Tooltip>
-                      {period.draft && (
-                        <span className="block text-xs font-normal text-muted-foreground">
-                          <span>{period.draft.review}</span>
-                          {period.draft.inputs.map((input) => (
-                            <span key={input} className="block">
-                              {input}
-                            </span>
-                          ))}
-                        </span>
-                      )}
-                    </TableCell>
-                    {columns.map((column) => (
-                      <DateCell
-                        key={column.name}
-                        cell={period.cells?.[column.name]}
-                        payDate={column.payDate}
-                      />
-                    ))}
-                  </TableRow>
-                  {opened &&
-                    period.versions.map((version) => (
-                      <TableRow
-                        key={version.number}
-                        data-version={version.number}
-                        className="bg-muted/30 text-sm hover:bg-muted/30"
-                      >
-                        <TableCell className="w-1 p-0" />
-                        <TableCell className="w-8 px-2" />
-                        <TableCell className="pl-6 whitespace-nowrap">
-                          Version {version.number}{" "}
-                          <span className="text-muted-foreground">
-                            {version.state}
-                          </span>
-                          <span className="block text-xs text-muted-foreground">
-                            {version.approved}
-                          </span>
-                        </TableCell>
-                        {columns.map((column) => (
-                          <DateCell
-                            key={column.name}
-                            cell={version.cells[column.name]}
-                            payDate={column.payDate}
-                          />
-                        ))}
-                      </TableRow>
-                    ))}
-                </Fragment>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </TooltipProvider>
-    </div>
-  );
-}
-
-/**
- * A Milestone's date, as `Live → Draft` where a Draft changes it, the
- * Draft's in bold, and with a blue dot where it moved. A tooltip on a
- * changed or moved date gives the Live date it replaces and where its gap
- * alone put it, and why.
- */
-function DateCell({
-  cell,
-  payDate,
-}: {
-  cell: Cell | undefined;
-  payDate: boolean;
-}) {
-  const explained = cell?.live !== undefined || cell?.moved !== undefined;
-  const date = (
-    <span tabIndex={explained ? 0 : undefined} className="cursor-default">
-      {cell?.live ? (
-        <strong className="font-semibold">{cell.date}</strong>
-      ) : (
-        cell?.date
-      )}
-      {cell?.moved && (
-        <span
-          data-moved
-          aria-hidden
-          className="ml-1 inline-block size-1.5 rounded-full bg-sky-500 align-middle"
-        />
-      )}
-    </span>
-  );
-  return (
-    <TableCell
-      data-pay-date={payDate || undefined}
-      className={cn("align-top whitespace-nowrap", payDate && "bg-muted/50")}
+    <section
+      aria-labelledby={heading}
+      className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
     >
-      {cell?.live && (
-        <>
-          <s className="text-muted-foreground">{cell.live}</s>
-          {" → "}
-        </>
-      )}
-      {explained ? (
-        <Tooltip>
-          <TooltipTrigger asChild>{date}</TooltipTrigger>
-          <TooltipContent>
-            <span className="flex flex-col gap-0.5">
-              {cell.live && <span>Live: {cell.live}</span>}
-              {cell.moved && <span>{cell.moved}</span>}
-            </span>
-          </TooltipContent>
-        </Tooltip>
-      ) : (
-        date
-      )}
-    </TableCell>
+      <h3 id={heading} className="flex items-center gap-2 font-medium">
+        <ExclamationTriangleIcon
+          aria-hidden
+          className="size-4 text-amber-600"
+        />
+        {clashes.length === 1
+          ? "1 day has dates from more than one cycle"
+          : `${clashes.length} days have dates from more than one cycle`}
+      </h3>
+      <ul className="mt-1 ml-6 list-disc text-xs">
+        {clashes.map(({ day, dates }) => (
+          <li key={day}>
+            {dayLabel(day)} {day.slice(0, 4)}:{" "}
+            {dates
+              .map(
+                ({ schedule: { entry }, milestone }) =>
+                  `${entry.cycle.name} ${entry.label} ${milestone}`,
+              )
+              .join(", ")}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
 /**
- * Why nothing was approved or discarded, and the range of periods to
- * generate again, should it be Out of date Drafts.
+ * Why nothing was approved or discarded, and, should it be Out of date
+ * Drafts, the range of periods to generate again of each affected Cycle
+ * (`cycle` a Supplementary cycle's id, blank for the Regular cycle), and
+ * each affected Off-cycle.
  */
 interface Refused {
   refusal: string;
-  generateAgain?: { from: string; to: string };
+  /** Each affected Cycle, by its Supplementary cycle's id, `null` for the Regular cycle. */
+  generateAgain?: {
+    cycle: string | null;
+    name: string;
+    from: string;
+    to: string;
+  }[];
+  /** Each affected Off-cycle, generated again from here. */
+  generateOffCyclesAgain?: { id: string; name: string }[];
 }
 
 /**
  * Why nothing was approved or discarded, with Reload, or, for Out of date
- * Drafts, Generate again, opening the form on their range.
+ * Drafts, Generate again for each affected Cycle, opening the form on its
+ * range, and for each affected Off-cycle, generating it at once, each
+ * named by its Cycle or Off-cycle should there be more than one.
  */
-function Refusal({ refusal, generateAgain }: Refused) {
+function Refusal({
+  refusal,
+  generateAgain,
+  generateOffCyclesAgain = [],
+}: Refused) {
   const { pathname, search } = useLocation();
-  const again = new URLSearchParams(keepScheduleSearch(search));
-  if (generateAgain) {
-    again.set("from", generateAgain.from);
-    again.set("to", generateAgain.to);
-  }
+  const generating = useFetcher();
+  const { payGroupId } = useParams();
+  const many = (generateAgain?.length ?? 0) + generateOffCyclesAgain.length > 1;
   return (
     <p
       role="alert"
-      className="flex items-center gap-3 text-sm font-medium text-destructive"
+      className="flex flex-wrap items-center gap-3 text-sm font-medium text-destructive"
     >
       {refusal}
-      <Button size="xs" variant="outline" asChild>
-        {generateAgain ? (
-          <Link to={{ pathname: `${pathname}/generate`, search: `?${again}` }}>
-            Generate again
-          </Link>
-        ) : (
+      {generateAgain?.map(({ cycle, name, from, to }) => {
+        const again = new URLSearchParams(keepScheduleSearch(search));
+        if (cycle !== null) again.set("cycle", cycle);
+        again.set("from", from);
+        again.set("to", to);
+        return (
+          <Button
+            key={cycle ?? regularChip}
+            size="xs"
+            variant="outline"
+            asChild
+          >
+            <Link
+              to={{ pathname: `${pathname}/generate`, search: `?${again}` }}
+            >
+              {many ? `Generate again: ${name}` : "Generate again"}
+            </Link>
+          </Button>
+        );
+      })}
+      {generateOffCyclesAgain.map(({ id, name }) => (
+        <Button
+          key={id}
+          size="xs"
+          variant="outline"
+          disabled={generating.state !== "idle"}
+          onClick={() =>
+            void generating.submit(
+              { intent: "generate", offCycleId: id, name },
+              {
+                method: "post",
+                action: `/schedules/${payGroupId}/off-cycle${keepScheduleSearch(search)}`,
+              },
+            )
+          }
+        >
+          {many ? `Generate again: ${offCycleTag} ${name}` : "Generate again"}
+        </Button>
+      ))}
+      {!generateAgain && (
+        <Button size="xs" variant="outline" asChild>
           <Link to={{ pathname, search }} replace>
             Reload
           </Link>
-        )}
-      </Button>
+        </Button>
+      )}
     </p>
   );
 }

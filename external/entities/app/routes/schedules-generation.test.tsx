@@ -9,9 +9,11 @@ import { createEntitiesData } from "../data/legal-entities.server";
 import { location, renderAt } from "../test/render";
 import {
   addSchedulablePayGroup,
+  addSupplementaryCycle,
   fundingByOperationsTeam,
   holdCountryYears,
 } from "../test/schedules";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // The tests add Legal Entities, generate their Schedules and approve
 // them, so they get their own database, each in a Country of its own with
@@ -38,7 +40,10 @@ const pane = () => screen.findByRole("region", { name: "Selected pay group" });
 
 /** Generates the Pay group's Schedules from `from` to `to`: the Generation's id. */
 async function generate(payGroupId: string, from: string, to: string) {
-  const generated = await data.generateSchedules(payGroupId, { from, to });
+  const generated = await data.generateSchedules(regularCycleOf(payGroupId), {
+    from,
+    to,
+  });
   if (!generated.ok) throw new Error(generated.failure);
   return generated.value.id;
 }
@@ -139,7 +144,7 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
 
     fireEvent.click(
       await within(await pane()).findByRole("link", {
-        name: /^Jan 2027 – Feb 2027/,
+        name: /^RegularJan 2027 – Feb 2027/,
       }),
     );
 
@@ -175,7 +180,9 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
 
     fireEvent.click(
       (
-        await within(await pane()).findAllByRole("link", { name: /^Dec 2026/ })
+        await within(await pane()).findAllByRole("link", {
+          name: /^RegularDec 2026/,
+        })
       )[0]!,
     );
 
@@ -210,7 +217,9 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
     await vi.waitFor(() =>
       expect(location()).toBe(`/schedules/${payGroupId}?q=payroll`),
     );
-    const [december, january] = within(grid).getAllByRole("row").slice(1);
+    const [december, january] = within(grid)
+      .getAllByRole("row")
+      .filter((row) => row.querySelector("[data-pay-period]"));
     await vi.waitFor(() => {
       expect(december).toHaveAttribute("data-status", "live");
       expect(january).toHaveAttribute("data-status", "live");
@@ -221,7 +230,7 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
     );
     fireEvent.click(
       await within(await pane()).findByRole("link", {
-        name: /^Dec 2026 – Jan 2027/,
+        name: /^RegularDec 2026 – Jan 2027/,
       }),
     );
 
@@ -229,6 +238,42 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
       "Dec 2026 · New · Approved as version 1",
       "Jan 2027 · New · Approved as version 1",
     ]);
+  });
+
+  it("approves a Supplementary cycle's Generation's Drafts from its result", async () => {
+    const added = await addSchedulablePayGroup(owner, data, "MT");
+    await holdCountryYears(owner, "MT", { 2026: {}, 2027: {} });
+    const { cycle } = await addSupplementaryCycle(owner, data, added, {
+      name: "Quarterly bonus",
+    });
+    const generated = await data.generateSchedules(cycle, {
+      from: "2026-10-01",
+      to: "2027-01-01",
+    });
+    if (!generated.ok) throw new Error(generated.failure);
+    renderAt(
+      `/schedules/${added.payGroupId}/generations/${generated.value.id}`,
+      data,
+    );
+
+    fireEvent.click(
+      (await result()).getByRole("button", { name: "Approve its 2 drafts…" }),
+    );
+    fireEvent.click(
+      within(
+        await screen.findByRole("dialog", {
+          name: "Approve 2: 2 new, 0 replace Live",
+        }),
+      ).getByRole("button", { name: "Approve" }),
+    );
+
+    await vi.waitFor(async () =>
+      expect(
+        (await data.listCycleSchedules(cycle)).map(
+          ({ versions }) => versions.length,
+        ),
+      ).toEqual([1, 1]),
+    );
   });
 
   it("goes to the grid from View", async () => {
@@ -259,10 +304,10 @@ describe("/schedules/:payGroupId/generations", () => {
 
     const [newest, oldest] = await generations();
     expect(newest).toMatch(
-      /^Dec 2026 – Dec 2027Generated Jan – Dec 27Alice, \d{1,2} \w{3} \d{4}, \d\d:\d\d · 12 drafted, 1 unchanged, 0 skipped$/,
+      /^RegularDec 2026 – Dec 2027Generated Jan – Dec 27Alice, \d{1,2} \w{3} \d{4}, \d\d:\d\d · 12 drafted, 1 unchanged, 0 skipped$/,
     );
     expect(oldest).toMatch(
-      /^Dec 2026 – Dec 2027Generated Dec 26Alice, .* · 1 drafted, 0 unchanged, 12 skipped$/,
+      /^RegularDec 2026 – Dec 2027Generated Dec 26Alice, .* · 1 drafted, 0 unchanged, 12 skipped$/,
     );
     expect(
       within(await pane())
@@ -291,7 +336,7 @@ describe("/schedules/:payGroupId/generations", () => {
 
     const [newest] = await generations();
     expect(newest).toMatch(
-      /^Dec 2026 – Apr 2027Generated Dec 26, Mar – Apr 27/,
+      /^RegularDec 2026 – Apr 2027Generated Dec 26, Mar – Apr 27/,
     );
   });
 

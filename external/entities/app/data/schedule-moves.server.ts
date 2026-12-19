@@ -7,7 +7,12 @@ import type { DB } from "../../db/types.ts";
 import { partyKinds, type Party } from "../lib/milestone-sets.ts";
 import { partsOf } from "../lib/schedules/days.ts";
 import { movesOf } from "../lib/schedules/moves.ts";
-import type { CountryYear, MoveReason } from "../lib/schedules/schedule.ts";
+import type {
+  CountryYear,
+  MoveReason,
+  OffCycleScheduleInputs,
+  ScheduleInputs,
+} from "../lib/schedules/schedule.ts";
 
 import type { ListedSchedule } from "./schedule-records.server.ts";
 
@@ -22,7 +27,7 @@ import type { ListedSchedule } from "./schedule-records.server.ts";
  */
 export async function movesIn(
   db: Kysely<DB>,
-  schedules: readonly ListedSchedule[],
+  schedules: readonly ListedSchedule<ScheduleInputs | OffCycleScheduleInputs>[],
 ): Promise<Map<string, MoveReason[][]>> {
   const moved = schedules.filter(({ dates }) =>
     dates.some(({ gapAlone, landed }) => gapAlone !== landed),

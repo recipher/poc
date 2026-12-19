@@ -1,6 +1,6 @@
 // The Schedule inputs loader: everything the calculation needs for one
-// Pay group over one span, read once. Generating, the Generate form's
-// pre-check and recalculating Drafts all use it.
+// Cycle over one span, or for one Off-cycle, read once. Generating, the
+// Generate form's pre-check and recalculating Drafts all use it.
 import type { Country } from "@poc/ui/lib/countries";
 import type { Kysely } from "kysely";
 
@@ -8,12 +8,16 @@ import type { DB } from "../../db/types.ts";
 import { partyKinds } from "../lib/milestone-sets.ts";
 import {
   effectivePayrollProviderId,
+  type PayDateStructure,
   type PayGroup,
 } from "../lib/pay-groups.ts";
 import { partsOf } from "../lib/schedules/days.ts";
+import type { CycleKey, OffCycleKey } from "../lib/schedules/schedule-keys.ts";
 import type {
   Closure,
+  CommonInput,
   CountryYear,
+  OffCycleScheduleInput,
   PartyPlace,
   ScheduleInput,
 } from "../lib/schedules/schedule.ts";
@@ -22,16 +26,114 @@ import { ulid } from "../lib/ulid.ts";
 import { operationsTeamPartyOf } from "./operations-teams.server.ts";
 import { createPayGroupMilestoneSetData } from "./pay-group-milestone-sets.server.ts";
 import { payGroupColumns, payGroupOf } from "./pay-groups.server.ts";
+import { offCyclesWithMilestoneSets } from "./off-cycle-records.server.ts";
+import {
+  cyclesWithMilestoneSets,
+  supplementaryCycleOf,
+} from "./supplementary-cycles.server.ts";
 
 /**
- * A Pay group and what its Schedules are calculated from now: `input` is
+ * A Cycle's own pattern: its Pay frequency, Period start and Pay date
+ * rule, the id of the Milestone set it uses now (its own, else its
+ * frequency and kind's default), `null` should there be none, and whether
+ * it's an Archived Supplementary cycle.
+ */
+export interface CyclePattern {
+  structure: PayDateStructure;
+  milestoneSetId: string | null;
+  archived: boolean;
+}
+
+/**
+ * The Cycle `cycle`'s pattern, read in `db`: the Pay group's own for its
+ * Regular cycle, a Supplementary cycle's own for one. `undefined` for an
+ * unknown Pay group or cycle, or a cycle of another Pay group.
+ */
+export async function cyclePatternOf(
+  db: Kysely<DB>,
+  cycle: CycleKey,
+): Promise<CyclePattern | undefined> {
+  if (!ulid.test(cycle.payGroupId)) return undefined;
+  if (cycle.kind === "supplementary") {
+    if (!ulid.test(cycle.supplementaryCycleId)) return undefined;
+    const row = await cyclesWithMilestoneSets(db)
+      .where("supplementaryCycles.id", "=", cycle.supplementaryCycleId)
+      .where("supplementaryCycles.payGroupId", "=", cycle.payGroupId)
+      .executeTakeFirst();
+    if (!row) return undefined;
+    const { frequency, periodStart, rule, archived } =
+      supplementaryCycleOf(row);
+    return {
+      structure: { frequency, periodStart, rule },
+      milestoneSetId: row.effectiveId,
+      archived,
+    };
+  }
+  const row = await db
+    .selectFrom("payGroups")
+    .select(payGroupColumns)
+    .where("id", "=", cycle.payGroupId)
+    .executeTakeFirst();
+  if (!row) return undefined;
+  const { frequency, periodStart, rule, legalEntityId, id } = payGroupOf(row);
+  const milestoneSet = await createPayGroupMilestoneSetData(
+    db,
+  ).findEffectiveMilestoneSet(legalEntityId, id);
+  return {
+    structure: { frequency, periodStart, rule },
+    milestoneSetId: milestoneSet?.id ?? null,
+    archived: false,
+  };
+}
+
+/**
+ * An Off-cycle's own: its name, its picked Pay date, the id of the
+ * Milestone set it uses now (its own, else the Off-cycle pool's default of
+ * its Pay group's kind), `null` should there be none, and whether it's
+ * Archived.
+ */
+export interface OffCyclePattern {
+  name: string;
+  payDate: string;
+  milestoneSetId: string | null;
+  archived: boolean;
+}
+
+/**
+ * The Off-cycle `offCycle`'s own, read in `db`: `undefined` for an unknown
+ * Pay group or Off-cycle, or one of another Pay group.
+ */
+export async function offCyclePatternOf(
+  db: Kysely<DB>,
+  offCycle: OffCycleKey,
+): Promise<OffCyclePattern | undefined> {
+  if (!ulid.test(offCycle.payGroupId) || !ulid.test(offCycle.offCycleId)) {
+    return undefined;
+  }
+  const row = await offCyclesWithMilestoneSets(db)
+    .where("offCycles.id", "=", offCycle.offCycleId)
+    .where("offCycles.payGroupId", "=", offCycle.payGroupId)
+    .executeTakeFirst();
+  return (
+    row && {
+      name: row.name,
+      payDate: row.payDate,
+      milestoneSetId: row.effectiveId,
+      archived: row.archived,
+    }
+  );
+}
+
+/**
+ * A Cycle's Pay group and what the Cycle's Schedules are calculated from
+ * now: `input` is
  * `undefined` only should it follow a default Milestone set there's none
  * of.
  */
-export interface LoadedScheduleInputs {
+export interface LoadedScheduleInputs<Input = ScheduleInput> {
   payGroup: PayGroup;
   legalEntityArchived: boolean;
-  input: ScheduleInput | undefined;
+  input: Input | undefined;
 }
 
 /**
@@ -93,23 +195,100 @@ export async function partyDaysOf(
 }
 
 /**
- * The Pay group with `payGroupId` and its Schedules' input for the days
- * `from` to `to` (ISO dates), read in `db`: its Pay date structure; its
- * effective Milestone set's latest version; its Legal Entity, its Account,
- * if it has one, its effective Payroll provider (ADR 0050) and its Legal
- * Entity's Operations team, if it has them, each with its Country and
- * Region; the Working weeks set; and, from the year before `from` to the
- * year after `to`, the Legal Entity's, Account's (from the Copy of
- * Accounts) and Payroll provider's Closures and Worked Holidays (ADR 0063)
- * and the Country-years the Copy holds of those Countries.
- * `undefined` for an unknown or malformed id.
+ * The Cycle `cycle`'s Pay group and the Cycle's Schedules' input for the
+ * days `from` to `to` (ISO dates), read in `db`: the Cycle's own pattern
+ * (`cyclePatternOf`), its Pay date structure, with what `loadInputsOf`
+ * reads for its effective Milestone set's latest version. `undefined` for
+ * an unknown or malformed id.
  */
 export async function loadScheduleInputs(
   db: Kysely<DB>,
-  payGroupId: string,
-  { from, to }: { from: string; to: string },
+  cycle: CycleKey,
+  span: { from: string; to: string },
 ): Promise<LoadedScheduleInputs | undefined> {
+  if (!ulid.test(cycle.payGroupId)) return undefined;
+  const pattern = await cyclePatternOf(db, cycle);
+  if (!pattern) return undefined;
+  const loaded = await loadInputsOf(
+    db,
+    cycle.payGroupId,
+    pattern.milestoneSetId,
+    span,
+  );
+  return (
+    loaded && {
+      ...loaded,
+      input: loaded.input && { structure: pattern.structure, ...loaded.input },
+    }
+  );
+}
+
+/**
+ * The Off-cycle `offCycle`'s Pay group and its Schedule's input, as
+ * `loadScheduleInputs` reads a Cycle's, for the days around its picked
+ * Pay date. `undefined` for an unknown or malformed id.
+ */
+export async function loadOffCycleScheduleInputs(
+  db: Kysely<DB>,
+  offCycle: OffCycleKey,
+): Promise<LoadedScheduleInputs<OffCycleScheduleInput> | undefined> {
+  const pattern = await offCyclePatternOf(db, offCycle);
+  if (!pattern) return undefined;
+  return loadPickedInputs(db, offCycle.payGroupId, pattern);
+}
+
+/**
+ * The Pay group `payGroupId`'s Off-cycle Schedule input for the picked
+ * `payDate` and the Milestone set `milestoneSetId`, as
+ * `loadOffCycleScheduleInputs` reads one, for the days `from` to `to`
+ * around it. `undefined` for an unknown or malformed id.
+ */
+export async function loadPickedInputs(
+  db: Kysely<DB>,
+  payGroupId: string,
+  {
+    payDate,
+    milestoneSetId,
+    from = payDate,
+    to = payDate,
+  }: {
+    payDate: string;
+    milestoneSetId: string | null;
+    from?: string;
+    to?: string;
+  },
+): Promise<LoadedScheduleInputs<OffCycleScheduleInput> | undefined> {
   if (!ulid.test(payGroupId)) return undefined;
+  const loaded = await loadInputsOf(db, payGroupId, milestoneSetId, {
+    from,
+    to,
+  });
+  return (
+    loaded && {
+      ...loaded,
+      input: loaded.input && { payDate, ...loaded.input },
+    }
+  );
+}
+
+/**
+ * The Pay group `payGroupId` and what its Schedules built against the
+ * Milestone set `milestoneSetId`'s latest version are calculated from, for
+ * the days `from` to `to` (ISO dates), read in `db`: its Parties, for
+ * every Cycle and Off-cycle: its Legal Entity, its Account, if it has one,
+ * its effective Payroll provider (ADR 0050) and its Legal Entity's
+ * Operations team, if it has them, each with its Country and Region; the
+ * Working weeks set; and, from the year before `from` to the year after
+ * `to`, the Legal Entity's, Account's (from the Copy of Accounts) and
+ * Payroll provider's Closures and Worked Holidays (ADR 0063) and the
+ * Country-years the Copy holds of those Countries. No `input` for no set.
+ */
+async function loadInputsOf(
+  db: Kysely<DB>,
+  payGroupId: string,
+  milestoneSetId: string | null,
+  { from, to }: { from: string; to: string },
+): Promise<LoadedScheduleInputs<CommonInput> | undefined> {
   const row = await db
     .selectFrom("payGroups")
     .innerJoin("legalEntities", "legalEntities.id", "payGroups.legalEntityId")
@@ -144,17 +323,16 @@ export async function loadScheduleInputs(
   const payGroup = payGroupOf(payGroupRow);
   const loaded = { payGroup, legalEntityArchived };
 
-  const milestoneSet = await createPayGroupMilestoneSetData(
-    db,
-  ).findEffectiveMilestoneSet(payGroup.legalEntityId, payGroup.id);
   const version =
-    milestoneSet &&
-    (await db
-      .selectFrom("milestoneSetVersions")
-      .select("id")
-      .where("milestoneSetId", "=", milestoneSet.id)
-      .where("number", "=", milestoneSet.latestVersion)
-      .executeTakeFirst());
+    milestoneSetId === null
+      ? undefined
+      : await db
+          .selectFrom("milestoneSetVersions")
+          .select("id")
+          .where("milestoneSetId", "=", milestoneSetId)
+          .orderBy("number", "desc")
+          .limit(1)
+          .executeTakeFirst();
   if (!version) return { ...loaded, input: undefined };
   const milestones = await db
     .selectFrom("milestones")
@@ -244,7 +422,6 @@ export async function loadScheduleInputs(
   return {
     ...loaded,
     input: {
-      structure: payGroup,
       milestoneSetVersion: { id: version.id, milestones },
       parties,
       calendar: {

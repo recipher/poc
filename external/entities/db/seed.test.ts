@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { createEntitiesData } from "../app/data/legal-entities.server.ts";
 import { milestoneErrors } from "../app/lib/milestone-set-checks.ts";
-import { payDateMilestone } from "../app/lib/milestone-sets.ts";
+import { payDateMilestone, poolOf } from "../app/lib/milestone-sets.ts";
 import { removeAddedMilestoneSets } from "../app/test/milestone-sets.ts";
 import { seed } from "./seed.ts";
 import { seededAccounts } from "./seeded-accounts.ts";
@@ -311,15 +311,16 @@ describe("Entities' seed", () => {
       (row) => row.legalEntityId === recipherLtd,
     );
     const ids = recipherLtds.map(({ id }) => id);
-    // Their seeded Schedules, and Generations, first.
-    await owner
-      .deleteFrom("schedules")
-      .where("payGroupId", "in", ids)
-      .execute();
-    await owner
-      .deleteFrom("generations")
-      .where("payGroupId", "in", ids)
-      .execute();
+    // Their seeded Schedules, Generations, Supplementary cycles and
+    // Off-cycles, first.
+    for (const table of [
+      "schedules",
+      "generations",
+      "supplementaryCycles",
+      "offCycles",
+    ] as const) {
+      await owner.deleteFrom(table).where("payGroupId", "in", ids).execute();
+    }
     await owner.deleteFrom("payGroups").where("id", "in", ids).execute();
     await owner.deleteFrom("history").where("recordId", "in", ids).execute();
     const [clashing, missing] = recipherLtds;
@@ -1096,7 +1097,7 @@ describe("Entities' seeded Milestones", () => {
 
   afterEach(() => removeAddedMilestoneSets(owner));
 
-  /** The ten defaults, as the list gives them. */
+  /** The eighteen defaults, the Off-cycle pool's two included, as the list gives them. */
   const defaults = async () =>
     (await data.searchMilestoneSets("", { size: 20 })).milestoneSets.filter(
       ({ isDefault }) => isDefault,
@@ -1113,10 +1114,10 @@ describe("Entities' seeded Milestones", () => {
       ).n,
     );
 
-  it("gives each of the ten defaults a version 2 by System, over the migration's version 1 of the Pay date alone", async () => {
+  it("gives each of the eighteen defaults a version 2 by System, over the migration's version 1 of the Pay date alone", async () => {
     const sets = await defaults();
 
-    expect(sets).toHaveLength(10);
+    expect(sets).toHaveLength(18);
     for (const set of sets) {
       expect(set.latestVersion).toBe(2);
       const versions = await data.listMilestoneSetVersions(set.id);
@@ -1128,6 +1129,42 @@ describe("Entities' seeded Milestones", () => {
       ]);
       const first = await data.findMilestoneSetVersion(set.id, "1");
       expect(first!.version.milestones).toEqual([payDateMilestone]);
+    }
+  });
+
+  it("gives Annually (external) a year-end bonus's work around the Pay date, its pool agreed a month ahead", async () => {
+    const annual = (await defaults()).find(
+      ({ name }) => name === "Annually (external)",
+    )!;
+    const { version } = (await data.findMilestoneSet(annual.id))!;
+
+    expect(version.milestones.map(({ name, days }) => [name, days])).toEqual([
+      ["Bonus pool agreed", 30],
+      ["Variable pay cutoff", 5],
+      ["Payroll run", 2],
+      ["Approval", 2],
+      ["Funding", 2],
+      ["Pay date", 0],
+      ["Payslips issued", 0],
+      ["Journal posted", 2],
+    ]);
+  });
+
+  it("gives the Off-cycle defaults Milestones on both sides of the Pay date, every gap within 31 days", async () => {
+    const offCycle = (await defaults()).filter(
+      ({ frequency }) => frequency === null,
+    );
+
+    expect(offCycle.map(({ name }) => name).sort()).toEqual([
+      "Off-cycle (external)",
+      "Off-cycle (internal)",
+    ]);
+    for (const set of offCycle) {
+      const { version } = (await data.findMilestoneSet(set.id))!;
+      expect(version.milestones.length).toBeGreaterThan(3);
+      for (const { days } of version.milestones) {
+        expect(days).toBeLessThanOrEqual(31);
+      }
     }
   });
 
@@ -1171,7 +1208,7 @@ describe("Entities' seeded Milestones", () => {
             days: String(milestone.days),
             role: milestone.role ?? "none",
           })),
-          frequency,
+          poolOf(frequency),
           kind,
         ),
       ).toEqual({});

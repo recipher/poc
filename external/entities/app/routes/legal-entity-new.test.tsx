@@ -327,9 +327,19 @@ describe("/entities/new", () => {
       "Four-weekly",
       "Semi-monthly",
       "Monthly",
+      "Quarterly",
+      "Half-yearly",
+      "Annually",
     ]);
 
-    for (const counted of ["Weekly", "Fortnightly", "Four-weekly"]) {
+    for (const counted of [
+      "Weekly",
+      "Fortnightly",
+      "Four-weekly",
+      "Quarterly",
+      "Half-yearly",
+      "Annually",
+    ]) {
       await choose("Pay frequency", counted);
       expect(field("Period start")).toHaveTextContent("Pick a date");
     }
@@ -361,8 +371,15 @@ describe("/entities/new", () => {
     expect(field("Name")).toHaveValue("Hourly staff");
   });
 
-  it("offers a day of the month only for Monthly, and asks for each kind's parameters", async () => {
+  it("offers a day of the month for Monthly, Quarterly, Half-yearly and Annually, and asks for each kind's parameters", async () => {
     await openAdd();
+
+    for (const months of ["Quarterly", "Half-yearly", "Annually"]) {
+      await choose("Pay frequency", months);
+      expect(await optionsOf("Pay date rule")).toContain(
+        "On a day of the month",
+      );
+    }
 
     await choose("Pay frequency", "Weekly");
     expect(await optionsOf("Pay date rule")).toEqual([

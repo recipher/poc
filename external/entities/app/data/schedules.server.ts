@@ -15,7 +15,16 @@ import type { DB } from "../../db/types.ts";
 import type { MilestoneSetWithVersion } from "../lib/milestone-sets.ts";
 import type { PayGroup } from "../lib/pay-groups.ts";
 import { todayInUtc } from "../lib/schedules/pay-periods.ts";
-import type { MoveReason } from "../lib/schedules/schedule.ts";
+import {
+  regularCycleOf,
+  type CycleKey,
+  type OffCycleKey,
+} from "../lib/schedules/schedule-keys.ts";
+import type {
+  MoveReason,
+  OffCycleScheduleInputs,
+  ScheduleInputs,
+} from "../lib/schedules/schedule.ts";
 import { ulid } from "../lib/ulid.ts";
 
 import type { MilestoneSetsData } from "./milestone-sets.server.ts";
@@ -33,7 +42,11 @@ import {
   type ApproveSchedulesResult,
   type DiscardSchedulesResult,
 } from "./schedule-approval.server.ts";
-import { draftCountsOf } from "./schedule-archive.server.ts";
+import {
+  cycleDraftCountsOf,
+  draftCountsOf,
+  type DraftCount,
+} from "./schedule-archive.server.ts";
 import {
   scheduleCalendarOf,
   type ScheduleCalendar,
@@ -50,11 +63,16 @@ import {
 } from "./schedule-generations.server.ts";
 import {
   recalculateDrafts,
+  recalculateOffCycleDraft,
+  type ReviewedOffCycle,
   type ReviewedPeriod,
 } from "./schedule-recalculation.server.ts";
 import {
+  cyclesOfPayGroup,
   listDraftsIn,
+  listOffCycleSchedulesIn,
   listSchedulesIn,
+  offCyclesOfPayGroup,
   type DraftListing,
   type ListedSchedule,
 } from "./schedule-records.server.ts";
@@ -74,7 +92,8 @@ export interface ScheduleListing extends ScheduleLegalEntity {
    * Its Pay groups, open ones first, then Archived ones, each by name,
    * ignoring case, then id, each with whether it's Archived, the last day
    * of its last Live Schedule's period: how far its Live Schedules run,
-   * `null` for none, its Drafts and how many of them are Out of date.
+   * `null` for none (its Regular cycle's), and its Drafts, of every Cycle,
+   * and how many of them are Out of date.
    */
   payGroups: {
     id: string;
@@ -142,19 +161,19 @@ export interface SchedulesData {
     id: string | undefined,
   ): Promise<SchedulePayGroup | undefined>;
   /**
-   * Generates the Pay group `payGroupId`'s Schedules for the Pay periods
-   * whose first days are `from` to `to`, by the User, as
-   * `generateSchedules` says.
+   * Generates the Cycle `cycle`'s Schedules for the Pay periods whose
+   * first days are `from` to `to`, by the User, as `generateSchedules`
+   * says.
    */
   generateSchedules(
-    payGroupId: string,
+    cycle: CycleKey,
     range: { from: string; to: string },
   ): Promise<GenerateSchedulesResult>;
   /**
-   * The Pay periods a Generation of the Pay group `payGroupId` would skip
-   * now, with why, as `unmadePeriods` says: the Generate form's pre-check.
+   * The Pay periods a Generation of the Cycle `cycle` would skip now,
+   * with why, as `unmadePeriods` says: the Generate form's pre-check.
    */
-  unmadePeriods(payGroupId: string): Promise<UnmadePeriod[]>;
+  unmadePeriods(cycle: CycleKey): Promise<UnmadePeriod[]>;
   /**
    * The Pay group `payGroupId`'s Generations, newest first, as
    * `listGenerationsIn` says: none for an unknown id.
@@ -163,12 +182,23 @@ export interface SchedulesData {
   /** The Pay group `payGroupId`'s Drafts, by period: none for an unknown id. */
   listDrafts(payGroupId: string): Promise<DraftListing[]>;
   /**
-   * The Pay group `payGroupId`'s Schedules, by period, each period's Draft
-   * and its versions, newest first: only the periods that have any, none
-   * for an unknown id. Each Draft is recalculated, saying whether it's
-   * Out of date.
+   * The Pay group `payGroupId`'s Regular cycle's Schedules, by period,
+   * each period's Draft and its versions, newest first: only the periods
+   * that have any, none for an unknown id. Each Draft is recalculated,
+   * saying whether it's Out of date.
    */
   listSchedules(payGroupId: string): Promise<ReviewedPeriod[]>;
+  /**
+   * The Cycle `cycle`'s Schedules, as `listSchedules` gives the Regular
+   * cycle's: none for an unknown Pay group or cycle.
+   */
+  listCycleSchedules(cycle: CycleKey): Promise<ReviewedPeriod[]>;
+  /**
+   * The Off-cycle `offCycle`'s Schedules: its Draft, recalculated, saying
+   * whether it's Out of date, and its versions, newest first. None for an
+   * unknown Pay group or Off-cycle.
+   */
+  listOffCycleSchedules(offCycle: OffCycleKey): Promise<ReviewedOffCycle>;
   /**
    * Page `page` (1 by default) of the coming Pay dates of the Pay groups
    * `paidThrough` names, `size` (`pageSize` by default) to a page, as
@@ -184,7 +214,9 @@ export interface SchedulesData {
    * again from the Copy as it is now, as `movesIn` says.
    */
   explainMoves(
-    schedules: readonly ListedSchedule[],
+    schedules: readonly ListedSchedule<
+      ScheduleInputs | OffCycleScheduleInputs
+    >[],
   ): Promise<Map<string, MoveReason[][]>>;
   /**
    * The Pay group `payGroupId`'s Parties and their calendar for the
@@ -213,15 +245,23 @@ export interface SchedulesData {
   ): Promise<DiscardSchedulesResult>;
   /**
    * How many Drafts each of the Legal Entity `legalEntityId`'s Pay groups
-   * has, by the Pay group's id, only those with any: what Archiving it, or
-   * them, would discard. None for an unknown id.
+   * has, and across how many of its Cycles, by the Pay group's id, only
+   * those with any: what Archiving it, or them, would discard. None for an
+   * unknown id.
    */
-  countDrafts(legalEntityId: string): Promise<Record<string, number>>;
+  countDrafts(legalEntityId: string): Promise<Record<string, DraftCount>>;
+  /**
+   * How many Drafts each of the Legal Entity `legalEntityId`'s
+   * Supplementary cycles has, by the cycle's id, only those with any: what
+   * Archiving it would discard. None for an unknown id.
+   */
+  countCycleDrafts(legalEntityId: string): Promise<Record<string, number>>;
   /**
    * Page `page` (1 by default) of the History of the Pay group
-   * `payGroupId`'s Schedules, every period's as one, newest first, `size`
-   * (`pageSize` by default) to a page: each Change's `recordId` is
-   * `<payGroupId>/<its period's first day>`. None for an unknown id. A
+   * `payGroupId`'s Schedules, every Cycle's period's and Off-cycle's as
+   * one, with its Off-cycles' own (record kind `off-cycle`), newest first,
+   * `size` (`pageSize` by default) to a page: each Schedule Change's
+   * `recordId` is `scheduleRecordIdOf` its key. None for an unknown id. A
    * page past the end is the last.
    */
   listScheduleChanges(
@@ -230,15 +270,37 @@ export interface SchedulesData {
   ): Promise<RecordChangesPage>;
 }
 
-/** How many Drafts the Pay group `payGroupId` has, and how many are Out of date. */
+/**
+ * The Pay group `payGroupId`'s Schedules, by period, each Draft
+ * recalculated: its Regular cycle's.
+ */
+async function reviewedSchedulesOf(db: Kysely<DB>, payGroupId: string) {
+  const cycle = regularCycleOf(payGroupId);
+  return recalculateDrafts(db, cycle, await listSchedulesIn(db, cycle));
+}
+
+/**
+ * How many Drafts the Pay group `payGroupId` has, of every Cycle and
+ * Off-cycle, and how many are Out of date.
+ */
 async function draftCounts(db: Kysely<DB>, payGroupId: string) {
-  const drafts = (
-    await recalculateDrafts(
+  const drafts = [];
+  for (const { key } of await cyclesOfPayGroup(db, payGroupId)) {
+    const periods = await recalculateDrafts(
       db,
-      payGroupId,
-      await listSchedulesIn(db, payGroupId),
-    )
-  ).flatMap(({ draft }) => (draft ? [draft] : []));
+      key,
+      await listSchedulesIn(db, key),
+    );
+    drafts.push(...periods.flatMap(({ draft }) => (draft ? [draft] : [])));
+  }
+  for (const { key } of await offCyclesOfPayGroup(db, payGroupId)) {
+    const { draft } = await recalculateOffCycleDraft(
+      db,
+      key,
+      await listOffCycleSchedulesIn(db, key),
+    );
+    if (draft) drafts.push(draft);
+  }
   return {
     drafts: drafts.length,
     outOfDate: drafts.filter(({ outOfDate }) => outOfDate).length,
@@ -256,10 +318,10 @@ export function createSchedulesData(
     Pick<PayGroupMilestoneSetData, "findEffectiveMilestoneSet">,
 ): SchedulesData {
   return {
-    generateSchedules: (payGroupId, range) =>
-      generateSchedules(db, author, payGroupId, range),
+    generateSchedules: (cycle, range) =>
+      generateSchedules(db, author, cycle, range),
 
-    unmadePeriods: (payGroupId) => unmadePeriods(db, payGroupId),
+    unmadePeriods: (cycle) => unmadePeriods(db, cycle),
 
     async listGenerations(payGroupId) {
       if (!ulid.test(payGroupId)) return [];
@@ -268,15 +330,33 @@ export function createSchedulesData(
 
     async listDrafts(payGroupId) {
       if (!ulid.test(payGroupId)) return [];
-      return listDraftsIn(db, payGroupId);
+      return listDraftsIn(db, regularCycleOf(payGroupId));
     },
 
     async listSchedules(payGroupId) {
       if (!ulid.test(payGroupId)) return [];
-      return recalculateDrafts(
+      return reviewedSchedulesOf(db, payGroupId);
+    },
+
+    async listCycleSchedules(cycle) {
+      if (
+        !ulid.test(cycle.payGroupId) ||
+        (cycle.kind === "supplementary" &&
+          !ulid.test(cycle.supplementaryCycleId))
+      ) {
+        return [];
+      }
+      return recalculateDrafts(db, cycle, await listSchedulesIn(db, cycle));
+    },
+
+    async listOffCycleSchedules(offCycle) {
+      if (!ulid.test(offCycle.payGroupId) || !ulid.test(offCycle.offCycleId)) {
+        return { draft: undefined, versions: [] };
+      }
+      return recalculateOffCycleDraft(
         db,
-        payGroupId,
-        await listSchedulesIn(db, payGroupId),
+        offCycle,
+        await listOffCycleSchedulesIn(db, offCycle),
       );
     },
 
@@ -301,6 +381,11 @@ export function createSchedulesData(
       return draftCountsOf(db, legalEntityId);
     },
 
+    async countCycleDrafts(legalEntityId) {
+      if (!ulid.test(legalEntityId)) return {};
+      return cycleDraftCountsOf(db, legalEntityId);
+    },
+
     async listScheduleChanges(payGroupId, { page, size } = {}) {
       // A period's History outlives its Schedules, so the History itself
       // says which periods have one. A ULID holds no `%` or `_`.
@@ -313,11 +398,23 @@ export function createSchedulesData(
             .where("recordId", "like", `${payGroupId}/%`)
             .execute()
         : [];
+      const offCycles = ulid.test(payGroupId)
+        ? await db
+            .selectFrom("offCycles")
+            .select("id")
+            .where("payGroupId", "=", payGroupId)
+            .execute()
+        : [];
       return readHistory(db, {
-        records: periods.map(({ recordId }) => ({
-          record: "schedule",
-          id: recordId,
-        })),
+        records: [
+          ...periods.map(({ recordId }) => ({
+            record: "schedule",
+            id: recordId,
+          })),
+          // An Off-cycle's own Changes are read here, not on its Legal
+          // Entity's (ADR 0089).
+          ...offCycles.map(({ id }) => ({ record: "off-cycle", id })),
+        ],
         page,
         size,
       });
@@ -361,6 +458,9 @@ export function createSchedulesData(
                     sb.fn.max("schedules.periodLastDay").as("liveTo"),
                   )
                   .whereRef("schedules.payGroupId", "=", "payGroups.id")
+                  // Its Regular cycle's.
+                  .where("schedules.supplementaryCycleId", "is", null)
+                  .where("schedules.offCycleId", "is", null)
                   .where("schedules.state", "=", "live")
                   .as("liveTo"),
               )

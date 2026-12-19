@@ -16,6 +16,7 @@ import {
   milestoneSetPageOf,
   useMilestoneSetSearch,
 } from "../lib/milestone-set-search";
+import { poolOf } from "../lib/milestone-sets";
 import {
   invalidIn,
   toastSaveUnlessArchived,
@@ -64,7 +65,7 @@ export async function action({
   for (const [field, value] of await request.formData()) {
     if (typeof value === "string") values[field] = value;
   }
-  values.frequency = milestoneSet.frequency;
+  values.frequency = poolOf(milestoneSet.frequency);
   values.kind = milestoneSet.kind;
   const invalid = (errors: Partial<Record<string, string>>) =>
     data({ errors, values }, { status: 400 });
@@ -82,7 +83,7 @@ export async function action({
         return invalid({
           milestoneSetName: milestoneSetNameTaken(
             saved.holder,
-            milestoneSet.frequency,
+            poolOf(milestoneSet.frequency),
             milestoneSet.kind,
           ),
         });

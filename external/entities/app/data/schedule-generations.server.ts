@@ -4,6 +4,13 @@ import type { Author } from "@poc/db";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import {
+  offCycleKeyOf,
+  regularCycleOf,
+  scheduleRecordIdOf,
+  supplementaryCycleKeyOf,
+} from "../lib/schedules/schedule-keys.ts";
+import type { GenerationOutcome } from "../lib/schedules/generations.ts";
 import type { UnmadeReason } from "../lib/schedules/schedule.ts";
 
 /**
@@ -23,15 +30,27 @@ export type DraftNow =
  * Schedule (`unchanged`) or its Draft (`kept`); or skipped it, and why.
  * A Draft it left says what has become of it since.
  */
-export type GenerationPeriod =
-  | { first: string; kind: "drafted"; replaces: number | null; now: DraftNow }
-  | { first: string; kind: "kept"; now: DraftNow }
-  | { first: string; kind: "unchanged" }
-  | { first: string; kind: "skipped"; reasons: UnmadeReason[] };
+export type GenerationPeriod = { first: string } & GenerationOutcomeNow;
 
-/** A Generation as it's read back: its record, and its Drafts now. */
-export interface GenerationListing {
+/**
+ * What a Generation did to one Schedule, as `GenerationPeriod` says, for a
+ * Pay period or an Off-cycle.
+ */
+export type GenerationOutcomeNow =
+  | { kind: "drafted"; replaces: number | null; now: DraftNow }
+  | { kind: "kept"; now: DraftNow }
+  | { kind: "unchanged" }
+  | { kind: "skipped"; reasons: UnmadeReason[] };
+
+/**
+ * A Cycle's Generation as it's read back: its record, the Supplementary
+ * cycle it generated, `null` for the Regular cycle, its range and its
+ * Drafts now.
+ */
+export interface CycleGenerationListing {
+  kind: "cycle";
   id: string;
+  supplementaryCycleId: string | null;
   from: string;
   to: string;
   madeAt: Date;
@@ -40,7 +59,25 @@ export interface GenerationListing {
 }
 
 /**
- * The Pay group `payGroupId`'s Generations, newest first, each with what
+ * An Off-cycle's Generation as it's read back: its record, its Off-cycle,
+ * and what it did to its one Schedule, with its Draft now.
+ */
+export interface OffCycleGenerationListing {
+  kind: "off-cycle";
+  id: string;
+  offCycleId: string;
+  madeAt: Date;
+  madeBy: Author;
+  outcome: GenerationOutcomeNow;
+}
+
+/** A Generation as it's read back: a Cycle's or an Off-cycle's. */
+export type GenerationListing =
+  CycleGenerationListing | OffCycleGenerationListing;
+
+/**
+ * The Pay group `payGroupId`'s Generations, of every Cycle, newest first,
+ * each with what
  * it did to each period, in order. What it did never changes; what has
  * become of a Draft it left is read from its period's History since: the
  * first Change after the `generated` one that made the Draft, which
@@ -57,6 +94,8 @@ export async function listGenerationsIn(
       .selectFrom("generations")
       .select([
         "id",
+        "supplementaryCycleId",
+        "offCycleId",
         "fromFirstDay",
         "toFirstDay",
         "madeAt",
@@ -76,16 +115,38 @@ export async function listGenerationsIn(
       .execute(),
     db
       .selectFrom("schedules")
-      .select(["id", "periodFirstDay"])
+      .select(["id", "supplementaryCycleId", "offCycleId", "periodFirstDay"])
       .where("payGroupId", "=", payGroupId)
       .where("state", "=", "draft")
       .execute(),
   ]);
-  const draftOf = new Map(drafts.map((row) => [row.periodFirstDay, row.id]));
+  // Each of the Pay group's Schedule keys by its History record id, which
+  // names its Cycle and its period, or its Off-cycle. An Off-cycle's one
+  // Schedule is its slot `""`.
+  const recordIdOf = (
+    { supplementaryCycleId, offCycleId }: Owner,
+    first: string,
+  ) =>
+    scheduleRecordIdOf(
+      offCycleId !== null
+        ? { offCycle: offCycleKeyOf(payGroupId, offCycleId) }
+        : {
+            cycle:
+              supplementaryCycleId === null
+                ? regularCycleOf(payGroupId)
+                : supplementaryCycleKeyOf(payGroupId, supplementaryCycleId),
+            first,
+          },
+    );
+  const draftOf = new Map(
+    drafts.map((row) => [recordIdOf(row, row.periodFirstDay ?? ""), row.id]),
+  );
   const changesOf = new Map<string, typeof changes>();
   for (const change of changes) {
-    const first = change.recordId.slice(payGroupId.length + 1);
-    changesOf.set(first, [...(changesOf.get(first) ?? []), change]);
+    changesOf.set(change.recordId, [
+      ...(changesOf.get(change.recordId) ?? []),
+      change,
+    ]);
   }
   const numberOf = (after: unknown) => (after as { number: number }).number;
 
@@ -96,83 +157,128 @@ export async function listGenerationsIn(
   // transaction, do.
   const draftedSoFar = new Map<string, number>();
   const generatedOf = new Map(
-    [...generations].reverse().map(({ id, outcomes }) => {
+    [...generations].reverse().map((generation) => {
       const generated = new Map<string, number>();
-      for (const { first, kind } of outcomes) {
+      for (const outcome of generation.outcomes) {
+        const { kind } = outcome;
+        const first = slotOf(outcome);
+        const key = recordIdOf(generation, first);
         if (kind === "drafted") {
-          draftedSoFar.set(first, (draftedSoFar.get(first) ?? 0) + 1);
+          draftedSoFar.set(key, (draftedSoFar.get(key) ?? 0) + 1);
         }
         if (kind === "drafted" || kind === "kept") {
-          generated.set(first, draftedSoFar.get(first) ?? 0);
+          generated.set(first, draftedSoFar.get(key) ?? 0);
         }
       }
-      return [id, generated];
+      return [generation.id, generated];
     }),
   );
 
-  return generations.map(
-    ({ id, fromFirstDay, toFirstDay, madeAt, madeBy, outcomes }) => {
-      /**
-       * The period `first`'s Changes, by version, split at the `generated`
-       * one that made the Draft this Generation left: those before, and
-       * those after.
-       */
-      function around(first: string) {
-        const periodChanges = changesOf.get(first) ?? [];
-        const nth = generatedOf.get(id)!.get(first)!;
-        let seen = 0;
-        const at = periodChanges.findIndex(
-          (change) => change.kind === "generated" && ++seen === nth,
-        );
-        return {
-          before: at < 0 ? [] : periodChanges.slice(0, at),
-          after: at < 0 ? [] : periodChanges.slice(at + 1),
-        };
-      }
-
-      /** What has become of the Draft this Generation left for `first`. */
-      function nowOf(first: string): DraftNow {
-        const [after] = around(first).after;
-        switch (after?.kind) {
-          case undefined:
-            return { state: "draft", id: draftOf.get(first)! };
-          case "approved":
-            return { state: "approved", number: numberOf(after.after) };
-          case "generated":
-            return { state: "replaced" };
-          default:
-            return { state: "discarded" };
-        }
-      }
-
+  return generations.map((generation): GenerationListing => {
+    const {
+      id,
+      supplementaryCycleId,
+      offCycleId,
+      fromFirstDay,
+      toFirstDay,
+      madeAt,
+      madeBy,
+      outcomes,
+    } = generation;
+    /**
+     * The period `first`'s Changes, by version, split at the `generated`
+     * one that made the Draft this Generation left: those before, and
+     * those after.
+     */
+    function around(first: string) {
+      const periodChanges = changesOf.get(recordIdOf(generation, first)) ?? [];
+      const nth = generatedOf.get(id)!.get(first)!;
+      let seen = 0;
+      const at = periodChanges.findIndex(
+        (change) => change.kind === "generated" && ++seen === nth,
+      );
       return {
+        before: at < 0 ? [] : periodChanges.slice(0, at),
+        after: at < 0 ? [] : periodChanges.slice(at + 1),
+      };
+    }
+
+    /** What has become of the Draft this Generation left for `first`. */
+    function nowOf(first: string): DraftNow {
+      const [after] = around(first).after;
+      switch (after?.kind) {
+        case undefined:
+          return {
+            state: "draft",
+            id: draftOf.get(recordIdOf(generation, first))!,
+          };
+        case "approved":
+          return { state: "approved", number: numberOf(after.after) };
+        case "generated":
+          return { state: "replaced" };
+        default:
+          return { state: "discarded" };
+      }
+    }
+
+    /** What this Generation did to the Schedule in slot `first`, now. */
+    function outcomeNow(
+      outcome: GenerationOutcome,
+      first: string,
+    ): GenerationOutcomeNow {
+      switch (outcome.kind) {
+        case "drafted": {
+          const live = around(first)
+            .before.filter(({ kind }) => kind === "approved")
+            .at(-1);
+          return {
+            kind: "drafted",
+            replaces: live ? numberOf(live.after) : null,
+            now: nowOf(first),
+          };
+        }
+        case "kept":
+          return { kind: "kept", now: nowOf(first) };
+        case "unchanged":
+          return { kind: "unchanged" };
+        case "skipped":
+          return { kind: "skipped", reasons: outcome.reasons };
+      }
+    }
+
+    if (offCycleId !== null) {
+      return {
+        kind: "off-cycle",
         id,
-        from: fromFirstDay,
-        to: toFirstDay,
+        offCycleId,
         madeAt,
         madeBy,
-        periods: outcomes.map((outcome): GenerationPeriod => {
-          switch (outcome.kind) {
-            case "drafted": {
-              const live = around(outcome.first)
-                .before.filter(({ kind }) => kind === "approved")
-                .at(-1);
-              return {
-                ...outcome,
-                kind: "drafted",
-                replaces: live ? numberOf(live.after) : null,
-                now: nowOf(outcome.first),
-              };
-            }
-            case "kept":
-              return { ...outcome, kind: "kept", now: nowOf(outcome.first) };
-            case "unchanged":
-              return { first: outcome.first, kind: "unchanged" };
-            case "skipped":
-              return outcome;
-          }
-        }),
+        outcome: outcomeNow(outcomes[0]!, ""),
       };
-    },
-  );
+    }
+    // A Cycle's Generation has its range, and each outcome its period.
+    return {
+      kind: "cycle",
+      id,
+      supplementaryCycleId,
+      from: fromFirstDay!,
+      to: toFirstDay!,
+      madeAt,
+      madeBy,
+      periods: outcomes.map((outcome) => {
+        const first = slotOf(outcome);
+        return { first, ...outcomeNow(outcome, first) };
+      }),
+    };
+  });
 }
+
+/** A Generation's row's Cycle or Off-cycle. */
+interface Owner {
+  supplementaryCycleId: string | null;
+  offCycleId: string | null;
+}
+
+/** The slot an outcome is of: its period's first day, `""` for an Off-cycle's. */
+const slotOf = (outcome: GenerationOutcome) =>
+  "first" in outcome ? outcome.first : "";

@@ -24,8 +24,11 @@ import {
 import {
   milestoneSetKindNames,
   milestoneSetKinds,
+  milestoneSetPoolNames,
+  milestoneSetPoolOf,
+  milestoneSetPools,
+  poolOf,
 } from "../lib/milestone-sets";
-import { payFrequencies, payFrequencyNames } from "../lib/pay-groups";
 
 import type { Route } from "./+types/milestone-sets";
 
@@ -33,8 +36,8 @@ import type { Route } from "./+types/milestone-sets";
 const all = "all";
 
 /**
- * The list's page of Milestone sets, searched, filtered by Pay frequency
- * and kind and paged as the query says.
+ * The list's page of Milestone sets, searched, filtered by Pay frequency,
+ * or to the Off-cycle pool, and kind and paged as the query says.
  */
 export async function loader({ url, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
@@ -107,9 +110,7 @@ export default function MilestoneSets({ loaderData }: Route.ComponentProps) {
           <Select
             value={frequency ?? all}
             onValueChange={(picked) =>
-              navigateList({
-                frequency: payFrequencies.find((each) => each === picked),
-              })
+              navigateList({ frequency: milestoneSetPoolOf(picked) })
             }
           >
             <SelectTrigger
@@ -120,9 +121,10 @@ export default function MilestoneSets({ loaderData }: Route.ComponentProps) {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={all}>All frequencies</SelectItem>
-              {payFrequencies.map((each) => (
+              {/* Each Pay frequency, then the Off-cycle pool, a group of its own. */}
+              {milestoneSetPools.map((each) => (
                 <SelectItem key={each} value={each}>
-                  {payFrequencyNames[each]}
+                  {milestoneSetPoolNames[each]}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -170,7 +172,7 @@ export default function MilestoneSets({ loaderData }: Route.ComponentProps) {
                     )}
                   </span>
                   <span className="text-sm text-muted-foreground">
-                    {payFrequencyNames[set.frequency]} ·{" "}
+                    {milestoneSetPoolNames[poolOf(set.frequency)]} ·{" "}
                     {milestoneSetKindNames[set.kind]} · Version{" "}
                     {set.latestVersion}
                   </span>

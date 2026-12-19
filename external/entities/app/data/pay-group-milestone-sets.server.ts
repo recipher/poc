@@ -2,21 +2,24 @@ import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { legalEntityMilestoneSetKind } from "../lib/milestone-set-kinds.server.ts";
 import type { MilestoneSet, MilestoneSetKind } from "../lib/milestone-sets.ts";
-import {
-  milestoneSetKindOf,
-  type MilestoneSetRefusal,
-} from "../lib/pay-group-milestone-sets.ts";
+import type { MilestoneSetRefusal } from "../lib/pay-group-milestone-sets.ts";
 import type { PayFrequency } from "../lib/pay-groups.ts";
 import { ulid } from "../lib/ulid.ts";
 
+import { offCyclesWithMilestoneSets } from "./off-cycle-records.server.ts";
 import { refuseNewChoice } from "./writes.server.ts";
 
 /**
  * A Milestone set as the Pay group form offers it and the Pay groups tab
- * names it: no version.
+ * names it: no version, and a Pay frequency, as a Pay group never names an
+ * Off-cycle milestone set.
  */
-export type MilestoneSetChoice = Omit<MilestoneSet, "latestVersion">;
+export type MilestoneSetChoice = Omit<
+  MilestoneSet,
+  "latestVersion" | "frequency"
+> & { frequency: PayFrequency };
 
 /** A Pay group, with its Legal Entity, as a Milestone set's Used by lists it. */
 export interface MilestoneSetPayGroup {
@@ -34,14 +37,32 @@ export interface MilestoneSetPayGroup {
 }
 
 /**
+ * A Supplementary cycle, with its Pay group and Legal Entity, as a
+ * Milestone set's Used by lists it.
+ */
+export interface MilestoneSetSupplementaryCycle {
+  id: string;
+  name: string;
+  /** Whether it, its Pay group or its Legal Entity is Archived. */
+  archived: boolean;
+  payGroup: { id: string; name: string };
+  legalEntity: { id: string; legalName: string };
+}
+
+/**
  * The Pay groups whose Milestone set one is: those that follow it as their
  * Pay frequency and kind's default, and those that name it. Each by its
  * Legal Entity's legal name, then the Legal Entity's id, open Pay groups
- * before Archived ones, then by name, ignoring case, then id.
+ * before Archived ones, then by name, ignoring case, then id. And the
+ * Supplementary cycles that name it, ordered likewise, by their Pay
+ * group's name, then their own. Then the Off-cycles that use it, naming
+ * it or following it as their Off-cycle pool's default, ordered likewise.
  */
 export interface MilestoneSetUsedBy {
   following: MilestoneSetPayGroup[];
   naming: MilestoneSetPayGroup[];
+  cycles: MilestoneSetSupplementaryCycle[];
+  offCycles: MilestoneSetSupplementaryCycle[];
 }
 
 /**
@@ -65,7 +86,8 @@ export interface PayGroupMilestoneSetData {
   /**
    * The Milestone sets a Pay group may choose from, by name, ignoring case,
    * then id: the open ones, of `kind` if given, and any of `keep`,
-   * Archived or not, such as a Pay group's own.
+   * Archived or not, such as a Pay group's own. Only sets with a Pay
+   * frequency: the Off-cycle pool's are never a Pay group's.
    */
   listMilestoneSetChoices(options?: {
     kind?: MilestoneSetKind;
@@ -73,22 +95,19 @@ export interface PayGroupMilestoneSetData {
   }): Promise<MilestoneSetChoice[]>;
   /**
    * The Pay groups whose effective Milestone set is the one with `id`,
-   * split into those that follow it as the default and those that name it.
-   * The open ones, or, with `archived`, the Archived ones too, a Pay group
-   * of an Archived Legal Entity counting as Archived. None for an unknown
-   * or malformed id.
+   * split into those that follow it as the default and those that name it,
+   * the Supplementary cycles that name it, and the Off-cycles that use it.
+   * The open ones, or, with
+   * `archived`, the Archived ones too, a Pay group of an Archived Legal
+   * Entity, and a cycle or Off-cycle of an Archived Pay group, counting as
+   * Archived.
+   * None for an unknown or malformed id.
    */
   listMilestoneSetUsedBy(
     id: string | undefined,
     options?: { archived?: boolean },
   ): Promise<MilestoneSetUsedBy>;
 }
-
-/**
- * `milestoneSetKindOf` in SQL, for the `legal_entities` row a query joins:
- * its kinds come from it, so the rule has one home.
- */
-const legalEntityMilestoneSetKind = sql<MilestoneSetKind>`case when legal_entities.account_id is null then ${sql.lit(milestoneSetKindOf(null))} else ${sql.lit(milestoneSetKindOf(""))} end`;
 
 /**
  * The Pay groups, with their Legal Entities and their Pay frequency and
@@ -168,6 +187,8 @@ export function createPayGroupMilestoneSetData(
       return db
         .selectFrom("milestoneSets")
         .select(["id", "name", "frequency", "kind", "isDefault", "archived"])
+        .where("frequency", "is not", null)
+        .$narrowType<{ frequency: PayFrequency }>()
         .where((eb) =>
           eb.or([
             eb.and([
@@ -184,8 +205,69 @@ export function createPayGroupMilestoneSetData(
 
     async listMilestoneSetUsedBy(id, { archived = false } = {}) {
       if (id === undefined || !ulid.test(id)) {
-        return { following: [], naming: [] };
+        return { following: [], naming: [], cycles: [], offCycles: [] };
       }
+      const offCycles = await offCyclesWithMilestoneSets(db)
+        .select([
+          "payGroups.name as payGroupName",
+          "payGroups.archived as payGroupArchived",
+          "legalEntities.id as legalEntityId",
+          "legalEntities.legalName",
+          "legalEntities.archived as legalEntityArchived",
+        ])
+        .where("effective.id", "=", id)
+        .$if(!archived, (qb) =>
+          qb
+            .where("offCycles.archived", "=", false)
+            .where("payGroups.archived", "=", false)
+            .where("legalEntities.archived", "=", false),
+        )
+        .orderBy("legalEntities.legalName")
+        .orderBy("legalEntities.id")
+        .orderBy(sql`lower(pay_groups.name)`)
+        .orderBy("payGroups.id")
+        .orderBy("offCycles.archived")
+        .orderBy(sql`lower(off_cycles.name)`)
+        .orderBy("offCycles.id")
+        .execute();
+      const cycles = await db
+        .selectFrom("supplementaryCycles")
+        .innerJoin(
+          "payGroups",
+          "payGroups.id",
+          "supplementaryCycles.payGroupId",
+        )
+        .innerJoin(
+          "legalEntities",
+          "legalEntities.id",
+          "payGroups.legalEntityId",
+        )
+        .select([
+          "supplementaryCycles.id",
+          "supplementaryCycles.name",
+          "supplementaryCycles.archived",
+          "payGroups.id as payGroupId",
+          "payGroups.name as payGroupName",
+          "payGroups.archived as payGroupArchived",
+          "legalEntities.id as legalEntityId",
+          "legalEntities.legalName",
+          "legalEntities.archived as legalEntityArchived",
+        ])
+        .where("supplementaryCycles.milestoneSetId", "=", id)
+        .$if(!archived, (qb) =>
+          qb
+            .where("supplementaryCycles.archived", "=", false)
+            .where("payGroups.archived", "=", false)
+            .where("legalEntities.archived", "=", false),
+        )
+        .orderBy("legalEntities.legalName")
+        .orderBy("legalEntities.id")
+        .orderBy(sql`lower(pay_groups.name)`)
+        .orderBy("payGroups.id")
+        .orderBy("supplementaryCycles.archived")
+        .orderBy(sql`lower(supplementary_cycles.name)`)
+        .orderBy("supplementaryCycles.id")
+        .execute();
       const rows = await withDefaults(db)
         .select([
           "payGroups.id",
@@ -230,6 +312,22 @@ export function createPayGroupMilestoneSetData(
         naming: payGroups
           .filter(({ named }) => named)
           .map(({ payGroup }) => payGroup),
+        cycles: cycles.map((row) => ({
+          id: row.id,
+          name: row.name,
+          archived:
+            row.archived || row.payGroupArchived || row.legalEntityArchived,
+          payGroup: { id: row.payGroupId, name: row.payGroupName },
+          legalEntity: { id: row.legalEntityId, legalName: row.legalName },
+        })),
+        offCycles: offCycles.map((row) => ({
+          id: row.id,
+          name: row.name,
+          archived:
+            row.archived || row.payGroupArchived || row.legalEntityArchived,
+          payGroup: { id: row.payGroupId, name: row.payGroupName },
+          legalEntity: { id: row.legalEntityId, legalName: row.legalName },
+        })),
       };
     },
   };
@@ -246,7 +344,14 @@ export function createPayGroupMilestoneSetData(
 export function refuseNewMilestoneSet(
   trx: Kysely<DB>,
   chosen: string | null,
-  { frequency, kind }: { frequency: PayFrequency; kind: MilestoneSetKind },
+  {
+    frequency,
+    kind,
+  }: {
+    /** `null` for an Off-cycle, which names an Off-cycle milestone set. */
+    frequency: PayFrequency | null;
+    kind: MilestoneSetKind;
+  },
   current: string | null = null,
 ): Promise<MilestoneSetRefusal | undefined> {
   return refuseNewChoice(chosen, current, {

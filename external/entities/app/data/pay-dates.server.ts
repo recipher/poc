@@ -1,6 +1,7 @@
-// The coming Pay dates of Live Schedules, across Pay groups: what the
-// Assistant's `find_pay_dates` reads. A Schedule's page reads one Pay
-// group's Schedules whole (`listSchedulesIn`).
+// The coming Pay dates of Live Schedules, across Pay groups and their
+// Cycles and Off-cycles: what the Assistant's `find_pay_dates` reads. A
+// Schedule's page reads one Cycle's Schedules whole (`listSchedulesIn`),
+// or one Off-cycle's (`listOffCycleSchedulesIn`).
 import { offsetOf, pageSize, pagesOf, shownPage } from "@poc/db";
 import { sql, type Kysely } from "kysely";
 
@@ -24,7 +25,23 @@ import { paysWorkersOf } from "./workers.server.ts";
 export type PaidThrough =
   { payGroupIds: readonly string[] } | { accountId: string };
 
-/** One Pay period's Pay date, from its Live Schedule. */
+/**
+ * What a Pay date is of: one Pay period of its Pay group's Regular cycle
+ * or of one of its Supplementary cycles, at that Cycle's Pay frequency, or
+ * one Off-cycle, which has no Pay period.
+ */
+export type PayDateOf =
+  | { kind: "regular"; period: PayPeriod }
+  | {
+      kind: "supplementary";
+      id: string;
+      name: string;
+      frequency: PayFrequency;
+      period: PayPeriod;
+    }
+  | { kind: "off-cycle"; id: string; name: string };
+
+/** One Pay period's Pay date, or one Off-cycle's, from its Live Schedule. */
 export interface ComingPayDate {
   /** The day it landed on, ISO. */
   payDate: string;
@@ -32,7 +49,7 @@ export interface ComingPayDate {
   gapAlone: string;
   /** Why it moved, as the Copy of Holidays says now: none if it didn't. */
   moved: MoveReason[];
-  period: PayPeriod;
+  of: PayDateOf;
   payGroup: { id: string; name: string; frequency: PayFrequency };
   legalEntity: { id: string; legalName: string };
 }
@@ -51,10 +68,13 @@ export interface PayDatesPage {
 
 /**
  * Page `page` (1 by default) of the Pay dates on or after `from` that the
- * Live Schedules of the Pay groups `paidThrough` names give, soonest
- * first, then by the Pay group's name and id, `size` (`pageSize` by
- * default) to a page, each with why it moved (`movesIn`). A period with
- * only a Draft has none. A page past the end is the last.
+ * Live Schedules of the Pay groups `paidThrough` names give, of their
+ * Regular cycles, Supplementary cycles and Off-cycles, soonest first, then
+ * by the Pay group's name and id, the Regular cycle's before the others,
+ * by name, `size` (`pageSize` by default) to a page, each with why it
+ * moved (`movesIn`). A period with only a Draft has none. An Archived
+ * Supplementary cycle's or Off-cycle's (a called-off one) are left out,
+ * whatever the Pay group. A page past the end is the last.
  */
 export async function comingPayDatesIn(
   db: Kysely<DB>,
@@ -70,7 +90,25 @@ export async function comingPayDatesIn(
     .innerJoin("scheduleDates", "scheduleDates.scheduleId", "schedules.id")
     .innerJoin("payGroups", "payGroups.id", "schedules.payGroupId")
     .innerJoin("legalEntities", "legalEntities.id", "payGroups.legalEntityId")
+    .leftJoin(
+      "supplementaryCycles",
+      "supplementaryCycles.id",
+      "schedules.supplementaryCycleId",
+    )
+    .leftJoin("offCycles", "offCycles.id", "schedules.offCycleId")
     .where("schedules.state", "=", "live")
+    .where((eb) =>
+      eb.and([
+        eb.or([
+          eb("schedules.supplementaryCycleId", "is", null),
+          eb("supplementaryCycles.archived", "=", false),
+        ]),
+        eb.or([
+          eb("schedules.offCycleId", "is", null),
+          eb("offCycles.archived", "=", false),
+        ]),
+      ]),
+    )
     .where("scheduleDates.side", "=", "pay-date")
     .where("scheduleDates.landed", ">=", from)
     .where((eb) =>
@@ -111,10 +149,19 @@ export async function comingPayDatesIn(
       "payGroups.frequency",
       "legalEntities.id as legalEntityId",
       "legalEntities.legalName",
+      "supplementaryCycles.id as supplementaryCycleId",
+      "supplementaryCycles.name as supplementaryCycleName",
+      "supplementaryCycles.frequency as supplementaryCycleFrequency",
+      "offCycles.id as offCycleId",
+      "offCycles.name as offCycleName",
     ])
     .orderBy("scheduleDates.landed")
     .orderBy(sql`lower(pay_groups.name)`)
     .orderBy("payGroups.id")
+    .orderBy(
+      sql`lower(coalesce(supplementary_cycles.name, off_cycles.name)) nulls first`,
+    )
+    .orderBy("schedules.id")
     .limit(size)
     .offset(offsetOf(shownAt, size))
     .execute();
@@ -133,7 +180,7 @@ export async function comingPayDatesIn(
       gapAlone: row.gapAlone,
       // A Schedule's dates are in their positions' order.
       moved: moves.get(row.scheduleId)?.[row.position] ?? [],
-      period: { first: row.periodFirstDay, last: row.periodLastDay },
+      of: payDateOf(row),
       payGroup: {
         id: row.payGroupId,
         name: row.payGroupName,
@@ -144,5 +191,30 @@ export async function comingPayDatesIn(
     total,
     page: shownAt,
     pages,
+  };
+}
+
+/** What a row of `comingPayDatesIn`'s is the Pay date of. */
+function payDateOf(row: {
+  periodFirstDay: string | null;
+  periodLastDay: string | null;
+  supplementaryCycleId: string | null;
+  supplementaryCycleName: string | null;
+  supplementaryCycleFrequency: PayFrequency | null;
+  offCycleId: string | null;
+  offCycleName: string | null;
+}): PayDateOf {
+  if (row.offCycleId !== null) {
+    return { kind: "off-cycle", id: row.offCycleId, name: row.offCycleName! };
+  }
+  // A Cycle's rows have their periods.
+  const period = { first: row.periodFirstDay!, last: row.periodLastDay! };
+  if (row.supplementaryCycleId === null) return { kind: "regular", period };
+  return {
+    kind: "supplementary",
+    id: row.supplementaryCycleId,
+    name: row.supplementaryCycleName!,
+    frequency: row.supplementaryCycleFrequency!,
+    period,
   };
 }

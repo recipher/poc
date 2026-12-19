@@ -17,7 +17,7 @@ import type {
 } from "../app/lib/pay-groups.ts";
 import type { PayrollProviderKind } from "../app/lib/payroll-providers.ts";
 import type {
-  PeriodOutcome,
+  GenerationOutcome,
   ScheduleState,
   StoredParties,
   StoredStructure,
@@ -70,13 +70,15 @@ export interface Closures {
 }
 
 export interface Generations {
-  fromFirstDay: string;
+  fromFirstDay: string | null;
   id: string;
   madeAt: Generated<Timestamp>;
   madeBy: Author;
-  outcomes: ColumnType<PeriodOutcome[], string, never>;
+  offCycleId: string | null;
+  outcomes: ColumnType<GenerationOutcome[], string, never>;
   payGroupId: string;
-  toFirstDay: string;
+  supplementaryCycleId: string | null;
+  toFirstDay: string | null;
 }
 
 export interface History {
@@ -141,7 +143,7 @@ export interface MilestoneSets {
   archived: Generated<boolean>;
   createdAt: Generated<Timestamp>;
   createdBy: Author;
-  frequency: PayFrequency;
+  frequency: PayFrequency | null;
   id: string;
   isDefault: Generated<boolean>;
   kind: MilestoneSetKind;
@@ -158,6 +160,20 @@ export interface MilestoneSetVersions {
   milestoneSetId: string;
   number: number;
   revertedFrom: number | null;
+}
+
+export interface OffCycles {
+  archived: Generated<boolean>;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  id: string;
+  milestoneSetId: string | null;
+  name: string;
+  payDate: string;
+  payGroupId: string;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
 }
 
 export interface OperationsTeams {
@@ -232,13 +248,36 @@ export interface Schedules {
   id: string;
   milestoneSetVersionId: string;
   number: number | null;
+  offCycleId: string | null;
   parties: StoredParties;
   payGroupId: string;
-  periodFirstDay: string;
-  periodLastDay: string;
+  periodFirstDay: string | null;
+  periodLastDay: string | null;
   state: ScheduleState;
   structure: StoredStructure;
+  supplementaryCycleId: string | null;
   workingWeeks: ColumnType<StoredWorkingWeeks, string, never>;
+}
+
+export interface SupplementaryCycles {
+  archived: Generated<boolean>;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  frequency: PayFrequency;
+  id: string;
+  milestoneSetId: string | null;
+  name: string;
+  payGroupId: string;
+  periodStart: string | null;
+  ruleDay: number | null;
+  ruleDays: number | null;
+  ruleKind: PayDateRuleKind;
+  ruleMonth: MonthPlacement | null;
+  ruleWeekday: Weekday | null;
+  ruleWeekdayPlacement: WeekdayPlacement | null;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
 }
 
 export interface WorkedHolidays {
@@ -282,12 +321,14 @@ export interface DB {
   milestones: Milestones;
   milestoneSets: MilestoneSets;
   milestoneSetVersions: MilestoneSetVersions;
+  offCycles: OffCycles;
   operationsTeams: OperationsTeams;
   outbox: Outbox;
   payGroups: PayGroups;
   payrollProviders: PayrollProviders;
   scheduleDates: ScheduleDates;
   schedules: Schedules;
+  supplementaryCycles: SupplementaryCycles;
   workedHolidays: WorkedHolidays;
   workerCopies: WorkerCopies;
   workingWeeks: WorkingWeeks;

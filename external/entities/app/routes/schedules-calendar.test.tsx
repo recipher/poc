@@ -16,6 +16,7 @@ import {
   holdCountryYears,
   receiveAccount,
 } from "../test/schedules";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // The tests generate and approve Schedules, so they get their own
 // database, each in a Country of its own with a small invented calendar.
@@ -67,10 +68,13 @@ async function scheduled(country: "EE" | "LV" | "MT" | "CY" | "FI" | "DK") {
     2026: { Midwinter: "2026-12-29" },
     2027: {},
   });
-  const generated = await data.generateSchedules(added.payGroupId, {
-    from: "2026-12-01",
-    to: "2027-01-01",
-  });
+  const generated = await data.generateSchedules(
+    regularCycleOf(added.payGroupId),
+    {
+      from: "2026-12-01",
+      to: "2027-01-01",
+    },
+  );
   if (!generated.ok) throw new Error(generated.failure);
   return added;
 }
@@ -242,14 +246,20 @@ describe("the Schedules tab's views", () => {
       "true",
     );
 
-    // And from a Milestone of the chosen day.
+    // And from a Milestone of the chosen day, Year back on the year it
+    // showed.
     await view("Year");
     shown = await pane();
+    expect(shown.getByRole("button", { name: "2027" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(shown.getByRole("button", { name: "2026" }));
     fireEvent.click(shown.getByRole("button", { name: "Thu 31 Dec 2026" }));
     fireEvent.click(
       within(shown.getByRole("region", { name: "Chosen day" })).getByRole(
         "button",
-        { name: /Pay date · Dec 2026/ },
+        { name: /Pay date · Regular Dec 2026/ },
       ),
     );
     expect(await row("Dec 2026")).toHaveAttribute("data-focused");
@@ -273,10 +283,13 @@ describe("the calendars' Operations team", () => {
       2027: {},
     });
     await fundingByOperationsTeam(data, added.milestoneSetId);
-    const generated = await data.generateSchedules(added.payGroupId, {
-      from: "2026-12-01",
-      to: "2026-12-01",
-    });
+    const generated = await data.generateSchedules(
+      regularCycleOf(added.payGroupId),
+      {
+        from: "2026-12-01",
+        to: "2026-12-01",
+      },
+    );
     if (!generated.ok) throw new Error(generated.failure);
     return { ...added, name: (await data.findOperationsTeam(team))!.name };
   }
@@ -392,7 +405,7 @@ describe("the calendars' Closures and Worked Holidays", () => {
       closures: [{ date: "2026-12-23", name: "Stocktake" }],
       workedHolidays: [{ date: "2026-12-29" }],
     });
-    const generated = await data.generateSchedules(payGroupId, {
+    const generated = await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2027-01-01",
     });

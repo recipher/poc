@@ -39,8 +39,8 @@ import type { Route } from "./+types/legal-entity";
 
 /**
  * The Legal Entity's tabs, each a child route at its address plus `path`:
- * Pay groups, the index, at the page's own address, then Workers, Holidays
- * and Changes. Another tab is another child route and another entry here.
+ * Pay groups, the index, at the page's own address, then Supplementary
+ * cycles, Workers, Holidays and Changes. Another tab is another child route and another entry here.
  */
 const tabs: {
   label: string;
@@ -52,6 +52,8 @@ const tabs: {
   for?: "administrator" | "employer of record too";
 }[] = [
   { label: "Pay groups", path: "" },
+  // Its Pay groups' Supplementary cycles, which whoever sees them sees.
+  { label: "Supplementary cycles", path: "/supplementary-cycles" },
   // Who it pays, from Entities' Copy of Workers (ADR 0064), which whoever
   // may view it sees, as its Employer of record too.
   { label: "Workers", path: "/workers", for: "employer of record too" },
@@ -104,7 +106,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       administrator: false,
       employerOfRecord,
       openPayGroups: [],
-      drafts: { count: 0, payGroups: 0 },
+      drafts: { count: 0, cycles: 0, payGroups: 0 },
     };
   }
   const [payGroups, drafts, administrator] = await Promise.all([
@@ -119,7 +121,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     employerOfRecord,
     openPayGroups: payGroups.filter((payGroup) => !payGroup.archived),
     drafts: {
-      count: counts.reduce((sum, count) => sum + count, 0),
+      count: counts.reduce((sum, { drafts }) => sum + drafts, 0),
+      cycles: counts.reduce((sum, { cycles }) => sum + cycles, 0),
       payGroups: counts.length,
     },
   };
@@ -287,7 +290,7 @@ function Actions({
 }: {
   legalEntity: LegalEntityRecord;
   search: string;
-  drafts: { count: number; payGroups: number };
+  drafts: { count: number; cycles: number; payGroups: number };
 }) {
   if (legalEntity.archived) {
     // Restoring is quick to undo, so it doesn't ask.
@@ -324,7 +327,8 @@ function Actions({
  * Archived, its actions (Edit and Archive, or Restore) and its details,
  * whom it belongs to, its Country, its Payroll provider, its Operations
  * team, its registration
- * number and its open Pay groups, above its tabs, Pay groups, Workers,
+ * number and its open Pay groups, above its tabs, Pay groups,
+ * Supplementary cycles, Workers,
  * Holidays and Changes, and the tab below them. Its Employer of record's
  * Accounts see only its legal name, Country and registration number, above
  * its Workers tab (ADR 0064).

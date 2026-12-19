@@ -19,10 +19,12 @@ import {
   milestoneRoleNames,
   milestoneSetKindNames,
   milestoneSetKinds,
+  milestoneSetPoolNames,
   milestoneSides,
   milestonesWithGaps,
   partiesInWords,
   partyKinds,
+  offCycle,
   type Milestone,
 } from "../lib/milestone-sets";
 import { payFrequencies, payFrequencyNames } from "../lib/pay-groups";
@@ -81,10 +83,13 @@ const fields = {
   name: { label: "Name" },
   frequency: {
     label: "Pay frequency",
+    // None, for an Off-cycle milestone set, says Off-cycle.
     format: (value) =>
-      isOneOf(payFrequencies, value)
-        ? payFrequencyNames[value]
-        : rawValue(value),
+      value === null
+        ? milestoneSetPoolNames[offCycle]
+        : isOneOf(payFrequencies, value)
+          ? payFrequencyNames[value]
+          : rawValue(value),
   },
   kind: {
     label: "Kind",

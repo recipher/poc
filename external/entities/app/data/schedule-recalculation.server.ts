@@ -4,17 +4,58 @@
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { calculateSchedule, sameSchedule } from "../lib/schedules/schedule.ts";
+import type { CycleKey, OffCycleKey } from "../lib/schedules/schedule-keys.ts";
+import {
+  calculateOffCycleSchedule,
+  calculateSchedule,
+  sameSchedule,
+  type OffCycleScheduleInputs,
+  type ScheduleInputs,
+} from "../lib/schedules/schedule.ts";
 
-import { loadScheduleInputs } from "./schedule-inputs.server.ts";
+import {
+  loadOffCycleScheduleInputs,
+  loadScheduleInputs,
+} from "./schedule-inputs.server.ts";
 import type {
   ListedSchedule,
+  OffCycleSchedules,
   PeriodSchedules,
 } from "./schedule-records.server.ts";
 
 /** A Draft, and whether it's Out of date. */
-export interface ReviewedDraft extends ListedSchedule {
+export interface ReviewedDraft<
+  Inputs extends ScheduleInputs | OffCycleScheduleInputs = ScheduleInputs,
+> extends ListedSchedule<Inputs> {
   outOfDate: boolean;
+}
+
+/** An Off-cycle's Schedules, its Draft, if any, recalculated. */
+export interface ReviewedOffCycle extends Omit<OffCycleSchedules, "draft"> {
+  draft: ReviewedDraft<OffCycleScheduleInputs> | undefined;
+}
+
+/**
+ * The Off-cycle `offCycle`'s `schedules`, its Draft recalculated against
+ * today's data, as `recalculateDrafts` does a Cycle's: from its picked Pay
+ * date as it is now, so re-dating it makes its Draft Out of date.
+ */
+export async function recalculateOffCycleDraft(
+  db: Kysely<DB>,
+  offCycle: OffCycleKey,
+  schedules: OffCycleSchedules,
+): Promise<ReviewedOffCycle> {
+  const { draft, versions } = schedules;
+  if (!draft) return { draft, versions };
+  const input = (await loadOffCycleScheduleInputs(db, offCycle))?.input;
+  const outcome = input && calculateOffCycleSchedule(input);
+  const outOfDate =
+    outcome?.kind !== "made" ||
+    !sameSchedule(outcome.schedule, {
+      dates: draft.dates.map((date) => ({ ...date, movedBecause: [] })),
+      inputs: draft.inputs,
+    });
+  return { versions, draft: { ...draft, outOfDate } };
 }
 
 /** A Pay period's Schedules, its Draft, if any, recalculated. */
@@ -23,7 +64,7 @@ export interface ReviewedPeriod extends Omit<PeriodSchedules, "draft"> {
 }
 
 /**
- * The Pay group `payGroupId`'s `periods`, each Draft recalculated against
+ * The Cycle `cycle`'s `periods`, each Draft recalculated against
  * today's data, read in `db` (a transaction, when approving): the latest
  * version of its Milestone set, its Pay date structure, its Parties'
  * places, the Working weeks and the Country-years held. A Draft is Out of
@@ -32,14 +73,14 @@ export interface ReviewedPeriod extends Omit<PeriodSchedules, "draft"> {
  */
 export async function recalculateDrafts(
   db: Kysely<DB>,
-  payGroupId: string,
+  cycle: CycleKey,
   periods: readonly PeriodSchedules[],
 ): Promise<ReviewedPeriod[]> {
   const drafted = periods.filter(({ draft }) => draft);
   const loaded =
     drafted.length === 0
       ? undefined
-      : await loadScheduleInputs(db, payGroupId, {
+      : await loadScheduleInputs(db, cycle, {
           from: drafted[0]!.first,
           to: drafted.at(-1)!.last,
         });

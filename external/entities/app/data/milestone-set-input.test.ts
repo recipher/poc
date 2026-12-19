@@ -101,6 +101,12 @@ describe("milestoneSetInput", () => {
     });
   });
 
+  it("reads an Off-cycle milestone set as one with no Pay frequency", () => {
+    expect(
+      milestoneSetInput.parse(with_(weekly, { frequency: "off-cycle" })),
+    ).toEqual(expect.objectContaining({ frequency: null, kind: "external" }));
+  });
+
   it("keeps the Pay date as it always is, whatever's sent for it", () => {
     const parsed = milestoneSetInput.parse(
       with_(weekly, {
@@ -202,6 +208,30 @@ describe("milestoneSetInput", () => {
       "31",
       "32",
       "Enter 0 to 31 days: no more than one monthly pay period",
+    ],
+    [
+      "quarterly",
+      "92",
+      "93",
+      "Enter 0 to 92 days: no more than one quarterly pay period",
+    ],
+    [
+      "half-yearly",
+      "184",
+      "185",
+      "Enter 0 to 184 days: no more than one half-yearly pay period",
+    ],
+    [
+      "annually",
+      "366",
+      "367",
+      "Enter 0 to 366 days: no more than one annual pay period",
+    ],
+    [
+      "off-cycle",
+      "31",
+      "32",
+      "Enter 0 to 31 days: no more than 31 days for an off-cycle",
     ],
   ])(
     "allows a %s gap from 0 to %s days, saying why for more",

@@ -18,6 +18,7 @@ import {
   monthOf,
   monthsOn,
   partiesInWords,
+  periodNameOf,
   shortPeriodLabel,
   toneOf,
   tones,
@@ -26,12 +27,19 @@ import {
   type DayMilestone,
 } from "../lib/schedules/calendar";
 import { isoWeekdayOf } from "../lib/schedules/days";
+import { clashInWords } from "../lib/schedules/clashes";
 import { dayLabel } from "../lib/schedules/pay-periods";
 import type { Party } from "../lib/milestone-sets";
 import type { Calendar } from "../lib/schedules/schedule";
 import { statusColour, statusInWords } from "../lib/schedules/status";
 
-import { CalendarKey, PartyDots, PartyToggles } from "./schedules-calendar";
+import {
+  CalendarKey,
+  ClashMark,
+  CycleSwatch,
+  PartyDots,
+  PartyToggles,
+} from "./schedules-calendar";
 
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -42,17 +50,20 @@ const monthFormat = new Intl.DateTimeFormat("en-GB", {
 });
 
 /**
- * A month at a time, Monday first, with previous, next and Today, moving
- * over `span` (the 1sts of its first and last months) and opening on
- * `today`'s month. Each day lists its Holidays, once each with dots for
- * the Parties keeping them, and its Milestones as chips, `Funding Mar ’27`,
- * the Pay date's bold: Live solid green, a Draft dashed amber, an Out of
- * date one red, an unchosen Draft faded. A replacing Draft's changed
- * Milestone leaves a struck-through ghost on its Live date; a moved one
- * has a blue dot. Each period's first day is flagged with its status. A
- * day is greyed only when it's non-working for every Party shown; the
- * "Holidays of" toggles hide a Party's Holidays. Choosing a chip or a
- * flag calls `onPeriod` with the period's first day.
+ * A month at a time, `month` (its 1st), Monday first, with previous, next
+ * and Today, which call `onMonth`, moving over `span` (the 1sts of its
+ * first and last months). Each day lists its Holidays, once each with
+ * dots for the Parties keeping them, and its Milestones as chips, each
+ * with its Cycle's swatch, `Funding Mar ’27`, the Pay date's bold, and
+ * its Cycle's name in its tooltip: Live solid green, a Draft dashed amber,
+ * an Out of date one red, an unchosen Draft faded. A replacing Draft's
+ * changed Milestone leaves a struck-through ghost on its Live date; a
+ * moved one has a blue dot; one on a day of `clashes` (ISO), with dates
+ * from more than one Cycle, a warning marker. Each period's first day is
+ * flagged with its Cycle and status. A day is greyed only when it's
+ * non-working for every Party shown; the "Holidays of" toggles hide a
+ * Party's Holidays. Choosing a chip or a flag calls `onPeriod` with the
+ * period's key.
  */
 export function SchedulesMonth({
   parties,
@@ -60,6 +71,9 @@ export function SchedulesMonth({
   periods,
   span,
   today,
+  month,
+  onMonth,
+  clashes = new Set(),
   onPeriod,
 }: {
   parties: readonly CalendarParty[];
@@ -67,14 +81,19 @@ export function SchedulesMonth({
   periods: readonly CalendarPeriod[];
   span: { from: string; to: string };
   today: string;
-  onPeriod: (first: string) => void;
+  month: string;
+  onMonth: (month: string) => void;
+  clashes?: ReadonlySet<string>;
+  onPeriod: (key: string) => void;
 }) {
   const todaysMonth = monthOf(today);
-  const [month, setMonth] = useState(todaysMonth);
   const [hidden, setHidden] = useState<ReadonlySet<Party>>(new Set());
   const shown = parties.filter(({ party }) => !hidden.has(party));
   const milestones = milestonesByDay(periods);
-  const starting = new Map(periods.map((period) => [period.first, period]));
+  const starting = new Map<string, CalendarPeriod[]>();
+  for (const period of periods) {
+    starting.set(period.first, [...(starting.get(period.first) ?? []), period]);
+  }
 
   function toggle(party: Party) {
     const next = new Set(hidden);
@@ -92,7 +111,7 @@ export function SchedulesMonth({
               variant="outline"
               aria-label="Previous month"
               disabled={month <= span.from}
-              onClick={() => setMonth(monthsOn(month, -1))}
+              onClick={() => onMonth(monthsOn(month, -1))}
             >
               <ChevronLeftIcon aria-hidden className="size-4" />
             </Button>
@@ -101,7 +120,7 @@ export function SchedulesMonth({
               variant="outline"
               aria-label="Next month"
               disabled={month >= span.to}
-              onClick={() => setMonth(monthsOn(month, 1))}
+              onClick={() => onMonth(monthsOn(month, 1))}
             >
               <ChevronRightIcon aria-hidden className="size-4" />
             </Button>
@@ -112,7 +131,7 @@ export function SchedulesMonth({
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => setMonth(todaysMonth)}
+            onClick={() => onMonth(todaysMonth)}
           >
             Today
           </Button>
@@ -131,7 +150,7 @@ export function SchedulesMonth({
           {monthDays(month).map((day) => {
             const { holidays, off } = calendarDayOf(calendar, shown, day);
             const nonWorking = shown.length > 0 && off.length === shown.length;
-            const period = starting.get(day);
+            const flags = starting.get(day) ?? [];
             return (
               <div
                 key={day}
@@ -147,7 +166,7 @@ export function SchedulesMonth({
                 <div className="flex items-start justify-between gap-1">
                   <span
                     className={cn(
-                      "px-1 font-medium",
+                      "shrink-0 px-1 font-medium",
                       isoWeekdayOf(day) > 5 && "text-muted-foreground",
                       day === today &&
                         "rounded-full bg-foreground text-background",
@@ -155,7 +174,17 @@ export function SchedulesMonth({
                   >
                     {Number(day.slice(8))}
                   </span>
-                  {period && <PeriodFlag period={period} onPeriod={onPeriod} />}
+                  {flags.length > 0 && (
+                    <span className="flex min-w-0 flex-col items-end">
+                      {flags.map((period) => (
+                        <PeriodFlag
+                          key={period.key}
+                          period={period}
+                          onPeriod={onPeriod}
+                        />
+                      ))}
+                    </span>
+                  )}
                 </div>
                 {holidays.map(({ name, parties: keeping }) => (
                   <span
@@ -170,8 +199,9 @@ export function SchedulesMonth({
                 ))}
                 {(milestones.get(day) ?? []).map((milestone) => (
                   <MilestoneChip
-                    key={`${milestone.period.first} ${milestone.date.milestone} ${milestone.ghost}`}
+                    key={`${milestone.period.key} ${milestone.date.milestone} ${milestone.ghost}`}
                     {...milestone}
+                    clash={!milestone.ghost && clashes.has(day)}
                     onPeriod={onPeriod}
                   />
                 ))}
@@ -185,21 +215,25 @@ export function SchedulesMonth({
   );
 }
 
-/** `Mar ’27 starts`, with its status stripe and tooltip. */
+/**
+ * `Mar ’27 starts`, with its status stripe and its Cycle's swatch, which
+ * stands for the Cycle's name (read out, not shown), and its tooltip.
+ */
 function PeriodFlag({
   period,
   onPeriod,
 }: {
   period: CalendarPeriod;
-  onPeriod: (first: string) => void;
+  onPeriod: (key: string) => void;
 }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <button
           type="button"
-          onClick={() => onPeriod(period.first)}
-          className="flex min-w-0 cursor-pointer items-center gap-1 rounded px-1 text-[11px] text-muted-foreground hover:bg-muted"
+          onClick={() => onPeriod(period.key)}
+          aria-label={`${period.cycle.name} ${shortPeriodLabel(period.label)} starts`}
+          className="flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded px-1 text-[11px] text-muted-foreground hover:bg-muted"
         >
           <span
             aria-hidden
@@ -210,28 +244,31 @@ function PeriodFlag({
                 : tones[toneOf(period.status)].stripe,
             )}
           />
+          <CycleSwatch cycle={period.cycle} />
           <span className="truncate">
             {shortPeriodLabel(period.label)} starts
           </span>
         </button>
       </TooltipTrigger>
       <TooltipContent colour={statusColour(period.status)}>
-        {period.label}: {statusInWords(period.status)}
+        {periodNameOf(period)}: {statusInWords(period.status)}
       </TooltipContent>
     </Tooltip>
   );
 }
 
 /**
- * A Milestone of a period's Schedule on its day, or the struck-through
+ * A Milestone of a period's Schedule on its day, with its Cycle's swatch,
+ * and a warning marker should its day `clash`; or the struck-through
  * ghost of the Live date a replacing Draft moves it from.
  */
 function MilestoneChip({
   period,
   date,
   ghost,
+  clash,
   onPeriod,
-}: DayMilestone & { onPeriod: (first: string) => void }) {
+}: DayMilestone & { clash: boolean; onPeriod: (key: string) => void }) {
   const tone = toneOf(period.status);
   const label = (
     <>
@@ -246,8 +283,9 @@ function MilestoneChip({
       <TooltipTrigger asChild>
         <button
           type="button"
-          onClick={() => onPeriod(period.first)}
+          onClick={() => onPeriod(period.key)}
           data-tone={tone}
+          data-clash={clash || undefined}
           data-ghost={ghost || undefined}
           data-pay-date={(date.payDate && !ghost) || undefined}
           data-faded={period.unchosen || undefined}
@@ -260,7 +298,9 @@ function MilestoneChip({
             period.unchosen && "opacity-50",
           )}
         >
+          {!ghost && <CycleSwatch cycle={period.cycle} />}
           {ghost ? <s className="flex min-w-0 gap-1">{label}</s> : label}
+          {clash && <ClashMark />}
           {!ghost && date.moved && (
             <span
               data-moved
@@ -273,7 +313,7 @@ function MilestoneChip({
       <TooltipContent colour={statusColour(period.status)}>
         <span className="flex flex-col gap-0.5">
           <span className="font-medium">
-            {date.milestone} · {period.label}
+            {date.milestone} · {periodNameOf(period)}
           </span>
           <span>
             {ghost
@@ -282,6 +322,7 @@ function MilestoneChip({
           </span>
           {!ghost && date.live && <span>Live: {dayLabel(date.live)}</span>}
           {!ghost && date.moved && <span>{date.moved}</span>}
+          {clash && <span>{clashInWords}</span>}
         </span>
       </TooltipContent>
     </Tooltip>

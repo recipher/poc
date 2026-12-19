@@ -8,7 +8,10 @@ import {
   submittedMilestones,
 } from "../lib/milestone-set-checks";
 import {
+  frequencyOfPool,
   milestoneSetKinds,
+  milestoneSetPoolOf,
+  milestoneSetPools,
   partiesOf,
   payDateMilestone,
   type Milestone,
@@ -16,7 +19,7 @@ import {
   type MilestoneSetKind,
 } from "../lib/milestone-sets";
 import { wholeNumberUpTo } from "../lib/pay-group-checks";
-import { payFrequencies, type PayFrequency } from "../lib/pay-groups";
+import type { PayFrequency } from "../lib/pay-groups";
 import { fieldErrors } from "./legal-entity-input.server";
 
 /** The set's own fields, as the form sends them. */
@@ -26,19 +29,21 @@ const milestoneSetFieldsInput = z.looseObject({
     .trim()
     .min(1, messages.name)
     .max(mostMilestoneSetNameCharacters, messages.shorterName),
-  frequency: z.enum(payFrequencies, { error: messages.frequency }),
+  frequency: z.enum(milestoneSetPools, { error: messages.frequency }),
   kind: z.enum(milestoneSetKinds, { error: messages.kind }),
 });
 
 /**
  * What an Administrator submits for a Milestone set, as the Milestone set
- * form sends it, trimmed: its name, as `milestoneSetName`, its Pay
- * frequency and kind, and its Milestones, in the order sent, each as
+ * form sends it, trimmed: its name, as `milestoneSetName`, its pool, as
+ * `frequency` (a Pay frequency, or `off-cycle` for an Off-cycle milestone
+ * set, which has none), its kind, and its Milestones, in the order sent, each as
  * `milestones.<key>.<field>` (`milestoneField`). Edit sends no frequency or
  * kind, so its action adds the set's own. Exactly one Milestone is the Pay
  * date, which is always as `payDateMilestone` has it, whatever's sent for
  * it. Each other's side matches its place, its name is unique ignoring
  * case, its gap runs from 0 to one Pay period's length for the frequency,
+ * or to 31 days in the Off-cycle pool,
  * its role, if any, is used once, and it has a Party, Account only on an
  * External set (`milestoneErrors`, which the browser's check shares). The
  * action is the authority: it parses with this and returns its field
@@ -59,12 +64,10 @@ export const milestoneSetInput = milestoneSetFieldsInput
           message: "A milestone set has one pay date",
         });
       }
-      const frequency = payFrequencies.find(
-        (each) => each === values.frequency,
-      );
+      const pool = milestoneSetPoolOf(values.frequency);
       const kind = milestoneSetKinds.find((each) => each === values.kind);
       for (const [field, message] of Object.entries(
-        milestoneErrors(milestones, frequency, kind),
+        milestoneErrors(milestones, pool, kind),
       )) {
         ctx.addIssue({ code: "custom", path: [field], message });
       }
@@ -73,7 +76,7 @@ export const milestoneSetInput = milestoneSetFieldsInput
   )
   .transform((fields): MilestoneSetInput => ({
     name: fields.milestoneSetName,
-    frequency: fields.frequency,
+    frequency: frequencyOfPool(fields.frequency),
     kind: fields.kind,
     // Valid by now, so this only reads them.
     milestones: submittedMilestones(fields as Record<string, string>).map(
@@ -101,13 +104,14 @@ function roleOf(sent: string | undefined) {
 }
 
 /**
- * A Milestone set's fields, parsed: its name, Pay frequency, kind and
+ * A Milestone set's fields, parsed: its name, Pay frequency (`null` for an
+ * Off-cycle milestone set), kind and
  * Milestones, in order, the Pay date among them: what adding one takes,
  * and saving one its name and Milestones.
  */
 export interface MilestoneSetInput {
   name: string;
-  frequency: PayFrequency;
+  frequency: PayFrequency | null;
   kind: MilestoneSetKind;
   milestones: Milestone[];
 }

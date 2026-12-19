@@ -16,6 +16,7 @@ import { recipherPayroll } from "../test/payroll-providers";
 import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 import { location, renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // The tests add and edit Pay groups, so they get their own database. Each
 // case adds its own Legal Entity.
@@ -218,6 +219,38 @@ describe("/entities/:id/pay-groups/new", () => {
     expect(added).toHaveTextContent(/Added/);
   });
 
+  it("adds a Quarterly one from the 1st of a month, refusing any other day", async () => {
+    const id = await addLegalEntity();
+    await openAt(
+      `/entities/${id}/pay-groups/new`,
+      `Add a pay group to ${legalNameOf(id)}`,
+    );
+
+    await choose("Pay frequency", "Quarterly");
+    expect(
+      form().getByText("The 1st of a month one of its pay periods starts on"),
+    ).toBeVisible();
+    await pickDate(field("Period start"), "2027-02-02");
+    await choose("Pay date rule", "On a day of the month");
+    type("Day of the month", "25");
+    await choose("Month", "The month after it");
+    save();
+
+    expect(await errorFor("Period start")).toBe(
+      "Choose the 1st of a month: a quarterly pay period starts on one",
+    );
+
+    await pickDate(field("Period start"), "2027-02-01");
+    save();
+
+    expect(await screen.findByText("Added Quarterly")).toBeVisible();
+    expect(
+      (await row("Quarterly")).querySelector("[data-pay-date-structure]"),
+    ).toHaveTextContent(
+      "Quarterly from Mon 1 Feb 2027 · paid on the 25th of the following month",
+    );
+  });
+
   it("checks each field as Add a legal entity does, counting what's left to fix", async () => {
     const id = await addLegalEntity();
     await openAt(
@@ -347,6 +380,9 @@ describe("/entities/:id/pay-groups/:payGroupId/edit", () => {
     const monthly = await addPayGroup(id, "Monthly");
     const archived = await addPayGroup(id, "Old weekly", { archived: true });
     renderAt(`/entities/${id}?q=payroll`, data);
+    fireEvent.click(
+      await screen.findByRole("switch", { name: "Show archived" }),
+    );
 
     expect(
       within(
@@ -597,7 +633,7 @@ describe("the Pay group form, once the Pay group has Schedules (ADR 0060)", () =
   async function withSchedules(country: Country, live: boolean) {
     const ids = await addSchedulablePayGroup(owner, data, country);
     await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
-    await data.generateSchedules(ids.payGroupId, {
+    await data.generateSchedules(regularCycleOf(ids.payGroupId), {
       from: "2026-12-01",
       to: "2027-01-01",
     });

@@ -79,12 +79,25 @@ export interface Calendar {
   countryYears: readonly CountryYear[];
 }
 
-/** Everything a Schedule is calculated from, as plain data. */
-export interface ScheduleInput {
-  structure: PayDateStructure;
+/** What every Schedule is calculated from, whatever its shape. */
+export interface CommonInput {
   milestoneSetVersion: { id: string; milestones: readonly Milestone[] };
   parties: ScheduleParties;
   calendar: Calendar;
+}
+
+/** Everything a Cycle's Schedule is calculated from, as plain data. */
+export interface ScheduleInput extends CommonInput {
+  structure: PayDateStructure;
+}
+
+/**
+ * Everything an Off-cycle's Schedule is calculated from (ADR 0089): its
+ * picked Pay date, before any move, in place of a Cycle's Pay date
+ * structure and Pay period.
+ */
+export interface OffCycleScheduleInput extends CommonInput {
+  payDate: string;
 }
 
 /**
@@ -123,13 +136,25 @@ export interface ScheduleDate {
  * has none there), and
  * the Working week of each of their Countries.
  */
-export interface ScheduleInputs {
-  milestoneSetVersionId: string;
+export interface ScheduleInputs extends CommonInputs {
   frequency: PayDateStructure["frequency"];
   periodStart: string | null;
   rule: PayDateRule;
+}
+
+/** What every Schedule keeps of what it was built from, whatever its shape. */
+export interface CommonInputs {
+  milestoneSetVersionId: string;
   parties: Partial<Record<Party, PartyPlace>>;
   workingWeeks: WorkingWeek[];
+}
+
+/**
+ * What an Off-cycle's Schedule was built from: as a Cycle's, but its
+ * picked Pay date, before any move, in place of the Pay date structure.
+ */
+export interface OffCycleScheduleInputs extends CommonInputs {
+  payDate: string;
 }
 
 /** A Pay period's Schedule: each Milestone's dates, in order, and its inputs. */
@@ -137,6 +162,12 @@ export interface Schedule {
   period: PayPeriod;
   dates: ScheduleDate[];
   inputs: ScheduleInputs;
+}
+
+/** An Off-cycle's Schedule: each Milestone's dates, in order, and its inputs. */
+export interface OffCycleSchedule {
+  dates: ScheduleDate[];
+  inputs: OffCycleScheduleInputs;
 }
 
 /**
@@ -157,11 +188,16 @@ export type ScheduleOutcome =
   | { kind: "made"; schedule: Schedule }
   | { kind: "unmade"; reasons: UnmadeReason[] };
 
+/** An Off-cycle's Schedule, or the reasons it can't be made. */
+export type OffCycleScheduleOutcome =
+  | { kind: "made"; schedule: OffCycleSchedule }
+  | { kind: "unmade"; reasons: UnmadeReason[] };
+
 /** How many days a date moves looking for a working day before giving up. */
 const furthestMove = 31;
 
 /** Where the Pay date rule puts the Pay date for `period`, before any move. */
-function payDateByRule(rule: PayDateRule, { first, last }: PayPeriod) {
+function payDateByRule(rule: PayDateRule, { last }: PayPeriod) {
   switch (rule.kind) {
     case "last-day":
       return last;
@@ -179,12 +215,15 @@ function payDateByRule(rule: PayDateRule, { first, last }: PayPeriod) {
       return addDays(last, on);
     }
     case "day-of-month": {
-      const { year, month } = partsOf(first);
-      const end = monthEnd(
-        isoFrom(year, rule.month === "period-month" ? month : month + 1, 1),
+      // In the period's last month, or the one after (ADR 0090): a Monthly
+      // period's only month.
+      const { year, month } = partsOf(last);
+      const end = partsOf(
+        monthEnd(
+          isoFrom(year, rule.month === "period-month" ? month : month + 1, 1),
+        ),
       );
-      const last = partsOf(end);
-      return isoFrom(last.year, last.month, Math.min(rule.day, last.day));
+      return isoFrom(end.year, end.month, Math.min(rule.day, end.day));
     }
   }
 }
@@ -285,7 +324,61 @@ export function calculateSchedule(
   input: ScheduleInput,
   period: PayPeriod,
 ): ScheduleOutcome {
-  const { structure, milestoneSetVersion, calendar } = input;
+  const { structure } = input;
+  const payDate = payDateByRule(structure.rule, period);
+  const outcome = calculate(input, payDate, payDate > period.last ? 1 : -1);
+  if (outcome.kind === "unmade") return outcome;
+  const { milestoneSetVersionId, ...kept } = outcome.inputs;
+  return {
+    kind: "made",
+    schedule: {
+      period,
+      dates: outcome.dates,
+      inputs: {
+        milestoneSetVersionId,
+        frequency: structure.frequency,
+        periodStart: structure.periodStart,
+        rule: structure.rule,
+        ...kept,
+      },
+    },
+  };
+}
+
+/**
+ * The Schedule of an Off-cycle for `input`: its picked Pay date, moved to
+ * the working day before should it not be one, then each Milestone out
+ * from it as a Cycle's are (ADR 0051). Or the reasons it can't be made.
+ */
+export function calculateOffCycleSchedule(
+  input: OffCycleScheduleInput,
+): OffCycleScheduleOutcome {
+  const outcome = calculate(input, input.payDate, -1);
+  if (outcome.kind === "unmade") return outcome;
+  const { milestoneSetVersionId, ...kept } = outcome.inputs;
+  return {
+    kind: "made",
+    schedule: {
+      dates: outcome.dates,
+      inputs: { milestoneSetVersionId, payDate: input.payDate, ...kept },
+    },
+  };
+}
+
+/**
+ * The dates out from `payDate`, before any move, for `input`: the Pay date
+ * moved by `step` off non-working days, then each Milestone by its gap
+ * from where its neighbour landed, each moved away from the Pay date. With
+ * what they were built from, or the reasons they can't be made.
+ */
+function calculate(
+  input: CommonInput,
+  payDate: string,
+  step: 1 | -1,
+):
+  | { kind: "made"; dates: ScheduleDate[]; inputs: CommonInputs }
+  | { kind: "unmade"; reasons: UnmadeReason[] } {
+  const { milestoneSetVersion, calendar } = input;
   const { milestones } = milestoneSetVersion;
   const { whyNotWorking, missing } = workingDays(calendar);
   const missingParties = new Set<Party>();
@@ -357,12 +450,7 @@ export function calculateSchedule(
 
   const payDateAt = milestones.findIndex(({ side }) => side === "pay-date");
   const dates: ScheduleDate[] = [];
-  const payDate = payDateByRule(structure.rule, period);
-  dates[payDateAt] = land(
-    milestones[payDateAt]!,
-    payDate,
-    payDate > period.last ? 1 : -1,
-  );
+  dates[payDateAt] = land(milestones[payDateAt]!, payDate, step);
   for (let index = payDateAt - 1; index >= 0; index--) {
     const milestone = milestones[index]!;
     const from = dates[index + 1]!.landed;
@@ -416,24 +504,18 @@ export function calculateSchedule(
   ];
   return {
     kind: "made",
-    schedule: {
-      period,
-      dates,
-      inputs: {
-        milestoneSetVersionId: milestoneSetVersion.id,
-        frequency: structure.frequency,
-        periodStart: structure.periodStart,
-        rule: structure.rule,
-        parties: Object.fromEntries(
-          partyKinds
-            .filter((party) => used.has(party))
-            .map((party) => [party, used.get(party)!]),
-        ),
-        workingWeeks: countries.sort().map((country) => ({
-          country,
-          days: workingWeekOf(calendar.workingWeeks, country),
-        })),
-      },
+    dates,
+    inputs: {
+      milestoneSetVersionId: milestoneSetVersion.id,
+      parties: Object.fromEntries(
+        partyKinds
+          .filter((party) => used.has(party))
+          .map((party) => [party, used.get(party)!]),
+      ),
+      workingWeeks: countries.sort().map((country) => ({
+        country,
+        days: workingWeekOf(calendar.workingWeeks, country),
+      })),
     },
   };
 }
@@ -450,14 +532,22 @@ function canonical(value: unknown): string {
 }
 
 /**
- * Whether `a` and `b` are the same Schedule: the same period, each
+ * Whether `a` and `b` are the same Schedule: the same period (none for an
+ * Off-cycle's, which is never the same as a Cycle's), each
  * Milestone's gap-alone and landed dates, and the same inputs. Why a date
  * moved is ignored, as it's never stored (ADR 0059). It decides whether a
  * period matches its Live Schedule or Draft, and whether a Draft is Out of
  * date.
  */
-export function sameSchedule(a: Schedule, b: Schedule): boolean {
-  const compared = ({ period, dates, inputs }: Schedule) =>
+export function sameSchedule(
+  a: Schedule | OffCycleSchedule,
+  b: Schedule | OffCycleSchedule,
+): boolean {
+  const compared = ({
+    period,
+    dates,
+    inputs,
+  }: Schedule | (OffCycleSchedule & { period?: undefined })) =>
     canonical({
       period,
       dates: dates.map(({ milestone, gapAlone, landed }) => ({

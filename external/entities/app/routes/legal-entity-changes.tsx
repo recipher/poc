@@ -124,8 +124,10 @@ function fieldsOf(
 }
 
 /**
- * A page of the Legal Entity's History and its Pay groups', `changes-page`,
- * each Pay group Change named by the Pay group's current name, and
+ * A page of the Legal Entity's History, its Pay groups' and their
+ * Supplementary cycles', `changes-page`, each Pay group Change named by
+ * the Pay group's current name, each cycle's by the cycle's and its Pay
+ * group's current names, and
  * Entities' Copy of Accounts, to name whom it belongs to, its Payroll
  * providers and Operations teams, to name each it's had. Its page 404s for an unknown id first.
  */
@@ -136,46 +138,66 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   const [
     { changes, ...pages },
     payGroups,
+    cycles,
     accounts,
     payrollProviders,
     operationsTeams,
   ] = await Promise.all([
     entities.listChanges(params.id, { page }),
     entities.listPayGroups(params.id),
+    entities.listSupplementaryCycles(params.id),
     entities.listAccounts(),
     entities.listPayrollProviders(),
     entities.listOperationsTeams(),
   ]);
   const names = new Map(payGroups.map(({ id, name }) => [id, name]));
+  const cyclesById = new Map(cycles.map((cycle) => [cycle.id, cycle]));
   return {
     ...pages,
-    changes: changes.map(({ record, recordId, before, after, ...change }) =>
-      record === "pay-group"
-        ? {
-            ...change,
-            subject: `Pay group ${names.get(recordId) ?? recordId}`,
-            // Whose it is never changes, and the page says already.
-            before: before && withoutLegalEntity(before),
-            after: withoutLegalEntity(after),
-          }
-        : { ...change, before, after },
-    ),
+    changes: changes.map(({ record, recordId, before, after, ...change }) => {
+      if (record === "pay-group") {
+        return {
+          ...change,
+          subject: `Pay group ${names.get(recordId) ?? recordId}`,
+          // Whose it is never changes, and the page says already.
+          before: before && withoutOwner(before),
+          after: withoutOwner(after),
+        };
+      }
+      if (record === "supplementary-cycle") {
+        const cycle = cyclesById.get(recordId);
+        return {
+          ...change,
+          subject: cycle
+            ? `Supplementary cycle ${cycle.name}, of ${names.get(cycle.payGroupId) ?? cycle.payGroupId}`
+            : `Supplementary cycle ${recordId}`,
+          before: before && withoutOwner(before),
+          after: withoutOwner(after),
+        };
+      }
+      return { ...change, before, after };
+    }),
     accounts,
     payrollProviders,
     operationsTeams,
   };
 }
 
-/** A Pay group Change's fields, but whose it is. */
-function withoutLegalEntity(fields: Record<string, unknown>) {
+/**
+ * A Pay group's or Supplementary cycle's Change's fields, but whose it is:
+ * its Legal Entity's, or its Pay group's, which the subject says.
+ */
+function withoutOwner(fields: Record<string, unknown>) {
   return Object.fromEntries(
-    Object.entries(fields).filter(([key]) => key !== "legalEntityId"),
+    Object.entries(fields).filter(
+      ([key]) => key !== "legalEntityId" && key !== "payGroupId",
+    ),
   );
 }
 
 /**
- * The Legal Entity's Changes tab: a page of its History and its Pay
- * groups', newest first, Archive and Restore with their Archived field. Its page is
+ * The Legal Entity's Changes tab: a page of its History, its Pay groups'
+ * and their Supplementary cycles', newest first, Archive and Restore with their Archived field. Its page is
  * `changes-page`, which only its own Pager sets.
  */
 export default function LegalEntityChanges({

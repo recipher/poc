@@ -16,6 +16,7 @@ import {
   payPeriodLabel,
 } from "../lib/schedules/pay-periods";
 import { draftReviewOf } from "../lib/schedules/replacement";
+import { cycleKeyFrom, offCycleKeyOf } from "../lib/schedules/schedule-keys";
 
 import type { Route } from "./+types/schedules-pay-group-generations";
 
@@ -44,7 +45,10 @@ function nowInWords(now: DraftNow) {
 }
 
 /**
- * The Pay group's Generations, newest first: each one's range, a summary
+ * The Pay group's Generations, of every Cycle and Off-cycle, newest
+ * first: each one's Cycle, "Regular" or its Supplementary cycle's name, or
+ * "Off-cycle", its range, by the Cycle's own Pay periods (an
+ * Off-cycle's name, for its one Schedule), a summary
  * of what it drafted, who ran it and when, and its drafted, unchanged
  * (matching Live or its Draft) and skipped counts; and, for the one
  * `generationId` names, its result: the periods it drafted (New, or
@@ -60,17 +64,78 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
   const { payGroup, legalEntity } = found;
-  const [generations, schedules] = await Promise.all([
+  const [listed, cycles, offCycles] = await Promise.all([
     entities.listGenerations(payGroup.id),
-    entities.listSchedules(payGroup.id),
+    entities.listPayGroupCycles(payGroup.id),
+    entities.listPayGroupOffCycles(payGroup.id),
   ]);
-  const periodOf = (first: string) => {
-    const period = payPeriodContaining(payGroup, first);
-    return { ...period, label: payPeriodLabel(period, payGroup.frequency) };
-  };
-  const reviewOf = (first: string) => {
+  const cyclesById = new Map(cycles.map((cycle) => [cycle.id, cycle]));
+  const offCyclesById = new Map(
+    offCycles.map((offCycle) => [offCycle.id, offCycle]),
+  );
+  // An Off-cycle's Generation, as a Cycle's of one period, by its slot.
+  const offCycleSlot = "";
+  const generations = listed.map((generation) =>
+    generation.kind === "cycle"
+      ? generation
+      : {
+          ...generation,
+          supplementaryCycleId: null,
+          from: offCycleSlot,
+          to: offCycleSlot,
+          periods: [{ first: offCycleSlot, ...generation.outcome }],
+        },
+  );
+  // The Schedules of each Cycle with a Generation, by its Supplementary
+  // cycle's id, `null` for the Regular cycle.
+  const cycleIds = [
+    ...new Set(
+      listed.flatMap((generation) =>
+        generation.kind === "cycle" ? [generation.supplementaryCycleId] : [],
+      ),
+    ),
+  ];
+  // And of each Off-cycle with one, by its id.
+  const offCycleSchedulesOf = new Map(
+    await Promise.all(
+      [
+        ...new Set(
+          listed.flatMap((generation) =>
+            generation.kind === "off-cycle" ? [generation.offCycleId] : [],
+          ),
+        ),
+      ].map(
+        async (id) =>
+          [
+            id,
+            await entities.listOffCycleSchedules(
+              offCycleKeyOf(payGroup.id, id),
+            ),
+          ] as const,
+      ),
+    ),
+  );
+  const schedulesOf = new Map(
+    await Promise.all(
+      cycleIds.map(
+        async (id) =>
+          [
+            id,
+            await entities.listCycleSchedules(cycleKeyFrom(payGroup.id, id)),
+          ] as const,
+      ),
+    ),
+  );
+  const reviewOf = (
+    generation: (typeof generations)[number],
+    first: string,
+  ) => {
     const { draft, versions = [] } =
-      schedules.find((period) => period.first === first) ?? {};
+      generation.kind === "off-cycle"
+        ? (offCycleSchedulesOf.get(generation.offCycleId) ?? {})
+        : (schedulesOf
+            .get(generation.supplementaryCycleId)
+            ?.find((period) => period.first === first) ?? {});
     const live = versions[0]?.state === "live" ? versions[0] : undefined;
     return draft && draftReviewOf(draft, live);
   };
@@ -85,24 +150,64 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       !legalEntity.archived &&
       (await isAdministrator(context)),
     generations: generations.map((generation) => {
+      const offCycle =
+        generation.kind === "off-cycle"
+          ? offCyclesById.get(generation.offCycleId)
+          : undefined;
+      const cycle =
+        generation.supplementaryCycleId === null
+          ? undefined
+          : cyclesById.get(generation.supplementaryCycleId);
+      const structure = cycle ?? payGroup;
+      // An Off-cycle's one Schedule is labelled by its name.
+      const periodOf = (first: string) => {
+        if (generation.kind === "off-cycle") {
+          const name = offCycle?.name ?? generation.offCycleId;
+          return { first, last: first, label: name };
+        }
+        const period = payPeriodContaining(structure, first);
+        return {
+          ...period,
+          label: payPeriodLabel(period, structure.frequency),
+        };
+      };
       const periods = generation.periods.map((outcome) => ({
         ...outcome,
         ...periodOf(outcome.first),
       }));
       const from = periodOf(generation.from).label;
       const to = periodOf(generation.to).label;
+      // An Off-cycle's Generation is headed by its name, and holds no range:
+      // its record keeps no date, and the Off-cycle may be re-dated since.
+      const offCycleName =
+        generation.kind === "off-cycle"
+          ? (offCycle?.name ?? generation.offCycleId)
+          : undefined;
       const count = (...kinds: string[]) =>
         periods.filter(({ kind }) => kinds.includes(kind)).length;
       return {
         id: generation.id,
-        range: from === to ? from : `${from} – ${to}`,
-        summary: draftedSummary(
-          periods.map((period) => ({
-            ...period,
-            drafted: period.kind === "drafted",
-          })),
-          payGroup.frequency,
-        ),
+        cycle: offCycleName ?? cycle?.name ?? "Regular",
+        range:
+          offCycleName !== undefined
+            ? "Off-cycle"
+            : from === to
+              ? from
+              : `${from} – ${to}`,
+        summary:
+          generation.kind === "off-cycle"
+            ? periods[0]!.kind === "drafted"
+              ? "Generated its draft"
+              : periods[0]!.kind === "skipped"
+                ? "Nothing generated"
+                : "Nothing changed"
+            : draftedSummary(
+                periods.map((period) => ({
+                  ...period,
+                  drafted: period.kind === "drafted",
+                })),
+                structure.frequency,
+              ),
         ran: `${generation.madeBy.name}, ${whenFormat.format(generation.madeAt)}`,
         counts: `${count("drafted")} drafted, ${count("unchanged", "kept")} unchanged, ${count("skipped")} skipped`,
         drafted: periods.flatMap((period) =>
@@ -132,7 +237,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         drafts: periods.flatMap((period) => {
           if (period.kind !== "drafted" && period.kind !== "kept") return [];
           if (period.now.state !== "draft") return [];
-          const draft = reviewOf(period.first);
+          const draft = reviewOf(generation, period.first);
           return draft
             ? [{ first: period.first, label: period.label, draft }]
             : [];
@@ -177,6 +282,12 @@ export default function SchedulesPayGroupGenerations({
               aria-expanded={opened}
               className="flex flex-col px-2 py-3 hover:bg-muted/50"
             >
+              <span
+                data-cycle
+                className="text-xs text-muted-foreground uppercase"
+              >
+                {generation.cycle}
+              </span>
               <span className="font-medium">{generation.range}</span>
               <span>{generation.summary}</span>
               <span className="text-muted-foreground">

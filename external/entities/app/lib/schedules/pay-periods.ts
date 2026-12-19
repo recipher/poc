@@ -1,4 +1,9 @@
-import type { PayDateStructure, PayFrequency } from "../pay-groups";
+import {
+  isCountedInMonths,
+  periodMonths,
+  type PayDateStructure,
+  type PayFrequency,
+} from "../pay-groups";
 import { addDays, dayNumber, isoFrom, monthEnd, partsOf } from "./days";
 
 /**
@@ -23,7 +28,9 @@ const countedDays = { weekly: 7, fortnightly: 14, "four-weekly": 28 } as const;
  * The Pay period containing `date`. Monthly ones are calendar months,
  * Semi-monthly ones the 1st to the 15th and the 16th to the month's end,
  * and the others run back to back from the Period start, before it and
- * after.
+ * after: Weekly, Fortnightly and Four-weekly ones in days, and Quarterly,
+ * Half-yearly and Annually ones in whole months from a Period start on the
+ * 1st of a month (ADR 0090).
  */
 export function payPeriodContaining(
   { frequency, periodStart }: PayPeriodStructure,
@@ -40,6 +47,18 @@ export function payPeriodContaining(
     default: {
       if (periodStart === null) {
         throw new Error(`A ${frequency} Pay group needs a Period start`);
+      }
+      if (isCountedInMonths(frequency)) {
+        const length = periodMonths[frequency];
+        const start = partsOf(periodStart);
+        const offset = Math.floor(
+          (year * 12 + month - (start.year * 12 + start.month)) / length,
+        );
+        const firstMonth = start.month + offset * length;
+        return {
+          first: isoFrom(start.year, firstMonth, 1),
+          last: isoFrom(start.year, firstMonth + length, 0),
+        };
       }
       const length = countedDays[frequency];
       const offset = Math.floor(
@@ -102,7 +121,9 @@ const monthNames = [
 
 /**
  * A Pay period by its dates, never a number: Monthly `Mar 2027`,
- * Semi-monthly `1–15 Mar 2027`, and the others by their range, `5–18 Jan
+ * Semi-monthly `1–15 Mar 2027`, Quarterly, Half-yearly and Annually by
+ * their first and last months, `Jan – Mar 2027`, `Apr 2027 – Mar 2028`,
+ * and a calendar year `2027`, and the others by their range, `5–18 Jan
  * 2026`, `26 Jan – 1 Feb 2026`, `29 Dec 2025 – 11 Jan 2026`.
  */
 export function payPeriodLabel(
@@ -113,6 +134,13 @@ export function payPeriodLabel(
   const end = partsOf(last);
   const monthOf = ({ month }: { month: number }) => monthNames[month - 1]!;
   if (frequency === "monthly") return `${monthOf(start)} ${start.year}`;
+  if (isCountedInMonths(frequency)) {
+    if (start.year !== end.year) {
+      return `${monthOf(start)} ${start.year} – ${monthOf(end)} ${end.year}`;
+    }
+    if (start.month === 1 && end.month === 12) return `${start.year}`;
+    return `${monthOf(start)} – ${monthOf(end)} ${end.year}`;
+  }
   if (start.year !== end.year) {
     return `${start.day} ${monthOf(start)} ${start.year} – ${end.day} ${monthOf(end)} ${end.year}`;
   }

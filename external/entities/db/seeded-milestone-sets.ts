@@ -5,9 +5,9 @@ import {
   type Milestone,
   type MilestoneRole,
   type MilestoneSetKind,
+  type MilestoneSetPool,
   type Party,
 } from "../app/lib/milestone-sets.ts";
-import type { PayFrequency } from "../app/lib/pay-groups.ts";
 
 /**
  * Entities' one seeded Milestone set beyond the defaults, which Granite &
@@ -70,18 +70,64 @@ const after = (
 ) => milestone("after", name, days, parties, role);
 
 /**
- * The Milestones the seed gives each default Milestone set, by Pay
- * frequency and kind, in order, each gap counting toward the Pay date
+ * A Quarterly, Half-yearly or Annual default's Milestones, as a bonus or
+ * commission runs: its pool agreed `poolDays` before the input cutoff,
+ * the rest as a Monthly payroll's.
+ */
+const occasional = (
+  poolDays: number,
+): Record<MilestoneSetKind, Milestone[]> => ({
+  internal: [
+    before("Bonus pool agreed", poolDays, ["legalEntity", "operationsTeam"]),
+    before("Variable pay cutoff", 5, ["legalEntity"], "input-cutoff"),
+    before("Payroll run", 2, ["legalEntity", "payrollProvider"]),
+    before(
+      "Approval",
+      2,
+      ["legalEntity", "operationsTeam"],
+      "payroll-approval",
+    ),
+    before("Funding", 2, ["legalEntity"], "funding-due"),
+    payDateMilestone,
+    after("Payslips issued", 0, ["legalEntity"], "payslips-issued"),
+    after("Journal posted", 2, ["legalEntity"], "journal-posted"),
+  ],
+  external: [
+    before("Bonus pool agreed", poolDays, ["account", "operationsTeam"]),
+    before(
+      "Variable pay cutoff",
+      5,
+      ["legalEntity", "account"],
+      "input-cutoff",
+    ),
+    before("Payroll run", 2, ["payrollProvider"]),
+    before("Approval", 2, ["account", "operationsTeam"], "payroll-approval"),
+    before("Funding", 2, ["legalEntity", "account"], "funding-due"),
+    payDateMilestone,
+    after("Payslips issued", 0, ["payrollProvider"], "payslips-issued"),
+    after(
+      "Journal posted",
+      2,
+      ["payrollProvider", "account"],
+      "journal-posted",
+    ),
+  ],
+});
+
+/**
+ * The Milestones the seed gives each default Milestone set, by pool (its
+ * Pay frequency, or the Off-cycle one) and kind, in order, each gap counting toward the Pay date
  * (ADR 0051): a Pay period's payroll from its cutoff to its reporting. An
  * Internal set's Legal Entity does most of the work with its Payroll
  * provider, Recipher's own; an External set's Payroll provider runs the
  * payroll, and its Account approves and funds it. In both, the Legal
  * Entity's Operations team signs off the input and approves the payroll,
  * before the Pay date. Longer periods have more Milestones and longer
- * gaps, each within one Pay period's length.
+ * gaps, each within one Pay period's length. An Off-cycle's is a short
+ * one-off run, its gaps well within the Off-cycle pool's 31 days.
  */
 export const seededMilestones: Record<
-  PayFrequency,
+  MilestoneSetPool,
   Record<MilestoneSetKind, Milestone[]>
 > = {
   weekly: {
@@ -286,6 +332,30 @@ export const seededMilestones: Record<
         "journal-posted",
       ),
       after("Reconciliation", 3, ["account"]),
+    ],
+  },
+  quarterly: occasional(10),
+  "half-yearly": occasional(20),
+  annually: occasional(30),
+  "off-cycle": {
+    internal: [
+      before("Payroll run", 3, ["legalEntity", "payrollProvider"]),
+      before(
+        "Approval",
+        2,
+        ["legalEntity", "operationsTeam"],
+        "payroll-approval",
+      ),
+      before("Funding", 1, ["legalEntity"], "funding-due"),
+      payDateMilestone,
+      after("Payslips issued", 0, ["legalEntity"], "payslips-issued"),
+    ],
+    external: [
+      before("Payroll run", 3, ["payrollProvider"]),
+      before("Approval", 2, ["account", "operationsTeam"], "payroll-approval"),
+      before("Funding", 1, ["legalEntity", "account"], "funding-due"),
+      payDateMilestone,
+      after("Payslips issued", 0, ["payrollProvider"], "payslips-issued"),
     ],
   },
 };

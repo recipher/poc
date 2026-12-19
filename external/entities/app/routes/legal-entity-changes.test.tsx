@@ -117,15 +117,16 @@ describe("/entities/:id/changes, its Changes", () => {
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",
+      "Supplementary cycles",
       "Workers",
       "Holidays",
       "Changes",
     ]);
-    expect(tabs[3]).toHaveAttribute(
+    expect(tabs[4]).toHaveAttribute(
       "href",
       `/entities/${id}/changes?q=recipher`,
     );
-    expect(tabs[3]).toHaveAttribute("aria-current", "page");
+    expect(tabs[4]).toHaveAttribute("aria-current", "page");
     expect(tabs[0]).not.toHaveAttribute("aria-current");
   });
 
@@ -334,6 +335,58 @@ describe("/entities/:id/changes, its Changes", () => {
       Archived: "No",
     });
     expect(own).toHaveTextContent(/^Added\s*Alice/);
+  });
+
+  it("lists its Pay groups' Supplementary cycles' Changes, each named by the cycle and its Pay group", async () => {
+    const id = await add("internal", "Bonus SAS");
+    const [monthly] = await data.listPayGroups(id);
+    const added = await data.addSupplementaryCycle(id, monthly!.id, {
+      name: "Quarterly bonus",
+      frequency: "quarterly",
+      periodStart: "2027-01-01",
+      rule: { kind: "days-after-end", days: 25 },
+      milestoneSetId: null,
+    });
+    if (!added.ok) throw new Error(added.failure);
+    renderAt(`/entities/${id}/changes`, data);
+
+    const [cycle] = await changes();
+    expect(cycle).toHaveTextContent(
+      /^Added\s*Supplementary cycle Quarterly bonus, of Monthly\s*Alice/,
+    );
+    expect(fieldsOf(cycle!)).toEqual({
+      Name: "Quarterly bonus",
+      "Pay frequency": "Quarterly",
+      "Period start": "Fri 1 Jan 2027",
+      "Pay date rule": "25 days after the period ends",
+      "Milestone set": "Default",
+      Archived: "No",
+    });
+  });
+
+  it("lists a Supplementary cycle's Archived and Restored Changes", async () => {
+    const id = await add("internal", "Archived bonus SAS");
+    const [monthly] = await data.listPayGroups(id);
+    const added = await data.addSupplementaryCycle(id, monthly!.id, {
+      name: "Quarterly bonus",
+      frequency: "quarterly",
+      periodStart: "2027-01-01",
+      rule: { kind: "days-after-end", days: 25 },
+      milestoneSetId: null,
+    });
+    if (!added.ok) throw new Error(added.failure);
+    await data.archiveSupplementaryCycle(id, monthly!.id, added.value.id);
+    await data.restoreSupplementaryCycle(id, monthly!.id, added.value.id);
+    renderAt(`/entities/${id}/changes`, data);
+
+    const [restored, archived] = await changes();
+    expect(restored).toHaveTextContent(
+      /^Restored\s*Supplementary cycle Quarterly bonus, of Monthly\s*Alice/,
+    );
+    expect(fieldsOf(restored!)).toEqual({ Archived: "Yes → No" });
+    expect(archived).toHaveTextContent(
+      /^Archived\s*Supplementary cycle Quarterly bonus, of Monthly/,
+    );
   });
 
   it("shows a backfilled Pay group's Added Change, by System", async () => {
