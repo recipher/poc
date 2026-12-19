@@ -11,7 +11,7 @@ import { appConnection } from "@poc/db/local/constants";
 import { memoryPublisher } from "@poc/events/server";
 import { fgaAsker, fgaReader } from "@poc/fga";
 import { localLinks } from "@poc/fga/local";
-import { runToolScript } from "@poc/tools/script";
+import { toolScript } from "@poc/tools/script";
 
 import { createAccountData } from "../app/data/accounts.server.ts";
 import { accountTools } from "../app/tools/index.ts";
@@ -19,25 +19,18 @@ import type { DB } from "./types.ts";
 
 const db = createDb<DB>(appConnection("account"), { max: 1 });
 
-try {
-  process.exitCode = await runToolScript({
-    slug: "account",
-    tools: accountTools,
-    argv: process.argv.slice(2),
-    // Read once a Tool is run, so the usage needs no keys file.
-    asker: (email) =>
-      fgaAsker({ client: fgaReader(localLinks("dev").reader), email }),
-    context: (user, asker) => ({
-      // Tools only read: nothing is published, and no tuple written.
-      accounts: createAccountData(db, user, memoryPublisher(), {
-        write: async () => {},
-      }),
-      asker,
+await toolScript({
+  slug: "account",
+  tools: accountTools,
+  // Read once a Tool is run, so the usage needs no keys file.
+  asker: (email) =>
+    fgaAsker({ client: fgaReader(localLinks("dev").reader), email }),
+  context: (user, asker) => ({
+    // Tools only read: nothing is published, and no tuple written.
+    accounts: createAccountData(db, user, memoryPublisher(), {
+      write: async () => {},
     }),
-  });
-} catch (error) {
-  console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
-} finally {
-  await db.destroy();
-}
+    asker,
+  }),
+  close: () => db.destroy(),
+});

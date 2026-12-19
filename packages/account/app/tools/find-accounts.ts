@@ -1,4 +1,10 @@
-import { defineTool, listSize } from "@poc/tools";
+import {
+  defineTool,
+  listSize,
+  pageFields,
+  pageNumber,
+  searchText,
+} from "@poc/tools";
 import { countries, isCountry } from "@poc/ui/lib/countries";
 import { z } from "zod";
 
@@ -22,14 +28,9 @@ export const findAccounts = defineTool({
   ].join(" "),
   kind: "reads",
   input: z.object({
-    query: z
-      .string()
-      .trim()
-      .max(200)
-      .optional()
-      .describe(
-        "Text an Account's name or its Owner's email contains, ignoring case. Leave out for every Account.",
-      ),
+    query: searchText.describe(
+      "Text an Account's name or its Owner's email contains, ignoring case. Leave out for every Account.",
+    ),
     country: z
       .string()
       .refine(isCountry, "Not a Country's two-letter code.")
@@ -47,17 +48,10 @@ export const findAccounts = defineTool({
       .describe(
         "true for the Archived Accounts only. Left out, Archived Accounts are left out.",
       ),
-    page: z
-      .number()
-      .int()
-      .min(1)
-      .optional()
-      .describe("The page of matches, from 1."),
+    page: pageNumber.describe("The page of matches, from 1."),
   }),
   output: z.object({
-    total: z.number(),
-    page: z.number(),
-    pages: z.number(),
+    ...pageFields,
     accounts: z.array(
       z.object({
         id: z.string(),
@@ -75,10 +69,8 @@ export const findAccounts = defineTool({
     { query = "", ...filters },
     { accounts, asker }: AccountToolContext,
   ) {
-    const visible = await accounts.viewableAccounts(asker);
-    const found = await accounts.searchAccounts(query, {
+    const found = await accounts.searchAccountsAs(asker, query, {
       ...filters,
-      visible,
       size: listSize,
     });
     return {
