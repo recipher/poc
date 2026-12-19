@@ -59,7 +59,7 @@ export const impersonationContext = createContext<ImpersonationState>({
 });
 
 /**
- * A page's Impersonation (ADR 0015), for the header: whether "Sign in as…"
+ * A page's Impersonation (ADR 0015), for the Shell header: whether "Sign in as…"
  * is offered, and the Impersonator while one is running, when
  * {@link getUser} is the Impersonated User.
  */

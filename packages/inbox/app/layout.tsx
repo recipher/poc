@@ -43,7 +43,7 @@ export default async function RootLayout({
   const visibleApps = user
     ? await appsVisibleTo(fga.asker(user.email))
     : "unavailable";
-  // In Isolation (ADR 0006), what the navigation and header need, and the
+  // In Isolation (ADR 0006), what the navigation and Shell header need, and the
   // banners for the suite's Planned Maintenance and the Inbox's own (ADR
   // 0054), which in Shell mode the Shell shows.
   const isolation =
@@ -73,7 +73,7 @@ export default async function RootLayout({
           </p>
         )}
         <ShellContract shellOrigin={shellOrigin} />
-        {/* In Isolation, the navigation and header the Shell would draw. */}
+        {/* In Isolation, the navigation and Shell header the Shell would draw. */}
         <ChromeInIsolation slug={slug} isolation={isolation}>
           {/* Every signed-in User has an Inbox; sign-in lets no one else
               this far. */}

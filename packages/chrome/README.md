@@ -1,6 +1,6 @@
 # @poc/chrome
 
-The navigation and header around a page, shared so an Isolated App can draw the Shell's ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)). Everything takes plain props: chrome never works out the current App from the router. The Shell's `ShellLayout` does that from its route.
+The navigation and Shell header around a page, shared so an Isolated App can draw the Shell's ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)). Everything takes plain props: chrome never works out the current App from the router. The Shell's `ShellLayout` does that from its route.
 
 `apps.ts` is the registry of Apps and Unmigrated Applications, which the Shell, the Inbox and each App's frame options all read. An App with `placement: "header"` (the Inbox, Settings) has no sidebar entry: while it's current the sidebar selects nothing. An Unmigrated Application ([ADR 0041](../../docs/adr/0041-unmigrated-applications-are-listed-as-links-that-leave-the-shell.md)) holds no address, since it differs per stage: the Shell passes the sidebar one, and without one its entry is inert. An App with `tools: true` offers the Assistant Tools ([ADR 0092](../../docs/adr/0092-apps-offer-the-assistant-tools-over-plain-http-asked-for-at-run-time.md)): `toolApps` lists them, and that line is the only switch.
 

@@ -74,7 +74,7 @@ describe("Settings' tabs", () => {
     ).toHaveAttribute("aria-current", "page");
   });
 
-  it("titles every tab Settings, as the Shell's header shows it", () => {
+  it("titles every tab Settings, as the Shell header shows it", () => {
     expect(meta()).toEqual([{ title: "Settings" }]);
   });
 });

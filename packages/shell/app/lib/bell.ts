@@ -43,7 +43,7 @@ export interface Bridge {
 }
 
 /**
- * The header's live bell for the User whose Notifications `settings` open,
+ * The Shell header's live bell for the User whose Notifications `settings` open,
  * or none (an inert bell) without settings. The badge stays live; the sheet
  * loads the latest each time it opens, and keeps them live while it's open.
  *

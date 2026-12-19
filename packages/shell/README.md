@@ -1,6 +1,6 @@
 # @poc/shell
 
-The Shell: a React Router App (framework mode), rendered on the server, that draws the navigation and header and frames every App at `/<slug>/*` ([ADR 0001](../../docs/adr/0001-compose-apps-with-cross-origin-iframes.md)). It signs in as its own Auth0 client (`@poc/auth`'s `shellAuth`), and talks to each framed App through `@poc/frame`'s contract. `infra/shell.ts` declares it.
+The Shell: a React Router App (framework mode), rendered on the server, that draws the navigation and Shell header and frames every App at `/<slug>/*` ([ADR 0001](../../docs/adr/0001-compose-apps-with-cross-origin-iframes.md)). It signs in as its own Auth0 client (`@poc/auth`'s `shellAuth`), and talks to each framed App through `@poc/frame`'s contract. `infra/shell.ts` declares it.
 
 The framing, sign-in and theme are in `@poc/frame`'s, `@poc/auth`'s and `@poc/chrome`'s READMEs and the ADRs. This README covers what lives only in the Shell: which Apps a User sees, and recording Page views and announcing Session ends, for Service's Trails ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)).
 

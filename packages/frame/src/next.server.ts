@@ -50,7 +50,7 @@ export const userHeader = "x-poc-user";
 
 /**
  * The request header in which `@poc/auth`'s sign-in hands the route the
- * page's Impersonation (ADR 0015), for the header. Like {@link userHeader},
+ * page's Impersonation (ADR 0015), for the Shell header. Like {@link userHeader},
  * only a step may set it.
  */
 export const impersonationHeader = "x-poc-impersonation";

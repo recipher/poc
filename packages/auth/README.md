@@ -58,10 +58,10 @@ Before a change to the User's own sign-in, such as their email ([ADR 0031](../..
 
 An Administrator acting as another User in local development ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)). `impersonationOptions(runtime, Resource)` gives its three options: `impersonatable` (`POC_IMPERSONATE`, honoured only on a dev server), the `ImpersonationRecord` link and the `ImpersonationLookup` link. It's on only when all three are there.
 
-- **Starting one also needs `isAdministrator`**, which each package passes as `@poc/fga`'s `administratorCheck` (`administrator` on `platform:poc`, [ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), so `@poc/auth` doesn't depend on FGA. Without it a package offers and starts none but still honours a running one. It's asked of the Session's own User, never the Impersonated one; when FGA is unavailable, listing and starting answer 503 and the header doesn't offer it.
+- **Starting one also needs `isAdministrator`**, which each package passes as `@poc/fga`'s `administratorCheck` (`administrator` on `platform:poc`, [ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), so `@poc/auth` doesn't depend on FGA. Without it a package offers and starts none but still honours a running one. It's asked of the Session's own User, never the Impersonated one; when FGA is unavailable, listing and starting answer 503 and the Shell header doesn't offer it.
 - **Only a package that `starts` them answers the `/auth/impersonation` routes** (`core/impersonation-routes`): the Shell, and an Isolated App, which has no Shell to start them for it. An App in Shell mode only honours an Impersonation the Shell started: its loaders, role checks and writes see the Impersonated User.
 - **In Next, the Impersonation travels in the `x-poc-impersonation` request header**, as the User does in `x-poc-user`; `proxySteps` drops either if the browser sent it.
-- **What the header shares with `@poc/chrome`** lives in `@poc/frame/impersonation`, so neither package depends on the other.
+- **What the Shell header shares with `@poc/chrome`** lives in `@poc/frame/impersonation`, so neither package depends on the other.
 
 ## Infra helpers
 

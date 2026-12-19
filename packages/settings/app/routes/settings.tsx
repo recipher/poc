@@ -12,7 +12,7 @@ const tabs = [
   { label: "Notifications", path: "/notifications" },
 ];
 
-/** Every tab's title: what the Shell's header and tab show. */
+/** Every tab's title: what the Shell header and tab show. */
 export function meta() {
   return [{ title: "Settings" }];
 }

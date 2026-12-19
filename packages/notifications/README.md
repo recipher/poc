@@ -1,6 +1,6 @@
 # @poc/notifications
 
-The browser's Novu client ([ADR 0020](../../docs/adr/0020-notifications-go-through-novu-cloud-in-the-eu.md)): a User's Notifications, read and marked in the browser, their Notification preferences, read and saved there too ([ADR 0032](../../docs/adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)), and the hash a server makes to open them. Only the Shell (for the bell in its header), the Inbox and Settings (for its Notifications tab) import it; Novu's server API stays in `@poc/inbox`, and no other App touches Novu. Its API is ours, not Novu's: its `Notification` type is ours, and it never says "archive" (Novu's word stays inside, as our **done**).
+The browser's Novu client ([ADR 0020](../../docs/adr/0020-notifications-go-through-novu-cloud-in-the-eu.md)): a User's Notifications, read and marked in the browser, their Notification preferences, read and saved there too ([ADR 0032](../../docs/adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)), and the hash a server makes to open them. Only the Shell (for the bell in its Shell header), the Inbox and Settings (for its Notifications tab) import it; Novu's server API stays in `@poc/inbox`, and no other App touches Novu. Its API is ours, not Novu's: its `Notification` type is ours, and it never says "archive" (Novu's word stays inside, as our **done**).
 
 ## Server: `@poc/notifications/server`
 

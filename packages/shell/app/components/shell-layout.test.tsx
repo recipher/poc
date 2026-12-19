@@ -86,7 +86,7 @@ function renderLayout({
 }
 
 describe("ShellLayout", () => {
-  it("shows the page inside the navigation and header", () => {
+  it("shows the page inside the navigation and Shell header", () => {
     renderLayout();
 
     const header = screen.getByRole("banner");

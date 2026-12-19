@@ -7,7 +7,7 @@ import type { ConversationDetail, ConversationList } from "../index.ts";
 import { encodeReplyEvent, type ReplyEvent } from "../sse.ts";
 import { useAssistantPanel } from "./use-assistant-panel.tsx";
 
-/** The header's button and the panel, as the Shell's layout places them. */
+/** The Shell header's button and the panel, as the Shell's layout places them. */
 function Shell() {
   const { button, panel } = useAssistantPanel("worker");
   return (

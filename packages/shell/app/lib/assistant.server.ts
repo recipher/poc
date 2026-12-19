@@ -63,7 +63,7 @@ export function limitsFromEnvironment(env: Environment = process.env): Limits {
 
 /**
  * The Apps in a User's navigation, by slug, given the gated ones they see:
- * every App that isn't gated, the header's included, and each gated App
+ * every App that isn't gated, the Shell header's included, and each gated App
  * among `visible`. Only these Apps' addresses may be links in a reply.
  */
 export function navigable(visible: VisibleApps): AppSlug[] {

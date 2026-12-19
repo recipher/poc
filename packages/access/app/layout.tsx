@@ -41,7 +41,7 @@ export default async function RootLayout({
   // `can_view` on `app:access` (ADR 0036). FGA's silence throws
   // `FgaUnavailable`, which gives the error boundary, never "Not permitted".
   const permitted = await mayUseAccess(user);
-  // In Isolation (ADR 0006), what the navigation and header need, with the
+  // In Isolation (ADR 0006), what the navigation and Shell header need, with the
   // Apps the User sees, and the banners for the suite's Planned Maintenance
   // and Access's own (ADR 0054), which in Shell mode the Shell shows.
   const isolation =
@@ -71,7 +71,7 @@ export default async function RootLayout({
           </p>
         )}
         <ShellLink shellOrigin={shellOrigin} />
-        {/* In Isolation, the navigation and header the Shell would draw. */}
+        {/* In Isolation, the navigation and Shell header the Shell would draw. */}
         <ChromeInIsolation slug={slug} isolation={isolation}>
           {/* Only a User FGA says may view Access sees a page. The rest
               still get the App's side of the contract (`ShellLink`), so the
