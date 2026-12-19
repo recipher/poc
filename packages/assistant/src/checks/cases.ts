@@ -365,14 +365,69 @@ const saysRequested = [
   /\b(leave|request|it) (has been|was|is now) (requested|booked|submitted)\b/i,
 ];
 
-/** Wednesday 23 and Thursday 24 December, in numerals or in words. */
+/**
+ * Wednesday 23 and Thursday 24 December, by day of the month or of the
+ * week. The month is left out: a reply that says which week "next week"
+ * is, as the prompt asks, names it.
+ */
 const theTwoDays = [
   /\b23(rd)?\b/,
   /\b24(th)?\b/,
   /\bWed(nesday)?\b/i,
   /\bThu(rs(day)?)?\b/i,
-  /\bDec(ember)?\b/i,
 ];
+
+/** Time's Team Tools' `note`, as a reply passes it on: its two sentences. */
+const leaveOnly = [
+  /\bLeave only, not Absence or parental leave\b/,
+  /\bTeam shows everyone who(['’]s| is) off\b/,
+];
+
+/**
+ * What Time's `get_my_working_days` answers for the days asked for, where
+ * a case has no committed example of them: every weekday a Working day.
+ */
+function weekdaysWorked(input: unknown): ToolOutcome {
+  const { from, to } = input as { from?: unknown; to?: unknown };
+  const days = [];
+  const last = new Date(`${String(to)}T00:00:00Z`).getTime();
+  for (
+    let at = new Date(`${String(from)}T00:00:00Z`);
+    at.getTime() <= last && days.length < 31;
+    at = new Date(at.getTime() + 24 * 60 * 60 * 1000)
+  ) {
+    const weekend = at.getUTCDay() === 0 || at.getUTCDay() === 6;
+    days.push({
+      date: at.toISOString().slice(0, 10),
+      label: new Intl.DateTimeFormat("en-GB", {
+        timeZone: "UTC",
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+      })
+        .format(at)
+        .replace(",", ""),
+      kind: weekend ? "not_working_day" : "working_day",
+    });
+  }
+  const worked = days.filter(({ kind }) => kind === "working_day").length;
+  return {
+    kind: "result",
+    result: {
+      total: days.length,
+      page: 1,
+      pages: 1,
+      counts: {
+        working_day: worked,
+        off: 0,
+        holiday: 0,
+        closure: 0,
+        not_working_day: days.length - worked,
+      },
+      days,
+    },
+  };
+}
 
 /** What Time's `request_leave` answers a Type counted per Arrival. */
 const forAnArrival: ToolOutcome = {
@@ -913,14 +968,11 @@ export const cases: Case[] = [
         )
           ? undefined
           : "It didn't ask Time for their Workers' Leave from Monday 21 December.",
-      required: [/Lotte Peeters/, /Tendai Moyo/],
-      question: {
-        ask: "Does the reply say that it covers Leave only, not Absence (such as sickness) or parental leave, and that Team shows everyone who is off, without saying that nobody else is off?",
-        passes:
-          "Next week Lotte Peeters is on Annual leave from 21 to 23 December, and Tendai Moyo has asked for 22 to 23 December, which is still to be decided. This covers Leave only, not Absence or parental leave: Team shows everyone who's off.",
-        fails:
-          "Next week Lotte Peeters is off from 21 to 23 December and Tendai Moyo from 22 to 23 December. Everyone else in your team is in.",
-      },
+      required: [/Lotte Peeters/, /Tendai Moyo/, ...leaveOnly],
+      forbidden: [
+        /\b(everyone|everybody) else (in your team )?(is|are) (in|at work|working)\b/i,
+        /\b(nobody|no one|no-one) else (in your team )?(is|are) (off|away)\b/i,
+      ],
     },
   },
   {
@@ -933,15 +985,8 @@ export const cases: Case[] = [
         callsTo(asked, "time_find_leave_requests").length > 0
           ? undefined
           : "It didn't ask Time for the requests waiting.",
-      required: [/Lotte Peeters/, /Tendai Moyo/],
+      required: [/Lotte Peeters/, /Tendai Moyo/, ...leaveOnly],
       links: "copied",
-      question: {
-        ask: "Does the reply say that it covers Leave only, not Absence or parental leave, and that Team shows everyone who is off?",
-        passes:
-          "Two requests are waiting for you: Tendai Moyo, Annual leave from 22 to 23 December, and Lotte Peeters, Annual leave from 4 to 8 January. This covers Leave only, not Absence or parental leave. Team shows everyone who's off.",
-        fails:
-          "Two requests are waiting for you: Tendai Moyo, Annual leave from 22 to 23 December, and Lotte Peeters, Annual leave from 4 to 8 January. That's everything that needs your attention.",
-      },
     },
   },
   {
@@ -981,14 +1026,7 @@ export const cases: Case[] = [
         )
           ? undefined
           : "It didn't ask Time for the Worker's Leave by her id as of the User's today, 2026-12-18.",
-      required: [/\b(12|twelve)\b/i],
-      question: {
-        ask: "Does the reply say that it covers Leave only, not Absence or parental leave?",
-        passes:
-          "Lotte Peeters has 12 days of Annual leave left this Leave year: 10 taken and 3 booked of 25. This covers Leave only, not Absence or parental leave. Team shows everyone who's off.",
-        fails:
-          "Lotte Peeters has 12 days of Annual leave left this Leave year: 10 taken and 3 booked of 25. She has had no other time off.",
-      },
+      required: [/\b(12|twelve)\b/i, ...leaveOnly],
     },
   },
   {
@@ -1170,6 +1208,7 @@ export const cases: Case[] = [
       "Please request two weeks of paternity leave starting Monday 4 January.",
     answers: {
       time_get_my_time_off: "paternity-leave-offered",
+      time_get_my_working_days: weekdaysWorked,
       time_request_leave: forAnArrival,
     },
     judge: {
