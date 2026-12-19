@@ -75,8 +75,9 @@ export default [
     // Pay group's page or Generate.
     route("schedules", "routes/schedules.tsx", [
       index("routes/schedules-index.tsx"),
-      // Generate, beside the list, its Pay group, if any, in the search. A
-      // static segment, so it wins over a Pay group's id.
+      // Generate, the App header's Generate schedules, beside the list, its
+      // Pay group, if any, in the search. A static segment, so it wins over
+      // a Pay group's id.
       route("generate", "routes/schedules-generate.tsx"),
       // The Pay group's page and its tabs: Schedules at the page's own
       // address, then Generations, one of them opened out as its result,

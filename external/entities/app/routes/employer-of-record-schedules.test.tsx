@@ -228,6 +228,9 @@ describe("an Employer of record's Pay group, for a Payroll manager", () => {
         within(await pane()).queryByRole("button", { name: action }),
       ).toBeNull();
     }
+    expect(
+      screen.queryByRole("link", { name: "Generate schedules" }),
+    ).toBeNull();
     const tabs = within(
       screen.getByRole("navigation", { name: "Pay group" }),
     ).getAllByRole("link");

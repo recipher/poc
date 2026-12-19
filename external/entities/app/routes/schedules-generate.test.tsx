@@ -130,13 +130,12 @@ async function rows() {
 }
 
 describe("/schedules/generate", () => {
-  it("opens from the Pay group's page, in place of it, on that Pay group, keeping the list's query", async () => {
+  it("opens from the App header on a Pay group's page, in place of it, on that Pay group, keeping the list's query", async () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "PL");
     renderAt(`/schedules/${payGroupId}?q=payroll`, data);
 
-    const generate = await within(await pane()).findByRole("link", {
-      name: "Generate",
-    });
+    await within(await pane()).findByRole("navigation", { name: "Pay group" });
+    const generate = screen.getByRole("link", { name: "Generate schedules" });
     expect(generate).toHaveAttribute(
       "href",
       `/schedules/generate?payGroup=${payGroupId}&q=payroll`,

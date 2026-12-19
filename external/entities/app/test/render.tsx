@@ -165,6 +165,7 @@ import {
 } from "../routes/schedules-off-cycle";
 import SchedulesPayGroup, {
   ErrorBoundary as SchedulesPayGroupError,
+  handle as schedulesPayGroupHandle,
   loader as schedulesPayGroupLoader,
 } from "../routes/schedules-pay-group";
 import SchedulesPayGroupChanges, {
@@ -513,6 +514,7 @@ export function renderAt(
                     path: ":payGroupId",
                     Component: SchedulesPayGroup,
                     ErrorBoundary: SchedulesPayGroupError,
+                    handle: schedulesPayGroupHandle,
                     loader: schedulesPayGroupLoader,
                     children: [
                       {

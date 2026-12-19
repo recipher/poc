@@ -72,3 +72,12 @@ export function generateSearchFor(
   if (to) params.set("to", to);
   return `?${params}`;
 }
+
+/**
+ * A route's `handle` that names, from its loader's data, the Pay group the
+ * App header's Generate schedules opens the form on from its page and its
+ * tabs, or none.
+ */
+export interface GenerateOnHandle {
+  generateOn(loaderData: unknown): string | undefined;
+}

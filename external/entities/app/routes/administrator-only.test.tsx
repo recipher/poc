@@ -363,7 +363,7 @@ describe("the controls", () => {
 
     await screen.findByRole("table", { name: "Schedules" });
     expect(
-      screen.queryByRole("link", { name: "Generate" }),
+      screen.queryByRole("link", { name: "Generate schedules" }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /^Approve/ }),
@@ -416,7 +416,9 @@ describe("the controls", () => {
     renderAt(`/schedules/${payGroupId}`, data);
 
     await screen.findByRole("table", { name: "Schedules" });
-    expect(screen.getByRole("link", { name: "Generate" })).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Generate schedules" }),
+    ).toBeVisible();
     expect(screen.getByRole("button", { name: /^Approve 2/ })).toBeVisible();
     expect(screen.getByRole("button", { name: /^Discard 2/ })).toBeVisible();
   });

@@ -1,5 +1,3 @@
-import { DocumentPlusIcon } from "@heroicons/react/16/solid";
-import { Button } from "@poc/ui/components/button";
 import { Flag } from "@poc/ui/components/flag";
 import { RecordHeader } from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
@@ -14,7 +12,10 @@ import { entitiesDataContext } from "../data/legal-entities.server";
 import { isAdministrator } from "../lib/fga.server";
 import { requirePayGroupView } from "../lib/legal-entity-access.server";
 import { payDateStructureInWords, payGroupAnchor } from "../lib/pay-groups";
-import { generateSearchFor, useScheduleSearch } from "../lib/schedule-search";
+import {
+  type GenerateOnHandle,
+  useScheduleSearch,
+} from "../lib/schedule-search";
 
 import type { Route } from "./+types/schedules-pay-group";
 
@@ -54,8 +55,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     administrator,
     employerOfRecord,
     // Nothing new is made for an Archived Pay group or Legal Entity: its
-    // page is read-only, saying why. Only an Administrator generates.
-    generates: !payGroup.archived && !legalEntity.archived && administrator,
+    // page is read-only, saying why.
+    open: !payGroup.archived && !legalEntity.archived,
     readOnly: payGroup.archived
       ? `Archived: its live schedules stay readable.${restore}`
       : legalEntity.archived
@@ -70,6 +71,17 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
+/**
+ * The App header's Generate schedules opens the form on this Pay group,
+ * from its page and its tabs, unless it or its Legal Entity is Archived.
+ */
+export const handle: GenerateOnHandle = {
+  generateOn(loaderData) {
+    const page = loaderData as Route.ComponentProps["loaderData"] | undefined;
+    return page?.open ? page.payGroup.id : undefined;
+  },
+};
+
 export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: loaderData?.payGroup.name ?? "Schedules" }];
 }
@@ -77,9 +89,9 @@ export function meta({ loaderData }: Route.MetaArgs) {
 /**
  * A Pay group's page, beside the Schedules list: its header, with its
  * Legal Entity, how its Pay dates are worked out, and its Milestone set at
- * its latest version, with Generate unless it or its Legal Entity is
- * Archived, when a line beneath says why it's read-only, above its tabs
- * and the tab below them.
+ * its latest version, a line beneath saying why it's read-only when it or
+ * its Legal Entity is Archived, above its tabs and the tab below them.
+ * Generate is the App header's, not the page's.
  */
 export default function SchedulesPayGroup({
   loaderData,
@@ -89,7 +101,6 @@ export default function SchedulesPayGroup({
     legalEntity,
     administrator,
     employerOfRecord,
-    generates,
     readOnly,
     payDates,
     milestoneSet,
@@ -104,21 +115,6 @@ export default function SchedulesPayGroup({
       <RecordHeader
         back={<BackToSchedules />}
         title={payGroup.name}
-        actions={
-          generates && (
-            <Button size="sm" asChild>
-              <Link
-                to={{
-                  pathname: "/schedules/generate",
-                  search: generateSearchFor(payGroup.id, search),
-                }}
-              >
-                <DocumentPlusIcon aria-hidden className="size-4" />
-                Generate
-              </Link>
-            </Button>
-          )
-        }
         details={[
           {
             label: "Legal entity",
