@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 
 import { urls } from "../playwright.config";
+import { timeUrl } from "../stub/config.ts";
 import { seededWorker } from "./workers";
 import { appIn, apps, bridged, frameUrl } from "./frames";
 
@@ -166,7 +167,8 @@ test.describe("framing", () => {
     const response = await page.goto(`${urls.shell}/worker`);
 
     expect(response?.headers()["content-security-policy"]).toBe(
-      `frame-ancestors 'self' ${urls.home} ${urls.worker} ${urls.account} ${urls.access} ${urls.service} ${urls.inbox} ${urls.settings}`,
+      // Time's is its stand-in's, the one External App with an address here.
+      `frame-ancestors 'self' ${urls.home} ${urls.worker} ${timeUrl} ${urls.account} ${urls.access} ${urls.service} ${urls.inbox} ${urls.settings}`,
     );
   });
 

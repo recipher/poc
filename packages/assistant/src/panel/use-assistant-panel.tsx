@@ -11,6 +11,12 @@ import { AssistantPanel } from "./assistant-panel.tsx";
 import { BridgedShellUrl } from "./bridged-shell-url.ts";
 import { Pill } from "./pill.tsx";
 import {
+  cameToNothing,
+  proposalBadge,
+  proposalHeading,
+  proposalLine,
+} from "./proposal-card.tsx";
+import {
   forgetAssistant,
   readStoredPanel,
   type Shown,
@@ -38,10 +44,23 @@ import { readWhere } from "./where.ts";
  * Given `shellUrl`, in a Bridged Shell, a reply's Shell links leave the
  * Bridge for their Shell URL in the whole window, as the Shell's own App
  * links do there.
+ *
+ * Given `onOpenPage`, the Shell's own navigation, a page the reply's stream
+ * asks to open (`open_page`) is opened with it, as a clicked link would be,
+ * whether the panel is open, minimised or closed. A Bridged Shell stays
+ * put: opening a page would take the window out of its Bridge.
  */
 export function useAssistantPanel(
   current: string | undefined,
-  { userSub, shellUrl }: { userSub?: string; shellUrl?: string } = {},
+  {
+    userSub,
+    shellUrl,
+    onOpenPage,
+  }: {
+    userSub?: string;
+    shellUrl?: string;
+    onOpenPage?: (address: string) => void;
+  } = {},
 ): {
   button: LiveAssistant;
   panel: React.ReactNode;
@@ -56,16 +75,27 @@ export function useAssistantPanel(
   const {
     conversation,
     replying,
+    statusLine,
+    waiting,
+    outcome,
     refusal,
     send,
     stop,
+    cancelProposal,
+    confirmProposal,
     tryAgain,
     open: openConversation,
     startNew,
     remove,
-  } = useConversation();
+  } = useConversation(shellUrl === undefined ? onOpenPage : undefined);
   const { list, drop } = useConversationList(open, replying);
   const read = useCallback(() => readWhere(current), [current]);
+  /** The Proposal whose App is being asked right now, if one is. */
+  const beingAsked = conversation.messages.flatMap((message) =>
+    message.role === "assistant" && message.proposal?.state === "asking"
+      ? [message.proposal]
+      : [],
+  )[0];
 
   // Given back once hydrated, so the server's render (closed) matches. The
   // panel is stored only once it's been given back to `userSub`.
@@ -126,6 +156,8 @@ export function useAssistantPanel(
             onSend={(text) => send(text, read())}
             onStop={() => void stop()}
             onTryAgain={(replyKey) => void tryAgain(replyKey)}
+            onCancelProposal={(proposalId) => void cancelProposal(proposalId)}
+            onConfirmProposal={(proposal) => void confirmProposal(proposal)}
             onOpen={({ id, title }) => void openConversation(id, title)}
             onNew={startNew}
             onDelete={async (id) => {
@@ -136,10 +168,35 @@ export function useAssistantPanel(
             onMinimise={narrow ? undefined : () => setShown("minimised")}
             onClose={() => setShown("closed")}
           />
+          {/* The one polite live region: outside the panel, which is hidden
+              while minimised, so the status line, a Proposal, its Cancel or what
+              its Confirm came to is announced then too. */}
+          <p aria-live="polite" className="sr-only">
+            {replying && statusLine
+              ? statusLine
+              : waiting
+                ? `The Assistant asks you to confirm: ${proposalHeading(waiting)}. ${waiting.summary}. Nothing happens until you confirm.`
+                : beingAsked
+                  ? proposalBadge(beingAsked)
+                  : outcome && !cameToNothing(outcome)
+                    ? outcome.state === "done"
+                      ? `${proposalHeading(outcome)}. ${proposalLine(outcome)} ${outcome.summary}.`
+                      : `${proposalHeading(outcome)}. ${proposalBadge(outcome)}. ${proposalLine(outcome)}`
+                    : ""}
+          </p>
+          {/* A Confirm that came to nothing, or to nobody knowing, is an
+              alert. */}
+          <p role="alert" className="sr-only">
+            {outcome && cameToNothing(outcome)
+              ? `${proposalHeading(outcome)}. ${proposalLine(outcome)}`
+              : ""}
+          </p>
           {shown === "minimised" && (
             <Pill
               title={conversation.title}
               replying={replying}
+              statusLine={statusLine}
+              waiting={waiting}
               onRestore={() => setShown("open")}
             />
           )}

@@ -4,6 +4,8 @@ The **Assistant** lives in the **Shell**: the panel is the Shell's, and the Shel
 
 **A Conversation is keyed by the User's Auth0 `user_id` (the Session's `sub`), never their email.** It's the first store to do so. Every other store keys by email, and an **Email change** has to move those keys ([0031](./0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)). Conversations have nothing to move, and need no subscriber for `Email changed`.
 
+**A Conversation is kept for 90 days after its last message.** A daily job, `AssistantExpiry`, deletes each one past them with everything in it, and the store treats one as gone from the moment they're over, so a late run never shows one. It isn't DynamoDB's TTL, which is per item and would need every message's expiry rewritten on each send. The job may only read and delete: it finds the Conversations across every User by scanning the `byUpdated` index, which holds nothing else. The 90 days is a setting, and can change.
+
 Locally, `npm test` and e2e use DynamoDB Local, a service in `@poc/db`'s Docker Compose file.
 
 ## Considered Options

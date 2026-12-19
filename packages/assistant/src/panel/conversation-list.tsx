@@ -4,15 +4,17 @@ import { relativeTime } from "@poc/ui/lib/relative-time";
 import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 
-import type {
-  ConversationList as List,
-  ConversationSummary,
+import {
+  conversationDays,
+  type ConversationList as List,
+  type ConversationSummary,
 } from "../index.ts";
 
 /**
  * The Conversations view: the User's Conversations, newest first, each
  * with how long ago it was used. The one on screen is highlighted;
- * choosing one calls `onChoose`.
+ * choosing one calls `onChoose`. A muted line at its foot says how long
+ * they're kept, whether or not there are any.
  *
  * Each row has a trash icon that asks to confirm, then calls `onDelete`,
  * which takes the row out of `list` once it's deleted. It's disabled on the Conversation
@@ -40,19 +42,17 @@ export function ConversationList({
   if (list === undefined) {
     return <div aria-busy className="flex-1" />;
   }
-  const conversations = list === "failed" ? [] : list.conversations;
-  if (list === "failed" || conversations.length === 0) {
+  if (list === "failed") {
     return (
       <p
-        role={list === "failed" ? "alert" : undefined}
+        role="alert"
         className="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground"
       >
-        {list === "failed"
-          ? "Your Conversations couldn’t be loaded."
-          : "No Conversations yet."}
+        Your Conversations couldn’t be loaded.
       </p>
     );
   }
+  const { conversations } = list;
   const now = new Date();
 
   async function remove(conversation: ConversationSummary) {
@@ -68,48 +68,58 @@ export function ConversationList({
           The Conversation couldn’t be deleted.
         </p>
       )}
-      <ul className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2">
-        {conversations.map((conversation) => (
-          <li key={conversation.id} className="flex items-center gap-1">
-            {confirming === conversation.id ? (
-              <>
-                <span className="flex-1 truncate px-2 py-1.5 text-sm">
-                  Delete for good?
-                </span>
-                <Button
-                  variant="destructive"
-                  size="xs"
-                  className="cursor-pointer"
-                  onClick={() => void remove(conversation)}
-                >
-                  Delete
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  className="cursor-pointer"
-                  onClick={() => setConfirming(undefined)}
-                >
-                  Cancel
-                </Button>
-              </>
-            ) : (
-              <Row
-                conversation={conversation}
-                current={conversation.id === currentId}
-                updated={relativeTime(new Date(conversation.updated), now)}
-                deletable={list.deletable}
-                replying={
-                  conversation.id === replyingId ||
-                  conversation.id === list.replyingId
-                }
-                onChoose={() => onChoose(conversation)}
-                onDelete={() => setConfirming(conversation.id)}
-              />
-            )}
-          </li>
-        ))}
-      </ul>
+      {conversations.length === 0 ? (
+        <p className="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">
+          No Conversations yet.
+        </p>
+      ) : (
+        <ul className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2">
+          {conversations.map((conversation) => (
+            <li key={conversation.id} className="flex items-center gap-1">
+              {confirming === conversation.id ? (
+                <>
+                  <span className="flex-1 truncate px-2 py-1.5 text-sm">
+                    Delete for good?
+                  </span>
+                  <Button
+                    variant="destructive"
+                    size="xs"
+                    className="cursor-pointer"
+                    onClick={() => void remove(conversation)}
+                  >
+                    Delete
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    className="cursor-pointer"
+                    onClick={() => setConfirming(undefined)}
+                  >
+                    Cancel
+                  </Button>
+                </>
+              ) : (
+                <Row
+                  conversation={conversation}
+                  current={conversation.id === currentId}
+                  updated={relativeTime(new Date(conversation.updated), now)}
+                  deletable={list.deletable}
+                  replying={
+                    conversation.id === replyingId ||
+                    conversation.id === list.replyingId
+                  }
+                  onChoose={() => onChoose(conversation)}
+                  onDelete={() => setConfirming(conversation.id)}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="px-4 py-2 text-xs text-muted-foreground">
+        Conversations are deleted {conversationDays} days after their last
+        message.
+      </p>
     </div>
   );
 }

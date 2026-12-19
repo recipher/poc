@@ -1,0 +1,216 @@
+// @vitest-environment node
+import { resultLimitBytes } from "@poc/tools";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { noCarryOver } from "../lib/policies.ts";
+import {
+  leaveOnly,
+  nobodyToApproveFor,
+  resultOf,
+  teamFixtures,
+} from "../test/team.ts";
+
+const team = await teamFixtures();
+const today = "2026-06-15";
+
+let annual: { id: string };
+let sickness: { id: string };
+let maternity: { id: string };
+
+beforeAll(async () => {
+  ({ annual, sickness, maternity } = await team.offerTypes());
+});
+
+describe("find_leave_requests", () => {
+  it("returns the requests waiting for the User to decide, by first day, each with its link into Team", async () => {
+    const [first, second, notTheirs] = [
+      team.aWorker(),
+      team.aWorker(),
+      team.aWorker(),
+    ];
+    const later = await team.added(
+      first,
+      { typeId: annual.id, firstDay: "2026-08-03", lastDay: "2026-08-07" },
+      today,
+    );
+    const sooner = await team.added(
+      second,
+      {
+        typeId: annual.id,
+        firstDay: "2026-07-06",
+        lastDay: "2026-07-06",
+        endsMorning: true,
+      },
+      today,
+    );
+    // Already decided, and another's the User isn't an Approver of.
+    const decided = await team.added(
+      first,
+      { typeId: annual.id, firstDay: "2026-09-07", lastDay: "2026-09-07" },
+      today,
+    );
+    await team.approved(first, decided.id, today);
+    await team.added(
+      notTheirs,
+      { typeId: annual.id, firstDay: "2026-07-08", lastDay: "2026-07-08" },
+      today,
+    );
+
+    const tools = team.toolsFor([first, second], today);
+
+    expect(await resultOf(tools.run("find_leave_requests", {}))).toEqual({
+      note: leaveOnly,
+      total: 2,
+      page: 1,
+      pages: 1,
+      requests: [
+        {
+          worker: {
+            id: second.id,
+            name: second.name,
+            link: `/time/team/${second.id}`,
+          },
+          type: "Annual leave",
+          firstDay: "2026-07-06",
+          lastDay: "2026-07-06",
+          endsMorning: true,
+          days: 0.5,
+          link: `/time/team/${second.id}/time-off?timeoff=${sooner.id}`,
+        },
+        {
+          worker: {
+            id: first.id,
+            name: first.name,
+            link: `/time/team/${first.id}`,
+          },
+          type: "Annual leave",
+          firstDay: "2026-08-03",
+          lastDay: "2026-08-07",
+          days: 5,
+          link: `/time/team/${first.id}/time-off?timeoff=${later.id}`,
+        },
+      ],
+    });
+  });
+
+  it("leaves a request for an Arrival's Leave, and Absence, out completely: the result is what it would be had they never existed", async () => {
+    const worker = team.aWorker();
+    await team.added(
+      worker,
+      { typeId: annual.id, firstDay: "2026-07-06", lastDay: "2026-07-07" },
+      today,
+    );
+    const tools = team.toolsFor([worker], today);
+    const before = JSON.stringify(await tools.run("find_leave_requests", {}));
+
+    // Maternity leave awaits a decision too; sickness is only recorded.
+    await team.added(
+      worker,
+      {
+        typeId: maternity.id,
+        firstDay: "2026-07-13",
+        lastDay: "2026-07-17",
+        newArrival: { kind: "birth", children: 1, expectedDate: "2026-07-20" },
+      },
+      today,
+    );
+    await team.added(
+      worker,
+      { typeId: sickness.id, firstDay: "2026-06-11", lastDay: "2026-06-12" },
+      today,
+    );
+
+    const after = await tools.run("find_leave_requests", {});
+    expect(JSON.stringify(after)).toBe(before);
+    expect(await resultOf(Promise.resolve(after))).toMatchObject({
+      note: leaveOnly,
+      total: 1,
+    });
+  });
+
+  it("carries the same note when nothing is waiting", async () => {
+    const tools = team.toolsFor([team.aWorker()], today);
+    expect(await resultOf(tools.run("find_leave_requests", {}))).toEqual({
+      note: leaveOnly,
+      total: 0,
+      page: 1,
+      pages: 1,
+      requests: [],
+    });
+  });
+
+  it("never returns the User's own request, which isn't theirs to decide", async () => {
+    const [own, other] = [team.aWorker(), team.aWorker()];
+    await team.added(
+      own,
+      { typeId: annual.id, firstDay: "2026-07-06", lastDay: "2026-07-06" },
+      today,
+    );
+    const theirs = await team.added(
+      other,
+      { typeId: annual.id, firstDay: "2026-07-07", lastDay: "2026-07-07" },
+      today,
+    );
+
+    const found = await resultOf<{ total: number; requests: unknown[] }>(
+      team.toolsFor([other], today, own).run("find_leave_requests", {}),
+    );
+    expect(found.total).toBe(1);
+    expect(found.requests).toEqual([
+      expect.objectContaining({
+        link: `/time/team/${other.id}/time-off?timeoff=${theirs.id}`,
+      }),
+    ]);
+  });
+
+  it("refuses a User with nobody to approve for", async () => {
+    expect(
+      await team.toolsFor([], today).run("find_leave_requests", {}),
+    ).toEqual(nobodyToApproveFor);
+  });
+
+  it("returns 25 a page with the exact total, under 16 KB with the longest Type name and a long Worker's name", async () => {
+    const worker = team.aWorker();
+    const long = await team.offered("n".repeat(80), "leave", {
+      approval: true,
+      backdating: "none",
+      counting: { per: "leaveYear", allowance: 40, carryOver: noCarryOver },
+    });
+    await team.daysAdded(worker, long.id, {
+      from: "2026-09-01",
+      count: 26,
+      on: today,
+    });
+    await team.longNamed(worker, 100);
+    const tools = team.toolsFor([worker], today);
+
+    const first = await tools.run("find_leave_requests", {});
+    expect(first).toMatchObject({
+      status: 200,
+      result: { total: 26, page: 1, pages: 2 },
+    });
+    if (!("bytes" in first)) throw new Error("No result");
+    expect(first.bytes).toBeLessThan(resultLimitBytes);
+    expect(
+      (await resultOf<{ requests: unknown[] }>(Promise.resolve(first)))
+        .requests,
+    ).toHaveLength(25);
+
+    const second = await resultOf<{ requests: unknown[] }>(
+      tools.run("find_leave_requests", { page: 2 }),
+    );
+    expect(second).toMatchObject({ total: 26, page: 2, pages: 2 });
+    expect(second.requests).toHaveLength(1);
+  });
+
+  it("only reads: Time offers the Assistant nothing that decides a request", async () => {
+    const listed = await team.toolsFor([team.aWorker()], today).list();
+    if (listed.status !== 200) throw new Error(`Answered ${listed.status}.`);
+    expect(
+      listed.tools.find(({ name }) => name === "find_leave_requests"),
+    ).toMatchObject({ kind: "reads" });
+    expect(
+      listed.tools.filter(({ name }) => /decide|approve|decline/.test(name)),
+    ).toEqual([]);
+  });
+});

@@ -9,8 +9,15 @@ import type { Viewable } from "@poc/fga";
 import { askFga } from "@poc/fga/react-router.server";
 import type { RouterContextProvider } from "react-router";
 
+import {
+  type LegalEntityView,
+  legalEntitiesViewableOf,
+  legalEntityViewAs,
+  type Within,
+  workersViewableOf,
+} from "../data/legal-entity-access.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { isAdministrator, notPermitted } from "./fga.server";
+import { notPermitted } from "./fga.server";
 
 /**
  * The Accounts whose Legal Entities the request's User may view, for a
@@ -39,22 +46,11 @@ export async function requireLegalEntityViewable(
   context: Readonly<RouterContextProvider>,
   accountId: string | null,
 ): Promise<void> {
-  if (await isAdministrator(context)) return;
-  const viewable =
-    accountId !== null &&
-    (await askFga(context, (asker) =>
-      asker.check(`account:${accountId}`, "can_view_legal_entities"),
-    ));
+  const viewable = await askFga(context, (asker) =>
+    legalEntitiesViewableOf(asker, accountId),
+  );
   if (!viewable) notPermitted();
 }
-
-/**
- * How the request's User sees a Legal Entity: as anyone who may view it
- * does, or as the Employer of record of the Accounts `accounts`, whose
- * Workers alone they see.
- */
-export type LegalEntityView =
-  { employerOfRecord: false } | { employerOfRecord: true; accounts: string[] };
 
 /**
  * How the request's User sees the Legal Entity `id`, belonging to the
@@ -91,75 +87,33 @@ export function requirePayGroupView(
   return requireView(context, accountId, { payGroupId });
 }
 
-/** Where an Employer of record's Accounts have the Workers they're let in by. */
-type Within = { legalEntityId: string } | { payGroupId: string };
-
 /**
  * `requireLegalEntityView` and `requirePayGroupView`, for a Legal Entity
  * belonging to the Account `accountId`, or Internal (`null`), whose
- * Employer of record's Accounts are those with a Worker in `within`.
+ * Employer of record's Accounts are those with a Worker in `within`: the
+ * data layer's `legalEntityViewAs`, with Not permitted for no view.
  */
 async function requireView(
   context: Readonly<RouterContextProvider>,
   accountId: string | null,
   within: Within,
 ): Promise<LegalEntityView> {
-  if (accountId !== null) {
-    await requireLegalEntityViewable(context, accountId);
-    return { employerOfRecord: false };
-  }
-  if (await isAdministrator(context)) return { employerOfRecord: false };
-  const accounts = await employerOfRecordFor(context, within);
-  if (accounts.length === 0) notPermitted();
-  return { employerOfRecord: true, accounts };
-}
-
-/**
- * The Accounts the request's User holds `can_view_legal_entities` on that
- * have a Worker, not Archived, in `within`, as Entities' Copy of Workers
- * holds them now. Their Accounts come from the cached ListObjects filter
- * (ADR 0035), each confirmed by a live Check, so that access ends at the
- * next request once the Copy, or FGA, says so.
- */
-async function employerOfRecordFor(
-  context: Readonly<RouterContextProvider>,
-  within: Within,
-): Promise<string[]> {
   const entities = context.get(entitiesDataContext);
-  const viewable = await viewableAccounts(context);
-  // Only an Administrator sees every Account, and they've been let in.
-  if (viewable === "all") return [];
-  const employing = await entities.employingAccounts(within, viewable);
-  const confirmed = await askFga(context, (asker) =>
-    Promise.all(
-      employing.map((id) =>
-        asker.check(`account:${id}`, "can_view_legal_entities"),
-      ),
-    ),
+  const view = await askFga(context, (asker) =>
+    legalEntityViewAs(entities, asker, accountId, within),
   );
-  return employing.filter((_, index) => confirmed[index]);
+  if (!view) notPermitted();
+  return view;
 }
 
 /**
  * Of the Accounts `accountIds`, those whose Workers the request's User may
- * open in the Worker App, so whose names link there: every one for an
- * Administrator, else those they hold `can_view_workers` on, an Account's
- * Owner but not its Payroll manager. One Check per distinct Account. Never
- * Unallocated (`null`), whose Workers only an Administrator opens.
+ * open in the Worker App, so whose names link there: the data layer's
+ * `workersViewableOf`.
  */
-export async function workersViewable(
+export function workersViewable(
   context: Readonly<RouterContextProvider>,
   accountIds: readonly (string | null)[],
 ): Promise<(accountId: string | null) => boolean> {
-  if (await isAdministrator(context)) return () => true;
-  const distinct = [
-    ...new Set(accountIds.filter((id): id is string => id !== null)),
-  ];
-  const viewable = await askFga(context, (asker) =>
-    Promise.all(
-      distinct.map((id) => asker.check(`account:${id}`, "can_view_workers")),
-    ),
-  );
-  const accounts = new Set(distinct.filter((_, index) => viewable[index]));
-  return (accountId) => accountId !== null && accounts.has(accountId);
+  return askFga(context, (asker) => workersViewableOf(asker, accountIds));
 }

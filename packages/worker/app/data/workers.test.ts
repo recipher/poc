@@ -172,11 +172,12 @@ describe("paging Worker's list", () => {
     expect(past.workers).toHaveLength(3);
   });
 
-  it("has one page when nothing matches", async () => {
+  it("has one page, and a total of none, when nothing matches", async () => {
     expect(await searchAll("zzz", { page: 3 })).toEqual({
       workers: [],
       page: 1,
       pages: 1,
+      total: 0,
     });
   });
 

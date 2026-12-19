@@ -171,6 +171,9 @@ describe("platformParameters", () => {
       },
       Nudges: { topicPrefix: "/poc/alice/platform/nudges/topic-prefix" },
       NudgesSecret: { secret: "/poc/alice/platform/nudges-secret/secret" },
+      Credential: {
+        publicKeys: "/poc/alice/platform/credential/public-keys",
+      },
       contract: "/poc/alice/platform/contract",
     });
   });
@@ -273,6 +276,23 @@ describe("platformParameterValues", () => {
         name: "/poc/alice/platform/nudges-secret/secret",
         type: "SecureString",
         value: "nudges-secret",
+      },
+    ]);
+  });
+
+  // One parameter, holding a list, so a key rotates by publishing the next
+  // one beside it (ADR 0091).
+  it("publishes the credential's public keys as one String", () => {
+    expect(
+      platformParameterValues("alice", {
+        Credential: { publicKeys: '["a-public-key"]' },
+      }),
+    ).toEqual([
+      {
+        id: "CredentialPublicKeys",
+        name: "/poc/alice/platform/credential/public-keys",
+        type: "String",
+        value: '["a-public-key"]',
       },
     ]);
   });
@@ -391,6 +411,7 @@ function published(stage: string, impersonation: boolean) {
     { name: `${platform}/auth0/domain`, value: "auth.example.com" },
     { name: `${platform}/auth0/shell-client-id`, value: "shell-client" },
     { name: `${platform}/sign-out-record/name`, value: "sign-out-table" },
+    { name: `${platform}/credential/public-keys`, value: '["a-public-key"]' },
     { name: `${platform}/contract`, value: "1" },
     ...(impersonation
       ? [
@@ -427,7 +448,7 @@ function publishedNudges(stage: string) {
 }
 
 describe("platformLinkProperties", () => {
-  it("rebuilds all four links on a personal stage", () => {
+  it("rebuilds all five links on a personal stage", () => {
     expect(
       platformLinkProperties({
         stage: "johnny",
@@ -437,6 +458,7 @@ describe("platformLinkProperties", () => {
     ).toEqual({
       Auth0: { domain: "auth.example.com", shellClientId: "shell-client" },
       SignOutRecord: { name: "sign-out-table" },
+      Credential: { publicKeys: '["a-public-key"]' },
       ImpersonationRecord: { name: "impersonation-table" },
       ImpersonationLookup: {
         domain: "tenant.auth0.com",
@@ -444,6 +466,22 @@ describe("platformLinkProperties", () => {
         clientSecret: "lookup-secret",
       },
     });
+  });
+
+  // An App can't check a credential without the key, so can't serve a Tool
+  // (ADR 0091): the platform's stage deploys first.
+  it("fails when the platform hasn't published the credential's public keys", () => {
+    expect(() =>
+      platformLinkProperties({
+        stage: "qa",
+        level: 1,
+        parameters: published("qa", false).filter(
+          ({ name }) => name !== "/poc/qa/platform/credential/public-keys",
+        ),
+      }),
+    ).toThrow(
+      "no platform stage `qa`: run the platform's `sst dev` on `qa` first",
+    );
   });
 
   it("rebuilds no Impersonation links on qa", () => {
@@ -456,6 +494,7 @@ describe("platformLinkProperties", () => {
     ).toEqual({
       Auth0: { domain: "auth.example.com", shellClientId: "shell-client" },
       SignOutRecord: { name: "sign-out-table" },
+      Credential: { publicKeys: '["a-public-key"]' },
     });
   });
 
@@ -470,6 +509,7 @@ describe("platformLinkProperties", () => {
     ).toEqual({
       Auth0: { domain: "auth.example.com", shellClientId: "shell-client" },
       SignOutRecord: { name: "sign-out-table" },
+      Credential: { publicKeys: '["a-public-key"]' },
       Realtime: { endpoint: "iot.example.com", authorizer: "authoriser" },
       Nudges: { topicPrefix: "poc/qa" },
       NudgesSecret: { secret: "nudges-secret" },
@@ -485,7 +525,7 @@ describe("platformLinkProperties", () => {
           parameters: [...published("qa", false), ...publishedNudges("qa")],
         }),
       ),
-    ).toEqual(["Auth0", "SignOutRecord"]);
+    ).toEqual(["Auth0", "SignOutRecord", "Credential"]);
   });
 
   it("fails when Nudge links are asked for and the platform hasn't published them", () => {
@@ -548,10 +588,12 @@ describe("platformLinkProperties", () => {
 
 // Only `dynamodb:GetItem` on the records: only the Shell changes them.
 describe("platformLinkGrants", () => {
+  // The public keys are no secret, and only the Shell holds the private one.
   it("grants reads on both records on a personal stage", () => {
     expect(platformLinkGrants("johnny")).toEqual({
       Auth0: [],
       SignOutRecord: ["dynamodb:GetItem"],
+      Credential: [],
       ImpersonationRecord: ["dynamodb:GetItem"],
       ImpersonationLookup: [],
     });
@@ -561,6 +603,7 @@ describe("platformLinkGrants", () => {
     expect(platformLinkGrants("qa")).toEqual({
       Auth0: [],
       SignOutRecord: ["dynamodb:GetItem"],
+      Credential: [],
     });
   });
 
@@ -569,6 +612,7 @@ describe("platformLinkGrants", () => {
     expect(platformLinkGrants("qa", { nudges: true })).toEqual({
       Auth0: [],
       SignOutRecord: ["dynamodb:GetItem"],
+      Credential: [],
       Realtime: [],
       Nudges: [],
       NudgesSecret: [],

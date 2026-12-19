@@ -17,6 +17,7 @@ import {
   viewableAccounts,
   workersViewable,
 } from "../lib/legal-entity-access.server";
+import { workerPage } from "../lib/pages";
 import { listSearchOf, searchFor } from "../lib/search";
 
 import type { Route } from "./+types/legal-entity-workers";
@@ -154,8 +155,7 @@ export default function LegalEntityWorkers({
               <li key={worker.id}>
                 {worker.linked ? (
                   <ShellLink
-                    app="worker"
-                    to={`/workers/${worker.id}`}
+                    {...workerPage(worker.id)}
                     className="flex flex-col px-3 py-2"
                   >
                     {row}

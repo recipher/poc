@@ -2,6 +2,11 @@ import { type AskOptions, platform } from "@poc/fga";
 import { askFga } from "@poc/fga/react-router.server";
 import type { RouterContextProvider } from "react-router";
 
+import {
+  legalEntitiesViewableBy,
+  payGroupViewableBy,
+} from "../data/legal-entities-viewable.server";
+
 /**
  * What a Worker's page and its edit form offer, asked together with
  * `can_view` in one BatchCheck (`@poc/fga/react-router.server`'s
@@ -82,48 +87,25 @@ export async function viewableAccounts(
 }
 
 /**
- * Which of `accountIds`, each a Legal Entity's Account or `null` for an
- * Internal one, the request's User may open the Legal Entities of in
- * Entities, so a Pay group links there only for them (ADR 0062): every one
- * for an Administrator, else those of the Accounts they hold
- * `can_view_legal_entities` on, never an Internal one. It accepts FGA's
- * lag, as only a link hangs on it. Throws a 503 when FGA doesn't answer.
+ * `legalEntitiesViewableBy` for the request's User. Throws a 503 when FGA
+ * doesn't answer.
  */
-export async function legalEntitiesViewable(
+export function legalEntitiesViewable(
   context: Readonly<RouterContextProvider>,
   accountIds: readonly (string | null)[],
 ): Promise<(string | null)[]> {
-  if (accountIds.length === 0) return [];
-  if (await isAdministrator(context)) return [...accountIds];
-  const ids = [
-    ...new Set(accountIds.filter((id): id is string => id !== null)),
-  ];
-  if (ids.length === 0) return [];
-  const answers = await askFga(context, (asker) =>
-    asker.checkEach(
-      ids.map((id) => ({
-        object: `account:${id}`,
-        relation: "can_view_legal_entities",
-      })),
-    ),
-  );
-  return ids.filter((_, i) => answers[i]);
+  return askFga(context, (asker) => legalEntitiesViewableBy(asker, accountIds));
 }
 
 /**
- * Whether the request's User may open the Worker's Pay group's Legal Entity
- * in Entities (`legalEntitiesViewable`), so its page links it: false for a
- * Worker with none, or one the Copy doesn't know.
+ * `payGroupViewableBy` for the request's User. Throws a 503 when FGA
+ * doesn't answer.
  */
-export async function workerPayGroupViewable(
+export function workerPayGroupViewable(
   context: Readonly<RouterContextProvider>,
-  worker: {
-    payGroup: { legalEntity: { accountId: string | null } | null } | null;
-  },
+  worker: Parameters<typeof payGroupViewableBy>[1],
 ): Promise<boolean> {
-  if (!worker.payGroup) return false;
-  const accountId = worker.payGroup.legalEntity?.accountId ?? null;
-  return (await legalEntitiesViewable(context, [accountId])).length > 0;
+  return askFga(context, (asker) => payGroupViewableBy(asker, worker));
 }
 
 /**

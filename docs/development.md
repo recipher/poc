@@ -284,7 +284,7 @@ FGA decides what a User may see and do ([ADR 0033](adr/0033-fga-knows-a-user-by-
 
 `npm run dev`, Isolation and e2e use OpenFGA in Docker, set up by `npm run fga:dev` (which `npm run dev` and `npm run e2e` run first) and kept in the local Postgres.
 
-- **Your Administrators come from `.env`**: list the emails, comma-separated, in `POC_ADMINISTRATORS` (see `.env.example`), and rerun `npm run fga:dev`.
+- **Your Administrators come from `.env`**: list the emails, comma-separated, in `POC_ADMINISTRATORS` (see `.env.example`), and rerun `npm run fga:dev`. To remove them all, leave it empty: a checkout without the setting at all (a second worktree with no `.env`, running `npm run e2e`) shares the `dev` store and leaves its Administrators alone.
 - **`sst dev` stops without `.fga-keys.json`**, and says to run `npm run fga:dev`. So do `db:migrate` and `db:seed`, which drain Worker's and Account's tuples to the `dev` store.
 - **After `npm run db:down -- -v`** the stores come back with new ids: rerun `npm run fga:dev`, then restart `sst dev`.
 - **`npm test` needs no OpenFGA.**
@@ -328,6 +328,26 @@ Worker and Account keep their records' tuples in line as they write ([ADR 0034](
    ```
 
 It runs itself through `sst shell --stage <stage>`, as the `deploy` client (the `FgaDeploy` link), and connects to each database as `<app>_app` through its tunnel (TLS, unverified, as `sslmode=require`). For each of Worker and Account it enqueues every record again, Archived ones included, in the App's tuple outbox and drains it, so every record's tuples and its Owner's `app:<type>#member` are written as its row says now. Then it Reads the `app:worker` and `app:account` member tuples and deletes those of Users who own nothing of that type, as the owning App's database says, under the same lock per email as the drains. It prints how many records it wrote and memberships it removed. Running it again changes nothing. It doesn't touch Administrators, or the tuples of a record deleted from the database.
+
+## The Assistant's Tools
+
+An App offers the Assistant Tools from two endpoints that accept only the credential the Shell's server signs ([`@poc/tools`](../packages/tools/README.md), [ADR 0091](adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)), so neither a browser nor `curl` can call one.
+
+### Running a Tool by hand
+
+To see what a Tool returns while building it, run it as a given User, without the Shell:
+
+```sh
+npm run tool -w @poc/worker -- find_workers '{"query":"kenji"}' --as alice@example.com
+```
+
+Account has the same script: `npm run tool -w @poc/account -- find_accounts '{"query":"brightside"}' --as alice@example.com`. So has an External App that offers Tools, run from its own directory, as its README shows.
+
+- **It prints what the Shell would get**, the result or the refusal, then the endpoint's status and the result's size in bytes against the most a result may be (`@poc/tools`' `resultLimitBytes`).
+- **It reads the local database** as the App's read-only role, and **asks the local OpenFGA's `dev` store** as the User with that email, through the tool gate as the endpoint does: a User without `can_use_tools` on the App gets its 403. So it needs `npm run db:dev` and `npm run fga:dev` to have run, and no personal stage or AWS credentials. After a change to the model, run `npm run fga:dev` again: until then the store doesn't know the new relation and the script says FGA didn't answer.
+- **The input is optional**, and without arguments it lists the App's Tools.
+- **A Tool that acts takes `--step propose` or `--step do`**, and `do` really does it ([`@poc/tools`](../packages/tools/README.md#running-a-tool-by-hand)).
+- **The User needs no Auth0 account**: FGA knows a User by their email. Who holds what in the `dev` store follows the seed and `POC_ADMINISTRATORS` ([The local OpenFGA](#the-local-openfga)).
 
 ## Test coverage
 
@@ -424,7 +444,7 @@ On a deployed stage without a domain it has no URL, so the Shell leaves it out o
 
 ### The platform's stage first
 
-An External App rebuilds the platform's links from values the platform publishes to SSM, once per stage, under `/poc/<stage>/platform/…` (`infra/platform.ts`): the `Auth0` link's domain and Shell client id, the `SignOutRecord` table's name, off `qa` the `ImpersonationRecord` table's name and the `ImpersonationLookup` client (its secret a `SecureString`), and the Contract floor. On deployed stages it also publishes its private network under `/poc/<stage>/platform/network/…`: the VPC id, the two private subnet ids (a `StringList`) and the NAT instance's security group id, which an External App reads with `platformNetwork()` to put its own cluster in those subnets behind its own security group ([ADR 0026](adr/0026-an-external-app-owns-an-aurora-cluster-in-the-platforms-private-subnets.md)); `sst dev` publishes no network. `@poc/auth/infra`'s `platformParameters(stage)` and `platformNetworkParameters(stage)` name them, for both sides.
+An External App rebuilds the platform's links from values the platform publishes to SSM, once per stage, under `/poc/<stage>/platform/…` (`infra/platform.ts`): the `Auth0` link's domain and Shell client id, the `SignOutRecord` table's name, the public keys an App checks the Shell's credential by ([ADR 0091](adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)), off `qa` the `ImpersonationRecord` table's name and the `ImpersonationLookup` client (its secret a `SecureString`), and the Contract floor. On deployed stages it also publishes its private network under `/poc/<stage>/platform/network/…`: the VPC id, the two private subnet ids (a `StringList`) and the NAT instance's security group id, which an External App reads with `platformNetwork()` to put its own cluster in those subnets behind its own security group ([ADR 0026](adr/0026-an-external-app-owns-an-aurora-cluster-in-the-platforms-private-subnets.md)); `sst dev` publishes no network. `@poc/auth/infra`'s `platformParameters(stage)` and `platformNetworkParameters(stage)` name them, for both sides.
 
 On every stage, personal ones included, it also publishes its Bus's name and ARN under `/poc/<stage>/platform/bus/…` (`platformBusParameters(stage)`), which an External App's `platformBus()` rebuilds into a `Bus` link granting only `events:PutEvents`, for whatever announces on it ([ADR 0028](adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)). Under `sst dev` that's your personal stage's real Bus, so an External App's announcements reach your `sst dev`'s subscribers.
 
@@ -446,7 +466,7 @@ The platform's deploy reads every `/poc/<stage>/apps/*/contract` before it publi
 
 ### Packing
 
-An External App vendors `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui`, `@poc/db` if it has a database, `@poc/history` (which needs `@poc/db`) if it keeps History, `@poc/events` (which needs both) if it announces on the platform's Bus ([ADR 0028](adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), and `@poc/fga` (which needs `@poc/db`) to ask FGA who may see it ([ADR 0036](adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), as `npm pack` tarballs, and `@poc/stub` for its e2e as a dev dependency ([ADR 0029](adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)), all from one platform commit. Pack them with:
+An External App vendors `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui`, `@poc/db` if it has a database, `@poc/history` (which needs `@poc/db`) if it keeps History, `@poc/events` (which needs both) if it announces on the platform's Bus ([ADR 0028](adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), and `@poc/fga` (which needs `@poc/db`) to ask FGA who may see it ([ADR 0036](adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), and `@poc/tools` (which needs `@poc/auth` and `@poc/fga`) if it offers the Assistant Tools, as `npm pack` tarballs, and `@poc/stub` for its e2e as a dev dependency ([ADR 0029](adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)), all from one platform commit. Pack them with:
 
 ```sh
 npm run pack:poc -- <out-dir>

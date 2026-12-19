@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { fixedTuples, gated, userObject } from "./model.ts";
@@ -18,7 +20,7 @@ describe("gated", () => {
 });
 
 describe("fixedTuples", () => {
-  it("links each gated App and Unmigrated Application to the platform, the Account App to the Worker App, Payroll and Entities, and the Worker App's viewers to Time", () => {
+  it("links each gated App and Unmigrated Application to the platform, the Account App to the Worker App, Payroll and Entities, and the Worker App's viewers to Time, and makes every User a tool_user of Holidays", () => {
     expect(fixedTuples).toEqual(
       expect.arrayContaining([
         { user: "platform:poc", relation: "platform", object: "app:worker" },
@@ -37,9 +39,18 @@ describe("fixedTuples", () => {
           object: "app:entities",
         },
         { user: "app:worker", relation: "viewers_of", object: "app:time" },
+        { user: "user:*", relation: "tool_user", object: "app:holidays" },
       ]),
     );
-    expect(fixedTuples).toHaveLength(12);
+    expect(fixedTuples).toHaveLength(13);
+  });
+
+  it("makes every User a tool_user of no App but Holidays", () => {
+    expect(
+      fixedTuples.filter(({ relation }) => relation === "tool_user"),
+    ).toEqual([
+      { user: "user:*", relation: "tool_user", object: "app:holidays" },
+    ]);
   });
 });
 
@@ -61,5 +72,32 @@ describe("userObject", () => {
         message: expect.not.stringContaining("lovelace"),
       }),
     );
+  });
+});
+
+describe("the model", () => {
+  const model = readFileSync(
+    new URL("../model/model.fga", import.meta.url),
+    "utf8",
+  );
+  /** Who holds `relation` on an Account: the terms of its definition. */
+  const holdersOf = (relation: string) => {
+    const account = model
+      .split(/^type /m)
+      .find((type) => /^account\n/.test(type));
+    const defined = new RegExp(`^\\s+define ${relation}: (.+)$`, "m").exec(
+      account ?? "",
+    );
+    return defined ? defined[1].split(" or ") : [];
+  };
+
+  // Entities links a Legal Entity's Account, on its page and in its Tools
+  // (`legalEntityFieldsOf`), to whoever sees the Legal Entity, without
+  // asking whether they may open the Account. That holds only while this
+  // does.
+  it("lets everyone who sees an Account's Legal Entities view the Account", () => {
+    const seeing = holdersOf("can_view_legal_entities");
+    expect(seeing.length).toBeGreaterThan(0);
+    expect(holdersOf("can_view")).toEqual(expect.arrayContaining(seeing));
   });
 });

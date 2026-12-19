@@ -6,6 +6,7 @@
   "ignoreExportsUsedInFile": true,
   "workspaces": {
     ".": {
+      "ignoreDependencies": ["jose"],
       "entry": ["scripts/*.ts"],
       "project": ["infra/**/*.ts", "scripts/**/*.ts"],
       "vitest": {
@@ -14,6 +15,9 @@
     },
     "packages/*": {
       "entry": ["db/sweep.ts", "db/migrations/*.ts"]
+    },
+    "packages/assistant": {
+      "entry": ["src/server/expiry.ts", "src/checks/live.ts"]
     },
     "packages/nudge": {
       "entry": ["handlers/*.ts"]
@@ -24,6 +28,8 @@
         "playwright.config.ts",
         "global-setup.ts",
         "stub/server.ts",
+        "stub/time.ts",
+        "stub/time-app.ts",
         "stub/certificate.ts",
         "scripts/*.ts",
         "tests/**/*.ts"

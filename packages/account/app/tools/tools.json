@@ -1,0 +1,70 @@
+{
+  "tools": [
+    {
+      "name": "find_accounts",
+      "description": "Searches and counts Accounts by name or Owner's email, Country and status, among those the User can see. `total` is the exact number that match, however many rows are returned: use it to answer how many. Returns at most 25 Accounts a page, by name, each with its id and a link to its page. Use it to find an Account's id from its name, which other tools take.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "query": {
+            "description": "Text an Account's name or its Owner's email contains, ignoring case. Leave out for every Account.",
+            "type": "string",
+            "maxLength": 200
+          },
+          "country": {
+            "description": "A Country's two-letter code, such as GB, for its Accounts only.",
+            "type": "string"
+          },
+          "status": {
+            "description": "For the Accounts with this status only.",
+            "type": "string",
+            "enum": [
+              "Active",
+              "Trial",
+              "Churned"
+            ]
+          },
+          "archived": {
+            "description": "true for the Archived Accounts only. Left out, Archived Accounts are left out.",
+            "type": "boolean"
+          },
+          "page": {
+            "description": "The page of matches, from 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "kind": "reads",
+      "holidays": false
+    },
+    {
+      "name": "get_account",
+      "description": "Returns one Account by its id: its Owner's email, Country, Region, plan, status, seats, when it became a customer, its Account members with their Account roles, and its Closures and Worked Holidays in one year, with a link to its page. A Closure is a date the Account doesn't work. A Worked Holiday is a date it works though it's a Holiday. Each list holds at most 25 items: its `total` is the exact number there are. Takes an id, never a name: find the id with find_accounts first. `year` chooses the year of the Closures and Worked Holidays, the current one unless given: ask again with another year for another's.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[\\w-]{1,64}$",
+            "description": "The Account's id."
+          },
+          "year": {
+            "description": "The year whose Closures and Worked Holidays to return. Left out, the current year.",
+            "type": "integer",
+            "minimum": 1900,
+            "maximum": 2200
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "kind": "reads",
+      "holidays": true
+    }
+  ]
+}

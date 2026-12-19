@@ -23,6 +23,7 @@ import {
 } from "react-router";
 
 import { workerDataContext } from "../data/workers.server";
+import { unknownCopy } from "../lib/copies";
 import { notPermittedReason } from "../lib/not-permitted";
 import {
   type ListSearch,
@@ -314,7 +315,7 @@ function WorkersList({
                         {[
                           worker.role,
                           worker.accountId &&
-                            (worker.account?.name ?? "Unknown account"),
+                            (worker.account?.name ?? unknownCopy.account),
                         ]
                           .filter(Boolean)
                           .join(" · ")}

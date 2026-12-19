@@ -2,7 +2,8 @@
 // 0028) under `/poc/<stage>/platform/…`: on every stage, its Bus's name and
 // ARN, which `platformBus()` reads; on the stages with sign-in (`qa` and
 // `sst dev`), its shared links' values, which `platformLinks()` rebuilds the
-// links from, and the Contract floor; and on deployed stages, its private
+// links from, the credential's public keys among them (ADR 0091), and the
+// Contract floor; and on deployed stages, its private
 // network under `/poc/<stage>/platform/network/…`, which `platformNetwork()`
 // reads; and on stages with Auth0 FGA, its store under
 // `/poc/<stage>/platform/fga/…`. The names, and the links' shape, come from

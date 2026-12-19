@@ -4,6 +4,8 @@ import {
 } from "@poc/assistant/infra";
 import {
   bedrockModel,
+  cancelProposalAction,
+  confirmProposalAction,
   conversationAction,
   conversationLoader,
   conversationsLoader,
@@ -13,9 +15,21 @@ import {
   fakeModel,
   type Limits,
   type Model,
+  type Navigation,
   repliesAction,
   stopAction,
 } from "@poc/assistant/server";
+import {
+  apps,
+  type AppSlug,
+  isVisible,
+  toolApps,
+  type VisibleApps,
+} from "@poc/chrome/apps";
+import { visibleAppsOf } from "@poc/fga/react-router.server";
+import { httpAppTools } from "@poc/tools/client";
+
+import { appUrl } from "./apps.server";
 
 /** The environment as the Assistant reads it: any variable may be unset. */
 type Environment = Partial<Record<keyof AssistantEnvironment, string>>;
@@ -48,6 +62,15 @@ export function limitsFromEnvironment(env: Environment = process.env): Limits {
 }
 
 /**
+ * The Apps in a User's navigation, by slug, given the gated ones they see:
+ * every App that isn't gated, the header's included, and each gated App
+ * among `visible`. Only these Apps' addresses may be links in a reply.
+ */
+export function navigable(visible: VisibleApps): AppSlug[] {
+  return apps.filter((app) => isVisible(app, visible)).map((app) => app.slug);
+}
+
+/**
  * The Assistant's real dependencies, from the environment
  * (`AssistantEnvironment` in `@poc/assistant/infra` says what each
  * variable holds), made on first use: none where it isn't configured.
@@ -64,6 +87,10 @@ function assistantFromEnvironment(env: Environment = process.env) {
     : Promise.resolve();
   const store = dynamoConversationStore(client, tableName);
   const limits = limitsFromEnvironment(env);
+  const navigation: Navigation = async (context) =>
+    navigable(await visibleAppsOf(context));
+  // Each App is asked at its own address, where it has one on this stage.
+  const appTools = httpAppTools({ urlOf: (app) => appUrl(app as AppSlug) });
   return {
     ready,
     replies: repliesAction({
@@ -74,11 +101,16 @@ function assistantFromEnvironment(env: Environment = process.env) {
         env.ASSISTANT_TIMEOUT_MS,
         assistantDefaults.timeoutMs,
       ),
+      navigation,
+      // The Apps flagged `tools` in `@poc/chrome`.
+      tools: { apps: toolApps, client: appTools },
     }),
     stop: stopAction({ store }),
     conversations: conversationsLoader({ store, limits }),
-    conversation: conversationLoader({ store, limits }),
+    conversation: conversationLoader({ store, limits, navigation }),
     deleteConversation: conversationAction({ store }),
+    cancelProposal: cancelProposalAction({ store }),
+    confirmProposal: confirmProposalAction({ store, client: appTools }),
   };
 }
 
@@ -136,3 +168,7 @@ export const assistantConversationsLoader = onAssistant("conversations");
 export const assistantConversationLoader = onAssistant("conversation");
 /** `DELETE /assistant/conversations/:id`. */
 export const assistantConversationAction = onAssistant("deleteConversation");
+/** `POST /assistant/proposals/cancel`. */
+export const assistantCancelProposalAction = onAssistant("cancelProposal");
+/** `POST /assistant/proposals/confirm`. */
+export const assistantConfirmProposalAction = onAssistant("confirmProposal");

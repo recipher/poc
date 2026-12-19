@@ -16,6 +16,7 @@ import {
   type Publisher,
 } from "@poc/events/server";
 import { addChange } from "@poc/history";
+import { storeKey } from "@poc/tools/keys";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -28,7 +29,8 @@ import {
   type WindowDates,
 } from "../lib/arrivals.ts";
 import { partsOf } from "../lib/days.ts";
-import { unitOf, type ArrivalSetting } from "../lib/policies.ts";
+import type { EffectivePolicy } from "../lib/effective-policy.ts";
+import { unitOf, type ArrivalSetting, type Unit } from "../lib/policies.ts";
 import { ownChangeProblem, workerMay } from "../lib/own-time-off.ts";
 import {
   countTimeOffIn,
@@ -38,6 +40,7 @@ import {
   spanProblem,
   startingState,
   type TimeOffSpan,
+  type TimeOffState,
 } from "../lib/time-off.ts";
 import { workingCalendarOf } from "../lib/working-days.ts";
 import { carryOverCauses, fixCarryOversAgain } from "./carry-overs.server.ts";
@@ -50,8 +53,11 @@ import {
   writeArrivalEdit,
 } from "./arrivals.server.ts";
 import { violates } from "./constraints.server.ts";
+import { createPoliciesData } from "./policies.server.ts";
+import type { PoliciesData } from "./policies-data.ts";
 import {
   type TimeOff,
+  type TimeOffWorker,
   type OverlappingTimeOff,
   type OutsideEmploymentFailure,
   type RecordingOptions,
@@ -67,13 +73,16 @@ import {
   lockWorker,
   countedRows,
 } from "./time-off-core.server.ts";
-import type { TimeOffReads } from "./time-off-reads.server.ts";
+import {
+  createTimeOffReads,
+  type TimeOffReads,
+} from "./time-off-reads.server.ts";
 import {
   type OwnTimeOffChange,
   type CancelTimeOffResult,
   createTimeOffRewrites,
 } from "./time-off-rewrites.server.ts";
-import { createTimeData } from "./workers.server.ts";
+import { createTimeData, type TimeData } from "./workers.server.ts";
 
 /**
  * Time off a Worker asks for: theirs, of a Type, over a span; for a Type
@@ -173,6 +182,65 @@ export type ChangeTimeOffResult =
   | OutsideWindowFailure
   | OutsideEmploymentFailure;
 
+/**
+ * How Time off is added for one of Time's Tools that acts (ADR 0094), which
+ * first says what it would add and adds it only once the User confirms.
+ */
+export interface AddingOptions extends RecordingOptions {
+  /**
+   * Runs the whole transaction and rolls it back: the result says what
+   * adding it would do, or why it's refused, and nothing is written or
+   * announced.
+   */
+  dryRun?: boolean;
+  /**
+   * The Tool's call that adds it, by its key: stored with the Time off's
+   * id in the same transaction, as the Author's, so a key adds Time off
+   * once. A key stored already fails the write, which throws.
+   */
+  toolKey?: { key: string; tool: string };
+  /**
+   * Asked in the write's transaction, under the Worker's lock, once
+   * nothing refuses it and before it's added, with what is about to be
+   * added: whether that is what the User was shown. `false` makes it a dry
+   * run, so nothing is written, whatever changed between showing it and
+   * here.
+   */
+  asShown?: (adding: Adding) => Promise<boolean>;
+}
+
+/**
+ * What `addTimeOff` is about to add, for a Tool to say or to compare with
+ * what it said: all the write itself goes by, and nothing read beside it.
+ */
+export interface Adding {
+  worker: TimeOffWorker;
+  policy: EffectivePolicy;
+  /** The Type, as the Worker's Effective Policy offers it. */
+  offered: EffectivePolicy["types"][number];
+  /** The state it starts in. */
+  state: TimeOffState;
+  unit: Unit;
+  /** The days it counts and passes over, as its rows are written. */
+  counted: ReturnType<typeof countTimeOffIn>;
+  /**
+   * Time's data as the write's transaction reads it, the Worker locked
+   * and the Time off not added: what it leaves is read from here.
+   */
+  time: TimeData;
+  timeOff: TimeOffReads;
+  policies: PoliciesData;
+}
+
+/** What a dry run of a write came to, thrown to roll its transaction back. */
+class RolledBack<Result> extends Error {
+  readonly result: Result;
+  constructor(result: Result) {
+    super("A dry run, rolled back.");
+    this.result = result;
+  }
+}
+
 /** What `createTimeOffData` writes of a Worker's own Time off. */
 export interface OwnTimeOffWrites {
   /**
@@ -180,12 +248,13 @@ export interface OwnTimeOffWrites {
    * Requested when its Type needs approval and Recorded when it doesn't,
    * with a row per Working day it counts, its Added Change and `Time off
    * added` in the outbox, drained once it commits. Refused as
-   * `AddTimeOffResult` says. Takes the Worker's advisory lock.
+   * `AddTimeOffResult` says. Takes the Worker's advisory lock. For a Tool,
+   * as `AddingOptions` says.
    */
   addTimeOff(
     input: NewTimeOff,
     today: string,
-    options?: RecordingOptions,
+    options?: AddingOptions,
   ): Promise<AddTimeOffResult>;
   /**
    * Changes the dates of Time off the Worker changes themself, on `today`,
@@ -229,7 +298,11 @@ export function createOwnTimeOffWrites(
     publisher,
   );
   return {
-    async addTimeOff(input, today, { recording = false } = {}) {
+    async addTimeOff(
+      input,
+      today,
+      { recording = false, dryRun = false, toolKey, asShown } = {},
+    ) {
       if (spanProblem(input)) return { ok: false, failure: "notASpan" };
       const found = await reads.workerPolicy(input.workerId);
       if (!found) return { ok: false, failure: "workerNotFound" };
@@ -351,134 +424,165 @@ export function createOwnTimeOffWrites(
       };
 
       let announced = false;
+      /** Whether the transaction is rolled back once it has run. */
+      let dry = dryRun;
+      /** Adds it in `trx`, or says why it's refused. */
+      const write = async (trx: Transaction<DB>): Promise<AddTimeOffResult> => {
+        await lockWorker(trx, worker.id);
+        const arrival = await arrivalFor(trx);
+        if (arrival && "failure" in arrival) {
+          return { ok: false, failure: arrival.failure };
+        }
+        const unit = arrival?.setting.unit ?? unitOf(offered.settings);
+        if (unit === "weeks" && (input.startsAfternoon || input.endsMorning)) {
+          return { ok: false, failure: "noHalfDays" };
+        }
+        if (arrival) {
+          const window = extendedWindow(
+            arrivalWindowOf(arrival.dates, arrival.setting),
+            arrival.extension,
+          );
+          const outsideWindow = outsideWindowOf(input, window);
+          if (outsideWindow) {
+            return {
+              ok: false,
+              failure: "outsideWindow",
+              window,
+              ...outsideWindow,
+            };
+          }
+        }
+        const counted = countTimeOffIn(unit, calendar, input);
+        if (counted.total === 0) {
+          return { ok: false, failure: "noWorkingDays" };
+        }
+        const overlap = await refusedOverlap(trx);
+        if (overlap) return overlap;
+        const state = startingState(offered.settings.approval, recording);
+        if (asShown) {
+          const shown = await asShown({
+            worker,
+            policy,
+            offered,
+            state,
+            unit,
+            counted,
+            time: createTimeData(trx),
+            timeOff: createTimeOffReads(trx, author, publisher),
+            policies: createPoliciesData(trx, author, publisher),
+          });
+          if (!shown) dry = true;
+        }
+        let arrivalId: string | null = null;
+        if (arrival) {
+          arrivalId =
+            input.newArrival !== undefined && input.arrivalId === undefined
+              ? await makeArrival(trx, author, worker.id, input.newArrival)
+              : arrival.arrivalId;
+          if (arrival.edit) {
+            await writeArrivalEdit(
+              trx,
+              author,
+              worker.id,
+              arrival.edit.current,
+              arrival.edit.next,
+            );
+          }
+          if (arrival.toFix) {
+            await fixSetting(trx, arrivalId, input.typeId, arrival.setting);
+          }
+        }
+        const row = await trx
+          .insertInto("timeOff")
+          .values({
+            id: newId(),
+            workerId: worker.id,
+            typeId: input.typeId,
+            arrivalId,
+            state,
+            firstDay: input.firstDay,
+            lastDay: input.lastDay,
+            startsAfternoon: input.startsAfternoon,
+            endsMorning: input.endsMorning,
+            createdBy: author,
+            updatedBy: author,
+          })
+          .returning(writtenColumns)
+          .executeTakeFirstOrThrow();
+        await trx
+          .insertInto("timeOffDays")
+          .values(countedRows(row.id, counted.days))
+          .execute();
+        await fixCarryOversAgain(trx, {
+          workerId: worker.id,
+          from: input.firstDay,
+          to: input.lastDay,
+          cause: carryOverCauses.timeOffChanged,
+          today,
+        });
+        await addChange(trx, {
+          record: "time-off",
+          kind: "added",
+          by: author,
+          before: null,
+          after: changeFields(row, counted.total, unit),
+        });
+        await addToOutbox(trx, {
+          source: timeSource,
+          detailType: timeOffDetailTypes.added,
+          detail: {
+            id: newId(),
+            by: author,
+            timeOff: timeOffRecordOf(
+              row,
+              counted.total,
+              minutesOf(counted.days),
+            ),
+            typeName: offered.type.name,
+            unit,
+          },
+        } satisfies TimeOffEvent);
+        if (toolKey) {
+          await storeKey(trx, {
+            ...toolKey,
+            userSub: author.id,
+            recordId: row.id,
+          });
+        }
+        announced = true;
+        return {
+          ok: true,
+          value: {
+            id: row.id,
+            workerId: row.workerId,
+            typeId: row.typeId,
+            typeName: offered.type.name,
+            family: offered.type.family,
+            state: row.state,
+            firstDay: row.firstDay,
+            lastDay: row.lastDay,
+            startsAfternoon: row.startsAfternoon,
+            endsMorning: row.endsMorning,
+            days: counted.total,
+            unit,
+            arrivalId,
+          },
+        };
+      };
+
       let result: AddTimeOffResult;
       try {
         result = await db
           .transaction()
           .execute(async (trx): Promise<AddTimeOffResult> => {
-            await lockWorker(trx, worker.id);
-            const arrival = await arrivalFor(trx);
-            if (arrival && "failure" in arrival) {
-              return { ok: false, failure: arrival.failure };
-            }
-            const unit = arrival?.setting.unit ?? unitOf(offered.settings);
-            if (
-              unit === "weeks" &&
-              (input.startsAfternoon || input.endsMorning)
-            ) {
-              return { ok: false, failure: "noHalfDays" };
-            }
-            if (arrival) {
-              const window = extendedWindow(
-                arrivalWindowOf(arrival.dates, arrival.setting),
-                arrival.extension,
-              );
-              const outsideWindow = outsideWindowOf(input, window);
-              if (outsideWindow) {
-                return {
-                  ok: false,
-                  failure: "outsideWindow",
-                  window,
-                  ...outsideWindow,
-                };
-              }
-            }
-            const counted = countTimeOffIn(unit, calendar, input);
-            if (counted.total === 0) {
-              return { ok: false, failure: "noWorkingDays" };
-            }
-            const overlap = await refusedOverlap(trx);
-            if (overlap) return overlap;
-            let arrivalId: string | null = null;
-            if (arrival) {
-              arrivalId =
-                input.newArrival !== undefined && input.arrivalId === undefined
-                  ? await makeArrival(trx, author, worker.id, input.newArrival)
-                  : arrival.arrivalId;
-              if (arrival.edit) {
-                await writeArrivalEdit(
-                  trx,
-                  author,
-                  worker.id,
-                  arrival.edit.current,
-                  arrival.edit.next,
-                );
-              }
-              if (arrival.toFix) {
-                await fixSetting(trx, arrivalId, input.typeId, arrival.setting);
-              }
-            }
-            const row = await trx
-              .insertInto("timeOff")
-              .values({
-                id: newId(),
-                workerId: worker.id,
-                typeId: input.typeId,
-                arrivalId,
-                state: startingState(offered.settings.approval, recording),
-                firstDay: input.firstDay,
-                lastDay: input.lastDay,
-                startsAfternoon: input.startsAfternoon,
-                endsMorning: input.endsMorning,
-                createdBy: author,
-                updatedBy: author,
-              })
-              .returning(writtenColumns)
-              .executeTakeFirstOrThrow();
-            await trx
-              .insertInto("timeOffDays")
-              .values(countedRows(row.id, counted.days))
-              .execute();
-            await fixCarryOversAgain(trx, {
-              workerId: worker.id,
-              from: input.firstDay,
-              to: input.lastDay,
-              cause: carryOverCauses.timeOffChanged,
-              today,
-            });
-            await addChange(trx, {
-              record: "time-off",
-              kind: "added",
-              by: author,
-              before: null,
-              after: changeFields(row, counted.total, unit),
-            });
-            await addToOutbox(trx, {
-              source: timeSource,
-              detailType: timeOffDetailTypes.added,
-              detail: {
-                id: newId(),
-                by: author,
-                timeOff: timeOffRecordOf(
-                  row,
-                  counted.total,
-                  minutesOf(counted.days),
-                ),
-                typeName: offered.type.name,
-                unit,
-              },
-            } satisfies TimeOffEvent);
-            announced = true;
-            return {
-              ok: true,
-              value: {
-                id: row.id,
-                workerId: row.workerId,
-                typeId: row.typeId,
-                typeName: offered.type.name,
-                family: offered.type.family,
-                state: row.state,
-                firstDay: row.firstDay,
-                lastDay: row.lastDay,
-                startsAfternoon: row.startsAfternoon,
-                endsMorning: row.endsMorning,
-                days: counted.total,
-                unit,
-                arrivalId,
-              },
-            };
+            const written = await write(trx);
+            if (dry) throw new RolledBack(written);
+            return written;
           });
       } catch (error) {
+        if (error instanceof RolledBack) {
+          return (error as RolledBack<AddTimeOffResult>).result;
+        }
         // The constraint backs up the check above: name what it clashed with.
         if (!violates(error, noOverlap)) throw error;
         const overlap = await refusedOverlap(db);

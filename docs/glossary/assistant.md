@@ -11,9 +11,21 @@ The language model a **User** talks to from the **Shell**, whichever **App** the
 _Avoid_: Bot, agent, AI, Claude, copilot
 
 **Conversation**:
-One exchange of messages between a **User** and the **Assistant**, kept so the **User** can return to it. During an **Impersonation** it is the **Impersonated User**'s, with the **Impersonator** alongside each message they send.
+One exchange of messages between a **User** and the **Assistant**, kept for 90 days after its last message so the **User** can return to it. During an **Impersonation** it is the **Impersonated User**'s, with the **Impersonator** alongside each message they send.
 _Avoid_: Chat, thread, Session (a **User** signed in)
+
+**Tool**:
+One thing an **App** offers the **Assistant** to look up or do as the **User**, such as searching Workers. The **Shell** may offer one of its own.
+_Avoid_: Function, plugin, skill, capability
+
+**Proposal**:
+An action the **Assistant** asks the **User** to confirm, which does nothing until they do. An **App** words it, through a **Tool**.
+_Avoid_: Confirmation (as the thing), pending action, approval, request
 
 **Daily limit**:
 How much a **User** may use the **Assistant** in a day, reset at midnight UTC. Once it's reached, they can read their **Conversations** but not send.
 _Avoid_: Quota, credits, budget
+
+**Conversation cap**:
+How long a **Conversation** may grow before the **User** must start a new one. Once it's reached, they can read the **Conversation** but not send to it.
+_Avoid_: Context limit, token limit

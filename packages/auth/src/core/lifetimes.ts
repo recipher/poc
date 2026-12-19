@@ -18,3 +18,13 @@ export const impersonationRecordTtlSeconds = 7 * 24 * 60 * 60;
  * loop, and shows a Sign in button instead of asking the parent again.
  */
 export const loopGuardSeconds = 60;
+
+/** How long a credential is good for after the Shell signs it, in seconds. */
+export const credentialSeconds = 60;
+
+/**
+ * How long the Assistant's reply may last, in seconds, repeated from
+ * `@poc/assistant`'s `timeoutMs`: a credential's ID token may be that much
+ * older than a Session, so a reply begun as the hour ends can finish.
+ */
+export const replySeconds = 120;

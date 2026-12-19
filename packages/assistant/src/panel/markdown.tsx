@@ -1,17 +1,19 @@
-import {
-  ArrowTopRightOnSquareIcon,
-  CheckIcon,
-  ClipboardDocumentIcon,
-} from "@heroicons/react/16/solid";
+import { CheckIcon, ClipboardDocumentIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import type { Element, Text } from "hast";
-import type { Paragraph, PhrasingContent, Root, RootContent } from "mdast";
+import type {
+  Link as LinkNode,
+  Paragraph,
+  PhrasingContent,
+  Root,
+  RootContent,
+} from "mdast";
 import { useContext, useEffect, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
-import { Link } from "react-router";
 import remarkGfm from "remark-gfm";
 
-import { BridgedShellUrl } from "./bridged-shell-url.ts";
+import { AllowedLinks } from "./allowed-links.ts";
+import { ShellLink } from "./shell-link.tsx";
 
 /**
  * A reply's Markdown, rendered as a safe, fixed subset: paragraphs, bold,
@@ -22,20 +24,37 @@ import { BridgedShellUrl } from "./bridged-shell-url.ts";
  * - Raw HTML shows as text: there's no `rehype-raw`, and `react-markdown`
  *   turns raw nodes into text.
  * - An image becomes a link labelled with its alt text, so nothing loads.
- * - Only `http`, `https` and `mailto` URLs, and root-relative paths, link;
- *   any other shows as its text.
+ * - A link is a link only where the server allows its address
+ *   (`AllowedLinks`): a link a Tool returned in this Conversation, the root
+ *   of an App in the User's navigation, or a Location they wrote from. Any
+ *   other, and every link to another site or `mailto` address, shows its
+ *   label as ordinary text: no address, no styling, no notice. So text
+ *   inside a record can't send the User anywhere nobody offered them.
+ * - An allowed address written out, bare or as the whole of some inline
+ *   code, is shown as a link to itself ({@link remarkAllowedAddresses}), for
+ *   the reply that doesn't make it a Markdown link.
  * - Footnotes, which `remark-gfm` would render, show as the text they were
  *   written as. Math and diagrams were never supported.
  *
- * A link on the Shell (its origin, or a root-relative path) navigates in
- * place with React Router, so the panel stays open; in a Bridged Shell
- * (`BridgedShellUrl`) it leaves the Bridge for its Shell URL instead. Any
- * other link opens in a new tab. The components are styled by hand to follow the theme (ADR 0007).
+ * An allowed link is a `ShellLink`. The components are styled by hand to
+ * follow the theme (ADR 0007).
  */
-export default function Markdown({ text }: { text: string }) {
+export default function Markdown({
+  text,
+  streaming,
+}: {
+  text: string;
+  /** Whether more of `text` may follow. */
+  streaming: boolean;
+}) {
+  const allowed = useContext(AllowedLinks);
   return (
     <ReactMarkdown
-      remarkPlugins={[remarkGfm, remarkFootnotesAsText]}
+      remarkPlugins={[
+        remarkGfm,
+        remarkFootnotesAsText,
+        [remarkAllowedAddresses, { allowed, streaming }],
+      ]}
       urlTransform={safeUrl}
       components={components}
     >
@@ -44,17 +63,16 @@ export default function Markdown({ text }: { text: string }) {
   );
 }
 
-const linkable = /^(https?|mailto):/i;
-
+/** Only a URL that could be the Shell's gets as far as {@link ReplyLink}. */
 function safeUrl(url: string): string | undefined {
   if (url.startsWith("/") && !url.startsWith("//")) return url;
-  return linkable.test(url) ? url : undefined;
+  return /^https?:/i.test(url) ? url : undefined;
 }
 
 /** A Shell URL's path, search and hash, or nothing for another site's. */
 function shellPath(href: string): string | undefined {
   if (href.startsWith("/") && !href.startsWith("//")) return href;
-  if (!/^https?:/i.test(href)) return undefined;
+  if (!/^https?:/i.test(href) || !URL.canParse(href)) return undefined;
   const url = new URL(href);
   return url.origin === window.location.origin
     ? `${url.pathname}${url.search}${url.hash}`
@@ -68,46 +86,11 @@ function ReplyLink({
   href: string | undefined;
   children: React.ReactNode;
 }) {
-  const bridgedShellUrl = useContext(BridgedShellUrl);
-  const className = "font-medium text-primary underline underline-offset-2";
-  if (!href) return <span>{children}</span>;
-  const path = shellPath(href);
-  if (path !== undefined && bridgedShellUrl) {
-    // In a Bridge, leave its frame for the Shell URL, as ShellLayout's App
-    // links do.
-    return (
-      <a
-        href={new URL(path, bridgedShellUrl).href}
-        target="_top"
-        className={className}
-      >
-        {children}
-      </a>
-    );
-  }
-  if (path !== undefined) {
-    // Link leaves modified clicks to the browser.
-    return (
-      <Link to={path} className={className}>
-        {children}
-      </Link>
-    );
-  }
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={className}
-    >
-      {children}{" "}
-      <ArrowTopRightOnSquareIcon
-        aria-hidden
-        className="inline size-4 align-text-bottom"
-      />
-      <span className="sr-only">(opens in a new tab)</span>
-    </a>
-  );
+  const allowed = useContext(AllowedLinks);
+  const path = href ? shellPath(href) : undefined;
+  // Not one the server allows: its label, as the text around it.
+  if (path === undefined || !allowed.includes(path)) return children;
+  return <ShellLink to={path}>{children}</ShellLink>;
 }
 
 const heading = "text-sm font-semibold";
@@ -132,7 +115,7 @@ const components: Components = {
   a: ({ href, children }) => <ReplyLink href={href}>{children}</ReplyLink>,
   img: ({ src, alt }) => (
     <ReplyLink href={typeof src === "string" ? src : undefined}>
-      {alt || src}
+      {alt}
     </ReplyLink>
   ),
   code: ({ children }) => (
@@ -240,4 +223,113 @@ function walk(node: { children?: unknown[] }) {
     for (const each of kept) walk(each as { children?: unknown[] });
     return kept;
   });
+}
+
+/** The characters an address is written in: a run of them is one word. */
+const addressWords = /[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+/g;
+
+/** What may open a word before its address: `(/worker)`. */
+const opening = /^[([']*/;
+
+/** What may close a word after its address, and nothing else: `/worker).` */
+const closing = /^[.,;:!?)\]']*$/;
+
+/** The nodes whose text is never made a link: code blocks, and links. */
+const untouched = new Set([
+  "code",
+  "definition",
+  "html",
+  "image",
+  "imageReference",
+  "link",
+  "linkReference",
+]);
+
+/**
+ * Makes a link of each allowed address a reply writes out rather than
+ * links: bare in its text, or as the whole of some inline code. The link
+ * is to the address and labelled with it, and {@link ReplyLink} still
+ * decides whether it's shown as one.
+ *
+ * - Only a whole address counts: the word it's written in must be the
+ *   address and nothing more but brackets or a quote before it and sentence
+ *   punctuation after it, so `/worker` isn't found inside
+ *   `/worker/workers/42`. Where two allowed addresses fit, the longer is it.
+ * - Never in a fenced code block, nor inside a link.
+ * - While the reply streams, a word that runs to the end of the text is
+ *   left as text, since the rest of its address may still be coming.
+ */
+function remarkAllowedAddresses({
+  allowed,
+  streaming,
+}: {
+  allowed: readonly string[];
+  streaming: boolean;
+}) {
+  // Shell paths only, as `shellPath` reads them, the longest first.
+  const addresses = allowed
+    .filter((address) => shellPath(address) === address)
+    .sort((a, b) => b.length - a.length);
+  const link = (url: string, label: PhrasingContent): LinkNode => ({
+    type: "link",
+    url,
+    children: [label],
+  });
+
+  /** The allowed address `word` is, between what may open and close it. */
+  function addressIn(
+    word: string,
+  ): { at: number; address: string } | undefined {
+    const at = opening.exec(word)![0].length;
+    const address = addresses.find(
+      (each) =>
+        word.startsWith(each, at) && closing.test(word.slice(at + each.length)),
+    );
+    return address === undefined ? undefined : { at, address };
+  }
+
+  /** A text node's value, with each allowed address in it a link. */
+  function linked(value: string, unfinished: boolean): PhrasingContent[] {
+    const parts: PhrasingContent[] = [];
+    let from = 0;
+    for (const { 0: word, index } of value.matchAll(addressWords)) {
+      if (unfinished && index + word.length === value.length) break;
+      const found = addressIn(word);
+      if (!found) continue;
+      const start = index + found.at;
+      if (start > from) {
+        parts.push({ type: "text", value: value.slice(from, start) });
+      }
+      parts.push(link(found.address, { type: "text", value: found.address }));
+      from = start + found.address.length;
+    }
+    if (parts.length === 0) return [];
+    if (from < value.length) {
+      parts.push({ type: "text", value: value.slice(from) });
+    }
+    return parts;
+  }
+
+  return (tree: Root, file: { value: unknown }) => {
+    const end = streaming ? String(file.value).length : undefined;
+    const visit = (node: { children?: unknown[] }) => {
+      if (!node.children) return;
+      node.children = (node.children as RootContent[]).flatMap((child) => {
+        if (child.type === "text" && child.value.includes("/")) {
+          const unfinished =
+            end !== undefined && child.position?.end.offset === end;
+          const parts = linked(child.value, unfinished);
+          return parts.length > 0 ? parts : [child];
+        }
+        if (child.type === "inlineCode" && addresses.includes(child.value)) {
+          return [link(child.value, child)];
+        }
+        if (!untouched.has(child.type)) {
+          visit(child as { children?: unknown[] });
+        }
+        return [child];
+      });
+    };
+    if (addresses.length > 0) visit(tree);
+  };
 }

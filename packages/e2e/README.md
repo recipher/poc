@@ -106,6 +106,31 @@ The real local Novu, in an organisation of its own, `e2e` ([ADR 0022](../../docs
 - **Toasts** show in the Shell's window as a `status`. To check none shows, wait for the bell to count the arrival, then a moment more.
 - **`record-changed`**, the workflow from before the per-App split ([ADR 0032](../../docs/adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)), is made and deleted by `notifications.spec.ts` in a `finally`; `npm run e2e`'s setup deletes one a stopped run left.
 
+## The Assistant
+
+The Shell's Assistant runs on DynamoDB Local and the fake model (`infra/local-assistant.ts`), and reaches Worker's and Account's Tools with the real credential: `stub/credential.ts` makes the suite's signing key on first use, beside the certificate, and links the private half to the Shell and the public half to Worker and Account ([ADR 0091](../../docs/adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)).
+
+**A stand-in Time** (`stub/time-app.ts`, served by `stub/time.ts` at Time's hostname, `timePort` in `stub/config.ts`) gives the Assistant a Tool that acts, `time_request_leave`, which takes `{"days": 2}` and proposes "Annual leave, 2 days". It's nothing but Time's two tool endpoints, which are the real ones: `@poc/tools`' handlers, `@poc/auth`'s check of the credential and the tool gate against the `e2e` FGA store. It has no pages, so the Shell's `/time` frames a 404. What it has requested it keeps in memory, by each call's key, until the suite's servers stop. Three more inputs let a journey steer it: a `ref` (make it unique to the test, since every browser's run shares the stand-in) counts the days requested under it, which later summaries say ("…, with 2 days already requested"), so a request confirmed under a ref puts a Proposal waiting under the same one out of date; `"flaky": true` makes the first Confirm fail before anything is done, as an App whose FGA didn't answer, so the card reads Not requested; and `"lost": true` makes it fail once the request is made, so the card can't tell. Either works on Try again, and the lost one isn't requested twice. Node can't load `@poc/auth`'s modules itself, so `stub/time.ts` loads the stand-in through Vite.
+
+**The fake model reads a directive from the User's message.** Each line of the form
+
+```
+call worker_find_workers {"query":"kenji"}
+```
+
+makes it ask for that Tool, by the name the model is offered (the App's slug, then the Tool's), with that input as JSON, which may be left out. A message may hold several, which it asks for in one turn. Its reply is then a line for each: `worker_find_workers found 1: [Kenji Watanabe](/worker/workers/…)`, with the result's `total` and a link for each record that has one, or `… answered: {…}` with what the Shell told it in place of a result. A search that found none reads as the prompt has the model say it, `I can't find Brightside Homes among those you can see.`, naming the call's `query`. `call open_page {"address":"/account"}` calls the Shell's own Tool, which moves the tab, and reads back what the Shell told it: `The page was asked to open…`. A message with no directive gets the canned reply.
+
+- **Type the message with `fill`**, which keeps its line breaks, then press Enter.
+- **`open_page` to a record takes two messages**: look the record up in one and open it in the next, since it opens only [what the Assistant's server allows](../assistant/README.md#tools).
+- **The status line shows only while the App answers**, which may be a few milliseconds: watch for it with a `MutationObserver` set before sending, as `assistant.spec.ts` does, not with `toBeVisible`.
+- **A line `wait <ms>`** beside the directives makes the fake wait that long before it asks for the Tools: time to do something mid-reply, as the sign-out journey does.
+- **Frame an App before asking the Assistant about it.** The Shell waits 3 seconds for each App's list of Tools, and a dev server's first answer can take 10 under load, which leaves the App out of that reply: `openAssistant` opens the panel over Worker, and the Maintenance journey waits for Worker's Maintenance page.
+- **Repeat `assistant.spec.ts` with one worker** (`--repeat-each=5 --workers=1`): its journeys are alice's, who may have one reply in flight, so repeats run side by side are refused with "The Assistant is replying in another tab."
+- **A directive for a Tool that isn't offered** (an App that isn't flagged `tools: true`) is answered "That tool is no longer offered."
+- **A directive for a Tool that acts** makes a Proposal: the reply reads `time_request_leave answered: {"proposed":"…"}`, what the Shell told the fake in place of a result, with the card under it. Nothing is requested until a journey presses the card's Confirm.
+- **A directive for a Tool of a flagged App with no known list** (it isn't running, has no address, or is under Maintenance) counts as that App not answering: "Worker isn't answering just now.", or "Worker is down for maintenance." at the Shell whose Worker is under Maintenance (`maintenanceUrls.shell`), with the alert under the reply. Holidays and Entities are flagged and, as every External App but the stand-in Time, have no address here, so `call holidays_<any name>` gives "Holidays didn’t answer." with Try again.
+- **An App that lists a Tool and then fails the call** is the stand-in Time's `time_get_my_time_off`, which answers every call 500: "Time didn’t answer." with Try again.
+
 ## Browsers
 
 - **Firefox** runs only the sign-in specs, for its rules on cookies after a cross-site redirect into a frame.

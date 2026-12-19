@@ -14,6 +14,7 @@ import {
 import { cn } from "@poc/ui/lib/utils";
 import { Link, NavLink, Outlet, redirect, useLocation } from "react-router";
 
+import { offersBelongsTo } from "../data/legal-entity-access.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { isAdministrator } from "../lib/fga.server";
 import { viewableAccounts } from "../lib/legal-entity-access.server";
@@ -53,9 +54,7 @@ export async function loader({ url, context }: Route.LoaderArgs) {
   const { belongsTo } = list;
   if (
     belongsTo !== undefined &&
-    !(belongsTo === "internal"
-      ? internal
-      : accounts.some(({ id }) => id === belongsTo))
+    !offersBelongsTo(belongsTo, viewable, accounts)
   ) {
     throw redirect(url.pathname + searchFor({ ...list, belongsTo: undefined }));
   }

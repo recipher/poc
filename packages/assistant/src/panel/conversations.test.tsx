@@ -42,6 +42,7 @@ const holiday: ConversationDetail = {
       endReason: "complete",
     },
   ],
+  links: [],
   replying: false,
   full: false,
 };
@@ -181,6 +182,24 @@ describe("the Assistant's Conversations", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("says at the foot of the list how long Conversations are kept", async () => {
+    stubRoutes();
+    const { user, panel } = await openPanel();
+
+    await user.click(
+      within(panel).getByRole("button", { name: "Conversations" }),
+    );
+
+    const rows = await within(panel).findAllByRole("listitem");
+    const line = within(panel).getByText(
+      "Conversations are deleted 90 days after their last message.",
+    );
+    expect(
+      rows.at(-1)!.compareDocumentPosition(line) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("fetches the list once for the Daily limit and the Conversations view", async () => {
     const routes = stubRoutes();
     const { user, panel } = await openPanel();
@@ -210,6 +229,25 @@ describe("the Assistant's Conversations", () => {
     expect(
       await within(panel).findByText("No Conversations yet."),
     ).toBeInTheDocument();
+  });
+
+  it("says how long Conversations are kept while there are none, too", async () => {
+    stubRoutes({
+      conversations: { conversations: [], dailyLimit, deletable: true },
+    });
+    const { user, panel } = await openPanel();
+
+    await user.click(
+      within(panel).getByRole("button", { name: "Conversations" }),
+    );
+
+    const none = await within(panel).findByText("No Conversations yet.");
+    const line = within(panel).getByText(
+      "Conversations are deleted 90 days after their last message.",
+    );
+    expect(
+      none.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("mutes the Conversations button while there are none", async () => {
@@ -276,6 +314,7 @@ describe("the Assistant's Conversations", () => {
       app: "worker",
       location: "/jobs/42",
       pageTitle: "Job 42",
+      timeZone: expect.any(String),
     });
     routes.send({ type: "conversation", id: "c2", title: "Booking a holiday" });
     routes.send({ type: "text", text: "Choose Cancel." });

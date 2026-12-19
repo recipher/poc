@@ -12,6 +12,15 @@ SST v4 monorepo on AWS (`eu-west-2`): the Shell and the Apps it frames, plus sha
 
 Run from the root before calling work done: `npm run typecheck`, `npm run lint`, `npm run knip`, `npm test`, `npm run format:check`; CI runs them on every pull request (`.github/workflows/ci.yml`). Run the e2e suite on demand with `npm run e2e`, one run per machine (see `packages/e2e/README.md`), and coverage with `npm run test:coverage` (see `docs/development.md`). `npm test` and `npm run e2e` need Docker running, for the local Postgres.
 
+A pull request that changes the Assistant's prompt, a Tool's description or `note`, or a model id pastes the summary of `npm run assistant:checks`, the live checks: they call Bedrock with your credentials at about $2 a full run, so nothing else runs them (`packages/assistant/README.md`, Live checks).
+
+In a Claude Code cloud session, the default Node is 22 and the Docker daemon isn't running: put Node 24 first on the path (`export PATH=/opt/node24/bin:$PATH`) and start the daemon (`dockerd` in the background) before running the checks. If `node_modules` is missing, install with `SST_STAGE=cloud npm ci`: `sst install` can't name a stage for the `root` user, and the name deploys nothing.
+
+The e2e suite in a cloud session: run it as CI does, `CI=1 npm run e2e -- --workers=2`, since the container has CI's 4 vCPUs. It needs two things the `poc` environment's setup script provides, so check both first:
+
+- **The browsers** at the repo's Playwright builds: `npx playwright install --with-deps chromium firefox webkit`, which downloads from `cdn.playwright.dev` (on the environment's allowed hosts).
+- **The suite's hostnames in `/etc/hosts`**, each `127.0.0.1 <name>.poc.localhost`, for `platform`, `home`, `worker`, `account`, `service`, `settings`, `access` and `inbox`: Node can't resolve `*.localhost` there. `Timed out waiting … from config.webServer` means one is missing, as an App in Isolation redirects its ready check to its hostname.
+
 The root checks don't cover `external/`: run an External App's own checks from its directory (see its `AGENTS.md`).
 
 ## Conventions

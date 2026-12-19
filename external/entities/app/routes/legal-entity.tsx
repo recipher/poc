@@ -16,6 +16,7 @@ import {
   requireAdministratorToWrite,
 } from "../lib/fga.server";
 import { requireLegalEntityView } from "../lib/legal-entity-access.server";
+import { accountLegalEntitiesPage } from "../lib/pages";
 import { ArchiveLegalEntity } from "../components/archive-legal-entity";
 import { OptionalLink } from "../components/optional-link";
 import {
@@ -176,8 +177,7 @@ function BelongsTo({ legalEntity }: { legalEntity: LegalEntityRecord }) {
   if (!legalEntity.belongsTo) return "Internal";
   return (
     <ShellLink
-      app="account"
-      to={`/accounts/${legalEntity.belongsTo.id}/legal-entities`}
+      {...accountLegalEntitiesPage(legalEntity.belongsTo.id)}
       className="underline"
     >
       {legalEntity.belongsTo.name}

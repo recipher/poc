@@ -109,6 +109,9 @@ export default [
       ]),
     ]),
   ]),
+  // The two tool endpoints, for the Shell's server with the credential.
+  route("tools", "routes/tools.ts"),
+  route("tools/:name", "routes/tool.ts"),
   route("auth/*", "routes/auth.ts"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

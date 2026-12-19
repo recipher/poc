@@ -67,6 +67,9 @@ declare module "sst" {
     Assistant: {
       type: "sst.sst.Linkable";
     };
+    AssistantExpiryGrants: {
+      type: "sst.sst.Linkable";
+    };
     AssistantTable: {
       name: string;
       type: "sst.aws.Dynamo";
@@ -92,6 +95,14 @@ declare module "sst" {
       arn: string;
       name: string;
       type: "sst.aws.Bus";
+    };
+    Credential: {
+      publicKeys: string;
+      type: "sst.sst.Linkable";
+    };
+    CredentialSigner: {
+      privateKey: string;
+      type: "sst.sst.Linkable";
     };
     Entities: {
       type: "sst.sst.Linkable";

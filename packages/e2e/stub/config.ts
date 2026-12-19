@@ -149,6 +149,16 @@ export const maintenance = {
   suite: { suite: { since: "2026-12-10T09:00:00Z" } },
 } as const;
 
+/**
+ * One more, standing in for Time, an External App the suite doesn't run
+ * (`time.ts`): only its two tool endpoints, at Time's hostname, for the
+ * Assistant's Proposals. Waited on at its listing endpoint, whose refusal of
+ * a request with no credential shows it's up.
+ */
+export const timePort = 5293;
+export const timeUrl = `http://time.poc.localhost:${timePort}`;
+export const timeReadyUrl = `http://localhost:${timePort}/tools`;
+
 /** The stub sign-in provider, standing in for Auth0's domain. */
 export const stubPort = 5280;
 export const stubHost = `localhost:${stubPort}`;
@@ -168,6 +178,15 @@ export const clients = Object.fromEntries(
   Package,
   { clientId: string; clientSecret: string; cookieSecret: string }
 >;
+
+/** The `Auth0` link's properties: the stub's domain and the Shell's client. */
+export const auth0 = {
+  domain: stubHost,
+  shellClientId: clients.shell.clientId,
+};
+
+/** The `SignOutRecord` link's table, which the stub keeps. */
+export const signOutRecordName = "poc-e2e-SignOutRecord";
 
 /**
  * Access's machine-to-machine client for the stub's fake Management API, in
