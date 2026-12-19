@@ -23,7 +23,7 @@ import {
   leaveYearOf,
   yearAsked,
 } from "./leave-year-fields.ts";
-import { listed, listOf } from "./lists.ts";
+import { listed, listOf, shortName } from "./lists.ts";
 import {
   approvedForOf,
   leaveDays,
@@ -146,7 +146,7 @@ export const getWorkerLeave = defineTool({
           .filter(({ id }) => shown.has(id))
           .map(({ id, name }) => ({
             id,
-            name,
+            name: shortName(name),
             needsApproval: offered.get(id)?.approval,
           })),
       ),

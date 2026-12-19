@@ -58,8 +58,9 @@ async function said(
   return message.id;
 }
 
-/** Keeps `calls` tool calls of the reply `replyId` in the Conversation. */
+/** Keeps `calls` tool calls of the reply `replyId` in `owner`'s Conversation. */
 async function toolCalls(
+  owner: string,
   conversationId: string,
   replyId: string,
   calls: number,
@@ -76,12 +77,13 @@ async function toolCalls(
       answer: { result: { workers: [] } },
       fetched: created,
     };
-    await store.addToolCall(conversationId, call);
+    await store.addToolCall(owner, conversationId, call);
   }
 }
 
 /** Keeps a Proposal of the reply `replyId` in the Conversation, made by `impersonatorSub` if given. */
 async function proposed(
+  owner: string,
   conversationId: string,
   replyId: string,
   impersonatorSub?: string,
@@ -100,7 +102,7 @@ async function proposed(
     ...(impersonatorSub && { impersonatorSub }),
     created,
   };
-  await store.addProposal(conversationId, proposal);
+  await store.addProposal(owner, conversationId, proposal);
 }
 
 /** A reply `text` in `owner`'s Conversation, with `calls` tool calls; its id. */
@@ -111,7 +113,7 @@ async function replied(
   { calls = 0, endReason = "complete" as AssistantMessage["endReason"] } = {},
 ) {
   const id = nextId();
-  await toolCalls(conversationId, id, calls);
+  await toolCalls(owner, conversationId, id, calls);
   const reply: AssistantMessage = {
     id,
     role: "assistant",
@@ -216,12 +218,12 @@ describe("erasing a User", () => {
     const id = await conversation(bob);
     await said(bob, id, "Two days off, please");
     const bobsReply = await replied(bob, id, "A card is waiting.");
-    await proposed(id, bobsReply);
+    await proposed(bob, id, bobsReply);
     await said(bob, id, "Make it three", ivy);
     const ivysReply = await replied(bob, id, "A card is waiting.", {
       calls: 1,
     });
-    await proposed(id, ivysReply, ivy);
+    await proposed(bob, id, ivysReply, ivy);
 
     expect(await erase(ivy)).toMatchObject({
       impersonatorMessages: 1,
@@ -243,7 +245,7 @@ describe("erasing a User", () => {
     const erin = "auth0|erin-proposal";
     const id = await conversation(erin);
     await said(erin, id, "Two days off, please");
-    await proposed(id, await replied(erin, id, "A card is waiting."));
+    await proposed(erin, id, await replied(erin, id, "A card is waiting."));
 
     await erase(erin);
 
@@ -320,11 +322,11 @@ describe("erasing a User", () => {
     const bobsReply = await replied(bob, id, "Hello Bob.", { calls: 1 });
     await said(bob, id, "Find Dana", ivy);
     // The server died mid-reply: its tool calls are kept, the reply isn't.
-    await toolCalls(id, nextId(), 2);
+    await toolCalls(bob, id, nextId(), 2);
     await said(bob, id, "Thanks");
     // And the same of a reply to Bob's own message, which stays.
     const bobsLost = nextId();
-    await toolCalls(id, bobsLost, 1);
+    await toolCalls(bob, id, bobsLost, 1);
 
     expect(await erase(ivy)).toMatchObject({
       impersonatorMessages: 1,
@@ -434,7 +436,7 @@ describe("finding what erasing a User would delete", () => {
     await said(bob, shared, "Ivy's", ivy);
     await replied(bob, shared, "Looking", { calls: 1, endReason: "failed" });
     const found = await replied(bob, shared, "Found.", { calls: 2 });
-    await proposed(shared, found, ivy);
+    await proposed(bob, shared, found, ivy);
     const emptied = await conversation(bob, "Only Ivy's");
     await said(bob, emptied, "Only Ivy's", ivy);
     return { own, shared, emptied, bobsReply };

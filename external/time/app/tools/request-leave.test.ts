@@ -845,7 +845,7 @@ describe("request_leave, doing", () => {
 
 it("keeps a proposal and a result under the limit with the longest Type name", async () => {
   const worker = aWorker();
-  const long = await offered("n".repeat(80), "leave", {
+  const long = await offered("字".repeat(80), "leave", {
     approval: true,
     backdating: "none",
     counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },

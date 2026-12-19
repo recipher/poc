@@ -21,7 +21,13 @@ import {
 } from "./holidays-licence.ts";
 import { defaultLimits } from "./limits.ts";
 import { repliesAction } from "./replies.ts";
-import type { StoredProposal, StoredToolCall } from "./store.ts";
+import {
+  deleteKeys,
+  keyPrefixes,
+  type StoredProposal,
+  type StoredToolCall,
+  userKey,
+} from "./store.ts";
 
 // What a lapsed HolidayAPI licence deletes: Conversations made through the
 // reply route, with `@poc/tools`' in-memory stand-in serving a Tool that
@@ -37,6 +43,9 @@ const dana = { id: "auth0|dana", name: "Dana", email: "dana@example.com" };
 const shellUrl = "https://poc.example";
 const now = () => new Date("2026-12-20T10:00:00.000Z");
 
+/** What happens while Worker's Tool runs: a test's chance to act mid-reply. */
+let whileFindingWorkers = async () => {};
+
 const apps = {
   worker: {
     tools: [
@@ -46,7 +55,10 @@ const apps = {
         kind: "reads",
         input: z.object({}),
         output: z.object({ total: z.number() }),
-        run: async () => ({ total: 2 }),
+        run: async () => {
+          await whileFindingWorkers();
+          return { total: 2 };
+        },
       }),
     ],
   },
@@ -147,8 +159,36 @@ async function ask(
   let id = conversationId;
   for await (const event of parseReplyEvents(response.body!)) {
     if (event.type === "conversation") id = event.id;
+    if (event.type === "end") lastEnd = event.reason;
   }
   return id!;
+}
+
+/** How the last reply `ask` waited for ended. */
+let lastEnd: string | undefined;
+
+/**
+ * What a run that stopped after a Conversation's row went leaves: `calls`
+ * in the partition of a Conversation that's nobody's by now. Its id.
+ */
+async function leftByAStoppedRun(calls: StoredToolCall[]) {
+  const id = "left-by-a-stopped-run";
+  const created = now().toISOString();
+  await store.createConversation({
+    id,
+    userSub: bob.id,
+    title: "Left",
+    created,
+    updated: created,
+  });
+  for (const made of calls) await store.addToolCall(bob.id, id, made);
+  await deleteKeys(client, tableName, [
+    {
+      pk: { S: userKey(bob.id) },
+      sk: { S: `${keyPrefixes.conversation}${id}` },
+    },
+  ]);
+  return id;
 }
 
 /** What opening `user`'s Conversation `id` answers the panel with. */
@@ -201,8 +241,8 @@ describe("a lapsed HolidayAPI licence", () => {
   it("deletes the whole of a Conversation that used get_account, and keeps one that used only find_workers", async () => {
     const carried = await ask(bob, getAccount);
     const kept = await ask(bob, findWorkers);
-    await store.addProposal(carried, proposal("01K1"));
-    await store.addProposal(kept, proposal("01K2"));
+    await store.addProposal(bob.id, carried, proposal("01K1"));
+    await store.addProposal(bob.id, kept, proposal("01K2"));
 
     expect(await lapse()).toBe(1);
 
@@ -260,18 +300,42 @@ describe("a lapsed HolidayAPI licence", () => {
     expect(await lapse()).toBe(0);
   });
 
+  it("leaves nothing of a reply that was still running", async () => {
+    // The reply has made its marked call and is waiting on Worker when the
+    // licence lapses: what Worker answers has no Conversation to go into.
+    whileFindingWorkers = async () => {
+      whileFindingWorkers = async () => {};
+      expect(await lapse()).toBe(1);
+    };
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const id = await ask(bob, [
+      [{ name: "account_get_account", input: {} }],
+      [{ name: "worker_find_workers", input: {} }],
+      "There are 2 Workers.",
+    ]);
+
+    expect(lastEnd).toBe("failed");
+    expect(logged).toHaveBeenCalledWith(
+      "The Assistant's reply wasn't saved:",
+      new Error("The Conversation is gone"),
+    );
+    logged.mockRestore();
+    expect(await store.toolCalls(id)).toEqual([]);
+    expect(await store.messages(id)).toEqual([]);
+    expect(await lapse()).toBe(0);
+  });
+
   it("deletes a long Conversation, and what a stopped run left of one", async () => {
     const long = await ask(bob, getAccount);
     for (let made = 0; made < 60; made++) {
       await store.addToolCall(
+        bob.id,
         long,
         call(`01K${String(made).padStart(23, "0")}`),
       );
     }
     // A run that stopped after the Conversation went: its calls are left.
-    const left = "left-by-a-stopped-run";
-    await store.addToolCall(left, call("01K1", true));
-    await store.addToolCall(left, call("01K2"));
+    const left = await leftByAStoppedRun([call("01K1", true), call("01K2")]);
 
     expect(await lapse()).toBe(2);
 
@@ -290,7 +354,7 @@ describe("what a lapsed HolidayAPI licence would delete", () => {
     await ask(dana, findWorkers);
     // What a stopped run left: marked calls of a Conversation already gone,
     // which is nobody's by now.
-    await store.addToolCall("left-by-a-stopped-run", call("01K1", true));
+    await leftByAStoppedRun([call("01K1", true)]);
 
     expect(await findHolidaysConversations(client, tableName)).toEqual({
       conversations: 4,

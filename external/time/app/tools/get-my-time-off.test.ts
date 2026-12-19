@@ -535,7 +535,7 @@ describe("get_my_time_off's size", () => {
     // 22 more Types, to make 25, each with a name as long as one may be.
     for (let index = 0; index < 22; index++) {
       await offered(
-        `${String(index).padStart(2, "0")} ${"n".repeat(77)}`,
+        `${String(index).padStart(2, "0")} ${"字".repeat(77)}`,
         "leave",
         {
           approval: true,

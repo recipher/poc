@@ -261,12 +261,27 @@ export interface ConversationStore {
   ): Promise<boolean>;
   /** A Conversation's messages, oldest first. */
   messages(conversationId: string): Promise<Message[]>;
-  /** Keeps `call` in the Conversation `conversationId`'s partition. */
-  addToolCall(conversationId: string, call: StoredToolCall): Promise<void>;
+  /**
+   * Keeps `call` in `userSub`'s Conversation `conversationId`'s partition,
+   * only if the Conversation still exists: false if it's gone (deleted
+   * while its reply was running), when nothing is kept.
+   */
+  addToolCall(
+    userSub: string,
+    conversationId: string,
+    call: StoredToolCall,
+  ): Promise<boolean>;
   /** A Conversation's tool calls, of every reply, oldest first. */
   toolCalls(conversationId: string): Promise<StoredToolCall[]>;
-  /** Keeps `proposal` in the Conversation `conversationId`'s partition. */
-  addProposal(conversationId: string, proposal: StoredProposal): Promise<void>;
+  /**
+   * Keeps `proposal` in `userSub`'s Conversation `conversationId`'s
+   * partition, only if the Conversation still exists: false if it's gone.
+   */
+  addProposal(
+    userSub: string,
+    conversationId: string,
+    proposal: StoredProposal,
+  ): Promise<boolean>;
   /** A Conversation's Proposals, of every reply, oldest first. */
   proposals(conversationId: string): Promise<StoredProposal[]>;
   /**
@@ -467,6 +482,39 @@ export function dynamoConversationStore(
     },
   });
 
+  /**
+   * Puts `item` in a Conversation's partition, in one transaction with a
+   * check that `userSub`'s Conversation `id` still has its row: false, and
+   * nothing put, if it's gone. Every delete of a Conversation takes its row
+   * first, so nothing is left in the partition of one that's gone.
+   */
+  async function addIfThere(
+    userSub: string,
+    id: string,
+    item: Item,
+  ): Promise<boolean> {
+    try {
+      await client.send(
+        new TransactWriteItemsCommand({
+          TransactItems: [
+            {
+              ConditionCheck: {
+                TableName: tableName,
+                Key: { pk: s(userKey(userSub)), sk: s(conversationKey(id)) },
+                ConditionExpression: "attribute_exists(pk)",
+              },
+            },
+            { Put: { TableName: tableName, Item: item } },
+          ],
+        }),
+      );
+      return true;
+    } catch (error) {
+      if (conversationGone(error)) return false;
+      throw error;
+    }
+  }
+
   return {
     async createConversation({ id, userSub, title, created, updated }) {
       await client.send(
@@ -574,10 +622,7 @@ export function dynamoConversationStore(
         );
         return true;
       } catch (error) {
-        const conversationGone =
-          error instanceof TransactionCanceledException &&
-          error.CancellationReasons?.[0]?.Code === "ConditionalCheckFailed";
-        if (conversationGone) return false;
+        if (conversationGone(error)) return false;
         throw error;
       }
     },
@@ -604,17 +649,12 @@ export function dynamoConversationStore(
       return messages;
     },
 
-    async addToolCall(conversationId, call) {
-      await client.send(
-        new PutItemCommand({
-          TableName: tableName,
-          Item: {
-            pk: s(conversationKey(conversationId)),
-            sk: s(toolCallKey(call.id)),
-            ...toolCallItem(call),
-          },
-        }),
-      );
+    addToolCall(userSub, conversationId, call) {
+      return addIfThere(userSub, conversationId, {
+        pk: s(conversationKey(conversationId)),
+        sk: s(toolCallKey(call.id)),
+        ...toolCallItem(call),
+      });
     },
 
     async toolCalls(conversationId) {
@@ -639,17 +679,12 @@ export function dynamoConversationStore(
       return calls;
     },
 
-    async addProposal(conversationId, proposal) {
-      await client.send(
-        new PutItemCommand({
-          TableName: tableName,
-          Item: {
-            pk: s(conversationKey(conversationId)),
-            sk: s(proposalKey(proposal.id)),
-            ...proposalItem(proposal),
-          },
-        }),
-      );
+    addProposal(userSub, conversationId, proposal) {
+      return addIfThere(userSub, conversationId, {
+        pk: s(conversationKey(conversationId)),
+        sk: s(proposalKey(proposal.id)),
+        ...proposalItem(proposal),
+      });
     },
 
     async proposals(conversationId) {
@@ -838,6 +873,17 @@ export function dynamoConversationStore(
       );
     },
   };
+}
+
+/**
+ * Whether `error` is a transaction cancelled by its first item's condition:
+ * the one that asks for the Conversation's row.
+ */
+function conversationGone(error: unknown): boolean {
+  return (
+    error instanceof TransactionCanceledException &&
+    error.CancellationReasons?.[0]?.Code === "ConditionalCheckFailed"
+  );
 }
 
 /** Whether a conditional write was made: false if its condition failed. */

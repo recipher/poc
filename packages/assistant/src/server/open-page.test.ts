@@ -363,13 +363,17 @@ describe("open_page", () => {
       created: "2026-12-18T10:00:00.000Z",
     };
     const asked = "2026-12-18T10:01:00.000Z";
-    await store.addProposal(id, { ...made, id: "01P1", state: "to confirm" });
+    await store.addProposal(bob.id, id, {
+      ...made,
+      id: "01P1",
+      state: "to confirm",
+    });
     await store.askProposal(id, { id: "01P1", state: "to confirm" }, asked);
     await store.settleProposal(id, "01P1", asked, {
       state: "done",
       result: { link: "/account/requests/r1" },
     });
-    await store.addProposal(id, {
+    await store.addProposal(bob.id, id, {
       ...made,
       id: "01P2",
       state: "to confirm",

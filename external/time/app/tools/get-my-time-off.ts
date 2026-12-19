@@ -16,7 +16,7 @@ import {
   unitWords,
   yearAsked,
 } from "./leave-year-fields.ts";
-import { listed, listOf } from "./lists.ts";
+import { listed, listOf, shortName } from "./lists.ts";
 import { myTimeOffLink } from "./my-time-off-link.ts";
 import { noWorkerOfTheirOwn, ownWorkerOf } from "./own-worker.ts";
 
@@ -138,7 +138,7 @@ export const getMyTimeOff = defineTool({
           .filter(({ id }) => shown.has(id))
           .map(({ id, name, family }) => ({
             id,
-            name,
+            name: shortName(name),
             family,
             offered: offered.has(id),
             needsApproval: offered.get(id)?.approval,
