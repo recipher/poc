@@ -47,7 +47,7 @@ export const getMyTimeOff = defineTool({
     "Use it for what leave they have left, and for what they've taken, booked or asked for. It is only ever about the User themself.",
     `\`timeOff\` holds at most ${listSize}, latest first, with \`total\` saying how many there are. Each names its Type by \`typeId\`: find the name in \`types\`.`,
     "A Balance's figures are all in its `unit`. One with a `window` is of parental leave: it is counted for one Arrival, not for the Leave year, and may be taken only from the window's `firstDay` to its `lastDay`. `left` below nothing means over; null means no limit but the window.",
-    "Why Time off was Declined or Cancelled isn't returned: say that it was, and give its link, where the User can read the reason.",
+    "Why Time off was Declined or Cancelled isn't returned: say that it was, and give its link, where the User can read the reason. Say nothing of what the reason was or wasn't, their Balance included.",
     todayRule,
     "It refuses a User who has no Worker of their own.",
   ].join(" "),

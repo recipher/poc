@@ -790,7 +790,7 @@ describe("the reply's own Try again, where an App of its didn't answer and it ma
         .map(({ content }) => content),
     ).toContainEqual(
       expect.objectContaining({
-        proposed: "The User confirmed this, and it was done.",
+        proposed: "The User confirmed this after you replied, and it was done.",
       }),
     );
   });
@@ -939,7 +939,7 @@ describe("what the model is told of a confirmed Proposal, at the User's next mes
 
     expect(told).toEqual([
       {
-        proposed: "The User confirmed this, and it was done.",
+        proposed: "The User confirmed this after you replied, and it was done.",
         result: {
           requested: true,
           link: `/time/my-time-off?request=${ids.proposalId}`,
@@ -1051,7 +1051,7 @@ describe("what the model is told of a confirmed Proposal once its App's Tools ar
     const text = await textAfter(() => {});
 
     expect(text).toContain(
-      "[You proposed an action in Time then: The User confirmed this, and it was done.]",
+      "[You proposed an action in Time then: The User confirmed this after you replied, and it was done.]",
     );
     expect(text).not.toContain("requested");
     expect(text).not.toContain("/time/my-time-off");

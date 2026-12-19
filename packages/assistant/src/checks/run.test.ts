@@ -497,7 +497,7 @@ describe("runChecks", () => {
         "The User didn't confirm this, and it's out of date. Nothing was done.",
     });
     expect(confirmed[2].toolResults![0].content).toEqual({
-      proposed: "The User confirmed this, and it was done.",
+      proposed: "The User confirmed this after you replied, and it was done.",
       result: { link: "/time/my-time-off/2026?timeoff=1" },
     });
   });

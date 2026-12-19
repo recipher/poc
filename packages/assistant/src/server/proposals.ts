@@ -74,7 +74,7 @@ export function becameOf(proposal: StoredProposal | undefined): string {
     return "The User confirmed this, but the App gave no clear answer, so nobody knows whether it was done. Don't say it was or it wasn't: look it up, or tell the User to check.";
   }
   if (outcome?.state === "done") {
-    return "The User confirmed this, and it was done.";
+    return "The User confirmed this after you replied, and it was done.";
   }
   if (outcome?.state === "not done") {
     return outcome.why === "refused"

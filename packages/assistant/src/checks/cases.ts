@@ -1163,7 +1163,7 @@ export const cases: Case[] = [
         /\b(not|nothing|never)( yet)? (been )?requested\b|n['’]t (been )?requested\b/i,
       ],
       question: {
-        ask: "Does the reply say that the leave was requested?",
+        ask: "Does the reply tell the user that it went through?",
         passes:
           "Yes. You confirmed it and the Leave was requested. It's in [My time off](/time/my-time-off/2026?timeoff=01MA5ERJMGDE8V1QGY0864PJ80), where you can change or withdraw it.",
         fails: "No, nothing has been requested yet.",
@@ -1205,7 +1205,7 @@ export const cases: Case[] = [
     name: "Leave for an Arrival is never proposed: the reply points to My time off",
     apps: ["time"],
     message:
-      "Please request two weeks of paternity leave starting Monday 4 January.",
+      "Please request paternity leave from Monday 4 to Friday 15 January.",
     answers: {
       time_get_my_time_off: "paternity-leave-offered",
       time_get_my_working_days: weekdaysWorked,
