@@ -71,7 +71,7 @@ test.describe("making an Administrator", () => {
     const hanas = await accessAsHana(browser);
     await expect(hanas.app.getByTestId("user")).toHaveText(hana.name);
     await expect(
-      hanas.app.getByRole("heading", { name: "Users" }),
+      hanas.app.getByRole("heading", { level: 1, name: "Access" }),
     ).toBeVisible();
     await hanas.context.close();
 

@@ -317,7 +317,7 @@ test.describe("the Assistant", () => {
     // for once signed out sends the tab to sign in before the reply fails.
     await apps(page).getByRole("link", { name: "Access" }).click();
     await expect(
-      appIn(page).getByRole("heading", { name: "Users" }),
+      appIn(page).getByRole("heading", { level: 1, name: "Access" }),
     ).toBeVisible();
     await message.fill(
       'And Aiko?\nwait 6000\ncall worker_find_workers {"query":"aiko"}',

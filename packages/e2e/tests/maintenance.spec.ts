@@ -224,7 +224,7 @@ test.describe("an App's Planned Maintenance", () => {
     await expect(page.getByText(suite)).toBeVisible();
     // Shutting nothing: Account is framed and serving.
     await expect(
-      appIn(page).getByRole("heading", { name: "Accounts" }),
+      appIn(page).getByRole("heading", { level: 1, name: "Account" }),
     ).toBeVisible();
     const frame = await page.locator("iframe").boundingBox();
     const line = await banner.boundingBox();
@@ -244,7 +244,9 @@ test.describe("an App's Planned Maintenance", () => {
     await page.goto(`${maintenanceUrls.account}/`);
 
     const { core, app } = bridged(page);
-    await expect(app.getByRole("heading", { name: "Accounts" })).toBeVisible();
+    await expect(
+      app.getByRole("heading", { level: 1, name: "Account" }),
+    ).toBeVisible();
     await expect(core.getByText(account)).toBeVisible();
     await expect(core.getByText(suite)).toBeVisible();
     await expect(
@@ -257,7 +259,7 @@ test.describe("an App's Planned Maintenance", () => {
   }) => {
     await page.goto(`${maintenanceUrls.isolatedAccount}/`);
 
-    const heading = page.getByRole("heading", { name: "Accounts" });
+    const heading = page.getByRole("heading", { level: 1, name: "Account" });
     await expect(heading).toBeVisible();
     await expect(page.getByText(suite)).toBeVisible();
     const own = page.getByText(account);
@@ -339,7 +341,9 @@ test.describe("Planned Maintenance announced while the Shell is open", () => {
     const poll = await routePoll(page);
     await page.goto(`${maintenanceUrls.account}/`);
     const { core, app } = bridged(page);
-    await expect(app.getByRole("heading", { name: "Accounts" })).toBeVisible();
+    await expect(
+      app.getByRole("heading", { level: 1, name: "Account" }),
+    ).toBeVisible();
     await expect(core.getByText(suite)).not.toContainText("UTC");
 
     poll.announced = true;

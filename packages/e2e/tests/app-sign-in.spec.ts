@@ -10,8 +10,8 @@ import { seededWorker } from "./workers";
 const apps = [
   ["home", "Home"],
   ["worker", "Worker"],
-  ["account", "Accounts"],
-  ["access", "Users"],
+  ["account", "Account"],
+  ["access", "Access"],
 ] as const;
 
 /** The App's hidden User element, which proves its server knows the User. */
@@ -63,7 +63,9 @@ test.describe("signed out", () => {
 
     await expect(page).toHaveURL(ownUrl);
     const { app } = bridged(page);
-    await expect(app.getByRole("heading", { name: "Users" })).toBeVisible();
+    await expect(
+      app.getByRole("heading", { level: 1, name: "Access" }),
+    ).toBeVisible();
     await expect(appUser(app)).toHaveText(user("alice").name);
   });
 

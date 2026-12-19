@@ -173,14 +173,14 @@ describe("adding an Account", () => {
   it("opens a blank form beside the list from the list's Add, keeping the search", async () => {
     renderAt("/?q=e");
 
-    const add = await screen.findByRole("link", { name: "Add" });
+    const add = await screen.findByRole("link", { name: "Add account" });
     expect(add).toHaveAttribute("href", "/accounts/new?q=e");
     fireEvent.click(add);
 
     expect(
       await screen.findByRole("heading", { name: "New account" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Accounts" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Accounts" })).toBeVisible();
     for (const label of ["Name", "Owner email"]) {
       expect(field(label)).toHaveValue("");
       expect(field(label)).toBeRequired();

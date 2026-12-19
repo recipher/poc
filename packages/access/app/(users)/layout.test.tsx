@@ -371,6 +371,22 @@ describe("inviting from the list", () => {
   });
 });
 
+describe("Access's App header", () => {
+  it("heads the page with Access, its one h1, the list still labelled", async () => {
+    fakeApi([alice]);
+    renderAt("/");
+
+    const banner = within(screen.getByRole("banner"));
+    expect(
+      banner.getByRole("heading", { level: 1, name: "Access" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    // The list column's own heading is gone; it's still named.
+    await list().findByRole("list");
+    expect(list().queryByRole("heading")).not.toBeInTheDocument();
+  });
+});
+
 // Narrow, the list and the pane beside it take turns: jsdom has no
 // stylesheet, so these look at the class that hides one.
 describe("on a narrow screen", () => {

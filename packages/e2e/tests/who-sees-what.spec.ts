@@ -70,7 +70,7 @@ test.describe("an Administrator", () => {
 
     await page.goto(`${urls.shell}/account`);
     await expect(
-      appIn(page).getByRole("heading", { name: "Accounts" }),
+      appIn(page).getByRole("heading", { level: 1, name: "Account" }),
     ).toBeVisible();
   });
 
@@ -94,7 +94,7 @@ test.describe("an Administrator", () => {
     // The Trails are Service's default page.
     await expect(page).toHaveURL(`${urls.shell}/service`);
     await expect(
-      appIn(page).getByRole("heading", { name: "Trails" }),
+      appIn(page).getByRole("heading", { level: 1, name: "Service" }),
     ).toBeVisible();
     await expect(page).toHaveTitle("Trails");
   });
@@ -249,10 +249,10 @@ test.describe("an Account Owner", () => {
 
     await expect(pane.getByRole("link", { name: "Edit" })).toBeVisible();
     await expect(pane.getByRole("button", { name: "Archive" })).toHaveCount(0);
-    // The list's Add, for a new Account; the Workers tab's "Add worker"
-    // is his to use.
+    // The App header's Add account; the Workers tab's "Add worker" is his
+    // to use.
     await expect(
-      appIn(page).getByRole("link", { name: "Add", exact: true }),
+      appIn(page).getByRole("link", { name: "Add account", exact: true }),
     ).toHaveCount(0);
   });
 

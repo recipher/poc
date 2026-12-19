@@ -114,7 +114,7 @@ test.describe("an app at the shell's URL", () => {
 
     await expect(page).toHaveURL(`${urls.shell}/account`);
     await expect(
-      appIn(page).getByRole("heading", { name: "Accounts" }),
+      appIn(page).getByRole("heading", { level: 1, name: "Account" }),
     ).toBeVisible();
   });
 

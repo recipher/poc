@@ -64,9 +64,10 @@ function end(session: Session) {
 }
 
 /**
- * A Session's Trail (ADR 0037): a header with the User, the Session id,
- * start to end and how it ended, then its Page views in time order, each
- * with its App, how the User got there, its title and its Location.
+ * A Session's Trail (ADR 0037): a header with the User, as an `h2` under
+ * Service's App header, the Session id, start to end and how it ended, then
+ * its Page views in time order, each with its App, how the User got there,
+ * its title and its Location.
  */
 export function Trail({
   sid,
@@ -78,7 +79,7 @@ export function Trail({
   return (
     <div className="flex flex-col gap-4">
       <section aria-label="Session" className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">{user?.name ?? "Trail"}</h1>
+        <h2 className="text-xl font-semibold">{user?.name ?? "Trail"}</h2>
         <p className="text-sm text-muted-foreground">
           Session <code className="text-foreground">{sid}</code>
         </p>

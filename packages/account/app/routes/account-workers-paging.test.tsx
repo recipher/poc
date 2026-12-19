@@ -269,7 +269,7 @@ describe("the account pages' other links", () => {
         /^\/accounts\/\w+\?page=2&size=5$/,
       );
     }
-    expect(list().getByRole("link", { name: "Add" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Add account" })).toHaveAttribute(
       "href",
       "/accounts/new?page=2&size=5",
     );

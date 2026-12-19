@@ -176,7 +176,7 @@ describe("the Accounts list's page size", () => {
         /^\/accounts\/\w+\?q=paged&page=2&size=5$/,
       );
     }
-    expect(list().getByRole("link", { name: "Add" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Add account" })).toHaveAttribute(
       "href",
       "/accounts/new?q=paged&page=2&size=5",
     );
@@ -321,7 +321,7 @@ describe("the Accounts list's pages", () => {
     for (const row of rows()) {
       expect(row.getAttribute("href")).toMatch(/^\/accounts\/\w+\?page=2$/);
     }
-    expect(list().getByRole("link", { name: "Add" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Add account" })).toHaveAttribute(
       "href",
       "/accounts/new?page=2",
     );

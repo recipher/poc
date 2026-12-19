@@ -87,7 +87,7 @@ test.describe("an app at its own URL", () => {
 
     await expect(page).toHaveURL(`${urls.shell}/account`);
     await expect(
-      appIn(page).getByRole("heading", { name: "Accounts" }),
+      appIn(page).getByRole("heading", { level: 1, name: "Account" }),
     ).toBeVisible();
   });
 });
@@ -100,7 +100,9 @@ test.describe("Access, the Next.js App, at its own URL", () => {
     const { core, app } = bridged(page);
 
     await expect(apps(core)).toBeVisible();
-    await expect(app.getByRole("heading", { name: "Users" })).toBeVisible();
+    await expect(
+      app.getByRole("heading", { level: 1, name: "Access" }),
+    ).toBeVisible();
     await expect(page).toHaveURL(`${urls.access}/?q=okafor#top`);
     await expect(page).toHaveTitle("Users");
   });

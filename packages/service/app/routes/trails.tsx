@@ -1,3 +1,4 @@
+import { AppHeader } from "@poc/chrome/components/app-header";
 import { SearchInput } from "@poc/ui/components/search-input";
 import { cn } from "@poc/ui/lib/utils";
 import { NavLink, Outlet, redirect, useSearchParams } from "react-router";
@@ -99,7 +100,8 @@ const started = new Intl.DateTimeFormat("en-GB", {
  * Service's Trails (ADR 0037), Variant B of the prototype: on the left, a
  * search for a User by name or email, or a pasted `sub` or Session id, and
  * each User found with their Sessions; on the right, the Session picked's
- * Trail.
+ * Trail. Service's App header, with just its label, heads both, and the
+ * column starts at its line, its divider running from it down.
  */
 export default function Trails({ loaderData }: Route.ComponentProps) {
   const { q, users } = loaderData;
@@ -107,60 +109,62 @@ export default function Trails({ loaderData }: Route.ComponentProps) {
   const search = q ? `?${new URLSearchParams({ q })}` : "";
 
   return (
-    <main className="grid min-h-svh grid-cols-[18rem_1fr]">
-      <aside className="flex flex-col gap-4 border-r p-4">
-        <h1 className="text-xl font-semibold">Trails</h1>
-        <SearchInput
-          label="Search Users"
-          placeholder="Name, email, sub or Session id"
-          value={q}
-          onSearch={(query) =>
-            setSearchParams(query.trim() ? { q: query.trim() } : {}, {
-              replace: true,
-            })
-          }
-        />
-        {q && users.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            No Users match{" "}
-            <strong className="font-semibold text-foreground">{q}</strong>.
-          </p>
-        )}
-        {users.map((user) => (
-          <section
-            key={user.sub}
-            aria-label={user.name}
-            className="flex flex-col gap-1"
-          >
-            <h2 className="font-medium">{user.name}</h2>
-            {user.sessions.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No Sessions.</p>
-            ) : (
-              <ul className="flex flex-col gap-0.5 text-sm">
-                {user.sessions.map((session) => (
-                  <li key={session.sid}>
-                    <NavLink
-                      to={`/trails/${encodeURIComponent(session.sid)}${search}`}
-                      className={({ isActive }) =>
-                        cn(
-                          "flex flex-wrap gap-x-1 rounded-md px-2 py-1 hover:bg-muted",
-                          isActive && "bg-muted font-medium",
-                        )
-                      }
-                    >
-                      <SessionSummary session={session} />
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        ))}
-      </aside>
-      <section className="min-w-0 overflow-x-auto p-6">
-        <Outlet />
-      </section>
-    </main>
+    <div className="flex min-h-svh flex-col">
+      <AppHeader label="Service" />
+      <main className="grid flex-1 grid-cols-[18rem_1fr]">
+        <aside aria-label="Trails" className="flex flex-col gap-4 border-r p-6">
+          <SearchInput
+            label="Search Users"
+            placeholder="Name, email, sub or Session id"
+            value={q}
+            onSearch={(query) =>
+              setSearchParams(query.trim() ? { q: query.trim() } : {}, {
+                replace: true,
+              })
+            }
+          />
+          {q && users.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              No Users match{" "}
+              <strong className="font-semibold text-foreground">{q}</strong>.
+            </p>
+          )}
+          {users.map((user) => (
+            <section
+              key={user.sub}
+              aria-label={user.name}
+              className="flex flex-col gap-1"
+            >
+              <h2 className="font-medium">{user.name}</h2>
+              {user.sessions.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No Sessions.</p>
+              ) : (
+                <ul className="flex flex-col gap-0.5 text-sm">
+                  {user.sessions.map((session) => (
+                    <li key={session.sid}>
+                      <NavLink
+                        to={`/trails/${encodeURIComponent(session.sid)}${search}`}
+                        className={({ isActive }) =>
+                          cn(
+                            "flex flex-wrap gap-x-1 rounded-md px-2 py-1 hover:bg-muted",
+                            isActive && "bg-muted font-medium",
+                          )
+                        }
+                      >
+                        <SessionSummary session={session} />
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
+        </aside>
+        <section className="min-w-0 overflow-x-auto p-6">
+          <Outlet />
+        </section>
+      </main>
+    </div>
   );
 }
 
