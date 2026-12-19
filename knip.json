@@ -6,6 +6,7 @@
   "ignoreExportsUsedInFile": true,
   "workspaces": {
     ".": {
+      "ignoreDependencies": ["jose"],
       "entry": ["scripts/*.ts"],
       "project": ["infra/**/*.ts", "scripts/**/*.ts"],
       "vitest": {

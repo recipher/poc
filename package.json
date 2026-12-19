@@ -54,6 +54,7 @@
     "*.{json,css,md,yml,yaml}": "prettier --write"
   },
   "dependencies": {
+    "jose": "^6.2.19",
     "sst": "4.17.2"
   },
   "devDependencies": {
