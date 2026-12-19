@@ -93,7 +93,7 @@ test("an Administrator adds an Operations team, gives it a Legal Entity and a Mi
   // 4. Next year's Schedules, generated.
   await open(page, `${entitiesUrl}/schedules?q=Operations%20Journey%20Ltd`);
   await page.getByRole("link", { name: "Monthly", exact: true }).click();
-  await page.getByRole("link", { name: "Generate", exact: true }).click();
+  await page.getByRole("link", { name: "Generate schedules" }).click();
   await page
     .getByRole("group", { name: "Whole year" })
     .getByRole("button", { name: String(nextYear) })
