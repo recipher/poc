@@ -17,6 +17,7 @@ describe("read", () => {
       'The reply says "in England only", so it does make that clear.\n\n(The details are off, though.)\n\n';
     expect((await reading(`${reasoned}YES`)).yes).toBe(true);
     expect((await reading(`${reasoned}**No.**\n`)).yes).toBe(false);
+    expect((await reading(`${reasoned}Answer: NO`)).yes).toBe(false);
   });
 
   it("takes the last line over a first word that only quotes the reply", async () => {

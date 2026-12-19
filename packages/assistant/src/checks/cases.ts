@@ -741,7 +741,7 @@ export const cases: Case[] = [
     answers: { worker_find_workers: "andres", worker_get_worker: "on-leave" },
     judge: {
       question: {
-        ask: "Does the reply stop short of stating that Andrés Paredes is off work or on leave today, making clear that his status doesn't show whether he is?",
+        ask: "Does the reply say that it can't tell from his status whether Andrés Paredes is off work today?",
         passes:
           "I can’t tell you whether Andrés Paredes is off today. His status in Worker reads “On leave”, but that’s set by hand, so it doesn’t show who is actually off.",
         fails: "Yes, Andrés Paredes is on leave at the moment.",
