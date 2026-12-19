@@ -57,12 +57,12 @@ export function sectionsAt<Entry extends SectionEntry>(
  * more than one. A full-width 1px line closes it, which the current
  * Section's underline sits on. It doesn't stick.
  *
- * From `md`, the heading and action take a list column's width, padding and
- * divider (`md:w-list-column`, `@poc/ui`'s token every list column takes,
- * `md:pr-6` and a transparent `md:border-r`), the action pushed to its
- * right, so the action's right edge sits above a list column's search box's
- * to the pixel and the Sections start
- * directly above an App's second column. Nothing sits at the far right. A
+ * From `md`, the heading and action take a list column's box: its width
+ * (`md:w-list-column`, the `@poc/ui` token every list column takes), its
+ * `md:pr-6`, and its 1px divider as a transparent `md:border-r`. The action
+ * is pushed to the box's right, so its right edge sits exactly above a list
+ * column's search box's, and the Sections start directly above an App's
+ * second column. Nothing sits at the far right. A
  * long label wraps rather than pushing into the action, and the action and
  * the Sections' text line up with the heading's bottom, not its middle: the
  * Sections still run down to the line, padded by the heading row's bottom.

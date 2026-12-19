@@ -29,9 +29,10 @@ test("Worker's heading sits where its Not found page puts its own", async ({
   expect(name.width).toBeCloseTo(loaded.width, 0);
 });
 
-// The App header's heading and action take a list column's width and
-// padding (`w-list-column` and `pr-6`, ADR 0096's App header), so its
-// action's right edge sits above the list's search box's.
+// The App header's heading and action take a list column's width, padding
+// and divider (`w-list-column`, `pr-6` and a transparent `border-r`; ADR
+// 0096's App header), so its action's right edge sits exactly above the
+// list's search box's: the pixel promise jsdom can't check.
 test("Worker's Add worker sits above the end of its list's search box", async ({
   page,
 }) => {
