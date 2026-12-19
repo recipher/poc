@@ -1,7 +1,7 @@
 import { memoryPublisher } from "@poc/events/server";
-import { fakeWriter } from "@poc/fga/testing";
+import { fakeAsker, fakeWriter } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { accounts as seeded } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
@@ -89,6 +89,29 @@ describe("Account's data", () => {
 });
 
 // Paging adds Accounts, so it runs after the cases that count the seeded ones.
+describe("finding an Account as a User", () => {
+  const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
+
+  it("finds it with what they may do, from the BatchCheck that asks can_view", async () => {
+    const asker = fakeAsker({ [`account:${acme}`]: ["can_view", "can_edit"] });
+    const can = vi.spyOn(asker, "can");
+    expect(
+      await data.findAccountAs(asker, acme, ["can_edit", "can_archive"]),
+    ).toEqual({
+      ...(await data.findAccount(acme)),
+      may: { can_edit: true, can_archive: false },
+    });
+    expect(can).toHaveBeenCalledOnce();
+  });
+
+  it("finds nothing if they may not view it, as for one there's none of", async () => {
+    const none = "01KH00000000000000000000AA";
+    const asker = fakeAsker({ [`account:${none}`]: ["can_view"] });
+    expect(await data.findAccountAs(asker, acme, ["can_edit"])).toBeUndefined();
+    expect(await data.findAccountAs(asker, none)).toBeUndefined();
+  });
+});
+
 describe("paging Account's list", () => {
   it("shows the 8 seeded Accounts on one page, by name, with the page and how many", async () => {
     const first = await searchAll("", { page: 1 });

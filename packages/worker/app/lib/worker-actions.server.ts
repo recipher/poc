@@ -2,16 +2,12 @@ import { type AskOptions, platform } from "@poc/fga";
 import { askFga } from "@poc/fga/react-router.server";
 import type { RouterContextProvider } from "react-router";
 
-import {
-  legalEntitiesViewableBy,
-  payGroupViewableBy,
-} from "../data/legal-entities-viewable.server";
+import { legalEntitiesViewableBy } from "../data/legal-entities-viewable.server";
 
 /**
  * What a Worker's page and its edit form offer, asked together with
- * `can_view` in one BatchCheck (`@poc/fga/react-router.server`'s
- * `recordActions` on `worker:<id>`): Edit, changing the email, moving it to
- * another Account, and Archive or Restore.
+ * `can_view` in one BatchCheck (`findWorkerAs`): Edit, changing the email,
+ * moving it to another Account, and Archive or Restore.
  */
 export const workerPageActions = [
   "can_edit",
@@ -95,28 +91,4 @@ export function legalEntitiesViewable(
   accountIds: readonly (string | null)[],
 ): Promise<(string | null)[]> {
   return askFga(context, (asker) => legalEntitiesViewableBy(asker, accountIds));
-}
-
-/**
- * `payGroupViewableBy` for the request's User. Throws a 503 when FGA
- * doesn't answer.
- */
-export function workerPayGroupViewable(
-  context: Readonly<RouterContextProvider>,
-  worker: Parameters<typeof payGroupViewableBy>[1],
-): Promise<boolean> {
-  return askFga(context, (asker) => payGroupViewableBy(asker, worker));
-}
-
-/**
- * Whether the request's User may view the Account the Worker works for, so
- * its page links it: false for a Worker with none.
- */
-export async function workerAccountViewable(
-  context: Readonly<RouterContextProvider>,
-  worker: { accountId: string | null },
-): Promise<boolean> {
-  return worker.accountId
-    ? (await viewableAccounts(context, [worker.accountId])).length > 0
-    : false;
 }

@@ -1,7 +1,7 @@
 import { memoryPublisher } from "@poc/events/server";
-import { fakeWriter } from "@poc/fga/testing";
+import { fakeAsker, fakeWriter } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import type { WorkerInput } from "./worker-input.server.ts";
@@ -73,6 +73,42 @@ describe("Worker's data", () => {
       misassigned: [],
       employerOfRecord: null,
     });
+  });
+
+  it("finds a Worker as a User sees it, with what they may do from the BatchCheck that asks can_view, and whether they may view its Account", async () => {
+    const sanne = "01KE5Q8600QHD3G5NVDNREMKPT";
+    const asker = fakeAsker({
+      [`worker:${sanne}`]: ["can_view", "can_edit"],
+      "account:01KH2DJ200SHCYE5YWRWCEN6CD": ["can_view"],
+    });
+    const can = vi.spyOn(asker, "can");
+    const check = vi.spyOn(asker, "check");
+    const viewed = await data.findWorkerAs(asker, sanne, [
+      "can_edit",
+      "can_archive",
+    ]);
+    expect(viewed).toEqual({
+      ...(await data.findWorker(sanne)),
+      may: { can_edit: true, can_archive: false },
+      accountViewable: true,
+      payGroupViewable: false,
+    });
+    expect(can).toHaveBeenCalledOnce();
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it("finds nothing as a User who may not view the Worker, as for one there's none of", async () => {
+    const asker = fakeAsker({
+      "worker:01KH00000000000000000000AA": ["can_view"],
+    });
+    expect(
+      await data.findWorkerAs(asker, "01KE5Q8600QHD3G5NVDNREMKPT", [
+        "can_edit",
+      ]),
+    ).toBeUndefined();
+    expect(
+      await data.findWorkerAs(asker, "01KH00000000000000000000AA"),
+    ).toBeUndefined();
   });
 
   it("finds nothing for an unknown or missing id", async () => {

@@ -83,6 +83,14 @@ export type Account = Pick<
   | "archived"
 >;
 
+/**
+ * One Account as a User may see it: with what they may do with it, each of
+ * the actions asked, by name.
+ */
+export type ViewedAccount<A extends string = never> = Account & {
+  may: Record<A, boolean>;
+};
+
 /** A page of Account's list. */
 export interface AccountsPage {
   /** At most a page's size of Accounts, by name and then id. */
@@ -220,11 +228,17 @@ export interface AccountData {
   /** The Account with `id`, or `undefined` if there's none. */
   findAccount(id: string | undefined): Promise<Account | undefined>;
   /**
-   * `findAccount` for `asker`'s User: `undefined` unless they hold
-   * `can_view` on the Account, the check its page makes, whether the
-   * Account exists or not. Throws `FgaUnavailable` when FGA doesn't answer.
+   * `findAccount` for `asker`'s User, as the Account's page and
+   * `get_account` both see it: `undefined` unless they hold `can_view` on
+   * the Account, whether the Account exists or not. Each of `actions` is
+   * asked in the same BatchCheck as `can_view`, so a page's buttons cost no
+   * second round trip. Throws `FgaUnavailable` when FGA doesn't answer.
    */
-  findAccountAs(asker: Asker, id: string): Promise<Account | undefined>;
+  findAccountAs<A extends string = never>(
+    asker: Asker,
+    id: string,
+    actions?: readonly A[],
+  ): Promise<ViewedAccount<A> | undefined>;
   /**
    * Page `page` (1 by default) of the Workers who work for the Account with
    * `accountId`, by name and then id, `pageSize` to a page, from Account's
@@ -512,9 +526,18 @@ export function createAccountData(
         .executeTakeFirst();
     },
 
-    async findAccountAs(asker, id) {
-      if (!(await asker.check(`account:${id}`, "can_view"))) return undefined;
-      return this.findAccount(id);
+    async findAccountAs<A extends string = never>(
+      asker: Asker,
+      id: string,
+      actions: readonly A[] = [],
+    ) {
+      const { can_view, ...may } = await asker.can(`account:${id}`, [
+        "can_view",
+        ...actions,
+      ]);
+      if (!can_view) return undefined;
+      const account = await this.findAccount(id);
+      return account && { ...account, may: may as Record<A, boolean> };
     },
 
     async listAccountWorkers(accountId, { page = 1 } = {}) {
