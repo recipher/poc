@@ -16,7 +16,8 @@ import { fakeModel, localTable } from "../testing/index.ts";
 import { conversationLoader } from "./conversations.ts";
 import type { FakeStep } from "./fake-model.ts";
 import { defaultLimits } from "./limits.ts";
-import { repliesAction, signInAgainReply } from "./replies.ts";
+import { repliesAction } from "./replies.ts";
+import { signInAgainReply } from "./reply-tools.ts";
 
 // A reply that looks things up: the scripted fake model asks for Tools, and
 // `@poc/tools`' in-memory stand-in serves them, with no HTTP.
