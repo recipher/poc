@@ -59,6 +59,26 @@ const workerApp = {
   ],
 };
 
+/** Time's stand-in: one Tool that acts, proposing whatever it's asked. */
+const timeApp = {
+  tools: [
+    defineTool({
+      name: "request_leave",
+      description: "Asks for Leave for the User.",
+      kind: "acts",
+      action: "Request Leave",
+      input: z.object({ days: z.number() }),
+      output: z.object({ requested: z.boolean() }),
+      propose: async ({ days }) => ({
+        summary: `Annual leave, ${days} days`,
+        fingerprint: `annual:${days}`,
+      }),
+      done: async () => undefined,
+      do: async () => ({ requested: true }),
+    }),
+  ],
+};
+
 function signedIn() {
   const context = new RouterContextProvider();
   context.set(sidContext, "sid-1");
@@ -293,6 +313,87 @@ describe("open_page", () => {
         name: "Brightside Homes",
       },
     ]);
+  });
+
+  it("is offered beside an App's Tool that acts, and proposes in the reply that opens a page, as no App's", async () => {
+    const { ask, model } = setUp(
+      [
+        [{ name: "time_request_leave", input: { days: 2 } }, open("/worker")],
+        "A card is waiting.",
+      ],
+      { apps: { worker: workerApp, time: timeApp } },
+    );
+
+    const { navigated, events, end, id } = await ask("Two days off, please");
+
+    expect(model.requests[0].tools?.map(({ name }) => name)).toEqual([
+      "worker_find_workers",
+      "time_request_leave",
+      "open_page",
+    ]);
+    expect(navigated).toEqual([
+      { type: "navigate", address: "/worker", name: "Worker" },
+    ]);
+    expect(events).toContainEqual({
+      type: "proposal",
+      proposal: expect.objectContaining({ app: "time", state: "to confirm" }),
+    });
+    // Only Time was looked in, and nothing is stored of `open_page`.
+    expect(events.filter((event) => event.type === "lookup")).toEqual([
+      { type: "lookup", apps: ["time"] },
+    ]);
+    expect(end).toMatchObject({ type: "end", reason: "complete" });
+    expect((await store.toolCalls(id)).map(({ tool }) => tool)).toEqual([
+      "request_leave",
+    ]);
+  });
+
+  it("opens the link of what a confirmed Proposal did, and nothing of one that wasn't done", async () => {
+    const { ask } = setUp(["Hello."]);
+    const { id } = await ask("Hello");
+    const made = {
+      replyId: "reply",
+      app: "time",
+      tool: "request_leave",
+      action: "Request Leave",
+      input: { days: 2 },
+      summary: "Annual leave, 2 days",
+      fingerprint: "annual:2",
+      sid: "sid-1",
+      created: "2026-12-18T10:00:00.000Z",
+    };
+    const asked = "2026-12-18T10:01:00.000Z";
+    await store.addProposal(id, { ...made, id: "01P1", state: "to confirm" });
+    await store.askProposal(id, { id: "01P1", state: "to confirm" }, asked);
+    await store.settleProposal(id, "01P1", asked, {
+      state: "done",
+      result: { link: "/account/requests/r1" },
+    });
+    await store.addProposal(id, {
+      ...made,
+      id: "01P2",
+      state: "to confirm",
+      link: "/account/requests/r2",
+    });
+    const later = setUp([
+      [open("/account/requests/r1")],
+      [open("/account/requests/r2")],
+      told,
+    ]);
+
+    const { navigated, text, events } = await later.ask("Take me to it", id);
+
+    expect(navigated).toEqual([
+      { type: "navigate", address: "/account/requests/r1", name: "Account" },
+    ]);
+    expect(JSON.parse(text)).toEqual([
+      { result: { outcome: expect.any(String) } },
+      { refusal: { reason: "refused", message: expect.any(String) } },
+    ]);
+    // The same link a reply may show.
+    expect(
+      events.flatMap((event) => (event.type === "links" ? event.links : [])),
+    ).toContain("/account/requests/r1");
   });
 
   it("opens the root of an App in the User's navigation, named as the App, and is left out of the reply's Apps", async () => {
