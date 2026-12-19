@@ -229,7 +229,10 @@ export function meta({ loaderData }: Route.MetaArgs) {
 type Chosen = NonNullable<Route.ComponentProps["loaderData"]["chosen"]>;
 
 /**
- * Generate, beside the Schedules list: the Legal Entity, searched by
+ * Generate, beside the Schedules list, opened by the App header's
+ * Generate schedules on the Pay group whose page it's on, or on none, and
+ * by the Pay group menu, a Supplementary cycle's Generate and Generate
+ * again on theirs. The Legal Entity, searched by
  * name, then one of its open Pay groups, choosing which opens the form
  * again on it, afresh; changing the Legal Entity clears the Pay group, or
  * chooses its only one. Once a Pay group is chosen: the Cycle, choosing
