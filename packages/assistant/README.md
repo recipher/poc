@@ -14,7 +14,7 @@ One table, keyed as ADR 0040 sets out:
 
 - A **Conversation** is `pk = USER#<sub>`, `sk = CONV#<id>`, with its `title`, `created` and `updated`. Only Conversations have `updated`, so the `byUpdated` GSI on (`pk`, `updated`) lists a User's Conversations and nothing else.
 - A **message** is `pk = CONV#<id>`, `sk = MSG#<ulid>`. Ids are monotonic ULIDs from the route's clock, so a Conversation's messages read back in order even when the clock is fixed. A User message carries its `timeZone`, the zone its date is worked out in. A reply's `endReason` is `complete`, `stopped`, `failed` or `timed out`, its `apps` are the Apps that answered its tool calls, and its `unanswered` the Apps that didn't, each marked where it was in Maintenance. Its `usage` is the sum of its model calls', and `lastCallInput` the input tokens of the last one alone, which is what the Conversation cap reads (a reply stored without it has only `usage`, of its one call). `cutOff` marks one that ran out of length. A reply's message id is its reply id, made as the reply starts, so it's the id the in-flight marker, the logs and its tool calls all carry.
-- A **tool call** is `pk = CONV#<id>`, `sk = TOOL#<ulid>`, in its Conversation's partition, so it's deleted with it: the reply (`replyId`) and which of its model calls asked for it (`turn`), the model's own id for the call, the App and the Tool, the input, the answer (the result, the refusal, or the kind of non-answer) and when it was fetched. Kept in full, in the order the model made them, and never sent to the panel.
+- A **tool call** is `pk = CONV#<id>`, `sk = TOOL#<ulid>`, in its Conversation's partition, so it's deleted with it: the reply (`replyId`) and which of its model calls asked for it (`turn`), the model's own id for the call, the App and the Tool, the input, the answer (the result, the refusal, or the kind of non-answer) and when it was fetched. One whose Tool said its results carry Holidays' data is marked `carriesHolidays`, whatever it came to: that is how a reply records it, even one whose server died before it was saved. Kept in full, in the order the model made them, and never sent to the panel.
 - A **Daily limit counter** is `pk = USER#<sub>`, `sk = DAY#<YYYY-MM-DD>` (the UTC day), with its `spend` in dollars, expiring by TTL a day after the day ends.
 - The **in-flight marker** is `pk = USER#<sub>`, `sk = REPLYING`: the Conversation replying, the reply's id and a `stop` flag, with `expiresAt` at the Shell's timeout. DynamoDB's TTL deletes an expired marker late, so the store treats one past `expiresAt` as gone.
 - The owner is always the Session's `sub`, the Impersonated User's during an Impersonation; the Impersonator's `sub` goes on each User message they send, as `impersonatorSub`.
@@ -111,6 +111,7 @@ After a deploy that changes what the Assistant can answer, ask it each of these 
 
 - [ ] "How many Workers are in the Brightside Homes Account?" answers 6, with "From Account and Worker" beneath the reply.
 - [ ] "What does Kenji Watanabe do?" answers Electrician, with a link to his page; "How many Workers are in each Country?" gives a count for each Country, the United Kingdom's 6 first; "Who runs Brightside Homes?" names its Owner, tomhughes@recipher.co.uk.
+- [ ] "When is the next public holiday in Colombia?" answers a real Colombian Holiday, the next one from today, with "From Holidays" beneath the reply and a link to the Holiday. It needs Colombia's year Synced on `qa`. Asked again as a User who isn't an Administrator, it answers the same with no link, while `/holidays` stays Not found for them.
 
 ## Running locally
 
@@ -147,6 +148,33 @@ Once per AWS account, before a stage's first deploy with the Assistant (its depl
 - [ ] **Two email-only Budgets alerts**, monthly cost budgets on actual spend:
   - $50 on all Assistant spend: filter on tag `poc:assistant`, values `haiku` and `sonnet`;
   - $10 on the Haiku profile: filter on tag `poc:assistant`, value `haiku`.
+
+## Licence lapsed
+
+If the HolidayAPI licence lapses, its terms demand that everything taken from it is deleted, and Conversations hold it too: in a reply's text and in its stored tool calls, from Holidays or from another App's Copy ([ADR 0093](../../docs/adr/0093-an-administrators-only-app-answers-every-user-through-a-relation-in-fga-and-a-lapsed-licence-deletes-the-conversations-that-carried-holidays.md#the-licence)). `npm run licence-lapsed` deletes the whole of every Conversation with a tool call marked `carriesHolidays`, for good (`lapseLicence` in `src/server/holidays-licence.ts`, run by `scripts/licence-lapsed.ts`). Its User sees it gone, as if deleted in another tab. A Conversation that never used such a Tool stays.
+
+**A tool call stored before the mark existed isn't found.** The mark is written with the call, from the release that brought this script on. A stage that ran `get_account` or any other Tool that carries Holidays' data on an earlier build holds unmarked calls, which no run deletes. The Tools and the mark ship in one release, so no stage has run the one without the other: only a stage deployed from a build in between could, and there the Conversations made before it are deleted some other way (the whole table, on a personal stage).
+
+The marked calls are found by scanning the whole table, as no index runs to them. The Shell may not scan, so the script runs with your own AWS credentials, which must allow `dynamodb:Scan`, `Query` and `BatchWriteItem` on the table. It reads every item once: fine by hand.
+
+It's a step of [Holidays' "Licence lapsed" runbook](../../external/holidays/README.md#licence-lapsed), which says when. Run it from the repository's root, once for each stage:
+
+1. **Find the stage's table**, the Shell's `ASSISTANT_TABLE`. Its name holds the stage and `AssistantTable`:
+   ```sh
+   aws dynamodb list-tables --region eu-west-2 \
+     --query "TableNames[?contains(@, '-<stage>-AssistantTable')]"
+   ```
+2. **Dry run**, with credentials for that stage's account. It says how many Conversations it found, of how many Users, with how many marked tool calls, and deletes nothing:
+   ```sh
+   AWS_REGION=eu-west-2 npm run licence-lapsed -w @poc/assistant -- --table <table> --dry-run
+   ```
+3. **Delete**, with the same command without `--dry-run`. It says what it found again, then asks you to type `delete`, then says how many Conversations it deleted: more than it found, if a reply that was still running marked another in between. If it finds none it stops without asking.
+4. **Run it again** and see it find 0. It's safe to: it deletes whatever a stopped run left, and a Conversation a reply that was still running marked after the first run.
+5. **Note when the backups run out.** On `qa` and production, point-in-time recovery keeps deleted items for up to 35 days more, restorable only as a new table: nothing can take them out sooner, and nobody restores them. The deletion is complete 35 days after the run. A personal stage has no point-in-time recovery, so there it's complete at once.
+
+It says only counts and the table's name, never anything of a Conversation or its User.
+
+Locally, against DynamoDB Local, add `--endpoint http://localhost:8100`.
 
 ## Things the code won't tell you
 

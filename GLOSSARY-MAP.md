@@ -20,7 +20,7 @@ One product made of separately built and deployed web apps, shown to the user in
 - **Platform → Records**: each **App** keeps its own records, and shares them with other **Apps** only through **Events** into **Copies**
 - **Identity → Notifications**: every **Notification** is to one **User**, who sets their **Notification preferences** in **Settings**
 - **Records → Notifications**: a **Change** to a **Worker** or **Account** is told to its **Owners** as **Notifications**
-- **Identity → Holidays**: only **Administrators** see the Holidays **App**
+- **Identity → Holidays**: only **Administrators** see the Holidays **App**, and every **User** may ask the **Assistant** about **Holidays**
 - **Holidays → Records**: every **Holiday** has a **History**, whose **Changes** are by an **Administrator** or, for **Sync**'s, by **System**
 - **Holidays → Notifications**: the **Administrator** who started a **Sync** is told when it finishes
 - **Platform → Assistant**: the **Shell**, not any **App**, offers the **Assistant**, which knows the **App** and **Location** the **User** is at

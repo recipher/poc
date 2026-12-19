@@ -215,6 +215,39 @@ test.describe("the Assistant", () => {
     await expect(panel.getByText(/^From /)).toHaveCount(0);
   });
 
+  test("says so, with Try again, when the App it asks doesn't answer", async ({
+    page,
+  }) => {
+    // Holidays is flagged for Tools, and has no address in this suite.
+    const { panel, message } = await openAssistant(page);
+
+    await message.fill(
+      'When is the next public holiday in Colombia?\ncall holidays_find_holidays {"country":"CO","from":"2026-12-18"}',
+    );
+    await message.press("Enter");
+
+    // Nothing is guessed: the fake repeats what the Shell told it.
+    await expect(
+      panel.getByText(/holidays_find_holidays answered/),
+    ).toBeVisible(within(20_000));
+    const alert = panel.getByRole("alert");
+    await expect(alert).toContainText("Holidays didn’t answer.");
+    await expect(panel.getByText(/^From /)).toHaveCount(0);
+
+    // Try again asks Holidays once more, which still doesn't answer.
+    await alert.getByRole("button", { name: "Try again" }).click();
+    await expect(panel.getByRole("button", { name: "Stop" })).toHaveCount(
+      0,
+      within(20_000),
+    );
+    await expect(panel.getByRole("alert")).toContainText(
+      "Holidays didn’t answer.",
+    );
+    await expect(
+      panel.getByRole("alert").getByRole("button", { name: "Try again" }),
+    ).toBeVisible();
+  });
+
   test("stops at the next tool call once the User has signed out in another tab", async ({
     page,
     context,

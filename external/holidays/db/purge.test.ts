@@ -62,12 +62,12 @@ describe("the purge", () => {
       observed: null,
     });
 
-    // The fake's 11 Holidays in Great Britain, the United States and
-    // France, each with one Change by System, their 6 Regions, and the run;
-    // and 2026 announced again for each of `@poc/ui`'s 249 Countries.
+    // The fake's 29 Holidays in Great Britain, the United States, France
+    // and Colombia, each with one Change by System, their 6 Regions, and the
+    // run; and 2026 announced again for each of `@poc/ui`'s 249 Countries.
     expect(await purge(owner)).toEqual({
-      holidays: 11,
-      changes: 11,
+      holidays: 29,
+      changes: 29,
       regions: 6,
       syncs: 1,
       announced: 249,

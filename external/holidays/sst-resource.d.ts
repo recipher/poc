@@ -27,6 +27,10 @@ declare module "sst" {
       name: string;
       type: "sst.sst.Linkable";
     };
+    Credential: {
+      publicKeys: string;
+      type: "sst.sst.Linkable";
+    };
     HolidayApiKey: {
       type: "sst.sst.Secret";
       value: string;

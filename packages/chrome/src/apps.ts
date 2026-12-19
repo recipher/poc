@@ -63,6 +63,7 @@ export const apps = [
     separated: true,
     gated: true,
     notifies: true,
+    tools: true,
   },
   {
     slug: "entities",

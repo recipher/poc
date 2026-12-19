@@ -418,6 +418,7 @@ export async function runToolCall(
     callId: call.id,
     app,
     tool: tool.tool,
+    ...(tool.holidays && { carriesHolidays: true as const }),
     input: call.input,
     answer: storedAnswer(outcome),
     fetched: calls.now().toISOString(),

@@ -108,6 +108,12 @@ export interface StoredToolCall {
   /** The Tool's App, by slug, and its name within that App. */
   app: string;
   tool: string;
+  /**
+   * Set when the Tool said its results carry Holidays' data, whatever this
+   * call came to: what a lapsed HolidayAPI licence deletes the Conversation
+   * for (`deleteHolidaysConversations`).
+   */
+  carriesHolidays?: true;
   input: unknown;
   /**
    * What it came to: the Tool's result, its refusal, or, where the App
@@ -634,6 +640,12 @@ function messageFrom(item: Item): Message {
   };
 }
 
+/**
+ * The attribute a tool call's item has, true, when its Tool said its
+ * results carry Holidays' data, and no other item has.
+ */
+export const carriesHolidays = "carriesHolidays";
+
 /** A tool call's item: its input and answer as JSON, whatever their shape. */
 function toolCallItem(call: StoredToolCall): Item {
   return {
@@ -642,6 +654,7 @@ function toolCallItem(call: StoredToolCall): Item {
     callId: s(call.callId),
     app: s(call.app),
     tool: s(call.tool),
+    ...(call.carriesHolidays && { [carriesHolidays]: { BOOL: true } }),
     input: s(JSON.stringify(call.input ?? null)),
     answer: s(JSON.stringify(call.answer)),
     fetched: s(call.fetched),
@@ -656,6 +669,7 @@ function toolCallFrom(item: Item): StoredToolCall {
     callId: str(item, "callId"),
     app: str(item, "app"),
     tool: str(item, "tool"),
+    ...(item[carriesHolidays]?.BOOL && { carriesHolidays: true as const }),
     input: JSON.parse(str(item, "input")) as unknown,
     answer: JSON.parse(str(item, "answer")) as StoredToolCall["answer"],
     fetched: str(item, "fetched"),

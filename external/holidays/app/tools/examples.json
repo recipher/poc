@@ -1,0 +1,251 @@
+{
+  "find_holidays": {
+    "colombia-from-18-december-2026": {
+      "country": "CO",
+      "yearsHeld": [2026, 2027],
+      "total": 19,
+      "page": 1,
+      "pages": 1,
+      "holidays": [
+        {
+          "name": "Christmas Day",
+          "date": "2026-12-25",
+          "observed": null,
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        },
+        {
+          "name": "New Year's Day",
+          "date": "2027-01-01",
+          "observed": null,
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        },
+        {
+          "name": "Epiphany",
+          "date": "2027-01-06",
+          "observed": "2027-01-11",
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        },
+        {
+          "name": "Saint Joseph's Day",
+          "date": "2027-03-19",
+          "observed": "2027-03-22",
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        },
+        {
+          "name": "Maundy Thursday",
+          "date": "2027-03-25",
+          "observed": null,
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        },
+        {
+          "name": "Good Friday",
+          "date": "2027-03-26",
+          "observed": null,
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        },
+        {
+          "name": "Labour Day",
+          "date": "2027-05-01",
+          "observed": null,
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        },
+        {
+          "name": "Ascension Day",
+          "date": "2027-05-06",
+          "observed": "2027-05-10",
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        },
+        {
+          "name": "Corpus Christi",
+          "date": "2027-05-27",
+          "observed": "2027-05-31",
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        },
+        {
+          "name": "Sacred Heart",
+          "date": "2027-06-04",
+          "observed": "2027-06-07",
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        },
+        {
+          "name": "Saint Peter and Saint Paul",
+          "date": "2027-06-29",
+          "observed": "2027-07-05",
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        },
+        {
+          "name": "Independence Day",
+          "date": "2027-07-20",
+          "observed": null,
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        },
+        {
+          "name": "Battle of Boyacá",
+          "date": "2027-08-07",
+          "observed": null,
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        },
+        {
+          "name": "Assumption of Mary",
+          "date": "2027-08-15",
+          "observed": "2027-08-16",
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        },
+        {
+          "name": "Columbus Day",
+          "date": "2027-10-12",
+          "observed": "2027-10-18",
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        },
+        {
+          "name": "All Saints' Day",
+          "date": "2027-11-01",
+          "observed": null,
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        },
+        {
+          "name": "Independence of Cartagena",
+          "date": "2027-11-11",
+          "observed": "2027-11-15",
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        },
+        {
+          "name": "Immaculate Conception",
+          "date": "2027-12-08",
+          "observed": null,
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        },
+        {
+          "name": "Christmas Day",
+          "date": "2027-12-25",
+          "observed": null,
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        }
+      ]
+    },
+    "united-kingdom-regional-first": {
+      "country": "GB",
+      "yearsHeld": [2026, 2027],
+      "total": 4,
+      "page": 1,
+      "pages": 1,
+      "holidays": [
+        {
+          "name": "Easter Monday",
+          "date": "2027-03-29",
+          "observed": null,
+          "nationwide": false,
+          "regions": ["England", "Northern Ireland", "Wales"],
+          "regionCount": 3
+        },
+        {
+          "name": "St Andrew's Day",
+          "date": "2027-11-30",
+          "observed": null,
+          "nationwide": false,
+          "regions": ["Scotland"],
+          "regionCount": 1
+        },
+        {
+          "name": "Christmas Day",
+          "date": "2027-12-25",
+          "observed": "2027-12-27",
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        },
+        {
+          "name": "Boxing Day",
+          "date": "2027-12-26",
+          "observed": "2027-12-28",
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0
+        }
+      ]
+    },
+    "colombia-2028-not-held": {
+      "note": "Holidays holds only 2026 and 2027 for Colombia, so Holidays in any other year aren't listed here. That isn't the same as there being none: say they aren't held. The User can ask an Administrator to Sync a year.",
+      "country": "CO",
+      "yearsHeld": [2026, 2027],
+      "total": 0,
+      "page": 1,
+      "pages": 1,
+      "holidays": []
+    },
+    "colombia-as-an-administrator": {
+      "country": "CO",
+      "yearsHeld": [2026, 2027],
+      "total": 3,
+      "page": 1,
+      "pages": 1,
+      "holidays": [
+        {
+          "name": "Christmas Day",
+          "date": "2026-12-25",
+          "observed": null,
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0,
+          "link": "/holidays/countries/co/2026/holidays/01MA5G7ZNV101FM09ZMXMQPMBM"
+        },
+        {
+          "name": "New Year's Day",
+          "date": "2027-01-01",
+          "observed": null,
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0,
+          "link": "/holidays/countries/co/2027/holidays/01MA5G816DQ37YKJ4ZV9HYXGSM"
+        },
+        {
+          "name": "Epiphany",
+          "date": "2027-01-06",
+          "observed": "2027-01-11",
+          "nationwide": true,
+          "regions": [],
+          "regionCount": 0,
+          "link": "/holidays/countries/co/2027/holidays/01MA5G816H9SMVZ5G8P453XXQH"
+        }
+      ]
+    }
+  }
+}
