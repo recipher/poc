@@ -26,7 +26,7 @@ import {
 import { useState } from "react";
 import { Form, Link, useSubmit, type To } from "react-router";
 
-import { generateSearchFor } from "../lib/schedule-search";
+import { generateFormAt } from "../lib/schedule-search";
 
 /**
  * A Supplementary cycle row's actions, in one "Actions for <name>" menu, as
@@ -87,12 +87,10 @@ export function SupplementaryCycleActions({
           {!cycle.archived && (
             <DropdownMenuItem asChild>
               <Link
-                to={{
-                  pathname: "/schedules/generate",
-                  search: generateSearchFor(cycle.payGroupId, "", {
-                    cycle: cycle.id,
-                  }),
-                }}
+                to={generateFormAt("", {
+                  payGroupId: cycle.payGroupId,
+                  cycle: cycle.id,
+                })}
               >
                 <DocumentPlusIcon aria-hidden className="size-4" />
                 Generate schedules

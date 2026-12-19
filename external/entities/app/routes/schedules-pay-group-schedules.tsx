@@ -585,7 +585,7 @@ function SchedulesTab({
           ))}
         </div>
       </div>
-      {refusal && <Refusal {...refusal} />}
+      {refusal && <Refusal payGroupId={payGroupId} {...refusal} />}
       {clashes.length > 0 && <Clashes clashes={clashes} />}
       {view === "List" ? (
         <SchedulesTimeline

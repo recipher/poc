@@ -1,22 +1,28 @@
-import { redirect } from "react-router";
+import { createPath, redirect } from "react-router";
 
 import { requireAdministrator } from "../lib/fga.server";
+import { generateFormAt, keepScheduleSearch } from "../lib/schedule-search";
 
 import type { Route } from "./+types/schedules-generate-redirect";
 
 /**
  * The Pay group's old Generate address: the Generate form, at the
- * Schedules Section's own, on that Pay group, keeping the rest of the
- * search, its Cycle and range and the list's. An Administrator's alone, as
- * the form is.
+ * Schedules Section's own, on that Pay group, keeping its Cycle and range
+ * and the list's search. An Administrator's alone, as the form is.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
-  const search = new URLSearchParams({ payGroup: params.payGroupId });
-  for (const [name, value] of url.searchParams) {
-    if (name !== "payGroup") search.append(name, value);
-  }
-  throw redirect(`/schedules/generate?${search}`);
+  const { searchParams } = url;
+  throw redirect(
+    createPath(
+      generateFormAt(keepScheduleSearch(url.search), {
+        payGroupId: params.payGroupId,
+        cycle: searchParams.get("cycle"),
+        from: searchParams.get("from") ?? undefined,
+        to: searchParams.get("to") ?? undefined,
+      }),
+    ),
+  );
 }
 
 /**

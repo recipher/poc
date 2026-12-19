@@ -347,6 +347,8 @@ function GenerateForm({ loaderData, actionData }: Route.ComponentProps) {
             // Remade on each choice, so it shows the one made here.
             key={legalEntityId}
             id="generate-legal-entity"
+            // Posted, but unread: the Pay group names its Legal Entity.
+            name="legalEntity"
             placeholder="Choose a legal entity"
             searchPlaceholder="Search legal entities"
             options={legalEntities.map(({ id, legalName }) => ({

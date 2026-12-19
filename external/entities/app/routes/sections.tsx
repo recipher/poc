@@ -5,49 +5,58 @@ import {
   sectionsAt,
 } from "@poc/chrome/components/app-header";
 import { Button } from "@poc/ui/components/button";
-import { Link, Outlet, useLocation, useMatches } from "react-router";
+import {
+  Link,
+  Outlet,
+  type To,
+  useLocation,
+  useRouteLoaderData,
+} from "react-router";
 
 import { isAdministrator } from "../lib/fga.server";
 import { keepMilestoneSetSearch } from "../lib/milestone-set-search";
 import { keepPayrollProviderSearch } from "../lib/payroll-provider-search";
 import {
-  type GenerateOnHandle,
-  generateSearchFor,
+  generateFormAt,
   keepScheduleSearch,
+  payGroupPageRoute,
 } from "../lib/schedule-search";
 import { keepListSearch } from "../lib/search";
 
 import type { Route } from "./+types/sections";
+import type { loader as payGroupPageLoader } from "./schedules-pay-group";
 
 /**
- * The App header's action: `label`, with `Icon`, linking to `href` of the
- * list's kept search, `kept`, and the Pay group the page names, if any,
- * `payGroupId`.
+ * The App header's action: `label`, with `Icon`, linking to `to` of the
+ * list's kept search, `kept`.
  */
 interface SectionAction {
   label: string;
   Icon: typeof PlusIcon;
-  href(kept: string, payGroupId: string | undefined): string;
+  to(kept: string): To;
 }
 
 /** An Add action, to the form at `path`, keeping the list's search. */
 const add = (label: string, path: string): SectionAction => ({
   label,
   Icon: PlusIcon,
-  href: (kept) => `${path}${kept}`,
+  to: (kept) => `${path}${kept}`,
 });
 
 /**
  * The Sections, in the App header's order: each at its path, its link
  * keeping its own list's query, `keep`, from a page in that Section, and
  * its `action`, the App header's while it's current, which only an
- * Administrator may take.
+ * Administrator may take. Generate schedules opens the form on
+ * `generateOn`, the Pay group whose page (or tab) it's on, if any.
  */
-const sections: (SectionEntry & {
+const sectionsFor = (
+  generateOn: string | undefined,
+): (SectionEntry & {
   /** Only an Administrator sees it: our internal records. */
   administrator?: true;
   action?: SectionAction;
-})[] = [
+})[] => [
   {
     label: "Legal Entities",
     path: "/entities",
@@ -72,14 +81,10 @@ const sections: (SectionEntry & {
     label: "Schedules",
     path: "/schedules",
     keep: keepScheduleSearch,
-    // On the Pay group's page, or its tabs, the form opens on it.
     action: {
       label: "Generate schedules",
       Icon: DocumentPlusIcon,
-      href: (kept, payGroupId) =>
-        payGroupId
-          ? `/schedules/generate${generateSearchFor(payGroupId, kept)}`
-          : `/schedules/generate${kept}`,
+      to: (kept) => generateFormAt(kept, { payGroupId: generateOn }),
     },
   },
   { label: "Settings", path: "/settings", administrator: true },
@@ -98,24 +103,18 @@ export async function loader({ context }: Route.LoaderArgs) {
  * Administrator's alone (ADR 0062). Its action is the current Section's,
  * an Administrator's alone, shown while its form is open too, keeping the
  * list's query as the Section's link does: Add, or for Schedules Generate
- * schedules, opening the form on the Pay group whose page names it through
- * its route's `GenerateOnHandle`, or on none. Settings has none.
+ * schedules, opening the form on the Pay group whose page it's on, unless
+ * it or its Legal Entity is Archived, or on none. Settings has none.
  */
 export default function Sections({ loaderData }: Route.ComponentProps) {
   const { pathname, search } = useLocation();
-  const matches = useMatches();
-  const shown = sections.filter(
-    (section) => loaderData.administrator || !section.administrator,
-  );
+  const payGroupPage =
+    useRouteLoaderData<typeof payGroupPageLoader>(payGroupPageRoute);
+  const shown = sectionsFor(
+    payGroupPage?.generatable ? payGroupPage.payGroup.id : undefined,
+  ).filter((section) => loaderData.administrator || !section.administrator);
   const { sections: header, current } = sectionsAt(shown, { pathname, search });
   const action = loaderData.administrator && current?.action;
-  const payGroupId = matches
-    .map((match) =>
-      (match.handle as GenerateOnHandle | undefined)?.generateOn?.(
-        match.loaderData,
-      ),
-    )
-    .find(Boolean);
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader
@@ -125,7 +124,7 @@ export default function Sections({ loaderData }: Route.ComponentProps) {
         action={
           action && (
             <Button size="sm" asChild>
-              <Link to={action.href(current.keep?.(search) ?? "", payGroupId)}>
+              <Link to={action.to(current.keep?.(search) ?? "")}>
                 <action.Icon aria-hidden className="size-4" />
                 {action.label}
               </Link>

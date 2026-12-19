@@ -12,6 +12,7 @@ import {
   entitiesDataContext,
   type EntitiesData,
 } from "../data/legal-entities.server";
+import { payGroupPageRoute } from "../lib/schedule-search";
 import { loader as homeLoader } from "../routes/home";
 import LegalEntities, {
   loader as legalEntitiesLoader,
@@ -165,7 +166,6 @@ import {
 } from "../routes/schedules-off-cycle";
 import SchedulesPayGroup, {
   ErrorBoundary as SchedulesPayGroupError,
-  handle as schedulesPayGroupHandle,
   loader as schedulesPayGroupLoader,
 } from "../routes/schedules-pay-group";
 import SchedulesPayGroupChanges, {
@@ -514,7 +514,8 @@ export function renderAt(
                     path: ":payGroupId",
                     Component: SchedulesPayGroup,
                     ErrorBoundary: SchedulesPayGroupError,
-                    handle: schedulesPayGroupHandle,
+                    // Its id in the app, where the App header finds it.
+                    id: payGroupPageRoute,
                     loader: schedulesPayGroupLoader,
                     children: [
                       {

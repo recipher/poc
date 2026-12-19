@@ -27,7 +27,7 @@ import { useId, useState } from "react";
 import { Form, Link, useSubmit, type To } from "react-router";
 
 import type { PayGroup } from "../lib/pay-groups";
-import { generateSearchFor } from "../lib/schedule-search";
+import { generateFormAt } from "../lib/schedule-search";
 
 /**
  * A Pay group row's actions, in one "Actions for <name>" menu: Edit, going
@@ -95,12 +95,7 @@ export function PayGroupActions({
           </DropdownMenuItem>
           {!payGroup.archived && (
             <DropdownMenuItem asChild>
-              <Link
-                to={{
-                  pathname: "/schedules/generate",
-                  search: generateSearchFor(payGroup.id),
-                }}
-              >
+              <Link to={generateFormAt("", { payGroupId: payGroup.id })}>
                 <DocumentPlusIcon aria-hidden className="size-4" />
                 Generate schedules
               </Link>

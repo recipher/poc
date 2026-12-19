@@ -12,10 +12,7 @@ import { entitiesDataContext } from "../data/legal-entities.server";
 import { isAdministrator } from "../lib/fga.server";
 import { requirePayGroupView } from "../lib/legal-entity-access.server";
 import { payDateStructureInWords, payGroupAnchor } from "../lib/pay-groups";
-import {
-  type GenerateOnHandle,
-  useScheduleSearch,
-} from "../lib/schedule-search";
+import { useScheduleSearch } from "../lib/schedule-search";
 
 import type { Route } from "./+types/schedules-pay-group";
 
@@ -55,8 +52,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     administrator,
     employerOfRecord,
     // Nothing new is made for an Archived Pay group or Legal Entity: its
-    // page is read-only, saying why.
-    open: !payGroup.archived && !legalEntity.archived,
+    // page is read-only, saying why, and the App header's Generate
+    // schedules opens the form on none.
+    generatable: !payGroup.archived && !legalEntity.archived,
     readOnly: payGroup.archived
       ? `Archived: its live schedules stay readable.${restore}`
       : legalEntity.archived
@@ -70,17 +68,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     },
   };
 }
-
-/**
- * The App header's Generate schedules opens the form on this Pay group,
- * from its page and its tabs, unless it or its Legal Entity is Archived.
- */
-export const handle: GenerateOnHandle = {
-  generateOn(loaderData) {
-    const page = loaderData as Route.ComponentProps["loaderData"] | undefined;
-    return page?.open ? page.payGroup.id : undefined;
-  },
-};
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: loaderData?.payGroup.name ?? "Schedules" }];
