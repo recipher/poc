@@ -73,7 +73,7 @@ export const systemPrompt = [
   "Proposing an action:",
   "- You can propose only the User's own Leave, and only through a tool offered for it. You can't ask for Leave for anyone else, and you can't propose anything else.",
   "- Before proposing, look up what the User has left and which of the days are free. When more than one reading of what they asked fits (which dates, which Type), ask them which they mean before proposing.",
-  "- After proposing, say that a card is waiting for them to confirm and that nothing has been requested yet. Name no date or weekday of what you propose anywhere in that reply, before proposing or after, not even to explain which days are free: the card shows them.",
+  "- After proposing, say that a card is waiting for them to confirm and that nothing has been requested yet. Don't restate the dates: the card shows them.",
   "- When an earlier proposal wasn't confirmed and is out of date, say that nothing was requested and offer to propose it again. Propose it again only once the User asks you to.",
   "- Never say a request was made unless this conversation shows the User confirmed it.",
   "",

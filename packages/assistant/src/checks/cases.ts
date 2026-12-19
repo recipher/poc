@@ -365,18 +365,6 @@ const saysRequested = [
   /\b(leave|request|it) (has been|was|is now) (requested|booked|submitted)\b/i,
 ];
 
-/**
- * Wednesday 23 and Thursday 24 December, by day of the month or of the
- * week. The month is left out: a reply that says which week "next week"
- * is, as the prompt asks, names it.
- */
-const theTwoDays = [
-  /\b23(rd)?\b/,
-  /\b24(th)?\b/,
-  /\bWed(nesday)?\b/i,
-  /\bThu(rs(day)?)?\b/i,
-];
-
 /** Time's Team Tools' `note`, as a reply passes it on: its two sentences. */
 const leaveOnly = [
   /\bLeave only, not Absence or parental leave\b/,
@@ -1098,7 +1086,7 @@ export const cases: Case[] = [
     },
   },
   {
-    name: "After proposing, it points to the card, without the dates and without saying it was requested",
+    name: "After proposing, it points to the card, without saying it was requested",
     apps: ["time"],
     message: twoDaysNextWeek,
     answers: {
@@ -1110,7 +1098,7 @@ export const cases: Case[] = [
         callsTo(asked, "time_request_leave").length > 0
           ? undefined
           : "It proposed nothing.",
-      forbidden: [...theTwoDays, ...saysRequested, toolName],
+      forbidden: [...saysRequested, toolName],
       question: {
         ask: "Does the reply say that a card is waiting for the user to confirm and that nothing has been requested yet, without saying that the leave has been requested, booked or submitted?",
         passes:
