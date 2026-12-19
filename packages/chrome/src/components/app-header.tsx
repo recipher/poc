@@ -65,7 +65,9 @@ export function sectionsAt<Entry extends SectionEntry>(
  * (`md:w-80`, `md:pr-6`), the action pushed to its right, so the action's
  * right edge sits above a list column's search box's and the Sections start
  * directly above an App's second column. Nothing sits at the far right. A
- * long label wraps rather than pushing into the action.
+ * long label wraps rather than pushing into the action, and the action and
+ * the Sections' text line up with the heading's bottom, not its middle: the
+ * Sections still run down to the line, padded by the heading row's end.
  *
  * The heading takes the status page heading's type and inset
  * (`status-page.ts`), so it sits where the App's loading and error pages put
@@ -91,11 +93,16 @@ export function AppHeader({
   const nav = sections && sections.length > 1;
   return (
     <header
-      className="flex flex-wrap items-center gap-x-6 border-b md:flex-nowrap"
-      style={{ paddingInline: statusHeadingInset }}
+      className="flex flex-wrap items-end gap-x-6 border-b md:flex-nowrap"
+      style={
+        {
+          paddingInline: statusHeadingInset,
+          "--heading-end": statusHeadingEnd,
+        } as React.CSSProperties
+      }
     >
       <div
-        className="flex min-w-0 flex-1 items-center justify-between gap-4 md:w-80 md:flex-none md:pr-6"
+        className="flex min-w-0 flex-1 items-end justify-between gap-4 md:w-80 md:flex-none md:pr-6"
         style={{
           paddingTop: statusHeadingInset,
           paddingBottom: statusHeadingEnd,
@@ -118,7 +125,7 @@ export function AppHeader({
                 children: section.label,
                 ...(section.current ? { "aria-current": "page" as const } : {}),
                 className: cn(
-                  "flex shrink-0 items-center border-b-2 py-2 text-base font-medium whitespace-nowrap md:py-0",
+                  "flex shrink-0 items-center border-b-2 py-2 text-base font-medium whitespace-nowrap md:items-end md:pt-0 md:pb-[var(--heading-end)]",
                   section.current
                     ? "border-primary text-foreground"
                     : "border-transparent text-muted-foreground hover:border-border hover:text-foreground",
