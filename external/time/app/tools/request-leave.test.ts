@@ -61,7 +61,7 @@ const acmeLtdMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG004";
 const today = "2026-06-15";
 
 /** What `as` takes besides the Worker: who asks, and on which day. */
-interface Asking {
+interface AskedAs {
   grants?: Grants;
   on?: string;
   published?: MemoryPublisher<TimeEvent>;
@@ -70,7 +70,7 @@ interface Asking {
 /** Time's Tools as the User who owns `worker`'s Worker. */
 const as = (
   worker: Worker,
-  { grants = ownerGrants(worker), on = today, published }: Asking = {},
+  { grants = ownerGrants(worker), on = today, published }: AskedAs = {},
 ) =>
   timeToolsAs(time, {
     email: worker.email,
@@ -85,7 +85,7 @@ const as = (
   });
 
 /** What `request_leave` would do with `input` for `worker`, or its refusal. */
-const proposed = (worker: Worker, input: unknown, asking?: Asking) =>
+const proposed = (worker: Worker, input: unknown, asking?: AskedAs) =>
   as(worker, asking).run("request_leave", input, { step: "propose" });
 
 /** The proposal of a call that made one. */
@@ -107,11 +107,11 @@ async function refusalOf(ran: ReturnType<typeof proposed>) {
 }
 
 /** `request_leave` done with `input` for `worker`, under `key`. */
-const done = (
+const confirmed = (
   worker: Worker,
   input: unknown,
   { key, fingerprint }: { key: string; fingerprint: string },
-  asking?: Asking,
+  asking?: AskedAs,
 ) =>
   as(worker, asking).run("request_leave", input, {
     step: "do",
@@ -141,7 +141,8 @@ async function written() {
       | "history"
       | "outbox"
       | "toolKeys"
-      | "arrivals",
+      | "arrivals"
+      | "carryOvers",
   ) =>
     Number(
       (
@@ -158,6 +159,7 @@ async function written() {
     outbox: await count("outbox"),
     toolKeys: await count("toolKeys"),
     arrivals: await count("arrivals"),
+    carryOvers: await count("carryOvers"),
   };
 }
 
@@ -453,7 +455,7 @@ describe("request_leave, proposing", () => {
 });
 
 /** What `ran` answered, of a call that gave a result. */
-async function resultOf(ran: ReturnType<typeof done>) {
+async function resultOf(ran: ReturnType<typeof confirmed>) {
   const answered = await ran;
   if (answered.status !== 200 || !("result" in answered)) {
     throw new Error(`Answered ${JSON.stringify(answered)}`);
@@ -480,7 +482,7 @@ describe("request_leave, doing", () => {
     const { fingerprint } = await proposalOf(proposed(worker, input));
 
     const answered = await resultOf(
-      done(worker, input, { key: aKey(), fingerprint }, { published }),
+      confirmed(worker, input, { key: aKey(), fingerprint }, { published }),
     );
 
     const [added] = (await timeOffOf(worker)).items;
@@ -568,16 +570,18 @@ describe("request_leave, doing", () => {
     const input = { typeId: annual.id, ...twoDays };
     const { fingerprint } = await proposalOf(proposed(worker, input));
     const key = aKey();
-    const first = await resultOf(done(worker, input, { key, fingerprint }));
+    const first = await resultOf(
+      confirmed(worker, input, { key, fingerprint }),
+    );
     const after = await written();
     const published = memoryPublisher<TimeEvent>();
 
     const again = await resultOf(
-      done(worker, input, { key, fingerprint }, { published }),
+      confirmed(worker, input, { key, fingerprint }, { published }),
     );
     // A stale fingerprint, as a second tab's would be.
     const stale = await resultOf(
-      done(worker, input, { key, fingerprint: "another" }, { published }),
+      confirmed(worker, input, { key, fingerprint: "another" }, { published }),
     );
 
     expect(again.result).toEqual(first.result);
@@ -593,13 +597,13 @@ describe("request_leave, doing", () => {
     const input = { typeId: annual.id, ...twoDays };
     const key = aKey();
     const { fingerprint } = await proposalOf(proposed(worker, input));
-    await resultOf(done(worker, input, { key, fingerprint }));
+    await resultOf(confirmed(worker, input, { key, fingerprint }));
     const after = await written();
 
     // The other User's own proposal, done under the first User's key.
     const theirs = await proposalOf(proposed(other, input));
     await expect(
-      done(other, input, { key, fingerprint: theirs.fingerprint }),
+      confirmed(other, input, { key, fingerprint: theirs.fingerprint }),
     ).rejects.toThrow();
 
     expect(await written()).toEqual(after);
@@ -627,7 +631,10 @@ describe("request_leave, doing", () => {
     if (!meanwhile.ok) throw new Error("Refused");
     const before = await written();
 
-    const answered = await done(worker, input, { key: aKey(), fingerprint });
+    const answered = await confirmed(worker, input, {
+      key: aKey(),
+      fingerprint,
+    });
 
     expect(answered).toEqual({
       status: 200,
@@ -662,7 +669,10 @@ describe("request_leave, doing", () => {
       .execute();
     const before = await written();
 
-    const answered = await done(worker, input, { key: aKey(), fingerprint });
+    const answered = await confirmed(worker, input, {
+      key: aKey(),
+      fingerprint,
+    });
 
     expect(answered).toMatchObject({
       status: 200,
@@ -751,7 +761,7 @@ describe("request_leave, doing", () => {
     const { fingerprint } = await proposalOf(proposed(worker, input));
 
     expect(
-      await done(
+      await confirmed(
         worker,
         input,
         { key: aKey(), fingerprint },
@@ -774,7 +784,9 @@ describe("request_leave, doing", () => {
     if (!meanwhile.ok) throw new Error("Refused");
     const before = await written();
 
-    expect(await done(worker, input, { key: aKey(), fingerprint })).toEqual({
+    expect(
+      await confirmed(worker, input, { key: aKey(), fingerprint }),
+    ).toEqual({
       status: 200,
       refusal: {
         reason: "refused",
@@ -833,7 +845,10 @@ it("keeps a proposal and a result under the limit with the longest Type name", a
 
   const proposal = await proposalOf(proposed(worker, input));
   const answered = await resultOf(
-    done(worker, input, { key: aKey(), fingerprint: proposal.fingerprint }),
+    confirmed(worker, input, {
+      key: aKey(),
+      fingerprint: proposal.fingerprint,
+    }),
   );
 
   expect(resultBytes(proposal)).toBeLessThan(resultLimitBytes);
@@ -899,8 +914,8 @@ describe("request_leave, at its edges", () => {
     const published = memoryPublisher<TimeEvent>();
 
     const [one, other] = await Promise.all([
-      resultOf(done(worker, input, { key, fingerprint }, { published })),
-      resultOf(done(worker, input, { key, fingerprint }, { published })),
+      resultOf(confirmed(worker, input, { key, fingerprint }, { published })),
+      resultOf(confirmed(worker, input, { key, fingerprint }, { published })),
     ]);
 
     expect(other.result).toEqual(one.result);
