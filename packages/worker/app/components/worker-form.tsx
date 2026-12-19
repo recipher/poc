@@ -22,6 +22,7 @@ import { Form, Link, useNavigation, type To } from "react-router";
 
 import { workerStatuses } from "../../db/values.ts";
 import type { FoundWorker } from "../data/workers.server";
+import { unknownCopy } from "../lib/copies";
 import {
   mismatches,
   payGroupsFor,
@@ -99,8 +100,8 @@ const onlyAdministrators = "Only an Administrator can change it";
 /** A Worker's Pay group as its read-only field shows it. */
 function payGroupLabel({ payGroupId, payGroup }: FoundWorker) {
   if (!payGroupId) return "None";
-  if (!payGroup) return "Unknown pay group";
-  return `${payGroup.name}, ${payGroup.legalEntity?.legalName ?? "Unknown legal entity"}`;
+  if (!payGroup) return unknownCopy.payGroup;
+  return `${payGroup.name}, ${payGroup.legalEntity?.legalName ?? unknownCopy.legalEntity}`;
 }
 
 /**

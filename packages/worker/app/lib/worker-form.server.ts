@@ -16,6 +16,7 @@ import type {
   WorkerData,
   WorkerWithAccount,
 } from "../data/workers.server";
+import { unknownCopy } from "./copies";
 import { isAdministrator, mayAddWorkerTo } from "./worker-actions.server";
 import {
   datesMessages,
@@ -123,7 +124,7 @@ export function currentAccount(worker: WorkerWithAccount): ComboboxOption[] {
   return [
     account
       ? { value: accountId, label: account.name, archived: account.archived }
-      : { value: accountId, label: "Unknown account" },
+      : { value: accountId, label: unknownCopy.account },
   ];
 }
 

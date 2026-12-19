@@ -7,6 +7,7 @@ import type { Country } from "@poc/ui/lib/countries";
 import { makeCarryOvers } from "../app/data/carry-overs.server.ts";
 import { createEntitlementsData } from "../app/data/entitlements.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
+import { extendedWindow, windowOf } from "../app/lib/arrivals.ts";
 import { addDays } from "../app/lib/days.ts";
 import { leaveYearBounds, leaveYearOn } from "../app/lib/leave-year.ts";
 import type {
@@ -16,6 +17,7 @@ import type {
   Protector,
   TypeSettings,
   WindowCloseUnit,
+  WindowSetting,
 } from "../app/lib/policies.ts";
 import type { TimeOffSpan } from "../app/lib/time-off.ts";
 import { seededAccount } from "./seeded-accounts.ts";
@@ -94,6 +96,15 @@ const typeNames = {
 } as const satisfies Record<string, readonly [string, Family]>;
 
 type ParentalTypes = Record<keyof typeof typeNames, string>;
+
+/**
+ * The United States' Window for Parental leave, the year from the birth:
+ * Ashley Nguyen's last Block is dated by it.
+ */
+const usParentalWindow: WindowSetting = {
+  opensWeeksBefore: 0,
+  closes: { count: 1, unit: "years" },
+};
 
 /** Counting per Arrival, the server fixing approval and backdating. */
 const perArrival = (
@@ -235,7 +246,13 @@ function policiesOf(types: ParentalTypes) {
       accountId: null,
       entries: [
         [types.annual, annual(15, 3)],
-        [types.parental, perArrival("days", 60, 0, [1, "years"])],
+        [
+          types.parental,
+          perArrival("days", 60, usParentalWindow.opensWeeksBefore, [
+            usParentalWindow.closes.count,
+            usParentalWindow.closes.unit,
+          ]),
+        ],
       ],
     },
   ] satisfies {
@@ -719,10 +736,22 @@ function parentalWriting(
         );
       }),
     // Born 385 days ago, the Window extended by 8 weeks: leave in three
-    // Blocks, the last after the Window's first close.
+    // Blocks, the last after the Window's first close, booked for three
+    // weeks from today. It's 10 Working days where the Window still holds
+    // them: it closes 5 weeks from today, so a weekend and Holidays
+    // between can put the tenth past it, and then it's as many as fit.
     "Ashley Nguyen": () =>
       story("Ashley Nguyen", async (ashley, { span }) => {
         const date = day(-385);
+        const extension = 56;
+        const closes = extendedWindow(
+          windowOf(date, usParentalWindow),
+          extension,
+        ).last;
+        let last = span(day(21), 10);
+        for (let count = 9; last.lastDay > closes && count > 0; count--) {
+          last = span(day(21), count);
+        }
         const arrivalId = await arrivalLeave(
           ashley,
           types.parental,
@@ -741,7 +770,7 @@ function parentalWriting(
           arrivalId,
           typeId: types.parental,
           amount: null,
-          extension: 56,
+          extension,
           reason:
             "Back early for the Harbour contract, so the weeks given back",
         });
@@ -757,7 +786,7 @@ function parentalWriting(
         await arrivalLeave(
           ashley,
           types.parental,
-          span(day(21), 10),
+          last,
           day(-10),
           { arrivalId },
           approved,

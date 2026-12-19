@@ -32,6 +32,7 @@ import { type Balance, leavesOf, leavesText } from "../lib/balances";
 import { addDays, dayNumber, isIsoDate, shortDayText } from "../lib/days";
 import { families, familyNames } from "../lib/policies";
 import {
+  countedTotal,
   countTimeOffIn,
   type EmployedDays,
   earliestFirstDay,
@@ -46,7 +47,9 @@ import {
   arrivalDraftOf,
   arrivalFactsOf,
   emptyArrival,
+  enteredText,
   newArrivalChoice,
+  notCountedText,
   offeredTypeText,
   type OfferedType,
   type TimeOffField,
@@ -247,11 +250,7 @@ export function TimeOffForm({
   // What it counts in: an Arrival's fixed unit, else its Type's.
   const unit = setting?.unit ?? type?.unit ?? "days";
   const countedWords = (total: number) => countedText(total, unit);
-  const total =
-    counted &&
-    (unit === "hours"
-      ? counted.days.reduce((sum, { minutes }) => sum + minutes, 0)
-      : counted.total);
+  const total = counted && countedTotal(unit, counted);
   const columns =
     counted && span && !inWeeks && !open
       ? columnDaysOf(calendar, spanDaysOf(calendar, span, counted.days))
@@ -506,7 +505,9 @@ export function TimeOffForm({
               />
             )}
             {passedOver && (
-              <p className="text-muted-foreground">Not counted: {passedOver}</p>
+              <p className="text-muted-foreground">
+                {notCountedText(passedOver)}
+              </p>
             )}
             {refusal && (
               <p role="alert" className="font-medium text-destructive">
@@ -547,9 +548,7 @@ export function TimeOffForm({
               ? type.approval
                 ? "Approved as recorded."
                 : "Recorded straight away."
-              : type.approval
-                ? "Goes to an Approver to approve or decline."
-                : "Recorded straight away: nobody needs to approve it."}
+              : enteredText(type.approval)}
           </p>
         )}
       </section>

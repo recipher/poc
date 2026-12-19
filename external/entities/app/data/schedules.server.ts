@@ -14,6 +14,7 @@ import { sql, type Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import type { MilestoneSetWithVersion } from "../lib/milestone-sets.ts";
 import type { PayGroup } from "../lib/pay-groups.ts";
+import { todayInUtc } from "../lib/schedules/pay-periods.ts";
 import type { MoveReason } from "../lib/schedules/schedule.ts";
 import { ulid } from "../lib/ulid.ts";
 
@@ -38,6 +39,11 @@ import {
   type ScheduleCalendar,
 } from "./schedule-calendar.server.ts";
 import { movesIn } from "./schedule-moves.server.ts";
+import {
+  comingPayDatesIn,
+  type PaidThrough,
+  type PayDatesPage,
+} from "./pay-dates.server.ts";
 import {
   listGenerationsIn,
   type GenerationListing,
@@ -164,6 +170,16 @@ export interface SchedulesData {
    */
   listSchedules(payGroupId: string): Promise<ReviewedPeriod[]>;
   /**
+   * Page `page` (1 by default) of the coming Pay dates of the Pay groups
+   * `paidThrough` names, `size` (`pageSize` by default) to a page, as
+   * `comingPayDatesIn` says, from `from`, an ISO date (today in UTC by
+   * default).
+   */
+  searchPayDates(
+    paidThrough: PaidThrough,
+    options?: { from?: string; page?: number; size?: number },
+  ): Promise<PayDatesPage>;
+  /**
    * Why each of `schedules`' dates moved, by Schedule id, worked out
    * again from the Copy as it is now, as `movesIn` says.
    */
@@ -263,6 +279,9 @@ export function createSchedulesData(
         await listSchedulesIn(db, payGroupId),
       );
     },
+
+    searchPayDates: (paidThrough, { from = todayInUtc(), ...options } = {}) =>
+      comingPayDatesIn(db, paidThrough, { ...options, from }),
 
     explainMoves: (schedules) => movesIn(db, schedules),
 

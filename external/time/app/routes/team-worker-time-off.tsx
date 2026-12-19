@@ -24,7 +24,6 @@ import { CalendarKey, YearCalendar } from "../components/year-calendar";
 import {
   ArrivalRequestsCard,
   Decide,
-  type Decider,
   RequestCard,
   UndecidedNotice,
 } from "../components/request-card";
@@ -38,6 +37,7 @@ import {
 } from "../lib/arrival-opening";
 import { shortDayText } from "../lib/days";
 import { keepTeamSearch } from "../lib/search";
+import { deciderOf, timeAccessOf } from "../lib/decider";
 import { sectionPaths } from "../lib/sections";
 import { sectionsOf } from "../lib/sections.server";
 import {
@@ -74,11 +74,8 @@ function timeOffPathOf(request: Request, workerId: string) {
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const { workerId } = params;
-  const [manages, decides] = await askFga(context, (asker) =>
-    Promise.all([
-      asker.check(`worker:${workerId}`, "can_manage_time"),
-      asker.check(`worker:${workerId}`, "can_decide_time"),
-    ]),
+  const { manages, decides } = await askFga(context, (asker) =>
+    timeAccessOf(asker, workerId),
   );
   if (!manages) throw data(null, { status: 404 });
   const worker = await context.get(timeDataContext).findWorker(workerId);
@@ -90,7 +87,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   ]);
   const own = myTime === workerId;
   const requests = await requestsToDecideOf(context, year);
-  const decider: Decider = own ? "own" : decides ? "decide" : "neither";
+  const decider = deciderOf({ decides }, own);
   const { opened, offered } = year.view;
   return {
     worker,

@@ -8,6 +8,7 @@ import {
   appAuthOptions,
   type AuthOptions,
   createAuthClient,
+  credentialOptions,
   handleAuth,
   impersonatable,
   impersonationOptions,
@@ -485,25 +486,25 @@ describe("signing in", () => {
     }
   });
 
-  it("keeps only the User and the sid in the Session, however bulky Auth0's tokens", async () => {
+  it("keeps only the User and the sid in an App's Session, however bulky Auth0's tokens", async () => {
     // Auth0's tokens took a qa Session to four cookies, past what the CDN
     // in front of each package lets through.
-    const { signIn } = await setUp({}, { padding: 4000 });
+    const { signIn } = await setUp(worker, { padding: 4000 });
 
     const session = [...setCookies(await signIn("/"))].filter(([name]) =>
-      name.startsWith("poc_shell_session"),
+      name.startsWith("poc_worker_session"),
     );
-    expect(session.map(([name]) => name)).toEqual(["poc_shell_session.0"]);
+    expect(session.map(([name]) => name)).toEqual(["poc_worker_session.0"]);
 
     const store = new StatelessStateStore<CookieJar>(
       {
-        secret: configured.client!.cookieSecret,
+        secret: worker.client!.cookieSecret,
         rolling: false,
         absoluteDuration: 3600,
       },
       cookieHandler,
     );
-    const state = await store.get("poc_shell_session", {
+    const state = await store.get("poc_worker_session", {
       cookies: Object.fromEntries(
         session.map(([name, { value }]) => [name, value]),
       ),
@@ -2353,6 +2354,42 @@ describe("Impersonation's options, from the runtime and the links", () => {
       impersonatable: undefined,
       impersonationRecord: undefined,
       impersonationLookup: undefined,
+    });
+  });
+});
+
+describe("the credential's options, from the links", () => {
+  it("are the stage and the Shell's signing key, in the Shell", () => {
+    expect(
+      credentialOptions({
+        App: { name: "poc", stage: "qa" },
+        CredentialSigner: { privateKey: "a-private-key" },
+      }),
+    ).toEqual({
+      stage: "qa",
+      credentialSigner: { privateKey: "a-private-key" },
+      credential: undefined,
+    });
+  });
+
+  it("are the stage and the public keys, in an App", () => {
+    expect(
+      credentialOptions({
+        App: { name: "poc", stage: "qa" },
+        Credential: { publicKeys: '["a-public-key"]' },
+      }),
+    ).toEqual({
+      stage: "qa",
+      credentialSigner: undefined,
+      credential: { publicKeys: '["a-public-key"]' },
+    });
+  });
+
+  it("leave out what isn't linked", () => {
+    expect(credentialOptions({})).toEqual({
+      stage: undefined,
+      credentialSigner: undefined,
+      credential: undefined,
     });
   });
 });

@@ -127,6 +127,18 @@ export function seededWorker(name: string) {
   return { id: worker.id, author: seededUser(worker.name, worker.email) };
 }
 
+/**
+ * Whether the seeded Worker `id` has left before `date`, by the Leaving
+ * date the seed gives them, which is fixed whatever today is: Time off
+ * dated from today can fall after it.
+ */
+export function leftBefore(id: string, date: string): boolean {
+  const leavingDate = seededWorkers.find(
+    (worker) => worker.id === id,
+  )?.leavingDate;
+  return leavingDate != null && leavingDate < date;
+}
+
 /** Says what a stage's Copies kept the seed from writing. */
 export function skipped(what: string, failure: string) {
   console.warn(`Time's seed left out ${what}: ${failure}`);

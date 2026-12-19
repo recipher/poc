@@ -67,7 +67,8 @@ export async function migrate<DB>(
  * creates later, but never delete from one, with two exceptions
  * (`@poc/events`): it may delete from the App's `outbox`, whose drain
  * deletes the Events it published, and may never update its `history`,
- * which is insert-only (ADR 0018). Safe to run any number of times.
+ * which is insert-only (ADR 0018), or its `tool_keys`. Safe to run any
+ * number of times.
  */
 export async function grantAppRole<DB>(
   db: Kysely<DB>,
@@ -114,18 +115,21 @@ async function roleStep<DB>(
 /**
  * The exceptions to `role`'s grants, for the tables the App has: it may
  * delete from its `outbox` and its `tuple_outbox`, the only tables an App
- * deletes from, and may never update its `history`, which only grows.
+ * deletes from, and may never update its `history`, which only grows, or
+ * its `tool_keys` (`@poc/tools/keys`), where a changed row would change
+ * what a repeated call answers.
  * `migrate` runs it again after the migrations, in case one of them just
  * created any of them.
  */
 async function grantExceptions<DB>(db: Kysely<DB>, role: string) {
   const {
-    rows: [{ outbox, tupleOutbox, history }],
+    rows: [{ outbox, tupleOutbox, history, toolKeys }],
   } = await sql<{
     outbox: string | null;
     tupleOutbox: string | null;
     history: string | null;
-  }>`select to_regclass('public.outbox')::text as outbox, to_regclass('public.tuple_outbox')::text as tuple_outbox, to_regclass('public.history')::text as history`.execute(
+    toolKeys: string | null;
+  }>`select to_regclass('public.outbox')::text as outbox, to_regclass('public.tuple_outbox')::text as tuple_outbox, to_regclass('public.history')::text as history, to_regclass('public.tool_keys')::text as tool_keys`.execute(
     db,
   );
   if (outbox !== null) {
@@ -136,6 +140,11 @@ async function grantExceptions<DB>(db: Kysely<DB>, role: string) {
   }
   if (history !== null) {
     await sql`revoke update, delete on history from ${sql.id(role)}`.execute(
+      db,
+    );
+  }
+  if (toolKeys !== null) {
+    await sql`revoke update, delete on tool_keys from ${sql.id(role)}`.execute(
       db,
     );
   }

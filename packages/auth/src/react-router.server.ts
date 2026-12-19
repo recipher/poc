@@ -14,9 +14,11 @@ import {
   appAuthOptions,
   type AuthLinks,
   type AuthOptions,
+  type CheckedCredential,
   createAuthClient,
   handleAuth,
   type ImpersonationState,
+  type IssuedCredential,
   maintenanceStep,
   requireSignIn,
   shellAuthOptions,
@@ -28,10 +30,14 @@ export {
   type AuthLinks,
   type AuthOptions,
   type AuthRole,
+  type CheckedCredential,
+  type CredentialRefusal,
+  credentialOptions,
   type ImpersonationCandidate,
   type ImpersonationState,
   impersonatable,
   impersonationOptions,
+  type IssuedCredential,
   type User,
 } from "./core/auth";
 
@@ -114,6 +120,27 @@ export function endSession(
   return context.get(endSessionContext)();
 }
 
+/** Where the middleware puts the way to sign a credential for an App. */
+export const credentialContext =
+  createContext<(app: string) => Promise<IssuedCredential>>();
+
+/**
+ * A credential that proves the request's signed-in User to the App `app`
+ * (ADR 0091), in the Shell's loader or action: good for a minute and for
+ * that App on this stage alone, so one is signed for each call. During an
+ * Impersonation it's the Impersonator's, and the App finds the Impersonated
+ * User itself. `unavailable` with `no-id-token` for a Session from before
+ * the Shell kept ID tokens, which gets one by signing in again, and with
+ * `not-configured` in a package without the signing key, which is every one
+ * but the Shell. Never log it, store it or show it to a model.
+ */
+export function credentialFor(
+  context: Readonly<RouterContextProvider>,
+  app: string,
+): Promise<IssuedCredential> {
+  return context.get(credentialContext)(app);
+}
+
 /**
  * Root middleware, right after the auth middleware, that hands each page's
  * User and context to `use`, such as to set the App's data for the request.
@@ -186,6 +213,7 @@ export function createAuth(options: AuthOptions) {
       context.set(signedInAtContext, result.signedInAt);
       context.set(sidContext, result.sid);
       context.set(endSessionContext, result.end);
+      context.set(credentialContext, result.credentialFor);
     }
     return next();
   };
@@ -209,6 +237,17 @@ export function createAuth(options: AuthOptions) {
      * `/`.
      */
     signOutUrl: client?.signOutUrl,
+    /**
+     * Checks a credential the Shell signed for this App (ADR 0091): the
+     * User to act as and the Session's `sid`, as a page's request gives
+     * them, with the Impersonator during an Impersonation, or why it's
+     * refused. It refuses every one where sign-in isn't configured, or
+     * the App has no stage or public key. Never log the credential.
+     */
+    checkCredential: (credential: string): Promise<CheckedCredential> =>
+      client
+        ? client.checkCredential(credential)
+        : Promise.resolve({ kind: "refused", reason: "not-configured" }),
     /**
      * The Maintenance switch `maintenanceMiddleware` checks (ADR 0048), for a
      * loader: the Shell's root marks each App under Maintenance in its

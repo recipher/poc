@@ -346,6 +346,14 @@ export interface TimesheetReminders {
   workerId: string;
 }
 
+export interface ToolKeys {
+  at: Generated<Timestamp>;
+  key: string;
+  recordId: string;
+  tool: string;
+  userSub: string;
+}
+
 export interface Types {
   archived: Generated<boolean>;
   createdAt: Generated<Timestamp>;
@@ -421,6 +429,7 @@ export interface DB {
   timeOffDays: TimeOffDays;
   timesheetDays: TimesheetDays;
   timesheetReminders: TimesheetReminders;
+  toolKeys: ToolKeys;
   types: Types;
   workerCopies: WorkerCopies;
   workingPatterns: WorkingPatterns;

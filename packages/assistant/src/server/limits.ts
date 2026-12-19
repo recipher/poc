@@ -1,6 +1,11 @@
 import type { DailyLimit } from "../index.ts";
 import { assistantDefaults } from "../infra.ts";
-import type { ConversationStore, Message, Usage } from "./store.ts";
+import type {
+  AssistantMessage,
+  ConversationStore,
+  Message,
+  Usage,
+} from "./store.ts";
 
 /**
  * The Assistant's limits, the same for every User and set per stage:
@@ -28,6 +33,11 @@ export interface Price {
   output: number;
   cacheWrite: number;
   cacheRead: number;
+  /**
+   * The long-context rate: a single model call whose input passes `over`
+   * tokens is charged `times` every rate above, for the whole call.
+   */
+  longContext?: { over: number; times: number };
 }
 
 /**
@@ -37,11 +47,22 @@ export interface Price {
  * model never spends more than the Daily limit allows.
  *
  * Bedrock's on-demand rates for Claude 5.5, with the 5-minute cache write.
+ * Haiku's long-context rate is Anthropic's own: whether Bedrock charges it
+ * is still open (https://github.com/recipher/poc/issues/916), and the line
+ * goes if it doesn't.
  */
+const haiku: Price = {
+  input: 0.11,
+  output: 0.55,
+  cacheWrite: 0.1375,
+  cacheRead: 0.011,
+  longContext: { over: 100_000, times: 5 },
+};
+
 export const prices = {
   sonnet: { input: 2.2, output: 11, cacheWrite: 2.75, cacheRead: 0.11 },
-  haiku: { input: 0.11, output: 0.55, cacheWrite: 0.1375, cacheRead: 0.011 },
-  fake: { input: 0.11, output: 0.55, cacheWrite: 0.1375, cacheRead: 0.011 },
+  haiku,
+  fake: haiku,
 } as const satisfies Record<string, Price>;
 
 export function priceOf(modelId: string): Price {
@@ -52,14 +73,24 @@ export function priceOf(modelId: string): Price {
   return family ? prices[family] : prices.sonnet;
 }
 
-/** What `usage` cost on `modelId`, in US dollars. */
+/**
+ * What one model call's `usage` cost on `modelId`, in US dollars. A reply
+ * of several model calls costs the sum of each, never this of their sum:
+ * the long-context rate is by the single call.
+ */
 export function costOf(modelId: string, usage: Usage): number {
   const price = priceOf(modelId);
+  const { longContext } = price;
+  const times =
+    longContext && inputTokensOf(usage) > longContext.over
+      ? longContext.times
+      : 1;
   return (
-    (usage.input * price.input +
-      usage.output * price.output +
-      usage.cacheWrite * price.cacheWrite +
-      usage.cacheRead * price.cacheRead) /
+    (times *
+      (usage.input * price.input +
+        usage.output * price.output +
+        usage.cacheWrite * price.cacheWrite +
+        usage.cacheRead * price.cacheRead)) /
     1_000_000
   );
 }
@@ -73,16 +104,23 @@ export const inputTokensOf = (usage: Usage) =>
   usage.input + usage.cacheWrite + usage.cacheRead;
 
 /**
+ * The input tokens of a reply's last model call, cached or not: what the
+ * Conversation has grown to. A reply kept before replies made several
+ * model calls has only its one call's usage.
+ */
+export const lastInputOf = (reply: AssistantMessage) =>
+  reply.lastCallInput ?? inputTokensOf(reply.usage);
+
+/**
  * Whether a Conversation, its `messages` oldest first, has reached
- * `conversationCap`: its last reply used that many input tokens or more.
+ * `conversationCap`: its last reply's last model call used that many input
+ * tokens or more.
  */
 export function isFull(messages: Message[], conversationCap: number): boolean {
   const lastReply = messages
     .filter((message) => message.role === "assistant")
     .at(-1);
-  return (
-    lastReply !== undefined && inputTokensOf(lastReply.usage) >= conversationCap
-  );
+  return lastReply !== undefined && lastInputOf(lastReply) >= conversationCap;
 }
 
 /** The UTC day `at` falls on, `YYYY-MM-DD`: the Daily limit's period. */

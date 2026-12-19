@@ -4,14 +4,19 @@
 // made by hand, once per account (`packages/assistant/README.md`): this
 // module looks the stage's profile up by name, and the deploy fails if it's
 // missing. Real AWS even under `sst dev`, where it's the personal stage's
-// own table and the developer's credentials.
+// own table and the developer's credentials. The daily `AssistantExpiry`
+// job deletes Conversations past their days.
 
 import {
   assistantDefaults,
   type AssistantEnvironment,
   type AssistantModelKind,
+  assistantStage,
   assistantTable,
+  updatedIndex,
 } from "@poc/assistant/infra";
+
+import { maintenanceServer } from "./maintenance";
 
 const production = $app.stage === "production";
 
@@ -24,12 +29,10 @@ export const shellTimeoutSeconds = assistantDefaults.timeoutMs / 1000;
 
 /**
  * The stage's application inference profile, copied from the `eu.` system
- * profile: Sonnet on production, Haiku on every other stage.
+ * profile, and its Daily limit, in US dollars: Sonnet at $1 on production
+ * and `qa`, Haiku at the default on every other stage.
  */
-const profileName = production ? "poc-assistant-sonnet" : "poc-assistant-haiku";
-
-/** The Daily limit, in US dollars: $1 on production, the default elsewhere. */
-const dailyLimitUsd = production ? 1 : assistantDefaults.dailyLimitUsd;
+const { profileName, dailyLimitUsd } = assistantStage($app.stage);
 
 /**
  * `AssistantTable`: on-demand, encrypted with an AWS-owned key, and with
@@ -110,6 +113,45 @@ export const assistantLink = new sst.Linkable("Assistant", {
     }),
   ],
 });
+
+/**
+ * `AssistantExpiry`: deletes each Conversation past its days (ADR 0040),
+ * with all its items, daily, on every deployed stage. Under
+ * `sst dev` there's none: the store hides such a Conversation all the same.
+ * It may only read and delete: scan the index of Conversations, to find
+ * them across Users, query a Conversation's items, and delete.
+ */
+if (!$dev) {
+  /** The job's grants on the table, in place of its link's `dynamodb:*`. */
+  const expiryGrants = new sst.Linkable("AssistantExpiryGrants", {
+    properties: {},
+    include: [
+      sst.aws.permission({
+        actions: ["dynamodb:Scan"],
+        resources: [$interpolate`${table.arn}/index/${updatedIndex}`],
+      }),
+      sst.aws.permission({
+        actions: ["dynamodb:Query", "dynamodb:DeleteItem"],
+        resources: [table.arn],
+      }),
+    ],
+  });
+  new sst.aws.CronV2("AssistantExpiry", {
+    schedule: "rate(1 day)",
+    function: {
+      handler: "packages/assistant/src/server/expiry.handler",
+      link: [expiryGrants],
+      // It deletes an item at a time, and a day's worth can be many.
+      timeout: "15 minutes",
+      // Reads the Maintenance switch, to skip its runs (ADR 0048).
+      permissions: maintenanceServer.permissions,
+      environment: {
+        ...maintenanceServer.environment,
+        ASSISTANT_TABLE: table.name,
+      },
+    },
+  });
+}
 
 /**
  * The Shell's Assistant environment on a stage (`AssistantEnvironment`, in

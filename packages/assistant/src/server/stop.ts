@@ -1,7 +1,7 @@
 import { getUser } from "@poc/auth/react-router.server";
-import type { RouterContextProvider } from "react-router";
 
 import { fromOrigin } from "@poc/auth/origin";
+import type { ActionArgs } from "./action.ts";
 import type { ConversationStore } from "./store.ts";
 
 export interface StopOptions {
@@ -11,11 +11,6 @@ export interface StopOptions {
   /** The Shell's public URL, its `SHELL_URL`: the only origin served. */
   shellUrl?: string;
 }
-
-type ActionArgs = {
-  request: Request;
-  context: Readonly<RouterContextProvider>;
-};
 
 /**
  * `POST /assistant/replies/stop`'s action: sets the stop flag on the

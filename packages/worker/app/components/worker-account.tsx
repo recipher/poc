@@ -4,6 +4,8 @@ import { Flag } from "@poc/ui/components/flag";
 import { isCountry } from "@poc/ui/lib/countries";
 
 import type { WorkerWithAccount } from "../data/workers.server";
+import { unknownCopy } from "../lib/copies";
+import { accountPage } from "../lib/pages";
 
 /**
  * The Account a Worker works for: its flag and its name, marked if it's
@@ -17,7 +19,7 @@ export function WorkerAccount({
   linked,
 }: Pick<WorkerWithAccount, "accountId" | "account"> & { linked: boolean }) {
   if (!accountId) return <>None</>;
-  const name = account?.name ?? "Unknown account";
+  const name = account?.name ?? unknownCopy.account;
 
   return (
     <span className="flex flex-wrap items-center gap-2">
@@ -29,11 +31,7 @@ export function WorkerAccount({
         />
       )}
       {linked ? (
-        <ShellLink
-          app="account"
-          to={`/accounts/${accountId}`}
-          className="underline"
-        >
+        <ShellLink {...accountPage(accountId)} className="underline">
           {name}
         </ShellLink>
       ) : (

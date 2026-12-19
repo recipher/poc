@@ -130,8 +130,12 @@ describe("the Assistant's panel", () => {
     expect(panel).toHaveTextContent("Ask the Assistant anything.");
   });
 
-  it("sends a message on Enter, with where it was sent from, and streams the reply in", async () => {
+  it("sends a message on Enter, with where it was sent from and the browser's time zone, and streams the reply in", async () => {
     const replies = stubReplies();
+    const formatted = new Intl.DateTimeFormat().resolvedOptions();
+    const zone = vi
+      .spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
+      .mockReturnValue({ ...formatted, timeZone: "America/Bogota" });
     const { user, panel } = await openPanel();
 
     await user.type(
@@ -148,7 +152,9 @@ describe("the Assistant's panel", () => {
       app: "worker",
       location: "/jobs/42",
       pageTitle: "Job 42",
+      timeZone: "America/Bogota",
     });
+    zone.mockRestore();
     expect(within(panel).getByRole("textbox", { name: "Message" })).toHaveValue(
       "",
     );
@@ -312,6 +318,7 @@ describe("the Assistant's panel", () => {
         app: "worker",
         location: "/jobs/42",
         pageTitle: "Job 42",
+        timeZone: expect.any(String),
       });
       replies.send({ type: "conversation", id: "c1", title: "Hello" });
       replies.send({ type: "text", text: "A whole reply." });

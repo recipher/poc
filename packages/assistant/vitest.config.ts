@@ -13,7 +13,11 @@ export default defineConfig({
       {
         test: {
           name: "server",
-          include: ["src/server/**/*.test.ts", "src/*.test.ts"],
+          include: [
+            "src/server/**/*.test.ts",
+            "src/checks/**/*.test.ts",
+            "src/*.test.ts",
+          ],
           environment: "node",
           testTimeout,
           setupFiles: ["../../vitest.console.ts"],

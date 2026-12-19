@@ -6,7 +6,11 @@ import { ChatBubbleOvalLeftIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
+import { holdsItsReply, type Proposal, worthTryingAgain } from "../index.ts";
+import { appNames, didntAnswer } from "./app-names.ts";
+import { ProposalCard } from "./proposal-card.tsx";
 import { loadMarkdown, ReplyText } from "./reply-text.tsx";
+import { statusLine } from "./status-line.ts";
 import type { PanelMessage } from "./use-conversation.ts";
 
 /**
@@ -15,22 +19,39 @@ import type { PanelMessage } from "./use-conversation.ts";
  * each render as well as each delta, since a reply's text renders a frame
  * late and its Markdown loads lazily; scrolled up, they're left there. Each User message is
  * shown as the plain text typed.
- * A reply shows bouncing dots until its first text, then its text as
+ * A reply shows bouncing dots until its first text, with one status line
+ * beside them while it looks things up or opens a page, changed in place
+ * by each lookup and gone once text arrives, then its text as
  * Markdown, with a cursor after its last block while it streams; one in
  * flight on the server, in a Conversation opened mid-reply, shows the dots
- * and "Replying…" until it lands. A stopped
+ * and "Replying…" until it lands. A finished reply that looked things up
+ * names the Apps that answered beneath it, muted: "From Account and
+ * Worker". One that opened a page in this tab says "Opened" there, from
+ * its first text. One that ran out of length says "This reply was cut
+ * short" there. A stopped
  * reply is labelled so; a failed or timed-out one has an alert, and the
- * last one Try again (`onTryAgain`, unless a reply is running). With no
+ * last one Try again (`onTryAgain`, unless a reply is running). A finished
+ * reply whose App didn't answer has an alert too, while it's the last:
+ * “Time didn’t answer.”, with Try again, or "Time is down for
+ * maintenance.", with none when that's the only cause. A reply that made
+ * a Proposal has its card under it (`ProposalCard`), whose Cancel is
+ * `onCancelProposal`, and whose Confirm and Try again are
+ * `onConfirmProposal`; once Confirm has asked its App, the reply has no
+ * Try again of its own, which would take the card away. With no
  * messages it says what the Assistant is, unless they're `loading`.
  */
 export function Transcript({
   messages,
   loading = false,
   onTryAgain,
+  onCancelProposal,
+  onConfirmProposal,
 }: {
   messages: PanelMessage[];
   loading?: boolean;
   onTryAgain?: (replyKey: string) => void;
+  onCancelProposal: (proposalId: string) => void;
+  onConfirmProposal: (proposal: Proposal) => void;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLOListElement>(null);
@@ -87,11 +108,14 @@ export function Transcript({
             <li key={message.key} className="flex flex-col gap-1 text-sm">
               <Reply
                 message={message}
+                last={message === last}
                 onTryAgain={
                   onTryAgain && message === last
                     ? () => onTryAgain(message.key)
                     : undefined
                 }
+                onCancelProposal={onCancelProposal}
+                onConfirmProposal={onConfirmProposal}
               />
             </li>
           ),
@@ -106,13 +130,59 @@ function toBottom(scroller: HTMLElement | null) {
 }
 
 function Reply({
-  message: { text, status },
+  message: {
+    text,
+    status,
+    lookup,
+    opening,
+    opened,
+    apps,
+    unanswered,
+    cutOff,
+    proposal,
+  },
+  last,
   onTryAgain,
+  onCancelProposal,
+  onConfirmProposal,
 }: {
   message: PanelMessage & { role: "assistant" };
+  /** Whether it's the Conversation's last message. */
+  last: boolean;
   onTryAgain: (() => void) | undefined;
+  onCancelProposal: (proposalId: string) => void;
+  onConfirmProposal: (proposal: Proposal) => void;
 }) {
-  if (status === "waiting") return <Thinking />;
+  const line = statusLine({ opening, lookup });
+  const failed = status === "failed" || status === "timed out";
+  // The Apps that didn't answer a reply that otherwise finished.
+  const silent =
+    status === "complete" && last && unanswered && unanswered.length > 0
+      ? unanswered
+      : undefined;
+  const card = proposal && (
+    <ProposalCard
+      proposal={proposal}
+      ended={status !== "waiting" && status !== "streaming"}
+      onCancel={() => onCancelProposal(proposal.id)}
+      onConfirm={() => onConfirmProposal(proposal)}
+    />
+  );
+  if (status === "waiting") {
+    return (
+      <>
+        {line ? (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Thinking />
+            <span data-testid="status-line">{line}</span>
+          </div>
+        ) : (
+          <Thinking />
+        )}
+        {card}
+      </>
+    );
+  }
   if (status === "in flight") {
     // Its text is on the server only once it lands.
     return (
@@ -124,7 +194,7 @@ function Reply({
   }
   return (
     <>
-      {text && <ReplyText text={text} />}
+      {text && <ReplyText text={text} streaming={status === "streaming"} />}
       {status === "streaming" && (
         <span
           data-testid="cursor"
@@ -132,30 +202,54 @@ function Reply({
           className="inline-block h-4 w-1.5 animate-pulse bg-foreground"
         />
       )}
+      {status === "streaming" && line && (
+        <span
+          data-testid="status-line"
+          className="text-xs text-muted-foreground"
+        >
+          {line}
+        </span>
+      )}
+      {opened && <span className="text-xs text-muted-foreground">Opened</span>}
+      {status !== "streaming" && apps && apps.length > 0 && (
+        <span className="text-xs text-muted-foreground">
+          From {appNames(apps)}
+        </span>
+      )}
+      {status === "complete" && cutOff && (
+        <span className="text-xs text-muted-foreground">
+          This reply was cut short
+        </span>
+      )}
       {status === "stopped" && (
         <span className="text-xs text-muted-foreground">Stopped</span>
       )}
-      {(status === "failed" || status === "timed out") && (
+      {card}
+      {(failed || silent) && (
         <div
           role="alert"
           className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1.5 text-xs text-destructive"
         >
           <ExclamationTriangleIcon aria-hidden className="size-4 shrink-0" />
           <span className="flex-1">
-            {text
-              ? "The reply stopped part-way."
-              : "The Assistant couldn’t reply."}
+            {silent
+              ? didntAnswer(silent)
+              : text
+                ? "The reply stopped part-way."
+                : "The Assistant couldn’t reply."}
           </span>
-          {onTryAgain && (
-            <Button
-              size="xs"
-              variant="outline"
-              className="cursor-pointer"
-              onClick={onTryAgain}
-            >
-              <ArrowPathIcon className="size-4" /> Try again
-            </Button>
-          )}
+          {onTryAgain &&
+            (!silent || worthTryingAgain(silent)) &&
+            !(proposal && holdsItsReply(proposal.state)) && (
+              <Button
+                size="xs"
+                variant="outline"
+                className="cursor-pointer"
+                onClick={onTryAgain}
+              >
+                <ArrowPathIcon className="size-4" /> Try again
+              </Button>
+            )}
         </div>
       )}
     </>

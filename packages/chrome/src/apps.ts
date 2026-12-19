@@ -25,6 +25,9 @@ import type { ComponentType } from "react";
  * menu). An App that's `separated`
  * has a line between it and the entries above it. An App that `notifies`
  * has Notifications made about its records, so it's a folder in the Inbox.
+ * An App with `tools` offers the Assistant Tools: the Shell asks it for them
+ * at the start of each reply (ADR 0092), and one that serves none
+ * counts as offering none.
  * An External App (Holidays, Entities, Time) is listed like any other: only the infra
  * differs, and adding it is its Admission (ADR 0023).
  */
@@ -36,6 +39,7 @@ export const apps = [
     icon: UsersIcon,
     gated: true,
     notifies: true,
+    tools: true,
   },
   {
     slug: "time",
@@ -43,6 +47,7 @@ export const apps = [
     icon: ClockIcon,
     gated: true,
     notifies: true,
+    tools: true,
   },
   {
     slug: "account",
@@ -50,6 +55,7 @@ export const apps = [
     icon: IdentificationIcon,
     gated: true,
     notifies: true,
+    tools: true,
   },
   {
     slug: "holidays",
@@ -58,12 +64,14 @@ export const apps = [
     separated: true,
     gated: true,
     notifies: true,
+    tools: true,
   },
   {
     slug: "entities",
     label: "Legal Entities",
     icon: CalendarIcon,
     gated: true,
+    tools: true,
   },
   {
     slug: "access",
@@ -158,6 +166,14 @@ export const notificationWorkflows = {
   holidays: "holidays-sync-finished",
   time: "time-off",
 } as const satisfies Record<NotifyingAppSlug, string>;
+
+/**
+ * The Apps that offer the Assistant Tools, in sidebar order: those the
+ * Shell asks for their Tools, and the only switch there is.
+ */
+export const toolApps: readonly AppSlug[] = apps
+  .filter((app) => "tools" in app && app.tools)
+  .map((app) => app.slug);
 
 export function findApp(slug: string | undefined): App | undefined {
   return apps.find((app) => app.slug === slug);

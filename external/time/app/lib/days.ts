@@ -48,6 +48,17 @@ export const partsOf = (iso: string) => {
 export const isoFrom = (year: number, month: number, day: number) =>
   new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
 
+/**
+ * The same day as `iso`, `months` away, back for a negative number: where
+ * that month is shorter, its last day (31 January and 1 month: 28
+ * February, or the 29th in a leap year).
+ */
+export const addMonths = (iso: string, months: number) => {
+  const { year, month, day } = partsOf(iso);
+  const lastDay = partsOf(isoFrom(year, month + months + 1, 0)).day;
+  return isoFrom(year, month + months, Math.min(day, lastDay));
+};
+
 /** Whether `value` is a real ISO `YYYY-MM-DD` date. */
 export const isIsoDate = (value: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(value) &&
@@ -84,7 +95,10 @@ export const shortDayText = formatted({
   year: "numeric",
 });
 
-const shortWeekdayText = formatted({ weekday: "short" });
+/** A day's weekday in short: "Wed". */
+export const shortWeekdayText = formatted({ weekday: "short" });
+/** A day's month in short: "Aug". */
+export const shortMonthText = formatted({ month: "short" });
 /** A day in short without its year: "31 Mar". */
 export const dayMonthText = formatted({ day: "numeric", month: "short" });
 

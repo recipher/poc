@@ -9,6 +9,7 @@ import {
   windowRefusalText,
 } from "../lib/arrivals";
 import { isIsoDate, shortDayText } from "../lib/days";
+import { ownsWorker } from "../lib/decider";
 import { notPermitted } from "../lib/sections.server";
 import {
   spanProblem,
@@ -458,9 +459,7 @@ export async function ownTimeOffAction(
   context: Readonly<RouterContextProvider>,
   workerId: string,
 ) {
-  const owns = await askFga(context, (asker) =>
-    asker.check(`worker:${workerId}`, "owner", { mutation: true }),
-  );
+  const owns = await askFga(context, (asker) => ownsWorker(asker, workerId));
   if (!owns) notPermitted();
   const values = await formValues(request);
   const { intent = "", id = "" } = values;
@@ -722,7 +721,7 @@ export async function approverTimeOffAction(
           asker.check(`worker:${workerId}`, "can_decide_time", {
             mutation: true,
           }),
-          asker.check(`worker:${workerId}`, "owner", { mutation: true }),
+          ownsWorker(asker, workerId),
         ]),
       );
       if (!decides && !owns) notPermitted();

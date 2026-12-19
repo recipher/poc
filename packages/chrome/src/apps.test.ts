@@ -16,6 +16,7 @@ import {
   findUnmigrated,
   notificationWorkflows,
   notifyingApps,
+  toolApps,
   type UnmigratedApplication,
   unmigratedApplications,
   type UnmigratedSlug,
@@ -42,18 +43,19 @@ describe("apps", () => {
     expect(findApp("holidays")?.icon).toBe(GlobeEuropeAfricaIcon);
   });
 
-  it("shows Entities after Holidays, gated, with the calendar icon and no Inbox folder", () => {
+  it("shows Entities after Holidays, gated, with the calendar icon, its Tools and no Inbox folder", () => {
     const entities = findApp("entities");
     expect(entities).toEqual({
       slug: "entities",
       label: "Legal Entities",
       icon: CalendarIcon,
       gated: true,
+      tools: true,
     });
     expect(notifyingApps).not.toContain(entities);
   });
 
-  it("shows Time after Worker, gated, with the clock icon and an Inbox folder", () => {
+  it("shows Time after Worker, gated, with the clock icon, an Inbox folder and Tools for the Assistant", () => {
     const time = findApp("time");
     expect(time).toEqual({
       slug: "time",
@@ -61,6 +63,7 @@ describe("apps", () => {
       icon: ClockIcon,
       gated: true,
       notifies: true,
+      tools: true,
     });
     expect(notifyingApps).toContain(time);
   });
@@ -89,6 +92,18 @@ describe("appSlugs", () => {
       "service",
       "inbox",
       "settings",
+    ]);
+  });
+});
+
+describe("toolApps", () => {
+  it("lists the Apps that offer the Assistant Tools", () => {
+    expect(toolApps).toEqual([
+      "worker",
+      "time",
+      "account",
+      "holidays",
+      "entities",
     ]);
   });
 });

@@ -251,3 +251,25 @@ describe("findLegalEntity", () => {
     expect(await data.findLegalEntity(undefined)).toBeUndefined();
   });
 });
+
+describe("searchLegalEntities, counted and by Country", () => {
+  it("gives the exact total, however many a page holds", async () => {
+    const page = await data.searchLegalEntities("", { size: 5 });
+    expect(page.legalEntities).toHaveLength(5);
+    expect(page.pages).toBeGreaterThan(1);
+    const every = await data.searchLegalEntities("", { size: 100 });
+    expect(page.total).toBe(every.legalEntities.length);
+  });
+
+  it("lists only those in a Country, with the other filters", async () => {
+    expect(
+      names(await data.searchLegalEntities("", { country: "PT" })),
+    ).toEqual(["Harbour Property Group Portugal, Lda."]);
+    expect(
+      await data.searchLegalEntities("", {
+        country: "PT",
+        belongsTo: "internal",
+      }),
+    ).toMatchObject({ total: 0, legalEntities: [] });
+  });
+});

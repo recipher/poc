@@ -3,7 +3,7 @@
  * when it ends, fixed by the rule and Allowance of their Effective Policy
  * the day it's made. Pure and client-safe; today is always an argument.
  */
-import { addDays, isoFrom, partsOf } from "./days.ts";
+import { addDays, addMonths } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import { amountIn, type AverageDayOn } from "./average-working-day.ts";
 import {
@@ -314,12 +314,7 @@ export function expiryDateOf(
   expiryMonths: number | null,
 ): string | null {
   if (expiryMonths === null) return null;
-  const { year, month, day } = partsOf(anchor);
-  const lastDay = partsOf(isoFrom(year, month + expiryMonths + 1, 0)).day;
-  return addDays(
-    isoFrom(year, month + expiryMonths, Math.min(day, lastDay)),
-    -1,
-  );
+  return addDays(addMonths(anchor, expiryMonths), -1);
 }
 
 /**
@@ -582,7 +577,5 @@ export const yearEndedOf = (carryOver: CarryOver): YearEnd => {
  * day, clamped to a shorter month's last day.
  */
 export function forecastsFrom(bounds: LeaveYearBounds): string {
-  const { year, month, day } = partsOf(addDays(bounds.end, 1));
-  const lastDay = partsOf(isoFrom(year, month - 2, 0)).day;
-  return isoFrom(year, month - 3, Math.min(day, lastDay));
+  return addMonths(addDays(bounds.end, 1), -3);
 }

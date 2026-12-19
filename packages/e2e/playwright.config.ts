@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 import {
+  auth0,
   busLinks,
   certificateFile,
   clients,
@@ -31,12 +32,16 @@ import {
   nudgeLinks,
   serviceManagementClient,
   settingsManagementClient,
+  signOutRecordName,
   stubHost,
   stubUrl,
+  timeReadyUrl,
+  timeUrl,
   urls,
 } from "./stub/config.ts";
 import { devPayrollUrl } from "../../infra/unmigrated.ts";
 import { localAssistantEnvironment } from "../../infra/local-assistant.ts";
+import { credentialLink, credentialSignerLink } from "./stub/credential.ts";
 import { databaseLink } from "./stub/databases.ts";
 import { fgaLink, fgaWriterLink } from "./stub/fga.ts";
 import { impersonationLinks } from "./stub/impersonation.ts";
@@ -69,13 +74,10 @@ function resource(url: string) {
 function authLinks(name: Package) {
   const linkName = `${name[0].toUpperCase()}${name.slice(1)}Auth`;
   return {
-    SST_RESOURCE_Auth0: link({
-      domain: stubHost,
-      shellClientId: clients.shell.clientId,
-    }),
+    SST_RESOURCE_Auth0: link(auth0),
     [`SST_RESOURCE_${linkName}`]: link(clients[name]),
     SST_RESOURCE_SignOutRecord: JSON.stringify({
-      name: "poc-e2e-SignOutRecord",
+      name: signOutRecordName,
       type: "sst.aws.Dynamo",
     }),
     // The same DynamoDB client as on `qa`, at the stub, which ignores the
@@ -205,6 +207,9 @@ function appEnv(
     // Novu's e2e organisation.
     ...(app === "settings" ? { ...novuLink(), ...emailChangeLinks } : {}),
     ...(app === "account" || app === "worker" ? emailChangeFlag() : {}),
+    // Worker and Account check the credential the Shell signs for their
+    // Tools (ADR 0091).
+    ...(app === "worker" || app === "account" ? credentialLink() : {}),
   };
 }
 
@@ -216,10 +221,11 @@ const shellEnv = {
   SST_RESOURCE_Account: resource(urls.account),
   // Holidays, Entities and Time are External Apps, which the suite
   // doesn't run: with no URL, the Shell leaves them out, as on a stage
-  // without a domain.
+  // without a domain. Time's is its stand-in's (`stub/time.ts`), which
+  // serves only its Tools, for the Assistant.
   SST_RESOURCE_Holidays: resource(""),
   SST_RESOURCE_Entities: resource(""),
-  SST_RESOURCE_Time: resource(""),
+  SST_RESOURCE_Time: resource(timeUrl),
   SST_RESOURCE_Access: resource(urls.access),
   SST_RESOURCE_Service: resource(urls.service),
   SST_RESOURCE_Inbox: resource(urls.inbox),
@@ -236,7 +242,30 @@ const shellEnv = {
   // The Assistant, on the suite's own table in DynamoDB Local, made on
   // first use, and the fake model, slow enough to watch it stream.
   ...localAssistantEnvironment("poc-e2e-Assistant", { fakeDelayMs: 150 }),
+  // The key it signs each tool call's credential with (ADR 0091).
+  ...credentialSignerLink(),
 };
+
+/**
+ * The stand-in Time's env: the stub's certificate to trust, and the stub
+ * as DynamoDB, where it reads the sign-out record when it checks a
+ * credential.
+ */
+const timeEnv = (() => {
+  const {
+    AWS_ENDPOINT_URL_DYNAMODB,
+    AWS_REGION,
+    AWS_ACCESS_KEY_ID,
+    AWS_SECRET_ACCESS_KEY,
+  } = authLinks("shell");
+  return {
+    NODE_EXTRA_CA_CERTS: certificateFile,
+    AWS_ENDPOINT_URL_DYNAMODB,
+    AWS_REGION,
+    AWS_ACCESS_KEY_ID,
+    AWS_SECRET_ACCESS_KEY,
+  };
+})();
 
 /**
  * The servers for Maintenance (ADR 0048), the Shells and Workers with
@@ -253,6 +282,8 @@ const maintenanceServers = [
     "shell",
     {
       ...shellEnv,
+      // Its own origin, so the Assistant's routes take its panel's posts.
+      SHELL_URL: maintenanceUrls.shell,
       SST_RESOURCE_Worker: resource(maintenanceUrls.worker),
       SST_RESOURCE_Account: resource(maintenanceUrls.account),
       POC_MAINTENANCE: JSON.stringify(maintenance.worker),
@@ -369,6 +400,13 @@ export default defineConfig({
       ignoreHTTPSErrors: true,
       reuseExistingServer: true,
       timeout: serverTimeout,
+    },
+    {
+      command: "node stub/time.ts",
+      url: timeReadyUrl,
+      reuseExistingServer: true,
+      timeout: serverTimeout,
+      env: timeEnv,
     },
     server("shell", shellEnv),
     ...apps.map((app) => server(app, appEnv(app))),

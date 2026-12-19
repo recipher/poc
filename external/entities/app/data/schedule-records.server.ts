@@ -234,6 +234,46 @@ export async function listSchedulesIn(
 }
 
 /**
+ * The Schedules `ids`, of any Pay group and in any state, as the grid
+ * shows each: for explaining their moves.
+ */
+export async function listSchedulesById(
+  db: Kysely<DB>,
+  ids: readonly string[],
+): Promise<ListedSchedule[]> {
+  if (ids.length === 0) return [];
+  const rows = await db
+    .selectFrom("schedules")
+    .innerJoin(
+      "milestoneSetVersions",
+      "milestoneSetVersions.id",
+      "schedules.milestoneSetVersionId",
+    )
+    .select([
+      "schedules.id",
+      "schedules.milestoneSetVersionId",
+      "milestoneSetVersions.number as milestoneSetVersion",
+      "schedules.structure",
+      "schedules.parties",
+      "schedules.workingWeeks",
+    ])
+    .where("schedules.id", "in", ids)
+    .execute();
+  const dates = await datesOf(db, ids);
+  return rows.map((row) => ({
+    id: row.id,
+    dates: dates.get(row.id) ?? [],
+    milestoneSetVersion: row.milestoneSetVersion,
+    inputs: {
+      milestoneSetVersionId: row.milestoneSetVersionId,
+      ...row.structure,
+      parties: row.parties,
+      workingWeeks: row.workingWeeks,
+    },
+  }));
+}
+
+/**
  * Adds `schedule`, made from `input`, as the Pay group `payGroupId`'s
  * Draft for its period, in the Generation `generationId`. Its id.
  */

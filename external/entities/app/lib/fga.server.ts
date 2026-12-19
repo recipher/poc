@@ -6,7 +6,6 @@ import {
   fgaReader,
   type AskOptions,
   fgaReaderLink,
-  platform,
 } from "@poc/fga";
 import {
   askFga,
@@ -15,6 +14,8 @@ import {
 } from "@poc/fga/react-router.server";
 import { data, type RouterContextProvider } from "react-router";
 import { Resource } from "sst";
+
+import { isAdministratorAs } from "../data/legal-entity-access.server";
 
 /**
  * The request's asker, bound to its User (ADR 0036): the Impersonated User's
@@ -83,9 +84,7 @@ export function isAdministrator(
   context: Readonly<RouterContextProvider>,
   options?: AskOptions,
 ): Promise<boolean> {
-  return askFga(context, (asker) =>
-    asker.check(platform, "administrator", options),
-  );
+  return askFga(context, (asker) => isAdministratorAs(asker, options));
 }
 
 /**

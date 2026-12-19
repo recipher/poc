@@ -25,7 +25,8 @@
     "@aws-sdk/client-ssm": "^3.1189.0",
     "@poc/chrome": "*",
     "@poc/events": "*",
-    "@poc/frame": "*"
+    "@poc/frame": "*",
+    "jose": "^6.2.19"
   },
   "peerDependencies": {
     "next": "^16.5.0",
@@ -46,7 +47,6 @@
     "@types/node": "^24",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "jose": "^6.2.19",
     "jsdom": "^31.0.1",
     "next": "^16.5.0",
     "react": "^19.3.1",
