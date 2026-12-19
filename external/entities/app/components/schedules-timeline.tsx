@@ -212,7 +212,7 @@ export function SchedulesTimeline({
             <TableHead>Pay date</TableHead>
             <TableHead>Cycle</TableHead>
             <TableHead>Schedule</TableHead>
-            <TableHead>Milestones</TableHead>
+            <TableHead className="w-full">Milestones</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -309,9 +309,10 @@ export function TimelineRow({
           <div aria-hidden className="w-1" />
           <span className="sr-only">{status}</span>
         </TableCell>
-        <TableCell className="w-8 px-2">
+        <TableCell className="w-8 px-2 align-top">
           {choice && (
             <Checkbox
+              className="mt-0.5"
               aria-label={`Choose ${entry.label}`}
               checked={choice.chosen}
               onCheckedChange={(on) => choice.onChoose(on === true)}
@@ -327,45 +328,50 @@ export function TimelineRow({
         <TableCell data-cycle className="align-top whitespace-nowrap">
           <CycleTag cycle={entry.cycle} />
         </TableCell>
-        <TableCell data-pay-period className="align-top whitespace-nowrap">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              {opens ? (
-                <button
-                  type="button"
-                  aria-expanded={opened}
-                  onClick={() => onOpen(!opened)}
-                  className="cursor-pointer text-left hover:underline"
-                >
-                  <span data-label>{entry.label}</span>
-                </button>
-              ) : (
-                <span tabIndex={0} className="cursor-default">
-                  <span data-label>{entry.label}</span>
-                </span>
-              )}
-            </TooltipTrigger>
-            <TooltipContent
-              side="right"
-              colour={statusColour(entry.periodStatus)}
-            >
-              {status}
-            </TooltipContent>
-          </Tooltip>
-          <span className="block text-xs text-muted-foreground">
-            {entry.draft ? (
-              <>
-                <span>{entry.draft.review}</span>
-                {entry.draft.inputs.map((input) => (
-                  <span key={input} className="block">
-                    {input}
+        <TableCell data-pay-period className="align-top whitespace-normal">
+          <div className="w-max max-w-72">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                {opens ? (
+                  <button
+                    type="button"
+                    aria-expanded={opened}
+                    onClick={() => onOpen(!opened)}
+                    className="block max-w-full cursor-pointer truncate text-left hover:underline"
+                  >
+                    <span data-label>{entry.label}</span>
+                  </button>
+                ) : (
+                  <span
+                    tabIndex={0}
+                    className="block max-w-full cursor-default truncate"
+                  >
+                    <span data-label>{entry.label}</span>
                   </span>
-                ))}
-              </>
-            ) : (
-              status
-            )}
-          </span>
+                )}
+              </TooltipTrigger>
+              <TooltipContent
+                side="right"
+                colour={statusColour(entry.periodStatus)}
+              >
+                {status}
+              </TooltipContent>
+            </Tooltip>
+            <span className="block text-xs text-muted-foreground">
+              {entry.draft ? (
+                <>
+                  <span>{entry.draft.review}</span>
+                  {entry.draft.inputs.map((input) => (
+                    <span key={input} className="block">
+                      {input}
+                    </span>
+                  ))}
+                </>
+              ) : (
+                status
+              )}
+            </span>
+          </div>
         </TableCell>
         <TableCell className="align-top">
           <Chain
@@ -390,12 +396,14 @@ export function TimelineRow({
                 {versionPayOn && dayLabel(versionPayOn)}
               </TableCell>
               <TableCell />
-              <TableCell className="pl-6 align-top whitespace-nowrap">
-                Version {version.number}{" "}
-                <span className="text-muted-foreground">{version.state}</span>
-                <span className="block text-xs text-muted-foreground">
-                  {version.approved}
-                </span>
+              <TableCell className="pl-6 align-top whitespace-normal">
+                <div className="w-max max-w-72">
+                  Version {version.number}{" "}
+                  <span className="text-muted-foreground">{version.state}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {version.approved}
+                  </span>
+                </div>
               </TableCell>
               <TableCell className="align-top">
                 <Chain milestones={entry.milestones} cells={version.cells} />
