@@ -580,6 +580,16 @@ describe("/schedules/generate", () => {
     expect(await shown("Pay group")).toBe("Monthly");
   });
 
+  it("posts no Legal Entity, the Pay group naming its own", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "PL");
+    renderAt(`/schedules/generate?payGroup=${payGroupId}`, data);
+
+    const field = (await form()).getByLabelText("Legal entity");
+    expect([...new FormData(field.closest("form")!).keys()]).not.toContain(
+      "legalEntity",
+    );
+  });
+
   it("offers the open Legal Entities, Internal and Accounts', that have an open Pay group", async () => {
     const internal = await addSchedulablePayGroup(owner, data, "PL");
     const account = await addAccountPayGroup(owner, data, "PL");
