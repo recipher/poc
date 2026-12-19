@@ -35,9 +35,9 @@ A gated App shows `NotPermitted`, in place of any page, to a User FGA says may n
 
 `components/app-header`'s `AppHeader` is what every App opens with, inside the frame below the Shell header ([ADR 0096](../../docs/adr/0096-every-app-opens-with-an-app-header-matching-its-status-page.md)): the App's label as the page's only `h1`, then its Sections and at most one action, closed by a full-width line. Its JSDoc says what it takes.
 
-- **Its heading takes `status-page.ts`'s `statusHeadingType` and `statusHeadingInset`**, as the status page's stylesheet does, so the loaded App's heading sits where its loading and error pages put theirs. A test compares the two in jsdom, and `packages/e2e`'s `app-header.spec.ts` in a browser.
+- **Its heading takes `status-page.ts`'s `statusHeadingType`, `statusHeadingInset` and `statusHeadingEnd`**, as the status page's stylesheet does, so the loaded App's heading sits where its loading and error pages put theirs. A test compares the two in jsdom, and `packages/e2e`'s `app-header.spec.ts` in a browser.
 - **The framed status page draws the same line** under its heading row (`statusPageFrame`'s `heading`), so the line doesn't pop in as the App loads. The Maintenance page and the whole-document error page, with the top bar, keep their heading in the column.
-- **Sections are top-level only**, drawn with the App's router's link through `renderLink`, as `TabBar`'s tabs are; one Section, or none, draws no nav. Second-level tabs stay in the page, below the line.
+- **Sections are top-level only**, drawn with the App's router's link through `renderLink`, as `TabBar`'s tabs are; one Section, or none, draws no nav. From `md` the heading takes a list column's width (`md:w-80`), so the Sections start directly above the App's second column, and the action sits at the right. Second-level tabs stay in the page, below the line.
 - **The App's list columns start at the line**: an App drops its column's heading and button, keeps the column's region labelled, and lets its divider run from the line down.
 
 ## The loading page

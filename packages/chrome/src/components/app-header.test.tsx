@@ -117,14 +117,16 @@ describe("AppHeader", () => {
     });
     expect(type(theirs)).toEqual(type(ours));
 
-    // Each heading's top from its row's padding, and its left from the
-    // header's or the row's.
-    const inset = (top: Element, left: Element) => ({
-      top: getComputedStyle(top).paddingTop,
+    // Each heading's top and bottom (to the line) from its row's padding,
+    // and its left from the header's or the row's.
+    const inset = (row: Element, left: Element) => ({
+      top: getComputedStyle(row).paddingTop,
+      bottom: getComputedStyle(row).paddingBottom,
       left: getComputedStyle(left).paddingLeft,
     });
     expect(inset(ours.parentElement!, ours.closest("header")!)).toEqual({
       top: "24px",
+      bottom: "16px",
       left: "24px",
     });
     expect(inset(theirs.parentElement!, theirs.parentElement!)).toEqual(
