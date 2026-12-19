@@ -52,6 +52,30 @@ export const note = z
   .describe("A sentence about this result, to pass on in its own words.");
 
 /**
+ * A find Tool's `query`: text the records it finds contain, ignoring case.
+ * The Tool describes it, for what it searches:
+ * `query: searchText.describe("Text a Worker's name … contains …")`.
+ */
+export const searchText = z.string().trim().max(200).optional();
+
+/**
+ * A find Tool's `page`, from 1. The Tool describes it, for what it pages:
+ * `page: pageNumber.describe("The page of matches, from 1.")`.
+ */
+export const pageNumber = z.number().int().min(1).optional();
+
+/**
+ * What a find Tool's result says of its pages: how many match, however
+ * many rows it returns, the page it shows and how many there are. Spread
+ * into its output: `z.object({ note, ...pageFields, … })`.
+ */
+export const pageFields = {
+  total: z.number(),
+  page: z.number(),
+  pages: z.number(),
+};
+
+/**
  * What a schema says of a value sent for a record's id that isn't one: a
  * name, most often. A field that takes an id says it in these words, so
  * {@link invalidInput} can tell the model where an id comes from.
@@ -230,7 +254,7 @@ export type Called =
   | { kind: "result"; result: unknown }
   | { kind: "refusal"; refusal: Refusal }
   | { kind: "proposal"; proposal: Proposed }
-  | { kind: "no-such-tool" };
+  | { kind: "no_such_tool" };
 
 /** What the model is told to do about input that doesn't fit, by what's wrong. */
 const hints = {
@@ -295,7 +319,7 @@ export async function callTool<Context>(
   { step, key, fingerprint }: ToolCallStep = {},
 ): Promise<Called> {
   const tool = tools.find((each) => each.name === name);
-  if (!tool) return { kind: "no-such-tool" };
+  if (!tool) return { kind: "no_such_tool" };
   if (tool.kind === "acts" && !step) {
     return miscalled("This tool acts, so it can't be run without a step.");
   }

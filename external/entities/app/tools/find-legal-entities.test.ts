@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
-import { entitiesToolsAs } from "../test/tools.ts";
+import { entitiesTool } from "../test/tools.ts";
 import { acme, brightside, workerFixtures } from "../test/workers.ts";
 
 const db = await testDb<DB>();
@@ -35,17 +35,7 @@ interface Found {
   }[];
 }
 
-type As = Parameters<typeof entitiesToolsAs>[1];
-
-const run = (input: Record<string, unknown>, as?: As) =>
-  entitiesToolsAs(db, as).run("find_legal_entities", input);
-
-/** `find_legal_entities`' result for `input`, as `as` (an Administrator, unless given). */
-async function find(input: Record<string, unknown> = {}, as?: As) {
-  const ran = await run(input, as);
-  if (!("result" in ran)) throw new Error(JSON.stringify(ran));
-  return { ...(ran.result as Found), bytes: ran.bytes };
-}
+const { run, result: find } = entitiesTool<Found>(db, "find_legal_entities");
 
 const names = (found: Found) =>
   found.legalEntities.map(({ legalName }) => legalName);

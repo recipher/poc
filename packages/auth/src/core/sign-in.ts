@@ -5,7 +5,7 @@ import { type Client, RecordError, type SignedIn } from "./client";
 import { newJar, withCookies } from "./cookies";
 import type { IssuedCredential } from "./credential";
 import {
-  notConfigured,
+  notConfiguredPage,
   recordUnavailable,
   redirect,
   signInPage,
@@ -114,7 +114,7 @@ export async function requireSignIn(
   request: Request,
   framework: RequestInFramework,
 ): Promise<SignInRequirement> {
-  if (!client) return { kind: "respond", response: notConfigured() };
+  if (!client) return { kind: "respond", response: notConfiguredPage() };
   if (new URL(request.url).pathname.startsWith("/auth/")) {
     return { kind: "auth-route" };
   }

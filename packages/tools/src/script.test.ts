@@ -1,9 +1,9 @@
 import { fakeAsker } from "@poc/fga/testing";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { defineTool, notFound } from "./index.ts";
-import { runToolScript } from "./script.ts";
+import { runToolScript, toolScript } from "./script.ts";
 
 interface Desk {
   email: string;
@@ -166,5 +166,48 @@ describe("the tool script", () => {
     expect(code).toBe(1);
     expect(printed).toMatch(/^Usage: <tool> \[.<input as JSON>.\] /);
     expect(printed).toContain("greet");
+  });
+});
+
+describe("an App's npm run tool", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    process.exitCode = undefined;
+  });
+
+  /** Runs `toolScript` as `npm run tool -- <args>` would. */
+  async function ran(args: string[], context: () => Desk) {
+    vi.spyOn(process, "argv", "get").mockReturnValue(["node", "tool", ...args]);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const close = vi.fn(async () => {});
+    await toolScript<Desk>({
+      slug: "library",
+      tools,
+      asker: () => fakeAsker({ "app:library": ["can_use_tools"] }),
+      context,
+      close,
+    });
+    return { close, error };
+  }
+
+  it("runs the Tool its arguments name, exits with the script's code, and closes", async () => {
+    const { close } = await ran(["greet", "--as", "ada@example.com"], () => ({
+      email: "ada@example.com",
+    }));
+    expect(process.exitCode).toBe(0);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("prints an error, exits 1, and still closes", async () => {
+    const { close, error } = await ran(
+      ["greet", "--as", "ada@example.com"],
+      () => {
+        throw new Error("No database.");
+      },
+    );
+    expect(error).toHaveBeenCalledWith("No database.");
+    expect(process.exitCode).toBe(1);
+    expect(close).toHaveBeenCalledOnce();
   });
 });

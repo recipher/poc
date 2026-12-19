@@ -171,7 +171,7 @@ describe("fakeAppTools", () => {
       await apps.run("library", { name: "greet", input: {} }, "c"),
     ).toMatchObject({ kind: "refusal", refusal: { reason: "invalid_input" } });
     expect(await apps.run("library", { name: "burn" }, "c")).toEqual({
-      kind: "no-such-tool",
+      kind: "no_such_tool",
     });
   });
 

@@ -3,25 +3,29 @@ import {
   listSize,
   note,
   notFound,
+  pageFields,
+  pageNumber,
   recordId,
   refuse,
+  searchText,
 } from "@poc/tools";
 import { isCountry } from "@poc/ui/lib/countries";
 import { z } from "zod";
 
 import { offersBelongsTo } from "../data/legal-entity-access.server.ts";
 import type { EntitiesToolContext } from "./context.server.ts";
+import { coverage } from "./coverage.ts";
 import {
   legalEntityFields,
   legalEntityFieldsOf,
 } from "./legal-entity-fields.ts";
 
-/** What a result with no Account filter says it covers, by whose it is. */
-const coverage = {
+/** What a result with no Account filter says it covers. */
+const covers = coverage({
   all: "This covers every Legal Entity.",
   visible:
     "This covers only the Legal Entities the User can see, which may not be every Legal Entity.",
-};
+});
 
 /**
  * Searches and counts the Legal Entities the User may see, as Entities'
@@ -41,14 +45,9 @@ export const findLegalEntities = defineTool({
   ].join(" "),
   kind: "reads",
   input: z.object({
-    query: z
-      .string()
-      .trim()
-      .max(200)
-      .optional()
-      .describe(
-        "Text a Legal Entity's legal name or registration number contains, ignoring case. Leave out for every Legal Entity.",
-      ),
+    query: searchText.describe(
+      "Text a Legal Entity's legal name or registration number contains, ignoring case. Leave out for every Legal Entity.",
+    ),
     account: recordId
       .optional()
       .describe(
@@ -67,18 +66,11 @@ export const findLegalEntities = defineTool({
       .describe(
         "true for the Archived Legal Entities only. Left out, Archived Legal Entities are left out.",
       ),
-    page: z
-      .number()
-      .int()
-      .min(1)
-      .optional()
-      .describe("The page of matches, from 1."),
+    page: pageNumber.describe("The page of matches, from 1."),
   }),
   output: z.object({
     note,
-    total: z.number(),
-    page: z.number(),
-    pages: z.number(),
+    ...pageFields,
     legalEntities: z.array(z.object(legalEntityFields)),
   }),
   async run(
@@ -105,9 +97,7 @@ export const findLegalEntities = defineTool({
     return {
       // An Account's, and the Internal ones, are all there are of them to
       // whoever may filter by them.
-      ...(account === undefined
-        ? { note: coverage[viewable === "all" ? "all" : "visible"] }
-        : {}),
+      ...(account === undefined ? { note: covers(viewable) } : {}),
       total: found.total,
       page: found.page,
       pages: found.pages,

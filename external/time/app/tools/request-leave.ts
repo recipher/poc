@@ -221,6 +221,13 @@ async function saidOf(
 }
 
 /**
+ * The refusal of a call under a key another User has used: the Shell never
+ * sends one, so it's a card that isn't theirs.
+ */
+const usedKey =
+  "Nothing was requested: this card was already used for another request. Ask again for a new card.";
+
+/**
  * Adds the Leave `asked` for through the form's own function, as a dry
  * run, or for good under `toolKey` if what it's about to add still has
  * the `fingerprint` the User confirmed: with what the card says of it,
@@ -230,8 +237,7 @@ async function add(
   asked: Input,
   context: TimeToolContext,
   how:
-    | { dryRun: true }
-    | { toolKey: { key: string; tool: string }; fingerprint: string },
+    "dry run" | { toolKey: { key: string; tool: string }; fingerprint: string },
 ) {
   const own = await ownLeaveOf(asked, context);
   if (own instanceof ToolRefusal) return own;
@@ -241,10 +247,10 @@ async function add(
   if (problem) return refuse(`${problem}.`);
   const shown: { said?: Said } = {};
   const result = await context.timeOff.addTimeOff(timeOff, context.today, {
-    ...("dryRun" in how ? how : { toolKey: how.toolKey }),
+    ...(how !== "dry run" && { toolKey: how.toolKey }),
     asShown: async (adding) => {
       shown.said = await saidOf(context.today, adding, timeOff);
-      return "dryRun" in how || shown.said?.fingerprint === how.fingerprint;
+      return how !== "dry run" && shown.said?.fingerprint === how.fingerprint;
     },
   });
   if (!result.ok) return formRefusal(result, own.offered?.type.name);
@@ -294,7 +300,7 @@ export const requestLeave = defineTool({
     link: z.string().describe("The Leave asked for, opened in My time off."),
   }),
   async propose(asked, context: TimeToolContext) {
-    const would = await add(asked, context, { dryRun: true });
+    const would = await add(asked, context, "dry run");
     if (would instanceof ToolRefusal) return would;
     const { summary, fingerprint, leaveYear } = would.said;
     return { summary, fingerprint, link: myTimeOffLink(leaveYear) };
@@ -315,6 +321,8 @@ export const requestLeave = defineTool({
     };
   },
   async do(asked, context: TimeToolContext, key, fingerprint) {
+    // `done` found nothing of the User's under it, so it's another's.
+    if (await context.timeOff.toolKeyTaken(key)) return refuse(usedKey);
     const did = await add(asked, context, {
       toolKey: { key, tool: name },
       fingerprint,

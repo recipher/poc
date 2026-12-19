@@ -1,18 +1,10 @@
-import {
-  credentialContext,
-  impersonationContext,
-  type IssuedCredential,
-  sidContext,
-  userContext,
-} from "@poc/auth/react-router.server";
 import { defineTool, notFound } from "@poc/tools";
 import { fakeAppTools } from "@poc/tools/testing";
-import { RouterContextProvider } from "react-router";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { parseReplyEvents } from "../sse.ts";
-import { fakeModel, localTable } from "../testing/index.ts";
+import { fakeModel, localTable, signedIn } from "../testing/index.ts";
 import type { FakeStep } from "./fake-model.ts";
 import { defaultLimits, lastInputOf } from "./limits.ts";
 import { repliesAction } from "./replies.ts";
@@ -83,19 +75,6 @@ const accountApp = {
   ],
 };
 
-/** The context the auth middleware leaves for Bob. */
-function signedIn() {
-  const context = new RouterContextProvider();
-  context.set(sidContext, "sid-1");
-  context.set(userContext, bob);
-  context.set(impersonationContext, { offered: false });
-  context.set(credentialContext, async (app): Promise<IssuedCredential> => ({
-    kind: "credential",
-    credential: `${app}-credential`,
-  }));
-  return context;
-}
-
 /**
  * The Assistant for one test. `steps` are the fake's for every reply: a
  * step given as a function can tell the replies apart by their request.
@@ -135,7 +114,7 @@ function setUp({
           ...(conversationId && { conversationId }),
         }),
       }),
-      context: signedIn(),
+      context: signedIn(bob),
     });
     expect(response.status).toBe(200);
     let id = "";
@@ -395,7 +374,7 @@ describe("what the model is sent of earlier lookups", () => {
     });
     const id = await ask("How many Kenjis?");
     // The User loses their access to Worker's Tools, then gets it back.
-    client.answer("worker", { kind: "not-permitted" });
+    client.answer("worker", { kind: "not_permitted" });
     await ask("Count them again", id);
     client.answer("worker");
 
@@ -417,7 +396,7 @@ describe("what the model is sent of earlier lookups", () => {
         "How many Kenjis?": [
           // Once Worker's Tools are gathered: the call itself is refused.
           () => {
-            client.answer("worker", { kind: "not-permitted" });
+            client.answer("worker", { kind: "not_permitted" });
             return [findKenjis];
           },
           "Worker refused my search.",
@@ -458,7 +437,7 @@ describe("what the model is sent of earlier lookups", () => {
         "How many Kenjis?": [
           // Once Worker's Tools are gathered: the call itself is refused.
           () => {
-            client.answer("worker", { kind: "not-permitted" });
+            client.answer("worker", { kind: "not_permitted" });
             return [findKenjis];
           },
           "Worker refused my search.",
@@ -469,7 +448,7 @@ describe("what the model is sent of earlier lookups", () => {
 
     // Every App's list is asked for again, and each refuses the User.
     clock.now = hours(1);
-    client.answer("account", { kind: "not-permitted" });
+    client.answer("account", { kind: "not_permitted" });
     await ask("Thanks", id);
 
     expect(model.requests.at(-1)!.tools).toBeUndefined();

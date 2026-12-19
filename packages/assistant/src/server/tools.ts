@@ -1,7 +1,8 @@
 import type { IssuedCredential } from "@poc/auth/react-router.server";
 import { listedTool } from "@poc/tools";
-import type { AppTools, NotAnswered, ToolsListed } from "@poc/tools/client";
+import type { AppTools, Unanswered, ToolsListed } from "@poc/tools/client";
 
+import { deadline, orAborted } from "./abort.ts";
 import type { ModelTool } from "./model.ts";
 import { openPageTool } from "./open-page.ts";
 
@@ -124,14 +125,14 @@ function offered(
 }
 
 /** Why an App gave neither a result nor a refusal, as a log names it. */
-export const loggedAs = (not: NotAnswered): string =>
+export const loggedAs = (not: Unanswered): string =>
   not.kind === "unavailable" ? `unavailable: ${not.why}` : not.kind;
 
 /**
  * What the Shell logs for a list of Tools an App didn't give: the App, the
  * `sub` of the User whose reply asked, how long the App was waited for in
  * ms, and what became of it: `limit` for one given up on at
- * {@link toolListLimitMs}, `not-permitted` (a 403), `credential` (a 401),
+ * {@link toolListLimitMs}, `not_permitted` (a 403), `credential` (a 401),
  * or `unavailable: …` by how it failed. Never the credential.
  */
 export interface ToolListLog {
@@ -235,7 +236,7 @@ export function toolGatherer({
         tools: offered(app, listed.tools, log),
         listed: now().getTime(),
       });
-    } else if (listed.kind === "no-such-tool") {
+    } else if (listed.kind === "no_such_tool") {
       known.set(app, { tools: [], listed: now().getTime() });
     }
   }
@@ -285,7 +286,7 @@ export function toolGatherer({
         return undefined;
       }
       if (
-        listed.kind === "not-permitted" ||
+        listed.kind === "not_permitted" ||
         listed.kind === "credential" ||
         listed.kind === "unavailable"
       ) {
@@ -321,20 +322,15 @@ export function toolGatherer({
             const { answered, begun } = ask(app, credentialFor, userSub);
             const listed = await answered;
             // A 403 is the answer to the User whose credential asked.
-            if (begun && listed?.kind === "not-permitted") noAccess.add(app);
+            if (begun && listed?.kind === "not_permitted") noAccess.add(app);
           }),
         );
-        let timer: ReturnType<typeof setTimeout> | undefined;
+        const waiting = deadline(waitMs);
         try {
           // Not a moment longer: the requests run on without this reply.
-          await Promise.race([
-            asked,
-            new Promise((resolve) => {
-              timer = setTimeout(resolve, waitMs);
-            }),
-          ]);
+          await orAborted(asked, waiting.signal, () => undefined);
         } finally {
-          clearTimeout(timer);
+          waiting.clear();
         }
       }
       const leftOut = apps.filter((app) => !known.has(app));

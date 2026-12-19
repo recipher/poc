@@ -1,9 +1,9 @@
 import { testDb } from "@poc/db/testing";
-import { memoryPublisher } from "@poc/events/server";
+import type { TimeEvent } from "@poc/events";
+import { memoryPublisher, type Publisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
-import type { DB } from "../../db/types.ts";
+import type { DB, WorkerCopies } from "../../db/types.ts";
 import type { NewTimeOff } from "../data/own-time-off.server.ts";
 import { createPoliciesData } from "../data/policies.server.ts";
 import { createTimeOffData } from "../data/time-off.server.ts";
@@ -16,7 +16,8 @@ import {
 } from "../lib/policies.ts";
 import { timeToolsAs } from "./tools.ts";
 
-type Worker = (typeof seededWorkers)[number];
+/** A Worker, as far as Time's Tools and writes tell one apart. */
+export type Worker = Pick<WorkerCopies, "id" | "name" | "email">;
 
 /** The sentence every Team result carries, as the spec words it. */
 export const leaveOnly =
@@ -32,14 +33,29 @@ export const nobodyToApproveFor = {
   },
 };
 
+/** The User who owns `worker`'s Worker, as Time's writes name their Author. */
+export const authorOf = (worker: Worker) => ({
+  id: `auth0|${worker.id}`,
+  name: worker.name,
+  email: worker.email,
+});
+
+/** What the User who owns `worker`'s Worker holds, with Time's Tools. */
+export const ownerGrants = (worker: Worker): Grants => ({
+  "app:time": ["can_use_tools"],
+  [`worker:${worker.id}`]: ["can_view", "owner"],
+});
+
 /**
- * What a test of a Team Tool stands on, in its file's own test database:
- * Workers on no Account, each one case's; the Types a Team Tool tells
- * apart, offered in the Default Policy (call `offerTypes` first); and the
- * Tools as an Approver of some of those Workers.
+ * What a test of one of Time's Tools stands on, in its file's own test
+ * database: a Worker made for each case, the Types the Tools tell apart,
+ * offered in the Default Policy (call `offerTypes` first, or `offered`),
+ * and the Tools as the User who owns a Worker, an Approver or an
+ * Administrator.
  */
-export async function teamFixtures() {
+export async function toolFixtures() {
   const db = await testDb<DB>();
+  const owner = await testDb<DB>({ owner: true });
   const alice = {
     id: "auth0|alice",
     name: "Alice",
@@ -50,22 +66,43 @@ export async function teamFixtures() {
   /** Time off as an Approver writes it. */
   const approver = createTimeOffData(db, alice, memoryPublisher());
 
-  // Employed all of 2026 and 2027, in no Country Policy.
-  const unused = seededWorkers.filter(
-    ({ name, leavingDate, startDate }) =>
-      !["Sanne Visser", "Kenji Watanabe"].includes(name) &&
-      leavingDate === null &&
-      startDate < "2026-01-01",
-  );
-  let next = 0;
+  let made = 0;
+  /**
+   * A Worker of the case's own, the same as every other but for their id,
+   * name and email: employed since 2020 and still, on no Account, in a
+   * Country with no Holidays, no Country Policy and a Monday-to-Friday
+   * Working week, so what a case finds of them is its own doing.
+   */
+  async function aWorker(): Promise<Omit<WorkerCopies, "version">> {
+    made += 1;
+    const number = String(made).padStart(4, "0");
+    const worker = {
+      id: `01KH0000000000000000WK${number}`,
+      name: `Worker ${number}`,
+      role: "Apprentice",
+      status: "Active",
+      location: "Nukuʻalofa",
+      country: "TO" as const,
+      region: null as string | null,
+      email: `worker${number}@example.com`,
+      startDate: "2020-01-06",
+      leavingDate: null as string | null,
+      accountId: null as string | null,
+      payGroupId: null as string | null,
+      archived: false,
+    };
+    await owner
+      .insertInto("workerCopies")
+      .values({ ...worker, version: 1 })
+      .execute();
+    return worker;
+  }
 
-  /** Time off as `worker` writes their own. */
-  const timeOffOf = (worker: Worker) =>
-    createTimeOffData(
-      db,
-      { id: `auth0|${worker.id}`, name: worker.name, email: worker.email },
-      memoryPublisher(),
-    );
+  /** Time off as `worker` writes their own, announced to `publisher`. */
+  const timeOffOf = (
+    worker: Worker,
+    publisher: Publisher<TimeEvent> = memoryPublisher(),
+  ) => createTimeOffData(db, authorOf(worker), publisher);
 
   /** Adds a Type, offered in the Default Policy as `settings`. */
   async function offered(
@@ -82,11 +119,14 @@ export async function teamFixtures() {
 
   return {
     db,
+    owner,
     alice,
+    time,
+    policies,
     approver,
+    timeOffOf,
     offered,
-    /** A Worker no other case of the file has. */
-    aWorker: () => unused[(next += 1)]!,
+    aWorker,
 
     /** Annual leave, maternity leave for an Arrival, and Sickness. */
     async offerTypes() {
@@ -209,6 +249,28 @@ export async function teamFixtures() {
         on,
       );
       if (!decided.ok) throw new Error(`Refused: ${JSON.stringify(decided)}`);
+    },
+
+    /**
+     * Time's Tools on `today` as the User who owns `worker`'s Worker, with
+     * `grants` (`ownerGrants` unless given), what they write announced to
+     * `published`.
+     */
+    toolsForOwner(
+      worker: Worker,
+      today: string,
+      {
+        grants = ownerGrants(worker),
+        published,
+      }: { grants?: Grants; published?: Publisher<TimeEvent> } = {},
+    ) {
+      return timeToolsAs(time, {
+        email: worker.email,
+        grants,
+        policies,
+        timeOff: timeOffOf(worker, published),
+        today,
+      });
     },
 
     /**

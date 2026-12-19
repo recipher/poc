@@ -7,10 +7,10 @@ import {
   leaveOnly,
   nobodyToApproveFor,
   resultOf,
-  teamFixtures,
-} from "../test/team.ts";
+  toolFixtures,
+} from "../test/tool-fixtures.ts";
 
-const team = await teamFixtures();
+const team = await toolFixtures();
 const today = "2026-06-15";
 
 let annual: { id: string };
@@ -34,9 +34,9 @@ const inJuly = { from: "2026-07-06", to: "2026-07-17" };
 describe("find_team_leave", () => {
   it("returns who's on Leave between two dates among the Workers the User is an Approver of, by first day", async () => {
     const [first, second, notTheirs] = [
-      team.aWorker(),
-      team.aWorker(),
-      team.aWorker(),
+      await team.aWorker(),
+      await team.aWorker(),
+      await team.aWorker(),
     ];
     // Requested: Wednesday 8 from the afternoon to Friday 10 July.
     const requested = await team.added(
@@ -109,7 +109,7 @@ describe("find_team_leave", () => {
   });
 
   it("leaves a Worker's Absence and Leave for an Arrival out completely: the result is what it would be had they never existed", async () => {
-    const [worker, onlyOff] = [team.aWorker(), team.aWorker()];
+    const [worker, onlyOff] = [await team.aWorker(), await team.aWorker()];
     await team.added(
       worker,
       { typeId: annual.id, firstDay: "2026-07-06", lastDay: "2026-07-07" },
@@ -155,7 +155,7 @@ describe("find_team_leave", () => {
   });
 
   it("carries the same note when nobody is on Leave", async () => {
-    const tools = team.toolsFor([team.aWorker()], today);
+    const tools = team.toolsFor([await team.aWorker()], today);
     expect(await resultOf(tools.run("find_team_leave", inJuly))).toEqual({
       note: leaveOnly,
       total: 0,
@@ -167,7 +167,7 @@ describe("find_team_leave", () => {
   });
 
   it("never returns the User's own Leave: nobody is their own Approver, an Administrator neither", async () => {
-    const [own, other] = [team.aWorker(), team.aWorker()];
+    const [own, other] = [await team.aWorker(), await team.aWorker()];
     await team.added(
       own,
       { typeId: annual.id, firstDay: "2026-07-06", lastDay: "2026-07-06" },
@@ -201,7 +201,7 @@ describe("find_team_leave", () => {
   });
 
   it("never returns or counts the User's own Leave while Time's Copy still holds their Worker's email before: FGA says whose the Worker is", async () => {
-    const [own, other] = [team.aWorker(), team.aWorker()];
+    const [own, other] = [await team.aWorker(), await team.aWorker()];
     await team.added(
       own,
       { typeId: annual.id, firstDay: "2026-08-03", lastDay: "2026-08-03" },
@@ -231,7 +231,7 @@ describe("find_team_leave", () => {
   });
 
   it("leaves an Archived Worker's Leave out, as Team's who's off does", async () => {
-    const [archived, other] = [team.aWorker(), team.aWorker()];
+    const [archived, other] = [await team.aWorker(), await team.aWorker()];
     await team.added(
       archived,
       { typeId: annual.id, firstDay: "2026-09-07", lastDay: "2026-09-07" },
@@ -256,7 +256,7 @@ describe("find_team_leave", () => {
   });
 
   it("refuses a User with nobody to approve for, their own Worker's manager or not", async () => {
-    const own = team.aWorker();
+    const own = await team.aWorker();
     expect(
       await team.toolsFor([], today).run("find_team_leave", inJuly),
     ).toEqual(nobodyToApproveFor);
@@ -266,7 +266,7 @@ describe("find_team_leave", () => {
   });
 
   it("refuses dates the wrong way round, and more than a year of them", async () => {
-    const tools = team.toolsFor([team.aWorker()], today);
+    const tools = team.toolsFor([await team.aWorker()], today);
     const invalid = {
       status: 200,
       refusal: {
@@ -289,7 +289,7 @@ describe("find_team_leave", () => {
   });
 
   it("returns 25 a page with the exact total, under 16 KB with the longest Type name and a long Worker's name", async () => {
-    const worker = team.aWorker();
+    const worker = await team.aWorker();
     const long = await team.offered("字".repeat(80), "leave", {
       approval: true,
       backdating: "none",

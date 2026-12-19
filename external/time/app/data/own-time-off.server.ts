@@ -188,12 +188,6 @@ export type ChangeTimeOffResult =
  */
 export interface AddingOptions extends RecordingOptions {
   /**
-   * Runs the whole transaction and rolls it back: the result says what
-   * adding it would do, or why it's refused, and nothing is written or
-   * announced.
-   */
-  dryRun?: boolean;
-  /**
    * The Tool's call that adds it, by its key: stored with the Time off's
    * id in the same transaction, as the Author's, so a key adds Time off
    * once. A key stored already fails the write, which throws.
@@ -204,7 +198,9 @@ export interface AddingOptions extends RecordingOptions {
    * nothing refuses it and before it's added, with what is about to be
    * added: whether that is what the User was shown. `false` makes it a dry
    * run, so nothing is written, whatever changed between showing it and
-   * here.
+   * here: the transaction runs whole and is rolled back, and the result
+   * says what adding it would do, with nothing written or announced. A
+   * Tool's `propose` asks for a dry run by answering `false` always.
    */
   asShown?: (adding: Adding) => Promise<boolean>;
 }
@@ -233,9 +229,9 @@ export interface Adding {
 }
 
 /** What a dry run of a write came to, thrown to roll its transaction back. */
-class RolledBack<Result> extends Error {
-  readonly result: Result;
-  constructor(result: Result) {
+class RolledBack extends Error {
+  readonly result: AddTimeOffResult;
+  constructor(result: AddTimeOffResult) {
     super("A dry run, rolled back.");
     this.result = result;
   }
@@ -301,7 +297,7 @@ export function createOwnTimeOffWrites(
     async addTimeOff(
       input,
       today,
-      { recording = false, dryRun = false, toolKey, asShown } = {},
+      { recording = false, toolKey, asShown } = {},
     ) {
       if (spanProblem(input)) return { ok: false, failure: "notASpan" };
       const found = await reads.workerPolicy(input.workerId);
@@ -425,7 +421,7 @@ export function createOwnTimeOffWrites(
 
       let announced = false;
       /** Whether the transaction is rolled back once it has run. */
-      let dry = dryRun;
+      let dry = false;
       /** Adds it in `trx`, or says why it's refused. */
       const write = async (trx: Transaction<DB>): Promise<AddTimeOffResult> => {
         await lockWorker(trx, worker.id);
@@ -580,9 +576,7 @@ export function createOwnTimeOffWrites(
             return written;
           });
       } catch (error) {
-        if (error instanceof RolledBack) {
-          return (error as RolledBack<AddTimeOffResult>).result;
-        }
+        if (error instanceof RolledBack) return error.result;
         // The constraint backs up the check above: name what it clashed with.
         if (!violates(error, noOverlap)) throw error;
         const overlap = await refusedOverlap(db);

@@ -18,7 +18,7 @@ What an App offers the Assistant: its Tools, each one thing the Assistant can lo
 - **`note`** is the one optional field at the top of a result, for a sentence that depends on what the call found: declare it first, `z.object({ note, … })`. The Shell never reads it.
 - **Refusals** are returned, not thrown: `notFound("Worker")` for a record that doesn't exist or that the User may not see, in one wording for both, so the answer never says which; `refuse("…")` for anything else, in words the model can pass on, and that a User can read: of a Tool that acts, they're shown on the card when `do` is refused. `@poc/tools`' own refusals of a call it can't run as made (no `step`, or `do` without its key and fingerprint) have the reason `invalid_call`, and are never shown. Input that doesn't fit the Tool's `input` is refused before `run`, as `invalid_input`: the message says which fields and why, then ends with one sentence on what to send instead (`invalidInput`), where an id comes from if a field said the value sent wasn't one, and otherwise to check the Tool's description.
 - **An id is taken as `recordId`**, which refuses a name as `invalid_input` for the model to correct: only a `find_` Tool matches a name, and FGA can't be asked about one.
-- **A list holds at most `listSize` rows a page, with its exact total.**
+- **A list holds at most `listSize` rows a page, with its exact total.** A `find_` Tool takes its `query` as `searchText` and its `page` as `pageNumber`, each described for what it searches, and spreads `pageFields` (`total`, `page`, `pages`) into its output.
 - **A link is a Shell path under a key named `link`**, or one ending in `Link` or `_link` (`listLink`), for each record the User may open and none where they may not: `shellPath` from `@poc/frame/shell`. The Assistant's panel makes a link in a reply clickable only if a Tool returned its address under such a key ([`@poc/assistant`](../assistant/README.md#tools)), so an address put anywhere else in a result shows as text.
 - **`carriesHolidays`** says its results carry Holidays' data, which a lapsed HolidayAPI licence has to purge.
 
@@ -51,7 +51,7 @@ A Tool that acts does it once for a key, however often it's asked: a double clic
 
 - **`toolKeysMigration`** creates `tool_keys`, for the App's own migrations list under a name of its own. Rows are kept for good: the App's database role may add one and never change or delete it ([`@poc/db`](../db/README.md)).
 - **`do` calls `storeKey` in the same transaction as what it writes**, with the id of the record it made, so a rollback loses both. A key already stored fails the insert and so the whole write: of two calls racing with one key, one does it and the other throws, and asking again answers what the first did.
-- **`done` calls `recordIdOfKey`** and builds the Tool's output from the record it names, or answers nothing where there's none. A key another User stored isn't theirs to read, and can't be stored again.
+- **`done` calls `recordIdOfKey`** and builds the Tool's output from the record it names, or answers nothing where there's none. A key another User stored isn't theirs to read, and can't be stored again: `do`, which runs only once `done` finds nothing, refuses a key already stored (Time's `request_leave` does), and the table's primary key backs that up.
 
 ## The tool gate
 
@@ -72,7 +72,7 @@ The Assistant's live checks hand the real models each App's Tools without runnin
 
 ## The Shell's side
 
-`@poc/tools/client` is how the Shell's server reaches the Apps' Tools ([ADR 0092](../../docs/adr/0092-apps-offer-the-assistant-tools-over-plain-http-asked-for-at-run-time.md)): the `AppTools` interface, `list(app, credential)` and `run(app, { name, input, step, key, fingerprint, asked }, credential)`, and `httpAppTools({ urlOf })`, which speaks the envelope at each App's own address. Neither method throws. What an App answered is a `ToolOutcome`: its `result`, its `refusal`, its `proposal`, or why it gave none of them (`NotAnswered`: `credential` for a 401, `not-permitted` for a 403, `no-such-tool` for a 404, `maintenance` for a marked 503, and `unavailable` for anything else, with why, and `ranNothing` only for a 503 in the envelope's own words).
+`@poc/tools/client` is how the Shell's server reaches the Apps' Tools ([ADR 0092](../../docs/adr/0092-apps-offer-the-assistant-tools-over-plain-http-asked-for-at-run-time.md)): the `AppTools` interface, `list(app, credential)` and `run(app, { name, input, step, key, fingerprint, asked }, credential)`, and `httpAppTools({ urlOf })`, which speaks the envelope at each App's own address. Neither method throws. What an App answered is a `ToolOutcome`: its `result`, its `refusal`, its `proposal`, or why it gave none of them (`Unanswered`: `credential` for a 401, `not_permitted` for a 403, `no_such_tool` for a 404, `maintenance` for a marked 503, and `unavailable` for anything else, with why, and `ranNothing` only for a 503 in the envelope's own words).
 
 - **It never follows a redirect**, so an App that doesn't serve the endpoints, and answers with its sign-in, reads as not answering.
 - **An App at a hostname under `localhost`** (`sst dev`, e2e) is asked at `localhost` itself, on its port: a browser resolves `worker.poc.localhost`, but Node may not.
@@ -80,4 +80,4 @@ The Assistant's live checks hand the real models each App's Tools without runnin
 
 ## Running a Tool by hand
 
-`runToolScript`, from `@poc/tools/script`, runs one Tool as a given User and prints what the Shell would get and its size in bytes. A Tool that acts takes `--step propose` or `--step do`: `do` proposes first, prints what it would do, then really does it, under a key of its own making. Each App has a thin script that gives it the local database and the local OpenFGA's `dev` store ([docs/development.md](../../docs/development.md#running-a-tool-by-hand)).
+`runToolScript`, from `@poc/tools/script`, runs one Tool as a given User and prints what the Shell would get and its size in bytes. A Tool that acts takes `--step propose` or `--step do`: `do` proposes first, prints what it would do, then really does it, under a key of its own making. Each App has a thin script, run through `toolScript`, which takes the process's own arguments, sets its exit code and closes the database either way, that gives it the local database and the local OpenFGA's `dev` store ([docs/development.md](../../docs/development.md#running-a-tool-by-hand)).

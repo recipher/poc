@@ -2,6 +2,7 @@ import { defineTool, listSize, ToolRefusal } from "@poc/tools";
 import { z } from "zod";
 
 import { addDays, partsOf, weekdayShortText } from "../lib/days.ts";
+import { pageOfItems } from "../lib/paging.ts";
 import { heldOn, outsideEmployment, standingStates } from "../lib/time-off.ts";
 import { dayOf, workingCalendarOf } from "../lib/working-days.ts";
 import type { TimeToolContext } from "./context.server.ts";
@@ -171,16 +172,13 @@ export const getMyWorkingDays = defineTool({
       };
     });
 
-    const pages = Math.max(1, Math.ceil(days.length / listSize));
-    const page = Math.min(asked, pages);
+    const { items, ...paged } = pageOfItems(days, asked, listSize);
     return {
-      total: days.length,
-      page,
-      pages,
+      ...paged,
       counts: countsOf(
         (kind) => days.filter((day) => day.kind === kind).length,
       ),
-      days: days.slice((page - 1) * listSize, page * listSize),
+      days: items,
     };
   },
 });

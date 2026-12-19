@@ -137,8 +137,8 @@ describe("httpAppTools", () => {
 
   it.each([
     [401, { error: "credential" }, { kind: "credential" }],
-    [403, { error: "not_permitted" }, { kind: "not-permitted" }],
-    [404, { error: "no_such_tool" }, { kind: "no-such-tool" }],
+    [403, { error: "not_permitted" }, { kind: "not_permitted" }],
+    [404, { error: "no_such_tool" }, { kind: "no_such_tool" }],
     [503, { error: "maintenance", maintenance: true }, { kind: "maintenance" }],
     // The App's own word that it ran nothing: FGA didn't answer it.
     [

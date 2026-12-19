@@ -81,7 +81,7 @@ export function lookupUnavailable(error: unknown) {
   );
 }
 
-export function notConfigured() {
+export function notConfiguredPage() {
   return messagePage(
     "Sign-in isn't configured",
     "Sign-in isn't configured on this stage, so nothing here can be shown.",

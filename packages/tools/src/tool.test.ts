@@ -252,7 +252,7 @@ describe("running a Tool", () => {
 
   it("knows no Tool by another name", async () => {
     expect(await callTool(tools, "burn_book", {}, shelf)).toEqual({
-      kind: "no-such-tool",
+      kind: "no_such_tool",
     });
   });
 

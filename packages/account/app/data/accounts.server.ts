@@ -188,6 +188,23 @@ type DaysResult<F extends string> =
  */
 type AccountParts = { members: AccountMember[] } & AccountDays;
 
+/** What narrows a search of the Accounts a User may see, and pages it. */
+export interface AccountFilters {
+  /** Only the Accounts in this Country, by its two-letter code. */
+  country?: Account["country"];
+  status?: AccountStatus;
+  /** Only the Archived Accounts, in place of those in use. */
+  archived?: boolean;
+  page?: number;
+  size?: number;
+}
+
+/** What `searchAccounts` searches among, and how it's narrowed and paged. */
+export interface AccountSearch extends AccountFilters {
+  /** The Accounts searched: all, or those with the ids. */
+  visible: Viewable;
+}
+
 /** What Account's loaders read and its actions write, for one request's User. */
 export interface AccountData {
   /**
@@ -206,16 +223,16 @@ export interface AccountData {
    * Country, and with `status`, only those with it. A page past the end is
    * the last.
    */
-  searchAccounts(
+  searchAccounts(query: string, options: AccountSearch): Promise<AccountsPage>;
+  /**
+   * `searchAccounts` among the Accounts `asker`'s User may see
+   * (`viewableAccounts`). Throws `FgaUnavailable` when FGA doesn't answer
+   * and nothing is cached.
+   */
+  searchAccountsAs(
+    asker: Asker,
     query: string,
-    options: {
-      visible: Viewable;
-      country?: Account["country"];
-      status?: AccountStatus;
-      archived?: boolean;
-      page?: number;
-      size?: number;
-    },
+    filters?: AccountFilters,
   ): Promise<AccountsPage>;
   /** The Account with `id`, or `undefined` if there's none. */
   findAccount(id: string | undefined): Promise<Account | undefined>;
@@ -501,6 +518,11 @@ export function createAccountData(
         .offset(offsetOf(shown, size))
         .execute();
       return { accounts, page: shown, pages, total };
+    },
+
+    async searchAccountsAs(asker, query, filters = {}) {
+      const visible = await this.viewableAccounts(asker);
+      return this.searchAccounts(query, { ...filters, visible });
     },
 
     async findAccount(id) {

@@ -27,10 +27,11 @@ export type {
   ImpersonationCandidate,
   ImpersonationState,
 } from "@poc/frame/impersonation";
-export type {
-  CheckedCredential,
-  CredentialRefusal,
-  IssuedCredential,
+export {
+  type CheckedCredential,
+  type CredentialRefusal,
+  type IssuedCredential,
+  notConfiguredCheck,
 } from "./credential";
 export { handleAuth } from "./handler";
 export {
