@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { SYSTEM } from "@poc/db";
-import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { Kysely } from "kysely";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import {
@@ -11,6 +11,7 @@ import {
   type TypeSettings,
 } from "../app/lib/policies.ts";
 import { seededAccount } from "./seeded-accounts.ts";
+import { seededOn } from "./seeded-on.ts";
 import { seededWorkers } from "./seeded-workers.ts";
 import { seedParentalLeave } from "./seed-parental-leave.ts";
 import type { DB } from "./types.ts";
@@ -22,12 +23,14 @@ import type { DB } from "./types.ts";
 // The test harness seeds the Copies alone, and the go-live date is the
 // day the migrations ran, so no closed Leave year gets a Carry-over.
 
-const owner = await testDb<DB>({ owner: true });
-
 const today = "2026-06-15";
-const policies = createPoliciesData(owner, SYSTEM, memoryPublisher());
 const cobalt = seededAccount("Cobalt Facilities");
-const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+const { owner, warn, warned } = await seededOn(
+  today,
+  seededBefore,
+  seedParentalLeave,
+);
+const policies = createPoliciesData(owner, SYSTEM, memoryPublisher());
 
 const ukAnnual: TypeSettings = {
   approval: true,
@@ -36,8 +39,6 @@ const ukAnnual: TypeSettings = {
 };
 
 let maternity: string;
-/** What the seed warned of. */
-let warned: string[];
 
 /** Each Worker with an Arrival, by name. */
 const withArrivals = async () =>
@@ -60,7 +61,9 @@ const counts = async () => ({
   history: await owner.selectFrom("history").select("id").execute(),
 });
 
-beforeAll(async () => {
+/** A stage seeded before parental leave's seed was written. */
+async function seededBefore(db: Kysely<DB>) {
+  const policies = createPoliciesData(db, SYSTEM, memoryPublisher());
   // As an Administrator might have left a stage: the Types of Time's
   // first seed, Maternity leave added in another case, and a Policy of
   // their own for the United Kingdom.
@@ -78,10 +81,7 @@ beforeAll(async () => {
   const gb = await policies.addPolicy("GB", null);
   if (!gb.ok) throw new Error(gb.failure);
   await policies.setPolicyType(gb.value.id, annual, ukAnnual);
-
-  await seedParentalLeave(owner, today);
-  warned = warn.mock.calls.map(([line]) => String(line));
-});
+}
 
 afterEach(() => warn.mockClear());
 
@@ -133,7 +133,7 @@ describe("Time's parental leave seed's guard", () => {
   });
 
   it("warns of each Policy and Worker it leaves out", () => {
-    expect(warned).toEqual([
+    expect(warned()).toEqual([
       "Time's seed left out parental leave's GB Policy: a Policy is already there, left as it is",
       "Time's seed left out Emily Carter's parental leave: a Policy it depends on was already there",
       "Time's seed left out Jonas Weber's parental leave: Carry-overs began after the Leave year it's in",

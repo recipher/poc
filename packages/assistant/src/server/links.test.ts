@@ -1,19 +1,11 @@
-import {
-  credentialContext,
-  impersonationContext,
-  type IssuedCredential,
-  sidContext,
-  userContext,
-} from "@poc/auth/react-router.server";
 import { defineTool } from "@poc/tools";
 import { fakeAppTools } from "@poc/tools/testing";
-import { RouterContextProvider } from "react-router";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import type { ConversationDetail } from "../index.ts";
 import { type ReplyEvent, parseReplyEvents } from "../sse.ts";
-import { fakeModel, localTable } from "../testing/index.ts";
+import { fakeModel, localTable, signedIn } from "../testing/index.ts";
 import { conversationLoader } from "./conversations.ts";
 import type { FakeStep } from "./fake-model.ts";
 import { defaultLimits } from "./limits.ts";
@@ -73,18 +65,6 @@ const workerApp = {
   ],
 };
 
-function signedIn() {
-  const context = new RouterContextProvider();
-  context.set(sidContext, "sid-1");
-  context.set(userContext, bob);
-  context.set(impersonationContext, { offered: false });
-  context.set(credentialContext, async (app): Promise<IssuedCredential> => ({
-    kind: "credential",
-    credential: `${app}-credential`,
-  }));
-  return context;
-}
-
 function setUp(steps: FakeStep[]) {
   /** The Apps in Bob's navigation now, by slug. */
   const seen = {
@@ -129,7 +109,7 @@ function setUp(steps: FakeStep[]) {
           ...(conversationId && { conversationId }),
         }),
       }),
-      context: signedIn(),
+      context: signedIn(bob),
     });
     expect(response.status).toBe(200);
     const events: ReplyEvent[] = [];
@@ -149,7 +129,7 @@ function setUp(steps: FakeStep[]) {
   async function load(id: string) {
     const response = await loader({
       request: new Request(`${shellUrl}/assistant/conversations/${id}`),
-      context: signedIn(),
+      context: signedIn(bob),
       params: { id },
     });
     return (await response.json()) as ConversationDetail;

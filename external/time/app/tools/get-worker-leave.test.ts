@@ -7,10 +7,10 @@ import {
   leaveOnly,
   nobodyToApproveFor,
   resultOf,
-  teamFixtures,
-} from "../test/team.ts";
+  toolFixtures,
+} from "../test/tool-fixtures.ts";
 
-const team = await teamFixtures();
+const team = await toolFixtures();
 const today = "2026-06-15";
 
 let annual: { id: string };
@@ -30,7 +30,7 @@ interface Result {
 
 describe("get_worker_leave", () => {
   it("returns one Worker's Leave and Leave Balances in the Leave year today falls in, for their Approver", async () => {
-    const worker = team.aWorker();
+    const worker = await team.aWorker();
     // Monday 6 and Tuesday 7 July 2026, still to be decided; and
     // Monday 1 June, approved and gone.
     const requested = await team.added(
@@ -101,7 +101,7 @@ describe("get_worker_leave", () => {
   });
 
   it("leaves the Worker's Absence and their Leave for an Arrival out completely, Types and Balances too: the result is what it would be had they never existed", async () => {
-    const worker = team.aWorker();
+    const worker = await team.aWorker();
     await team.added(
       worker,
       { typeId: annual.id, firstDay: "2026-07-06", lastDay: "2026-07-07" },
@@ -170,7 +170,7 @@ describe("get_worker_leave", () => {
   });
 
   it("returns another Leave year when asked for one, and says Leave was Declined without the reason", async () => {
-    const worker = team.aWorker();
+    const worker = await team.aWorker();
     const declined = await team.added(
       worker,
       { typeId: annual.id, firstDay: "2027-02-01", lastDay: "2027-02-05" },
@@ -218,7 +218,7 @@ describe("get_worker_leave", () => {
   });
 
   it("takes the User's own today over Time's, which is UTC's: in Bogotá on the evening of a Leave year's last day it's still that Leave year, and in Auckland on the morning of the next's first, the day before's Leave is taken", async () => {
-    const worker = team.aWorker();
+    const worker = await team.aWorker();
     // Thursday 31 December 2026, approved.
     const leave = await team.added(
       worker,
@@ -258,7 +258,7 @@ describe("get_worker_leave", () => {
   });
 
   it("refuses a today that could be no User's, the same whoever the Worker is", async () => {
-    const [theirs, notTheirs] = [team.aWorker(), team.aWorker()];
+    const [theirs, notTheirs] = [await team.aWorker(), await team.aWorker()];
     const tools = team.toolsFor([theirs], today);
     for (const worker of [theirs, notTheirs]) {
       for (const far of ["2026-06-13", "2026-06-17"]) {
@@ -280,7 +280,7 @@ describe("get_worker_leave", () => {
   });
 
   it("finds no Worker the User isn't an Approver of, and takes an id, never a name", async () => {
-    const [theirs, notTheirs] = [team.aWorker(), team.aWorker()];
+    const [theirs, notTheirs] = [await team.aWorker(), await team.aWorker()];
     const tools = team.toolsFor([theirs], today);
     const noSuchWorker = {
       status: 200,
@@ -310,7 +310,7 @@ describe("get_worker_leave", () => {
   });
 
   it("answers for an Archived Worker, saying they're Archived", async () => {
-    const worker = team.aWorker();
+    const worker = await team.aWorker();
     await team.archived(worker);
 
     const found = await resultOf<{ worker: unknown }>(
@@ -327,7 +327,7 @@ describe("get_worker_leave", () => {
   });
 
   it("sends the User to their own Tool for their own Worker: nobody is their own Approver", async () => {
-    const [own, other] = [team.aWorker(), team.aWorker()];
+    const [own, other] = [await team.aWorker(), await team.aWorker()];
     const answered = await team
       .toolsFor([other], today, own)
       .run("get_worker_leave", { worker: own.id });
@@ -342,7 +342,7 @@ describe("get_worker_leave", () => {
   });
 
   it("refuses a User with nobody to approve for", async () => {
-    const worker = team.aWorker();
+    const worker = await team.aWorker();
     expect(
       await team
         .toolsFor([], today)
@@ -364,7 +364,7 @@ describe("get_worker_leave", () => {
         },
       );
     }
-    const worker = team.aWorker();
+    const worker = await team.aWorker();
     await team.daysAdded(worker, last.id, {
       from: "2026-09-01",
       count: 26,

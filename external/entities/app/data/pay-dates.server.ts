@@ -2,7 +2,7 @@
 // Cycles and Off-cycles: what the Assistant's `find_pay_dates` reads. A
 // Schedule's page reads one Cycle's Schedules whole (`listSchedulesIn`),
 // or one Off-cycle's (`listOffCycleSchedulesIn`).
-import { offsetOf, pageSize, pagesOf, shownPage } from "@poc/db";
+import { pageSize } from "@poc/db";
 import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -13,6 +13,8 @@ import type { MoveReason } from "../lib/schedules/schedule.ts";
 import { movesIn } from "./schedule-moves.server.ts";
 import { listSchedulesById } from "./schedule-records.server.ts";
 import { paysWorkersOf } from "./workers.server.ts";
+import type { PaidBy } from "./workers.server.ts";
+import { pageOfMatches, type Paged } from "./paging.server.ts";
 
 /**
  * Whose Pay dates are asked for: the Pay groups `payGroupIds`, Archived or
@@ -23,7 +25,8 @@ import { paysWorkersOf } from "./workers.server.ts";
  * its Owner and Payroll managers.
  */
 export type PaidThrough =
-  { payGroupIds: readonly string[] } | { accountId: string };
+  | Extract<PaidBy, { by: "account" }>
+  | { by: "payGroups"; payGroupIds: readonly string[] };
 
 /**
  * What a Pay date is of: one Pay period of its Pay group's Regular cycle
@@ -55,15 +58,9 @@ export interface ComingPayDate {
 }
 
 /** A page of coming Pay dates. */
-export interface PayDatesPage {
+export interface PayDatesPage extends Paged {
   /** At most a page's size, soonest first, then by Pay group. */
   payDates: ComingPayDate[];
-  /** How many there are, on every page together. */
-  total: number;
-  /** The page shown: the last, for one past the end. */
-  page: number;
-  /** How many pages they fill: at least 1, even when there are none. */
-  pages: number;
 }
 
 /**
@@ -112,7 +109,7 @@ export async function comingPayDatesIn(
     .where("scheduleDates.side", "=", "pay-date")
     .where("scheduleDates.landed", ">=", from)
     .where((eb) =>
-      "payGroupIds" in paidThrough
+      paidThrough.by === "payGroups"
         ? eb(
             "payGroups.id",
             "=",
@@ -129,13 +126,10 @@ export async function comingPayDatesIn(
             ]),
           ]),
     );
-  // Counted first, so a page past the end can show the last instead.
-  const { count } = await matching
-    .select((eb) => eb.fn.countAll<string>().as("count"))
-    .executeTakeFirstOrThrow();
-  const total = Number(count);
-  const pages = pagesOf(total, size);
-  const shownAt = shownPage(page, pages);
+  const { paged, limit, offset } = await pageOfMatches(matching, {
+    page,
+    size,
+  });
   const rows = await matching
     .select([
       "schedules.id as scheduleId",
@@ -162,8 +156,8 @@ export async function comingPayDatesIn(
       sql`lower(coalesce(supplementary_cycles.name, off_cycles.name)) nulls first`,
     )
     .orderBy("schedules.id")
-    .limit(size)
-    .offset(offsetOf(shownAt, size))
+    .limit(limit)
+    .offset(offset)
     .execute();
   const moves = await movesIn(
     db,
@@ -188,9 +182,7 @@ export async function comingPayDatesIn(
       },
       legalEntity: { id: row.legalEntityId, legalName: row.legalName },
     })),
-    total,
-    page: shownAt,
-    pages,
+    ...paged,
   };
 }
 

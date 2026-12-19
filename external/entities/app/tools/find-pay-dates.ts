@@ -1,14 +1,25 @@
-import { defineTool, listSize, note, refuse, ToolRefusal } from "@poc/tools";
+import {
+  defineTool,
+  listSize,
+  note,
+  pageFields,
+  pageNumber,
+  refuse,
+  ToolRefusal,
+} from "@poc/tools";
 import { z } from "zod";
 
 import { listPayGroupsSeenAs } from "../data/legal-entity-access.server.ts";
 import type { PayDateOf } from "../data/pay-dates.server.ts";
-import { legalEntityLink, payGroupLink } from "../lib/pages.ts";
 import type { PayFrequency } from "../lib/pay-groups.ts";
 import { addDays } from "../lib/schedules/days.ts";
 import { movedInWords } from "../lib/schedules/moves.ts";
 import { payPeriodLabel, todayInUtc } from "../lib/schedules/pay-periods.ts";
 import type { EntitiesToolContext } from "./context.server.ts";
+import {
+  paidThroughFields,
+  paidThroughFieldsOf,
+} from "./legal-entity-fields.ts";
 import { type PaidByView, paidByAs, paidByFields } from "./paid-by.ts";
 
 /** What every result says it is, then what an Employer of record's covers. */
@@ -60,18 +71,21 @@ async function payGroupsOf(
   paidBy: PaidByView,
   { entities }: EntitiesToolContext,
 ) {
-  if (paidBy.by === "account") return { accountId: paidBy.accountId };
-  if (paidBy.by === "payGroup") return { payGroupIds: [paidBy.payGroupId] };
+  if (paidBy.by === "account") return paidBy;
+  if (paidBy.by === "payGroup") {
+    return { by: "payGroups", payGroupIds: [paidBy.payGroupId] } as const;
+  }
   const payGroups = await listPayGroupsSeenAs(
     entities,
     paidBy.view,
     paidBy.legalEntityId,
   );
   return {
+    by: "payGroups",
     payGroupIds: payGroups.flatMap(({ id, archived }) =>
       archived ? [] : [id],
     ),
-  };
+  } as const;
 }
 
 /**
@@ -112,18 +126,11 @@ export const findPayDates = defineTool({
       .describe(
         "The User's today, the date on their latest message, as an ISO date such as 2026-12-18: Pay dates on or after it are the coming ones. Left out, today in UTC.",
       ),
-    page: z
-      .number()
-      .int()
-      .min(1)
-      .optional()
-      .describe("The page of Pay dates, from 1."),
+    page: pageNumber.describe("The page of Pay dates, from 1."),
   }),
   output: z.object({
     note,
-    total: z.number(),
-    page: z.number(),
-    pages: z.number(),
+    ...pageFields,
     payDates: z.array(
       z.object({
         payDate: z.string(),
@@ -135,16 +142,7 @@ export const findPayDates = defineTool({
           })
           .optional(),
         moved: z.string().optional(),
-        payGroup: z.object({
-          id: z.string(),
-          name: z.string(),
-          link: z.string(),
-        }),
-        legalEntity: z.object({
-          id: z.string(),
-          legalName: z.string(),
-          link: z.string(),
-        }),
+        ...paidThroughFields,
       }),
     ),
   }),
@@ -172,17 +170,7 @@ export const findPayDates = defineTool({
           ...(gapAlone !== payDate && {
             moved: movedInWords(gapAlone, moved),
           }),
-          // Whoever sees a Pay date here may open its Pay group's Schedules
-          // and its Legal Entity's page, their Employer of record's too.
-          payGroup: {
-            id: payGroup.id,
-            name: payGroup.name,
-            link: payGroupLink(payGroup.id),
-          },
-          legalEntity: {
-            ...legalEntity,
-            link: legalEntityLink(legalEntity.id),
-          },
+          ...paidThroughFieldsOf(payGroup, legalEntity),
         }),
       ),
     };

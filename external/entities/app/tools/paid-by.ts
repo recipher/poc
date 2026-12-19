@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   type LegalEntityView,
   legalEntityViewAs,
+  legalEntityViewOf,
 } from "../data/legal-entity-access.server.ts";
 import type { PaidBy } from "../data/workers.server.ts";
 import type { EntitiesToolContext } from "./context.server.ts";
@@ -63,11 +64,7 @@ export async function paidByAs(
   }
   if (legalEntity !== undefined) {
     const found = await entities.findLegalEntity(legalEntity);
-    const view =
-      found &&
-      (await legalEntityViewAs(entities, asker, found.belongsTo?.id ?? null, {
-        legalEntityId: found.id,
-      }));
+    const view = found && (await legalEntityViewOf(entities, asker, found));
     return view
       ? { by: "legalEntity", legalEntityId: found.id, view, viewable }
       : notFound("Legal Entity");
@@ -76,6 +73,7 @@ export async function paidByAs(
   const view =
     found &&
     (await legalEntityViewAs(entities, asker, found.legalEntity.accountId, {
+      by: "payGroup",
       payGroupId: found.payGroup.id,
     }));
   return view

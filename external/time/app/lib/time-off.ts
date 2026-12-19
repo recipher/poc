@@ -32,6 +32,18 @@ export const standingStates = [
 export type StandingState = (typeof standingStates)[number];
 
 /**
+ * `state`, read by a query that keeps to Standing Time off, as the
+ * Standing state it is. Throws for any other, which would mean the query
+ * let it through.
+ */
+export function standingState(state: string): StandingState {
+  if (!(standingStates as readonly string[]).includes(state)) {
+    throw new Error(`Time off in the state ${state} isn't Standing.`);
+  }
+  return state as StandingState;
+}
+
+/**
  * Whether Time off is Leave as the Team Tools give it to an Approver:
  * of the Leave Family, and not for an Arrival. A Worker's Absence and
  * their parental leave never reach the Assistant through their Approver.
@@ -43,6 +55,25 @@ export const isTeamLeave = ({
   family: Family;
   arrivalId: string | null;
 }) => family === "leave" && arrivalId === null;
+
+/**
+ * `piece` if it's Team Leave (`isTeamLeave`), its last day and days
+ * known, as Leave's always are: only Open Absence has no last day, and it
+ * isn't Leave. `undefined` for any other Time off.
+ */
+export function asTeamLeave<
+  Piece extends {
+    family: Family;
+    arrivalId: string | null;
+    lastDay: string | null;
+    days: number | null;
+  },
+>(piece: Piece): (Piece & { lastDay: string; days: number }) | undefined {
+  const { lastDay, days } = piece;
+  return isTeamLeave(piece) && lastDay !== null && days !== null
+    ? { ...piece, lastDay, days }
+    : undefined;
+}
 
 /** Each state's name, as the pages say it. */
 export const stateNames = {

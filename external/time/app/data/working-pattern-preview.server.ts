@@ -14,7 +14,7 @@ import { proRateByOf } from "../lib/effective-policy.ts";
 import { floatingOf } from "../lib/floating-holidays.ts";
 import { leaveYearOn } from "../lib/leave-year.ts";
 import type { PatternEffect } from "../lib/pattern-effect.ts";
-import { standingStates, type StandingState } from "../lib/time-off.ts";
+import { standingState, standingStates } from "../lib/time-off.ts";
 import { announcesNothing, readCarryOvers } from "./carry-overs.server.ts";
 import { readAdjustments } from "./entitlements.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
@@ -276,7 +276,7 @@ async function totalsOf(trx: Transaction<DB>, workerId: string) {
     rows.map(
       async ({ days, minutes, state, typeId, arrivalId, ...timeOff }) => ({
         ...timeOff,
-        state: state as StandingState,
+        state: standingState(state),
         unit: await unitOf(trx, { workerId, arrivalId, typeId }),
         total: { days: Number(days), minutes: Number(minutes) },
       }),

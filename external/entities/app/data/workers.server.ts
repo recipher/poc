@@ -2,11 +2,13 @@
 // read from Entities' Copy of Workers (ADR 0064). Only for showing Workers:
 // Entities never refuses a change, or decides who is Misassigned, by it
 // (ADR 0061).
-import { offsetOf, pageSize, pagesOf, shownPage } from "@poc/db";
+import { pageSize } from "@poc/db";
 import type { Viewable } from "@poc/fga";
 import { expressionBuilder, sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import type { Within } from "./legal-entity-access.server.ts";
+import { pageOfMatches, type Paged } from "./paging.server.ts";
 
 /** A Worker, as a Legal Entity's Workers tab lists them. */
 export interface WorkerListing {
@@ -51,15 +53,9 @@ export interface PaidWorker extends WorkerListing {
 }
 
 /** A page of Workers paid. */
-export interface PaidWorkersPage {
+export interface PaidWorkersPage extends Paged {
   /** At most a page's size of Workers, by name, then id. */
   workers: PaidWorker[];
-  /** How many Workers match, on every page together. */
-  total: number;
-  /** The page shown: the last, for one past the end. */
-  page: number;
-  /** How many pages they fill: at least 1, even when there are none. */
-  pages: number;
 }
 
 export interface WorkersData {
@@ -96,7 +92,7 @@ export interface WorkersData {
    * whom it pays EOR workers for, when it's Internal (ADR 0064).
    */
   employingAccounts(
-    within: { legalEntityId: string } | { payGroupId: string },
+    within: Within,
     accountIds: readonly string[],
   ): Promise<string[]>;
 }
@@ -252,13 +248,10 @@ export function createWorkersData(db: Kysely<DB>): WorkersData {
                       ]),
                 ]),
         );
-      // Counted first, so a page past the end can show the last instead.
-      const { count } = await matching
-        .select((eb) => eb.fn.countAll<string>().as("count"))
-        .executeTakeFirstOrThrow();
-      const total = Number(count);
-      const pages = pagesOf(total, size);
-      const shownAt = shownPage(page, pages);
+      const { paged, limit, offset } = await pageOfMatches(matching, {
+        page,
+        size,
+      });
       const rows = await matching
         .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
         .select([
@@ -273,8 +266,8 @@ export function createWorkersData(db: Kysely<DB>): WorkersData {
         ])
         .orderBy("workerCopies.name")
         .orderBy("workerCopies.id")
-        .limit(size)
-        .offset(offsetOf(shownAt, size))
+        .limit(limit)
+        .offset(offset)
         .execute();
       return {
         workers: rows.map((row) => ({
@@ -284,9 +277,7 @@ export function createWorkersData(db: Kysely<DB>): WorkersData {
           legalEntity: { id: row.legalEntityId, legalName: row.legalName },
           account: accountOf(row),
         })),
-        total,
-        page: shownAt,
-        pages,
+        ...paged,
       };
     },
 
@@ -296,7 +287,7 @@ export function createWorkersData(db: Kysely<DB>): WorkersData {
         .selectFrom("workerCopies")
         .innerJoin("payGroups", "payGroups.id", "workerCopies.payGroupId")
         .where((eb) =>
-          "payGroupId" in within
+          within.by === "payGroup"
             ? eb("payGroups.id", "=", within.payGroupId)
             : eb("payGroups.legalEntityId", "=", within.legalEntityId),
         )

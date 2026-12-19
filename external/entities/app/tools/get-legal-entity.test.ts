@@ -5,7 +5,7 @@ import type { Grants } from "@poc/fga/testing";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import { entitiesToolsAs } from "../test/tools.ts";
+import { entitiesTool, noSuch, type ToolsAs } from "../test/tools.ts";
 import { acme, brightside, workerFixtures } from "../test/workers.ts";
 
 const db = await testDb<DB>();
@@ -30,25 +30,12 @@ interface Got {
   [field: string]: unknown;
 }
 
-type As = Parameters<typeof entitiesToolsAs>[1];
-
-const run = (input: Record<string, unknown>, as?: As) =>
-  entitiesToolsAs(db, as).run("get_legal_entity", input);
+const { run, result } = entitiesTool<Got>(db, "get_legal_entity");
 
 /** `get_legal_entity`'s result for `id`, as `as` (an Administrator, unless given). */
-async function get(id: string, as?: As) {
-  const ran = await run({ id }, as);
-  if (!("result" in ran)) throw new Error(JSON.stringify(ran));
-  return { ...(ran.result as Got), bytes: ran.bytes };
-}
+const get = (id: string, as?: ToolsAs) => result({ id }, as);
 
-const notFound = {
-  status: 200,
-  refusal: {
-    reason: "not_found",
-    message: "No such Legal Entity among those the User can see.",
-  },
-};
+const notFound = noSuch("Legal Entity");
 
 describe("get_legal_entity", () => {
   it("returns the Legal Entity, whom it belongs to and its Pay groups with how each is paid, their total and ready-made links", async () => {

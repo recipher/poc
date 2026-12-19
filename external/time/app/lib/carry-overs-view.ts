@@ -4,7 +4,7 @@
  * narrow them, and the Leave years ending in the next three months, as
  * the Policy stands. Pure and client-safe.
  */
-import { offsetOf, pagesOf, pageSize, shownPage } from "@poc/db/paging";
+import { pageSize } from "@poc/db/paging";
 import type { Country } from "@poc/ui/lib/countries";
 
 import type { Adjustment } from "./balances.ts";
@@ -25,6 +25,7 @@ import {
 } from "./carry-overs-explained.ts";
 import type { TypeEntitlement, WorkerEntitlements } from "./entitlements.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
+import { pageOfItems } from "./paging.ts";
 
 /** A Worker as the Carry-overs view names them, with their Account and Country. */
 export interface CarryOverWorker {
@@ -225,14 +226,12 @@ export function carryOverPageOf(
   size = pageSize,
 ): CarryOverPage {
   const workerIds = [...new Set(rows.map(({ worker }) => worker.id))];
-  const pages = pagesOf(workerIds.length, size);
-  const shown = shownPage(page, pages);
-  const offset = offsetOf(shown, size);
-  const onPage = new Set(workerIds.slice(offset, offset + size));
+  const shown = pageOfItems(workerIds, page, size);
+  const onPage = new Set(shown.items);
   return {
     rows: rows.filter(({ worker }) => onPage.has(worker.id)),
-    page: shown,
-    pages,
+    page: shown.page,
+    pages: shown.pages,
   };
 }
 

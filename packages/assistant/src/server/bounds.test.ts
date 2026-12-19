@@ -1,19 +1,11 @@
-import {
-  credentialContext,
-  impersonationContext,
-  type IssuedCredential,
-  sidContext,
-  userContext,
-} from "@poc/auth/react-router.server";
 import { defineTool, notFound } from "@poc/tools";
 import { fakeAppTools } from "@poc/tools/testing";
-import { RouterContextProvider } from "react-router";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import type { ConversationDetail, ConversationList } from "../index.ts";
 import { type ReplyEvent, parseReplyEvents } from "../sse.ts";
-import { fakeModel, localTable } from "../testing/index.ts";
+import { fakeModel, localTable, signedIn } from "../testing/index.ts";
 import { conversationLoader, conversationsLoader } from "./conversations.ts";
 import type { FakeStep, FakeToolCall } from "./fake-model.ts";
 import { costOf, defaultLimits, type Limits } from "./limits.ts";
@@ -107,18 +99,6 @@ function setUp({
     logToolCall: () => {},
   });
 
-  function signedIn() {
-    const context = new RouterContextProvider();
-    context.set(sidContext, "sid-1");
-    context.set(userContext, user);
-    context.set(impersonationContext, { offered: false });
-    context.set(credentialContext, async (app): Promise<IssuedCredential> => ({
-      kind: "credential",
-      credential: `${app}-credential`,
-    }));
-    return context;
-  }
-
   const send = (text: string, conversationId?: string) =>
     action({
       request: new Request(`${shellUrl}/assistant/replies`, {
@@ -132,7 +112,7 @@ function setUp({
           ...(conversationId && { conversationId }),
         }),
       }),
-      context: signedIn(),
+      context: signedIn(user),
     });
 
   /** The User's message, replied to its end: the stream and what's kept. */
@@ -170,7 +150,7 @@ function setUp({
     async shown(id: string) {
       const response = await conversationLoader(options)({
         request: new Request(`${shellUrl}/assistant/conversations/${id}`),
-        context: signedIn(),
+        context: signedIn(user),
         params: { id },
       });
       return (await response.json()) as ConversationDetail;
@@ -178,7 +158,7 @@ function setUp({
     async dailyLimit() {
       const response = await conversationsLoader(options)({
         request: new Request(`${shellUrl}/assistant/conversations`),
-        context: signedIn(),
+        context: signedIn(user),
         params: {},
       });
       return ((await response.json()) as ConversationList).dailyLimit;

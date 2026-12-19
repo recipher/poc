@@ -1,153 +1,64 @@
 // @vitest-environment node
-import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
-import type { Grants } from "@poc/fga/testing";
 import { resultLimitBytes } from "@poc/tools";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
-import type { DB } from "../../db/types.ts";
 import { createEntitlementsData } from "../data/entitlements.server.ts";
-import type { NewTimeOff } from "../data/own-time-off.server.ts";
-import { createPoliciesData } from "../data/policies.server.ts";
-import { createTimeOffData } from "../data/time-off.server.ts";
-import { createTimeData } from "../data/workers.server.ts";
 import {
-  type ArrivalSetting,
-  doesNotCount,
-  noCarryOver,
-  type TypeSettings,
-} from "../lib/policies.ts";
+  resultOf as shared,
+  toolFixtures,
+  type Worker,
+} from "../test/tool-fixtures.ts";
+import { noCarryOver } from "../lib/policies.ts";
 import { timeToolsAs } from "../test/tools.ts";
 
-const db = await testDb<DB>();
-
-const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const time = createTimeData(db);
-const policies = createPoliciesData(db, alice, memoryPublisher());
-/** Time off as an Approver writes it. */
-const approver = createTimeOffData(db, alice, memoryPublisher());
-
-// Workers on no Account in no Country Policy, employed all of 2026 and
-// 2027, each its own case's.
-const unused = seededWorkers.filter(
-  ({ name, leavingDate, startDate }) =>
-    !["Sanne Visser", "Kenji Watanabe"].includes(name) &&
-    leavingDate === null &&
-    startDate < "2026-01-01",
-);
-let next = 0;
-const aWorker = () => unused[(next += 1)]!;
-
-type Worker = (typeof seededWorkers)[number];
-
-/** Time off as `worker` writes their own. */
-const timeOffOf = (worker: Worker) =>
-  createTimeOffData(
-    db,
-    { id: `auth0|${worker.id}`, name: worker.name, email: worker.email },
-    memoryPublisher(),
-  );
-
-/** What the User who owns `worker`'s Worker holds, with Time's Tools. */
-const ownerGrants = (worker: Worker): Grants => ({
-  "app:time": ["can_use_tools"],
-  [`worker:${worker.id}`]: ["can_view", "owner"],
-});
+const {
+  db,
+  alice,
+  time,
+  policies,
+  approver,
+  timeOffOf,
+  aWorker,
+  offerTypes,
+  offered,
+  toolsForOwner,
+  ...fixtures
+} = await toolFixtures();
 
 const today = "2026-06-15";
 
 /** `get_my_time_off` as the User who owns `worker`'s Worker. */
 const asked = (worker: Worker, input: unknown = {}, on = today) =>
-  timeToolsAs(time, {
-    email: worker.email,
-    grants: ownerGrants(worker),
-    policies,
-    timeOff: timeOffOf(worker),
-    today: on,
-  }).run("get_my_time_off", input);
+  toolsForOwner(worker, on).run("get_my_time_off", input);
 
-/** The result of a call that gave one. */
-async function resultOf(ran: ReturnType<typeof asked>) {
-  const answered = await ran;
-  if (answered.status !== 200 || !("result" in answered)) {
-    throw new Error(`Answered ${JSON.stringify(answered)}`);
-  }
-  return answered.result as {
+/** What `get_my_time_off` answered with a result. */
+const resultOf = (ran: ReturnType<typeof asked>) =>
+  shared<{
     note?: string;
     types: { total: number; items: Record<string, unknown>[] };
     balances: { total: number; items: Record<string, unknown>[] };
     timeOff: { total: number; items: Record<string, unknown>[] };
-  };
-}
+  }>(ran);
 
-const maternitySetting: ArrivalSetting = {
-  unit: "weeks",
-  allowance: 52,
-  allowanceForSeveral: null,
-  window: { opensWeeksBefore: 11, closes: { count: 1, unit: "years" } },
-  mostBlocks: 1,
-};
+/** Adds `worker`'s own Time off, on `today` unless given. */
+const added = (
+  worker: Worker,
+  input: Parameters<typeof fixtures.added>[1],
+  on = today,
+) => fixtures.added(worker, input, on);
 
-let defaultPolicy: string;
 let annual: { id: string };
 let sickness: { id: string };
 let maternity: { id: string };
 
-/** Adds a Type, offered in the Default as `settings`. */
-async function offered(
-  name: string,
-  family: "leave" | "absence",
-  settings: TypeSettings,
-) {
-  const added = await policies.addType({ name, family });
-  if (!added.ok) throw new Error(`${name} was refused`);
-  await policies.setPolicyType(defaultPolicy, added.value.id, settings);
-  return added.value;
-}
-
-/** Adds `worker`'s own Time off, failing the case if it's refused. */
-async function added(
-  worker: Worker,
-  input: Omit<NewTimeOff, "workerId" | "startsAfternoon" | "endsMorning"> &
-    Partial<NewTimeOff>,
-  on = today,
-) {
-  const result = await timeOffOf(worker).addTimeOff(
-    {
-      workerId: worker.id,
-      startsAfternoon: false,
-      endsMorning: false,
-      ...input,
-    },
-    on,
-  );
-  if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
-  return result.value;
-}
-
 beforeAll(async () => {
-  defaultPolicy = (await policies.defaultPolicy()).id;
-  annual = await offered("Annual leave", "leave", {
-    approval: true,
-    backdating: "none",
-    counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
-  });
-  maternity = await offered("Maternity leave", "leave", {
-    approval: true,
-    backdating: "unlimited",
-    counting: { per: "arrival", ...maternitySetting },
-  });
-  sickness = await offered("Sickness", "absence", {
-    approval: false,
-    backdating: "unlimited",
-    counting: doesNotCount,
-  });
+  ({ annual, sickness, maternity } = await offerTypes());
 });
 
 describe("get_my_time_off", () => {
   it("returns the User's own Types, Balances and Time off in the Leave year today falls in, Absence included", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     // Monday 6 and Tuesday 7 July 2026, still to be decided; and a day's
     // sickness last Wednesday.
     const leave = await added(worker, {
@@ -232,7 +143,7 @@ describe("get_my_time_off", () => {
   });
 
   it("returns another Leave year when asked for one by the year it starts in", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     await added(worker, {
       typeId: annual.id,
       firstDay: "2027-02-01",
@@ -259,7 +170,7 @@ describe("get_my_time_off", () => {
   });
 
   it("says a request was Declined, with its link to My time off, and leaves the reason out", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     const declined = await added(worker, {
       typeId: annual.id,
       firstDay: "2026-08-03",
@@ -311,7 +222,7 @@ describe("get_my_time_off", () => {
   });
 
   it("returns their own parental leave, what's left and the Window, but nothing of the Arrival", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     // Monday 8 to Friday 19 February 2027, 12 calendar days of 52 weeks,
     // for a birth due on 10 March 2027: its Window opens 11 weeks before
     // and closes a year after.
@@ -364,7 +275,7 @@ describe("get_my_time_off", () => {
   });
 
   it("counts an Adjustment in the Balance without returning it", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     const adjusted = await createEntitlementsData(
       db,
       alice,
@@ -390,7 +301,7 @@ describe("get_my_time_off", () => {
   });
 
   it("takes the User's own today over Time's, which is UTC's: in Bogotá on the evening of a Leave year's last day it's still that Leave year, and that day's Leave is still to come", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     // Thursday 31 December 2026, approved.
     const leave = await added(
       worker,
@@ -419,7 +330,7 @@ describe("get_my_time_off", () => {
   });
 
   it("takes the User's own today in Auckland on the morning of a Leave year's first day: it's the new Leave year, and the day before's Leave is taken", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     const leave = await added(
       worker,
       { typeId: annual.id, firstDay: "2026-12-31", lastDay: "2026-12-31" },
@@ -444,7 +355,7 @@ describe("get_my_time_off", () => {
   });
 
   it("says a Window has ended by the User's own today", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     // A birth due on 10 March 2027: its Window closes on 9 March 2028.
     await added(
       worker,
@@ -470,7 +381,7 @@ describe("get_my_time_off", () => {
   });
 
   it("refuses a today that could be no User's: more than a day either side of today in UTC", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     for (const far of ["2026-06-13", "2026-06-17"]) {
       expect(await asked(worker, { today: far })).toEqual({
         status: 200,
@@ -506,7 +417,7 @@ describe("get_my_time_off", () => {
     });
     expect(await administrator.run("get_my_time_off", {})).toEqual(refusal);
 
-    const worker = aWorker();
+    const worker = await aWorker();
     const notTheirs = timeToolsAs(time, {
       email: worker.email,
       grants: { "app:time": ["can_use_tools"] },
@@ -518,7 +429,7 @@ describe("get_my_time_off", () => {
   });
 
   it("is refused to a User who may not use Time's Tools", async () => {
-    const worker = aWorker();
+    const worker = await aWorker();
     const ran = await timeToolsAs(time, {
       email: worker.email,
       grants: { [`worker:${worker.id}`]: ["can_view", "owner"] },
@@ -544,7 +455,7 @@ describe("get_my_time_off's size", () => {
         },
       );
     }
-    const worker = aWorker();
+    const worker = await aWorker();
     const on = "2026-12-15";
     // Two Arrivals' leave, so 25 Balances: 23 Types' and two Arrivals'.
     await added(
