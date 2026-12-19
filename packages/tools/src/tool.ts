@@ -212,12 +212,14 @@ export function listTools(tools: readonly AnyTool<never>[]): ToolListing {
         throw new Error(`Two Tools are named ${tool.name}.`);
       }
       names.add(tool.name);
+      const carriesHolidays = tool.carriesHolidays === true;
       return {
         name: tool.name,
         description: tool.description,
         input: z.toJSONSchema(tool.input, { io: "input" }),
         kind: tool.kind,
-        holidays: tool.carriesHolidays === true,
+        carriesHolidays,
+        holidays: carriesHolidays,
       };
     }),
   };

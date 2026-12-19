@@ -93,7 +93,7 @@ describe("toolsAs", () => {
     expect(await tools.list()).toMatchObject({
       status: 200,
       tools: [
-        { name: "greet", kind: "reads", holidays: false },
+        { name: "greet", kind: "reads", carriesHolidays: false },
         { name: "wave", kind: "acts" },
       ],
     });
