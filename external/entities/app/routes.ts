@@ -72,9 +72,12 @@ export default [
       route(":id/versions/:version", "routes/milestone-set-version.tsx"),
     ]),
     // The Schedules list, Legal Entities with their Pay groups, beside a
-    // Pay group's page.
+    // Pay group's page or Generate.
     route("schedules", "routes/schedules.tsx", [
       index("routes/schedules-index.tsx"),
+      // Generate, beside the list, its Pay group, if any, in the search. A
+      // static segment, so it wins over a Pay group's id.
+      route("generate", "routes/schedules-generate.tsx"),
       // The Pay group's page and its tabs: Schedules at the page's own
       // address, then Generations, one of them opened out as its result,
       // and Changes.
@@ -86,9 +89,8 @@ export default [
         ),
         route("changes", "routes/schedules-pay-group-changes.tsx"),
       ]),
-      // Generate replaces the Pay group's page, its header and tabs, as
-      // Edit does elsewhere.
-      route(":payGroupId/generate", "routes/schedules-generate.tsx"),
+      // A Pay group's old Generate address, sent on to Generate.
+      route(":payGroupId/generate", "routes/schedules-generate-redirect.tsx"),
       // What the Schedules tab's Add off-cycle dialog offers, and adds.
       route(":payGroupId/off-cycle", "routes/schedules-off-cycle.tsx"),
     ]),
