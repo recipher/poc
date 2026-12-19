@@ -6,7 +6,7 @@ import type { Kysely } from "kysely";
 import { makeCarryOvers } from "../app/data/carry-overs.server.ts";
 import { createEntitlementsData } from "../app/data/entitlements.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
-import { addDays, partsOf } from "../app/lib/days.ts";
+import { addDays, isoFrom, partsOf } from "../app/lib/days.ts";
 import {
   leaveYearBounds,
   leaveYearOn,
@@ -26,6 +26,7 @@ import { seededAccount } from "./seeded-accounts.ts";
 import { writeParentalLeave } from "./seed-parental-leave.ts";
 import {
   dateCarryOverChanges,
+  leftBefore,
   seededUser,
   seededWorker,
   seedingInOne,
@@ -279,6 +280,9 @@ async function seedCarryOvers(
     count: number,
   ) => {
     const days = span(from, count);
+    // Kenji Watanabe leaves on 31 March 2027: from that April, the days
+    // he'd use of what his last Leave year carried come after it.
+    if (leftBefore(worker.id, days.lastDay)) return undefined;
     return request(worker, days, addDays(days.firstDay, -14), {
       approver,
       decision: "approved",
@@ -372,12 +376,17 @@ async function seedCarryOvers(
 
 /**
  * Moves the go-live date (`carry_over_go_live`) back a year, to before the
- * Leave years the seed closes ended, so `makeCarryOvers` makes theirs.
+ * Leave years the seed closes ended, so `makeCarryOvers` makes theirs: to
+ * today's date a year ago, 28 February for a leap day, never 365 days,
+ * which on the last day of a leap year is a day after the year before
+ * ended.
  */
 async function goLiveAYearBack(db: Kysely<DB>, today: string) {
+  const { year, month, day } = partsOf(today);
+  const lastOfMonth = partsOf(isoFrom(year - 1, month + 1, 0)).day;
   await db
     .updateTable("carryOverGoLive")
-    .set({ goLive: addDays(today, -365) })
+    .set({ goLive: isoFrom(year - 1, month, Math.min(day, lastOfMonth)) })
     .execute();
 }
 
@@ -531,12 +540,19 @@ async function seedTimeOff(
     if (!opened.ok) skipped("Rosa's Open Sickness", opened.failure);
   });
 
-  // Unallocated: Sickness reported once it was over.
+  // Unallocated: Sickness reported once it was over, 9 days ago, or a
+  // week or two before that where it would meet the Annual leave she
+  // takes early in February with what was carried.
   await story("Hannah Price", async (hannah, { span }) => {
-    const reported = await as(hannah.author).addTimeOff(
-      { workerId: hannah.id, typeId: types.sickness, ...span(day(-9), 2) },
-      today,
-    );
-    if (!reported.ok) skipped("Hannah's Sickness", reported.failure);
+    for (const ago of [9, 16, 23]) {
+      const reported = await as(hannah.author).addTimeOff(
+        { workerId: hannah.id, typeId: types.sickness, ...span(day(-ago), 2) },
+        today,
+      );
+      if (reported.ok) return;
+      if (reported.failure !== "overlaps" || ago === 23) {
+        return skipped("Hannah's Sickness", reported.failure);
+      }
+    }
   });
 }
