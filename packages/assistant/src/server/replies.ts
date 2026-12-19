@@ -30,8 +30,18 @@ import {
   type ReplyEvent,
 } from "../sse.ts";
 import { type Replay, turnsOf, unreadTurnsOf } from "./history.ts";
-import { type Navigation, navigationOf, storedLinks } from "./links.ts";
-import type { CutOff, Model, ModelTool, ModelToolCall } from "./model.ts";
+import {
+  type Navigation,
+  navigationOf,
+  pageName,
+  storedLinks,
+} from "./links.ts";
+import {
+  type CutOff,
+  type Model,
+  modelTool,
+  type ModelToolCall,
+} from "./model.ts";
 import {
   costOf,
   dayOf,
@@ -41,6 +51,7 @@ import {
   type Limits,
   resetOf,
 } from "./limits.ts";
+import { openPageTool, pageOpener } from "./open-page.ts";
 import { contextLine, knownTimeZone, systemPrompt } from "./prompt.ts";
 import type {
   Conversation,
@@ -155,7 +166,8 @@ export interface RepliesOptions {
   logToolCall?: (entry: ToolCallLog, level: ToolCallLogLevel) => void;
   /**
    * The Apps in the request's User's navigation now, for the links the
-   * reply may show (`allowedLinks`). Without it, none are links.
+   * reply may show (`allowedLinks`) and the pages it may open. Without it,
+   * none are links, and `open_page` isn't offered.
    */
   navigation?: Navigation;
 }
@@ -190,13 +202,18 @@ export function repliesAction({
   tools,
   toolCallWaitMs: toolCallWait = toolCallWaitMs,
   logToolCall = logToolCallLine,
-  navigation = async () => [],
+  navigation,
 }: RepliesOptions) {
   const { dailyLimit, conversationCap } = limits;
   const cutOffMs = timeoutMs * 0.9;
   const nextId = monotonicFactory();
   const newId = () => nextId(now().getTime());
   const gatherer = tools && toolGatherer({ ...tools, now });
+  /**
+   * The Shell's own Tools, offered after the Apps' and run by the Shell
+   * itself: `open_page`, where it knows the User's navigation.
+   */
+  const ownTools = navigation ? [openPageTool] : [];
 
   return async ({ request, context }: ActionArgs): Promise<Response> => {
     if (!fromOrigin(request, shellUrl)) {
@@ -299,7 +316,9 @@ export function repliesAction({
       spent,
       // Read now: the request's context is the middleware's for this request.
       credential: (app) => credentialFor(context, app),
-      apps: navigationOf(navigation, context),
+      apps: navigation
+        ? navigationOf(navigation, context)
+        : Promise.resolve([]),
       send: stream.send,
     }).finally(stream.close);
     return new Response(stream.body, {
@@ -403,6 +422,24 @@ export function repliesAction({
     /** Which of them answered, and which didn't. */
     let came = replyApps({ leftOut: [] });
     let endReason: EndReason = "complete";
+    /** Whether the reply has asked the panel to open a page: its one. */
+    let opened = false;
+    const openPage = pageOpener({
+      nameOf: async (address) =>
+        pageName(
+          {
+            apps: await navigable,
+            toolCalls: await store.toolCalls(conversation.id),
+          },
+          address,
+        ),
+      open(page) {
+        if (opened) return false;
+        opened = true;
+        emit({ type: "navigate", ...page });
+        return true;
+      },
+    });
     /**
      * Whether an App refused the credential (a 401): nothing more is asked
      * of the model or of any App, though calls already running finish, and
@@ -434,9 +471,7 @@ export function repliesAction({
         text = signInAgainReply;
         emit({ type: "text", text });
       } else {
-        const offered: ModelTool[] = gathered.tools.map(
-          ({ name, description, input }) => ({ name, description, input }),
-        );
+        const offered = [...gathered.tools.map(modelTool), ...ownTools];
         const calls: ToolCalls | undefined = tools &&
           gatherer && {
             offered: gathered.tools,
@@ -560,9 +595,11 @@ export function repliesAction({
           const ran = await orAborted(
             Promise.all(
               running.map(async (call) =>
-                calls
-                  ? (await runToolCall(call, turn, calls)).result
-                  : notOffered(call),
+                ownTools.some(({ name }) => name === call.name)
+                  ? openPage(call)
+                  : calls
+                    ? (await runToolCall(call, turn, calls)).result
+                    : notOffered(call),
               ),
             ),
             ending.signal,

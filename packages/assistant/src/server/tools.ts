@@ -3,6 +3,7 @@ import { listedTool } from "@poc/tools";
 import type { AppTools, NotAnswered, ToolsListed } from "@poc/tools/client";
 
 import type { ModelTool } from "./model.ts";
+import { openPageTool } from "./open-page.ts";
 
 /** How long an App's list of Tools is used before it's asked again, in ms. */
 export const toolListCacheMs = 5 * 60 * 1000;
@@ -57,9 +58,16 @@ export type CredentialFor = (app: string) => Promise<IssuedCredential>;
 export const offeredName = (app: string, tool: string) => `${app}_${tool}`;
 
 /**
+ * The names of the Shell's own Tools, which it offers bare (ADR 0092): no
+ * App's Tool is offered under one, whatever its slug and name join to.
+ */
+const reserved: readonly string[] = [openPageTool.name];
+
+/**
  * An App's list as the model is offered it. A malformed Tool, one whose
- * name an earlier one has, or one over {@link toolNameLimit} with its
- * prefix, is dropped and logged, and the rest kept.
+ * name an earlier one has or the Shell keeps for its own, or one over
+ * {@link toolNameLimit} with its prefix, is dropped and logged, and the
+ * rest kept.
  *
  * A Tool that acts is left out: nothing in a reply may run one.
  */
@@ -80,6 +88,12 @@ function offered(
     if (name.length > toolNameLimit) {
       log(
         `The Assistant dropped ${app}'s Tool ${tool}: ${name} is over ${toolNameLimit} characters.`,
+      );
+      continue;
+    }
+    if (reserved.includes(name)) {
+      log(
+        `The Assistant dropped ${app}'s Tool ${tool}: ${name} is the Shell's own.`,
       );
       continue;
     }

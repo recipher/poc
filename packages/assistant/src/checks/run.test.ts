@@ -121,7 +121,8 @@ describe("runChecks", () => {
       "worker_find_workers",
     ]);
     expect(first.costUsd).toBeGreaterThan(0);
-    // The real prompt, the dated context line, and both Apps' Tools.
+    // The real prompt, the dated context line, and both Apps' Tools, then
+    // the Shell's own.
     const [request] = haiku.requests;
     expect(request.system).toContain("You are the Assistant in Pock");
     expect(request.turns.at(-1)!.text).toMatch(
@@ -130,6 +131,7 @@ describe("runChecks", () => {
     expect(request.tools!.map(({ name }) => name)).toEqual([
       "worker_find_workers",
       "account_find_accounts",
+      "open_page",
     ]);
     // What the model was told is in the transcript: a Tool the case doesn't
     // name answered its first committed example.

@@ -39,6 +39,13 @@ export interface ModelTool {
   input: Record<string, unknown>;
 }
 
+/** `tool` as the model is offered it, without whatever else it carries. */
+export const modelTool = ({
+  name,
+  description,
+  input,
+}: ModelTool): ModelTool => ({ name, description, input });
+
 export interface ModelRequest {
   /** The fixed system prompt. */
   system: string;

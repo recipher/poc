@@ -7,8 +7,9 @@ import { Button } from "@poc/ui/components/button";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { worthTryingAgain } from "../index.ts";
-import { appNames, didntAnswer, lookingIn } from "./app-names.ts";
+import { appNames, didntAnswer } from "./app-names.ts";
 import { loadMarkdown, ReplyText } from "./reply-text.tsx";
+import { statusLine } from "./status-line.ts";
 import type { PanelMessage } from "./use-conversation.ts";
 
 /**
@@ -18,14 +19,15 @@ import type { PanelMessage } from "./use-conversation.ts";
  * late and its Markdown loads lazily; scrolled up, they're left there. Each User message is
  * shown as the plain text typed.
  * A reply shows bouncing dots until its first text, with one status line
- * beside them while it looks things up, changed in place by each lookup
- * and gone once text arrives, then its text as
+ * beside them while it looks things up or opens a page, changed in place
+ * by each lookup and gone once text arrives, then its text as
  * Markdown, with a cursor after its last block while it streams; one in
  * flight on the server, in a Conversation opened mid-reply, shows the dots
  * and "Replying…" until it lands. A finished reply that looked things up
  * names the Apps that answered beneath it, muted: "From Account and
- * Worker". One that ran out of length says "This reply was cut short"
- * there. A stopped
+ * Worker". One that opened a page in this tab says "Opened" there, from
+ * its first text. One that ran out of length says "This reply was cut
+ * short" there. A stopped
  * reply is labelled so; a failed or timed-out one has an alert, and the
  * last one Try again (`onTryAgain`, unless a reply is running). A finished
  * reply whose App didn't answer has an alert too, while it's the last:
@@ -117,7 +119,7 @@ function toBottom(scroller: HTMLElement | null) {
 }
 
 function Reply({
-  message: { text, status, lookup, apps, unanswered, cutOff },
+  message: { text, status, lookup, opening, opened, apps, unanswered, cutOff },
   last,
   onTryAgain,
 }: {
@@ -126,6 +128,7 @@ function Reply({
   last: boolean;
   onTryAgain: (() => void) | undefined;
 }) {
+  const line = statusLine({ opening, lookup });
   const failed = status === "failed" || status === "timed out";
   // The Apps that didn't answer a reply that otherwise finished.
   const silent =
@@ -133,10 +136,10 @@ function Reply({
       ? unanswered
       : undefined;
   if (status === "waiting") {
-    return lookup ? (
+    return line ? (
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <Thinking />
-        <span data-testid="lookup">{lookingIn(lookup)}</span>
+        <span data-testid="status-line">{line}</span>
       </div>
     ) : (
       <Thinking />
@@ -161,11 +164,15 @@ function Reply({
           className="inline-block h-4 w-1.5 animate-pulse bg-foreground"
         />
       )}
-      {status === "streaming" && lookup && (
-        <span data-testid="lookup" className="text-xs text-muted-foreground">
-          {lookingIn(lookup)}
+      {status === "streaming" && line && (
+        <span
+          data-testid="status-line"
+          className="text-xs text-muted-foreground"
+        >
+          {line}
         </span>
       )}
+      {opened && <span className="text-xs text-muted-foreground">Opened</span>}
       {status !== "streaming" && apps && apps.length > 0 && (
         <span className="text-xs text-muted-foreground">
           From {appNames(apps)}

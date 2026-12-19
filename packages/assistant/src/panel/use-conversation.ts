@@ -10,6 +10,7 @@ import {
   type Where,
 } from "../index.ts";
 import { type EndReason, parseReplyEvents } from "../sse.ts";
+import { statusLine } from "./status-line.ts";
 
 /**
  * A reply's state: waiting for its first text, streaming, or ended; or `in
@@ -33,6 +34,13 @@ export type PanelMessage =
        * each lookup, in place of the last, and gone once text arrives.
        */
       lookup?: string[];
+      /**
+       * The page the reply has just asked this tab to open, by name: gone
+       * at the next lookup or text.
+       */
+      opening?: string;
+      /** Set once the reply has opened a page in this tab: never saved. */
+      opened?: true;
       /** The Apps that answered a finished reply's tool calls, by slug. */
       apps?: string[];
       /** The Apps that didn't answer them. */
@@ -57,6 +65,9 @@ export interface PanelConversation {
 
 const empty: PanelConversation = { messages: [] };
 
+/** Clears a reply's status line: it's doing nothing the line would say. */
+const noStatusLine = { lookup: undefined, opening: undefined };
+
 /**
  * The Conversation on screen, and sending to it: `send` posts the User's
  * message to the reply route and streams the reply in, read with `fetch`
@@ -71,8 +82,12 @@ const empty: PanelConversation = { messages: [] };
  * load, say) shows "Replying…", and is fetched again every 2 s until the
  * reply lands. Meanwhile `replying` is true, as while a reply streams here,
  * so Send stays disabled and `stop` stops it.
+ *
+ * A page the reply's stream asks to open is opened with `openPage`, while
+ * the reply's Conversation is still the one on screen: only this tab reads
+ * the stream, so only it moves. Without `openPage`, nothing opens.
  */
-export function useConversation() {
+export function useConversation(openPage?: (address: string) => void) {
   const [conversation, setConversation] = useState<PanelConversation>(empty);
   const [streaming, setStreaming] = useState(false);
   /** The Conversation on screen, while its reply is in flight elsewhere. */
@@ -89,6 +104,11 @@ export function useConversation() {
   const keys = useRef(0);
   /** Counts the Conversations shown, so a stale reply or load is ignored. */
   const shown = useRef(0);
+  /** `openPage` as last given, for a reply whose stream began before it. */
+  const latestOpenPage = useRef(openPage);
+  useEffect(() => {
+    latestOpenPage.current = openPage;
+  }, [openPage]);
 
   /**
    * Posts `body`, with the browser's time zone, and streams the reply into
@@ -149,20 +169,34 @@ export function useConversation() {
             if (shown.current !== sentTo) continue;
             setConversation((shown) => ({ ...shown, links: event.links }));
           } else if (event.type === "lookup") {
-            update((reply) => ({ ...reply, lookup: event.apps }));
+            update((reply) => ({
+              ...reply,
+              lookup: event.apps,
+              opening: undefined,
+            }));
+          } else if (event.type === "navigate") {
+            // Another Conversation is on screen now: the User has left
+            // this one, and nothing there would say why the page changed.
+            if (shown.current !== sentTo || !latestOpenPage.current) continue;
+            latestOpenPage.current(event.address);
+            update((reply) => ({
+              ...reply,
+              opening: event.name,
+              opened: true,
+            }));
           } else if (event.type === "text") {
             update((reply) => ({
               ...reply,
               text: reply.text + event.text,
               status: "streaming",
-              lookup: undefined,
+              ...noStatusLine,
             }));
           } else {
             ended = true;
             update((reply) => ({
               ...reply,
               status: event.reason,
-              lookup: undefined,
+              ...noStatusLine,
               ...(event.apps && { apps: event.apps }),
               ...(event.unanswered && { unanswered: event.unanswered }),
               ...(event.cutOff && { cutOff: true as const }),
@@ -176,7 +210,7 @@ export function useConversation() {
           update((reply) => ({
             ...reply,
             status: "failed",
-            lookup: undefined,
+            ...noStatusLine,
           }));
         }
         setStreaming(false);
@@ -385,8 +419,8 @@ export function useConversation() {
   return {
     conversation,
     replying,
-    /** The Apps the reply in flight is looking in right now, if any. */
-    looking: last?.role === "assistant" ? last.lookup : undefined,
+    /** The status line of the reply in flight right now, if it has one. */
+    statusLine: last?.role === "assistant" ? statusLine(last) : undefined,
     refusal,
     send,
     stop,

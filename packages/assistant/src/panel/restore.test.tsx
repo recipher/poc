@@ -7,9 +7,15 @@ import type { ConversationDetail, ConversationList } from "../index.ts";
 import { encodeReplyEvent, type ReplyEvent } from "../sse.ts";
 import { useAssistantPanel } from "./use-assistant-panel.tsx";
 
+/** The Shell's own navigation, which a reply's stream may ask to open a page. */
+const onOpenPage = vi.fn<(address: string) => void>();
+
 /** The header's button and the panel, as the Shell's layout places them. */
 function Shell({ userSub }: { userSub: string }) {
-  const { button, panel } = useAssistantPanel("worker", { userSub });
+  const { button, panel } = useAssistantPanel("worker", {
+    userSub,
+    onOpenPage,
+  });
   return (
     <>
       <AssistantButton assistant={button} />
@@ -126,6 +132,7 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/worker/jobs/42");
   document.title = "Job 42";
   sessionStorage.clear();
+  onOpenPage.mockClear();
 });
 
 afterEach(() => {
@@ -371,6 +378,23 @@ describe("reopening a Conversation mid-reply", () => {
 
     await vi.advanceTimersByTimeAsync(4000);
     expect(routes.fetched("c2")).toBe(fetched + 2);
+  });
+
+  it("stays put, with no “Opened”, though the reply opened a page in the tab that asked", async () => {
+    const { routes } = await reloadMidReply();
+    await within(
+      await screen.findByRole("region", { name: "Assistant" }),
+    ).findByText("Replying…");
+
+    await vi.advanceTimersByTimeAsync(2000);
+    routes.setDetails([holiday]);
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(
+      await within(panel()).findByText("Open Holidays and choose Book."),
+    ).toBeInTheDocument();
+    expect(onOpenPage).not.toHaveBeenCalled();
+    expect(within(panel()).queryByText("Opened")).not.toBeInTheDocument();
   });
 
   it("stops the reply", async () => {

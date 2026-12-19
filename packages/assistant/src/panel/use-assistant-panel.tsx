@@ -7,7 +7,6 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { lookingIn } from "./app-names.ts";
 import { AssistantPanel } from "./assistant-panel.tsx";
 import { BridgedShellUrl } from "./bridged-shell-url.ts";
 import { Pill } from "./pill.tsx";
@@ -39,10 +38,23 @@ import { readWhere } from "./where.ts";
  * Given `shellUrl`, in a Bridged Shell, a reply's Shell links leave the
  * Bridge for their Shell URL in the whole window, as the Shell's own App
  * links do there.
+ *
+ * Given `onOpenPage`, the Shell's own navigation, a page the reply's stream
+ * asks to open (`open_page`) is opened with it, as a clicked link would be,
+ * whether the panel is open, minimised or closed. A Bridged Shell stays
+ * put: opening a page would take the window out of its Bridge.
  */
 export function useAssistantPanel(
   current: string | undefined,
-  { userSub, shellUrl }: { userSub?: string; shellUrl?: string } = {},
+  {
+    userSub,
+    shellUrl,
+    onOpenPage,
+  }: {
+    userSub?: string;
+    shellUrl?: string;
+    onOpenPage?: (address: string) => void;
+  } = {},
 ): {
   button: LiveAssistant;
   panel: React.ReactNode;
@@ -57,7 +69,7 @@ export function useAssistantPanel(
   const {
     conversation,
     replying,
-    looking,
+    statusLine,
     refusal,
     send,
     stop,
@@ -65,7 +77,7 @@ export function useAssistantPanel(
     open: openConversation,
     startNew,
     remove,
-  } = useConversation();
+  } = useConversation(shellUrl === undefined ? onOpenPage : undefined);
   const { list, drop } = useConversationList(open, replying);
   const read = useCallback(() => readWhere(current), [current]);
 
@@ -139,15 +151,15 @@ export function useAssistantPanel(
             onClose={() => setShown("closed")}
           />
           {/* The one polite live region: outside the panel, which is hidden
-              while minimised, so a lookup is announced then too. */}
+              while minimised, so the status line is announced then too. */}
           <p aria-live="polite" className="sr-only">
-            {replying && looking ? lookingIn(looking) : ""}
+            {(replying && statusLine) || ""}
           </p>
           {shown === "minimised" && (
             <Pill
               title={conversation.title}
               replying={replying}
-              looking={looking}
+              statusLine={statusLine}
               onRestore={() => setShown("open")}
             />
           )}

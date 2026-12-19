@@ -18,10 +18,6 @@ function phrase(names: readonly string[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
-/** What the Assistant is doing while it looks in the Apps `slugs`. */
-export const lookingIn = (slugs: readonly string[]) =>
-  `Looking in ${appNames(slugs)}…`;
-
 /**
  * What's said under a reply whose Apps didn't answer, in the order they
  * didn't: “Time and Entities didn’t answer.”, then any in Maintenance,
