@@ -23,8 +23,11 @@ type ComboboxOption = {
 };
 
 type ComboboxProps = {
-  /** The form field it submits the chosen option's value as. */
-  name: string;
+  /**
+   * The form field it submits the chosen option's value as. Without one it
+   * submits nothing, for a choice only `onValueChange` reads.
+   */
+  name?: string;
   options: readonly ComboboxOption[];
   /**
    * The label of the first choice, which chooses nothing and submits "".
@@ -101,7 +104,7 @@ function Combobox({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <input type="hidden" name={name} value={value} />
+      {name !== undefined && <input type="hidden" name={name} value={value} />}
       <PopoverTrigger asChild>
         <Button
           type="button"
