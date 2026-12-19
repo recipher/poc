@@ -66,10 +66,21 @@ function list() {
 }
 
 describe("the Inbox", () => {
+  it("opens with Inbox as the page's one h1, in its App header", async () => {
+    renderPage(<InboxPage />);
+    await screen.findByRole("list", { name: "Notifications" });
+
+    expect(
+      screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent),
+    ).toEqual(["Inbox"]);
+    expect(
+      within(screen.getByRole("banner")).getByRole("heading", { level: 1 }),
+    ).toHaveTextContent("Inbox");
+  });
+
   it("lists every Notification, newest first", async () => {
     renderPage(<InboxPage />);
 
-    expect(screen.getByRole("heading", { name: "Inbox" })).toBeVisible();
     await screen.findByRole("list", { name: "Notifications" });
     expect(
       list()
