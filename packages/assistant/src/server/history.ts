@@ -1,6 +1,6 @@
 import type { ModelToolCall, ModelToolResult, Turn } from "./model.ts";
 import { contextLine } from "./prompt.ts";
-import { laterToldOf } from "./proposals.ts";
+import { becameOf, laterToldOf } from "./proposals.ts";
 import type {
   AssistantMessage,
   Message,
@@ -201,17 +201,16 @@ const proposedUnoffered = (
 /**
  * The line that tells the model, before a reply's text, of a Proposal the
  * reply made by a call that can't be replayed, with what has become of it
- * since, as {@link told} would have: "[You proposed an action in Time
- * then: The User cancelled this. Nothing was done.]", and the Tool's
- * result after it where it was done.
+ * since: "[You proposed an action in Time then: The User cancelled this.
+ * Nothing was done.]". It's in a User turn, so it holds the Shell's own
+ * words alone ({@link becameOf}): never the Tool's result or the App's
+ * reason, which reach the model only in a tool-result block.
  */
 function proposedLine(
   call: StoredToolCall,
   proposals: StoredProposal[],
 ): string {
-  const { proposed, result } = laterToldOf(proposalOf(call, proposals));
-  const done = result === undefined ? "" : ` ${JSON.stringify({ result })}`;
-  return `[You proposed an action in ${appLabel(call.app)} then: ${String(proposed)}${done}]`;
+  return `[You proposed an action in ${appLabel(call.app)} then: ${becameOf(proposalOf(call, proposals))}]`;
 }
 
 /** The Proposal a stored call made, if it made one that's still kept. */

@@ -60,48 +60,51 @@ export const oneAtATime =
   "Not proposed: one at a time. A reply can propose only one action.";
 
 /**
+ * What has become of a Proposal since an earlier reply made it, in the
+ * Shell's own words and nothing of its App's: never that anything was done
+ * unless the User confirmed it and the App did it. It's all a User turn
+ * may say of one ({@link laterToldOf} has the App's words too).
+ */
+export function becameOf(proposal: StoredProposal | undefined): string {
+  const { state, outcome } = proposal ?? {};
+  if (state === "cancelled") {
+    return "The User cancelled this. Nothing was done.";
+  }
+  if (state === "asking" || outcome?.state === "unknown") {
+    return "The User confirmed this, but the App gave no clear answer, so nobody knows whether it was done. Don't say it was or it wasn't: look it up, or tell the User to check.";
+  }
+  if (outcome?.state === "done") {
+    return "The User confirmed this, and it was done.";
+  }
+  if (outcome?.state === "not done") {
+    return outcome.why === "refused"
+      ? "The User confirmed this, but the App refused, and nothing was done."
+      : "The User confirmed this, but the App couldn't do it then. Nothing was done.";
+  }
+  if (outcome?.state === "out of date") {
+    return "The User confirmed this, but what it would do had changed by then, so nothing was done. Propose it again if they still want it.";
+  }
+  return "The User didn't confirm this, and it's out of date. Nothing was done.";
+}
+
+/**
  * What the model is told, in a later reply, of a Proposal an earlier one
- * made, as its tool-result block: what has become of it since, and never
- * that anything was done unless the User confirmed it and the App did it.
- * Of one that was done, the Tool's `result` too.
+ * made, as its tool-result block: what has become of it since
+ * ({@link becameOf}), with the App's reason where it refused and the
+ * Tool's `result` where it was done.
  */
 export function laterToldOf(
   proposal: StoredProposal | undefined,
 ): Record<string, unknown> {
+  const proposed = becameOf(proposal);
   const { state, outcome } = proposal ?? {};
-  if (state === "cancelled") {
-    return { proposed: "The User cancelled this. Nothing was done." };
+  // One cancelled, or that nobody can tell of, has no App's word to add.
+  if (state === "cancelled" || state === "asking") return { proposed };
+  if (outcome?.state === "done") return { proposed, result: outcome.result };
+  if (outcome?.state === "not done" && outcome.why === "refused") {
+    return { proposed: `${proposed.slice(0, -1)}: ${outcome.reason}` };
   }
-  if (state === "asking" || outcome?.state === "unknown") {
-    return {
-      proposed:
-        "The User confirmed this, but the App gave no clear answer, so nobody knows whether it was done. Don't say it was or it wasn't: look it up, or tell the User to check.",
-    };
-  }
-  if (outcome?.state === "done") {
-    return {
-      proposed: "The User confirmed this, and it was done.",
-      result: outcome.result,
-    };
-  }
-  if (outcome?.state === "not done") {
-    return {
-      proposed:
-        outcome.why === "refused"
-          ? `The User confirmed this, but the App refused, and nothing was done: ${outcome.reason}`
-          : "The User confirmed this, but the App couldn't do it then. Nothing was done.",
-    };
-  }
-  if (outcome?.state === "out of date") {
-    return {
-      proposed:
-        "The User confirmed this, but what it would do had changed by then, so nothing was done. Propose it again if they still want it.",
-    };
-  }
-  return {
-    proposed:
-      "The User didn't confirm this, and it's out of date. Nothing was done.",
-  };
+  return { proposed };
 }
 
 /** Whose request it is: what a Proposal is held to. */

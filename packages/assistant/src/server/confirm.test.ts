@@ -1022,3 +1022,49 @@ describe("what the model is told of a confirmed Proposal, at the User's next mes
     expect(await cards(ids.conversationId)).toMatchObject([{ state: "done" }]);
   });
 });
+
+describe("what the model is told of a confirmed Proposal once its App's Tools aren't offered the User", () => {
+  /**
+   * The text of the turns of the model's next request, after a Confirm
+   * that `arrange` set up and Time then refusing the User its Tools.
+   */
+  const textAfter = async (
+    arrange: (context: ReturnType<typeof setUp>) => void,
+  ) => {
+    const context = setUp({ waitMs: 20 });
+    const { ask, proposed, confirm, model, client, clock } = context;
+    const ids = await proposed();
+    arrange(context);
+    await confirm(ids);
+    // Time's list is asked for again, and it refuses the User.
+    clock.now = minutes(10);
+    client.answer("time", { kind: "not-permitted" });
+
+    await ask("And now?", ["Let me see."], ids.conversationId);
+
+    const { turns } = model.requests.at(-1)!;
+    expect(turns.flatMap((turn) => turn.toolResults ?? [])).toEqual([]);
+    return turns.map(({ text }) => text).join("\n");
+  };
+
+  it("is that it was done, in the Shell's words, and nothing of the Tool's result", async () => {
+    const text = await textAfter(() => {});
+
+    expect(text).toContain(
+      "[You proposed an action in Time then: The User confirmed this, and it was done.]",
+    );
+    expect(text).not.toContain("requested");
+    expect(text).not.toContain("/time/my-time-off");
+  });
+
+  it("is that the App refused, and nothing of the App's reason", async () => {
+    const text = await textAfter(({ time }) => {
+      time.left = 0;
+    });
+
+    expect(text).toContain(
+      "[You proposed an action in Time then: The User confirmed this, but the App refused, and nothing was done.]",
+    );
+    expect(text).not.toContain("more than you have left");
+  });
+});
