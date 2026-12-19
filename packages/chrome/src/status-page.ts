@@ -69,15 +69,13 @@ export const statusHeadingType = {
 
 /**
  * How far the framed status page's heading sits in from the top and left of
- * its frame, as an App header's heading does; also the status page column's
- * padding.
+ * its frame, and the column's padding.
  */
-export const statusHeadingInset = "1.5rem";
+const statusHeadingInset = "1.5rem";
 
 /**
  * The status page heading row's padding, which an App header's heading row
- * takes too (`AppHeader`): the inset above and to each side, and below, to
- * the line, its end.
+ * takes too (`AppHeader`); `bottom` runs from the heading to the line.
  */
 export const statusHeadingPadding = {
   top: statusHeadingInset,
