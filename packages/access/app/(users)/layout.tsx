@@ -33,7 +33,8 @@ import {
  * Administrators carry a badge; the Administrators view ends with their
  * emails that have no User yet, each with only Remove. Access's App header
  * heads it all, with Invite user as its action, kept while the Invite page
- * is open, and the list column starts at its line.
+ * is open, and the list column starts at its line with the search box, the
+ * filter below it.
  */
 export default function UsersLayout({
   children,
@@ -70,6 +71,21 @@ export default function UsersLayout({
             paneOpen && "hidden",
           )}
         >
+          <SearchInput
+            label="Search Users"
+            placeholder="Name or email"
+            value={q}
+            // Each search starts at its first page, keeps the size and the
+            // User selected open, and replaces the history entry, so each
+            // keystroke isn't a step back.
+            onSearch={(query) =>
+              router.replace(
+                pathname +
+                  searchFor({ ...listSearch, q: query.trim(), page: 1 }),
+                { scroll: false },
+              )
+            }
+          />
           {/* Each view starts at its first page, keeping the search, size
               and the User selected open. */}
           <div
@@ -99,21 +115,6 @@ export default function UsersLayout({
               </Link>
             ))}
           </div>
-          <SearchInput
-            label="Search Users"
-            placeholder="Name or email"
-            value={q}
-            // Each search starts at its first page, keeps the size and the
-            // User selected open, and replaces the history entry, so each
-            // keystroke isn't a step back.
-            onSearch={(query) =>
-              router.replace(
-                pathname +
-                  searchFor({ ...listSearch, q: query.trim(), page: 1 }),
-                { scroll: false },
-              )
-            }
-          />
           {error ? (
             <p role="alert" className="text-destructive">
               Couldn’t load Users: {error.message}

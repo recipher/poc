@@ -399,6 +399,17 @@ describe("Access's App header", () => {
     await list().findByRole("list");
     expect(list().queryByRole("heading")).not.toBeInTheDocument();
   });
+
+  it("starts the list column with its search box, the All or Administrators switch below it", () => {
+    fakeApi([alice]);
+    renderAt("/");
+
+    const search = list().getByRole("searchbox", { name: "Search Users" });
+    const show = list().getByRole("group", { name: "Show" });
+    expect(
+      search.compareDocumentPosition(show) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
 });
 
 // Narrow, the list and the pane beside it take turns: jsdom has no
