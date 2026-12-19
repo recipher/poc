@@ -67,7 +67,10 @@ export function requireLegalEntityView(
   context: Readonly<RouterContextProvider>,
   { id, accountId }: { id: string; accountId: string | null },
 ): Promise<LegalEntityView> {
-  return requireView(context, accountId, { legalEntityId: id });
+  return requireView(context, accountId, {
+    by: "legalEntity",
+    legalEntityId: id,
+  });
 }
 
 /**
@@ -84,7 +87,7 @@ export function requirePayGroupView(
   context: Readonly<RouterContextProvider>,
   { payGroupId, accountId }: { payGroupId: string; accountId: string | null },
 ): Promise<LegalEntityView> {
-  return requireView(context, accountId, { payGroupId });
+  return requireView(context, accountId, { by: "payGroup", payGroupId });
 }
 
 /**

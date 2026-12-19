@@ -244,7 +244,7 @@ describe("the listing endpoint", () => {
     expect(body).toEqual({
       tools: [
         expect.objectContaining({ name: "who_am_i", kind: "reads" }),
-        expect.objectContaining({ name: "get_book", holidays: false }),
+        expect.objectContaining({ name: "get_book", carriesHolidays: false }),
         expect.objectContaining({ name: "borrow_book", kind: "acts" }),
       ],
     });

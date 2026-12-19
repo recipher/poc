@@ -15,6 +15,9 @@ import {
   leaveYearOf,
   unitWords,
   yearAsked,
+  halves,
+  halvesOf,
+  typesShown,
 } from "./leave-year-fields.ts";
 import { listed, listOf, shortName } from "./lists.ts";
 import { myTimeOffLink } from "./my-time-off-link.ts";
@@ -83,8 +86,7 @@ export const getMyTimeOff = defineTool({
           .string()
           .nullable()
           .describe("null for Open Absence, which has no end date yet."),
-        startsAfternoon: z.literal(true).optional(),
-        endsMorning: z.literal(true).optional(),
+        ...halves,
         days: z
           .number()
           .nullable()
@@ -113,12 +115,6 @@ export const getMyTimeOff = defineTool({
     const timeOff = [...view.timeOff, ...view.declinedAndCancelled].sort(
       latestFirst,
     );
-    const offered = new Map(view.offered.map((type) => [type.id, type]));
-    const shown = new Set([
-      ...offered.keys(),
-      ...timeOff.map(({ typeId }) => typeId),
-      ...view.arrivalCards.map(({ typeId }) => typeId),
-    ]);
     const anySettled = timeOff.some(
       ({ state }) => state === "declined" || state === "cancelled",
     );
@@ -134,15 +130,16 @@ export const getMyTimeOff = defineTool({
       leaveYear: leaveYearOf(year, view.bounds),
       link: myTimeOffLink(year),
       types: listed(
-        read.types
-          .filter(({ id }) => shown.has(id))
-          .map(({ id, name, family }) => ({
-            id,
-            name: shortName(name),
-            family,
-            offered: offered.has(id),
-            needsApproval: offered.get(id)?.approval,
-          })),
+        typesShown(read.types, view.offered, [
+          ...timeOff.map(({ typeId }) => typeId),
+          ...view.arrivalCards.map(({ typeId }) => typeId),
+        ]).map(({ type: { id, name, family }, offered }) => ({
+          id,
+          name: shortName(name),
+          family,
+          offered: offered !== undefined,
+          needsApproval: offered?.approval,
+        })),
       ),
       balances: listed([
         ...view.balances
@@ -169,8 +166,7 @@ export const getMyTimeOff = defineTool({
           state: piece.state,
           firstDay: piece.firstDay,
           lastDay: piece.lastDay,
-          ...(piece.startsAfternoon && { startsAfternoon: true as const }),
-          ...(piece.endsMorning && { endsMorning: true as const }),
+          ...halvesOf(piece),
           days: piece.days,
           ...(piece.unit === "weeks" && { inCalendarDays: true as const }),
           ...(piece.arrivalId !== null && { forArrival: true as const }),

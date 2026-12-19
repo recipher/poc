@@ -23,7 +23,7 @@ import {
   funding,
   holdCountryYears,
 } from "../test/schedules.ts";
-import { entitiesToolsAs } from "../test/tools.ts";
+import { entitiesTool, entitiesToolsAs, noSuch } from "../test/tools.ts";
 import { acme, brightside, workerFixtures } from "../test/workers.ts";
 
 // The cases add Legal Entities, generate their Schedules and approve them,
@@ -144,28 +144,10 @@ interface Found {
   }[];
 }
 
-type As = Parameters<typeof entitiesToolsAs>[1];
-
-const run = (input: Record<string, unknown>, as?: As) =>
-  entitiesToolsAs(db, as).run("find_pay_dates", input);
-
-/** `find_pay_dates`' result for `input`, as `as` (an Administrator, unless given). */
-async function find(input: Record<string, unknown>, as?: As) {
-  const ran = await run(input, as);
-  if (!("result" in ran)) throw new Error(JSON.stringify(ran));
-  return { ...(ran.result as Found), bytes: ran.bytes };
-}
+const { run, result: find } = entitiesTool<Found>(db, "find_pay_dates");
 
 const dates = (found: Found) =>
   found.payDates.map(({ payDate, payGroup }) => [payDate, payGroup.id]);
-
-const noSuch = (what: string) => ({
-  status: 200,
-  refusal: {
-    reason: "not_found",
-    message: `No such ${what} among those the User can see.`,
-  },
-});
 
 const live =
   "These are the Pay dates of Live Schedules only, from today on: a Pay period with no Live Schedule, such as one whose Schedule is still a Draft, has no Pay date here.";
@@ -542,7 +524,7 @@ describe("find_pay_dates", () => {
     expect(
       listed.status === 200 &&
         listed.tools.find(({ name }) => name === "find_pay_dates"),
-    ).toMatchObject({ kind: "reads", holidays: true });
+    ).toMatchObject({ kind: "reads", carriesHolidays: true });
   });
 
   it("returns 25 Pay dates a page with the exact total, under 16 KB with long names, 26-character ids and every Pay date moved", async () => {

@@ -38,6 +38,40 @@ function parse(argv: string[]) {
   }
 }
 
+/** What {@link runToolScript} runs a Tool with. */
+interface ToolScript<Context> {
+  slug: string;
+  tools: readonly AnyTool<Context>[];
+  argv: string[];
+  asker: (email: string) => Asker;
+  context: (user: User, asker: Asker) => Context | Promise<Context>;
+  print?: (line: string) => void;
+}
+
+/**
+ * An App's `npm run tool`: {@link runToolScript} on the process's own
+ * arguments, its answer the exit code. An error is printed and exits 1,
+ * and `close` (the App's database, say) is called either way.
+ */
+export async function toolScript<Context>({
+  close,
+  ...script
+}: Omit<ToolScript<Context>, "argv"> & {
+  close: () => Promise<void>;
+}): Promise<void> {
+  try {
+    process.exitCode = await runToolScript({
+      ...script,
+      argv: process.argv.slice(2),
+    });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  } finally {
+    await close();
+  }
+}
+
 /**
  * Runs the Tool `argv` names, with the input it gives, as the User whose
  * email follows `--as`: through the tool gate, the input's check and the
@@ -58,14 +92,7 @@ export async function runToolScript<Context>({
   asker: askerFor,
   context,
   print = console.log,
-}: {
-  slug: string;
-  tools: readonly AnyTool<Context>[];
-  argv: string[];
-  asker: (email: string) => Asker;
-  context: (user: User, asker: Asker) => Context | Promise<Context>;
-  print?: (line: string) => void;
-}): Promise<number> {
+}: ToolScript<Context>): Promise<number> {
   const names = tools.map((tool) => tool.name).join(", ");
   const call = parse(argv);
   if (!call) {

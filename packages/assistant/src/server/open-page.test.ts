@@ -1,18 +1,10 @@
-import {
-  credentialContext,
-  impersonationContext,
-  type IssuedCredential,
-  sidContext,
-  userContext,
-} from "@poc/auth/react-router.server";
 import { defineTool } from "@poc/tools";
 import { fakeAppTools } from "@poc/tools/testing";
-import { RouterContextProvider } from "react-router";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { type ReplyEvent, parseReplyEvents } from "../sse.ts";
-import { fakeModel, localTable } from "../testing/index.ts";
+import { fakeModel, localTable, signedIn } from "../testing/index.ts";
 import type { FakeStep, FakeToolResult } from "./fake-model.ts";
 import { defaultLimits } from "./limits.ts";
 import { repliesAction } from "./replies.ts";
@@ -79,18 +71,6 @@ const timeApp = {
   ],
 };
 
-function signedIn() {
-  const context = new RouterContextProvider();
-  context.set(sidContext, "sid-1");
-  context.set(userContext, bob);
-  context.set(impersonationContext, { offered: false });
-  context.set(credentialContext, async (app): Promise<IssuedCredential> => ({
-    kind: "credential",
-    credential: `${app}-credential`,
-  }));
-  return context;
-}
-
 const find = { name: "worker_find_workers", input: {} };
 const open = (address: string) => ({ name: "open_page", input: { address } });
 
@@ -143,7 +123,7 @@ function setUp(
           ...(conversationId && { conversationId }),
         }),
       }),
-      context: signedIn(),
+      context: signedIn(bob),
     });
     expect(response.status).toBe(200);
     const events: ReplyEvent[] = [];

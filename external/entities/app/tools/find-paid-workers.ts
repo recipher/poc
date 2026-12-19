@@ -1,19 +1,31 @@
-import { defineTool, listSize, note, ToolRefusal } from "@poc/tools";
+import {
+  defineTool,
+  listSize,
+  note,
+  pageFields,
+  pageNumber,
+  ToolRefusal,
+} from "@poc/tools";
 import { z } from "zod";
 
 import { workersViewableOf } from "../data/legal-entity-access.server.ts";
-import { legalEntityLink, payGroupLink, workerLink } from "../lib/pages.ts";
+import { workerLink } from "../lib/pages.ts";
 import type { EntitiesToolContext } from "./context.server.ts";
+import { coverage } from "./coverage.ts";
+import {
+  paidThroughFields,
+  paidThroughFieldsOf,
+} from "./legal-entity-fields.ts";
 import { paidByAs, paidByFields, workersSeenIn } from "./paid-by.ts";
 
 /** What every result says it is, then what it covers, by whose it is. */
 const workersPaidNote =
   "These are Workers paid: the Workers in a Pay group. A Worker with no Pay group is missing, so call them Workers paid, never an Account's Workers.";
-const coverage = {
+const covers = coverage({
   all: "This covers every Worker paid.",
   visible:
     "This covers only the Workers paid the User can see, which may not be every one.",
-};
+});
 
 /**
  * The Workers paid by an Account, a Legal Entity or a Pay group, from
@@ -35,33 +47,17 @@ export const findPaidWorkers = defineTool({
   kind: "reads",
   input: z.object({
     ...paidByFields,
-    page: z
-      .number()
-      .int()
-      .min(1)
-      .optional()
-      .describe("The page of Workers, from 1."),
+    page: pageNumber.describe("The page of Workers, from 1."),
   }),
   output: z.object({
     note,
-    total: z.number(),
-    page: z.number(),
-    pages: z.number(),
+    ...pageFields,
     workers: z.array(
       z.object({
         id: z.string(),
         name: z.string(),
         link: z.string().optional(),
-        payGroup: z.object({
-          id: z.string(),
-          name: z.string(),
-          link: z.string(),
-        }),
-        legalEntity: z.object({
-          id: z.string(),
-          legalName: z.string(),
-          link: z.string(),
-        }),
+        ...paidThroughFields,
         account: z.object({ id: z.string(), name: z.string() }).nullable(),
       }),
     ),
@@ -79,7 +75,7 @@ export const findPaidWorkers = defineTool({
       found.workers.map(({ account }) => account?.id ?? null),
     );
     return {
-      note: `${workersPaidNote} ${coverage[paidBy.viewable === "all" ? "all" : "visible"]}`,
+      note: `${workersPaidNote} ${covers(paidBy.viewable)}`,
       total: found.total,
       page: found.page,
       pages: found.pages,
@@ -89,13 +85,7 @@ export const findPaidWorkers = defineTool({
           name,
           // Only for a User Worker lets open them there.
           ...(openable(account?.id ?? null) && { link: workerLink(id) }),
-          // Whoever sees a Worker here may open their Pay group's Schedules
-          // and their Legal Entity's page, their Employer of record's too.
-          payGroup: { ...payGroup, link: payGroupLink(payGroup.id) },
-          legalEntity: {
-            ...legalEntity,
-            link: legalEntityLink(legalEntity.id),
-          },
+          ...paidThroughFieldsOf(payGroup, legalEntity),
           account,
         }),
       ),

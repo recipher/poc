@@ -1,5 +1,14 @@
 import { pageLink, workerPage } from "@poc/chrome/record-pages";
-import { defineTool, listSize, note, recordId, refuse } from "@poc/tools";
+import {
+  defineTool,
+  listSize,
+  note,
+  pageFields,
+  pageNumber,
+  recordId,
+  refuse,
+  searchText,
+} from "@poc/tools";
 import { countries, isCountry } from "@poc/ui/lib/countries";
 import { z } from "zod";
 
@@ -55,14 +64,9 @@ export const findWorkers = defineTool({
   ].join(" "),
   kind: "reads",
   input: z.object({
-    query: z
-      .string()
-      .trim()
-      .max(200)
-      .optional()
-      .describe(
-        "Text a Worker's name or role contains, ignoring case. Leave out for every Worker.",
-      ),
+    query: searchText.describe(
+      "Text a Worker's name or role contains, ignoring case. Leave out for every Worker.",
+    ),
     account: z
       .union([z.literal(unallocated), recordId])
       .optional()
@@ -98,19 +102,12 @@ export const findWorkers = defineTool({
       .describe(
         "Counts the Workers that match by Country, status or Account, in place of listing them.",
       ),
-    page: z
-      .number()
-      .int()
-      .min(1)
-      .optional()
-      .describe("The page of matches, or of counts, from 1."),
+    page: pageNumber.describe("The page of matches, or of counts, from 1."),
   }),
   output: z.object({
     note,
-    total: z.number(),
+    ...pageFields,
     countsTotal: z.number().optional(),
-    page: z.number(),
-    pages: z.number(),
     counts: z
       .array(
         z.object({

@@ -24,9 +24,11 @@ import {
 } from "../lib/effective-policy.ts";
 import type { TimeOffChange } from "../lib/time-off-history.ts";
 import {
+  asTeamLeave,
   type CountedDay,
   halvesOn,
   type StandingState,
+  standingState,
   standingStates,
   type TimeOffState,
 } from "../lib/time-off.ts";
@@ -256,6 +258,12 @@ export interface TimeOffReads {
     tool: string;
   }): Promise<TimeOff | undefined>;
   /**
+   * Whether any User has used `key` with any of Time's Tools: once
+   * `timeOffOfToolKey` finds nothing of this User's under it, another's,
+   * which they can't use again (the table's key refuses it).
+   */
+  toolKeyTaken(key: string): Promise<boolean>;
+  /**
    * The Worker with `workerId`'s Time off with `id`, in any state, with
    * its History newest first, or none when they have no such Time off.
    */
@@ -374,6 +382,15 @@ export function createTimeOffReads(
 
     declinedAndCancelled(workerId, from, to) {
       return timeOffTouching(workerId, from, to, ["declined", "cancelled"]);
+    },
+
+    async toolKeyTaken(key) {
+      const row = await db
+        .selectFrom("toolKeys")
+        .select("key")
+        .where("key", "=", key)
+        .executeTakeFirst();
+      return row !== undefined;
     },
 
     async timeOffOfToolKey(used) {
@@ -662,7 +679,7 @@ export function createTimeOffReads(
         timeOffId: row.timeOffId,
         typeId: row.typeId,
         typeName: row.typeName,
-        state: row.state as StandingState,
+        state: standingState(row.state),
         half:
           Number(row.amount) === 1
             ? null
@@ -683,7 +700,7 @@ export function createTimeOffReads(
             timeOffId: absence.timeOffId,
             typeId: absence.typeId,
             typeName: absence.typeName,
-            state: absence.state as StandingState,
+            state: standingState(absence.state),
             half:
               amount === 1
                 ? null
@@ -749,21 +766,19 @@ export function createTimeOffReads(
         .execute();
       return {
         leave: rows.flatMap(({ workerName, workerArchived, ...row }) => {
-          const { lastDay, days, ...leave } = timeOffOf(row);
-          // Only Open Absence has no last day, and it isn't Leave.
-          return lastDay === null || days === null
-            ? []
-            : [
+          // The query keeps to it, so this leaves out nothing.
+          const leave = asTeamLeave(timeOffOf(row));
+          return leave
+            ? [
                 {
                   ...leave,
                   // Either query keeps to Standing Time off.
-                  state: leave.state as StandingState,
-                  lastDay,
-                  days,
+                  state: standingState(leave.state),
                   workerName,
                   workerArchived,
                 },
-              ];
+              ]
+            : [];
         }),
         total: Number(total),
         workers: Number(workers),

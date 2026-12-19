@@ -2,7 +2,11 @@ import { countries } from "@poc/ui/lib/countries";
 import { z } from "zod";
 
 import type { LegalEntity } from "../data/legal-entities.server.ts";
-import { accountLegalEntitiesLink, legalEntityLink } from "../lib/pages.ts";
+import {
+  accountLegalEntitiesLink,
+  legalEntityLink,
+  payGroupLink,
+} from "../lib/pages.ts";
 
 /**
  * What every Tool returns of a Legal Entity: what its page's header shows
@@ -47,3 +51,35 @@ export function legalEntityFieldsOf(legalEntity: LegalEntity) {
     link: legalEntityLink(legalEntity.id),
   };
 }
+
+/**
+ * A Pay group and its Legal Entity, as `find_paid_workers` and
+ * `find_pay_dates` name what a row is paid through: each with its link,
+ * since whoever sees the row may open the Pay group's Schedules and the
+ * Legal Entity's page, an Employer of record's too.
+ */
+export const paidThroughFields = {
+  payGroup: z.object({ id: z.string(), name: z.string(), link: z.string() }),
+  legalEntity: z.object({
+    id: z.string(),
+    legalName: z.string(),
+    link: z.string(),
+  }),
+};
+
+/** A row's Pay group and Legal Entity as {@link paidThroughFields}. */
+export const paidThroughFieldsOf = (
+  payGroup: { id: string; name: string },
+  legalEntity: { id: string; legalName: string },
+) => ({
+  payGroup: {
+    id: payGroup.id,
+    name: payGroup.name,
+    link: payGroupLink(payGroup.id),
+  },
+  legalEntity: {
+    id: legalEntity.id,
+    legalName: legalEntity.legalName,
+    link: legalEntityLink(legalEntity.id),
+  },
+});

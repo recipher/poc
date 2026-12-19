@@ -137,24 +137,33 @@ export interface ListedTool {
   input: Record<string, unknown>;
   kind: ToolKind;
   /** Whether its results carry Holidays' data. */
+  carriesHolidays: boolean;
+  /** @deprecated For Shells at Contract level 2. */
   holidays: boolean;
 }
 
 /**
  * A Tool as the Shell reads it from an App's listing, which it doesn't
- * trust to be well formed: `kind` and `holidays` may be left out, and a
+ * trust to be well formed: `kind` and the Holidays mark may be left out, and a
  * Tool that doesn't say whether it reads or acts counts as one that acts.
  * The name's characters are those Bedrock takes.
  */
-export const listedTool = z.object({
-  name: z.string().regex(/^[a-zA-Z0-9_-]+$/),
-  description: z.string().min(1),
-  input: z
-    .record(z.string(), z.unknown())
-    .refine((schema) => schema.type === "object"),
-  kind: z.enum(toolKinds).default("acts"),
-  holidays: z.boolean().default(false),
-}) satisfies z.ZodType<ListedTool>;
+export const listedTool = z
+  .object({
+    name: z.string().regex(/^[a-zA-Z0-9_-]+$/),
+    description: z.string().min(1),
+    input: z
+      .record(z.string(), z.unknown())
+      .refine((schema) => schema.type === "object"),
+    kind: z.enum(toolKinds).default("acts"),
+    carriesHolidays: z.boolean().default(false),
+    holidays: z.boolean().default(false),
+  })
+  .transform(({ holidays, ...tool }) => ({
+    ...tool,
+    // Level 2 Apps send only holidays. Preserve either mark for the purge.
+    carriesHolidays: tool.carriesHolidays || holidays,
+  })) satisfies z.ZodType<Omit<ListedTool, "holidays">>;
 
 /** What the listing endpoint answers. */
 export interface ToolListing {

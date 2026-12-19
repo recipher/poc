@@ -1,6 +1,6 @@
 import type { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 
-import { partition, scan } from "./erase.ts";
+import { queryPartition, scan } from "./erase.ts";
 import {
   carriesHolidays,
   deleteKeys,
@@ -90,7 +90,7 @@ export async function deleteHolidaysConversations(
       tableName,
       rows.filter(({ sk }) => sk?.S === conversationPk),
     );
-    const items = await partition(client, tableName, conversationPk);
+    const items = await queryPartition(client, tableName, conversationPk);
     await deleteKeys(
       client,
       tableName,

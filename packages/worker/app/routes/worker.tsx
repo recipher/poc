@@ -6,7 +6,7 @@ import { RecordHeader } from "@poc/ui/components/record-header";
 import { RecordProfile } from "@poc/ui/components/record-profile";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { useNudges } from "@poc/nudge/react-router";
-import { recordActions } from "@poc/fga/react-router.server";
+import { askFga, recordActions } from "@poc/fga/react-router.server";
 import { data, Form, Link, Outlet, useLocation } from "react-router";
 
 import { ArchiveWorker } from "../components/archive-worker";
@@ -16,8 +16,6 @@ import { useOneRecord } from "@poc/chrome/one-record";
 import { useListSearch } from "../lib/search";
 import {
   isAdministrator,
-  workerAccountViewable,
-  workerPayGroupViewable,
   workerPageActions,
 } from "../lib/worker-actions.server";
 import { toastSubmission } from "../lib/submission-toast";
@@ -38,21 +36,20 @@ const tabs = [
  * The Worker, with what the User may do with it, whether they may view its
  * Account, whether they may follow its Pay group into Entities, and
  * whether they're an Administrator. Not found if they may not view the
- * Worker.
+ * Worker. It's `findWorkerAs`, as `get_worker` asks it, so the page and
+ * the Tool can't disagree on who may view it.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
-  const may = await recordActions(
-    context,
-    `worker:${params.id}`,
-    workerPageActions,
-  );
-  const worker = await context.get(workerDataContext).findWorker(params.id);
-  if (!worker) throw data(null, { status: 404 });
-  const [accountViewable, payGroupViewable, administrator] = await Promise.all([
-    workerAccountViewable(context, worker),
-    workerPayGroupViewable(context, worker),
+  const [viewed, administrator] = await Promise.all([
+    askFga(context, (asker) =>
+      context
+        .get(workerDataContext)
+        .findWorkerAs(asker, params.id, workerPageActions),
+    ),
     isAdministrator(context),
   ]);
+  if (!viewed) throw data(null, { status: 404 });
+  const { may, accountViewable, payGroupViewable, ...worker } = viewed;
   return { worker, may, accountViewable, payGroupViewable, administrator };
 }
 

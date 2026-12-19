@@ -5,7 +5,7 @@ import {
   toOwnerChange,
 } from "@poc/ui/components/owner-change-dialog";
 import { RecordProfile } from "@poc/ui/components/record-profile";
-import { recordActions } from "@poc/fga/react-router.server";
+import { askFga, recordActions } from "@poc/fga/react-router.server";
 import { data } from "react-router";
 
 import { AccountForm } from "../components/account-form";
@@ -31,13 +31,13 @@ import type { Route } from "./+types/account-edit";
  * its edit URL shows its detail page. Not found if they may not view it.
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
-  const may = await recordActions(
-    context,
-    `account:${params.id}`,
-    accountPageActions,
+  const viewed = await askFga(context, (asker) =>
+    context
+      .get(accountDataContext)
+      .findAccountAs(asker, params.id, accountPageActions),
   );
-  const account = await context.get(accountDataContext).findAccount(params.id);
-  if (!account) throw data(null, { status: 404 });
+  if (!viewed) throw data(null, { status: 404 });
+  const { may, ...account } = viewed;
   if (account.archived || !may.can_edit) throw toAccount(request, account.id);
   return {
     account,

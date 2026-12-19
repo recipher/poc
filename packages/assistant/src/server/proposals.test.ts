@@ -1,10 +1,4 @@
-import {
-  credentialContext,
-  impersonationContext,
-  type IssuedCredential,
-  sidContext,
-  userContext,
-} from "@poc/auth/react-router.server";
+import { userContext } from "@poc/auth/react-router.server";
 import { defineTool, refuse } from "@poc/tools";
 import { fakeAppTools } from "@poc/tools/testing";
 import { RouterContextProvider } from "react-router";
@@ -13,7 +7,7 @@ import { z } from "zod";
 
 import type { ConversationDetail, Proposal } from "../index.ts";
 import { type ReplyEvent, parseReplyEvents } from "../sse.ts";
-import { fakeModel, localTable } from "../testing/index.ts";
+import { fakeModel, localTable, signedIn } from "../testing/index.ts";
 import { conversationLoader } from "./conversations.ts";
 import type { FakeStep } from "./fake-model.ts";
 import { defaultLimits } from "./limits.ts";
@@ -72,25 +66,6 @@ const timeApp = {
   ],
 };
 
-/**
- * The context the auth middleware leaves for Bob in the Session `sid`, or
- * for Ada impersonating him.
- */
-function signedIn({
-  sid = "sid-1",
-  impersonator,
-}: { sid?: string; impersonator?: typeof ada } = {}) {
-  const context = new RouterContextProvider();
-  context.set(sidContext, sid);
-  context.set(userContext, bob);
-  context.set(impersonationContext, { offered: false, impersonator });
-  context.set(credentialContext, async (app): Promise<IssuedCredential> => ({
-    kind: "credential",
-    credential: `${app}-credential`,
-  }));
-  return context;
-}
-
 const json = (path: string, body: unknown, origin = shellUrl) =>
   new Request(`${shellUrl}${path}`, {
     method: "POST",
@@ -147,7 +122,7 @@ function setUp(steps?: FakeStep[] | ((said: string) => FakeStep[])) {
   async function ask(
     text: string,
     {
-      context = signedIn(),
+      context = signedIn(bob),
       conversationId,
       retry,
     }: {
@@ -186,7 +161,10 @@ function setUp(steps?: FakeStep[] | ((said: string) => FakeStep[])) {
   }
 
   /** The cards of the Conversation `id`, oldest first, as the panel loads them. */
-  async function cards(id: string, context = signedIn()): Promise<Proposal[]> {
+  async function cards(
+    id: string,
+    context = signedIn(bob),
+  ): Promise<Proposal[]> {
     const response = await load({
       request: new Request(`${shellUrl}/assistant/conversations/${id}`),
       context,
@@ -203,7 +181,7 @@ function setUp(steps?: FakeStep[] | ((said: string) => FakeStep[])) {
   async function cancel(
     conversationId: string,
     proposalId: string,
-    { context = signedIn(), origin = shellUrl } = {},
+    { context = signedIn(bob), origin = shellUrl } = {},
   ) {
     const response = await cancelAction({
       request: json(
@@ -300,7 +278,7 @@ describe("a reply that proposes an action", () => {
     const { ask } = setUp(propose());
 
     const { proposals } = await ask("Two days off, please", {
-      context: signedIn({ impersonator: ada }),
+      context: signedIn(bob, { impersonator: ada }),
     });
 
     expect(proposals).toEqual([
@@ -458,14 +436,14 @@ describe("a Proposal's card, in the Conversation as loaded", () => {
     const { ask, cards } = setUp(propose());
     const { id } = await ask("Two days off, please");
 
-    expect(await cards(id, signedIn({ sid: "sid-2" }))).toEqual([
+    expect(await cards(id, signedIn(bob, { sid: "sid-2" }))).toEqual([
       { ...toConfirm, state: "out of date", why: "never confirmed" },
     ]);
   });
 
   it("ends with the Impersonation it was made in, and isn't an Impersonator's to confirm", async () => {
     const { ask, cards } = setUp(propose());
-    const impersonating = signedIn({ impersonator: ada });
+    const impersonating = signedIn(bob, { impersonator: ada });
     const { id } = await ask("Two days off, please", {
       context: impersonating,
     });
@@ -648,8 +626,8 @@ describe("Cancel", () => {
     };
 
     for (const context of [
-      signedIn({ sid: "sid-2" }),
-      signedIn({ impersonator: ada }),
+      signedIn(bob, { sid: "sid-2" }),
+      signedIn(bob, { impersonator: ada }),
     ]) {
       expect(await cancel(id, proposed[0].id, { context })).toEqual({
         status: 200,
@@ -681,7 +659,7 @@ describe("Cancel", () => {
   it("finds no Proposal in another User's Conversation, or none by that id", async () => {
     const { ask, cards, cancel } = setUp(propose());
     const { id, proposed } = await ask("Two days off, please");
-    const carol = signedIn();
+    const carol = signedIn(bob);
     carol.set(userContext, { ...bob, id: "auth0|carol" });
 
     expect(await cancel(id, proposed[0].id, { context: carol })).toEqual({

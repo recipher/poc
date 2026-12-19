@@ -1,14 +1,8 @@
-import {
-  impersonationContext,
-  sidContext,
-  userContext,
-} from "@poc/auth/react-router.server";
-import { RouterContextProvider } from "react-router";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import type { ConversationList } from "../index.ts";
 import { type ReplyEvent, parseReplyEvents } from "../sse.ts";
-import { fakeModel, localTable } from "../testing/index.ts";
+import { fakeModel, localTable, signedIn } from "../testing/index.ts";
 import { conversationsLoader } from "./conversations.ts";
 import type { Usage } from "./store.ts";
 import { repliesAction } from "./replies.ts";
@@ -24,17 +18,6 @@ function aUser() {
   return { id, name: "Bob", email: "bob@example.com" };
 }
 type User = ReturnType<typeof aUser>;
-
-function signedIn(user: User, impersonator?: User) {
-  const context = new RouterContextProvider();
-  context.set(sidContext, "sid-1");
-  context.set(userContext, user);
-  context.set(impersonationContext, {
-    offered: false,
-    ...(impersonator && { impersonator }),
-  });
-  return context;
-}
 
 const fromWorker = { app: "worker", location: "/jobs/42", pageTitle: "Job 42" };
 
@@ -89,7 +72,7 @@ function setUp({
     ) {
       const response = await replies({
         request: post({ text, conversationId, ...fromWorker }),
-        context: signedIn(user, impersonator),
+        context: signedIn(user, { impersonator: impersonator }),
       });
       if (!response.ok) return { response, events: [] as ReplyEvent[] };
       const events: ReplyEvent[] = [];

@@ -1,5 +1,14 @@
 import { DeleteTableCommand } from "@aws-sdk/client-dynamodb";
+import {
+  credentialContext,
+  impersonationContext,
+  type IssuedCredential,
+  sidContext,
+  type User,
+  userContext,
+} from "@poc/auth/react-router.server";
 import { DYNAMODB_ENDPOINT } from "@poc/db/local/constants";
+import { RouterContextProvider } from "react-router";
 import { afterAll } from "vitest";
 
 import { dynamoClient } from "../server/client.ts";
@@ -33,4 +42,47 @@ export function localTable({
     ready,
     store: dynamoConversationStore(client, tableName, { now }),
   };
+}
+
+/** What {@link signedIn} signs a User in with, besides the User. */
+interface SigningIn {
+  /** Their Session's `sid`: `sid-1` unless given. */
+  sid?: string;
+  /** Who is Impersonating them, if anyone. */
+  impersonator?: User;
+  /**
+   * The credential each App is asked with: unless given, `<app>-credential`,
+   * the same every time. One credential for every App, or a function of
+   * the App.
+   */
+  credential?: IssuedCredential | ((app: string) => IssuedCredential);
+}
+
+/**
+ * The context the Shell's auth middleware leaves for `user`, signed in:
+ * their Session's `sid`, the User, the Impersonation, if any, and how a
+ * credential for an App is issued.
+ */
+export function signedIn(
+  user: User,
+  {
+    sid = "sid-1",
+    impersonator,
+    credential = (app) => ({
+      kind: "credential",
+      credential: `${app}-credential`,
+    }),
+  }: SigningIn = {},
+): RouterContextProvider {
+  const context = new RouterContextProvider();
+  context.set(sidContext, sid);
+  context.set(userContext, user);
+  context.set(impersonationContext, {
+    offered: false,
+    ...(impersonator && { impersonator }),
+  });
+  context.set(credentialContext, async (app) =>
+    typeof credential === "function" ? credential(app) : credential,
+  );
+  return context;
 }

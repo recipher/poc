@@ -2,7 +2,7 @@ import { defineTool, listSize, notFound, recordId } from "@poc/tools";
 import { z } from "zod";
 
 import {
-  legalEntityViewAs,
+  legalEntityViewOf,
   listPayGroupsSeenAs,
 } from "../data/legal-entity-access.server.ts";
 import { payGroupLink } from "../lib/pages.ts";
@@ -53,12 +53,7 @@ export const getLegalEntity = defineTool({
   async run({ id }, { entities, asker }: EntitiesToolContext) {
     const legalEntity = await entities.findLegalEntity(id);
     if (!legalEntity) return notFound("Legal Entity");
-    const view = await legalEntityViewAs(
-      entities,
-      asker,
-      legalEntity.belongsTo?.id ?? null,
-      { legalEntityId: legalEntity.id },
-    );
+    const view = await legalEntityViewOf(entities, asker, legalEntity);
     if (!view) return notFound("Legal Entity");
     const payGroups = await listPayGroupsSeenAs(entities, view, legalEntity.id);
     const archivedTotal = payGroups.filter(({ archived }) => archived).length;

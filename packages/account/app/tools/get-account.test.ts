@@ -296,7 +296,7 @@ describe("get_account", () => {
     if (!("tools" in listed)) throw new Error(JSON.stringify(listed));
     expect(
       listed.tools.find(({ name }) => name === "get_account"),
-    ).toMatchObject({ kind: "reads", holidays: true });
+    ).toMatchObject({ kind: "reads", carriesHolidays: true });
   });
 
   describe("an Account with every list full, and long names and emails", () => {

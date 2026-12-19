@@ -4,6 +4,8 @@
  * An External App's deploy publishes its vendored level and fails when it's
  * below the platform's Contract floor. Additive changes leave it alone.
  *
- * Level 2: an App asks FGA itself (ADR 0036). The platform's floor is 2.
+ * Level 2: an App asks FGA itself (ADR 0036).
+ * Level 3: Tool listings send both carriesHolidays and holidays.
+ * The platform's floor stays at 2 until all External Apps have upgraded.
  */
-export const contract = 2;
+export const contract = 3;

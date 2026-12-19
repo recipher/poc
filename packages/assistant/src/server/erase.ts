@@ -126,7 +126,7 @@ export async function findUser(
   tableName: string,
   userSub: string,
 ): Promise<Found> {
-  const owned = await partition(client, tableName, userKey(userSub));
+  const owned = await queryPartition(client, tableName, userKey(userSub));
   const conversations = owned.filter(isA("conversation"));
   // A Conversation of their own goes whole, whoever sent what in it.
   const own = new Set(conversations.map(({ sk }) => sk!.S!));
@@ -216,7 +216,7 @@ async function findImpersonatorIn(
   conversationPk: string,
   impersonatorSub: string,
 ): Promise<FoundAsImpersonator | undefined> {
-  const items = await partition(client, tableName, conversationPk);
+  const items = await queryPartition(client, tableName, conversationPk);
   const messages = items.filter(isA("message"));
   const userMessages = messages.filter(({ role }) => role?.S === "user");
   const theirMessages = userMessages.filter(
@@ -357,7 +357,7 @@ async function everyPage(
  * what tells whose a message or a tool call is, and a tool call's
  * `carriesHolidays` mark.
  */
-export const partition = (
+export const queryPartition = (
   client: DynamoDBClient,
   tableName: string,
   pk: string,
@@ -376,11 +376,11 @@ export const partition = (
       }),
   );
 
-/** Every item in the table that `filter` passes: it reads the whole table. */
+/** Scan the whole table and return the projected fields of matching items. */
 export const scan = (
   client: DynamoDBClient,
   tableName: string,
-  filter: {
+  options: {
     FilterExpression: string;
     ExpressionAttributeValues: Record<string, AttributeValue>;
     ProjectionExpression: string;
@@ -391,7 +391,7 @@ export const scan = (
     (start) =>
       new ScanCommand({
         TableName: tableName,
-        ...filter,
+        ...options,
         ConsistentRead: true,
         ExclusiveStartKey: start,
       }),

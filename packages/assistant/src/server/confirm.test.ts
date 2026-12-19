@@ -1,10 +1,3 @@
-import {
-  credentialContext,
-  impersonationContext,
-  type IssuedCredential,
-  sidContext,
-  userContext,
-} from "@poc/auth/react-router.server";
 import { FgaUnavailable } from "@poc/fga";
 import { defineTool, refuse, type Refusal } from "@poc/tools";
 import type { Unanswered } from "@poc/tools/client";
@@ -15,7 +8,7 @@ import { z } from "zod";
 
 import type { ConversationDetail, Proposal } from "../index.ts";
 import { parseReplyEvents } from "../sse.ts";
-import { fakeModel, localTable } from "../testing/index.ts";
+import { fakeModel, localTable, signedIn } from "../testing/index.ts";
 import { conversationLoader } from "./conversations.ts";
 import type { FakeStep } from "./fake-model.ts";
 import { defaultLimits } from "./limits.ts";
@@ -35,20 +28,6 @@ const start = new Date("2026-12-20T10:00:00.000Z");
 const seconds = (count: number) => new Date(start.getTime() + count * 1000);
 const minutes = (count: number) => seconds(count * 60);
 
-/** The context the auth middleware leaves for Bob in the Session `sid`. */
-function signedInAs({
-  sid = "sid-1",
-  credential = { kind: "credential", credential: "time-credential" },
-  user = bob,
-}: { sid?: string; credential?: IssuedCredential; user?: typeof bob } = {}) {
-  const context = new RouterContextProvider();
-  context.set(sidContext, sid);
-  context.set(userContext, user);
-  context.set(impersonationContext, { offered: false });
-  context.set(credentialContext, async () => credential);
-  return context;
-}
-
 const json = (path: string, body: unknown, origin = shellUrl) =>
   new Request(`${shellUrl}${path}`, {
     method: "POST",
@@ -61,8 +40,6 @@ function setUp({
   user = bob,
   apps = ["time"],
 }: { waitMs?: number; user?: typeof bob; apps?: string[] } = {}) {
-  const signedIn = (options: Parameters<typeof signedInAs>[0] = {}) =>
-    signedInAs({ user, ...options });
   /** The stand-in Time: what it has done, and how it stands now. */
   const time = {
     /** Each request for Leave it has made, by its key. */
@@ -163,7 +140,7 @@ function setUp({
         pageTitle: "My time off",
         ...(conversationId && { conversationId }),
       }),
-      context: signedIn(),
+      context: signedIn(user),
     });
     for await (const event of parseReplyEvents(response.body!)) {
       if (event.type === "conversation") conversationId = event.id;
@@ -183,7 +160,7 @@ function setUp({
         conversationId,
         retry: true,
       }),
-      context: signedIn(),
+      context: signedIn(user),
     });
     // Read to its end, so the reply is over before the next request.
     await response.text();
@@ -196,7 +173,7 @@ function setUp({
       request: new Request(
         `${shellUrl}/assistant/conversations/${conversationId}`,
       ),
-      context: signedIn(),
+      context: signedIn(user),
       params: { id: conversationId },
     });
     return ((await response.json()) as ConversationDetail).links;
@@ -213,7 +190,7 @@ function setUp({
   }
 
   /** The Conversation's cards, oldest first, as the panel loads them. */
-  async function cards(conversationId: string, context = signedIn()) {
+  async function cards(conversationId: string, context = signedIn(user)) {
     const response = await load({
       request: new Request(
         `${shellUrl}/assistant/conversations/${conversationId}`,
@@ -233,7 +210,7 @@ function setUp({
   async function confirm(
     ids: { conversationId: string; proposalId: string },
     {
-      context = signedIn(),
+      context = signedIn(user),
       origin = shellUrl,
       body = ids as unknown,
     }: {
@@ -343,7 +320,7 @@ describe("Confirm", () => {
   it("refuses a body that isn't a Proposal's ids, and a Proposal that isn't the User's", async () => {
     const { proposed, confirm, asksToDo } = setUp();
     const ids = await proposed();
-    const ada = signedInAs({ user: { ...bob, id: "auth0|ada" } });
+    const ada = signedIn({ ...bob, id: "auth0|ada" });
 
     expect(await confirm(ids, { body: { proposalId: 7 } })).toEqual({
       status: 400,
@@ -456,7 +433,7 @@ describe("a Proposal that no longer waits", () => {
     clock.now = start;
     const elsewhere = await proposed();
     expect(
-      await confirm(elsewhere, { context: signedInAs({ sid: "sid-2" }) }),
+      await confirm(elsewhere, { context: signedIn(bob, { sid: "sid-2" }) }),
     ).toMatchObject({ card: { state: "out of date", why: "never confirmed" } });
 
     const replaced = await proposed();
@@ -580,7 +557,7 @@ describe("when Confirm goes wrong", () => {
     const none = await proposed();
     expect(
       await confirm(none, {
-        context: signedInAs({
+        context: signedIn(bob, {
           credential: { kind: "unavailable", reason: "no-id-token" },
         }),
       }),
@@ -869,7 +846,7 @@ describe("Try again", () => {
     const unavailable = { ...card, state: "not done", why: "unavailable" };
 
     expect(
-      await cards(ids.conversationId, signedInAs({ sid: "sid-2" })),
+      await cards(ids.conversationId, signedIn(bob, { sid: "sid-2" })),
     ).toEqual([unavailable]);
     clock.now = minutes(30);
     expect(await cards(ids.conversationId)).toEqual([unavailable]);

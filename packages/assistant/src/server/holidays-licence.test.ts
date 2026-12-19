@@ -1,17 +1,10 @@
-import {
-  credentialContext,
-  impersonationContext,
-  sidContext,
-  userContext,
-} from "@poc/auth/react-router.server";
 import { defineTool } from "@poc/tools";
 import { fakeAppTools } from "@poc/tools/testing";
-import { RouterContextProvider } from "react-router";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { parseReplyEvents } from "../sse.ts";
-import { fakeModel, localTable } from "../testing/index.ts";
+import { fakeModel, localTable, signedIn } from "../testing/index.ts";
 import { conversationLoader } from "./conversations.ts";
 import type { FakeStep } from "./fake-model.ts";
 import {
@@ -109,19 +102,6 @@ const getAccount: FakeStep[] = [
   [{ name: "account_get_account", input: {} }],
   "It works Día de la Independencia.",
 ];
-
-/** The context the auth middleware leaves for `user`. */
-function signedIn(user: typeof bob) {
-  const context = new RouterContextProvider();
-  context.set(sidContext, "sid-1");
-  context.set(userContext, user);
-  context.set(impersonationContext, { offered: false });
-  context.set(credentialContext, async (app) => ({
-    kind: "credential",
-    credential: `${app}-credential`,
-  }));
-  return context;
-}
 
 /**
  * `user`'s message, replied to its end by a model that takes `steps`, in

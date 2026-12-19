@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { receiveAccount } from "../test/schedules.ts";
-import { entitiesToolsAs } from "../test/tools.ts";
+import { entitiesTool, noSuch } from "../test/tools.ts";
 import { acme, brightside, workerFixtures } from "../test/workers.ts";
 
 const db = await testDb<DB>();
@@ -44,27 +44,9 @@ interface Found {
   }[];
 }
 
-type As = Parameters<typeof entitiesToolsAs>[1];
-
-const run = (input: Record<string, unknown>, as?: As) =>
-  entitiesToolsAs(db, as).run("find_paid_workers", input);
-
-/** `find_paid_workers`' result for `input`, as `as` (an Administrator, unless given). */
-async function find(input: Record<string, unknown>, as?: As) {
-  const ran = await run(input, as);
-  if (!("result" in ran)) throw new Error(JSON.stringify(ran));
-  return { ...(ran.result as Found), bytes: ran.bytes };
-}
+const { run, result: find } = entitiesTool<Found>(db, "find_paid_workers");
 
 const names = (found: Found) => found.workers.map(({ name }) => name);
-
-const noSuch = (what: string) => ({
-  status: 200,
-  refusal: {
-    reason: "not_found",
-    message: `No such ${what} among those the User can see.`,
-  },
-});
 
 const paid =
   "These are Workers paid: the Workers in a Pay group. A Worker with no Pay group is missing, so call them Workers paid, never an Account's Workers.";
