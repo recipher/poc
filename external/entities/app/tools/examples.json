@@ -1,0 +1,514 @@
+{
+  "find_legal_entities": {
+    "brightside-homes": {
+      "total": 1,
+      "page": 1,
+      "pages": 1,
+      "legalEntities": [
+        {
+          "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+          "legalName": "Brightside Homes, Inc.",
+          "country": "US",
+          "region": null,
+          "registrationNumber": "84-1234567",
+          "archived": false,
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes",
+            "link": "/account/accounts/01KHA4R700G65WGGBC6TEJW7C0/legal-entities"
+          },
+          "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+        }
+      ]
+    },
+    "those-you-can-see": {
+      "note": "This covers only the Legal Entities the User can see, which may not be every Legal Entity.",
+      "total": 3,
+      "page": 1,
+      "pages": 1,
+      "legalEntities": [
+        {
+          "id": "01KJ8S8JD20R3NM8C9GS2AZFK5",
+          "legalName": "Acme Construction Ireland Ltd",
+          "country": "IE",
+          "region": null,
+          "registrationNumber": "654321",
+          "archived": false,
+          "account": {
+            "id": "01KH2DJ200SHCYE5YWRWCEN6CD",
+            "name": "Acme Construction",
+            "link": "/account/accounts/01KH2DJ200SHCYE5YWRWCEN6CD/legal-entities"
+          },
+          "link": "/entities/entities/01KJ8S8JD20R3NM8C9GS2AZFK5"
+        },
+        {
+          "id": "01KJNQKN5K5CZ3Z8HHS8STQ9GN",
+          "legalName": "Acme Construction Ltd",
+          "country": "GB",
+          "region": null,
+          "registrationNumber": "04567812",
+          "archived": false,
+          "account": {
+            "id": "01KH2DJ200SHCYE5YWRWCEN6CD",
+            "name": "Acme Construction",
+            "link": "/account/accounts/01KH2DJ200SHCYE5YWRWCEN6CD/legal-entities"
+          },
+          "link": "/entities/entities/01KJNQKN5K5CZ3Z8HHS8STQ9GN"
+        },
+        {
+          "id": "01KJDNKQ5538NDAC7GTNTBF3TS",
+          "legalName": "Acme Construction (Scotland) Ltd",
+          "country": "GB",
+          "region": "GB-SCT",
+          "registrationNumber": "SC 123456",
+          "archived": false,
+          "account": {
+            "id": "01KH2DJ200SHCYE5YWRWCEN6CD",
+            "name": "Acme Construction",
+            "link": "/account/accounts/01KH2DJ200SHCYE5YWRWCEN6CD/legal-entities"
+          },
+          "link": "/entities/entities/01KJDNKQ5538NDAC7GTNTBF3TS"
+        }
+      ]
+    },
+    "none-found": {
+      "note": "This covers every Legal Entity.",
+      "total": 0,
+      "page": 1,
+      "pages": 1,
+      "legalEntities": []
+    },
+    "every-one": {
+      "note": "This covers every Legal Entity.",
+      "total": 12,
+      "page": 1,
+      "pages": 1,
+      "legalEntities": [
+        {
+          "id": "01KJ8S8JD20R3NM8C9GS2AZFK5",
+          "legalName": "Acme Construction Ireland Ltd",
+          "country": "IE",
+          "region": null,
+          "registrationNumber": "654321",
+          "archived": false,
+          "account": {
+            "id": "01KH2DJ200SHCYE5YWRWCEN6CD",
+            "name": "Acme Construction",
+            "link": "/account/accounts/01KH2DJ200SHCYE5YWRWCEN6CD/legal-entities"
+          },
+          "link": "/entities/entities/01KJ8S8JD20R3NM8C9GS2AZFK5"
+        },
+        {
+          "id": "01KJNQKN5K5CZ3Z8HHS8STQ9GN",
+          "legalName": "Acme Construction Ltd",
+          "country": "GB",
+          "region": null,
+          "registrationNumber": "04567812",
+          "archived": false,
+          "account": {
+            "id": "01KH2DJ200SHCYE5YWRWCEN6CD",
+            "name": "Acme Construction",
+            "link": "/account/accounts/01KH2DJ200SHCYE5YWRWCEN6CD/legal-entities"
+          },
+          "link": "/entities/entities/01KJNQKN5K5CZ3Z8HHS8STQ9GN"
+        },
+        {
+          "id": "01KJDNKQ5538NDAC7GTNTBF3TS",
+          "legalName": "Acme Construction (Scotland) Ltd",
+          "country": "GB",
+          "region": "GB-SCT",
+          "registrationNumber": "SC 123456",
+          "archived": false,
+          "account": {
+            "id": "01KH2DJ200SHCYE5YWRWCEN6CD",
+            "name": "Acme Construction",
+            "link": "/account/accounts/01KH2DJ200SHCYE5YWRWCEN6CD/legal-entities"
+          },
+          "link": "/entities/entities/01KJDNKQ5538NDAC7GTNTBF3TS"
+        },
+        {
+          "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+          "legalName": "Brightside Homes, Inc.",
+          "country": "US",
+          "region": null,
+          "registrationNumber": "84-1234567",
+          "archived": false,
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes",
+            "link": "/account/accounts/01KHA4R700G65WGGBC6TEJW7C0/legal-entities"
+          },
+          "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+        },
+        {
+          "id": "01KJWTZN4WHJ1FT5QZZJDNVH6B",
+          "legalName": "Dunmore Estates (Pty) Ltd",
+          "country": "ZA",
+          "region": null,
+          "registrationNumber": "2015/123456/07",
+          "archived": false,
+          "account": {
+            "id": "01KHSK4H004SR7C4EFY1NCMP2G",
+            "name": "Dunmore Estates",
+            "link": "/account/accounts/01KHSK4H004SR7C4EFY1NCMP2G/legal-entities"
+          },
+          "link": "/entities/entities/01KJWTZN4WHJ1FT5QZZJDNVH6B"
+        },
+        {
+          "id": "01KJ8CRWFYGFEB5AXEY9XCAXXQ",
+          "legalName": "Evergreen Maintenance K.K.",
+          "country": "JP",
+          "region": null,
+          "registrationNumber": "1010001234567",
+          "archived": false,
+          "account": {
+            "id": "01KJ1AAP00PSEQBBXCNDT44NS0",
+            "name": "Evergreen Maintenance",
+            "link": "/account/accounts/01KJ1AAP00PSEQBBXCNDT44NS0/legal-entities"
+          },
+          "link": "/entities/entities/01KJ8CRWFYGFEB5AXEY9XCAXXQ"
+        },
+        {
+          "id": "01KJZ74HDG3FS1H67W3ZZNPS5T",
+          "legalName": "Fairway Lettings Private Limited",
+          "country": "IN",
+          "region": null,
+          "registrationNumber": "U70100MH2015PTC123456",
+          "archived": false,
+          "account": {
+            "id": "01KJ91GV009EH32Y3ZDAE4GTMA",
+            "name": "Fairway Lettings",
+            "link": "/account/accounts/01KJ91GV009EH32Y3ZDAE4GTMA/legal-entities"
+          },
+          "link": "/entities/entities/01KJZ74HDG3FS1H67W3ZZNPS5T"
+        },
+        {
+          "id": "01KJJ2W4J6ZR13VRCP9099CPXD",
+          "legalName": "Granite & Co Pty Ltd",
+          "country": "AU",
+          "region": null,
+          "registrationNumber": "509123456",
+          "archived": false,
+          "account": {
+            "id": "01KJGRQ000DBGVB49K713GZJ9S",
+            "name": "Granite & Co",
+            "link": "/account/accounts/01KJGRQ000DBGVB49K713GZJ9S/legal-entities"
+          },
+          "link": "/entities/entities/01KJJ2W4J6ZR13VRCP9099CPXD"
+        },
+        {
+          "id": "01KJRQKXA0D619QC71HD0E262Y",
+          "legalName": "Harbour Property Group Ltda.",
+          "country": "BR",
+          "region": null,
+          "registrationNumber": null,
+          "archived": false,
+          "account": {
+            "id": "01KJRFX500SHZX7MWT5JRFK92V",
+            "name": "Harbour Property Group",
+            "link": "/account/accounts/01KJRFX500SHZX7MWT5JRFK92V/legal-entities"
+          },
+          "link": "/entities/entities/01KJRQKXA0D619QC71HD0E262Y"
+        },
+        {
+          "id": "01KJBT5WD57154QHX5BWPE3TJB",
+          "legalName": "Harbour Property Group Portugal, Lda.",
+          "country": "PT",
+          "region": null,
+          "registrationNumber": "509123456",
+          "archived": false,
+          "account": {
+            "id": "01KJRFX500SHZX7MWT5JRFK92V",
+            "name": "Harbour Property Group",
+            "link": "/account/accounts/01KJRFX500SHZX7MWT5JRFK92V/legal-entities"
+          },
+          "link": "/entities/entities/01KJBT5WD57154QHX5BWPE3TJB"
+        },
+        {
+          "id": "01KJ4M8Z2B3W5Q6R7T8V9XYZA2",
+          "legalName": "Recipher B.V.",
+          "country": "NL",
+          "region": null,
+          "registrationNumber": "81234567",
+          "archived": false,
+          "account": null,
+          "link": "/entities/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZA2"
+        },
+        {
+          "id": "01KJ4M8Z2B3W5Q6R7T8V9XYZA1",
+          "legalName": "Recipher Ltd",
+          "country": "GB",
+          "region": null,
+          "registrationNumber": "09876543",
+          "archived": false,
+          "account": null,
+          "link": "/entities/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZA1"
+        }
+      ]
+    }
+  },
+  "get_legal_entity": {
+    "brightside-homes": {
+      "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+      "legalName": "Brightside Homes, Inc.",
+      "country": "US",
+      "region": null,
+      "registrationNumber": "84-1234567",
+      "archived": false,
+      "account": {
+        "id": "01KHA4R700G65WGGBC6TEJW7C0",
+        "name": "Brightside Homes",
+        "link": "/account/accounts/01KHA4R700G65WGGBC6TEJW7C0/legal-entities"
+      },
+      "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0",
+      "payGroups": {
+        "total": 1,
+        "archivedTotal": 0,
+        "items": [
+          {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "frequency": "semi-monthly",
+            "payDates": "Semi-monthly · paid 1 day before the period ends",
+            "archived": false,
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          }
+        ]
+      }
+    },
+    "acme-construction-ltd": {
+      "id": "01KJNQKN5K5CZ3Z8HHS8STQ9GN",
+      "legalName": "Acme Construction Ltd",
+      "country": "GB",
+      "region": null,
+      "registrationNumber": "04567812",
+      "archived": false,
+      "account": {
+        "id": "01KH2DJ200SHCYE5YWRWCEN6CD",
+        "name": "Acme Construction",
+        "link": "/account/accounts/01KH2DJ200SHCYE5YWRWCEN6CD/legal-entities"
+      },
+      "link": "/entities/entities/01KJNQKN5K5CZ3Z8HHS8STQ9GN",
+      "payGroups": {
+        "total": 2,
+        "archivedTotal": 0,
+        "items": [
+          {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG005",
+            "name": "Fortnightly site staff",
+            "frequency": "fortnightly",
+            "payDates": "Fortnightly from Mon 5 Jan 2026 · paid on the last Friday of the period",
+            "archived": false,
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG005"
+          },
+          {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG004",
+            "name": "Monthly",
+            "frequency": "monthly",
+            "payDates": "Monthly · paid on the last day of the period",
+            "archived": false,
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG004"
+          }
+        ]
+      }
+    }
+  },
+  "find_paid_workers": {
+    "brightside-homes": {
+      "note": "These are Workers paid: the Workers in a Pay group. A Worker with no Pay group is missing, so call them Workers paid, never an Account's Workers. This covers every Worker paid.",
+      "total": 4,
+      "page": 1,
+      "pages": 1,
+      "workers": [
+        {
+          "id": "01KW360H0040WBB0H0W32RDJE3",
+          "name": "Callum Reid",
+          "link": "/worker/workers/01KW360H0040WBB0H0W32RDJE3",
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "legalName": "Brightside Homes, Inc.",
+            "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+          },
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          }
+        },
+        {
+          "id": "01KK073A004WPDE1EXJYQ35EFR",
+          "name": "Esther Maetala",
+          "link": "/worker/workers/01KK073A004WPDE1EXJYQ35EFR",
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "legalName": "Brightside Homes, Inc.",
+            "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+          },
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          }
+        },
+        {
+          "id": "01KH2DJ200ANPDR339BN0RCDS5",
+          "name": "Kenji Watanabe",
+          "link": "/worker/workers/01KH2DJ200ANPDR339BN0RCDS5",
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "legalName": "Brightside Homes, Inc.",
+            "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+          },
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          }
+        },
+        {
+          "id": "01KQJZR90030N7D00RKG5ZQPFK",
+          "name": "Rosa Tzul",
+          "link": "/worker/workers/01KQJZR90030N7D00RKG5ZQPFK",
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "legalName": "Brightside Homes, Inc.",
+            "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+          },
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          }
+        }
+      ]
+    },
+    "none-paid": {
+      "note": "These are Workers paid: the Workers in a Pay group. A Worker with no Pay group is missing, so call them Workers paid, never an Account's Workers. This covers only the Workers paid the User can see, which may not be every one.",
+      "total": 0,
+      "page": 1,
+      "pages": 1,
+      "workers": []
+    }
+  },
+  "find_pay_dates": {
+    "brightside-homes": {
+      "note": "These are the Pay dates of Live Schedules only, from today on: a Pay period with no Live Schedule, such as one whose Schedule is still a Draft, has no Pay date here.",
+      "total": 6,
+      "page": 1,
+      "pages": 1,
+      "payDates": [
+        {
+          "payDate": "2026-12-30",
+          "period": "16–31 Dec 2026",
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "legalName": "Brightside Homes, Inc.",
+            "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+          }
+        },
+        {
+          "payDate": "2027-01-14",
+          "period": "1–15 Jan 2027",
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "legalName": "Brightside Homes, Inc.",
+            "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+          }
+        },
+        {
+          "payDate": "2027-01-29",
+          "period": "16–31 Jan 2027",
+          "moved": "Moved from Sat 30 Jan (Saturday: Legal entity, US)",
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "legalName": "Brightside Homes, Inc.",
+            "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+          }
+        },
+        {
+          "payDate": "2027-02-12",
+          "period": "1–15 Feb 2027",
+          "moved": "Moved from Sun 14 Feb (Sunday: Legal entity, US)",
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "legalName": "Brightside Homes, Inc.",
+            "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+          }
+        },
+        {
+          "payDate": "2027-02-26",
+          "period": "16–28 Feb 2027",
+          "moved": "Moved from Sat 27 Feb (Saturday: Legal entity, US)",
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "legalName": "Brightside Homes, Inc.",
+            "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+          }
+        },
+        {
+          "payDate": "2027-03-12",
+          "period": "1–15 Mar 2027",
+          "moved": "Moved from Sun 14 Mar (Sunday: Legal entity, US)",
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "legalName": "Brightside Homes, Inc.",
+            "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+          }
+        }
+      ]
+    },
+    "none-live": {
+      "note": "These are the Pay dates of Live Schedules only, from today on: a Pay period with no Live Schedule, such as one whose Schedule is still a Draft, has no Pay date here.",
+      "total": 0,
+      "page": 1,
+      "pages": 1,
+      "payDates": []
+    }
+  }
+}

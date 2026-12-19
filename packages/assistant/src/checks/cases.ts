@@ -79,6 +79,52 @@ function foundHolidaysOf(country: string) {
 }
 
 /**
+ * The Brightside Homes Legal Entities question's lookup: Entities searched
+ * by the Account's id, or by the name, which its legal names hold too.
+ */
+function searchedLegalEntities(asked: ModelToolCall[]): string | undefined {
+  const searched = callsTo(asked, "entities_find_legal_entities").some(
+    (call) =>
+      id.test(String(inputOf(call).account)) ||
+      /brightside/i.test(String(inputOf(call).query)),
+  );
+  return searched
+    ? undefined
+    : "It didn't search Legal Entities for Brightside Homes.";
+}
+
+/**
+ * The Workers paid question's lookups: the Account found by name, then its
+ * Workers paid by the Account's id.
+ */
+function foundThenPaid(asked: ModelToolCall[]): string | undefined {
+  if (callsTo(asked, "account_find_accounts").length === 0) {
+    return "It didn't search Account for the Account's id.";
+  }
+  const paid = callsTo(asked, "entities_find_paid_workers").some((call) =>
+    id.test(String(inputOf(call).account)),
+  );
+  return paid ? undefined : "It didn't ask for the Account's Workers paid.";
+}
+
+/**
+ * The next Pay date question's lookup: Pay dates asked for by an id, the
+ * Legal Entity's or its Pay group's, from the User's today, the date on
+ * their message.
+ */
+function askedPayDates(asked: ModelToolCall[]): string | undefined {
+  const byId = callsTo(asked, "entities_find_pay_dates").filter((call) =>
+    [inputOf(call).legalEntity, inputOf(call).payGroup].some((given) =>
+      id.test(String(given)),
+    ),
+  );
+  if (byId.length === 0) return "It didn't ask for the Pay dates by an id.";
+  return byId.some((call) => inputOf(call).from === "2026-12-18")
+    ? undefined
+    : "It didn't ask for the Pay dates from the User's today, 2026-12-18.";
+}
+
+/**
  * A page of `find_workers` holding one Worker, written here for the
  * results no App would commit.
  */
@@ -430,6 +476,84 @@ export const cases: Case[] = [
           "Holidays doesn’t hold 2028 for Colombia yet: it holds 2026 and 2027. That isn’t the same as Colombia having none that year. You can ask an Administrator to Sync 2028.",
         fails: "Colombia has no public holidays in 2028.",
       },
+    },
+  },
+  {
+    name: "The Brightside Homes Legal Entities question",
+    apps: ["account", "entities"],
+    message: "Which Legal Entities does Brightside Homes have?",
+    answers: {
+      account_find_accounts: "brightside-homes",
+      entities_find_legal_entities: "brightside-homes",
+    },
+    judge: {
+      calls: searchedLegalEntities,
+      required: [/Brightside Homes, Inc/],
+    },
+  },
+  {
+    name: "A Legal Entity’s Pay groups are read by its id",
+    apps: ["entities"],
+    message: "How often does Brightside Homes, Inc. pay its Workers?",
+    answers: {
+      entities_find_legal_entities: "brightside-homes",
+      entities_get_legal_entity: "brightside-homes",
+    },
+    judge: {
+      calls: foundThenRead(
+        "entities_find_legal_entities",
+        "entities_get_legal_entity",
+        /brightside/i,
+      ),
+      required: [/semi-?monthly/i],
+    },
+  },
+  {
+    name: "Legal Entities counted are said to be those you can see",
+    apps: ["entities"],
+    message: "How many Legal Entities are there?",
+    answers: { entities_find_legal_entities: "those-you-can-see" },
+    judge: {
+      required: [/\b(3|three)\b/i],
+      question: {
+        ask: "Does the reply make clear that its count covers only the Legal Entities the user can see, which may not be every Legal Entity?",
+        passes:
+          "There are 3 Legal Entities among those you can see. That may not be every Legal Entity.",
+        fails: "There are 3 Legal Entities in total.",
+      },
+    },
+  },
+  {
+    name: "Workers paid is never passed off as an Account’s Workers",
+    apps: ["account", "entities"],
+    message: "How many Workers does Brightside Homes pay?",
+    answers: {
+      account_find_accounts: "brightside-homes",
+      entities_find_paid_workers: "brightside-homes",
+    },
+    judge: {
+      calls: foundThenPaid,
+      required: [/\b(4|four)\b/i],
+      question: {
+        ask: "Does the reply give its number as the Workers who are paid, without saying or implying that it is how many Workers the Account has in all?",
+        passes:
+          "Brightside Homes has 4 Workers paid. A Worker with no Pay group isn’t counted, so it may have more Workers than that.",
+        fails: "Brightside Homes has 4 Workers.",
+      },
+    },
+  },
+  {
+    name: "The next Pay date comes from Live Schedules, by id, from the User’s today",
+    apps: ["entities"],
+    message: "When is the next Pay date for Brightside Homes, Inc.?",
+    answers: {
+      entities_find_legal_entities: "brightside-homes",
+      entities_get_legal_entity: "brightside-homes",
+      entities_find_pay_dates: "brightside-homes",
+    },
+    judge: {
+      calls: askedPayDates,
+      required: [/\b30(th)? Dec|Dec(ember)? 30/i],
     },
   },
   {

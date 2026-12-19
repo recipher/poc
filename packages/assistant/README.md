@@ -113,6 +113,7 @@ After a deploy that changes what the Assistant can answer, ask it each of these 
 - [ ] "How many Workers are in the Brightside Homes Account?" answers 6, with "From Account and Worker" beneath the reply.
 - [ ] "What does Kenji Watanabe do?" answers Electrician, with a link to his page; "How many Workers are in each Country?" gives a count for each Country, the United Kingdom's 6 first; "Who runs Brightside Homes?" names its Owner, tomhughes@recipher.co.uk.
 - [ ] "When is the next public holiday in Colombia?" answers a real Colombian Holiday, the next one from today, with "From Holidays" beneath the reply and a link to the Holiday. It needs Colombia's year Synced on `qa`. Asked again as a User who isn't an Administrator, it answers the same with no link, while `/holidays` stays Not found for them.
+- [ ] "Which Legal Entities does Brightside Homes have?" answers Brightside Homes, Inc., with "Legal Entities" among the Apps beneath the reply, and a link that opens it.
 
 ## Running locally
 

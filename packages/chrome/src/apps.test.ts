@@ -43,13 +43,14 @@ describe("apps", () => {
     expect(findApp("holidays")?.icon).toBe(GlobeEuropeAfricaIcon);
   });
 
-  it("shows Entities after Holidays, gated, with the calendar icon and no Inbox folder", () => {
+  it("shows Entities after Holidays, gated, with the calendar icon, its Tools and no Inbox folder", () => {
     const entities = findApp("entities");
     expect(entities).toEqual({
       slug: "entities",
       label: "Legal Entities",
       icon: CalendarIcon,
       gated: true,
+      tools: true,
     });
     expect(notifyingApps).not.toContain(entities);
   });
@@ -96,7 +97,7 @@ describe("appSlugs", () => {
 
 describe("toolApps", () => {
   it("lists the Apps that offer the Assistant Tools", () => {
-    expect(toolApps).toEqual(["worker", "account", "holidays"]);
+    expect(toolApps).toEqual(["worker", "account", "holidays", "entities"]);
   });
 });
 

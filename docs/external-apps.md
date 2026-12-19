@@ -10,7 +10,7 @@ Each App has its own SST app, `poc-<slug>`, in `sst.config.ts` and `infra/`: the
 
 - **The site**, `<App>`, which gets `SHELL_URL` and `APP_URL` from the platform's hostname convention, repeated in `infra/domain.ts` with the App's label and dev port, `POC_IMPERSONATE` from `impersonationEnvironment()`, and the Maintenance switch's name and read grant from `platformMaintenance()` ([Maintenance](#maintenance)).
 - **Its own Auth0 client**, linked as `<App>Auth` ([The deploy client](#the-deploy-client)), **where it asks FGA**, linked as `<App>Fga` ([FGA](#fga)), and **its database**, linked as `<App>Database` ([The database](#the-database)).
-- **The platform's links**, `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and `ImpersonationLookup`, which `platformLinks()` rebuilds from what the platform publishes to SSM, and the platform's `Bus`, from `platformBus()`, granting only `events:PutEvents`, linked to whatever announces ([Announcing through an outbox](#announcing-through-an-outbox)).
+- **The platform's links**, `Auth0`, `SignOutRecord`, `Credential` (the public keys an App that offers the Assistant Tools checks the credential by, [The Assistant's Tools](#the-assistants-tools)), and off `qa` `ImpersonationRecord` and `ImpersonationLookup`, which `platformLinks()` rebuilds from what the platform publishes to SSM, and the platform's `Bus`, from `platformBus()`, granting only `events:PutEvents`, linked to whatever announces ([Announcing through an outbox](#announcing-through-an-outbox)).
 
 Its `infra/` copies the platform's declarations, which are the reference: `infra/auth.ts` a Platform App's Auth0 client, `infra/database.ts` `declareAppDatabase`, `withRdsCertificates` and `declareOutboxSweep`, and `infra/subscriber.ts` `declareBusSubscriber`. When the platform changes one, change each App's to match.
 
@@ -194,6 +194,15 @@ Each App honours **Maintenance** ([ADR 0048](adr/0048-maintenance-is-a-runtime-s
 The App's row in the platform's `infra/writers.ts` names its subscriber, sweep and jobs, and the platform's `writers.test.ts` holds that row to `infra/`. Whatever reads the switch, `/poc/<stage>/platform/maintenance`, does so with `ssm:GetParameter` on it alone, from the vendored `platformMaintenance()` (`infra/maintenance.test.ts` holds each to it). In Isolation and tests, set `POC_MAINTENANCE` to the switch's JSON instead.
 
 **Planned Maintenance** ([ADR 0054](adr/0054-planned-maintenance-is-announced-in-the-switch-under-its-own-key-and-never-starts-by-itself.md)) shuts nothing: the Shell shows its banner, so the App needs nothing for it in Shell mode, and in Isolation the root loader hands the vendored reader's `plannedFor("<slug>")` to `isolationData`, so the vendored chrome shows the suite's banner and the App's own above the page, rendered once and never polled.
+
+## The Assistant's Tools
+
+An App flagged `tools: true` in the platform's `apps` list offers the Assistant **Tools** from two endpoints, `/tools` and `/tools/<name>`, as a Platform App does: the vendored [`@poc/tools`](../packages/tools/README.md) is the reference for defining, serving and testing them, and for the two files (`tools.json`, `examples.json`) the App commits for the platform's live checks, where the App's row is one line in `packages/assistant/src/checks/apps.ts`. What differs for an External App:
+
+- **The credential's public keys** come from the platform's `Credential` link, which `platformLinks()` rebuilds from SSM ([ADR 0091](adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)): `app/lib/auth.server.ts` spreads `credentialOptions(Resource)`, and `sst-resource.d.ts` types the link. So the platform deploys to a stage first, and after it rotates the key the App deploys again to read the new one. Without the link, as in Isolation and e2e, the endpoints answer 503 to every credential, and the Shell says the App didn't answer.
+- **`npm run tool`** runs one Tool by hand ([Running a Tool by hand](development.md#running-a-tool-by-hand)), with the local OpenFGA's `dev` store read from the platform's `.fga-keys.json` at the repo root.
+- **Under `sst dev`** the Shell calls the endpoints at the address it frames the App at, so the order is Shell mode's: the platform, then the App. An App that isn't running is left out of the reply.
+- **The App's own e2e suite** gains nothing: it runs in Isolation, where the Assistant is disabled and the endpoints are never called.
 
 ## How stages fail
 
