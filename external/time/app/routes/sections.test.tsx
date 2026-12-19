@@ -30,7 +30,7 @@ const timeOff = createTimeOffData(
   memoryPublisher(),
 );
 
-/** The Entitlements tab's reads. */
+/** The Entitlements Section's reads. */
 const entitlements = createEntitlementsData(
   db,
   { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
@@ -114,7 +114,7 @@ describe("which sections each User has, and where / lands", () => {
       "/my-time-off",
       ["My time off", "Team"],
     ],
-    ["an Administrator", alice, "/team", ["Team", "Policies"]],
+    ["an Administrator", alice, "/team", ["Team", "Policies", "Entitlements"]],
   ])("%s lands on %s", async (_, user, landing, sections) => {
     renderAt("/", data, user);
 
@@ -144,7 +144,12 @@ describe("which sections each User has, and where / lands", () => {
     renderAt("/", data, { email: sanne.email, asker });
 
     await waitFor(() => expect(location()).toBe("/my-time-off"));
-    expect(await sectionsShown()).toEqual(["My time off", "Team", "Policies"]);
+    expect(await sectionsShown()).toEqual([
+      "My time off",
+      "Team",
+      "Policies",
+      "Entitlements",
+    ]);
   });
 
   it("finds the User's own Worker by their email, whatever its case", async () => {
@@ -220,7 +225,7 @@ describe("a section that isn't the User's", () => {
   it.each([
     ["/policies", "an Approver", tom],
     ["/policies/default", "an Approver", tom],
-    ["/policies/entitlements", "a Worker", worker],
+    ["/entitlements", "a Worker", worker],
     ["/team", "a Worker", worker],
     ["/team", "a Payroll manager", paula],
   ])("%s is Not permitted for %s", async (url, _, user) => {
@@ -276,24 +281,26 @@ describe("Policies", () => {
     renderAt("/policies", data, alice);
 
     await waitFor(() => expect(location()).toBe("/policies/default"));
-    const tabs = await screen.findByRole("navigation", { name: "Policies" });
     expect(
-      within(tabs).getByRole("link", { name: "Policies" }),
-    ).toHaveAttribute("aria-current", "page");
+      await screen.findByRole("searchbox", { name: "Search Policies" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("navigation", { name: "Policies" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("has Entitlements as its second tab", async () => {
-    renderAt("/policies/entitlements", data, alice);
-
-    const tabs = await screen.findByRole("navigation", { name: "Policies" });
+  it("keeps old Entitlements links and their query working", async () => {
+    renderAt("/policies/entitlements?q=ann&view=carry-overs", data, alice);
+    await waitFor(() =>
+      expect(location()).toBe("/entitlements?q=ann&view=carry-overs"),
+    );
+    const nav = await screen.findByRole("navigation", { name: "Sections" });
     expect(
-      within(tabs)
-        .getAllByRole("link")
-        .map((link) => link.textContent),
-    ).toEqual(["Policies", "Entitlements"]);
+      within(nav).getByRole("link", { name: "Entitlements" }),
+    ).toHaveAttribute("href", "/entitlements?q=ann&view=carry-overs");
     expect(
-      within(tabs).getByRole("link", { name: "Entitlements" }),
-    ).toHaveAttribute("aria-current", "page");
+      within(nav).getByRole("link", { name: "Policies" }),
+    ).not.toHaveAttribute("aria-current");
   });
 });
 
@@ -302,6 +309,7 @@ describe("the App header", () => {
     ["/my-time-off", approvingWorker, "My time off"],
     ["/team", alice, "Team"],
     ["/policies/default", alice, "Policies"],
+    ["/entitlements", alice, "Entitlements"],
   ])(
     "heads %s with Time alone, its Section marked",
     async (url, user, current) => {

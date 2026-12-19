@@ -23,3 +23,19 @@ export function TimeHeader({ action }: { action?: ReactNode }) {
     />
   );
 }
+
+/** Sections with no header action can wrap their content in a single main. */
+export function TimePage({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className: string;
+}) {
+  return (
+    <>
+      <TimeHeader />
+      <main className={className}>{children}</main>
+    </>
+  );
+}

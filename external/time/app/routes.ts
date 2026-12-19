@@ -33,17 +33,14 @@ export default [
         }),
       ]),
     ]),
-    // Policies and its tabs: a Policy, by its layer, beside the list of
-    // them, and Entitlements.
-    route("policies", "routes/policies.tsx", [
-      layout("routes/policies-list.tsx", [
-        index("routes/policies-index.tsx"),
-        route("default", "routes/policies-default.tsx"),
-        route(":country/:accountId?", "routes/policy.tsx"),
-      ]),
-      route("entitlements", "routes/policies-entitlements.tsx"),
+    route("policies", "routes/policies-list.tsx", [
+      index("routes/policies-index.tsx"),
+      route("default", "routes/policies-default.tsx"),
+      route(":country/:accountId?", "routes/policy.tsx"),
     ]),
+    route("entitlements", "routes/entitlements.tsx"),
   ]),
+  route("policies/entitlements", "routes/entitlements-redirect.tsx"),
   // The old Worker list and pages, now Team's.
   route("workers", "routes/workers-redirect.tsx"),
   route("workers/:id", "routes/worker-redirect.tsx"),

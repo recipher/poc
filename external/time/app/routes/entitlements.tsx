@@ -4,6 +4,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 
+import { TimePage } from "../components/time-header";
 import {
   AdjustmentDialog,
   type AdjustedCell,
@@ -36,10 +37,10 @@ import { todayContext } from "../lib/today.server";
 import { countedText } from "../lib/units";
 import { type DayUnit, hoursText } from "../lib/policies";
 
-import type { Route } from "./+types/policies-entitlements";
+import type { Route } from "./+types/entitlements";
 
 /**
- * The Entitlements tab, an Administrator's alone: a page of the Workers in
+ * The Entitlements Section, an Administrator's alone: a page of the Workers in
  * use matching the search, by name, each with their Entitlements in the
  * Leave year they're in; and the Adjustments made, the chosen Worker's
  * alone or the newest among the Workers matched. Beside it, under the
@@ -159,7 +160,7 @@ function ArrivalsCell({
 }
 
 /**
- * The Entitlements tab: the search, the table of Workers by the Types
+ * The Entitlements Section: the search, the table of Workers by the Types
  * that count, which scrolls sideways with the Worker column pinned, each
  * cell the Entitlement and its sum where it differs from the Allowance,
  * opening the Adjustment dialog; and the Adjustments made beneath.
@@ -198,7 +199,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
   const wantLook = carryOvers.rows.filter(({ wantsLook }) => wantsLook).length;
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <TimePage className="flex min-w-0 flex-1 flex-col gap-4 p-6">
       <h2 className="sr-only">Entitlements</h2>
       <div className="flex flex-wrap items-center gap-4">
         <SearchInput
@@ -492,6 +493,6 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
         adjusted={arrivalCell}
         onClose={() => setArrivalCell(undefined)}
       />
-    </div>
+    </TimePage>
   );
 }

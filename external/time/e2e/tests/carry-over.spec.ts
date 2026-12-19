@@ -73,7 +73,7 @@ test("makes Aoife Byrne's Carry-over as her Leave year ends, shown in Team and i
   await expect(annual).toContainText("Carried over all in use0 of 5 left");
   await expect(annual).toContainText("This year’s25 of 25 left");
 
-  await open(page, `${timeUrl}/policies/entitlements?q=Aoife&view=carry-overs`);
+  await open(page, `${timeUrl}/entitlements?q=Aoife&view=carry-overs`);
   const row = page
     .getByRole("table", { name: "Carry-overs" })
     .getByRole("row", { name: `${name}, Annual leave` });

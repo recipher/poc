@@ -3,7 +3,11 @@ import { Outlet, useLocation } from "react-router";
 
 import type { SectionsOutlet } from "../components/time-header";
 
-import { keepTeamSearch } from "../lib/search";
+import {
+  entitlementsSearchFor,
+  entitlementsSearchOf,
+  keepTeamSearch,
+} from "../lib/search";
 import { sectionPaths } from "../lib/sections";
 import { myTimesheetOf, sectionsOf } from "../lib/sections.server";
 
@@ -29,6 +33,13 @@ const sections = [
   {
     label: "Policies",
     path: sectionPaths.policies,
+    has: "policies",
+  },
+  {
+    label: "Entitlements",
+    path: sectionPaths.entitlements,
+    keep: (search: string) =>
+      entitlementsSearchFor(entitlementsSearchOf(search)),
     has: "policies",
   },
 ] as const;

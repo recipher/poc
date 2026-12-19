@@ -40,7 +40,7 @@ const worker = {
     memoryPublisher<TimeEvent>(),
   ),
 };
-/** alice, an Administrator, who has Team and Policies. */
+/** alice, an Administrator, who has Team, Policies and Entitlements. */
 const administrator = {
   email: alice.email,
   grants: administratorGrants(),
@@ -65,6 +65,7 @@ const pages = {
   "my-timesheet": ["/my-timesheet", worker],
   team: ["/team", administrator],
   policies: ["/policies", administrator],
+  entitlements: ["/entitlements", administrator],
 } as const;
 
 /** The paths of the pages `app/routes.ts` puts under the Sections' layout. */

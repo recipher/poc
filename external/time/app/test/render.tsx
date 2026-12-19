@@ -35,7 +35,7 @@ import MyTimesheet, {
   loader as myTimesheetLoader,
 } from "../routes/my-timesheet";
 import NotFound, { loader as notFoundLoader } from "../routes/not-found";
-import Policies, { loader as policiesLoader } from "../routes/policies";
+import { loader as entitlementsRedirectLoader } from "../routes/entitlements-redirect";
 import DefaultPolicy, {
   action as defaultPolicyAction,
   loader as defaultPolicyLoader,
@@ -43,7 +43,7 @@ import DefaultPolicy, {
 import Entitlements, {
   action as entitlementsAction,
   loader as entitlementsLoader,
-} from "../routes/policies-entitlements";
+} from "../routes/entitlements";
 import PoliciesIndex from "../routes/policies-index";
 import PoliciesList, {
   loader as policiesListLoader,
@@ -160,7 +160,7 @@ const redirects = () => null;
  * `timeOff` is Time off, as the User writes it: none unless given.
  * `timesheet` is Timesheets, as the User saves them: every one Off and
  * empty unless given.
- * `entitlements` is the Entitlements tab's, as the User adjusts them: none
+ * `entitlements` is the Entitlements Section's, as the User adjusts them: none
  * unless given. `workingPatterns` is Working patterns, as the User
  * changes them: none unless given. `today`
  * is the day the request is on.
@@ -244,37 +244,36 @@ export function renderAt(
               },
               {
                 path: "policies",
-                Component: Policies,
-                loader: policiesLoader,
+                Component: PoliciesList,
+                loader: policiesListLoader,
                 children: [
+                  { index: true, Component: PoliciesIndex },
                   {
-                    Component: PoliciesList,
-                    loader: policiesListLoader,
-                    children: [
-                      { index: true, Component: PoliciesIndex },
-                      {
-                        path: "default",
-                        Component: DefaultPolicy,
-                        loader: defaultPolicyLoader,
-                        action: defaultPolicyAction,
-                      },
-                      {
-                        path: ":country/:accountId?",
-                        Component: Policy,
-                        loader: policyLoader,
-                        action: policyAction,
-                      },
-                    ],
+                    path: "default",
+                    Component: DefaultPolicy,
+                    loader: defaultPolicyLoader,
+                    action: defaultPolicyAction,
                   },
                   {
-                    path: "entitlements",
-                    Component: Entitlements,
-                    loader: entitlementsLoader,
-                    action: entitlementsAction,
+                    path: ":country/:accountId?",
+                    Component: Policy,
+                    loader: policyLoader,
+                    action: policyAction,
                   },
                 ],
               },
+              {
+                path: "entitlements",
+                Component: Entitlements,
+                loader: entitlementsLoader,
+                action: entitlementsAction,
+              },
             ],
+          },
+          {
+            path: "policies/entitlements",
+            loader: entitlementsRedirectLoader,
+            Component: redirects,
           },
           {
             path: "workers",

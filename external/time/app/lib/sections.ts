@@ -4,4 +4,5 @@ export const sectionPaths = {
   myTimesheet: "/my-timesheet",
   team: "/team",
   policies: "/policies",
+  entitlements: "/entitlements",
 } as const;

@@ -31,7 +31,7 @@ test("changes one cell of the United Kingdom's Policy, then adjusts a Worker's E
     }),
   ).toBeVisible();
 
-  await open(page, `${timeUrl}/policies/entitlements?q=Hannah`);
+  await open(page, `${timeUrl}/entitlements?q=Hannah`);
   const cell = page.getByRole("button", {
     name: `Adjust ${hannah}’s Annual leave`,
   });

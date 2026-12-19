@@ -23,6 +23,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 import { NavLink, Outlet, useLocation, useSubmit } from "react-router";
 
+import { TimePage } from "../components/time-header";
 import { PolicySetupWizard } from "../components/policy-setup-wizard";
 import { policiesDataContext } from "../data/policies.server";
 import type { ListedPolicy, PolicyAccount } from "../data/policies-data";
@@ -40,6 +41,10 @@ export async function loader({ context }: Route.LoaderArgs) {
     policies.listAccounts(),
   ]);
   return { listed, accounts };
+}
+
+export function meta() {
+  return [{ title: "Policies" }];
 }
 
 /** A Country's name, or its code for one the platform doesn't know. */
@@ -204,7 +209,7 @@ function AddPolicyDialog({
 }
 
 /**
- * The Policies tab: the list of Policies down the side (the Default, then
+ * The Policies Section: the list of Policies down the side (the Default, then
  * each Country Policy with its Account Policies under it, each with how
  * many Workers it's a layer of), searched by Country or Account name,
  * beside the Policy open. Below `md` it shows one of them: the list at
@@ -250,11 +255,11 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
   const current = Math.min(page, pages.length);
 
   return (
-    <div className="flex flex-1 flex-col gap-6 md:flex-row">
+    <TimePage className="flex flex-1 flex-col gap-6 p-6 md:flex-row md:py-0">
       <nav
         aria-label="Policies list"
         className={cn(
-          "flex flex-col gap-3 md:flex md:w-72 md:shrink-0 md:border-r md:pr-6",
+          "flex flex-col gap-3 md:flex md:w-80 md:shrink-0 md:border-r md:py-6 md:pr-6",
           selected && "hidden",
         )}
       >
@@ -366,9 +371,11 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
           />
         )}
       </nav>
-      <section className={cn("min-w-0 flex-1", !selected && "hidden md:block")}>
+      <section
+        className={cn("min-w-0 flex-1 md:py-6", !selected && "hidden md:block")}
+      >
         <Outlet />
       </section>
-    </div>
+    </TimePage>
   );
 }
