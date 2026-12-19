@@ -3,7 +3,8 @@ import { data, redirect, type RouterContextProvider } from "react-router";
 import { policiesDataContext } from "../data/policies.server";
 import type { PoliciesData } from "../data/policies-data";
 import type { TimeOffWorker } from "../data/time-off-core.server";
-import { type TimeOffData, timeOffDataContext } from "../data/time-off.server";
+import { timeOffDataContext } from "../data/time-off.server";
+import type { TimeOffReads } from "../data/time-off-reads.server";
 import { type TimeData, timeDataContext } from "../data/workers.server";
 import { allowanceStripOf } from "./allowance-strip";
 import { arrivalHistoryLines } from "./arrival-history";
@@ -30,7 +31,7 @@ import { workingCalendarOf } from "./working-days";
 /** What a Worker's Leave year is read from: Time's data, as a User reads it. */
 interface WorkerYearReads {
   time: TimeData;
-  timeOff: TimeOffData;
+  timeOff: TimeOffReads;
   policies: PoliciesData;
 }
 

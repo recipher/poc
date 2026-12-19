@@ -248,6 +248,18 @@ export function passedOverText({ weekend, holidays, closures }: PassedOver) {
 }
 
 /**
+ * What Time off `counted` comes to in `unit`, as `countedText` words it:
+ * in hours its minutes, and otherwise its days.
+ */
+export const countedTotal = (
+  unit: Unit,
+  counted: { total: number; days: readonly { minutes: number }[] },
+) =>
+  unit === "hours"
+    ? counted.days.reduce((sum, { minutes }) => sum + minutes, 0)
+    : counted.total;
+
+/**
  * What's wrong with `span` as dates, whatever its Type: a last day before
  * the first, or one day both starting in the afternoon and ending at
  * midday. Nothing when it's whole.

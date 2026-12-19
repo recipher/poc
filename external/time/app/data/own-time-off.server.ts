@@ -29,7 +29,8 @@ import {
   type WindowDates,
 } from "../lib/arrivals.ts";
 import { partsOf } from "../lib/days.ts";
-import { unitOf, type ArrivalSetting } from "../lib/policies.ts";
+import type { EffectivePolicy } from "../lib/effective-policy.ts";
+import { unitOf, type ArrivalSetting, type Unit } from "../lib/policies.ts";
 import { ownChangeProblem, workerMay } from "../lib/own-time-off.ts";
 import {
   countTimeOffIn,
@@ -39,6 +40,7 @@ import {
   spanProblem,
   startingState,
   type TimeOffSpan,
+  type TimeOffState,
 } from "../lib/time-off.ts";
 import { workingCalendarOf } from "../lib/working-days.ts";
 import { carryOverCauses, fixCarryOversAgain } from "./carry-overs.server.ts";
@@ -51,8 +53,11 @@ import {
   writeArrivalEdit,
 } from "./arrivals.server.ts";
 import { violates } from "./constraints.server.ts";
+import { createPoliciesData } from "./policies.server.ts";
+import type { PoliciesData } from "./policies-data.ts";
 import {
   type TimeOff,
+  type TimeOffWorker,
   type OverlappingTimeOff,
   type OutsideEmploymentFailure,
   type RecordingOptions,
@@ -68,13 +73,16 @@ import {
   lockWorker,
   countedRows,
 } from "./time-off-core.server.ts";
-import type { TimeOffReads } from "./time-off-reads.server.ts";
+import {
+  createTimeOffReads,
+  type TimeOffReads,
+} from "./time-off-reads.server.ts";
 import {
   type OwnTimeOffChange,
   type CancelTimeOffResult,
   createTimeOffRewrites,
 } from "./time-off-rewrites.server.ts";
-import { createTimeData } from "./workers.server.ts";
+import { createTimeData, type TimeData } from "./workers.server.ts";
 
 /**
  * Time off a Worker asks for: theirs, of a Type, over a span; for a Type
@@ -191,6 +199,37 @@ export interface AddingOptions extends RecordingOptions {
    * once. A key stored already fails the write, which throws.
    */
   toolKey?: { key: string; tool: string };
+  /**
+   * Asked in the write's transaction, under the Worker's lock, once
+   * nothing refuses it and before it's added, with what is about to be
+   * added: whether that is what the User was shown. `false` makes it a dry
+   * run, so nothing is written, whatever changed between showing it and
+   * here.
+   */
+  asShown?: (adding: Adding) => Promise<boolean>;
+}
+
+/**
+ * What `addTimeOff` is about to add, for a Tool to say or to compare with
+ * what it said: all the write itself goes by, and nothing read beside it.
+ */
+export interface Adding {
+  worker: TimeOffWorker;
+  policy: EffectivePolicy;
+  /** The Type, as the Worker's Effective Policy offers it. */
+  offered: EffectivePolicy["types"][number];
+  /** The state it starts in. */
+  state: TimeOffState;
+  unit: Unit;
+  /** The days it counts and passes over, as its rows are written. */
+  counted: ReturnType<typeof countTimeOffIn>;
+  /**
+   * Time's data as the write's transaction reads it, the Worker locked
+   * and the Time off not added: what it leaves is read from here.
+   */
+  time: TimeData;
+  timeOff: TimeOffReads;
+  policies: PoliciesData;
 }
 
 /** What a dry run of a write came to, thrown to roll its transaction back. */
@@ -262,7 +301,7 @@ export function createOwnTimeOffWrites(
     async addTimeOff(
       input,
       today,
-      { recording = false, dryRun = false, toolKey } = {},
+      { recording = false, dryRun = false, toolKey, asShown } = {},
     ) {
       if (spanProblem(input)) return { ok: false, failure: "notASpan" };
       const found = await reads.workerPolicy(input.workerId);
@@ -385,6 +424,8 @@ export function createOwnTimeOffWrites(
       };
 
       let announced = false;
+      /** Whether the transaction is rolled back once it has run. */
+      let dry = dryRun;
       /** Adds it in `trx`, or says why it's refused. */
       const write = async (trx: Transaction<DB>): Promise<AddTimeOffResult> => {
         await lockWorker(trx, worker.id);
@@ -417,6 +458,21 @@ export function createOwnTimeOffWrites(
         }
         const overlap = await refusedOverlap(trx);
         if (overlap) return overlap;
+        const state = startingState(offered.settings.approval, recording);
+        if (asShown) {
+          const shown = await asShown({
+            worker,
+            policy,
+            offered,
+            state,
+            unit,
+            counted,
+            time: createTimeData(trx),
+            timeOff: createTimeOffReads(trx, author, publisher),
+            policies: createPoliciesData(trx, author, publisher),
+          });
+          if (!shown) dry = true;
+        }
         let arrivalId: string | null = null;
         if (arrival) {
           arrivalId =
@@ -443,7 +499,7 @@ export function createOwnTimeOffWrites(
             workerId: worker.id,
             typeId: input.typeId,
             arrivalId,
-            state: startingState(offered.settings.approval, recording),
+            state,
             firstDay: input.firstDay,
             lastDay: input.lastDay,
             startsAfternoon: input.startsAfternoon,
@@ -520,7 +576,7 @@ export function createOwnTimeOffWrites(
           .transaction()
           .execute(async (trx): Promise<AddTimeOffResult> => {
             const written = await write(trx);
-            if (dryRun) throw new RolledBack(written);
+            if (dry) throw new RolledBack(written);
             return written;
           });
       } catch (error) {

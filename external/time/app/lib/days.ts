@@ -84,7 +84,10 @@ export const shortDayText = formatted({
   year: "numeric",
 });
 
-const shortWeekdayText = formatted({ weekday: "short" });
+/** A day's weekday in short: "Wed". */
+export const shortWeekdayText = formatted({ weekday: "short" });
+/** A day's month in short: "Aug". */
+export const shortMonthText = formatted({ month: "short" });
 /** A day in short without its year: "31 Mar". */
 export const dayMonthText = formatted({ day: "numeric", month: "short" });
 

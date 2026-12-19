@@ -1,26 +1,28 @@
 import { createHash } from "node:crypto";
 
-import { defineTool, note, refuse, ToolRefusal } from "@poc/tools";
+import { defineTool, note, outOfDate, refuse, ToolRefusal } from "@poc/tools";
 import { z } from "zod";
 
-import type { NewTimeOff } from "../data/own-time-off.server.ts";
+import type { Adding, NewTimeOff } from "../data/own-time-off.server.ts";
 import { refusalText } from "../data/time-off-actions.server.ts";
-import type { TimeOffWorker } from "../data/time-off-core.server.ts";
 import { leavesOf, leavesText } from "../lib/balances.ts";
-import { isIsoDate, partsOf, weekdayShortText } from "../lib/days.ts";
-import type { EffectivePolicy } from "../lib/effective-policy.ts";
-import { leaveYearOn } from "../lib/leave-year.ts";
-import { unitOf } from "../lib/policies.ts";
 import {
-  countTimeOffIn,
+  isIsoDate,
+  partsOf,
+  shortMonthText,
+  shortWeekdayText,
+} from "../lib/days.ts";
+import { ownsWorker } from "../lib/decider.ts";
+import { leaveYearOn } from "../lib/leave-year.ts";
+import {
+  countedTotal,
   passedOverText,
-  startingState,
+  spanProblem,
   type TimeOffSpan,
 } from "../lib/time-off.ts";
 import { enteredText, notCountedText } from "../lib/time-off-forms.ts";
 import { countedText } from "../lib/units.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
-import { workingCalendarOf } from "../lib/working-days.ts";
 import type { TimeToolContext } from "./context.server.ts";
 import { myTimeOffLink } from "./my-time-off-link.ts";
 import { noWorkerOfTheirOwn, ownWorkerOf } from "./own-worker.ts";
@@ -57,15 +59,15 @@ const input = z.object({
 
 type Input = z.infer<typeof input>;
 
-/** What is said of Leave once it's asked for. */
-const nowInMyTimeOff =
+/** What the model is told once the Leave is asked for. */
+const addedNote =
   "The Leave is in My time off now, at this link, where the User can change or withdraw it.";
 
 /**
- * Why Time off for an Arrival, or Absence, isn't asked for here: where the
- * User does it instead.
+ * The refusal of Time off for an Arrival, or of Absence, which isn't
+ * asked for here: it says where the User does it instead.
  */
-const inMyTimeOff = (what: string) =>
+const refuseToMyTimeOff = (what: string) =>
   refuse(
     `${what} can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off: give them the link to it.`,
   );
@@ -74,13 +76,13 @@ const inMyTimeOff = (what: string) =>
  * A day as a summary says it: "Tue 22 Dec", without its month where
  * `month` is false, and with its year where `year` is true.
  */
-function dayText(iso: string, { month = true, year = false } = {}) {
-  const [weekday, date, monthName] = weekdayShortText(iso).split(" ");
+function summaryDay(iso: string, { month = true, year = false } = {}) {
+  const parts = partsOf(iso);
   return [
-    weekday,
-    date,
-    ...(month ? [monthName] : []),
-    ...(year ? [partsOf(iso).year] : []),
+    shortWeekdayText(iso),
+    parts.day,
+    ...(month ? [shortMonthText(iso)] : []),
+    ...(year ? [parts.year] : []),
   ].join(" ");
 }
 
@@ -93,7 +95,7 @@ function datesText(span: TimeOffSpan, today: string) {
   const thisYear = partsOf(today).year;
   const first = partsOf(span.firstDay);
   const last = partsOf(span.lastDay);
-  const lastText = dayText(span.lastDay, { year: last.year !== thisYear });
+  const lastText = summaryDay(span.lastDay, { year: last.year !== thisYear });
   if (span.firstDay === span.lastDay) {
     const half = span.endsMorning
       ? " (morning)"
@@ -102,7 +104,7 @@ function datesText(span: TimeOffSpan, today: string) {
         : "";
     return `${lastText}${half}`;
   }
-  const firstText = dayText(span.firstDay, {
+  const firstText = summaryDay(span.firstDay, {
     month:
       span.startsAfternoon ||
       first.month !== last.month ||
@@ -124,28 +126,27 @@ const newTimeOff = (workerId: string, asked: Input): NewTimeOff => ({
 
 /**
  * The User's own Worker, to ask for Leave for, with the Type asked for if
- * their Effective Policy offers it; or the refusal. The form's own rule
- * (`ownTimeOffAction`): FGA is asked afresh, with `HIGHER_CONSISTENCY`,
- * whether they own the Worker. Absence and leave for an Arrival are
- * refused: only Leave of the Leave year is asked for here.
+ * their Effective Policy offers it; or the refusal. FGA is asked afresh
+ * whether they own the Worker, by the form's own rule (`ownsWorker`).
+ * Absence and leave for an Arrival are refused: only Leave of the Leave
+ * year is asked for here.
  */
 async function ownLeaveOf(asked: Input, context: TimeToolContext) {
   const own = await ownWorkerOf(context);
   if (own instanceof ToolRefusal) return own;
-  const owns = await context.asker.check(`worker:${own.worker.id}`, "owner", {
-    mutation: true,
-  });
-  if (!owns) return noWorkerOfTheirOwn();
+  if (!(await ownsWorker(context.asker, own.worker.id))) {
+    return noWorkerOfTheirOwn();
+  }
   const offered = own.policy.types.find(({ type }) => type.id === asked.typeId);
-  if (offered?.type.family === "absence") return inMyTimeOff("Absence");
+  if (offered?.type.family === "absence") return refuseToMyTimeOff("Absence");
   if (offered?.settings.counting.per === "arrival") {
-    return inMyTimeOff(`${offered.type.name} is for an Arrival, which`);
+    return refuseToMyTimeOff(`${offered.type.name} is for an Arrival, which`);
   }
   return { ...own, offered };
 }
 
 /** Why Time refused to add the Leave, as its form would say it. */
-function refused(
+function formRefusal(
   result: Parameters<typeof refusalText>[0],
   typeName: string | undefined,
 ) {
@@ -153,68 +154,96 @@ function refused(
   return refuse(`${Object.values(refusalText(result, typeName)).join(". ")}.`);
 }
 
+/** What a card says a request would do, and what that was worked out from. */
+interface Said {
+  summary: string;
+  /** A hash of everything the summary was worked out from, and of it. */
+  fingerprint: string;
+  /** The Leave year its first day falls in, by the year it starts in. */
+  leaveYear: number;
+}
+
 /**
- * What asking for it would do, in Time's words, as its form says before
+ * What adding `timeOff` does, in Time's words, as its form says before
  * it's sent: the Type, the days and what they count, what they pass over,
  * who decides, what it leaves of the Balance, and a warning where that's
- * more than is left. With everything it was worked out from.
+ * more than is left. All from what the write is `adding`, in its own
+ * transaction, so the card can't say one thing and the write do another.
+ * Nothing where Time no longer holds the Worker.
  */
-async function summaryOf(
-  context: TimeToolContext,
-  { worker, policy }: { worker: TimeOffWorker; policy: EffectivePolicy },
-  offered: EffectivePolicy["types"][number],
+async function saidOf(
+  today: string,
+  adding: Adding,
   timeOff: NewTimeOff,
-) {
-  const { today } = context;
-  const years: number[] = [];
-  for (
-    let year = partsOf(timeOff.firstDay).year;
-    year <= partsOf(timeOff.lastDay).year;
-    year++
-  ) {
-    years.push(year);
-  }
+): Promise<Said | undefined> {
+  const { worker, policy, offered, state, unit, counted } = adding;
   const leaveYear = leaveYearOn(policy.leaveYear, timeOff.firstDay);
-  const [calendarInput, read] = await Promise.all([
-    context.time.workingCalendarInput(worker.id, years),
-    readWorkerYear(context, { worker, policy }, leaveYear, today),
-  ]);
-  if (!calendarInput || !read) return noWorkerOfTheirOwn();
-  const unit = unitOf(offered.settings);
-  const counted = countTimeOffIn(
-    unit,
-    workingCalendarOf(calendarInput),
-    timeOff,
+  const read = await readWorkerYear(
+    adding,
+    { worker, policy },
+    leaveYear,
+    today,
   );
-  const total =
-    unit === "hours"
-      ? counted.days.reduce((sum, { minutes }) => sum + minutes, 0)
-      : counted.total;
+  if (!read) return undefined;
   const passedOver = passedOverText(counted.passedOver);
   const { name: typeName } = offered.type;
   const { leaves, warnings } = leavesText(
     typeName,
     leavesOf(read.view.balances, offered.type.id, counted.days),
   );
-  const { approval } = offered.settings;
   const summary = [
-    `${typeName}, ${datesText(timeOff, today)}, ${countedText(total, unit)}.`,
+    `${typeName}, ${datesText(timeOff, today)}, ${countedText(countedTotal(unit, counted), unit)}.`,
     ...(passedOver ? [`${notCountedText(passedOver)}.`] : []),
-    enteredText(approval),
+    enteredText(offered.settings.approval),
     ...leaves,
     ...warnings,
   ].join(" ");
+  const fingerprinted = {
+    timeOff,
+    state,
+    unit,
+    counted: counted.days,
+    summary,
+  };
   return {
     summary,
-    worked: {
-      timeOff,
-      state: startingState(approval),
-      unit,
-      counted: counted.days,
-      summary,
-    },
+    fingerprint: createHash("sha256")
+      .update(JSON.stringify(fingerprinted))
+      .digest("hex"),
     leaveYear,
   };
+}
+
+/**
+ * Adds the Leave `asked` for through the form's own function, as a dry
+ * run, or for good under `toolKey` if what it's about to add still has
+ * the `fingerprint` the User confirmed: with what the card says of it,
+ * worked out in the write's transaction. Or the refusal: the form's.
+ */
+async function add(
+  asked: Input,
+  context: TimeToolContext,
+  how:
+    | { dryRun: true }
+    | { toolKey: { key: string; tool: string }; fingerprint: string },
+) {
+  const own = await ownLeaveOf(asked, context);
+  if (own instanceof ToolRefusal) return own;
+  const timeOff = newTimeOff(own.worker.id, asked);
+  // The form never sends such dates, so it words them before its data does.
+  const problem = spanProblem(timeOff);
+  if (problem) return refuse(`${problem}.`);
+  const shown: { said?: Said } = {};
+  const result = await context.timeOff.addTimeOff(timeOff, context.today, {
+    ...("dryRun" in how ? how : { toolKey: how.toolKey }),
+    asShown: async (adding) => {
+      shown.said = await saidOf(context.today, adding, timeOff);
+      return "dryRun" in how || shown.said?.fingerprint === how.fingerprint;
+    },
+  });
+  if (!result.ok) return formRefusal(result, own.offered?.type.name);
+  if (!shown.said) return noWorkerOfTheirOwn();
+  return { added: result.value, said: shown.said };
 }
 
 /**
@@ -225,11 +254,14 @@ async function summaryOf(
  * changes or cancels.
  *
  * `propose` adds it in a transaction that's rolled back, so everything the
- * form would refuse is refused, and nothing is written. Its fingerprint is
- * of everything the summary was worked out from, the days it counts among
- * them, so a Holiday, a Closure or other Time off that has since changed
- * what it would do puts the Proposal out of date. `do` adds it with the
- * call's key in the same transaction, and `done` finds what a key added.
+ * form would refuse is refused, and nothing is written. Its summary and
+ * fingerprint are worked out inside that transaction, from what it is
+ * about to write. `do` works them out again inside its own, under the
+ * Worker's lock, and rolls back where the fingerprint isn't the one the
+ * User confirmed: a Holiday, a Closure, a Policy or other Time off that
+ * changed since, even in the moment after `@poc/tools`' own fresh look,
+ * puts the Proposal out of date with nothing added. It stores the call's
+ * key in the same transaction, and `done` finds what a key added.
  *
  * It writes on Time's own today, UTC's, as the form does (ADR 0066), and
  * takes no `today` of the User's.
@@ -253,30 +285,17 @@ export const requestLeave = defineTool({
     link: z.string().describe("The Leave asked for, opened in My time off."),
   }),
   async propose(asked, context: TimeToolContext) {
-    const own = await ownLeaveOf(asked, context);
-    if (own instanceof ToolRefusal) return own;
-    const timeOff = newTimeOff(own.worker.id, asked);
-    const would = await context.timeOff.addTimeOff(timeOff, context.today, {
-      dryRun: true,
-    });
-    if (!would.ok) return refused(would, own.offered?.type.name);
-    // Offered, since adding it wasn't refused.
-    const said = await summaryOf(context, own, own.offered!, timeOff);
-    if (said instanceof ToolRefusal) return said;
-    return {
-      summary: said.summary,
-      fingerprint: createHash("sha256")
-        .update(JSON.stringify(said.worked))
-        .digest("hex"),
-      link: myTimeOffLink(said.leaveYear),
-    };
+    const would = await add(asked, context, { dryRun: true });
+    if (would instanceof ToolRefusal) return would;
+    const { summary, fingerprint, leaveYear } = would.said;
+    return { summary, fingerprint, link: myTimeOffLink(leaveYear) };
   },
   async done(key, context: TimeToolContext) {
     const added = await context.timeOff.timeOffOfToolKey({ key, tool: name });
     if (!added) return undefined;
     const found = await context.timeOff.workerPolicy(added.workerId);
     return {
-      note: nowInMyTimeOff,
+      note: addedNote,
       link: myTimeOffLink(
         // My time off sends a link in another Leave year on to the right one.
         found
@@ -286,21 +305,21 @@ export const requestLeave = defineTool({
       ),
     };
   },
-  async do(asked, context: TimeToolContext, key) {
-    const own = await ownLeaveOf(asked, context);
-    if (own instanceof ToolRefusal) return own;
-    const added = await context.timeOff.addTimeOff(
-      newTimeOff(own.worker.id, asked),
-      context.today,
-      { toolKey: { key, tool: name } },
-    );
-    if (!added.ok) return refused(added, own.offered?.type.name);
-    return {
-      note: nowInMyTimeOff,
-      link: myTimeOffLink(
-        leaveYearOn(own.policy.leaveYear, added.value.firstDay),
-        added.value.id,
-      ),
-    };
+  async do(asked, context: TimeToolContext, key, fingerprint) {
+    const did = await add(asked, context, {
+      toolKey: { key, tool: name },
+      fingerprint,
+    });
+    if (did instanceof ToolRefusal) return did;
+    const { said, added } = did;
+    if (said.fingerprint !== fingerprint) {
+      // Rolled back: what it was about to add isn't what the card showed.
+      return outOfDate({
+        summary: said.summary,
+        fingerprint: said.fingerprint,
+        link: myTimeOffLink(said.leaveYear),
+      });
+    }
+    return { note: addedNote, link: myTimeOffLink(said.leaveYear, added.id) };
   },
 });

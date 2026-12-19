@@ -675,6 +675,76 @@ describe("request_leave, doing", () => {
     expect(await written()).toEqual(before);
   });
 
+  it("adds nothing when a Closure takes one of its days after the fresh look matched and before the write, and answers what it would do now", async () => {
+    const worker = aWorker();
+    const input = {
+      typeId: annual.id,
+      firstDay: "2026-07-14",
+      lastDay: "2026-07-15",
+    };
+    await owner
+      .updateTable("workerCopies")
+      .set({ payGroupId: acmeLtdMonthly })
+      .where("id", "=", worker.id)
+      .execute();
+    const { fingerprint, summary } = await proposalOf(proposed(worker, input));
+    expect(summary).toMatch(/^Annual leave, Tue 14 to Wed 15 Jul, 2 days\./);
+    const theirs = createTimeOffData(db, authorOf(worker), memoryPublisher());
+    let before: Awaited<ReturnType<typeof written>> | undefined;
+    const racing = timeToolsAs(time, {
+      email: worker.email,
+      grants: ownerGrants(worker),
+      policies,
+      timeOff: {
+        ...theirs,
+        addTimeOff: async (timeOff, on, options) => {
+          // The write itself, once Confirm's fresh look has matched: their
+          // Legal Entity closes on the Wednesday just before it.
+          if (!options?.dryRun) {
+            const { closures } = await owner
+              .selectFrom("legalEntityCopies")
+              .select("closures")
+              .where("id", "=", acmeLtd)
+              .executeTakeFirstOrThrow();
+            await owner
+              .updateTable("legalEntityCopies")
+              .set({
+                closures: JSON.stringify([
+                  ...closures,
+                  { date: "2026-07-15", name: "Inventory" },
+                ]),
+              })
+              .where("id", "=", acmeLtd)
+              .execute();
+            before = await written();
+          }
+          return theirs.addTimeOff(timeOff, on, options);
+        },
+      },
+      today,
+    });
+
+    const answered = await racing.run("request_leave", input, {
+      step: "do",
+      key: aKey(),
+      fingerprint,
+    });
+
+    expect(before).toBeDefined();
+    expect(await written()).toEqual(before);
+    expect((await timeOffOf(worker)).total).toBe(0);
+    expect(answered).toEqual({
+      status: 200,
+      proposal: {
+        action: "Request Leave",
+        summary:
+          "Annual leave, Tue 14 to Wed 15 Jul, 1 day. Not counted: Inventory (Closure). Goes to an Approver to approve or decline. Leaves 24 days of Annual leave.",
+        fingerprint: expect.not.stringMatching(fingerprint),
+        link: "/time/my-time-off/2026",
+      },
+    });
+  });
+
   it("is refused, in the form's words, when it would now overlap, and when the User no longer owns the Worker", async () => {
     const worker = aWorker();
     const input = { typeId: annual.id, ...twoDays };
@@ -768,4 +838,80 @@ it("keeps a proposal and a result under the limit with the longest Type name", a
 
   expect(resultBytes(proposal)).toBeLessThan(resultLimitBytes);
   expect(answered.bytes).toBeLessThan(resultLimitBytes);
+});
+
+// After the rest, which take the seeded Workers in order.
+describe("request_leave, at its edges", () => {
+  it("refuses one day asked for as both its afternoon and its morning, in the form's words", async () => {
+    const worker = aWorker();
+
+    expect(
+      await refusalOf(
+        proposed(worker, {
+          typeId: annual.id,
+          firstDay: "2026-07-07",
+          lastDay: "2026-07-07",
+          startsAfternoon: true,
+          endsMorning: true,
+        }),
+      ),
+    ).toEqual({
+      reason: "refused",
+      message: "One day can be all day, the morning or the afternoon.",
+    });
+    expect(
+      (
+        await refusalOf(
+          proposed(worker, {
+            typeId: annual.id,
+            firstDay: "2026-07-08",
+            lastDay: "2026-07-07",
+          }),
+        )
+      ).message,
+    ).toBe("The last day can’t be before the first.");
+  });
+
+  it("refuses an Archived Worker, in the form's words, and writes nothing", async () => {
+    const worker = aWorker();
+    await owner
+      .updateTable("workerCopies")
+      .set({ archived: true })
+      .where("id", "=", worker.id)
+      .execute();
+    const before = await written();
+
+    expect(
+      await refusalOf(proposed(worker, { typeId: annual.id, ...twoDays })),
+    ).toEqual({
+      reason: "refused",
+      message: "You’re Archived, so no new Time off can be added.",
+    });
+    expect(await written()).toEqual(before);
+  });
+
+  it("adds once when Confirm arrives twice at once with one key, as from two tabs, and answers both what was added", async () => {
+    const worker = aWorker();
+    const input = { typeId: annual.id, ...twoDays };
+    const { fingerprint } = await proposalOf(proposed(worker, input));
+    const key = aKey();
+    const before = await written();
+    const published = memoryPublisher<TimeEvent>();
+
+    const [one, other] = await Promise.all([
+      resultOf(done(worker, input, { key, fingerprint }, { published })),
+      resultOf(done(worker, input, { key, fingerprint }, { published })),
+    ]);
+
+    expect(other.result).toEqual(one.result);
+    expect(await written()).toEqual({
+      ...before,
+      timeOff: before.timeOff + 1,
+      timeOffDays: before.timeOffDays + 2,
+      history: before.history + 1,
+      toolKeys: before.toolKeys + 1,
+    });
+    expect(published.published).toHaveLength(1);
+    expect((await timeOffOf(worker)).total).toBe(1);
+  });
 });

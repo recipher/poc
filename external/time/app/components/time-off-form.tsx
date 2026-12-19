@@ -32,6 +32,7 @@ import { type Balance, leavesOf, leavesText } from "../lib/balances";
 import { addDays, dayNumber, isIsoDate, shortDayText } from "../lib/days";
 import { families, familyNames } from "../lib/policies";
 import {
+  countedTotal,
   countTimeOffIn,
   type EmployedDays,
   earliestFirstDay,
@@ -249,11 +250,7 @@ export function TimeOffForm({
   // What it counts in: an Arrival's fixed unit, else its Type's.
   const unit = setting?.unit ?? type?.unit ?? "days";
   const countedWords = (total: number) => countedText(total, unit);
-  const total =
-    counted &&
-    (unit === "hours"
-      ? counted.days.reduce((sum, { minutes }) => sum + minutes, 0)
-      : counted.total);
+  const total = counted && countedTotal(unit, counted);
   const columns =
     counted && span && !inWeeks && !open
       ? columnDaysOf(calendar, spanDaysOf(calendar, span, counted.days))
