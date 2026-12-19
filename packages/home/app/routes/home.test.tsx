@@ -284,3 +284,23 @@ describe("Home's title", () => {
     expect(meta()).toEqual([{ title: "Home" }]);
   });
 });
+
+describe("Home's App header", () => {
+  it.each([
+    ["an Administrator", administrator],
+    ["an Account Owner", accountOwner],
+    ["a User who owns nothing", ownsNothing],
+  ])(
+    "opens for %s with Home as the page's one h1, in its App header",
+    async (_, grants) => {
+      await renderHome({ grants });
+
+      expect(
+        screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent),
+      ).toEqual(["Home"]);
+      expect(
+        within(screen.getByRole("banner")).getByRole("heading", { level: 1 }),
+      ).toHaveTextContent("Home");
+    },
+  );
+});
