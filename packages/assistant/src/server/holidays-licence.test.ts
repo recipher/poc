@@ -63,11 +63,35 @@ const apps = {
       }),
     ],
   },
+  time: {
+    tools: [
+      defineTool({
+        name: "request_leave",
+        description: "Asks for Leave for the User.",
+        kind: "acts",
+        action: "Request Leave",
+        carriesHolidays: true,
+        input: z.object({}),
+        output: z.object({ requested: z.boolean() }),
+        propose: async () => ({
+          summary:
+            "Annual leave, 2 days. Not counted: Christmas Day (Holiday).",
+          fingerprint: "annual:2",
+        }),
+        done: async () => undefined,
+        do: async () => ({ requested: true }),
+      }),
+    ],
+  },
 };
 
 const findWorkers: FakeStep[] = [
   [{ name: "worker_find_workers", input: {} }],
   "There are 2 Workers.",
+];
+const requestLeave: FakeStep[] = [
+  [{ name: "time_request_leave", input: {} }],
+  "A card is waiting for you to confirm.",
 ];
 const getAccount: FakeStep[] = [
   [{ name: "account_get_account", input: {} }],
@@ -102,7 +126,7 @@ async function ask(
     limits: defaultLimits,
     now,
     shellUrl,
-    tools: { apps: ["worker", "account"], client: fakeAppTools(apps) },
+    tools: { apps: ["worker", "account", "time"], client: fakeAppTools(apps) },
     logToolCall: () => {},
   });
   const response = await action({
@@ -193,6 +217,24 @@ describe("a lapsed HolidayAPI licence", () => {
     expect(await store.messages(kept)).toHaveLength(2);
     expect(await store.toolCalls(kept)).toHaveLength(1);
     expect(await store.proposals(kept)).toHaveLength(1);
+  });
+
+  it("deletes a Conversation whose only Holidays' data is a Proposal's summary", async () => {
+    const proposed = await ask(bob, requestLeave);
+    expect(await store.proposals(proposed)).toMatchObject([
+      { summary: expect.stringContaining("Christmas Day") },
+    ]);
+
+    expect(await findHolidaysConversations(client, tableName)).toEqual({
+      conversations: 1,
+      users: 1,
+      toolCalls: 1,
+    });
+    expect(await lapse()).toBe(1);
+
+    expect(await opened(bob, proposed)).toBe(404);
+    expect(await store.toolCalls(proposed)).toEqual([]);
+    expect(await store.proposals(proposed)).toEqual([]);
   });
 
   it("deletes one whose reply carried Holidays' data only once, among replies that didn't, whoever's it is", async () => {

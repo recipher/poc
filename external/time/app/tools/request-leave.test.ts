@@ -246,6 +246,21 @@ describe("request_leave, proposing", () => {
     expect(await timeOffOf(worker)).toEqual({ total: 0, items: [] });
   });
 
+  it("declares that it carries Holidays' data, as its summary names each Holiday it passes over", async () => {
+    const listed = await as(aWorker()).list();
+
+    expect(listed).toMatchObject({
+      status: 200,
+      tools: expect.arrayContaining([
+        expect.objectContaining({
+          name: "request_leave",
+          kind: "acts",
+          holidays: true,
+        }),
+      ]),
+    });
+  });
+
   it("warns, and still proposes, when it's more than is left", async () => {
     const worker = aWorker();
 

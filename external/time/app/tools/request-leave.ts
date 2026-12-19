@@ -285,6 +285,9 @@ export const requestLeave = defineTool({
   ].join(" "),
   kind: "acts",
   action: "Request Leave",
+  // Its summary names each Holiday the Leave passes over, and the Shell
+  // keeps the summary with the Proposal.
+  carriesHolidays: true,
   input,
   output: z.object({
     note,
