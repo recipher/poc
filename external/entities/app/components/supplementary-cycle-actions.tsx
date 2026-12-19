@@ -33,12 +33,12 @@ import { generateFormAt } from "../lib/schedule-search";
  * a Pay group's are: on an open one Edit, going to `editTo`; View
  * schedules, its Pay group's page in the Schedules section, and on an open
  * one Generate schedules, the Generate form on its Pay group with the
- * cycle chosen; then
- * Archive on an open one, or Restore once Archived. Archive asks to
- * confirm in a dialog, which says it discards the cycle's `drafts`, if
- * any; Restore, bringing none of them back, doesn't. Each posts `intent`,
- * the `payGroupId`, the `cycleId` and the `cycleName` to the Supplementary
- * cycles tab's action, so a failure's toast shows on the tab.
+ * cycle chosen; then Archive on an open one, or Restore once Archived.
+ * Archive asks to confirm in a dialog, which says it discards the cycle's
+ * `drafts`, if any; Restore, bringing none of them back, doesn't. Each
+ * posts `intent`, the `payGroupId`, the `cycleId` and the `cycleName` to
+ * the Supplementary cycles tab's action, so a failure's toast shows on the
+ * tab.
  */
 export function SupplementaryCycleActions({
   cycle,
