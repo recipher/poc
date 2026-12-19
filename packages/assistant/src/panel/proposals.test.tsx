@@ -12,6 +12,7 @@ import {
   assistantPaths,
   type ConversationDetail,
   type Proposal,
+  type ProposalFields,
 } from "../index.ts";
 import { encodeReplyEvent, type ReplyEvent } from "../sse.ts";
 import { useAssistantPanel } from "./use-assistant-panel.tsx";
@@ -29,13 +30,21 @@ function Shell() {
   );
 }
 
-const proposal: Proposal = {
+const proposal = {
   id: "p1",
   app: "time",
   action: "Request Leave",
   summary: "Annual leave, Tue 22 to Wed 23 Dec, 2 days",
   state: "to confirm",
-};
+  link: "/time",
+} satisfies Proposal;
+
+/** Where a Proposal stands: all of it but what every Proposal carries. */
+type Standing = Proposal extends infer Each
+  ? Each extends Proposal
+    ? Omit<Each, keyof ProposalFields>
+    : never
+  : never;
 
 /** The Shell's layout, in a router: a card's links are its links. */
 function renderShell() {
@@ -159,11 +168,11 @@ async function ask(routes = stubRoutes()) {
 }
 
 /** The panel with a Proposal made and its reply ended. */
-async function proposed() {
+async function proposed(made: Proposal = proposal) {
   const asked = await ask();
   await asked.send(
     { type: "lookup", apps: ["time"] },
-    { type: "proposal", proposal },
+    { type: "proposal", proposal: made },
     { type: "text", text: "A card is waiting for you to confirm." },
     { type: "end", reason: "complete", apps: ["time"] },
   );
@@ -495,7 +504,7 @@ describe("Confirm", () => {
 
 describe("a Confirm that came to nothing", () => {
   /** The card and the alert once Confirm has answered `confirmed`. */
-  async function confirmed(answer: Partial<Proposal> | Response) {
+  async function confirmed(answer: Standing | Response) {
     const asked = await proposed();
     asked.routes.confirmed = () =>
       answer instanceof Response ? answer : { ...proposal, ...answer };
@@ -536,6 +545,7 @@ describe("a Confirm that came to nothing", () => {
     const { user, panel, group, routes, confirms } = await confirmed({
       state: "not done",
       why: "unavailable",
+      link: "/time",
       retriable: true,
     });
     expect(
@@ -559,6 +569,7 @@ describe("a Confirm that came to nothing", () => {
     const { group } = await confirmed({
       state: "not done",
       why: "unavailable",
+      link: "/time",
     });
 
     expect(within(group).queryByRole("button")).not.toBeInTheDocument();
@@ -620,6 +631,20 @@ describe("a Confirm that came to nothing", () => {
     expect(
       within(group).getByRole("button", { name: "Try again" }),
     ).toBeInTheDocument();
+  });
+
+  it("looks for it where the server would have, when the Shell's server gives no answer", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const asked = await proposed({ ...proposal, link: "/time/my-time-off" });
+    asked.routes.confirmed = () => new Response(null, { status: 502 });
+    await asked.user.click(confirmIn(asked.panel));
+
+    await asked.user.click(
+      await within(card(asked.panel)).findByRole("link", {
+        name: "Check in Time",
+      }),
+    );
+    expect(asked.router.state.location.pathname).toBe("/time/my-time-off");
   });
 
   it("is out of date, struck through, with what it would now be, where it had changed", async () => {
@@ -729,7 +754,7 @@ describe("the reply's own Try again, beside its Proposal's card", () => {
     expect(tryAgain(panel)).toBeInTheDocument();
   });
 
-  it.each<Proposal["state"]>(["asking", "done", "unknown"])(
+  it.each(["asking", "done", "unknown"] as const)(
     "isn't offered once the Proposal is %s: replacing the reply would take its card away",
     async (state) => {
       const { panel } = await opened(

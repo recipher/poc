@@ -4,77 +4,137 @@ import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import { useId, useLayoutEffect, useRef } from "react";
 
-import type { Proposal } from "../index.ts";
+import type { Confirmable, Proposal } from "../index.ts";
 import { linkClassName, ShellLink } from "./shell-link.tsx";
 
 /** A Proposal's heading: what would be done, and in which App. */
 export const proposalHeading = ({ action, app }: Proposal) =>
   `${action} · ${appLabel(app)}`;
 
-/** The card's badge, for where the Proposal stands. */
-export function proposalBadge({ state, app }: Proposal): string {
-  switch (state) {
-    case "to confirm":
-      return "To confirm";
-    case "asking":
-      return `Asking ${appLabel(app)}…`;
-    case "done":
-      return "Requested";
-    case "not done":
-      return "Not requested";
-    case "unknown":
-      return "Couldn’t tell";
-    case "cancelled":
-      return "Cancelled";
-    case "out of date":
-      return "Out of date";
-  }
+/** What a Proposal's card shows for where it stands. */
+export interface ProposalReading {
+  /** Its status badge. */
+  badge: string;
+  /** Whether the badge stands out: while it waits, and once done. */
+  marked: boolean;
+  /** What it says under the summary: nothing while its App is asked. */
+  line?: string;
+  /**
+   * Whether Confirm came to nothing, or to nobody knowing: said as an
+   * alert, in the destructive colour.
+   */
+  alert: boolean;
+  /** Whether the summary is struck through: cancelled, or out of date. */
+  struck: boolean;
+  /** Its link: to see it in its App, or to look for it there. */
+  look?: { to: string; label: string };
+  /** Whether it offers sign-in: where it wasn't done for signing out. */
+  signIn: boolean;
+  /**
+   * What Confirm would act on, where it can be pressed: as Confirm, beside
+   * Cancel, while it waits, or as Try again.
+   */
+  confirms?: { proposal: Confirmable; as: "Confirm" | "Try again" };
 }
 
+/** What every reading starts from: a card with nothing to add. */
+const plain = { marked: false, alert: false, struck: false, signIn: false };
+
 /**
- * What the card says under the summary, for where the Proposal stands:
- * none while its App is asked.
+ * What `proposal`'s card shows, for where it stands: the one place that
+ * reads its state.
  */
-export function proposalLine(proposal: Proposal): string | undefined {
-  const { state, why, reason, changedTo } = proposal;
+export function proposalReading(proposal: Proposal): ProposalReading {
   const app = appLabel(proposal.app);
-  switch (state) {
+  switch (proposal.state) {
     case "to confirm":
-      return "Nothing is requested until you confirm. To change it, tell the Assistant.";
+      return {
+        ...plain,
+        badge: "To confirm",
+        marked: true,
+        line: "Nothing is requested until you confirm. To change it, tell the Assistant.",
+        confirms: { proposal, as: "Confirm" },
+      };
     case "asking":
-      return undefined;
+      return { ...plain, badge: `Asking ${app}…` };
     case "done":
-      return "Requested.";
+      return {
+        ...plain,
+        badge: "Requested",
+        marked: true,
+        line: "Requested.",
+        look: { to: proposal.link, label: `See it in ${app}` },
+      };
     case "cancelled":
-      return "Nothing was requested.";
+      return {
+        ...plain,
+        badge: "Cancelled",
+        line: "Nothing was requested.",
+        struck: true,
+      };
     case "unknown":
-      return `Couldn’t tell whether it was requested: ${app} didn’t give a clear answer. Check in ${app} before you try again.`;
+      return {
+        ...plain,
+        badge: "Couldn’t tell",
+        line: `Couldn’t tell whether it was requested: ${app} didn’t give a clear answer. Check in ${app} before you try again.`,
+        alert: true,
+        look: { to: proposal.link, label: `Check in ${app}` },
+        ...(proposal.retriable && { confirms: { proposal, as: "Try again" } }),
+      };
     case "not done":
-      if (why === "refused") return `Not requested. ${reason ?? ""}`.trim();
-      if (why === "unavailable") {
-        return `Not requested: ${app} isn’t available just now.`;
-      }
-      return why === "signed out"
-        ? "Not requested: you’re signed out."
-        : `Not requested: ${app} can’t do this now.`;
+      return notDone(proposal, app);
     case "out of date":
-      if (why === "changed") {
-        return `It has changed since: it would now be “${changedTo}”. Nothing was requested. To request that, tell the Assistant.`;
-      }
-      return why === "replaced"
-        ? "Replaced by a later message. Nothing was requested."
-        : "Never confirmed. Nothing was requested.";
+      return outOfDate(proposal);
   }
 }
 
-/**
- * Whether Confirm came to nothing, or to nobody knowing: what the live
- * region says as an alert.
- */
-export const cameToNothing = ({ state, why }: Proposal) =>
-  state === "not done" ||
-  state === "unknown" ||
-  (state === "out of date" && why === "changed");
+/** A `not done` Proposal's reading, by why. */
+function notDone(
+  proposal: Extract<Proposal, { state: "not done" }>,
+  app: string,
+): ProposalReading {
+  const reading = { ...plain, badge: "Not requested", alert: true };
+  switch (proposal.why) {
+    case "refused":
+      return { ...reading, line: `Not requested. ${proposal.reason}`.trim() };
+    case "unavailable":
+      return {
+        ...reading,
+        line: `Not requested: ${app} isn’t available just now.`,
+        ...(proposal.retriable && { confirms: { proposal, as: "Try again" } }),
+      };
+    case "signed out":
+      return {
+        ...reading,
+        line: "Not requested: you’re signed out.",
+        signIn: true,
+      };
+    case "cannot":
+      return { ...reading, line: `Not requested: ${app} can’t do this now.` };
+  }
+}
+
+/** An `out of date` Proposal's reading, by why. */
+function outOfDate(
+  proposal: Extract<Proposal, { state: "out of date" }>,
+): ProposalReading {
+  const reading = { ...plain, badge: "Out of date", struck: true };
+  switch (proposal.why) {
+    case "changed":
+      return {
+        ...reading,
+        line: `It has changed since: it would now be “${proposal.changedTo}”. Nothing was requested. To request that, tell the Assistant.`,
+        alert: true,
+      };
+    case "replaced":
+      return {
+        ...reading,
+        line: "Replaced by a later message. Nothing was requested.",
+      };
+    case "never confirmed":
+      return { ...reading, line: "Never confirmed. Nothing was requested." };
+  }
+}
 
 /**
  * A Proposal's card, under the reply that made it: a group labelled by its
@@ -104,14 +164,15 @@ export function ProposalCard({
   /** Whether the reply that made it has ended. */
   ended: boolean;
   onCancel: () => void;
-  onConfirm: () => void;
+  /** Confirm, or Try again, on the card's Proposal. */
+  onConfirm: (proposal: Confirmable) => void;
 }) {
   const heading = useId();
-  const { state, summary, why, link, retriable } = proposal;
-  const waiting = state === "to confirm";
-  const struck = state === "cancelled" || state === "out of date";
-  const app = appLabel(proposal.app);
-  const says = proposalLine(proposal);
+  const reading = proposalReading(proposal);
+  const { badge, line, alert, struck, look, signIn, confirms } = reading;
+  const waiting = confirms?.as === "Confirm";
+  const tryAgain = confirms?.as === "Try again";
+  const confirm = () => confirms && onConfirm(confirms.proposal);
   const group = useRef<HTMLDivElement>(null);
   /** Whether focus is in the card, as its focus events last said. */
   const focused = useRef(false);
@@ -138,43 +199,39 @@ export function ProposalCard({
         <h3 id={heading} className="min-w-0 truncate font-medium">
           {proposalHeading(proposal)}
         </h3>
-        <Badge variant={waiting || state === "done" ? "default" : "outline"}>
-          {proposalBadge(proposal)}
-        </Badge>
+        <Badge variant={reading.marked ? "default" : "outline"}>{badge}</Badge>
       </div>
       <p className="wrap-break-word">
-        {struck ? <s className="text-muted-foreground">{summary}</s> : summary}
+        {struck ? (
+          <s className="text-muted-foreground">{proposal.summary}</s>
+        ) : (
+          proposal.summary
+        )}
       </p>
-      {says && (
+      {line && (
         <p
           className={
-            cameToNothing(proposal)
-              ? "text-xs text-destructive"
-              : "text-xs text-muted-foreground"
+            alert ? "text-xs text-destructive" : "text-xs text-muted-foreground"
           }
         >
-          {says}
+          {line}
         </p>
       )}
-      {(link || why === "signed out" || retriable) && (
+      {(look || signIn || tryAgain) && (
         <div className="flex items-center justify-end gap-3 text-xs">
-          {link && (
-            <ShellLink to={link}>
-              {state === "done" ? `See it in ${app}` : `Check in ${app}`}
-            </ShellLink>
-          )}
-          {why === "signed out" && (
+          {look && <ShellLink to={look.to}>{look.label}</ShellLink>}
+          {signIn && (
             // A full page load, which the Shell answers with its sign-in.
             <a href={window.location.href} className={linkClassName}>
               Sign in
             </a>
           )}
-          {retriable && (
+          {tryAgain && (
             <Button
               size="xs"
               variant="outline"
               className="cursor-pointer"
-              onClick={onConfirm}
+              onClick={confirm}
             >
               <ArrowPathIcon className="size-4" /> Try again
             </Button>
@@ -195,7 +252,7 @@ export function ProposalCard({
             size="sm"
             className="cursor-pointer"
             disabled={!ended}
-            onClick={onConfirm}
+            onClick={confirm}
           >
             Confirm
           </Button>

@@ -200,13 +200,15 @@ function setUp(steps?: FakeStep[] | ((said: string) => FakeStep[])) {
   return { ask, cards, cancel, model, client, clock };
 }
 
-const toConfirm = {
+/** What every card of the Proposal carries, whatever its state. */
+const fields = {
   id: expect.any(String),
   app: "time",
   action: "Request Leave",
   summary: "Annual leave, 2 days",
-  state: "to confirm",
 };
+
+const toConfirm = { ...fields, state: "to confirm", link: "/time" };
 
 describe("a reply that proposes an action", () => {
   it("offers the model a Tool that acts, asks its App only to propose, and shows the App's summary on a card", async () => {
@@ -428,7 +430,7 @@ describe("a Proposal's card, in the Conversation as loaded", () => {
     expect(await cards(id)).toEqual([toConfirm]);
     clock.now = minutes(30);
     expect(await cards(id)).toEqual([
-      { ...toConfirm, state: "out of date", why: "never confirmed" },
+      { ...fields, state: "out of date", why: "never confirmed" },
     ]);
   });
 
@@ -437,7 +439,7 @@ describe("a Proposal's card, in the Conversation as loaded", () => {
     const { id } = await ask("Two days off, please");
 
     expect(await cards(id, signedIn(bob, { sid: "sid-2" }))).toEqual([
-      { ...toConfirm, state: "out of date", why: "never confirmed" },
+      { ...fields, state: "out of date", why: "never confirmed" },
     ]);
   });
 
@@ -451,10 +453,10 @@ describe("a Proposal's card, in the Conversation as loaded", () => {
 
     expect(await cards(id, impersonating)).toEqual([toConfirm]);
     expect(await cards(id)).toEqual([
-      { ...toConfirm, state: "out of date", why: "never confirmed" },
+      { ...fields, state: "out of date", why: "never confirmed" },
     ]);
     expect(await cards(own.id, impersonating)).toEqual([
-      { ...toConfirm, state: "out of date", why: "never confirmed" },
+      { ...fields, state: "out of date", why: "never confirmed" },
     ]);
   });
 
@@ -467,7 +469,7 @@ describe("a Proposal's card, in the Conversation as loaded", () => {
     expect(reply).toMatchObject({ endReason: "failed" });
     expect(failed).toHaveBeenCalledOnce();
     expect(await cards(id)).toEqual([
-      { ...toConfirm, state: "out of date", why: "never confirmed" },
+      { ...fields, state: "out of date", why: "never confirmed" },
     ]);
   });
 
@@ -483,7 +485,7 @@ describe("a Proposal's card, in the Conversation as loaded", () => {
       expect.objectContaining({ state: "out of date" }),
     ]);
     expect(await cards(id)).toEqual([
-      { ...toConfirm, state: "out of date", why: "replaced" },
+      { ...fields, state: "out of date", why: "replaced" },
     ]);
   });
 
@@ -496,7 +498,7 @@ describe("a Proposal's card, in the Conversation as loaded", () => {
     await ask("Three days, sorry", { conversationId: id });
 
     expect(await cards(id)).toEqual([
-      { ...toConfirm, state: "out of date", why: "replaced" },
+      { ...fields, state: "out of date", why: "replaced" },
       { ...toConfirm, summary: "Annual leave, 3 days" },
     ]);
   });
@@ -593,10 +595,10 @@ describe("Cancel", () => {
 
     expect(await cancel(id, proposed[0].id)).toEqual({
       status: 200,
-      body: { proposal: { ...toConfirm, state: "cancelled" } },
+      body: { proposal: { ...fields, state: "cancelled" } },
     });
 
-    expect(await cards(id)).toEqual([{ ...toConfirm, state: "cancelled" }]);
+    expect(await cards(id)).toEqual([{ ...fields, state: "cancelled" }]);
     expect(client.calls).toHaveLength(1);
     expect(requested).toEqual([]);
   });
@@ -611,7 +613,7 @@ describe("Cancel", () => {
     expect(await cancel(id, proposed[0].id)).toEqual({
       status: 200,
       body: {
-        proposal: { ...toConfirm, state: "out of date", why: "replaced" },
+        proposal: { ...fields, state: "out of date", why: "replaced" },
       },
     });
   });
@@ -620,7 +622,7 @@ describe("Cancel", () => {
     const { ask, cards, cancel, clock } = setUp(propose());
     const { id, proposed } = await ask("Two days off, please");
     const lapsed = {
-      ...toConfirm,
+      ...fields,
       state: "out of date",
       why: "never confirmed",
     };

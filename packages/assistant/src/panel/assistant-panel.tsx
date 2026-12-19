@@ -11,9 +11,9 @@ import { cn } from "@poc/ui/lib/utils";
 import { useState } from "react";
 
 import type {
+  Confirmable,
   ConversationList as List,
   ConversationSummary,
-  Proposal,
   RefusalError,
 } from "../index.ts";
 import { AllowedLinks } from "./allowed-links.ts";
@@ -74,7 +74,7 @@ export function AssistantPanel({
   onStop: () => void;
   onTryAgain: (replyKey: string) => void;
   onCancelProposal: (proposalId: string) => void;
-  onConfirmProposal: (proposal: Proposal) => void;
+  onConfirmProposal: (proposal: Confirmable) => void;
   onOpen: (conversation: ConversationSummary) => void;
   onNew: () => void;
   /** Deletes Conversation `id`: whether it was. */

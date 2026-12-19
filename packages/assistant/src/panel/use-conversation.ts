@@ -2,14 +2,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   assistantPaths,
+  type Confirmable,
   type ProposalRequest,
   type ConversationDetail,
   type Proposal,
   type ProposalAnswer,
+  proposalFields,
   type Refusal,
   type RefusalError,
   type ReplyRequest,
   type UnansweredApp,
+  unknownProposal,
   type Where,
 } from "../index.ts";
 import { type EndReason, parseReplyEvents } from "../sse.ts";
@@ -404,12 +407,12 @@ export function useConversation(openPage?: (address: string) => void) {
    * back to how it was.
    */
   const confirmProposal = useCallback(
-    async (confirmed: Proposal) => {
+    async (confirmed: Confirmable) => {
       const conversationId = id.current;
       if (!conversationId) return;
       const sentTo = shown.current;
-      const { id: proposalId, app, action, summary } = confirmed;
-      const card = { id: proposalId, app, action, summary };
+      const fields = proposalFields(confirmed);
+      const { id: proposalId } = fields;
       /** Shows what it came to, and says it, if it's still on screen. */
       const settle = (proposal: Proposal) => {
         if (shown.current !== sentTo) return;
@@ -418,7 +421,7 @@ export function useConversation(openPage?: (address: string) => void) {
       };
       setOutcome(undefined);
       setConfirming((ids) => [...ids, proposalId]);
-      showProposal({ ...card, state: "asking" });
+      showProposal({ ...fields, state: "asking", link: confirmed.link });
       try {
         const response = await postProposal(assistantPaths.confirmProposal, {
           conversationId,
@@ -428,7 +431,7 @@ export function useConversation(openPage?: (address: string) => void) {
           settle(((await response.json()) as ProposalAnswer).proposal);
         } else if (response.type === "opaqueredirect") {
           // The route never redirects: only the Shell's sign-in does.
-          settle({ ...card, state: "not done", why: "signed out" });
+          settle({ ...fields, state: "not done", why: "signed out" });
         } else if (response.status < 500) {
           // Refused before anything was asked: as it was.
           if (shown.current === sentTo) showProposal(confirmed);
@@ -437,12 +440,7 @@ export function useConversation(openPage?: (address: string) => void) {
         }
       } catch (error) {
         console.warn("The Assistant's Proposal got no answer:", error);
-        settle({
-          ...card,
-          state: "unknown",
-          link: `/${app}`,
-          retriable: true,
-        });
+        settle(unknownProposal(confirmed, true));
       } finally {
         setConfirming((ids) => ids.filter((each) => each !== proposalId));
       }
@@ -667,10 +665,10 @@ function postProposal(path: string, ids: ProposalRequest): Promise<Response> {
 /** `proposal`, out of date for `why` if it was still to confirm. */
 function outOfDate(
   proposal: Proposal | undefined,
-  why: NonNullable<Proposal["why"]>,
+  why: "replaced" | "never confirmed",
 ): Proposal | undefined {
   return proposal?.state === "to confirm"
-    ? { ...proposal, state: "out of date", why }
+    ? { ...proposalFields(proposal), state: "out of date", why }
     : proposal;
 }
 

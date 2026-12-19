@@ -135,7 +135,10 @@ export interface StoredToolCall {
  * with it: what a Tool that acts said it would do, which nothing does
  * until the User confirms. Never sent to the panel whole.
  */
-export interface StoredProposal {
+export type StoredProposal = StoredProposalFields & StoredProposalState;
+
+/** What every Proposal kept carries, whatever its state. */
+export interface StoredProposalFields {
   /** A ULID: also the id of the tool call that made it. */
   id: string;
   /** The reply that made it: that reply's message id. */
@@ -156,18 +159,8 @@ export interface StoredProposal {
    * `linkIn`).
    */
   link?: string;
-  /**
-   * `to confirm` until the User cancels it, sends another message, or
-   * confirms it, which makes it `asking` until its `outcome` is known. A
-   * Proposal still `to confirm` may have stopped waiting all the same, and
-   * one still `asking` may have been given up on (`proposals.ts`'
-   * `shownProposal`).
-   */
-  state: "to confirm" | "asking" | "cancelled" | ProposalOutcome["state"];
   /** When the User's Confirm last asked the App, ISO 8601. */
   asked?: string;
-  /** What Confirm came to, once it's known. */
-  outcome?: ProposalOutcome;
   /**
    * The `sid` of the Session it was made in, the only one it waits in. One
    * made in a Session with no `sid` has none, and never waits.
@@ -178,6 +171,37 @@ export interface StoredProposal {
   /** When it was made, ISO 8601. */
   created: string;
 }
+
+/**
+ * Where a kept Proposal stands: `to confirm` until the User cancels it,
+ * sends another message, or confirms it, which makes it `asking` until its
+ * `outcome` is known, when it takes the outcome's own state. One put `out
+ * of date` before it was confirmed has no outcome. A Proposal still `to
+ * confirm` may have stopped waiting all the same, and one still `asking`
+ * may have been given up on (`proposals.ts`' `shownProposal`).
+ *
+ * The state is kept beside the outcome, though the outcome repeats it,
+ * since the store's conditional writes read it alone.
+ */
+export type StoredProposalState =
+  | {
+      state: "to confirm" | "asking" | "cancelled" | "out of date";
+      outcome?: undefined;
+    }
+  | SettledProposal;
+
+/** Where a Proposal settled by its outcome stands: at the outcome's state. */
+export type SettledProposal = {
+  [S in ProposalOutcome["state"]]: {
+    state: S;
+    outcome: Extract<ProposalOutcome, { state: S }>;
+  };
+}[ProposalOutcome["state"]];
+
+/** A Proposal settled by `outcome`, as `settleProposal` keeps it. */
+export const settledBy = (outcome: ProposalOutcome): SettledProposal =>
+  // Each outcome's state is the one its settled Proposal stands at.
+  ({ state: outcome.state, outcome }) as SettledProposal;
 
 /**
  * What a confirmed Proposal came to:
@@ -1072,11 +1096,14 @@ function proposalFrom(item: Item): StoredProposal {
     summary: str(item, "summary"),
     fingerprint: str(item, "fingerprint"),
     ...(item.link && { link: str(item, "link") }),
-    state: str(item, "state") as StoredProposal["state"],
+    // Settled by one write of both, so they agree.
+    ...({
+      state: str(item, "state"),
+      ...(item.outcome && {
+        outcome: JSON.parse(str(item, "outcome")) as ProposalOutcome,
+      }),
+    } as StoredProposalState),
     ...(item.asked && { asked: str(item, "asked") }),
-    ...(item.outcome && {
-      outcome: JSON.parse(str(item, "outcome")) as ProposalOutcome,
-    }),
     ...(item.sid && { sid: str(item, "sid") }),
     ...(item.impersonatorSub && {
       impersonatorSub: str(item, "impersonatorSub"),

@@ -10,12 +10,7 @@ import {
 import { AssistantPanel } from "./assistant-panel.tsx";
 import { BridgedShellUrl } from "./bridged-shell-url.ts";
 import { Pill } from "./pill.tsx";
-import {
-  cameToNothing,
-  proposalBadge,
-  proposalHeading,
-  proposalLine,
-} from "./proposal-card.tsx";
+import { proposalHeading, proposalReading } from "./proposal-card.tsx";
 import {
   forgetAssistant,
   readStoredPanel,
@@ -96,6 +91,8 @@ export function useAssistantPanel(
       ? [message.proposal]
       : [],
   )[0];
+  /** What the card says of what the last Confirm or Cancel came to. */
+  const outcomeRead = outcome && proposalReading(outcome);
 
   // Given back once hydrated, so the server's render (closed) matches. The
   // panel is stored only once it's been given back to `userSub`.
@@ -177,18 +174,18 @@ export function useAssistantPanel(
               : waiting
                 ? `The Assistant asks you to confirm: ${proposalHeading(waiting)}. ${waiting.summary}. Nothing happens until you confirm.`
                 : beingAsked
-                  ? proposalBadge(beingAsked)
-                  : outcome && !cameToNothing(outcome)
+                  ? proposalReading(beingAsked).badge
+                  : outcome && outcomeRead && !outcomeRead.alert
                     ? outcome.state === "done"
-                      ? `${proposalHeading(outcome)}. ${proposalLine(outcome)} ${outcome.summary}.`
-                      : `${proposalHeading(outcome)}. ${proposalBadge(outcome)}. ${proposalLine(outcome)}`
+                      ? `${proposalHeading(outcome)}. ${outcomeRead.line} ${outcome.summary}.`
+                      : `${proposalHeading(outcome)}. ${outcomeRead.badge}. ${outcomeRead.line}`
                     : ""}
           </p>
           {/* A Confirm that came to nothing, or to nobody knowing, is an
               alert. */}
           <p role="alert" className="sr-only">
-            {outcome && cameToNothing(outcome)
-              ? `${proposalHeading(outcome)}. ${proposalLine(outcome)}`
+            {outcome && outcomeRead?.alert
+              ? `${proposalHeading(outcome)}. ${outcomeRead.line}`
               : ""}
           </p>
           {shown === "minimised" && (

@@ -6,7 +6,7 @@ import { ChatBubbleOvalLeftIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
-import { holdsItsReply, type Proposal, worthTryingAgain } from "../index.ts";
+import { type Confirmable, holdsItsReply, worthTryingAgain } from "../index.ts";
 import { appNames, didntAnswer } from "./app-names.ts";
 import { ProposalCard } from "./proposal-card.tsx";
 import { loadMarkdown, ReplyText } from "./reply-text.tsx";
@@ -51,7 +51,7 @@ export function Transcript({
   loading?: boolean;
   onTryAgain?: (replyKey: string) => void;
   onCancelProposal: (proposalId: string) => void;
-  onConfirmProposal: (proposal: Proposal) => void;
+  onConfirmProposal: (proposal: Confirmable) => void;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLOListElement>(null);
@@ -151,7 +151,7 @@ function Reply({
   last: boolean;
   onTryAgain: (() => void) | undefined;
   onCancelProposal: (proposalId: string) => void;
-  onConfirmProposal: (proposal: Proposal) => void;
+  onConfirmProposal: (proposal: Confirmable) => void;
 }) {
   const line = statusLine({ opening, lookup });
   const failed = status === "failed" || status === "timed out";
@@ -165,7 +165,7 @@ function Reply({
       proposal={proposal}
       ended={status !== "waiting" && status !== "streaming"}
       onCancel={() => onCancelProposal(proposal.id)}
-      onConfirm={() => onConfirmProposal(proposal)}
+      onConfirm={onConfirmProposal}
     />
   );
   if (status === "waiting") {

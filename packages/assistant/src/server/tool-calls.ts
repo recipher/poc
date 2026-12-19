@@ -8,7 +8,12 @@ import {
   type ToolCallLog,
   type ToolCallLogLevel,
 } from "@poc/tools";
-import type { AppTools, Unanswered, ToolOutcome } from "@poc/tools/client";
+import type {
+  AppToolCall,
+  AppTools,
+  ToolOutcome,
+  Unanswered,
+} from "@poc/tools/client";
 
 import { deadline, orAborted } from "./abort.ts";
 import type { ModelToolCall, ModelToolResult } from "./model.ts";
@@ -311,6 +316,75 @@ export async function within(
   }
 }
 
+/** What asking an App takes, besides the call. */
+export interface AskOptions {
+  client: AppTools;
+  /** Signs a fresh credential for each call (ADR 0091). */
+  credentialFor: CredentialFor;
+  /** How long the call waits for its App, in ms. */
+  waitMs: number;
+  /** Ends the wait early, as when the reply ends. */
+  signal?: AbortSignal;
+  /**
+   * Told of the call: what `ToolCallLog` holds, never its input or result,
+   * and at which level.
+   */
+  log: (entry: ToolCallLog, level: ToolCallLogLevel) => void;
+}
+
+/** Who asked, for the log: its entry but the call and what came of it. */
+export type AskedBy = Omit<
+  ToolCallLog,
+  "app" | "tool" | "ms" | "outcome" | "rows"
+>;
+
+/**
+ * Asks `app` to run `call` as the User, with a credential signed for this
+ * call alone, waiting `waitMs` at most ({@link within}), then logs it: by
+ * `asked`, with how long the Shell waited and what `logged` makes of the
+ * outcome, at its {@link levelOf}. A credential that can't be signed is
+ * `credential`, with no App asked. `fit` reads the App's answer first, so
+ * the log has what the caller makes of it.
+ */
+export async function askApp(
+  { client, credentialFor, waitMs, signal, log }: AskOptions,
+  app: string,
+  call: AppToolCall,
+  asked: AskedBy,
+  {
+    fit = (outcome) => outcome,
+    logged = (outcome) => ({ outcome: loggedOutcome(outcome) }),
+  }: {
+    fit?: (outcome: ToolOutcome) => ToolOutcome;
+    logged?: (outcome: ToolOutcome) => Pick<ToolCallLog, "outcome" | "rows">;
+  } = {},
+): Promise<ToolOutcome> {
+  const started = performance.now();
+  const issued = await credentialFor(app);
+  const outcome: ToolOutcome =
+    issued.kind === "credential"
+      ? fit(
+          await within(
+            waitMs,
+            signal ?? new AbortController().signal,
+            (waiting) => client.run(app, call, issued.credential, waiting),
+          ),
+        )
+      : { kind: "credential" };
+  log(
+    {
+      tool: call.name,
+      app,
+      ...asked,
+      // For a call that wasn't answered, how long the Shell waited.
+      ms: Math.round(performance.now() - started),
+      ...logged(outcome),
+    },
+    levelOf(outcome),
+  );
+  return outcome;
+}
+
 /**
  * Why the Shell answered a call itself, asking no App, as the log names
  * it: the call was past the reply's cap, for a Tool that isn't on offer,
@@ -429,60 +503,49 @@ export async function runToolCall(
   // order the model made them, whichever is answered first.
   const id = calls.newId();
 
-  const started = performance.now();
-  const issued = await credentialFor(app);
-  const outcome: ToolOutcome =
-    issued.kind === "credential"
-      ? fitting(
-          tool,
-          await within(calls.waitMs, signal, (waiting) =>
-            client.run(
-              app,
-              {
-                name: tool.tool,
-                input: call.input,
-                ...(tool.acts && { step: "propose" as const }),
-                asked: {
-                  conversation: calls.conversationId,
-                  reply: calls.replyId,
-                },
-              },
-              issued.credential,
-              waiting,
-            ),
-          ),
-        )
-      : { kind: "credential" };
+  /** Too much to keep, or to tell the model. */
+  const tooLargeIn = (outcome: ToolOutcome) =>
+    (outcome.kind === "result" &&
+      resultBytes(outcome.result) > resultLimitBytes) ||
+    (outcome.kind === "proposal" &&
+      resultBytes(outcome.proposal) > resultLimitBytes);
+  const outcome = await askApp(
+    { client, credentialFor, waitMs: calls.waitMs, signal, log: calls.log },
+    app,
+    {
+      name: tool.tool,
+      input: call.input,
+      ...(tool.acts && { step: "propose" as const }),
+      asked: { conversation: calls.conversationId, reply: calls.replyId },
+    },
+    {
+      sub: calls.userSub,
+      conversation: calls.conversationId,
+      reply: calls.replyId,
+    },
+    {
+      fit: (answer) => fitting(tool, answer),
+      logged: (answer) =>
+        tooLargeIn(answer)
+          ? { outcome: "too_large" }
+          : {
+              outcome: loggedOutcome(answer),
+              ...(answer.kind === "result" && {
+                rows: rowCount(answer.result),
+              }),
+            },
+    },
+  );
   if (answered(outcome)) {
     apps.answered.add(app);
   } else if (marksUnanswered(outcome) && !apps.unanswered.has(app)) {
     apps.unanswered.set(app, outcome);
   }
-  const tooLarge =
-    (outcome.kind === "result" &&
-      resultBytes(outcome.result) > resultLimitBytes) ||
-    (outcome.kind === "proposal" &&
-      resultBytes(outcome.proposal) > resultLimitBytes);
+  const tooLarge = tooLargeIn(outcome);
   // A call that came to no Proposal leaves the reply free to make one.
   if (tool.acts && (outcome.kind !== "proposal" || tooLarge)) {
     proposal.claimed = false;
   }
-
-  calls.log(
-    {
-      tool: tool.tool,
-      app,
-      sub: calls.userSub,
-      conversation: calls.conversationId,
-      reply: calls.replyId,
-      // For a call that wasn't answered, how long the Shell waited.
-      ms: Math.round(performance.now() - started),
-      outcome: tooLarge ? "too_large" : loggedOutcome(outcome),
-      ...(outcome.kind === "result" &&
-        !tooLarge && { rows: rowCount(outcome.result) }),
-    },
-    levelOf(outcome),
-  );
   if (outcome.kind === "no_such_tool") calls.gatherer.askAgain(app);
   if (tooLarge) return { result: told({ error: tooMuch }), app };
 

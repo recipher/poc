@@ -12,10 +12,11 @@ import { costOf } from "../server/limits.ts";
 import { addressOf } from "../server/links.ts";
 import type { Model, Turn } from "../server/model.ts";
 import { repliesAction } from "../server/replies.ts";
-import type {
-  ConversationStore,
-  ProposalOutcome,
-  StoredToolCall,
+import {
+  type ConversationStore,
+  type ProposalOutcome,
+  settledBy,
+  type StoredToolCall,
 } from "../server/store.ts";
 import { type EndReason, parseReplyEvents } from "../sse.ts";
 import type { Committed } from "./apps.ts";
@@ -399,8 +400,9 @@ async function began(
         app,
         tool: name,
         input: proposed.input,
-        state: done ? done.state : "to confirm",
-        ...(done && { asked: created, outcome: done }),
+        ...(done
+          ? { ...settledBy(done), asked: created }
+          : { state: "to confirm" as const }),
         sid,
         created,
       });
