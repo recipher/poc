@@ -78,7 +78,7 @@ describe("Workers", () => {
     const list = await screen.findByRole("list");
     expect(within(list).getAllByRole("link")).toHaveLength(10);
     expect(
-      screen.getByRole("heading", { name: "Workers" }),
+      screen.getByRole("heading", { level: 1, name: "Worker" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Select a worker")).toBeInTheDocument();
   });

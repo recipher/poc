@@ -168,17 +168,17 @@ function saveUnchecked() {
 }
 
 describe("adding a Worker", () => {
-  it("opens a blank form beside the list from the list's Add, keeping the search", async () => {
+  it("opens a blank form beside the list from Add worker, keeping the search", async () => {
     renderAt("/?q=e");
 
-    const add = await screen.findByRole("link", { name: "Add" });
+    const add = await screen.findByRole("link", { name: "Add worker" });
     expect(add).toHaveAttribute("href", "/workers/new?q=e");
     fireEvent.click(add);
 
     expect(
       await screen.findByRole("heading", { name: "New worker" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Workers" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Workers" })).toBeVisible();
     for (const label of ["Name", "Role", "Location", "Email"]) {
       expect(field(label)).toHaveValue("");
       expect(field(label)).toBeRequired();

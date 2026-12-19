@@ -205,7 +205,7 @@ describe("showing archived Workers", () => {
     await data.archiveWorker(seeded("Mariana Quispe").id);
     await data.archiveWorker(seeded("Aminata Diop").id);
     renderAt("/");
-    await screen.findByRole("heading", { name: "Workers" });
+    await screen.findByRole("heading", { level: 1, name: "Worker" });
 
     const show = within(list()).getByRole("link", { name: "Show archived" });
     expect(show).toHaveAttribute("href", "/?archived");

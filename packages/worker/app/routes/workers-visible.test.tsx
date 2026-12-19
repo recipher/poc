@@ -226,14 +226,18 @@ describe("the Workers list’s Add", () => {
     );
 
     await shown();
-    expect(list().getByRole("link", { name: "Add" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Add worker" }),
+    ).toBeInTheDocument();
   });
 
   it("doesn’t show without it", async () => {
     renderAt("/", viewerOf(sanne.id, sione.id));
 
     await shown();
-    expect(list().queryByRole("link", { name: "Add" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Add worker" }),
+    ).not.toBeInTheDocument();
   });
 });
 

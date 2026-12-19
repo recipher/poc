@@ -92,7 +92,7 @@ describe("an Account Owner of one Account", () => {
 
     const left = await profile();
     expect(
-      left.getByRole("heading", { level: 1, name: "Brightside Homes" }),
+      left.getByRole("heading", { level: 2, name: "Brightside Homes" }),
     ).toBeInTheDocument();
     expect(
       left.getByText(`Owned by ${brightside.ownerEmail}`),
@@ -118,7 +118,7 @@ describe("an Account Owner of one Account", () => {
 
     const left = await profile();
     expect(
-      left.getByRole("heading", { level: 1, name: "Brightside Homes" }),
+      left.getByRole("heading", { level: 2, name: "Brightside Homes" }),
     ).toBeInTheDocument();
     expect(left.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
     expect(
