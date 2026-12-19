@@ -8,7 +8,7 @@ import {
 export default [
   // Opens the first section the User has.
   index("routes/home.tsx"),
-  // The sections strip across the top of every section's pages.
+  // The Sections every section's page's App header shows.
   layout("routes/sections.tsx", [
     // The Worker's own Working pattern, read-only: a static segment, so it
     // wins over `:year?`.

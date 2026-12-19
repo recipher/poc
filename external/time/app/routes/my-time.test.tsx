@@ -71,7 +71,7 @@ const ownerOf = (worker: { id: string; email: string }) => ({
 
 /** The months the page shows, by their headings. */
 const months = async () => {
-  await screen.findByRole("heading", { name: "My time off", level: 1 });
+  await screen.findByRole("heading", { name: "Time", level: 1 });
   return screen
     .getAllByRole("heading", { level: 2 })
     .map((heading) => heading.textContent)
@@ -175,6 +175,31 @@ describe("/my-time-off", () => {
     expect(
       screen.getByText("Leave year 1 Apr 2025 – 31 Mar 2026"),
     ).toBeVisible();
+  });
+
+  it("opens with Time's App header, Request time off its action", async () => {
+    renderAt("/my-time-off", data, { ...ownerOf(sanne), today: "2026-06-15" });
+    await months();
+
+    expect(
+      screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent),
+    ).toEqual(["Time"]);
+    const header = screen
+      .getByRole("heading", { name: "Time", level: 1 })
+      .closest("header")!;
+    expect(
+      within(header).getByRole("button", { name: "Request time off" }),
+    ).toBeVisible();
+    const main = screen.getByRole("main");
+    expect(main).not.toContainElement(
+      screen.getByRole("button", { name: "Request time off" }),
+    );
+    expect(
+      within(main).getByText("Leave year 1 Jan 2026 – 31 Dec 2026"),
+    ).toBeVisible();
+    expect(
+      within(main).getByRole("link", { name: "My Working pattern" }),
+    ).toHaveAttribute("href", "/my-time-off/working-pattern");
   });
 
   it("goes to / for a User who owns no Worker", async () => {

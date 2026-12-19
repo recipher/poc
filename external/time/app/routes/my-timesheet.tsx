@@ -9,6 +9,7 @@ import { sectionPaths } from "../lib/sections";
 import { myTimesheetOf, notPermitted } from "../lib/sections.server";
 import { mondayOf, type Period, periodQuery } from "../lib/timesheet";
 import { weekSheetOf } from "../lib/week-sheet.server";
+import { TimeHeader } from "../components/time-header";
 
 import type { Route } from "./+types/my-timesheet";
 
@@ -57,30 +58,32 @@ export default function MyTimesheet({ loaderData }: Route.ComponentProps) {
     loaderData;
   useNudges({ kinds: ["worker"], id: workerId });
   return (
-    <main className="flex flex-col gap-4 p-6">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold">My timesheet</h1>
+    <>
+      <TimeHeader />
+      <main className="flex flex-col gap-4 p-6">
+        <div className="flex items-start justify-between gap-4">
           <p className="text-sm text-muted-foreground">
             {writable
               ? `${timesheet}. Click a day to record when you worked.`
               : "Your timesheet is read-only."}
           </p>
+          <TimesheetExport of={{ worker: workerId }} today={today} />
         </div>
-        <TimesheetExport of={{ worker: workerId }} today={today} />
-      </div>
-      <MissingDays
-        missing={missing}
-        hrefOf={(date) => periodHref({ view: "week", monday: mondayOf(date) })}
-      />
-      <WeekSheet
-        days={days}
-        period={period}
-        today={today}
-        now={now}
-        writable={writable}
-        periodHref={periodHref}
-      />
-    </main>
+        <MissingDays
+          missing={missing}
+          hrefOf={(date) =>
+            periodHref({ view: "week", monday: mondayOf(date) })
+          }
+        />
+        <WeekSheet
+          days={days}
+          period={period}
+          today={today}
+          now={now}
+          writable={writable}
+          periodHref={periodHref}
+        />
+      </main>
+    </>
   );
 }

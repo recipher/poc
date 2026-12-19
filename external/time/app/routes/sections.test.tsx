@@ -93,9 +93,9 @@ const paula = {
 
 /** The sections strip, if it shows. */
 const strip = () => screen.queryByRole("navigation", { name: "Sections" });
-/** The strip's links' names, once the page shows `heading`. */
-async function sectionsShown(heading: string) {
-  await screen.findByRole("heading", { name: heading, level: 1 });
+/** The App header's Sections' names, once it shows. */
+async function sectionsShown() {
+  await screen.findByRole("heading", { name: "Time", level: 1 });
   const nav = strip();
   return nav
     ? within(nav)
@@ -106,21 +106,20 @@ async function sectionsShown(heading: string) {
 
 describe("which sections each User has, and where / lands", () => {
   it.each([
-    ["a Worker", worker, "/my-time-off", "My time off", []],
-    ["an Approver", tom, "/team", "Team", []],
+    ["a Worker", worker, "/my-time-off", []],
+    ["an Approver", tom, "/team", []],
     [
       "an Approver who is also a Worker",
       approvingWorker,
       "/my-time-off",
-      "My time off",
       ["My time off", "Team"],
     ],
-    ["an Administrator", alice, "/team", "Team", ["Team", "Policies"]],
-  ])("%s lands on %s", async (_, user, landing, heading, sections) => {
+    ["an Administrator", alice, "/team", ["Team", "Policies"]],
+  ])("%s lands on %s", async (_, user, landing, sections) => {
     renderAt("/", data, user);
 
     await waitFor(() => expect(location()).toBe(landing));
-    expect(await sectionsShown(heading)).toEqual(sections);
+    expect(await sectionsShown()).toEqual(sections);
   });
 
   it("gives a Payroll manager no section, so / shows the empty state", async () => {
@@ -145,11 +144,7 @@ describe("which sections each User has, and where / lands", () => {
     renderAt("/", data, { email: sanne.email, asker });
 
     await waitFor(() => expect(location()).toBe("/my-time-off"));
-    expect(await sectionsShown("My time off")).toEqual([
-      "My time off",
-      "Team",
-      "Policies",
-    ]);
+    expect(await sectionsShown()).toEqual(["My time off", "Team", "Policies"]);
   });
 
   it("finds the User's own Worker by their email, whatever its case", async () => {
@@ -165,7 +160,7 @@ describe("which sections each User has, and where / lands", () => {
     renderAt("/", data, { email: sanne.email, grants: tom.grants });
 
     await waitFor(() => expect(location()).toBe("/team"));
-    expect(await sectionsShown("Team")).toEqual([]);
+    expect(await sectionsShown()).toEqual([]);
   });
 
   it("gives no Team to an Approver whose only Worker is their own", async () => {
@@ -178,7 +173,7 @@ describe("which sections each User has, and where / lands", () => {
     });
 
     await waitFor(() => expect(location()).toBe("/my-time-off"));
-    expect(await sectionsShown("My time off")).toEqual([]);
+    expect(await sectionsShown()).toEqual([]);
   });
 
   it("gives Team to an Approver of a Worker Time's Copy doesn't hold yet", async () => {
@@ -208,7 +203,7 @@ describe("Team's membership", () => {
     const { asker, asked } = watched(tom.grants);
     renderAt("/team", data, { email: tom.email, asker });
 
-    await screen.findByRole("heading", { name: "Team", level: 1 });
+    await screen.findByRole("region", { name: "Team" });
     expect(new Set(asked)).toEqual(new Set(["worker#can_manage_time"]));
   });
 
@@ -216,7 +211,7 @@ describe("Team's membership", () => {
     const { asker, asked } = watched(administratorGrants());
     renderAt("/team", data, { email: alice.email, asker });
 
-    await screen.findByRole("heading", { name: "Team", level: 1 });
+    await screen.findByRole("region", { name: "Team" });
     expect(asked).toEqual([]);
   });
 });
@@ -247,7 +242,7 @@ describe("a section that isn't the User's", () => {
   });
 });
 
-describe("the sections strip", () => {
+describe("the App header's Sections", () => {
   it("keeps only the current section's own search in its link", async () => {
     renderAt("/team?q=ann&decide&archived&page=2&timeoff=x", data, alice);
 
@@ -299,5 +294,48 @@ describe("Policies", () => {
     expect(
       within(tabs).getByRole("link", { name: "Entitlements" }),
     ).toHaveAttribute("aria-current", "page");
+  });
+});
+
+describe("the App header", () => {
+  it.each([
+    ["/my-time-off", approvingWorker, "My time off"],
+    ["/team", alice, "Team"],
+    ["/policies/default", alice, "Policies"],
+  ])(
+    "heads %s with Time alone, its Section marked",
+    async (url, user, current) => {
+      renderAt(url, data, user);
+
+      const nav = await screen.findByRole("navigation", { name: "Sections" });
+      await waitFor(() =>
+        expect(
+          within(nav).getByRole("link", { name: current }),
+        ).toHaveAttribute("aria-current", "page"),
+      );
+      expect(
+        screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent),
+      ).toEqual(["Time"]);
+      expect(nav.closest("header")).toContainElement(
+        screen.getByRole("heading", { name: "Time", level: 1 }),
+      );
+    },
+  );
+
+  it("draws no Sections for a User with one, still headed Time", async () => {
+    renderAt("/team", data, tom);
+
+    await screen.findByRole("heading", { name: "Time", level: 1 });
+    expect(strip()).not.toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("heads the empty state with Time", async () => {
+    renderAt("/", data, paula);
+
+    await screen.findByText("No workers on your accounts yet.");
+    expect(
+      screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent),
+    ).toEqual(["Time"]);
   });
 });

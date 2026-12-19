@@ -11,34 +11,35 @@ const cases = [
   {
     user: "sanne",
     lands: "/my-time-off",
-    heading: "My time off",
     sections: ["My time off", "My timesheet"],
   },
-  { user: "tom", lands: "/team", heading: "Team", sections: [] },
+  { user: "tom", lands: "/team", sections: [] },
   {
     user: "alice",
     lands: "/my-time-off",
-    heading: "My time off",
     sections: ["My time off", "Team", "Policies"],
   },
 ] as const;
 
-for (const { user, lands, heading, sections } of cases) {
+for (const { user, lands, sections } of cases) {
   test.describe(users[user].name, () => {
     test.use({ user });
 
-    test(`lands on ${heading}`, async ({ page }) => {
+    test(`lands on ${lands}, its App header headed Time`, async ({ page }) => {
       await page.goto(timeUrl);
 
       await expect(page).toHaveURL(`${timeUrl}${lands}`);
       await expect(
-        page.getByRole("heading", { level: 1, name: heading }),
+        page.getByRole("heading", { level: 1, name: "Time" }),
       ).toBeVisible();
       const strip = page.getByRole("navigation", { name: "Sections" });
       if (sections.length === 0) {
         await expect(strip).toHaveCount(0);
       } else {
         await expect(strip.getByRole("link")).toHaveText([...sections]);
+        await expect(
+          strip.getByRole("link", { name: sections[0] }),
+        ).toHaveAttribute("aria-current", "page");
       }
     });
   });
