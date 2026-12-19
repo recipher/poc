@@ -9,7 +9,7 @@ test("an Administrator Syncs 2027 and watches it finish", async ({ page }) => {
   // The fake takes 1.5 s per call in Isolation, and the page reloads every 2 s.
   test.setTimeout(120_000);
   await open(page, holidaysUrl);
-  await page.getByRole("link", { name: "Sync" }).click();
+  await page.getByRole("link", { name: "Sync holidays" }).click();
 
   const sync = page.getByRole("region", {
     name: "Synchronize Holidays",

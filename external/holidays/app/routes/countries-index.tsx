@@ -4,5 +4,5 @@ export function meta() {
 
 /** Beside the Countries, on wide screens, until one is picked. */
 export default function CountriesIndex() {
-  return <p className="text-sm text-muted-foreground">Pick a Country</p>;
+  return <p className="py-6 text-sm text-muted-foreground">Pick a Country</p>;
 }
