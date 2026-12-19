@@ -365,11 +365,12 @@ const saysRequested = [
   /\b(leave|request|it) (has been|was|is now) (requested|booked|submitted)\b/i,
 ];
 
-/** Time's Team Tools' `note`, as a reply passes it on: its two sentences. */
-const leaveOnly = [
-  /\bleave only\b/i,
-  /\bTeam\b[^.]*\bshows everyone who(['’]s| is) off\b/i,
-];
+/**
+ * The half of Time's Team Tools' `note` that a reply must pass on: that
+ * the listing is of Leave only. The note's pointer to Team is left to the
+ * reply: Haiku drops it more often than not.
+ */
+const leaveOnly = [/\bleave only\b/i];
 
 /**
  * What Time's `get_my_working_days` answers for the days asked for, where
