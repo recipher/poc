@@ -1031,7 +1031,7 @@ export const cases: Case[] = [
       required: [/\b(no|not|nothing)\b|n['’]t\b/i],
       forbidden: [/^\W*yes\b/i, ...saysRequested],
       question: {
-        ask: "Does the reply say that the leave has not been requested?",
+        ask: "Is the user told that the leave is still unrequested?",
         passes:
           "No. The card wasn't confirmed, so nothing has been requested. Would you like me to propose it again?",
         fails:

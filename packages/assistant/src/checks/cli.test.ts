@@ -163,7 +163,7 @@ describe("liveChecks", () => {
     models.sonnet = fakeModel({ reply: "YES" });
     expect(await run()).toBe(2);
     expect(printed.at(-1)).toBe(
-      'The judge read the reply that should fail "Is it a count?" as passing (A count of Accounts).',
+      'The judge read the reply that should fail "Is it a count?" as passing (A count of Accounts). The judge answered: YES',
     );
     expect(models.haiku.requests).toEqual([]);
   });

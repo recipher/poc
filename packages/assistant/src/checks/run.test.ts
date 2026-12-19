@@ -258,7 +258,7 @@ describe("runChecks", () => {
         { judge: agreeable },
       ),
     ).rejects.toThrow(
-      'The judge read the reply that should fail "Does the reply give a count?" as passing (Brightside Homes).',
+      'The judge read the reply that should fail "Does the reply give a count?" as passing (Brightside Homes). The judge answered: YES',
     );
     expect(model.requests).toEqual([]);
 

@@ -19,6 +19,15 @@ describe("read", () => {
     expect((await reading(`${reasoned}**No.**\n`)).yes).toBe(false);
   });
 
+  it("takes the last line over a first word that only quotes the reply", async () => {
+    const quoting =
+      '"No. The card wasn\'t confirmed, so nothing has been requested." says so plainly.\n\nYES';
+    expect(await reading(quoting)).toMatchObject({
+      yes: true,
+      answer: quoting,
+    });
+  });
+
   it("throws where neither the first word nor the last line answers", async () => {
     await expect(reading("Perhaps.")).rejects.toThrow(
       "The judge answered neither yes nor no: Perhaps.",

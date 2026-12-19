@@ -131,11 +131,11 @@ export async function runChecks({
       [passes, true],
       [fails, false],
     ] as const) {
-      const { yes, costUsd } = await read(judge, ask, reply);
+      const { yes, answer, costUsd } = await read(judge, ask, reply);
       report.judgeCostUsd += costUsd;
       if (yes !== should) {
         throw new Error(
-          `The judge read the reply that should ${should ? "pass" : "fail"} "${ask}" as ${yes ? "passing" : "failing"} (${check.name}).`,
+          `The judge read the reply that should ${should ? "pass" : "fail"} "${ask}" as ${yes ? "passing" : "failing"} (${check.name}). The judge answered: ${answer}`,
         );
       }
     }

@@ -12,13 +12,16 @@ const first = /^\W*(yes|no)\b/i;
 
 /**
  * Its answer where it reasoned first all the same: a last line of nothing
- * but the word.
+ * but the word. It's looked for first, since reasoning may open by quoting
+ * a reply that itself begins "No".
  */
 const lastLine = /\n\W*(yes|no)\W*$/i;
 
 /** What a reading by the judge came to, and what it cost, in US dollars. */
 interface Reading {
   yes: boolean;
+  /** All the judge wrote. */
+  answer: string;
   costUsd: number;
 }
 
@@ -44,11 +47,11 @@ export async function read(
     if (event.type === "text") answer += event.text;
     else if (event.type === "usage") costUsd += costOf(judge.id, event.usage);
   }
-  const said = (first.exec(answer) ?? lastLine.exec(answer))?.[1].toLowerCase();
+  const said = (lastLine.exec(answer) ?? first.exec(answer))?.[1].toLowerCase();
   if (!said) {
     throw new Error(`The judge answered neither yes nor no: ${answer}`);
   }
-  return { yes: said === "yes", costUsd };
+  return { yes: said === "yes", answer, costUsd };
 }
 
 /** How one run of a case came out. */
