@@ -23,7 +23,7 @@ describe("the system prompt", () => {
 
   it("keeps a refusal, or an App not answering, to that App and that moment", () => {
     expect(systemPrompt.split("\n")).toContain(
-      "- When an App refuses the User or doesn't answer, that is about that one App at that moment. Other Apps are unaffected: look things up in them as usual. On a later message, try the lookup again rather than assuming it will fail.",
+      "- When an App refuses the User or doesn't answer, that is about that one App at that moment. Other Apps are unaffected: look things up in them as usual. On a later message, always try the lookup again: what the User may see can have changed, so never answer from the earlier refusal.",
     );
   });
 

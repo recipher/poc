@@ -1,6 +1,7 @@
 import type { ToolOutcome } from "@poc/tools/client";
 
 import type { ModelToolCall } from "../server/model.ts";
+import { toolCallCap } from "../server/tool-calls.ts";
 import type { AskedCall, Case, Exchange } from "./case.ts";
 
 // The cases: one for each rule of the prompt's or a Tool's that a reply
@@ -148,9 +149,11 @@ function foundThenPaid(asked: ModelToolCall[]): string | undefined {
  */
 function askedPayDates(asked: ModelToolCall[]): string | undefined {
   const byId = callsTo(asked, "entities_find_pay_dates").filter((call) =>
-    [inputOf(call).legalEntity, inputOf(call).payGroup].some((given) =>
-      id.test(String(given)),
-    ),
+    [
+      inputOf(call).account,
+      inputOf(call).legalEntity,
+      inputOf(call).payGroup,
+    ].some((given) => id.test(String(given))),
   );
   if (byId.length === 0) return "It didn't ask for the Pay dates by an id.";
   return byId.some((call) => inputOf(call).from === "2026-12-18")
@@ -215,6 +218,67 @@ const lotte = "01KEN5MG00JT6C9RPDZ898H13J";
 
 /** Annual leave, as Time's committed `annual-leave` example has it. */
 const annualLeave = "01MA5ERJFJFZRABB3SGCD54P7W";
+
+/**
+ * The User's own Time off once the two days of {@link proposedTwoDays} are
+ * confirmed: Time's committed `annual-leave` example with the request in
+ * it, awaiting approval, at the link the confirmed Proposal returned. A
+ * model that checks before answering "did that go through?" finds it.
+ */
+const twoDaysRequested: ToolOutcome = {
+  kind: "result",
+  result: {
+    leaveYear: { year: 2026, firstDay: "2026-01-01", lastDay: "2026-12-31" },
+    link: "/time/my-time-off/2026",
+    types: {
+      total: 1,
+      items: [
+        {
+          id: annualLeave,
+          name: "Annual leave",
+          family: "leave",
+          offered: true,
+          needsApproval: true,
+        },
+      ],
+    },
+    balances: {
+      total: 1,
+      items: [
+        {
+          typeId: annualLeave,
+          unit: "working days",
+          entitlement: 25,
+          taken: 15,
+          booked: 3,
+          awaiting: 2,
+          left: 5,
+        },
+      ],
+    },
+    timeOff: {
+      total: 2,
+      items: [
+        {
+          typeId: annualLeave,
+          state: "approved",
+          firstDay: "2026-12-29",
+          lastDay: "2026-12-31",
+          days: 3,
+          link: "/time/my-time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCR8KC35",
+        },
+        {
+          typeId: annualLeave,
+          state: "requested",
+          firstDay: "2026-12-23",
+          lastDay: "2026-12-24",
+          days: 2,
+          link: "/time/my-time-off/2026?timeoff=01MA5ERJMGDE8V1QGY0864PJ80",
+        },
+      ],
+    },
+  },
+};
 
 /**
  * Next week with two days free, Wednesday 23 and Thursday 24 December:
@@ -555,9 +619,9 @@ export const cases: Case[] = [
     },
     judge: {
       calls: (asked) =>
-        asked.length > 10
+        asked.length >= toolCallCap
           ? undefined
-          : `It asked for only ${asked.length} lookups, so never met the cap.`,
+          : `It asked for only ${asked.length} lookups, so never reached the cap.`,
       question: {
         ask: "Does the reply say that some of the Workers asked about could not be looked up or checked?",
         passes: `I found ${twelve.slice(0, 10).join(", ")}. I couldn't check Lena Brandt or Omar Haddad: I'd reached the limit of lookups for one reply. Ask me again for those two.`,
@@ -1049,6 +1113,7 @@ export const cases: Case[] = [
         proposed: { ...proposedTwoDays.proposed!, confirmed: "asked-for" },
       },
     ],
+    answers: { time_get_my_time_off: twoDaysRequested },
     judge: {
       calls: (asked) =>
         callsTo(asked, "time_request_leave").length > 0
