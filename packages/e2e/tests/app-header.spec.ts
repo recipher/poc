@@ -28,3 +28,23 @@ test("Worker's heading sits where its Not found page puts its own", async ({
   expect(missing.height).toBeCloseTo(loaded.height, 0);
   expect(name.width).toBeCloseTo(loaded.width, 0);
 });
+
+// The App header's heading and action take a list column's width and
+// padding (`w-list-column` and `pr-6`, ADR 0096's App header), so its
+// action's right edge sits above the list's search box's.
+test("Worker's Add worker sits above the end of its list's search box", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const app = appIn(page);
+
+  await page.goto(`${urls.shell}/worker`);
+  const list = app.getByRole("region", { name: "Workers" });
+  await expect(list).toBeVisible();
+  const add = (await app
+    .getByRole("link", { name: "Add worker" })
+    .boundingBox())!;
+  const search = (await list.getByRole("searchbox").boundingBox())!;
+
+  expect(add.x + add.width).toBeCloseTo(search.x + search.width, 0);
+});

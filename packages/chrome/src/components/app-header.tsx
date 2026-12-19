@@ -57,9 +57,11 @@ export function sectionsAt<Entry extends SectionEntry>(
  * more than one. A full-width 1px line closes it, which the current
  * Section's underline sits on. It doesn't stick.
  *
- * From `md`, the heading and action take a list column's width and padding
- * (`md:w-80`, `md:pr-6`), the action pushed to its right, so the action's
- * right edge sits above a list column's search box's and the Sections start
+ * From `md`, the heading and action take a list column's width, padding and
+ * divider (`md:w-list-column`, `@poc/ui`'s token every list column takes,
+ * `md:pr-6` and a transparent `md:border-r`), the action pushed to its
+ * right, so the action's right edge sits above a list column's search box's
+ * to the pixel and the Sections start
  * directly above an App's second column. Nothing sits at the far right. A
  * long label wraps rather than pushing into the action, and the action and
  * the Sections' text line up with the heading's bottom, not its middle: the
@@ -98,7 +100,7 @@ export function AppHeader({
       }
     >
       <div
-        className="flex min-w-0 flex-1 items-end justify-between gap-4 md:w-80 md:flex-none md:pr-6"
+        className="flex min-w-0 flex-1 items-end justify-between gap-4 md:w-list-column md:flex-none md:border-r md:border-transparent md:pr-6"
         style={{
           paddingTop: statusHeadingPadding.top,
           paddingBottom: statusHeadingPadding.bottom,
