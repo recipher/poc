@@ -23,8 +23,11 @@ type ComboboxOption = {
 };
 
 type ComboboxProps = {
-  /** The form field it submits the chosen option's value as. */
-  name: string;
+  /**
+   * The form field it submits the chosen option's value as. Without one it
+   * submits nothing, for a choice only `onValueChange` reads.
+   */
+  name?: string;
   options: readonly ComboboxOption[];
   /**
    * The label of the first choice, which chooses nothing and submits "".
@@ -69,7 +72,7 @@ const byLabel = (_value: string, search: string, keywords?: string[]) => {
 /**
  * Picks one of many options by name, or none, filtering as the User types
  * by each option's name and keywords, and submits the chosen option's value
- * ("" for none). Options keep the order given. A `defaultValue` it doesn't
+ * ("" for none) as `name`, where it has one. Options keep the order given. A `defaultValue` it doesn't
  * offer chooses none.
  */
 function Combobox({
@@ -101,7 +104,7 @@ function Combobox({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <input type="hidden" name={name} value={value} />
+      {name !== undefined && <input type="hidden" name={name} value={value} />}
       <PopoverTrigger asChild>
         <Button
           type="button"

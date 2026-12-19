@@ -174,4 +174,30 @@ describe("Combobox", () => {
     expect(trigger).toHaveTextContent(/^United Kingdom$/);
     expect(within(trigger).getByTestId("GB")).toBeInTheDocument();
   });
+
+  it("submits nothing without a name, still telling the form what's chosen", async () => {
+    const onValueChange = vi.fn();
+    render(
+      <form aria-label="Generate">
+        <Combobox
+          aria-label="Account"
+          options={options}
+          defaultValue="01A"
+          onValueChange={onValueChange}
+        />
+      </form>,
+    );
+    const form = screen.getByRole<HTMLFormElement>("form");
+
+    expect(screen.getByRole("combobox", { name: "Account" })).toHaveTextContent(
+      /^Acme Construction$/,
+    );
+    const listbox = await open();
+    fireEvent.click(
+      within(listbox).getByRole("option", { name: "Brightside Homes" }),
+    );
+
+    expect(onValueChange).toHaveBeenCalledWith("01B");
+    expect([...new FormData(form).keys()]).toEqual([]);
+  });
 });
