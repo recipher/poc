@@ -20,15 +20,16 @@ import {
   type Timesheet,
   type TimesheetState,
   type Unit,
-  type WaitingPeriodSetting,
-  type WaitingPeriodUnit,
-  type WaitingPeriodVariant,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
 import type { Policy } from "./policies-data.ts";
+import {
+  type WaitingPeriodColumns,
+  waitingPeriodSettingFrom,
+} from "./waiting-period-columns.server.ts";
 
 /** A `policy_types` row as the database gives it. */
-interface PolicyTypeRow {
+interface PolicyTypeRow extends WaitingPeriodColumns {
   typeId: string;
   withdrawn: boolean;
   approval: boolean | null;
@@ -50,25 +51,7 @@ interface PolicyTypeRow {
   proRate: boolean | null;
   accrual: Accrual | null;
   pausedBy: string[];
-  waitingPeriodLength: number | null;
-  waitingPeriodUnit: WaitingPeriodUnit | null;
-  waitingPeriodVariant: WaitingPeriodVariant | null;
 }
-
-/**
- * A row's Waiting period: none over the layer above where its length is
- * 0, and `null`, left to the layer above, where it has no length.
- */
-const waitingPeriodOf = (row: PolicyTypeRow): WaitingPeriodSetting | null =>
-  row.waitingPeriodLength === null
-    ? null
-    : row.waitingPeriodLength === 0
-      ? "none"
-      : {
-          length: row.waitingPeriodLength,
-          unit: row.waitingPeriodUnit!,
-          variant: row.waitingPeriodVariant!,
-        };
 
 /** A `policy_type_protectors` row as the database gives it. */
 export interface ProtectorRow {
@@ -147,6 +130,7 @@ function countingOf(
   });
   const first = tiers.find(({ tier }) => tier === 1) ?? noTier;
   const second = tiers.find(({ tier }) => tier === 2);
+  const waitingPeriod = waitingPeriodSettingFrom(row);
   return {
     per: "leaveYear",
     ...(row.unit !== null && { unit: inHours ? "hours" : "days" }),
@@ -159,9 +143,7 @@ function countingOf(
     ...(row.proRate !== null && { proRate: row.proRate }),
     ...(row.accrual !== null && { accrual: row.accrual }),
     ...(row.pausedBy.length > 0 && { pausedBy: [...row.pausedBy].sort() }),
-    ...(waitingPeriodOf(row) !== null && {
-      waitingPeriod: waitingPeriodOf(row),
-    }),
+    ...(waitingPeriod !== null && { waitingPeriod }),
   };
 }
 

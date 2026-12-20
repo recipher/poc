@@ -57,11 +57,13 @@ import {
   changeFieldsOf,
   columnsOf,
   partOf,
-  waitingPeriodColumns,
-  waitingPeriodOf,
 } from "./carry-over-rows.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
+import {
+  waitingPeriodColumns,
+  waitingPeriodFrom,
+} from "./waiting-period-columns.server.ts";
 import { dayInUnit } from "../lib/units.ts";
 
 /**
@@ -474,7 +476,7 @@ export async function fixCarryOversAgain(
   // by, where that's later: a Leaving date before then cuts it short, so
   // none of the year's Allowance is the Worker's (ADR 0098).
   const reachOf = (row: CarryOverRow) => {
-    const { waitingPeriod } = waitingPeriodOf(row);
+    const waitingPeriod = waitingPeriodFrom(row);
     const waitedTo =
       waitingPeriod &&
       addDays(waitingPeriodEndOf(employment.startDate, waitingPeriod), -1);
