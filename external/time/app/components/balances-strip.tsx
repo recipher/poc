@@ -39,7 +39,7 @@ export type ShownBalance = Balance & { colour: number; strip: StripPart[] };
  * made up. Under it, the Allowance across the Leave year: a strip split
  * at each Working pattern's date, each part as wide as its share of the
  * year and as tall as its share of the Full-time week, in its pattern's
- * colour, and a line that sums it up. Time's own, for My time off and a Worker's page in Team alike;
+ * colour (none when full-time all year), and a line that sums it up. Time's own, for My time off and a Worker's page in Team alike;
  * nothing when no Type counts. `forApprover`, under a card with days
  * carried over, it says that only an Administrator can extend an expiry
  * or give back lapsed days, so that an Approver sends the Worker to one.
@@ -170,7 +170,7 @@ function BalanceCard({
         </PopoverContent>
       </Popover>
       <div className="flex flex-col gap-1 px-1">
-        <AllowanceStrip parts={balance.strip} />
+        {balance.strip.length > 0 && <AllowanceStrip parts={balance.strip} />}
         <p className="text-xs text-muted-foreground">
           {allowanceLineOf(entitlement, unit)}
         </p>

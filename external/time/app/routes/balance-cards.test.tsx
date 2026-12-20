@@ -174,19 +174,24 @@ describe("a Balance card", () => {
     ).toBeVisible();
   });
 
-  it("draws a single full-height part for a Worker with no Working pattern", async () => {
+  it("draws no strip for a Worker full-time all year, only the line under it", async () => {
     renderAt("/my-time-off/2026", data, ownerOf(hannah));
 
-    const annual = await card("Annual leave");
-    expect(partsOf(annual)).toEqual([
-      { label: "from 1 Jan: 37h 30m/wk", width: "100%", height: "100%" },
-    ]);
-    expect(annual.getByText("187h 30m full-time")).toBeVisible();
-    const volunteering = await card("Volunteering");
-    expect(partsOf(volunteering)).toEqual([
-      { label: "from 1 Jan: 5 days/wk", width: "100%", height: "100%" },
-    ]);
-    expect(volunteering.getByText("5 days full-time")).toBeVisible();
+    for (const [name, line] of [
+      ["Annual leave", "187h 30m full-time"],
+      ["Volunteering", "5 days full-time"],
+    ] as const) {
+      const shown = await card(name);
+      expect(shown.getByText(line)).toBeVisible();
+      expect(
+        shown.queryByRole("list", {
+          name: "Your Allowance across the Leave year",
+        }),
+      ).toBeNull();
+      expect(
+        shown.queryByText("Your Allowance across the Leave year"),
+      ).toBeNull();
+    }
   });
 
   it("shows the same on the Worker's page in Team", async () => {
