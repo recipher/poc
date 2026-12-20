@@ -14,6 +14,7 @@ import {
   ArrivalCardActions,
   ArrivalDialog,
 } from "../components/arrival-dialogs";
+import { AccrualBalancePrototype } from "../components/accrual-balance.prototype";
 import { BalancesStrip } from "../components/balances-strip";
 import { DeclinedAndCancelled } from "../components/declined-and-cancelled";
 import { LeaveYears } from "../components/leave-years";
@@ -121,7 +122,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
   } = loaderData;
   useNudges({ kinds: ["worker"], id: workerId });
   const isWide = useMatches(wide);
-  const [, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [composing, setComposing] = useState(false);
   const [draft, setDraft] = useState<TimeOffDraft>(noDays);
   // Whether the next click on the calendar gives the last day.
@@ -229,6 +230,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
             My Working pattern
           </Link>
         </div>
+        {searchParams.has("variant") && <AccrualBalancePrototype />}
         <BalancesStrip
           balances={balances.filter((balance) => balance.year === year)}
           arrivals={arrivalCards}
