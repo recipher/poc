@@ -269,7 +269,7 @@ describe("the Carry-overs view with two Tiers", () => {
       forecast.getByRole("row", { name: "Sanne Visser, Annual leave" })
         .textContent,
     ).toBe(
-      "Sanne VisserAnnual leave31 Dec 202735+15+5 first Tier, to 30 Jun 2028+10 second Tier, to 31 Dec 2029+10 carried, passing through10 would lapse",
+      "Sanne VisserAcme Construction · NetherlandsAnnual leave31 Dec 202735+15+5 first Tier, to 30 Jun 2028+10 second Tier, to 31 Dec 2029+10 carried, passing through10 would lapse",
     );
   });
 

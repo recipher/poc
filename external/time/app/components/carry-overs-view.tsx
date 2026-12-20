@@ -109,8 +109,9 @@ function UseBy({ row }: { row: CarryOverRow }) {
  * The Carry-overs view: its filters, each with its count, page `page` of
  * the rows per Worker and Type with a Carry-over grouped by Worker, ten
  * Workers to a page, each with Adjust, which opens the Adjustment dialog
- * with the first fix filled in; and beneath, the Leave years ending in the
- * next three months.
+ * with the first fix filled in; and beneath, page `comingPage` of the
+ * Leave years ending in the next three months, grouped by Worker, ten
+ * Workers to a page.
  */
 export function CarryOversView({
   rows,
@@ -119,6 +120,8 @@ export function CarryOversView({
   filterHref,
   page,
   pageHref,
+  comingPage,
+  comingHref,
   adjust,
 }: {
   rows: CarryOverRow[];
@@ -129,6 +132,9 @@ export function CarryOversView({
   page: number;
   /** Where a page of the rows the filter leaves takes the view. */
   pageHref: (page: number) => string;
+  comingPage: number;
+  /** Where a page of the Leave years ending takes the view. */
+  comingHref: (page: number) => string;
   adjust: (cell: AdjustedCell) => void;
 }) {
   const test = carryOverFilters.find(({ key }) => key === filter)?.test;
@@ -227,7 +233,7 @@ export function CarryOversView({
         The System fixed each of these when the Leave year ended. To give a
         Worker more or less than carried over, adjust the Leave year they’re in.
       </p>
-      <ComingYearEnds coming={coming} />
+      <ComingYearEnds coming={coming} page={comingPage} pageHref={comingHref} />
     </div>
   );
 }
@@ -398,11 +404,21 @@ function CarryOverTableRow({
 }
 
 /**
- * The Leave years ending in the next three months: what's left, what
- * would carry over and what wouldn't, as the Policy stands.
+ * Page `page` of the Leave years ending in the next three months, each
+ * Worker's rows together under their name, ten Workers to a page: what's
+ * left, what would carry over and what wouldn't, as the Policy stands.
  */
-function ComingYearEnds({ coming }: { coming: ComingYearEnd[] }) {
+function ComingYearEnds({
+  coming,
+  page,
+  pageHref,
+}: {
+  coming: ComingYearEnd[];
+  page: number;
+  pageHref: (page: number) => string;
+}) {
   const id = useId();
+  const shown = carryOverPageOf(coming, page);
   return (
     <section aria-labelledby={id} className="flex flex-col gap-1">
       <h3 id={id} className="text-sm font-medium">
@@ -411,7 +427,7 @@ function ComingYearEnds({ coming }: { coming: ComingYearEnd[] }) {
       {coming.length === 0 ? (
         <p className="text-sm text-muted-foreground">None.</p>
       ) : (
-        <>
+        <div className="flex w-fit max-w-full min-w-0 flex-col gap-4">
           <div className="overflow-x-auto">
             <table aria-labelledby={id} className="text-sm">
               <thead>
@@ -424,18 +440,31 @@ function ComingYearEnds({ coming }: { coming: ComingYearEnd[] }) {
                   <th className={th}>Wouldn’t carry</th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
-                {coming.map(({ worker, type, unit, forecast }) => (
+              <tbody>
+                {shown.rows.map(({ worker, type, unit, forecast }, index) => (
                   <tr
                     key={`${worker.id}-${type.id}`}
                     aria-label={`${worker.name}, ${type.name}`}
+                    className={
+                      shown.rows[index - 1]?.worker.id === worker.id
+                        ? "border-t border-dashed border-border/60"
+                        : "border-t"
+                    }
                   >
-                    <th
-                      scope="row"
-                      className="py-2 pr-4 text-left align-top font-medium"
-                    >
-                      {worker.name}
-                    </th>
+                    {shown.rows[index - 1]?.worker.id !== worker.id && (
+                      <th
+                        scope="row"
+                        rowSpan={
+                          shown.rows.filter(
+                            (row) => row.worker.id === worker.id,
+                          ).length
+                        }
+                        className="py-2 pr-4 text-left align-top font-medium"
+                      >
+                        {worker.name}
+                        <WorkerPlace {...worker} />
+                      </th>
+                    )}
                     <td className={cn(td, "whitespace-nowrap")}>{type.name}</td>
                     <td className={cn(td, "whitespace-nowrap")}>
                       {shortDayText(forecast.lastDay)}
@@ -483,10 +512,19 @@ function ComingYearEnds({ coming }: { coming: ComingYearEnd[] }) {
               </tbody>
             </table>
           </div>
+          <Pager
+            label="Pages ending"
+            page={shown.page}
+            pages={shown.pages}
+            href={pageHref}
+            renderLink={({ href, ...props }) => (
+              <Link to={href} preventScrollReset {...props} />
+            )}
+          />
           <p className="text-xs text-muted-foreground">
             As the Policy stands today.
           </p>
-        </>
+        </div>
       )}
     </section>
   );

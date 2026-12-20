@@ -174,6 +174,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
     adjustments,
     view,
     filter,
+    coming,
     types,
     rows,
     anyArrivals,
@@ -193,6 +194,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
     adjustments: adjustmentsShown,
     view,
     ...(filter ? { filter } : {}),
+    ...(coming ? { coming } : {}),
   };
   const href = (changes: Partial<EntitlementsSearch>) =>
     pathname + entitlementsSearchFor({ ...search, ...changes });
@@ -208,7 +210,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
           className="w-full max-w-sm"
           value={query}
           onSearch={(typed) =>
-            void navigate(href({ query: typed, page: 1 }), {
+            void navigate(href({ query: typed, page: 1, coming: undefined }), {
               replace: true,
               preventScrollReset: true,
             })
@@ -226,7 +228,12 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
           ).map(([key, name]) => (
             <Link
               key={key}
-              to={href({ view: key, filter: undefined, page: 1 })}
+              to={href({
+                view: key,
+                filter: undefined,
+                page: 1,
+                coming: undefined,
+              })}
               preventScrollReset
               aria-current={view === key ? "page" : undefined}
               className={cn(
@@ -260,6 +267,8 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
           filterHref={(to) => href({ filter: to, page: 1 })}
           page={search.page}
           pageHref={(to) => href({ page: to })}
+          comingPage={coming ?? 1}
+          comingHref={(to) => href({ coming: to })}
           adjust={setCell}
         />
       ) : (

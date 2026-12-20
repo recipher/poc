@@ -209,9 +209,9 @@ export type CarryOverFilter = (typeof carryOverFilters)[number]["key"];
 export const isCarryOverFilter = (value: unknown): value is CarryOverFilter =>
   carryOverFilters.some(({ key }) => key === value);
 
-/** A page of the Carry-overs view's rows. */
-export interface CarryOverPage {
-  rows: CarryOverRow[];
+/** A page of the Carry-overs view's rows, or of the Leave years ending. */
+export interface CarryOverPage<Row = CarryOverRow> {
+  rows: Row[];
   page: number;
   pages: number;
 }
@@ -220,11 +220,11 @@ export interface CarryOverPage {
  * Page `page` (the last, if past it) of `rows`, `size` Workers to a page
  * as the Entitlements view has, each Worker's rows together on one page.
  */
-export function carryOverPageOf(
-  rows: readonly CarryOverRow[],
+export function carryOverPageOf<Row extends { worker: { id: string } }>(
+  rows: readonly Row[],
   page: number,
   size = pageSize,
-): CarryOverPage {
+): CarryOverPage<Row> {
   const workerIds = [...new Set(rows.map(({ worker }) => worker.id))];
   const shown = pageOfItems(workerIds, page, size);
   const onPage = new Set(shown.items);
@@ -247,25 +247,30 @@ export interface ComingYearEnd {
 /**
  * Of `sources`, each Worker and Type whose Leave year ends in the next
  * three months with something left or over, and what its end would carry
- * over and lapse as the Policy stands, soonest first, then in `sources`'
- * order.
+ * over and lapse as the Policy stands: each Worker's together, soonest
+ * first, the Worker whose soonest ends first first, then in
+ * `sources`' order.
  */
 export function comingYearEndsOf(
   sources: readonly CarryOverSource[],
 ): ComingYearEnd[] {
+  const byDay = (a: ComingYearEnd, b: ComingYearEnd) =>
+    a.forecast.lastDay < b.forecast.lastDay
+      ? -1
+      : a.forecast.lastDay > b.forecast.lastDay
+        ? 1
+        : 0;
   return sources
-    .flatMap(({ worker, entitlements }) =>
-      entitlements.flatMap(({ type, unit, forecast }) =>
-        forecast && forecast.left !== 0
-          ? [{ worker, type, unit, forecast }]
-          : [],
-      ),
+    .map(({ worker, entitlements }) =>
+      entitlements
+        .flatMap(({ type, unit, forecast }) =>
+          forecast && forecast.left !== 0
+            ? [{ worker, type, unit, forecast }]
+            : [],
+        )
+        .sort(byDay),
     )
-    .sort((a, b) =>
-      a.forecast.lastDay < b.forecast.lastDay
-        ? -1
-        : a.forecast.lastDay > b.forecast.lastDay
-          ? 1
-          : 0,
-    );
+    .filter((ends) => ends.length > 0)
+    .sort((a, b) => byDay(a[0]!, b[0]!))
+    .flat();
 }
