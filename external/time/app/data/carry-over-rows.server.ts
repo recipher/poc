@@ -8,14 +8,12 @@ import {
   type CarryOverPart,
   withExtensions,
 } from "../lib/carry-overs.ts";
-import {
-  type DayUnit,
-  tiersFrom,
-  type WaitingPeriod,
-  type WaitingPeriodUnit,
-  type WaitingPeriodVariant,
-} from "../lib/policies.ts";
+import { type DayUnit, tiersFrom } from "../lib/policies.ts";
 import type { TierPart } from "./tier-parts.server.ts";
+import {
+  type WaitingPeriodColumns,
+  waitingPeriodFrom,
+} from "./waiting-period-columns.server.ts";
 
 /** The columns a Carry-over is read with. */
 export const carryOverColumns = [
@@ -42,7 +40,7 @@ export const carryOverColumns = [
 ] as const;
 
 /** A Carry-over's row, as `carryOverColumns` reads it. */
-export interface CarryOverRow {
+export interface CarryOverRow extends WaitingPeriodColumns {
   id: string;
   workerId: string;
   typeId: string;
@@ -60,9 +58,6 @@ export interface CarryOverRow {
   leftOverMinutes: number | null;
   deficitMinutes: number | null;
   protectedMinutes: number | null;
-  waitingPeriodLength: number | null;
-  waitingPeriodUnit: WaitingPeriodUnit | null;
-  waitingPeriodVariant: WaitingPeriodVariant | null;
 }
 
 /**
@@ -160,7 +155,7 @@ export const carryOverOf = (
           ),
       },
       allowance: amounts.allowance,
-      ...waitingPeriodOf(row),
+      ...waitingPeriodFieldOf(row),
       ...floatingHolidaysOf(row),
       leftOver: amounts.leftOver,
       days: amounts.deficit < 0 ? amounts.deficit : tier.days,
@@ -209,27 +204,14 @@ export const partOf = (
 });
 
 /**
- * A Carry-over's Waiting period, from its row (ADR 0098): none where it
- * holds none, its Policy had none or it was made before they were stored.
+ * A Carry-over's Waiting period as a field, from its row (ADR 0098): none
+ * where it holds none, its Policy had none or it was made before they
+ * were stored.
  */
-export const waitingPeriodOf = ({
-  waitingPeriodLength: length,
-  waitingPeriodUnit: unit,
-  waitingPeriodVariant: variant,
-}: Pick<
-  CarryOverRow,
-  "waitingPeriodLength" | "waitingPeriodUnit" | "waitingPeriodVariant"
->): { waitingPeriod?: WaitingPeriod } =>
-  length === null || unit === null || variant === null
-    ? {}
-    : { waitingPeriod: { length, unit, variant } };
-
-/** The columns that hold `waitingPeriod`, all null for none. */
-export const waitingPeriodColumns = (waitingPeriod: WaitingPeriod | null) => ({
-  waitingPeriodLength: waitingPeriod?.length ?? null,
-  waitingPeriodUnit: waitingPeriod?.unit ?? null,
-  waitingPeriodVariant: waitingPeriod?.variant ?? null,
-});
+const waitingPeriodFieldOf = (row: CarryOverRow) => {
+  const waitingPeriod = waitingPeriodFrom(row);
+  return waitingPeriod ? { waitingPeriod } : {};
+};
 
 /**
  * A Carry-over's Floating Holidays, from its row: none where it holds
@@ -271,7 +253,7 @@ export const changeFieldsOf = (
     deficitCarries: row.deficitCarries,
     allowance: amounts.allowance,
     // Only with one, so Changes from before keep their shape.
-    ...waitingPeriodOf(row),
+    ...waitingPeriodFieldOf(row),
     ...floatingHolidaysOf(row),
     leftOver: amounts.leftOver,
     days: amounts.deficit < 0 ? amounts.deficit : first.days,

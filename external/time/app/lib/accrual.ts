@@ -1,7 +1,8 @@
 /** Monthly Accrual (ADR 0097). Worked out when read, in days or minutes. */
 import { addDays, addMonths, dayNumber } from "./days.ts";
-import type { LeaveYearBounds } from "./leave-year.ts";
-import type { Counting, WaitingPeriod } from "./policies.ts";
+import { leaveYearBounds, type LeaveYearBounds } from "./leave-year.ts";
+import type { Counting, LeaveYear, WaitingPeriod } from "./policies.ts";
+import type { StandingState } from "./time-off.ts";
 
 /** A share of the Allowance, earned on its date, fractions kept. */
 export interface Share {
@@ -15,6 +16,16 @@ export interface EmployedPeriod {
   to: string;
   ratio: number;
 }
+
+/**
+ * The `month`th month of the Leave year `bounds`, from 1: its first and
+ * last day and its length in calendar days.
+ */
+const monthOf = (bounds: LeaveYearBounds, month: number) => {
+  const first = addMonths(bounds.start, month - 1);
+  const last = addDays(addMonths(bounds.start, month), -1);
+  return { first, last, days: dayNumber(last) - dayNumber(first) + 1 };
+};
 
 /** The calendar days `period` and `from`–`to` share, times its ratio. */
 const weightedDays = (period: EmployedPeriod, from: string, to: string) => {
@@ -36,7 +47,7 @@ const weightedDays = (period: EmployedPeriod, from: string, to: string) => {
  * `paused` takes off (`pausedCutOf`). A paused day counts as a day not
  * employed.
  */
-export function monthlyShares(
+function monthlyShares(
   bounds: LeaveYearBounds,
   allowance: number,
   total: number,
@@ -49,11 +60,9 @@ export function monthlyShares(
   const shares: Share[] = [];
   let earned = 0;
   for (let month = 1; month < 12; month++) {
-    const first = addMonths(bounds.start, month - 1);
-    const on = addDays(addMonths(bounds.start, month), -1);
+    const { first, last: on, days } = monthOf(bounds, month);
     if (on >= to) break;
     if (on < from) continue;
-    const days = dayNumber(on) - dayNumber(first) + 1;
     const worked = workedDays(periods, first, on, paused);
     const amount = ((allowance / 12) * worked) / days;
     shares.push({ on, amount });
@@ -71,7 +80,7 @@ export function monthlyShares(
 export interface PausingTimeOff {
   typeId: string;
   typeName: string;
-  state: "requested" | "approved" | "recorded";
+  state: StandingState;
   firstDay: string;
   lastDay: string | null;
   startsAfternoon: boolean;
@@ -91,7 +100,7 @@ export interface PausedRun {
  * only, Approved or Recorded, from its first day to its last, Open
  * Absence to `today`. A half day at either end pauses nothing.
  */
-export function pausedRunsOf(
+function pausedRunsOf(
   pieces: readonly PausingTimeOff[],
   pausedBy: readonly string[],
   from: string,
@@ -156,7 +165,7 @@ const workedDays = (
  * `periods` in it, weighted by their ratio, over the month's calendar
  * days. Fractions kept.
  */
-export function pausedCutOf(
+function pausedCutOf(
   bounds: LeaveYearBounds,
   allowance: number,
   periods: readonly EmployedPeriod[],
@@ -165,9 +174,7 @@ export function pausedCutOf(
   if (runs.length === 0) return 0;
   let cut = 0;
   for (let month = 1; month <= 12; month++) {
-    const first = addMonths(bounds.start, month - 1);
-    const last = addDays(addMonths(bounds.start, month), -1);
-    const days = dayNumber(last) - dayNumber(first) + 1;
+    const { first, last, days } = monthOf(bounds, month);
     const paused = periods.reduce(
       (sum, period) => sum + pausedDays(period, first, last, runs),
       0,
@@ -175,6 +182,83 @@ export function pausedCutOf(
     cut += ((allowance / 12) * paused) / days;
   }
   return cut;
+}
+
+/** The whole calendar days Time off took out of a year, and what they took off it. */
+export interface Paused {
+  runs: PausedRun[];
+  days: number;
+  cut: number;
+}
+
+/**
+ * A year's monthly Accrual (ADR 0097) for a Worker employed in the Leave
+ * year `bounds` from `from` to `to`, in `periods`, whose upfront
+ * Allowance part is `total`: what Time off of a Type in `paused.by` takes
+ * off it to `today` (`pausedRunsOf`, `pausedCutOf`), counting as days not
+ * employed even once the year reads as wholly earned, and, while it's
+ * still being earned on `today`, its `shares` (`monthlyShares`), those
+ * before `creditedOn` landing as one sum on it, as under a Waiting
+ * period's second variant.
+ */
+export function monthlyAccrualOf({
+  bounds,
+  allowance,
+  total,
+  from,
+  to,
+  periods,
+  paused,
+  today,
+  creditedOn,
+}: {
+  bounds: LeaveYearBounds;
+  allowance: number;
+  total: number;
+  from: string;
+  to: string;
+  periods: readonly EmployedPeriod[];
+  paused?: { by: readonly string[]; pieces: readonly PausingTimeOff[] };
+  /** Not given, the year's end, and every share is still to come. */
+  today?: string;
+  creditedOn?: string;
+}): { paused?: Paused; shares?: Share[] } {
+  const runs = paused
+    ? pausedRunsOf(paused.pieces, paused.by, from, to, today ?? bounds.end)
+    : [];
+  const cut =
+    runs.length > 0 ? pausedCutOf(bounds, allowance, periods, runs) : 0;
+  const shares =
+    today === undefined || today <= to
+      ? monthlyShares(bounds, allowance, total - cut, periods, runs)
+      : undefined;
+  return {
+    ...(runs.length > 0 && {
+      paused: {
+        runs,
+        days: runs.reduce(
+          (sum, run) => sum + dayNumber(run.to) - dayNumber(run.from) + 1,
+          0,
+        ),
+        cut,
+      },
+    }),
+    ...(shares && {
+      shares: creditedOn ? creditedAt(creditedOn, shares) : shares,
+    }),
+  };
+}
+
+/**
+ * `shares` with those before `on` landing as one sum on `on`, as under a
+ * Waiting period's second variant: all of them, on a day after the Leave
+ * year, where it ends after the year.
+ */
+function creditedAt(on: string, shares: readonly Share[]): Share[] {
+  const waited = shares.filter((share) => share.on < on);
+  if (waited.length === 0) return [...shares];
+  const amount = waited.reduce((sum, share) => sum + share.amount, 0);
+  return [{ on, amount }, ...shares.filter((share) => share.on >= on)];
 }
 
 /**
@@ -190,6 +274,28 @@ export const pausesAccrual = (
       counting.accrual === "monthly" &&
       (counting.pausedBy?.length ?? 0) > 0,
   );
+
+/**
+ * The Standing Time off that may pause Accrual from the start of the
+ * Leave year `first` to the end of `last`, read with `standingTimeOff`:
+ * none, and nothing read, unless one of `policy`'s Types is paused by
+ * another ({@link pausesAccrual}).
+ */
+export const pausingTimeOff = async <Piece>(
+  policy: {
+    leaveYear: LeaveYear;
+    types: Parameters<typeof pausesAccrual>[0];
+  },
+  first: number,
+  last: number,
+  standingTimeOff: (from: string, to: string) => Promise<Piece[]>,
+): Promise<Piece[]> =>
+  pausesAccrual(policy.types)
+    ? standingTimeOff(
+        leaveYearBounds(policy.leaveYear, first).start,
+        leaveYearBounds(policy.leaveYear, last).end,
+      )
+    : [];
 
 /**
  * The day a Waiting period of `length` `unit`s from `startDate` ends,

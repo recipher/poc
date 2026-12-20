@@ -7,10 +7,8 @@
  * an argument.
  */
 import {
-  monthlyShares,
-  pausedCutOf,
-  pausedRunsOf,
-  type PausedRun,
+  monthlyAccrualOf,
+  type Paused,
   type PausingTimeOff,
   type Share,
   waitingPeriodEndOf,
@@ -66,6 +64,7 @@ import {
   type FullTimeWeek,
   daysText,
   shownDays,
+  shownIn,
   hoursText,
   type LeaveYear,
   type Type,
@@ -174,7 +173,7 @@ export interface Entitlement {
    * the year, and what they took off `days`, fractions kept: only on
    * Accrual, where there are any.
    */
-  paused?: { runs: PausedRun[]; days: number; cut: number };
+  paused?: Paused;
   /**
    * A Waiting period that reaches into the Leave year (ADR 0097): the day
    * it ends, when what it waited for becomes the Worker's, its variant,
@@ -349,39 +348,24 @@ export function entitlementOf({
       allowed.proRated?.periods ?? (from <= to ? [{ from, to, ratio: 1 }] : []);
     // A paused day counts as a day not employed, cutting the year down
     // even once it reads as wholly earned (ADR 0097).
-    const runs = paused
-      ? pausedRunsOf(
-          paused.pieces,
-          paused.by,
-          from,
-          to,
-          use?.today ?? bounds.end,
-        )
-      : [];
-    if (runs.length > 0) {
-      const cut = pausedCutOf(bounds, allowance, periods, runs);
-      allowed.days -= cut;
-      allowed.paused = {
-        runs,
-        days: runs.reduce(
-          (sum, run) => sum + dayNumber(run.to) - dayNumber(run.from) + 1,
-          0,
-        ),
-        cut,
-      };
+    const monthly = monthlyAccrualOf({
+      bounds,
+      allowance,
+      total: allowed.days,
+      from,
+      to,
+      periods,
+      paused,
+      today: use?.today,
+      creditedOn:
+        waiting?.variant === "creditedAtEnd" ? waiting.endsOn : undefined,
+    });
+    if (monthly.paused) {
+      allowed.days -= monthly.paused.cut;
+      allowed.paused = monthly.paused;
     }
-    if (!use || use.today <= to) {
-      const shares = monthlyShares(
-        bounds,
-        allowance,
-        allowed.days,
-        periods,
-        runs,
-      );
-      allowed.shares =
-        waiting?.variant === "creditedAtEnd"
-          ? creditedOn(waiting.endsOn, shares)
-          : shares;
+    if (monthly.shares) {
+      allowed.shares = monthly.shares;
       if (employment.leavingDate && employment.leavingDate <= bounds.end) {
         allowed.leavingDate = employment.leavingDate;
       }
@@ -478,18 +462,6 @@ function waitingIn(
 }
 
 /**
- * `shares` with those before `on` landing as one sum on `on`, as under a
- * Waiting period's second variant: all of them, on a day after the Leave
- * year, where it ends after the year.
- */
-function creditedOn(on: string, shares: readonly Share[]): Share[] {
-  const waited = shares.filter((share) => share.on < on);
-  if (waited.length === 0) return [...shares];
-  const amount = waited.reduce((sum, share) => sum + share.amount, 0);
-  return [{ on, amount }, ...shares.filter((share) => share.on >= on)];
-}
-
-/**
  * An Allowance pro-rated to the days employed, as `entitlementOf` says, in
  * `unit`, and by Working pattern where `proRateBy` is given and a pattern
  * is in force in them: the Allowance × each period's ratio × its share of
@@ -570,7 +542,10 @@ export interface Balance {
   year: number;
   bounds: LeaveYearBounds;
   entitlement: Entitlement;
-  /** Standing Time off in this Leave year, in this Balance’s unit, for requests under Accrual. */
+  /**
+   * Standing Time off in this Leave year, in this Balance’s unit, for
+   * requests under Accrual or a Waiting period, even one that has ended.
+   */
   standing?: { date: string; amount: number }[];
   taken: number;
   booked: number;
@@ -586,11 +561,11 @@ export interface Balance {
 
 /** What's earned by `day`, including a share landing that day. */
 export function earnedBy({ entitlement, bounds }: Balance, day: string) {
-  if (!entitlement.shares) return entitlement.days;
-  if (day < bounds.start) return 0;
   // Nothing, carried days included, is the Worker's in a Waiting period.
   const { waitingPeriod } = entitlement;
   if (waitingPeriod && day < waitingPeriod.endsOn) return 0;
+  if (!entitlement.shares) return entitlement.days;
+  if (day < bounds.start) return 0;
   let allowance = 0;
   let earned = 0;
   for (const share of entitlement.shares) {
@@ -725,6 +700,14 @@ export function balancesOf({
     }
     const left = entitlement.days - taken - booked - awaiting;
     const ended = closing(carried, bounds);
+    // An upfront Type's Waiting period that has ended still holds the
+    // Time off within it to what was earned, in an open year it's employed
+    // in (ADR 0097).
+    const waited =
+      entitlement.waitingPeriod !== undefined &&
+      !entitlement.waitingPeriod.cutShortBy &&
+      !ended &&
+      today <= (entitlement.proRated?.to ?? bounds.end);
     const yearEnd = ended
       ? yearEndedOf(ended)
       : today >= forecastsFrom(bounds) &&
@@ -752,7 +735,7 @@ export function balancesOf({
         year,
         bounds,
         entitlement,
-        ...(entitlement.shares && {
+        ...((entitlement.shares || waited) && {
           standing: own
             .filter(({ date }) => date >= bounds.start && date <= bounds.end)
             .map(({ date, amount }) => ({ date, amount })),
@@ -931,12 +914,8 @@ function moreThanEarned(
     (sum, day) => (day.date <= on ? sum + day.amount : sum),
     0,
   );
-  return roundedIn(balance.unit)(used - earnedBy(balance, on));
+  return shownIn(balance.unit)(used - earnedBy(balance, on));
 }
-
-/** An amount rounded as a Balance under Accrual shows it (ADR 0097). */
-const roundedIn = (unit: DayUnit) => (amount: number) =>
-  unit === "hours" ? Math.round(amount) : Math.round(amount * 100) / 100;
 
 /**
  * What a request of the Type `typeId`, counting `counted` days, leaves of
@@ -1675,10 +1654,9 @@ function accrualRowOf(
   // Carried days have their own bars. This year's bar stretches to fit
   // all the Time off it covers when the Worker is over.
   const whole = Math.max(days - carried, used);
+  const shown = shownIn(balance.unit);
   const figure = (amount: number) =>
-    balance.unit === "hours"
-      ? hoursText(Math.round(amount))
-      : String(Math.round(amount * 100) / 100);
+    balance.unit === "hours" ? hoursText(shown(amount)) : String(shown(amount));
   const leaving = next && next.on === balance.entitlement.leavingDate;
   const more = waitingPeriodEndsOn
     ? ` · All ${figure(next!.amount)} yours on ${shortDayText(waitingPeriodEndsOn)}, when the Waiting period ends`

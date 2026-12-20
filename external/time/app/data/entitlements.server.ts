@@ -12,6 +12,7 @@ import {
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
+import type { PausingTimeOff } from "../lib/accrual.ts";
 import type { Adjustment, StandingDay } from "../lib/balances.ts";
 import { type CarryOver, carryOverRecord } from "../lib/carry-overs.ts";
 import type { CarryOverHistory } from "../lib/carry-overs-explained.ts";
@@ -190,6 +191,15 @@ export interface EntitlementsData {
     to: string,
     today: string,
   ): Promise<(StandingDay & { workerId: string })[]>;
+  /**
+   * The Standing Time off of the Workers with `workerIds` touching `from`
+   * to `to`, which may pause a Type's Accrual (ADR 0097).
+   */
+  standingTimeOffOf(
+    workerIds: readonly string[],
+    from: string,
+    to: string,
+  ): Promise<(PausingTimeOff & { workerId: string })[]>;
   /**
    * The newest `limit` Adjustments, newest first: the Worker with
    * `workerId`'s, or else those of the Workers in use `query` matches as
@@ -474,6 +484,19 @@ export function createEntitlementsData(
         workerIds.map(async (workerId) =>
           (await reads.standingDays(workerId, from, to, today)).map((day) => ({
             ...day,
+            workerId,
+          })),
+        ),
+      );
+      return each.flat();
+    },
+
+    async standingTimeOffOf(workerIds, from, to) {
+      const reads = createTimeOffReads(db, author, publisher);
+      const each = await Promise.all(
+        workerIds.map(async (workerId) =>
+          (await reads.standingTimeOff(workerId, from, to)).map((piece) => ({
+            ...piece,
             workerId,
           })),
         ),

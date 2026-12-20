@@ -13,9 +13,6 @@ import {
   type TierNumber,
   unlimited,
   type Unit,
-  type WaitingPeriodSetting,
-  type WaitingPeriodUnit,
-  type WaitingPeriodVariant,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
@@ -28,9 +25,13 @@ import {
   type PolicyRow,
 } from "./policies-in-use.server.ts";
 import type { Policy } from "./policies-data.ts";
+import {
+  type WaitingPeriodColumns,
+  waitingPeriodSettingColumns,
+} from "./waiting-period-columns.server.ts";
 
 /** How a Type counts, as its `policy_types` row stores it. */
-interface StoredCounting {
+interface StoredCounting extends WaitingPeriodColumns {
   counts: boolean;
   unit: Unit | null;
   allowance: string | null;
@@ -47,32 +48,10 @@ interface StoredCounting {
   proRate: boolean | null;
   accrual: Accrual | null;
   pausedBy: string[];
-  waitingPeriodLength: number | null;
-  waitingPeriodUnit: WaitingPeriodUnit | null;
-  waitingPeriodVariant: WaitingPeriodVariant | null;
 }
 
 /** The Waiting period columns of a row that leaves it to the layer above. */
-const noWaitingPeriod = {
-  waitingPeriodLength: null,
-  waitingPeriodUnit: null,
-  waitingPeriodVariant: null,
-} as const;
-
-/**
- * A Waiting period as its columns store it: none over the layer above as
- * a length of 0, and one left to the layer above as all `null`.
- */
-const storedWaitingPeriod = (setting: WaitingPeriodSetting | null) =>
-  setting === null
-    ? noWaitingPeriod
-    : setting === "none"
-      ? { ...noWaitingPeriod, waitingPeriodLength: 0 }
-      : {
-          waitingPeriodLength: setting.length,
-          waitingPeriodUnit: setting.unit,
-          waitingPeriodVariant: setting.variant,
-        };
+const noWaitingPeriod = waitingPeriodSettingColumns(null);
 
 /** The per-Arrival columns of a row that doesn't count per Arrival. */
 const noArrival = {
@@ -160,7 +139,7 @@ export function storedSettings(
           accrual,
           // By id, as they're read back, so the same ones write nothing.
           pausedBy: [...pausedBy].sort(),
-          ...storedWaitingPeriod(waitingPeriod),
+          ...waitingPeriodSettingColumns(waitingPeriod),
         };
       },
       arrival: (setting) => {

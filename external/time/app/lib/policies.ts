@@ -541,6 +541,13 @@ export const daysText = (days: number) => {
 export const shownDays = (days: number) => Math.round(days * 100) / 100;
 
 /**
+ * An amount in `unit` as Time shows it: days to two decimal places
+ * ({@link shownDays}), minutes whole (ADR 0097).
+ */
+export const shownIn = (unit: DayUnit) => (amount: number) =>
+  unit === "hours" ? Math.round(amount) : shownDays(amount);
+
+/**
  * Minutes as hours and minutes, everywhere Time writes hours: "74h 19m",
  * "4h" with no minutes, "45m" under an hour, "−3h 15m" below nothing.
  */

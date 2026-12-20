@@ -5,6 +5,7 @@
  * included. Nothing stored but the Carry-overs; pure and client-safe;
  * today is always an argument.
  */
+import type { PausingTimeOff } from "./accrual.ts";
 import {
   type Adjustment,
   type Entitlement,
@@ -105,6 +106,7 @@ export function workerEntitlements({
   adjustments,
   carryOvers = [],
   days,
+  pausing = [],
   goLive,
   holidays,
   patterns = [],
@@ -123,6 +125,8 @@ export function workerEntitlements({
   carryOvers?: readonly CarryOver[];
   /** The Worker's Standing days, of any Type, this Leave year at least. */
   days?: readonly StandingDay[];
+  /** Their Standing Time off this Leave year at least, which may pause Accrual. */
+  pausing?: readonly PausingTimeOff[];
   goLive?: string;
   holidays?: HeldHolidays;
   /**
@@ -178,8 +182,18 @@ export function workerEntitlements({
             proRateBy: proRateByOf(policy, holidays),
           }),
       };
+      // Cut, on Accrual, by the Time off that pauses it (ADR 0097), as
+      // the Worker's Balance is.
+      const accrual = {
+        accrual: counting.accrual ?? null,
+        ...(counting.pausedBy &&
+          counting.pausedBy.length > 0 && {
+            paused: { by: counting.pausedBy, pieces: pausing },
+          }),
+      };
       const entitlement = entitlementOf({
         allowance: counting.allowance,
+        ...accrual,
         waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
         bounds: current,
         employment,
@@ -208,6 +222,7 @@ export function workerEntitlements({
           current: entitlement,
           next: entitlementOf({
             allowance: counting.allowance,
+            ...accrual,
             waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
             bounds: next,
             employment,
