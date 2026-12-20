@@ -111,7 +111,7 @@ type ListedArrival = AdjustedArrival["arrival"];
 /**
  * A Worker's Arrivals beside their yearly Types: a button for each Type
  * and Arrival with a fixed setting, opening its Adjustment dialog, those
- * whose Window has ended behind "Ended Arrivals".
+ * whose Window has ended too.
  */
 function ArrivalsCell({
   row,
@@ -142,21 +142,7 @@ function ArrivalsCell({
       </span>
     </button>
   );
-  const current = row.arrivals.filter(({ ended }) => !ended);
-  const ended = row.arrivals.filter(({ ended }) => ended);
-  return (
-    <div className="flex flex-col">
-      {current.map(button)}
-      {ended.length > 0 && (
-        <details>
-          <summary className="cursor-pointer px-2 py-1 text-xs text-muted-foreground">
-            Ended Arrivals
-          </summary>
-          {ended.map(button)}
-        </details>
-      )}
-    </div>
-  );
+  return <div className="flex flex-col">{row.arrivals.map(button)}</div>;
 }
 
 /**
@@ -174,6 +160,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
     adjustments,
     view,
     filter,
+    coming,
     types,
     rows,
     anyArrivals,
@@ -193,6 +180,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
     adjustments: adjustmentsShown,
     view,
     ...(filter ? { filter } : {}),
+    ...(coming ? { coming } : {}),
   };
   const href = (changes: Partial<EntitlementsSearch>) =>
     pathname + entitlementsSearchFor({ ...search, ...changes });
@@ -208,7 +196,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
           className="w-full max-w-sm"
           value={query}
           onSearch={(typed) =>
-            void navigate(href({ query: typed, page: 1 }), {
+            void navigate(href({ query: typed, page: 1, coming: undefined }), {
               replace: true,
               preventScrollReset: true,
             })
@@ -226,7 +214,12 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
           ).map(([key, name]) => (
             <Link
               key={key}
-              to={href({ view: key, filter: undefined, page: 1 })}
+              to={href({
+                view: key,
+                filter: undefined,
+                page: 1,
+                coming: undefined,
+              })}
               preventScrollReset
               aria-current={view === key ? "page" : undefined}
               className={cn(
@@ -260,6 +253,8 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
           filterHref={(to) => href({ filter: to, page: 1 })}
           page={search.page}
           pageHref={(to) => href({ page: to })}
+          comingPage={coming ?? 1}
+          comingHref={(to) => href({ coming: to })}
           adjust={setCell}
         />
       ) : (
@@ -354,11 +349,17 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                           );
                           const status = statusOf(entitlement.current, today);
                           return (
-                            <td key={type.id} className="p-0.5 pr-4 align-top">
+                            // A cell 1px high grows to its row's height, and
+                            // lets its button fill it, so the hover fills the
+                            // cell however tall its row.
+                            <td
+                              key={type.id}
+                              className="h-px p-0.5 pr-4 align-top"
+                            >
                               <button
                                 type="button"
                                 aria-label={`Adjust ${row.name}’s ${type.name}`}
-                                className="block w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                className="block h-full w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                 onClick={() =>
                                   setCell({
                                     worker: { id: row.id, name: row.name },

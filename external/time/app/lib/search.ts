@@ -128,6 +128,8 @@ export interface EntitlementsSearch {
   adjustments: number;
   view: EntitlementsView;
   filter?: CarryOverFilter;
+  /** The page of the Carry-overs view's Leave years ending, after the first. */
+  coming?: number;
 }
 
 /** The Entitlements Section's search in a URL's search string. */
@@ -135,6 +137,7 @@ export function entitlementsSearchOf(search: string): EntitlementsSearch {
   const params = new URLSearchParams(search);
   const shown = Number(params.get("adjustments"));
   const filter = params.get("filter");
+  const coming = pageOf(params.get("coming"));
   return {
     query: params.get("q") ?? "",
     page: pageOf(params.get("page")),
@@ -145,6 +148,7 @@ export function entitlementsSearchOf(search: string): EntitlementsSearch {
         : adjustmentsShown,
     view: params.get("view") === "carry-overs" ? "carry-overs" : "entitlements",
     ...(isCarryOverFilter(filter) ? { filter } : {}),
+    ...(coming > 1 ? { coming } : {}),
   };
 }
 
@@ -152,7 +156,8 @@ export function entitlementsSearchOf(search: string): EntitlementsSearch {
  * The Entitlements Section's search: `?q=…`, `page=N` after the first,
  * `worker=<id>` for the Worker chosen and `adjustments=N` for more than
  * the first Adjustments; `view=carry-overs` for the Carry-overs view, and
- * `filter=<key>` for a filter of it.
+ * `filter=<key>` for a filter of it, and `coming=N` for a page after the
+ * first of its Leave years ending.
  */
 export function entitlementsSearchFor({
   query,
@@ -161,6 +166,7 @@ export function entitlementsSearchFor({
   adjustments,
   view,
   filter,
+  coming,
 }: EntitlementsSearch) {
   const params = new URLSearchParams();
   const q = query.trim();
@@ -173,6 +179,7 @@ export function entitlementsSearchFor({
   if (view === "carry-overs") {
     params.set("view", view);
     if (filter) params.set("filter", filter);
+    if (coming && coming > 1) params.set("coming", String(coming));
   }
   return searchOf(params);
 }

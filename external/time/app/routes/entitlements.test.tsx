@@ -1110,14 +1110,39 @@ describe("the Carry-overs view", () => {
       ),
     ).toEqual({
       "Anna Molisa, Annual leave":
-        "Anna MolisaAnnual leave31 Dec 202625025 would lapse",
+        "Anna MolisaCobalt Facilities · VanuatuAnnual leave31 Dec 202625025 would lapse",
       "Anna Molisa, Time off in lieu":
-        "Anna MolisaTime off in lieu31 Dec 2026101 would lapse",
+        "Time off in lieu31 Dec 2026101 would lapse",
       "Jimmy Kalsakau, Annual leave":
-        "Jimmy KalsakauAnnual leave31 Dec 202625025 would lapse",
+        "Jimmy KalsakauDunmore Estates · VanuatuAnnual leave31 Dec 202625025 would lapse",
       "Serah Naupa, Annual leave":
-        "Serah NaupaAnnual leave31 Dec 202623.5023.5 would lapse",
+        "Serah NaupaHarbour Property Group · VanuatuAnnual leave31 Dec 202623.5023.5 would lapse",
     });
+  });
+
+  it("pages the Leave years ending, ten Workers to a page, apart from the Carry-overs' pages", async () => {
+    open("/entitlements?view=carry-overs&coming=2", "2026-11-01");
+    const ending = within(
+      await screen.findByRole("region", {
+        name: "Ending in the next three months",
+      }),
+    );
+    const names = ending
+      .getAllByRole("rowheader")
+      .map((header) => header.textContent);
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.length).toBeLessThanOrEqual(10);
+    const pages = ending.getByRole("navigation", {
+      name: "Pages ending",
+    });
+    expect(pages).toHaveTextContent(/^Page 2 of \d+/);
+    expect(
+      within(pages).getByRole("link", { name: /Previous/ }),
+    ).toHaveAttribute("href", "/entitlements?view=carry-overs");
+    // The Carry-overs above stay on their first page.
+    expect(screen.getByRole("navigation", { name: "Pages" })).toHaveTextContent(
+      /^Page 1 of \d+/,
+    );
   });
 
   it("offers nothing to give back of a Carry-over of nothing, as the Worker wasn't employed the day after the year ended", async () => {
@@ -1314,7 +1339,7 @@ describe("Adjustments to an Arrival", () => {
       name: new RegExp(`^Adjust ${name}’s ${type}, ${arrival}`),
     });
 
-  it("lists each Type and Arrival beside the yearly Types, the ended ones behind Ended Arrivals, and none no longer shown", async () => {
+  it("lists each Type and Arrival beside the yearly Types, the ended ones too, and none no longer shown", async () => {
     open("/entitlements?q=emily");
 
     const current = await arrivalCell(
@@ -1328,9 +1353,8 @@ describe("Adjustments to an Arrival", () => {
       "Maternity leave",
       "Birth, due 10 Jan 2024",
     );
-    expect(ended).not.toBeVisible();
-    fireEvent.click((await table()).getByText("Ended Arrivals"));
     expect(ended).toBeVisible();
+    expect((await table()).queryByText("Ended Arrivals")).toBeNull();
     expect(ended).toHaveTextContent(/50 weeks lapsed/);
     expect(
       (await table()).queryByRole("button", { name: /due 1 Sept 2026/ }),
