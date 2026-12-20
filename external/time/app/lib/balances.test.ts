@@ -582,6 +582,146 @@ describe("Monthly Accrual", () => {
     expect(balance!.left).toBe(25);
   });
 
+  it("earns only the calendar days from the Start date in a joiner’s first month", () => {
+    const [balance] = balancesOf({ ...monthly, startDate: "2026-07-16" });
+    // 16 days of July’s 31. Nothing earned in the months before joining.
+    expect(balanceRowsOf(balance!, monthly.today).accrual?.line).toBe(
+      "Earned so far 0 of 12 · 1.08 more on 31 Jul",
+    );
+    expect(earnedBy(balance!, "2026-07-30")).toBe(0);
+    expect(earnedBy(balance!, "2026-07-31")).toBeCloseTo(1.0752688172, 9);
+    expect(earnedBy(balance!, "2026-12-31")).toBe(12);
+  });
+
+  it("earns the rest of the Entitlement on the Leaving date, including the rounding up", () => {
+    const today = "2026-03-14";
+    const leavingDate = "2026-03-15";
+    const [balance] = balancesOf({ ...monthly, today, leavingDate });
+    // The three monthly shares would give 5.18. The 74 days employed
+    // give 5.5 up front, so the last share brings the Worker to 5.5.
+    expect(earnedBy(balance!, today)).toBeCloseTo(4.1666666667, 9);
+    expect(balanceRowsOf(balance!, today).accrual?.line).toBe(
+      "Earned so far 4.17 of 5.5 · 1.33 more on 15 Mar, your Leaving date",
+    );
+    expect(earnedBy(balance!, leavingDate)).toBe(5.5);
+    expect(balanceRowsOf(balance!, leavingDate).accrual).toEqual({
+      tick: 1,
+      line: "Earned so far 5.5 of 5.5",
+    });
+  });
+
+  it("names the Leaving date even when it coincides with the Leave year’s end", () => {
+    const [balance] = balancesOf({ ...monthly, leavingDate: "2026-12-31" });
+    expect(balanceRowsOf(balance!, "2026-12-01").accrual?.line).toBe(
+      "Earned so far 22.92 of 25 · 2.08 more on 31 Dec, your Leaving date",
+    );
+  });
+
+  it("reads as wholly earned from the day after leaving, with any excess simply over", () => {
+    const today = "2026-01-03";
+    const leaver = {
+      ...monthly,
+      leavingDate: "2026-01-02",
+      days: [{ ...days[0], date: "2026-01-02" }],
+    };
+    const [before] = balancesOf({ ...leaver, today: "2026-01-01" });
+    const [after] = balancesOf({ ...leaver, today });
+    expect(balanceRowsOf(before!, today)).not.toHaveProperty("accrual");
+    expect(earnedBy(after!, "2026-01-01")).toBe(0.5);
+    expect(balanceRowsOf(after!, today)).not.toHaveProperty("accrual");
+    expect(leftText(after!.left)).toBe("0.5 days over");
+  });
+
+  describe("pro-rated by Working pattern", () => {
+    const fullTimeWeek = { days: 5, minutes: 2400 };
+    // Full-time to 15 July, then 3 days of 5 from 16 July.
+    const patterns = [
+      {
+        id: "p1",
+        from: "2026-07-16",
+        weeks: 1,
+        minutes: [480, 480, 480, 0, 0, 0, 0],
+      },
+    ];
+
+    it("earns each month at the patterns in force through it, the last share making up the Entitlement", () => {
+      const [balance] = balancesOf({ ...monthly, patterns, fullTimeWeek });
+      const earnedIn = (last: string, before: string) =>
+        earnedBy(balance!, last) - earnedBy(balance!, before);
+      expect(balance!.entitlement.days).toBe(20.5);
+      expect(earnedIn("2026-06-30", "2026-05-31")).toBeCloseTo(2.08, 2);
+      // 2.08 × (15 + 16 × 0.6) / 31.
+      expect(earnedIn("2026-07-31", "2026-06-30")).toBeCloseTo(1.65, 2);
+      expect(earnedIn("2026-08-31", "2026-07-31")).toBeCloseTo(1.25, 9);
+      expect(earnedBy(balance!, "2026-11-30")).toBeCloseTo(19.15, 2);
+      expect(balanceRowsOf(balance!, "2026-12-01").accrual?.line).toBe(
+        "Earned so far 19.15 of 20.5 · 1.35 more on 31 Dec",
+      );
+      expect(earnedBy(balance!, "2026-12-31")).toBe(20.5);
+    });
+
+    it("reworks the open year's shares from a pattern's date, as if it had always held", () => {
+      const [before] = balancesOf({ ...monthly, fullTimeWeek });
+      const [after] = balancesOf({ ...monthly, patterns, fullTimeWeek });
+      expect(earnedBy(after!, "2026-06-30")).toBe(
+        earnedBy(before!, "2026-06-30"),
+      );
+      expect(balanceRowsOf(after!, monthly.today).accrual?.line).toBe(
+        "Earned so far 10.42 of 20.5 · 2.08 more on 30 Jun",
+      );
+      expect(earnedBy(after!, "2026-07-31")).toBeLessThan(
+        earnedBy(before!, "2026-07-31"),
+      );
+    });
+
+    it("takes every month at a ratio of 1 for a Type its Policy doesn't pro-rate", () => {
+      const [balance] = balancesOf({
+        ...monthly,
+        types: [
+          {
+            ...monthly.types[0],
+            settings: {
+              ...monthly.types[0].settings,
+              counting: {
+                ...monthly.types[0].settings.counting,
+                proRate: false,
+              },
+            },
+          },
+        ],
+        patterns,
+        fullTimeWeek,
+      });
+      expect(balance!.entitlement.days).toBe(25);
+      expect(earnedBy(balance!, "2026-08-31")).toBeCloseTo(16.6666666667, 9);
+    });
+  });
+
+  it("earns a Type in hours in minutes, shown to the minute", () => {
+    const [balance] = balancesOf({
+      ...monthly,
+      types: [
+        {
+          ...monthly.types[0],
+          settings: {
+            ...monthly.types[0].settings,
+            counting: {
+              ...monthly.types[0].settings.counting,
+              unit: "hours",
+              allowance: 200 * 60,
+            },
+          },
+        },
+      ],
+      startDate: "2026-07-16",
+    });
+    // 200h ÷ 12 × 16/31 of July: 516.13 minutes.
+    expect(earnedBy(balance!, "2026-07-31")).toBeCloseTo(516.1290322581, 9);
+    expect(balanceRowsOf(balance!, "2026-08-01").accrual?.line).toBe(
+      "Earned so far 8h 36m of 92h 37m · 16h 40m more on 31 Aug",
+    );
+  });
+
   it("earns Carry-over, Floating Holidays and Adjustments whole alongside the Allowance", () => {
     const [balance] = balancesOf({
       ...monthly,
