@@ -994,7 +994,7 @@ describe("A Waiting period", () => {
     expect(earnedBy(balance!, "2026-04-30")).toBe(0);
     expect(earnedBy(balance!, "2026-05-01")).toBe(17);
     expect(balanceRowsOf(balance!, "2026-04-15").accrual?.line).toBe(
-      "Earned so far 0 of 17 · All 17 yours on 1 May 2026, once the Waiting period is over",
+      "Earned so far 0 of 17 · All 17 is yours on 1 May 2026, once the Waiting period is over",
     );
     const [after] = balancesOf({
       ...waiting(settings),
@@ -1019,7 +1019,7 @@ describe("A Waiting period", () => {
     expect(earnedBy(balance!, "2026-12-31")).toBe(21);
     expect(balanceRowsOf(balance!, "2026-04-15").accrual).toEqual({
       tick: 0,
-      line: "Earned so far 0 of 21 · All 4.17 yours on 1 May 2026, once the Waiting period is over",
+      line: "Earned so far 0 of 21 · 4.17 is yours on 1 May 2026, once the Waiting period is over, then 2.08 more on 31 May",
     });
     expect(balanceRowsOf(balance!, "2026-05-01").accrual?.line).toBe(
       "Earned so far 4.17 of 21 · 2.08 more on 31 May",
@@ -1046,7 +1046,7 @@ describe("A Waiting period", () => {
       expect(first!.entitlement.days).toBe(3);
       expect(earnedBy(first!, "2025-12-31")).toBe(0);
       expect(balanceRowsOf(first!, "2025-12-01").accrual?.line).toBe(
-        "Earned so far 0 of 3 · All 3 yours on 1 Apr 2026, once the Waiting period is over",
+        "Earned so far 0 of 3 · All 3 is yours on 1 Apr 2026, once the Waiting period is over",
       );
     });
 
@@ -1060,7 +1060,7 @@ describe("A Waiting period", () => {
       expect(earnedBy(balance!, "2026-03-31")).toBe(0);
       expect(earnedBy(balance!, "2026-04-01")).toBe(13);
       expect(balanceRowsOf(balance!, "2026-02-15").accrual?.line).toBe(
-        "Earned so far 0 of 13 · All 13 yours on 1 Apr 2026, once the Waiting period is over",
+        "Earned so far 0 of 13 · All 13 is yours on 1 Apr 2026, once the Waiting period is over",
       );
     });
 
@@ -1123,6 +1123,22 @@ describe("A Waiting period", () => {
     }
   });
 
+  it("says the share after what's credited, on the Leaving date where that holds it", () => {
+    const [balance] = balancesOf({
+      ...waiting({
+        accrual: "monthly",
+        waitingPeriod: twoMonths("creditedAtEnd"),
+      }),
+      leavingDate: "2026-05-20",
+    } as Parameters<typeof balancesOf>[0]);
+    // 1 March to 20 May is 81 of 365 days: 5.55, rounded up to 6. March's
+    // and April's shares are credited on 1 May, and May's, the last, is
+    // what's left: 6 less 4.17.
+    expect(balanceRowsOf(balance!, "2026-04-15").accrual?.line).toBe(
+      "Earned so far 0 of 6 · 4.17 is yours on 1 May 2026, once the Waiting period is over, then 1.83 more on 20 May, your Leaving date",
+    );
+  });
+
   it("counts it whole when the Leaving date is the first day after it", () => {
     const [balance] = balancesOf({
       ...waiting({
@@ -1149,7 +1165,7 @@ describe("A Waiting period", () => {
     expect(earnedBy(balance!, "2026-02-27")).toBe(0);
     expect(earnedBy(balance!, "2026-02-28")).toBe(10);
     expect(balanceRowsOf(balance!, "2026-02-01").accrual?.line).toBe(
-      "Earned so far 0 of 10 · All 10 yours on 28 Feb 2026, once the Waiting period is over",
+      "Earned so far 0 of 10 · All 10 is yours on 28 Feb 2026, once the Waiting period is over",
     );
   });
 

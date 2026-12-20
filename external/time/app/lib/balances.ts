@@ -1662,12 +1662,24 @@ function accrualRowOf(
   const shown = shownIn(balance.unit);
   const figure = (amount: number) =>
     balance.unit === "hours" ? hoursText(shown(amount)) : String(shown(amount));
-  const leaving = next && next.on === balance.entitlement.leavingDate;
-  const more = allYoursOn
-    ? ` · All ${figure(next!.amount)} yours on ${shortDayText(allYoursOn)}, once the Waiting period is over`
-    : next
-      ? ` · ${figure(next.amount)} more on ${dayMonthText(next.on)}${leaving ? ", your Leaving date" : ""}`
-      : "";
+  const moreOn = ({ on, amount }: Share) =>
+    `${figure(amount)} more on ${dayMonthText(on)}${
+      on === balance.entitlement.leavingDate ? ", your Leaving date" : ""
+    }`;
+  let more = next ? ` · ${moreOn(next)}` : "";
+  if (allYoursOn && next) {
+    // "All" only when what's credited is the whole Entitlement; short of
+    // it, the share after follows.
+    const all = shown(next.amount) >= shown(days);
+    const after = all
+      ? undefined
+      : balance.entitlement.shares?.find(
+          ({ on, amount }) => on > allYoursOn && amount > 0,
+        );
+    more = ` · ${all ? "All " : ""}${figure(next.amount)} is yours on ${shortDayText(allYoursOn)}, once the Waiting period is over${
+      after ? `, then ${moreOn(after)}` : ""
+    }`;
+  }
   return {
     tick: whole > 0 ? Math.max(0, earned - carried) / whole : 0,
     line: `Earned so far ${figure(earned)} of ${figure(days)}${more}`,
