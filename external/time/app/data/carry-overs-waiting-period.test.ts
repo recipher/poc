@@ -20,7 +20,7 @@ import { createTimeOffData } from "./time-off.server.ts";
 
 // A Carry-over keeps the Waiting period it was fixed by (ADR 0098), beside
 // its Allowance and rule, so fixing it again never reads today's Policy.
-// A Leave year ending inside a Waiting period credited when it ends
+// A Leave year ending inside a Waiting period credited once it's over
 // carries what was earned from the Start date, under the Tiers' caps; a
 // Leaving date that cuts that Waiting period short fixes it again with
 // none of them carried. Everyone's Leave year runs from 1 January under
@@ -184,7 +184,7 @@ describe("a Carry-over keeps the Waiting period it was fixed by", () => {
     });
   });
 
-  it("carries what a Leave year ending inside a Waiting period credited when it ends earned, under the Tiers' caps", async () => {
+  it("carries what a Leave year ending inside a Waiting period credited once it's over earned, under the Tiers' caps", async () => {
     // 10 × 92/365 = 2.52, rounded up to 3 left; the cap of 5 × 92/365 =
     // 1.26, rounded up to 1.5.
     expect(await carryOverOf(credited.id, annual.id)).toMatchObject({
@@ -229,7 +229,7 @@ describe("a Carry-over keeps the Waiting period it was fixed by", () => {
     });
   });
 
-  it("fixes again, carrying none, when a Leaving date cuts the Waiting period credited when it ends short", async () => {
+  it("fixes again, carrying none, when a Leaving date cuts the Waiting period credited once it's over short", async () => {
     const before = await carryOverOf(leaving.id, annual.id);
     expect(before).toMatchObject({ leftOver: 3, days: 1.5 });
 

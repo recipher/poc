@@ -254,7 +254,7 @@ export type WaitingPeriodUnit = (typeof waitingPeriodUnits)[number];
 
 /**
  * Whether nothing is earned until a Waiting period ends (i), or it's
- * earned from the Start date and credited when it ends (ii) (ADR 0097).
+ * earned from the Start date and credited once it's over (ii) (ADR 0097).
  */
 export const waitingPeriodVariants = [
   "nothingUntilEnd",
@@ -283,14 +283,14 @@ export const waitingPeriodLengthText = ({ length, unit }: WaitingPeriod) =>
 
 /**
  * A Waiting period as a Policy's cell and Changes say it: "a Waiting
- * period of 6 months, credited when it ends", or "no Waiting period".
+ * period of 6 months, credited once it’s over", or "no Waiting period".
  */
 export function waitingPeriodText(setting: WaitingPeriodSetting) {
   if (setting === "none") return "no Waiting period";
   const { variant } = setting;
   return `a Waiting period of ${waitingPeriodLengthText(setting)}, ${
     variant === "creditedAtEnd"
-      ? "credited when it ends"
+      ? "credited once it’s over"
       : "nothing earned until it ends"
   }`;
 }

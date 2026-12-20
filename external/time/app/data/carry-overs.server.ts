@@ -20,7 +20,7 @@ import {
   partsTotalOf,
   partsTotalOfCarryOver,
 } from "../lib/carry-overs.ts";
-import { waitingPeriodEndOf } from "../lib/accrual.ts";
+import { waitingPeriodYoursFrom } from "../lib/accrual.ts";
 import { addDays } from "../lib/days.ts";
 import {
   effectivePolicy,
@@ -479,7 +479,7 @@ export async function fixCarryOversAgain(
     const waitingPeriod = waitingPeriodFrom(row);
     const waitedTo =
       waitingPeriod &&
-      addDays(waitingPeriodEndOf(employment.startDate, waitingPeriod), -1);
+      addDays(waitingPeriodYoursFrom(employment.startDate, waitingPeriod), -1);
     return waitedTo && waitedTo > row.yearLastDay ? waitedTo : row.yearLastDay;
   };
   const touched = (row: CarryOverRow) =>

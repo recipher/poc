@@ -298,11 +298,13 @@ export const pausingTimeOff = async <Piece>(
     : [];
 
 /**
- * The day a Waiting period of `length` `unit`s from `startDate` ends,
- * the first day after it: what was waited for is the Worker's from then,
- * and under the first variant earning starts then (ADR 0097).
+ * The first day after a Waiting period of `length` `unit`s from
+ * `startDate`: the same date that many months on (the month's last day
+ * where it has none), or that many weeks or days on. It ends the day
+ * before; what was waited for is the Worker's from this day, and under
+ * the first variant earning starts on it (ADR 0097).
  */
-export function waitingPeriodEndOf(
+export function waitingPeriodYoursFrom(
   startDate: string,
   { length, unit }: Pick<WaitingPeriod, "length" | "unit">,
 ) {

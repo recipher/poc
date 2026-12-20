@@ -11,7 +11,7 @@ import {
   type Paused,
   type PausingTimeOff,
   type Share,
-  waitingPeriodEndOf,
+  waitingPeriodYoursFrom,
 } from "./accrual.ts";
 import {
   amountsTextOf,
@@ -36,7 +36,13 @@ import {
   type AverageDayOn,
   averageWorkingDays,
 } from "./average-working-day.ts";
-import { dayMonthText, dayNumber, fullDayText, shortDayText } from "./days.ts";
+import {
+  addDays,
+  dayMonthText,
+  dayNumber,
+  fullDayText,
+  shortDayText,
+} from "./days.ts";
 import {
   floatingHolidaysCount,
   floatingHolidaysMinutes,
@@ -181,7 +187,8 @@ export interface Entitlement {
    * the Allowance is.
    */
   waitingPeriod?: {
-    endsOn: string;
+    /** The first day after it, when what it held back is theirs. */
+    yoursFrom: string;
     variant: WaitingPeriodVariant;
     /** The Leaving date that cuts it short, if one does. */
     cutShortBy?: string;
@@ -329,8 +336,8 @@ export function entitlementOf({
     // Under the first variant, earning starts the day it ends, as if
     // employed from then.
     waiting?.variant === "nothingUntilEnd" &&
-      waiting.endsOn > employment.startDate
-      ? { ...employment, startDate: waiting.endsOn }
+      waiting.yoursFrom > employment.startDate
+      ? { ...employment, startDate: waiting.yoursFrom }
       : employment,
     unit,
     proRateBy,
@@ -358,7 +365,7 @@ export function entitlementOf({
       paused,
       today: use?.today,
       creditedOn:
-        waiting?.variant === "creditedAtEnd" ? waiting.endsOn : undefined,
+        waiting?.variant === "creditedAtEnd" ? waiting.yoursFrom : undefined,
     });
     if (monthly.paused) {
       allowed.days -= monthly.paused.cut;
@@ -370,9 +377,9 @@ export function entitlementOf({
         allowed.leavingDate = employment.leavingDate;
       }
     }
-  } else if (waiting && earning && (!use || use.today < waiting.endsOn)) {
-    // Upfront, the whole of it lands the day the Waiting period ends.
-    allowed.shares = [{ on: waiting.endsOn, amount: allowed.days }];
+  } else if (waiting && earning && (!use || use.today < waiting.yoursFrom)) {
+    // Upfront, the whole of it lands the day after the Waiting period.
+    allowed.shares = [{ on: waiting.yoursFrom, amount: allowed.days }];
   }
   // Counted, in hours each its length on the day; a closed year's as its
   // Carry-over stored their count, in hours at the average working day
@@ -451,13 +458,13 @@ function waitingIn(
   bounds: LeaveYearBounds,
 ): Entitlement["waitingPeriod"] {
   if (!waitingPeriod) return undefined;
-  const endsOn = waitingPeriodEndOf(startDate, waitingPeriod);
-  if (endsOn <= bounds.start || startDate > bounds.end) return undefined;
+  const yoursFrom = waitingPeriodYoursFrom(startDate, waitingPeriod);
+  if (yoursFrom <= bounds.start || startDate > bounds.end) return undefined;
   return {
-    endsOn,
+    yoursFrom,
     variant: waitingPeriod.variant,
     ...(leavingDate != null &&
-      leavingDate < endsOn && { cutShortBy: leavingDate }),
+      leavingDate < yoursFrom && { cutShortBy: leavingDate }),
   };
 }
 
@@ -563,7 +570,7 @@ export interface Balance {
 export function earnedBy({ entitlement, bounds }: Balance, day: string) {
   // Nothing, carried days included, is the Worker's in a Waiting period.
   const { waitingPeriod } = entitlement;
-  if (waitingPeriod && day < waitingPeriod.endsOn) return 0;
+  if (waitingPeriod && day < waitingPeriod.yoursFrom) return 0;
   if (!entitlement.shares) return entitlement.days;
   if (day < bounds.start) return 0;
   let allowance = 0;
@@ -1400,7 +1407,7 @@ export function madeUpText(
   const { waitingPeriod } = entitlement;
   if (waitingPeriod?.cutShortBy && allowance > 0) {
     sentences.push(
-      `The Leaving date, ${shortDayText(waitingPeriod.cutShortBy)}, cuts the Waiting period short of ${shortDayText(waitingPeriod.endsOn)}, so none of it became theirs.`,
+      `The Leaving date, ${shortDayText(waitingPeriod.cutShortBy)}, comes before the Waiting period is over on ${shortDayText(addDays(waitingPeriod.yoursFrom, -1))}, so none of it became theirs.`,
     );
   } else if (proRated && allowance > 0) {
     sentences.push(
@@ -1409,7 +1416,7 @@ export function madeUpText(
         days,
         unit,
         waitingPeriod?.variant === "nothingUntilEnd" &&
-          proRated.from === waitingPeriod.endsOn,
+          proRated.from === waitingPeriod.yoursFrom,
       ),
     );
   }
@@ -1611,26 +1618,24 @@ export interface BalanceRows {
 
 /**
  * The earned figure and next share behind the Balance card. In a Waiting
- * period that credits anything when it ends, the next is all of that,
- * on the day it ends (`waitingPeriodEndsOn`).
+ * period that credits anything once it's over, the next is all of that,
+ * on the first day after it (`allYoursOn`).
  */
 export function accrualOf(
   balance: Balance,
   today: string,
-):
-  | { earned: number; next: Share | null; waitingPeriodEndsOn?: string }
-  | undefined {
+): { earned: number; next: Share | null; allYoursOn?: string } | undefined {
   const { shares, leavingDate, waitingPeriod } = balance.entitlement;
   if (!shares || today > (leavingDate ?? balance.bounds.end)) return undefined;
   const earned = earnedBy(balance, today);
-  if (waitingPeriod && today < waitingPeriod.endsOn) {
-    const on = waitingPeriod.endsOn;
+  if (waitingPeriod && today < waitingPeriod.yoursFrom) {
+    const on = waitingPeriod.yoursFrom;
     const credited = earnedBy(balance, on);
     if (credited > 0) {
       return {
         earned,
         next: { on, amount: credited },
-        waitingPeriodEndsOn: on,
+        allYoursOn: on,
       };
     }
   }
@@ -1649,7 +1654,7 @@ function accrualRowOf(
 ) {
   const accrual = accrualOf(balance, today);
   if (!accrual) return undefined;
-  const { earned, next, waitingPeriodEndsOn } = accrual;
+  const { earned, next, allYoursOn } = accrual;
   const { days } = balance.entitlement;
   // Carried days have their own bars. This year's bar stretches to fit
   // all the Time off it covers when the Worker is over.
@@ -1658,8 +1663,8 @@ function accrualRowOf(
   const figure = (amount: number) =>
     balance.unit === "hours" ? hoursText(shown(amount)) : String(shown(amount));
   const leaving = next && next.on === balance.entitlement.leavingDate;
-  const more = waitingPeriodEndsOn
-    ? ` · All ${figure(next!.amount)} yours on ${shortDayText(waitingPeriodEndsOn)}, when the Waiting period ends`
+  const more = allYoursOn
+    ? ` · All ${figure(next!.amount)} yours on ${shortDayText(allYoursOn)}, once the Waiting period is over`
     : next
       ? ` · ${figure(next.amount)} more on ${dayMonthText(next.on)}${leaving ? ", your Leaving date" : ""}`
       : "";
@@ -1945,10 +1950,10 @@ export function proRatedText(
   { from, to, days: of_, of, periods }: ProRating,
   days: number,
   unit: DayUnit = "days",
-  /** Whether `from` is a Waiting period's end, not the Start date. */
+  /** Whether `from` is the first day after a Waiting period, not the Start date. */
   waited = false,
 ) {
-  const starts = waited ? "the Waiting period’s end" : "the Start date";
+  const starts = waited ? "the day after the Waiting period" : "the Start date";
   if (periods && periods.length > 0) {
     const rates = periods.map(
       (period, index) =>

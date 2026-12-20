@@ -471,7 +471,7 @@ describe("get_my_time_off", () => {
           accrual: {
             earned: 0,
             next: { on: "2026-10-01", amount: 8 },
-            waitingPeriodEndsOn: "2026-10-01",
+            allYoursOn: "2026-10-01",
           },
         }),
       );

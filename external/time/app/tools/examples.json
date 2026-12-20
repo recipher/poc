@@ -423,7 +423,7 @@
                 "on": "2027-02-03",
                 "amount": 10
               },
-              "waitingPeriodEndsOn": "2027-02-03"
+              "allYoursOn": "2027-02-03"
             }
           }
         ]

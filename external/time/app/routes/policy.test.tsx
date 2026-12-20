@@ -742,7 +742,7 @@ describe("a Type's Waiting period", () => {
     await chooseOption(
       form,
       "During the Waiting period",
-      "Earned from the Start date, credited when it ends",
+      "Earned from the Start date, credited once it’s over",
     );
     fireEvent.click(form.getByRole("button", { name: "Save" }));
     expect(
@@ -757,7 +757,7 @@ describe("a Type's Waiting period", () => {
     const set = await (
       await grid("Chad")
     ).findByRole("button", {
-      name: "Waited leave: 25 days a year, approval in advance, no backdating, nothing carries over, a Waiting period of 6 months, credited when it ends",
+      name: "Waited leave: 25 days a year, approval in advance, no backdating, nothing carries over, a Waiting period of 6 months, credited once it’s over",
     });
     expect(set).toHaveTextContent("Waiting period of 6 months");
     expect(
@@ -788,7 +788,7 @@ describe("a Type's Waiting period", () => {
       await screen.findByRole("list", { name: "Changes" }),
     ).getAllByRole("listitem");
     expect(edited).toHaveTextContent(
-      "Waited leave25 days a year, approval in advance, no backdating, nothing carries over, a Waiting period of 6 months, credited when it ends → 25 days a year, approval in advance, no backdating, nothing carries over, no Waiting period",
+      "Waited leave25 days a year, approval in advance, no backdating, nothing carries over, a Waiting period of 6 months, credited once it’s over → 25 days a year, approval in advance, no backdating, nothing carries over, no Waiting period",
     );
   });
 });

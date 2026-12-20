@@ -138,7 +138,7 @@ export function WaitingPeriodFields({
                         Nothing is earned until it ends
                       </SelectItem>
                       <SelectItem value="creditedAtEnd">
-                        Earned from the Start date, credited when it ends
+                        Earned from the Start date, credited once it’s over
                       </SelectItem>
                     </SelectContent>
                   </Select>

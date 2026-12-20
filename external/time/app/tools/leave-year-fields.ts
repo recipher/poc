@@ -109,11 +109,11 @@ export const accrualFields = {
         .describe(
           "The next share and the day it lands. null once the last has.",
         ),
-      waitingPeriodEndsOn: z
+      allYoursOn: z
         .string()
         .optional()
         .describe(
-          "Only during a Waiting period: the day it ends, when `next` is all that's credited.",
+          "Only during a Waiting period: the first day after it, when all of `next` is the Worker's.",
         ),
     })
     .optional()
@@ -166,7 +166,7 @@ export function accrualFieldsOf<Piece extends StandingPiece>(
   const accrual = accrualOf(balance, today);
   if (!accrual) return {};
   const shown = shownIn(balance.unit);
-  const { earned, next, waitingPeriodEndsOn } = accrual;
+  const { earned, next, allYoursOn } = accrual;
   const beyondEarned = beyondEarnedOf(balance, timeOff, today).map((piece) => ({
     firstDay: piece.firstDay,
     lastDay: piece.lastDay,
@@ -178,7 +178,7 @@ export function accrualFieldsOf<Piece extends StandingPiece>(
     accrual: {
       earned: shown(earned),
       next: next && { on: next.on, amount: shown(next.amount) },
-      ...(waitingPeriodEndsOn && { waitingPeriodEndsOn }),
+      ...(allYoursOn && { allYoursOn }),
     },
     ...(beyondEarned.length > 0 && { beyondEarned }),
   };
