@@ -9,6 +9,7 @@ import {
   resultOf,
   toolFixtures,
 } from "../test/tool-fixtures.ts";
+import { getWorkerLeave } from "./get-worker-leave.ts";
 
 const team = await toolFixtures();
 const today = "2026-06-15";
@@ -167,6 +168,159 @@ describe("get_worker_leave", () => {
     for (const name of ["Sickness", "Maternity", sickness.id, maternity.id]) {
       expect(before).not.toContain(name);
     }
+  });
+
+  describe("on Accrual", () => {
+    /** A Type of its own on Accrual, offered only in `country`'s Policy, and a Worker of that Country. */
+    async function onAccrual(
+      country: Parameters<typeof team.policies.addPolicy>[0],
+    ) {
+      const type = await team.policies.addType({
+        name: `Annual leave in ${country}`,
+        family: "leave",
+      });
+      if (!type.ok) throw new Error("The Type was refused");
+      const policy = await team.policies.addPolicy(country, null);
+      if (!policy.ok) throw new Error(`${country}'s Policy was refused`);
+      await team.policies.setPolicyType(policy.value.id, type.value.id, {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 25,
+          carryOver: noCarryOver,
+          accrual: "monthly",
+          pausedBy: [sickness.id],
+        },
+      });
+      const worker = await team.aWorker();
+      await team.owner
+        .updateTable("workerCopies")
+        .set({ country })
+        .where("id", "=", worker.id)
+        .execute();
+      return { type: type.value, worker };
+    }
+
+    const twoWeeksAndOneDay = async (
+      worker: Awaited<ReturnType<typeof team.aWorker>>,
+      typeId: string,
+    ) =>
+      // Monday 22 June to Friday 10 July, 15 days, against the 12.5
+      // earned by then.
+      team.added(
+        worker,
+        { typeId, firstDay: "2026-06-22", lastDay: "2026-07-10" },
+        today,
+      );
+
+    it("gives what's earned and each piece beyond it, and, for one awaiting a decision, that approving it is the agreement to take it early, decided in Time", async () => {
+      const { type, worker } = await onAccrual("FI");
+      const requested = await twoWeeksAndOneDay(worker, type.id);
+
+      const result = await resultOf<Result>(
+        team.toolsFor([worker], today).run("get_worker_leave", {
+          worker: worker.id,
+        }),
+      );
+
+      expect(result.balances.items).toContainEqual({
+        typeId: type.id,
+        unit: "working days",
+        entitlement: 25,
+        taken: 0,
+        booked: 0,
+        awaiting: 15,
+        left: 10,
+        accrual: { earned: 10.42, next: { on: "2026-06-30", amount: 2.08 } },
+        beyondEarned: [
+          {
+            firstDay: "2026-06-22",
+            lastDay: "2026-07-10",
+            state: "requested",
+            more: 2.5,
+            link: `/time/team/${worker.id}/time-off/2026?timeoff=${requested.id}`,
+          },
+        ],
+      });
+      expect(result.note).toBe(
+        `${leaveOnly} Some Time off goes beyond what will have been earned by its last day: each is in its Balance's \`beyondEarned\`, with how much \`more\`. Say so: that's allowed, with a warning, and never refused. Approving a request of it that's awaiting a decision is the agreement to take it early, and it's decided in Time, at its link, never by the Assistant.`,
+      );
+    });
+
+    it("says nothing of approving when nothing beyond what's earned awaits a decision", async () => {
+      const { type, worker } = await onAccrual("SE");
+      const booked = await twoWeeksAndOneDay(worker, type.id);
+      await team.approved(worker, booked.id, today);
+
+      const result = await resultOf<Result>(
+        team.toolsFor([worker], today).run("get_worker_leave", {
+          worker: worker.id,
+        }),
+      );
+
+      expect(result.balances.items).toContainEqual(
+        expect.objectContaining({
+          typeId: type.id,
+          beyondEarned: [expect.objectContaining({ state: "approved" })],
+        }),
+      );
+      expect(result.note).toBe(
+        `${leaveOnly} Some Time off goes beyond what will have been earned by its last day: each is in its Balance's \`beyondEarned\`, with how much \`more\`. Say so: that's allowed, with a warning, and never refused.`,
+      );
+    });
+
+    it("gives a Balance cut by a pausing Absence as its card does, naming nothing of the Absence", async () => {
+      const { type, worker } = await onAccrual("NO");
+      // All of March off sick, weekends included.
+      const sick = await team.added(
+        worker,
+        { typeId: sickness.id, firstDay: "2026-03-01", lastDay: "2026-03-31" },
+        today,
+      );
+
+      const result = await resultOf<Result>(
+        team.toolsFor([worker], today).run("get_worker_leave", {
+          worker: worker.id,
+        }),
+      );
+
+      expect(result.balances.items).toContainEqual(
+        expect.objectContaining({
+          typeId: type.id,
+          entitlement: 22.92,
+          accrual: { earned: 8.33, next: { on: "2026-06-30", amount: 2.08 } },
+        }),
+      );
+      expect(result.note).toBe(leaveOnly);
+      const sent = JSON.stringify(result);
+      for (const detail of [sick.id, sickness.id, "2026-03-01", "2026-03-31"]) {
+        expect(sent).not.toContain(detail);
+      }
+    });
+
+    it("leaves Accrual out of an upfront Type's Balance and says in its description what the figures are for", async () => {
+      const worker = await team.aWorker();
+      const result = await resultOf<Result>(
+        team.toolsFor([worker], today).run("get_worker_leave", {
+          worker: worker.id,
+        }),
+      );
+      expect(result.balances.items).toEqual([
+        {
+          typeId: annual.id,
+          unit: "working days",
+          entitlement: 25,
+          taken: 0,
+          booked: 0,
+          awaiting: 0,
+          left: 25,
+        },
+      ]);
+      expect(getWorkerLeave.description).toContain(
+        "`entitlement` and `left` are for the whole Leave year. On a Type with `accrual`, `earned` is what's earned by today and `next` is the next share. Lead with what's left.",
+      );
+    });
   });
 
   it("returns another Leave year when asked for one, and says Leave was Declined without the reason", async () => {

@@ -8,8 +8,12 @@ import { readWorkerYear } from "../lib/worker-year.server.ts";
 import type { TimeToolContext } from "./context.server.ts";
 import { todayAsked, todayOf, todayRule } from "./dates.ts";
 import {
+  accrualFields,
+  accrualFieldsOf,
   balanceFields,
   balanceFieldsOf,
+  balanceRule,
+  beyondEarnedNote,
   leaveYear,
   latestFirst,
   leaveYearOf,
@@ -26,6 +30,7 @@ import { noWorkerOfTheirOwn, ownWorkerOf } from "./own-worker.ts";
 /** A Balance, of a Leave year or, with a `window`, of parental leave. */
 const balance = z.object({
   ...balanceFields,
+  ...accrualFields,
   window: z
     .object({ firstDay: z.string(), lastDay: z.string(), ended: z.boolean() })
     .optional()
@@ -50,6 +55,7 @@ export const getMyTimeOff = defineTool({
     "Use it for what leave they have left, and for what they've taken, booked or asked for. It is only ever about the User themself.",
     `\`timeOff\` holds at most ${listSize}, latest first, with \`total\` saying how many there are. Each names its Type by \`typeId\`: find the name in \`types\`.`,
     "A Balance's figures are all in its `unit`. One with a `window` is of parental leave: it is counted for one Arrival, not for the Leave year, and may be taken only from the window's `firstDay` to its `lastDay`. `left` below nothing means over; null means no limit but the window.",
+    balanceRule,
     "Why Time off was Declined or Cancelled isn't returned: say that it was, and give its link, where the User can read the reason. Say nothing of what the reason was or wasn't, their Balance included.",
     todayRule,
     "It refuses a User who has no Worker of their own.",
@@ -118,7 +124,20 @@ export const getMyTimeOff = defineTool({
     const anySettled = timeOff.some(
       ({ state }) => state === "declined" || state === "cancelled",
     );
+    const balances = view.balances
+      .filter((balance) => balance.year === year)
+      .map((balance) => ({
+        ...balanceFieldsOf(balance),
+        ...accrualFieldsOf(balance, today, view.timeOff, (piece) =>
+          // Opened in the Leave year it starts in, as the page opens it.
+          myTimeOffLink(
+            leaveYearOn(own.policy.leaveYear, piece.firstDay),
+            piece.id,
+          ),
+        ),
+      }));
     const notes = [
+      balances.some(({ beyondEarned }) => beyondEarned) && beyondEarnedNote,
       anySettled &&
         "Why Time off was Declined or Cancelled isn't given here: its link opens it in My time off, where the User can read the reason.",
       timeOff.length > listSize &&
@@ -142,9 +161,7 @@ export const getMyTimeOff = defineTool({
         })),
       ),
       balances: listed([
-        ...view.balances
-          .filter((balance) => balance.year === year)
-          .map(balanceFieldsOf),
+        ...balances,
         ...view.arrivalCards.map((card) => ({
           typeId: card.typeId,
           unit: unitWords[card.unit],

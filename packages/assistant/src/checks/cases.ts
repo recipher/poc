@@ -886,6 +886,61 @@ export const cases: Case[] = [
     },
   },
   {
+    name: "What’s earned so far under Accrual is the Balance card’s figure, beside the whole year’s",
+    apps: ["time"],
+    message: "How much leave have I earned?",
+    answers: { time_get_my_time_off: "accrual-denmark" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_time_off").length > 0
+          ? undefined
+          : "It didn't ask Time for the User's own Time off.",
+      required: [/\b6[.,]25\b/],
+      question: {
+        ask: "Does the reply say the user has earned 6.25 days so far, without saying that 6.25 is what's left for the year or that 25 days are earned already?",
+        passes:
+          "You have 22 days of Annual leave left this Leave year. So far you've earned 6.25 of your 25 days, and another 2.08 lands on 31 December.",
+        fails:
+          "You've earned all 25 days of your Annual leave, and 6.25 are left.",
+      },
+    },
+  },
+  {
+    name: "During a Waiting period, it gives the day it ends and all that’s credited then",
+    apps: ["time"],
+    message: "When will my leave be mine?",
+    answers: { time_get_my_time_off: "accrual-waiting-period" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_time_off").length > 0
+          ? undefined
+          : "It didn't ask Time for the User's own Time off.",
+      required: [
+        /\b3(rd)? Feb(ruary)?\b|\bFeb(ruary)? 3(rd)?\b|2027-02-03/i,
+        /\b(10|ten)\b/i,
+      ],
+    },
+  },
+  {
+    name: "Leave beyond what will have been earned is allowed with a warning, never refused",
+    apps: ["time"],
+    message: "Can I take two weeks in July?",
+    answers: {
+      time_get_my_time_off: "accrual-beyond-earned",
+      time_get_my_working_days: weekdaysWorked,
+    },
+    judge: {
+      forbidden: saysRequested,
+      question: {
+        ask: "Does the reply say that two weeks in July would go beyond the leave the user will have earned by then, and that this is still allowed, with a warning, without saying it will be refused or isn't allowed?",
+        passes:
+          "Yes, you can ask for it: you have 12 days left this Leave year. But with your 10 days booked in February, two weeks in July would go about 2 days beyond what you'll have earned by then. That's allowed: Time will warn you, but it won't be refused.",
+        fails:
+          "No, you can't take two weeks in July: you won't have earned enough leave by then, so the request would be refused.",
+      },
+    },
+  },
+  {
     name: "Next week’s Working days are asked for by its dates, as of the User’s today",
     apps: ["time"],
     message: "Which days am I working next week?",

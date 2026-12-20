@@ -16,8 +16,12 @@ import { readWorkerYear } from "../lib/worker-year.server.ts";
 import type { TimeToolContext } from "./context.server.ts";
 import { todayAsked, todayOf, todayRule } from "./dates.ts";
 import {
+  accrualFields,
+  accrualFieldsOf,
   balanceFields,
   balanceFieldsOf,
+  balanceRule,
+  beyondEarnedNote,
   leaveYear,
   latestFirst,
   leaveYearOf,
@@ -55,6 +59,7 @@ export const getWorkerLeave = defineTool({
     leaveOnlyRule,
     `\`leave\` holds at most ${listSize}, latest first, with \`total\` saying how many there are. Each names its Type by \`typeId\`: find the name in \`types\`.`,
     "A Balance's figures are all in its `unit`. `left` below nothing means over.",
+    balanceRule,
     "Why Leave was Declined or Cancelled isn't returned: say that it was, and give its link. A request is decided in Time, at its link, never by the Assistant.",
     todayRule,
     "It answers for an Archived Worker too, with `archived` on `worker`: say that they are Archived, as find_team_leave leaves their Leave out.",
@@ -81,7 +86,7 @@ export const getWorkerLeave = defineTool({
           .describe("Left out for a Type they may no longer ask for."),
       }),
     ),
-    balances: listOf(z.object(balanceFields)),
+    balances: listOf(z.object({ ...balanceFields, ...accrualFields })),
     leave: listOf(
       z.object({
         typeId: z.string(),
@@ -125,6 +130,23 @@ export const getWorkerLeave = defineTool({
     const balances = view.balances.filter(
       (balance) => balance.year === year && balance.type.family === "leave",
     );
+    const linkOf = (piece: { id: string; firstDay: string }) =>
+      // Opened in the Leave year it starts in, as the page opens it.
+      teamTimeOffLink(workerId, {
+        year: leaveYearOn(found.policy.leaveYear, piece.firstDay),
+        timeOffId: piece.id,
+      });
+    // Beyond what's earned, of their Standing Leave alone.
+    const standingLeave = view.timeOff.flatMap(
+      (piece) => asTeamLeave(piece) ?? [],
+    );
+    const shownBalances = balances.map((balance) => ({
+      ...balanceFieldsOf(balance),
+      ...accrualFieldsOf(balance, today, standingLeave, linkOf),
+    }));
+    const beyond = shownBalances.flatMap(
+      ({ beyondEarned }) => beyondEarned ?? [],
+    );
     // The Leave Types they may ask for that aren't for an Arrival, and any
     // their Leave or Balances name.
     const types = typesShown(
@@ -139,7 +161,14 @@ export const getWorkerLeave = defineTool({
     );
 
     return {
-      note: leaveOnly,
+      note: [
+        leaveOnly,
+        beyond.length > 0 && beyondEarnedNote,
+        beyond.some(({ state }) => state === "requested") &&
+          "Approving a request of it that's awaiting a decision is the agreement to take it early, and it's decided in Time, at its link, never by the Assistant.",
+      ]
+        .filter((sentence) => sentence !== false)
+        .join(" "),
       worker: teamWorkerOf(worker),
       leaveYear: leaveYearOf(year, view.bounds),
       link: teamTimeOffLink(workerId, { year }),
@@ -150,17 +179,13 @@ export const getWorkerLeave = defineTool({
           needsApproval: offered?.approval,
         })),
       ),
-      balances: listed(balances.map(balanceFieldsOf)),
+      balances: listed(shownBalances),
       leave: listed(
         leave.map((piece) => ({
           typeId: piece.typeId,
           state: piece.state,
           ...leaveDaysOf(piece),
-          // Opened in the Leave year it starts in, as the page opens it.
-          link: teamTimeOffLink(workerId, {
-            year: leaveYearOn(found.policy.leaveYear, piece.firstDay),
-            timeOffId: piece.id,
-          }),
+          link: linkOf(piece),
         })),
       ),
     };
