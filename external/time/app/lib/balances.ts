@@ -251,7 +251,8 @@ const carriedProtectedOf = (carryOvers: readonly CarryOver[]) =>
  * nearest half day, and none for a year wholly outside the two; plus each
  * Adjustment and each of their `carryOvers` of the Type anchored in the
  * year. A closed Leave year with a Carry-over out of it reads that
- * Carry-over's Allowance instead of `allowance` (ADR 0073), and its
+ * Carry-over's Allowance and Waiting period, none where it stores none,
+ * instead of `allowance` and `waitingPeriod` (ADR 0073, ADR 0098), and its
  * Floating Holidays, if any, instead of counting them (ADR 0078). Given the
  * Worker's Standing `days` of the Type and `today` (`use`), each
  * Carry-over's Lapse is taken off once it has expired; without them the
@@ -318,7 +319,11 @@ export function entitlementOf({
   );
   const carried = inUnit.filter((carryOver) => carriedInto(carryOver, bounds));
   const closed = closing(inUnit, bounds);
-  const waiting = waitingIn(waitingPeriod, employment, bounds);
+  const waiting = waitingIn(
+    closed ? closed.waitingPeriod : waitingPeriod,
+    employment,
+    bounds,
+  );
   const allowed = proRatedOf(
     closed?.allowance ?? allowance,
     bounds,

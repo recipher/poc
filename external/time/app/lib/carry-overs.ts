@@ -14,6 +14,7 @@ import {
   fillingOrderOf,
   secondTierOf,
   type TierNumber,
+  type WaitingPeriod,
   withCaps,
 } from "./policies.ts";
 
@@ -44,6 +45,11 @@ export interface CarryOver {
   rule: CarryOverRule;
   /** The Allowance it was fixed by, a Leave year, not pro-rated. */
   allowance: number;
+  /**
+   * The Waiting period from the Start date it was fixed by (ADR 0098):
+   * none where its Policy had none, or it was made before they were stored.
+   */
+  waitingPeriod?: WaitingPeriod;
   /**
    * The Floating Holidays its year's Entitlement gained beside the
    * Allowance (ADR 0078), where its Type's Holidays were Floating when it
