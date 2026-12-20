@@ -137,7 +137,17 @@ describe("a Payroll manager", () => {
     const payGroup = payGroupOf("Acme Construction Ltd");
     renderAt(`/schedules/${payGroup.id}`, data, { grants: payrollManager });
 
-    await screen.findByRole("heading", { name: payGroup.name, level: 2 });
+    await screen.findByRole("heading", {
+      name: `Acme Construction Ltd ${payGroup.name}`,
+      level: 2,
+    });
+    // Its Payroll provider and Operations team are named, not linked: their
+    // pages are an Administrator's alone.
+    expect(screen.getByText("Northgate Payroll Services")).toBeVisible();
+    expect(screen.getByText("UK Payroll Team")).toBeVisible();
+    expect(
+      screen.queryByRole("link", { name: "Northgate Payroll Services" }),
+    ).not.toBeInTheDocument();
     expect(
       await screen.findByRole("navigation", { name: "Pay group" }),
     ).toBeVisible();

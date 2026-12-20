@@ -96,7 +96,10 @@ test("an Administrator adds an Operations team, gives it a Legal Entity and a Mi
   // The App header's Generate schedules carries the Pay group once its
   // page shows.
   await expect(
-    page.getByRole("heading", { level: 2, name: "Monthly" }),
+    page.getByRole("heading", {
+      level: 2,
+      name: "Operations Journey Ltd Monthly",
+    }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Generate schedules" }).click();
   await page

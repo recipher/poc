@@ -42,6 +42,8 @@ const recipherWeekly = "01KJ4M8Z2B3W5Q6R7T8V9PG002";
  * Schedules (it gives Recipher Ltd's Monthly salaried some).
  */
 const acmeMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG004";
+/** Northgate Payroll Services, a seeded Payroll provider in GB. */
+const northgatePayroll = "01KJ4M8Z2B3W5Q6R7T8V9PP003";
 
 /** Today, as the grid's first period contains it: Friday 11 December 2026. */
 beforeEach(() => {
@@ -69,9 +71,10 @@ const milestone = (name: string, changes: Partial<Milestone> = {}) => ({
 /**
  * Adds an Internal Legal Entity in GB whose Monthly Pay group names a set,
  * "Busy monthly", at version 2: Cutoff, the Pay date, then Journal. The
- * Pay group's id.
+ * Pay group's id. It names `payrollProviderId` as its own, if given, else
+ * follows Busy Ltd's, Recipher Payroll.
  */
-async function addBusyMonthly() {
+async function addBusyMonthly(payrollProviderId: string | null = null) {
   const milestoneSetId = await addMilestoneSet(owner, {
     name: "Busy monthly",
     frequency: "monthly",
@@ -90,7 +93,7 @@ async function addBusyMonthly() {
     registrationNumber: null,
     payrollProviderId: recipherPayroll,
     operationsTeamId: ukPayrollTeam,
-    firstPayGroup: { ...monthlyPayGroup, milestoneSetId },
+    firstPayGroup: { ...monthlyPayGroup, milestoneSetId, payrollProviderId },
   });
   if (!result.ok) throw new Error(result.failure);
   const [monthly] = await data.listPayGroups(result.value.id);
@@ -169,20 +172,50 @@ async function showPeriodsWithoutASchedule() {
 }
 
 describe("/schedules/:payGroupId", () => {
-  it("heads the page with the Pay group, its Legal Entity, its Pay dates' structure and its Milestone set's latest version", async () => {
+  it("heads the page with its Legal Entity and its name, then its Legal Entity, whom that belongs to, its Payroll provider, its Operations team, its Pay dates' structure and its Milestone set's latest version", async () => {
     renderAt(`/schedules/${acmeMonthly}`, data);
 
-    expect(await details("Monthly")).toEqual({
+    expect(await details("Acme Construction Ltd Monthly")).toEqual({
       "Legal entity": "Acme Construction Ltd",
+      "Belongs to": "Acme Construction",
+      "Payroll provider": "Northgate Payroll Services",
+      "Operations team": "UK Payroll Team",
       "Pay dates": "Monthly · paid on the last day of the period",
       "Milestone set": "Monthly (external), version 2",
+    });
+  });
+
+  it("lists its header's details in order", async () => {
+    renderAt(`/schedules/${acmeMonthly}`, data);
+
+    expect(Object.keys(await details("Acme Construction Ltd Monthly"))).toEqual(
+      [
+        "Legal entity",
+        "Belongs to",
+        "Payroll provider",
+        "Operations team",
+        "Pay dates",
+        "Milestone set",
+      ],
+    );
+  });
+
+  it("names an Internal Legal Entity's as Internal, and the Pay group's own Payroll provider over its Legal Entity's", async () => {
+    const busy = await addBusyMonthly(northgatePayroll);
+    renderAt(`/schedules/${busy}`, data);
+
+    expect(await details("Busy Ltd Monthly")).toMatchObject({
+      "Belongs to": "Internal",
+      "Payroll provider": "Northgate Payroll Services",
     });
   });
 
   it("links its Legal Entity, its Pay group by its Pay dates, and its Milestone set", async () => {
     renderAt(`/schedules/${acmeMonthly}`, data);
     const header = (
-      await within(await pane()).findByRole("heading", { name: "Monthly" })
+      await within(await pane()).findByRole("heading", {
+        name: "Acme Construction Ltd Monthly",
+      })
     ).closest("header")!;
     const link = (name: string) =>
       within(header).getByRole("link", { name }).getAttribute("href");
@@ -201,7 +234,9 @@ describe("/schedules/:payGroupId", () => {
     renderAt(`/schedules/${acmeMonthly}`, data);
 
     const header = (
-      await within(await pane()).findByRole("heading", { name: "Monthly" })
+      await within(await pane()).findByRole("heading", {
+        name: "Acme Construction Ltd Monthly",
+      })
     ).closest("header")!;
     expect(within(header).queryByRole("link", { name: /Generate/ })).toBeNull();
     expect(
@@ -213,7 +248,7 @@ describe("/schedules/:payGroupId", () => {
     const busy = await addBusyMonthly();
     renderAt(`/schedules/${busy}`, data);
 
-    expect((await details("Monthly"))["Milestone set"]).toBe(
+    expect((await details("Busy Ltd Monthly"))["Milestone set"]).toBe(
       "Busy monthly, version 2",
     );
   });

@@ -69,7 +69,7 @@ async function openSchedules(page: Page, legalName: string) {
   );
   await page.getByRole("link", { name: "Monthly", exact: true }).click();
   await expect(
-    page.getByRole("heading", { level: 2, name: "Monthly" }),
+    page.getByRole("heading", { level: 2, name: `${legalName} Monthly` }),
   ).toBeVisible();
 }
 

@@ -235,6 +235,11 @@ describe("an Employer of record's Pay group, for a Payroll manager", () => {
       screen.getByRole("navigation", { name: "Pay group" }),
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual(["Schedules"]);
+    // Whom its Legal Entity belongs to, who runs it and who operates it
+    // are its own Accounts' alone (ADR 0064).
+    for (const label of ["Belongs to", "Payroll provider", "Operations team"]) {
+      expect(screen.queryByText(label)).toBeNull();
+    }
     // Its Pay groups tab is the Legal Entity's alone.
     const payDates = screen.getByText("Pay dates").nextElementSibling!;
     expect(within(payDates as HTMLElement).queryByRole("link")).toBeNull();

@@ -152,7 +152,7 @@ describe("/schedules", () => {
     expect(
       await within(
         screen.getByRole("region", { name: "Selected pay group" }),
-      ).findByRole("heading", { name: "Monthly salaried" }),
+      ).findByRole("heading", { name: "Recipher Ltd Monthly salaried" }),
     ).toBeVisible();
   });
 
