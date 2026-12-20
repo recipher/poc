@@ -1,6 +1,7 @@
 /** Monthly Accrual (ADR 0097). Worked out when read, in days or minutes. */
 import { addDays, addMonths, dayNumber } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
+import type { WaitingPeriod } from "./policies.ts";
 
 /** A share of the Allowance, earned on its date, fractions kept. */
 export interface Share {
@@ -60,4 +61,18 @@ export function monthlyShares(
   }
   shares.push({ on: to, amount: total - earned });
   return shares;
+}
+
+/**
+ * The day a Waiting period of `length` `unit`s from `startDate` ends,
+ * the first day after it: what was waited for is the Worker's from then,
+ * and under the first variant earning starts then (ADR 0097).
+ */
+export function waitingPeriodEndOf(
+  startDate: string,
+  { length, unit }: Pick<WaitingPeriod, "length" | "unit">,
+) {
+  return unit === "months"
+    ? addMonths(startDate, length)
+    : addDays(startDate, unit === "weeks" ? length * 7 : length);
 }

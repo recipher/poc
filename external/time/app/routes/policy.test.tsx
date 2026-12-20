@@ -726,6 +726,73 @@ describe("a Type's carry-over rule in the grid", () => {
   });
 });
 
+describe("a Type's Waiting period", () => {
+  it("is set in the Type's dialog by its length, unit and variant, as the cell and the Changes say, and refused without a length", async () => {
+    const type = await offered("Waited leave");
+    await addedPolicy("TD");
+    open("/policies/TD");
+
+    fireEvent.click(
+      await (
+        await grid("Chad")
+      ).findByRole("button", { name: /^Waited leave: / }),
+    );
+    const form = await dialog();
+    await chooseOption(form, "Waiting period", "In months");
+    await chooseOption(
+      form,
+      "During the Waiting period",
+      "Earned from the Start date, credited when it ends",
+    );
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    expect(
+      await form.findByText("Give a Waiting period of 1 to 24 months"),
+    ).toBeVisible();
+    fireEvent.change(
+      form.getByRole("spinbutton", { name: "Waiting period length" }),
+      { target: { value: "6" } },
+    );
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    const set = await (
+      await grid("Chad")
+    ).findByRole("button", {
+      name: "Waited leave: 25 days a year, approval in advance, no backdating, nothing carries over, a Waiting period of 6 months, credited when it ends",
+    });
+    expect(set).toHaveTextContent("Waiting period of 6 months");
+    expect(
+      (await policies.policyAt("TD", null))?.entries[type.id],
+    ).toMatchObject({
+      counting: {
+        waitingPeriod: { length: 6, unit: "months", variant: "creditedAtEnd" },
+      },
+    });
+
+    fireEvent.click(set);
+    const again = await dialog();
+    expect(
+      again.getByRole("spinbutton", { name: "Waiting period length" }),
+    ).toHaveValue(6);
+    await chooseOption(again, "Waiting period", "None");
+    fireEvent.click(again.getByRole("button", { name: "Save" }));
+    expect(
+      await (
+        await grid("Chad")
+      ).findByRole("button", {
+        name: /nothing carries over, no Waiting period$/,
+      }),
+    ).toBeVisible();
+
+    open("/policies/TD?view=changes");
+    const [edited] = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(edited).toHaveTextContent(
+      "Waited leave25 days a year, approval in advance, no backdating, nothing carries over, a Waiting period of 6 months, credited when it ends → 25 days a year, approval in advance, no backdating, nothing carries over, no Waiting period",
+    );
+  });
+});
+
 describe("a Type's Protected days", () => {
   /** Adds a Type of `family`, offered in no Policy. */
   async function addedType(name: string, family: "leave" | "absence") {

@@ -26,6 +26,11 @@ import {
   isFamily,
   monthNames,
   timesheetText,
+  type WaitingPeriodSetting,
+  type WaitingPeriodUnit,
+  waitingPeriodUnits,
+  type WaitingPeriodVariant,
+  waitingPeriodVariants,
   windowCloseUnits,
   type WindowCloseUnit,
   type Protector,
@@ -117,6 +122,7 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
     protectedBy,
     proRate,
     accrual,
+    waitingPeriod,
   } = value as Record<string, unknown>;
   if (
     typeof approval !== "boolean" ||
@@ -179,11 +185,32 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
                 ...((accrual === "monthly" || accrual === "upfront") && {
                   accrual,
                 }),
+                ...(changedWaitingPeriodOf(waitingPeriod) && {
+                  waitingPeriod: changedWaitingPeriodOf(waitingPeriod),
+                }),
               }
             : doesNotCount,
     },
     (id) => typeNames[id],
   );
+}
+
+/** A Waiting period as a Change holds it, or nothing for anything else. */
+function changedWaitingPeriodOf(
+  value: unknown,
+): WaitingPeriodSetting | undefined {
+  if (value === "none") return "none";
+  if (typeof value !== "object" || value === null) return undefined;
+  const { length, unit, variant } = value as Record<string, unknown>;
+  return typeof length === "number" &&
+    waitingPeriodUnits.includes(unit as WaitingPeriodUnit) &&
+    waitingPeriodVariants.includes(variant as WaitingPeriodVariant)
+    ? {
+        length,
+        unit: unit as WaitingPeriodUnit,
+        variant: variant as WaitingPeriodVariant,
+      }
+    : undefined;
 }
 
 /**

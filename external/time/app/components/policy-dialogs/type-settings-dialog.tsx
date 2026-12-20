@@ -64,6 +64,7 @@ import {
 } from "./dialog-values";
 import { ArrivalFields } from "./arrival-fields";
 import { CarryOverFields } from "./carry-over-fields";
+import { WaitingPeriodFields } from "./waiting-period-fields";
 
 /**
  * Sets all of `type`'s settings in `policy` together: approval in
@@ -637,6 +638,17 @@ function TypeSettingsForm({
                     </>
                   )}
                 </FormField>
+                <WaitingPeriodFields
+                  isDefault={policy.country === null}
+                  own={
+                    entry && entry !== "withdrawn"
+                      ? perYear?.waitingPeriod
+                      : undefined
+                  }
+                  above={abovePerYear?.waitingPeriod}
+                  values={values}
+                  errors={errors}
+                />
                 <div className="flex flex-col gap-1">
                   <input type="hidden" name="proRateShown" value="on" />
                   <label className="flex items-center gap-2">

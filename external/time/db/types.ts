@@ -14,6 +14,8 @@ import type {
   TierNumber,
   TimesheetState,
   Unit,
+  WaitingPeriodUnit,
+  WaitingPeriodVariant,
   WindowCloseUnit,
 } from "../app/lib/policies.ts";
 import type { TimeOffState } from "../app/lib/time-off.ts";
@@ -286,6 +288,9 @@ export interface PolicyTypes {
   proRate: boolean | null;
   typeId: string;
   unit: Unit | null;
+  waitingPeriodLength: number | null;
+  waitingPeriodUnit: WaitingPeriodUnit | null;
+  waitingPeriodVariant: WaitingPeriodVariant | null;
   windowCloses: number | null;
   windowClosesUnit: WindowCloseUnit | null;
   windowOpensWeeks: number | null;

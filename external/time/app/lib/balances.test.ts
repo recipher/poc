@@ -790,6 +790,190 @@ describe("Monthly Accrual", () => {
   });
 });
 
+describe("A Waiting period", () => {
+  /** Annual leave as a Policy sets it, with `counting`'s settings over it. */
+  const waiting = (counting: Record<string, unknown>) => ({
+    leaveYear: { day: 1, month: 1 },
+    types: [
+      {
+        type: annual,
+        settings: {
+          ...types[0].settings,
+          counting: { ...types[0].settings.counting, ...counting },
+        },
+      },
+    ],
+    year: 2026,
+    startDate: "2026-03-01",
+    days: [],
+    today: "2026-04-15",
+  });
+  const twoMonths = (variant: "nothingUntilEnd" | "creditedAtEnd") => ({
+    length: 2,
+    unit: "months",
+    variant,
+  });
+
+  it("earns nothing on Accrual until it ends, then earns from that day as a later Start date would", () => {
+    const [balance] = balancesOf(
+      waiting({
+        accrual: "monthly",
+        waitingPeriod: twoMonths("nothingUntilEnd"),
+      }) as Parameters<typeof balancesOf>[0],
+    );
+    // Cut down from 1 May: 245 of 365 days, 16.78 rounded up.
+    expect(balance!.entitlement.days).toBe(17);
+    expect(earnedBy(balance!, "2026-05-30")).toBe(0);
+    expect(earnedBy(balance!, "2026-05-31")).toBeCloseTo(2.0833333333, 9);
+    expect(earnedBy(balance!, "2026-12-31")).toBe(17);
+    expect(balanceRowsOf(balance!, "2026-04-15").accrual?.line).toBe(
+      "Earned so far 0 of 17 · 2.08 more on 31 May",
+    );
+  });
+
+  it("gives an upfront Type nothing until it ends, then the Entitlement cut down from that day, whole", () => {
+    const settings = { waitingPeriod: twoMonths("nothingUntilEnd") };
+    const [balance] = balancesOf(
+      waiting(settings) as Parameters<typeof balancesOf>[0],
+    );
+    expect(balance!.entitlement.days).toBe(17);
+    expect(earnedBy(balance!, "2026-04-30")).toBe(0);
+    expect(earnedBy(balance!, "2026-05-01")).toBe(17);
+    expect(balanceRowsOf(balance!, "2026-04-15").accrual?.line).toBe(
+      "Earned so far 0 of 17 · All 17 yours on 1 May 2026, when the Waiting period ends",
+    );
+    const [after] = balancesOf({
+      ...waiting(settings),
+      today: "2026-05-01",
+    } as Parameters<typeof balancesOf>[0]);
+    expect(balanceRowsOf(after!, "2026-05-01")).not.toHaveProperty("accrual");
+  });
+
+  it("earns on Accrual from the Start date, crediting what's earned by the day it ends as one sum", () => {
+    const [balance] = balancesOf(
+      waiting({
+        accrual: "monthly",
+        waitingPeriod: twoMonths("creditedAtEnd"),
+      }) as Parameters<typeof balancesOf>[0],
+    );
+    // Cut down only by the Start date: 306 of 365 days, 20.96 rounded up.
+    expect(balance!.entitlement.days).toBe(21);
+    expect(earnedBy(balance!, "2026-04-30")).toBe(0);
+    // March's and April's shares, on 1 May.
+    expect(earnedBy(balance!, "2026-05-01")).toBeCloseTo(4.1666666667, 9);
+    expect(earnedBy(balance!, "2026-05-31")).toBeCloseTo(6.25, 9);
+    expect(earnedBy(balance!, "2026-12-31")).toBe(21);
+    expect(balanceRowsOf(balance!, "2026-04-15").accrual).toEqual({
+      tick: 0,
+      line: "Earned so far 0 of 21 · All 4.17 yours on 1 May 2026, when the Waiting period ends",
+    });
+    expect(balanceRowsOf(balance!, "2026-05-01").accrual?.line).toBe(
+      "Earned so far 4.17 of 21 · 2.08 more on 31 May",
+    );
+  });
+
+  describe("as Japan: upfront, 10 days, 6 months, credited when it ends", () => {
+    const japan = {
+      waitingPeriod: { length: 6, unit: "months", variant: "creditedAtEnd" },
+      allowance: 10,
+    };
+    const joiner = {
+      ...waiting(japan),
+      startDate: "2025-10-01",
+    } as Parameters<typeof balancesOf>[0];
+
+    it("holds the first Leave year's part, to be carried, until it ends in the next", () => {
+      const [first] = balancesOf({
+        ...joiner,
+        year: 2025,
+        today: "2025-12-01",
+      });
+      // 92 of 365 days, 2.52 rounded up.
+      expect(first!.entitlement.days).toBe(3);
+      expect(earnedBy(first!, "2025-12-31")).toBe(0);
+      expect(balanceRowsOf(first!, "2025-12-01").accrual?.line).toBe(
+        "Earned so far 0 of 3 · All 3 yours on 1 Apr 2026, when the Waiting period ends",
+      );
+    });
+
+    it("holds the next Leave year's whole Entitlement, and the days carried into it, until it ends", () => {
+      const [balance] = balancesOf({
+        ...joiner,
+        today: "2026-02-15",
+        carryOvers: [carryOver(3, 10)],
+      });
+      expect(balance!.entitlement.days).toBe(13);
+      expect(earnedBy(balance!, "2026-03-31")).toBe(0);
+      expect(earnedBy(balance!, "2026-04-01")).toBe(13);
+      expect(balanceRowsOf(balance!, "2026-02-15").accrual?.line).toBe(
+        "Earned so far 0 of 13 · All 13 yours on 1 Apr 2026, when the Waiting period ends",
+      );
+    });
+
+    it("leaves a Leave year after it as upfront as any", () => {
+      const [balance] = balancesOf({ ...joiner, year: 2027 });
+      expect(balance!.entitlement).toEqual({ allowance: 10, days: 10 });
+    });
+  });
+
+  it("gives none of the Allowance when a Leaving date cuts it short, under either variant", () => {
+    for (const variant of ["nothingUntilEnd", "creditedAtEnd"] as const) {
+      for (const accrual of ["monthly", "upfront"] as const) {
+        const [balance] = balancesOf({
+          ...waiting({ accrual, waitingPeriod: twoMonths(variant) }),
+          leavingDate: "2026-04-30",
+          days: [{ ...days[0], date: "2026-04-10" }],
+          adjustments: [adjustment(2, "2026-01-01")],
+        } as Parameters<typeof balancesOf>[0]);
+        expect(balance!.entitlement.days).toBe(2);
+        expect(balance!.left).toBe(1);
+        expect(balanceRowsOf(balance!, "2026-04-15")).not.toHaveProperty(
+          "accrual",
+        );
+        expect(madeUpText("Annual leave", balance!.entitlement)).toContain(
+          "The Leaving date, 30 Apr 2026, cuts the Waiting period short of 1 May 2026, so none of it became theirs.",
+        );
+      }
+    }
+  });
+
+  it("says the Entitlement is cut down from the day it ends under the first variant", () => {
+    const [balance] = balancesOf(
+      waiting({
+        waitingPeriod: twoMonths("nothingUntilEnd"),
+      }) as Parameters<typeof balancesOf>[0],
+    );
+    expect(madeUpText("Annual leave", balance!.entitlement)).toEqual([
+      "The Policy gives 25 days of Annual leave a Leave year.",
+      "The Waiting period’s end, 1 May 2026, leaves 245 of the Leave year’s 365 days, so it’s pro-rated to 17 days, rounded up to the nearest half day.",
+    ]);
+  });
+
+  it("warns of Time off within it as taken before it's earned", () => {
+    const balances = balancesOf(
+      waiting({
+        waitingPeriod: twoMonths("creditedAtEnd"),
+      }) as Parameters<typeof balancesOf>[0],
+    );
+    const request = [
+      { date: "2026-04-20", amount: 1, minutes: 480 },
+      { date: "2026-04-21", amount: 1, minutes: 480 },
+    ];
+    expect(
+      leavesText("Annual leave", leavesOf(balances, "annual", request)),
+    ).toEqual({
+      leaves: ["Leaves 19 days of Annual leave."],
+      warnings: [
+        "That’s 2 days more Annual leave than will have been earned by 21 Apr.",
+      ],
+    });
+    const after = [{ date: "2026-05-04", amount: 1, minutes: 480 }];
+    expect(leavesOf(balances, "annual", after)[0]).not.toHaveProperty(
+      "beforeEarned",
+    );
+  });
+});
+
 describe("A Worker's Balances with Carry-overs", () => {
   const balances = (
     year: number,

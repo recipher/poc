@@ -13,6 +13,9 @@ import {
   type TierNumber,
   unlimited,
   type Unit,
+  type WaitingPeriodSetting,
+  type WaitingPeriodUnit,
+  type WaitingPeriodVariant,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
@@ -43,7 +46,32 @@ interface StoredCounting {
   mostBlocks: number | null;
   proRate: boolean | null;
   accrual: Accrual | null;
+  waitingPeriodLength: number | null;
+  waitingPeriodUnit: WaitingPeriodUnit | null;
+  waitingPeriodVariant: WaitingPeriodVariant | null;
 }
+
+/** The Waiting period columns of a row that leaves it to the layer above. */
+const noWaitingPeriod = {
+  waitingPeriodLength: null,
+  waitingPeriodUnit: null,
+  waitingPeriodVariant: null,
+} as const;
+
+/**
+ * A Waiting period as its columns store it: none over the layer above as
+ * a length of 0, and one left to the layer above as all `null`.
+ */
+const storedWaitingPeriod = (setting: WaitingPeriodSetting | null) =>
+  setting === null
+    ? noWaitingPeriod
+    : setting === "none"
+      ? { ...noWaitingPeriod, waitingPeriodLength: 0 }
+      : {
+          waitingPeriodLength: setting.length,
+          waitingPeriodUnit: setting.unit,
+          waitingPeriodVariant: setting.variant,
+        };
 
 /** The per-Arrival columns of a row that doesn't count per Arrival. */
 const noArrival = {
@@ -107,6 +135,7 @@ export function storedSettings(
         ...noArrival,
         proRate: null,
         accrual: null,
+        ...noWaitingPeriod,
       }),
       leaveYear: ({
         unit,
@@ -114,6 +143,7 @@ export function storedSettings(
         carryOver,
         proRate = null,
         accrual = null,
+        waitingPeriod = null,
       }) => {
         const allowed = storedAmount(unit ?? inherited, allowance);
         return {
@@ -125,6 +155,7 @@ export function storedSettings(
           ...noArrival,
           proRate,
           accrual,
+          ...storedWaitingPeriod(waitingPeriod),
         };
       },
       arrival: (setting) => {
@@ -149,6 +180,7 @@ export function storedSettings(
           mostBlocks: setting.mostBlocks,
           proRate: null,
           accrual: null,
+          ...noWaitingPeriod,
         };
       },
     }),
@@ -169,6 +201,7 @@ export const withdrawnRow = {
   ...noArrival,
   proRate: null,
   accrual: null,
+  ...noWaitingPeriod,
 };
 
 /** A stored `numeric` as a number, or `null`. */
@@ -246,6 +279,10 @@ export function changeValueOf(
     proRate,
     accrual,
   } = storedSettings(entry, inherited);
+  const waitingPeriod =
+    entry.counting.per === "leaveYear"
+      ? (entry.counting.waitingPeriod ?? null)
+      : null;
   const protectedBy = protectorsIn(entry);
   const tiers =
     entry.counting.per === "leaveYear"
@@ -325,6 +362,7 @@ export function changeValueOf(
     // did before there was a Pro-rate setting.
     ...(proRate !== null && { proRate }),
     ...(accrual !== null && { accrual }),
+    ...(waitingPeriod !== null && { waitingPeriod }),
     ...(protectedBy.length > 0 && {
       // By id, as they're read back, so the same ones write nothing.
       protectedBy: protectedBy

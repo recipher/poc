@@ -9,7 +9,12 @@ import { describe, expect, it } from "vitest";
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { effectivePolicy } from "../lib/effective-policy.ts";
-import { byCounting, noCarryOver, type TypeSettings } from "../lib/policies.ts";
+import {
+  byCounting,
+  noCarryOver,
+  type TypeSettings,
+  type WaitingPeriodSetting,
+} from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
 
 // Country and Account Policies: adding, removing and reviving them,
@@ -167,6 +172,66 @@ describe("a Policy's settings", () => {
     expect(change).toMatchObject({
       before: { [type.id]: { accrual: "upfront" } },
       after: { [type.id]: { accrual: "monthly" } },
+    });
+  });
+
+  it("inherits a Waiting period through a Country and lets an Account set its own or none", async () => {
+    const type = await added("Waiting leave");
+    const country = await addedPolicy("ML");
+    const account = await addedPolicy("ML", acme);
+    const japan = {
+      length: 6,
+      unit: "months",
+      variant: "creditedAtEnd",
+    } as const;
+    const set = async (
+      id: string,
+      waitingPeriod: WaitingPeriodSetting | null,
+    ) => {
+      const result = await data.setPolicyType(id, type.id, {
+        ...annual,
+        counting: {
+          per: "leaveYear",
+          allowance: 10,
+          carryOver: noCarryOver,
+          waitingPeriod,
+        },
+      });
+      if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
+    };
+    const waitingPeriodOf = async (accountId: string | null) => {
+      const { types } = effectivePolicy({
+        policies: await data.policiesInUse(),
+        types: [type],
+        worker: { country: "ML", accountId },
+        accountArchived: false,
+      });
+      const { counting } = types[0]!.settings;
+      if (counting.per !== "leaveYear")
+        throw new Error("Expected a Leave year");
+      return counting.waitingPeriod ?? "none";
+    };
+
+    await set(country.id, null);
+    await set(account.id, null);
+    expect(await waitingPeriodOf(acme)).toBe("none");
+    await set(country.id, japan);
+    expect(await waitingPeriodOf(null)).toEqual(japan);
+    expect(await waitingPeriodOf(acme)).toEqual(japan);
+    await set(account.id, "none");
+    expect(await waitingPeriodOf(acme)).toBe("none");
+    const weeks = {
+      length: 4,
+      unit: "weeks",
+      variant: "nothingUntilEnd",
+    } as const;
+    await set(account.id, weeks);
+    expect(await waitingPeriodOf(acme)).toEqual(weeks);
+    expect(await waitingPeriodOf(null)).toEqual(japan);
+    const [change] = await policyHistory(account.id);
+    expect(change).toMatchObject({
+      before: { [type.id]: { waitingPeriod: "none" } },
+      after: { [type.id]: { waitingPeriod: weeks } },
     });
   });
 

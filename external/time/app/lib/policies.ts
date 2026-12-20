@@ -248,6 +248,64 @@ export interface ArrivalSetting {
 export const accrualChoices = ["upfront", "monthly"] as const;
 export type Accrual = (typeof accrualChoices)[number];
 
+/** What a Waiting period's length is counted in. */
+export const waitingPeriodUnits = ["months", "weeks", "days"] as const;
+export type WaitingPeriodUnit = (typeof waitingPeriodUnits)[number];
+
+/**
+ * Whether nothing is earned until a Waiting period ends (i), or it's
+ * earned from the Start date and credited when it ends (ii) (ADR 0097).
+ */
+export const waitingPeriodVariants = [
+  "nothingUntilEnd",
+  "creditedAtEnd",
+] as const;
+export type WaitingPeriodVariant = (typeof waitingPeriodVariants)[number];
+
+/** A Waiting period from the Start date, a whole number of its unit, at least 1. */
+export interface WaitingPeriod {
+  length: number;
+  unit: WaitingPeriodUnit;
+  variant: WaitingPeriodVariant;
+}
+
+/** A Waiting period as a Policy sets it: one, or none over the layer above. */
+export type WaitingPeriodSetting = WaitingPeriod | "none";
+
+/** A Waiting period as a Policy sets it, `null` where it has none. */
+export const waitingPeriodIn = (
+  setting: WaitingPeriodSetting | null | undefined,
+): WaitingPeriod | null => (setting && setting !== "none" ? setting : null);
+
+/** How long a Waiting period lasts: "6 months", "1 week". */
+export const waitingPeriodLengthText = ({ length, unit }: WaitingPeriod) =>
+  `${length} ${length === 1 ? unit.slice(0, -1) : unit}`;
+
+/**
+ * A Waiting period as a Policy's cell and Changes say it: "a Waiting
+ * period of 6 months, credited when it ends", or "no Waiting period".
+ */
+export function waitingPeriodText(setting: WaitingPeriodSetting) {
+  if (setting === "none") return "no Waiting period";
+  const { variant } = setting;
+  return `a Waiting period of ${waitingPeriodLengthText(setting)}, ${
+    variant === "creditedAtEnd"
+      ? "credited when it ends"
+      : "nothing earned until it ends"
+  }`;
+}
+
+/** The longest Waiting period a Policy may set, in each unit. */
+export const mostWaitingPeriod: Record<WaitingPeriodUnit, number> = {
+  months: 24,
+  weeks: 104,
+  days: 730,
+};
+
+/** What a Waiting period's length in `unit` may be, as its field says. */
+export const waitingPeriodLengthMessage = (unit: WaitingPeriodUnit) =>
+  `Give a Waiting period of 1 to ${mostWaitingPeriod[unit]} ${unit}`;
+
 /**
  * How a Type counts against an Entitlement, as a Policy sets it: not at
  * all; per Leave year, with an Allowance a Leave year, 0 allowed, and a
@@ -271,6 +329,8 @@ export type Counting =
       proRate?: boolean | null;
       /** Missing or null inherits the layer above, upfront where none says. */
       accrual?: Accrual | null;
+      /** Missing or null inherits the layer above, none where none says. */
+      waitingPeriod?: WaitingPeriodSetting | null;
     }
   | ({ per: "arrival" } & ArrivalSetting);
 
@@ -742,12 +802,14 @@ export function entrySummary(
   const settings = `${allowanceText(entry)}, ${approvalText(entry).toLowerCase()}, ${backdatingText(entry).toLowerCase()}`;
   return byCounting(entry.counting, {
     none: () => settings,
-    leaveYear: ({ carryOver, unit, proRate, accrual }) =>
+    leaveYear: ({ carryOver, unit, proRate, accrual, waitingPeriod }) =>
       `${settings}, ${carryOverText(carryOver, ", ", unit).toLowerCase()}${
         carryOver.protectedBy.length === 0
           ? ""
           : `, its Protected days kept by ${protectedDaysText(carryOver.protectedBy, typeName)}`
-      }${proRate === false ? ", not pro-rated" : ""}${accrual ? `, earned ${accrual}` : ""}`,
+      }${proRate === false ? ", not pro-rated" : ""}${accrual ? `, earned ${accrual}` : ""}${
+        waitingPeriod ? `, ${waitingPeriodText(waitingPeriod)}` : ""
+      }`,
     // Approval and backdating are fixed for it, so go unsaid.
     arrival: (setting) =>
       `${allowanceText(entry)}, ${windowText(setting.window).toLowerCase()}, ${blocksText(setting)}`,
@@ -790,6 +852,9 @@ export const settingsFields = [
   "allowance",
   "allowanceMinutes",
   "accrual",
+  "waitingPeriod",
+  "waitingPeriodLength",
+  "waitingPeriodVariant",
   "carriesOver",
   "carryOverNoLimit",
   "carryOverCap",
@@ -865,7 +930,13 @@ export function settingsValues(
     ...(unit && { unit }),
     ...byCounting<Record<string, string>>(counting, {
       none: () => ({}),
-      leaveYear: ({ unit = inherited, allowance, carryOver, accrual }) => {
+      leaveYear: ({
+        unit = inherited,
+        allowance,
+        carryOver,
+        accrual,
+        waitingPeriod,
+      }) => {
         const [first, second] = carryOver.tiers;
         return {
           ...(counting.unit === undefined && {
@@ -874,6 +945,14 @@ export function settingsValues(
           }),
           ...amountValues("allowance", allowance, unit),
           ...(accrual && { accrual }),
+          ...(waitingPeriod &&
+            (waitingPeriod === "none"
+              ? { waitingPeriod }
+              : {
+                  waitingPeriod: waitingPeriod.unit,
+                  waitingPeriodLength: String(waitingPeriod.length),
+                  waitingPeriodVariant: waitingPeriod.variant,
+                })),
           ...(first.cap !== null && {
             carriesOver: "on",
             ...(first.cap === unlimited
@@ -1039,6 +1118,8 @@ export const policyMessages = {
     "Make the second Tier last longer than the first: its days are filled first",
   counts: "Choose how it counts",
   accrual: "Choose upfront or monthly",
+  waitingPeriod: "Choose none, months, weeks or days",
+  waitingPeriodVariant: "Choose what happens during the Waiting period",
   arrivalUnit: "Choose weeks, Working days or hours",
   unit: "Choose days or hours",
   arrivalWeeks: `Give an Allowance in whole weeks, from 0 to ${mostAllowance}`,
