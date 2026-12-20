@@ -66,6 +66,7 @@ import {
   type FullTimeWeek,
   daysText,
   shownDays,
+  shownIn,
   hoursText,
   type LeaveYear,
   type Type,
@@ -931,12 +932,8 @@ function moreThanEarned(
     (sum, day) => (day.date <= on ? sum + day.amount : sum),
     0,
   );
-  return roundedIn(balance.unit)(used - earnedBy(balance, on));
+  return shownIn(balance.unit)(used - earnedBy(balance, on));
 }
-
-/** An amount rounded as a Balance under Accrual shows it (ADR 0097). */
-const roundedIn = (unit: DayUnit) => (amount: number) =>
-  unit === "hours" ? Math.round(amount) : Math.round(amount * 100) / 100;
 
 /**
  * What a request of the Type `typeId`, counting `counted` days, leaves of
@@ -1675,10 +1672,9 @@ function accrualRowOf(
   // Carried days have their own bars. This year's bar stretches to fit
   // all the Time off it covers when the Worker is over.
   const whole = Math.max(days - carried, used);
+  const shown = shownIn(balance.unit);
   const figure = (amount: number) =>
-    balance.unit === "hours"
-      ? hoursText(Math.round(amount))
-      : String(Math.round(amount * 100) / 100);
+    balance.unit === "hours" ? hoursText(shown(amount)) : String(shown(amount));
   const leaving = next && next.on === balance.entitlement.leavingDate;
   const more = waitingPeriodEndsOn
     ? ` · All ${figure(next!.amount)} yours on ${shortDayText(waitingPeriodEndsOn)}, when the Waiting period ends`

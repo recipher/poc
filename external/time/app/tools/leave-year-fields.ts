@@ -7,7 +7,8 @@ import {
   type StandingPiece,
 } from "../lib/balances.ts";
 import type { LeaveYearBounds } from "../lib/leave-year.ts";
-import { shownDays } from "../lib/policies.ts";
+import { shownIn } from "../lib/policies.ts";
+import { standingStates } from "../lib/time-off.ts";
 
 /** What a Balance's figures count, in the model's words, by the unit its Type or Arrival counts in. */
 export const unitWords = {
@@ -66,10 +67,6 @@ export const balanceFields = {
     .describe("Below nothing when over. null with no limit."),
 };
 
-/** An amount as a Balance's card shows it: Accrual leaves fractions. */
-const shownIn = (unit: Balance["unit"]) => (amount: number) =>
-  unit === "hours" ? Math.round(amount) : shownDays(amount);
-
 /** A Leave year's `balance` as {@link balanceFields}. */
 export const balanceFieldsOf = ({
   type,
@@ -126,7 +123,7 @@ export const accrualFields = {
       z.object({
         firstDay: z.string(),
         lastDay: z.string(),
-        state: z.enum(["requested", "approved", "recorded"]),
+        state: z.enum(standingStates),
         more: z
           .number()
           .describe("How much more than will have been earned by `lastDay`."),
