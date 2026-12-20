@@ -20,6 +20,7 @@ import {
   partsTotalOf,
   partsTotalOfCarryOver,
 } from "../lib/carry-overs.ts";
+import { waitingPeriodEndOf } from "../lib/accrual.ts";
 import { addDays } from "../lib/days.ts";
 import {
   effectivePolicy,
@@ -32,7 +33,7 @@ import {
   type AverageDayOn,
   averageWorkingDays,
 } from "../lib/average-working-day.ts";
-import { byCounting, type Type } from "../lib/policies.ts";
+import { byCounting, type Type, waitingPeriodIn } from "../lib/policies.ts";
 import { fillCarryOver } from "../lib/protected-days.ts";
 import { standardDayMinutes } from "../lib/working-days.ts";
 import { readAdjustments } from "./entitlements.server.ts";
@@ -56,6 +57,8 @@ import {
   changeFieldsOf,
   columnsOf,
   partOf,
+  waitingPeriodColumns,
+  waitingPeriodOf,
 } from "./carry-over-rows.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
@@ -167,7 +170,7 @@ interface ClosingWorker {
  * provided it ended on or after go-live and they're employed on its
  * anchor, the first day of the next, one for every Type that counts in
  * that Policy, even when nothing carries. Each holds the year's bounds,
- * its anchor, the rule and Allowance of the Policy, the year's Floating
+ * its anchor, the rule, Allowance and Waiting period of the Policy, the year's Floating
  * Holidays where the Policy floats them into its Type, what was left (the
  * year's Balance, Requested Leave counted as used) and the days carried
  * (`carriedOf`). It only ever adds one that's missing, never changing
@@ -350,6 +353,8 @@ async function makeWorkerCarryOvers(
         anchor,
         deficitCarries: rule.deficitCarries,
         capsProRatedPartYear: true,
+        // Its Policy's, whether or not it reached into the year (ADR 0098).
+        ...waitingPeriodColumns(waitingPeriodIn(counting.waitingPeriod)),
         // A count of Holidays, in either unit.
         floatingHolidays:
           balance.unit === "hours" && floatingInto?.typeId === type.id
@@ -417,11 +422,12 @@ export type CarryOverCause =
 
 /**
  * Fixes again, in `trx`, the Carry-overs of the Worker with `workerId`
- * whose closed Leave year overlaps `from` to `to`, inclusive, because of
- * `cause`, then on down the chain: a later one whose Leave year the days
+ * whose closed Leave year overlaps `from` to `to`, inclusive, or, where
+ * its stored Waiting period ends after the year, the days to its end,
+ * because of `cause`, then on down the chain: a later one whose Leave year the days
  * carried of a fixed one count in, for "Carry-over into the year changed",
  * until nothing changes. Each is fixed by its stored bounds, Allowance,
- * Floating Holidays and rule, never today's Policy, the Allowance pro-rated
+ * Waiting period, Floating Holidays and rule, never today's Policy, the Allowance pro-rated
  * by the Worker's Start date and Leaving date as their Copy holds them now.
  * For a changed Start date or Leaving date, one whose Floating Holidays
  * were stored Floating counts them again, between the dates as they are
@@ -458,15 +464,25 @@ export async function fixCarryOversAgain(
     .orderBy("anchor")
     .orderBy("typeId")
     .execute();
-  const touched = (row: CarryOverRow) =>
-    row.yearFirstDay <= to && row.yearLastDay >= from;
-  if (!rows.some(touched)) return 0;
   const employment = await trx
     .selectFrom("workerCopies")
     .select(["startDate", "leavingDate"])
     .where("id", "=", workerId)
     .executeTakeFirst();
   if (!employment) return 0;
+  // A closed year reaches on to the end of the Waiting period it was fixed
+  // by, where that's later: a Leaving date before then cuts it short, so
+  // none of the year's Allowance is the Worker's (ADR 0098).
+  const reachOf = (row: CarryOverRow) => {
+    const { waitingPeriod } = waitingPeriodOf(row);
+    const waitedTo =
+      waitingPeriod &&
+      addDays(waitingPeriodEndOf(employment.startDate, waitingPeriod), -1);
+    return waitedTo && waitedTo > row.yearLastDay ? waitedTo : row.yearLastDay;
+  };
+  const touched = (row: CarryOverRow) =>
+    row.yearFirstDay <= to && reachOf(row) >= from;
+  if (!rows.some(touched)) return 0;
   const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
   const [days, adjustments, held, found, { standardDay, averageOn }] =
     await Promise.all([

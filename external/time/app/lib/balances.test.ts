@@ -1064,6 +1064,38 @@ describe("A Waiting period", () => {
       );
     });
 
+    it("reads a closed Leave year by the Waiting period its Carry-over stored, never today's Policy", () => {
+      // Today's Policy earns nothing until its end, 1 April 2026: none of
+      // 2025.
+      const today = {
+        ...joiner,
+        ...waiting({
+          ...japan,
+          waitingPeriod: { ...japan.waitingPeriod, variant: "nothingUntilEnd" },
+        }),
+        startDate: "2025-10-01",
+        year: 2025,
+      } as Parameters<typeof balancesOf>[0];
+      const outOf2025 = carryOver(1.5, 10);
+      const stored: CarryOver = {
+        ...outOf2025,
+        waitingPeriod: { length: 6, unit: "months", variant: "creditedAtEnd" },
+      };
+      const [open] = balancesOf(today);
+      expect(open!.entitlement.days).toBe(0);
+      // 92 of 365 days, 2.52 rounded up, as when it was fixed.
+      const [closed] = balancesOf({ ...today, carryOvers: [stored] });
+      expect(closed!.entitlement.days).toBe(3);
+      // Time off entered into it, closed, is never taken before it's earned.
+      const december = [{ date: "2025-12-15", amount: 1, minutes: 480 }];
+      expect(leavesOf([closed!], "annual", december)[0]).not.toHaveProperty(
+        "beforeEarned",
+      );
+      // One made before Carry-overs stored it reads as having none.
+      const [before] = balancesOf({ ...today, carryOvers: [outOf2025] });
+      expect(before!.entitlement.days).toBe(3);
+    });
+
     it("leaves a Leave year after it as upfront as any", () => {
       const [balance] = balancesOf({ ...joiner, year: 2027 });
       expect(balance!.entitlement).toEqual({ allowance: 10, days: 10 });

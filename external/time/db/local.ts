@@ -45,6 +45,8 @@ export const time: LocalApp = {
       "policy_types.accrual": "Accrual | null",
       "policy_types.waiting_period_unit": "WaitingPeriodUnit | null",
       "policy_types.waiting_period_variant": "WaitingPeriodVariant | null",
+      "carry_overs.waiting_period_unit": "WaitingPeriodUnit | null",
+      "carry_overs.waiting_period_variant": "WaitingPeriodVariant | null",
       "policy_types.unit": "Unit | null",
       "policy_types.window_closes_unit": "WindowCloseUnit | null",
       "arrivals.kind": "ArrivalKind",

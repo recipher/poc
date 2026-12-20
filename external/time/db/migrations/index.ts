@@ -54,6 +54,7 @@ import * as createToolKeys from "./2026123220_create_tool_keys.ts";
 import * as addPolicyTypesAccrual from "./2026123230_add_policy_types_accrual.ts";
 import * as addPolicyTypesPausedBy from "./2026123240_add_policy_types_paused_by.ts";
 import * as addPolicyTypesWaitingPeriod from "./2026123250_add_policy_types_waiting_period.ts";
+import * as addCarryOversWaitingPeriod from "./2026123260_add_carry_overs_waiting_period.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -117,4 +118,5 @@ export const migrations: Migrations = {
   "2026123230_add_policy_types_accrual": addPolicyTypesAccrual,
   "2026123240_add_policy_types_paused_by": addPolicyTypesPausedBy,
   "2026123250_add_policy_types_waiting_period": addPolicyTypesWaitingPeriod,
+  "2026123260_add_carry_overs_waiting_period": addCarryOversWaitingPeriod,
 };
