@@ -243,9 +243,14 @@ export async function readWorkerYear(
         ),
     timeOffData.heldHolidays(workerId),
   ]);
-  // What pauses a Type's Accrual in any of the three years (ADR 0097).
-  const pausing = await pausingTimeOff(policy, year - 1, year + 1, (from, to) =>
-    timeOffData.standingTimeOff(workerId, from, to),
+  // What pauses a Type's Accrual in any of the three years (ADR 0097),
+  // a closed one's by the list its Carry-over stored.
+  const pausing = await pausingTimeOff(
+    policy,
+    year - 1,
+    year + 1,
+    (from, to) => timeOffData.standingTimeOff(workerId, from, to),
+    carryOvers,
   );
 
   if (!input) return undefined;

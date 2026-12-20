@@ -161,6 +161,7 @@ export interface CarryOvers {
   leftOver: Numeric | null;
   leftOverMinutes: number | null;
   madeAt: Generated<Timestamp>;
+  pausedBy: Generated<string[]>;
   protectedDays: Generated<Numeric | null>;
   protectedMinutes: number | null;
   typeId: string;

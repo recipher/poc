@@ -20,7 +20,7 @@ import {
   partsTotalOf,
   partsTotalOfCarryOver,
 } from "../lib/carry-overs.ts";
-import { waitingPeriodYoursFrom } from "../lib/accrual.ts";
+import { pausingTimeOff, waitingPeriodYoursFrom } from "../lib/accrual.ts";
 import { addDays } from "../lib/days.ts";
 import {
   effectivePolicy,
@@ -172,9 +172,11 @@ interface ClosingWorker {
  * provided it ended on or after go-live and they're employed on its
  * anchor, the first day of the next, one for every Type that counts in
  * that Policy, even when nothing carries. Each holds the year's bounds,
- * its anchor, the rule, Allowance and Waiting period of the Policy, the year's Floating
+ * its anchor, the rule, Allowance and Waiting period of the Policy, the
+ * Types pausing its Accrual where it's on monthly Accrual, the year's Floating
  * Holidays where the Policy floats them into its Type, what was left (the
- * year's Balance, Requested Leave counted as used) and the days carried
+ * year's Balance, Requested Leave counted as used, the days they paused
+ * taken off and rounded up, as a closed year's are) and the days carried
  * (`carriedOf`). It only ever adds one that's missing, never changing
  * one there is, so running it again changes nothing. Each Worker's are
  * made in their own transaction under their lock (ADR 0067), each with
@@ -279,6 +281,10 @@ async function makeWorkerCarryOvers(
     readHeldHolidays(trx, [worker.id]),
     readPatterns(trx, [worker.id]),
   ]);
+  // What pauses a Type's Accrual in the year (ADR 0097).
+  const pausing = await pausingTimeOff(policy, year, year, (from, to) =>
+    reads.standingTimeOff(worker.id, from, to),
+  );
   const holidays = held.get(worker.id);
   const floatingInto = holidays && floatingOf(policy, holidays);
   const balances = balancesOf({
@@ -288,6 +294,8 @@ async function makeWorkerCarryOvers(
     startDate: worker.startDate,
     leavingDate: worker.leavingDate,
     days,
+    pausing,
+    closes: true,
     today,
     adjustments,
     carryOvers,
@@ -357,6 +365,9 @@ async function makeWorkerCarryOvers(
         capsProRatedPartYear: true,
         // Its Policy's, whether or not it reached into the year (ADR 0098).
         ...waitingPeriodColumns(waitingPeriodIn(counting.waitingPeriod)),
+        // Only on monthly Accrual, the one way a Type is paused (ADR 0097).
+        pausedBy:
+          counting.accrual === "monthly" ? [...(counting.pausedBy ?? [])] : [],
         // A count of Holidays, in either unit.
         floatingHolidays:
           balance.unit === "hours" && floatingInto?.typeId === type.id
@@ -429,7 +440,9 @@ export type CarryOverCause =
  * because of `cause`, then on down the chain: a later one whose Leave year the days
  * carried of a fixed one count in, for "Carry-over into the year changed",
  * until nothing changes. Each is fixed by its stored bounds, Allowance,
- * Waiting period, Floating Holidays and rule, never today's Policy, the Allowance pro-rated
+ * Waiting period, Paused by list, Floating Holidays and rule, never
+ * today's Policy, its year cut by the days its year's Standing Time off of
+ * a Type on that list pauses now, the Allowance pro-rated
  * by the Worker's Start date and Leaving date as their Copy holds them now.
  * For a changed Start date or Leaving date, one whose Floating Holidays
  * were stored Floating counts them again, between the dates as they are
@@ -502,6 +515,18 @@ export async function fixCarryOversAgain(
       reads.workerPolicy(workerId),
       averageDaysOf(trx, workerId, today),
     ]);
+  // What pauses a closed year's Accrual, read only where one stored a
+  // Paused by list (ADR 0097, ADR 0098).
+  const pausing = rows.some(({ pausedBy }) => pausedBy.length > 0)
+    ? await reads.standingTimeOff(
+        workerId,
+        rows.map(({ yearFirstDay }) => yearFirstDay).sort()[0]!,
+        rows
+          .map(({ yearLastDay }) => yearLastDay)
+          .sort()
+          .at(-1)!,
+      )
+    : [];
   const ids = rows.map(({ id }) => id);
   const [stored, storedTiers, extensions] = await Promise.all([
     readParts(trx, ids),
@@ -578,6 +603,8 @@ export async function fixCarryOversAgain(
     const proRateBy = proRateByFor(was.typeId);
     const entitlement = entitlementOf({
       allowance: was.allowance,
+      // By the list it stored, as its closed year reads it.
+      ...(was.pausedBy && { paused: { by: was.pausedBy, pieces: pausing } }),
       bounds,
       employment,
       adjustments: adjustments.filter(({ typeId }) => typeId === was.typeId),
