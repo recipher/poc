@@ -155,6 +155,8 @@ export interface Entitlement {
   days: number;
   /** How the Allowance is earned, only for a Type on Accrual. */
   shares?: Share[];
+  /** When the last share lands on the Leaving date, even at the year’s end. */
+  leavingDate?: string;
   proRated?: ProRating;
   /**
    * The Floating Holidays added beside the Allowance (ADR 0078), counted
@@ -284,12 +286,22 @@ export function entitlementOf({
     unit,
     proRateBy,
   );
-  if (accrual === "monthly" && !closed && (!use || use.today <= bounds.end)) {
+  if (
+    accrual === "monthly" &&
+    !closed &&
+    (!use || use.today <= (allowed.proRated?.to ?? bounds.end))
+  ) {
+    const from = allowed.proRated?.from ?? bounds.start;
+    const to = allowed.proRated?.to ?? bounds.end;
     allowed.shares = monthlyShares(
       bounds,
-      allowance * (allowed.proRated?.ratio ?? 1),
+      allowance,
       allowed.days,
+      allowed.proRated?.periods ?? (from <= to ? [{ from, to, ratio: 1 }] : []),
     );
+    if (employment.leavingDate && employment.leavingDate <= bounds.end) {
+      allowed.leavingDate = employment.leavingDate;
+    }
   }
   // Counted, in hours each its length on the day; a closed year's as its
   // Carry-over stored their count, in hours at the average working day
@@ -1398,8 +1410,8 @@ export interface BalanceRows {
 
 /** The earned figure and next share behind the Balance card. */
 export function accrualOf(balance: Balance, today: string) {
-  const { shares } = balance.entitlement;
-  if (!shares || today > balance.bounds.end) return undefined;
+  const { shares, leavingDate } = balance.entitlement;
+  if (!shares || today > (leavingDate ?? balance.bounds.end)) return undefined;
   return {
     earned: earnedBy(balance, today),
     next: shares.find(({ on }) => on > today) ?? null,
@@ -1423,8 +1435,9 @@ function accrualRowOf(
     balance.unit === "hours"
       ? hoursText(Math.round(amount))
       : String(Math.round(amount * 100) / 100);
+  const leaving = next && next.on === balance.entitlement.leavingDate;
   const more = next
-    ? ` · ${figure(next.amount)} more on ${dayMonthText(next.on)}`
+    ? ` · ${figure(next.amount)} more on ${dayMonthText(next.on)}${leaving ? ", your Leaving date" : ""}`
     : "";
   return {
     tick: whole > 0 ? Math.max(0, earned - carried) / whole : 0,
