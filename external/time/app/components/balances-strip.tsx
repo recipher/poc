@@ -12,6 +12,7 @@ import {
   type BalanceRows,
   leftText,
   madeUpText,
+  type StandingPiece,
   yearEndText,
 } from "../lib/balances";
 import type { YearEnd } from "../lib/carry-overs";
@@ -48,18 +49,24 @@ export type ShownBalance = Balance & { colour: number; strip: StripPart[] };
  * nothing when no Type counts. `forApprover`, under a card with days
  * carried over, it says that only an Administrator can extend an expiry
  * or give back lapsed days, so that an Approver sends the Worker to one.
- * After them, a card for each Type and Arrival the Leave year shows
+ * Under Accrual, an amber line for each of their Standing `timeOff`
+ * beyond what will have been earned by its last day, and `forApprover`,
+ * under one awaiting a decision, in bold, that approving it is the
+ * agreement to take it early. After them, a card for each Type and Arrival the Leave year shows
  * (`arrivals`).
  */
 export function BalancesStrip({
   balances,
   arrivals = [],
+  timeOff = [],
   today,
   forApprover = false,
   arrivalActions,
 }: {
   balances: readonly ShownBalance[];
   arrivals?: readonly ShownArrivalCard[];
+  /** Their Standing Time off in the Leave year. */
+  timeOff?: readonly StandingPiece[];
   today: string;
   forApprover?: boolean;
   /** What may be done from an Arrival's card, under it. */
@@ -73,6 +80,7 @@ export function BalancesStrip({
           <li key={balance.type.id} className="w-80">
             <BalanceCard
               balance={balance}
+              timeOff={timeOff}
               today={today}
               forApprover={forApprover}
             />
@@ -91,10 +99,12 @@ export function BalancesStrip({
 /** One Balance, opening to how its Entitlement is made up. */
 function BalanceCard({
   balance,
+  timeOff,
   today,
   forApprover,
 }: {
   balance: ShownBalance;
+  timeOff: readonly StandingPiece[];
   today: string;
   forApprover: boolean;
 }) {
@@ -104,7 +114,7 @@ function BalanceCard({
   const figure = (amount: number) =>
     unit === "hours" ? hoursText(amount) : shownDays(amount);
   const colour = typeColour(balance.colour);
-  const rows = balanceRowsOf(balance, today);
+  const rows = balanceRowsOf(balance, today, timeOff);
   const split =
     rows.carried.length > 0 ||
     rows.outlasting.length > 0 ||
@@ -185,6 +195,24 @@ function BalanceCard({
           {allowanceLineOf(entitlement, unit)}
         </p>
       </div>
+      {rows.beyondEarned && (
+        <ul
+          aria-label="Beyond what will have been earned"
+          className="mt-1 flex flex-col gap-0.5 px-1 text-xs font-medium text-amber-700 dark:text-amber-400"
+        >
+          {rows.beyondEarned.map(({ line, awaiting }) => (
+            <li key={line}>
+              {line}
+              {forApprover && awaiting && (
+                <strong className="font-bold">
+                  {" "}
+                  · approving it is the agreement to take it early
+                </strong>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {forApprover && rows.carried.length > 0 && (
         <p className="mt-1 px-1 text-xs text-muted-foreground">
           Only an Administrator can extend an expiry or give back lapsed days.
