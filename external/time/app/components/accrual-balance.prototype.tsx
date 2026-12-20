@@ -237,7 +237,7 @@ function Shortfalls({ f, approver }: { f: Figures; approver: boolean }) {
           {stateWord[chunk.state]}): {round(chunk.short)} more than will have
           been earned by {shortDayText(chunk.last)}
           {approver && chunk.state === "awaiting" && (
-            <span className="font-normal">
+            <span className="font-bold">
               {" "}
               · approving it is the agreement to take it early
             </span>
