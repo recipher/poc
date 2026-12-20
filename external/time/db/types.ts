@@ -166,6 +166,9 @@ export interface CarryOvers {
   typeId: string;
   unit: Generated<string>;
   version: Generated<number>;
+  waitingPeriodLength: number | null;
+  waitingPeriodUnit: WaitingPeriodUnit | null;
+  waitingPeriodVariant: WaitingPeriodVariant | null;
   workerId: string;
   yearFirstDay: string;
   yearLastDay: string;
