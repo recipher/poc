@@ -51,6 +51,13 @@ export interface CarryOver {
    */
   waitingPeriod?: WaitingPeriod;
   /**
+   * The Types whose Standing Time off paused its Type's Accrual when it
+   * was fixed (ADR 0097, ADR 0098), which its closed year stays cut by:
+   * none where its Type was upfront or paused by none, or it was made
+   * before they were stored.
+   */
+  pausedBy?: readonly string[];
+  /**
    * The Floating Holidays its year's Entitlement gained beside the
    * Allowance (ADR 0078), where its Type's Holidays were Floating when it
    * was made: none where they were Fixed, or it was made before they could

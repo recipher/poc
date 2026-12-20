@@ -177,9 +177,10 @@ export interface Entitlement {
   /**
    * The whole calendar days Time off of a Type pausing Accrual took out of
    * the year, and what they took off `days`, fractions kept: only on
-   * Accrual, where there are any.
+   * Accrual, where there are any. In a closed year, what rounding up to
+   * the half day, or in hours the minute, gave back (`roundedUp`).
    */
-  paused?: Paused;
+  paused?: Paused & { roundedUp?: number };
   /**
    * A Waiting period that reaches into the Leave year (ADR 0097): the day
    * it ends, when what it waited for becomes the Worker's, its variant,
@@ -259,7 +260,10 @@ const carriedProtectedOf = (carryOvers: readonly CarryOver[]) =>
  * year. A closed Leave year with a Carry-over out of it reads that
  * Carry-over's Allowance and Waiting period, none where it stores none,
  * instead of `allowance` and `waitingPeriod` (ADR 0073, ADR 0098), and its
- * Floating Holidays, if any, instead of counting them (ADR 0078). Given the
+ * Floating Holidays, if any, instead of counting them (ADR 0078). It stays
+ * cut by the days its Carry-over's Paused by list paused, not `paused.by`'s,
+ * rounded up to the half day, or in hours the minute, as a year that
+ * `closes` is when its Carry-over is first fixed (ADR 0097). Given the
  * Worker's Standing `days` of the Type and `today` (`use`), each
  * Carry-over's Lapse is taken off once it has expired; without them the
  * whole Carry-over counts. Given what the Holidays that float into the
@@ -270,6 +274,7 @@ export function entitlementOf({
   allowance,
   accrual,
   paused,
+  closes = false,
   waitingPeriod,
   bounds,
   employment,
@@ -289,6 +294,11 @@ export function entitlementOf({
    * might: what of it is Standing and of one of the Types pauses it.
    */
   paused?: { by: readonly string[]; pieces: readonly PausingTimeOff[] };
+  /**
+   * Whether it's worked out to fix the year's Carry-over, as the year
+   * closes: its paused cut rounded as a closed year's is.
+   */
+  closes?: boolean;
   /** The Type's Waiting period from the Start date, if it has one. */
   waitingPeriod?: WaitingPeriod | null;
   bounds: LeaveYearBounds;
@@ -348,28 +358,41 @@ export function entitlementOf({
     !closed &&
     !waiting?.cutShortBy &&
     (!use || use.today <= (allowed.proRated?.to ?? bounds.end));
-  if (accrual === "monthly" && !closed && !waiting?.cutShortBy) {
+  // A closed year by the list its Carry-over stored, never today's Policy.
+  const pausedBy = closed ? (closed.pausedBy ?? []) : (paused?.by ?? []);
+  const accrues = closed ? pausedBy.length > 0 : accrual === "monthly";
+  if (accrues && !waiting?.cutShortBy) {
     const from = allowed.proRated?.from ?? bounds.start;
     const to = allowed.proRated?.to ?? bounds.end;
     const periods =
       allowed.proRated?.periods ?? (from <= to ? [{ from, to, ratio: 1 }] : []);
     // A paused day counts as a day not employed, cutting the year down
-    // even once it reads as wholly earned (ADR 0097).
+    // even once it reads as wholly earned, or closed (ADR 0097).
     const monthly = monthlyAccrualOf({
       bounds,
-      allowance,
+      allowance: closed?.allowance ?? allowance,
       total: allowed.days,
       from,
       to,
       periods,
-      paused,
-      today: use?.today,
+      ...(paused && { paused: { by: pausedBy, pieces: paused.pieces } }),
+      // A closed year's shares have all come.
+      today: closed ? addDays(to, 1) : use?.today,
       creditedOn:
         waiting?.variant === "creditedAtEnd" ? waiting.yoursFrom : undefined,
     });
     if (monthly.paused) {
-      allowed.days -= monthly.paused.cut;
-      allowed.paused = monthly.paused;
+      const earned = allowed.days - monthly.paused.cut;
+      if (closed || closes) {
+        // Rounded up as pro-rating rounds, a hair under a part taken as it.
+        const parts = unit === "hours" ? 1 : 2;
+        const rounded = Math.max(0, Math.ceil(earned * parts - 1e-9) / parts);
+        allowed.days = rounded;
+        allowed.paused = { ...monthly.paused, roundedUp: rounded - earned };
+      } else {
+        allowed.days = earned;
+        allowed.paused = monthly.paused;
+      }
     }
     if (monthly.shares) {
       allowed.shares = monthly.shares;
@@ -605,6 +628,7 @@ export function balancesOf({
   days,
   protectingDays = [],
   pausing = [],
+  closes = false,
   today,
   adjustments = [],
   carryOvers = [],
@@ -634,6 +658,11 @@ export function balancesOf({
    * Policy pauses it by takes those days out of its year (ADR 0097).
    */
   pausing?: readonly PausingTimeOff[];
+  /**
+   * Whether they're worked out to fix the year's Carry-overs, as it
+   * closes: each paused cut rounded as a closed year's is.
+   */
+  closes?: boolean;
   today: string;
   /** The Worker's Adjustments, of any Type and Leave year. */
   adjustments?: readonly Adjustment[];
@@ -680,10 +709,12 @@ export function balancesOf({
     const entitlement = entitlementOf({
       allowance: counting.allowance,
       accrual: counting.accrual ?? null,
-      ...(counting.pausedBy &&
-        counting.pausedBy.length > 0 && {
-          paused: { by: counting.pausedBy, pieces: pausing },
-        }),
+      // Given whatever the Policy says, as a closed year reads its
+      // Carry-over's list.
+      ...(pausing.length > 0 && {
+        paused: { by: counting.pausedBy ?? [], pieces: pausing },
+      }),
+      closes,
       waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
       bounds,
       employment: { startDate, leavingDate },
@@ -1337,7 +1368,9 @@ export function sumText(
   if (proRated) {
     parts.push(`→ ${figure(proRatedDaysOf(entitlement))} pro-rated`);
   }
-  if (paused) parts.push(`${signed(-paused.cut)} paused`);
+  if (paused) {
+    parts.push(`${signed(-(paused.cut - (paused.roundedUp ?? 0)))} paused`);
+  }
   if (floatingHolidays > 0) {
     parts.push(`${signed(floatingHolidays)} Holidays`);
   }
@@ -1366,7 +1399,8 @@ export const proRatedDaysOf = ({
   sumOf(carryOvers) -
   carriedProtectedOf(carryOvers) +
   lapse +
-  (paused?.cut ?? 0);
+  (paused?.cut ?? 0) -
+  (paused?.roundedUp ?? 0);
 
 /** When an Adjustment was made, as its sentence says it: "2 Mar 2026". */
 const madeAtText = (madeAt: string) => shortDayText(madeAt.slice(0, 10));
@@ -1420,7 +1454,7 @@ export function madeUpText(
       ),
     );
   }
-  if (paused) sentences.push(pausedText(paused, unit));
+  if (paused) sentences.push(pausedText(paused, unit, days));
   if (floatingHolidays !== undefined) {
     sentences.push(
       floatingText(
@@ -1443,11 +1477,14 @@ export function madeUpText(
 
 /**
  * The days Accrual was paused in a sentence: how many, by which Types'
- * Time off, from when to when, and what they took off the year.
+ * Time off, from when to when, and what they took off the year; in a
+ * closed year, what that's rounded up to from what the Allowance came to
+ * (`proRated`).
  */
 export function pausedText(
-  { runs, days, cut }: NonNullable<Entitlement["paused"]>,
+  { runs, days, cut, roundedUp }: NonNullable<Entitlement["paused"]>,
   unit: DayUnit = "days",
+  proRated = 0,
 ) {
   const each = runs.map(
     ({ from, to, typeName }) =>
@@ -1457,7 +1494,12 @@ export function pausedText(
     each.length === 1
       ? each[0]!
       : `${each.slice(0, -1).join(", ")} and ${each.at(-1)!}`;
-  return `Accrual pauses on ${daysText(days)}, while on ${listed}, so it earns ${amountText(cut, unit)} less.`;
+  if (roundedUp === undefined) {
+    return `Accrual pauses on ${daysText(days)}, while on ${listed}, so it earns ${amountText(cut, unit)} less.`;
+  }
+  const rounded = roundedUp > 1e-9;
+  const figure = proRated - cut + roundedUp;
+  return `Accrual paused on ${daysText(days)}, while on ${listed}, so it earns ${amountText(cut, unit)} less${rounded ? `, rounded up to ${unit === "hours" ? hoursText(figure) : shownDays(figure)}` : ""}.`;
 }
 
 /**
