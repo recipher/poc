@@ -1032,6 +1032,193 @@ describe("A Worker's Balances", () => {
   });
 });
 
+describe("Leave taken before it’s earned", () => {
+  const monthly = (allowance = 25) => ({
+    ...types[0],
+    settings: {
+      ...types[0].settings,
+      counting: {
+        ...types[0].settings.counting,
+        allowance,
+        accrual: "monthly" as const,
+      },
+    },
+  });
+  const year = {
+    leaveYear: { day: 1, month: 1 },
+    types: [monthly()],
+    year: 2026,
+    startDate: "2020-03-01",
+    days: [],
+    today: "2026-01-05",
+  };
+  const day = (date: string): StandingDay => ({
+    typeId: annual.id,
+    state: "approved",
+    date,
+    amount: 1,
+    minutes: 480,
+  });
+
+  it("warns of the largest gap on a request’s own days, counting the month’s share on its last day", () => {
+    const balances = balancesOf({
+      ...year,
+      days: [
+        day("2026-02-02"),
+        day("2026-02-03"),
+        day("2026-02-04"),
+        day("2026-02-05"),
+        day("2026-06-08"),
+      ],
+    });
+    // 5 days against 4.17 by Monday, then 6 against 6.25 by Tuesday.
+    const request = [day("2026-03-30"), day("2026-03-31")];
+    expect(
+      leavesText(annual.name, leavesOf(balances, annual.id, request)),
+    ).toEqual({
+      leaves: ["Leaves 18 days of Annual leave."],
+      warnings: [
+        "That’s 0.83 days more Annual leave than will have been earned by 30 Mar.",
+      ],
+    });
+    expect(
+      leavesText(annual.name, leavesOf(balances, annual.id, request.slice(1)))
+        .warnings,
+    ).toEqual([]);
+  });
+
+  it("counts a request awaiting a decision once, warning of taking leave early before going over the Balance", () => {
+    const request = ["2026-01-06", "2026-01-07"].map((date) => ({
+      ...day(date),
+      state: "requested" as const,
+    }));
+    const balances = balancesOf({
+      ...year,
+      types: [monthly(1)],
+      days: request,
+    });
+    expect(
+      leavesText(
+        annual.name,
+        leavesOf(balances, annual.id, request, { awaiting: true }),
+      ),
+    ).toEqual({
+      leaves: ["Leaves Annual leave 1 day over."],
+      warnings: [
+        "That’s 2 days more Annual leave than will have been earned by 7 Jan.",
+        "That’s 1 day more Annual leave than is left.",
+      ],
+    });
+  });
+
+  it("says the gap in hours to the minute", () => {
+    // 100h 5m a year earns 8h 20m 25s a month: 9h by 1 Feb is 39m 35s more.
+    const hours = monthly(6005);
+    const [balance] = balancesOf({
+      ...year,
+      types: [
+        {
+          ...hours,
+          settings: {
+            ...hours.settings,
+            counting: { ...hours.settings.counting, unit: "hours" as const },
+          },
+        },
+      ],
+    });
+    const request = [
+      { ...day("2026-01-31"), minutes: 270 },
+      { ...day("2026-02-01"), minutes: 270 },
+    ];
+    expect(
+      leavesText(annual.name, leavesOf([balance!], annual.id, request))
+        .warnings,
+    ).toEqual([
+      "That’s 40m more Annual leave than will have been earned by 1 Feb.",
+    ]);
+  });
+
+  it("lists each piece of Standing Time off beyond what will have been earned by its last day", () => {
+    const piece = (
+      firstDay: string,
+      lastDay: string,
+      state: StandingDay["state"],
+    ) => ({ typeId: annual.id, firstDay, lastDay, state });
+    const timeOff = [
+      piece("2026-03-02", "2026-03-06", "approved"),
+      piece("2026-07-06", "2026-07-17", "approved"),
+      piece("2026-08-03", "2026-08-04", "requested"),
+      piece("2026-10-01", "2026-10-01", "recorded"),
+      { ...piece("2026-02-02", "2026-02-27", "recorded"), typeId: lieu.id },
+    ];
+    const weekdays = (from: number, to: number, month: string) =>
+      Array.from({ length: to - from + 1 }, (_, index) =>
+        String(from + index).padStart(2, "0"),
+      )
+        .map((date) => `2026-${month}-${date}`)
+        .filter((date) => ![0, 6].includes(new Date(date).getUTCDay()));
+    const [balance] = balancesOf({
+      ...year,
+      today: "2026-06-15",
+      days: [
+        ...weekdays(2, 6, "03").map(day),
+        ...weekdays(6, 17, "07").map(day),
+        ...weekdays(3, 4, "08").map((date) => ({
+          ...day(date),
+          state: "requested" as const,
+        })),
+        day("2026-10-01"),
+      ],
+    });
+    // 5 by 6 Mar against 4.17; 15 by 17 Jul against 12.5; 17 by 4 Aug
+    // against 14.58; 18 by 1 Oct against 18.75.
+    expect(balanceRowsOf(balance!, "2026-06-15", timeOff).beyondEarned).toEqual(
+      [
+        {
+          line: "2 Mar – 6 Mar (taken): 0.83 more than will have been earned by 6 Mar",
+          awaiting: false,
+        },
+        {
+          line: "6 Jul – 17 Jul (booked): 2.5 more than will have been earned by 17 Jul",
+          awaiting: false,
+        },
+        {
+          line: "3 Aug – 4 Aug (awaiting a decision): 2.42 more than will have been earned by 4 Aug",
+          awaiting: true,
+        },
+      ],
+    );
+    const upfront = balancesOf({
+      ...year,
+      types: [types[0]],
+      days: [day("2026-01-06")],
+    });
+    const closed = balancesOf({
+      ...year,
+      days: [day("2026-01-06")],
+      today: "2027-01-01",
+    });
+    const early = [piece("2026-01-06", "2026-01-06", "approved")];
+    for (const [other] of [upfront, closed]) {
+      expect(balanceRowsOf(other!, "2026-06-15", early)).not.toHaveProperty(
+        "beyondEarned",
+      );
+    }
+  });
+
+  it("gives no such warning for an upfront Type or a closed year", () => {
+    const request = [day("2026-01-06"), day("2026-01-07")];
+    const upfront = balancesOf({ ...year, types: [types[0]] });
+    const closed = balancesOf({ ...year, today: "2027-01-01" });
+    for (const balances of [upfront, closed]) {
+      expect(
+        leavesText(annual.name, leavesOf(balances, annual.id, request))
+          .warnings,
+      ).toEqual([]);
+    }
+  });
+});
+
 describe("What a request leaves", () => {
   const balances = [2026, 2027].flatMap((year) =>
     balancesOf({

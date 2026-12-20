@@ -438,6 +438,8 @@ export interface Balance {
   year: number;
   bounds: LeaveYearBounds;
   entitlement: Entitlement;
+  /** Standing Time off in this Leave year, in this Balance’s unit, for requests under Accrual. */
+  standing?: { date: string; amount: number }[];
   taken: number;
   booked: number;
   awaiting: number;
@@ -603,6 +605,11 @@ export function balancesOf({
         year,
         bounds,
         entitlement,
+        ...(entitlement.shares && {
+          standing: own
+            .filter(({ date }) => date >= bounds.start && date <= bounds.end)
+            .map(({ date, amount }) => ({ date, amount })),
+        }),
         taken,
         booked,
         awaiting,
@@ -717,6 +724,8 @@ export interface Leaves {
   left: number;
   /** How many of its days are more than was left, or 0. */
   more: number;
+  /** The largest shortfall on any of the request's days in this Leave year. */
+  beforeEarned?: { on: string; more: number };
   /**
    * Where the Type has unexpired carried days left in the Leave year, what
    * each pot goes from and to: carried days first, then this year's.
@@ -762,6 +771,27 @@ export interface Pots {
 }
 
 /**
+ * How much more Standing Time off `days` holds up to and including `on`
+ * than `balance` will have earned by then, as its unit says it: to two
+ * places of a day, or to the minute; nothing or less when it's earned.
+ */
+function moreThanEarned(
+  balance: Balance,
+  days: readonly { date: string; amount: number }[],
+  on: string,
+) {
+  const used = days.reduce(
+    (sum, day) => (day.date <= on ? sum + day.amount : sum),
+    0,
+  );
+  return roundedIn(balance.unit)(used - earnedBy(balance, on));
+}
+
+/** An amount rounded as a Balance under Accrual shows it (ADR 0097). */
+const roundedIn = (unit: DayUnit) => (amount: number) =>
+  unit === "hours" ? Math.round(amount) : Math.round(amount * 100) / 100;
+
+/**
  * What a request of the Type `typeId`, counting `counted` days, leaves of
  * each Leave year's Balance it falls in, in date order: nothing for a
  * Type with no Balance, nor for a Leave year without one in `balances`.
@@ -781,13 +811,23 @@ export function leavesOf(
     const { start, end } = balance.bounds;
     const { unit } = balance;
     // In hours, each day's minutes.
-    const inUnit = counted.map(dayInUnit(unit));
-    const days = inUnit
+    const inUnit = counted
       .filter(({ date }) => date >= start && date <= end)
-      .reduce((total, { amount }) => total + amount, 0);
+      .map(dayInUnit(unit));
+    const days = inUnit.reduce((total, { amount }) => total + amount, 0);
     if (days === 0) continue;
     const left = awaiting ? balance.left : balance.left - days;
     const pots = awaiting ? undefined : potsOf(balance, inUnit);
+    let beforeEarned: Leaves["beforeEarned"];
+    if (balance.standing) {
+      const withRequest = awaiting
+        ? balance.standing
+        : [...balance.standing, ...inUnit];
+      for (const { date } of inUnit) {
+        const more = moreThanEarned(balance, withRequest, date);
+        if (more > (beforeEarned?.more ?? 0)) beforeEarned = { on: date, more };
+      }
+    }
     leaves.push({
       year: balance.year,
       bounds: balance.bounds,
@@ -795,6 +835,7 @@ export function leavesOf(
       days,
       left,
       more: Math.min(days, Math.max(0, -left)),
+      ...(beforeEarned && { beforeEarned }),
       ...(pots ? { pots } : {}),
     });
   }
@@ -1378,6 +1419,12 @@ export interface BalanceRows {
   /** Fraction across the bar and the line beneath it, only on Accrual. */
   accrual?: { tick: number; line: string };
   /**
+   * An amber line for each piece of Standing Time off beyond what will
+   * have been earned by its last day, only on Accrual and where there's
+   * one, saying whether it's awaiting a decision.
+   */
+  beyondEarned?: { line: string; awaiting: boolean }[];
+  /**
    * A Carried over row for each Carry-over of days into the year, and a
    * row for each part of their Protected days that lapses by the year's
    * end: all used before This year's.
@@ -1432,12 +1479,63 @@ function accrualRowOf(
   };
 }
 
+/** A piece of Standing Time off, as a Balance card lists it. */
+export interface StandingPiece {
+  typeId: string;
+  state: StandingDay["state"];
+  firstDay: string;
+  /** Its last day, or `null` while it has no end date. */
+  lastDay: string | null;
+}
+
+/**
+ * Each of `timeOff` of `balance`'s Type whose Standing Time off up to its
+ * last day in the Leave year is more than will have been earned by then,
+ * with how much more (`more`), in date order: none without Accrual. An
+ * open piece's last day is `today`.
+ */
+function beyondEarnedOf<T extends StandingPiece>(
+  balance: Balance,
+  timeOff: readonly T[],
+  today: string,
+) {
+  const { standing } = balance;
+  if (!standing) return [];
+  const { start, end } = balance.bounds;
+  return timeOff
+    .filter(({ typeId }) => typeId === balance.type.id)
+    .flatMap((piece) => {
+      const last = piece.lastDay ?? today;
+      if (last < start || piece.firstDay > end) return [];
+      const more = moreThanEarned(balance, standing, last > end ? end : last);
+      return more > 0 ? [{ ...piece, lastDay: last, more }] : [];
+    })
+    .sort((a, b) => (a.firstDay < b.firstDay ? -1 : 1));
+}
+
+/** How a Balance card says a piece of Standing Time off stands. */
+const pieceStateText = (
+  { state, lastDay }: { state: StandingDay["state"]; lastDay: string },
+  today: string,
+) =>
+  state === "requested"
+    ? "awaiting a decision"
+    : lastDay < today
+      ? "taken"
+      : "booked";
+
 /**
  * `balance` as its card's rows on `today`: each Carry-over of days into
  * the year as its own pot, used first, and This year's. A card with
  * neither a Carried over row nor a deficit is the single row it was.
+ * Under Accrual, a line for each of the Worker's Standing `timeOff` beyond
+ * what will have been earned by its last day.
  */
-export function balanceRowsOf(balance: Balance, today: string): BalanceRows {
+export function balanceRowsOf(
+  balance: Balance,
+  today: string,
+  timeOff: readonly StandingPiece[] = [],
+): BalanceRows {
   const { entitlement, taken, booked, awaiting, bounds } = balance;
   const { carryOvers = [], uses = [], partUses = [] } = entitlement;
   const carried: { row: CarriedRow; order: string; from: string }[] = [];
@@ -1522,8 +1620,13 @@ export function balanceRowsOf(balance: Balance, today: string): BalanceRows {
   const days = entitlement.days - counted;
   const usedThisYear = taken + booked + awaiting - used;
   const accrual = accrualRowOf(balance, today, counted, usedThisYear);
+  const beyondEarned = beyondEarnedOf(balance, timeOff, today).map((piece) => ({
+    line: `${dayMonthText(piece.firstDay)} – ${dayMonthText(piece.lastDay)} (${pieceStateText(piece, today)}): ${potAmountText(piece.more, balance.unit)} more than will have been earned by ${dayMonthText(piece.lastDay)}`,
+    awaiting: piece.state === "requested",
+  }));
   return {
     ...(accrual && { accrual }),
+    ...(beyondEarned.length > 0 && { beyondEarned }),
     carried: inOrder(carried),
     outlasting: inOrder(outlasting),
     thisYears: {
@@ -1713,6 +1816,13 @@ export function leavesText(typeName: string, leaves: readonly Leaves[]) {
       ];
     }),
     warnings: [
+      ...leaves.flatMap(({ beforeEarned, unit = "days" }) =>
+        beforeEarned
+          ? [
+              `That’s ${amountText(beforeEarned.more, unit)} more ${typeName} than will have been earned by ${dayMonthText(beforeEarned.on)}.`,
+            ]
+          : [],
+      ),
       ...leaves.flatMap(({ pots, unit = "days" }) =>
         pots ? lapsingText(pots, unit) : [],
       ),
