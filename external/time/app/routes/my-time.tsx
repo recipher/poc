@@ -232,6 +232,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
         <BalancesStrip
           balances={balances.filter((balance) => balance.year === year)}
           arrivals={arrivalCards}
+          timeOff={timeOff}
           today={today}
           arrivalActions={(card) => (
             <ArrivalCardActions

@@ -137,6 +137,7 @@ let annual: { id: string };
 let study: { id: string };
 let sickness: { id: string };
 let maternity: { id: string };
+let accrued: { id: string };
 
 beforeAll(async () => {
   annual = await offered("Annual leave", "leave", {
@@ -153,6 +154,16 @@ beforeAll(async () => {
     approval: true,
     backdating: "unlimited",
     counting: { per: "arrival", ...maternitySetting },
+  });
+  accrued = await offered("Accrued leave", "leave", {
+    approval: true,
+    backdating: "none",
+    counting: {
+      per: "leaveYear",
+      allowance: 12,
+      accrual: "monthly",
+      carryOver: noCarryOver,
+    },
   });
   sickness = await offered("Sickness", "absence", {
     approval: false,
@@ -219,6 +230,31 @@ describe("request_leave, proposing", () => {
     expect(proposal.summary).toBe(
       "Annual leave, Mon 6 Jul to Mon 10 Aug, 26 days. Not counted: 10 weekend days. Goes to an Approver to approve or decline. Leaves Annual leave 1 day over. That’s 1 day more Annual leave than is left.",
     );
+  });
+
+  it("warns, and still proposes and adds, when it goes beyond what will have been earned", async () => {
+    const worker = await aWorker();
+    // Two weeks in July, of 1 a month: 6 earned by the end of June, and
+    // July's share counts only from 31 Jul.
+    const input = {
+      typeId: accrued.id,
+      firstDay: "2026-07-06",
+      lastDay: "2026-07-17",
+    };
+    const proposal = await proposalOf(proposed(worker, input));
+
+    expect(proposal.summary).toBe(
+      "Accrued leave, Mon 6 to Fri 17 Jul, 10 days. Not counted: 2 weekend days. Goes to an Approver to approve or decline. Leaves 2 days of Accrued leave. That’s 4 days more Accrued leave than will have been earned by 17 Jul.",
+    );
+    await resultOf(
+      confirmed(worker, input, {
+        key: aKey(),
+        fingerprint: proposal.fingerprint,
+      }),
+    );
+    expect((await timeOffShown(worker)).items).toMatchObject([
+      { typeId: accrued.id, state: "requested", days: 10 },
+    ]);
   });
 
   it("says a Half day, a year that isn't this one, and Leave that needs no approval", async () => {
