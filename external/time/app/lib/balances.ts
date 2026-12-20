@@ -1706,7 +1706,7 @@ export interface StandingPiece {
  * with how much more (`more`), in date order: none without Accrual. An
  * open piece's last day is `today`.
  */
-function beyondEarnedOf<T extends StandingPiece>(
+export function beyondEarnedOf<T extends StandingPiece>(
   balance: Balance,
   timeOff: readonly T[],
   today: string,
