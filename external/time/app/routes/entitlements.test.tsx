@@ -1339,7 +1339,7 @@ describe("Adjustments to an Arrival", () => {
       name: new RegExp(`^Adjust ${name}’s ${type}, ${arrival}`),
     });
 
-  it("lists each Type and Arrival beside the yearly Types, the ended ones behind Ended Arrivals, and none no longer shown", async () => {
+  it("lists each Type and Arrival beside the yearly Types, the ended ones too, and none no longer shown", async () => {
     open("/entitlements?q=emily");
 
     const current = await arrivalCell(
@@ -1353,9 +1353,8 @@ describe("Adjustments to an Arrival", () => {
       "Maternity leave",
       "Birth, due 10 Jan 2024",
     );
-    expect(ended).not.toBeVisible();
-    fireEvent.click((await table()).getByText("Ended Arrivals"));
     expect(ended).toBeVisible();
+    expect((await table()).queryByText("Ended Arrivals")).toBeNull();
     expect(ended).toHaveTextContent(/50 weeks lapsed/);
     expect(
       (await table()).queryByRole("button", { name: /due 1 Sept 2026/ }),

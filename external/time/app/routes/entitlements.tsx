@@ -111,7 +111,7 @@ type ListedArrival = AdjustedArrival["arrival"];
 /**
  * A Worker's Arrivals beside their yearly Types: a button for each Type
  * and Arrival with a fixed setting, opening its Adjustment dialog, those
- * whose Window has ended behind "Ended Arrivals".
+ * whose Window has ended too.
  */
 function ArrivalsCell({
   row,
@@ -142,21 +142,7 @@ function ArrivalsCell({
       </span>
     </button>
   );
-  const current = row.arrivals.filter(({ ended }) => !ended);
-  const ended = row.arrivals.filter(({ ended }) => ended);
-  return (
-    <div className="flex flex-col">
-      {current.map(button)}
-      {ended.length > 0 && (
-        <details>
-          <summary className="cursor-pointer px-2 py-1 text-xs text-muted-foreground">
-            Ended Arrivals
-          </summary>
-          {ended.map(button)}
-        </details>
-      )}
-    </div>
-  );
+  return <div className="flex flex-col">{row.arrivals.map(button)}</div>;
 }
 
 /**
