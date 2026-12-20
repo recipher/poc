@@ -49,6 +49,7 @@ interface PolicyTypeRow {
   mostBlocks: number | null;
   proRate: boolean | null;
   accrual: Accrual | null;
+  pausedBy: string[];
   waitingPeriodLength: number | null;
   waitingPeriodUnit: WaitingPeriodUnit | null;
   waitingPeriodVariant: WaitingPeriodVariant | null;
@@ -157,6 +158,7 @@ function countingOf(
     },
     ...(row.proRate !== null && { proRate: row.proRate }),
     ...(row.accrual !== null && { accrual: row.accrual }),
+    ...(row.pausedBy.length > 0 && { pausedBy: [...row.pausedBy].sort() }),
     ...(waitingPeriodOf(row) !== null && {
       waitingPeriod: waitingPeriodOf(row),
     }),

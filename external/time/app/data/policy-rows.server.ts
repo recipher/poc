@@ -46,6 +46,7 @@ interface StoredCounting {
   mostBlocks: number | null;
   proRate: boolean | null;
   accrual: Accrual | null;
+  pausedBy: string[];
   waitingPeriodLength: number | null;
   waitingPeriodUnit: WaitingPeriodUnit | null;
   waitingPeriodVariant: WaitingPeriodVariant | null;
@@ -135,6 +136,7 @@ export function storedSettings(
         ...noArrival,
         proRate: null,
         accrual: null,
+        pausedBy: [],
         ...noWaitingPeriod,
       }),
       leaveYear: ({
@@ -143,6 +145,7 @@ export function storedSettings(
         carryOver,
         proRate = null,
         accrual = null,
+        pausedBy = [],
         waitingPeriod = null,
       }) => {
         const allowed = storedAmount(unit ?? inherited, allowance);
@@ -155,6 +158,8 @@ export function storedSettings(
           ...noArrival,
           proRate,
           accrual,
+          // By id, as they're read back, so the same ones write nothing.
+          pausedBy: [...pausedBy].sort(),
           ...storedWaitingPeriod(waitingPeriod),
         };
       },
@@ -180,6 +185,7 @@ export function storedSettings(
           mostBlocks: setting.mostBlocks,
           proRate: null,
           accrual: null,
+          pausedBy: [],
           ...noWaitingPeriod,
         };
       },
@@ -201,6 +207,7 @@ export const withdrawnRow = {
   ...noArrival,
   proRate: null,
   accrual: null,
+  pausedBy: [],
   ...noWaitingPeriod,
 };
 
@@ -218,6 +225,19 @@ export const protectorsIn = (entry: PolicyEntry): readonly Protector[] =>
     : byCounting(entry.counting, {
         none: () => [],
         leaveYear: ({ carryOver }) => carryOver.protectedBy,
+        arrival: () => [],
+      });
+
+/**
+ * The Types that pause a Type's Accrual in `entry` (ADR 0097): none
+ * unless it counts per Leave year.
+ */
+export const pausersIn = (entry: PolicyEntry): readonly string[] =>
+  entry === "withdrawn"
+    ? []
+    : byCounting(entry.counting, {
+        none: () => [],
+        leaveYear: ({ pausedBy = [] }) => pausedBy,
         arrival: () => [],
       });
 
@@ -278,6 +298,7 @@ export function changeValueOf(
     mostBlocks,
     proRate,
     accrual,
+    pausedBy,
   } = storedSettings(entry, inherited);
   const waitingPeriod =
     entry.counting.per === "leaveYear"
@@ -362,6 +383,9 @@ export function changeValueOf(
     // did before there was a Pro-rate setting.
     ...(proRate !== null && { proRate }),
     ...(accrual !== null && { accrual }),
+    // Only where it lists any, so a Change of one that lists none reads as
+    // it did before there was a Paused by setting.
+    ...(pausedBy.length > 0 && { pausedBy }),
     ...(waitingPeriod !== null && { waitingPeriod }),
     ...(protectedBy.length > 0 && {
       // By id, as they're read back, so the same ones write nothing.

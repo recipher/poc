@@ -832,6 +832,7 @@ export function PolicyGrid({
               above.length > 0 ? resolveType(above, open.type.id) : undefined
             }
             typeName={typeName}
+            types={types}
             open={open.dialog === "settings"}
             onOpenChange={closing}
             standardDay={resolveStandardDay(stack).minutes}

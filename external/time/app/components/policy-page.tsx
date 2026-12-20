@@ -122,6 +122,7 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
     protectedBy,
     proRate,
     accrual,
+    pausedBy,
     waitingPeriod,
   } = value as Record<string, unknown>;
   if (
@@ -184,6 +185,11 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
                 ...(proRate === false && { proRate }),
                 ...((accrual === "monthly" || accrual === "upfront") && {
                   accrual,
+                }),
+                ...(Array.isArray(pausedBy) && {
+                  pausedBy: pausedBy.filter(
+                    (id): id is string => typeof id === "string",
+                  ),
                 }),
                 ...(changedWaitingPeriodOf(waitingPeriod) && {
                   waitingPeriod: changedWaitingPeriodOf(waitingPeriod),
