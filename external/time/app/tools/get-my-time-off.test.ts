@@ -502,7 +502,7 @@ describe("get_my_time_off", () => {
 
     it("says in its description what the Balance's figures are for", () => {
       expect(getMyTimeOff.description).toContain(
-        "`entitlement` and `left` are for the whole Leave year. On a Type with `accrual`, `earned` is what's earned by today and `next` is the next share. Lead with what's left.",
+        "`entitlement` and `left` are for the whole Leave year. On a Type with `accrual`, `earned` is what's earned by today and `next` is the next share. Lead with what's left. Leave on a Type with `accrual` may go beyond what will have been earned by its last day: when asked about taking some, say so; that's allowed, with a warning on the request, and never refused.",
       );
     });
   });
