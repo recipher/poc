@@ -279,7 +279,8 @@ export const pausesAccrual = (
  * The Standing Time off that may pause Accrual from the start of the
  * Leave year `first` to the end of `last`, read with `standingTimeOff`:
  * none, and nothing read, unless one of `policy`'s Types is paused by
- * another ({@link pausesAccrual}).
+ * another ({@link pausesAccrual}) or one of the Worker's `carryOvers`
+ * stored a Paused by list, which its closed year stays cut by.
  */
 export const pausingTimeOff = async <Piece>(
   policy: {
@@ -289,8 +290,10 @@ export const pausingTimeOff = async <Piece>(
   first: number,
   last: number,
   standingTimeOff: (from: string, to: string) => Promise<Piece[]>,
+  carryOvers: readonly { pausedBy?: readonly string[] }[] = [],
 ): Promise<Piece[]> =>
-  pausesAccrual(policy.types)
+  pausesAccrual(policy.types) ||
+  carryOvers.some(({ pausedBy }) => (pausedBy?.length ?? 0) > 0)
     ? standingTimeOff(
         leaveYearBounds(policy.leaveYear, first).start,
         leaveYearBounds(policy.leaveYear, last).end,

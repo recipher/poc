@@ -37,6 +37,7 @@ export const carryOverColumns = [
   "waitingPeriodLength",
   "waitingPeriodUnit",
   "waitingPeriodVariant",
+  "pausedBy",
 ] as const;
 
 /** A Carry-over's row, as `carryOverColumns` reads it. */
@@ -58,6 +59,7 @@ export interface CarryOverRow extends WaitingPeriodColumns {
   leftOverMinutes: number | null;
   deficitMinutes: number | null;
   protectedMinutes: number | null;
+  pausedBy: string[];
 }
 
 /**
@@ -156,6 +158,7 @@ export const carryOverOf = (
       },
       allowance: amounts.allowance,
       ...waitingPeriodFieldOf(row),
+      ...pausedByOf(row),
       ...floatingHolidaysOf(row),
       leftOver: amounts.leftOver,
       days: amounts.deficit < 0 ? amounts.deficit : tier.days,
@@ -214,6 +217,14 @@ const waitingPeriodFieldOf = (row: CarryOverRow) => {
 };
 
 /**
+ * A Carry-over's Paused by list, from its row (ADR 0097, ADR 0098): none
+ * where it holds none, its Type was upfront or paused by none, or it was
+ * made before they were stored.
+ */
+const pausedByOf = ({ pausedBy }: Pick<CarryOverRow, "pausedBy">) =>
+  pausedBy.length > 0 ? { pausedBy } : {};
+
+/**
  * A Carry-over's Floating Holidays, from its row: none where it holds
  * null, its Type's Holidays Fixed or it was made before they could float.
  */
@@ -224,7 +235,7 @@ const floatingHolidaysOf = ({
 
 /**
  * A Carry-over's fields as its History holds them, its Waiting period
- * only where it has one, with its `parts`
+ * and Paused by list only where it has them, with its `parts`
  * beyond its Tiers only where it has some (as `protectedDays`, the name
  * Changes from before use), and its second Tier's part only where its
  * rule has one (`tierParts`), so Changes from before keep their shape.
@@ -254,6 +265,7 @@ export const changeFieldsOf = (
     allowance: amounts.allowance,
     // Only with one, so Changes from before keep their shape.
     ...waitingPeriodFieldOf(row),
+    ...pausedByOf(row),
     ...floatingHolidaysOf(row),
     leftOver: amounts.leftOver,
     days: amounts.deficit < 0 ? amounts.deficit : first.days,

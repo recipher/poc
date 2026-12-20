@@ -941,6 +941,74 @@ describe("Monthly Accrual", () => {
       ]);
       expect(sumText(balance!.entitlement)).toBe("24 −1.51 paused");
     });
+
+    describe("in a closed Leave year", () => {
+      // 2025, closed by its Carry-over, read on 15 June 2026.
+      const closedYear = {
+        ...monthly,
+        types: pausedBy(25),
+        year: 2025,
+        pausing: [
+          off(parental, "2025-06-01", "2025-06-30", { state: "recorded" }),
+        ],
+      };
+      const stored: CarryOver = {
+        ...carryOver(5, 25),
+        pausedBy: [parental.id],
+      };
+
+      it("stays cut by its paused days, by the list its Carry-over stored, rounded up to the half day", () => {
+        // 22.92 earned, rounded up, even though today's Policy is upfront.
+        const [closed] = balancesOf({
+          ...closedYear,
+          types: pausedBy(25, "upfront"),
+          carryOvers: [stored],
+        });
+        expect(closed!.entitlement.days).toBe(23);
+        expect(balanceRowsOf(closed!, monthly.today)).not.toHaveProperty(
+          "accrual",
+        );
+        // One stored with no list, or before they were stored, pauses nothing.
+        const [none] = balancesOf({
+          ...closedYear,
+          carryOvers: [carryOver(5, 25)],
+        });
+        expect(none!.entitlement.days).toBe(25);
+        expect(none!.entitlement).not.toHaveProperty("paused");
+      });
+
+      it("names the paused days and the rounding in the Entitlement's explanation and sum", () => {
+        const [closed] = balancesOf({ ...closedYear, carryOvers: [stored] });
+        expect(madeUpText("Annual leave", closed!.entitlement)).toEqual([
+          "The Policy gives 25 days of Annual leave a Leave year.",
+          "Accrual paused on 30 days, while on Parental leave from 1 Jun 2025 to 30 Jun 2025, so it earns 2.08 days less, rounded up to 23.",
+        ]);
+        expect(sumText(closed!.entitlement)).toBe("25 −2 paused");
+      });
+
+      it("cuts each of two Leave years a pause spans only by its own calendar days", () => {
+        const spanning = [
+          off(parental, "2025-12-01", "2026-01-31", { state: "recorded" }),
+        ];
+        // December's 31 days of 31 in 2025: 22.92, rounded up.
+        const [closed] = balancesOf({
+          ...closedYear,
+          pausing: spanning,
+          carryOvers: [stored],
+        });
+        expect(closed!.entitlement.days).toBe(23);
+        expect(closed!.entitlement.paused).toMatchObject({ days: 31 });
+        // January's in 2026, still open: fractions kept.
+        const [open] = balancesOf({
+          ...closedYear,
+          year: 2026,
+          pausing: spanning,
+          carryOvers: [stored],
+        });
+        expect(open!.entitlement.paused).toMatchObject({ days: 31 });
+        expect(open!.entitlement.days).toBeCloseTo(25 - 25 / 12 + 5, 9);
+      });
+    });
   });
 });
 
