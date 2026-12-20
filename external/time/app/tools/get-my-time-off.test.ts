@@ -13,6 +13,10 @@ import { noCarryOver } from "../lib/policies.ts";
 import { timeToolsAs } from "../test/tools.ts";
 import { getMyTimeOff } from "./get-my-time-off.ts";
 
+/** The note on a Balance whose Accrual still has shares to come. */
+const accruingNote =
+  "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.";
+
 const {
   db,
   alice,
@@ -382,7 +386,7 @@ describe("get_my_time_off", () => {
       return { type: type.value, worker };
     }
 
-    it("gives what's earned by today and the next share, rounded to two places, beside the whole Leave year's figures", async () => {
+    it("gives what's earned by today and the next share, rounded to two places, beside the whole Leave year's figures, with a note that Leave asked for may go beyond earned", async () => {
       const { type, worker } = await onAccrual("FI", { accrual: "monthly" });
 
       const result = await resultOf(asked(worker));
@@ -398,7 +402,7 @@ describe("get_my_time_off", () => {
         left: 25,
         accrual: { earned: 10.42, next: { on: "2026-06-30", amount: 2.08 } },
       });
-      expect(result.note).toBeUndefined();
+      expect(result.note).toBe(accruingNote);
     });
 
     it("gives each piece of Time off beyond what will have been earned by its last day, with a note that it's allowed with a warning", async () => {
@@ -437,7 +441,7 @@ describe("get_my_time_off", () => {
         }),
       );
       expect(result.note).toBe(
-        "Some Time off goes beyond what will have been earned by its last day: each is in its Balance's `beyondEarned`, with how much `more`. Say so: that's allowed, with a warning, and never refused.",
+        `${accruingNote} Some Time off goes beyond what will have been earned by its last day: each is in its Balance's \`beyondEarned\`, with how much \`more\`. Say so: that's allowed, with a warning, and never refused.`,
       );
     });
 

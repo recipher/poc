@@ -136,6 +136,18 @@ export const accrualFields = {
     ),
 };
 
+/**
+ * The `note` sentence of a result with a Balance whose {@link accrualFields}
+ * `accrual` still has a share to come: Leave asked for may go beyond it.
+ */
+export const accruingNote =
+  "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.";
+
+/** Whether some Balance's {@link accrualFields} `accrual` still has a share to come. */
+export const accruing = (
+  balances: readonly { accrual?: { next: unknown } }[],
+) => balances.some(({ accrual }) => accrual?.next);
+
 /** The `note` sentence of a result with some {@link accrualFields} `beyondEarned`. */
 export const beyondEarnedNote =
   "Some Time off goes beyond what will have been earned by its last day: each is in its Balance's `beyondEarned`, with how much `more`. Say so: that's allowed, with a warning, and never refused.";

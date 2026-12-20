@@ -11,6 +11,10 @@ import {
 } from "../test/tool-fixtures.ts";
 import { getWorkerLeave } from "./get-worker-leave.ts";
 
+/** The note on a Balance whose Accrual still has shares to come. */
+const accruingNote =
+  "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.";
+
 const team = await toolFixtures();
 const today = "2026-06-15";
 
@@ -244,7 +248,7 @@ describe("get_worker_leave", () => {
         ],
       });
       expect(result.note).toBe(
-        `${leaveOnly} Some Time off goes beyond what will have been earned by its last day: each is in its Balance's \`beyondEarned\`, with how much \`more\`. Say so: that's allowed, with a warning, and never refused. Approving a request of it that's awaiting a decision is the agreement to take it early, and it's decided in Time, at its link, never by the Assistant.`,
+        `${leaveOnly} ${accruingNote} Some Time off goes beyond what will have been earned by its last day: each is in its Balance's \`beyondEarned\`, with how much \`more\`. Say so: that's allowed, with a warning, and never refused. Approving a request of it that's awaiting a decision is the agreement to take it early, and it's decided in Time, at its link, never by the Assistant.`,
       );
     });
 
@@ -266,7 +270,7 @@ describe("get_worker_leave", () => {
         }),
       );
       expect(result.note).toBe(
-        `${leaveOnly} Some Time off goes beyond what will have been earned by its last day: each is in its Balance's \`beyondEarned\`, with how much \`more\`. Say so: that's allowed, with a warning, and never refused.`,
+        `${leaveOnly} ${accruingNote} Some Time off goes beyond what will have been earned by its last day: each is in its Balance's \`beyondEarned\`, with how much \`more\`. Say so: that's allowed, with a warning, and never refused.`,
       );
     });
 
@@ -292,7 +296,7 @@ describe("get_worker_leave", () => {
           accrual: { earned: 8.33, next: { on: "2026-06-30", amount: 2.08 } },
         }),
       );
-      expect(result.note).toBe(leaveOnly);
+      expect(result.note).toBe(`${leaveOnly} ${accruingNote}`);
       const sent = JSON.stringify(result);
       for (const detail of [sick.id, sickness.id, "2026-03-01", "2026-03-31"]) {
         expect(sent).not.toContain(detail);

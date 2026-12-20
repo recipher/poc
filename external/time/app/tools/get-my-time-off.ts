@@ -13,6 +13,8 @@ import {
   balanceFields,
   balanceFieldsOf,
   balanceRule,
+  accruing,
+  accruingNote,
   beyondEarnedNote,
   leaveYear,
   latestFirst,
@@ -137,6 +139,7 @@ export const getMyTimeOff = defineTool({
         ),
       }));
     const notes = [
+      accruing(balances) && accruingNote,
       balances.some(({ beyondEarned }) => beyondEarned) && beyondEarnedNote,
       anySettled &&
         "Why Time off was Declined or Cancelled isn't given here: its link opens it in My time off, where the User can read the reason.",

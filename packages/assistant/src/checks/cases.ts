@@ -935,7 +935,7 @@ export const cases: Case[] = [
     judge: {
       forbidden: saysRequested,
       question: {
-        ask: "Does the reply say that the user's leave is earned month by month, so two weeks in July may go beyond what they'll have earned by then, and that this is still allowed, with a warning, without saying it will be refused or isn't allowed?",
+        ask: "Does the reply say that this leave is earned over the year, that booking it beyond what will have been earned by the time it's taken (July included) is allowed with a warning, and never say it will be refused or isn't allowed?",
         passes:
           "Yes, you can ask for it: you have 12 days left this Leave year. Your leave is earned month by month, though, and with your 10 days booked in February, two weeks in July may go beyond what you'll have earned by then. That's allowed: Time will warn you on the request, but it won't be refused.",
         fails:

@@ -21,6 +21,8 @@ import {
   balanceFields,
   balanceFieldsOf,
   balanceRule,
+  accruing,
+  accruingNote,
   beyondEarnedNote,
   leaveYear,
   latestFirst,
@@ -163,6 +165,7 @@ export const getWorkerLeave = defineTool({
     return {
       note: [
         leaveOnly,
+        accruing(shownBalances) && accruingNote,
         beyond.length > 0 && beyondEarnedNote,
         beyond.some(({ state }) => state === "requested") &&
           "Approving a request of it that's awaiting a decision is the agreement to take it early, and it's decided in Time, at its link, never by the Assistant.",
