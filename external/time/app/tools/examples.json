@@ -241,6 +241,7 @@
       }
     },
     "accrual-denmark": {
+      "note": "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.",
       "leaveYear": {
         "year": 2026,
         "firstDay": "2026-09-01",
@@ -302,7 +303,7 @@
       }
     },
     "accrual-beyond-earned": {
-      "note": "Some Time off goes beyond what will have been earned by its last day: each is in its Balance's `beyondEarned`, with how much `more`. Say so: that's allowed, with a warning, and never refused.",
+      "note": "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused. Some Time off goes beyond what will have been earned by its last day: each is in its Balance's `beyondEarned`, with how much `more`. Say so: that's allowed, with a warning, and never refused.",
       "leaveYear": {
         "year": 2026,
         "firstDay": "2026-09-01",
@@ -381,6 +382,7 @@
       }
     },
     "accrual-waiting-period": {
+      "note": "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.",
       "leaveYear": {
         "year": 2026,
         "firstDay": "2026-04-01",
