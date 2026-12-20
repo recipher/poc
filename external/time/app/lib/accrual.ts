@@ -1,7 +1,8 @@
 /** Monthly Accrual (ADR 0097). Worked out when read, in days or minutes. */
 import { addDays, addMonths, dayNumber } from "./days.ts";
-import type { LeaveYearBounds } from "./leave-year.ts";
-import type { Counting, WaitingPeriod } from "./policies.ts";
+import { leaveYearBounds, type LeaveYearBounds } from "./leave-year.ts";
+import type { Counting, LeaveYear, WaitingPeriod } from "./policies.ts";
+import type { StandingState } from "./time-off.ts";
 
 /** A share of the Allowance, earned on its date, fractions kept. */
 export interface Share {
@@ -15,6 +16,16 @@ export interface EmployedPeriod {
   to: string;
   ratio: number;
 }
+
+/**
+ * The `month`th month of the Leave year `bounds`, from 1: its first and
+ * last day and its length in calendar days.
+ */
+const monthOf = (bounds: LeaveYearBounds, month: number) => {
+  const first = addMonths(bounds.start, month - 1);
+  const last = addDays(addMonths(bounds.start, month), -1);
+  return { first, last, days: dayNumber(last) - dayNumber(first) + 1 };
+};
 
 /** The calendar days `period` and `from`–`to` share, times its ratio. */
 const weightedDays = (period: EmployedPeriod, from: string, to: string) => {
@@ -49,11 +60,9 @@ export function monthlyShares(
   const shares: Share[] = [];
   let earned = 0;
   for (let month = 1; month < 12; month++) {
-    const first = addMonths(bounds.start, month - 1);
-    const on = addDays(addMonths(bounds.start, month), -1);
+    const { first, last: on, days } = monthOf(bounds, month);
     if (on >= to) break;
     if (on < from) continue;
-    const days = dayNumber(on) - dayNumber(first) + 1;
     const worked = workedDays(periods, first, on, paused);
     const amount = ((allowance / 12) * worked) / days;
     shares.push({ on, amount });
@@ -71,7 +80,7 @@ export function monthlyShares(
 export interface PausingTimeOff {
   typeId: string;
   typeName: string;
-  state: "requested" | "approved" | "recorded";
+  state: StandingState;
   firstDay: string;
   lastDay: string | null;
   startsAfternoon: boolean;
@@ -165,9 +174,7 @@ export function pausedCutOf(
   if (runs.length === 0) return 0;
   let cut = 0;
   for (let month = 1; month <= 12; month++) {
-    const first = addMonths(bounds.start, month - 1);
-    const last = addDays(addMonths(bounds.start, month), -1);
-    const days = dayNumber(last) - dayNumber(first) + 1;
+    const { first, last, days } = monthOf(bounds, month);
     const paused = periods.reduce(
       (sum, period) => sum + pausedDays(period, first, last, runs),
       0,
@@ -190,6 +197,28 @@ export const pausesAccrual = (
       counting.accrual === "monthly" &&
       (counting.pausedBy?.length ?? 0) > 0,
   );
+
+/**
+ * The Standing Time off that may pause Accrual from the start of the
+ * Leave year `first` to the end of `last`, read with `standingTimeOff`:
+ * none, and nothing read, unless one of `policy`'s Types is paused by
+ * another ({@link pausesAccrual}).
+ */
+export const pausingTimeOff = async <Piece>(
+  policy: {
+    leaveYear: LeaveYear;
+    types: Parameters<typeof pausesAccrual>[0];
+  },
+  first: number,
+  last: number,
+  standingTimeOff: (from: string, to: string) => Promise<Piece[]>,
+): Promise<Piece[]> =>
+  pausesAccrual(policy.types)
+    ? standingTimeOff(
+        leaveYearBounds(policy.leaveYear, first).start,
+        leaveYearBounds(policy.leaveYear, last).end,
+      )
+    : [];
 
 /**
  * The day a Waiting period of `length` `unit`s from `startDate` ends,
