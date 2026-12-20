@@ -66,6 +66,7 @@ import {
 } from "./dialog-values";
 import { ArrivalFields } from "./arrival-fields";
 import { CarryOverFields } from "./carry-over-fields";
+import { WaitingPeriodFields } from "./waiting-period-fields";
 
 /**
  * Sets all of `type`'s settings in `policy` together: approval in
@@ -376,9 +377,11 @@ function TypeSettingsForm({
         }
       : undefined;
   const allowanceSuggestion = suggest(aboveAmounts?.allowance);
+  /** What the Policy itself sets per Leave year, if it sets the Type. */
+  const ownPerYear = entry && entry !== "withdrawn" ? perYear : undefined;
   const [accrual, setAccrual] = useState(
     values?.accrual ??
-      (entry && entry !== "withdrawn" ? perYear?.accrual : undefined) ??
+      ownPerYear?.accrual ??
       (policy.country === null ? "upfront" : "inherit"),
   );
   // Only a lower layer needs to state upfront to override monthly.
@@ -709,6 +712,13 @@ function TypeSettingsForm({
                     ),
                   )
                 )}
+                <WaitingPeriodFields
+                  isDefault={policy.country === null}
+                  own={ownPerYear?.waitingPeriod}
+                  above={abovePerYear?.waitingPeriod}
+                  values={values}
+                  errors={errors}
+                />
                 <div className="flex flex-col gap-1">
                   <input type="hidden" name="proRateShown" value="on" />
                   <label className="flex items-center gap-2">

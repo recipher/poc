@@ -53,6 +53,7 @@ import {
   protectorText,
   type Protector,
   type Type,
+  waitingPeriodLengthText,
 } from "../lib/policies";
 import { FormError } from "./policy-dialogs/dialog-parts";
 import { FullTimeWeekDialog } from "./policy-dialogs/full-time-week-dialog";
@@ -99,7 +100,7 @@ function EntryCell({
       </span>
       {byCounting<ReactNode>(resolved.settings.counting, {
         none: () => <ApprovalLine resolved={resolved} setHere={setHere} />,
-        leaveYear: ({ carryOver, unit, proRate, accrual }) => (
+        leaveYear: ({ carryOver, unit, proRate, accrual, waitingPeriod }) => (
           <>
             <ApprovalLine resolved={resolved} setHere={setHere} />
             <span
@@ -110,6 +111,9 @@ function EntryCell({
             >
               {proRateText(proRate)}
               {accrual === "monthly" && " · Earned monthly"}
+              {waitingPeriod &&
+                waitingPeriod !== "none" &&
+                ` · Waiting period of ${waitingPeriodLengthText(waitingPeriod)}`}
             </span>
             <span
               className={cn(

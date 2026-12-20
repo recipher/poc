@@ -38,6 +38,7 @@ import {
   type CarryOverRule,
   type DayUnit,
   type Type,
+  waitingPeriodIn,
 } from "./policies.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
 import { dayInUnit } from "./units.ts";
@@ -179,6 +180,7 @@ export function workerEntitlements({
       };
       const entitlement = entitlementOf({
         allowance: counting.allowance,
+        waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
         bounds: current,
         employment,
         adjustments: own,
@@ -206,6 +208,7 @@ export function workerEntitlements({
           current: entitlement,
           next: entitlementOf({
             allowance: counting.allowance,
+            waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
             bounds: next,
             employment,
             adjustments: own,

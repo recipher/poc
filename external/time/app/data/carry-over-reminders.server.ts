@@ -31,7 +31,12 @@ import {
 } from "../lib/effective-policy.ts";
 import { floatingOf } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
-import { byCounting, type DayUnit, type TierNumber } from "../lib/policies.ts";
+import {
+  byCounting,
+  type DayUnit,
+  type TierNumber,
+  waitingPeriodIn,
+} from "../lib/policies.ts";
 import { yearUsesOf } from "../lib/protected-days.ts";
 import {
   announcesNothing,
@@ -470,6 +475,7 @@ async function unusedOf(
   const floatingInto = holidays && floatingOf(policy, holidays);
   const entitlement = entitlementOf({
     allowance,
+    waitingPeriod: waitingPeriodIn(counting?.waitingPeriod),
     bounds,
     employment: {
       startDate: candidate.startDate,
