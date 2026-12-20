@@ -1158,6 +1158,38 @@ describe("A Waiting period", () => {
       "beforeEarned",
     );
   });
+
+  it("still warns of Time off backdated into it once it has ended, on an upfront Type", () => {
+    const balances = balancesOf({
+      ...waiting({ waitingPeriod: twoMonths("creditedAtEnd") }),
+      today: "2026-06-15",
+    } as Parameters<typeof balancesOf>[0]);
+    const request = [{ date: "2026-04-20", amount: 1, minutes: 480 }];
+    expect(
+      leavesText("Annual leave", leavesOf(balances, "annual", request)),
+    ).toEqual({
+      leaves: ["Leaves 20 days of Annual leave."],
+      warnings: [
+        "That’s 1 day more Annual leave than will have been earned by 20 Apr.",
+      ],
+    });
+    // The card says nothing more of Accrual once it has ended.
+    expect(balanceRowsOf(balances[0]!, "2026-06-15")).not.toHaveProperty(
+      "accrual",
+    );
+  });
+
+  it("never warns in a Leave year after a Leaving date that cut it short", () => {
+    const balances = balancesOf({
+      ...waiting({ waitingPeriod: twoMonths("creditedAtEnd") }),
+      leavingDate: "2026-04-30",
+      today: "2026-06-15",
+    } as Parameters<typeof balancesOf>[0]);
+    const request = [{ date: "2026-04-20", amount: 1, minutes: 480 }];
+    expect(leavesOf(balances, "annual", request)[0]).not.toHaveProperty(
+      "beforeEarned",
+    );
+  });
 });
 
 describe("A Worker's Balances with Carry-overs", () => {

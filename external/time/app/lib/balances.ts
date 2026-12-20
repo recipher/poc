@@ -542,7 +542,10 @@ export interface Balance {
   year: number;
   bounds: LeaveYearBounds;
   entitlement: Entitlement;
-  /** Standing Time off in this Leave year, in this Balance’s unit, for requests under Accrual. */
+  /**
+   * Standing Time off in this Leave year, in this Balance’s unit, for
+   * requests under Accrual or a Waiting period, even one that has ended.
+   */
   standing?: { date: string; amount: number }[];
   taken: number;
   booked: number;
@@ -558,11 +561,11 @@ export interface Balance {
 
 /** What's earned by `day`, including a share landing that day. */
 export function earnedBy({ entitlement, bounds }: Balance, day: string) {
-  if (!entitlement.shares) return entitlement.days;
-  if (day < bounds.start) return 0;
   // Nothing, carried days included, is the Worker's in a Waiting period.
   const { waitingPeriod } = entitlement;
   if (waitingPeriod && day < waitingPeriod.endsOn) return 0;
+  if (!entitlement.shares) return entitlement.days;
+  if (day < bounds.start) return 0;
   let allowance = 0;
   let earned = 0;
   for (const share of entitlement.shares) {
@@ -697,6 +700,14 @@ export function balancesOf({
     }
     const left = entitlement.days - taken - booked - awaiting;
     const ended = closing(carried, bounds);
+    // An upfront Type's Waiting period that has ended still holds the
+    // Time off within it to what was earned, in an open year it's employed
+    // in (ADR 0097).
+    const waited =
+      entitlement.waitingPeriod !== undefined &&
+      !entitlement.waitingPeriod.cutShortBy &&
+      !ended &&
+      today <= (entitlement.proRated?.to ?? bounds.end);
     const yearEnd = ended
       ? yearEndedOf(ended)
       : today >= forecastsFrom(bounds) &&
@@ -724,7 +735,7 @@ export function balancesOf({
         year,
         bounds,
         entitlement,
-        ...(entitlement.shares && {
+        ...((entitlement.shares || waited) && {
           standing: own
             .filter(({ date }) => date >= bounds.start && date <= bounds.end)
             .map(({ date, amount }) => ({ date, amount })),
