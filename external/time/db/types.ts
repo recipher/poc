@@ -6,6 +6,7 @@
 import type { ArrivalKind } from "../app/lib/arrivals.ts";
 import type { IsoWeekday } from "../app/lib/days.ts";
 import type {
+  Accrual,
   ArrivalUnit,
   BackdatingKind,
   Family,
@@ -13,6 +14,8 @@ import type {
   TierNumber,
   TimesheetState,
   Unit,
+  WaitingPeriodUnit,
+  WaitingPeriodVariant,
   WindowCloseUnit,
 } from "../app/lib/policies.ts";
 import type { TimeOffState } from "../app/lib/time-off.ts";
@@ -158,11 +161,15 @@ export interface CarryOvers {
   leftOver: Numeric | null;
   leftOverMinutes: number | null;
   madeAt: Generated<Timestamp>;
+  pausedBy: Generated<string[]>;
   protectedDays: Generated<Numeric | null>;
   protectedMinutes: number | null;
   typeId: string;
   unit: Generated<string>;
   version: Generated<number>;
+  waitingPeriodLength: number | null;
+  waitingPeriodUnit: WaitingPeriodUnit | null;
+  waitingPeriodVariant: WaitingPeriodVariant | null;
   workerId: string;
   yearFirstDay: string;
   yearLastDay: string;
@@ -268,6 +275,7 @@ export interface PolicyTypeProtectors {
 }
 
 export interface PolicyTypes {
+  accrual: Accrual | null;
   allowance: Numeric | null;
   allowanceMinutes: number | null;
   approval: boolean | null;
@@ -280,10 +288,14 @@ export interface PolicyTypes {
   carryOverDeficit: Generated<boolean>;
   counts: boolean | null;
   mostBlocks: number | null;
+  pausedBy: Generated<string[]>;
   policyId: string;
   proRate: boolean | null;
   typeId: string;
   unit: Unit | null;
+  waitingPeriodLength: number | null;
+  waitingPeriodUnit: WaitingPeriodUnit | null;
+  waitingPeriodVariant: WaitingPeriodVariant | null;
   windowCloses: number | null;
   windowClosesUnit: WindowCloseUnit | null;
   windowOpensWeeks: number | null;

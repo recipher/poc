@@ -9,7 +9,12 @@ import { describe, expect, it } from "vitest";
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { effectivePolicy } from "../lib/effective-policy.ts";
-import { byCounting, noCarryOver, type TypeSettings } from "../lib/policies.ts";
+import {
+  byCounting,
+  noCarryOver,
+  type TypeSettings,
+  type WaitingPeriodSetting,
+} from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
 
 // Country and Account Policies: adding, removing and reviving them,
@@ -117,6 +122,174 @@ describe("adding a Policy", () => {
 });
 
 describe("a Policy's settings", () => {
+  it("inherits monthly Accrual through a Country and lets an Account turn it off and on again", async () => {
+    const type = await added("Monthly leave");
+    const defaults = await data.defaultPolicy();
+    const country = await addedPolicy("DK");
+    const account = await addedPolicy("DK", acme);
+    const set = async (id: string, accrual: "monthly" | "upfront" | null) => {
+      const result = await data.setPolicyType(id, type.id, {
+        ...annual,
+        counting: {
+          per: "leaveYear",
+          allowance: 25,
+          carryOver: noCarryOver,
+          accrual,
+        },
+      });
+      if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
+    };
+    const accrualOf = async (accountId: string | null) => {
+      const { types } = effectivePolicy({
+        policies: await data.policiesInUse(),
+        types: [type],
+        worker: { country: "DK", accountId },
+        accountArchived: false,
+      });
+      const { counting } = types[0]!.settings;
+      if (counting.per !== "leaveYear")
+        throw new Error("Expected a Leave year");
+      return counting.accrual ?? "upfront";
+    };
+
+    await set(defaults.id, null);
+    await set(country.id, null);
+    await set(account.id, null);
+    expect(await accrualOf(acme)).toBe("upfront");
+    await set(defaults.id, "monthly");
+    expect(await accrualOf(acme)).toBe("monthly");
+    await set(country.id, "upfront");
+    expect(await accrualOf(acme)).toBe("upfront");
+    await set(account.id, "monthly");
+    expect(await accrualOf(acme)).toBe("monthly");
+    await set(country.id, "monthly");
+    await set(account.id, "upfront");
+    expect(await accrualOf(null)).toBe("monthly");
+    expect(await accrualOf(acme)).toBe("upfront");
+    await set(account.id, "monthly");
+    expect(await accrualOf(acme)).toBe("monthly");
+    const [change] = await policyHistory(account.id);
+    expect(change).toMatchObject({
+      before: { [type.id]: { accrual: "upfront" } },
+      after: { [type.id]: { accrual: "monthly" } },
+    });
+  });
+
+  it("stores the Types pausing Accrual, inherited Default/Country/Account and overridden, never the Type itself", async () => {
+    const type = await added("Paused leave");
+    const unpaid = await added("Unpaid for pausing");
+    const parental = await added("Parental for pausing");
+    const defaults = await data.defaultPolicy();
+    const country = await addedPolicy("DM");
+    const account = await addedPolicy("DM", acme);
+    const set = async (id: string, pausedBy?: readonly string[]) => {
+      const result = await data.setPolicyType(id, type.id, {
+        ...annual,
+        counting: {
+          per: "leaveYear",
+          allowance: 25,
+          carryOver: noCarryOver,
+          accrual: "monthly",
+          ...(pausedBy && { pausedBy }),
+        },
+      });
+      if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
+    };
+    const pausedByOf = async (accountId: string | null) => {
+      const { types } = effectivePolicy({
+        policies: await data.policiesInUse(),
+        types: [type],
+        worker: { country: "DM", accountId },
+        accountArchived: false,
+      });
+      const { counting } = types[0]!.settings;
+      if (counting.per !== "leaveYear")
+        throw new Error("Expected a Leave year");
+      return counting.pausedBy ?? [];
+    };
+
+    await set(defaults.id);
+    expect(await pausedByOf(acme)).toEqual([]);
+    await set(country.id, [unpaid.id, parental.id]);
+    expect(await pausedByOf(acme)).toEqual([unpaid.id, parental.id].sort());
+    await set(account.id);
+    expect(await pausedByOf(acme)).toEqual([]);
+    await set(account.id, [parental.id]);
+    expect(await pausedByOf(null)).toEqual([unpaid.id, parental.id].sort());
+    expect(await pausedByOf(acme)).toEqual([parental.id]);
+    const [change] = await policyHistory(account.id);
+    expect(change).toMatchObject({
+      before: { [type.id]: { accrual: "monthly" } },
+      after: { [type.id]: { pausedBy: [parental.id] } },
+    });
+    expect(change!.before).not.toHaveProperty([type.id, "pausedBy"]);
+
+    await expect(set(account.id, [type.id])).rejects.toThrow(
+      /policy_types_paused_by_check/,
+    );
+    expect(await pausedByOf(acme)).toEqual([parental.id]);
+  });
+
+  it("inherits a Waiting period through a Country and lets an Account set its own or none", async () => {
+    const type = await added("Waiting leave");
+    const country = await addedPolicy("ML");
+    const account = await addedPolicy("ML", acme);
+    const japan = {
+      length: 6,
+      unit: "months",
+      variant: "creditedAtEnd",
+    } as const;
+    const set = async (
+      id: string,
+      waitingPeriod: WaitingPeriodSetting | null,
+    ) => {
+      const result = await data.setPolicyType(id, type.id, {
+        ...annual,
+        counting: {
+          per: "leaveYear",
+          allowance: 10,
+          carryOver: noCarryOver,
+          waitingPeriod,
+        },
+      });
+      if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
+    };
+    const waitingPeriodOf = async (accountId: string | null) => {
+      const { types } = effectivePolicy({
+        policies: await data.policiesInUse(),
+        types: [type],
+        worker: { country: "ML", accountId },
+        accountArchived: false,
+      });
+      const { counting } = types[0]!.settings;
+      if (counting.per !== "leaveYear")
+        throw new Error("Expected a Leave year");
+      return counting.waitingPeriod ?? "none";
+    };
+
+    await set(country.id, null);
+    await set(account.id, null);
+    expect(await waitingPeriodOf(acme)).toBe("none");
+    await set(country.id, japan);
+    expect(await waitingPeriodOf(null)).toEqual(japan);
+    expect(await waitingPeriodOf(acme)).toEqual(japan);
+    await set(account.id, "none");
+    expect(await waitingPeriodOf(acme)).toBe("none");
+    const weeks = {
+      length: 4,
+      unit: "weeks",
+      variant: "nothingUntilEnd",
+    } as const;
+    await set(account.id, weeks);
+    expect(await waitingPeriodOf(acme)).toEqual(weeks);
+    expect(await waitingPeriodOf(null)).toEqual(japan);
+    const [change] = await policyHistory(account.id);
+    expect(change).toMatchObject({
+      before: { [type.id]: { waitingPeriod: "none" } },
+      after: { [type.id]: { waitingPeriod: weeks } },
+    });
+  });
+
   it("sets and hands back a Type, and sets and leaves its Leave year to the layer above", async () => {
     const type = await added("Layered leave");
     const policy = await addedPolicy("WS", acme);

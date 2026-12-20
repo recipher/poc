@@ -8,6 +8,7 @@ import { newId, type Result, SYSTEM } from "@poc/db";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { pausingTimeOff } from "../lib/accrual.ts";
 import { balancesOf } from "../lib/balances.ts";
 import { addDays } from "../lib/days.ts";
 import { proRateByOf } from "../lib/effective-policy.ts";
@@ -214,6 +215,10 @@ async function figuresOf(
   );
   const holidays = held.get(workerId);
   const floatingInto = holidays && floatingOf(policy, holidays);
+  // What pauses a Type's Accrual in those years (ADR 0097).
+  const pausing = await pausingTimeOff(policy, first, last, (from, to) =>
+    reads.standingTimeOff(workerId, from, to),
+  );
   const balances = [];
   for (let year = first; year <= last; year += 1) {
     for (const balance of balancesOf({
@@ -223,6 +228,7 @@ async function figuresOf(
       startDate: worker.startDate,
       leavingDate: worker.leavingDate,
       days,
+      pausing,
       today,
       adjustments,
       carryOvers,

@@ -131,6 +131,7 @@ export function allowanceLineOf(entitlement: Entitlement, unit: DayUnit) {
   const {
     allowance,
     proRated,
+    paused,
     floatingHolidays = 0,
     adjustments = [],
     carryOvers = [],
@@ -142,6 +143,7 @@ export function allowanceLineOf(entitlement: Entitlement, unit: DayUnit) {
   if (proRated) {
     parts.push(`pro-rated to ${amountText(proRatedDaysOf(entitlement), unit)}`);
   }
+  if (paused) parts.push(signed(-paused.cut, "paused"));
   if (floatingHolidays > 0) {
     parts.push(signed(floatingHolidays, "Floating Holidays"));
   }

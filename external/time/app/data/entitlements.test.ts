@@ -8,8 +8,10 @@ import { seededAccount } from "../../db/seeded-accounts.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
+import { entitlementsPageData } from "./entitlements-page.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
+import { createTimeData } from "./workers.server.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
 
 // Entitlements and Adjustments: making an Adjustment, each
@@ -28,6 +30,7 @@ const sanne = worker("Sanne Visser");
 const kenji = worker("Kenji Watanabe");
 const luka = worker("Luka Kovačević");
 const catalina = worker("Catalina Muñoz");
+const aoife = worker("Aoife Byrne");
 
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const data = createEntitlementsData(db, alice, memoryPublisher());
@@ -252,6 +255,60 @@ describe("The Entitlements Section", () => {
       new Set(matched.adjustments.map(({ workerName }) => workerName)),
     ).toEqual(new Set(["Sanne Visser", "Catalina Muñoz"]));
     expect(matched.more).toBe(false);
+  });
+
+  it("cuts a Type on Accrual by the days a Type pausing it took, as the Worker's Balance does", async () => {
+    const irish = await policies.addType({
+      name: "Irish annual leave",
+      family: "leave",
+    });
+    if (!irish.ok) throw new Error("Irish annual leave was refused");
+    const ireland = await policies.addPolicy("IE", null);
+    if (!ireland.ok) throw new Error("Ireland's Policy was refused");
+    await policies.setPolicyType(ireland.value.id, irish.value.id, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 24,
+        carryOver: noCarryOver,
+        accrual: "monthly",
+        pausedBy: [sickness.id],
+      },
+    });
+    // All of May off sick, weekends included: May's whole share of 2.
+    const sick = await createTimeOffData(
+      db,
+      alice,
+      memoryPublisher(),
+    ).addTimeOff(
+      {
+        workerId: aoife.id,
+        typeId: sickness.id,
+        firstDay: "2026-05-01",
+        lastDay: "2026-05-31",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      today,
+    );
+    expect(sick.ok).toBe(true);
+
+    const page = await entitlementsPageData(
+      data,
+      policies,
+      { query: "Aoife", page: 1, adjustments: 20, view: "entitlements" },
+      today,
+      (workerId, years) =>
+        createTimeData(db).workingCalendarInput(workerId, years),
+    );
+    const row = page.rows.find(({ id }) => id === aoife.id)!;
+    const { current } = row.entitlements.find(
+      ({ type }) => type.id === irish.value.id,
+    )!;
+
+    expect(current.days).toBeCloseTo(22, 9);
+    expect(current.paused).toMatchObject({ days: 31 });
   });
 
   it("gives a Worker's Balances their Adjustments", async () => {

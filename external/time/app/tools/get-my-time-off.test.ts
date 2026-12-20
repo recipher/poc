@@ -11,6 +11,11 @@ import {
 } from "../test/tool-fixtures.ts";
 import { noCarryOver } from "../lib/policies.ts";
 import { timeToolsAs } from "../test/tools.ts";
+import { getMyTimeOff } from "./get-my-time-off.ts";
+
+/** The note on a Balance whose Accrual still has shares to come. */
+const accruingNote =
+  "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.";
 
 const {
   db,
@@ -298,6 +303,212 @@ describe("get_my_time_off", () => {
       expect.objectContaining({ entitlement: 27, left: 27 }),
     ]);
     expect(JSON.stringify(result)).not.toContain("Long service");
+  });
+
+  it("cuts a Balance on Accrual by the days a Type pausing it took, rounded as the card is", async () => {
+    const type = await policies.addType({
+      name: "Danish annual leave",
+      family: "leave",
+    });
+    if (!type.ok) throw new Error("Danish annual leave was refused");
+    const danish = type.value;
+    const country = await policies.addPolicy("DK", null);
+    if (!country.ok) throw new Error("Denmark's Policy was refused");
+    await policies.setPolicyType(country.value.id, danish.id, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: noCarryOver,
+        accrual: "monthly",
+        pausedBy: [sickness.id],
+      },
+    });
+    const worker = await aWorker();
+    await fixtures.owner
+      .updateTable("workerCopies")
+      .set({ country: "DK" })
+      .where("id", "=", worker.id)
+      .execute();
+    // All of June off sick, weekends included.
+    await added(worker, {
+      typeId: sickness.id,
+      firstDay: "2026-06-01",
+      lastDay: "2026-06-30",
+    });
+
+    const result = await resultOf(asked(worker));
+
+    expect(result.balances.items).toContainEqual(
+      expect.objectContaining({
+        typeId: danish.id,
+        entitlement: 22.92,
+        left: 22.92,
+      }),
+    );
+  });
+
+  describe("on Accrual", () => {
+    /**
+     * A Type of its own, offered only in `country`'s Policy, counting
+     * `counting`, and a Worker of that Country, with their Start date and
+     * Leaving date if given.
+     */
+    async function onAccrual(
+      country: Parameters<typeof policies.addPolicy>[0],
+      counting: Record<string, unknown>,
+      employed: { startDate?: string; leavingDate?: string } = {},
+    ) {
+      const type = await policies.addType({
+        name: `Annual leave in ${country}`,
+        family: "leave",
+      });
+      if (!type.ok) throw new Error("The Type was refused");
+      const policy = await policies.addPolicy(country, null);
+      if (!policy.ok) throw new Error(`${country}'s Policy was refused`);
+      await policies.setPolicyType(policy.value.id, type.value.id, {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 25,
+          carryOver: noCarryOver,
+          ...counting,
+        },
+      });
+      const worker = await aWorker();
+      await fixtures.owner
+        .updateTable("workerCopies")
+        .set({ country, ...employed })
+        .where("id", "=", worker.id)
+        .execute();
+      return { type: type.value, worker };
+    }
+
+    it("gives what's earned by today and the next share, rounded to two places, beside the whole Leave year's figures, with a note that Leave asked for may go beyond earned", async () => {
+      const { type, worker } = await onAccrual("FI", { accrual: "monthly" });
+
+      const result = await resultOf(asked(worker));
+
+      // 25 a year is 2.0833 a month: January to May's by 15 June.
+      expect(result.balances.items).toContainEqual({
+        typeId: type.id,
+        unit: "working days",
+        entitlement: 25,
+        taken: 0,
+        booked: 0,
+        awaiting: 0,
+        left: 25,
+        accrual: { earned: 10.42, next: { on: "2026-06-30", amount: 2.08 } },
+      });
+      expect(result.note).toBe(accruingNote);
+    });
+
+    it("gives each piece of Time off beyond what will have been earned by its last day, with a note that it's allowed with a warning", async () => {
+      const { type, worker } = await onAccrual("SE", { accrual: "monthly" });
+      // Monday 22 June to Friday 10 July, 15 days, against the 12.5
+      // earned by then.
+      const beyond = await added(worker, {
+        typeId: type.id,
+        firstDay: "2026-06-22",
+        lastDay: "2026-07-10",
+      });
+      // And today, Monday 15 June, within it.
+      await added(worker, {
+        typeId: type.id,
+        firstDay: "2026-06-15",
+        lastDay: "2026-06-15",
+      });
+
+      const result = await resultOf(asked(worker));
+
+      expect(result.balances.items).toContainEqual(
+        expect.objectContaining({
+          typeId: type.id,
+          awaiting: 16,
+          left: 9,
+          accrual: { earned: 10.42, next: { on: "2026-06-30", amount: 2.08 } },
+          beyondEarned: [
+            {
+              firstDay: "2026-06-22",
+              lastDay: "2026-07-10",
+              state: "requested",
+              more: 3.5,
+              link: `/time/my-time-off/2026?timeoff=${beyond.id}`,
+            },
+          ],
+        }),
+      );
+      expect(result.note).toBe(
+        `${accruingNote} Some Time off goes beyond what will have been earned by its last day: each is in its Balance's \`beyondEarned\`, with how much \`more\`. Say so: that's allowed, with a warning, and never refused.`,
+      );
+    });
+
+    it("gives the day a Waiting period ends, and all that's credited then, as the next share", async () => {
+      const { type, worker } = await onAccrual(
+        "JP",
+        {
+          allowance: 10,
+          proRate: false,
+          waitingPeriod: {
+            length: 6,
+            unit: "months",
+            variant: "creditedAtEnd",
+          },
+        },
+        { startDate: "2026-04-01" },
+      );
+
+      const result = await resultOf(asked(worker));
+
+      // 10 for the nine months from the Start date is 8, all of it
+      // credited on 1 October.
+      expect(result.balances.items).toContainEqual(
+        expect.objectContaining({
+          typeId: type.id,
+          entitlement: 8,
+          accrual: {
+            earned: 0,
+            next: { on: "2026-10-01", amount: 8 },
+            allYoursOn: "2026-10-01",
+          },
+        }),
+      );
+    });
+
+    it("gives a future Leave year nothing earned yet, and leaves Accrual out of a closed one and one after the Leaving date", async () => {
+      const { type, worker } = await onAccrual("NO", { accrual: "monthly" });
+      const balanceIn = async (input: object, of = worker) =>
+        (await resultOf(asked(of, input))).balances.items.find(
+          ({ typeId }) => typeId === type.id,
+        );
+
+      expect(await balanceIn({ year: 2027 })).toMatchObject({
+        accrual: { earned: 0, next: { on: "2027-01-31", amount: 2.08 } },
+      });
+      const closed = await balanceIn({ year: 2025 });
+      expect(closed).toMatchObject({ entitlement: 25 });
+      expect(closed).not.toHaveProperty("accrual");
+      expect(closed).not.toHaveProperty("beyondEarned");
+
+      // Left on 15 March, three months ago.
+      await fixtures.owner
+        .updateTable("workerCopies")
+        .set({ leavingDate: "2026-03-15" })
+        .where("id", "=", worker.id)
+        .execute();
+      const left = await balanceIn({});
+      expect(left).toBeDefined();
+      expect(left).not.toHaveProperty("accrual");
+      expect(left).not.toHaveProperty("beyondEarned");
+    });
+
+    it("says in its description what the Balance's figures are for", () => {
+      expect(getMyTimeOff.description).toContain(
+        "`entitlement` and `left` are for the whole Leave year. On a Type with `accrual`, `earned` is what's earned by today and `next` is the next share. Lead with what's left. Leave on a Type with `accrual` may go beyond what will have been earned by its last day: when asked about taking some, say so; that's allowed, with a warning on the request, and never refused.",
+      );
+    });
   });
 
   it("takes the User's own today over Time's, which is UTC's: in Bogotá on the evening of a Leave year's last day it's still that Leave year, and that day's Leave is still to come", async () => {

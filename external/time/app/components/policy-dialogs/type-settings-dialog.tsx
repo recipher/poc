@@ -20,6 +20,8 @@ import {
   mostBackdatingDays,
   noCarryOver,
   type ArrivalSetting,
+  pauserField,
+  pauserValues,
   protectorValues,
   type CountingPer,
   type PolicyEntry,
@@ -64,6 +66,7 @@ import {
 } from "./dialog-values";
 import { ArrivalFields } from "./arrival-fields";
 import { CarryOverFields } from "./carry-over-fields";
+import { WaitingPeriodFields } from "./waiting-period-fields";
 
 /**
  * Sets all of `type`'s settings in `policy` together: approval in
@@ -80,6 +83,7 @@ export function TypeSettingsDialog({
   entry,
   above,
   typeName,
+  types = [],
   open,
   onOpenChange,
   check,
@@ -94,6 +98,8 @@ export function TypeSettingsDialog({
   above: Resolved<NamedPolicy> | undefined;
   /** Each Type's name, by its id. */
   typeName: (typeId: string) => string | undefined;
+  /** Every Type, which may pause its Accrual. */
+  types?: readonly Type[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Checks its fields, writing nothing, for a Policy set up in one go. */
@@ -115,12 +121,12 @@ export function TypeSettingsDialog({
   const description = isDefault
     ? entry === undefined
       ? `Not offered yet: it starts from ${familyNames[type.family]}’s settings. Saving offers it to every Worker no other Policy withdraws it from.`
-      : "Setting it replaces all of its settings. Applies from now on, to new requests only."
+      : "Setting it replaces all of its settings."
     : `${
         above
           ? `${above.from.name} gives: ${gives!.charAt(0).toLowerCase()}${gives!.slice(1)}.`
           : "Not offered by the layers above: setting it here adds it."
-      } Setting it here replaces all of its settings. Applies from now on, to new requests only.`;
+      } Setting it here replaces all of its settings.`;
   return (
     <FormDialog
       open={open}
@@ -134,6 +140,7 @@ export function TypeSettingsDialog({
           policy={policy}
           entry={entry}
           above={above}
+          types={types}
           close={close}
           check={check}
           standardDay={standardDay}
@@ -181,6 +188,7 @@ function TypeSettingsForm({
   policy,
   entry,
   above,
+  types,
   close,
   check,
   standardDay,
@@ -190,6 +198,7 @@ function TypeSettingsForm({
   policy: NamedPolicy;
   entry: PolicyEntry | undefined;
   above: Resolved<NamedPolicy> | undefined;
+  types: readonly Type[];
   close: () => void;
   check?: FormCheck<TypeSettings>;
   standardDay: number;
@@ -368,6 +377,33 @@ function TypeSettingsForm({
         }
       : undefined;
   const allowanceSuggestion = suggest(aboveAmounts?.allowance);
+  /** What the Policy itself sets per Leave year, if it sets the Type. */
+  const ownPerYear = entry && entry !== "withdrawn" ? perYear : undefined;
+  const [accrual, setAccrual] = useState(
+    values?.accrual ??
+      ownPerYear?.accrual ??
+      (policy.country === null ? "upfront" : "inherit"),
+  );
+  // Only a lower layer needs to state upfront to override monthly.
+  const setsAccrual =
+    accrual !== "inherit" && (policy.country !== null || accrual !== "upfront");
+  const monthly =
+    accrual === "monthly" ||
+    (accrual === "inherit" && abovePerYear?.accrual === "monthly");
+  // Kept while upfront, where they mean nothing, so going back keeps them.
+  const [pausers, setPausers] = useState<readonly string[]>(() =>
+    values
+      ? Object.keys(values).flatMap((field) =>
+          field.startsWith(pauserField(""))
+            ? [field.slice(pauserField("").length)]
+            : [],
+        )
+      : (perYear?.pausedBy ?? []),
+  );
+  const pausing = types.filter(
+    (other) =>
+      other.id !== type.id && (!other.archived || pausers.includes(other.id)),
+  );
   const [proRate, setProRate] = useState(
     values
       ? values.proRate !== undefined
@@ -596,6 +632,93 @@ function TypeSettingsForm({
                     />
                   )}
                 </div>
+                <FormField
+                  name="accrual"
+                  id={`${id}-accrual`}
+                  label="Accrual"
+                  hint="Earn the Allowance upfront or at the end of each month. Changes apply to the whole open Leave year."
+                  error={errors.accrual}
+                >
+                  {(control) => (
+                    <>
+                      {setsAccrual && (
+                        <input type="hidden" name="accrual" value={accrual} />
+                      )}
+                      <Select value={accrual} onValueChange={setAccrual}>
+                        <SelectTrigger
+                          id={control.id}
+                          aria-describedby={control["aria-describedby"]}
+                          aria-invalid={control["aria-invalid"]}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {policy.country !== null && (
+                            <SelectItem value="inherit">
+                              As above ({abovePerYear?.accrual ?? "upfront"})
+                            </SelectItem>
+                          )}
+                          <SelectItem value="upfront">Upfront</SelectItem>
+                          <SelectItem value="monthly">Monthly</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </>
+                  )}
+                </FormField>
+                {monthly ? (
+                  <fieldset
+                    aria-labelledby={`${id}-paused-by`}
+                    className="flex flex-col gap-1.5"
+                  >
+                    <legend
+                      id={`${id}-paused-by`}
+                      className="mb-1 text-sm font-medium"
+                    >
+                      Paused by
+                    </legend>
+                    <p className="text-xs text-muted-foreground">
+                      Each whole day of Approved or Recorded Time off of a Type
+                      ticked earns nothing and cuts the Leave year’s
+                      Entitlement.
+                    </p>
+                    {pausing.map((other) => (
+                      <label key={other.id} className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          name={pauserField(other.id)}
+                          className={tickClass}
+                          checked={pausers.includes(other.id)}
+                          onChange={(event) =>
+                            setPausers(
+                              event.target.checked
+                                ? [...pausers, other.id]
+                                : pausers.filter((id) => id !== other.id),
+                            )
+                          }
+                        />
+                        {other.name}
+                      </label>
+                    ))}
+                  </fieldset>
+                ) : (
+                  Object.entries(pauserValues(pausers)).map(
+                    ([field, value]) => (
+                      <input
+                        key={field}
+                        type="hidden"
+                        name={field}
+                        value={value}
+                      />
+                    ),
+                  )
+                )}
+                <WaitingPeriodFields
+                  isDefault={policy.country === null}
+                  own={ownPerYear?.waitingPeriod}
+                  above={abovePerYear?.waitingPeriod}
+                  values={values}
+                  errors={errors}
+                />
                 <div className="flex flex-col gap-1">
                   <input type="hidden" name="proRateShown" value="on" />
                   <label className="flex items-center gap-2">

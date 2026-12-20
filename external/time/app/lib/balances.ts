@@ -7,6 +7,13 @@
  * an argument.
  */
 import {
+  monthlyAccrualOf,
+  type Paused,
+  type PausingTimeOff,
+  type Share,
+  waitingPeriodYoursFrom,
+} from "./accrual.ts";
+import {
   amountsTextOf,
   type CarriedUse,
   type CarryOver,
@@ -29,7 +36,13 @@ import {
   type AverageDayOn,
   averageWorkingDays,
 } from "./average-working-day.ts";
-import { dayMonthText, dayNumber, fullDayText, shortDayText } from "./days.ts";
+import {
+  addDays,
+  dayMonthText,
+  dayNumber,
+  fullDayText,
+  shortDayText,
+} from "./days.ts";
 import {
   floatingHolidaysCount,
   floatingHolidaysMinutes,
@@ -48,6 +61,7 @@ import { standardDayMinutes } from "./working-days.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
 import {
   byCounting,
+  type Accrual,
   capAmount,
   type CarryOverRule,
   withCaps,
@@ -55,10 +69,15 @@ import {
   type DayUnit,
   type FullTimeWeek,
   daysText,
+  shownDays,
+  shownIn,
   hoursText,
   type LeaveYear,
   type Type,
   type TypeSettings,
+  type WaitingPeriod,
+  waitingPeriodIn,
+  type WaitingPeriodVariant,
 } from "./policies.ts";
 import { dayInUnit } from "./units.ts";
 
@@ -151,6 +170,30 @@ export function adjustmentIn<T extends Adjustment>(
 export interface Entitlement {
   allowance: number;
   days: number;
+  /** How the Allowance is earned, only for a Type on Accrual. */
+  shares?: Share[];
+  /** When the last share lands on the Leaving date, even at the year’s end. */
+  leavingDate?: string;
+  /**
+   * The whole calendar days Time off of a Type pausing Accrual took out of
+   * the year, and what they took off `days`, fractions kept: only on
+   * Accrual, where there are any. In a closed year, what rounding up to
+   * the half day, or in hours the minute, gave back (`roundedUp`).
+   */
+  paused?: Paused & { roundedUp?: number };
+  /**
+   * A Waiting period that reaches into the Leave year (ADR 0097): the day
+   * it ends, when what it waited for becomes the Worker's, its variant,
+   * and whether a Leaving date before then cuts it short, so that none of
+   * the Allowance is.
+   */
+  waitingPeriod?: {
+    /** The first day after it, when what it held back is theirs. */
+    yoursFrom: string;
+    variant: WaitingPeriodVariant;
+    /** The Leaving date that cuts it short, if one does. */
+    cutShortBy?: string;
+  };
   proRated?: ProRating;
   /**
    * The Floating Holidays added beside the Allowance (ADR 0078), counted
@@ -215,8 +258,12 @@ const carriedProtectedOf = (carryOvers: readonly CarryOver[]) =>
  * nearest half day, and none for a year wholly outside the two; plus each
  * Adjustment and each of their `carryOvers` of the Type anchored in the
  * year. A closed Leave year with a Carry-over out of it reads that
- * Carry-over's Allowance instead of `allowance` (ADR 0073), and its
- * Floating Holidays, if any, instead of counting them (ADR 0078). Given the
+ * Carry-over's Allowance and Waiting period, none where it stores none,
+ * instead of `allowance` and `waitingPeriod` (ADR 0073, ADR 0098), and its
+ * Floating Holidays, if any, instead of counting them (ADR 0078). It stays
+ * cut by the days its Carry-over's Paused by list paused, not `paused.by`'s,
+ * rounded up to the half day, or in hours the minute, as a year that
+ * `closes` is when its Carry-over is first fixed (ADR 0097). Given the
  * Worker's Standing `days` of the Type and `today` (`use`), each
  * Carry-over's Lapse is taken off once it has expired; without them the
  * whole Carry-over counts. Given what the Holidays that float into the
@@ -225,6 +272,10 @@ const carriedProtectedOf = (carryOvers: readonly CarryOver[]) =>
  */
 export function entitlementOf({
   allowance,
+  accrual,
+  paused,
+  closes = false,
+  waitingPeriod,
   bounds,
   employment,
   adjustments = [],
@@ -237,6 +288,19 @@ export function entitlementOf({
   averageOn = averageWorkingDays([], standardDay),
 }: {
   allowance: number;
+  accrual?: Accrual | null;
+  /**
+   * The Types that pause it on Accrual, and the Worker's Time off that
+   * might: what of it is Standing and of one of the Types pauses it.
+   */
+  paused?: { by: readonly string[]; pieces: readonly PausingTimeOff[] };
+  /**
+   * Whether it's worked out to fix the year's Carry-over, as the year
+   * closes: its paused cut rounded as a closed year's is.
+   */
+  closes?: boolean;
+  /** The Type's Waiting period from the Start date, if it has one. */
+  waitingPeriod?: WaitingPeriod | null;
   bounds: LeaveYearBounds;
   employment: Employment;
   adjustments?: readonly Adjustment[];
@@ -271,13 +335,75 @@ export function entitlementOf({
   );
   const carried = inUnit.filter((carryOver) => carriedInto(carryOver, bounds));
   const closed = closing(inUnit, bounds);
+  const waiting = waitingIn(
+    closed ? closed.waitingPeriod : waitingPeriod,
+    employment,
+    bounds,
+  );
   const allowed = proRatedOf(
     closed?.allowance ?? allowance,
     bounds,
-    employment,
+    // Under the first variant, earning starts the day it ends, as if
+    // employed from then.
+    waiting?.variant === "nothingUntilEnd" &&
+      waiting.yoursFrom > employment.startDate
+      ? { ...employment, startDate: waiting.yoursFrom }
+      : employment,
     unit,
     proRateBy,
   );
+  if (waiting) allowed.waitingPeriod = waiting;
+  if (waiting?.cutShortBy) allowed.days = 0;
+  const earning =
+    !closed &&
+    !waiting?.cutShortBy &&
+    (!use || use.today <= (allowed.proRated?.to ?? bounds.end));
+  // A closed year by the list its Carry-over stored, never today's Policy.
+  const pausedBy = closed ? (closed.pausedBy ?? []) : (paused?.by ?? []);
+  const accrues = closed ? pausedBy.length > 0 : accrual === "monthly";
+  if (accrues && !waiting?.cutShortBy) {
+    const from = allowed.proRated?.from ?? bounds.start;
+    const to = allowed.proRated?.to ?? bounds.end;
+    const periods =
+      allowed.proRated?.periods ?? (from <= to ? [{ from, to, ratio: 1 }] : []);
+    // A paused day counts as a day not employed, cutting the year down
+    // even once it reads as wholly earned, or closed (ADR 0097).
+    const monthly = monthlyAccrualOf({
+      bounds,
+      allowance: closed?.allowance ?? allowance,
+      total: allowed.days,
+      from,
+      to,
+      periods,
+      ...(paused && { paused: { by: pausedBy, pieces: paused.pieces } }),
+      // A closed year's shares have all come.
+      today: closed ? addDays(to, 1) : use?.today,
+      creditedOn:
+        waiting?.variant === "creditedAtEnd" ? waiting.yoursFrom : undefined,
+    });
+    if (monthly.paused) {
+      const earned = allowed.days - monthly.paused.cut;
+      if (closed || closes) {
+        // Rounded up as pro-rating rounds, a hair under a part taken as it.
+        const parts = unit === "hours" ? 1 : 2;
+        const rounded = Math.max(0, Math.ceil(earned * parts - 1e-9) / parts);
+        allowed.days = rounded;
+        allowed.paused = { ...monthly.paused, roundedUp: rounded - earned };
+      } else {
+        allowed.days = earned;
+        allowed.paused = monthly.paused;
+      }
+    }
+    if (monthly.shares) {
+      allowed.shares = monthly.shares;
+      if (employment.leavingDate && employment.leavingDate <= bounds.end) {
+        allowed.leavingDate = employment.leavingDate;
+      }
+    }
+  } else if (waiting && earning && (!use || use.today < waiting.yoursFrom)) {
+    // Upfront, the whole of it lands the day after the Waiting period.
+    allowed.shares = [{ on: waiting.yoursFrom, amount: allowed.days }];
+  }
   // Counted, in hours each its length on the day; a closed year's as its
   // Carry-over stored their count, in hours at the average working day
   // on its last day.
@@ -341,6 +467,27 @@ export function entitlementOf({
     ...(carried.length > 0 ? { carryOvers: carried } : {}),
     ...(uses ? { uses, lapse } : {}),
     ...(partUses && hasParts ? { partUses } : {}),
+  };
+}
+
+/**
+ * The Waiting period `waitingPeriod` from the Start date, where it ends
+ * after the Leave year `bounds` starts and the Worker is employed in it:
+ * cut short where the Leaving date comes before it ends.
+ */
+function waitingIn(
+  waitingPeriod: WaitingPeriod | null | undefined,
+  { startDate, leavingDate }: Employment,
+  bounds: LeaveYearBounds,
+): Entitlement["waitingPeriod"] {
+  if (!waitingPeriod) return undefined;
+  const yoursFrom = waitingPeriodYoursFrom(startDate, waitingPeriod);
+  if (yoursFrom <= bounds.start || startDate > bounds.end) return undefined;
+  return {
+    yoursFrom,
+    variant: waitingPeriod.variant,
+    ...(leavingDate != null &&
+      leavingDate < yoursFrom && { cutShortBy: leavingDate }),
   };
 }
 
@@ -425,6 +572,11 @@ export interface Balance {
   year: number;
   bounds: LeaveYearBounds;
   entitlement: Entitlement;
+  /**
+   * Standing Time off in this Leave year, in this Balance’s unit, for
+   * requests under Accrual or a Waiting period, even one that has ended.
+   */
+  standing?: { date: string; amount: number }[];
   taken: number;
   booked: number;
   awaiting: number;
@@ -435,6 +587,23 @@ export interface Balance {
    * the year's last three months, a forecast as the Policy stands today.
    */
   yearEnd?: YearEnd;
+}
+
+/** What's earned by `day`, including a share landing that day. */
+export function earnedBy({ entitlement, bounds }: Balance, day: string) {
+  // Nothing, carried days included, is the Worker's in a Waiting period.
+  const { waitingPeriod } = entitlement;
+  if (waitingPeriod && day < waitingPeriod.yoursFrom) return 0;
+  if (!entitlement.shares) return entitlement.days;
+  if (day < bounds.start) return 0;
+  let allowance = 0;
+  let earned = 0;
+  for (const share of entitlement.shares) {
+    allowance += share.amount;
+    if (share.on <= day) earned += share.amount;
+  }
+  // Everything beside the Allowance is the Worker's in full.
+  return entitlement.days - allowance + earned;
 }
 
 /**
@@ -458,6 +627,8 @@ export function balancesOf({
   leavingDate = null,
   days,
   protectingDays = [],
+  pausing = [],
+  closes = false,
   today,
   adjustments = [],
   carryOvers = [],
@@ -481,6 +652,17 @@ export function balancesOf({
    * use a Balance but may protect one (ADR 0085).
    */
   protectingDays?: readonly StandingDay[];
+  /**
+   * Their Time off that may pause a Type on Accrual, of any Type, Leave
+   * for an Arrival included: what of it is Standing and of a Type its
+   * Policy pauses it by takes those days out of its year (ADR 0097).
+   */
+  pausing?: readonly PausingTimeOff[];
+  /**
+   * Whether they're worked out to fix the year's Carry-overs, as it
+   * closes: each paused cut rounded as a closed year's is.
+   */
+  closes?: boolean;
   today: string;
   /** The Worker's Adjustments, of any Type and Leave year. */
   adjustments?: readonly Adjustment[];
@@ -526,6 +708,14 @@ export function balancesOf({
       .map((carryOver) => carryOverIn(carryOver, unit, averageOn));
     const entitlement = entitlementOf({
       allowance: counting.allowance,
+      accrual: counting.accrual ?? null,
+      // Given whatever the Policy says, as a closed year reads its
+      // Carry-over's list.
+      ...(pausing.length > 0 && {
+        paused: { by: counting.pausedBy ?? [], pieces: pausing },
+      }),
+      closes,
+      waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
       bounds,
       employment: { startDate, leavingDate },
       adjustments: adjustments.filter(({ typeId }) => typeId === type.id),
@@ -548,6 +738,14 @@ export function balancesOf({
     }
     const left = entitlement.days - taken - booked - awaiting;
     const ended = closing(carried, bounds);
+    // An upfront Type's Waiting period that has ended still holds the
+    // Time off within it to what was earned, in an open year it's employed
+    // in (ADR 0097).
+    const waited =
+      entitlement.waitingPeriod !== undefined &&
+      !entitlement.waitingPeriod.cutShortBy &&
+      !ended &&
+      today <= (entitlement.proRated?.to ?? bounds.end);
     const yearEnd = ended
       ? yearEndedOf(ended)
       : today >= forecastsFrom(bounds) &&
@@ -575,6 +773,11 @@ export function balancesOf({
         year,
         bounds,
         entitlement,
+        ...((entitlement.shares || waited) && {
+          standing: own
+            .filter(({ date }) => date >= bounds.start && date <= bounds.end)
+            .map(({ date, amount }) => ({ date, amount })),
+        }),
         taken,
         booked,
         awaiting,
@@ -689,6 +892,8 @@ export interface Leaves {
   left: number;
   /** How many of its days are more than was left, or 0. */
   more: number;
+  /** The largest shortfall on any of the request's days in this Leave year. */
+  beforeEarned?: { on: string; more: number };
   /**
    * Where the Type has unexpired carried days left in the Leave year, what
    * each pot goes from and to: carried days first, then this year's.
@@ -734,6 +939,23 @@ export interface Pots {
 }
 
 /**
+ * How much more Standing Time off `days` holds up to and including `on`
+ * than `balance` will have earned by then, as its unit says it: to two
+ * places of a day, or to the minute; nothing or less when it's earned.
+ */
+function moreThanEarned(
+  balance: Balance,
+  days: readonly { date: string; amount: number }[],
+  on: string,
+) {
+  const used = days.reduce(
+    (sum, day) => (day.date <= on ? sum + day.amount : sum),
+    0,
+  );
+  return shownIn(balance.unit)(used - earnedBy(balance, on));
+}
+
+/**
  * What a request of the Type `typeId`, counting `counted` days, leaves of
  * each Leave year's Balance it falls in, in date order: nothing for a
  * Type with no Balance, nor for a Leave year without one in `balances`.
@@ -753,13 +975,23 @@ export function leavesOf(
     const { start, end } = balance.bounds;
     const { unit } = balance;
     // In hours, each day's minutes.
-    const inUnit = counted.map(dayInUnit(unit));
-    const days = inUnit
+    const inUnit = counted
       .filter(({ date }) => date >= start && date <= end)
-      .reduce((total, { amount }) => total + amount, 0);
+      .map(dayInUnit(unit));
+    const days = inUnit.reduce((total, { amount }) => total + amount, 0);
     if (days === 0) continue;
     const left = awaiting ? balance.left : balance.left - days;
     const pots = awaiting ? undefined : potsOf(balance, inUnit);
+    let beforeEarned: Leaves["beforeEarned"];
+    if (balance.standing) {
+      const withRequest = awaiting
+        ? balance.standing
+        : [...balance.standing, ...inUnit];
+      for (const { date } of inUnit) {
+        const more = moreThanEarned(balance, withRequest, date);
+        if (more > (beforeEarned?.more ?? 0)) beforeEarned = { on: date, more };
+      }
+    }
     leaves.push({
       year: balance.year,
       bounds: balance.bounds,
@@ -767,6 +999,7 @@ export function leavesOf(
       days,
       left,
       more: Math.min(days, Math.max(0, -left)),
+      ...(beforeEarned && { beforeEarned }),
       ...(pots ? { pots } : {}),
     });
   }
@@ -1091,8 +1324,8 @@ export const signedText = (days: number, unit: DayUnit = "days") =>
   unit === "hours"
     ? `${days < 0 ? "−" : "+"}${hoursText(Math.abs(days))}`
     : days < 0
-      ? `−${-days}`
-      : `+${days}`;
+      ? `−${shownDays(-days)}`
+      : `+${shownDays(days)}`;
 
 /**
  * An Entitlement's sum, where it isn't simply the Allowance: the
@@ -1106,11 +1339,12 @@ export function sumText(
   unit: DayUnit = "days",
 ): string | undefined {
   const figure = (amount: number) =>
-    unit === "hours" ? hoursText(amount) : String(amount);
+    unit === "hours" ? hoursText(amount) : String(shownDays(amount));
   const signed = (amount: number) => signedText(amount, unit);
   const {
     allowance,
     proRated,
+    paused,
     floatingHolidays = 0,
     adjustments = [],
     carryOvers = [],
@@ -1122,6 +1356,7 @@ export function sumText(
   );
   if (
     !proRated &&
+    !paused &&
     floatingHolidays === 0 &&
     adjustments.length === 0 &&
     carried.length === 0 &&
@@ -1132,6 +1367,9 @@ export function sumText(
   const parts = [figure(allowance)];
   if (proRated) {
     parts.push(`→ ${figure(proRatedDaysOf(entitlement))} pro-rated`);
+  }
+  if (paused) {
+    parts.push(`${signed(-(paused.cut - (paused.roundedUp ?? 0)))} paused`);
   }
   if (floatingHolidays > 0) {
     parts.push(`${signed(floatingHolidays)} Holidays`);
@@ -1149,6 +1387,7 @@ export function sumText(
  */
 export const proRatedDaysOf = ({
   days,
+  paused,
   floatingHolidays = 0,
   adjustments = [],
   carryOvers = [],
@@ -1159,7 +1398,9 @@ export const proRatedDaysOf = ({
   sumOf(adjustments) -
   sumOf(carryOvers) -
   carriedProtectedOf(carryOvers) +
-  lapse;
+  lapse +
+  (paused?.cut ?? 0) -
+  (paused?.roundedUp ?? 0);
 
 /** When an Adjustment was made, as its sentence says it: "2 Mar 2026". */
 const madeAtText = (madeAt: string) => shortDayText(madeAt.slice(0, 10));
@@ -1171,7 +1412,8 @@ const adjustmentText = (adjustment: Adjustment) =>
 /**
  * How `entitlement` of the Type `typeName` is made up, in sentences: the
  * Allowance a Leave year, where the Start date or the Leaving date
- * pro-rates it what it comes to and why, how many Floating Holidays it
+ * pro-rates it what it comes to and why, or a Waiting period that a
+ * Leaving date cuts short gives none of it, how many Floating Holidays it
  * has, and each Adjustment with its days, reason, who and when.
  * Worded alike for the Worker and their Approver.
  */
@@ -1183,6 +1425,7 @@ export function madeUpText(
   const {
     allowance,
     proRated,
+    paused,
     floatingHolidays,
     adjustments = [],
     carryOvers = [],
@@ -1195,9 +1438,23 @@ export function madeUpText(
       ? `The Policy gives no ${typeName} a Leave year.`
       : `The Policy gives ${amountText(allowance, unit)} of ${typeName} a Leave year.`,
   ];
-  if (proRated && allowance > 0) {
-    sentences.push(proRatedText(proRated, days, unit));
+  const { waitingPeriod } = entitlement;
+  if (waitingPeriod?.cutShortBy && allowance > 0) {
+    sentences.push(
+      `The Leaving date, ${shortDayText(waitingPeriod.cutShortBy)}, comes before the Waiting period is over on ${shortDayText(addDays(waitingPeriod.yoursFrom, -1))}, so none of it became theirs.`,
+    );
+  } else if (proRated && allowance > 0) {
+    sentences.push(
+      proRatedText(
+        proRated,
+        days,
+        unit,
+        waitingPeriod?.variant === "nothingUntilEnd" &&
+          proRated.from === waitingPeriod.yoursFrom,
+      ),
+    );
   }
+  if (paused) sentences.push(pausedText(paused, unit, days));
   if (floatingHolidays !== undefined) {
     sentences.push(
       floatingText(
@@ -1216,6 +1473,33 @@ export function madeUpText(
   });
   sentences.push(...adjustments.map(adjustmentText));
   return sentences;
+}
+
+/**
+ * The days Accrual was paused in a sentence: how many, by which Types'
+ * Time off, from when to when, and what they took off the year; in a
+ * closed year, what that's rounded up to from what the Allowance came to
+ * (`proRated`).
+ */
+export function pausedText(
+  { runs, days, cut, roundedUp }: NonNullable<Entitlement["paused"]>,
+  unit: DayUnit = "days",
+  proRated = 0,
+) {
+  const each = runs.map(
+    ({ from, to, typeName }) =>
+      `${typeName} from ${shortDayText(from)} to ${shortDayText(to)}`,
+  );
+  const listed =
+    each.length === 1
+      ? each[0]!
+      : `${each.slice(0, -1).join(", ")} and ${each.at(-1)!}`;
+  if (roundedUp === undefined) {
+    return `Accrual pauses on ${daysText(days)}, while on ${listed}, so it earns ${amountText(cut, unit)} less.`;
+  }
+  const rounded = roundedUp > 1e-9;
+  const figure = proRated - cut + roundedUp;
+  return `Accrual paused on ${daysText(days)}, while on ${listed}, so it earns ${amountText(cut, unit)} less${rounded ? `, rounded up to ${unit === "hours" ? hoursText(figure) : shownDays(figure)}` : ""}.`;
 }
 
 /**
@@ -1347,6 +1631,14 @@ export interface CarriedRow {
 
 /** A Balance's card in rows (ADR 0073), carried days used first. */
 export interface BalanceRows {
+  /** Fraction across the bar and the line beneath it, only on Accrual. */
+  accrual?: { tick: number; line: string };
+  /**
+   * An amber line for each piece of Standing Time off beyond what will
+   * have been earned by its last day, only on Accrual and where there's
+   * one, saying whether it's awaiting a decision.
+   */
+  beyondEarned?: { line: string; awaiting: boolean }[];
   /**
    * A Carried over row for each Carry-over of days into the year, and a
    * row for each part of their Protected days that lapses by the year's
@@ -1367,11 +1659,132 @@ export interface BalanceRows {
 }
 
 /**
+ * The earned figure and next share behind the Balance card. In a Waiting
+ * period that credits anything once it's over, the next is all of that,
+ * on the first day after it (`allYoursOn`).
+ */
+export function accrualOf(
+  balance: Balance,
+  today: string,
+): { earned: number; next: Share | null; allYoursOn?: string } | undefined {
+  const { shares, leavingDate, waitingPeriod } = balance.entitlement;
+  if (!shares || today > (leavingDate ?? balance.bounds.end)) return undefined;
+  const earned = earnedBy(balance, today);
+  if (waitingPeriod && today < waitingPeriod.yoursFrom) {
+    const on = waitingPeriod.yoursFrom;
+    const credited = earnedBy(balance, on);
+    if (credited > 0) {
+      return {
+        earned,
+        next: { on, amount: credited },
+        allYoursOn: on,
+      };
+    }
+  }
+  return {
+    earned,
+    // A month wholly paused earns nothing, so isn't the next share.
+    next: shares.find(({ on, amount }) => on > today && amount > 0) ?? null,
+  };
+}
+
+function accrualRowOf(
+  balance: Balance,
+  today: string,
+  carried: number,
+  used: number,
+) {
+  const accrual = accrualOf(balance, today);
+  if (!accrual) return undefined;
+  const { earned, next, allYoursOn } = accrual;
+  const { days } = balance.entitlement;
+  // Carried days have their own bars. This year's bar stretches to fit
+  // all the Time off it covers when the Worker is over.
+  const whole = Math.max(days - carried, used);
+  const shown = shownIn(balance.unit);
+  const figure = (amount: number) =>
+    balance.unit === "hours" ? hoursText(shown(amount)) : String(shown(amount));
+  const moreOn = ({ on, amount }: Share) =>
+    `${figure(amount)} more on ${dayMonthText(on)}${
+      on === balance.entitlement.leavingDate ? ", your Leaving date" : ""
+    }`;
+  let more = next ? ` · ${moreOn(next)}` : "";
+  if (allYoursOn && next) {
+    // "All" only when what's credited is the whole Entitlement; short of
+    // it, the share after follows.
+    const all = shown(next.amount) >= shown(days);
+    const after = all
+      ? undefined
+      : balance.entitlement.shares?.find(
+          ({ on, amount }) => on > allYoursOn && amount > 0,
+        );
+    more = ` · ${all ? "All " : ""}${figure(next.amount)} is yours on ${shortDayText(allYoursOn)}, once the Waiting period is over${
+      after ? `, then ${moreOn(after)}` : ""
+    }`;
+  }
+  return {
+    tick: whole > 0 ? Math.max(0, earned - carried) / whole : 0,
+    line: `Earned so far ${figure(earned)} of ${figure(days)}${more}`,
+  };
+}
+
+/** A piece of Standing Time off, as a Balance card lists it. */
+export interface StandingPiece {
+  typeId: string;
+  state: StandingDay["state"];
+  firstDay: string;
+  /** Its last day, or `null` while it has no end date. */
+  lastDay: string | null;
+}
+
+/**
+ * Each of `timeOff` of `balance`'s Type whose Standing Time off up to its
+ * last day in the Leave year is more than will have been earned by then,
+ * with how much more (`more`), in date order: none without Accrual. An
+ * open piece's last day is `today`.
+ */
+export function beyondEarnedOf<T extends StandingPiece>(
+  balance: Balance,
+  timeOff: readonly T[],
+  today: string,
+) {
+  const { standing } = balance;
+  if (!standing) return [];
+  const { start, end } = balance.bounds;
+  return timeOff
+    .filter(({ typeId }) => typeId === balance.type.id)
+    .flatMap((piece) => {
+      const last = piece.lastDay ?? today;
+      if (last < start || piece.firstDay > end) return [];
+      const more = moreThanEarned(balance, standing, last > end ? end : last);
+      return more > 0 ? [{ ...piece, lastDay: last, more }] : [];
+    })
+    .sort((a, b) => (a.firstDay < b.firstDay ? -1 : 1));
+}
+
+/** How a Balance card says a piece of Standing Time off stands. */
+const pieceStateText = (
+  { state, lastDay }: { state: StandingDay["state"]; lastDay: string },
+  today: string,
+) =>
+  state === "requested"
+    ? "awaiting a decision"
+    : lastDay < today
+      ? "taken"
+      : "booked";
+
+/**
  * `balance` as its card's rows on `today`: each Carry-over of days into
  * the year as its own pot, used first, and This year's. A card with
  * neither a Carried over row nor a deficit is the single row it was.
+ * Under Accrual, a line for each of the Worker's Standing `timeOff` beyond
+ * what will have been earned by its last day.
  */
-export function balanceRowsOf(balance: Balance, today: string): BalanceRows {
+export function balanceRowsOf(
+  balance: Balance,
+  today: string,
+  timeOff: readonly StandingPiece[] = [],
+): BalanceRows {
   const { entitlement, taken, booked, awaiting, bounds } = balance;
   const { carryOvers = [], uses = [], partUses = [] } = entitlement;
   const carried: { row: CarriedRow; order: string; from: string }[] = [];
@@ -1454,12 +1867,20 @@ export function balanceRowsOf(balance: Balance, today: string): BalanceRows {
       )
       .map(({ row }) => row);
   const days = entitlement.days - counted;
+  const usedThisYear = taken + booked + awaiting - used;
+  const accrual = accrualRowOf(balance, today, counted, usedThisYear);
+  const beyondEarned = beyondEarnedOf(balance, timeOff, today).map((piece) => ({
+    line: `${dayMonthText(piece.firstDay)} – ${dayMonthText(piece.lastDay)} (${pieceStateText(piece, today)}): ${potAmountText(piece.more, balance.unit)} more than will have been earned by ${dayMonthText(piece.lastDay)}`,
+    awaiting: piece.state === "requested",
+  }));
   return {
+    ...(accrual && { accrual }),
+    ...(beyondEarned.length > 0 && { beyondEarned }),
     carried: inOrder(carried),
     outlasting: inOrder(outlasting),
     thisYears: {
       days,
-      left: days - (taken + booked + awaiting - used),
+      left: days - usedThisYear,
       ...(deficit > 0
         ? {
             deficit: `${balance.unit === "hours" ? hoursText(days + deficit) : days + deficit} less ${amountText(deficit, balance.unit)} over last year`,
@@ -1576,19 +1997,23 @@ const stands = "as the Policy stands";
 /**
  * Why pro-rating brought an Allowance to `days`, in a sentence: by
  * Working pattern, each period's ratio from its date, or by the Start date
- * and Leaving date alone.
+ * (or, `waited`, the end of a first-variant Waiting period) and Leaving
+ * date alone.
  */
 export function proRatedText(
   { from, to, days: of_, of, periods }: ProRating,
   days: number,
   unit: DayUnit = "days",
+  /** Whether `from` is the first day after a Waiting period, not the Start date. */
+  waited = false,
 ) {
+  const starts = waited ? "the day after the Waiting period" : "the Start date";
   if (periods && periods.length > 0) {
     const rates = periods.map(
       (period, index) =>
         `${Math.round(period.ratio * 100)}% from ${
           index === 0 && from !== undefined
-            ? `the Start date, ${shortDayText(from)}`
+            ? `${starts}, ${shortDayText(from)}`
             : shortDayText(period.from)
         }`,
     );
@@ -1600,11 +2025,11 @@ export function proRatedText(
       to === undefined ? "" : ` to the Leaving date, ${shortDayText(to)}`;
     return `Pro-rated by Working pattern against the Full-time week, at ${listed}${leaving}, it comes to ${amountText(days, unit)}, rounded up once to the nearest ${unit === "hours" ? "minute" : "half day"}.`;
   }
-  const start = from && `the Start date, ${shortDayText(from)}`;
+  const start = from && `${starts}, ${shortDayText(from)}`;
   const leaving = to && `the Leaving date, ${shortDayText(to)}`;
   if (of_ === 0) {
     return start
-      ? `The Start date, ${shortDayText(from!)}, is after this Leave year, so there’s none of it.`
+      ? `${starts.charAt(0).toUpperCase()}${starts.slice(1)}, ${shortDayText(from!)}, is after this Leave year, so there’s none of it.`
       : `The Leaving date, ${shortDayText(to!)}, is before this Leave year, so there’s none of it.`;
   }
   const cause = [start, leaving].filter(Boolean).join(", and ");
@@ -1644,6 +2069,13 @@ export function leavesText(typeName: string, leaves: readonly Leaves[]) {
       ];
     }),
     warnings: [
+      ...leaves.flatMap(({ beforeEarned, unit = "days" }) =>
+        beforeEarned
+          ? [
+              `That’s ${amountText(beforeEarned.more, unit)} more ${typeName} than will have been earned by ${dayMonthText(beforeEarned.on)}.`,
+            ]
+          : [],
+      ),
       ...leaves.flatMap(({ pots, unit = "days" }) =>
         pots ? lapsingText(pots, unit) : [],
       ),
@@ -1659,7 +2091,7 @@ export function leavesText(typeName: string, leaves: readonly Leaves[]) {
 
 /** An amount of a pot: a bare number of days, or in hours, "1h 30m". */
 const potAmountText = (amount: number, unit: DayUnit) =>
-  unit === "hours" ? hoursText(amount) : String(amount);
+  unit === "hours" ? hoursText(amount) : String(shownDays(amount));
 
 /** A pot's from and to: "3 → 1 left", "2 → 1 over", "5h → 0h left". */
 const fromToText = ({ from, to }: Pot, unit: DayUnit) =>

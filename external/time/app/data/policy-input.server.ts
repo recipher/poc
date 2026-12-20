@@ -1,6 +1,11 @@
 import { z } from "zod";
 
 import {
+  accrualChoices,
+  waitingPeriodLengthMessage,
+  waitingPeriodUnits,
+  waitingPeriodVariants,
+  mostWaitingPeriod,
   arrivalUnits,
   carryOverExpiryMonths,
   doesNotCount,
@@ -9,6 +14,7 @@ import {
   mostBackdatingDays,
   mostBlocksLimit,
   mostProtectedMonths,
+  pauserField,
   protectorField,
   mostTypeNameCharacters,
   mostWindowClose,
@@ -90,6 +96,14 @@ const typedNumber = z
 
 /** The prefix of each protecting Type's field, before its id. */
 const protectorPrefix = protectorField("");
+/** The prefix of each Type's field pausing Accrual, before its id. */
+const pauserPrefix = pauserField("");
+
+/** The Types a form ticks as pausing Accrual, by id (`pauserField`). */
+const pausersSent = (values: unknown) =>
+  Object.keys(values as Record<string, unknown>).flatMap((field) =>
+    field.startsWith(pauserPrefix) ? [field.slice(pauserPrefix.length)] : [],
+  );
 
 /**
  * The protecting Types a form sends, one field for each ticked, named by
@@ -170,7 +184,11 @@ const wholeIn = (value: number | undefined, least: number, most: number) =>
  * hours in its field and the minutes left in `<field>Minutes`. For any but
  * a Type counted per Arrival, `approval` ticked or not and `backdating`
  * `none`, `days` with `backdatingDays`, or `unlimited`; per Leave year,
- * its `allowance`, 0 allowed, its carry-over rule and its protecting
+ * its `allowance`, 0 allowed, `accrual` (upfront or monthly, omitted to
+ * inherit), the Types pausing Accrual, a field each by `pauserField`,
+ * `waitingPeriod` (`none`, or its unit with `waitingPeriodLength` and
+ * `waitingPeriodVariant`, omitted to inherit),
+ * its carry-over rule and its protecting
  * Types, a field for each by `protectorField`, and, where `proRateShown`
  * says the form has it, whether it's pro-rated by Working pattern
  * (`proRate` ticked); per Arrival, its
@@ -184,6 +202,7 @@ export const typeSettingsInput = z
     (values) => ({
       ...(values as object),
       protectedBy: protectorsSent(values),
+      pausedBy: pausersSent(values),
     }),
     z.object({
       counts: z.enum(["none", "leaveYear", "arrival"], {
@@ -198,6 +217,14 @@ export const typeSettingsInput = z
       backdatingDays: typedNumber,
       allowance: typedNumber,
       allowanceMinutes: typedNumber,
+      accrual: z.enum(accrualChoices, { error: messages.accrual }).optional(),
+      waitingPeriod: z
+        .enum(["none", ...waitingPeriodUnits], {
+          error: messages.waitingPeriod,
+        })
+        .optional(),
+      waitingPeriodLength: typedNumber,
+      waitingPeriodVariant: z.enum(waitingPeriodVariants).optional(),
       carriesOver: ticked,
       carryOverNoLimit: ticked,
       carryOverCap: typedNumber,
@@ -226,6 +253,7 @@ export const typeSettingsInput = z
       protectedBy: z.array(
         z.object({ typeId: z.string(), expiry: z.string() }),
       ),
+      pausedBy: z.array(z.string()),
     }),
   )
   .transform((input) => {
@@ -273,6 +301,17 @@ export const typeSettingsInput = z
       issue("backdatingDays", messages.backdatingDays);
     }
     if (counts === "none") return;
+    const { waitingPeriod } = input;
+    if (waitingPeriod !== undefined && waitingPeriod !== "none") {
+      if (
+        !wholeIn(input.waitingPeriodLength, 1, mostWaitingPeriod[waitingPeriod])
+      ) {
+        issue("waitingPeriodLength", waitingPeriodLengthMessage(waitingPeriod));
+      }
+      if (input.waitingPeriodVariant === undefined) {
+        issue("waitingPeriodVariant", messages.waitingPeriodVariant);
+      }
+    }
     if (!(hours ? inMinutes(allowance) : inHalves(allowance))) {
       issue("allowance", hours ? messages.allowanceHours : messages.allowance);
     }
@@ -360,6 +399,20 @@ export const typeSettingsInput = z
               // Only where the dialog showed it, so a form without it
               // leaves it to the layer above.
               ...(input.proRateShown && { proRate: input.proRate }),
+              ...(input.accrual && { accrual: input.accrual }),
+              ...(input.pausedBy.length > 0 && {
+                pausedBy: input.pausedBy.sort(),
+              }),
+              ...(input.waitingPeriod && {
+                waitingPeriod:
+                  input.waitingPeriod === "none"
+                    ? "none"
+                    : {
+                        length: input.waitingPeriodLength!,
+                        unit: input.waitingPeriod,
+                        variant: input.waitingPeriodVariant!,
+                      },
+              }),
               carryOver: {
                 tiers: input.carriesOver
                   ? tiersFrom(

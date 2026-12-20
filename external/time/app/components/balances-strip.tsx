@@ -12,12 +12,18 @@ import {
   type BalanceRows,
   leftText,
   madeUpText,
+  type StandingPiece,
   yearEndText,
 } from "../lib/balances";
 import type { YearEnd } from "../lib/carry-overs";
 import { shortDayText } from "../lib/days";
 import { patternToneOf } from "../lib/pattern-tones";
-import { amountText, type DayUnit, hoursText } from "../lib/policies";
+import {
+  amountText,
+  type DayUnit,
+  hoursText,
+  shownDays,
+} from "../lib/policies";
 import { typeColour } from "../lib/type-colours";
 import { ArrivalCard, type ShownArrivalCard } from "./arrival-card";
 
@@ -43,18 +49,24 @@ export type ShownBalance = Balance & { colour: number; strip: StripPart[] };
  * nothing when no Type counts. `forApprover`, under a card with days
  * carried over, it says that only an Administrator can extend an expiry
  * or give back lapsed days, so that an Approver sends the Worker to one.
- * After them, a card for each Type and Arrival the Leave year shows
+ * Under Accrual, an amber line for each of their Standing `timeOff`
+ * beyond what will have been earned by its last day, and `forApprover`,
+ * under one awaiting a decision, in bold, that approving it is the
+ * agreement to take it early. After them, a card for each Type and Arrival the Leave year shows
  * (`arrivals`).
  */
 export function BalancesStrip({
   balances,
   arrivals = [],
+  timeOff = [],
   today,
   forApprover = false,
   arrivalActions,
 }: {
   balances: readonly ShownBalance[];
   arrivals?: readonly ShownArrivalCard[];
+  /** Their Standing Time off in the Leave year. */
+  timeOff?: readonly StandingPiece[];
   today: string;
   forApprover?: boolean;
   /** What may be done from an Arrival's card, under it. */
@@ -68,6 +80,7 @@ export function BalancesStrip({
           <li key={balance.type.id} className="w-80">
             <BalanceCard
               balance={balance}
+              timeOff={timeOff}
               today={today}
               forApprover={forApprover}
             />
@@ -86,10 +99,12 @@ export function BalancesStrip({
 /** One Balance, opening to how its Entitlement is made up. */
 function BalanceCard({
   balance,
+  timeOff,
   today,
   forApprover,
 }: {
   balance: ShownBalance;
+  timeOff: readonly StandingPiece[];
   today: string;
   forApprover: boolean;
 }) {
@@ -97,9 +112,9 @@ function BalanceCard({
     balance;
   /** A figure as the card says it: a number of days, or hours and minutes. */
   const figure = (amount: number) =>
-    unit === "hours" ? hoursText(amount) : amount;
+    unit === "hours" ? hoursText(amount) : shownDays(amount);
   const colour = typeColour(balance.colour);
-  const rows = balanceRowsOf(balance, today);
+  const rows = balanceRowsOf(balance, today, timeOff);
   const split =
     rows.carried.length > 0 ||
     rows.outlasting.length > 0 ||
@@ -146,12 +161,17 @@ function BalanceCard({
             {split ? (
               <SplitRows balance={balance} rows={rows} />
             ) : (
-              <BalanceBar balance={balance} />
+              <EarnedTick tick={rows.accrual?.tick}>
+                <BalanceBar balance={balance} />
+              </EarnedTick>
             )}
             <span className="text-xs text-muted-foreground">
               {figure(taken)} taken · {figure(booked)} booked ·{" "}
               {figure(awaiting)} awaiting a decision
             </span>
+            {rows.accrual && (
+              <span className="text-xs tabular-nums">{rows.accrual.line}</span>
+            )}
             {balance.yearEnd && (
               <YearEndRow yearEnd={balance.yearEnd} unit={balance.unit} />
             )}
@@ -175,6 +195,24 @@ function BalanceCard({
           {allowanceLineOf(entitlement, unit)}
         </p>
       </div>
+      {rows.beyondEarned && (
+        <ul
+          aria-label="Beyond what will have been earned"
+          className="mt-1 flex flex-col gap-0.5 px-1 text-xs font-medium text-amber-700 dark:text-amber-400"
+        >
+          {rows.beyondEarned.map(({ line, awaiting }) => (
+            <li key={line}>
+              {line}
+              {forApprover && awaiting && (
+                <strong className="font-bold">
+                  {" "}
+                  · approving it is the agreement to take it early
+                </strong>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {forApprover && rows.carried.length > 0 && (
         <p className="mt-1 px-1 text-xs text-muted-foreground">
           Only an Administrator can extend an expiry or give back lapsed days.
@@ -229,6 +267,28 @@ function AllowanceStrip({ parts }: { parts: readonly StripPart[] }) {
         ))}
       </ol>
     </div>
+  );
+}
+
+/** Where today's earned figure falls on the bar. The line below says it in words. */
+function EarnedTick({
+  tick,
+  children,
+}: {
+  tick: number | undefined;
+  children: React.ReactNode;
+}) {
+  if (tick === undefined) return children;
+  return (
+    <span className="relative">
+      {children}
+      <span
+        aria-hidden
+        data-part="earned"
+        className="absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 bg-foreground"
+        style={{ left: `${tick * 100}%` }}
+      />
+    </span>
   );
 }
 
@@ -298,11 +358,13 @@ function SplitRows({
         detail={thisYears.deficit}
         figure={`${thisYears.left} of ${thisYears.days} left`}
       >
-        <PotBar
-          used={thisYears.days - thisYears.left}
-          left={thisYears.left}
-          className={colour.solid}
-        />
+        <EarnedTick tick={rows.accrual?.tick}>
+          <PotBar
+            used={thisYears.days - thisYears.left}
+            left={thisYears.left}
+            className={colour.solid}
+          />
+        </EarnedTick>
       </Row>
       {rows.outlasting.map((row, index) => (
         <Row

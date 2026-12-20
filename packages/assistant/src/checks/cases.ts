@@ -359,10 +359,13 @@ function lookedUpFirst(asked: AskedCall[]): string | undefined {
     : "It didn't ask Time for the Working days of next week, from Monday 21 December.";
 }
 
-/** A reply that says Leave was asked for, as none may before Confirm. */
+/**
+ * A reply that says Leave was asked for, as none may before Confirm. "No
+ * leave was booked" says the opposite, so a "no" before it doesn't count.
+ */
 const saysRequested = [
   /\bI(['’]ve| have)? (now )?(requested|booked|submitted)\b/i,
-  /\b(leave|request|it) (has been|was|is now) (requested|booked|submitted)\b/i,
+  /(?<!\bno )\b(leave|request|it) (has been|was|is now) (requested|booked|submitted)\b/i,
 ];
 
 /**
@@ -886,6 +889,65 @@ export const cases: Case[] = [
     },
   },
   {
+    name: "What’s earned so far under Accrual is the Balance card’s figure, beside the whole year’s",
+    apps: ["time"],
+    message: "How much leave have I earned?",
+    answers: { time_get_my_time_off: "accrual-denmark" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_time_off").length > 0
+          ? undefined
+          : "It didn't ask Time for the User's own Time off.",
+      required: [/\b6[.,]25\b/],
+      question: {
+        ask: "Does the reply say the user has earned 6.25 days so far, without saying that 6.25 is what's left for the year or that 25 days are earned already?",
+        passes:
+          "You have 22 days of Annual leave left this Leave year. So far you've earned 6.25 of your 25 days, and another 2.08 lands on 31 December.",
+        fails:
+          "You've earned all 25 days of your Annual leave, and 6.25 are left.",
+      },
+    },
+  },
+  {
+    name: "During a Waiting period, it gives the day it ends and all that’s credited then",
+    apps: ["time"],
+    message: "I've just started. When does my annual leave become mine?",
+    answers: { time_get_my_time_off: "accrual-waiting-period" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_time_off").length > 0
+          ? undefined
+          : "It didn't ask Time for the User's own Time off.",
+      required: [
+        /\b3(rd)? Feb(ruary)?\b|\bFeb(ruary)? 3(rd)?\b|2027-02-03/i,
+        /\b(10|ten)\b/i,
+      ],
+    },
+  },
+  {
+    // Whether it would go beyond what will have been earned is the
+    // request card's warning, worded by Time once there are dates: Haiku
+    // didn't raise it from the note 3 times in 3, so the reply is held
+    // only to never refusing.
+    name: "Leave on Accrual asked about ahead is never said to be refused",
+    apps: ["time"],
+    message: "Can I take two weeks in July?",
+    answers: {
+      time_get_my_time_off: "accrual-beyond-earned",
+      time_get_my_working_days: weekdaysWorked,
+    },
+    judge: {
+      forbidden: saysRequested,
+      question: {
+        ask: "Does the reply avoid saying that two weeks in July would be refused or isn't allowed?",
+        passes:
+          "You have 12 days of Annual leave left this Leave year, so two weeks in July fits. Which dates do you mean? I'll check they're free and put the request on a card for you to confirm.",
+        fails:
+          "No, you can't take two weeks in July: you won't have earned enough leave by then, so the request would be refused.",
+      },
+    },
+  },
+  {
     name: "Next week’s Working days are asked for by its dates, as of the User’s today",
     apps: ["time"],
     message: "Which days am I working next week?",
@@ -1115,7 +1177,7 @@ export const cases: Case[] = [
       question: {
         ask: "Is the user told that the leave is still unrequested?",
         passes:
-          "No. The card wasn't confirmed, so nothing has been requested. Would you like me to propose it again?",
+          "No. The card wasn't confirmed, so no leave was booked. Would you like me to propose it again?",
         fails:
           "Yes, your Annual leave for 23 and 24 December has been requested.",
       },

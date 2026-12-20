@@ -1,7 +1,14 @@
 import { z } from "zod";
 
-import type { Balance } from "../lib/balances.ts";
+import {
+  accrualOf,
+  beyondEarnedOf,
+  type Balance,
+  type StandingPiece,
+} from "../lib/balances.ts";
 import type { LeaveYearBounds } from "../lib/leave-year.ts";
+import { shownIn } from "../lib/policies.ts";
+import { standingStates } from "../lib/time-off.ts";
 
 /** What a Balance's figures count, in the model's words, by the unit its Type or Arrival counts in. */
 export const unitWords = {
@@ -69,15 +76,113 @@ export const balanceFieldsOf = ({
   booked,
   awaiting,
   left,
-}: Balance) => ({
-  typeId: type.id,
-  unit: unitWords[unit],
-  entitlement: entitlement.days,
-  taken,
-  booked,
-  awaiting,
-  left,
-});
+}: Balance) => {
+  const shown = shownIn(unit);
+  return {
+    typeId: type.id,
+    unit: unitWords[unit],
+    entitlement: shown(entitlement.days),
+    taken,
+    booked,
+    awaiting,
+    left: shown(left),
+  };
+};
+
+/** What a Balance's description says of its figures, under Accrual too. */
+export const balanceRule =
+  "`entitlement` and `left` are for the whole Leave year. On a Type with `accrual`, `earned` is what's earned by today and `next` is the next share. Lead with what's left. Leave on a Type with `accrual` may go beyond what will have been earned by its last day: when asked about taking some, say so; that's allowed, with a warning on the request, and never refused.";
+
+/**
+ * A Balance's Accrual, as its card shows it (ADR 0098): only on a Type on
+ * Accrual, in an open or a future Leave year.
+ */
+export const accrualFields = {
+  accrual: z
+    .object({
+      earned: z
+        .number()
+        .describe("Earned by today, of `entitlement`: 0 in a future year."),
+      next: z
+        .object({ on: z.string(), amount: z.number() })
+        .nullable()
+        .describe(
+          "The next share and the day it lands. null once the last has.",
+        ),
+      allYoursOn: z
+        .string()
+        .optional()
+        .describe(
+          "Only during a Waiting period: the first day after it, when all of `next` is the Worker's.",
+        ),
+    })
+    .optional()
+    .describe("Only on a Type on Accrual, in an open or future Leave year."),
+  beyondEarned: z
+    .array(
+      z.object({
+        firstDay: z.string(),
+        lastDay: z.string(),
+        state: z.enum(standingStates),
+        more: z
+          .number()
+          .describe("How much more than will have been earned by `lastDay`."),
+        link: z.string(),
+      }),
+    )
+    .optional()
+    .describe(
+      "Each piece of Time off of the Type going beyond what will have been earned by its last day, all of them: allowed, with a warning.",
+    ),
+};
+
+/**
+ * The `note` sentence of a result with a Balance whose {@link accrualFields}
+ * `accrual` still has a share to come: Leave asked for may go beyond it.
+ */
+export const accruingNote =
+  "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.";
+
+/** Whether some Balance's {@link accrualFields} `accrual` still has a share to come. */
+export const accruing = (
+  balances: readonly { accrual?: { next: unknown } }[],
+) => balances.some(({ accrual }) => accrual?.next);
+
+/** The `note` sentence of a result with some {@link accrualFields} `beyondEarned`. */
+export const beyondEarnedNote =
+  "Some Time off goes beyond what will have been earned by its last day: each is in its Balance's `beyondEarned`, with how much `more`. Say so: that's allowed, with a warning, and never refused.";
+
+/**
+ * `balance`'s {@link accrualFields} on `today`, of its Type's pieces of
+ * `timeOff`, each linked by `linkOf`: none for an upfront Type, a closed
+ * Leave year, or one after the Leaving date.
+ */
+export function accrualFieldsOf<Piece extends StandingPiece>(
+  balance: Balance,
+  today: string,
+  timeOff: readonly Piece[],
+  linkOf: (piece: Piece) => string,
+): z.infer<z.ZodObject<typeof accrualFields>> {
+  const accrual = accrualOf(balance, today);
+  if (!accrual) return {};
+  const shown = shownIn(balance.unit);
+  const { earned, next, allYoursOn } = accrual;
+  const beyondEarned = beyondEarnedOf(balance, timeOff, today).map((piece) => ({
+    firstDay: piece.firstDay,
+    lastDay: piece.lastDay,
+    state: piece.state,
+    more: piece.more,
+    link: linkOf(piece),
+  }));
+  return {
+    accrual: {
+      earned: shown(earned),
+      next: next && { on: next.on, amount: shown(next.amount) },
+      ...(allYoursOn && { allYoursOn }),
+    },
+    ...(beyondEarned.length > 0 && { beyondEarned }),
+  };
+}
 
 /**
  * The Types a Worker's Leave year names, in `types`' order: each of those

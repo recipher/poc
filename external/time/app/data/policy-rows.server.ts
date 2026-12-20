@@ -4,6 +4,7 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   byCounting,
+  type Accrual,
   type Backdating,
   type DayUnit,
   type PolicyEntry,
@@ -24,9 +25,13 @@ import {
   type PolicyRow,
 } from "./policies-in-use.server.ts";
 import type { Policy } from "./policies-data.ts";
+import {
+  type WaitingPeriodColumns,
+  waitingPeriodSettingColumns,
+} from "./waiting-period-columns.server.ts";
 
 /** How a Type counts, as its `policy_types` row stores it. */
-interface StoredCounting {
+interface StoredCounting extends WaitingPeriodColumns {
   counts: boolean;
   unit: Unit | null;
   allowance: string | null;
@@ -41,7 +46,12 @@ interface StoredCounting {
   windowClosesUnit: WindowCloseUnit | null;
   mostBlocks: number | null;
   proRate: boolean | null;
+  accrual: Accrual | null;
+  pausedBy: string[];
 }
+
+/** The Waiting period columns of a row that leaves it to the layer above. */
+const noWaitingPeriod = waitingPeriodSettingColumns(null);
 
 /** The per-Arrival columns of a row that doesn't count per Arrival. */
 const noArrival = {
@@ -104,8 +114,19 @@ export function storedSettings(
         ...noCarryOverColumns,
         ...noArrival,
         proRate: null,
+        accrual: null,
+        pausedBy: [],
+        ...noWaitingPeriod,
       }),
-      leaveYear: ({ unit, allowance, carryOver, proRate = null }) => {
+      leaveYear: ({
+        unit,
+        allowance,
+        carryOver,
+        proRate = null,
+        accrual = null,
+        pausedBy = [],
+        waitingPeriod = null,
+      }) => {
         const allowed = storedAmount(unit ?? inherited, allowance);
         return {
           counts: true,
@@ -115,6 +136,10 @@ export function storedSettings(
           carryOverDeficit: carryOver.deficitCarries,
           ...noArrival,
           proRate,
+          accrual,
+          // By id, as they're read back, so the same ones write nothing.
+          pausedBy: [...pausedBy].sort(),
+          ...waitingPeriodSettingColumns(waitingPeriod),
         };
       },
       arrival: (setting) => {
@@ -138,6 +163,9 @@ export function storedSettings(
           windowClosesUnit: setting.window.closes.unit,
           mostBlocks: setting.mostBlocks,
           proRate: null,
+          accrual: null,
+          pausedBy: [],
+          ...noWaitingPeriod,
         };
       },
     }),
@@ -157,6 +185,9 @@ export const withdrawnRow = {
   ...noCarryOverColumns,
   ...noArrival,
   proRate: null,
+  accrual: null,
+  pausedBy: [],
+  ...noWaitingPeriod,
 };
 
 /** A stored `numeric` as a number, or `null`. */
@@ -173,6 +204,19 @@ export const protectorsIn = (entry: PolicyEntry): readonly Protector[] =>
     : byCounting(entry.counting, {
         none: () => [],
         leaveYear: ({ carryOver }) => carryOver.protectedBy,
+        arrival: () => [],
+      });
+
+/**
+ * The Types that pause a Type's Accrual in `entry` (ADR 0097): none
+ * unless it counts per Leave year.
+ */
+export const pausersIn = (entry: PolicyEntry): readonly string[] =>
+  entry === "withdrawn"
+    ? []
+    : byCounting(entry.counting, {
+        none: () => [],
+        leaveYear: ({ pausedBy = [] }) => pausedBy,
         arrival: () => [],
       });
 
@@ -232,7 +276,13 @@ export function changeValueOf(
     windowClosesUnit,
     mostBlocks,
     proRate,
+    accrual,
+    pausedBy,
   } = storedSettings(entry, inherited);
+  const waitingPeriod =
+    entry.counting.per === "leaveYear"
+      ? (entry.counting.waitingPeriod ?? null)
+      : null;
   const protectedBy = protectorsIn(entry);
   const tiers =
     entry.counting.per === "leaveYear"
@@ -311,6 +361,11 @@ export function changeValueOf(
     // Only where it says, so a Change of one that leaves it reads as it
     // did before there was a Pro-rate setting.
     ...(proRate !== null && { proRate }),
+    ...(accrual !== null && { accrual }),
+    // Only where it lists any, so a Change of one that lists none reads as
+    // it did before there was a Paused by setting.
+    ...(pausedBy.length > 0 && { pausedBy }),
+    ...(waitingPeriod !== null && { waitingPeriod }),
     ...(protectedBy.length > 0 && {
       // By id, as they're read back, so the same ones write nothing.
       protectedBy: protectedBy

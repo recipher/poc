@@ -7,6 +7,7 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   doesNotCount,
+  type Accrual,
   type Tier,
   type TierNumber,
   tiersFrom,
@@ -22,9 +23,13 @@ import {
   type WindowCloseUnit,
 } from "../lib/policies.ts";
 import type { Policy } from "./policies-data.ts";
+import {
+  type WaitingPeriodColumns,
+  waitingPeriodSettingFrom,
+} from "./waiting-period-columns.server.ts";
 
 /** A `policy_types` row as the database gives it. */
-interface PolicyTypeRow {
+interface PolicyTypeRow extends WaitingPeriodColumns {
   typeId: string;
   withdrawn: boolean;
   approval: boolean | null;
@@ -44,6 +49,8 @@ interface PolicyTypeRow {
   windowClosesUnit: WindowCloseUnit | null;
   mostBlocks: number | null;
   proRate: boolean | null;
+  accrual: Accrual | null;
+  pausedBy: string[];
 }
 
 /** A `policy_type_protectors` row as the database gives it. */
@@ -123,6 +130,7 @@ function countingOf(
   });
   const first = tiers.find(({ tier }) => tier === 1) ?? noTier;
   const second = tiers.find(({ tier }) => tier === 2);
+  const waitingPeriod = waitingPeriodSettingFrom(row);
   return {
     per: "leaveYear",
     ...(row.unit !== null && { unit: inHours ? "hours" : "days" }),
@@ -133,6 +141,9 @@ function countingOf(
       protectedBy: protectorsFromRows(protectors),
     },
     ...(row.proRate !== null && { proRate: row.proRate }),
+    ...(row.accrual !== null && { accrual: row.accrual }),
+    ...(row.pausedBy.length > 0 && { pausedBy: [...row.pausedBy].sort() }),
+    ...(waitingPeriod !== null && { waitingPeriod }),
   };
 }
 

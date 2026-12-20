@@ -239,6 +239,201 @@
           }
         ]
       }
+    },
+    "accrual-denmark": {
+      "note": "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.",
+      "leaveYear": {
+        "year": 2026,
+        "firstDay": "2026-09-01",
+        "lastDay": "2027-08-31"
+      },
+      "link": "/time/my-time-off/2026",
+      "types": {
+        "total": 2,
+        "items": [
+          {
+            "id": "01MA5ERJFJFZRABB3SGCD5DK01",
+            "name": "Annual leave",
+            "family": "leave",
+            "offered": true,
+            "needsApproval": true
+          },
+          {
+            "id": "01MA5ERJG7469J7FBMKMNZCT41",
+            "name": "Sickness",
+            "family": "absence",
+            "offered": true,
+            "needsApproval": false
+          }
+        ]
+      },
+      "balances": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5DK01",
+            "unit": "working days",
+            "entitlement": 25,
+            "taken": 3,
+            "booked": 0,
+            "awaiting": 0,
+            "left": 22,
+            "accrual": {
+              "earned": 6.25,
+              "next": {
+                "on": "2026-12-31",
+                "amount": 2.08
+              }
+            }
+          }
+        ]
+      },
+      "timeOff": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5DK01",
+            "state": "approved",
+            "firstDay": "2026-11-23",
+            "lastDay": "2026-11-25",
+            "days": 3,
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCRDK101"
+          }
+        ]
+      }
+    },
+    "accrual-beyond-earned": {
+      "note": "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused. Some Time off goes beyond what will have been earned by its last day: each is in its Balance's `beyondEarned`, with how much `more`. Say so: that's allowed, with a warning, and never refused.",
+      "leaveYear": {
+        "year": 2026,
+        "firstDay": "2026-09-01",
+        "lastDay": "2027-08-31"
+      },
+      "link": "/time/my-time-off/2026",
+      "types": {
+        "total": 2,
+        "items": [
+          {
+            "id": "01MA5ERJFJFZRABB3SGCD5DK01",
+            "name": "Annual leave",
+            "family": "leave",
+            "offered": true,
+            "needsApproval": true
+          },
+          {
+            "id": "01MA5ERJG7469J7FBMKMNZCT41",
+            "name": "Sickness",
+            "family": "absence",
+            "offered": true,
+            "needsApproval": false
+          }
+        ]
+      },
+      "balances": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5DK01",
+            "unit": "working days",
+            "entitlement": 25,
+            "taken": 3,
+            "booked": 10,
+            "awaiting": 0,
+            "left": 12,
+            "accrual": {
+              "earned": 6.25,
+              "next": {
+                "on": "2026-12-31",
+                "amount": 2.08
+              }
+            },
+            "beyondEarned": [
+              {
+                "firstDay": "2027-02-01",
+                "lastDay": "2027-02-12",
+                "state": "approved",
+                "more": 2.58,
+                "link": "/time/my-time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCRDK102"
+              }
+            ]
+          }
+        ]
+      },
+      "timeOff": {
+        "total": 2,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5DK01",
+            "state": "approved",
+            "firstDay": "2027-02-01",
+            "lastDay": "2027-02-12",
+            "days": 10,
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCRDK102"
+          },
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5DK01",
+            "state": "approved",
+            "firstDay": "2026-11-23",
+            "lastDay": "2026-11-25",
+            "days": 3,
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCRDK101"
+          }
+        ]
+      }
+    },
+    "accrual-waiting-period": {
+      "note": "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.",
+      "leaveYear": {
+        "year": 2026,
+        "firstDay": "2026-04-01",
+        "lastDay": "2027-03-31"
+      },
+      "link": "/time/my-time-off/2026",
+      "types": {
+        "total": 2,
+        "items": [
+          {
+            "id": "01MA5ERJFJFZRABB3SGCD5JP01",
+            "name": "Annual paid leave",
+            "family": "leave",
+            "offered": true,
+            "needsApproval": true
+          },
+          {
+            "id": "01MA5ERJG7469J7FBMKMNZCT41",
+            "name": "Sickness",
+            "family": "absence",
+            "offered": true,
+            "needsApproval": false
+          }
+        ]
+      },
+      "balances": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5JP01",
+            "unit": "working days",
+            "entitlement": 10,
+            "taken": 0,
+            "booked": 0,
+            "awaiting": 0,
+            "left": 10,
+            "accrual": {
+              "earned": 0,
+              "next": {
+                "on": "2027-02-03",
+                "amount": 10
+              },
+              "allYoursOn": "2027-02-03"
+            }
+          }
+        ]
+      },
+      "timeOff": {
+        "total": 0,
+        "items": []
+      }
     }
   },
   "get_my_working_days": {

@@ -26,6 +26,11 @@ import {
   isFamily,
   monthNames,
   timesheetText,
+  type WaitingPeriodSetting,
+  type WaitingPeriodUnit,
+  waitingPeriodUnits,
+  type WaitingPeriodVariant,
+  waitingPeriodVariants,
   windowCloseUnits,
   type WindowCloseUnit,
   type Protector,
@@ -116,6 +121,9 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
     mostBlocks = null,
     protectedBy,
     proRate,
+    accrual,
+    pausedBy,
+    waitingPeriod,
   } = value as Record<string, unknown>;
   if (
     typeof approval !== "boolean" ||
@@ -175,11 +183,40 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
                   protectedBy: changedProtectorsOf(protectedBy),
                 },
                 ...(proRate === false && { proRate }),
+                ...((accrual === "monthly" || accrual === "upfront") && {
+                  accrual,
+                }),
+                ...(Array.isArray(pausedBy) && {
+                  pausedBy: pausedBy.filter(
+                    (id): id is string => typeof id === "string",
+                  ),
+                }),
+                ...(changedWaitingPeriodOf(waitingPeriod) && {
+                  waitingPeriod: changedWaitingPeriodOf(waitingPeriod),
+                }),
               }
             : doesNotCount,
     },
     (id) => typeNames[id],
   );
+}
+
+/** A Waiting period as a Change holds it, or nothing for anything else. */
+function changedWaitingPeriodOf(
+  value: unknown,
+): WaitingPeriodSetting | undefined {
+  if (value === "none") return "none";
+  if (typeof value !== "object" || value === null) return undefined;
+  const { length, unit, variant } = value as Record<string, unknown>;
+  return typeof length === "number" &&
+    waitingPeriodUnits.includes(unit as WaitingPeriodUnit) &&
+    waitingPeriodVariants.includes(variant as WaitingPeriodVariant)
+    ? {
+        length,
+        unit: unit as WaitingPeriodUnit,
+        variant: variant as WaitingPeriodVariant,
+      }
+    : undefined;
 }
 
 /**
@@ -345,7 +382,7 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
             {isDefault
               ? "Every Worker starts from this."
               : "Read left to right: each column is what a Type comes to once that Policy has had its say."}{" "}
-            A change applies from now on, to new requests only.
+            Allowance and Accrual changes apply to the whole open Leave year.
           </p>
         </div>
         {removable && <RemovePolicy name={policy.name} />}
