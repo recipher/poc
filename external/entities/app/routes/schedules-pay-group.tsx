@@ -7,8 +7,16 @@ import {
   BackToSchedules,
   SchedulePayGroupNotFound,
 } from "../components/schedule-pay-group-not-found";
+import {
+  BelongsTo,
+  OperationsTeam,
+  PayrollProvider,
+} from "../components/legal-entity-details";
 import { OptionalLink } from "../components/optional-link";
-import { entitiesDataContext } from "../data/legal-entities.server";
+import {
+  entitiesDataContext,
+  type EntitiesData,
+} from "../data/legal-entities.server";
 import { isAdministrator } from "../lib/fga.server";
 import { requirePayGroupView } from "../lib/legal-entity-access.server";
 import { payDateStructureInWords, payGroupAnchor } from "../lib/pay-groups";
@@ -30,13 +38,14 @@ const tabs: { label: string; path: string; administrator?: true }[] = [
 ];
 
 /**
- * The Pay group, Archived or not, with its Legal Entity and its Milestone
- * set's latest version: Not found for an unknown or malformed id.
+ * The Pay group, Archived or not, with its Legal Entity, whom that belongs
+ * to, the Payroll provider that runs the Pay group, its Legal Entity's
+ * Operations team and its Milestone set's latest version: Not found for an
+ * unknown or malformed id.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
-  const found = await context
-    .get(entitiesDataContext)
-    .findSchedulePayGroup(params.payGroupId);
+  const entities = context.get(entitiesDataContext);
+  const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
   const { payGroup, legalEntity, milestoneSet } = found;
   const { employerOfRecord } = await requirePayGroupView(context, {
@@ -44,11 +53,17 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     accountId: legalEntity.accountId,
   });
   const administrator = await isAdministrator(context);
+  // Its Employer of record's Accounts see none of whom its Legal Entity
+  // belongs to, who runs it or who operates it (ADR 0064).
+  const parties = employerOfRecord
+    ? undefined
+    : await partiesOf(entities, payGroup.payrollProviderId, legalEntity.id);
   // Restoring and generating are an Administrator's alone.
   const restore = administrator ? " Restore it to generate." : "";
   return {
     payGroup: { id: payGroup.id, name: payGroup.name },
     legalEntity,
+    parties,
     administrator,
     employerOfRecord,
     // Nothing new is made for an Archived Pay group or Legal Entity: its
@@ -69,14 +84,55 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
+/**
+ * Whom the Pay group's Legal Entity belongs to, the Payroll provider that
+ * runs the Pay group, its own or else its Legal Entity's (ADR 0050), and
+ * its Legal Entity's Operations team.
+ */
+async function partiesOf(
+  entities: EntitiesData,
+  ownPayrollProviderId: string | null,
+  legalEntityId: string,
+) {
+  const [legalEntity, own] = await Promise.all([
+    entities.findLegalEntity(legalEntityId),
+    ownPayrollProviderId
+      ? entities.findPayrollProvider(ownPayrollProviderId)
+      : undefined,
+  ]);
+  if (!legalEntity) return undefined;
+  const payrollProvider = own ?? legalEntity.payrollProvider;
+  return {
+    belongsTo: legalEntity.belongsTo,
+    payrollProvider: {
+      id: payrollProvider.id,
+      name: payrollProvider.name,
+      archived: payrollProvider.archived,
+    },
+    operationsTeam: legalEntity.operationsTeam,
+  };
+}
+
+/** The page's title: its Legal Entity's legal name, then its own name. */
+const titleOf = (legalName: string, payGroupName: string) =>
+  `${legalName} ${payGroupName}`;
+
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [{ title: loaderData?.payGroup.name ?? "Schedules" }];
+  return [
+    {
+      title: loaderData
+        ? titleOf(loaderData.legalEntity.legalName, loaderData.payGroup.name)
+        : "Schedules",
+    },
+  ];
 }
 
 /**
- * A Pay group's page, beside the Schedules list: its header, with its
- * Legal Entity, how its Pay dates are worked out, and its Milestone set at
- * its latest version, a line beneath saying why it's read-only when it or
+ * A Pay group's page, beside the Schedules list: its header, titled by its
+ * Legal Entity and its name, with its Legal Entity, whom that belongs to,
+ * its Payroll provider and Operations team (none of which its Employer of
+ * record's Accounts see), how its Pay dates are worked out, and its
+ * Milestone set at its latest version, a line beneath saying why it's read-only when it or
  * its Legal Entity is Archived, above its tabs and the tab below them.
  * Generate is the App header's, not the page's.
  */
@@ -86,6 +142,7 @@ export default function SchedulesPayGroup({
   const {
     payGroup,
     legalEntity,
+    parties,
     administrator,
     employerOfRecord,
     readOnly,
@@ -101,7 +158,7 @@ export default function SchedulesPayGroup({
     <article className="flex flex-col gap-4">
       <RecordHeader
         back={<BackToSchedules />}
-        title={payGroup.name}
+        title={titleOf(legalEntity.legalName, payGroup.name)}
         details={[
           {
             label: "Legal entity",
@@ -119,6 +176,32 @@ export default function SchedulesPayGroup({
               </Link>
             ),
           },
+          ...(parties
+            ? [
+                {
+                  label: "Belongs to",
+                  value: <BelongsTo belongsTo={parties.belongsTo} />,
+                },
+                {
+                  label: "Payroll provider",
+                  value: (
+                    <PayrollProvider
+                      payrollProvider={parties.payrollProvider}
+                      linked={administrator}
+                    />
+                  ),
+                },
+                {
+                  label: "Operations team",
+                  value: (
+                    <OperationsTeam
+                      operationsTeam={parties.operationsTeam}
+                      linked={administrator}
+                    />
+                  ),
+                },
+              ]
+            : []),
           {
             label: "Pay dates",
             // The Pay group's row on its Legal Entity's Pay groups tab,

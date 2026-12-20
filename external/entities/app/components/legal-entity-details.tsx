@@ -1,0 +1,70 @@
+import { ShellLink } from "@poc/frame/react-router";
+
+import type {
+  AccountListing,
+  OperationsTeamListing,
+} from "../data/legal-entities.server";
+import type { PayrollProviderListing } from "../data/payroll-provider-use.server";
+import { accountLegalEntitiesPage } from "../lib/pages";
+import { OptionalLink } from "./optional-link";
+
+/**
+ * Whom a Legal Entity belongs to: Internal, or the Account by name, linked
+ * to its Legal Entities tab in the Account App through the Shell.
+ */
+export function BelongsTo({ belongsTo }: { belongsTo: AccountListing | null }) {
+  if (!belongsTo) return "Internal";
+  return (
+    <ShellLink
+      {...accountLegalEntitiesPage(belongsTo.id)}
+      className="underline"
+    >
+      {belongsTo.name}
+    </ShellLink>
+  );
+}
+
+/**
+ * A Payroll provider, by name, "(archived)" when it's Archived, linked,
+ * for an Administrator, to its page in the Payroll Providers section,
+ * which keeps none of the current section's search.
+ */
+export function PayrollProvider({
+  payrollProvider,
+  linked,
+}: {
+  payrollProvider: PayrollProviderListing;
+  linked: boolean;
+}) {
+  const name = payrollProvider.archived
+    ? `${payrollProvider.name} (archived)`
+    : payrollProvider.name;
+  return (
+    <OptionalLink to={`/providers/${payrollProvider.id}`} linked={linked}>
+      {name}
+    </OptionalLink>
+  );
+}
+
+/**
+ * The Operations team that operates a Legal Entity, by name, linked, for
+ * an Administrator, to its page in Settings, or None for one from before
+ * Operations teams.
+ */
+export function OperationsTeam({
+  operationsTeam,
+  linked,
+}: {
+  operationsTeam: OperationsTeamListing | null;
+  linked: boolean;
+}) {
+  if (!operationsTeam) return "None";
+  return (
+    <OptionalLink
+      to={`/settings/operations-teams/${operationsTeam.id}`}
+      linked={linked}
+    >
+      {operationsTeam.name}
+    </OptionalLink>
+  );
+}

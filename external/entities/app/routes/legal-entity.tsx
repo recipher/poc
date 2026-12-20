@@ -1,5 +1,4 @@
 import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
-import { ShellLink } from "@poc/frame/react-router";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { CountryAndRegion } from "@poc/ui/components/country-and-region";
@@ -16,9 +15,12 @@ import {
   requireAdministratorToWrite,
 } from "../lib/fga.server";
 import { requireLegalEntityView } from "../lib/legal-entity-access.server";
-import { accountLegalEntitiesPage } from "../lib/pages";
 import { ArchiveLegalEntity } from "../components/archive-legal-entity";
-import { OptionalLink } from "../components/optional-link";
+import {
+  BelongsTo,
+  OperationsTeam,
+  PayrollProvider,
+} from "../components/legal-entity-details";
 import {
   BackToList,
   LegalEntityNotFound,
@@ -170,69 +172,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 /**
- * Whom a Legal Entity belongs to: Internal, or the Account by name, linked
- * to its Legal Entities tab in the Account App through the Shell.
- */
-function BelongsTo({ legalEntity }: { legalEntity: LegalEntityRecord }) {
-  if (!legalEntity.belongsTo) return "Internal";
-  return (
-    <ShellLink
-      {...accountLegalEntitiesPage(legalEntity.belongsTo.id)}
-      className="underline"
-    >
-      {legalEntity.belongsTo.name}
-    </ShellLink>
-  );
-}
-
-/**
- * The Payroll provider that runs a Legal Entity, by name, "(archived)" when
- * it's Archived, linked, for an Administrator, to its page in the Payroll
- * Providers section, which keeps none of this section's search.
- */
-function PayrollProvider({
-  legalEntity,
-  linked,
-}: {
-  legalEntity: LegalEntityRecord;
-  linked: boolean;
-}) {
-  const payrollProvider = legalEntity.payrollProvider;
-  const name = payrollProvider.archived
-    ? `${payrollProvider.name} (archived)`
-    : payrollProvider.name;
-  return (
-    <OptionalLink to={`/providers/${payrollProvider.id}`} linked={linked}>
-      {name}
-    </OptionalLink>
-  );
-}
-
-/**
- * The Operations team that operates a Legal Entity, by name, linked, for
- * an Administrator, to its page in Settings, or None for one from before
- * Operations teams.
- */
-function OperationsTeam({
-  legalEntity,
-  linked,
-}: {
-  legalEntity: LegalEntityRecord;
-  linked: boolean;
-}) {
-  const operationsTeam = legalEntity.operationsTeam;
-  if (!operationsTeam) return "None";
-  return (
-    <OptionalLink
-      to={`/settings/operations-teams/${operationsTeam.id}`}
-      linked={linked}
-    >
-      {operationsTeam.name}
-    </OptionalLink>
-  );
-}
-
-/**
  * The header's Pay groups detail, of the Legal Entity's open Pay groups:
  * the one's rule in words, labelled Pay group; the count and names of
  * several, each linking to its row on the Pay groups tab, labelled Pay
@@ -380,14 +319,14 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
             : [
                 {
                   label: "Belongs to",
-                  value: <BelongsTo legalEntity={legalEntity} />,
+                  value: <BelongsTo belongsTo={legalEntity.belongsTo} />,
                 },
                 country,
                 {
                   label: "Payroll provider",
                   value: (
                     <PayrollProvider
-                      legalEntity={legalEntity}
+                      payrollProvider={legalEntity.payrollProvider}
                       linked={administrator}
                     />
                   ),
@@ -396,7 +335,7 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
                   label: "Operations team",
                   value: (
                     <OperationsTeam
-                      legalEntity={legalEntity}
+                      operationsTeam={legalEntity.operationsTeam}
                       linked={administrator}
                     />
                   ),
