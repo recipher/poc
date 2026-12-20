@@ -49,7 +49,9 @@ const weekText = (days: number, minutes: number, unit: DayUnit) =>
  * pattern's date where they pro-rate it, from the Start date to the
  * Leaving date where they cut it: none when neither leaves a day. A part
  * with no pattern is the Working week, at full height; where the Type
- * isn't pro-rated, a single full-height part says so.
+ * isn't pro-rated, a single full-height part says so. None, too, when it
+ * would be one full-height part across the whole year: full-time all
+ * year has no shape to draw, and the line under it says it.
  */
 export function allowanceStripOf(
   {
@@ -81,7 +83,7 @@ export function allowanceStripOf(
         pattern.from <= to &&
         (pattern.from > from || patternOn(series, from) === pattern),
     );
-  return periods
+  const parts = periods
     .filter(({ days }) => days > 0)
     .map((period) => {
       const index = series.findIndex(({ id }) => id === period.patternId);
@@ -110,6 +112,14 @@ export function allowanceStripOf(
         label: `from ${dayMonthText(period.from)}: ${week}${share}`,
       };
     });
+  const flat =
+    !notProRated &&
+    parts.length === 1 &&
+    parts.every(
+      ({ offset, width, height }) =>
+        offset === 0 && width === 1 && height === 1,
+    );
+  return flat ? [] : parts;
 }
 
 /**
