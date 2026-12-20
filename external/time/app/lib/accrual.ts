@@ -47,7 +47,7 @@ const weightedDays = (period: EmployedPeriod, from: string, to: string) => {
  * `paused` takes off (`pausedCutOf`). A paused day counts as a day not
  * employed.
  */
-export function monthlyShares(
+function monthlyShares(
   bounds: LeaveYearBounds,
   allowance: number,
   total: number,
@@ -100,7 +100,7 @@ export interface PausedRun {
  * only, Approved or Recorded, from its first day to its last, Open
  * Absence to `today`. A half day at either end pauses nothing.
  */
-export function pausedRunsOf(
+function pausedRunsOf(
   pieces: readonly PausingTimeOff[],
   pausedBy: readonly string[],
   from: string,
@@ -165,7 +165,7 @@ const workedDays = (
  * `periods` in it, weighted by their ratio, over the month's calendar
  * days. Fractions kept.
  */
-export function pausedCutOf(
+function pausedCutOf(
   bounds: LeaveYearBounds,
   allowance: number,
   periods: readonly EmployedPeriod[],
@@ -182,6 +182,83 @@ export function pausedCutOf(
     cut += ((allowance / 12) * paused) / days;
   }
   return cut;
+}
+
+/** The whole calendar days Time off took out of a year, and what they took off it. */
+export interface Paused {
+  runs: PausedRun[];
+  days: number;
+  cut: number;
+}
+
+/**
+ * A year's monthly Accrual (ADR 0097) for a Worker employed in the Leave
+ * year `bounds` from `from` to `to`, in `periods`, whose upfront
+ * Allowance part is `total`: what Time off of a Type in `paused.by` takes
+ * off it to `today` (`pausedRunsOf`, `pausedCutOf`), counting as days not
+ * employed even once the year reads as wholly earned, and, while it's
+ * still being earned on `today`, its `shares` (`monthlyShares`), those
+ * before `creditedOn` landing as one sum on it, as under a Waiting
+ * period's second variant.
+ */
+export function monthlyAccrualOf({
+  bounds,
+  allowance,
+  total,
+  from,
+  to,
+  periods,
+  paused,
+  today,
+  creditedOn,
+}: {
+  bounds: LeaveYearBounds;
+  allowance: number;
+  total: number;
+  from: string;
+  to: string;
+  periods: readonly EmployedPeriod[];
+  paused?: { by: readonly string[]; pieces: readonly PausingTimeOff[] };
+  /** Not given, the year's end, and every share is still to come. */
+  today?: string;
+  creditedOn?: string;
+}): { paused?: Paused; shares?: Share[] } {
+  const runs = paused
+    ? pausedRunsOf(paused.pieces, paused.by, from, to, today ?? bounds.end)
+    : [];
+  const cut =
+    runs.length > 0 ? pausedCutOf(bounds, allowance, periods, runs) : 0;
+  const shares =
+    today === undefined || today <= to
+      ? monthlyShares(bounds, allowance, total - cut, periods, runs)
+      : undefined;
+  return {
+    ...(runs.length > 0 && {
+      paused: {
+        runs,
+        days: runs.reduce(
+          (sum, run) => sum + dayNumber(run.to) - dayNumber(run.from) + 1,
+          0,
+        ),
+        cut,
+      },
+    }),
+    ...(shares && {
+      shares: creditedOn ? creditedAt(creditedOn, shares) : shares,
+    }),
+  };
+}
+
+/**
+ * `shares` with those before `on` landing as one sum on `on`, as under a
+ * Waiting period's second variant: all of them, on a day after the Leave
+ * year, where it ends after the year.
+ */
+function creditedAt(on: string, shares: readonly Share[]): Share[] {
+  const waited = shares.filter((share) => share.on < on);
+  if (waited.length === 0) return [...shares];
+  const amount = waited.reduce((sum, share) => sum + share.amount, 0);
+  return [{ on, amount }, ...shares.filter((share) => share.on >= on)];
 }
 
 /**

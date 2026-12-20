@@ -7,10 +7,8 @@
  * an argument.
  */
 import {
-  monthlyShares,
-  pausedCutOf,
-  pausedRunsOf,
-  type PausedRun,
+  monthlyAccrualOf,
+  type Paused,
   type PausingTimeOff,
   type Share,
   waitingPeriodEndOf,
@@ -175,7 +173,7 @@ export interface Entitlement {
    * the year, and what they took off `days`, fractions kept: only on
    * Accrual, where there are any.
    */
-  paused?: { runs: PausedRun[]; days: number; cut: number };
+  paused?: Paused;
   /**
    * A Waiting period that reaches into the Leave year (ADR 0097): the day
    * it ends, when what it waited for becomes the Worker's, its variant,
@@ -350,39 +348,24 @@ export function entitlementOf({
       allowed.proRated?.periods ?? (from <= to ? [{ from, to, ratio: 1 }] : []);
     // A paused day counts as a day not employed, cutting the year down
     // even once it reads as wholly earned (ADR 0097).
-    const runs = paused
-      ? pausedRunsOf(
-          paused.pieces,
-          paused.by,
-          from,
-          to,
-          use?.today ?? bounds.end,
-        )
-      : [];
-    if (runs.length > 0) {
-      const cut = pausedCutOf(bounds, allowance, periods, runs);
-      allowed.days -= cut;
-      allowed.paused = {
-        runs,
-        days: runs.reduce(
-          (sum, run) => sum + dayNumber(run.to) - dayNumber(run.from) + 1,
-          0,
-        ),
-        cut,
-      };
+    const monthly = monthlyAccrualOf({
+      bounds,
+      allowance,
+      total: allowed.days,
+      from,
+      to,
+      periods,
+      paused,
+      today: use?.today,
+      creditedOn:
+        waiting?.variant === "creditedAtEnd" ? waiting.endsOn : undefined,
+    });
+    if (monthly.paused) {
+      allowed.days -= monthly.paused.cut;
+      allowed.paused = monthly.paused;
     }
-    if (!use || use.today <= to) {
-      const shares = monthlyShares(
-        bounds,
-        allowance,
-        allowed.days,
-        periods,
-        runs,
-      );
-      allowed.shares =
-        waiting?.variant === "creditedAtEnd"
-          ? creditedOn(waiting.endsOn, shares)
-          : shares;
+    if (monthly.shares) {
+      allowed.shares = monthly.shares;
       if (employment.leavingDate && employment.leavingDate <= bounds.end) {
         allowed.leavingDate = employment.leavingDate;
       }
@@ -476,18 +459,6 @@ function waitingIn(
     ...(leavingDate != null &&
       leavingDate < endsOn && { cutShortBy: leavingDate }),
   };
-}
-
-/**
- * `shares` with those before `on` landing as one sum on `on`, as under a
- * Waiting period's second variant: all of them, on a day after the Leave
- * year, where it ends after the year.
- */
-function creditedOn(on: string, shares: readonly Share[]): Share[] {
-  const waited = shares.filter((share) => share.on < on);
-  if (waited.length === 0) return [...shares];
-  const amount = waited.reduce((sum, share) => sum + share.amount, 0);
-  return [{ on, amount }, ...shares.filter((share) => share.on >= on)];
 }
 
 /**
