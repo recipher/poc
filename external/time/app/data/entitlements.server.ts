@@ -117,7 +117,7 @@ export type AddArrivalAdjustmentResult = Result<
   | "beforePolicyClose"
 >;
 
-/** A Worker as the Entitlements tab lists them. */
+/** A Worker as the Entitlements Section lists them. */
 export interface EntitlementsWorker {
   id: string;
   name: string;
@@ -132,7 +132,7 @@ export interface EntitlementsWorker {
 }
 
 /**
- * An Adjustment as the list beneath the Entitlements tab shows it: to an
+ * An Adjustment as the list beneath the Entitlements Section shows it: to an
  * Entitlement in a Leave year, or to one Type of an Arrival (`arrival`,
  * the Arrival in words, with the `unit` its amount counts in).
  */
@@ -145,7 +145,7 @@ export type MadeAdjustment = { workerName: string; typeName: string } & (
     })
 );
 
-/** What the Entitlements tab reads, and the Adjustments it makes. */
+/** What the Entitlements Section reads, and the Adjustments it makes. */
 export interface EntitlementsData {
   /**
    * Page `page` (the last, if past it) of `size` Workers in use whose name,
@@ -307,7 +307,7 @@ export async function readAdjustments(
 }
 
 /**
- * Time's Entitlements tab on `db`, its Adjustments made as `author`.
+ * Time's Entitlements Section on `db`, its Adjustments made as `author`.
  * `publisher` is never used: Adjustments are never announced.
  */
 export function createEntitlementsData(

@@ -60,8 +60,8 @@ export function notPermitted(): never {
 }
 
 /**
- * Throws {@link notPermitted} unless the request's User has Policies, an
- * Administrator's alone: for every loader under it, by its address too.
+ * Policies and Entitlements share the same Administrator-only access.
+ * Each loader checks it, including on a direct visit.
  */
 export async function requirePolicies(
   context: Readonly<RouterContextProvider>,

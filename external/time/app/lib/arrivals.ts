@@ -600,7 +600,7 @@ function arrivalCardOf(
 }
 
 /**
- * One Type of one Arrival as the Entitlements tab lists it, to adjust: its
+ * One Type of one Arrival as the Entitlements Section lists it, to adjust: its
  * card's figures, with the Allowance the setting gives before any
  * Adjustment (`given`, in counted days, `null` for no limit), the last
  * day of the Window the setting gives (`policyLast`), the days the
@@ -617,7 +617,7 @@ export interface ArrivalEntitlement extends ArrivalCard {
 
 /**
  * Each Type every one of `arrivals` still shown has fixed, oldest Arrival
- * first, ended or not, as the Entitlements tab lists them on `today`, by
+ * first, ended or not, as the Entitlements Section lists them on `today`, by
  * the Worker's `calendar`.
  */
 export function arrivalEntitlementsOf(

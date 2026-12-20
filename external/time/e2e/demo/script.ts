@@ -95,7 +95,7 @@ export const lines = {
   entitlements: {
     caption: "Entitlements: what each Worker has, and where it comes from",
     narration:
-      "The Entitlements tab shows what each Worker is entitled to, and where it comes from: here, Hannah's thirty days from the UK Policy, plus three carried over.",
+      "The Entitlements Section shows what each Worker is entitled to, and where it comes from: here, Hannah's thirty days from the UK Policy, plus three carried over.",
   },
   adjust: {
     caption: "An Adjustment adds days for one Worker, with its reason kept",

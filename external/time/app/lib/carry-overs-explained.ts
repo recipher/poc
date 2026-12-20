@@ -1,5 +1,5 @@
 /**
- * What the Entitlements tab says of a Carry-over (ADR 0073): the status
+ * What the Entitlements Section says of a Carry-over (ADR 0073): the status
  * line of a cell, the Carry-over's entry in the Adjustment dialog, why a
  * Worker has none, and the Adjustments that put one right. Nothing of a
  * Carry-over is editable: an Adjustment in the Leave year the Worker is

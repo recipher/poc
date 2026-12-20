@@ -31,6 +31,7 @@ import {
   type Protector,
 } from "../lib/policies";
 import type { PolicyFormResult } from "../lib/policy-forms";
+import { sectionPaths } from "../lib/sections";
 import { durationText } from "../lib/timesheet";
 import { PolicyGrid } from "./policy-grid";
 
@@ -413,7 +414,7 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
                     className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2"
                   >
                     <Link
-                      to={`/policies/entitlements?worker=${worker.id}`}
+                      to={`${sectionPaths.entitlements}?worker=${worker.id}`}
                       className="w-48 font-medium hover:underline"
                     >
                       {worker.name}

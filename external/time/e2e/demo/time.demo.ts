@@ -318,7 +318,7 @@ test("Time, a walkthrough", async ({ page, context }) => {
   await click(page, setting.getByRole("button", { name: "Save" }), 800);
   await step.end();
 
-  await open(page, "/policies/entitlements?q=Hannah");
+  await open(page, "/entitlements?q=Hannah");
   await say(page, "entitlements");
   step = await begin(page, "adjust");
   const cell = page.getByRole("button", {

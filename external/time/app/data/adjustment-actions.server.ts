@@ -97,7 +97,7 @@ async function extensionAction(
 }
 
 /**
- * Makes the Adjustment to an Arrival the Entitlements tab's dialog sends,
+ * Makes the Adjustment to an Arrival the Entitlements Section's dialog sends,
  * for an Administrator alone, asked afresh, answered as the other
  * Adjustment is.
  */
@@ -183,7 +183,7 @@ function minutesOf(hours: string | undefined, minutes: string | undefined) {
 }
 
 /**
- * Makes the Adjustment the Entitlements tab's dialog sends, to a Leave
+ * Makes the Adjustment the Entitlements Section's dialog sends, to a Leave
  * year or, by its intent, to an Arrival, for an
  * Administrator alone, asked afresh: answered as the Policy pages' forms
  * are, with each wrong field's error, keeping the dialog open.

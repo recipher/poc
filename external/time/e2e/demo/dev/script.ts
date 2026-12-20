@@ -30,7 +30,7 @@ export const lines = {
     caption:
       "Entitlements: what each Worker has, worked out from their Policies",
     narration:
-      "The Entitlements tab shows what each Worker is entitled to, worked out from their Policies, along with any Adjustment made just for them.",
+      "The Entitlements Section shows what each Worker is entitled to, worked out from their Policies, along with any Adjustment made just for them.",
   },
   kenji: {
     caption: "Now as Kenji, a Worker in Japan",

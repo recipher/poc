@@ -13,7 +13,7 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
 
 // Entitlements and Adjustments: making an Adjustment, each
-// refusal, the insert-only trigger, and what the Entitlements tab reads.
+// refusal, the insert-only trigger, and what the Entitlements Section reads.
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -185,7 +185,7 @@ describe("An Adjustment", () => {
   });
 });
 
-describe("The Entitlements tab", () => {
+describe("The Entitlements Section", () => {
   it("lists Workers in use by name, searched by name, Account or Country, and paged", async () => {
     const all = await data.searchWorkers("", { page: 1, size: 100 });
     const names = all.workers.map(({ name }) => name);

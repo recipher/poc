@@ -158,7 +158,7 @@ const filters = () =>
 
 describe("the Carry-overs view with two Tiers", () => {
   it("gives each Tier a line under Carried and Use by, and counts none as Protected", async () => {
-    open("/policies/entitlements?q=visser&view=carry-overs", "2027-06-10");
+    open("/entitlements?q=visser&view=carry-overs", "2027-06-10");
 
     const [type, , left, carried, didnt, useBy, fixedBy] =
       await rowOf("Sanne Visser");
@@ -183,7 +183,7 @@ describe("the Carry-overs view with two Tiers", () => {
   });
 
   it("says in the dialog what each Tier carried, and offers to give back the first Tier's Lapse", async () => {
-    open("/policies/entitlements?q=visser&view=carry-overs", "2027-07-05");
+    open("/entitlements?q=visser&view=carry-overs", "2027-07-05");
 
     const [, , , , , useBy] = await rowOf("Sanne Visser");
     expect(useBy).toBe("30 Jun5 lapsed31 Dec 202810 unused");
@@ -210,7 +210,7 @@ describe("the Carry-overs view with two Tiers", () => {
   });
 
   it("flags a Carry-over whose Policy's Tiers have changed since it was fixed", async () => {
-    open("/policies/entitlements?q=kova&view=carry-overs", "2027-02-01");
+    open("/entitlements?q=kova&view=carry-overs", "2027-02-01");
     expect((await rowOf(luka.name, "Long leave"))[6]).toBe(
       "Up to 5 days for 6 months, then up to 10 days for 24 months",
     );
@@ -232,7 +232,7 @@ describe("the Carry-overs view with two Tiers", () => {
       },
     });
     if (!changed.ok) throw new Error("Refused");
-    open("/policies/entitlements?q=kova&view=carry-overs", "2027-02-01");
+    open("/entitlements?q=kova&view=carry-overs", "2027-02-01");
     expect((await rowOf(luka.name, "Long leave"))[6]).toBe(
       "Up to 5 days for 6 months, then up to 10 days for 24 monthsThe Policy’s Tiers have changed since",
     );
@@ -251,14 +251,14 @@ describe("the Carry-overs view with two Tiers", () => {
       },
     });
     if (!oneTier.ok) throw new Error("Refused");
-    open("/policies/entitlements?q=kova&view=carry-overs", "2027-02-01");
+    open("/entitlements?q=kova&view=carry-overs", "2027-02-01");
     expect((await rowOf(luka.name, "Long leave"))[6]).toContain(
       "The Policy’s Tiers have changed since",
     );
   });
 
   it("forecasts beneath the view what each Tier would carry, and what would lapse", async () => {
-    open("/policies/entitlements?q=visser&view=carry-overs", "2027-11-01");
+    open("/entitlements?q=visser&view=carry-overs", "2027-11-01");
 
     const forecast = within(
       await screen.findByRole("table", {
@@ -301,7 +301,7 @@ describe("the Carry-overs view with two Tiers", () => {
   });
 
   it("reads a Carry-over held in the second Tier alone", async () => {
-    open("/policies/entitlements?q=peeters&view=carry-overs", "2027-02-01");
+    open("/entitlements?q=peeters&view=carry-overs", "2027-02-01");
 
     const [, , left, carried, didnt, useBy] = await rowOf("Lotte Peeters");
     expect(left).toBe("3");
@@ -313,7 +313,7 @@ describe("the Carry-overs view with two Tiers", () => {
 
 describe("extending a Tier part's expiry", () => {
   it("extends the first Tier's use-by date after it lapsed, and the Balance and the Lapse follow", async () => {
-    open("/policies/entitlements?q=quispe&view=carry-overs", "2027-07-05");
+    open("/entitlements?q=quispe&view=carry-overs", "2027-07-05");
     expect((await rowOf(mariana.name))[5]).toBe(
       "30 Jun5 lapsed31 Dec 202810 unused",
     );
@@ -356,7 +356,7 @@ describe("extending a Tier part's expiry", () => {
       "Extended by 8 weeks “Karenz from March to April”, Alice",
     );
     cleanup();
-    open("/policies/entitlements?q=quispe", "2027-07-05");
+    open("/entitlements?q=quispe", "2027-07-05");
     expect(
       await within(
         await screen.findByRole("table", { name: "Entitlements" }),
@@ -365,7 +365,7 @@ describe("extending a Tier part's expiry", () => {
   });
 
   it("refuses no reason, and shortening a date", async () => {
-    open("/policies/entitlements?q=quispe&view=carry-overs", "2027-07-05");
+    open("/entitlements?q=quispe&view=carry-overs", "2027-07-05");
     fireEvent.click(
       (await carryOvers()).getByRole("button", {
         name: "Adjust Mariana Quispe’s Annual leave",

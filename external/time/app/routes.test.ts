@@ -72,7 +72,6 @@ describe("Time's routes", () => {
       "/policies",
       [
         "routes/sections.tsx",
-        "routes/policies.tsx",
         "routes/policies-list.tsx",
         "routes/policies-index.tsx",
       ],
@@ -81,37 +80,20 @@ describe("Time's routes", () => {
       "/policies/default",
       [
         "routes/sections.tsx",
-        "routes/policies.tsx",
         "routes/policies-list.tsx",
         "routes/policies-default.tsx",
       ],
     ],
     [
       "/policies/NL",
-      [
-        "routes/sections.tsx",
-        "routes/policies.tsx",
-        "routes/policies-list.tsx",
-        "routes/policy.tsx",
-      ],
+      ["routes/sections.tsx", "routes/policies-list.tsx", "routes/policy.tsx"],
     ],
     [
       "/policies/NL/x",
-      [
-        "routes/sections.tsx",
-        "routes/policies.tsx",
-        "routes/policies-list.tsx",
-        "routes/policy.tsx",
-      ],
+      ["routes/sections.tsx", "routes/policies-list.tsx", "routes/policy.tsx"],
     ],
-    [
-      "/policies/entitlements",
-      [
-        "routes/sections.tsx",
-        "routes/policies.tsx",
-        "routes/policies-entitlements.tsx",
-      ],
-    ],
+    ["/entitlements", ["routes/sections.tsx", "routes/entitlements.tsx"]],
+    ["/policies/entitlements", ["routes/entitlements-redirect.tsx"]],
     ["/workers", ["routes/workers-redirect.tsx"]],
     ["/workers/x", ["routes/worker-redirect.tsx"]],
     ["/timesheet-export", ["routes/timesheet-export.ts"]],

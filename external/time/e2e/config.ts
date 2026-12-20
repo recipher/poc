@@ -54,7 +54,7 @@ export const shellClientId = "poc-e2e-shell";
  * Worker's and Account's drains would:
  *
  * - alice, an Administrator, the suite's only one, sees every Worker, and
- *   is a Worker too (`administratorsWorker`), so has all three sections.
+ *   is a Worker too (`administratorsWorker`), so has My time off, Team, Policies and Entitlements.
  * - bob has no tuples.
  * - paula is a Payroll manager of Acme Construction (`payrollManagerOf`),
  *   who may use Entities but not Worker, so not Time.
