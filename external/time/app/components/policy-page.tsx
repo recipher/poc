@@ -116,6 +116,7 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
     mostBlocks = null,
     protectedBy,
     proRate,
+    accrual,
   } = value as Record<string, unknown>;
   if (
     typeof approval !== "boolean" ||
@@ -175,6 +176,9 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
                   protectedBy: changedProtectorsOf(protectedBy),
                 },
                 ...(proRate === false && { proRate }),
+                ...((accrual === "monthly" || accrual === "upfront") && {
+                  accrual,
+                }),
               }
             : doesNotCount,
     },
@@ -345,7 +349,7 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
             {isDefault
               ? "Every Worker starts from this."
               : "Read left to right: each column is what a Type comes to once that Policy has had its say."}{" "}
-            A change applies from now on, to new requests only.
+            Allowance and Accrual changes apply to the whole open Leave year.
           </p>
         </div>
         {removable && <RemovePolicy name={policy.name} />}

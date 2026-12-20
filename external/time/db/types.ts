@@ -6,6 +6,7 @@
 import type { ArrivalKind } from "../app/lib/arrivals.ts";
 import type { IsoWeekday } from "../app/lib/days.ts";
 import type {
+  Accrual,
   ArrivalUnit,
   BackdatingKind,
   Family,
@@ -268,6 +269,7 @@ export interface PolicyTypeProtectors {
 }
 
 export interface PolicyTypes {
+  accrual: Accrual | null;
   allowance: Numeric | null;
   allowanceMinutes: number | null;
   approval: boolean | null;

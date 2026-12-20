@@ -6,6 +6,7 @@
  * its Carry-over holds (ADR 0073). Pure and client-safe; today is always
  * an argument.
  */
+import { monthlyShares, type Share } from "./accrual.ts";
 import {
   amountsTextOf,
   type CarriedUse,
@@ -48,6 +49,7 @@ import { standardDayMinutes } from "./working-days.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
 import {
   byCounting,
+  type Accrual,
   capAmount,
   type CarryOverRule,
   withCaps,
@@ -151,6 +153,8 @@ export function adjustmentIn<T extends Adjustment>(
 export interface Entitlement {
   allowance: number;
   days: number;
+  /** How the Allowance is earned, only for a Type on Accrual. */
+  shares?: Share[];
   proRated?: ProRating;
   /**
    * The Floating Holidays added beside the Allowance (ADR 0078), counted
@@ -225,6 +229,7 @@ const carriedProtectedOf = (carryOvers: readonly CarryOver[]) =>
  */
 export function entitlementOf({
   allowance,
+  accrual,
   bounds,
   employment,
   adjustments = [],
@@ -237,6 +242,7 @@ export function entitlementOf({
   averageOn = averageWorkingDays([], standardDay),
 }: {
   allowance: number;
+  accrual?: Accrual | null;
   bounds: LeaveYearBounds;
   employment: Employment;
   adjustments?: readonly Adjustment[];
@@ -278,6 +284,13 @@ export function entitlementOf({
     unit,
     proRateBy,
   );
+  if (accrual === "monthly" && !closed && (!use || use.today <= bounds.end)) {
+    allowed.shares = monthlyShares(
+      bounds,
+      allowance * (allowed.proRated?.ratio ?? 1),
+      allowed.days,
+    );
+  }
   // Counted, in hours each its length on the day; a closed year's as its
   // Carry-over stored their count, in hours at the average working day
   // on its last day.
@@ -437,6 +450,20 @@ export interface Balance {
   yearEnd?: YearEnd;
 }
 
+/** What's earned by `day`, including a share landing that day. */
+export function earnedBy({ entitlement, bounds }: Balance, day: string) {
+  if (!entitlement.shares) return entitlement.days;
+  if (day < bounds.start) return 0;
+  let allowance = 0;
+  let earned = 0;
+  for (const share of entitlement.shares) {
+    allowance += share.amount;
+    if (share.on <= day) earned += share.amount;
+  }
+  // Everything beside the Allowance is the Worker's in full.
+  return entitlement.days - allowance + earned;
+}
+
 /**
  * A Worker's Balances in the Leave year starting in `year`, one per Type
  * of their Effective Policy (its `leaveYear` and `types`) that counts
@@ -526,6 +553,7 @@ export function balancesOf({
       .map((carryOver) => carryOverIn(carryOver, unit, averageOn));
     const entitlement = entitlementOf({
       allowance: counting.allowance,
+      accrual: counting.accrual ?? null,
       bounds,
       employment: { startDate, leavingDate },
       adjustments: adjustments.filter(({ typeId }) => typeId === type.id),
@@ -1347,6 +1375,8 @@ export interface CarriedRow {
 
 /** A Balance's card in rows (ADR 0073), carried days used first. */
 export interface BalanceRows {
+  /** Fraction across the bar and the line beneath it, only on Accrual. */
+  accrual?: { tick: number; line: string };
   /**
    * A Carried over row for each Carry-over of days into the year, and a
    * row for each part of their Protected days that lapses by the year's
@@ -1364,6 +1394,42 @@ export interface BalanceRows {
    * how it reads ("25 less 2 days over last year").
    */
   thisYears: { days: number; left: number; deficit?: string };
+}
+
+/** The earned figure and next share behind the Balance card. */
+export function accrualOf(balance: Balance, today: string) {
+  const { shares } = balance.entitlement;
+  if (!shares || today > balance.bounds.end) return undefined;
+  return {
+    earned: earnedBy(balance, today),
+    next: shares.find(({ on }) => on > today) ?? null,
+  };
+}
+
+function accrualRowOf(
+  balance: Balance,
+  today: string,
+  carried: number,
+  used: number,
+) {
+  const accrual = accrualOf(balance, today);
+  if (!accrual) return undefined;
+  const { earned, next } = accrual;
+  const { days } = balance.entitlement;
+  // Carried days have their own bars. This year's bar stretches to fit
+  // all the Time off it covers when the Worker is over.
+  const whole = Math.max(days - carried, used);
+  const figure = (amount: number) =>
+    balance.unit === "hours"
+      ? hoursText(Math.round(amount))
+      : String(Math.round(amount * 100) / 100);
+  const more = next
+    ? ` · ${figure(next.amount)} more on ${dayMonthText(next.on)}`
+    : "";
+  return {
+    tick: whole > 0 ? Math.max(0, earned - carried) / whole : 0,
+    line: `Earned so far ${figure(earned)} of ${figure(days)}${more}`,
+  };
 }
 
 /**
@@ -1454,12 +1520,15 @@ export function balanceRowsOf(balance: Balance, today: string): BalanceRows {
       )
       .map(({ row }) => row);
   const days = entitlement.days - counted;
+  const usedThisYear = taken + booked + awaiting - used;
+  const accrual = accrualRowOf(balance, today, counted, usedThisYear);
   return {
+    ...(accrual && { accrual }),
     carried: inOrder(carried),
     outlasting: inOrder(outlasting),
     thisYears: {
       days,
-      left: days - (taken + booked + awaiting - used),
+      left: days - usedThisYear,
       ...(deficit > 0
         ? {
             deficit: `${balance.unit === "hours" ? hoursText(days + deficit) : days + deficit} less ${amountText(deficit, balance.unit)} over last year`,

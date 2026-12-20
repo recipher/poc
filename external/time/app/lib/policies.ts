@@ -244,6 +244,10 @@ export interface ArrivalSetting {
   mostBlocks: number | null;
 }
 
+/** When the Allowance is earned in a Leave year (ADR 0097). */
+export const accrualChoices = ["upfront", "monthly"] as const;
+export type Accrual = (typeof accrualChoices)[number];
+
 /**
  * How a Type counts against an Entitlement, as a Policy sets it: not at
  * all; per Leave year, with an Allowance a Leave year, 0 allowed, and a
@@ -265,6 +269,8 @@ export type Counting =
       allowance: number;
       carryOver: CarryOverRule;
       proRate?: boolean | null;
+      /** Missing or null inherits the layer above, upfront where none says. */
+      accrual?: Accrual | null;
     }
   | ({ per: "arrival" } & ArrivalSetting);
 
@@ -736,12 +742,12 @@ export function entrySummary(
   const settings = `${allowanceText(entry)}, ${approvalText(entry).toLowerCase()}, ${backdatingText(entry).toLowerCase()}`;
   return byCounting(entry.counting, {
     none: () => settings,
-    leaveYear: ({ carryOver, unit, proRate }) =>
+    leaveYear: ({ carryOver, unit, proRate, accrual }) =>
       `${settings}, ${carryOverText(carryOver, ", ", unit).toLowerCase()}${
         carryOver.protectedBy.length === 0
           ? ""
           : `, its Protected days kept by ${protectedDaysText(carryOver.protectedBy, typeName)}`
-      }${proRate === false ? ", not pro-rated" : ""}`,
+      }${proRate === false ? ", not pro-rated" : ""}${accrual ? `, earned ${accrual}` : ""}`,
     // Approval and backdating are fixed for it, so go unsaid.
     arrival: (setting) =>
       `${allowanceText(entry)}, ${windowText(setting.window).toLowerCase()}, ${blocksText(setting)}`,
@@ -783,6 +789,7 @@ export const settingsFields = [
   "backdatingDays",
   "allowance",
   "allowanceMinutes",
+  "accrual",
   "carriesOver",
   "carryOverNoLimit",
   "carryOverCap",
@@ -858,7 +865,7 @@ export function settingsValues(
     ...(unit && { unit }),
     ...byCounting<Record<string, string>>(counting, {
       none: () => ({}),
-      leaveYear: ({ unit = inherited, allowance, carryOver }) => {
+      leaveYear: ({ unit = inherited, allowance, carryOver, accrual }) => {
         const [first, second] = carryOver.tiers;
         return {
           ...(counting.unit === undefined && {
@@ -866,6 +873,7 @@ export function settingsValues(
             inheritedUnit: inherited,
           }),
           ...amountValues("allowance", allowance, unit),
+          ...(accrual && { accrual }),
           ...(first.cap !== null && {
             carriesOver: "on",
             ...(first.cap === unlimited
@@ -1030,6 +1038,7 @@ export const policyMessages = {
   secondTierLonger:
     "Make the second Tier last longer than the first: its days are filled first",
   counts: "Choose how it counts",
+  accrual: "Choose upfront or monthly",
   arrivalUnit: "Choose weeks, Working days or hours",
   unit: "Choose days or hours",
   arrivalWeeks: `Give an Allowance in whole weeks, from 0 to ${mostAllowance}`,

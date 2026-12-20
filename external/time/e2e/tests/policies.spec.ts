@@ -10,7 +10,7 @@ import { expect, open, test } from "../test.ts";
 
 const hannah = "Hannah Price";
 
-test("changes one cell of the United Kingdom's Policy, then adjusts a Worker's Entitlement under it", async ({
+test("sets monthly Accrual, sees it on My time off, then adjusts a Worker's Entitlement under the United Kingdom's Policy", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -24,12 +24,26 @@ test("changes one cell of the United Kingdom's Policy, then adjusts a Worker's E
     .click();
   const setting = page.getByRole("dialog");
   await setting.getByRole("spinbutton", { name: "Allowance" }).fill("30");
+  await setting.getByRole("combobox", { name: "Accrual" }).click();
+  await page.getByRole("option", { name: "Monthly", exact: true }).click();
   await setting.getByRole("button", { name: "Save" }).click();
   await expect(
     grid.getByRole("button", {
       name: "Annual leave: 30 days a year, approval in advance, no backdating, up to 5 days carry over, for 3 months",
     }),
   ).toBeVisible();
+
+  await open(page, `${timeUrl}/my-time-off`);
+  const annual = page
+    .getByRole("region", { name: "Balances" })
+    .getByRole("button", { name: /Annual leave/ });
+  await expect(annual).toContainText("Earned so far 12.5 of 30");
+  await expect(annual.locator('[data-part="earned"]')).toBeVisible();
+
+  await open(page, `${timeUrl}/policies/GB?view=changes`);
+  await expect(
+    page.getByRole("list", { name: "Changes" }).getByRole("listitem").first(),
+  ).toContainText("earned monthly");
 
   await open(page, `${timeUrl}/entitlements?q=Hannah`);
   const cell = page.getByRole("button", {
@@ -106,7 +120,14 @@ test("adds a Policy for Portugal, sets a Type per Arrival and Annual leave's Pro
   const grid = page.getByRole("table", { name: "Portugal Policy" });
   await grid.getByRole("button", { name: /^Maternity leave: / }).click();
   let setting = page.getByRole("dialog");
+  await setting.getByRole("radio", { name: /^Doesn’t count/ }).check();
+  await expect(setting.getByRole("combobox", { name: "Accrual" })).toHaveCount(
+    0,
+  );
   await setting.getByRole("radio", { name: /^Per Arrival/ }).check();
+  await expect(setting.getByRole("combobox", { name: "Accrual" })).toHaveCount(
+    0,
+  );
   await setting.getByRole("spinbutton", { name: "Allowance" }).fill("17");
   await setting.getByRole("spinbutton", { name: "Window opens" }).fill("6");
   await expect(

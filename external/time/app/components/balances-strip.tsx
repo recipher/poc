@@ -146,12 +146,17 @@ function BalanceCard({
             {split ? (
               <SplitRows balance={balance} rows={rows} />
             ) : (
-              <BalanceBar balance={balance} />
+              <EarnedTick tick={rows.accrual?.tick}>
+                <BalanceBar balance={balance} />
+              </EarnedTick>
             )}
             <span className="text-xs text-muted-foreground">
               {figure(taken)} taken · {figure(booked)} booked ·{" "}
               {figure(awaiting)} awaiting a decision
             </span>
+            {rows.accrual && (
+              <span className="text-xs tabular-nums">{rows.accrual.line}</span>
+            )}
             {balance.yearEnd && (
               <YearEndRow yearEnd={balance.yearEnd} unit={balance.unit} />
             )}
@@ -232,6 +237,28 @@ function AllowanceStrip({ parts }: { parts: readonly StripPart[] }) {
   );
 }
 
+/** Where today's earned figure falls on the bar. The line below says it in words. */
+function EarnedTick({
+  tick,
+  children,
+}: {
+  tick: number | undefined;
+  children: React.ReactNode;
+}) {
+  if (tick === undefined) return children;
+  return (
+    <span className="relative">
+      {children}
+      <span
+        aria-hidden
+        data-part="earned"
+        className="absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 bg-foreground"
+        style={{ left: `${tick * 100}%` }}
+      />
+    </span>
+  );
+}
+
 /**
  * One bar for a Balance: taken solid, booked paler, awaiting a decision
  * striped, each a share of the Entitlement, or of all three when they come
@@ -298,11 +325,13 @@ function SplitRows({
         detail={thisYears.deficit}
         figure={`${thisYears.left} of ${thisYears.days} left`}
       >
-        <PotBar
-          used={thisYears.days - thisYears.left}
-          left={thisYears.left}
-          className={colour.solid}
-        />
+        <EarnedTick tick={rows.accrual?.tick}>
+          <PotBar
+            used={thisYears.days - thisYears.left}
+            left={thisYears.left}
+            className={colour.solid}
+          />
+        </EarnedTick>
       </Row>
       {rows.outlasting.map((row, index) => (
         <Row

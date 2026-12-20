@@ -115,12 +115,12 @@ export function TypeSettingsDialog({
   const description = isDefault
     ? entry === undefined
       ? `Not offered yet: it starts from ${familyNames[type.family]}’s settings. Saving offers it to every Worker no other Policy withdraws it from.`
-      : "Setting it replaces all of its settings. Applies from now on, to new requests only."
+      : "Setting it replaces all of its settings."
     : `${
         above
           ? `${above.from.name} gives: ${gives!.charAt(0).toLowerCase()}${gives!.slice(1)}.`
           : "Not offered by the layers above: setting it here adds it."
-      } Setting it here replaces all of its settings. Applies from now on, to new requests only.`;
+      } Setting it here replaces all of its settings.`;
   return (
     <FormDialog
       open={open}
@@ -368,6 +368,14 @@ function TypeSettingsForm({
         }
       : undefined;
   const allowanceSuggestion = suggest(aboveAmounts?.allowance);
+  const [accrual, setAccrual] = useState(
+    values?.accrual ??
+      (entry && entry !== "withdrawn" ? perYear?.accrual : undefined) ??
+      (policy.country === null ? "upfront" : "inherit"),
+  );
+  // Only a lower layer needs to state upfront to override monthly.
+  const setsAccrual =
+    accrual !== "inherit" && (policy.country !== null || accrual !== "upfront");
   const [proRate, setProRate] = useState(
     values
       ? values.proRate !== undefined
@@ -596,6 +604,39 @@ function TypeSettingsForm({
                     />
                   )}
                 </div>
+                <FormField
+                  name="accrual"
+                  id={`${id}-accrual`}
+                  label="Accrual"
+                  hint="Earn the Allowance upfront or at the end of each month. Changes apply to the whole open Leave year."
+                  error={errors.accrual}
+                >
+                  {(control) => (
+                    <>
+                      {setsAccrual && (
+                        <input type="hidden" name="accrual" value={accrual} />
+                      )}
+                      <Select value={accrual} onValueChange={setAccrual}>
+                        <SelectTrigger
+                          id={control.id}
+                          aria-describedby={control["aria-describedby"]}
+                          aria-invalid={control["aria-invalid"]}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {policy.country !== null && (
+                            <SelectItem value="inherit">
+                              As above ({abovePerYear?.accrual ?? "upfront"})
+                            </SelectItem>
+                          )}
+                          <SelectItem value="upfront">Upfront</SelectItem>
+                          <SelectItem value="monthly">Monthly</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </>
+                  )}
+                </FormField>
                 <div className="flex flex-col gap-1">
                   <input type="hidden" name="proRateShown" value="on" />
                   <label className="flex items-center gap-2">

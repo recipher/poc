@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  accrualChoices,
   arrivalUnits,
   carryOverExpiryMonths,
   doesNotCount,
@@ -170,7 +171,8 @@ const wholeIn = (value: number | undefined, least: number, most: number) =>
  * hours in its field and the minutes left in `<field>Minutes`. For any but
  * a Type counted per Arrival, `approval` ticked or not and `backdating`
  * `none`, `days` with `backdatingDays`, or `unlimited`; per Leave year,
- * its `allowance`, 0 allowed, its carry-over rule and its protecting
+ * its `allowance`, 0 allowed, `accrual` (upfront or monthly, omitted to
+ * inherit), its carry-over rule and its protecting
  * Types, a field for each by `protectorField`, and, where `proRateShown`
  * says the form has it, whether it's pro-rated by Working pattern
  * (`proRate` ticked); per Arrival, its
@@ -198,6 +200,7 @@ export const typeSettingsInput = z
       backdatingDays: typedNumber,
       allowance: typedNumber,
       allowanceMinutes: typedNumber,
+      accrual: z.enum(accrualChoices, { error: messages.accrual }).optional(),
       carriesOver: ticked,
       carryOverNoLimit: ticked,
       carryOverCap: typedNumber,
@@ -360,6 +363,7 @@ export const typeSettingsInput = z
               // Only where the dialog showed it, so a form without it
               // leaves it to the layer above.
               ...(input.proRateShown && { proRate: input.proRate }),
+              ...(input.accrual && { accrual: input.accrual }),
               carryOver: {
                 tiers: input.carriesOver
                   ? tiersFrom(

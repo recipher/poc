@@ -99,7 +99,7 @@ function EntryCell({
       </span>
       {byCounting<ReactNode>(resolved.settings.counting, {
         none: () => <ApprovalLine resolved={resolved} setHere={setHere} />,
-        leaveYear: ({ carryOver, unit, proRate }) => (
+        leaveYear: ({ carryOver, unit, proRate, accrual }) => (
           <>
             <ApprovalLine resolved={resolved} setHere={setHere} />
             <span
@@ -109,6 +109,7 @@ function EntryCell({
               )}
             >
               {proRateText(proRate)}
+              {accrual === "monthly" && " · Earned monthly"}
             </span>
             <span
               className={cn(

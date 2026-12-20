@@ -2,7 +2,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  balanceRowsOf,
   balancesOf,
+  earnedBy,
   carriedUsedText,
   entitlementOf,
   leavesOf,
@@ -533,6 +535,119 @@ const carryOver = (
   allowance,
   leftOver: days,
   days,
+});
+
+describe("Monthly Accrual", () => {
+  const monthly = {
+    leaveYear: { day: 1, month: 1 },
+    types: [
+      {
+        type: annual,
+        settings: {
+          ...types[0].settings,
+          counting: { ...types[0].settings.counting, accrual: "monthly" },
+        },
+      },
+    ],
+    year: 2026,
+    startDate: "2020-03-01",
+    days: [],
+    today: "2026-06-15",
+  } as const;
+
+  it("earns a twelfth at the end of each month from the Leave year's own start, keeping fractions until the last share", () => {
+    const [balance] = balancesOf({
+      ...monthly,
+      leaveYear: { day: 6, month: 4 },
+    });
+    expect(balance!.entitlement.shares?.map(({ on }) => on)).toEqual([
+      "2026-05-05",
+      "2026-06-05",
+      "2026-07-05",
+      "2026-08-05",
+      "2026-09-05",
+      "2026-10-05",
+      "2026-11-05",
+      "2026-12-05",
+      "2027-01-05",
+      "2027-02-05",
+      "2027-03-05",
+      "2027-04-05",
+    ]);
+    expect(earnedBy(balance!, "2026-05-04")).toBe(0);
+    expect(earnedBy(balance!, "2026-05-05")).toBeCloseTo(2.0833333333, 9);
+    expect(earnedBy(balance!, "2026-10-05")).toBeCloseTo(12.5);
+    expect(earnedBy(balance!, "2027-04-04")).toBeCloseTo(22.9166666667, 9);
+    expect(earnedBy(balance!, "2027-04-05")).toBe(25);
+    expect(balance!.left).toBe(25);
+  });
+
+  it("earns Carry-over, Floating Holidays and Adjustments whole alongside the Allowance", () => {
+    const [balance] = balancesOf({
+      ...monthly,
+      carryOvers: [carryOver(3)],
+      adjustments: [adjustment(2, "2026-01-01")],
+      floatingInto: {
+        typeId: annual.id,
+        held: {
+          worker: { country: "GB", region: null },
+          workingWeek: [1, 2, 3, 4, 5],
+          countryYears: [
+            {
+              country: "GB",
+              year: 2026,
+              holidays: [
+                { name: "Christmas Day", date: "2026-12-25", regions: [] },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    expect(earnedBy(balance!, "2026-06-30")).toBeCloseTo(18.5);
+    expect(earnedBy(balance!, "2026-12-31")).toBe(31);
+    // The bar for This year's has 28 days. The 3 carried have their own.
+    expect(balanceRowsOf(balance!, "2026-06-30").accrual).toEqual({
+      tick: expect.closeTo(0.55357143, 7),
+      line: "Earned so far 18.5 of 31 · 2.08 more on 31 Jul",
+    });
+  });
+
+  it("reads a closed year as wholly earned even without a Carry-over, just like an upfront Type", () => {
+    const today = "2027-01-01";
+    const [closed] = balancesOf({ ...monthly, today });
+    const [upfront] = balancesOf({ ...monthly, types });
+    expect(earnedBy(closed!, "2026-03-12")).toBe(25);
+    expect(balanceRowsOf(closed!, today)).not.toHaveProperty("accrual");
+    expect(earnedBy(upfront!, "2026-03-12")).toBe(25);
+    expect(balanceRowsOf(upfront!, monthly.today)).not.toHaveProperty(
+      "accrual",
+    );
+  });
+
+  it("marks the bar at what's earned today and shows the next share, rounding only the line", () => {
+    const [balance] = balancesOf(monthly);
+    expect(balanceRowsOf(balance!, monthly.today).accrual).toEqual({
+      tick: expect.closeTo(0.4166666667, 9),
+      line: "Earned so far 10.42 of 25 · 2.08 more on 30 Jun",
+    });
+    expect(balanceRowsOf(balance!, "2026-12-31").accrual).toEqual({
+      tick: 1,
+      line: "Earned so far 25 of 25",
+    });
+  });
+
+  it("starts a future Leave year with nothing earned yet, even with an Adjustment", () => {
+    const [balance] = balancesOf({
+      ...monthly,
+      year: 2027,
+      adjustments: [adjustment(2, "2027-01-01")],
+    });
+    expect(balanceRowsOf(balance!, monthly.today).accrual).toEqual({
+      tick: 0,
+      line: "Earned so far 0 of 27 · 2.08 more on 31 Jan",
+    });
+  });
 });
 
 describe("A Worker's Balances with Carry-overs", () => {

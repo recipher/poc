@@ -67,7 +67,8 @@ export interface Resolved<L extends PolicyLayer = PolicyLayer> {
  * unit of what the layers above come to, hours or days, days where nothing
  * is above; one counted per Arrival has its own. One that
  * counts per Leave year and leaves `proRate` to the layer above takes what
- * the layers above come to, pro-rating where none says.
+ * the layers above come to, pro-rating where none says. Accrual inherits
+ * the same way, upfront where none says.
  */
 export function resolveType<L extends PolicyLayer>(
   stack: readonly L[],
@@ -97,15 +98,22 @@ export function resolveType<L extends PolicyLayer>(
       counting.proRate == null &&
       resolved?.settings.counting.per === "leaveYear" &&
       resolved.settings.counting.proRate === false;
+    const accrualAbove =
+      counting.per === "leaveYear" &&
+      counting.accrual == null &&
+      resolved?.settings.counting.per === "leaveYear"
+        ? resolved.settings.counting.accrual
+        : undefined;
     resolved = {
       settings:
-        inheritsHours || offAbove
+        inheritsHours || offAbove || accrualAbove
           ? {
               ...entry,
               counting: {
                 ...counting,
                 ...(inheritsHours && { unit: "hours" }),
                 ...(offAbove && { proRate: false }),
+                ...(accrualAbove && { accrual: accrualAbove }),
               } as Counting,
             }
           : entry,

@@ -4,6 +4,7 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   byCounting,
+  type Accrual,
   type Backdating,
   type DayUnit,
   type PolicyEntry,
@@ -41,6 +42,7 @@ interface StoredCounting {
   windowClosesUnit: WindowCloseUnit | null;
   mostBlocks: number | null;
   proRate: boolean | null;
+  accrual: Accrual | null;
 }
 
 /** The per-Arrival columns of a row that doesn't count per Arrival. */
@@ -104,8 +106,15 @@ export function storedSettings(
         ...noCarryOverColumns,
         ...noArrival,
         proRate: null,
+        accrual: null,
       }),
-      leaveYear: ({ unit, allowance, carryOver, proRate = null }) => {
+      leaveYear: ({
+        unit,
+        allowance,
+        carryOver,
+        proRate = null,
+        accrual = null,
+      }) => {
         const allowed = storedAmount(unit ?? inherited, allowance);
         return {
           counts: true,
@@ -115,6 +124,7 @@ export function storedSettings(
           carryOverDeficit: carryOver.deficitCarries,
           ...noArrival,
           proRate,
+          accrual,
         };
       },
       arrival: (setting) => {
@@ -138,6 +148,7 @@ export function storedSettings(
           windowClosesUnit: setting.window.closes.unit,
           mostBlocks: setting.mostBlocks,
           proRate: null,
+          accrual: null,
         };
       },
     }),
@@ -157,6 +168,7 @@ export const withdrawnRow = {
   ...noCarryOverColumns,
   ...noArrival,
   proRate: null,
+  accrual: null,
 };
 
 /** A stored `numeric` as a number, or `null`. */
@@ -232,6 +244,7 @@ export function changeValueOf(
     windowClosesUnit,
     mostBlocks,
     proRate,
+    accrual,
   } = storedSettings(entry, inherited);
   const protectedBy = protectorsIn(entry);
   const tiers =
@@ -311,6 +324,7 @@ export function changeValueOf(
     // Only where it says, so a Change of one that leaves it reads as it
     // did before there was a Pro-rate setting.
     ...(proRate !== null && { proRate }),
+    ...(accrual !== null && { accrual }),
     ...(protectedBy.length > 0 && {
       // By id, as they're read back, so the same ones write nothing.
       protectedBy: protectedBy

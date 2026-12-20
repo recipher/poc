@@ -7,6 +7,7 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   doesNotCount,
+  type Accrual,
   type Tier,
   type TierNumber,
   tiersFrom,
@@ -44,6 +45,7 @@ interface PolicyTypeRow {
   windowClosesUnit: WindowCloseUnit | null;
   mostBlocks: number | null;
   proRate: boolean | null;
+  accrual: Accrual | null;
 }
 
 /** A `policy_type_protectors` row as the database gives it. */
@@ -133,6 +135,7 @@ function countingOf(
       protectedBy: protectorsFromRows(protectors),
     },
     ...(row.proRate !== null && { proRate: row.proRate }),
+    ...(row.accrual !== null && { accrual: row.accrual }),
   };
 }
 
