@@ -39,6 +39,7 @@ import {
   entryIn,
   lockedPolicy,
   policyChangeFields,
+  pausersIn,
   protectorsIn,
   readPolicy,
   storedSettings,
@@ -173,7 +174,10 @@ export function createPolicyEdits(author: Author) {
     if (!type) return { ok: false, failure: "typeNotFound" };
     if (type.archived) return { ok: false, failure: "typeArchived" };
     const protectors = entry === "withdrawn" ? [] : protectorsIn(entry);
-    if (!(await allTypes(trx, protectors))) {
+    const pausers = (entry === "withdrawn" ? [] : pausersIn(entry)).map(
+      (typeId) => ({ typeId, expiryMonths: null }),
+    );
+    if (!(await allTypes(trx, [...protectors, ...pausers]))) {
       return { ok: false, failure: "typeNotFound" };
     }
     const before = await readPoliciesInUse(trx);

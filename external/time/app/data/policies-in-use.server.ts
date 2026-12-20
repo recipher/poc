@@ -46,6 +46,7 @@ interface PolicyTypeRow {
   mostBlocks: number | null;
   proRate: boolean | null;
   accrual: Accrual | null;
+  pausedBy: string[];
 }
 
 /** A `policy_type_protectors` row as the database gives it. */
@@ -136,6 +137,7 @@ function countingOf(
     },
     ...(row.proRate !== null && { proRate: row.proRate }),
     ...(row.accrual !== null && { accrual: row.accrual }),
+    ...(row.pausedBy.length > 0 && { pausedBy: [...row.pausedBy].sort() }),
   };
 }
 

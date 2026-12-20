@@ -9,6 +9,7 @@ import {
   leavesOf,
   leavesText,
 } from "./balances";
+import { pausesAccrual } from "./accrual";
 import type { CarryOver } from "./carry-overs";
 import { clashOf, type Clash } from "./clash";
 import { type EffectivePolicy, proRateByOf } from "./effective-policy";
@@ -80,6 +81,15 @@ export async function requestsToDecideOf(
           leaveYearBounds(policy.leaveYear, sorted.at(-1)!).end,
           today,
         );
+  // What pauses a Type's Accrual in those years (ADR 0097).
+  const pausing =
+    sorted.length > 0 && pausesAccrual(policy.types)
+      ? await timeOffData.standingTimeOff(
+          worker.id,
+          leaveYearBounds(policy.leaveYear, sorted[0]!).start,
+          leaveYearBounds(policy.leaveYear, sorted.at(-1)!).end,
+        )
+      : [];
   const balances = sorted.flatMap((year) =>
     balancesOf({
       leaveYear: policy.leaveYear,
@@ -88,6 +98,7 @@ export async function requestsToDecideOf(
       startDate: worker.startDate,
       leavingDate: worker.leavingDate,
       days,
+      pausing,
       today,
       adjustments,
       carryOvers,

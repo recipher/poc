@@ -271,6 +271,11 @@ export type Counting =
       proRate?: boolean | null;
       /** Missing or null inherits the layer above, upfront where none says. */
       accrual?: Accrual | null;
+      /**
+       * The Types whose Standing Time off pauses Accrual (ADR 0097), never
+       * the Type itself: none where missing, and ignored while upfront.
+       */
+      pausedBy?: readonly string[];
     }
   | ({ per: "arrival" } & ArrivalSetting);
 
@@ -464,16 +469,26 @@ export const leaveYearText = ({ day, month }: LeaveYear) =>
   `${day} ${monthNames[month - 1]}`;
 
 /** Days as the pages say them: "1 day", "2.5 days", "0 days". */
-export const daysText = (days: number) =>
-  `${days} ${days === 1 ? "day" : "days"}`;
+export const daysText = (days: number) => {
+  const shown = shownDays(days);
+  return `${shown} ${shown === 1 ? "day" : "days"}`;
+};
+
+/**
+ * Days as Time shows them, to two decimal places: whole and half days
+ * as they are, Accrual's fractions rounded (ADR 0097).
+ */
+export const shownDays = (days: number) => Math.round(days * 100) / 100;
 
 /**
  * Minutes as hours and minutes, everywhere Time writes hours: "74h 19m",
  * "4h" with no minutes, "45m" under an hour, "−3h 15m" below nothing.
  */
 export function hoursText(minutes: number) {
-  const sign = minutes < 0 ? "−" : "";
-  const size = Math.abs(minutes);
+  // Accrual's fractions to the nearest minute (ADR 0097).
+  const whole = Math.round(minutes);
+  const sign = whole < 0 ? "−" : "";
+  const size = Math.abs(whole);
   const hours = Math.floor(size / 60);
   const rest = size % 60;
   if (hours === 0 && rest > 0) return `${sign}${rest}m`;
@@ -731,7 +746,8 @@ export const protectedDaysText = (
 /**
  * A Policy's settings for a Type, in a sentence: its Allowance, approval
  * and backdating, and, for a Type that counts, its carry-over rule, then
- * its protecting Types if it has any, named by `typeName`.
+ * its protecting Types if it has any, and the Types pausing its Accrual,
+ * named by `typeName`.
  */
 export function entrySummary(
   entry: PolicyEntry | undefined,
@@ -742,12 +758,16 @@ export function entrySummary(
   const settings = `${allowanceText(entry)}, ${approvalText(entry).toLowerCase()}, ${backdatingText(entry).toLowerCase()}`;
   return byCounting(entry.counting, {
     none: () => settings,
-    leaveYear: ({ carryOver, unit, proRate, accrual }) =>
+    leaveYear: ({ carryOver, unit, proRate, accrual, pausedBy = [] }) =>
       `${settings}, ${carryOverText(carryOver, ", ", unit).toLowerCase()}${
         carryOver.protectedBy.length === 0
           ? ""
           : `, its Protected days kept by ${protectedDaysText(carryOver.protectedBy, typeName)}`
-      }${proRate === false ? ", not pro-rated" : ""}${accrual ? `, earned ${accrual}` : ""}`,
+      }${proRate === false ? ", not pro-rated" : ""}${accrual ? `, earned ${accrual}` : ""}${
+        pausedBy.length === 0
+          ? ""
+          : `, paused by ${pausedBy.map((typeId) => typeName(typeId) ?? typeId).join(", ")}`
+      }`,
     // Approval and backdating are fixed for it, so go unsaid.
     arrival: (setting) =>
       `${allowanceText(entry)}, ${windowText(setting.window).toLowerCase()}, ${blocksText(setting)}`,
@@ -778,6 +798,18 @@ export const protectedExpiryMonths = Array.from(
  * ticked.
  */
 export const protectorField = (typeId: string) => `protectedBy.${typeId}`;
+
+/**
+ * The form field that says the Type with `typeId` pauses Accrual
+ * (ADR 0097), sent only while it's ticked.
+ */
+export const pauserField = (typeId: string) => `pausedBy.${typeId}`;
+
+/** The form's fields for each of `pausedBy`, as `pauserField` names them. */
+export const pauserValues = (
+  pausedBy: readonly string[],
+): Record<string, string> =>
+  Object.fromEntries(pausedBy.map((typeId) => [pauserField(typeId), "on"]));
 
 /** The fields of the form that sets a Type's settings in a Policy. */
 export const settingsFields = [
@@ -865,7 +897,13 @@ export function settingsValues(
     ...(unit && { unit }),
     ...byCounting<Record<string, string>>(counting, {
       none: () => ({}),
-      leaveYear: ({ unit = inherited, allowance, carryOver, accrual }) => {
+      leaveYear: ({
+        unit = inherited,
+        allowance,
+        carryOver,
+        accrual,
+        pausedBy = [],
+      }) => {
         const [first, second] = carryOver.tiers;
         return {
           ...(counting.unit === undefined && {
@@ -893,6 +931,7 @@ export function settingsValues(
             }),
           ...(carryOver.deficitCarries && { deficitCarries: "on" }),
           ...protectorValues(carryOver.protectedBy),
+          ...pauserValues(pausedBy),
         };
       },
       arrival: ({

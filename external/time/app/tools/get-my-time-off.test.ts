@@ -300,6 +300,50 @@ describe("get_my_time_off", () => {
     expect(JSON.stringify(result)).not.toContain("Long service");
   });
 
+  it("cuts a Balance on Accrual by the days a Type pausing it took, rounded as the card is", async () => {
+    const type = await policies.addType({
+      name: "Danish annual leave",
+      family: "leave",
+    });
+    if (!type.ok) throw new Error("Danish annual leave was refused");
+    const danish = type.value;
+    const country = await policies.addPolicy("DK", null);
+    if (!country.ok) throw new Error("Denmark's Policy was refused");
+    await policies.setPolicyType(country.value.id, danish.id, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: noCarryOver,
+        accrual: "monthly",
+        pausedBy: [sickness.id],
+      },
+    });
+    const worker = await aWorker();
+    await fixtures.owner
+      .updateTable("workerCopies")
+      .set({ country: "DK" })
+      .where("id", "=", worker.id)
+      .execute();
+    // All of June off sick, weekends included.
+    await added(worker, {
+      typeId: sickness.id,
+      firstDay: "2026-06-01",
+      lastDay: "2026-06-30",
+    });
+
+    const result = await resultOf(asked(worker));
+
+    expect(result.balances.items).toContainEqual(
+      expect.objectContaining({
+        typeId: danish.id,
+        entitlement: 22.92,
+        left: 22.92,
+      }),
+    );
+  });
+
   it("takes the User's own today over Time's, which is UTC's: in Bogotá on the evening of a Leave year's last day it's still that Leave year, and that day's Leave is still to come", async () => {
     const worker = await aWorker();
     // Thursday 31 December 2026, approved.

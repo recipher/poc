@@ -170,6 +170,61 @@ describe("a Policy's settings", () => {
     });
   });
 
+  it("stores the Types pausing Accrual, inherited Default/Country/Account and overridden, never the Type itself", async () => {
+    const type = await added("Paused leave");
+    const unpaid = await added("Unpaid for pausing");
+    const parental = await added("Parental for pausing");
+    const defaults = await data.defaultPolicy();
+    const country = await addedPolicy("DM");
+    const account = await addedPolicy("DM", acme);
+    const set = async (id: string, pausedBy?: readonly string[]) => {
+      const result = await data.setPolicyType(id, type.id, {
+        ...annual,
+        counting: {
+          per: "leaveYear",
+          allowance: 25,
+          carryOver: noCarryOver,
+          accrual: "monthly",
+          ...(pausedBy && { pausedBy }),
+        },
+      });
+      if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
+    };
+    const pausedByOf = async (accountId: string | null) => {
+      const { types } = effectivePolicy({
+        policies: await data.policiesInUse(),
+        types: [type],
+        worker: { country: "DM", accountId },
+        accountArchived: false,
+      });
+      const { counting } = types[0]!.settings;
+      if (counting.per !== "leaveYear")
+        throw new Error("Expected a Leave year");
+      return counting.pausedBy ?? [];
+    };
+
+    await set(defaults.id);
+    expect(await pausedByOf(acme)).toEqual([]);
+    await set(country.id, [unpaid.id, parental.id]);
+    expect(await pausedByOf(acme)).toEqual([unpaid.id, parental.id].sort());
+    await set(account.id);
+    expect(await pausedByOf(acme)).toEqual([]);
+    await set(account.id, [parental.id]);
+    expect(await pausedByOf(null)).toEqual([unpaid.id, parental.id].sort());
+    expect(await pausedByOf(acme)).toEqual([parental.id]);
+    const [change] = await policyHistory(account.id);
+    expect(change).toMatchObject({
+      before: { [type.id]: { accrual: "monthly" } },
+      after: { [type.id]: { pausedBy: [parental.id] } },
+    });
+    expect(change!.before).not.toHaveProperty([type.id, "pausedBy"]);
+
+    await expect(set(account.id, [type.id])).rejects.toThrow(
+      /policy_types_paused_by_check/,
+    );
+    expect(await pausedByOf(acme)).toEqual([parental.id]);
+  });
+
   it("sets and hands back a Type, and sets and leaves its Leave year to the layer above", async () => {
     const type = await added("Layered leave");
     const policy = await addedPolicy("WS", acme);
