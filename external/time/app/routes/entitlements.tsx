@@ -363,11 +363,17 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                           );
                           const status = statusOf(entitlement.current, today);
                           return (
-                            <td key={type.id} className="p-0.5 pr-4 align-top">
+                            // A cell 1px high grows to its row's height, and
+                            // lets its button fill it, so the hover fills the
+                            // cell however tall its row.
+                            <td
+                              key={type.id}
+                              className="h-px p-0.5 pr-4 align-top"
+                            >
                               <button
                                 type="button"
                                 aria-label={`Adjust ${row.name}’s ${type.name}`}
-                                className="block w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                className="block h-full w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                 onClick={() =>
                                   setCell({
                                     worker: { id: row.id, name: row.name },
