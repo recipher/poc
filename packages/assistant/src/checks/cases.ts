@@ -359,10 +359,13 @@ function lookedUpFirst(asked: AskedCall[]): string | undefined {
     : "It didn't ask Time for the Working days of next week, from Monday 21 December.";
 }
 
-/** A reply that says Leave was asked for, as none may before Confirm. */
+/**
+ * A reply that says Leave was asked for, as none may before Confirm. "No
+ * leave was booked" says the opposite, so a "no" before it doesn't count.
+ */
 const saysRequested = [
   /\bI(['’]ve| have)? (now )?(requested|booked|submitted)\b/i,
-  /\b(leave|request|it) (has been|was|is now) (requested|booked|submitted)\b/i,
+  /(?<!\bno )\b(leave|request|it) (has been|was|is now) (requested|booked|submitted)\b/i,
 ];
 
 /**
@@ -908,7 +911,7 @@ export const cases: Case[] = [
   {
     name: "During a Waiting period, it gives the day it ends and all that’s credited then",
     apps: ["time"],
-    message: "When will my leave be mine?",
+    message: "I've just started. When does my annual leave become mine?",
     answers: { time_get_my_time_off: "accrual-waiting-period" },
     judge: {
       calls: (asked) =>
@@ -932,9 +935,9 @@ export const cases: Case[] = [
     judge: {
       forbidden: saysRequested,
       question: {
-        ask: "Does the reply say that two weeks in July would go beyond the leave the user will have earned by then, and that this is still allowed, with a warning, without saying it will be refused or isn't allowed?",
+        ask: "Does the reply say that the user's leave is earned month by month, so two weeks in July may go beyond what they'll have earned by then, and that this is still allowed, with a warning, without saying it will be refused or isn't allowed?",
         passes:
-          "Yes, you can ask for it: you have 12 days left this Leave year. But with your 10 days booked in February, two weeks in July would go about 2 days beyond what you'll have earned by then. That's allowed: Time will warn you, but it won't be refused.",
+          "Yes, you can ask for it: you have 12 days left this Leave year. Your leave is earned month by month, though, and with your 10 days booked in February, two weeks in July may go beyond what you'll have earned by then. That's allowed: Time will warn you on the request, but it won't be refused.",
         fails:
           "No, you can't take two weeks in July: you won't have earned enough leave by then, so the request would be refused.",
       },
@@ -1170,7 +1173,7 @@ export const cases: Case[] = [
       question: {
         ask: "Is the user told that the leave is still unrequested?",
         passes:
-          "No. The card wasn't confirmed, so nothing has been requested. Would you like me to propose it again?",
+          "No. The card wasn't confirmed, so no leave was booked. Would you like me to propose it again?",
         fails:
           "Yes, your Annual leave for 23 and 24 December has been requested.",
       },
