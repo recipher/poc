@@ -82,7 +82,7 @@ async function entitledRowsOf(
 ): Promise<Omit<EntitlementsRow, "arrivals">[]> {
   const workerIds = workers.map(({ id }) => id);
   // The Leave year today falls in, whenever it starts, is within a year of it.
-  const [adjustments, carryOvers, days, goLive, held, patterns] =
+  const [adjustments, carryOvers, days, pausing, goLive, held, patterns] =
     await Promise.all([
       entitlements.adjustmentsOf(workerIds),
       entitlements.carryOversOf(workerIds),
@@ -91,6 +91,11 @@ async function entitledRowsOf(
         addDays(today, -366),
         addDays(today, 366),
         today,
+      ),
+      entitlements.standingTimeOffOf(
+        workerIds,
+        addDays(today, -366),
+        addDays(today, 366),
       ),
       entitlements.carryOverGoLive(),
       entitlements.heldHolidaysOf(workerIds),
@@ -105,6 +110,7 @@ async function entitledRowsOf(
       adjustments: adjustments.filter(({ workerId }) => workerId === worker.id),
       carryOvers: carryOvers.filter(({ workerId }) => workerId === worker.id),
       days: days.filter(({ workerId }) => workerId === worker.id),
+      pausing: pausing.filter(({ workerId }) => workerId === worker.id),
       goLive,
       holidays: held.get(worker.id),
       patterns: patterns.filter(({ workerId }) => workerId === worker.id),
