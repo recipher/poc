@@ -52,6 +52,7 @@ import * as stopWritingOldCarryOverColumns from "./2026123210_stop_writing_old_c
 import * as dropOldCarryOverColumns from "./2026123211_drop_old_carry_over_columns.ts";
 import * as createToolKeys from "./2026123220_create_tool_keys.ts";
 import * as addPolicyTypesAccrual from "./2026123230_add_policy_types_accrual.ts";
+import * as addPolicyTypesPausedBy from "./2026123240_add_policy_types_paused_by.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -113,4 +114,5 @@ export const migrations: Migrations = {
   "2026123211_drop_old_carry_over_columns": dropOldCarryOverColumns,
   "2026123220_create_tool_keys": createToolKeys,
   "2026123230_add_policy_types_accrual": addPolicyTypesAccrual,
+  "2026123240_add_policy_types_paused_by": addPolicyTypesPausedBy,
 };

@@ -10,6 +10,7 @@ import {
   mostBackdatingDays,
   mostBlocksLimit,
   mostProtectedMonths,
+  pauserField,
   protectorField,
   mostTypeNameCharacters,
   mostWindowClose,
@@ -91,6 +92,14 @@ const typedNumber = z
 
 /** The prefix of each protecting Type's field, before its id. */
 const protectorPrefix = protectorField("");
+/** The prefix of each Type's field pausing Accrual, before its id. */
+const pauserPrefix = pauserField("");
+
+/** The Types a form ticks as pausing Accrual, by id (`pauserField`). */
+const pausersSent = (values: unknown) =>
+  Object.keys(values as Record<string, unknown>).flatMap((field) =>
+    field.startsWith(pauserPrefix) ? [field.slice(pauserPrefix.length)] : [],
+  );
 
 /**
  * The protecting Types a form sends, one field for each ticked, named by
@@ -172,7 +181,8 @@ const wholeIn = (value: number | undefined, least: number, most: number) =>
  * a Type counted per Arrival, `approval` ticked or not and `backdating`
  * `none`, `days` with `backdatingDays`, or `unlimited`; per Leave year,
  * its `allowance`, 0 allowed, `accrual` (upfront or monthly, omitted to
- * inherit), its carry-over rule and its protecting
+ * inherit), the Types pausing Accrual, a field each by `pauserField`,
+ * its carry-over rule and its protecting
  * Types, a field for each by `protectorField`, and, where `proRateShown`
  * says the form has it, whether it's pro-rated by Working pattern
  * (`proRate` ticked); per Arrival, its
@@ -186,6 +196,7 @@ export const typeSettingsInput = z
     (values) => ({
       ...(values as object),
       protectedBy: protectorsSent(values),
+      pausedBy: pausersSent(values),
     }),
     z.object({
       counts: z.enum(["none", "leaveYear", "arrival"], {
@@ -229,6 +240,7 @@ export const typeSettingsInput = z
       protectedBy: z.array(
         z.object({ typeId: z.string(), expiry: z.string() }),
       ),
+      pausedBy: z.array(z.string()),
     }),
   )
   .transform((input) => {
@@ -364,6 +376,9 @@ export const typeSettingsInput = z
               // leaves it to the layer above.
               ...(input.proRateShown && { proRate: input.proRate }),
               ...(input.accrual && { accrual: input.accrual }),
+              ...(input.pausedBy.length > 0 && {
+                pausedBy: input.pausedBy.sort(),
+              }),
               carryOver: {
                 tiers: input.carriesOver
                   ? tiersFrom(

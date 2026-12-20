@@ -282,6 +282,7 @@ export interface PolicyTypes {
   carryOverDeficit: Generated<boolean>;
   counts: boolean | null;
   mostBlocks: number | null;
+  pausedBy: Generated<string[]>;
   policyId: string;
   proRate: boolean | null;
   typeId: string;

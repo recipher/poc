@@ -119,12 +119,16 @@ function notFound(): never {
   throw data(null, { status: 404 });
 }
 
-/** Whether `settings` name the Type with `typeId` among its protecting Types. */
+/**
+ * Whether `settings` name the Type with `typeId` among its protecting
+ * Types, or among those pausing its Accrual.
+ */
 const protectsItself = ({ counting }: TypeSettings, typeId: string) =>
   byCounting(counting, {
     none: () => false,
-    leaveYear: ({ carryOver }) =>
-      carryOver.protectedBy.some((protector) => protector.typeId === typeId),
+    leaveYear: ({ carryOver, pausedBy = [] }) =>
+      carryOver.protectedBy.some((protector) => protector.typeId === typeId) ||
+      pausedBy.includes(typeId),
     arrival: () => false,
   });
 
@@ -169,7 +173,7 @@ const writes: Record<string, Write> = {
     if (!parsed.success) {
       return { errors: fieldErrors(parsed.error, settingsFields) };
     }
-    // The dialog never offers a Type to protect itself.
+    // The dialog never offers a Type to protect or pause itself.
     if (protectsItself(parsed.data, typeId)) return undefined;
     if (!policyId) return policyGone;
     return answerOf(

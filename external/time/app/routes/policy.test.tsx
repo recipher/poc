@@ -901,6 +901,103 @@ describe("a Type's Protected days", () => {
   });
 });
 
+describe("the Types pausing a Type's Accrual", () => {
+  it("are offered only while Accrual is monthly, never the Type itself, and said in the cell and the Changes", async () => {
+    const added = await policies.addType({
+      name: "Paused unpaid leave",
+      family: "leave",
+    });
+    if (!added.ok) throw new Error("Paused unpaid leave was refused");
+    const unpaid = added.value;
+    const type = await offered("Paused annual leave");
+    await addedPolicy("DJ");
+    open("/policies/DJ");
+
+    fireEvent.click(
+      await (
+        await grid("Djibouti")
+      ).findByRole("button", { name: /^Paused annual leave: / }),
+    );
+    const form = await dialog();
+    expect(
+      form.queryByRole("group", { name: "Paused by" }),
+    ).not.toBeInTheDocument();
+    await chooseOption(form, "Accrual", "Monthly");
+    const pausedBy = within(form.getByRole("group", { name: "Paused by" }));
+    expect(
+      pausedBy.queryByRole("checkbox", { name: "Paused annual leave" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      pausedBy.getByRole("checkbox", { name: "Paused unpaid leave" }),
+    );
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    await (
+      await grid("Djibouti")
+    ).findByRole("button", { name: /^Paused annual leave: 25 days a year/ });
+    const entry = (await policies.policyAt("DJ", null))?.entries[type.id];
+    expect(entry).toMatchObject({
+      counting: { accrual: "monthly", pausedBy: [unpaid.id] },
+    });
+
+    open("/policies/DJ?view=changes");
+    const [edited] = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(edited).toHaveTextContent(
+      "Paused annual leaveNot set here → 25 days a year, approval in advance, no backdating, nothing carries over, earned monthly, paused by Paused unpaid leave",
+    );
+  });
+
+  it("are kept, unshown, when Accrual goes back to upfront", async () => {
+    const added = await policies.addType({
+      name: "Kept unpaid leave",
+      family: "leave",
+    });
+    if (!added.ok) throw new Error("Kept unpaid leave was refused");
+    const unpaid = added.value;
+    const type = await offered("Kept annual leave");
+    const policy = await addedPolicy("ER");
+    await policies.setPolicyType(policy.id, type.id, {
+      ...annual,
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: noCarryOver,
+        accrual: "monthly",
+        pausedBy: [unpaid.id],
+      },
+    });
+    open("/policies/ER");
+
+    fireEvent.click(
+      await (
+        await grid("Eritrea")
+      ).findByRole("button", { name: /^Kept annual leave: / }),
+    );
+    const form = await dialog();
+    expect(
+      within(form.getByRole("group", { name: "Paused by" })).getByRole(
+        "checkbox",
+        { name: "Kept unpaid leave" },
+      ),
+    ).toBeChecked();
+    await chooseOption(form, "Accrual", "Upfront");
+    expect(
+      form.queryByRole("group", { name: "Paused by" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    await waitFor(async () =>
+      expect(
+        (await policies.policyAt("ER", null))?.entries[type.id],
+      ).toMatchObject({
+        counting: { accrual: "upfront", pausedBy: [unpaid.id] },
+      }),
+    );
+  });
+});
+
 describe("a Type counted per Arrival", () => {
   /** Leave counted per Arrival, in weeks, as a Country may set it. */
   const perArrival = (

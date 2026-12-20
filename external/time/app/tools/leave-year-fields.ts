@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { Balance } from "../lib/balances.ts";
 import type { LeaveYearBounds } from "../lib/leave-year.ts";
+import { shownDays } from "../lib/policies.ts";
 
 /** What a Balance's figures count, in the model's words, by the unit its Type or Arrival counts in. */
 export const unitWords = {
@@ -69,15 +70,20 @@ export const balanceFieldsOf = ({
   booked,
   awaiting,
   left,
-}: Balance) => ({
-  typeId: type.id,
-  unit: unitWords[unit],
-  entitlement: entitlement.days,
-  taken,
-  booked,
-  awaiting,
-  left,
-});
+}: Balance) => {
+  // As the card shows them: Accrual's paused days leave fractions.
+  const shown = (amount: number) =>
+    unit === "hours" ? Math.round(amount) : shownDays(amount);
+  return {
+    typeId: type.id,
+    unit: unitWords[unit],
+    entitlement: shown(entitlement.days),
+    taken,
+    booked,
+    awaiting,
+    left: shown(left),
+  };
+};
 
 /**
  * The Types a Worker's Leave year names, in `types`' order: each of those

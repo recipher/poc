@@ -17,7 +17,12 @@ import {
 import type { YearEnd } from "../lib/carry-overs";
 import { shortDayText } from "../lib/days";
 import { patternToneOf } from "../lib/pattern-tones";
-import { amountText, type DayUnit, hoursText } from "../lib/policies";
+import {
+  amountText,
+  type DayUnit,
+  hoursText,
+  shownDays,
+} from "../lib/policies";
 import { typeColour } from "../lib/type-colours";
 import { ArrivalCard, type ShownArrivalCard } from "./arrival-card";
 
@@ -97,7 +102,7 @@ function BalanceCard({
     balance;
   /** A figure as the card says it: a number of days, or hours and minutes. */
   const figure = (amount: number) =>
-    unit === "hours" ? hoursText(amount) : amount;
+    unit === "hours" ? hoursText(amount) : shownDays(amount);
   const colour = typeColour(balance.colour);
   const rows = balanceRowsOf(balance, today);
   const split =

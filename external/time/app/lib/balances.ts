@@ -6,7 +6,14 @@
  * its Carry-over holds (ADR 0073). Pure and client-safe; today is always
  * an argument.
  */
-import { monthlyShares, type Share } from "./accrual.ts";
+import {
+  monthlyShares,
+  pausedCutOf,
+  pausedRunsOf,
+  type PausedRun,
+  type PausingTimeOff,
+  type Share,
+} from "./accrual.ts";
 import {
   amountsTextOf,
   type CarriedUse,
@@ -57,6 +64,7 @@ import {
   type DayUnit,
   type FullTimeWeek,
   daysText,
+  shownDays,
   hoursText,
   type LeaveYear,
   type Type,
@@ -157,6 +165,12 @@ export interface Entitlement {
   shares?: Share[];
   /** When the last share lands on the Leaving date, even at the year’s end. */
   leavingDate?: string;
+  /**
+   * The whole calendar days Time off of a Type pausing Accrual took out of
+   * the year, and what they took off `days`, fractions kept: only on
+   * Accrual, where there are any.
+   */
+  paused?: { runs: PausedRun[]; days: number; cut: number };
   proRated?: ProRating;
   /**
    * The Floating Holidays added beside the Allowance (ADR 0078), counted
@@ -232,6 +246,7 @@ const carriedProtectedOf = (carryOvers: readonly CarryOver[]) =>
 export function entitlementOf({
   allowance,
   accrual,
+  paused,
   bounds,
   employment,
   adjustments = [],
@@ -245,6 +260,11 @@ export function entitlementOf({
 }: {
   allowance: number;
   accrual?: Accrual | null;
+  /**
+   * The Types that pause it on Accrual, and the Worker's Time off that
+   * might: what of it is Standing and of one of the Types pauses it.
+   */
+  paused?: { by: readonly string[]; pieces: readonly PausingTimeOff[] };
   bounds: LeaveYearBounds;
   employment: Employment;
   adjustments?: readonly Adjustment[];
@@ -286,21 +306,45 @@ export function entitlementOf({
     unit,
     proRateBy,
   );
-  if (
-    accrual === "monthly" &&
-    !closed &&
-    (!use || use.today <= (allowed.proRated?.to ?? bounds.end))
-  ) {
+  if (accrual === "monthly" && !closed) {
     const from = allowed.proRated?.from ?? bounds.start;
     const to = allowed.proRated?.to ?? bounds.end;
-    allowed.shares = monthlyShares(
-      bounds,
-      allowance,
-      allowed.days,
-      allowed.proRated?.periods ?? (from <= to ? [{ from, to, ratio: 1 }] : []),
-    );
-    if (employment.leavingDate && employment.leavingDate <= bounds.end) {
-      allowed.leavingDate = employment.leavingDate;
+    const periods =
+      allowed.proRated?.periods ?? (from <= to ? [{ from, to, ratio: 1 }] : []);
+    // A paused day counts as a day not employed, cutting the year down
+    // even once it reads as wholly earned (ADR 0097).
+    const runs = paused
+      ? pausedRunsOf(
+          paused.pieces,
+          paused.by,
+          from,
+          to,
+          use?.today ?? bounds.end,
+        )
+      : [];
+    if (runs.length > 0) {
+      const cut = pausedCutOf(bounds, allowance, periods, runs);
+      allowed.days -= cut;
+      allowed.paused = {
+        runs,
+        days: runs.reduce(
+          (sum, run) => sum + dayNumber(run.to) - dayNumber(run.from) + 1,
+          0,
+        ),
+        cut,
+      };
+    }
+    if (!use || use.today <= to) {
+      allowed.shares = monthlyShares(
+        bounds,
+        allowance,
+        allowed.days,
+        periods,
+        runs,
+      );
+      if (employment.leavingDate && employment.leavingDate <= bounds.end) {
+        allowed.leavingDate = employment.leavingDate;
+      }
     }
   }
   // Counted, in hours each its length on the day; a closed year's as its
@@ -497,6 +541,7 @@ export function balancesOf({
   leavingDate = null,
   days,
   protectingDays = [],
+  pausing = [],
   today,
   adjustments = [],
   carryOvers = [],
@@ -520,6 +565,12 @@ export function balancesOf({
    * use a Balance but may protect one (ADR 0085).
    */
   protectingDays?: readonly StandingDay[];
+  /**
+   * Their Time off that may pause a Type on Accrual, of any Type, Leave
+   * for an Arrival included: what of it is Standing and of a Type its
+   * Policy pauses it by takes those days out of its year (ADR 0097).
+   */
+  pausing?: readonly PausingTimeOff[];
   today: string;
   /** The Worker's Adjustments, of any Type and Leave year. */
   adjustments?: readonly Adjustment[];
@@ -566,6 +617,10 @@ export function balancesOf({
     const entitlement = entitlementOf({
       allowance: counting.allowance,
       accrual: counting.accrual ?? null,
+      ...(counting.pausedBy &&
+        counting.pausedBy.length > 0 && {
+          paused: { by: counting.pausedBy, pieces: pausing },
+        }),
       bounds,
       employment: { startDate, leavingDate },
       adjustments: adjustments.filter(({ typeId }) => typeId === type.id),
@@ -1131,8 +1186,8 @@ export const signedText = (days: number, unit: DayUnit = "days") =>
   unit === "hours"
     ? `${days < 0 ? "−" : "+"}${hoursText(Math.abs(days))}`
     : days < 0
-      ? `−${-days}`
-      : `+${days}`;
+      ? `−${shownDays(-days)}`
+      : `+${shownDays(days)}`;
 
 /**
  * An Entitlement's sum, where it isn't simply the Allowance: the
@@ -1146,11 +1201,12 @@ export function sumText(
   unit: DayUnit = "days",
 ): string | undefined {
   const figure = (amount: number) =>
-    unit === "hours" ? hoursText(amount) : String(amount);
+    unit === "hours" ? hoursText(amount) : String(shownDays(amount));
   const signed = (amount: number) => signedText(amount, unit);
   const {
     allowance,
     proRated,
+    paused,
     floatingHolidays = 0,
     adjustments = [],
     carryOvers = [],
@@ -1162,6 +1218,7 @@ export function sumText(
   );
   if (
     !proRated &&
+    !paused &&
     floatingHolidays === 0 &&
     adjustments.length === 0 &&
     carried.length === 0 &&
@@ -1173,6 +1230,7 @@ export function sumText(
   if (proRated) {
     parts.push(`→ ${figure(proRatedDaysOf(entitlement))} pro-rated`);
   }
+  if (paused) parts.push(`${signed(-paused.cut)} paused`);
   if (floatingHolidays > 0) {
     parts.push(`${signed(floatingHolidays)} Holidays`);
   }
@@ -1189,6 +1247,7 @@ export function sumText(
  */
 export const proRatedDaysOf = ({
   days,
+  paused,
   floatingHolidays = 0,
   adjustments = [],
   carryOvers = [],
@@ -1199,7 +1258,8 @@ export const proRatedDaysOf = ({
   sumOf(adjustments) -
   sumOf(carryOvers) -
   carriedProtectedOf(carryOvers) +
-  lapse;
+  lapse +
+  (paused?.cut ?? 0);
 
 /** When an Adjustment was made, as its sentence says it: "2 Mar 2026". */
 const madeAtText = (madeAt: string) => shortDayText(madeAt.slice(0, 10));
@@ -1223,6 +1283,7 @@ export function madeUpText(
   const {
     allowance,
     proRated,
+    paused,
     floatingHolidays,
     adjustments = [],
     carryOvers = [],
@@ -1238,6 +1299,7 @@ export function madeUpText(
   if (proRated && allowance > 0) {
     sentences.push(proRatedText(proRated, days, unit));
   }
+  if (paused) sentences.push(pausedText(paused, unit));
   if (floatingHolidays !== undefined) {
     sentences.push(
       floatingText(
@@ -1256,6 +1318,25 @@ export function madeUpText(
   });
   sentences.push(...adjustments.map(adjustmentText));
   return sentences;
+}
+
+/**
+ * The days Accrual was paused in a sentence: how many, by which Types'
+ * Time off, from when to when, and what they took off the year.
+ */
+export function pausedText(
+  { runs, days, cut }: NonNullable<Entitlement["paused"]>,
+  unit: DayUnit = "days",
+) {
+  const each = runs.map(
+    ({ from, to, typeName }) =>
+      `${typeName} from ${shortDayText(from)} to ${shortDayText(to)}`,
+  );
+  const listed =
+    each.length === 1
+      ? each[0]!
+      : `${each.slice(0, -1).join(", ")} and ${each.at(-1)!}`;
+  return `Accrual pauses on ${daysText(days)}, while on ${listed}, so it earns ${amountText(cut, unit)} less.`;
 }
 
 /**
@@ -1414,7 +1495,8 @@ export function accrualOf(balance: Balance, today: string) {
   if (!shares || today > (leavingDate ?? balance.bounds.end)) return undefined;
   return {
     earned: earnedBy(balance, today),
-    next: shares.find(({ on }) => on > today) ?? null,
+    // A month wholly paused earns nothing, so isn't the next share.
+    next: shares.find(({ on, amount }) => on > today && amount > 0) ?? null,
   };
 }
 
@@ -1741,7 +1823,7 @@ export function leavesText(typeName: string, leaves: readonly Leaves[]) {
 
 /** An amount of a pot: a bare number of days, or in hours, "1h 30m". */
 const potAmountText = (amount: number, unit: DayUnit) =>
-  unit === "hours" ? hoursText(amount) : String(amount);
+  unit === "hours" ? hoursText(amount) : String(shownDays(amount));
 
 /** A pot's from and to: "3 → 1 left", "2 → 1 over", "5h → 0h left". */
 const fromToText = ({ from, to }: Pot, unit: DayUnit) =>

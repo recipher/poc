@@ -20,6 +20,8 @@ import {
   mostBackdatingDays,
   noCarryOver,
   type ArrivalSetting,
+  pauserField,
+  pauserValues,
   protectorValues,
   type CountingPer,
   type PolicyEntry,
@@ -80,6 +82,7 @@ export function TypeSettingsDialog({
   entry,
   above,
   typeName,
+  types = [],
   open,
   onOpenChange,
   check,
@@ -94,6 +97,8 @@ export function TypeSettingsDialog({
   above: Resolved<NamedPolicy> | undefined;
   /** Each Type's name, by its id. */
   typeName: (typeId: string) => string | undefined;
+  /** Every Type, which may pause its Accrual. */
+  types?: readonly Type[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Checks its fields, writing nothing, for a Policy set up in one go. */
@@ -134,6 +139,7 @@ export function TypeSettingsDialog({
           policy={policy}
           entry={entry}
           above={above}
+          types={types}
           close={close}
           check={check}
           standardDay={standardDay}
@@ -181,6 +187,7 @@ function TypeSettingsForm({
   policy,
   entry,
   above,
+  types,
   close,
   check,
   standardDay,
@@ -190,6 +197,7 @@ function TypeSettingsForm({
   policy: NamedPolicy;
   entry: PolicyEntry | undefined;
   above: Resolved<NamedPolicy> | undefined;
+  types: readonly Type[];
   close: () => void;
   check?: FormCheck<TypeSettings>;
   standardDay: number;
@@ -376,6 +384,23 @@ function TypeSettingsForm({
   // Only a lower layer needs to state upfront to override monthly.
   const setsAccrual =
     accrual !== "inherit" && (policy.country !== null || accrual !== "upfront");
+  const monthly =
+    accrual === "monthly" ||
+    (accrual === "inherit" && abovePerYear?.accrual === "monthly");
+  // Kept while upfront, where they mean nothing, so going back keeps them.
+  const [pausers, setPausers] = useState<readonly string[]>(() =>
+    values
+      ? Object.keys(values).flatMap((field) =>
+          field.startsWith(pauserField(""))
+            ? [field.slice(pauserField("").length)]
+            : [],
+        )
+      : (perYear?.pausedBy ?? []),
+  );
+  const pausing = types.filter(
+    (other) =>
+      other.id !== type.id && (!other.archived || pausers.includes(other.id)),
+  );
   const [proRate, setProRate] = useState(
     values
       ? values.proRate !== undefined
@@ -637,6 +662,53 @@ function TypeSettingsForm({
                     </>
                   )}
                 </FormField>
+                {monthly ? (
+                  <fieldset
+                    aria-labelledby={`${id}-paused-by`}
+                    className="flex flex-col gap-1.5"
+                  >
+                    <legend
+                      id={`${id}-paused-by`}
+                      className="mb-1 text-sm font-medium"
+                    >
+                      Paused by
+                    </legend>
+                    <p className="text-xs text-muted-foreground">
+                      Each whole day of Approved or Recorded Time off of a Type
+                      ticked earns nothing and cuts the Leave year’s
+                      Entitlement.
+                    </p>
+                    {pausing.map((other) => (
+                      <label key={other.id} className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          name={pauserField(other.id)}
+                          className={tickClass}
+                          checked={pausers.includes(other.id)}
+                          onChange={(event) =>
+                            setPausers(
+                              event.target.checked
+                                ? [...pausers, other.id]
+                                : pausers.filter((id) => id !== other.id),
+                            )
+                          }
+                        />
+                        {other.name}
+                      </label>
+                    ))}
+                  </fieldset>
+                ) : (
+                  Object.entries(pauserValues(pausers)).map(
+                    ([field, value]) => (
+                      <input
+                        key={field}
+                        type="hidden"
+                        name={field}
+                        value={value}
+                      />
+                    ),
+                  )
+                )}
                 <div className="flex flex-col gap-1">
                   <input type="hidden" name="proRateShown" value="on" />
                   <label className="flex items-center gap-2">

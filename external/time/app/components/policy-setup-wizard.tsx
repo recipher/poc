@@ -314,6 +314,7 @@ export function PolicySetupWizard({
             entry={setup.entries[editingType.id]}
             above={resolveType(parentStack, editingType.id)}
             typeName={typeName}
+            types={types}
             open
             onOpenChange={closing}
             check={{

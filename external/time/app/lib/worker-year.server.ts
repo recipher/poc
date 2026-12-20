@@ -6,6 +6,7 @@ import type { TimeOffWorker } from "../data/time-off-core.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import type { TimeOffReads } from "../data/time-off-reads.server";
 import { type TimeData, timeDataContext } from "../data/workers.server";
+import { pausesAccrual } from "./accrual";
 import { allowanceStripOf } from "./allowance-strip";
 import { arrivalHistoryLines } from "./arrival-history";
 import {
@@ -242,6 +243,14 @@ export async function readWorkerYear(
         ),
     timeOffData.heldHolidays(workerId),
   ]);
+  // What pauses a Type's Accrual in any of the three years (ADR 0097).
+  const pausing = pausesAccrual(policy.types)
+    ? await timeOffData.standingTimeOff(
+        workerId,
+        leaveYearBounds(policy.leaveYear, year - 1).start,
+        leaveYearBounds(policy.leaveYear, year + 1).end,
+      )
+    : [];
 
   if (!input) return undefined;
   const floatingInto = held && floatingOf(policy, held);
@@ -292,6 +301,7 @@ export async function readWorkerYear(
       leavingDate: worker.leavingDate,
       days,
       protectingDays,
+      pausing,
       today,
       adjustments,
       carryOvers,

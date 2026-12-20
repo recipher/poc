@@ -788,6 +788,160 @@ describe("Monthly Accrual", () => {
       line: "Earned so far 0 of 27 · 2.08 more on 31 Jan",
     });
   });
+
+  describe("paused by other Types", () => {
+    const unpaid = {
+      id: "unpaid",
+      name: "Unpaid leave",
+      family: "leave",
+    } as const;
+    const parental = {
+      id: "parental",
+      name: "Parental leave",
+      family: "leave",
+    } as const;
+    /** Annual leave of `allowance` a Leave year, paused by Unpaid and Parental leave. */
+    const pausedBy = (
+      allowance: number,
+      accrual: "monthly" | "upfront" = "monthly",
+    ) => [
+      {
+        type: annual,
+        settings: {
+          ...types[0].settings,
+          counting: {
+            ...types[0].settings.counting,
+            allowance,
+            accrual,
+            pausedBy: [unpaid.id, parental.id],
+          },
+        },
+      },
+    ];
+    /** Standing Time off of `type` from `firstDay` to `lastDay`, whole days. */
+    const off = (
+      type: { id: string; name: string },
+      firstDay: string,
+      lastDay: string,
+      more: Partial<{
+        state: "requested" | "approved" | "recorded";
+        startsAfternoon: boolean;
+        endsMorning: boolean;
+      }> = {},
+    ) => ({
+      typeId: type.id,
+      typeName: type.name,
+      state: "approved" as const,
+      firstDay,
+      lastDay,
+      startsAfternoon: false,
+      endsMorning: false,
+      ...more,
+    });
+
+    it("cuts a month's share by its calendar days paused, weekends included, and the year's Entitlement with it", () => {
+      const [balance] = balancesOf({
+        ...monthly,
+        types: pausedBy(24),
+        pausing: [off(unpaid, "2026-11-02", "2026-11-13")],
+      });
+      // 12 of November's 30 days paused: 2 × 18/30.
+      expect(
+        earnedBy(balance!, "2026-11-30") - earnedBy(balance!, "2026-10-31"),
+      ).toBeCloseTo(1.2, 9);
+      expect(earnedBy(balance!, "2026-10-31")).toBeCloseTo(20, 9);
+      expect(balance!.entitlement.days).toBeCloseTo(23.2, 9);
+      expect(earnedBy(balance!, "2026-12-31")).toBeCloseTo(23.2, 9);
+      expect(balance!.left).toBeCloseTo(23.2, 9);
+    });
+
+    it("earns nothing for a whole month of Parental leave, about 22.92 for the year", () => {
+      const [balance] = balancesOf({
+        ...monthly,
+        types: pausedBy(25),
+        pausing: [
+          off(parental, "2026-06-01", "2026-06-30", { state: "recorded" }),
+        ],
+      });
+      expect(earnedBy(balance!, "2026-06-30")).toBe(
+        earnedBy(balance!, "2026-05-31"),
+      );
+      expect(balance!.entitlement.days).toBeCloseTo(22.9166666667, 9);
+      expect(balanceRowsOf(balance!, monthly.today).accrual?.line).toBe(
+        "Earned so far 10.42 of 22.92 · 2.08 more on 31 Jul",
+      );
+    });
+
+    it("pauses nothing for Time off covering only part of a day, or still awaiting a decision", () => {
+      const [balance] = balancesOf({
+        ...monthly,
+        types: pausedBy(24),
+        pausing: [
+          off(unpaid, "2026-11-02", "2026-11-02", { startsAfternoon: true }),
+          off(unpaid, "2026-11-05", "2026-11-05", { endsMorning: true }),
+          off(unpaid, "2026-11-16", "2026-11-20", { state: "requested" }),
+        ],
+      });
+      expect(balance!.entitlement.days).toBe(24);
+      expect(balance!.entitlement).not.toHaveProperty("paused");
+    });
+
+    it("pauses only the whole days of Time off that starts or ends with a half day", () => {
+      const [balance] = balancesOf({
+        ...monthly,
+        types: pausedBy(24),
+        pausing: [
+          off(unpaid, "2026-11-01", "2026-11-04", {
+            startsAfternoon: true,
+            endsMorning: true,
+          }),
+        ],
+      });
+      // 2 and 3 November: 2 × 2/30 off.
+      expect(balance!.entitlement.days).toBeCloseTo(24 - 2 / 15, 9);
+    });
+
+    it("ignores the list on an upfront Type, keeping its Entitlement whole", () => {
+      const [balance] = balancesOf({
+        ...monthly,
+        types: pausedBy(24, "upfront"),
+        pausing: [off(unpaid, "2026-11-02", "2026-11-13")],
+      });
+      expect(balance!.entitlement.days).toBe(24);
+      expect(balance!.entitlement).not.toHaveProperty("paused");
+    });
+
+    it("keeps the Entitlement cut after the Leaving date, when the year reads as wholly earned", () => {
+      const [balance] = balancesOf({
+        ...monthly,
+        types: pausedBy(24),
+        leavingDate: "2026-11-30",
+        today: "2026-12-10",
+        pausing: [off(unpaid, "2026-11-02", "2026-11-13")],
+      });
+      expect(balance!.entitlement.days).toBeCloseTo(21.2, 9);
+      expect(balanceRowsOf(balance!, "2026-12-10")).not.toHaveProperty(
+        "accrual",
+      );
+    });
+
+    it("names the paused days in the Entitlement's explanation and sum", () => {
+      const [balance] = balancesOf({
+        ...monthly,
+        types: pausedBy(24),
+        pausing: [
+          off(unpaid, "2026-11-02", "2026-11-13"),
+          off(parental, "2026-12-21", "2027-01-08"),
+        ],
+      });
+      // 11 of December's 31 days: 2 × 11/31 more off.
+      expect(madeUpText("Annual leave", balance!.entitlement)).toEqual([
+        "The Policy gives 24 days of Annual leave a Leave year.",
+        "Accrual pauses on 23 days, while on Unpaid leave from 2 Nov 2026 to 13 Nov 2026 and Parental leave from 21 Dec 2026 to 31 Dec 2026, so it earns 1.51 days less.",
+      ]);
+      expect(sumText(balance!.entitlement)).toBe("24 −1.51 paused");
+    });
+  });
 });
 
 describe("A Worker's Balances with Carry-overs", () => {
