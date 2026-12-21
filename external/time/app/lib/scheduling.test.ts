@@ -323,6 +323,22 @@ describe("proposed new Time off", () => {
       }),
     ).toEqual(["1 Jun – 7 Aug is 50 days in one Block, more than 24 days"]);
   });
+
+  it("is told apart from Time off by its dates, whatever that Time off's id", () => {
+    // A Block apart from the proposal that breaks the Limit, whose id is
+    // the word a proposal might be given.
+    const pieces = [{ ...piece("2026-06-01", "2026-07-31"), id: "proposed" }];
+
+    expect(
+      proposedLimitsOf({
+        rules: [twentyFourAtMost],
+        pieces,
+        proposed: proposal("2026-08-24", "2026-08-25"),
+        calendar,
+        today: "2026-01-01",
+      }),
+    ).toEqual([]);
+  });
 });
 
 describe("notice", () => {

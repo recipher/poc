@@ -280,9 +280,6 @@ export function cardRequirementsOf({
   ];
 }
 
-/** The id a change's new dates go by among the pieces they're judged with. */
-const changedId = "changed";
-
 /**
  * What new Time off or a change to one Type's Standing Time off `pieces`
  * does to its Requirements, in the Leave years it touches, on `leaveYear`
@@ -315,11 +312,10 @@ export function requirementChangesOf({
   const unbooks = new Set<string>();
   if (!rules.some(isRequirement)) return { meets: [], unbooks: [] };
   const removed = pieces.find(({ id }) => id === removing);
-  const after: SchedulingPiece[] = [
+  // Requirements are judged on dates alone, so what's added needs no id.
+  const after: TimeOffSpan[] = [
     ...pieces.filter(({ id }) => id !== removing),
-    ...(adding
-      ? [{ ...adding, id: changedId, state: "requested" as const }]
-      : []),
+    ...(adding ? [adding] : []),
   ];
   // The years it touches, and the ones before, whose Seasons may run on
   // into them.
@@ -336,7 +332,7 @@ export function requirementChangesOf({
   const met = (state: RequirementState) =>
     state === "booked" || state === "met";
   for (const year of [...years].sort()) {
-    const judged = (judging: readonly SchedulingPiece[]) =>
+    const judged = (judging: readonly TimeOffSpan[]) =>
       requirementsOf({
         rules,
         pieces: judging,

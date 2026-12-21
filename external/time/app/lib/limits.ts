@@ -5,7 +5,7 @@
  * Time off or a change would break, worked out when read. None ever
  * refuses Time off. Pure and client-safe: today is always an argument.
  */
-import { blocksOf } from "./blocks.ts";
+import { type Block, blocksOf } from "./blocks.ts";
 import {
   addDays,
   addMonths,
@@ -128,7 +128,7 @@ export function brokenLimitsOf({
  */
 function noticeHolding(
   rules: readonly SchedulingRule[],
-  pieces: readonly SchedulingPiece[],
+  pieces: readonly TimeOffSpan[],
   calendar: WorkingCalendar,
   requirements: RequirementJudging | undefined,
 ): (span: TimeOffSpan) => NoticeRule[] {
@@ -168,6 +168,40 @@ function noticeHolding(
   };
 }
 
+/** Whether `a` and `b` share a day. */
+const overlaps = (a: DaySpan, b: DaySpan) =>
+  a.firstDay <= b.lastDay && a.lastDay >= b.firstDay;
+
+/**
+ * The Limits on a Block in `rules` that `block` breaks, by the Worker's
+ * Working days in `calendar`, each with its line: muted when `agreed`.
+ */
+function limitsOfBlock(
+  rules: readonly BlockLimit[],
+  block: Block,
+  calendar: WorkingCalendar,
+  agreed: boolean,
+): { rule: BlockLimit; line: string }[] {
+  if (block.days <= 0) return [];
+  const daysAWeek = daysAWeekOn(calendar, block.firstDay);
+  return rules.flatMap((rule) => {
+    const limit = inDays(rule.length, daysAWeek);
+    const broken =
+      rule.kind === "mostInOneBlock"
+        ? block.days > limit + epsilon
+        : block.days < limit - epsilon;
+    if (!broken) return [];
+    const length = blockLengthText(block.days, rule.length.unit, daysAWeek);
+    const than = rule.kind === "mostInOneBlock" ? "more" : "less";
+    return [
+      {
+        rule,
+        line: `${datesText(block.firstDay, block.lastDay)} is ${length} in one Block, ${than} than ${ruleLengthText(rule.length)}${agreed ? `, ${agreedText}` : ""}`,
+      },
+    ];
+  });
+}
+
 /** The Limits on a Block in `rules` that the Blocks of `pieces` break. */
 function blockLimitsOf(
   rules: readonly BlockLimit[],
@@ -176,33 +210,18 @@ function blockLimitsOf(
 ): BrokenLimit[] {
   if (rules.length === 0) return [];
   return blocksOf(pieces, calendar).flatMap((block) => {
-    if (block.days <= 0) return [];
-    const daysAWeek = daysAWeekOn(calendar, block.firstDay);
-    const inBlock = pieces.filter(
-      ({ firstDay, lastDay }) =>
-        firstDay <= block.lastDay && lastDay >= block.firstDay,
-    );
+    const inBlock = pieces.filter((piece) => overlaps(piece, block));
     const agreed = inBlock.every(({ state }) => state === "approved");
-    return rules.flatMap((rule): BrokenLimit[] => {
-      const limit = inDays(rule.length, daysAWeek);
-      const broken =
-        rule.kind === "mostInOneBlock"
-          ? block.days > limit + epsilon
-          : block.days < limit - epsilon;
-      if (!broken) return [];
-      const length = blockLengthText(block.days, rule.length.unit, daysAWeek);
-      const than = rule.kind === "mostInOneBlock" ? "more" : "less";
-      return [
-        {
-          rule,
-          firstDay: block.firstDay,
-          lastDay: block.lastDay,
-          timeOffIds: inBlock.map(({ id }) => id),
-          agreed,
-          line: `${datesText(block.firstDay, block.lastDay)} is ${length} in one Block, ${than} than ${ruleLengthText(rule.length)}${agreed ? `, ${agreedText}` : ""}`,
-        },
-      ];
-    });
+    return limitsOfBlock(rules, block, calendar, agreed).map(
+      ({ rule, line }) => ({
+        rule,
+        firstDay: block.firstDay,
+        lastDay: block.lastDay,
+        timeOffIds: inBlock.map(({ id }) => id),
+        agreed,
+        line,
+      }),
+    );
   });
 }
 
@@ -404,9 +423,6 @@ export function brokenLimitsIn({
   );
 }
 
-/** The id a proposal goes by among the pieces it's judged with. */
-const proposedId = "proposed";
-
 /**
  * The Limits of `rules` that `proposed`, new Time off not yet made of one
  * Type, or a change of the dates of the piece `replacing`, would break, as
@@ -440,16 +456,15 @@ export function proposedLimitsOf({
   today: string;
 }): string[] {
   const was = pieces.find(({ id }) => id === replacing);
-  const after: SchedulingPiece[] = [
+  const after: TimeOffSpan[] = [
     ...pieces.filter(({ id }) => id !== replacing),
-    { ...proposed, id: proposedId, state: "requested" },
+    proposed,
   ];
-  const blocks = brokenLimitsOf({
-    rules: rules.filter(isBlockLimit()),
-    pieces: after,
-    calendar,
-  })
-    .filter(({ timeOffIds }) => timeOffIds.includes(proposedId))
+  // The Block it makes with them, never agreed, as nothing new is.
+  const blockLimits = rules.filter(isBlockLimit());
+  const blocks = blocksOf(after, calendar)
+    .filter((block) => overlaps(proposed, block))
+    .flatMap((block) => limitsOfBlock(blockLimits, block, calendar, false))
     .map(({ line }) => line);
   // The notice that holds for it, by the Block it makes.
   const notices = noticeHolding(
