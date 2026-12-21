@@ -21,8 +21,8 @@ import {
   arrivalText,
   fixedAllowanceOf,
   fixedWindowOf,
-  blocksOf,
 } from "./arrivals";
+import { blocksOf } from "./blocks";
 import { countedText } from "./units";
 import { columnDaysOf, spanDaysOf } from "./day-lengths";
 import { type Unit, unitOf } from "./policies";
