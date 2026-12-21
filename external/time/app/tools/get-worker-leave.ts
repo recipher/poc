@@ -189,7 +189,7 @@ export const getWorkerLeave = defineTool({
           "Approving a request of it that's awaiting a decision is the agreement to take it early, and it's decided in Time, at its link, never by the Assistant.",
         notAgreed.length > 0 && brokenLimitNote,
         notAgreed.some(({ state }) => state === "requested") &&
-          "Approving a request that breaks a Limit agrees to it, and it's decided in Time, at its link, never by the Assistant.",
+          "Approving a request that breaks a Limit agrees to it, and it's decided in Time, at that request's own `link`, never by the Assistant.",
         ...scheduled.flatMap(({ scheduling }) => scheduling.notes),
       ]
         .filter((sentence) => sentence !== false)
