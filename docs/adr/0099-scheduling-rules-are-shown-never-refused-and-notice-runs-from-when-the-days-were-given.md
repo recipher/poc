@@ -10,7 +10,7 @@ Statutory notice is a duty the employer owes the Worker. Denmark's 3 months for 
 
 - **Every Limit is shown, never refused**: notice, the most in one Block, the shortest Block, the Block start day and the most Blocks. A Requirement is shown as not yet met, met or unmet. Cancelling the Time off that met one makes it unmet, and nothing stops the cancelling.
 - **The same at every step.** Booking, deciding a request and recording all show the Worker and their Approvers the same thing. Approving or recording with a Limit broken needs no confirming and no reason.
-- **Notice runs from when the days were given.** A piece of Time off is given on the day it is asked for or recorded. When a change of its dates adds days it didn't cover before, those days run from the day of the change, and the rest keep the day the piece was first given. Giving days back never makes notice worse. Whether that day is stored or worked out is a separate decision.
+- **Notice runs from when the days were given.** A piece of Time off is given on the day it is asked for or recorded. When a change of its dates adds days it didn't cover before, those days run from the day of the change, and the rest keep the day the piece was first given. Giving days back never makes notice worse. [0100](./0100-scheduling-rules-are-worked-out-when-read-and-time-stores-only-the-day-each-day-of-time-off-was-given.md) stores the day each day was given.
 - **Backdated Time off isn't judged for notice.** Time off given on or after its first day has had no notice to give. Its other Limits and the Requirements still judge it, because they're about the shape of the leave, not its timing.
 - **No Policy setting makes a Scheduling rule refuse.**
 
