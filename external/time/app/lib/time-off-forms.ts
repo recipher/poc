@@ -129,7 +129,7 @@ export interface OfferedType {
   arrival?: ArrivalSetting;
   /**
    * Its Scheduling rules, when it has any, with the Worker's Standing
-   * Time off of it around the Leave year, that a booking is judged with.
+   * Time off of it around the Leave year, that new Time off is judged with.
    */
   scheduling?: {
     rules: readonly SchedulingRule[];

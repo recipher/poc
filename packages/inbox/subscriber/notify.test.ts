@@ -1788,8 +1788,8 @@ describe("InboxSubscriber, on Time's Requirement not yet booked", () => {
         to: { subscriberId: "tom@example.com", email: "tom@example.com" },
         transactionId: `${requirementEventId}:tom@example.com`,
         payload: {
-          subject: "Mia Jensen's Annual leave not yet booked",
-          body: "Mia Jensen's Annual leave has nothing booked yet for 3 weeks in one go between 1 May and 30 Sep. The last day it could start is 10 September.",
+          subject: "Mia Jensen’s Annual leave not yet booked",
+          body: "Mia Jensen’s Annual leave has nothing booked yet for 3 weeks in one go between 1 May and 30 Sep. The last day it could start is 10 September.",
           url: `https://platform.example/time/team/${workerId}`,
           data: { app: "time", path: `/team/${workerId}`, workerId },
         },
@@ -1819,7 +1819,7 @@ describe("InboxSubscriber, on Time's Requirement not yet booked", () => {
       }),
       expect.objectContaining({
         payload: expect.objectContaining({
-          body: "Mia Jensen's Annual leave for the year to 31 August 2027 has nothing booked yet for 3 weeks in one go between 1 May and 30 Sep. The last day it could start is 10 September.",
+          body: "Mia Jensen’s Annual leave for the year to 31 August 2027 has nothing booked yet for 3 weeks in one go between 1 May and 30 Sep. The last day it could start is 10 September.",
         }),
       }),
     ]);
@@ -1845,7 +1845,7 @@ describe("InboxSubscriber, on Time's Requirement not yet booked", () => {
       }),
       expect.objectContaining({
         payload: expect.objectContaining({
-          body: "Mia Jensen's Annual leave has nothing booked yet for 2 weeks in one go. The last day it could start is 6 December.",
+          body: "Mia Jensen’s Annual leave has nothing booked yet for 2 weeks in one go. The last day it could start is 6 December.",
         }),
       }),
     ]);

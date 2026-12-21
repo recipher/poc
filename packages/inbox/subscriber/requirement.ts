@@ -9,9 +9,9 @@
  */
 
 import type { RequirementNotYetBookedEvent } from "@poc/events";
-import { platform, type UserLister } from "@poc/fga";
-import { subscriberId } from "@poc/notifications/server";
+import type { UserLister } from "@poc/fga";
 
+import { approversOf, keys } from "./recipients.ts";
 import { parts } from "./time-off.ts";
 
 /** What `time-off` carries in a Requirement reminder's payload's `data`. */
@@ -31,18 +31,12 @@ export interface RequirementNotification {
   data: RequirementNotificationData;
 }
 
-/** Emails as keys (ADR 0021), each once, less those in `less`. */
-function keys(emails: string[], less: Set<string>) {
-  const kept = emails.map(subscriberId).filter((key) => key && !less.has(key));
-  return [...new Set(kept)];
-}
-
 /**
  * The Notifications a `Requirement not yet booked` makes: to each `owner`
  * of the Worker, subject "Your Annual leave not yet booked", "Your Annual
  * leave has nothing booked yet for 3 weeks in one go between 1 May and 30
  * Sep. The last day it could start is 10 September.", opening the
- * Event's Worker path; and to each Approver, "Mia Jensen's Annual leave
+ * Event's Worker path; and to each Approver, "Mia Jensen’s Annual leave
  * …", opening its Approvers' path. Where the Season runs past the end of
  * the Leave year it's for, that year is named: "… Annual leave for the
  * year to 31 August 2027 has …". The last start's year is never given: a
@@ -65,14 +59,7 @@ export async function requirementNotifications(
   } = event.detail;
   const worker = `worker:${workerId}`;
   const owners = keys(await users.usersOf(worker, "owner"), new Set());
-  const notOwners = new Set(owners);
-  let approvers = keys(
-    await users.usersOf(worker, "account_approver"),
-    notOwners,
-  );
-  if (approvers.length === 0) {
-    approvers = keys(await users.usersOf(platform, "administrator"), notOwners);
-  }
+  const approvers = await approversOf(workerId, users, new Set(owners));
 
   const type = typeName.trim() || "time off";
   const end = parts(leaveYear.lastDay);
@@ -93,8 +80,8 @@ export async function requirementNotifications(
     })),
     ...approvers.map((to) => ({
       to,
-      subject: `${name}'s ${type} not yet booked`,
-      body: `${name}'s ${said}`,
+      subject: `${name}’s ${type} not yet booked`,
+      body: `${name}’s ${said}`,
       data: { app: "time" as const, path: paths.approvers, workerId },
     })),
   ];

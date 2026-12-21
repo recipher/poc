@@ -133,7 +133,7 @@ const warnings = (form: ReturnType<typeof within>) =>
     .querySelectorAll(".text-amber-700");
 
 describe("booking", () => {
-  it("lists a Limit a booking touching an existing Block breaks, and still requests it", async () => {
+  it("lists a Limit the Time off asked for breaks by touching an existing Block, and still requests it", async () => {
     // 15 Working days Approved, then 15 more asked for, touching them.
     await asked("2026-08-03", "2026-08-21", "approved");
     renderAt(`/my-time-off/2026`, data, ownerOf);
@@ -153,7 +153,7 @@ describe("booking", () => {
     ).toBeInTheDocument();
   });
 
-  it("says nothing of a booking that keeps to the Limits", async () => {
+  it("says nothing of Time off asked for that keeps to the Limits", async () => {
     renderAt(`/my-time-off/2026`, data, ownerOf);
 
     const form = await pick(
@@ -222,5 +222,19 @@ describe("deciding", () => {
         "Monday 24 August 2026: Working day, Annual leave (Approved)",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("lists the Limit a Requested piece far past the Leave year shown breaks", async () => {
+    await asked("2028-08-07", "2028-09-15", "requested");
+    renderAt(`/team/${sanne.id}/2026`, data, approver);
+
+    const card = within(
+      await screen.findByRole("article", { name: /Annual leave/ }),
+    );
+    expect(
+      card.getByText(
+        "7 Aug – 15 Sep is 30 days in one Block, more than 24 days",
+      ),
+    ).toHaveClass("text-amber-700");
   });
 });

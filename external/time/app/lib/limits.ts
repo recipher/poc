@@ -1,12 +1,18 @@
 /**
  * Limits (ADR 0099, ADR 0100): the Scheduling rules a Worker's Standing
  * Time off breaks as soon as it's there, the most and fewest in one
- * Block and notice, tied to a Requirement or not, and what a proposed
- * booking or change would break, worked out when read. None ever refuses
- * Time off. Pure and client-safe: today is always an argument.
+ * Block and notice, tied to a Requirement or not, and what proposed new
+ * Time off or a change would break, worked out when read. None ever
+ * refuses Time off. Pure and client-safe: today is always an argument.
  */
 import { blocksOf } from "./blocks.ts";
-import { addDays, addMonths, datesText, dayNumber } from "./days.ts";
+import {
+  addDays,
+  addMonths,
+  datesText,
+  type DaySpan,
+  dayNumber,
+} from "./days.ts";
 import { leaveYearBounds, leaveYearOn } from "./leave-year.ts";
 import { daysText, type LeaveYear, shownDays, weeksText } from "./policies.ts";
 import {
@@ -248,7 +254,7 @@ function workingDaysIn(
   lastDay: string,
   calendar: WorkingCalendar,
 ) {
-  const runs: { firstDay: string; lastDay: string }[] = [];
+  const runs: DaySpan[] = [];
   let days = 0;
   let last: string | undefined;
   for (let day = firstDay; day <= lastDay; day = addDays(day, 1)) {
@@ -266,7 +272,7 @@ function workingDaysIn(
 }
 
 /** Days as one group: "22–23 Jun", "5 Jun and 22–23 Jun". */
-const groupText = (runs: readonly { firstDay: string; lastDay: string }[]) => {
+const groupText = (runs: readonly DaySpan[]) => {
   const said = runs.map(({ firstDay, lastDay }) =>
     datesText(firstDay, lastDay),
   );
@@ -281,7 +287,7 @@ const groupText = (runs: readonly { firstDay: string; lastDay: string }[]) => {
  */
 interface Group {
   givenOn: string;
-  runs: { firstDay: string; lastDay: string }[];
+  runs: DaySpan[];
   days: number;
 }
 
@@ -407,13 +413,13 @@ export function brokenLimitsIn({
 const proposedId = "proposed";
 
 /**
- * The Limits of `rules` that `proposed`, a booking not yet made of one
+ * The Limits of `rules` that `proposed`, new Time off not yet made of one
  * Type, or a change of the dates of the piece `replacing`, would break, as
  * the warnings say them: judged on the Block it makes with `pieces`, the
- * Type's Standing Time off around it, so a booking touching an existing
+ * Type's Standing Time off around it, so new Time off touching an existing
  * Block is judged on the whole Block. Only the Limits its own Block
  * breaks, and never agreed, as nothing new is. Notice is judged from
- * `today` for the days it gives: all of a booking's, and only those a
+ * `today` for the days it gives: all of new Time off's, and only those a
  * change adds, so giving days back never breaks it. Days given on or
  * after their first day are backdated, and aren't judged for notice.
  */

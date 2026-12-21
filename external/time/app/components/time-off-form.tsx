@@ -288,7 +288,6 @@ export function TimeOffForm({
       ? requirementChangesOf({
           ...type.scheduling,
           calendar,
-          employed: employed ?? { startDate: "0001-01-01", leavingDate: null },
           today,
           adding: span,
         }).meets

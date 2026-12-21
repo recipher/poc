@@ -8,8 +8,10 @@
 
 import type { TimeOffDetail, TimeOffEvent, TimeOffRecord } from "@poc/events";
 import { timeOffDetailTypes } from "@poc/events";
-import { platform, type UserLister } from "@poc/fga";
+import type { UserLister } from "@poc/fga";
 import { subscriberId } from "@poc/notifications/server";
+
+import { approversOf, keys } from "./recipients.ts";
 
 /** What `time-off` carries in its payload's `data`. */
 export interface TimeOffNotificationData {
@@ -168,12 +170,6 @@ function toWorker(event: TimeOffEvent, type: string): string {
   return `${by.name} corrected your ${type}, now ${when}${counted(timeOff, unit)}.`;
 }
 
-/** Emails as keys (ADR 0021), each once, less those in `less`. */
-function keys(emails: string[], less: Set<string>) {
-  const kept = emails.map(subscriberId).filter((key) => key && !less.has(key));
-  return [...new Set(kept)];
-}
-
 /**
  * The Notifications a `Time off added` or `Time off changed` makes, one per
  * User told:
@@ -206,16 +202,11 @@ export async function timeOffNotifications(
     event.detailType === timeOffDetailTypes.added &&
     timeOff.state === "requested";
   if (asked) {
-    let approvers = keys(
-      await users.usersOf(worker, "account_approver"),
+    const approvers = await approversOf(
+      timeOff.workerId,
+      users,
       notOwnerOrAuthor,
     );
-    if (approvers.length === 0) {
-      approvers = keys(
-        await users.usersOf(platform, "administrator"),
-        notOwnerOrAuthor,
-      );
-    }
     const body = `${by.name} asks for ${type}, ${dates(timeOff)}${counted(timeOff, unit)}.`;
     for (const to of approvers) {
       told.push({

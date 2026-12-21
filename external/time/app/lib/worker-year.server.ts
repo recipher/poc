@@ -175,6 +175,27 @@ function scheduledIn(
 }
 
 /**
+ * `timeOff`, each piece with the day each of its days was given (ADR
+ * 0100), notice's measure, as the Scheduling rules judge it.
+ */
+export async function withDaysGiven<T extends { id: string }>(
+  timeOffData: Pick<TimeOffReads, "daysGiven">,
+  timeOff: readonly T[],
+) {
+  const given = await timeOffData.daysGiven(timeOff.map(({ id }) => id));
+  return timeOff.map((piece) => ({
+    ...piece,
+    given: given
+      .filter(({ timeOffId }) => timeOffId === piece.id)
+      .map(({ firstDay, lastDay, givenOn }) => ({
+        firstDay,
+        lastDay,
+        givenOn,
+      })),
+  }));
+}
+
+/**
  * The Leave year starting in `year` of a `worker` with their Effective
  * `policy`, on `today`, whoever asks, a page or a Tool: their Leave year's
  * start from their Effective Policy, their Working days in it, their
@@ -294,18 +315,7 @@ export async function readWorkerYear(
       ? []
       : timeOffData.standingTimeOff(workerId, around.start, around.end),
   ]);
-  // The day each of their days was given (ADR 0100), notice's measure.
-  const given = await timeOffData.daysGiven(ruledTimeOff.map(({ id }) => id));
-  const ruledPieces = ruledTimeOff.map((piece) => ({
-    ...piece,
-    given: given
-      .filter(({ timeOffId }) => timeOffId === piece.id)
-      .map(({ firstDay, lastDay, givenOn }) => ({
-        firstDay,
-        lastDay,
-        givenOn,
-      })),
-  }));
+  const ruledPieces = await withDaysGiven(timeOffData, ruledTimeOff);
   // What pauses a Type's Accrual in any of the three years (ADR 0097),
   // a closed one's by the list its Carry-over stored.
   const pausing = await pausingTimeOff(
@@ -350,7 +360,7 @@ export async function readWorkerYear(
               },
             }
           : {}),
-        // What a booking of it is judged with (ADR 0099).
+        // What new Time off of it is judged with (ADR 0099).
         ...(rules
           ? {
               scheduling: {

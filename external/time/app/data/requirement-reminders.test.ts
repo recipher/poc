@@ -147,7 +147,7 @@ describe("Reminding a Worker of a Requirement still to book", () => {
 
   it("catches up a run missed, up to the last start, and never after it", async () => {
     // 2027's: a run missed on Friday 20 August is caught up on Monday 23,
-    // for Inês too, her July booking being 2026's.
+    // for Inês too, her July Time off being 2026's.
     expect(await remindRequirements(db, "2027-08-23")).toBe(2);
     expect((await remindedWorkers()).sort()).toEqual([joao.id, ines.id].sort());
     // 2030's last start is Tuesday 17 September: a first run after it
