@@ -73,7 +73,7 @@ export const schedulingField = {
 
 /** The `note` sentence of a result with a broken Limit not agreed. */
 export const brokenLimitNote =
-  "Some Time off breaks a Limit, not agreed: each is in its Balance's `scheduling.brokenLimits`, with its `rule`. Say so, wording the rule only as its `rule` gives it, as \"the rule\", and never whose it is, not the Policy's, the Type's, an employer's, a law's or a country's: that's allowed, with a warning, and never refused.";
+  "Some Time off breaks a Limit, not agreed: each is in its Balance's `scheduling.brokenLimits`, with its `rule` and its `link`. Say so, wording the rule only as its `rule` gives it, as \"the rule\", and never whose it is, not the Policy's, the Type's, an employer's, a law's or a country's: that's allowed, with a warning, and never refused. Link to it only by its `link`, exactly as given, as a Markdown link's target: never build a link or change one, for it or any other request.";
 
 /** What the Worker Leave year a Balance's {@link schedulingField} is read from gives. */
 interface Scheduled {

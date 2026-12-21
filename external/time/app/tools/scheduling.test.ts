@@ -51,7 +51,7 @@ const schedulingRule =
   "`scheduling` holds the rules on when and in what shape this leave is taken: a Requirement `notYetBooked` is still to plan; a broken Limit is allowed, with a warning, and never refused. Word each rule only as its `rule` gives it, as \"the rule\", and never say whose rule it is: not the Policy's, the Type's, an employer's, a law's or a country's. Propose no dates to meet a Requirement.";
 
 const brokenNote =
-  "Some Time off breaks a Limit, not agreed: each is in its Balance's `scheduling.brokenLimits`, with its `rule`. Say so, wording the rule only as its `rule` gives it, as \"the rule\", and never whose it is, not the Policy's, the Type's, an employer's, a law's or a country's: that's allowed, with a warning, and never refused.";
+  "Some Time off breaks a Limit, not agreed: each is in its Balance's `scheduling.brokenLimits`, with its `rule` and its `link`. Say so, wording the rule only as its `rule` gives it, as \"the rule\", and never whose it is, not the Policy's, the Type's, an employer's, a law's or a country's: that's allowed, with a warning, and never refused. Link to it only by its `link`, exactly as given, as a Markdown link's target: never build a link or change one, for it or any other request.";
 
 let ferie = "";
 let conges = "";
@@ -336,7 +336,7 @@ describe("the Balance Tools' scheduling", () => {
       [
         leaveOnly,
         brokenNote,
-        "Approving a request that breaks a Limit agrees to it, and it's decided in Time, at its link, never by the Assistant.",
+        "Approving a request that breaks a Limit agrees to it, and it's decided in Time, at that request's own `link`, never by the Assistant.",
       ].join(" "),
     );
   });
