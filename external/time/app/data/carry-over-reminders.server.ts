@@ -24,11 +24,7 @@ import type { DB } from "../../db/types.ts";
 import { entitlementOf } from "../lib/balances.ts";
 import { type CarryOver, reminderLead } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
-import {
-  effectivePolicy,
-  type EffectivePolicy,
-  proRateByOf,
-} from "../lib/effective-policy.ts";
+import { type EffectivePolicy, proRateByOf } from "../lib/effective-policy.ts";
 import { floatingOf } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
 import {
@@ -46,10 +42,13 @@ import {
 } from "./carry-overs.server.ts";
 import { readAdjustments } from "./entitlements.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
-import { createPoliciesData } from "./policies.server.ts";
 import { passingOf } from "./protected-days.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
+import {
+  effectivePolicies,
+  policyWorkerColumns,
+} from "./workers-in-use.server.ts";
 import { dayInUnit } from "../lib/units.ts";
 
 /** A Worker as a reminder reads them, with their Effective Policy today. */
@@ -157,13 +156,7 @@ export async function remindCarryOvers(
       "part.days",
       "part.minutes",
       "part.remindedAt",
-      "workerCopies.country",
-      "workerCopies.accountId",
-      "workerCopies.startDate",
-      "workerCopies.leavingDate",
-      eb.fn
-        .coalesce("accountCopies.archived", eb.val(false))
-        .as("accountArchived"),
+      ...policyWorkerColumns(eb),
     ])
     .where("part.useBy", ">=", today)
     .where("part.useBy", "<=", addDays(today, reminderLead))
@@ -176,23 +169,14 @@ export async function remindCarryOvers(
       ]),
     )
     .execute();
-  const policies = createPoliciesData(db, SYSTEM, announcesNothing);
-  const [policiesInUse, types] = await Promise.all([
-    policies.policiesInUse(),
-    policies.listTypes(),
-  ]);
+  const policyOf = await effectivePolicies(db);
   /**
    * The Worker of `row` with their Effective Policy today, where the
    * Type counts against an Entitlement in it: days carried of a Type
    * that no longer counts add to nothing.
    */
   const counting = (row: PartRow) => {
-    const policy = effectivePolicy({
-      policies: policiesInUse,
-      types,
-      worker: row,
-      accountArchived: row.accountArchived,
-    });
+    const policy = policyOf(row);
     const counts = policy.types.some(
       ({ type, settings }) =>
         type.id === row.typeId &&

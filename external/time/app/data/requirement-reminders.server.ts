@@ -16,7 +16,6 @@ import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { addMonths } from "../lib/days.ts";
-import { effectivePolicy } from "../lib/effective-policy.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
 import type { LeaveYear } from "../lib/policies.ts";
 import { requirementRemindersDue } from "../lib/requirement-reminders.ts";
@@ -27,9 +26,9 @@ import {
   type SchedulingRule,
 } from "../lib/scheduling.ts";
 import { announcesNothing, eachApart } from "./carry-overs.server.ts";
-import { createPoliciesData } from "./policies.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
+import { workersWithPolicies } from "./workers-in-use.server.ts";
 
 /** A Worker in use with Requirements in their Effective Policy today. */
 interface RequiredWorker {
@@ -59,41 +58,8 @@ export async function remindRequirements(
   db: Kysely<DB>,
   today: string,
 ): Promise<number> {
-  const policies = createPoliciesData(db, SYSTEM, announcesNothing);
-  const [policiesInUse, types, rows] = await Promise.all([
-    policies.policiesInUse(),
-    policies.listTypes(),
-    db
-      .selectFrom("workerCopies")
-      .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
-      .select((eb) => [
-        "workerCopies.id",
-        "workerCopies.name",
-        "workerCopies.country",
-        "workerCopies.accountId",
-        "workerCopies.startDate",
-        "workerCopies.leavingDate",
-        eb.fn
-          .coalesce("accountCopies.archived", eb.val(false))
-          .as("accountArchived"),
-      ])
-      .where("workerCopies.archived", "=", false)
-      .where((eb) =>
-        eb.or([
-          eb("workerCopies.leavingDate", "is", null),
-          eb("workerCopies.leavingDate", ">=", today),
-        ]),
-      )
-      .orderBy("workerCopies.id")
-      .execute(),
-  ]);
-  const required = rows.flatMap((row): RequiredWorker[] => {
-    const policy = effectivePolicy({
-      policies: policiesInUse,
-      types,
-      worker: row,
-      accountArchived: row.accountArchived,
-    });
+  const workers = await workersWithPolicies(db, today);
+  const required = workers.flatMap(({ policy, ...row }): RequiredWorker[] => {
     const ruled = policy.types.flatMap(({ type, settings: { counting } }) =>
       counting.per === "leaveYear" &&
       (counting.schedulingRules ?? []).some(isRequirement)
