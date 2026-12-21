@@ -9,7 +9,7 @@ import type { ApproverMay } from "../lib/approver-time-off";
 import { isIsoDate, shortDayText } from "../lib/days";
 import type { WorkerMay } from "../lib/own-time-off";
 import { countedText } from "../lib/units";
-import { type ArrivalUnit, daysText, type LeaveYear } from "../lib/policies";
+import { type ArrivalUnit, daysText } from "../lib/policies";
 import { daysSentence, spanDaysOf } from "../lib/day-lengths";
 import {
   type CountedDay,
@@ -24,16 +24,16 @@ import {
 import type { HistoryLine } from "../lib/time-off-history";
 import {
   mostReasonCharacters,
+  type OfferedType,
   type TimeOffField,
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
 import { typeColour } from "../lib/type-colours";
 import type { WorkingCalendar } from "../lib/working-days";
 import {
+  proposedLimitsOf,
   requirementChangesOf,
   type RuleEmployment,
-  type SchedulingPiece,
-  type SchedulingRule,
 } from "../lib/scheduling";
 import { BrokenLimits } from "./broken-limits";
 import { StateBadge } from "./state-badge";
@@ -73,15 +73,12 @@ export interface OpenedTimeOff {
    */
   brokenLimits?: { line: string; agreed: boolean }[];
   /**
-   * Its Type's Scheduling rules, where it has any, with the Worker's
-   * Standing Time off of it around the Leave year, where its Effective
-   * Policy starts a Leave year and their employment: what cancelling it
-   * or changing its dates is judged with.
+   * Its Type's Scheduling rules, with the Standing Time off of it, where
+   * its Effective Policy starts a Leave year and the Worker's employment,
+   * that cancelling it or changing its dates is judged with, when it has
+   * any.
    */
-  scheduling?: {
-    rules: readonly SchedulingRule[];
-    pieces: readonly SchedulingPiece[];
-    leaveYear: LeaveYear;
+  scheduling?: NonNullable<OfferedType["scheduling"]> & {
     employed: RuleEmployment;
   };
   /** For Open Absence, how it stands today. */
@@ -567,6 +564,18 @@ function ChangeDates({
   const problem = span && spanProblem(span);
   const counted =
     span && !problem ? countTimeOffIn(timeOff.unit, calendar, span) : undefined;
+  // The Limits of its Scheduling rules the change would break: notice
+  // only for the days it adds.
+  const brokenLimits =
+    span && !problem && timeOff.scheduling
+      ? proposedLimitsOf({
+          ...timeOff.scheduling,
+          proposed: span,
+          replacing: timeOff.id,
+          calendar,
+          today,
+        })
+      : [];
   const within = giveBack
     ? { min: timeOff.firstDay, max: timeOff.lastDay ?? undefined }
     : {};
@@ -659,6 +668,14 @@ function ChangeDates({
           </>
         ) : null}
       </p>
+      {brokenLimits.map((warning) => (
+        <p
+          key={warning}
+          className="text-sm font-medium text-amber-700 dark:text-amber-400"
+        >
+          {warning}
+        </p>
+      ))}
       <Warnings lines={unbooks} />
       {errors.form && (
         <p role="alert" className="text-sm font-medium text-destructive">

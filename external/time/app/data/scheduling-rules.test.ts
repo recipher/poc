@@ -289,6 +289,85 @@ describe("a Type's Scheduling rules", () => {
     ).rejects.toThrow(/policy_type_scheduling_rules_limit_key/);
   });
 
+  it("take every kind by the checks, Requirements and notice alike, a Requirement's id once", async () => {
+    const type = await added("Every kind of scheduled leave");
+    const { id } = await data.defaultPolicy();
+    await set(id, type.id, annual());
+    const row = { policyId: id, typeId: type.id };
+
+    await owner
+      .insertInto("policyTypeSchedulingRules")
+      .values([
+        {
+          ...row,
+          position: 0,
+          id: "first-requirement",
+          kind: "requirement",
+          length: "2",
+          lengthUnit: "weeks",
+        },
+        {
+          ...row,
+          position: 1,
+          id: "second-requirement",
+          kind: "requirement",
+          length: "7.5",
+          lengthUnit: "days",
+        },
+        {
+          ...row,
+          position: 2,
+          kind: "notice",
+          length: "3",
+          lengthUnit: "months",
+        },
+        {
+          ...row,
+          position: 3,
+          kind: "mostInOneBlock",
+          length: "4",
+          lengthUnit: "weeks",
+        },
+      ])
+      .execute();
+    expect(
+      (
+        await owner
+          .selectFrom("policyTypeSchedulingRules")
+          .select(["kind", "id"])
+          .where("policyId", "=", id)
+          .where("typeId", "=", type.id)
+          .orderBy("position")
+          .execute()
+      ).map(({ kind }) => kind),
+    ).toEqual(["requirement", "requirement", "notice", "mostInOneBlock"]);
+    await expect(
+      owner
+        .insertInto("policyTypeSchedulingRules")
+        .values({
+          ...row,
+          position: 4,
+          id: "first-requirement",
+          kind: "requirement",
+          length: "1",
+          lengthUnit: "weeks",
+        })
+        .execute(),
+    ).rejects.toThrow(/policy_type_scheduling_rules_id_key/);
+    await expect(
+      owner
+        .insertInto("policyTypeSchedulingRules")
+        .values({
+          ...row,
+          position: 4,
+          kind: "requirement",
+          length: "1",
+          lengthUnit: "months",
+        })
+        .execute(),
+    ).rejects.toThrow(/policy_type_scheduling_rules_length_check/);
+  });
+
   it("let the server a deploy behind edit a Type that has them, and hand it back", async () => {
     const type = await added("Older scheduled leave");
     const { id } = await data.defaultPolicy();
@@ -312,5 +391,80 @@ describe("a Type's Scheduling rules", () => {
       .execute();
 
     expect((await data.defaultPolicy()).entries).not.toHaveProperty(type.id);
+  });
+
+  describe("notice", () => {
+    /** Denmark's notice otherwise: 1 month. */
+    const aMonthsNotice: SchedulingRule = {
+      kind: "notice",
+      length: { amount: 1, unit: "months" },
+    };
+
+    it("is set and read in whole days, weeks or months, beside the other Limits", async () => {
+      const type = await added("Noticed leave");
+      const { id } = await data.defaultPolicy();
+      await set(id, type.id, annual());
+
+      await set(id, type.id, annual([aMonthsNotice, fourWeeksAtMost]));
+
+      expect((await data.defaultPolicy()).entries[type.id]).toEqual(
+        annual([aMonthsNotice, fourWeeksAtMost]),
+      );
+    });
+
+    it("refuses a second untied one, and notice in half days", async () => {
+      const type = await added("Refused noticed leave");
+      const { id } = await data.defaultPolicy();
+      await set(id, type.id, annual());
+
+      expect(
+        await data.setPolicyType(
+          id,
+          type.id,
+          annual([
+            aMonthsNotice,
+            { kind: "notice", length: { amount: 3, unit: "weeks" } },
+          ]),
+        ),
+      ).toEqual({ ok: false, failure: "schedulingRulesRefused" });
+      expect(
+        await data.setPolicyType(
+          id,
+          type.id,
+          annual([{ kind: "notice", length: { amount: 2.5, unit: "days" } }]),
+        ),
+      ).toEqual({ ok: false, failure: "schedulingRulesRefused" });
+    });
+
+    it("keeps to one untied notice, in whole units, months notice's alone, by the checks", async () => {
+      const type = await added("Checked noticed leave");
+      const { id } = await data.defaultPolicy();
+      await set(id, type.id, annual());
+      const row = { policyId: id, typeId: type.id };
+      const insert = (
+        position: number,
+        kind: SchedulingRule["kind"],
+        length: string,
+        lengthUnit: SchedulingRule["length"]["unit"],
+      ) =>
+        owner
+          .insertInto("policyTypeSchedulingRules")
+          .values({ ...row, position, kind, length, lengthUnit })
+          .execute();
+
+      await expect(insert(0, "notice", "2.5", "days")).rejects.toThrow(
+        /policy_type_scheduling_rules_length_check/,
+      );
+      await expect(insert(0, "notice", "13", "months")).rejects.toThrow(
+        /policy_type_scheduling_rules_length_check/,
+      );
+      await expect(insert(0, "shortestBlock", "1", "months")).rejects.toThrow(
+        /policy_type_scheduling_rules_length_check/,
+      );
+      await insert(0, "notice", "3", "months");
+      await expect(insert(1, "notice", "10", "days")).rejects.toThrow(
+        /policy_type_scheduling_rules_notice_key/,
+      );
+    });
   });
 });

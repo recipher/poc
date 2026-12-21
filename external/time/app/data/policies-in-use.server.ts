@@ -23,7 +23,7 @@ import {
   type WindowCloseUnit,
 } from "../lib/policies.ts";
 import {
-  type RuleLengthUnit,
+  type SchedulingRuleUnit,
   type SchedulingRule,
   schedulingRuleOf,
   type SchedulingRuleKind,
@@ -86,7 +86,7 @@ export interface SchedulingRuleRow {
   id: string;
   kind: SchedulingRuleKind;
   length: string;
-  lengthUnit: RuleLengthUnit;
+  lengthUnit: SchedulingRuleUnit;
 }
 
 /** A Type's Scheduling rules from their rows, in their order. */
@@ -96,6 +96,7 @@ const schedulingRulesFromRows = (
   [...rows]
     .sort((a, b) => a.position - b.position)
     .map(({ id, kind, length, lengthUnit }) =>
+      // The checks keep months to notice.
       schedulingRuleOf(kind, { amount: Number(length), unit: lengthUnit }, id),
     );
 

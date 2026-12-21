@@ -274,7 +274,12 @@ export function TimeOffForm({
   // The Limits of its Scheduling rules it would break, judged on its Block.
   const brokenLimits =
     span && !problem && type?.scheduling
-      ? proposedLimitsOf({ ...type.scheduling, proposed: span, calendar })
+      ? proposedLimitsOf({
+          ...type.scheduling,
+          proposed: span,
+          calendar,
+          today,
+        })
       : [];
   // The Requirements it would meet, judged on its Block.
   const meets =

@@ -147,11 +147,31 @@ export async function workerYearOf(
         brokenLimits: view.brokenLimits.filter(({ timeOffIds }) =>
           timeOffIds.includes(opened.timeOff.id),
         ),
-        // What cancelling it or changing its dates is judged with.
-        ...schedulingOf(view.offered, opened.timeOff.typeId, view.employed),
+        // What cancelling it or changing its dates is judged with, while
+        // it's Standing.
+        ...scheduledIn(view.offered, opened.timeOff, view.employed),
       },
     },
   };
+}
+
+/**
+ * The Scheduling rules of `timeOff`'s Type, with the Standing Time off
+ * of it they judge a change of its dates with, when it has any and is
+ * among them, and the Worker's employment, which its Requirements are cut
+ * down by.
+ */
+function scheduledIn(
+  offered: readonly OfferedType[],
+  timeOff: { id: string; typeId: string },
+  employed: RuleEmployment,
+) {
+  const scheduling = offered.find(
+    ({ id }) => id === timeOff.typeId,
+  )?.scheduling;
+  return scheduling?.pieces.some(({ id }) => id === timeOff.id)
+    ? { scheduling: { ...scheduling, employed } }
+    : {};
 }
 
 /**
@@ -274,6 +294,18 @@ export async function readWorkerYear(
       ? []
       : timeOffData.standingTimeOff(workerId, around.start, around.end),
   ]);
+  // The day each of their days was given (ADR 0100), notice's measure.
+  const given = await timeOffData.daysGiven(ruledTimeOff.map(({ id }) => id));
+  const ruledPieces = ruledTimeOff.map((piece) => ({
+    ...piece,
+    given: given
+      .filter(({ timeOffId }) => timeOffId === piece.id)
+      .map(({ firstDay, lastDay, givenOn }) => ({
+        firstDay,
+        lastDay,
+        givenOn,
+      })),
+  }));
   // What pauses a Type's Accrual in any of the three years (ADR 0097),
   // a closed one's by the list its Carry-over stored.
   const pausing = await pausingTimeOff(
@@ -323,7 +355,7 @@ export async function readWorkerYear(
           ? {
               scheduling: {
                 rules,
-                pieces: piecesOfType(ruledTimeOff, type.id, today),
+                pieces: piecesOfType(ruledPieces, type.id, today),
                 leaveYear: policy.leaveYear,
               },
             }
@@ -370,7 +402,7 @@ export async function readWorkerYear(
     // The Limits their Standing Time off breaks, by Type, in the Leave year.
     brokenLimits: brokenLimitsIn({
       types: ruled,
-      pieces: ruledTimeOff,
+      pieces: ruledPieces,
       calendar,
       from: bounds.start,
       to: bounds.end,
@@ -380,7 +412,7 @@ export async function readWorkerYear(
     requirements: ruled.flatMap(({ typeId, rules }): TypeRequirement[] =>
       requirementsOf({
         rules,
-        pieces: piecesOfType(ruledTimeOff, typeId, today),
+        pieces: piecesOfType(ruledPieces, typeId, today),
         calendar,
         bounds,
         employed,
@@ -458,19 +490,6 @@ export async function readWorkerYear(
     view,
   };
 }
-
-/**
- * What Time off of the Type `typeId` is judged with when it's cancelled or
- * its dates change, where the Type has Scheduling rules (ADR 0099).
- */
-const schedulingOf = (
-  offered: readonly OfferedType[],
-  typeId: string,
-  employed: RuleEmployment,
-) => {
-  const scheduling = offered.find(({ id }) => id === typeId)?.scheduling;
-  return scheduling ? { scheduling: { ...scheduling, employed } } : {};
-};
 
 /**
  * The unit `policy` counts the Type with `typeId` in: days where it

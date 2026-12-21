@@ -161,7 +161,14 @@ function schedulingRulesSent(values: unknown): SchedulingRule[] | undefined {
   for (const rule of parsed as unknown[]) {
     const { kind, length, id } = (rule ?? {}) as Record<string, unknown>;
     const { amount, unit } = (length ?? {}) as Record<string, unknown>;
-    if (!isRuleKind(kind) || (unit !== "days" && unit !== "weeks")) {
+    if (
+      !isRuleKind(kind) ||
+      !(
+        unit === "days" ||
+        unit === "weeks" ||
+        (unit === "months" && kind === "notice")
+      )
+    ) {
       return undefined;
     }
     if (id !== undefined && (typeof id !== "string" || id.length > 64)) {

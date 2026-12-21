@@ -21,17 +21,17 @@ import {
   type TypeSettings,
 } from "../../lib/policies";
 import {
-  blockLimitKinds,
-  type BlockLimitKind,
   contradictionsOf,
+  hasRuleLength,
   isRequirement,
-  isRuleLength,
+  type LimitRule,
+  limitKinds,
   ruleKindNames,
   ruleText,
-  type RuleLengthUnit,
   schedulingRuleOf,
   type SchedulingRule,
   type SchedulingRuleKind,
+  type SchedulingRuleUnit,
 } from "../../lib/scheduling";
 import { useDialogForm } from "../../lib/dialog-form";
 import { Buttons, FormDialog, FormError } from "./dialog-parts";
@@ -39,13 +39,28 @@ import { titleName, type NamedPolicy } from "./dialog-values";
 
 /**
  * Where a new rule of each kind starts: France's and Belgium's 2 weeks in
- * one go, France's 4 weeks at most, Denmark's 1 week at least.
+ * one go, France's 4 weeks at most, Denmark's 1 week at least, and
+ * Denmark's month's notice.
  */
 const freshLength = {
   requirement: { amount: 2, unit: "weeks" },
   mostInOneBlock: { amount: 4, unit: "weeks" },
   shortestBlock: { amount: 1, unit: "weeks" },
+  notice: { amount: 1, unit: "months" },
 } as const satisfies Record<SchedulingRuleKind, SchedulingRule["length"]>;
+
+/** The units each kind's length may be in, as its select offers them. */
+const unitsOf = (kind: SchedulingRuleKind): [SchedulingRuleUnit, string][] =>
+  kind === "notice"
+    ? [
+        ["days", "Days"],
+        ["weeks", "Weeks"],
+        ["months", "Months"],
+      ]
+    : [
+        ["days", "Days"],
+        ["weeks", "Weeks"],
+      ];
 
 /**
  * A rule as the dialog edits it: its kind, a Requirement's id, its length
@@ -56,26 +71,28 @@ interface Editing {
   kind: SchedulingRuleKind;
   id: string;
   amount: string;
-  unit: RuleLengthUnit;
+  unit: SchedulingRuleUnit;
 }
 
 /** What an edited rule comes to, its amount `NaN` while it isn't a number. */
+// The select offers months for notice alone.
 const ruleOf = ({ kind, id, amount, unit }: Editing): SchedulingRule =>
   schedulingRuleOf(
     kind,
     {
       amount: amount.trim() === "" ? Number.NaN : Number(amount),
       unit,
-    },
+    } as SchedulingRule["length"],
     id,
   );
 
 /**
  * Sets `type`'s Scheduling rules in `policy` (ADR 0099): its Requirements,
- * any number, and its Limits on a Block, each a kind chosen from a
- * select, each with a length in days (whole and half) or whole weeks,
- * edited in place, removable, its card sentence shown under it as it's
- * typed. A new Requirement gets its id here, kept from then on. Contradictions draw an amber note and
+ * any number, and its Limits, each a kind chosen from a select, a
+ * Requirement's or a Limit on a Block's length in days (whole and half)
+ * or whole weeks, notice's in whole days, weeks or months, edited in
+ * place, removable, its card sentence shown under it as it's typed. A new
+ * Requirement gets its id here, kept from then on. Contradictions draw an amber note and
  * still save. The rules are part of the Type's whole set of settings, so
  * saving sets all of them in `policy`, copied from the layer above where
  * it sets none, which it says. An empty list saves, overriding the layer
@@ -161,7 +178,7 @@ function SchedulingRulesForm({
       unit: rule.length.unit,
     })),
   );
-  const [kind, setKind] = useState<BlockLimitKind>("mostInOneBlock");
+  const [kind, setKind] = useState<LimitRule["kind"]>("mostInOneBlock");
   const change = (key: number, to: Partial<Editing>) =>
     setEditing((all) =>
       all.map((rule) => (rule.key === key ? { ...rule, ...to } : rule)),
@@ -183,9 +200,7 @@ function SchedulingRulesForm({
   const limits = editing.filter(({ kind }) => kind !== "requirement");
   // Requirements first, then Limits, each in its order.
   const sent = [...requirements, ...limits].map(ruleOf);
-  const contradictions = contradictionsOf(
-    sent.filter(({ length }) => isRuleLength(length)),
-  );
+  const contradictions = contradictionsOf(sent.filter(hasRuleLength));
   // The Type's other settings, sent whole as they are.
   const rest = Object.entries(settingsValues(settings, inherited)).filter(
     ([field]) => field !== "schedulingRules",
@@ -244,13 +259,13 @@ function SchedulingRulesForm({
           <div className="flex items-center gap-2">
             <Select
               value={kind}
-              onValueChange={(value) => setKind(value as BlockLimitKind)}
+              onValueChange={(value) => setKind(value as LimitRule["kind"])}
             >
               <SelectTrigger aria-label="Kind of Limit" className="w-44">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {blockLimitKinds.map((option) => (
+                {limitKinds.map((option) => (
                   <SelectItem key={option} value={option}>
                     {ruleKindNames[option]}
                   </SelectItem>
@@ -335,8 +350,8 @@ function RuleRow({
         <Input
           type="number"
           inputMode="decimal"
-          min={0.5}
-          step={rule.unit === "weeks" ? 1 : 0.5}
+          min={rule.kind === "notice" ? 1 : 0.5}
+          step={rule.kind === "notice" || rule.unit === "weeks" ? 1 : 0.5}
           aria-label={`${name} length`}
           className="w-20"
           value={rule.amount}
@@ -344,14 +359,19 @@ function RuleRow({
         />
         <Select
           value={rule.unit}
-          onValueChange={(value) => onChange({ unit: value as RuleLengthUnit })}
+          onValueChange={(value) =>
+            onChange({ unit: value as SchedulingRuleUnit })
+          }
         >
           <SelectTrigger aria-label={`${name} in`} className="w-28">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="days">Days</SelectItem>
-            <SelectItem value="weeks">Weeks</SelectItem>
+            {unitsOf(rule.kind).map(([unit, label]) => (
+              <SelectItem key={unit} value={unit}>
+                {label}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <Button
@@ -364,7 +384,7 @@ function RuleRow({
           Remove
         </Button>
       </div>
-      {isRuleLength(edited.length) && (
+      {hasRuleLength(edited) && (
         <p className="text-xs text-muted-foreground">{ruleText(edited)}</p>
       )}
     </li>
