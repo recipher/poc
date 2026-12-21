@@ -26,7 +26,6 @@ import {
   dayMonthName,
   isSeason,
   type Season,
-  seasonDayText,
   seasonDays,
   seasonIn,
 } from "./seasons.ts";
@@ -708,7 +707,7 @@ export function cardRequirementsOf({
       .map((requirement) => ({
         ...requirement,
         forLeaveYearEnding: before.end,
-        line: `For the Leave year to ${seasonDayText(before.end)}: ${requirement.line}`,
+        line: `For the Leave year to ${shortDayText(before.end)}: ${requirement.line}`,
       })),
     ...requirementsOf({ ...judging, bounds, today }).filter(
       (requirement) => !carried(requirement, bounds),

@@ -4,13 +4,19 @@
  * dates it has in a Leave year. Pure and client-safe: today is always an
  * argument.
  */
-import { dayNumber, isoFrom, partsOf } from "./days.ts";
+import {
+  dayMonthText,
+  dayNumber,
+  isoFrom,
+  partsOf,
+  shortDayText,
+} from "./days.ts";
 import {
   leaveYearBounds,
   leaveYearOn,
   type LeaveYearBounds,
 } from "./leave-year.ts";
-import { type LeaveYear, monthNames } from "./policies.ts";
+import type { LeaveYear } from "./policies.ts";
 
 /** A day and month of every year: 1 to 31, and 1 to 12. */
 export interface DayMonth {
@@ -29,19 +35,12 @@ export interface Season {
   to: DayMonth;
 }
 
-/** A month as a Season says it: "Sep", "May". */
-const monthShortText = (month: number) =>
-  (monthNames[month - 1] ?? "").slice(0, 3);
-
-/** A day and month as a Season says it: "1 May", "30 Sep". */
+/**
+ * A day and month as a Season says it, as `dayMonthText` says a day: "1
+ * May", "30 Sep".
+ */
 export const dayMonthName = ({ day, month }: DayMonth) =>
-  `${day} ${monthShortText(month)}`;
-
-/** A day with its year as a Season's dates say it: "30 Sep 2027". */
-export const seasonDayText = (iso: string) => {
-  const { year, month, day } = partsOf(iso);
-  return `${day} ${monthShortText(month)} ${year}`;
-};
+  dayMonthText(isoFrom(2025, month, day));
 
 /** The days of `month` in a year that isn't a leap year, never 29 February. */
 export const daysInMonth = (month: number) =>
@@ -109,7 +108,7 @@ export function seasonExampleText(
   const { firstDay, lastDay } = seasonIn(season, bounds);
   const dates =
     partsOf(firstDay).year === partsOf(lastDay).year
-      ? `${dayMonthName(partsOf(firstDay))}–${seasonDayText(lastDay)}`
-      : `${seasonDayText(firstDay)} – ${seasonDayText(lastDay)}`;
-  return `For the Leave year from ${seasonDayText(bounds.start)}: ${dates}`;
+      ? `${dayMonthName(partsOf(firstDay))}–${shortDayText(lastDay)}`
+      : `${shortDayText(firstDay)} – ${shortDayText(lastDay)}`;
+  return `For the Leave year from ${shortDayText(bounds.start)}: ${dates}`;
 }
