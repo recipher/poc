@@ -2243,3 +2243,90 @@ describe("the old carry-over columns, dropped", () => {
     ]);
   });
 });
+
+describe("the day each day of Time off was given", () => {
+  const given = migrations["2026123290_create_time_off_given"]!;
+  const typeId = "01KH00000000000000000000T9";
+
+  // As before it, when the server a deploy behind wrote Time off; it runs
+  // again after each test, as a deploy would.
+  beforeEach(async () => {
+    await given.down!(owner);
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Annual leave, given",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+  });
+
+  afterEach(async () => {
+    await sql`drop table if exists time_off_given`.execute(owner);
+    await given.up(owner);
+  });
+
+  it("gives every day of Time off from before it on the UTC date of its created_at, Open Absence's to come included", async () => {
+    const piece = (id: string, createdAt: string, lastDay: string | null) =>
+      owner
+        .insertInto("timeOff")
+        .values({
+          id,
+          workerId: `given-${id}`,
+          typeId,
+          state: "recorded",
+          firstDay: "2026-06-15",
+          lastDay,
+          createdAt: new Date(createdAt),
+          createdBy: SYSTEM,
+          updatedBy: SYSTEM,
+        })
+        .execute();
+    // Late on 10 March in New York, 11 March in UTC.
+    await piece(
+      "01KH00000000000000000000G1",
+      "2026-03-10T23:30:00-05:00",
+      "2026-06-19",
+    );
+    await piece("01KH00000000000000000000G2", "2026-06-15T08:00:00Z", null);
+
+    await given.up(owner);
+
+    expect(
+      await owner
+        .selectFrom("timeOffGiven")
+        .select(["timeOffId", "firstDay", "lastDay", "givenOn"])
+        .where("timeOffId", "in", [
+          "01KH00000000000000000000G1",
+          "01KH00000000000000000000G2",
+        ])
+        .orderBy("timeOffId")
+        .execute(),
+    ).toEqual([
+      {
+        timeOffId: "01KH00000000000000000000G1",
+        firstDay: "2026-06-15",
+        lastDay: "2026-06-19",
+        givenOn: "2026-03-11",
+      },
+      {
+        timeOffId: "01KH00000000000000000000G2",
+        firstDay: "2026-06-15",
+        lastDay: null,
+        givenOn: "2026-06-15",
+      },
+    ]);
+  });
+
+  it("lets the app role remove the runs a change gives back", async () => {
+    await given.up(owner);
+    const { rows } = await sql<{ deletes: boolean }>`
+      select has_table_privilege('time_app', 'time_off_given', 'delete') as deletes
+    `.execute(owner);
+    expect(rows).toEqual([{ deletes: true }]);
+  });
+});
