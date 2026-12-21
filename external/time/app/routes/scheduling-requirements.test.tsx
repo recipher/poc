@@ -257,10 +257,19 @@ describe("booking against a Requirement", () => {
     expect((await opened()).getByText(unbooked)).toBeVisible();
   });
 
-  it("warns cancelling Time off far past the Leave year shown too", async () => {
-    const booked = await asked("2029-08-06", "2029-08-10", "approved");
+  it("warns cancelling or changing Time off opened from another Leave year's page too", async () => {
+    const booked = await asked("2029-08-06", "2029-08-10", "requested");
+    // Goes to 2029's page, whose read holds it.
     renderAt(`/my-time-off/2026?timeoff=${booked.id}`, data, ownerOf);
 
     expect((await opened()).getByText(unbooked)).toHaveClass("text-amber-700");
+    fireEvent.click(
+      (await opened()).getByRole("button", { name: "Change dates" }),
+    );
+    const changing = within(
+      await screen.findByRole("form", { name: "Change dates" }),
+    );
+    fireEvent.click(changing.getByLabelText("To midday"));
+    expect(changing.getByText(unbooked)).toHaveClass("text-amber-700");
   });
 });
