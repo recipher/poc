@@ -169,7 +169,7 @@ export async function remindCarryOvers(
       ]),
     )
     .execute();
-  const policyOf = await effectivePolicies(db);
+  const { policyOf } = await effectivePolicies(db);
   /**
    * The Worker of `row` with their Effective Policy today, where the
    * Type counts against an Entitlement in it: days carried of a Type

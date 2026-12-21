@@ -35,7 +35,6 @@ import { standardDayMinutes } from "../lib/working-days.ts";
 import { readAdjustments } from "./entitlements.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
 import { readPatterns } from "./held-patterns.server.ts";
-import { createPoliciesData } from "./policies.server.ts";
 import {
   coveredBy,
   coveringOf,
@@ -185,11 +184,9 @@ export async function makeCarryOvers(
   db: Kysely<DB>,
   today: string,
 ): Promise<number> {
-  const [{ goLive }, workers, types] = await Promise.all([
+  const [{ goLive }, { workers, types }] = await Promise.all([
     db.selectFrom("carryOverGoLive").select("goLive").executeTakeFirstOrThrow(),
-    workersWithPolicies(db, today, { left: true }),
-    // Every Type, Archived ones too, to name a protecting Type by.
-    createPoliciesData(db, SYSTEM, announcesNothing).listTypes(),
+    workersWithPolicies(db, today, { includingLeft: true }),
   ]);
   const due: {
     worker: ClosingWorker;

@@ -31,7 +31,8 @@ await owner
   .where("id", "=", sanne.id)
   .execute();
 
-const ids = (workers: readonly { id: string }[]) => workers.map(({ id }) => id);
+const ids = ({ workers }: { workers: readonly { id: string }[] }) =>
+  workers.map(({ id }) => id);
 
 describe("The Workers in use, with their Effective Policy", () => {
   it("leaves out an Archived Worker, and one who has left by today", async () => {
@@ -45,7 +46,7 @@ describe("The Workers in use, with their Effective Policy", () => {
 
   it("keeps one who has left, when asked, but never an Archived one", async () => {
     const workers = ids(
-      await workersWithPolicies(db, "2026-06-01", { left: true }),
+      await workersWithPolicies(db, "2026-06-01", { includingLeft: true }),
     );
     expect(workers).toContain(jose.id);
     expect(workers).not.toContain(sanne.id);
@@ -61,7 +62,7 @@ describe("The Workers in use, with their Effective Policy", () => {
     const added = await policies.addPolicy("CL", catalina.accountId!);
     if (!added.ok) throw new Error("Acme's Policy in Chile was refused");
     const stackOf = async () => {
-      const workers = await workersWithPolicies(db, "2026-06-01");
+      const { workers } = await workersWithPolicies(db, "2026-06-01");
       const found = workers.find(({ id }) => id === catalina.id)!;
       return found.policy.stack.map(({ id }) => id);
     };

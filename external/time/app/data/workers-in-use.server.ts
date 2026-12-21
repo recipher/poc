@@ -10,6 +10,7 @@ import {
   effectivePolicy,
   type EffectivePolicy,
 } from "../lib/effective-policy.ts";
+import type { Type } from "../lib/policies.ts";
 import { announcesNothing } from "./carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 
@@ -38,25 +39,34 @@ export interface PolicyWorker {
   accountArchived: boolean;
 }
 
+/** Every Type, Archived or not, and each Worker's Effective Policy by them. */
+export interface EffectivePolicies {
+  types: Type[];
+  policyOf: (worker: PolicyWorker) => EffectivePolicy;
+}
+
 /**
  * The Policies in use and every Type, read once from `db`: resolves to
- * each Worker's Effective Policy by them.
+ * the Types, and each Worker's Effective Policy by them.
  */
 export async function effectivePolicies(
   db: Kysely<DB>,
-): Promise<(worker: PolicyWorker) => EffectivePolicy> {
+): Promise<EffectivePolicies> {
   const policies = createPoliciesData(db, SYSTEM, announcesNothing);
   const [inUse, types] = await Promise.all([
     policies.policiesInUse(),
     policies.listTypes(),
   ]);
-  return (worker) =>
-    effectivePolicy({
-      policies: inUse,
-      types,
-      worker,
-      accountArchived: worker.accountArchived,
-    });
+  return {
+    types,
+    policyOf: (worker) =>
+      effectivePolicy({
+        policies: inUse,
+        types,
+        worker,
+        accountArchived: worker.accountArchived,
+      }),
+  };
 }
 
 /** A Worker in use, with their Effective Policy today. */
@@ -70,14 +80,15 @@ export interface WorkerWithPolicy extends PolicyWorker {
 
 /**
  * The Workers in use on `today`, by id: none Archived, and none who has
- * left before it unless `left`, each with their Effective Policy.
+ * left before it unless `includingLeft`, each with their Effective Policy;
+ * and every Type, as `effectivePolicies` read them.
  */
 export async function workersWithPolicies(
   db: Kysely<DB>,
   today: string,
-  { left = false }: { left?: boolean } = {},
-): Promise<WorkerWithPolicy[]> {
-  const [policyOf, rows] = await Promise.all([
+  { includingLeft = false }: { includingLeft?: boolean } = {},
+): Promise<{ workers: WorkerWithPolicy[]; types: Type[] }> {
+  const [{ types, policyOf }, rows] = await Promise.all([
     effectivePolicies(db),
     db
       .selectFrom("workerCopies")
@@ -88,7 +99,7 @@ export async function workersWithPolicies(
         ...policyWorkerColumns(eb),
       ])
       .where("workerCopies.archived", "=", false)
-      .$if(!left, (qb) =>
+      .$if(!includingLeft, (qb) =>
         qb.where((eb) =>
           eb.or([
             eb("workerCopies.leavingDate", "is", null),
@@ -99,5 +110,8 @@ export async function workersWithPolicies(
       .orderBy("workerCopies.id")
       .execute(),
   ]);
-  return rows.map((row) => ({ ...row, policy: policyOf(row) }));
+  return {
+    workers: rows.map((row) => ({ ...row, policy: policyOf(row) })),
+    types,
+  };
 }

@@ -58,7 +58,7 @@ export async function remindRequirements(
   db: Kysely<DB>,
   today: string,
 ): Promise<number> {
-  const workers = await workersWithPolicies(db, today);
+  const { workers } = await workersWithPolicies(db, today);
   const required = workers.flatMap(({ policy, ...row }): RequiredWorker[] => {
     const ruled = policy.types.flatMap(({ type, settings: { counting } }) =>
       counting.per === "leaveYear" &&
