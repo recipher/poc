@@ -188,7 +188,7 @@ describe("a Type's Scheduling rules dialog", () => {
     fireEvent.click(form.getByRole("button", { name: "Save" }));
     expect(
       await form.findByText(
-        "A Type has one Most in one Block and one Shortest Block at most",
+        "A Type has one Most in one Block, one Shortest Block and one Notice at most",
       ),
     ).toBeVisible();
     fireEvent.click(
@@ -240,6 +240,46 @@ describe("a Type's Scheduling rules dialog", () => {
       name: "Contradicted leave’s Scheduling rules: None",
     });
     expect((await policies.defaultPolicy()).entries[type.id]).toEqual(annual());
+  });
+
+  it("adds Notice in whole days, weeks or months, and refuses a second", async () => {
+    const type = await offered("Noticed leave");
+    open("/policies/default");
+
+    fireEvent.click(
+      await (
+        await grid("Default")
+      ).findByRole("button", { name: /^Noticed leave’s Scheduling rules/ }),
+    );
+    const form = await dialog();
+    await chooseOption(form, "Kind of Limit", "Notice");
+    fireEvent.click(form.getByRole("button", { name: "Add" }));
+    expect(form.getByText("1 month’s notice")).toBeVisible();
+    await chooseOption(form, "Notice in", "Weeks");
+    fireEvent.change(form.getByRole("spinbutton", { name: "Notice length" }), {
+      target: { value: "3" },
+    });
+    expect(form.getByText("3 weeks’ notice")).toBeVisible();
+    fireEvent.click(form.getByRole("button", { name: "Add" }));
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    expect(
+      await form.findByText(
+        "A Type has one Most in one Block, one Shortest Block and one Notice at most",
+      ),
+    ).toBeVisible();
+    fireEvent.click(form.getAllByRole("button", { name: "Remove Notice" })[1]!);
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    expect(
+      await (
+        await grid("Default")
+      ).findByRole("button", {
+        name: "Noticed leave’s Scheduling rules: 3 weeks’ notice",
+      }),
+    ).toBeInTheDocument();
+    expect((await policies.defaultPolicy()).entries[type.id]).toEqual(
+      annual([{ kind: "notice", length: { amount: 3, unit: "weeks" } }]),
+    );
   });
 
   it("are kept when the Type's settings are saved", async () => {
