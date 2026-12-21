@@ -1,7 +1,9 @@
 // `TimeCarryOverJob`'s Lambda handler, as `time_app`, at five past
 // midnight UTC every day (ADR 0073): makes the missing Carry-overs by
 // `makeCarryOvers`, the function `npm run carry-over` runs, sends the
-// reminders due by `remindCarryOvers` (ADR 0074), then drains the outbox. While Time, or the suite, is under Maintenance (ADR 0048), it
+// reminders due by `remindCarryOvers` (ADR 0074) and the Requirement
+// reminders due by `remindRequirements`, then drains the outbox. While
+// Time, or the suite, is under Maintenance (ADR 0048), it
 // skips its run, and the next day's run makes them. Separate from
 // `TimeOutboxSweep`, the platform's vendored handler.
 import { writerPaused } from "@poc/auth/maintenance";
@@ -12,6 +14,7 @@ import { Resource } from "sst";
 
 import { remindCarryOvers } from "../app/data/carry-over-reminders.server.ts";
 import { makeCarryOvers } from "../app/data/carry-overs.server.ts";
+import { remindRequirements } from "../app/data/requirement-reminders.server.ts";
 import { publisher } from "../app/lib/publisher.server.ts";
 import { todayOf } from "../app/lib/today.server.ts";
 import type { DB } from "./types.ts";
@@ -28,7 +31,8 @@ export interface CarryOverJobOptions {
 
 /**
  * The job's run: unless paused, makes the missing Carry-overs on today,
- * then sends the reminders due, then drains the outbox, each even when an
+ * then sends the Carry-overs' reminders due, then the Requirements', then
+ * drains the outbox, each even when an
  * earlier step failed for some Worker or Carry-over, and then fails with
  * the first failure, so that the run shows as failed. A drain that fails
  * fails the run too, leaving the rest for the sweep.
@@ -61,6 +65,12 @@ export function carryOverJob({
       try {
         const reminded = await remindCarryOvers(db, today);
         console.log(`Reminded ${reminded} Carry-overs on ${today}.`);
+      } catch (error) {
+        failure ??= error;
+      }
+      try {
+        const reminded = await remindRequirements(db, today);
+        console.log(`Reminded ${reminded} Requirements on ${today}.`);
       } catch (error) {
         failure ??= error;
       }
