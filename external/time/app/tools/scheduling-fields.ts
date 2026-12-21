@@ -5,11 +5,8 @@ import { addDays, addMonths } from "../lib/days.ts";
 import type { LeaveYearBounds } from "../lib/leave-year.ts";
 import type { TypeBrokenLimit } from "../lib/limits.ts";
 import { lastStartOf } from "../lib/requirement-reminders.ts";
-import {
-  ruleLengthText,
-  ruleText,
-  type TypeRequirement,
-} from "../lib/scheduling.ts";
+import { ruleLengthText, ruleText } from "../lib/scheduling.ts";
+import { type TypeRequirement } from "../lib/requirements.ts";
 import { standingStates } from "../lib/time-off.ts";
 import type { OfferedType } from "../lib/time-off-forms.ts";
 import type { WorkingCalendar } from "../lib/working-days.ts";

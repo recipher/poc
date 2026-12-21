@@ -28,7 +28,7 @@ import {
 } from "../lib/arrivals";
 import { blocksOf } from "../lib/blocks";
 import { proposedLimitsOf } from "../lib/limits";
-import { requirementChangesOf } from "../lib/scheduling";
+import { requirementChangesOf } from "../lib/requirements";
 import { countedText } from "../lib/units";
 import { type Balance, leavesOf, leavesText } from "../lib/balances";
 import { addDays, dayNumber, isIsoDate, shortDayText } from "../lib/days";

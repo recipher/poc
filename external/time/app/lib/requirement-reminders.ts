@@ -13,14 +13,13 @@ import {
 } from "./leave-year.ts";
 import type { LeaveYear } from "./policies.ts";
 import {
-  type AppliedRequirement,
   daysAWeekOn,
   epsilon,
   inDays,
-  requirementsOf,
   type RuleEmployment,
   type SchedulingRule,
 } from "./scheduling.ts";
+import { type AppliedRequirement, requirementsOf } from "./requirements.ts";
 import type { TimeOffSpan } from "./time-off.ts";
 import { type WorkingCalendar, workingDaysBetween } from "./working-days.ts";
 

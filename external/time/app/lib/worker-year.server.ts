@@ -25,12 +25,8 @@ import type { OfferedType } from "./time-off-forms";
 import { type NamedDay, outsideNotes } from "./time-off";
 import { historyLines } from "./time-off-history";
 import { brokenLimitsIn } from "./limits";
-import {
-  cardRequirementsOf,
-  piecesOfType,
-  type RuleEmployment,
-  type TypeRequirement,
-} from "./scheduling";
+import { piecesOfType, type RuleEmployment } from "./scheduling";
+import { cardRequirementsOf, type TypeRequirement } from "./requirements";
 import { todayContext } from "./today.server";
 import { colourIndexes } from "./type-colours";
 import { workingDaysOf } from "./units";

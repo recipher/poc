@@ -31,7 +31,8 @@ import {
 import { typeColour } from "../lib/type-colours";
 import type { WorkingCalendar } from "../lib/working-days";
 import { proposedLimitsOf } from "../lib/limits";
-import { requirementChangesOf, type RuleEmployment } from "../lib/scheduling";
+import { type RuleEmployment } from "../lib/scheduling";
+import { requirementChangesOf } from "../lib/requirements";
 import { BrokenLimits } from "./broken-limits";
 import { StateBadge } from "./state-badge";
 import { Choice, Field } from "./time-off-form";

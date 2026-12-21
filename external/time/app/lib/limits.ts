@@ -28,7 +28,6 @@ import {
   type NoticeLengthUnit,
   type NoticeRule,
   piecesOfType,
-  requirementsOf,
   type RuleEmployment,
   ruleLengthText,
   type RuleLengthUnit,
@@ -37,6 +36,7 @@ import {
   type SchedulingRule,
   type StandingPieceOfType,
 } from "./scheduling.ts";
+import { requirementsOf } from "./requirements.ts";
 import type { TimeOffSpan } from "./time-off.ts";
 import { type WorkingCalendar, workingDaysBetween } from "./working-days.ts";
 /**

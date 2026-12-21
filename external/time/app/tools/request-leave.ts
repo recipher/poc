@@ -22,7 +22,7 @@ import {
 import { ownsWorker } from "../lib/decider.ts";
 import { leaveYearOn } from "../lib/leave-year.ts";
 import { proposedLimitsOf } from "../lib/limits.ts";
-import { requirementChangesOf } from "../lib/scheduling.ts";
+import { requirementChangesOf } from "../lib/requirements.ts";
 import {
   countedTotal,
   passedOverText,
