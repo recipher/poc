@@ -45,7 +45,12 @@ describe("Time's seeded parental leave, on 10 February 2027", () => {
       actualDate: "2026-11-05",
     });
     expect(arrival!.types[0]!.standing).toEqual([
-      { firstDay: "2026-10-13", lastDay: "2027-10-11" },
+      {
+        firstDay: "2026-10-13",
+        lastDay: "2027-10-11",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
     ]);
     expect(await protectedInto2027("Emily Carter")).toEqual([
       ["Maternity leave", 18, "2027-12-31"],
@@ -64,6 +69,8 @@ describe("Time's seeded parental leave, on 10 February 2027", () => {
     expect(daniels!.types[0]!.standing.at(-1)).toEqual({
       firstDay: "2027-02-17",
       lastDay: "2027-02-23",
+      startsAfternoon: false,
+      endsMorning: false,
     });
     const [priyankas] = await timeOff.arrivals(
       workerId("Priyanka Nair"),

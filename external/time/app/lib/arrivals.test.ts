@@ -14,7 +14,6 @@ import {
   arrivalText,
   arrivalWindowOf,
   arrivalLessThan,
-  blocksOf,
   outsideArrivalWindowNotes,
   holidaysInside,
   outsideWindowOf,
@@ -348,50 +347,11 @@ const calendar: WorkingCalendar = {
   workedHolidays: {},
   floatingHolidays: {},
 };
-const piece = (firstDay: string, lastDay: string) => ({ firstDay, lastDay });
-
-describe("an Arrival's Blocks", () => {
-  it("are none without Time off", () => {
-    expect(blocksOf([], calendar)).toEqual([]);
-  });
-
-  it("join pieces with no Working day between them, in any order", () => {
-    // Monday 1 to Friday 5 March, then Monday 8 to Friday 12: a weekend
-    // between; and Monday 15 to Thursday 18 straight after.
-    expect(
-      blocksOf(
-        [
-          piece("2027-03-15", "2027-03-18"),
-          piece("2027-03-01", "2027-03-05"),
-          piece("2027-03-08", "2027-03-12"),
-        ],
-        calendar,
-      ),
-    ).toEqual([piece("2027-03-01", "2027-03-18")]);
-  });
-
-  it("join across Holidays as well as weekends", () => {
-    // Thursday 25 March, then Tuesday 30: Good Friday, the weekend and
-    // Easter Monday between.
-    expect(
-      blocksOf(
-        [piece("2027-03-22", "2027-03-25"), piece("2027-03-30", "2027-04-02")],
-        calendar,
-      ),
-    ).toEqual([piece("2027-03-22", "2027-04-02")]);
-  });
-
-  it("are apart once a Working day comes between", () => {
-    expect(
-      blocksOf(
-        [piece("2027-03-01", "2027-03-04"), piece("2027-03-08", "2027-03-12")],
-        calendar,
-      ),
-    ).toEqual([
-      piece("2027-03-01", "2027-03-04"),
-      piece("2027-03-08", "2027-03-12"),
-    ]);
-  });
+const piece = (firstDay: string, lastDay: string, endsMorning = false) => ({
+  firstDay,
+  lastDay,
+  startsAfternoon: false,
+  endsMorning,
 });
 
 describe("an Arrival's cards in a Leave year", () => {
@@ -552,6 +512,29 @@ describe("an Arrival's cards in a Leave year", () => {
             standing: [
               piece("2027-02-15", "2027-03-01"),
               piece("2027-04-05", "2027-04-18"),
+            ],
+          }),
+        ]),
+      ],
+      year2027,
+      calendar,
+      "2027-03-17",
+    );
+    expect(card?.warning).toBe("In 2 Blocks: the Policy expects one.");
+  });
+
+  it("counts a Half day left working as breaking its Blocks", () => {
+    // Leave in days to Friday 5 March's morning, then more from Monday
+    // 8: the Friday afternoon is left working, so two Blocks.
+    const [card] = arrivalCardsIn(
+      [
+        arrival([
+          maternity({
+            ...booked,
+            setting: setting({ unit: "days" }),
+            standing: [
+              piece("2027-03-01", "2027-03-05", true),
+              piece("2027-03-08", "2027-03-12"),
             ],
           }),
         ]),

@@ -3,6 +3,7 @@
  * share it: a Window by dates, and where one per-Arrival setting gives
  * less than another. Pure and client-safe.
  */
+import { blocksOf } from "./blocks.ts";
 import { expiryDateOf } from "./carry-overs.ts";
 import { addDays, shortDayText } from "./days.ts";
 import {
@@ -14,6 +15,7 @@ import {
   type ArrivalSetting,
   type WindowSetting,
 } from "./policies.ts";
+import type { TimeOffSpan } from "./time-off.ts";
 import { countedText } from "./units.ts";
 import { dayOf, type WorkingCalendar } from "./working-days.ts";
 
@@ -182,7 +184,7 @@ export interface FixedType {
   taken: number;
   booked: number;
   awaiting: number;
-  standing: DaySpan[];
+  standing: TimeOffSpan[];
   /** The Adjustments made to it, oldest first. */
   adjustments: ArrivalAdjustment[];
 }
@@ -437,42 +439,6 @@ export function arrivalLeavesOf({
 export interface DaySpan {
   firstDay: string;
   lastDay: string;
-}
-
-/** Whether any day after `from` and before `to` is a Working day. */
-function workingDayBetween(
-  calendar: WorkingCalendar,
-  from: string,
-  to: string,
-) {
-  for (let day = addDays(from, 1); day < to; day = addDays(day, 1)) {
-    if (dayOf(calendar, day).kind === "working") return true;
-  }
-  return false;
-}
-
-/**
- * The Blocks `pieces` make, the Standing Time off of one Type for one
- * Arrival, earliest first: each an unbroken run with no Working day
- * between its parts, joined across weekends, Holidays and Closures,
- * however many pieces it's made of.
- */
-export function blocksOf(
-  pieces: readonly DaySpan[],
-  calendar: WorkingCalendar,
-): DaySpan[] {
-  const blocks: DaySpan[] = [];
-  for (const { firstDay, lastDay } of [...pieces].sort((a, b) =>
-    a.firstDay.localeCompare(b.firstDay),
-  )) {
-    const last = blocks.at(-1);
-    if (last && !workingDayBetween(calendar, last.lastDay, firstDay)) {
-      if (lastDay > last.lastDay) last.lastDay = lastDay;
-    } else {
-      blocks.push({ firstDay, lastDay });
-    }
-  }
-  return blocks;
 }
 
 /**

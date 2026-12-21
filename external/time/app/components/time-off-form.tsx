@@ -23,10 +23,10 @@ import {
   mayEditArrival,
   fixedAllowanceOf,
   fixedWindowOf,
-  blocksOf,
   outsideWindowOf,
   windowRefusalText,
 } from "../lib/arrivals";
+import { blocksOf } from "../lib/blocks";
 import { countedText } from "../lib/units";
 import { type Balance, leavesOf, leavesText } from "../lib/balances";
 import { addDays, dayNumber, isIsoDate, shortDayText } from "../lib/days";
