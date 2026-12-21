@@ -131,7 +131,7 @@ describe("a Type's Scheduling rules", () => {
     expect(await rulesOf(acme)).toEqual([fourWeeksAtMost]);
   });
 
-  it("go when the Type stops counting per Leave year, or is handed back", async () => {
+  it("go when the Type stops counting per Leave year, or is handed back or withdrawn", async () => {
     const type = await added("Dropped scheduled leave");
     const country = await addedPolicy("BE");
     await set(country.id, type.id, annual([fourWeeksAtMost]));
@@ -142,15 +142,23 @@ describe("a Type's Scheduling rules", () => {
       annual(),
     );
 
-    await set(country.id, type.id, annual([fourWeeksAtMost]));
-    await data.clearPolicyType(country.id, type.id);
-    expect(
-      await owner
+    const stored = () =>
+      owner
         .selectFrom("policyTypeSchedulingRules")
         .selectAll()
         .where("typeId", "=", type.id)
-        .execute(),
-    ).toEqual([]);
+        .execute();
+    await set(country.id, type.id, annual([fourWeeksAtMost]));
+    await data.clearPolicyType(country.id, type.id);
+    expect(await stored()).toEqual([]);
+
+    await set(country.id, type.id, annual([fourWeeksAtMost]));
+    const withdrawn = await data.withdrawPolicyType(country.id, type.id);
+    expect(withdrawn.ok).toBe(true);
+    expect(await stored()).toEqual([]);
+    expect((await data.policyAt("BE", null))!.entries[type.id]).toBe(
+      "withdrawn",
+    );
   });
 
   it("refuse a second Limit of the same kind and a malformed length, and save contradictions", async () => {

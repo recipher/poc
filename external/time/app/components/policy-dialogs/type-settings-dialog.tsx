@@ -801,6 +801,13 @@ function TypeSettingsForm({
         )}
       </div>
       <KeptFields values={values} perYear={perYear} />
+      {counts !== "leaveYear" &&
+        (perYear?.schedulingRules ?? []).length > 0 && (
+          <p className="text-xs font-medium text-amber-700">
+            Not counted per Leave year, {type.name} drops its Scheduling rules
+            here.
+          </p>
+        )}
       {!check && entry !== undefined && countsPerYear(entry) && (
         <p className="text-xs text-muted-foreground">
           “{handBackLabel(policy, entry, above)}” drops all of {type.name}’s

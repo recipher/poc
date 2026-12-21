@@ -273,6 +273,51 @@ describe("a Type's Scheduling rules dialog", () => {
       counting: { ...saved.counting, proRate: true },
     });
   });
+  it("are dropped when the Type stops counting per Leave year, the dialog saying so first", async () => {
+    const type = await offered("Uncounted ruled leave");
+    const country = await addedPolicy("LU");
+    await policies.setPolicyType(country.id, type.id, annual([aWeekAtLeast]));
+    open("/policies/LU");
+
+    fireEvent.click(
+      await (
+        await grid("Luxembourg")
+      ).findByRole("button", { name: /^Uncounted ruled leave: / }),
+    );
+    const form = await dialog();
+    const note =
+      "Not counted per Leave year, Uncounted ruled leave drops its Scheduling rules here.";
+    expect(form.queryByText(note)).toBeNull();
+    fireEvent.click(form.getByRole("radio", { name: /^Per Arrival/ }));
+    expect(form.getByText(note)).toBeVisible();
+    fireEvent.click(form.getByRole("radio", { name: /^Per Leave year/ }));
+    expect(form.queryByText(note)).toBeNull();
+    fireEvent.click(form.getByRole("radio", { name: /^Doesn’t count/ }));
+    expect(form.getByText(note)).toBeVisible();
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    await (
+      await grid("Luxembourg")
+    ).findByRole("button", { name: /^Uncounted ruled leave: .*Doesn’t count/ });
+    expect(
+      (await policies.policyAt("LU", null))?.entries[type.id],
+    ).toMatchObject({ counting: doesNotCount });
+  });
+
+  it("go unmentioned when the Type has none and stops counting per Leave year", async () => {
+    await offered("Unruled uncounted leave");
+    await addedPolicy("MT");
+    open("/policies/MT");
+
+    fireEvent.click(
+      await (
+        await grid("Malta")
+      ).findByRole("button", { name: /^Unruled uncounted leave: / }),
+    );
+    const form = await dialog();
+    fireEvent.click(form.getByRole("radio", { name: /^Doesn’t count/ }));
+    expect(form.queryByText(/drops its Scheduling rules/)).toBeNull();
+  });
 });
 
 describe("a Type's Scheduling rules in the Policy's Changes", () => {
