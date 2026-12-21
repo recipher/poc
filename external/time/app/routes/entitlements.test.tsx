@@ -1357,7 +1357,7 @@ describe("Adjustments to an Arrival", () => {
     expect((await table()).queryByText("Ended Arrivals")).toBeNull();
     expect(ended).toHaveTextContent(/50 weeks lapsed/);
     expect(
-      (await table()).queryByRole("button", { name: /due 1 Sept 2026/ }),
+      (await table()).queryByRole("button", { name: /due 1 Sep 2026/ }),
     ).toBeNull();
   });
 

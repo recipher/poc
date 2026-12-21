@@ -2166,15 +2166,13 @@ describe("deciding a request for an Arrival", () => {
       await (await page()).findByRole("region", { name: "To decide" }),
     ).getByRole("article");
     expect(card).toHaveTextContent("Paternity leave");
-    expect(card).toHaveTextContent(
-      "7 Sept 2026 – 18 Sept 2026 · 1 week 5 days",
-    );
-    expect(card).toHaveTextContent("Birth, due 7 Sept 2026");
+    expect(card).toHaveTextContent("7 Sep 2026 – 18 Sep 2026 · 1 week 5 days");
+    expect(card).toHaveTextContent("Birth, due 7 Sep 2026");
     expect(card).toHaveTextContent(
       "Leaves 2 days of 2 weeks, to take by 1 Nov 2026.",
     );
     expect(card).not.toHaveTextContent("doesn’t count");
-    expect(card).toHaveAccessibleName("Leave for Birth, due 7 Sept 2026");
+    expect(card).toHaveAccessibleName("Leave for Birth, due 7 Sep 2026");
     expect(card).toHaveTextContent(
       "None of this Arrival’s leave is Approved yet: approving it accepts the Arrival too, so check any certificate first. Time doesn’t keep it.",
     );
@@ -2223,7 +2221,7 @@ describe("deciding a request for an Arrival", () => {
       name: "Balances",
     });
     const card = within(balances).getByRole("listitem", {
-      name: "Paternity leave, Birth, due 7 Sept 2026",
+      name: "Paternity leave, Birth, due 7 Sep 2026",
     });
     expect(card).toHaveTextContent("2 days over");
     expect(card).toHaveTextContent(
@@ -2238,15 +2236,15 @@ describe("deciding a request for an Arrival", () => {
     ).getAllByRole("article");
     expect(cards).toHaveLength(1);
     const arrivalCard = within(cards[0]!);
-    expect(cards[0]).toHaveAccessibleName("Leave for Birth, due 7 Sept 2026");
+    expect(cards[0]).toHaveAccessibleName("Leave for Birth, due 7 Sep 2026");
     expect(cards[0]).toHaveTextContent(
-      "Aminata Diop asks for leave: Birth, due 7 Sept 2026",
+      "Aminata Diop asks for leave: Birth, due 7 Sep 2026",
     );
     // Some of it's Approved already.
     expect(cards[0]).not.toHaveTextContent("accepts the Arrival");
     const rows = arrivalCard.getAllByRole("listitem");
     expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
-      "Paternity leave, 28 Sept 2026 – 29 Sept 2026",
+      "Paternity leave, 28 Sep 2026 – 29 Sep 2026",
       "Paternity leave, 12 Oct 2026 – 13 Oct 2026",
     ]);
     for (const row of rows) {
@@ -2295,7 +2293,7 @@ describe("deciding a request for an Arrival", () => {
     );
     const cards = toDecide.getAllByRole("article");
     expect(cards.map((card) => card.getAttribute("aria-label"))).toEqual([
-      "Leave for Birth, due 7 Sept 2026",
+      "Leave for Birth, due 7 Sep 2026",
       "Annual leave, 2 Nov 2026 – 3 Nov 2026",
     ]);
     // Aminata withdraws one while the page is open.

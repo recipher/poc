@@ -97,7 +97,7 @@ describe("shortest Block", () => {
     ).toEqual([
       expect.objectContaining({
         timeOffIds: [short.id],
-        line: "7–9 Sept is 3 days in one Block, less than 1 week",
+        line: "7–9 Sep is 3 days in one Block, less than 1 week",
       }),
     ]);
     // Thursday 10 and Friday 11 make it 5, a week.
@@ -241,7 +241,7 @@ describe("a broken Limit", () => {
       expect.objectContaining({
         agreed: false,
         timeOffIds: [approved.id, grown.id],
-        line: "3 Aug – 1 Sept is 4 weeks and 2 days in one Block, more than 4 weeks",
+        line: "3 Aug – 1 Sep is 4 weeks and 2 days in one Block, more than 4 weeks",
       }),
     ]);
     // Recorded Time off was never agreed.
@@ -290,7 +290,7 @@ describe("a proposed booking", () => {
         calendar,
         today: "2026-01-01",
       }),
-    ).toEqual(["3 Aug – 11 Sept is 30 days in one Block, more than 24 days"]);
+    ).toEqual(["3 Aug – 11 Sep is 30 days in one Block, more than 24 days"]);
     // On its own, the second 15 days keeps to it.
     expect(
       proposedLimitsOf({
@@ -1049,7 +1049,7 @@ describe("a Requirement with a Season", () => {
     ).toEqual([
       {
         state: "booked",
-        line: "3 weeks in one go between 1 May and 30 Sep: booked, 7–25 Sept",
+        line: "3 weeks in one go between 1 May and 30 Sep: booked, 7–25 Sep",
       },
     ]);
     // Only its days inside the Season count: 14 September to 2 October
@@ -1149,7 +1149,7 @@ describe("a Requirement on the card", () => {
   it("stays on the current card, naming its year, until its Season closes", () => {
     expect(card(danish2026, "2026-09-01")).toEqual([
       {
-        line: "For the Leave year to 31 Aug 2026: 3 weeks in one go between 1 May and 30 Sep: booked, 7–25 Sept",
+        line: "For the Leave year to 31 Aug 2026: 3 weeks in one go between 1 May and 30 Sep: booked, 7–25 Sep",
         forLeaveYearEnding: "2026-08-31",
       },
       {
@@ -1169,13 +1169,13 @@ describe("a Requirement on the card", () => {
     ]);
     expect(card(danish2025, "2026-10-01")).toEqual([
       {
-        line: "3 weeks in one go between 1 May and 30 Sep: met, 7–25 Sept",
+        line: "3 weeks in one go between 1 May and 30 Sep: met, 7–25 Sep",
         forLeaveYearEnding: undefined,
       },
     ]);
     // In its own year, it's on its own card.
     expect(card(danish2025, "2026-06-01").map(({ line }) => line)).toEqual([
-      "3 weeks in one go between 1 May and 30 Sep: booked, 7–25 Sept",
+      "3 weeks in one go between 1 May and 30 Sep: booked, 7–25 Sep",
     ]);
   });
 });
