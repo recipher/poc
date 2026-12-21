@@ -12,6 +12,7 @@ One product made of separately built and deployed web apps, shown to the user in
 - [Entities](docs/glossary/entities.md): the **Legal Entities** that employ and pay **Workers**, ours and our **Accounts'**, the **Pay groups** each pays them in, the **Payroll providers** that run their payroll, the **Operations teams** that operate them, the **Milestone sets** of their **Pay periods**' work, and each **Country**'s **Working week**
 - [Assistant](docs/glossary/assistant.md): the **Assistant** a **User** talks to from the **Shell**, and their **Conversations** with it
 - [Time](docs/glossary/time.md): the **Leave** and **Absence** of **Workers**, their **Types**, and the **Policies** that decide them
+- [Track](docs/glossary/track.md): the **Pay runs** that track progress against **Live** **Schedules**, their **Milestones**, and whether they are **Overdue**
 
 ## Relationships
 
@@ -35,3 +36,5 @@ One product made of separately built and deployed web apps, shown to the user in
 - **Time → Notifications**: a request for **Leave** is told to the **Worker**'s **Account**'s **Approvers**, what others do to a **Worker**'s **Time off** is told to the **Worker**, and so, once, is a **Carry-over** about to expire with days unused
 - **Time → Records**: every **Time off**, **Type**, **Policy** and **Carry-over** has a **History**, and Time announces **Events** for **Time off** and **Types**, and for a **Carry-over** about to expire; an **Adjustment** has neither
 - **Entities → Time**: a **Worker**'s **Leave** and **Absence** are counted in their own **Working days**, from their **Country**'s **Working week** and **Holidays** and the **Closures** and **Worked Holidays** of the **Legal Entity** that pays them
+- **Entities → Track**: every **Live** **Schedule** becomes a **Pay run** in Track, carrying its **Milestones** and planned dates
+- **Identity → Track**: **Administrators** update **Pay runs** and add **Notes**; **Account Owners** and **Payroll managers** view them read-only; **Workers** have no access
