@@ -145,6 +145,20 @@ describe("forwardedNudge", () => {
     ).toBeUndefined();
   });
 
+  it("nudges nobody about a Requirement not yet booked, which changes nothing on a page", () => {
+    expect(
+      forwardedNudge({
+        source: "poc.time",
+        "detail-type": "Requirement not yet booked",
+        detail: {
+          id: "01JEVENT00000000000000000R",
+          workerId,
+          lastStart: "2027-09-10",
+        },
+      }),
+    ).toBeUndefined();
+  });
+
   it("nudges nobody about Timesheet missing, which changes nothing on a page (ADR 0079)", () => {
     expect(
       forwardedNudge({
