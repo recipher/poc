@@ -189,6 +189,20 @@ describe("notice tied to a Requirement", () => {
     ]);
   });
 
+  it("holds only for the earliest Block in the Season that meets it, the untied one for a second (#1088)", () => {
+    // 3 weeks in July and 3 in August, both asked for on 25 May: July is
+    // the summer holiday, short of 3 months; August is the rest, given
+    // more than a month ahead.
+    expect(
+      lines([
+        given("2026-07-06", "2026-07-24", "2026-05-25"),
+        given("2026-08-03", "2026-08-21", "2026-05-25"),
+      ]),
+    ).toEqual([
+      "6–24 Jul was asked for 1 month and 11 days ahead, less than 3 months’ notice for the 3 weeks between 1 May and 30 Sep",
+    ]);
+  });
+
   it("holds for nothing where no Block meets its Requirement", () => {
     // Two weeks in summer, short of the 3, asked for 5 weeks ahead.
     expect(lines([given("2026-07-06", "2026-07-17", "2026-06-01")])).toEqual(
