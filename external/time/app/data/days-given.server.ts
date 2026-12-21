@@ -6,7 +6,7 @@
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { addDays } from "../lib/days.ts";
+import { addDays, type DaySpan } from "../lib/days.ts";
 
 /** A run of a piece of Time off's days, all given on one day. */
 export interface DaysGiven {
@@ -138,7 +138,7 @@ const createdOn = async (on: Kysely<DB>, id: string) =>
  */
 function runsFor(
   was: readonly DaysGiven[],
-  { firstDay, lastDay }: { firstDay: string; lastDay: string },
+  { firstDay, lastDay }: DaySpan,
   today: string,
 ): Omit<DaysGiven, "timeOffId">[] {
   const kept = was

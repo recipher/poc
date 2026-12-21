@@ -5,7 +5,7 @@
  */
 import { blocksOf } from "./blocks.ts";
 import { expiryDateOf } from "./carry-overs.ts";
-import { addDays, shortDayText } from "./days.ts";
+import { addDays, type DaySpan, shortDayText } from "./days.ts";
 import {
   arrivalAmountText,
   type ArrivalUnit,
@@ -348,9 +348,9 @@ export interface OutsideWindow {
  * moved Window may stay. Nothing when none does.
  */
 export function outsideWindowOf(
-  { firstDay, lastDay }: { firstDay: string; lastDay: string },
+  { firstDay, lastDay }: DaySpan,
   window: WindowDates,
-  was?: { firstDay: string; lastDay: string },
+  was?: DaySpan,
 ): OutsideWindow | undefined {
   const newly = (from: string, to: string) =>
     from <= to &&
@@ -433,12 +433,6 @@ export function arrivalLeavesOf({
     );
   }
   return { leaves, warnings };
-}
-
-/** The first and last days of a run of Time off, ISO, inclusive. */
-export interface DaySpan {
-  firstDay: string;
-  lastDay: string;
 }
 
 /**

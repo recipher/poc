@@ -12,6 +12,7 @@ import {
   addMonths,
   datesText,
   dayNumber,
+  type DaySpan,
   shortDayText,
 } from "./days.ts";
 import {
@@ -476,9 +477,9 @@ const requirementStateText = {
 export interface AppliedRequirement {
   rule: Requirement;
   state: RequirementState;
-  block?: { firstDay: string; lastDay: string };
+  block?: DaySpan;
   /** That Leave year's Season in dates, where the rule has one. */
-  season?: { firstDay: string; lastDay: string };
+  season?: DaySpan;
   /**
    * The last day of the Leave year it's for, where that isn't the card's:
    * one whose Season runs past its year's end, on the next year's card.
@@ -598,37 +599,35 @@ export function requirementsOf({
     (dayNumber(to) - dayNumber(from) + 1) /
     (dayNumber(bounds.end) - dayNumber(bounds.start) + 1);
   const whole = blocksOf(pieces, calendar);
-  // The parts of the Blocks inside `window`, each with its whole Block.
-  const partsIn = (window: { firstDay: string; lastDay: string }) =>
-    blocksOf(
-      piecesWithin(pieces, window.firstDay, window.lastDay),
-      calendar,
-    ).map((part) => ({
-      part,
-      block: whole.find(
-        ({ firstDay, lastDay }) =>
-          firstDay <= part.firstDay && lastDay >= part.lastDay,
-      )!,
-    }));
+  // The parts of the Blocks inside `span`, each with its whole Block.
+  const partsIn = (span: DaySpan) =>
+    blocksOf(piecesWithin(pieces, span.firstDay, span.lastDay), calendar).map(
+      (part) => ({
+        part,
+        block: whole.find(
+          ({ firstDay, lastDay }) =>
+            firstDay <= part.firstDay && lastDay >= part.lastDay,
+        )!,
+      }),
+    );
   const inYear = partsIn({ firstDay: bounds.start, lastDay: bounds.end });
   return requirements.flatMap((rule): AppliedRequirement[] => {
     const season = rule.season && seasonIn(rule.season, bounds);
-    const window = season ?? { firstDay: bounds.start, lastDay: bounds.end };
+    // Its Season's days, or the Leave year's where it has none.
+    const span = season ?? { firstDay: bounds.start, lastDay: bounds.end };
     // The Working days of its Season employed, or the Leave year's.
     const employedFrom =
-      employed.startDate > window.firstDay
-        ? employed.startDate
-        : window.firstDay;
+      employed.startDate > span.firstDay ? employed.startDate : span.firstDay;
     const employedTo =
-      employed.leavingDate !== null && employed.leavingDate < window.lastDay
+      employed.leavingDate !== null && employed.leavingDate < span.lastDay
         ? employed.leavingDate
-        : window.lastDay;
+        : span.lastDay;
     const working =
       employedFrom > employedTo
         ? 0
         : workingDaysFrom(calendar, employedFrom, employedTo);
     const parts = season ? partsIn(season) : inYear;
-    const ended = today > window.lastDay;
+    const ended = today > span.lastDay;
     const cut =
       share < 1
         ? {

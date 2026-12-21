@@ -4,6 +4,12 @@
  * there), and how Time's pages word a day. Client-safe.
  */
 
+/** A run of days, such as Time off's, from its first to its last, ISO, inclusive. */
+export interface DaySpan {
+  firstDay: string;
+  lastDay: string;
+}
+
 /** An ISO weekday: Monday 1 to Sunday 7. */
 export type IsoWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
