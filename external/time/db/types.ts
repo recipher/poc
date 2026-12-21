@@ -18,6 +18,10 @@ import type {
   WaitingPeriodVariant,
   WindowCloseUnit,
 } from "../app/lib/policies.ts";
+import type {
+  RuleLengthUnit,
+  SchedulingRuleKind,
+} from "../app/lib/scheduling.ts";
 import type { TimeOffState } from "../app/lib/time-off.ts";
 import type { Stretch } from "../app/lib/timesheet.ts";
 import type { Author } from "@poc/db";
@@ -302,6 +306,15 @@ export interface PolicyTypes {
   withdrawn: Generated<boolean>;
 }
 
+export interface PolicyTypeSchedulingRules {
+  kind: SchedulingRuleKind;
+  length: Numeric;
+  lengthUnit: RuleLengthUnit;
+  policyId: string;
+  position: number;
+  typeId: string;
+}
+
 export interface PolicyTypeTiers {
   cap: Numeric | null;
   capMinutes: number | null;
@@ -443,6 +456,7 @@ export interface DB {
   policies: Policies;
   policyTypeProtectors: PolicyTypeProtectors;
   policyTypes: PolicyTypes;
+  policyTypeSchedulingRules: PolicyTypeSchedulingRules;
   policyTypeTiers: PolicyTypeTiers;
   timeOff: TimeOff;
   timeOffDays: TimeOffDays;

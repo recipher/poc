@@ -22,6 +22,11 @@ import {
   type Unit,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
+import type {
+  RuleLengthUnit,
+  SchedulingRule,
+  SchedulingRuleKind,
+} from "../lib/scheduling.ts";
 import type { Policy } from "./policies-data.ts";
 import {
   type WaitingPeriodColumns,
@@ -72,6 +77,27 @@ export interface TierRow {
   expiryMonths: number | null;
 }
 
+/** A `policy_type_scheduling_rules` row as the database gives it. */
+export interface SchedulingRuleRow {
+  policyId: string;
+  typeId: string;
+  position: number;
+  kind: SchedulingRuleKind;
+  length: string;
+  lengthUnit: RuleLengthUnit;
+}
+
+/** A Type's Scheduling rules from their rows, in their order. */
+const schedulingRulesFromRows = (
+  rows: readonly SchedulingRuleRow[],
+): SchedulingRule[] =>
+  [...rows]
+    .sort((a, b) => a.position - b.position)
+    .map(({ kind, length, lengthUnit }) => ({
+      kind,
+      length: { amount: Number(length), unit: lengthUnit },
+    }));
+
 /** The first Tier of a rule stored without one: it carries nothing. */
 const noTier: Pick<TierRow, "cap" | "capMinutes" | "noLimit" | "expiryMonths"> =
   { cap: null, capMinutes: null, noLimit: false, expiryMonths: null };
@@ -94,6 +120,7 @@ function countingOf(
   row: PolicyTypeRow,
   protectors: readonly ProtectorRow[],
   tiers: readonly TierRow[],
+  rules: readonly SchedulingRuleRow[],
 ): Counting {
   const inHours = row.unit === "hours";
   if (row.windowOpensWeeks !== null) {
@@ -144,6 +171,9 @@ function countingOf(
     ...(row.accrual !== null && { accrual: row.accrual }),
     ...(row.pausedBy.length > 0 && { pausedBy: [...row.pausedBy].sort() }),
     ...(waitingPeriod !== null && { waitingPeriod }),
+    ...(rules.length > 0 && {
+      schedulingRules: schedulingRulesFromRows(rules),
+    }),
   };
 }
 
@@ -151,7 +181,9 @@ function countingOf(
  * What a Policy says of a Type, from its `policy_types` row and the
  * `policy_type_protectors` rows of its protecting Types and the
  * `policy_type_tiers` rows of its rule's Tiers, read only for a Type that
- * counts per Leave year, by the protecting Type's id. A row with
+ * counts per Leave year, by the protecting Type's id, and the
+ * `policy_type_scheduling_rules` rows of its Scheduling rules, read only
+ * for one that counts per Leave year too. A row with
  * per-Arrival columns counts per Arrival, though it says it doesn't count
  * for the server a deploy behind.
  */
@@ -159,13 +191,14 @@ export function entryOf(
   row: PolicyTypeRow,
   protectors: readonly ProtectorRow[],
   tiers: readonly TierRow[],
+  rules: readonly SchedulingRuleRow[] = [],
 ): PolicyEntry {
   if (row.withdrawn) return "withdrawn";
   return {
     approval: row.approval!,
     backdating:
       row.backdating === "days" ? row.backdatingDays! : row.backdating!,
-    counting: countingOf(row, protectors, tiers),
+    counting: countingOf(row, protectors, tiers, rules),
   };
 }
 
@@ -246,13 +279,15 @@ export function timesheetOf({
 
 /**
  * A Policy as its page shows it, from its row, its `policy_types` rows and
- * their `policy_type_protectors` rows.
+ * their `policy_type_protectors`, `policy_type_tiers` and
+ * `policy_type_scheduling_rules` rows.
  */
 export function policyOf(
   row: PolicyRow,
   types: readonly PolicyTypeRow[],
   protectors: readonly ProtectorRow[],
   tiers: readonly TierRow[],
+  rules: readonly SchedulingRuleRow[],
 ): Policy {
   return {
     id: row.id,
@@ -270,6 +305,7 @@ export function policyOf(
           type,
           protectors.filter(({ typeId }) => typeId === type.typeId),
           tiers.filter(({ typeId }) => typeId === type.typeId),
+          rules.filter(({ typeId }) => typeId === type.typeId),
         ),
       ]),
     ),
@@ -289,7 +325,7 @@ export async function readPoliciesInUse(
   db: Kysely<DB>,
   country?: Country,
 ): Promise<Policy[]> {
-  const [rows, types, protectors, tiers] = await Promise.all([
+  const [rows, types, protectors, tiers, rules] = await Promise.all([
     db
       .selectFrom("policies")
       .select(policyColumns)
@@ -342,6 +378,24 @@ export async function readPoliciesInUse(
         ),
       )
       .execute(),
+    db
+      .selectFrom("policyTypeSchedulingRules")
+      .innerJoin(
+        "policies",
+        "policies.id",
+        "policyTypeSchedulingRules.policyId",
+      )
+      .selectAll("policyTypeSchedulingRules")
+      .where("policies.removed", "=", false)
+      .$if(country !== undefined, (qb) =>
+        qb.where((eb) =>
+          eb.or([
+            eb("policies.country", "is", null),
+            eb("policies.country", "=", country!),
+          ]),
+        ),
+      )
+      .execute(),
   ]);
   return rows.map((row) =>
     policyOf(
@@ -349,6 +403,7 @@ export async function readPoliciesInUse(
       types.filter(({ policyId }) => policyId === row.id),
       protectors.filter(({ policyId }) => policyId === row.id),
       tiers.filter(({ policyId }) => policyId === row.id),
+      rules.filter(({ policyId }) => policyId === row.id),
     ),
   );
 }

@@ -103,6 +103,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
     year,
     bounds,
     balances,
+    brokenLimits,
     arrivalCards,
     today,
     calendar,
@@ -233,6 +234,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
           balances={balances.filter((balance) => balance.year === year)}
           arrivals={arrivalCards}
           timeOff={timeOff}
+          brokenLimits={brokenLimits}
           today={today}
           arrivalActions={(card) => (
             <ArrivalCardActions

@@ -57,6 +57,7 @@ import * as addPolicyTypesWaitingPeriod from "./2026123250_add_policy_types_wait
 import * as addCarryOversWaitingPeriod from "./2026123260_add_carry_overs_waiting_period.ts";
 import * as addCarryOversPausedBy from "./2026123270_add_carry_overs_paused_by.ts";
 import * as createTimeOffGiven from "./2026123290_create_time_off_given.ts";
+import * as createPolicyTypeSchedulingRules from "./2026123300_create_policy_type_scheduling_rules.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -123,4 +124,6 @@ export const migrations: Migrations = {
   "2026123260_add_carry_overs_waiting_period": addCarryOversWaitingPeriod,
   "2026123270_add_carry_overs_paused_by": addCarryOversPausedBy,
   "2026123290_create_time_off_given": createTimeOffGiven,
+  "2026123300_create_policy_type_scheduling_rules":
+    createPolicyTypeSchedulingRules,
 };

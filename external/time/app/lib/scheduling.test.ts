@@ -1,0 +1,301 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+
+import {
+  brokenLimitsOf,
+  contradictionsOf,
+  ruleText,
+  rulesProblem,
+  type SchedulingRule,
+} from "./scheduling.ts";
+import type { WorkingCalendar } from "./working-days.ts";
+
+// A Worker in France on Monday to Friday, with Assumption Day on Saturday
+// 15 August 2026 and Armistice Day on Wednesday 11 November 2026.
+const calendar: WorkingCalendar = {
+  workingWeek: [1, 2, 3, 4, 5],
+  holidays: { "2026-08-15": "Assumption Day", "2026-11-11": "Armistice Day" },
+  closures: {},
+  workedHolidays: {},
+  floatingHolidays: {},
+};
+
+/** France's most in one Block: 4 weeks. */
+const fourWeeksAtMost: SchedulingRule = {
+  kind: "mostInOneBlock",
+  length: { amount: 4, unit: "weeks" },
+};
+
+/** Denmark's shortest Block: 1 week. */
+const aWeekAtLeast: SchedulingRule = {
+  kind: "shortestBlock",
+  length: { amount: 1, unit: "weeks" },
+};
+
+let ids = 0;
+/** A piece of Standing Time off, whole days unless it says a Half day. */
+const piece = (
+  firstDay: string,
+  lastDay: string,
+  {
+    state = "approved",
+    startsAfternoon = false,
+    endsMorning = false,
+  }: {
+    state?: "requested" | "approved" | "recorded";
+    startsAfternoon?: boolean;
+    endsMorning?: boolean;
+  } = {},
+) => ({
+  id: `piece-${++ids}`,
+  firstDay,
+  lastDay,
+  startsAfternoon,
+  endsMorning,
+  state,
+});
+
+describe("most in one Block", () => {
+  it("is broken by two touching pieces that make one Block longer than it", () => {
+    // Monday 3 to Friday 14 August, then Monday 17 August to Monday 31
+    // August: 10 + 11 Working days, 4 weeks and 1 day in one Block.
+    const first = piece("2026-08-03", "2026-08-14", { state: "recorded" });
+    const second = piece("2026-08-17", "2026-08-31", { state: "recorded" });
+
+    expect(
+      brokenLimitsOf({
+        rules: [fourWeeksAtMost],
+        pieces: [first, second],
+        calendar,
+      }),
+    ).toEqual([
+      {
+        rule: fourWeeksAtMost,
+        firstDay: "2026-08-03",
+        lastDay: "2026-08-31",
+        timeOffIds: [first.id, second.id],
+        agreed: false,
+        line: "3–31 Aug is 4 weeks and 1 day in one Block, more than 4 weeks",
+      },
+    ]);
+  });
+});
+
+describe("shortest Block", () => {
+  it("is broken by a Block shorter than it, until a touching piece grows it to fit", () => {
+    // Monday 7 to Wednesday 9 September: 3 Working days.
+    const short = piece("2026-09-07", "2026-09-09", { state: "recorded" });
+
+    expect(
+      brokenLimitsOf({ rules: [aWeekAtLeast], pieces: [short], calendar }),
+    ).toEqual([
+      expect.objectContaining({
+        timeOffIds: [short.id],
+        line: "7–9 Sept is 3 days in one Block, less than 1 week",
+      }),
+    ]);
+    // Thursday 10 and Friday 11 make it 5, a week.
+    expect(
+      brokenLimitsOf({
+        rules: [aWeekAtLeast],
+        pieces: [short, piece("2026-09-10", "2026-09-11")],
+        calendar,
+      }),
+    ).toEqual([]);
+  });
+
+  it("counts Holidays inside a Block as nothing, and a Half day as half", () => {
+    // Monday 9 to Friday 13 November, Armistice Day on the Wednesday:
+    // 4 Working days; and Monday 16 November ending in the morning.
+    expect(
+      brokenLimitsOf({
+        rules: [aWeekAtLeast],
+        pieces: [
+          piece("2026-11-09", "2026-11-13"),
+          piece("2026-11-23", "2026-11-23", { endsMorning: true }),
+        ],
+        calendar,
+      }).map(({ line }) => line),
+    ).toEqual([
+      "9–13 Nov is 4 days in one Block, less than 1 week, agreed when it was approved",
+      "23 Nov is 0.5 days in one Block, less than 1 week, agreed when it was approved",
+    ]);
+  });
+
+  it("is broken by a Half day left working, which splits a Block", () => {
+    // Monday 7 to Thursday 10 September, the Thursday ending in the
+    // morning, then Friday 11: its morning only is covered.
+    expect(
+      brokenLimitsOf({
+        rules: [aWeekAtLeast],
+        pieces: [
+          piece("2026-09-07", "2026-09-10", { endsMorning: true }),
+          piece("2026-09-11", "2026-09-11"),
+        ],
+        calendar,
+      }).map(({ firstDay, lastDay }) => [firstDay, lastDay]),
+    ).toEqual([
+      ["2026-09-07", "2026-09-10"],
+      ["2026-09-11", "2026-09-11"],
+    ]);
+  });
+});
+
+describe("a rule's length", () => {
+  it("in days counts the Block's Working days", () => {
+    const rule: SchedulingRule = {
+      kind: "mostInOneBlock",
+      length: { amount: 12, unit: "days" },
+    };
+
+    expect(
+      brokenLimitsOf({
+        rules: [rule],
+        pieces: [piece("2026-08-03", "2026-08-19", { state: "recorded" })],
+        calendar,
+      }).map(({ line }) => line),
+    ).toEqual(["3–19 Aug is 13 days in one Block, more than 12 days"]);
+    expect(
+      brokenLimitsOf({
+        rules: [rule],
+        pieces: [piece("2026-08-03", "2026-08-18", { state: "recorded" })],
+        calendar,
+      }),
+    ).toEqual([]);
+  });
+
+  it("in weeks is the days the Worker's Working pattern on the Block's first day works a week, averaged over its cycle", () => {
+    // A fortnightly cycle of Monday to Wednesday, then Monday to
+    // Thursday: 3.5 days a week, from 1 June 2026; full-time before.
+    const partTime: WorkingCalendar = {
+      ...calendar,
+      patterns: [
+        {
+          id: "pattern",
+          from: "2026-06-01",
+          weeks: 2,
+          minutes: [
+            ...[450, 450, 450, 0, 0, 0, 0],
+            ...[450, 450, 450, 450, 0, 0, 0],
+          ],
+        },
+      ],
+    };
+    const rule: SchedulingRule = {
+      kind: "mostInOneBlock",
+      length: { amount: 2, unit: "weeks" },
+    };
+
+    // Monday 1 June to Friday 19 June: 3 + 4 + 3 = 10 Working days, more
+    // than 7, 2 weeks and 3 days at 3.5 a week.
+    expect(
+      brokenLimitsOf({
+        rules: [rule],
+        pieces: [piece("2026-06-01", "2026-06-19", { state: "recorded" })],
+        calendar: partTime,
+      }).map(({ line }) => line),
+    ).toEqual([
+      "1–19 Jun is 2 weeks and 3 days in one Block, more than 2 weeks",
+    ]);
+    // Before the pattern, a week is 5 days: 10 days is 2 weeks.
+    expect(
+      brokenLimitsOf({
+        rules: [rule],
+        pieces: [piece("2026-05-04", "2026-05-15", { state: "recorded" })],
+        calendar: partTime,
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("a broken Limit", () => {
+  it("is agreed when every piece of its Block is Approved, broken while any is Requested or Recorded", () => {
+    const approved = piece("2026-08-03", "2026-08-28");
+    const grown = piece("2026-08-31", "2026-09-01", { state: "requested" });
+
+    const agreed = brokenLimitsOf({
+      rules: [fourWeeksAtMost],
+      pieces: [approved, piece("2026-08-31", "2026-08-31")],
+      calendar,
+    });
+    expect(agreed).toEqual([
+      expect.objectContaining({
+        agreed: true,
+        line: "3–31 Aug is 4 weeks and 1 day in one Block, more than 4 weeks, agreed when it was approved",
+      }),
+    ]);
+    // A later Requested piece growing it shows it broken until approved.
+    expect(
+      brokenLimitsOf({
+        rules: [fourWeeksAtMost],
+        pieces: [approved, grown],
+        calendar,
+      }),
+    ).toEqual([
+      expect.objectContaining({
+        agreed: false,
+        timeOffIds: [approved.id, grown.id],
+        line: "3 Aug – 1 Sept is 4 weeks and 2 days in one Block, more than 4 weeks",
+      }),
+    ]);
+    // Recorded Time off was never agreed.
+    expect(
+      brokenLimitsOf({
+        rules: [fourWeeksAtMost],
+        pieces: [piece("2026-08-03", "2026-08-31", { state: "recorded" })],
+        calendar,
+      }),
+    ).toEqual([expect.objectContaining({ agreed: false })]);
+  });
+
+  it("is none for a Block that keeps to the rules, or without rules", () => {
+    const pieces = [piece("2026-08-03", "2026-08-28")];
+    expect(
+      brokenLimitsOf({ rules: [fourWeeksAtMost], pieces, calendar }),
+    ).toEqual([]);
+    expect(brokenLimitsOf({ rules: [], pieces, calendar })).toEqual([]);
+  });
+});
+
+describe("a rule's card sentence", () => {
+  it("states the rule, never whose it is", () => {
+    expect(ruleText(fourWeeksAtMost)).toBe("At most 4 weeks in one Block");
+    expect(ruleText(aWeekAtLeast)).toBe("At least 1 week in one Block");
+    expect(
+      ruleText({
+        kind: "shortestBlock",
+        length: { amount: 2.5, unit: "days" },
+      }),
+    ).toBe("At least 2.5 days in one Block");
+  });
+});
+
+describe("a list of rules", () => {
+  it("refuses a second Limit of the same kind, and malformed lengths", () => {
+    expect(rulesProblem([])).toBeUndefined();
+    expect(rulesProblem([fourWeeksAtMost, aWeekAtLeast])).toBeUndefined();
+    expect(rulesProblem([fourWeeksAtMost, fourWeeksAtMost])).toBe("duplicate");
+    for (const length of [
+      { amount: 0, unit: "days" as const },
+      { amount: 1.5, unit: "weeks" as const },
+      { amount: 1.25, unit: "days" as const },
+      { amount: Number.NaN, unit: "days" as const },
+      { amount: 53, unit: "weeks" as const },
+    ]) {
+      expect(rulesProblem([{ kind: "shortestBlock", length }])).toBe("length");
+    }
+  });
+
+  it("notes a shortest Block longer than the most in one Block, without refusing it", () => {
+    const tooLong: SchedulingRule = {
+      kind: "shortestBlock",
+      length: { amount: 5, unit: "weeks" },
+    };
+
+    expect(contradictionsOf([fourWeeksAtMost, tooLong])).toEqual([
+      "The shortest Block, 5 weeks, is longer than the most in one Block, 4 weeks: every Block breaks one of them.",
+    ]);
+    expect(rulesProblem([fourWeeksAtMost, tooLong])).toBeUndefined();
+    expect(contradictionsOf([fourWeeksAtMost, aWeekAtLeast])).toEqual([]);
+  });
+});

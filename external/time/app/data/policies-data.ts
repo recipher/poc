@@ -53,10 +53,14 @@ export type ArchiveTypeResult = Result<Type, "notFound"> | HolidaysFloatInto;
  * Policy newly sets, or it would stop counting in the own stack of a
  * Policy in use whose Holidays float into it (`holidaysFloatInto`), named,
  * or change the unit of a Policy below that inherits it
- * (`unitInherited`), named.
+ * (`unitInherited`), named, or its Scheduling rules hold a second Limit
+ * of a kind or a malformed length (`schedulingRulesRefused`).
  */
 export type SetPolicyTypeResult =
-  | Result<Policy, "notFound" | "typeNotFound" | "typeArchived">
+  | Result<
+      Policy,
+      "notFound" | "typeNotFound" | "typeArchived" | "schedulingRulesRefused"
+    >
   | HolidaysFloatInto
   | UnitInherited;
 
