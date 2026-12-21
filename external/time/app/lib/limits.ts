@@ -1,9 +1,9 @@
 /**
  * Limits (ADR 0099, ADR 0100): the Scheduling rules a Worker's Standing
  * Time off breaks as soon as it's there, the most and fewest in one
- * Block and notice, tied to a Requirement or not, and what proposed
- * new Time off or a change would break, worked out when read. None ever refuses
- * Time off. Pure and client-safe: today is always an argument.
+ * Block and notice, tied to a Requirement or not, and what proposed new
+ * Time off or a change would break, worked out when read. None ever
+ * refuses Time off. Pure and client-safe: today is always an argument.
  */
 import { blocksOf } from "./blocks.ts";
 import {
