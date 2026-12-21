@@ -23,7 +23,7 @@ import {
   fixedWindowOf,
 } from "./arrivals";
 import { blocksOf } from "./blocks";
-import { brokenLimitsOf } from "./scheduling";
+import { brokenLimitsOf } from "./limits";
 import type { OfferedType } from "./time-off-forms";
 import { countedText } from "./units";
 import { columnDaysOf, spanDaysOf } from "./day-lengths";

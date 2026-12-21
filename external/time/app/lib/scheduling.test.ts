@@ -1,10 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
+import { brokenLimitsOf, proposedLimitsOf } from "./limits.ts";
 import {
-  brokenLimitsOf,
   contradictionsOf,
-  proposedLimitsOf,
   requirementChangesOf,
   cardRequirementsOf,
   requirementsOf,

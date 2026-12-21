@@ -24,8 +24,8 @@ import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
 import { type NamedDay, outsideNotes } from "./time-off";
 import { historyLines } from "./time-off-history";
+import { brokenLimitsIn } from "./limits";
 import {
-  brokenLimitsIn,
   cardRequirementsOf,
   piecesOfType,
   type RuleEmployment,

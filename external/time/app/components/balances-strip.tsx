@@ -24,7 +24,8 @@ import {
   hoursText,
   shownDays,
 } from "../lib/policies";
-import type { TypeBrokenLimit, TypeRequirement } from "../lib/scheduling";
+import type { TypeBrokenLimit } from "../lib/limits";
+import type { TypeRequirement } from "../lib/scheduling";
 import { typeColour } from "../lib/type-colours";
 import { ArrivalCard, type ShownArrivalCard } from "./arrival-card";
 import { BrokenLimits } from "./broken-limits";
