@@ -223,4 +223,18 @@ describe("deciding", () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it("lists the Limit a Requested piece far past the Leave year shown breaks", async () => {
+    await asked("2028-08-07", "2028-09-15", "requested");
+    renderAt(`/team/${sanne.id}/2026`, data, approver);
+
+    const card = within(
+      await screen.findByRole("article", { name: /Annual leave/ }),
+    );
+    expect(
+      card.getByText(
+        "7 Aug – 15 Sep is 30 days in one Block, more than 24 days",
+      ),
+    ).toHaveClass("text-amber-700");
+  });
 });
