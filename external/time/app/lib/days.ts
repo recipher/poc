@@ -105,3 +105,20 @@ export const dayMonthText = formatted({ day: "numeric", month: "short" });
 /** A day with its weekday, in short and without its year: "Wed 26 Aug". */
 export const weekdayShortText = (iso: string) =>
   `${shortWeekdayText(iso)} ${dayMonthText(iso)}`;
+
+/**
+ * Dates from `firstDay` to `lastDay` in short: "4 Aug", "4–29 Aug", "28
+ * Jul – 4 Aug", or across a year "28 Dec 2026 – 4 Jan 2027".
+ */
+export function datesText(firstDay: string, lastDay: string) {
+  if (firstDay === lastDay) return dayMonthText(firstDay);
+  const first = partsOf(firstDay);
+  const last = partsOf(lastDay);
+  if (first.year !== last.year) {
+    return `${shortDayText(firstDay)} – ${shortDayText(lastDay)}`;
+  }
+  if (first.month !== last.month) {
+    return `${dayMonthText(firstDay)} – ${dayMonthText(lastDay)}`;
+  }
+  return `${first.day}–${dayMonthText(lastDay)}`;
+}

@@ -313,6 +313,10 @@ export interface PolicyTypeSchedulingRules {
   lengthUnit: SchedulingRuleUnit;
   policyId: string;
   position: number;
+  seasonFromDay: number | null;
+  seasonFromMonth: number | null;
+  seasonToDay: number | null;
+  seasonToMonth: number | null;
   typeId: string;
 }
 

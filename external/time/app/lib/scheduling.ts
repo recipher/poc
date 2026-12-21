@@ -9,9 +9,8 @@ import { blocksOf } from "./blocks.ts";
 import {
   addDays,
   addMonths,
-  dayMonthText,
+  datesText,
   dayNumber,
-  partsOf,
   shortDayText,
 } from "./days.ts";
 import {
@@ -22,6 +21,14 @@ import {
 import { daysText, type LeaveYear, shownDays, weeksText } from "./policies.ts";
 import type { StandingState, TimeOffSpan } from "./time-off.ts";
 import { dayOf, type WorkingCalendar } from "./working-days.ts";
+import {
+  dayMonthName,
+  isSeason,
+  type Season,
+  seasonDayText,
+  seasonDays,
+  seasonIn,
+} from "./seasons.ts";
 import { patternOn } from "./working-patterns.ts";
 
 /** What a Scheduling rule's length is counted in, whatever the Type's Unit. */
@@ -72,14 +79,15 @@ export const limitKinds = [...blockLimitKinds, "notice"] as const;
 
 /**
  * A Requirement: the Leave year's Standing Time off must include a Block
- * of at least `length`. So far with no Season, so inside the Leave year
- * itself. Its `id` stays the same across saves, so that what's tied to it
- * or told of it knows it again.
+ * of at least `length`, inside its Season where it has one, or else
+ * inside the Leave year itself. Its `id` stays the same across saves, so
+ * that what's tied to it or told of it knows it again.
  */
 export interface Requirement {
   kind: "requirement";
   id: string;
   length: RuleLength;
+  season?: Season;
 }
 
 /**
@@ -100,16 +108,17 @@ export type SchedulingRuleUnit = SchedulingRule["length"]["unit"];
 export type LimitRule = Exclude<SchedulingRule, Requirement>;
 
 /**
- * The rule of `kind` with `length`, and, a Requirement, `id`: as a row
- * or a form gives its parts.
+ * The rule of `kind` with `length`, and, a Requirement, `id` and its
+ * `season` if it has one: as a row or a form gives its parts.
  */
 export const schedulingRuleOf = (
   kind: SchedulingRuleKind,
   length: SchedulingRule["length"],
   id = "",
+  season?: Season,
 ): SchedulingRule =>
   (kind === "requirement"
-    ? { kind, id, length }
+    ? { kind, id, length, ...(season && { season }) }
     : { kind, length }) as SchedulingRule;
 
 /** Whether `rule` is a Requirement. */
@@ -144,13 +153,13 @@ export const ruleLengthText = ({ amount, unit }: RuleLength) =>
 /**
  * A rule as its card sentence, the one wording the Policy page, the
  * Balance card, the warnings and the Tools share: "1 week in one go",
- * "At most 4 weeks in one Block", "At least 1 week in one Block". It
- * never says whose rule it is.
+ * "3 weeks in one go between 1 May and 30 Sep", "At most 4 weeks in one
+ * Block", "At least 1 week in one Block". It never says whose rule it is.
  */
 export function ruleText(rule: SchedulingRule) {
   switch (rule.kind) {
     case "requirement":
-      return `${ruleLengthText(rule.length)} in one go`;
+      return `${ruleLengthText(rule.length)} in one go${rule.season ? ` between ${dayMonthName(rule.season.from)} and ${dayMonthName(rule.season.to)}` : ""}`;
     case "mostInOneBlock":
       return `At most ${ruleLengthText(rule.length)} in one Block`;
     case "shortestBlock":
@@ -182,7 +191,7 @@ export const hasRuleLength = (rule: SchedulingRule) =>
     : isRuleLength(rule.length);
 
 /** Why a list of rules can't be saved. */
-export type RulesProblem = "length" | "duplicate" | "requirement";
+export type RulesProblem = "length" | "duplicate" | "requirement" | "season";
 
 /**
  * What's wrong with `rules`, if anything: a length that's none, 0, past a
@@ -202,6 +211,16 @@ export function rulesProblem(
   if (ids.some((id) => id.trim() === "") || new Set(ids).size !== ids.length) {
     return "requirement";
   }
+  if (
+    rules.some(
+      (rule) =>
+        isRequirement(rule) &&
+        rule.season !== undefined &&
+        !isSeason(rule.season),
+    )
+  ) {
+    return "season";
+  }
   return undefined;
 }
 
@@ -211,6 +230,8 @@ export const rulesProblemText = {
   duplicate:
     "A Type has one Most in one Block, one Shortest Block and one Notice at most",
   requirement: "Each Requirement needs an id of its own",
+  season:
+    "A Season runs from a day and month to another, shorter than a year, and never on 29 February",
 } as const satisfies Record<RulesProblem, string>;
 
 /** A Limit on a Block. */
@@ -236,11 +257,31 @@ const longerThan = (length: RuleLength, than: RuleLength) =>
 
 /**
  * Where `rules` contradict each other, in amber notes the dialog draws,
- * never a refusal: a shortest Block longer than the most in one Block, or
- * a Requirement longer than it (lengths in different units compared at
- * five days a week).
+ * never a refusal: a shortest Block longer than the most in one Block, a
+ * Requirement longer than it (lengths in different units compared at
+ * five days a week), or a Season shorter in calendar days than its Block
+ * (a week seven of them, a day seven fifths).
  */
 export function contradictionsOf(rules: readonly SchedulingRule[]): string[] {
+  const seasons = rules
+    .filter(isRequirement)
+    .filter(
+      (rule): rule is Requirement & { season: Season } =>
+        rule.season !== undefined &&
+        isSeason(rule.season) &&
+        (rule.length.unit === "weeks"
+          ? rule.length.amount * 7
+          : (rule.length.amount * 7) / 5) > seasonDays(rule.season),
+    )
+    .map(
+      (rule) =>
+        `${ruleText(rule)} has a Season of ${daysText(seasonDays(rule.season))}, shorter than its Block: no Block can meet it.`,
+    );
+  return [...blockContradictionsOf(rules), ...seasons];
+}
+
+/** Where `rules` contradict the most in one Block. */
+function blockContradictionsOf(rules: readonly SchedulingRule[]): string[] {
   const most = rules.find(isBlockLimit("mostInOneBlock"));
   const shortest = rules.find(isBlockLimit("shortestBlock"));
   if (!most) return [];
@@ -296,23 +337,6 @@ function blockLengthText(
   return rest <= 0
     ? weeksText(weeks)
     : `${weeksText(weeks)} and ${daysText(rest)}`;
-}
-
-/**
- * Dates from `firstDay` to `lastDay` in short: "4 Aug", "4–29 Aug", "28
- * Jul – 4 Aug", or across a year "28 Dec 2026 – 4 Jan 2027".
- */
-export function datesText(firstDay: string, lastDay: string) {
-  if (firstDay === lastDay) return dayMonthText(firstDay);
-  const first = partsOf(firstDay);
-  const last = partsOf(lastDay);
-  if (first.year !== last.year) {
-    return `${shortDayText(firstDay)} – ${shortDayText(lastDay)}`;
-  }
-  if (first.month !== last.month) {
-    return `${dayMonthText(firstDay)} – ${dayMonthText(lastDay)}`;
-  }
-  return `${first.day}–${dayMonthText(lastDay)}`;
 }
 
 /** A piece of a Type's Standing Time off, as the rules judge it. */
@@ -751,6 +775,13 @@ export interface AppliedRequirement {
   rule: Requirement;
   state: RequirementState;
   block?: { firstDay: string; lastDay: string };
+  /** That Leave year's Season in dates, where the rule has one. */
+  season?: { firstDay: string; lastDay: string };
+  /**
+   * The last day of the Leave year it's for, where that isn't the card's:
+   * one whose Season runs past its year's end, on the next year's card.
+   */
+  forLeaveYearEnding?: string;
   length: RuleLength;
   cutDownFrom?: RuleLength;
   madeUp?: string;
@@ -820,19 +851,22 @@ function cutDownText(
 /**
  * Each Requirement of `rules` that applies in the Leave year `bounds`,
  * and how it stands on `today`, by `pieces`, one Type's Standing Time
- * off, and the Worker's Working days in `calendar`. With no Season, it's
- * met by a Block with enough of its days in the Leave year, counting only
- * those, earliest first: a day a Working day, a Half day half, a week as
- * many days as the Worker works one on the Block's first day. Until the
- * year ends it's booked once a Block would meet it, not yet booked
- * before; after, met or unmet.
+ * off, and the Worker's Working days in `calendar`. It's met by a Block
+ * with enough of its days inside the year's Season, the one that opens
+ * in it, whichever Leave year they count in; with no Season, inside the
+ * Leave year. Only those days count, earliest Block first: a day a
+ * Working day, a Half day half, a week as many days as the Worker works
+ * one on the Block's first day. Until the Season closes (or the year
+ * ends) it's booked once a Block would meet it, not yet booked before;
+ * after, met or unmet.
  *
  * Where `employed` leaves only part of the year, its length is cut down
  * to that share of the year's days, in days, rounded down to the half
  * day, a week as many as the Worker works one on the first day employed.
  * It doesn't apply where that comes to nothing, or to more than the
- * Working days employed. Nothing else, Accrual, Adjustments or
- * Carry-over, changes it.
+ * Working days of its Season (or Leave year) between the Start date and
+ * Leaving date. Nothing else, Accrual, Adjustments or Carry-over,
+ * changes it.
  */
 export function requirementsOf({
   rules,
@@ -861,20 +895,38 @@ export function requirementsOf({
   const share =
     (dayNumber(to) - dayNumber(from) + 1) /
     (dayNumber(bounds.end) - dayNumber(bounds.start) + 1);
-  const working = workingDaysFrom(calendar, from, to);
   const whole = blocksOf(pieces, calendar);
-  const inYear = blocksOf(
-    piecesWithin(pieces, bounds.start, bounds.end),
-    calendar,
-  ).map((part) => ({
-    part,
-    block: whole.find(
-      ({ firstDay, lastDay }) =>
-        firstDay <= part.firstDay && lastDay >= part.lastDay,
-    )!,
-  }));
-  const ended = today > bounds.end;
+  // The parts of the Blocks inside `window`, each with its whole Block.
+  const partsIn = (window: { firstDay: string; lastDay: string }) =>
+    blocksOf(
+      piecesWithin(pieces, window.firstDay, window.lastDay),
+      calendar,
+    ).map((part) => ({
+      part,
+      block: whole.find(
+        ({ firstDay, lastDay }) =>
+          firstDay <= part.firstDay && lastDay >= part.lastDay,
+      )!,
+    }));
+  const inYear = partsIn({ firstDay: bounds.start, lastDay: bounds.end });
   return requirements.flatMap((rule): AppliedRequirement[] => {
+    const season = rule.season && seasonIn(rule.season, bounds);
+    const window = season ?? { firstDay: bounds.start, lastDay: bounds.end };
+    // The Working days of its Season employed, or the Leave year's.
+    const employedFrom =
+      employed.startDate > window.firstDay
+        ? employed.startDate
+        : window.firstDay;
+    const employedTo =
+      employed.leavingDate !== null && employed.leavingDate < window.lastDay
+        ? employed.leavingDate
+        : window.lastDay;
+    const working =
+      employedFrom > employedTo
+        ? 0
+        : workingDaysFrom(calendar, employedFrom, employedTo);
+    const parts = season ? partsIn(season) : inYear;
+    const ended = today > window.lastDay;
     const cut =
       share < 1
         ? {
@@ -889,7 +941,7 @@ export function requirementsOf({
     const length = cut ?? rule.length;
     const needed = inDays(length, daysAWeekOn(calendar, from));
     if (needed <= 0 || needed > working + epsilon) return [];
-    const meeting = inYear.find(
+    const meeting = parts.find(
       ({ part, block }) =>
         part.days + epsilon >=
         inDays(length, daysAWeekOn(calendar, block.firstDay)),
@@ -909,6 +961,7 @@ export function requirementsOf({
         ...(meeting && {
           block: { firstDay: meeting.firstDay, lastDay: meeting.lastDay },
         }),
+        ...(season && { season }),
         length,
         ...(cut && {
           cutDownFrom: rule.length,
@@ -918,6 +971,46 @@ export function requirementsOf({
       },
     ];
   });
+}
+
+/**
+ * The Requirements a Leave year's Balance card shows, by `pieces`, one
+ * Type's Standing Time off, on `today`: the Leave year `bounds`'s own,
+ * but for one whose Season, past the year's end, is still open, which
+ * stays on the card of the year before's end instead, naming its year
+ * ("For the Leave year to 31 Aug 2026: …"), until it closes.
+ */
+export function cardRequirementsOf({
+  bounds,
+  today,
+  ...judging
+}: {
+  rules: readonly SchedulingRule[];
+  pieces: readonly TimeOffSpan[];
+  calendar: WorkingCalendar;
+  bounds: LeaveYearBounds;
+  employed: RuleEmployment;
+  today: string;
+}): AppliedRequirement[] {
+  const before = {
+    start: addMonths(bounds.start, -12),
+    end: addDays(bounds.start, -1),
+  };
+  // Whether its year has ended and its Season hasn't closed.
+  const carried = ({ season }: AppliedRequirement, { end }: LeaveYearBounds) =>
+    season !== undefined && today > end && today <= season.lastDay;
+  return [
+    ...requirementsOf({ ...judging, bounds: before, today })
+      .filter((requirement) => carried(requirement, before))
+      .map((requirement) => ({
+        ...requirement,
+        forLeaveYearEnding: before.end,
+        line: `For the Leave year to ${seasonDayText(before.end)}: ${requirement.line}`,
+      })),
+    ...requirementsOf({ ...judging, bounds, today }).filter(
+      (requirement) => !carried(requirement, bounds),
+    ),
+  ];
 }
 
 /** The id a change's new dates go by among the pieces they're judged with. */
@@ -961,13 +1054,15 @@ export function requirementChangesOf({
       ? [{ ...adding, id: changedId, state: "requested" as const }]
       : []),
   ];
+  // The years it touches, and the ones before, whose Seasons may run on
+  // into them.
   const years = new Set(
     [removed, adding].flatMap((span) =>
       span
         ? [
             leaveYearOn(leaveYear, span.firstDay),
             leaveYearOn(leaveYear, span.lastDay),
-          ]
+          ].flatMap((year) => [year - 1, year])
         : [],
     ),
   );

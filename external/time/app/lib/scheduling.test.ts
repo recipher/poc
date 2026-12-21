@@ -6,12 +6,14 @@ import {
   contradictionsOf,
   proposedLimitsOf,
   requirementChangesOf,
+  cardRequirementsOf,
   requirementsOf,
   ruleText,
   rulesProblem,
   type SchedulingPiece,
   type SchedulingRule,
 } from "./scheduling.ts";
+import { seasonExampleText } from "./seasons.ts";
 import type { WorkingCalendar } from "./working-days.ts";
 
 // A Worker in France on Monday to Friday, with Assumption Day on Saturday
@@ -925,5 +927,279 @@ describe("a booking or change, against the Requirements", () => {
         removing: booked.id,
       }),
     ).toEqual({ meets: [], unbooks: [] });
+  });
+});
+
+/** Denmark's 3 weeks in one go between 1 May and 30 September. */
+const danishSummer: SchedulingRule = {
+  kind: "requirement",
+  id: "danish-summer",
+  length: { amount: 3, unit: "weeks" },
+  season: { from: { day: 1, month: 5 }, to: { day: 30, month: 9 } },
+};
+
+/** France's 2 weeks in one go between 1 May and 31 October. */
+const frenchSummer: SchedulingRule = {
+  kind: "requirement",
+  id: "french-summer",
+  length: { amount: 2, unit: "weeks" },
+  season: { from: { day: 1, month: 5 }, to: { day: 31, month: 10 } },
+};
+
+/** Denmark's Leave year from 1 September 2025, whose Season is 2026's summer. */
+const danish2025 = { start: "2025-09-01", end: "2026-08-31" };
+
+describe("a Season", () => {
+  it("is part of the Requirement's card sentence", () => {
+    expect(ruleText(danishSummer)).toBe(
+      "3 weeks in one go between 1 May and 30 Sep",
+    );
+    expect(ruleText(frenchSummer)).toBe(
+      "2 weeks in one go between 1 May and 31 Oct",
+    );
+  });
+
+  it("is refused for a whole year, or a day that isn't one, 29 February included", () => {
+    const between = (
+      from: [number, number],
+      to: [number, number],
+    ): SchedulingRule => ({
+      ...frenchSummer,
+      season: {
+        from: { day: from[0], month: from[1] },
+        to: { day: to[0], month: to[1] },
+      },
+    });
+
+    expect(rulesProblem([danishSummer, frenchSummer])).toBeUndefined();
+    // Across 31 December, or a Season of one day, is a Season.
+    expect(rulesProblem([between([1, 11], [31, 3])])).toBeUndefined();
+    expect(rulesProblem([between([1, 5], [1, 5])])).toBeUndefined();
+    for (const season of [
+      between([1, 1], [31, 12]),
+      between([1, 9], [31, 8]),
+      between([1, 3], [28, 2]),
+      between([29, 2], [30, 9]),
+      between([1, 5], [29, 2]),
+      between([31, 4], [30, 9]),
+      between([1, 13], [30, 9]),
+      between([0, 5], [30, 9]),
+    ]) {
+      expect(rulesProblem([season])).toBe("season");
+    }
+  });
+
+  it("shorter than its Block in calendar days draws a note, never a refusal", () => {
+    const fortnight: SchedulingRule = {
+      ...danishSummer,
+      season: { from: { day: 1, month: 7 }, to: { day: 14, month: 7 } },
+    };
+
+    expect(contradictionsOf([fortnight])).toEqual([
+      "3 weeks in one go between 1 Jul and 14 Jul has a Season of 14 days, shorter than its Block: no Block can meet it.",
+    ]);
+    expect(rulesProblem([fortnight])).toBeUndefined();
+    expect(contradictionsOf([danishSummer])).toEqual([]);
+  });
+
+  it("is shown in dates for the Leave year open now, the one it opens in", () => {
+    expect(
+      seasonExampleText(
+        { from: { day: 1, month: 5 }, to: { day: 30, month: 9 } },
+        { day: 1, month: 9 },
+        "2026-12-21",
+      ),
+    ).toBe("For the Leave year from 1 Sep 2026: 1 May–30 Sep 2027");
+    expect(
+      seasonExampleText(
+        { from: { day: 1, month: 11 }, to: { day: 31, month: 3 } },
+        { day: 1, month: 1 },
+        "2026-12-21",
+      ),
+    ).toBe("For the Leave year from 1 Jan 2026: 1 Nov 2026 – 31 Mar 2027");
+  });
+});
+
+describe("a Requirement with a Season", () => {
+  const judged = ({
+    rules = [danishSummer],
+    pieces = [],
+    bounds = danish2025,
+    employed = allYear,
+    today,
+  }: {
+    rules?: SchedulingRule[];
+    pieces?: SchedulingPiece[];
+    bounds?: { start: string; end: string };
+    employed?: { startDate: string; leavingDate: string | null };
+    today: string;
+  }) =>
+    requirementsOf({ rules, pieces, calendar, bounds, employed, today }).map(
+      ({ state, line }) => ({ state, line }),
+    );
+
+  it("is met by a Block in Denmark's September, which counts in the next Leave year", () => {
+    // Monday 7 to Friday 25 September 2026: 3 weeks, in the Leave year
+    // from 1 September 2026, inside the Season of the year before.
+    expect(
+      judged({
+        pieces: [piece("2026-09-07", "2026-09-25", { state: "requested" })],
+        today: "2026-06-01",
+      }),
+    ).toEqual([
+      {
+        state: "booked",
+        line: "3 weeks in one go between 1 May and 30 Sep: booked, 7–25 Sept",
+      },
+    ]);
+    // Only its days inside the Season count: 14 September to 2 October
+    // has 13 Working days by 30 September.
+    expect(
+      judged({
+        pieces: [piece("2026-09-14", "2026-10-02")],
+        today: "2026-06-01",
+      }),
+    ).toEqual([
+      {
+        state: "notYetBooked",
+        line: "3 weeks in one go between 1 May and 30 Sep: not yet booked",
+      },
+    ]);
+  });
+
+  it("stays not yet met until its Season closes, past its Leave year's end", () => {
+    const booked = [piece("2026-09-07", "2026-09-25")];
+
+    expect(judged({ pieces: booked, today: "2026-09-30" })[0]!.state).toBe(
+      "booked",
+    );
+    expect(judged({ today: "2026-09-30" })[0]!.state).toBe("notYetBooked");
+    expect(judged({ pieces: booked, today: "2026-10-01" })[0]!.state).toBe(
+      "met",
+    );
+    expect(judged({ today: "2026-10-01" })[0]!.state).toBe("unmet");
+  });
+
+  it("is met across 31 December, by a Season that opens in its Leave year", () => {
+    const winter: SchedulingRule = {
+      ...aWeekInOneGo,
+      season: { from: { day: 1, month: 11 }, to: { day: 31, month: 3 } },
+    };
+
+    // Monday 1 to Friday 5 February 2027, for the Leave year 2026.
+    expect(
+      judged({
+        rules: [winter],
+        pieces: [piece("2027-02-01", "2027-02-05")],
+        bounds: year2026,
+        today: "2026-12-21",
+      }),
+    ).toEqual([
+      {
+        state: "booked",
+        line: "1 week in one go between 1 Nov and 31 Mar: booked, 1–5 Feb",
+      },
+    ]);
+  });
+
+  it("doesn't apply where the employed part of its Season can't fit its Block", () => {
+    // Joining on 15 September 2026, after the Leave year to 31 August.
+    expect(
+      judged({
+        employed: { startDate: "2026-09-15", leavingDate: null },
+        today: "2026-09-15",
+      }),
+    ).toEqual([]);
+    // Leaving on 10 May 2026: 252 of 365 days cut 15 days to 10, but 1 to
+    // 10 May has 6 Working days.
+    expect(
+      judged({
+        employed: { startDate: "2020-01-06", leavingDate: "2026-05-10" },
+        today: "2026-04-01",
+      }),
+    ).toEqual([]);
+    // Joining on 1 June 2026: 92 of 365 days cut 15 days to 3.5, and June
+    // to September has room.
+    expect(
+      judged({
+        employed: { startDate: "2026-06-01", leavingDate: null },
+        today: "2026-06-01",
+      }),
+    ).toEqual([
+      {
+        state: "notYetBooked",
+        line: "3.5 days in one go between 1 May and 30 Sep: not yet booked",
+      },
+    ]);
+  });
+});
+
+describe("a Requirement on the card", () => {
+  const card = (bounds: { start: string; end: string }, today: string) =>
+    cardRequirementsOf({
+      rules: [danishSummer],
+      pieces: [piece("2026-09-07", "2026-09-25")],
+      calendar,
+      bounds,
+      employed: allYear,
+      today,
+    }).map(({ line, forLeaveYearEnding }) => ({ line, forLeaveYearEnding }));
+  const danish2026 = { start: "2026-09-01", end: "2027-08-31" };
+
+  it("stays on the current card, naming its year, until its Season closes", () => {
+    expect(card(danish2026, "2026-09-01")).toEqual([
+      {
+        line: "For the Leave year to 31 Aug 2026: 3 weeks in one go between 1 May and 30 Sep: booked, 7–25 Sept",
+        forLeaveYearEnding: "2026-08-31",
+      },
+      {
+        line: "3 weeks in one go between 1 May and 30 Sep: not yet booked",
+        forLeaveYearEnding: undefined,
+      },
+    ]);
+    expect(card(danish2025, "2026-09-01")).toEqual([]);
+  });
+
+  it("then shows on its own year's card, as met or unmet", () => {
+    expect(card(danish2026, "2026-10-01")).toEqual([
+      {
+        line: "3 weeks in one go between 1 May and 30 Sep: not yet booked",
+        forLeaveYearEnding: undefined,
+      },
+    ]);
+    expect(card(danish2025, "2026-10-01")).toEqual([
+      {
+        line: "3 weeks in one go between 1 May and 30 Sep: met, 7–25 Sept",
+        forLeaveYearEnding: undefined,
+      },
+    ]);
+    // In its own year, it's on its own card.
+    expect(card(danish2025, "2026-06-01").map(({ line }) => line)).toEqual([
+      "3 weeks in one go between 1 May and 30 Sep: booked, 7–25 Sept",
+    ]);
+  });
+});
+
+describe("a booking, against a Requirement with a Season", () => {
+  it("meets the Requirement of the Leave year before with days in its Season", () => {
+    expect(
+      requirementChangesOf({
+        rules: [danishSummer],
+        pieces: [],
+        calendar,
+        leaveYear: { day: 1, month: 9 },
+        employed: allYear,
+        today: "2026-06-01",
+        adding: {
+          firstDay: "2026-09-07",
+          lastDay: "2026-09-25",
+          startsAfternoon: false,
+          endsMorning: false,
+        },
+      }),
+    ).toEqual({
+      meets: ["Meets 3 weeks in one go between 1 May and 30 Sep."],
+      unbooks: [],
+    });
   });
 });

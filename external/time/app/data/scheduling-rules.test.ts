@@ -368,6 +368,114 @@ describe("a Type's Scheduling rules", () => {
     ).rejects.toThrow(/policy_type_scheduling_rules_length_check/);
   });
 
+  describe("a Requirement's Season", () => {
+    /** Denmark's 3 weeks in one go between 1 May and 30 September. */
+    const danishSummer: SchedulingRule = {
+      kind: "requirement",
+      id: "01JREQUIREMENT0000000000DK",
+      length: { amount: 3, unit: "weeks" },
+      season: { from: { day: 1, month: 5 }, to: { day: 30, month: 9 } },
+    };
+    /** One across 31 December. */
+    const winter: SchedulingRule = {
+      kind: "requirement",
+      id: "01JREQUIREMENT0000000000WI",
+      length: { amount: 1, unit: "weeks" },
+      season: { from: { day: 1, month: 11 }, to: { day: 31, month: 3 } },
+    };
+
+    it("is saved and read with its Requirement, and in the Policy's Change", async () => {
+      const type = await added("Seasonal leave");
+      const { id } = await data.defaultPolicy();
+      await set(id, type.id, annual());
+
+      await set(id, type.id, annual([danishSummer, winter, aWeekInOneGo]));
+
+      expect((await data.defaultPolicy()).entries[type.id]).toEqual(
+        annual([danishSummer, winter, aWeekInOneGo]),
+      );
+      const [change] = (await readHistory(db, { record: "policy", id }))
+        .changes;
+      expect(change.after[type.id]).toMatchObject({
+        schedulingRules: [danishSummer, winter, aWeekInOneGo],
+      });
+    });
+
+    it("is refused for a whole year or on 29 February, by the actions and the checks", async () => {
+      const type = await added("Refused seasonal leave");
+      const { id } = await data.defaultPolicy();
+      await set(id, type.id, annual());
+      const between = (
+        from: [number, number],
+        to: [number, number],
+      ): SchedulingRule => ({
+        ...danishSummer,
+        season: {
+          from: { day: from[0], month: from[1] },
+          to: { day: to[0], month: to[1] },
+        },
+      });
+
+      for (const season of [
+        between([1, 9], [31, 8]),
+        between([29, 2], [30, 9]),
+        between([31, 4], [30, 9]),
+      ]) {
+        expect(await data.setPolicyType(id, type.id, annual([season]))).toEqual(
+          { ok: false, failure: "schedulingRulesRefused" },
+        );
+      }
+
+      const row = {
+        policyId: id,
+        typeId: type.id,
+        kind: "requirement" as const,
+        length: "3",
+        lengthUnit: "weeks" as const,
+      };
+      const season = (
+        fromDay: number | null,
+        fromMonth: number | null,
+        toDay: number | null,
+        toMonth: number | null,
+      ) => ({
+        seasonFromDay: fromDay,
+        seasonFromMonth: fromMonth,
+        seasonToDay: toDay,
+        seasonToMonth: toMonth,
+      });
+      await owner
+        .insertInto("policyTypeSchedulingRules")
+        .values({ ...row, position: 0, ...season(1, 11, 31, 3) })
+        .execute();
+      for (const [position, refused] of [
+        season(29, 2, 30, 9),
+        season(1, 5, 31, 4),
+        season(1, 9, 31, 8),
+        season(1, 5, null, null),
+        season(1, 13, 30, 9),
+      ].entries()) {
+        await expect(
+          owner
+            .insertInto("policyTypeSchedulingRules")
+            .values({ ...row, position: position + 1, ...refused })
+            .execute(),
+        ).rejects.toThrow(/policy_type_scheduling_rules_season_check/);
+      }
+      await expect(
+        owner
+          .insertInto("policyTypeSchedulingRules")
+          .values({
+            ...row,
+            position: 9,
+            kind: "mostInOneBlock",
+            ...season(1, 5, 30, 9),
+          })
+          .execute(),
+      ).rejects.toThrow(/policy_type_scheduling_rules_season_check/);
+    });
+  });
+
   it("let the server a deploy behind edit a Type that has them, and hand it back", async () => {
     const type = await added("Older scheduled leave");
     const { id } = await data.defaultPolicy();
