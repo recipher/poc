@@ -28,11 +28,18 @@ import {
 import { listed, listOf, shortName } from "./lists.ts";
 import { myTimeOffLink } from "./my-time-off-link.ts";
 import { noWorkerOfTheirOwn, ownWorkerOf } from "./own-worker.ts";
+import {
+  brokenLimitNote,
+  schedulingField,
+  schedulingOf,
+  schedulingRule,
+} from "./scheduling-fields.ts";
 
 /** A Balance, of a Leave year or, with a `window`, of parental leave. */
 const balance = z.object({
   ...balanceFields,
   ...accrualFields,
+  ...schedulingField,
   window: z
     .object({ firstDay: z.string(), lastDay: z.string(), ended: z.boolean() })
     .optional()
@@ -58,6 +65,7 @@ export const getMyTimeOff = defineTool({
     `\`timeOff\` holds at most ${listSize}, latest first, with \`total\` saying how many there are. Each names its Type by \`typeId\`: find the name in \`types\`.`,
     "A Balance's figures are all in its `unit`. One with a `window` is of parental leave: it is counted for one Arrival, not for the Leave year, and may be taken only from the window's `firstDay` to its `lastDay`. `left` below nothing means over; null means no limit but the window.",
     balanceRule,
+    schedulingRule,
     "Why Time off was Declined or Cancelled isn't returned: say that it was, and give its link, where the User can read the reason. Say nothing of what the reason was or wasn't, their Balance included.",
     todayRule,
     "It refuses a User who has no Worker of their own.",
@@ -126,21 +134,30 @@ export const getMyTimeOff = defineTool({
     const anySettled = timeOff.some(
       ({ state }) => state === "declined" || state === "cancelled",
     );
-    const balances = view.balances
+    const linkOf = (piece: { id: string; firstDay: string }) =>
+      // Opened in the Leave year it starts in, as the page opens it.
+      myTimeOffLink(
+        leaveYearOn(own.policy.leaveYear, piece.firstDay),
+        piece.id,
+      );
+    const scheduled = view.balances
       .filter((balance) => balance.year === year)
       .map((balance) => ({
-        ...balanceFieldsOf(balance),
-        ...accrualFieldsOf(balance, today, view.timeOff, (piece) =>
-          // Opened in the Leave year it starts in, as the page opens it.
-          myTimeOffLink(
-            leaveYearOn(own.policy.leaveYear, piece.firstDay),
-            piece.id,
-          ),
-        ),
+        balance,
+        scheduling: schedulingOf(view, balance.type.id, today, linkOf),
       }));
+    const balances = scheduled.map(({ balance, scheduling }) => ({
+      ...balanceFieldsOf(balance),
+      ...accrualFieldsOf(balance, today, view.timeOff, linkOf),
+      ...scheduling.fields,
+    }));
     const notes = [
       accruing(balances) && accruingNote,
       balances.some(({ beyondEarned }) => beyondEarned) && beyondEarnedNote,
+      balances.some(({ scheduling }) =>
+        scheduling?.brokenLimits.some(({ agreed }) => !agreed),
+      ) && brokenLimitNote,
+      ...scheduled.flatMap(({ scheduling }) => scheduling.notes),
       anySettled &&
         "Why Time off was Declined or Cancelled isn't given here: its link opens it in My time off, where the User can read the reason.",
       timeOff.length > listSize &&

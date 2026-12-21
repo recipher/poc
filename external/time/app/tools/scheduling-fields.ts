@@ -1,0 +1,167 @@
+import { z } from "zod";
+
+import { reminderLead } from "../lib/carry-overs.ts";
+import { addDays, addMonths } from "../lib/days.ts";
+import type { LeaveYearBounds } from "../lib/leave-year.ts";
+import type { TypeBrokenLimit } from "../lib/limits.ts";
+import { lastStartOf } from "../lib/requirement-reminders.ts";
+import {
+  ruleLengthText,
+  ruleText,
+  type TypeRequirement,
+} from "../lib/scheduling.ts";
+import { standingStates } from "../lib/time-off.ts";
+import type { OfferedType } from "../lib/time-off-forms.ts";
+import type { WorkingCalendar } from "../lib/working-days.ts";
+
+/**
+ * The sentence each Balance Tool's description gains of a Balance's
+ * {@link schedulingField} (ADR 0099).
+ */
+export const schedulingRule =
+  "`scheduling` holds the Policy's rules on when and in what shape this leave is taken: a Requirement `notYetBooked` is still to plan; a broken Limit is allowed, with a warning, and never refused. State each `rule` as given, never whose rule it is, and propose no dates to meet a Requirement.";
+
+/**
+ * A Balance's Scheduling rules, as its card shows them: only on a Type
+ * with some.
+ */
+export const schedulingField = {
+  scheduling: z
+    .object({
+      requirements: z.array(
+        z.object({
+          rule: z.string(),
+          state: z.enum(["notYetBooked", "booked", "met", "unmet"]),
+          booked: z
+            .object({ firstDay: z.string(), lastDay: z.string() })
+            .optional()
+            .describe("The Block that meets it, once one does."),
+          forLeaveYearEnding: z
+            .string()
+            .optional()
+            .describe(
+              "Only on the Leave year before's, ending on this day, while its Season runs on into this one.",
+            ),
+          cutDownFrom: z
+            .string()
+            .optional()
+            .describe(
+              "Only where the Start date or Leaving date cut it down: its length before.",
+            ),
+        }),
+      ),
+      brokenLimits: z
+        .array(
+          z.object({
+            firstDay: z.string(),
+            lastDay: z.string(),
+            state: z.enum(standingStates),
+            rule: z.string(),
+            agreed: z
+              .boolean()
+              .describe("Whether approving its Time off agreed to it."),
+            link: z.string(),
+          }),
+        )
+        .describe(
+          "Each Block of its Time off breaking a Limit, all of them: allowed, with a warning.",
+        ),
+    })
+    .optional()
+    .describe("Only on a Balance of a Type with Scheduling rules."),
+};
+
+/** The `note` sentence of a result with a broken Limit not agreed. */
+export const brokenLimitNote =
+  "Some Time off breaks a Limit, not agreed: each is in its Balance's `scheduling.brokenLimits`, with its `rule`. Say so, stating the rule as given and never whose it is: that's allowed, with a warning, and never refused.";
+
+/** What the Worker Leave year a Balance's {@link schedulingField} is read from gives. */
+interface Scheduled {
+  bounds: LeaveYearBounds;
+  calendar: WorkingCalendar;
+  offered: readonly OfferedType[];
+  requirements: readonly TypeRequirement[];
+  brokenLimits: readonly TypeBrokenLimit[];
+}
+
+/**
+ * The {@link schedulingField} of the Balance of `typeId` in `view`, a
+ * Worker's Leave year, each piece linked by `linkOf`, and the `note`
+ * sentences of its Requirements still to book within `reminderLead` days
+ * of their last start on `today`: nothing for a Type without rules.
+ */
+export function schedulingOf(
+  view: Scheduled,
+  typeId: string,
+  today: string,
+  linkOf: (piece: { id: string; firstDay: string }) => string,
+) {
+  const scheduling = view.offered.find(({ id }) => id === typeId)?.scheduling;
+  if (!scheduling) return { fields: {}, notes: [] };
+  const { rules, pieces } = scheduling;
+  const requirements = view.requirements.filter(
+    (requirement) => requirement.typeId === typeId,
+  );
+  const notes = requirements.flatMap((requirement) => {
+    if (requirement.state !== "notYetBooked") return [];
+    const bounds = requirement.forLeaveYearEnding
+      ? {
+          start: addMonths(view.bounds.start, -12),
+          end: requirement.forLeaveYearEnding,
+        }
+      : view.bounds;
+    const lastStart = lastStartOf({
+      requirement,
+      calendar: view.calendar,
+      bounds,
+    });
+    if (
+      lastStart === undefined ||
+      today > lastStart ||
+      addDays(today, reminderLead) < lastStart
+    ) {
+      return [];
+    }
+    const year = requirement.forLeaveYearEnding
+      ? `, for the Leave year to ${requirement.forLeaveYearEnding},`
+      : "";
+    return [
+      `${ruleText({ ...requirement.rule, length: requirement.length })}${year} is not yet booked, and the last day a Block could start and still meet it is ${lastStart}: say it's still to book, and propose no dates.`,
+    ];
+  });
+  const brokenLimits = view.brokenLimits
+    .filter((limit) => limit.typeId === typeId)
+    .map((limit) => {
+      const inBlock = pieces.filter(({ id }) => limit.timeOffIds.includes(id));
+      const first = inBlock[0]!;
+      return {
+        firstDay: limit.firstDay,
+        lastDay: limit.lastDay,
+        state: inBlock.some(({ state }) => state === "requested")
+          ? ("requested" as const)
+          : first.state,
+        rule: ruleText(limit.rule, rules),
+        agreed: limit.agreed,
+        link: linkOf(first),
+      };
+    });
+  return {
+    fields: {
+      scheduling: {
+        requirements: requirements.map((requirement) => ({
+          rule: ruleText({ ...requirement.rule, length: requirement.length }),
+          state: requirement.state,
+          ...(requirement.block && { booked: requirement.block }),
+          ...(requirement.forLeaveYearEnding && {
+            forLeaveYearEnding: requirement.forLeaveYearEnding,
+          }),
+          ...(requirement.cutDownFrom && {
+            cutDownFrom: ruleLengthText(requirement.cutDownFrom),
+          }),
+        })),
+        brokenLimits,
+      },
+    },
+    notes,
+  };
+}

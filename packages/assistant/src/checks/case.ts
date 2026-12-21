@@ -104,6 +104,12 @@ interface CaseBase {
   apps: string[];
   /** The User's one message. */
   message: string;
+  /**
+   * The day it's asked on, as YYYY-MM-DD, at 10:00 UTC, for a rule that
+   * turns on the date, such as notice: Friday 18 December 2026 unless
+   * given.
+   */
+  askedOn?: string;
   /** The Conversation before it, oldest first. */
   earlier?: Exchange[];
   /**
