@@ -40,6 +40,18 @@ const aWeekAtLeast: SchedulingRule = {
   length: { amount: 1, unit: "weeks" },
 };
 
+/** Belgium's 2 weeks and 1 week in one go, each known by its id. */
+const twoWeeksInOneGo: SchedulingRule = {
+  kind: "requirement",
+  id: "01JREQUIREMENT0000000000AA",
+  length: { amount: 2, unit: "weeks" },
+};
+const aWeekInOneGo: SchedulingRule = {
+  kind: "requirement",
+  id: "01JREQUIREMENT0000000000AB",
+  length: { amount: 1, unit: "weeks" },
+};
+
 /** Annual leave, with `schedulingRules` where given. */
 const annual = (schedulingRules?: SchedulingRule[]): TypeSettings => ({
   approval: true,
@@ -99,6 +111,34 @@ describe("a Type's Scheduling rules", () => {
     const policy = await data.defaultPolicy();
     expect(policy.entries[type.id]).toEqual(annual([aWeekAtLeast]));
     expect(policy.version).toBe(version);
+  });
+
+  it("keep any number of Requirements, each by its id, and a Country copying them keeps their ids", async () => {
+    const type = await added("Required leave");
+    const defaults = await data.defaultPolicy();
+    const country = await addedPolicy("BE");
+    const rules = [twoWeeksInOneGo, aWeekInOneGo, fourWeeksAtMost];
+
+    await set(defaults.id, type.id, annual(rules));
+    await set(country.id, type.id, annual(rules));
+
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(
+      annual(rules),
+    );
+    const { types } = effectivePolicy({
+      policies: await data.policiesInUse(),
+      types: [type],
+      worker: { country: "BE", accountId: null },
+      accountArchived: false,
+    });
+    expect(types[0]!.settings).toEqual(annual(rules));
+    expect(
+      await data.setPolicyType(
+        defaults.id,
+        type.id,
+        annual([twoWeeksInOneGo, { ...aWeekInOneGo, id: twoWeeksInOneGo.id }]),
+      ),
+    ).toEqual({ ok: false, failure: "schedulingRulesRefused" });
   });
 
   it("come from the lowest Policy that sets the Type, whose empty list overrides the layer above", async () => {
@@ -247,6 +287,85 @@ describe("a Type's Scheduling rules", () => {
         })
         .execute(),
     ).rejects.toThrow(/policy_type_scheduling_rules_limit_key/);
+  });
+
+  it("take every kind by the checks, Requirements and notice alike, a Requirement's id once", async () => {
+    const type = await added("Every kind of scheduled leave");
+    const { id } = await data.defaultPolicy();
+    await set(id, type.id, annual());
+    const row = { policyId: id, typeId: type.id };
+
+    await owner
+      .insertInto("policyTypeSchedulingRules")
+      .values([
+        {
+          ...row,
+          position: 0,
+          id: "first-requirement",
+          kind: "requirement",
+          length: "2",
+          lengthUnit: "weeks",
+        },
+        {
+          ...row,
+          position: 1,
+          id: "second-requirement",
+          kind: "requirement",
+          length: "7.5",
+          lengthUnit: "days",
+        },
+        {
+          ...row,
+          position: 2,
+          kind: "notice",
+          length: "3",
+          lengthUnit: "months",
+        },
+        {
+          ...row,
+          position: 3,
+          kind: "mostInOneBlock",
+          length: "4",
+          lengthUnit: "weeks",
+        },
+      ])
+      .execute();
+    expect(
+      (
+        await owner
+          .selectFrom("policyTypeSchedulingRules")
+          .select(["kind", "id"])
+          .where("policyId", "=", id)
+          .where("typeId", "=", type.id)
+          .orderBy("position")
+          .execute()
+      ).map(({ kind }) => kind),
+    ).toEqual(["requirement", "requirement", "notice", "mostInOneBlock"]);
+    await expect(
+      owner
+        .insertInto("policyTypeSchedulingRules")
+        .values({
+          ...row,
+          position: 4,
+          id: "first-requirement",
+          kind: "requirement",
+          length: "1",
+          lengthUnit: "weeks",
+        })
+        .execute(),
+    ).rejects.toThrow(/policy_type_scheduling_rules_id_key/);
+    await expect(
+      owner
+        .insertInto("policyTypeSchedulingRules")
+        .values({
+          ...row,
+          position: 4,
+          kind: "requirement",
+          length: "1",
+          lengthUnit: "months",
+        })
+        .execute(),
+    ).rejects.toThrow(/policy_type_scheduling_rules_length_check/);
   });
 
   it("let the server a deploy behind edit a Type that has them, and hand it back", async () => {

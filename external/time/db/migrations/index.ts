@@ -59,6 +59,7 @@ import * as addCarryOversPausedBy from "./2026123270_add_carry_overs_paused_by.t
 import * as createTimeOffGiven from "./2026123290_create_time_off_given.ts";
 import * as addNoticeSchedulingRules from "./2026123330_add_notice_scheduling_rules.ts";
 import * as createPolicyTypeSchedulingRules from "./2026123300_create_policy_type_scheduling_rules.ts";
+import * as addSchedulingRulesRequirements from "./2026123340_add_scheduling_rules_requirements.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -128,4 +129,6 @@ export const migrations: Migrations = {
   "2026123300_create_policy_type_scheduling_rules":
     createPolicyTypeSchedulingRules,
   "2026123330_add_notice_scheduling_rules": addNoticeSchedulingRules,
+  "2026123340_add_scheduling_rules_requirements":
+    addSchedulingRulesRequirements,
 };

@@ -307,6 +307,7 @@ export interface PolicyTypes {
 }
 
 export interface PolicyTypeSchedulingRules {
+  id: Generated<string>;
   kind: SchedulingRuleKind;
   length: Numeric;
   lengthUnit: SchedulingRuleUnit;

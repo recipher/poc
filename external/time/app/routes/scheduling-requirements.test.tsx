@@ -1,0 +1,259 @@
+import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
+import type { Grants } from "@poc/fga/testing";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+
+import { seededWorkers } from "../../db/seeded-workers.ts";
+import type { DB } from "../../db/types.ts";
+import { createPoliciesData } from "../data/policies.server";
+import { createTimeOffData } from "../data/time-off.server";
+import { createTimeData } from "../data/workers.server";
+import { noCarryOver } from "../lib/policies";
+import { renderAt } from "../test/render";
+
+// Requirements of a Type's Scheduling rules with no Season: a line on its
+// Balance card in My time off and on a Worker's page in Team, the cut
+// down one in "How this Entitlement is made up", and, while booking,
+// cancelling and changing dates, what that does to them, never refusing.
+// The Default gives Annual leave Belgium's 1 week at any time, its Leave
+// year a calendar year, and so much Allowance that nothing else warns.
+// Sanne Visser works Monday to Friday, employed since 2021.
+
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+const data = createTimeData(db);
+const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
+const policies = createPoliciesData(db, alice, memoryPublisher());
+const timeOff = createTimeOffData(db, alice, memoryPublisher());
+
+const sanne = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
+const today = "2026-06-15";
+let annual = "";
+
+beforeAll(async () => {
+  const { id } = await policies.defaultPolicy();
+  const added = await policies.addType({
+    name: "Annual leave",
+    family: "leave",
+  });
+  if (!added.ok) throw new Error("Annual leave was refused");
+  annual = added.value.id;
+  await policies.setPolicyType(id, annual, {
+    approval: true,
+    backdating: "none",
+    counting: {
+      per: "leaveYear",
+      allowance: 100,
+      carryOver: noCarryOver,
+      schedulingRules: [
+        {
+          kind: "requirement",
+          id: "01JREQUIREMENT0000000000BE",
+          length: { amount: 1, unit: "weeks" },
+        },
+      ],
+    },
+  });
+});
+
+/** Sanne's Annual leave from `firstDay` to `lastDay`, asked for, then in `state`. */
+async function asked(
+  firstDay: string,
+  lastDay: string,
+  state: "requested" | "approved",
+  on = today,
+) {
+  const result = await timeOff.addTimeOff(
+    {
+      workerId: sanne.id,
+      typeId: annual,
+      firstDay,
+      lastDay,
+      startsAfternoon: false,
+      endsMorning: false,
+    },
+    on,
+  );
+  if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
+  await owner
+    .updateTable("timeOff")
+    .set({ state })
+    .where("id", "=", result.value.id)
+    .execute();
+  return result.value;
+}
+
+afterEach(async () => {
+  cleanup();
+  await owner
+    .updateTable("timeOff")
+    .set({ state: "cancelled" })
+    .where("workerId", "=", sanne.id)
+    .execute();
+  await owner
+    .updateTable("workerCopies")
+    .set({ startDate: sanne.startDate })
+    .where("id", "=", sanne.id)
+    .execute();
+});
+
+const ownerOf = {
+  email: sanne.email,
+  grants: { [`worker:${sanne.id}`]: ["can_view", "owner"] } as Grants,
+  policies,
+  timeOff,
+  today,
+};
+
+const approver = {
+  email: "approver@example.com",
+  grants: {
+    [`worker:${sanne.id}`]: [
+      "can_view",
+      "account_approver",
+      "can_manage_time",
+      "can_decide_time",
+    ],
+  } as Grants,
+  policies,
+  timeOff,
+  today,
+};
+
+/** The Balance card's list of Requirements for Annual leave. */
+const requirements = async () => {
+  const balances = within(
+    await screen.findByRole("region", { name: "Balances" }),
+  );
+  await balances.findByText("Annual leave");
+  return within(
+    balances.getByRole("list", { name: "Annual leave’s Requirements" }),
+  );
+};
+
+/** The day on the calendar whose label starts with `day`. */
+const dayButton = async (day: string) =>
+  (await screen.findAllByLabelText(new RegExp(`^${day}:`)))[0]!;
+
+const opened = async () =>
+  within(await screen.findByRole("dialog", { name: "Time off" }));
+
+const unbooked = "1 week in one go goes back to not yet booked.";
+
+describe("a Requirement on the Balance card", () => {
+  it("reads not yet booked, then booked with its Block, in My time off and Team", async () => {
+    renderAt(`/my-time-off/2026`, data, ownerOf);
+    expect(
+      (await requirements()).getByText("1 week in one go: not yet booked"),
+    ).not.toHaveClass("text-amber-700");
+
+    // Monday 3 to Friday 7 August, Requested: a week of Working days.
+    await asked("2026-08-03", "2026-08-07", "requested");
+    cleanup();
+    renderAt(`/my-time-off/2026`, data, ownerOf);
+    expect(
+      (await requirements()).getByText("1 week in one go: booked, 3–7 Aug"),
+    ).toBeVisible();
+
+    cleanup();
+    renderAt(`/team/${sanne.id}/2026`, data, approver);
+    expect(
+      (await requirements()).getByText("1 week in one go: booked, 3–7 Aug"),
+    ).toBeVisible();
+  });
+
+  it("reads unmet in amber once its Leave year has ended without it", async () => {
+    // Four days of 2025, not a week, asked for then.
+    await asked("2025-08-04", "2025-08-07", "approved", "2025-06-16");
+    renderAt(`/my-time-off/2025`, data, ownerOf);
+
+    expect(
+      (await requirements()).getByText("1 week in one go: unmet"),
+    ).toHaveClass("text-amber-700");
+  });
+
+  it("is cut down for a Start date in the Leave year, saying so in how the Entitlement is made up", async () => {
+    await owner
+      .updateTable("workerCopies")
+      .set({ startDate: "2026-07-01" })
+      .where("id", "=", sanne.id)
+      .execute();
+    renderAt(`/team/${sanne.id}/2026`, data, approver);
+
+    expect(
+      (await requirements()).getByText("2.5 days in one go: not yet booked"),
+    ).toBeVisible();
+    fireEvent.click(
+      within(screen.getByRole("region", { name: "Balances" })).getByRole(
+        "button",
+        { name: /Annual leave/ },
+      ),
+    );
+    expect(
+      await screen.findByText(
+        "The Start date, 1 Jul 2026, leaves 184 of the Leave year’s 365 days, so 1 week in one go is cut down to 2.5 days in one go, rounded down to the nearest half day.",
+      ),
+    ).toBeVisible();
+  });
+});
+
+describe("booking against a Requirement", () => {
+  it("says, neutrally, that a booking meets it, and still requests it", async () => {
+    renderAt(`/my-time-off/2026`, data, ownerOf);
+
+    fireEvent.click(await dayButton("Monday 3 August 2026"));
+    fireEvent.click(await dayButton("Friday 7 August 2026"));
+    const form = within(await screen.findByRole("form", { name: "Time off" }));
+    const meets = form.getByText("Meets 1 week in one go.");
+    expect(meets).toHaveClass("text-muted-foreground");
+    fireEvent.click(form.getByRole("button", { name: "Request leave" }));
+    expect(
+      await screen.findByLabelText(
+        "Monday 3 August 2026: Working day, Annual leave (Requested)",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("warns, in amber, that cancelling the booking that meets it puts it back to not yet booked, and still cancels it", async () => {
+    const booked = await asked("2026-08-03", "2026-08-07", "approved");
+    renderAt(`/my-time-off/2026?timeoff=${booked.id}`, data, ownerOf);
+
+    const dialog = await opened();
+    expect(dialog.getByText(unbooked)).toHaveClass("text-amber-700");
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel time off" }));
+    expect(
+      await screen.findByLabelText("Monday 3 August 2026: Working day"),
+    ).toBeInTheDocument();
+  });
+
+  it("warns that cutting it short puts it back to not yet booked, and still saves", async () => {
+    const booked = await asked("2026-08-03", "2026-08-07", "requested");
+    renderAt(`/my-time-off/2026?timeoff=${booked.id}`, data, ownerOf);
+
+    // Cancelling a Requested piece is withdrawing it: warned the same.
+    expect((await opened()).getByText(unbooked)).toBeVisible();
+    fireEvent.click(
+      (await opened()).getByRole("button", { name: "Change dates" }),
+    );
+    const changing = within(
+      await screen.findByRole("form", { name: "Change dates" }),
+    );
+    expect(changing.queryByText(unbooked)).toBeNull();
+    fireEvent.click(changing.getByLabelText("To midday"));
+    expect(changing.getByText(unbooked)).toHaveClass("text-amber-700");
+    fireEvent.click(changing.getByRole("button", { name: "Save" }));
+    expect(
+      await (
+        await opened()
+      ).findByText(/^Changed to 3 Aug 2026 – 7 Aug 2026 \(morning\)/),
+    ).toBeVisible();
+  });
+
+  it("warns an Approver cancelling it too", async () => {
+    const booked = await asked("2026-08-03", "2026-08-07", "approved");
+    renderAt(`/team/${sanne.id}/2026?timeoff=${booked.id}`, data, approver);
+
+    expect((await opened()).getByText(unbooked)).toBeVisible();
+  });
+});

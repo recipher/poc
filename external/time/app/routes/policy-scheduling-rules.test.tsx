@@ -140,7 +140,7 @@ describe("a Type's Scheduling rules dialog", () => {
     ).toBeVisible();
     expect(form.getByRole("heading", { name: "Limits" })).toBeVisible();
     await chooseOption(form, "Kind of Limit", "Shortest Block");
-    fireEvent.click(form.getByRole("button", { name: "Add" }));
+    fireEvent.click(form.getByRole("button", { name: "Add a Limit" }));
     expect(form.getByText("At least 1 week in one Block")).toBeVisible();
     fireEvent.change(
       form.getByRole("spinbutton", { name: "Shortest Block length" }),
@@ -149,7 +149,7 @@ describe("a Type's Scheduling rules dialog", () => {
     await chooseOption(form, "Shortest Block in", "Days");
     expect(form.getByText("At least 2.5 days in one Block")).toBeVisible();
     await chooseOption(form, "Kind of Limit", "Most in one Block");
-    fireEvent.click(form.getByRole("button", { name: "Add" }));
+    fireEvent.click(form.getByRole("button", { name: "Add a Limit" }));
     expect(form.getByText("At most 4 weeks in one Block")).toBeVisible();
     fireEvent.click(form.getByRole("button", { name: "Save" }));
 
@@ -184,7 +184,7 @@ describe("a Type's Scheduling rules dialog", () => {
     );
     let form = await dialog();
     await chooseOption(form, "Kind of Limit", "Shortest Block");
-    fireEvent.click(form.getByRole("button", { name: "Add" }));
+    fireEvent.click(form.getByRole("button", { name: "Add a Limit" }));
     fireEvent.click(form.getByRole("button", { name: "Save" }));
     expect(
       await form.findByText(
@@ -208,7 +208,7 @@ describe("a Type's Scheduling rules dialog", () => {
       { target: { value: "5" } },
     );
     await chooseOption(form, "Kind of Limit", "Most in one Block");
-    fireEvent.click(form.getByRole("button", { name: "Add" }));
+    fireEvent.click(form.getByRole("button", { name: "Add a Limit" }));
     expect(
       form.getByText(
         "The shortest Block, 5 weeks, is longer than the most in one Block, 4 weeks: every Block breaks one of them.",
@@ -242,6 +242,89 @@ describe("a Type's Scheduling rules dialog", () => {
     expect((await policies.defaultPolicy()).entries[type.id]).toEqual(annual());
   });
 
+  it("adds any number of Requirements in days or weeks, noting one longer than the most in one Block, each kept by its id", async () => {
+    const type = await offered("Required leave", annual([fourWeeksAtMost]));
+    await addedPolicy("BG");
+    open("/policies/BG");
+
+    fireEvent.click(
+      await (
+        await grid("Bulgaria")
+      ).findByRole("button", { name: /^Required leave’s Scheduling rules/ }),
+    );
+    let form = await dialog();
+    expect(form.getByRole("heading", { name: "Requirements" })).toBeVisible();
+    fireEvent.click(form.getByRole("button", { name: "Add a Requirement" }));
+    expect(form.getByText("2 weeks in one go")).toBeVisible();
+    fireEvent.click(form.getByRole("button", { name: "Add a Requirement" }));
+    const second = form.getAllByRole("spinbutton", {
+      name: "Requirement length",
+    })[1]!;
+    fireEvent.change(second, { target: { value: "5" } });
+    const note =
+      "5 weeks in one go is longer than the most in one Block, 4 weeks: no Block can meet it without breaking that.";
+    expect(form.getByText(note)).toBeVisible();
+    fireEvent.change(second, { target: { value: "1" } });
+    expect(form.queryByText(note)).toBeNull();
+    expect(form.getByText("1 week in one go")).toBeVisible();
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    await (
+      await grid("Bulgaria")
+    ).findByRole("button", {
+      name: "Required leave’s Scheduling rules: 2 weeks in one go; 1 week in one go; At most 4 weeks in one Block",
+    });
+    const rulesIn = async () => {
+      const entry = (await policies.policyAt("BG", null))?.entries[type.id];
+      return entry &&
+        entry !== "withdrawn" &&
+        entry.counting.per === "leaveYear"
+        ? (entry.counting.schedulingRules ?? [])
+        : [];
+    };
+    const saved = await rulesIn();
+    expect(saved).toEqual([
+      {
+        kind: "requirement",
+        id: expect.any(String),
+        length: { amount: 2, unit: "weeks" },
+      },
+      {
+        kind: "requirement",
+        id: expect.any(String),
+        length: { amount: 1, unit: "weeks" },
+      },
+      fourWeeksAtMost,
+    ]);
+
+    fireEvent.click(
+      (await grid("Bulgaria")).getByRole("button", {
+        name: /^Required leave’s Scheduling rules/,
+      }),
+    );
+    form = await dialog();
+    fireEvent.click(
+      form.getAllByRole("button", { name: "Remove Requirement" })[0]!,
+    );
+    fireEvent.change(
+      form.getByRole("spinbutton", { name: "Requirement length" }),
+      { target: { value: "7.5" } },
+    );
+    await chooseOption(form, "Requirement in", "Days");
+    expect(form.getByText("7.5 days in one go")).toBeVisible();
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    await (
+      await grid("Bulgaria")
+    ).findByRole("button", {
+      name: "Required leave’s Scheduling rules: 7.5 days in one go; At most 4 weeks in one Block",
+    });
+    expect(await rulesIn()).toEqual([
+      { ...saved[1]!, length: { amount: 7.5, unit: "days" } },
+      fourWeeksAtMost,
+    ]);
+  });
+
   it("adds Notice in whole days, weeks or months, and refuses a second", async () => {
     const type = await offered("Noticed leave");
     open("/policies/default");
@@ -253,14 +336,14 @@ describe("a Type's Scheduling rules dialog", () => {
     );
     const form = await dialog();
     await chooseOption(form, "Kind of Limit", "Notice");
-    fireEvent.click(form.getByRole("button", { name: "Add" }));
+    fireEvent.click(form.getByRole("button", { name: "Add a Limit" }));
     expect(form.getByText("1 month’s notice")).toBeVisible();
     await chooseOption(form, "Notice in", "Weeks");
     fireEvent.change(form.getByRole("spinbutton", { name: "Notice length" }), {
       target: { value: "3" },
     });
     expect(form.getByText("3 weeks’ notice")).toBeVisible();
-    fireEvent.click(form.getByRole("button", { name: "Add" }));
+    fireEvent.click(form.getByRole("button", { name: "Add a Limit" }));
     fireEvent.click(form.getByRole("button", { name: "Save" }));
     expect(
       await form.findByText(

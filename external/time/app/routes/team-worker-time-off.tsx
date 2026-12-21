@@ -148,6 +148,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     bounds,
     balances,
     brokenLimits,
+    requirements,
     arrivalCards,
     arrivals,
     today,
@@ -252,6 +253,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
         arrivals={arrivalCards}
         timeOff={timeOff}
         brokenLimits={brokenLimits}
+        requirements={requirements}
         today={today}
         forApprover
         arrivalActions={(card) => (

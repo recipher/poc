@@ -11,7 +11,6 @@ import type { WorkerMay } from "../lib/own-time-off";
 import { countedText } from "../lib/units";
 import { type ArrivalUnit, daysText } from "../lib/policies";
 import { daysSentence, spanDaysOf } from "../lib/day-lengths";
-import { proposedLimitsOf } from "../lib/scheduling";
 import {
   type CountedDay,
   countTimeOff,
@@ -31,6 +30,11 @@ import {
 } from "../lib/time-off-forms";
 import { typeColour } from "../lib/type-colours";
 import type { WorkingCalendar } from "../lib/working-days";
+import {
+  proposedLimitsOf,
+  requirementChangesOf,
+  type RuleEmployment,
+} from "../lib/scheduling";
 import { BrokenLimits } from "./broken-limits";
 import { StateBadge } from "./state-badge";
 import { Choice, Field } from "./time-off-form";
@@ -69,10 +73,14 @@ export interface OpenedTimeOff {
    */
   brokenLimits?: { line: string; agreed: boolean }[];
   /**
-   * Its Type's Scheduling rules, with the Standing Time off of it, that a
-   * change of its dates is judged with, when it has any.
+   * Its Type's Scheduling rules, with the Standing Time off of it, where
+   * its Effective Policy starts a Leave year and the Worker's employment,
+   * that cancelling it or changing its dates is judged with, when it has
+   * any.
    */
-  scheduling?: OfferedType["scheduling"];
+  scheduling?: NonNullable<OfferedType["scheduling"]> & {
+    employed: RuleEmployment;
+  };
   /** For Open Absence, how it stands today. */
   open?: {
     soFar: number;
@@ -88,6 +96,39 @@ export interface OpenedTimeOff {
       endsMorning: boolean;
     }[];
   };
+}
+
+/**
+ * The Requirements cancelling `timeOff`, or changing its dates to `to`,
+ * would put back to not yet booked, in warnings: none where its Type has
+ * no Scheduling rules.
+ */
+const unbooksOf = (
+  timeOff: OpenedTimeOff,
+  calendar: WorkingCalendar,
+  today: string,
+  to?: TimeOffSpan,
+) =>
+  timeOff.scheduling
+    ? requirementChangesOf({
+        ...timeOff.scheduling,
+        calendar,
+        today,
+        removing: timeOff.id,
+        ...(to && { adding: to }),
+      }).unbooks
+    : [];
+
+/** Amber warnings, one a line. */
+function Warnings({ lines }: { lines: readonly string[] }) {
+  return lines.map((line) => (
+    <p
+      key={line}
+      className="text-xs font-medium text-amber-700 dark:text-amber-400"
+    >
+      {line}
+    </p>
+  ));
 }
 
 /** Its dates in words, an Open one's from its first day. */
@@ -148,6 +189,11 @@ export function TimeOffDetail({
   const sentence =
     spanDays &&
     daysSentence(timeOff.typeName, timeOff.unit, calendar, spanDays);
+  // What cancelling it would undo, said before the one click that does.
+  const cancelling =
+    standing && !changing && !ending && (may?.cancel || approver?.may.cancel)
+      ? unbooksOf(timeOff, calendar, today)
+      : [];
   return (
     <section
       aria-label="Opened time off"
@@ -243,6 +289,7 @@ export function TimeOffDetail({
           ))}
         </ol>
       </section>
+      <Warnings lines={cancelling} />
       {!may ? (
         <>
           {approver &&
@@ -532,6 +579,9 @@ function ChangeDates({
   const within = giveBack
     ? { min: timeOff.firstDay, max: timeOff.lastDay ?? undefined }
     : {};
+  // What the new dates would undo, never refused.
+  const unbooks =
+    span && !problem ? unbooksOf(timeOff, calendar, today, span) : [];
 
   return (
     <fetcher.Form
@@ -626,6 +676,7 @@ function ChangeDates({
           {warning}
         </p>
       ))}
+      <Warnings lines={unbooks} />
       {errors.form && (
         <p role="alert" className="text-sm font-medium text-destructive">
           {errors.form}

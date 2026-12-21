@@ -1,3 +1,4 @@
+import { newId } from "@poc/db";
 import { z } from "zod";
 
 import {
@@ -46,6 +47,7 @@ import { isIsoDate } from "../lib/days";
 import {
   isRuleKind,
   rulesProblem,
+  schedulingRuleOf,
   rulesProblemText,
   type SchedulingRule,
 } from "../lib/scheduling";
@@ -141,7 +143,8 @@ function protectedMonthsOf(value: string) {
 /**
  * The Scheduling rules a form sends, as JSON in `schedulingRules`: none
  * when it sends none, `undefined` when they aren't a list of rules, each
- * a kind and a length, an amount and a unit, whatever the amount.
+ * a kind and a length, an amount and a unit, whatever the amount, and a
+ * Requirement its id, a new one given one.
  */
 function schedulingRulesSent(values: unknown): SchedulingRule[] | undefined {
   const sent = (values as Record<string, unknown>).schedulingRules;
@@ -156,7 +159,7 @@ function schedulingRulesSent(values: unknown): SchedulingRule[] | undefined {
   if (!Array.isArray(parsed)) return undefined;
   const rules: SchedulingRule[] = [];
   for (const rule of parsed as unknown[]) {
-    const { kind, length } = (rule ?? {}) as Record<string, unknown>;
+    const { kind, length, id } = (rule ?? {}) as Record<string, unknown>;
     const { amount, unit } = (length ?? {}) as Record<string, unknown>;
     if (
       !isRuleKind(kind) ||
@@ -168,10 +171,17 @@ function schedulingRulesSent(values: unknown): SchedulingRule[] | undefined {
     ) {
       return undefined;
     }
-    rules.push({
-      kind,
-      length: { amount: typeof amount === "number" ? amount : NaN, unit },
-    } as SchedulingRule);
+    if (id !== undefined && (typeof id !== "string" || id.length > 64)) {
+      return undefined;
+    }
+    rules.push(
+      schedulingRuleOf(
+        kind,
+        { amount: typeof amount === "number" ? amount : NaN, unit },
+        // A new Requirement gets its id here, kept from then on.
+        id ?? newId(),
+      ),
+    );
   }
   return rules;
 }

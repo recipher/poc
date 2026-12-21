@@ -8,7 +8,13 @@ import {
   mostChildren,
 } from "./arrivals.ts";
 import { isIsoDate } from "./days.ts";
-import type { ArrivalSetting, Backdating, Family, Unit } from "./policies.ts";
+import type {
+  ArrivalSetting,
+  Backdating,
+  Family,
+  LeaveYear,
+  Unit,
+} from "./policies.ts";
 import type { SchedulingPiece, SchedulingRule } from "./scheduling.ts";
 
 /** The form's fields. */
@@ -124,6 +130,8 @@ export interface OfferedType {
   scheduling?: {
     rules: readonly SchedulingRule[];
     pieces: readonly SchedulingPiece[];
+    /** Where its Effective Policy starts a Leave year. */
+    leaveYear: LeaveYear;
   };
 }
 
