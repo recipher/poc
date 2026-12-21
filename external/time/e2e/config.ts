@@ -96,6 +96,7 @@ export const users = {
   diego: { name: "Diego Navarro", email: "diegonavarro@example.com" },
   sara: { name: "Sara Nilsson", email: "saranilsson@recipher.co.uk" },
   rhys: { name: "Rhys Morgan", email: "rhysmorgan@example.com" },
+  freja: { name: "Freja Hansen", email: "frejahansen@example.com" },
 } as const;
 
 export type UserName = keyof typeof users;
@@ -235,6 +236,19 @@ export const administratorsWorker = {
 export const recordingWorker = {
   id: "01KH00000000000000000775R1",
   name: users.lucia.name,
+};
+
+/**
+ * freja's own Worker, Unallocated in Denmark, which no seed holds: the
+ * suite's database setup adds its Copy by a hand-made `Worker added`
+ * through `receive` (`database.ts`), with Denmark's Policy, setting
+ * nothing, and `fga.ts` makes freja its Owner. `scheduling-rules.spec.ts`
+ * sets Denmark's Scheduling rules and has her read them on her Balance
+ * card. No other spec touches her or Denmark's Policy.
+ */
+export const schedulingWorker = {
+  id: "01KH000000000000000000DK01",
+  name: users.freja.name,
 };
 
 /**

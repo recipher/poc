@@ -357,6 +357,7 @@ export async function readWorkerYear(
                 rules,
                 pieces: piecesOfType(ruledPieces, type.id, today),
                 leaveYear: policy.leaveYear,
+                employed,
               },
             }
           : {}),
@@ -406,6 +407,8 @@ export async function readWorkerYear(
       calendar,
       from: bounds.start,
       to: bounds.end,
+      leaveYear: policy.leaveYear,
+      employed,
       today,
     }),
     // The Requirements that apply to them, by Type, on the Leave year's

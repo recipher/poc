@@ -15,7 +15,11 @@ import type {
   LeaveYear,
   Unit,
 } from "./policies.ts";
-import type { SchedulingPiece, SchedulingRule } from "./scheduling.ts";
+import type {
+  RuleEmployment,
+  SchedulingPiece,
+  SchedulingRule,
+} from "./scheduling.ts";
 
 /** The form's fields. */
 export const timeOffFields = [
@@ -132,6 +136,8 @@ export interface OfferedType {
     pieces: readonly SchedulingPiece[];
     /** Where its Effective Policy starts a Leave year. */
     leaveYear: LeaveYear;
+    /** The Worker's employment, which its Requirements are judged by. */
+    employed: RuleEmployment;
   };
 }
 

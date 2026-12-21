@@ -92,15 +92,26 @@ export interface Requirement {
 }
 
 /**
+ * A notice Limit: so much notice for the Time off it holds for. Tied to a
+ * Requirement (`tiedTo`, the Requirement's id), it holds only for the Time
+ * off in the Block that meets that Requirement; untied, for the rest.
+ */
+export interface NoticeRule {
+  kind: "notice";
+  length: NoticeLength;
+  tiedTo?: string;
+}
+
+/**
  * A Scheduling rule: a Requirement, or a Limit: one on one Block, the
- * most in it or the fewest, or notice, not tied to any Requirement. Each
+ * most in it or the fewest, or notice, tied to a Requirement or not. Each
  * later kind is one more variant.
  */
 export type SchedulingRule =
   | Requirement
   | { kind: "mostInOneBlock"; length: RuleLength }
   | { kind: "shortestBlock"; length: RuleLength }
-  | { kind: "notice"; length: NoticeLength };
+  | NoticeRule;
 
 /** A unit any rule's length may be in, as `length_unit` stores it. */
 export type SchedulingRuleUnit = SchedulingRule["length"]["unit"];
@@ -110,17 +121,25 @@ export type LimitRule = Exclude<SchedulingRule, Requirement>;
 
 /**
  * The rule of `kind` with `length`, and, a Requirement, `id` and its
- * `season` if it has one: as a row or a form gives its parts.
+ * `season` if it has one, or notice, the Requirement it's `tiedTo` if
+ * it's tied: as a row or a form gives its parts.
  */
 export const schedulingRuleOf = (
   kind: SchedulingRuleKind,
   length: SchedulingRule["length"],
   id = "",
   season?: Season,
+  tiedTo?: string,
 ): SchedulingRule =>
   (kind === "requirement"
     ? { kind, id, length, ...(season && { season }) }
-    : { kind, length }) as SchedulingRule;
+    : kind === "notice" && tiedTo !== undefined
+      ? { kind, length, tiedTo }
+      : { kind, length }) as SchedulingRule;
+
+/** Whether `rule` is a notice Limit. */
+export const isNotice = (rule: SchedulingRule): rule is NoticeRule =>
+  rule.kind === "notice";
 
 /** Whether `rule` is a Requirement. */
 export const isRequirement = (rule: SchedulingRule): rule is Requirement =>
@@ -151,23 +170,51 @@ const noticeText = ({ amount, unit }: NoticeLength) => {
 export const ruleLengthText = ({ amount, unit }: RuleLength) =>
   unit === "weeks" ? weeksText(amount) : daysText(amount);
 
+/** A Season as the pages say it: "between 1 May and 30 Sep". */
+const betweenText = ({ from, to }: Season) =>
+  `between ${dayMonthName(from)} and ${dayMonthName(to)}`;
+
 /**
  * A rule as its card sentence, the one wording the Policy page, the
  * Balance card, the warnings and the Tools share: "1 week in one go",
  * "3 weeks in one go between 1 May and 30 Sep", "At most 4 weeks in one
- * Block", "At least 1 week in one Block". It never says whose rule it is.
+ * Block", "At least 1 week in one Block", and notice among `rules`, the
+ * list it's in: "3 months’ notice for the 3 weeks between 1 May and 30
+ * Sep", tied to that Requirement, and "1 month’s notice otherwise", once
+ * one is tied. It never says whose rule it is.
  */
-export function ruleText(rule: SchedulingRule) {
+export function ruleText(
+  rule: SchedulingRule,
+  rules: readonly SchedulingRule[] = [],
+) {
   switch (rule.kind) {
     case "requirement":
-      return `${ruleLengthText(rule.length)} in one go${rule.season ? ` between ${dayMonthName(rule.season.from)} and ${dayMonthName(rule.season.to)}` : ""}`;
+      return `${ruleLengthText(rule.length)} in one go${rule.season ? ` ${betweenText(rule.season)}` : ""}`;
     case "mostInOneBlock":
       return `At most ${ruleLengthText(rule.length)} in one Block`;
     case "shortestBlock":
       return `At least ${ruleLengthText(rule.length)} in one Block`;
     case "notice":
-      return `${noticeText(rule.length)} notice`;
+      return `${noticeText(rule.length)} notice${noticeForText(rule, rules)}`;
   }
+}
+
+/**
+ * What notice among `rules` holds for, as its sentence ends: " for the 3
+ * weeks between 1 May and 30 Sep", " for the 1 week in one go", "
+ * otherwise" once another is tied, or nothing.
+ */
+function noticeForText(notice: NoticeRule, rules: readonly SchedulingRule[]) {
+  if (notice.tiedTo === undefined) {
+    return rules.some((rule) => isNotice(rule) && rule.tiedTo !== undefined)
+      ? " otherwise"
+      : "";
+  }
+  const tied = rules
+    .filter(isRequirement)
+    .find(({ id }) => id === notice.tiedTo);
+  if (!tied) return "";
+  return ` for the ${ruleLengthText(tied.length)} ${tied.season ? betweenText(tied.season) : "in one go"}`;
 }
 
 /** Whether `length` is one a rule may have: whole or half days, or whole weeks, more than none. */
@@ -192,7 +239,8 @@ export const hasRuleLength = (rule: SchedulingRule) =>
     : isRuleLength(rule.length);
 
 /** Why a list of rules can't be saved. */
-export type RulesProblem = "length" | "duplicate" | "requirement" | "season";
+export type RulesProblem =
+  "length" | "duplicate" | "requirement" | "season" | "tie";
 
 /**
  * What's wrong with `rules`, if anything: a length that's none, 0, past a
@@ -203,14 +251,29 @@ export function rulesProblem(
   rules: readonly SchedulingRule[],
 ): RulesProblem | undefined {
   if (rules.some((rule) => !hasRuleLength(rule))) return "length";
-  // Any number of Requirements; one Limit of each kind.
+  // Any number of Requirements; one Limit of each kind, notice one
+  // untied and one tied to each Requirement.
   const kinds = rules
     .filter((rule) => !isRequirement(rule))
-    .map(({ kind }) => kind);
+    .map((rule) =>
+      isNotice(rule) && rule.tiedTo !== undefined
+        ? `notice for ${rule.tiedTo}`
+        : rule.kind,
+    );
   if (new Set(kinds).size !== kinds.length) return "duplicate";
   const ids = rules.filter(isRequirement).map(({ id }) => id);
   if (ids.some((id) => id.trim() === "") || new Set(ids).size !== ids.length) {
     return "requirement";
+  }
+  if (
+    rules.some(
+      (rule) =>
+        isNotice(rule) &&
+        rule.tiedTo !== undefined &&
+        !ids.includes(rule.tiedTo),
+    )
+  ) {
+    return "tie";
   }
   if (
     rules.some(
@@ -225,14 +288,29 @@ export function rulesProblem(
   return undefined;
 }
 
+/**
+ * `rules` without the notice tied to a Requirement that isn't among them:
+ * removing a Requirement removes the notice tied to it.
+ */
+export const withoutOrphanedNotice = (
+  rules: readonly SchedulingRule[],
+): SchedulingRule[] =>
+  rules.filter(
+    (rule) =>
+      !isNotice(rule) ||
+      rule.tiedTo === undefined ||
+      rules.some((other) => isRequirement(other) && other.id === rule.tiedTo),
+  );
+
 /** What each problem says, under the dialog's rules. */
 export const rulesProblemText = {
   length: `Give each rule a length: whole or half days from 0.5 to ${mostRuleLength.days}, or whole weeks from 1 to ${mostRuleLength.weeks}; notice in whole days, weeks, or months from 1 to ${mostNoticeLength.months}`,
   duplicate:
-    "A Type has one Most in one Block, one Shortest Block and one Notice at most",
+    "A Type has one Most in one Block, one Shortest Block, one Notice for any Time off and one Notice for each Requirement at most",
   requirement: "Each Requirement needs an id of its own",
   season:
     "A Season runs from a day and month to another, shorter than a year, and never on 29 February",
+  tie: "Tie each Notice to one of the Type’s Requirements, or to any Time off",
 } as const satisfies Record<RulesProblem, string>;
 
 /** A Limit on a Block. */

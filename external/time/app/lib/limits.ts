@@ -7,7 +7,8 @@
  */
 import { blocksOf } from "./blocks.ts";
 import { addDays, addMonths, datesText, dayNumber } from "./days.ts";
-import { daysText, shownDays, weeksText } from "./policies.ts";
+import { leaveYearBounds, leaveYearOn } from "./leave-year.ts";
+import { daysText, type LeaveYear, shownDays, weeksText } from "./policies.ts";
 import {
   type BlockLimit,
   daysAWeekOn,
@@ -15,10 +16,14 @@ import {
   epsilon,
   inDays,
   isBlockLimit,
+  isNotice,
   type LimitRule,
   type NoticeLength,
   type NoticeLengthUnit,
+  type NoticeRule,
   piecesOfType,
+  requirementsOf,
+  type RuleEmployment,
   ruleLengthText,
   type RuleLengthUnit,
   ruleText,
@@ -65,31 +70,96 @@ export interface BrokenLimit {
 export const agreedText = "agreed when it was approved";
 
 /**
+ * What a notice tied to a Requirement needs to find the Block that meets
+ * it: where the Worker's Effective Policy starts a Leave year, their
+ * employment, and today.
+ */
+export interface RequirementJudging {
+  leaveYear: LeaveYear;
+  employed: RuleEmployment;
+  today: string;
+}
+
+/**
  * Each Limit of `rules` that the Blocks of `pieces`, one Type's Standing
  * Time off, break, by the Worker's Working days in `calendar`, earliest
  * Block first: one longer than the most in one Block, one shorter than
  * the shortest. A Block's length is its Working days, a Half day counting
  * half; in weeks, as many days as the Worker works a week by the Working
  * pattern in force on its first day. A Block of no Working day breaks
- * nothing.
+ * nothing. Notice tied to a Requirement holds for the Time off in the
+ * Block that meets it, by `requirements` (none without them), and the
+ * untied notice for the rest.
  */
 export function brokenLimitsOf({
   rules,
   pieces,
   calendar,
+  requirements,
 }: {
   rules: readonly SchedulingRule[];
   pieces: readonly SchedulingPiece[];
   calendar: WorkingCalendar;
+  requirements?: RequirementJudging;
 }): BrokenLimit[] {
   if (rules.length === 0 || pieces.length === 0) return [];
-  const notice = rules.find(
-    (rule): rule is NoticeRule => rule.kind === "notice",
-  );
+  const noticeFor = noticeHolding(rules, pieces, calendar, requirements);
   return [
     ...blockLimitsOf(rules.filter(isBlockLimit()), pieces, calendar),
-    ...(notice ? noticeLimitsOf(notice, pieces, calendar) : []),
+    ...pieces.flatMap((piece) =>
+      noticeFor(piece).flatMap((notice) =>
+        noticeLimitsOf(notice, rules, piece, calendar),
+      ),
+    ),
   ].sort((a, b) => a.firstDay.localeCompare(b.firstDay));
+}
+
+/**
+ * The notice of `rules` that holds for a piece's days, by the Blocks of
+ * `pieces` that meet a Requirement, judged in each Leave year they touch
+ * and the one before, whose Season may run on into it: each notice tied
+ * to a Requirement its Block meets, or else the untied one, if any.
+ */
+function noticeHolding(
+  rules: readonly SchedulingRule[],
+  pieces: readonly SchedulingPiece[],
+  calendar: WorkingCalendar,
+  requirements: RequirementJudging | undefined,
+): (span: TimeOffSpan) => NoticeRule[] {
+  const notices = rules.filter(isNotice);
+  const untied = notices.filter(({ tiedTo }) => tiedTo === undefined);
+  const tied = notices.filter(({ tiedTo }) => tiedTo !== undefined);
+  if (tied.length === 0 || !requirements) return () => untied;
+  const { leaveYear, employed, today } = requirements;
+  const years = new Set(
+    pieces.flatMap(({ firstDay, lastDay }) =>
+      [
+        leaveYearOn(leaveYear, firstDay),
+        leaveYearOn(leaveYear, lastDay),
+      ].flatMap((year) => [year - 1, year]),
+    ),
+  );
+  const meeting = [...years].flatMap((year) =>
+    requirementsOf({
+      rules,
+      pieces,
+      calendar,
+      bounds: leaveYearBounds(leaveYear, year),
+      employed,
+      today,
+    }).flatMap(({ rule, block }) => (block ? [{ id: rule.id, block }] : [])),
+  );
+  return (span) => {
+    const holding = tied.filter(({ tiedTo }) =>
+      meeting.some(
+        ({ id, block }) =>
+          id === tiedTo &&
+          block.firstDay <= span.lastDay &&
+          block.lastDay >= span.firstDay,
+      ),
+    );
+    return holding.length > 0 ? holding : untied;
+  };
 }
 
 /** The Limits on a Block in `rules` that the Blocks of `pieces` break. */
@@ -129,9 +199,6 @@ function blockLimitsOf(
     });
   });
 }
-
-/** A notice Limit. */
-type NoticeRule = Extract<SchedulingRule, { kind: "notice" }>;
 
 /** The earliest first day `notice` allows days given on `givenOn`. */
 function earliestFor(givenOn: string, { amount, unit }: NoticeLength) {
@@ -258,35 +325,41 @@ const breaksNotice = ({ givenOn, runs }: Group, notice: NoticeRule) => {
   return givenOn < firstDay && earliestFor(givenOn, notice.length) > firstDay;
 };
 
-/** What a group was asked for short of `notice`: "3 weeks ahead, less than 1 month’s notice". */
-const shortText = ({ givenOn, runs }: Group, notice: NoticeRule) =>
-  `${aheadText(givenOn, runs[0]!.firstDay, notice.length.unit)} ahead, less than ${ruleText(notice)}`;
+/**
+ * What a group was asked for short of `notice`, among `rules`: "3 weeks
+ * ahead, less than 1 month’s notice".
+ */
+const shortText = (
+  { givenOn, runs }: Group,
+  notice: NoticeRule,
+  rules: readonly SchedulingRule[],
+) =>
+  `${aheadText(givenOn, runs[0]!.firstDay, notice.length.unit)} ahead, less than ${ruleText(notice, rules)}`;
 
 /**
- * Each group of days given of `pieces` that breaks `notice`, judged from
- * the day given to the group's first Working day, in calendar time. A
- * piece without its days given isn't judged.
+ * Each group of days given of `piece` that breaks `notice`, one of
+ * `rules`, judged from the day given to the group's first Working day, in
+ * calendar time. A piece without its days given isn't judged.
  */
 function noticeLimitsOf(
   notice: NoticeRule,
-  pieces: readonly SchedulingPiece[],
+  rules: readonly SchedulingRule[],
+  piece: SchedulingPiece,
   calendar: WorkingCalendar,
 ): BrokenLimit[] {
-  return pieces.flatMap((piece) =>
-    groupsOf(piece, piece.given ?? [], calendar)
-      .filter((group) => breaksNotice(group, notice))
-      .map((group) => {
-        const agreed = piece.state === "approved";
-        return {
-          rule: notice,
-          firstDay: group.runs[0]!.firstDay,
-          lastDay: group.runs.at(-1)!.lastDay,
-          timeOffIds: [piece.id],
-          agreed,
-          line: `${groupText(group.runs)} was asked for ${shortText(group, notice)}${agreed ? `, ${agreedText}` : ""}`,
-        };
-      }),
-  );
+  return groupsOf(piece, piece.given ?? [], calendar)
+    .filter((group) => breaksNotice(group, notice))
+    .map((group) => {
+      const agreed = piece.state === "approved";
+      return {
+        rule: notice,
+        firstDay: group.runs[0]!.firstDay,
+        lastDay: group.runs.at(-1)!.lastDay,
+        timeOffIds: [piece.id],
+        agreed,
+        line: `${groupText(group.runs)} was asked for ${shortText(group, notice, rules)}${agreed ? `, ${agreedText}` : ""}`,
+      };
+    });
 }
 
 /** A broken Limit of one Type's Scheduling rules. */
@@ -305,6 +378,8 @@ export function brokenLimitsIn({
   calendar,
   from,
   to,
+  leaveYear,
+  employed,
   today,
 }: {
   types: readonly { typeId: string; rules: readonly SchedulingRule[] }[];
@@ -312,6 +387,8 @@ export function brokenLimitsIn({
   calendar: WorkingCalendar;
   from: string;
   to: string;
+  leaveYear: LeaveYear;
+  employed: RuleEmployment;
   today: string;
 }): TypeBrokenLimit[] {
   return types.flatMap(({ typeId, rules }) =>
@@ -319,6 +396,7 @@ export function brokenLimitsIn({
       rules,
       pieces: piecesOfType(pieces, typeId, today),
       calendar,
+      requirements: { leaveYear, employed, today },
     })
       .filter(({ firstDay, lastDay }) => firstDay <= to && lastDay >= from)
       .map((limit) => ({ ...limit, typeId })),
@@ -345,6 +423,8 @@ export function proposedLimitsOf({
   proposed,
   replacing,
   calendar,
+  leaveYear,
+  employed,
   today,
 }: {
   rules: readonly SchedulingRule[];
@@ -353,23 +433,31 @@ export function proposedLimitsOf({
   /** The id of the piece whose dates `proposed` changes, if it does. */
   replacing?: string;
   calendar: WorkingCalendar;
+  /** What a notice tied to a Requirement is judged by: without them, none holds. */
+  leaveYear?: LeaveYear;
+  employed?: RuleEmployment;
   today: string;
 }): string[] {
   const was = pieces.find(({ id }) => id === replacing);
+  const after: SchedulingPiece[] = [
+    ...pieces.filter(({ id }) => id !== replacing),
+    { ...proposed, id: proposedId, state: "requested" },
+  ];
   const blocks = brokenLimitsOf({
     rules: rules.filter(isBlockLimit()),
-    pieces: [
-      ...pieces.filter(({ id }) => id !== replacing),
-      { ...proposed, id: proposedId, state: "requested" },
-    ],
+    pieces: after,
     calendar,
   })
     .filter(({ timeOffIds }) => timeOffIds.includes(proposedId))
     .map(({ line }) => line);
-  const notice = rules.find(
-    (rule): rule is NoticeRule => rule.kind === "notice",
-  );
-  if (!notice) return blocks;
+  // The notice that holds for it, by the Block it makes.
+  const notices = noticeHolding(
+    rules,
+    after,
+    calendar,
+    leaveYear && employed && { leaveYear, employed, today },
+  )(proposed);
+  if (notices.length === 0) return blocks;
   // The days it gives today: a change's beyond the dates it had.
   const added: DaysGivenRun[] = was
     ? [
@@ -394,12 +482,16 @@ export function proposedLimitsOf({
       ]
     : [{ ...proposed, givenOn: today }];
   const group = groupsOf(proposed, added, calendar)[0];
-  if (!group || !breaksNotice(group, notice)) return blocks;
+  if (!group) return blocks;
   const dates = groupText(group.runs);
   return [
     ...blocks,
-    was
-      ? `The ${daysText(group.days)} added, ${dates}, ${group.days === 1 ? "is" : "are"} asked for ${shortText(group, notice)}.`
-      : `${dates} is asked for ${shortText(group, notice)}`,
+    ...notices
+      .filter((notice) => breaksNotice(group, notice))
+      .map((notice) =>
+        was
+          ? `The ${daysText(group.days)} added, ${dates}, ${group.days === 1 ? "is" : "are"} asked for ${shortText(group, notice, rules)}.`
+          : `${dates} is asked for ${shortText(group, notice, rules)}`,
+      ),
   ];
 }

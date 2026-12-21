@@ -29,6 +29,7 @@ import {
   patternedWorker,
   payrollManagerOf,
   recordingWorker,
+  schedulingWorker,
   unheldWorker,
   users,
   workforceManagerOf,
@@ -48,6 +49,7 @@ const lucia = `user:${users.lucia.email}`;
 const diego = `user:${users.diego.email}`;
 const sara = `user:${users.sara.email}`;
 const rhys = `user:${users.rhys.email}`;
+const freja = `user:${users.freja.email}`;
 const tuples = [
   // alice, the Administrator, owns her own Worker too, on no Account.
   {
@@ -88,6 +90,9 @@ const tuples = [
   { user: lucia, relation: "member", object: "app:worker" },
   { user: diego, relation: "owner", object: `worker:${correctingWorker.id}` },
   { user: diego, relation: "member", object: "app:worker" },
+  // freja owns her own Worker, on no Account, so may view herself alone.
+  { user: freja, relation: "owner", object: `worker:${schedulingWorker.id}` },
+  { user: freja, relation: "member", object: "app:worker" },
   // sara owns Cobalt Facilities, and so may use Account, and Worker's drain
   // puts each of its Workers on it, rhys's among them.
   {
@@ -156,5 +161,5 @@ if (!written.ok) {
 
 writeFileSync(fgaFile, `${JSON.stringify(link, null, 2)}\n`);
 console.log(
-  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's, kenji's, lucia's, diego's, sara's and rhys's tuples and Aoife Byrne's and Sione Taufa's platform`,
+  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's, kenji's, lucia's, diego's, sara's, rhys's and freja's tuples and Aoife Byrne's and Sione Taufa's platform`,
 );

@@ -25,6 +25,7 @@ import {
 import {
   contradictionsOf,
   hasRuleLength,
+  isNotice,
   isRequirement,
   type LimitRule,
   limitKinds,
@@ -79,7 +80,7 @@ const freshSeason: Season = {
 
 /**
  * A rule as the dialog edits it: its kind, a Requirement's id and Season,
- * its length as typed, and a key.
+ * the Requirement a notice is tied to, its length as typed, and a key.
  */
 interface Editing {
   key: number;
@@ -88,11 +89,19 @@ interface Editing {
   amount: string;
   unit: SchedulingRuleUnit;
   season?: Season;
+  tiedTo?: string;
 }
 
 /** What an edited rule comes to, its amount `NaN` while it isn't a number. */
 // The select offers months for notice alone.
-const ruleOf = ({ kind, id, amount, unit, season }: Editing): SchedulingRule =>
+const ruleOf = ({
+  kind,
+  id,
+  amount,
+  unit,
+  season,
+  tiedTo,
+}: Editing): SchedulingRule =>
   schedulingRuleOf(
     kind,
     {
@@ -101,7 +110,11 @@ const ruleOf = ({ kind, id, amount, unit, season }: Editing): SchedulingRule =>
     } as SchedulingRule["length"],
     id,
     season,
+    tiedTo,
   );
+
+/** The "For" select's value for notice held for any Time off. */
+const anyTimeOff = "any";
 
 /**
  * Sets `type`'s Scheduling rules in `policy` (ADR 0099): its Requirements,
@@ -205,6 +218,8 @@ function SchedulingRulesForm({
       amount: String(rule.length.amount),
       unit: rule.length.unit,
       ...(isRequirement(rule) && rule.season && { season: rule.season }),
+      ...(isNotice(rule) &&
+        rule.tiedTo !== undefined && { tiedTo: rule.tiedTo }),
     })),
   );
   const [kind, setKind] = useState<LimitRule["kind"]>("mostInOneBlock");
@@ -223,12 +238,42 @@ function SchedulingRulesForm({
         unit: freshLength[kind].unit,
       },
     ]);
+  // A Requirement removed takes the notice tied to it along.
   const remove = (key: number) =>
-    setEditing((all) => all.filter((rule) => rule.key !== key));
+    setEditing((all) => {
+      const removed = all.find((rule) => rule.key === key);
+      return all.filter(
+        (rule) =>
+          rule.key !== key &&
+          !(
+            removed?.kind === "requirement" &&
+            rule.kind === "notice" &&
+            rule.tiedTo === removed.id
+          ),
+      );
+    });
   const requirements = editing.filter(({ kind }) => kind === "requirement");
   const limits = editing.filter(({ kind }) => kind !== "requirement");
   // Requirements first, then Limits, each in its order.
   const sent = [...requirements, ...limits].map(ruleOf);
+  // Each Requirement by its sentence, as notice's "For" offers them.
+  const forOptions = requirements.map((rule) => {
+    const requirement = ruleOf(rule);
+    return {
+      id: rule.id,
+      name: hasRuleLength(requirement)
+        ? ruleText(requirement)
+        : ruleKindNames.requirement,
+    };
+  });
+  /** The notice tied to the Requirement `id`, in its sentence, if any. */
+  const tiedNotice = (id: string) => {
+    const notice = limits.find(
+      (rule) => rule.kind === "notice" && rule.tiedTo === id,
+    );
+    const edited = notice && ruleOf(notice);
+    return edited && hasRuleLength(edited) ? ruleText(edited, sent) : undefined;
+  };
   const contradictions = contradictionsOf(sent.filter(hasRuleLength));
   // The Type's other settings, sent whole as they are.
   const rest = Object.entries(settingsValues(settings, inherited)).filter(
@@ -273,6 +318,7 @@ function SchedulingRulesForm({
               <RuleRow
                 key={rule.key}
                 rule={rule}
+                rules={sent}
                 onChange={(to) => change(rule.key, to)}
                 onRemove={() => remove(rule.key)}
               >
@@ -281,6 +327,11 @@ function SchedulingRulesForm({
                   example={example}
                   onChange={(season) => change(rule.key, { season })}
                 />
+                {tiedNotice(rule.id) && (
+                  <p className="text-xs font-medium text-amber-700">
+                    Removing this Requirement removes {tiedNotice(rule.id)} too.
+                  </p>
+                )}
               </RuleRow>
             ))}
           </ul>
@@ -318,9 +369,18 @@ function SchedulingRulesForm({
               <RuleRow
                 key={rule.key}
                 rule={rule}
+                rules={sent}
                 onChange={(to) => change(rule.key, to)}
                 onRemove={() => remove(rule.key)}
-              />
+              >
+                {rule.kind === "notice" && (
+                  <NoticeFor
+                    tiedTo={rule.tiedTo}
+                    options={forOptions}
+                    onChange={(tiedTo) => change(rule.key, { tiedTo })}
+                  />
+                )}
+              </RuleRow>
             ))}
           </ul>
         )}
@@ -470,17 +530,57 @@ function DayMonthPicker({
 }
 
 /**
+ * What notice holds for: "Any Time off", or one of the Type's
+ * Requirements, each by its sentence.
+ */
+function NoticeFor({
+  tiedTo,
+  options,
+  onChange,
+}: {
+  tiedTo: string | undefined;
+  options: readonly { id: string; name: string }[];
+  onChange: (tiedTo: string | undefined) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="w-36">For</span>
+      <Select
+        value={tiedTo ?? anyTimeOff}
+        onValueChange={(value) =>
+          onChange(value === anyTimeOff ? undefined : value)
+        }
+      >
+        <SelectTrigger aria-label="Notice for" className="w-80">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={anyTimeOff}>Any Time off</SelectItem>
+          {options.map(({ id, name }) => (
+            <SelectItem key={id} value={id}>
+              {name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+/**
  * One rule, edited in place: its kind's name, its length and unit, Remove,
- * what else its kind has (`children`), and its card sentence under it
- * once its length is one a rule may have.
+ * what else its kind has (`children`), and its card sentence under it,
+ * among `rules`, once its length is one a rule may have.
  */
 function RuleRow({
   rule,
+  rules,
   onChange,
   onRemove,
   children,
 }: {
   rule: Editing;
+  rules: readonly SchedulingRule[];
   onChange: (to: Partial<Editing>) => void;
   onRemove: () => void;
   children?: ReactNode;
@@ -530,7 +630,9 @@ function RuleRow({
       </div>
       {children}
       {hasRuleLength(edited) && (
-        <p className="text-xs text-muted-foreground">{ruleText(edited)}</p>
+        <p className="text-xs text-muted-foreground">
+          {ruleText(edited, rules)}
+        </p>
       )}
     </li>
   );

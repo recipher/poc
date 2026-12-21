@@ -202,7 +202,11 @@ export async function requestsToDecideOf(
         // The Limits the Block it's part of breaks, never agreed while
         // it's Requested (ADR 0099).
         brokenLimits: scheduling
-          ? brokenLimitsOf({ ...scheduling, calendar })
+          ? brokenLimitsOf({
+              ...scheduling,
+              calendar,
+              requirements: { ...scheduling, today },
+            })
               .filter(({ timeOffIds }) => timeOffIds.includes(request.id))
               .map(({ line }) => line)
           : [],
