@@ -37,6 +37,7 @@ import {
 } from "../lib/time-off.ts";
 import { carryOverCauses, fixCarryOversAgain } from "./carry-overs.server.ts";
 import { violates } from "./constraints.server.ts";
+import { giveNewDays, moveDaysGiven } from "./days-given.server.ts";
 import {
   type TimeOff,
   type OverlappingTimeOff,
@@ -456,6 +457,7 @@ export function createOpenAbsenceWrites(
                 .values(countedRows(row.id, counted.days))
                 .execute();
             }
+            await giveNewDays(trx, row.id, row, today);
             await fixCarryOversAgain(trx, {
               workerId: worker.id,
               from: input.firstDay,
@@ -621,6 +623,7 @@ export function createOpenAbsenceWrites(
               .insertInto("timeOffDays")
               .values(countedRows(before.id, corrected.days))
               .execute();
+            await moveDaysGiven(trx, before.id, before, ended, today);
             await fixCarryOversAgain(trx, {
               workerId: input.workerId,
               from: before.firstDay,
@@ -777,6 +780,7 @@ export function createOpenAbsenceWrites(
               .values(countedRows(before.id, days))
               .execute();
           }
+          await moveDaysGiven(trx, before.id, before, after, today);
           await fixCarryOversAgain(trx, {
             workerId: worker.id,
             from:

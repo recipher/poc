@@ -338,6 +338,13 @@ export interface TimeOffDays {
   timeOffId: string;
 }
 
+export interface TimeOffGiven {
+  firstDay: string;
+  givenOn: string;
+  lastDay: string | null;
+  timeOffId: string;
+}
+
 export interface TimesheetDays {
   changed: Generated<boolean>;
   createdAt: Generated<Timestamp>;
@@ -439,6 +446,7 @@ export interface DB {
   policyTypeTiers: PolicyTypeTiers;
   timeOff: TimeOff;
   timeOffDays: TimeOffDays;
+  timeOffGiven: TimeOffGiven;
   timesheetDays: TimesheetDays;
   timesheetReminders: TimesheetReminders;
   toolKeys: ToolKeys;
