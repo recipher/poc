@@ -1727,6 +1727,171 @@ describe("InboxSubscriber, on Time's Timesheet day changed", () => {
   });
 });
 
+const requirementEventId = "01KH0000000000000000000RQ1";
+
+/**
+ * Time's reminder that nothing Mia has booked meets her Annual leave's 3
+ * weeks in summer, for the Leave year from 1 September 2026, by the
+ * calendar year here unless `leaveYear` or `season` say otherwise.
+ */
+function requirementNotYetBooked({
+  leaveYear = { firstDay: "2027-01-01", lastDay: "2027-12-31" },
+  season = { firstDay: "2027-05-01", lastDay: "2027-09-30" },
+  rule = "3 weeks in one go between 1 May and 30 Sep",
+  lastStart = "2027-09-10",
+  workerName = "Mia Jensen",
+}: {
+  leaveYear?: { firstDay: string; lastDay: string };
+  season?: { firstDay: string; lastDay: string } | null;
+  rule?: string;
+  lastStart?: string;
+  workerName?: string;
+} = {}) {
+  return envelope("Requirement not yet booked", "poc.time", {
+    id: requirementEventId,
+    by: system,
+    workerId,
+    workerName,
+    typeId: "01KH00000000000000000000T1",
+    typeName: "Annual leave",
+    leaveYear,
+    rule,
+    ...(season ? { season } : {}),
+    lastStart,
+    paths: { worker: "/my-time-off", approvers: `/team/${workerId}` },
+  });
+}
+
+describe("InboxSubscriber, on Time's Requirement not yet booked", () => {
+  it("tells the Worker, opening My time off, and each of their Approvers, opening the Worker's page in Team, by time-off", async () => {
+    const fake = fakeNovu(novu);
+    const { users, asked } = miasTeamAsked();
+
+    expect(await handler({ users })(requirementNotYetBooked())).toEqual(
+      acknowledged,
+    );
+
+    expect(fake.triggers).toEqual([
+      {
+        name: "time-off",
+        to: { subscriberId: "mia@example.com", email: "mia@example.com" },
+        transactionId: `${requirementEventId}:mia@example.com`,
+        payload: {
+          subject: "Your Annual leave not yet booked",
+          body: "Your Annual leave has nothing booked yet for 3 weeks in one go between 1 May and 30 Sep. The last day it could start is 10 September.",
+          url: "https://platform.example/time/my-time-off",
+          data: { app: "time", path: "/my-time-off", workerId },
+        },
+      },
+      {
+        name: "time-off",
+        to: { subscriberId: "tom@example.com", email: "tom@example.com" },
+        transactionId: `${requirementEventId}:tom@example.com`,
+        payload: {
+          subject: "Mia Jensen's Annual leave not yet booked",
+          body: "Mia Jensen's Annual leave has nothing booked yet for 3 weeks in one go between 1 May and 30 Sep. The last day it could start is 10 September.",
+          url: `https://platform.example/time/team/${workerId}`,
+          data: { app: "time", path: `/team/${workerId}`, workerId },
+        },
+      },
+    ]);
+    expect(asked).toEqual([
+      `owner worker:${workerId}`,
+      `account_approver worker:${workerId}`,
+    ]);
+  });
+
+  it("names the Leave year it's for when its Season runs past that year's end", async () => {
+    const fake = fakeNovu(novu);
+    const { users } = miasTeamAsked();
+
+    await handler({ users })(
+      requirementNotYetBooked({
+        leaveYear: { firstDay: "2026-09-01", lastDay: "2027-08-31" },
+      }),
+    );
+
+    expect(fake.triggers).toEqual([
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          body: "Your Annual leave for the year to 31 August 2027 has nothing booked yet for 3 weeks in one go between 1 May and 30 Sep. The last day it could start is 10 September.",
+        }),
+      }),
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          body: "Mia Jensen's Annual leave for the year to 31 August 2027 has nothing booked yet for 3 weeks in one go between 1 May and 30 Sep. The last day it could start is 10 September.",
+        }),
+      }),
+    ]);
+  });
+
+  it("words a Requirement without a Season, inside its Leave year", async () => {
+    const fake = fakeNovu(novu);
+    const { users } = miasTeamAsked();
+
+    await handler({ users })(
+      requirementNotYetBooked({
+        season: null,
+        rule: "2 weeks in one go",
+        lastStart: "2027-12-06",
+      }),
+    );
+
+    expect(fake.triggers).toEqual([
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          body: "Your Annual leave has nothing booked yet for 2 weeks in one go. The last day it could start is 6 December.",
+        }),
+      }),
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          body: "Mia Jensen's Annual leave has nothing booked yet for 2 weeks in one go. The last day it could start is 6 December.",
+        }),
+      }),
+    ]);
+  });
+
+  it("tells the Administrators instead when the Worker has no other Approver, never the Worker twice", async () => {
+    const fake = fakeNovu(novu);
+    const asked: string[] = [];
+    const users: UserLister = {
+      usersOf: async (object, relation) => {
+        asked.push(`${relation} ${object}`);
+        if (relation === "owner") return ["mia@example.com"];
+        if (relation === "account_approver") return ["MIA@example.com"];
+        return ["alice@example.com", "mia@example.com"];
+      },
+    };
+
+    await handler({ users })(requirementNotYetBooked());
+
+    expect(fake.triggers).toEqual([
+      expect.objectContaining({
+        to: expect.objectContaining({ subscriberId: "mia@example.com" }),
+      }),
+      expect.objectContaining({
+        to: expect.objectContaining({ subscriberId: "alice@example.com" }),
+      }),
+    ]);
+    expect(asked).toEqual([
+      `owner worker:${workerId}`,
+      `account_approver worker:${workerId}`,
+      "administrator platform:poc",
+    ]);
+  });
+
+  it("fails the Event, for SQS to retry, when FGA doesn't answer", async () => {
+    fakeNovu(novu);
+    const down: UserLister = {
+      usersOf: () => Promise.reject(new FgaUnavailable("FGA is down")),
+    };
+
+    await expect(
+      failed(handler({ users: down })(requirementNotYetBooked())),
+    ).rejects.toThrow(FgaUnavailable);
+  });
+});
+
 const missingEventId = "01KH0000000000000000000EM1";
 
 /** Time's reminder that Mia's 11 and 12 June 2026 are Missing (ADR 0079). */

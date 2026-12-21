@@ -9,7 +9,8 @@
 // announces when a User's Email change is confirmed (ADR 0031) or when it
 // can't start one it was asked for (ADR 0042), what Time, another
 // External App, announces when a Type, Time off or a Timesheet day changes
-// (ADR 0044) or a Carry-over is about to expire (ADR 0074), and
+// (ADR 0044), a Carry-over is about to expire (ADR 0074) or a
+// Requirement is still not booked, and
 // what the Shell announces for each Page view (ADR 0037). Shapes only, safe to import anywhere;
 // publishing is in `@poc/events/server`.
 //
@@ -395,6 +396,38 @@ export const carryOverExpiringDetail = z
     { message: "The figure unused in its unit" },
   );
 
+/** A span of days, its first and last, as ISO dates. */
+const daySpan = z.object({ firstDay: z.iso.date(), lastDay: z.iso.date() });
+
+/** A path within an App, from its root: `/my-time-off`. */
+const appPath = z.string().startsWith("/");
+
+/**
+ * A `Requirement not yet booked` Event's `detail`: its own id, its Author
+ * (always System), the Worker's id and name and the Type's id and name at
+ * the time, which the Inbox words its Notifications with, the Leave year
+ * the Requirement is for, `rule`, its card sentence as Time words it ("3
+ * weeks in one go between 1 May and 30 Sep"), the Season's days that year,
+ * missing for a Requirement without one, `lastStart`, the last day a Block
+ * long enough could still start inside it, and `paths`, where the Worker's
+ * Notification opens in Time (My time off) and where their Approvers' do
+ * (the Worker's page in Team). Time works out every figure; the Inbox only
+ * words them. Not a record Event: nothing keeps a Copy of a reminder.
+ */
+export const requirementNotYetBookedDetail = z.object({
+  id: ulid,
+  by: author,
+  workerId: ulid,
+  workerName: z.string(),
+  typeId: ulid,
+  typeName: z.string(),
+  leaveYear: daySpan,
+  rule: z.string().min(1),
+  season: daySpan.optional(),
+  lastStart: z.iso.date(),
+  paths: z.object({ worker: appPath, approvers: appPath }),
+});
+
 /**
  * A Working pattern Event's `detail`: its own id, its Author, the Working
  * pattern (on `removed`, as it was), for a change to it `before` in the
@@ -727,6 +760,9 @@ export type TimeTypeDetail = z.infer<typeof timeTypeDetail>;
 export type TimeOffRecord = z.infer<typeof timeOffRecord>;
 export type TimeOffDetail = z.infer<typeof timeOffDetail>;
 export type CarryOverExpiringDetail = z.infer<typeof carryOverExpiringDetail>;
+export type RequirementNotYetBookedDetail = z.infer<
+  typeof requirementNotYetBookedDetail
+>;
 export type WorkingPatternRecord = z.infer<typeof workingPatternRecord>;
 export type WorkingPatternDetail = z.infer<typeof workingPatternDetail>;
 export type TimesheetStretch = z.infer<typeof timesheetStretch>;
@@ -916,6 +952,14 @@ export const timeOffAnnouncedDetailType = "Time off announced";
  * its Worker.
  */
 export const carryOverExpiringDetailType = "Carry-over expiring";
+
+/**
+ * Time's daily job's reminder that a Requirement's Block is still not
+ * booked as the last day it could start inside its Season nears, announced
+ * once per Requirement per Worker per Leave year, for the Inbox to tell the
+ * Worker and their Approvers.
+ */
+export const requirementNotYetBookedDetailType = "Requirement not yet booked";
 
 /**
  * Time's Events about a Worker's Working pattern, by kind of Event, which
@@ -1117,6 +1161,16 @@ export type CarryOverExpiringEvent = {
 };
 
 /**
+ * The Event Time's daily job announces to remind a Worker and their
+ * Approvers of a Requirement not yet booked.
+ */
+export type RequirementNotYetBookedEvent = {
+  source: typeof timeSource;
+  detailType: typeof requirementNotYetBookedDetailType;
+  detail: RequirementNotYetBookedDetail;
+};
+
+/**
  * An Event Time announces about a Worker's Working pattern, added, changed
  * or removed, for the Inbox to tell the Worker.
  */
@@ -1143,7 +1197,7 @@ export type TimesheetMissingEvent = {
 /**
  * Every Event Time announces: about a Type, Time off, a Working pattern
  * or a Timesheet day, or one announced again, or a Carry-over about to
- * expire, or Missing days. None is a record Event
+ * expire, or a Requirement not yet booked, or Missing days. None is a record Event
  * (`isRecordEvent`): no App keeps a Copy of them.
  */
 export type TimeEvent =
@@ -1152,6 +1206,7 @@ export type TimeEvent =
   | TimeOffEvent
   | TimeOffAnnouncedEvent
   | CarryOverExpiringEvent
+  | RequirementNotYetBookedEvent
   | WorkingPatternEvent
   | TimesheetDayChangedEvent
   | TimesheetMissingEvent;
@@ -1510,6 +1565,10 @@ export const detailSchemas = {
     source: timeSource,
     schema: carryOverExpiringDetail,
   },
+  [requirementNotYetBookedDetailType]: {
+    source: timeSource,
+    schema: requirementNotYetBookedDetail,
+  },
   ...Object.fromEntries(
     Object.values(workingPatternDetailTypes).map((detailType) => [
       detailType,
@@ -1603,6 +1662,11 @@ export const detailSchemas = {
   [T in typeof carryOverExpiringDetailType]: {
     source: typeof timeSource;
     schema: typeof carryOverExpiringDetail;
+  };
+} & {
+  [T in typeof requirementNotYetBookedDetailType]: {
+    source: typeof timeSource;
+    schema: typeof requirementNotYetBookedDetail;
   };
 } & {
   [T in WorkingPatternDetailType]: {

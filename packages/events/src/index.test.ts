@@ -52,6 +52,8 @@ import {
   timesheetDayChangedDetail,
   timesheetDayChangedDetailType,
   timesheetDayRecord,
+  requirementNotYetBookedDetail,
+  requirementNotYetBookedDetailType,
   timesheetMissingDetail,
   timesheetMissingDetailType,
   timeTypeAnnouncedDetailType,
@@ -1174,6 +1176,79 @@ describe("a Timesheet missing Event's detail (ADR 0079)", () => {
   });
 });
 
+describe("a Requirement not yet booked Event's detail", () => {
+  const by = { id: "system", name: "System", email: "" };
+  const workerId = "01KH00000000000000000000W1";
+  const detail = {
+    id: "01KH00000000000000000000R5",
+    by,
+    workerId,
+    workerName: "Mia Jensen",
+    typeId: "01KH00000000000000000000T1",
+    typeName: "Annual leave",
+    leaveYear: { firstDay: "2026-09-01", lastDay: "2027-08-31" },
+    rule: "3 weeks in one go between 1 May and 30 Sep",
+    season: { firstDay: "2027-05-01", lastDay: "2027-09-30" },
+    lastStart: "2027-09-10",
+    paths: { worker: "/my-time-off", approvers: `/team/${workerId}` },
+  };
+
+  it("accepts the Worker, the Type, the Leave year, the rule's sentence, the Season, the last start and the paths to open, by System", () => {
+    expect(requirementNotYetBookedDetail.parse(detail)).toEqual(detail);
+  });
+
+  it("accepts a Requirement without a Season, inside the Leave year", () => {
+    const noSeason: Partial<typeof detail> = { ...detail };
+    delete noSeason.season;
+    expect(requirementNotYetBookedDetail.parse(noSeason)).toEqual(noSeason);
+  });
+
+  it("refuses a day that isn't a date, an empty rule, or a path that isn't one", () => {
+    for (const wrong of [
+      { lastStart: "10 September" },
+      { leaveYear: { firstDay: "2026-09-01", lastDay: "31 August" } },
+      { season: { firstDay: "1 May", lastDay: "2027-09-30" } },
+      { rule: "" },
+      { paths: { worker: "my-time-off", approvers: `/team/${workerId}` } },
+      { paths: { worker: "/my-time-off" } },
+    ]) {
+      expect(
+        requirementNotYetBookedDetail.safeParse({ ...detail, ...wrong })
+          .success,
+      ).toBe(false);
+    }
+  });
+
+  it("strips fields it doesn't know", () => {
+    expect(
+      requirementNotYetBookedDetail.parse({
+        ...detail,
+        remindedAt: "2027-08-13",
+      }),
+    ).toEqual(detail);
+  });
+
+  it("is named Requirement not yet booked, from Time, with its own schema", () => {
+    expect(requirementNotYetBookedDetailType).toBe(
+      "Requirement not yet booked",
+    );
+    expect(detailSchemas["Requirement not yet booked"]).toEqual({
+      source: "poc.time",
+      schema: requirementNotYetBookedDetail,
+    });
+  });
+
+  it("isn't a record Event a Copy is kept of", () => {
+    const event = {
+      source: timeSource,
+      detailType: requirementNotYetBookedDetailType,
+      detail,
+    } as BusEvent;
+    expect(isRecordEvent(event)).toBe(false);
+    expect(isOwningAppRecordEvent(event)).toBe(false);
+  });
+});
+
 describe("a record's Region", () => {
   const cases = [
     { parse: accountRecord.parse, record: account },
@@ -1754,7 +1829,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(47);
+    expect(Object.keys(detailSchemas)).toHaveLength(48);
   });
 });
 
