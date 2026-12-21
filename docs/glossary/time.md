@@ -49,7 +49,7 @@ _Avoid_: Team (as a group of **Workers**), department, direct reports, my people
 ### Policies
 
 **Policy**:
-The **Types** a group of **Workers** may take, and each one's settings: its **Unit**, whether it counts against an **Entitlement**, per **Leave year** or per **Arrival**, with what **Allowance**, whether that **Allowance** is pro-rated by a **Working pattern**, whether it is given from the start of the **Leave year** or earned by **Accrual**, and if so which **Types** pause it, any **Waiting period**, and, unless it counts per **Arrival**, whether it needs approval in advance and how far it may be backdated. One that counts per **Leave year** also has the **Tiers** a **Carry-over** may hold, whether a deficit carries over too, and which **Types** give it **Protected days**, each with its own expiry; one that counts per **Arrival** has its unit, its **Window** and the most **Blocks** it may be taken in; it always needs approval, and may be backdated as far as its **Window** goes. It also sets when its **Workers**' **Leave year** starts, whether their **Holidays** are **Fixed** or **Floating**, their **Standard day**, their **Full-time week**, and their **Timesheet**. It lists only the **Types** it adds to or sets differently from the **Policy** above it. One that lists none and sets no **Leave year**, **Holidays**, **Standard day**, **Full-time week** or **Timesheet** changes nothing for its **Workers**, and an **Administrator** may remove it; the **Default Policy** is never removed.
+The **Types** a group of **Workers** may take, and each one's settings: its **Unit**, whether it counts against an **Entitlement**, per **Leave year** or per **Arrival**, with what **Allowance**, whether that **Allowance** is pro-rated by a **Working pattern**, whether it is given from the start of the **Leave year** or earned by **Accrual**, and if so which **Types** pause it, any **Waiting period**, and, unless it counts per **Arrival**, whether it needs approval in advance and how far it may be backdated. One that counts per **Leave year** also has the **Tiers** a **Carry-over** may hold, whether a deficit carries over too, which **Types** give it **Protected days**, each with its own expiry, and any **Scheduling rules**; one that counts per **Arrival** has its unit, its **Window** and the most **Blocks** it may be taken in; it always needs approval, and may be backdated as far as its **Window** goes. It also sets when its **Workers**' **Leave year** starts, whether their **Holidays** are **Fixed** or **Floating**, their **Standard day**, their **Full-time week**, and their **Timesheet**. It lists only the **Types** it adds to or sets differently from the **Policy** above it. One that lists none and sets no **Leave year**, **Holidays**, **Standard day**, **Full-time week** or **Timesheet** changes nothing for its **Workers**, and an **Administrator** may remove it; the **Default Policy** is never removed.
 _Avoid_: Plan, scheme, rule set, leave policy
 
 **Default Policy**:
@@ -231,3 +231,17 @@ _Avoid_: Forfeit, lost days, expired days, write-off (what happens to a deficit 
 **Balance**:
 What's left of an **Entitlement**, in its **Type**'s **Unit**: the **Entitlement** less the days or hours of **Standing** Time off: those taken, which are days gone of **Approved** or **Recorded** Time off, those booked, which are its days still to come, and those awaiting a decision, which are **Requested**. It may fall below nothing, and nothing is refused for want of it. One below nothing is a deficit.
 _Avoid_: Remaining, days left (as a term), accrued balance, overdrawn, negative balance
+
+### Scheduling
+
+**Scheduling rule**:
+A rule a **Policy** may give a **Type** counted per **Leave year** about when and in what shape its **Leave** is taken, rather than how much: a **Limit** or a **Requirement**. A **Type** has none unless its **Policy** gives it some, and the **Policy** that sets the **Type** sets all of them.
+_Avoid_: Booking rule, scheduling policy, holiday rule
+
+**Limit**:
+A **Scheduling rule** that **Standing** Time off breaks as soon as it's there: how much notice each piece of Time off is asked for with, the most taken at once, the fewest days in a run of it or the day a run starts on, or the most runs in a **Leave year**. A notice Limit may name a **Requirement**, and then holds only for the Time off in the run that meets it, as Denmark's 3 months' notice holds for its 3 weeks in summer.
+_Avoid_: Constraint, restriction, check
+
+**Requirement**:
+A **Scheduling rule** saying a **Leave year**'s **Standing** Time off must include at least one unbroken run of so many days of its **Type**, all of them inside a seasonal window where it has one, as France's 12 days between 1 May and 31 October. It is not yet met until its window closes, then met or unmet; nothing booked breaks it. A **Type** may have more than one.
+_Avoid_: Main stretch (a **Stretch** is worked time), main holiday, hovedferie, obligation, target
