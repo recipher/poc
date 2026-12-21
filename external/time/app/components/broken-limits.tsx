@@ -4,14 +4,18 @@ import type { BrokenLimit } from "../lib/scheduling";
 
 /**
  * A line for each broken Limit of a Scheduling rule, amber, or muted once
- * agreed: nothing where none is broken.
+ * agreed: nothing where none is broken. To an Approver `approving`
+ * Requested Time off, each not agreed says in bold that approving it
+ * agrees to it.
  */
 export function BrokenLimits({
   label,
   limits,
+  approving = false,
 }: {
   label: string;
   limits: readonly Pick<BrokenLimit, "line" | "agreed">[];
+  approving?: boolean;
 }) {
   if (limits.length === 0) return null;
   return (
@@ -29,6 +33,9 @@ export function BrokenLimits({
           )}
         >
           {line}
+          {approving && !agreed && (
+            <strong className="font-bold"> · approving it agrees to it</strong>
+          )}
         </li>
       ))}
     </ul>

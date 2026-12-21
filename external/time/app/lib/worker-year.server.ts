@@ -24,7 +24,7 @@ import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
 import { type NamedDay, outsideNotes } from "./time-off";
 import { historyLines } from "./time-off-history";
-import { brokenLimitsIn } from "./scheduling";
+import { brokenLimitsIn, piecesOfType } from "./scheduling";
 import { todayContext } from "./today.server";
 import { colourIndexes } from "./type-colours";
 import { workingDaysOf } from "./units";
@@ -289,26 +289,38 @@ export async function readWorkerYear(
     }));
   const employed = { startDate, leavingDate };
   const offered = policy.types.map(
-    ({ type, settings: { counting, ...settings } }): OfferedType => ({
-      id: type.id,
-      name: type.name,
-      family: type.family,
-      approval: settings.approval,
-      backdating: settings.backdating,
-      unit: unitOf({ counting }),
-      colour: colours[type.id] ?? 0,
-      ...(counting.per === "arrival"
-        ? {
-            arrival: {
-              unit: counting.unit,
-              allowance: counting.allowance,
-              allowanceForSeveral: counting.allowanceForSeveral,
-              window: counting.window,
-              mostBlocks: counting.mostBlocks,
-            },
-          }
-        : {}),
-    }),
+    ({ type, settings: { counting, ...settings } }): OfferedType => {
+      const rules = ruled.find(({ typeId }) => typeId === type.id)?.rules;
+      return {
+        id: type.id,
+        name: type.name,
+        family: type.family,
+        approval: settings.approval,
+        backdating: settings.backdating,
+        unit: unitOf({ counting }),
+        colour: colours[type.id] ?? 0,
+        ...(counting.per === "arrival"
+          ? {
+              arrival: {
+                unit: counting.unit,
+                allowance: counting.allowance,
+                allowanceForSeveral: counting.allowanceForSeveral,
+                window: counting.window,
+                mostBlocks: counting.mostBlocks,
+              },
+            }
+          : {}),
+        // What a booking of it is judged with (ADR 0099).
+        ...(rules
+          ? {
+              scheduling: {
+                rules,
+                pieces: piecesOfType(ruledTimeOff, type.id, today),
+              },
+            }
+          : {}),
+      };
+    },
   );
   const shownTypes = new Set([
     ...offered.map(({ id }) => id),
