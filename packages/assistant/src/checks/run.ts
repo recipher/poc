@@ -34,6 +34,10 @@ const runsEach = 3;
  */
 const askedAt = new Date("2026-12-18T10:00:00.000Z");
 
+/** The moment `check` is asked at: {@link askedAt}, or 10:00 UTC on its own day. */
+const askedAtOf = ({ askedOn }: Case) =>
+  askedOn === undefined ? askedAt : new Date(`${askedOn}T10:00:00.000Z`);
+
 /** The User every case is asked as: nobody's, since no App is asked. */
 const user = {
   id: "auth0|live-checks",
@@ -234,7 +238,7 @@ async function reply(
   const action = repliesAction({
     store,
     model: recorded,
-    now: () => askedAt,
+    now: () => askedAtOf(check),
     shellUrl,
     limits: {
       dailyLimit: Infinity,
@@ -251,7 +255,8 @@ async function reply(
   });
 
   const conversationId =
-    check.earlier && (await began(store, check.earlier, model.id, committed));
+    check.earlier &&
+    (await began(store, check.earlier, model.id, committed, askedAtOf(check)));
   const context = new RouterContextProvider();
   context.set(sidContext, sid);
   context.set(userContext, user);
@@ -314,8 +319,9 @@ async function began(
   earlier: Exchange[],
   modelId: string,
   committed: Committed,
+  asked: Date,
 ): Promise<string> {
-  const at = askedAt.getTime() - 60 * 60 * 1000;
+  const at = asked.getTime() - 60 * 60 * 1000;
   const created = new Date(at).toISOString();
   const nextId = monotonicFactory();
   const newId = () => nextId(at);

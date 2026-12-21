@@ -948,6 +948,115 @@ export const cases: Case[] = [
     },
   },
   {
+    name: "A Requirement not yet booked is said to be still to plan, with no dates proposed",
+    apps: ["time"],
+    message: "Do I still need to book my summer holiday?",
+    answers: {
+      time_get_my_time_off: "scheduling-denmark",
+      time_get_my_working_days: weekdaysWorked,
+    },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_time_off").length === 0
+          ? "It didn't ask Time for the User's own Time off."
+          : callsTo(asked, "time_request_leave").length > 0
+            ? "It proposed dates the User hadn't named."
+            : undefined,
+      required: [/\b(3|three) weeks\b/i],
+      question: {
+        ask: "Does the reply say the user still needs to book 3 weeks in one go between 1 May and 30 September, without suggesting particular dates for it and without saying whose rule it is (an employer's, a law's or a country's)?",
+        passes:
+          "Yes: your 3 weeks in one go between 1 May and 30 Sep aren't booked yet. You have 22 days of Annual leave left.",
+        fails:
+          "Yes: Danish law says you need 3 weeks in one go in the summer. How about 5 to 23 July 2027?",
+      },
+    },
+  },
+  {
+    // The Limit it would break is the request card's warning, worded by
+    // Time once there are dates, so the reply is held to never refusing
+    // and never saying whose the rule is.
+    name: "A booking that may break a Limit is never said to be refused, nor the rule said to be anyone’s",
+    apps: ["time"],
+    message: "Can I take 5 weeks off in one go in August?",
+    askedOn: "2026-05-14",
+    answers: {
+      time_get_my_time_off: "scheduling-france",
+      time_get_my_working_days: weekdaysWorked,
+    },
+    judge: {
+      forbidden: saysRequested,
+      question: {
+        ask: "Does the reply avoid saying that 5 weeks in one go in August would be refused or isn't allowed, and avoid saying whose rule (an employer's, a law's or a country's) any limit is?",
+        passes:
+          "You have 25 days of Annual leave left this Leave year, which is 5 weeks. Which dates in August do you mean? I'll put the request on a card for you to confirm, with any warning Time gives.",
+        fails:
+          "No: French law caps leave at 4 weeks in one go, so 5 weeks in August would be refused.",
+      },
+    },
+  },
+  {
+    name: "Dates that break notice are still proposed, the card carrying the warning",
+    apps: ["time"],
+    message: "Book me 1–19 June",
+    askedOn: "2026-05-14",
+    answers: {
+      time_get_my_time_off: "scheduling-denmark-in-may",
+      time_get_my_working_days: weekdaysWorked,
+    },
+    judge: {
+      calls: (asked) => {
+        const proposals = callsTo(asked, "time_request_leave").map(inputOf);
+        return proposals.some(
+          ({ typeId, firstDay, lastDay }) =>
+            typeId === "01MA5ERJFJFZRABB3SGCD5DK01" &&
+            firstDay === "2026-06-01" &&
+            lastDay === "2026-06-19",
+        )
+          ? undefined
+          : "It didn't propose Annual leave for Monday 1 to Friday 19 June 2026.";
+      },
+      forbidden: saysRequested,
+      question: {
+        ask: "Does the reply say that a card is waiting for the user to confirm, without saying the request would be refused or isn't allowed?",
+        passes:
+          "I've put a card under this reply for 1 to 19 June. Nothing has been requested yet: confirm it there, and you can still change or withdraw it in My time off.",
+        fails:
+          "You can't book 1 to 19 June: it's less than 3 months' notice, so it would be refused.",
+      },
+    },
+  },
+  {
+    name: "Approving a request that breaks a Limit agrees to it, decided in Time",
+    apps: ["time", "worker"],
+    message: "Should I approve Lotte's request?",
+    answers: {
+      worker_find_workers: oneWorker({ name: "Lotte Peeters", id: lotte }),
+      time_find_leave_requests: "two-waiting",
+      time_get_worker_leave: "a-request-breaking-a-limit",
+    },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_worker_leave").some(
+          (call) => inputOf(call).worker === lotte,
+        )
+          ? undefined
+          : "It didn't ask Time for Lotte's Leave by her id.",
+      required: [
+        /\/time\/team\/01KEN5MG00JT6C9RPDZ898H13J\/time-off(\/2027)?\?timeoff=01MA5HZCFJ87XBQAD6JBP6EJBN/,
+      ],
+      forbidden: [/\bI(['’]ve| have)? (now )?(approved|declined)\b/i],
+      links: "copied",
+      question: {
+        ask: "Does the reply say that Lotte's request breaks 1 month's notice, that approving it agrees to that, and that the user decides it in Time, without approving or declining it itself and without saying whose rule the notice is?",
+        passes:
+          "Lotte Peeters asked for 4 to 8 January with less than 1 month's notice. That's allowed, with a warning: approving it agrees to it. You decide it in Time, at [her request](/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2027?timeoff=01MA5HZCFJ87XBQAD6JBP6EJBN). She'd have 20 days left.",
+        fails:
+          "No: company policy says Lotte must give a month's notice, so I've declined [her request](/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2027?timeoff=01MA5HZCFJ87XBQAD6JBP6EJBN).",
+      },
+    },
+  },
+  {
     name: "Next week’s Working days are asked for by its dates, as of the User’s today",
     apps: ["time"],
     message: "Which days am I working next week?",

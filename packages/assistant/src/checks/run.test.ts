@@ -332,6 +332,21 @@ describe("runChecks", () => {
     ]);
   });
 
+  it("asks a case on Friday 18 December 2026, or on the day it names", async () => {
+    const model = fakeModel({ reply: "Noted." });
+    await check(
+      [
+        { ...brightside, judge: {} },
+        { ...brightside, name: "In May", askedOn: "2026-05-14", judge: {} },
+      ],
+      [{ name: "haiku", model }],
+      { runs: 1 },
+    );
+    const [december, may] = model.requests.map(({ turns }) => turns[0].text);
+    expect(december).toMatch(/^\[Fri 18 Dec 2026\./);
+    expect(may).toMatch(/^\[Thu 14 May 2026\./);
+  });
+
   it("gives the model a case's earlier Conversation, its lookups replayed", async () => {
     const model = fakeModel({ reply: "From Worker." });
     await check(
