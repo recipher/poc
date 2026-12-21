@@ -51,6 +51,7 @@ import {
   rulesProblemText,
   type SchedulingRule,
 } from "../lib/scheduling";
+import type { Season } from "../lib/seasons";
 
 /** Each wrong field's first error, by field, of `fields`. */
 export type FieldErrors<F extends string> = Partial<Record<F, string>>;
@@ -141,10 +142,29 @@ function protectedMonthsOf(value: string) {
 }
 
 /**
+ * A Requirement's Season as a form sends it: none when it sends none,
+ * `null` when it isn't a day and month from and to, each a number,
+ * whatever the number, which `rulesProblem` judges.
+ */
+function seasonSent(season: unknown): Season | undefined | null {
+  if (season === undefined || season === null) return undefined;
+  const { from, to } = season as Record<string, unknown>;
+  const dayMonth = (value: unknown) => {
+    const { day, month } = (value ?? {}) as Record<string, unknown>;
+    return typeof day === "number" && typeof month === "number"
+      ? { day, month }
+      : undefined;
+  };
+  const sent = { from: dayMonth(from), to: dayMonth(to) };
+  return sent.from && sent.to ? { from: sent.from, to: sent.to } : null;
+}
+
+/**
  * The Scheduling rules a form sends, as JSON in `schedulingRules`: none
  * when it sends none, `undefined` when they aren't a list of rules, each
  * a kind and a length, an amount and a unit, whatever the amount, and a
- * Requirement its id, a new one given one.
+ * Requirement its id, a new one given one, and its Season where it has
+ * one.
  */
 function schedulingRulesSent(values: unknown): SchedulingRule[] | undefined {
   const sent = (values as Record<string, unknown>).schedulingRules;
@@ -159,7 +179,10 @@ function schedulingRulesSent(values: unknown): SchedulingRule[] | undefined {
   if (!Array.isArray(parsed)) return undefined;
   const rules: SchedulingRule[] = [];
   for (const rule of parsed as unknown[]) {
-    const { kind, length, id } = (rule ?? {}) as Record<string, unknown>;
+    const { kind, length, id, season } = (rule ?? {}) as Record<
+      string,
+      unknown
+    >;
     const { amount, unit } = (length ?? {}) as Record<string, unknown>;
     if (
       !isRuleKind(kind) ||
@@ -174,12 +197,17 @@ function schedulingRulesSent(values: unknown): SchedulingRule[] | undefined {
     if (id !== undefined && (typeof id !== "string" || id.length > 64)) {
       return undefined;
     }
+    const sentSeason = seasonSent(season);
+    if (sentSeason === null || (sentSeason && kind !== "requirement")) {
+      return undefined;
+    }
     rules.push(
       schedulingRuleOf(
         kind,
         { amount: typeof amount === "number" ? amount : NaN, unit },
         // A new Requirement gets its id here, kept from then on.
         id ?? newId(),
+        sentSeason,
       ),
     );
   }

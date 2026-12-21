@@ -8,12 +8,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
-import { useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 
 import type { Resolved } from "../../lib/effective-policy";
 import {
   byCounting,
   countsInHours,
+  type LeaveYear,
+  monthNames,
   settingsValues,
   type DayUnit,
   type PolicyEntry,
@@ -33,7 +35,14 @@ import {
   type SchedulingRuleKind,
   type SchedulingRuleUnit,
 } from "../../lib/scheduling";
-import { useDialogForm } from "../../lib/dialog-form";
+import {
+  type DayMonth,
+  daysInMonth,
+  isSeason,
+  type Season,
+  seasonExampleText,
+} from "../../lib/seasons";
+import { tickClass, useDialogForm } from "../../lib/dialog-form";
 import { Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
 
@@ -62,9 +71,15 @@ const unitsOf = (kind: SchedulingRuleKind): [SchedulingRuleUnit, string][] =>
         ["weeks", "Weeks"],
       ];
 
+/** Where a Season starts when "Between" is ticked: France's summer. */
+const freshSeason: Season = {
+  from: { day: 1, month: 5 },
+  to: { day: 31, month: 10 },
+};
+
 /**
- * A rule as the dialog edits it: its kind, a Requirement's id, its length
- * as typed, and a key.
+ * A rule as the dialog edits it: its kind, a Requirement's id and Season,
+ * its length as typed, and a key.
  */
 interface Editing {
   key: number;
@@ -72,11 +87,12 @@ interface Editing {
   id: string;
   amount: string;
   unit: SchedulingRuleUnit;
+  season?: Season;
 }
 
 /** What an edited rule comes to, its amount `NaN` while it isn't a number. */
 // The select offers months for notice alone.
-const ruleOf = ({ kind, id, amount, unit }: Editing): SchedulingRule =>
+const ruleOf = ({ kind, id, amount, unit, season }: Editing): SchedulingRule =>
   schedulingRuleOf(
     kind,
     {
@@ -84,6 +100,7 @@ const ruleOf = ({ kind, id, amount, unit }: Editing): SchedulingRule =>
       unit,
     } as SchedulingRule["length"],
     id,
+    season,
   );
 
 /**
@@ -92,8 +109,10 @@ const ruleOf = ({ kind, id, amount, unit }: Editing): SchedulingRule =>
  * Requirement's or a Limit on a Block's length in days (whole and half)
  * or whole weeks, notice's in whole days, weeks or months, edited in
  * place, removable, its card sentence shown under it as it's typed. A new
- * Requirement gets its id here, kept from then on. Contradictions draw an amber note and
- * still save. The rules are part of the Type's whole set of settings, so
+ * Requirement gets its id here, kept from then on, and "Between" gives it
+ * a Season, from a day and month to another, the days following the
+ * month, shown in dates for the Leave year open `today` on `leaveYear`.
+ * Contradictions draw an amber note and still save. The rules are part of the Type's whole set of settings, so
  * saving sets all of them in `policy`, copied from the layer above where
  * it sets none, which it says. An empty list saves, overriding the layer
  * above.
@@ -103,11 +122,16 @@ export function SchedulingRulesDialog({
   policy,
   entry,
   above,
+  leaveYear,
+  today,
   open,
   onOpenChange,
 }: {
   type: Type;
   policy: NamedPolicy;
+  /** Where the Policy's stack starts a Leave year. */
+  leaveYear: LeaveYear;
+  today: string;
   /** What the Policy says of it now, if anything. */
   entry: PolicyEntry | undefined;
   /** What the layers above give, and which Policy that comes from. */
@@ -142,6 +166,7 @@ export function SchedulingRulesDialog({
           settings={settings}
           inherited={above && countsInHours(above.settings) ? "hours" : "days"}
           rules={perYear.schedulingRules ?? []}
+          example={(season) => seasonExampleText(season, leaveYear, today)}
           note={note}
           close={close}
         />
@@ -155,11 +180,14 @@ function SchedulingRulesForm({
   settings,
   inherited,
   rules,
+  example,
   note,
   close,
 }: {
   type: Type;
   settings: TypeSettings;
+  /** A Season in dates, for the Leave year open now. */
+  example: (season: Season) => string;
   /** The unit the layers above come to, which its amounts are in if it leaves its own to them. */
   inherited: DayUnit;
   rules: readonly SchedulingRule[];
@@ -176,6 +204,7 @@ function SchedulingRulesForm({
       id: isRequirement(rule) ? rule.id : "",
       amount: String(rule.length.amount),
       unit: rule.length.unit,
+      ...(isRequirement(rule) && rule.season && { season: rule.season }),
     })),
   );
   const [kind, setKind] = useState<LimitRule["kind"]>("mostInOneBlock");
@@ -246,7 +275,13 @@ function SchedulingRulesForm({
                 rule={rule}
                 onChange={(to) => change(rule.key, to)}
                 onRemove={() => remove(rule.key)}
-              />
+              >
+                <SeasonFields
+                  season={rule.season}
+                  example={example}
+                  onChange={(season) => change(rule.key, { season })}
+                />
+              </RuleRow>
             ))}
           </ul>
         )}
@@ -329,17 +364,126 @@ function AddButton({ label, onAdd }: { label: string; onAdd: () => void }) {
 }
 
 /**
+ * A Requirement's Season: a "Between" tick that opens a day and a month
+ * to start on and a day and a month to end on, each day's choices
+ * following its month, never 29 February, and the Season in dates for
+ * the Leave year open now.
+ */
+function SeasonFields({
+  season,
+  example,
+  onChange,
+}: {
+  season: Season | undefined;
+  example: (season: Season) => string;
+  onChange: (season: Season | undefined) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex w-36 items-center gap-2">
+          <input
+            type="checkbox"
+            className={tickClass}
+            checked={season !== undefined}
+            onChange={(event) =>
+              onChange(event.target.checked ? freshSeason : undefined)
+            }
+          />
+          Between
+        </label>
+        {season && (
+          <>
+            <DayMonthPicker
+              label="From"
+              value={season.from}
+              onChange={(from) => onChange({ ...season, from })}
+            />
+            <span>and</span>
+            <DayMonthPicker
+              label="To"
+              value={season.to}
+              onChange={(to) => onChange({ ...season, to })}
+            />
+          </>
+        )}
+      </div>
+      {season && isSeason(season) && (
+        <p className="text-xs text-muted-foreground">{example(season)}</p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A day and a month, `label` naming both ("From day", "From month"): the
+ * days as many as the month has, never 29 February, a day past the end
+ * of a newly chosen month moved to its last.
+ */
+function DayMonthPicker({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: DayMonth;
+  onChange: (value: DayMonth) => void;
+}) {
+  const days = daysInMonth(value.month);
+  return (
+    <span className="flex items-center gap-1">
+      <Select
+        value={String(value.day)}
+        onValueChange={(day) => onChange({ ...value, day: Number(day) })}
+      >
+        <SelectTrigger aria-label={`${label} day`} className="w-16">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {Array.from({ length: days }, (_, index) => (
+            <SelectItem key={index} value={String(index + 1)}>
+              {index + 1}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select
+        value={String(value.month)}
+        onValueChange={(chosen) => {
+          const month = Number(chosen);
+          onChange({ month, day: Math.min(value.day, daysInMonth(month)) });
+        }}
+      >
+        <SelectTrigger aria-label={`${label} month`} className="w-32">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {monthNames.map((name, index) => (
+            <SelectItem key={name} value={String(index + 1)}>
+              {name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </span>
+  );
+}
+
+/**
  * One rule, edited in place: its kind's name, its length and unit, Remove,
- * and its card sentence under it once its length is one a rule may have.
+ * what else its kind has (`children`), and its card sentence under it
+ * once its length is one a rule may have.
  */
 function RuleRow({
   rule,
   onChange,
   onRemove,
+  children,
 }: {
   rule: Editing;
   onChange: (to: Partial<Editing>) => void;
   onRemove: () => void;
+  children?: ReactNode;
 }) {
   const name = ruleKindNames[rule.kind];
   const edited = ruleOf(rule);
@@ -384,6 +528,7 @@ function RuleRow({
           Remove
         </Button>
       </div>
+      {children}
       {hasRuleLength(edited) && (
         <p className="text-xs text-muted-foreground">{ruleText(edited)}</p>
       )}

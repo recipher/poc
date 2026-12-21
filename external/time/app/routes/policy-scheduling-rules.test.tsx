@@ -325,6 +325,98 @@ describe("a Type's Scheduling rules dialog", () => {
     ]);
   });
 
+  it("gives a Requirement a Season between two days and months, shown in dates for the Leave year open now", async () => {
+    const type = await offered("Seasonal leave");
+    const sweden = await addedPolicy("SE");
+    await policies.setLeaveYear(sweden.id, { day: 1, month: 9 });
+    open("/policies/SE");
+
+    fireEvent.click(
+      await (
+        await grid("Sweden")
+      ).findByRole("button", { name: /^Seasonal leave’s Scheduling rules/ }),
+    );
+    const form = await dialog();
+    fireEvent.click(form.getByRole("button", { name: "Add a Requirement" }));
+    expect(form.queryByRole("combobox", { name: "From month" })).toBeNull();
+    fireEvent.click(form.getByRole("checkbox", { name: "Between" }));
+    expect(
+      form.getByText("2 weeks in one go between 1 May and 31 Oct"),
+    ).toBeVisible();
+    expect(
+      form.getByText("For the Leave year from 1 Sep 2025: 1 May–31 Oct 2026"),
+    ).toBeVisible();
+
+    // The days follow the month, 29 February never one.
+    await chooseOption(form, "To month", "February");
+    expect(
+      form.getByText("2 weeks in one go between 1 May and 28 Feb"),
+    ).toBeVisible();
+    const toDay = form.getByRole("combobox", { name: "To day" });
+    fireEvent.click(toDay);
+    fireEvent.keyDown(toDay, { key: "Enter" });
+    const days = within(await screen.findByRole("listbox")).getAllByRole(
+      "option",
+    );
+    expect(days.at(-1)).toHaveTextContent("28");
+    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
+
+    // Shorter than its Block, a note that still saves.
+    await chooseOption(form, "To month", "May");
+    await chooseOption(form, "To day", "10");
+    expect(
+      form.getByText(
+        "2 weeks in one go between 1 May and 10 May has a Season of 10 days, shorter than its Block: no Block can meet it.",
+      ),
+    ).toBeVisible();
+
+    // A whole year is refused.
+    await chooseOption(form, "From month", "October");
+    await chooseOption(form, "To month", "September");
+    await chooseOption(form, "To day", "30");
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    expect(
+      await form.findByText(
+        "A Season runs from a day and month to another, shorter than a year, and never on 29 February",
+      ),
+    ).toBeVisible();
+
+    await chooseOption(form, "From month", "May");
+    expect(
+      form.getByText("For the Leave year from 1 Sep 2025: 1 May–30 Sep 2026"),
+    ).toBeVisible();
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    await (
+      await grid("Sweden")
+    ).findByRole("button", {
+      name: "Seasonal leave’s Scheduling rules: 2 weeks in one go between 1 May and 30 Sep",
+    });
+    const entry = (await policies.policyAt("SE", null))?.entries[type.id];
+    expect(entry).toMatchObject({
+      counting: {
+        schedulingRules: [
+          {
+            kind: "requirement",
+            length: { amount: 2, unit: "weeks" },
+            season: { from: { day: 1, month: 5 }, to: { day: 30, month: 9 } },
+          },
+        ],
+      },
+    });
+
+    // Untick Between, and it's at any time again.
+    fireEvent.click(
+      (await grid("Sweden")).getByRole("button", {
+        name: /^Seasonal leave’s Scheduling rules/,
+      }),
+    );
+    const again = await dialog();
+    expect(again.getByRole("checkbox", { name: "Between" })).toBeChecked();
+    fireEvent.click(again.getByRole("checkbox", { name: "Between" }));
+    expect(again.getByText("2 weeks in one go")).toBeVisible();
+  });
+
   it("adds Notice in whole days, weeks or months, and refuses a second", async () => {
     const type = await offered("Noticed leave");
     open("/policies/default");

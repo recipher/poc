@@ -26,8 +26,8 @@ import { type NamedDay, outsideNotes } from "./time-off";
 import { historyLines } from "./time-off-history";
 import {
   brokenLimitsIn,
+  cardRequirementsOf,
   piecesOfType,
-  requirementsOf,
   type RuleEmployment,
   type TypeRequirement,
 } from "./scheduling";
@@ -408,9 +408,10 @@ export async function readWorkerYear(
       to: bounds.end,
       today,
     }),
-    // The Requirements that apply to them, by Type, in the Leave year.
+    // The Requirements that apply to them, by Type, on the Leave year's
+    // card: the year before's too while its Season runs on.
     requirements: ruled.flatMap(({ typeId, rules }): TypeRequirement[] =>
-      requirementsOf({
+      cardRequirementsOf({
         rules,
         pieces: piecesOfType(ruledPieces, typeId, today),
         calendar,

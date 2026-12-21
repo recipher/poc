@@ -248,6 +248,13 @@ export const schedulingRulesStored = (entry: PolicyEntry) =>
     lengthUnit: rule.length.unit,
     // A Limit's is the column's default: nothing knows it again yet.
     ...(isRequirement(rule) && { id: rule.id }),
+    ...(isRequirement(rule) &&
+      rule.season && {
+        seasonFromDay: rule.season.from.day,
+        seasonFromMonth: rule.season.from.month,
+        seasonToDay: rule.season.to.day,
+        seasonToMonth: rule.season.to.month,
+      }),
   }));
 
 /**
@@ -411,6 +418,7 @@ export function changeValueOf(
         kind: rule.kind,
         ...(isRequirement(rule) && { id: rule.id }),
         length: { amount: rule.length.amount, unit: rule.length.unit },
+        ...(isRequirement(rule) && rule.season && { season: rule.season }),
       })),
     }),
   };

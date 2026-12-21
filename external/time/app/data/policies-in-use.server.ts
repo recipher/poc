@@ -87,6 +87,10 @@ export interface SchedulingRuleRow {
   kind: SchedulingRuleKind;
   length: string;
   lengthUnit: SchedulingRuleUnit;
+  seasonFromDay: number | null;
+  seasonFromMonth: number | null;
+  seasonToDay: number | null;
+  seasonToMonth: number | null;
 }
 
 /** A Type's Scheduling rules from their rows, in their order. */
@@ -95,9 +99,20 @@ const schedulingRulesFromRows = (
 ): SchedulingRule[] =>
   [...rows]
     .sort((a, b) => a.position - b.position)
-    .map(({ id, kind, length, lengthUnit }) =>
-      // The checks keep months to notice.
-      schedulingRuleOf(kind, { amount: Number(length), unit: lengthUnit }, id),
+    .map((row) =>
+      // The checks keep months to notice, and a Season, all four parts of
+      // it, to a Requirement.
+      schedulingRuleOf(
+        row.kind,
+        { amount: Number(row.length), unit: row.lengthUnit },
+        row.id,
+        row.seasonFromDay === null
+          ? undefined
+          : {
+              from: { day: row.seasonFromDay, month: row.seasonFromMonth! },
+              to: { day: row.seasonToDay!, month: row.seasonToMonth! },
+            },
+      ),
     );
 
 /** The first Tier of a rule stored without one: it carries nothing. */

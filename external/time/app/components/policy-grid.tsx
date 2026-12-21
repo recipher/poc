@@ -973,6 +973,8 @@ export function PolicyGrid({
             above={
               above.length > 0 ? resolveType(above, open.type.id) : undefined
             }
+            leaveYear={resolveLeaveYear(stack).leaveYear}
+            today={today}
             open={open.dialog === "scheduling-rules"}
             onOpenChange={closing}
           />
