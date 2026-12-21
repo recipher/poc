@@ -104,6 +104,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
     bounds,
     balances,
     brokenLimits,
+    requirements,
     arrivalCards,
     today,
     calendar,
@@ -235,6 +236,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
           arrivals={arrivalCards}
           timeOff={timeOff}
           brokenLimits={brokenLimits}
+          requirements={requirements}
           today={today}
           arrivalActions={(card) => (
             <ArrivalCardActions

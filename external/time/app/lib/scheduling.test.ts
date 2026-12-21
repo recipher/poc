@@ -5,8 +5,11 @@ import {
   brokenLimitsOf,
   contradictionsOf,
   proposedLimitsOf,
+  requirementChangesOf,
+  requirementsOf,
   ruleText,
   rulesProblem,
+  type SchedulingPiece,
   type SchedulingRule,
 } from "./scheduling.ts";
 import type { WorkingCalendar } from "./working-days.ts";
@@ -324,6 +327,7 @@ describe("a rule's card sentence", () => {
   it("states the rule, never whose it is", () => {
     expect(ruleText(fourWeeksAtMost)).toBe("At most 4 weeks in one Block");
     expect(ruleText(aWeekAtLeast)).toBe("At least 1 week in one Block");
+    expect(ruleText(aWeekInOneGo)).toBe("1 week in one go");
     expect(
       ruleText({
         kind: "shortestBlock",
@@ -360,5 +364,318 @@ describe("a list of rules", () => {
     ]);
     expect(rulesProblem([fourWeeksAtMost, tooLong])).toBeUndefined();
     expect(contradictionsOf([fourWeeksAtMost, aWeekAtLeast])).toEqual([]);
+  });
+
+  it("takes any number of Requirements, each with an id of its own", () => {
+    const twoWeeks: SchedulingRule = {
+      kind: "requirement",
+      id: "two-weeks",
+      length: { amount: 2, unit: "weeks" },
+    };
+
+    expect(
+      rulesProblem([aWeekInOneGo, twoWeeks, fourWeeksAtMost]),
+    ).toBeUndefined();
+    expect(rulesProblem([aWeekInOneGo, { ...twoWeeks, id: "a-week" }])).toBe(
+      "requirement",
+    );
+    expect(rulesProblem([{ ...twoWeeks, id: " " }])).toBe("requirement");
+  });
+
+  it("notes a Requirement longer than the most in one Block, without refusing it", () => {
+    const fiveWeeks: SchedulingRule = {
+      kind: "requirement",
+      id: "five-weeks",
+      length: { amount: 5, unit: "weeks" },
+    };
+
+    expect(
+      contradictionsOf([fourWeeksAtMost, fiveWeeks, aWeekInOneGo]),
+    ).toEqual([
+      "5 weeks in one go is longer than the most in one Block, 4 weeks: no Block can meet it without breaking that.",
+    ]);
+    expect(rulesProblem([fourWeeksAtMost, fiveWeeks])).toBeUndefined();
+  });
+});
+
+/** Belgium's 1 week at any time. */
+const aWeekInOneGo: SchedulingRule = {
+  kind: "requirement",
+  id: "a-week",
+  length: { amount: 1, unit: "weeks" },
+};
+
+/** The Leave year 2026, a calendar year, as Belgium's is. */
+const year2026 = { start: "2026-01-01", end: "2026-12-31" };
+
+/** Employed all of 2026 and after. */
+const allYear = { startDate: "2020-01-06", leavingDate: null };
+
+describe("a Requirement", () => {
+  it("is not yet booked until Standing Time off would meet it, then booked with the Block that does", () => {
+    expect(
+      requirementsOf({
+        rules: [aWeekInOneGo],
+        pieces: [piece("2026-07-06", "2026-07-08", { state: "approved" })],
+        calendar,
+        bounds: year2026,
+        employed: allYear,
+        today: "2026-06-01",
+      }).map(({ state, line }) => ({ state, line })),
+    ).toEqual([
+      { state: "notYetBooked", line: "1 week in one go: not yet booked" },
+    ]);
+
+    // Monday 3 to Friday 7 August, still Requested: 5 Working days.
+    expect(
+      requirementsOf({
+        rules: [aWeekInOneGo],
+        pieces: [
+          piece("2026-07-06", "2026-07-08", { state: "approved" }),
+          piece("2026-08-03", "2026-08-07", { state: "requested" }),
+        ],
+        calendar,
+        bounds: year2026,
+        employed: allYear,
+        today: "2026-06-01",
+      }),
+    ).toEqual([
+      {
+        rule: aWeekInOneGo,
+        state: "booked",
+        block: { firstDay: "2026-08-03", lastDay: "2026-08-07" },
+        length: { amount: 1, unit: "weeks" },
+        line: "1 week in one go: booked, 3–7 Aug",
+      },
+    ]);
+  });
+
+  it("is met or unmet once its Leave year has ended", () => {
+    const judged = (pieces: SchedulingPiece[]) =>
+      requirementsOf({
+        rules: [aWeekInOneGo],
+        pieces,
+        calendar,
+        bounds: year2026,
+        employed: allYear,
+        today: "2027-01-04",
+      }).map(({ state, line }) => ({ state, line }));
+
+    expect(judged([piece("2026-08-03", "2026-08-07")])).toEqual([
+      { state: "met", line: "1 week in one go: met, 3–7 Aug" },
+    ]);
+    expect(judged([piece("2026-08-03", "2026-08-06")])).toEqual([
+      { state: "unmet", line: "1 week in one go: unmet" },
+    ]);
+  });
+
+  it("with no Season counts only the Leave year's days of a Block running across its end", () => {
+    // Monday 28 December 2026 to Friday 8 January 2027: 4 Working days in
+    // 2026, 6 in 2027.
+    const across = [piece("2026-12-28", "2027-01-08")];
+    const judged = (bounds: { start: string; end: string }) =>
+      requirementsOf({
+        rules: [aWeekInOneGo],
+        pieces: across,
+        calendar,
+        bounds,
+        employed: allYear,
+        today: "2026-12-01",
+      }).map(({ line }) => line);
+
+    expect(judged(year2026)).toEqual(["1 week in one go: not yet booked"]);
+    expect(judged({ start: "2027-01-01", end: "2027-12-31" })).toEqual([
+      "1 week in one go: booked, 28 Dec 2026 – 8 Jan 2027",
+    ]);
+  });
+
+  it("in weeks follows the Worker's Working pattern on the Block's first day", () => {
+    // Monday to Wednesday from 1 June 2026: a week is 3 days.
+    const threeDays: WorkingCalendar = {
+      ...calendar,
+      patterns: [
+        {
+          id: "pattern",
+          from: "2026-06-01",
+          weeks: 1,
+          minutes: [450, 450, 450, 0, 0, 0, 0],
+        },
+      ],
+    };
+
+    expect(
+      requirementsOf({
+        rules: [aWeekInOneGo],
+        pieces: [piece("2026-08-03", "2026-08-05")],
+        calendar: threeDays,
+        bounds: year2026,
+        employed: allYear,
+        today: "2026-06-01",
+      }).map(({ line }) => line),
+    ).toEqual(["1 week in one go: booked, 3–5 Aug"]);
+  });
+
+  it("is cut down to the part of the Leave year employed, rounded down to a half day", () => {
+    // From a Start date of 1 July 2026: 184 of 365 days, so 5 days come
+    // to 2.52, rounded down to 2.5.
+    const [joined] = requirementsOf({
+      rules: [aWeekInOneGo],
+      pieces: [piece("2026-08-03", "2026-08-04", { startsAfternoon: true })],
+      calendar,
+      bounds: year2026,
+      employed: { startDate: "2026-07-01", leavingDate: null },
+      today: "2026-07-01",
+    });
+
+    expect(joined).toEqual({
+      rule: aWeekInOneGo,
+      state: "notYetBooked",
+      length: { amount: 2.5, unit: "days" },
+      cutDownFrom: { amount: 1, unit: "weeks" },
+      madeUp:
+        "The Start date, 1 Jul 2026, leaves 184 of the Leave year’s 365 days, so 1 week in one go is cut down to 2.5 days in one go, rounded down to the nearest half day.",
+      line: "2.5 days in one go: not yet booked",
+    });
+
+    // To a Leaving date of 31 March 2026: 90 of 365 days, 1.23, so 1 day,
+    // which Monday 2 March meets.
+    expect(
+      requirementsOf({
+        rules: [aWeekInOneGo],
+        pieces: [piece("2026-03-02", "2026-03-02")],
+        calendar,
+        bounds: year2026,
+        employed: { startDate: "2020-01-06", leavingDate: "2026-03-31" },
+        today: "2026-02-01",
+      }).map(({ line, madeUp }) => ({ line, madeUp })),
+    ).toEqual([
+      {
+        line: "1 day in one go: booked, 2 Mar",
+        madeUp:
+          "The Leaving date, 31 Mar 2026, leaves 90 of the Leave year’s 365 days, so 1 week in one go is cut down to 1 day in one go, rounded down to the nearest half day.",
+      },
+    ]);
+  });
+
+  it("doesn't apply where the part of the Leave year employed can't fit its Block", () => {
+    const judged = (
+      employed: { startDate: string; leavingDate: string | null },
+      closures: Record<string, string | null> = {},
+    ) =>
+      requirementsOf({
+        rules: [
+          {
+            kind: "requirement",
+            id: "four-weeks",
+            length: { amount: 4, unit: "weeks" },
+          },
+        ],
+        pieces: [],
+        calendar: { ...calendar, closures },
+        bounds: year2026,
+        employed,
+        today: "2026-12-14",
+      });
+
+    // From 14 December: 18 days, 20 days cut to 0.98, so 0.5 day, but a
+    // Closure covers every Working day of them.
+    const closed: Record<string, string | null> = {};
+    for (let day = 14; day <= 31; day++) closed[`2026-12-${day}`] = null;
+    expect(
+      judged({ startDate: "2026-12-14", leavingDate: null }, closed),
+    ).toEqual([]);
+    // From 30 December: 2 days, 20 days cut to 0.11, so nothing.
+    expect(judged({ startDate: "2026-12-30", leavingDate: null })).toEqual([]);
+    // Leaving before the Leave year: none of it.
+    expect(
+      judged({ startDate: "2020-01-06", leavingDate: "2025-12-31" }),
+    ).toEqual([]);
+    // Without the Closure, the 0.5 day applies.
+    expect(
+      judged({ startDate: "2026-12-14", leavingDate: null }).map(
+        ({ line }) => line,
+      ),
+    ).toEqual(["0.5 days in one go: not yet booked"]);
+  });
+});
+
+describe("a booking or change, against the Requirements", () => {
+  const judged = (
+    pieces: SchedulingPiece[],
+    change: {
+      removing?: string;
+      adding?: {
+        firstDay: string;
+        lastDay: string;
+        startsAfternoon: boolean;
+        endsMorning: boolean;
+      };
+    },
+  ) =>
+    requirementChangesOf({
+      rules: [aWeekInOneGo, fourWeeksAtMost],
+      pieces,
+      calendar,
+      leaveYear: { day: 1, month: 1 },
+      employed: allYear,
+      today: "2026-06-01",
+      ...change,
+    });
+  const week = {
+    firstDay: "2026-08-03",
+    lastDay: "2026-08-07",
+    startsAfternoon: false,
+    endsMorning: false,
+  };
+
+  it("meets a Requirement not yet booked, in a neutral line", () => {
+    expect(judged([], { adding: week })).toEqual({
+      meets: ["Meets 1 week in one go."],
+      unbooks: [],
+    });
+    // Touching what's there, judged on the whole Block: 2 + 3 days.
+    expect(
+      judged([piece("2026-07-30", "2026-07-31")], {
+        adding: { ...week, lastDay: "2026-08-05" },
+      }).meets,
+    ).toEqual(["Meets 1 week in one go."]);
+  });
+
+  it("says nothing of a Requirement already booked, or one it doesn't meet", () => {
+    expect(
+      judged([piece("2026-09-07", "2026-09-11")], { adding: week }),
+    ).toEqual({ meets: [], unbooks: [] });
+    expect(judged([], { adding: { ...week, lastDay: "2026-08-04" } })).toEqual({
+      meets: [],
+      unbooks: [],
+    });
+  });
+
+  it("warns when cancelling or cutting puts a booked Requirement back to not yet booked", () => {
+    const booked = piece("2026-08-03", "2026-08-07");
+    const unbooked = {
+      meets: [],
+      unbooks: ["1 week in one go goes back to not yet booked."],
+    };
+
+    expect(judged([booked], { removing: booked.id })).toEqual(unbooked);
+    expect(
+      judged([booked], {
+        removing: booked.id,
+        adding: { ...week, lastDay: "2026-08-06" },
+      }),
+    ).toEqual(unbooked);
+    // Cut but still a week, or with another Block that meets it, nothing.
+    expect(
+      judged([booked], {
+        removing: booked.id,
+        adding: { ...week, firstDay: "2026-08-02" },
+      }),
+    ).toEqual({ meets: [], unbooks: [] });
+    expect(
+      judged([booked, piece("2026-09-07", "2026-09-11")], {
+        removing: booked.id,
+      }),
+    ).toEqual({ meets: [], unbooks: [] });
   });
 });

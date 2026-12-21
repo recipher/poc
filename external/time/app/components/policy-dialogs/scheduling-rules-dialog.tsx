@@ -22,11 +22,14 @@ import {
 } from "../../lib/policies";
 import {
   blockLimitKinds,
+  type BlockLimitKind,
   contradictionsOf,
+  isRequirement,
   isRuleLength,
   ruleKindNames,
   ruleText,
   type RuleLengthUnit,
+  schedulingRuleOf,
   type SchedulingRule,
   type SchedulingRuleKind,
 } from "../../lib/scheduling";
@@ -34,34 +37,45 @@ import { useDialogForm } from "../../lib/dialog-form";
 import { Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
 
-/** Where a new Limit of each kind starts: France's 4 weeks, Denmark's 1. */
+/**
+ * Where a new rule of each kind starts: France's and Belgium's 2 weeks in
+ * one go, France's 4 weeks at most, Denmark's 1 week at least.
+ */
 const freshLength = {
+  requirement: { amount: 2, unit: "weeks" },
   mostInOneBlock: { amount: 4, unit: "weeks" },
   shortestBlock: { amount: 1, unit: "weeks" },
 } as const satisfies Record<SchedulingRuleKind, SchedulingRule["length"]>;
 
-/** A rule as the dialog edits it: its kind, its length as typed, and a key. */
+/**
+ * A rule as the dialog edits it: its kind, a Requirement's id, its length
+ * as typed, and a key.
+ */
 interface Editing {
   key: number;
   kind: SchedulingRuleKind;
+  id: string;
   amount: string;
   unit: RuleLengthUnit;
 }
 
 /** What an edited rule comes to, its amount `NaN` while it isn't a number. */
-const ruleOf = ({ kind, amount, unit }: Editing): SchedulingRule => ({
-  kind,
-  length: {
-    amount: amount.trim() === "" ? Number.NaN : Number(amount),
-    unit,
-  },
-});
+const ruleOf = ({ kind, id, amount, unit }: Editing): SchedulingRule =>
+  schedulingRuleOf(
+    kind,
+    {
+      amount: amount.trim() === "" ? Number.NaN : Number(amount),
+      unit,
+    },
+    id,
+  );
 
 /**
- * Sets `type`'s Scheduling rules in `policy` (ADR 0099): so far its Limits
- * on a Block, each a kind chosen from a select, its length in days (whole
- * and half) or whole weeks, edited in place, removable, its card sentence
- * shown under it as it's typed. Contradictions draw an amber note and
+ * Sets `type`'s Scheduling rules in `policy` (ADR 0099): its Requirements,
+ * any number, and its Limits on a Block, each a kind chosen from a
+ * select, each with a length in days (whole and half) or whole weeks,
+ * edited in place, removable, its card sentence shown under it as it's
+ * typed. A new Requirement gets its id here, kept from then on. Contradictions draw an amber note and
  * still save. The rules are part of the Type's whole set of settings, so
  * saving sets all of them in `policy`, copied from the layer above where
  * it sets none, which it says. An empty list saves, overriding the layer
@@ -139,19 +153,36 @@ function SchedulingRulesForm({
   const { fetcher, saving, errors } = useDialogForm(close);
   const next = useRef(rules.length);
   const [editing, setEditing] = useState<Editing[]>(() =>
-    rules.map(({ kind, length }, key) => ({
+    rules.map((rule, key) => ({
       key,
-      kind,
-      amount: String(length.amount),
-      unit: length.unit,
+      kind: rule.kind,
+      id: isRequirement(rule) ? rule.id : "",
+      amount: String(rule.length.amount),
+      unit: rule.length.unit,
     })),
   );
-  const [kind, setKind] = useState<SchedulingRuleKind>("mostInOneBlock");
+  const [kind, setKind] = useState<BlockLimitKind>("mostInOneBlock");
   const change = (key: number, to: Partial<Editing>) =>
     setEditing((all) =>
       all.map((rule) => (rule.key === key ? { ...rule, ...to } : rule)),
     );
-  const sent = editing.map(ruleOf);
+  const add = (kind: SchedulingRuleKind) =>
+    setEditing((all) => [
+      ...all,
+      {
+        key: next.current++,
+        kind,
+        id: kind === "requirement" ? crypto.randomUUID() : "",
+        amount: String(freshLength[kind].amount),
+        unit: freshLength[kind].unit,
+      },
+    ]);
+  const remove = (key: number) =>
+    setEditing((all) => all.filter((rule) => rule.key !== key));
+  const requirements = editing.filter(({ kind }) => kind === "requirement");
+  const limits = editing.filter(({ kind }) => kind !== "requirement");
+  // Requirements first, then Limits, each in its order.
+  const sent = [...requirements, ...limits].map(ruleOf);
   const contradictions = contradictionsOf(
     sent.filter(({ length }) => isRuleLength(length)),
   );
@@ -177,6 +208,34 @@ function SchedulingRulesForm({
         name="schedulingRules"
         value={JSON.stringify(sent)}
       />
+      <section
+        aria-labelledby={`${id}-requirements`}
+        className="flex flex-col gap-2"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id={`${id}-requirements`} className="text-sm font-medium">
+            Requirements
+          </h3>
+          <AddButton
+            label="Add a Requirement"
+            onAdd={() => add("requirement")}
+          />
+        </div>
+        {requirements.length === 0 ? (
+          <p className="text-xs text-muted-foreground">None.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {requirements.map((rule) => (
+              <RuleRow
+                key={rule.key}
+                rule={rule}
+                onChange={(to) => change(rule.key, to)}
+                onRemove={() => remove(rule.key)}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
       <section aria-labelledby={`${id}-limits`} className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 id={`${id}-limits`} className="text-sm font-medium">
@@ -185,7 +244,7 @@ function SchedulingRulesForm({
           <div className="flex items-center gap-2">
             <Select
               value={kind}
-              onValueChange={(value) => setKind(value as SchedulingRuleKind)}
+              onValueChange={(value) => setKind(value as BlockLimitKind)}
             >
               <SelectTrigger aria-label="Kind of Limit" className="w-44">
                 <SelectValue />
@@ -198,92 +257,29 @@ function SchedulingRulesForm({
                 ))}
               </SelectContent>
             </Select>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setEditing((all) => [
-                  ...all,
-                  {
-                    key: next.current++,
-                    kind,
-                    amount: String(freshLength[kind].amount),
-                    unit: freshLength[kind].unit,
-                  },
-                ])
-              }
-            >
-              <PlusIcon aria-hidden className="size-4" />
-              Add
-            </Button>
+            <AddButton label="Add a Limit" onAdd={() => add(kind)} />
           </div>
         </div>
-        {editing.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
-            None. Saving with none sets none here, whatever the layer above
-            says.
-          </p>
+        {limits.length === 0 ? (
+          <p className="text-xs text-muted-foreground">None.</p>
         ) : (
           <ul className="flex flex-col gap-2">
-            {editing.map((rule) => {
-              const name = ruleKindNames[rule.kind];
-              const length = ruleOf(rule);
-              return (
-                <li key={rule.key} className="flex flex-col gap-1 text-sm">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="w-36 font-medium">{name}</span>
-                    <Input
-                      type="number"
-                      inputMode="decimal"
-                      min={0.5}
-                      step={rule.unit === "weeks" ? 1 : 0.5}
-                      aria-label={`${name} length`}
-                      className="w-20"
-                      value={rule.amount}
-                      onChange={(event) =>
-                        change(rule.key, { amount: event.target.value })
-                      }
-                    />
-                    <Select
-                      value={rule.unit}
-                      onValueChange={(value) =>
-                        change(rule.key, { unit: value as RuleLengthUnit })
-                      }
-                    >
-                      <SelectTrigger aria-label={`${name} in`} className="w-28">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="days">Days</SelectItem>
-                        <SelectItem value="weeks">Weeks</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Remove ${name}`}
-                      onClick={() =>
-                        setEditing((all) =>
-                          all.filter(({ key }) => key !== rule.key),
-                        )
-                      }
-                    >
-                      Remove
-                    </Button>
-                  </div>
-                  {isRuleLength(length.length) && (
-                    <p className="text-xs text-muted-foreground">
-                      {ruleText(length)}
-                    </p>
-                  )}
-                </li>
-              );
-            })}
+            {limits.map((rule) => (
+              <RuleRow
+                key={rule.key}
+                rule={rule}
+                onChange={(to) => change(rule.key, to)}
+                onRemove={() => remove(rule.key)}
+              />
+            ))}
           </ul>
         )}
       </section>
+      {editing.length === 0 && (
+        <p className="text-xs text-muted-foreground">
+          Saving with none sets none here, whatever the layer above says.
+        </p>
+      )}
       {contradictions.map((line) => (
         <p key={line} className="text-xs font-medium text-amber-700">
           {line}
@@ -298,5 +294,79 @@ function SchedulingRulesForm({
       <FormError>{errors.form}</FormError>
       <Buttons saving={saving} onCancel={close} />
     </fetcher.Form>
+  );
+}
+
+/** A section's Add button, named for what it adds. */
+function AddButton({ label, onAdd }: { label: string; onAdd: () => void }) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      aria-label={label}
+      onClick={onAdd}
+    >
+      <PlusIcon aria-hidden className="size-4" />
+      Add
+    </Button>
+  );
+}
+
+/**
+ * One rule, edited in place: its kind's name, its length and unit, Remove,
+ * and its card sentence under it once its length is one a rule may have.
+ */
+function RuleRow({
+  rule,
+  onChange,
+  onRemove,
+}: {
+  rule: Editing;
+  onChange: (to: Partial<Editing>) => void;
+  onRemove: () => void;
+}) {
+  const name = ruleKindNames[rule.kind];
+  const edited = ruleOf(rule);
+  return (
+    <li className="flex flex-col gap-1 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="w-36 font-medium">{name}</span>
+        <Input
+          type="number"
+          inputMode="decimal"
+          min={0.5}
+          step={rule.unit === "weeks" ? 1 : 0.5}
+          aria-label={`${name} length`}
+          className="w-20"
+          value={rule.amount}
+          onChange={(event) => onChange({ amount: event.target.value })}
+        />
+        <Select
+          value={rule.unit}
+          onValueChange={(value) => onChange({ unit: value as RuleLengthUnit })}
+        >
+          <SelectTrigger aria-label={`${name} in`} className="w-28">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="days">Days</SelectItem>
+            <SelectItem value="weeks">Weeks</SelectItem>
+          </SelectContent>
+        </Select>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label={`Remove ${name}`}
+          onClick={onRemove}
+        >
+          Remove
+        </Button>
+      </div>
+      {isRuleLength(edited.length) && (
+        <p className="text-xs text-muted-foreground">{ruleText(edited)}</p>
+      )}
+    </li>
   );
 }

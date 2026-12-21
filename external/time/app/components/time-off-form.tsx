@@ -27,7 +27,7 @@ import {
   windowRefusalText,
 } from "../lib/arrivals";
 import { blocksOf } from "../lib/blocks";
-import { proposedLimitsOf } from "../lib/scheduling";
+import { proposedLimitsOf, requirementChangesOf } from "../lib/scheduling";
 import { countedText } from "../lib/units";
 import { type Balance, leavesOf, leavesText } from "../lib/balances";
 import { addDays, dayNumber, isIsoDate, shortDayText } from "../lib/days";
@@ -275,6 +275,17 @@ export function TimeOffForm({
   const brokenLimits =
     span && !problem && type?.scheduling
       ? proposedLimitsOf({ ...type.scheduling, proposed: span, calendar })
+      : [];
+  // The Requirements it would meet, judged on its Block.
+  const meets =
+    span && !problem && type?.scheduling
+      ? requirementChangesOf({
+          ...type.scheduling,
+          calendar,
+          employed: employed ?? { startDate: "0001-01-01", leavingDate: null },
+          today,
+          adding: span,
+        }).meets
       : [];
   const backdated =
     earliest !== undefined && isIsoDate(firstDay) && firstDay < earliest
@@ -528,6 +539,11 @@ export function TimeOffForm({
               </p>
             ))}
             {leaves?.leaves.map((sentence) => (
+              <p key={sentence} className="text-muted-foreground">
+                {sentence}
+              </p>
+            ))}
+            {meets.map((sentence) => (
               <p key={sentence} className="text-muted-foreground">
                 {sentence}
               </p>

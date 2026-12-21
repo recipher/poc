@@ -9,7 +9,7 @@ import type { ApproverMay } from "../lib/approver-time-off";
 import { isIsoDate, shortDayText } from "../lib/days";
 import type { WorkerMay } from "../lib/own-time-off";
 import { countedText } from "../lib/units";
-import { type ArrivalUnit, daysText } from "../lib/policies";
+import { type ArrivalUnit, daysText, type LeaveYear } from "../lib/policies";
 import { daysSentence, spanDaysOf } from "../lib/day-lengths";
 import {
   type CountedDay,
@@ -29,6 +29,12 @@ import {
 } from "../lib/time-off-forms";
 import { typeColour } from "../lib/type-colours";
 import type { WorkingCalendar } from "../lib/working-days";
+import {
+  requirementChangesOf,
+  type RuleEmployment,
+  type SchedulingPiece,
+  type SchedulingRule,
+} from "../lib/scheduling";
 import { BrokenLimits } from "./broken-limits";
 import { StateBadge } from "./state-badge";
 import { Choice, Field } from "./time-off-form";
@@ -66,6 +72,18 @@ export interface OpenedTimeOff {
    * breaks, worded: none where none is broken.
    */
   brokenLimits?: { line: string; agreed: boolean }[];
+  /**
+   * Its Type's Scheduling rules, where it has any, with the Worker's
+   * Standing Time off of it around the Leave year, where its Effective
+   * Policy starts a Leave year and their employment: what cancelling it
+   * or changing its dates is judged with.
+   */
+  scheduling?: {
+    rules: readonly SchedulingRule[];
+    pieces: readonly SchedulingPiece[];
+    leaveYear: LeaveYear;
+    employed: RuleEmployment;
+  };
   /** For Open Absence, how it stands today. */
   open?: {
     soFar: number;
@@ -81,6 +99,39 @@ export interface OpenedTimeOff {
       endsMorning: boolean;
     }[];
   };
+}
+
+/**
+ * The Requirements cancelling `timeOff`, or changing its dates to `to`,
+ * would put back to not yet booked, in warnings: none where its Type has
+ * no Scheduling rules.
+ */
+const unbooksOf = (
+  timeOff: OpenedTimeOff,
+  calendar: WorkingCalendar,
+  today: string,
+  to?: TimeOffSpan,
+) =>
+  timeOff.scheduling
+    ? requirementChangesOf({
+        ...timeOff.scheduling,
+        calendar,
+        today,
+        removing: timeOff.id,
+        ...(to && { adding: to }),
+      }).unbooks
+    : [];
+
+/** Amber warnings, one a line. */
+function Warnings({ lines }: { lines: readonly string[] }) {
+  return lines.map((line) => (
+    <p
+      key={line}
+      className="text-xs font-medium text-amber-700 dark:text-amber-400"
+    >
+      {line}
+    </p>
+  ));
 }
 
 /** Its dates in words, an Open one's from its first day. */
@@ -141,6 +192,11 @@ export function TimeOffDetail({
   const sentence =
     spanDays &&
     daysSentence(timeOff.typeName, timeOff.unit, calendar, spanDays);
+  // What cancelling it would undo, said before the one click that does.
+  const cancelling =
+    standing && !changing && !ending && (may?.cancel || approver?.may.cancel)
+      ? unbooksOf(timeOff, calendar, today)
+      : [];
   return (
     <section
       aria-label="Opened time off"
@@ -236,6 +292,7 @@ export function TimeOffDetail({
           ))}
         </ol>
       </section>
+      <Warnings lines={cancelling} />
       {!may ? (
         <>
           {approver &&
@@ -259,6 +316,7 @@ export function TimeOffDetail({
                 giveBack={false}
                 correcting
                 calendar={calendar}
+                today={today}
                 onDone={() => setChanging(false)}
               />
             ) : approver.may.end ||
@@ -307,6 +365,7 @@ export function TimeOffDetail({
           timeOff={timeOff}
           giveBack={may.change.kind === "giveBack"}
           calendar={calendar}
+          today={today}
           onDone={() => setChanging(false)}
         />
       ) : may.change || may.end || may.cancel ? (
@@ -456,6 +515,7 @@ function ChangeDates({
   giveBack,
   correcting = false,
   calendar,
+  today,
   onDone,
 }: {
   timeOff: OpenedTimeOff;
@@ -463,6 +523,7 @@ function ChangeDates({
   /** An Approver's correction: any dates, its state staying. */
   correcting?: boolean;
   calendar: WorkingCalendar;
+  today: string;
   onDone: () => void;
 }) {
   const id = useId();
@@ -509,6 +570,9 @@ function ChangeDates({
   const within = giveBack
     ? { min: timeOff.firstDay, max: timeOff.lastDay ?? undefined }
     : {};
+  // What the new dates would undo, never refused.
+  const unbooks =
+    span && !problem ? unbooksOf(timeOff, calendar, today, span) : [];
 
   return (
     <fetcher.Form
@@ -595,6 +659,7 @@ function ChangeDates({
           </>
         ) : null}
       </p>
+      <Warnings lines={unbooks} />
       {errors.form && (
         <p role="alert" className="text-sm font-medium text-destructive">
           {errors.form}

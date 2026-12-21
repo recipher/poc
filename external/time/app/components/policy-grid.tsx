@@ -55,7 +55,11 @@ import {
   type Type,
   waitingPeriodLengthText,
 } from "../lib/policies";
-import { ruleText, type SchedulingRule } from "../lib/scheduling";
+import {
+  isRequirement,
+  ruleText,
+  type SchedulingRule,
+} from "../lib/scheduling";
 import { FormError } from "./policy-dialogs/dialog-parts";
 import { FullTimeWeekDialog } from "./policy-dialogs/full-time-week-dialog";
 import { HolidaysDialog } from "./policy-dialogs/holidays-dialog";
@@ -446,7 +450,10 @@ function SchedulingRulesRow({
               {rules.length === 0
                 ? "None"
                 : rules.map((rule) => (
-                    <span key={rule.kind} className="block">
+                    <span
+                      key={isRequirement(rule) ? rule.id : rule.kind}
+                      className="block"
+                    >
                       {ruleText(rule)}
                     </span>
                   ))}

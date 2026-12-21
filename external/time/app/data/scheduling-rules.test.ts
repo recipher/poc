@@ -40,6 +40,18 @@ const aWeekAtLeast: SchedulingRule = {
   length: { amount: 1, unit: "weeks" },
 };
 
+/** Belgium's 2 weeks and 1 week in one go, each known by its id. */
+const twoWeeksInOneGo: SchedulingRule = {
+  kind: "requirement",
+  id: "01JREQUIREMENT0000000000AA",
+  length: { amount: 2, unit: "weeks" },
+};
+const aWeekInOneGo: SchedulingRule = {
+  kind: "requirement",
+  id: "01JREQUIREMENT0000000000AB",
+  length: { amount: 1, unit: "weeks" },
+};
+
 /** Annual leave, with `schedulingRules` where given. */
 const annual = (schedulingRules?: SchedulingRule[]): TypeSettings => ({
   approval: true,
@@ -99,6 +111,34 @@ describe("a Type's Scheduling rules", () => {
     const policy = await data.defaultPolicy();
     expect(policy.entries[type.id]).toEqual(annual([aWeekAtLeast]));
     expect(policy.version).toBe(version);
+  });
+
+  it("keep any number of Requirements, each by its id, and a Country copying them keeps their ids", async () => {
+    const type = await added("Required leave");
+    const defaults = await data.defaultPolicy();
+    const country = await addedPolicy("BE");
+    const rules = [twoWeeksInOneGo, aWeekInOneGo, fourWeeksAtMost];
+
+    await set(defaults.id, type.id, annual(rules));
+    await set(country.id, type.id, annual(rules));
+
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(
+      annual(rules),
+    );
+    const { types } = effectivePolicy({
+      policies: await data.policiesInUse(),
+      types: [type],
+      worker: { country: "BE", accountId: null },
+      accountArchived: false,
+    });
+    expect(types[0]!.settings).toEqual(annual(rules));
+    expect(
+      await data.setPolicyType(
+        defaults.id,
+        type.id,
+        annual([twoWeeksInOneGo, { ...aWeekInOneGo, id: twoWeeksInOneGo.id }]),
+      ),
+    ).toEqual({ ok: false, failure: "schedulingRulesRefused" });
   });
 
   it("come from the lowest Policy that sets the Type, whose empty list overrides the layer above", async () => {

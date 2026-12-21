@@ -24,7 +24,13 @@ import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
 import { type NamedDay, outsideNotes } from "./time-off";
 import { historyLines } from "./time-off-history";
-import { brokenLimitsIn, piecesOfType } from "./scheduling";
+import {
+  brokenLimitsIn,
+  piecesOfType,
+  requirementsOf,
+  type RuleEmployment,
+  type TypeRequirement,
+} from "./scheduling";
 import { todayContext } from "./today.server";
 import { colourIndexes } from "./type-colours";
 import { workingDaysOf } from "./units";
@@ -141,6 +147,8 @@ export async function workerYearOf(
         brokenLimits: view.brokenLimits.filter(({ timeOffIds }) =>
           timeOffIds.includes(opened.timeOff.id),
         ),
+        // What cancelling it or changing its dates is judged with.
+        ...schedulingOf(view.offered, opened.timeOff.typeId, view.employed),
       },
     },
   };
@@ -316,6 +324,7 @@ export async function readWorkerYear(
               scheduling: {
                 rules,
                 pieces: piecesOfType(ruledTimeOff, type.id, today),
+                leaveYear: policy.leaveYear,
               },
             }
           : {}),
@@ -367,6 +376,17 @@ export async function readWorkerYear(
       to: bounds.end,
       today,
     }),
+    // The Requirements that apply to them, by Type, in the Leave year.
+    requirements: ruled.flatMap(({ typeId, rules }): TypeRequirement[] =>
+      requirementsOf({
+        rules,
+        pieces: piecesOfType(ruledTimeOff, typeId, today),
+        calendar,
+        bounds,
+        employed,
+        today,
+      }).map((requirement) => ({ ...requirement, typeId })),
+    ),
     // Beside the Balances: a card for each Type and Arrival of theirs.
     arrivalCards: arrivalCardsIn(arrivals, bounds, calendar, today).map(
       (card) => ({
@@ -438,6 +458,19 @@ export async function readWorkerYear(
     view,
   };
 }
+
+/**
+ * What Time off of the Type `typeId` is judged with when it's cancelled or
+ * its dates change, where the Type has Scheduling rules (ADR 0099).
+ */
+const schedulingOf = (
+  offered: readonly OfferedType[],
+  typeId: string,
+  employed: RuleEmployment,
+) => {
+  const scheduling = offered.find(({ id }) => id === typeId)?.scheduling;
+  return scheduling ? { scheduling: { ...scheduling, employed } } : {};
+};
 
 /**
  * The unit `policy` counts the Type with `typeId` in: days where it

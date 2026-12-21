@@ -22,10 +22,11 @@ import {
   type Unit,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
-import type {
-  RuleLengthUnit,
-  SchedulingRule,
-  SchedulingRuleKind,
+import {
+  type RuleLengthUnit,
+  type SchedulingRule,
+  schedulingRuleOf,
+  type SchedulingRuleKind,
 } from "../lib/scheduling.ts";
 import type { Policy } from "./policies-data.ts";
 import {
@@ -82,6 +83,7 @@ export interface SchedulingRuleRow {
   policyId: string;
   typeId: string;
   position: number;
+  id: string;
   kind: SchedulingRuleKind;
   length: string;
   lengthUnit: RuleLengthUnit;
@@ -93,10 +95,9 @@ const schedulingRulesFromRows = (
 ): SchedulingRule[] =>
   [...rows]
     .sort((a, b) => a.position - b.position)
-    .map(({ kind, length, lengthUnit }) => ({
-      kind,
-      length: { amount: Number(length), unit: lengthUnit },
-    }));
+    .map(({ id, kind, length, lengthUnit }) =>
+      schedulingRuleOf(kind, { amount: Number(length), unit: lengthUnit }, id),
+    );
 
 /** The first Tier of a rule stored without one: it carries nothing. */
 const noTier: Pick<TierRow, "cap" | "capMinutes" | "noLimit" | "expiryMonths"> =

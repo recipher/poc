@@ -15,7 +15,7 @@ import {
   type Unit,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
-import type { SchedulingRule } from "../lib/scheduling.ts";
+import { isRequirement, type SchedulingRule } from "../lib/scheduling.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
   entryOf,
@@ -241,11 +241,13 @@ export const schedulingRulesIn = (
  * stores them, each in its place from 0.
  */
 export const schedulingRulesStored = (entry: PolicyEntry) =>
-  schedulingRulesIn(entry).map(({ kind, length }, position) => ({
+  schedulingRulesIn(entry).map((rule, position) => ({
     position,
-    kind,
-    length: String(length.amount),
-    lengthUnit: length.unit,
+    kind: rule.kind,
+    length: String(rule.length.amount),
+    lengthUnit: rule.length.unit,
+    // A Limit's is the column's default: nothing knows it again yet.
+    ...(isRequirement(rule) && { id: rule.id }),
   }));
 
 /**
@@ -405,9 +407,10 @@ export function changeValueOf(
     // Only where it has any, so a Change of one with none reads as it did
     // before there were Scheduling rules.
     ...(schedulingRules.length > 0 && {
-      schedulingRules: schedulingRules.map(({ kind, length }) => ({
-        kind,
-        length: { amount: length.amount, unit: length.unit },
+      schedulingRules: schedulingRules.map((rule) => ({
+        kind: rule.kind,
+        ...(isRequirement(rule) && { id: rule.id }),
+        length: { amount: rule.length.amount, unit: rule.length.unit },
       })),
     }),
   };

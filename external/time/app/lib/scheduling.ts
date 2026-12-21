@@ -6,10 +6,21 @@
  * client-safe: today is always an argument.
  */
 import { blocksOf } from "./blocks.ts";
-import { dayMonthText, partsOf, shortDayText } from "./days.ts";
-import { daysText, shownDays, weeksText } from "./policies.ts";
+import {
+  addDays,
+  dayMonthText,
+  dayNumber,
+  partsOf,
+  shortDayText,
+} from "./days.ts";
+import {
+  leaveYearBounds,
+  leaveYearOn,
+  type LeaveYearBounds,
+} from "./leave-year.ts";
+import { daysText, type LeaveYear, shownDays, weeksText } from "./policies.ts";
 import type { StandingState, TimeOffSpan } from "./time-off.ts";
-import type { WorkingCalendar } from "./working-days.ts";
+import { dayOf, type WorkingCalendar } from "./working-days.ts";
 import { patternOn } from "./working-patterns.ts";
 
 /** What a Scheduling rule's length is counted in, whatever the Type's Unit. */
@@ -36,25 +47,61 @@ export const blockLimitKinds = ["mostInOneBlock", "shortestBlock"] as const;
 export type BlockLimitKind = (typeof blockLimitKinds)[number];
 
 /**
- * A Scheduling rule: so far, the Limits on one Block, the most in it or
- * the fewest. Each later kind is one more variant.
+ * A Requirement: the Leave year's Standing Time off must include a Block
+ * of at least `length`. So far with no Season, so inside the Leave year
+ * itself. Its `id` stays the same across saves, so that what's tied to it
+ * or told of it knows it again.
+ */
+export interface Requirement {
+  kind: "requirement";
+  id: string;
+  length: RuleLength;
+}
+
+/**
+ * A Scheduling rule: a Requirement, or a Limit on one Block, the most in
+ * it or the fewest. Each later kind is one more variant.
  */
 export type SchedulingRule =
+  | Requirement
   | { kind: "mostInOneBlock"; length: RuleLength }
   | { kind: "shortestBlock"; length: RuleLength };
+
+/** A Limit on one Block. */
+export type BlockLimit = Exclude<SchedulingRule, Requirement>;
+
+/** Whether `rule` is a Limit on one Block. */
+export const isBlockLimit = (rule: SchedulingRule): rule is BlockLimit =>
+  blockLimitKinds.includes(rule.kind as BlockLimitKind);
+
+/**
+ * The rule of `kind` with `length`, and, a Requirement, `id`: as a row
+ * or a form gives its parts.
+ */
+export const schedulingRuleOf = (
+  kind: SchedulingRuleKind,
+  length: RuleLength,
+  id = "",
+): SchedulingRule =>
+  kind === "requirement" ? { kind, id, length } : { kind, length };
+
+/** Whether `rule` is a Requirement. */
+export const isRequirement = (rule: SchedulingRule): rule is Requirement =>
+  rule.kind === "requirement";
 
 /** A kind of Scheduling rule, as `policy_type_scheduling_rules.kind` stores it. */
 export type SchedulingRuleKind = SchedulingRule["kind"];
 
 /** Each kind's name, as the dialog's select says it. */
 export const ruleKindNames = {
+  requirement: "Requirement",
   mostInOneBlock: "Most in one Block",
   shortestBlock: "Shortest Block",
 } as const satisfies Record<SchedulingRule["kind"], string>;
 
 /** Whether `value` is a kind of Scheduling rule. */
 export const isRuleKind = (value: unknown): value is SchedulingRule["kind"] =>
-  blockLimitKinds.includes(value as BlockLimitKind);
+  value === "requirement" || blockLimitKinds.includes(value as BlockLimitKind);
 
 /** A length as the pages say it: "4 weeks", "1 week", "2.5 days". */
 export const ruleLengthText = ({ amount, unit }: RuleLength) =>
@@ -62,11 +109,14 @@ export const ruleLengthText = ({ amount, unit }: RuleLength) =>
 
 /**
  * A rule as its card sentence, the one wording the Policy page, the
- * Balance card, the warnings and the Tools share: "At most 4 weeks in one
- * Block", "At least 1 week in one Block". It never says whose rule it is.
+ * Balance card, the warnings and the Tools share: "1 week in one go",
+ * "At most 4 weeks in one Block", "At least 1 week in one Block". It
+ * never says whose rule it is.
  */
 export function ruleText(rule: SchedulingRule) {
   switch (rule.kind) {
+    case "requirement":
+      return `${ruleLengthText(rule.length)} in one go`;
     case "mostInOneBlock":
       return `At most ${ruleLengthText(rule.length)} in one Block`;
     case "shortestBlock":
@@ -83,7 +133,7 @@ export const isRuleLength = ({ amount, unit }: RuleLength) =>
   Number.isInteger(unit === "weeks" ? amount : amount * 2);
 
 /** Why a list of rules can't be saved. */
-export type RulesProblem = "length" | "duplicate";
+export type RulesProblem = "length" | "duplicate" | "requirement";
 
 /**
  * What's wrong with `rules`, if anything: a length that's none, 0, past a
@@ -94,8 +144,12 @@ export function rulesProblem(
   rules: readonly SchedulingRule[],
 ): RulesProblem | undefined {
   if (rules.some(({ length }) => !isRuleLength(length))) return "length";
-  const kinds = rules.map(({ kind }) => kind);
+  const kinds = rules.filter(isBlockLimit).map(({ kind }) => kind);
   if (new Set(kinds).size !== kinds.length) return "duplicate";
+  const ids = rules.filter(isRequirement).map(({ id }) => id);
+  if (ids.some((id) => id.trim() === "") || new Set(ids).size !== ids.length) {
+    return "requirement";
+  }
   return undefined;
 }
 
@@ -103,30 +157,43 @@ export function rulesProblem(
 export const rulesProblemText = {
   length: `Give each rule a length: whole or half days from 0.5 to ${mostRuleLength.days}, or whole weeks from 1 to ${mostRuleLength.weeks}`,
   duplicate: "A Type has one Most in one Block and one Shortest Block at most",
+  requirement: "Each Requirement needs an id of its own",
 } as const satisfies Record<RulesProblem, string>;
 
 /** A length in days, at five days a week, to compare one in another unit. */
 const roughDays = ({ amount, unit }: RuleLength) =>
   unit === "weeks" ? amount * 5 : amount;
 
+/** Whether `length` is longer than `than`, at five days a week across units. */
+const longerThan = (length: RuleLength, than: RuleLength) =>
+  length.unit === than.unit
+    ? length.amount > than.amount
+    : roughDays(length) > roughDays(than);
+
 /**
  * Where `rules` contradict each other, in amber notes the dialog draws,
- * never a refusal: a shortest Block longer than the most in one Block
- * (lengths in different units compared at five days a week).
+ * never a refusal: a shortest Block longer than the most in one Block, or
+ * a Requirement longer than it (lengths in different units compared at
+ * five days a week).
  */
 export function contradictionsOf(rules: readonly SchedulingRule[]): string[] {
   const most = rules.find(({ kind }) => kind === "mostInOneBlock");
   const shortest = rules.find(({ kind }) => kind === "shortestBlock");
-  if (!most || !shortest) return [];
-  const longer =
-    most.length.unit === shortest.length.unit
-      ? shortest.length.amount > most.length.amount
-      : roughDays(shortest.length) > roughDays(most.length);
-  return longer
-    ? [
-        `The shortest Block, ${ruleLengthText(shortest.length)}, is longer than the most in one Block, ${ruleLengthText(most.length)}: every Block breaks one of them.`,
-      ]
-    : [];
+  if (!most) return [];
+  return [
+    ...(shortest && longerThan(shortest.length, most.length)
+      ? [
+          `The shortest Block, ${ruleLengthText(shortest.length)}, is longer than the most in one Block, ${ruleLengthText(most.length)}: every Block breaks one of them.`,
+        ]
+      : []),
+    ...rules
+      .filter(isRequirement)
+      .filter(({ length }) => longerThan(length, most.length))
+      .map(
+        (requirement) =>
+          `${ruleText(requirement)} is longer than the most in one Block, ${ruleLengthText(most.length)}: no Block can meet it without breaking that.`,
+      ),
+  ];
 }
 
 /**
@@ -197,7 +264,7 @@ export interface SchedulingPiece extends TimeOffSpan {
  * card and the Time off's dialog say it.
  */
 export interface BrokenLimit {
-  rule: SchedulingRule;
+  rule: BlockLimit;
   firstDay: string;
   lastDay: string;
   timeOffIds: string[];
@@ -226,7 +293,8 @@ export function brokenLimitsOf({
   pieces: readonly SchedulingPiece[];
   calendar: WorkingCalendar;
 }): BrokenLimit[] {
-  if (rules.length === 0 || pieces.length === 0) return [];
+  const limits = rules.filter(isBlockLimit);
+  if (limits.length === 0 || pieces.length === 0) return [];
   return blocksOf(pieces, calendar).flatMap((block) => {
     if (block.days <= 0) return [];
     const daysAWeek = daysAWeekOn(calendar, block.firstDay);
@@ -235,7 +303,7 @@ export function brokenLimitsOf({
         firstDay <= block.lastDay && lastDay >= block.firstDay,
     );
     const agreed = inBlock.every(({ state }) => state === "approved");
-    return rules.flatMap((rule): BrokenLimit[] => {
+    return limits.flatMap((rule): BrokenLimit[] => {
       const limit = inDays(rule.length, daysAWeek);
       const broken =
         rule.kind === "mostInOneBlock"
@@ -348,4 +416,273 @@ export function proposedLimitsOf({
   })
     .filter(({ timeOffIds }) => timeOffIds.includes(proposedId))
     .map(({ line }) => line);
+}
+
+/** How a Requirement stands in a Leave year. */
+export type RequirementState = "notYetBooked" | "booked" | "met" | "unmet";
+
+/** What each state reads as, on the card. */
+const requirementStateText = {
+  notYetBooked: "not yet booked",
+  booked: "booked",
+  met: "met",
+  unmet: "unmet",
+} as const satisfies Record<RequirementState, string>;
+
+/**
+ * A Requirement that applies in a Leave year: how it stands, the Block
+ * that books or meets it, its length there, cut down from the rule's
+ * (`cutDownFrom`) where the Worker is employed for only part of the
+ * year, with the sentence that says why (`madeUp`), and its line, as the
+ * card says it.
+ */
+export interface AppliedRequirement {
+  rule: Requirement;
+  state: RequirementState;
+  block?: { firstDay: string; lastDay: string };
+  length: RuleLength;
+  cutDownFrom?: RuleLength;
+  madeUp?: string;
+  line: string;
+}
+
+/** A Requirement of one Type's Scheduling rules that applies. */
+export type TypeRequirement = AppliedRequirement & { typeId: string };
+
+/** A Worker's Start date and Leaving date, as the rules judge them. */
+export interface RuleEmployment {
+  startDate: string;
+  leavingDate: string | null;
+}
+
+/**
+ * `pieces` cut to the days from `from` to `to`, a cut end whole: what of
+ * them falls inside.
+ */
+const piecesWithin = (
+  pieces: readonly TimeOffSpan[],
+  from: string,
+  to: string,
+): TimeOffSpan[] =>
+  pieces.flatMap((piece) =>
+    piece.lastDay < from || piece.firstDay > to
+      ? []
+      : [
+          {
+            firstDay: piece.firstDay < from ? from : piece.firstDay,
+            lastDay: piece.lastDay > to ? to : piece.lastDay,
+            startsAfternoon: piece.firstDay >= from && piece.startsAfternoon,
+            endsMorning: piece.lastDay <= to && piece.endsMorning,
+          },
+        ],
+  );
+
+/** The Working days from `from` to `to`, inclusive. */
+function workingDaysFrom(calendar: WorkingCalendar, from: string, to: string) {
+  let days = 0;
+  for (let day = from; day <= to; day = addDays(day, 1)) {
+    if (dayOf(calendar, day).kind === "working") days += 1;
+  }
+  return days;
+}
+
+/**
+ * Why a Requirement's length is cut down, in a sentence, as "How this
+ * Entitlement is made up" says it.
+ */
+function cutDownText(
+  rule: Requirement,
+  length: RuleLength,
+  bounds: LeaveYearBounds,
+  from: string,
+  to: string,
+) {
+  const start = from > bounds.start && `the Start date, ${shortDayText(from)}`;
+  const leaving = to < bounds.end && `the Leaving date, ${shortDayText(to)}`;
+  const cause = [start, leaving].filter(Boolean).join(", and ");
+  const leaves = start && leaving ? "leave" : "leaves";
+  const employed = dayNumber(to) - dayNumber(from) + 1;
+  const of = dayNumber(bounds.end) - dayNumber(bounds.start) + 1;
+  return `${cause[0]!.toUpperCase()}${cause.slice(1)}, ${leaves} ${employed} of the Leave year’s ${of} days, so ${ruleText(rule)} is cut down to ${ruleText({ ...rule, length })}, rounded down to the nearest half day.`;
+}
+
+/**
+ * Each Requirement of `rules` that applies in the Leave year `bounds`,
+ * and how it stands on `today`, by `pieces`, one Type's Standing Time
+ * off, and the Worker's Working days in `calendar`. With no Season, it's
+ * met by a Block with enough of its days in the Leave year, counting only
+ * those, earliest first: a day a Working day, a Half day half, a week as
+ * many days as the Worker works one on the Block's first day. Until the
+ * year ends it's booked once a Block would meet it, not yet booked
+ * before; after, met or unmet.
+ *
+ * Where `employed` leaves only part of the year, its length is cut down
+ * to that share of the year's days, in days, rounded down to the half
+ * day, a week as many as the Worker works one on the first day employed.
+ * It doesn't apply where that comes to nothing, or to more than the
+ * Working days employed. Nothing else, Accrual, Adjustments or
+ * Carry-over, changes it.
+ */
+export function requirementsOf({
+  rules,
+  pieces,
+  calendar,
+  bounds,
+  employed,
+  today,
+}: {
+  rules: readonly SchedulingRule[];
+  pieces: readonly TimeOffSpan[];
+  calendar: WorkingCalendar;
+  bounds: LeaveYearBounds;
+  employed: RuleEmployment;
+  today: string;
+}): AppliedRequirement[] {
+  const requirements = rules.filter(isRequirement);
+  if (requirements.length === 0) return [];
+  const from =
+    employed.startDate > bounds.start ? employed.startDate : bounds.start;
+  const to =
+    employed.leavingDate !== null && employed.leavingDate < bounds.end
+      ? employed.leavingDate
+      : bounds.end;
+  if (from > to) return [];
+  const share =
+    (dayNumber(to) - dayNumber(from) + 1) /
+    (dayNumber(bounds.end) - dayNumber(bounds.start) + 1);
+  const working = workingDaysFrom(calendar, from, to);
+  const whole = blocksOf(pieces, calendar);
+  const inYear = blocksOf(
+    piecesWithin(pieces, bounds.start, bounds.end),
+    calendar,
+  ).map((part) => ({
+    part,
+    block: whole.find(
+      ({ firstDay, lastDay }) =>
+        firstDay <= part.firstDay && lastDay >= part.lastDay,
+    )!,
+  }));
+  const ended = today > bounds.end;
+  return requirements.flatMap((rule): AppliedRequirement[] => {
+    const cut =
+      share < 1
+        ? {
+            amount:
+              Math.floor(
+                inDays(rule.length, daysAWeekOn(calendar, from)) * 2 * share +
+                  epsilon,
+              ) / 2,
+            unit: "days" as const,
+          }
+        : undefined;
+    const length = cut ?? rule.length;
+    const needed = inDays(length, daysAWeekOn(calendar, from));
+    if (needed <= 0 || needed > working + epsilon) return [];
+    const meeting = inYear.find(
+      ({ part, block }) =>
+        part.days + epsilon >=
+        inDays(length, daysAWeekOn(calendar, block.firstDay)),
+    )?.block;
+    const state: RequirementState = meeting
+      ? ended
+        ? "met"
+        : "booked"
+      : ended
+        ? "unmet"
+        : "notYetBooked";
+    const shown = { ...rule, length };
+    return [
+      {
+        rule,
+        state,
+        ...(meeting && {
+          block: { firstDay: meeting.firstDay, lastDay: meeting.lastDay },
+        }),
+        length,
+        ...(cut && {
+          cutDownFrom: rule.length,
+          madeUp: cutDownText(rule, length, bounds, from, to),
+        }),
+        line: `${ruleText(shown)}: ${requirementStateText[state]}${meeting ? `, ${datesText(meeting.firstDay, meeting.lastDay)}` : ""}`,
+      },
+    ];
+  });
+}
+
+/** The id a change's new dates go by among the pieces they're judged with. */
+const changedId = "changed";
+
+/**
+ * What a booking or a change to one Type's Standing Time off `pieces`
+ * does to its Requirements, in the Leave years it touches, on `leaveYear`
+ * its Effective Policy starts: removing the piece `removing`, if any, and
+ * adding `adding`, if any, judged with the Blocks they make. A Requirement
+ * that wasn't met before and would be after, in a neutral line ("Meets 1
+ * week in one go."), and one booked before and not after, in a warning
+ * ("1 week in one go goes back to not yet booked."). Never a refusal.
+ */
+export function requirementChangesOf({
+  rules,
+  pieces,
+  calendar,
+  leaveYear,
+  employed,
+  today,
+  removing,
+  adding,
+}: {
+  rules: readonly SchedulingRule[];
+  pieces: readonly SchedulingPiece[];
+  calendar: WorkingCalendar;
+  leaveYear: LeaveYear;
+  employed: RuleEmployment;
+  today: string;
+  removing?: string;
+  adding?: TimeOffSpan;
+}): { meets: string[]; unbooks: string[] } {
+  const meets = new Set<string>();
+  const unbooks = new Set<string>();
+  if (!rules.some(isRequirement)) return { meets: [], unbooks: [] };
+  const removed = pieces.find(({ id }) => id === removing);
+  const after: SchedulingPiece[] = [
+    ...pieces.filter(({ id }) => id !== removing),
+    ...(adding
+      ? [{ ...adding, id: changedId, state: "requested" as const }]
+      : []),
+  ];
+  const years = new Set(
+    [removed, adding].flatMap((span) =>
+      span
+        ? [
+            leaveYearOn(leaveYear, span.firstDay),
+            leaveYearOn(leaveYear, span.lastDay),
+          ]
+        : [],
+    ),
+  );
+  const met = (state: RequirementState) =>
+    state === "booked" || state === "met";
+  for (const year of [...years].sort()) {
+    const judged = (judging: readonly SchedulingPiece[]) =>
+      requirementsOf({
+        rules,
+        pieces: judging,
+        calendar,
+        bounds: leaveYearBounds(leaveYear, year),
+        employed,
+        today,
+      });
+    const was = judged(pieces);
+    const now = judged(after);
+    for (const before of was) {
+      const then = now.find(({ rule }) => rule.id === before.rule.id);
+      if (!then) continue;
+      const shown = ruleText({ ...then.rule, length: then.length });
+      if (!met(before.state) && met(then.state)) meets.add(`Meets ${shown}.`);
+      if (before.state === "booked" && then.state === "notYetBooked") {
+        unbooks.add(`${shown} goes back to not yet booked.`);
+      }
+    }
+  }
+  return { meets: [...meets], unbooks: [...unbooks] };
 }
