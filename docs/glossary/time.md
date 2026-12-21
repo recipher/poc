@@ -185,7 +185,7 @@ When **Leave** for an **Arrival** may be taken, for one **Type**: from some week
 _Avoid_: Period, deadline, expiry (a **Carry-over**'s)
 
 **Block**:
-One unbroken run of **Standing** Time off of one **Type** for one **Arrival**, with no **Working day** between its parts, however many pieces of Time off it is made of. A **Policy** may set the most an **Arrival**'s **Leave** is taken in; going over is shown to the **Worker** and their **Approvers**, never refused.
+One unbroken run of **Standing** Time off of one **Type**, for one **Arrival** or, for a **Type** counted per **Leave year**, of the **Worker**'s, with no **Working day**, or half of one, left working between its parts, however many pieces of Time off it is made of. Days inside it that aren't **Working days**, **Holidays** and **Closures** among them, keep it unbroken; Time off of another **Type** on a **Working day** breaks it, and so does a **Half day** left working, so Time off ending on a Friday morning and more from Monday make two. It runs on across the end of a **Leave year**. A **Policy** may set the most an **Arrival**'s **Leave** is taken in; going over is shown to the **Worker** and their **Approvers**, never refused. For a **Type** counted per **Leave year**, its **Limits** and **Requirements** judge its Blocks.
 _Avoid_: Period, instalment, split, spell
 
 **Fixed Holidays**:
@@ -235,13 +235,13 @@ _Avoid_: Remaining, days left (as a term), accrued balance, overdrawn, negative 
 ### Scheduling
 
 **Scheduling rule**:
-A rule a **Policy** may give a **Type** counted per **Leave year** about when and in what shape its **Leave** is taken, rather than how much: a **Limit** or a **Requirement**. A **Type** has none unless its **Policy** gives it some, and the **Policy** that sets the **Type** sets all of them.
+A rule a **Policy** may give a **Type** counted per **Leave year** about when and in what shape its **Leave** is taken, rather than how much: a **Limit** or a **Requirement**. A **Type** has none unless its **Policy** gives it some, and the **Policy** that sets the **Type** sets all of them. Its lengths are in days or weeks, whatever the **Type**'s **Unit**: a day is a **Working day** of a **Block**, a **Half day** counting half, and **Holidays** and **Closures** inside it counting nothing; a week is as many days as the **Worker**'s **Working pattern** in force on the **Block**'s first day works a week, on average across its cycle, or their **Working week** without one. So 3 weeks is 15 days for a **Worker** working five days a week and 9 for one working three.
 _Avoid_: Booking rule, scheduling policy, holiday rule
 
 **Limit**:
-A **Scheduling rule** that **Standing** Time off breaks as soon as it's there: how much notice each piece of Time off is asked for with, the most taken at once, the fewest days in a run of it or the day a run starts on, or the most runs in a **Leave year**. A notice Limit may name a **Requirement**, and then holds only for the Time off in the run that meets it, as Denmark's 3 months' notice holds for its 3 weeks in summer.
+A **Scheduling rule** that **Standing** Time off breaks as soon as it's there: how much notice each piece of Time off is asked for with, the most in one **Block**, the fewest, or the day a **Block** starts on, or the most **Blocks** in a **Leave year**. A notice Limit may name a **Requirement**, and then holds only for the Time off in the **Block** that meets it, as Denmark's 3 months' notice holds for its 3 weeks in summer.
 _Avoid_: Constraint, restriction, check
 
 **Requirement**:
-A **Scheduling rule** saying a **Leave year**'s **Standing** Time off must include at least one unbroken run of so many days of its **Type**, all of them inside a seasonal window where it has one, as France's 12 days between 1 May and 31 October. It is not yet met until its window closes, then met or unmet; nothing booked breaks it. A **Type** may have more than one.
+A **Scheduling rule** saying a **Leave year**'s **Standing** Time off must include a **Block** of its **Type** with at least so many days or weeks, all of them inside a seasonal window where it has one, as France's 2 weeks between 1 May and 31 October. It is not yet met until its window closes, then met or unmet; nothing booked breaks it. A **Type** may have more than one.
 _Avoid_: Main stretch (a **Stretch** is worked time), main holiday, hovedferie, obligation, target
