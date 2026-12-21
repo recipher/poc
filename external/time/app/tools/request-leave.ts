@@ -315,7 +315,7 @@ export const requestLeave = defineTool({
     "Calling it requests nothing. It puts a card under your reply that says exactly what would be asked for, and the Leave is asked for only if the User confirms it there. After calling it, say that the card is waiting for them to confirm and that nothing has been requested yet, and that once it is, they can change or withdraw it in My time off. Don't restate the dates or the days: the card shows them.",
     "Before calling it, look up the User's own Time off, for the Type's id and what is left, and their Working days over the dates, for which days are free. If more than one set of days or more than one Type fits what they asked, ask them which they mean first.",
     "`typeId` is a Leave Type they are offered. Absence, such as sickness, and parental leave, which is for an Arrival (its Balance has a `window`), can't be asked for here: say so, and give the link to My time off.",
-    "It warns, on the card, when the Leave is more than they have left or breaks a Limit of its Type's Scheduling rules, and still asks for it. It refuses Leave that overlaps their other Time off, that has no Working day in it, or that falls outside their employment: explain the refusal in its own words, and propose nothing.",
+    "It warns, on the card, when the Leave is more than they have left or breaks a Limit, and still asks for it. It refuses Leave that overlaps their other Time off, that has no Working day in it, or that falls outside their employment: explain the refusal in its own words, and propose nothing.",
     "It never approves, declines, changes or cancels anything.",
     "It refuses a User who has no Worker of their own.",
   ].join(" "),
