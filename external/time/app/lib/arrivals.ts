@@ -3,8 +3,9 @@
  * share it: a Window by dates, and where one per-Arrival setting gives
  * less than another. Pure and client-safe.
  */
+import { blocksOf } from "./blocks.ts";
 import { expiryDateOf } from "./carry-overs.ts";
-import { addDays, shortDayText } from "./days.ts";
+import { addDays, dayNumber, type DaySpan, shortDayText } from "./days.ts";
 import {
   arrivalAmountText,
   type ArrivalUnit,
@@ -14,8 +15,13 @@ import {
   type ArrivalSetting,
   type WindowSetting,
 } from "./policies.ts";
+import type { TimeOffSpan } from "./time-off.ts";
 import { countedText } from "./units.ts";
-import { dayOf, type WorkingCalendar } from "./working-days.ts";
+import {
+  dayOf,
+  type WorkingCalendar,
+  workingDaysBetween,
+} from "./working-days.ts";
 
 /** A Window by dates: its first and last days, inclusive, ISO. */
 export interface WindowDates {
@@ -182,7 +188,7 @@ export interface FixedType {
   taken: number;
   booked: number;
   awaiting: number;
-  standing: DaySpan[];
+  standing: TimeOffSpan[];
   /** The Adjustments made to it, oldest first. */
   adjustments: ArrivalAdjustment[];
 }
@@ -346,9 +352,9 @@ export interface OutsideWindow {
  * moved Window may stay. Nothing when none does.
  */
 export function outsideWindowOf(
-  { firstDay, lastDay }: { firstDay: string; lastDay: string },
+  { firstDay, lastDay }: DaySpan,
   window: WindowDates,
-  was?: { firstDay: string; lastDay: string },
+  was?: DaySpan,
 ): OutsideWindow | undefined {
   const newly = (from: string, to: string) =>
     from <= to &&
@@ -431,48 +437,6 @@ export function arrivalLeavesOf({
     );
   }
   return { leaves, warnings };
-}
-
-/** The first and last days of a run of Time off, ISO, inclusive. */
-export interface DaySpan {
-  firstDay: string;
-  lastDay: string;
-}
-
-/** Whether any day after `from` and before `to` is a Working day. */
-function workingDayBetween(
-  calendar: WorkingCalendar,
-  from: string,
-  to: string,
-) {
-  for (let day = addDays(from, 1); day < to; day = addDays(day, 1)) {
-    if (dayOf(calendar, day).kind === "working") return true;
-  }
-  return false;
-}
-
-/**
- * The Blocks `pieces` make, the Standing Time off of one Type for one
- * Arrival, earliest first: each an unbroken run with no Working day
- * between its parts, joined across weekends, Holidays and Closures,
- * however many pieces it's made of.
- */
-export function blocksOf(
-  pieces: readonly DaySpan[],
-  calendar: WorkingCalendar,
-): DaySpan[] {
-  const blocks: DaySpan[] = [];
-  for (const { firstDay, lastDay } of [...pieces].sort((a, b) =>
-    a.firstDay.localeCompare(b.firstDay),
-  )) {
-    const last = blocks.at(-1);
-    if (last && !workingDayBetween(calendar, last.lastDay, firstDay)) {
-      if (lastDay > last.lastDay) last.lastDay = lastDay;
-    } else {
-      blocks.push({ firstDay, lastDay });
-    }
-  }
-  return blocks;
 }
 
 /**
@@ -717,11 +681,9 @@ function daysCounted(
   from: string,
   to: string,
 ) {
-  let count = 0;
-  for (let day = from; day <= to; day = addDays(day, 1)) {
-    if (unit === "weeks" || dayOf(calendar, day).kind === "working") count++;
-  }
-  return count;
+  return unit === "weeks"
+    ? Math.max(0, dayNumber(to) - dayNumber(from) + 1)
+    : workingDaysBetween(calendar, from, to).length;
 }
 
 /**

@@ -130,6 +130,8 @@ export async function readArrivals(
         "timeOff.typeId",
         "timeOff.firstDay",
         "timeOff.lastDay",
+        "timeOff.startsAfternoon",
+        "timeOff.endsMorning",
       ])
       .where("timeOff.arrivalId", "in", ids)
       .where("timeOff.state", "in", standingStates)
@@ -182,11 +184,15 @@ export async function readArrivals(
           taken,
           booked,
           awaiting,
-          standing: standing.filter(its).map(({ firstDay, lastDay }) => ({
-            firstDay,
-            // Leave for an Arrival is never Open.
-            lastDay: lastDay ?? firstDay,
-          })),
+          standing: standing
+            .filter(its)
+            .map(({ firstDay, lastDay, startsAfternoon, endsMorning }) => ({
+              firstDay,
+              // Leave for an Arrival is never Open.
+              lastDay: lastDay ?? firstDay,
+              startsAfternoon,
+              endsMorning,
+            })),
           adjustments: adjustments
             .filter(its)
             .map(({ adjustment }) => adjustment),

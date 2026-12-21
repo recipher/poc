@@ -16,7 +16,12 @@
  */
 import type { Closure, SnapshotHoliday } from "@poc/events";
 
-import { isoWeekdayOf, mondayToFriday, type IsoWeekday } from "./days.ts";
+import {
+  addDays,
+  isoWeekdayOf,
+  mondayToFriday,
+  type IsoWeekday,
+} from "./days.ts";
 import {
   lengthUnder,
   patternOn,
@@ -215,6 +220,24 @@ export function dayOf(calendar: WorkingCalendar, date: string): Day {
   return worked === undefined
     ? { kind: "working" }
     : { kind: "working", workedHoliday: worked };
+}
+
+/**
+ * The Working days of `calendar` from `from` to `to`, both included, in
+ * order: the days `dayOf` says are Working days, so a Worked or Floating
+ * Holiday is one and a Holiday or Closure isn't. None when `to` is before
+ * `from`. How many is its length; a Half day is the caller's to count.
+ */
+export function workingDaysBetween(
+  calendar: WorkingCalendar,
+  from: string,
+  to: string,
+): string[] {
+  const days: string[] = [];
+  for (let day = from; day <= to; day = addDays(day, 1)) {
+    if (dayOf(calendar, day).kind === "working") days.push(day);
+  }
+  return days;
 }
 
 /**

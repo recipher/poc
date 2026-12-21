@@ -6,6 +6,7 @@
 import { countryName, isCountry } from "@poc/ui/lib/countries";
 
 import { shortDayText } from "./days.ts";
+import type { SchedulingRule } from "./scheduling.ts";
 
 /** The longest a Standard day may be, in minutes: 24h. */
 export const mostStandardDay = 24 * 60;
@@ -336,6 +337,12 @@ export type Counting =
       pausedBy?: readonly string[];
       /** Missing or null inherits the layer above, none where none says. */
       waitingPeriod?: WaitingPeriodSetting | null;
+      /**
+       * Its Scheduling rules (ADR 0099), in order: none where missing.
+       * Set whole with the rest, so an entry with none overrides the
+       * layer above's.
+       */
+      schedulingRules?: readonly SchedulingRule[];
     }
   | ({ per: "arrival" } & ArrivalSetting);
 
@@ -813,8 +820,8 @@ export const protectedDaysText = (
 /**
  * A Policy's settings for a Type, in a sentence: its Allowance, approval
  * and backdating, and, for a Type that counts, its carry-over rule, then
- * its protecting Types if it has any, and the Types pausing its Accrual,
- * named by `typeName`.
+ * its protecting Types if it has any, the Types pausing its Accrual,
+ * named by `typeName`, and how many Scheduling rules it has, if any.
  */
 export function entrySummary(
   entry: PolicyEntry | undefined,
@@ -832,6 +839,7 @@ export function entrySummary(
       accrual,
       pausedBy = [],
       waitingPeriod,
+      schedulingRules = [],
     }) =>
       `${settings}, ${carryOverText(carryOver, ", ", unit).toLowerCase()}${
         carryOver.protectedBy.length === 0
@@ -841,7 +849,11 @@ export function entrySummary(
         pausedBy.length === 0
           ? ""
           : `, paused by ${pausedBy.map((typeId) => typeName(typeId) ?? typeId).join(", ")}`
-      }${waitingPeriod ? `, ${waitingPeriodText(waitingPeriod)}` : ""}`,
+      }${waitingPeriod ? `, ${waitingPeriodText(waitingPeriod)}` : ""}${
+        schedulingRules.length === 0
+          ? ""
+          : `, ${schedulingRules.length} ${schedulingRules.length === 1 ? "Scheduling rule" : "Scheduling rules"}`
+      }`,
     // Approval and backdating are fixed for it, so go unsaid.
     arrival: (setting) =>
       `${allowanceText(entry)}, ${windowText(setting.window).toLowerCase()}, ${blocksText(setting)}`,
@@ -911,6 +923,7 @@ export const settingsFields = [
   "secondTierExpiry",
   "deficitCarries",
   "protectedBy",
+  "schedulingRules",
   "arrivalUnit",
   "noLimit",
   "arrivalAllowance",
@@ -981,6 +994,7 @@ export function settingsValues(
         accrual,
         pausedBy = [],
         waitingPeriod,
+        schedulingRules = [],
       }) => {
         const [first, second] = carryOver.tiers;
         return {
@@ -1018,6 +1032,7 @@ export function settingsValues(
           ...(carryOver.deficitCarries && { deficitCarries: "on" }),
           ...protectorValues(carryOver.protectedBy),
           ...pauserValues(pausedBy),
+          ...schedulingRulesValues(schedulingRules),
         };
       },
       arrival: ({
@@ -1051,6 +1066,15 @@ export function settingsValues(
     }),
   };
 }
+
+/**
+ * The form's field for a Type's Scheduling rules: JSON, the list in order,
+ * absent for none.
+ */
+export const schedulingRulesValues = (
+  rules: readonly SchedulingRule[],
+): Record<string, string> =>
+  rules.length === 0 ? {} : { schedulingRules: JSON.stringify(rules) };
 
 /** How long a Tier's days last, as the form sends it: `never` for good. */
 const expiryValue = (months: number | null) =>

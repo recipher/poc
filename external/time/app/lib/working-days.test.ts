@@ -7,6 +7,7 @@ import {
   dayOf,
   workingCalendarOf,
   type WorkingCalendarInput,
+  workingDaysBetween,
 } from "./working-days.ts";
 
 // A Worker's Working days (ADR 0066): their Country's Working week,
@@ -254,5 +255,53 @@ describe("A Worker's day when their Holidays float", () => {
       kind: "working",
       floatingHoliday: "Christmas Day",
     });
+  });
+});
+
+describe("A Worker's Working days from one day to another", () => {
+  const workingDaysIn = (
+    overrides: Partial<WorkingCalendarInput>,
+    from: string,
+    to: string,
+  ) => workingDaysBetween(workingCalendarOf(input(overrides)), from, to);
+
+  it("are the days of their Working week, both ends included, in order", () => {
+    expect(workingDaysIn({}, "2026-12-16", "2026-12-22")).toEqual([
+      "2026-12-16",
+      "2026-12-17",
+      "2026-12-18",
+      "2026-12-21",
+      "2026-12-22",
+    ]);
+  });
+
+  it("leave out their Holidays and their Legal Entity's Closures", () => {
+    const legalEntity = {
+      country: "GB" as const,
+      closures: [{ date: "2026-12-29", name: "Christmas shutdown" }],
+      workedHolidays: [],
+    };
+    expect(workingDaysIn({ legalEntity }, "2026-12-24", "2026-12-30")).toEqual([
+      "2026-12-24",
+      "2026-12-30",
+    ]);
+  });
+
+  it("keep a Holiday their Legal Entity works, and their Floating Holidays", () => {
+    const legalEntity = {
+      country: "GB" as const,
+      closures: [],
+      workedHolidays: ["2026-12-25"],
+    };
+    expect(workingDaysIn({ legalEntity }, "2026-12-25", "2026-12-28")).toEqual([
+      "2026-12-25",
+    ]);
+    expect(
+      workingDaysIn({ holidaysFloat: true }, "2026-12-25", "2026-12-28"),
+    ).toEqual(["2026-12-25", "2026-12-28"]);
+  });
+
+  it("are none when the last day is before the first", () => {
+    expect(workingDaysIn({}, "2026-12-22", "2026-12-21")).toEqual([]);
   });
 });

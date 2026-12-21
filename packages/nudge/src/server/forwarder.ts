@@ -105,7 +105,8 @@ const timeWorkerIds = new Map<string, z.ZodType<string, unknown>>([
  * the Time off, the pattern or the day,
  * since Team's list, a Worker's page and My timesheet are keyed by Worker.
  * A Type's Events, `Time off announced`, which changes no Time off, and
- * `Carry-over expiring` and `Timesheet missing` nudge nobody.
+ * `Carry-over expiring`, `Requirement not yet booked` and `Timesheet
+ * missing` nudge nobody.
  */
 function timeNudge(detailType: string, detail: unknown): Nudged | undefined {
   const workerIds = timeWorkerIds.get(detailType);

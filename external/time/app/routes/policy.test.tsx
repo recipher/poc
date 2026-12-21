@@ -926,7 +926,7 @@ describe("a Type's Protected days", () => {
     const form = await dialog();
     expect(
       form.getByText(
-        "“Use Default” drops all of Lasting leave’s settings here, its Protected days too.",
+        "“Use Default” drops all of Lasting leave’s settings here, its Protected days and Scheduling rules too.",
       ),
     ).toBeVisible();
     fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
@@ -1125,7 +1125,7 @@ describe("a Type counted per Arrival", () => {
     await chooseOption(form, "Window closes in", "months");
     expect(
       form.getByText(
-        "For a child due 10 Mar 2027, leave may be taken from 23 Dec 2026 to 9 Sept 2028.",
+        "For a child due 10 Mar 2027, leave may be taken from 23 Dec 2026 to 9 Sep 2028.",
         { exact: false },
       ),
     ).toBeVisible();

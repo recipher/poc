@@ -4,6 +4,16 @@
  * there), and how Time's pages word a day. Client-safe.
  */
 
+/** A run of days, such as Time off's, from its first to its last, ISO, inclusive. */
+export interface DaySpan {
+  firstDay: string;
+  lastDay: string;
+}
+
+/** Whether `a` and `b` share a day. */
+export const overlaps = (a: DaySpan, b: DaySpan) =>
+  a.firstDay <= b.lastDay && a.lastDay >= b.firstDay;
+
 /** An ISO weekday: Monday 1 to Sunday 7. */
 export type IsoWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
@@ -70,7 +80,15 @@ const formatted = (options: Intl.DateTimeFormatOptions) => {
     ...options,
     timeZone: "UTC",
   });
-  return (iso: string) => format.format(Date.parse(`${iso}T00:00:00Z`));
+  // en-GB writes September in short as "Sept"; Time writes "Sep", as a
+  // Season does.
+  return (iso: string) =>
+    format
+      .formatToParts(Date.parse(`${iso}T00:00:00Z`))
+      .map(({ type, value }) =>
+        type === "month" && value === "Sept" ? "Sep" : value,
+      )
+      .join("");
 };
 
 const weekdayText = formatted({ weekday: "long" });
@@ -105,3 +123,20 @@ export const dayMonthText = formatted({ day: "numeric", month: "short" });
 /** A day with its weekday, in short and without its year: "Wed 26 Aug". */
 export const weekdayShortText = (iso: string) =>
   `${shortWeekdayText(iso)} ${dayMonthText(iso)}`;
+
+/**
+ * Dates from `firstDay` to `lastDay` in short: "4 Aug", "4–29 Aug", "28
+ * Jul – 4 Aug", or across a year "28 Dec 2026 – 4 Jan 2027".
+ */
+export function datesText(firstDay: string, lastDay: string) {
+  if (firstDay === lastDay) return dayMonthText(firstDay);
+  const first = partsOf(firstDay);
+  const last = partsOf(lastDay);
+  if (first.year !== last.year) {
+    return `${shortDayText(firstDay)} – ${shortDayText(lastDay)}`;
+  }
+  if (first.month !== last.month) {
+    return `${dayMonthText(firstDay)} – ${dayMonthText(lastDay)}`;
+  }
+  return `${first.day}–${dayMonthText(lastDay)}`;
+}

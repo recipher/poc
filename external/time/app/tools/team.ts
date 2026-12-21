@@ -21,7 +21,7 @@ export const leaveOnly =
 
 /** What the Team Tools' descriptions say of what they leave out. */
 export const leaveOnlyRule =
-  "It covers Leave only: a Worker's Absence, such as sickness, and their parental leave are never returned or counted, so never say from it that a Worker is at work, or that nobody else is off. Always pass on the `note`.";
+  "It covers Leave only: a Worker's Absence, such as sickness, and their parental leave are never returned or counted, so never say from it that a Worker is at work, or that nobody else is off. Always pass on the `note`, saying in those words that it covers Leave only.";
 
 /** What a Team Tool answers a User who is nobody's Approver. */
 const nobodyToApproveFor = () =>

@@ -1990,7 +1990,7 @@ describe("asking for leave for an Arrival", () => {
     expect(
       asking.getByRole("region", { name: "What it counts" }),
     ).toHaveTextContent(
-      "Maternity leave for this Arrival can be taken from 7 Sept 2026 to 4 Oct 2027. Start on 7 Sept 2026 or later.",
+      "Maternity leave for this Arrival can be taken from 7 Sep 2026 to 4 Oct 2027. Start on 7 Sep 2026 or later.",
     );
     expect(
       asking.getByRole("button", { name: "Request leave" }),
@@ -2407,11 +2407,11 @@ describe("an Arrival's cards", () => {
 
     const balances = await screen.findByRole("region", { name: "Balances" });
     const card = within(balances).getByRole("listitem", {
-      name: "Paternity leave, Birth, due 7 Sept 2026",
+      name: "Paternity leave, Birth, due 7 Sep 2026",
     });
     expect(card).toHaveTextContent("1 week left of 2 weeks");
     expect(card).toHaveTextContent(
-      "Birth, due 7 Sept 2026 · take it by 1 Nov 2026",
+      "Birth, due 7 Sep 2026 · take it by 1 Nov 2026",
     );
     expect(card).toHaveTextContent(
       "0 weeks taken · 0 weeks booked · 1 week awaiting a decision",
@@ -2470,7 +2470,7 @@ describe("an Arrival's cards", () => {
 
     const balances = await screen.findByRole("region", { name: "Balances" });
     const card = within(balances).getByRole("listitem", {
-      name: "Paternity leave, Birth, due 7 Sept 2026",
+      name: "Paternity leave, Birth, due 7 Sep 2026",
     });
     expect(card).toHaveTextContent("3 weeks left of 4 weeks");
     expect(card).toHaveTextContent("take it by 15 Nov 2026");
@@ -2622,7 +2622,7 @@ describe("putting an Arrival right", () => {
     await pickDate(within(dialog).getByLabelText("Due date"), "2026-09-14");
     const does = within(dialog).getByRole("region", { name: "What it does" });
     expect(does).toHaveTextContent(
-      "Birth leave may then be taken from 17 Aug 2026 to 13 Sept 2027.",
+      "Birth leave may then be taken from 17 Aug 2026 to 13 Sep 2027.",
     );
     expect(does).toHaveTextContent(
       "2 weeks of Birth leave are before 17 Aug 2026, when it may start. They stay and keep counting unless someone changes their dates.",
@@ -2635,10 +2635,10 @@ describe("putting an Arrival right", () => {
         name: "Outside an Arrival’s Window",
       }),
     ).toHaveTextContent(
-      "Birth, due 14 Sept 2026: 2 weeks of Birth leave are before 17 Aug 2026, when it may start.",
+      "Birth, due 14 Sep 2026: 2 weeks of Birth leave are before 17 Aug 2026, when it may start.",
     );
     expect(
-      await card(/^Birth leave, Birth, due 14 Sept 2026$/),
+      await card(/^Birth leave, Birth, due 14 Sep 2026$/),
     ).toHaveTextContent("12 weeks left of 14 weeks");
   });
 

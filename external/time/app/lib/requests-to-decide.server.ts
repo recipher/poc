@@ -21,12 +21,16 @@ import {
   arrivalText,
   fixedAllowanceOf,
   fixedWindowOf,
-  blocksOf,
 } from "./arrivals";
+import { blocksOf } from "./blocks";
+import { brokenLimitsOf } from "./limits";
+import { piecesOfType } from "./scheduling";
+import type { OfferedType } from "./time-off-forms";
 import { countedText } from "./units";
 import { columnDaysOf, spanDaysOf } from "./day-lengths";
 import { type Unit, unitOf } from "./policies";
 import { todayContext } from "./today.server";
+import { withDaysGiven } from "./worker-year.server";
 import type { WorkingCalendar } from "./working-days";
 
 /**
@@ -38,6 +42,9 @@ import type { WorkingCalendar } from "./working-days";
  * what it leaves of the Arrival's Allowance, never of a Balance, warning of a deficit or Blocks past the most. `colours` are each Type's place in the palette, `adjustments`
  * and `carryOvers` the Worker's Adjustments and Carry-overs, and
  * `floatingInto` the Type their Holidays float into, which their Entitlements include.
+ * After its warnings, each Limit of its Type's Scheduling rules the Block
+ * it's part of breaks (`brokenLimits`), which approving it agrees to,
+ * however far from the Leave year shown it is.
  */
 export async function requestsToDecideOf(
   context: Readonly<RouterContextProvider>,
@@ -48,7 +55,7 @@ export async function requestsToDecideOf(
     adjustments,
     carryOvers,
     floatingInto,
-    view: { arrivals, calendar },
+    view: { arrivals, calendar, offered: offeredTypes },
   }: {
     worker: TimeOffWorker;
     policy: EffectivePolicy;
@@ -56,8 +63,15 @@ export async function requestsToDecideOf(
     adjustments: readonly Adjustment[];
     carryOvers: readonly CarryOver[];
     floatingInto?: FloatingInto | undefined;
-    /** Their Arrivals, and their Working days, which join Blocks. */
-    view: { arrivals: readonly ArrivalShown[]; calendar: WorkingCalendar };
+    /**
+     * Their Arrivals, their Working days, which join Blocks, and the Types
+     * they may ask for, with their Scheduling rules.
+     */
+    view: {
+      arrivals: readonly ArrivalShown[];
+      calendar: WorkingCalendar;
+      offered: readonly OfferedType[];
+    };
   },
 ) {
   const today = context.get(todayContext);
@@ -105,6 +119,33 @@ export async function requestsToDecideOf(
       ...proRateByOf(policy, calendar),
     }),
   );
+  /**
+   * `scheduling` as a request of it is judged with: the Standing Time off
+   * the Leave year shown read, or, for one outside it, the Type's around
+   * its own Leave years, so a far-off request's Block is judged too.
+   */
+  const schedulingAround = async (
+    scheduling: OfferedType["scheduling"],
+    request: { id: string; typeId: string; firstDay: string },
+  ) => {
+    if (!scheduling || scheduling.pieces.some(({ id }) => id === request.id)) {
+      return scheduling;
+    }
+    const year = leaveYearOn(policy.leaveYear, request.firstDay);
+    const around = await timeOffData.standingTimeOff(
+      worker.id,
+      leaveYearBounds(policy.leaveYear, year - 1).start,
+      leaveYearBounds(policy.leaveYear, year + 1).end,
+    );
+    return {
+      ...scheduling,
+      pieces: piecesOfType(
+        await withDaysGiven(timeOffData, around),
+        request.typeId,
+        today,
+      ),
+    };
+  };
   return Promise.all(
     requests.map(async ({ counted, ...request }) => {
       const dates = counted.map(({ date }) => date);
@@ -150,6 +191,7 @@ export async function requestsToDecideOf(
             window: fixedWindowOf(arrival, fixed),
           }),
           carriedUsed: [] as string[],
+          brokenLimits: [] as string[],
           clash,
         };
       }
@@ -159,6 +201,10 @@ export async function requestsToDecideOf(
         ({ type }) => type.id === request.typeId,
       );
       const unit = offered ? unitOf(offered.settings) : request.unit;
+      const scheduling = await schedulingAround(
+        offeredTypes.find(({ id }) => id === request.typeId)?.scheduling,
+        request,
+      );
       return {
         ...request,
         unit,
@@ -184,6 +230,17 @@ export async function requestsToDecideOf(
           days,
           today,
         ),
+        // The Limits the Block it's part of breaks, never agreed while
+        // it's Requested (ADR 0099).
+        brokenLimits: scheduling
+          ? brokenLimitsOf({
+              ...scheduling,
+              calendar,
+              requirements: { ...scheduling, today },
+            })
+              .filter(({ timeOffIds }) => timeOffIds.includes(request.id))
+              .map(({ line }) => line)
+          : [],
         clash,
       };
     }),

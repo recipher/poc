@@ -21,6 +21,8 @@ import {
 } from "../lib/days.ts";
 import { ownsWorker } from "../lib/decider.ts";
 import { leaveYearOn } from "../lib/leave-year.ts";
+import { proposedLimitsOf } from "../lib/limits.ts";
+import { requirementChangesOf } from "../lib/requirements.ts";
 import {
   countedTotal,
   passedOverText,
@@ -160,6 +162,28 @@ function formRefusal(
   return refuse(`${Object.values(refusalText(result, typeName)).join(". ")}.`);
 }
 
+/**
+ * What the form says of new Time off of `span` of the Type `typeId` by its
+ * Scheduling rules (ADR 0099), in `view`, the Worker's Leave year: the
+ * Requirements it meets and the Limits it breaks, each a sentence.
+ * Nothing for a Type without rules.
+ */
+function scheduledOf(
+  view: NonNullable<Awaited<ReturnType<typeof readWorkerYear>>>["view"],
+  typeId: string,
+  { span, today }: { span: TimeOffSpan; today: string },
+) {
+  const scheduling = view.offered.find(({ id }) => id === typeId)?.scheduling;
+  if (!scheduling) return { meets: [], brokenLimits: [] };
+  const judging = { ...scheduling, calendar: view.calendar, today };
+  return {
+    meets: requirementChangesOf({ ...judging, adding: span }).meets,
+    brokenLimits: proposedLimitsOf({ ...judging, proposed: span }).map(
+      (line) => (line.endsWith(".") ? line : `${line}.`),
+    ),
+  };
+}
+
 /** What a card says a request would do, and what that was worked out from. */
 interface Said {
   summary: string;
@@ -197,12 +221,18 @@ async function saidOf(
     typeName,
     leavesOf(read.view.balances, offered.type.id, counted.days),
   );
+  const { meets, brokenLimits } = scheduledOf(read.view, offered.type.id, {
+    span: timeOff,
+    today,
+  });
   const summary = [
     `${typeName}, ${datesText(timeOff, today)}, ${countedText(countedTotal(unit, counted), unit)}.`,
     ...(passedOver ? [`${notCountedText(passedOver)}.`] : []),
     enteredText(offered.settings.approval),
     ...leaves,
+    ...meets,
     ...warnings,
+    ...brokenLimits,
   ].join(" ");
   const fingerprinted = {
     timeOff,
@@ -285,7 +315,7 @@ export const requestLeave = defineTool({
     "Calling it requests nothing. It puts a card under your reply that says exactly what would be asked for, and the Leave is asked for only if the User confirms it there. After calling it, say that the card is waiting for them to confirm and that nothing has been requested yet, and that once it is, they can change or withdraw it in My time off. Don't restate the dates or the days: the card shows them.",
     "Before calling it, look up the User's own Time off, for the Type's id and what is left, and their Working days over the dates, for which days are free. If more than one set of days or more than one Type fits what they asked, ask them which they mean first.",
     "`typeId` is a Leave Type they are offered. Absence, such as sickness, and parental leave, which is for an Arrival (its Balance has a `window`), can't be asked for here: say so, and give the link to My time off.",
-    "It warns, on the card, when the Leave is more than they have left, and still asks for it. It refuses Leave that overlaps their other Time off, that has no Working day in it, or that falls outside their employment: explain the refusal in its own words, and propose nothing.",
+    "It warns, on the card, when the Leave is more than they have left or breaks a Limit, and still asks for it. It refuses Leave that overlaps their other Time off, that has no Working day in it, or that falls outside their employment: explain the refusal in its own words, and propose nothing.",
     "It never approves, declines, changes or cancels anything.",
     "It refuses a User who has no Worker of their own.",
   ].join(" "),

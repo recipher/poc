@@ -53,6 +53,7 @@ import {
   writeArrivalEdit,
 } from "./arrivals.server.ts";
 import { violates } from "./constraints.server.ts";
+import { giveNewDays } from "./days-given.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import type { PoliciesData } from "./policies-data.ts";
 import {
@@ -509,6 +510,7 @@ export function createOwnTimeOffWrites(
           .insertInto("timeOffDays")
           .values(countedRows(row.id, counted.days))
           .execute();
+        await giveNewDays(trx, row.id, row, today);
         await fixCarryOversAgain(trx, {
           workerId: worker.id,
           from: input.firstDay,

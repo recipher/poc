@@ -18,6 +18,10 @@ import type {
   WaitingPeriodVariant,
   WindowCloseUnit,
 } from "../app/lib/policies.ts";
+import type {
+  SchedulingRuleKind,
+  SchedulingRuleUnit,
+} from "../app/lib/scheduling.ts";
 import type { TimeOffState } from "../app/lib/time-off.ts";
 import type { Stretch } from "../app/lib/timesheet.ts";
 import type { Author } from "@poc/db";
@@ -302,6 +306,21 @@ export interface PolicyTypes {
   withdrawn: Generated<boolean>;
 }
 
+export interface PolicyTypeSchedulingRules {
+  id: Generated<string>;
+  kind: SchedulingRuleKind;
+  length: Numeric;
+  lengthUnit: SchedulingRuleUnit;
+  policyId: string;
+  position: number;
+  seasonFromDay: number | null;
+  seasonFromMonth: number | null;
+  seasonToDay: number | null;
+  seasonToMonth: number | null;
+  tiedTo: string | null;
+  typeId: string;
+}
+
 export interface PolicyTypeTiers {
   cap: Numeric | null;
   capMinutes: number | null;
@@ -310,6 +329,14 @@ export interface PolicyTypeTiers {
   policyId: string;
   tier: TierNumber;
   typeId: string;
+}
+
+export interface RequirementReminders {
+  leaveYearFirstDay: string;
+  remindedAt: Generated<Timestamp>;
+  requirementId: string;
+  typeId: string;
+  workerId: string;
 }
 
 export interface TimeOff {
@@ -335,6 +362,13 @@ export interface TimeOffDays {
   amount: Numeric;
   date: string;
   minutes: number;
+  timeOffId: string;
+}
+
+export interface TimeOffGiven {
+  firstDay: string;
+  givenOn: string;
+  lastDay: string | null;
   timeOffId: string;
 }
 
@@ -436,9 +470,12 @@ export interface DB {
   policies: Policies;
   policyTypeProtectors: PolicyTypeProtectors;
   policyTypes: PolicyTypes;
+  policyTypeSchedulingRules: PolicyTypeSchedulingRules;
   policyTypeTiers: PolicyTypeTiers;
+  requirementReminders: RequirementReminders;
   timeOff: TimeOff;
   timeOffDays: TimeOffDays;
+  timeOffGiven: TimeOffGiven;
   timesheetDays: TimesheetDays;
   timesheetReminders: TimesheetReminders;
   toolKeys: ToolKeys;

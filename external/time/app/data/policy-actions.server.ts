@@ -43,6 +43,8 @@ const refusals = {
   typeArchived: "That Type is Archived: restore it first",
   leaveYearRequired: "The Default Policy always has a Leave year",
   typeNotCounting: "That Type doesn’t count per Leave year in this Policy",
+  schedulingRulesRefused:
+    "Its Scheduling rules have a second Limit of a kind, a length that isn’t whole or half days or whole weeks, or a Season that isn’t shorter than a year between real days",
   notCountryPolicy: "Only a Country Policy can withdraw a Type",
   timesheetRequired: "The Default Policy always has a Timesheet",
   belowCountry:

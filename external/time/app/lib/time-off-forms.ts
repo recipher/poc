@@ -8,7 +8,18 @@ import {
   mostChildren,
 } from "./arrivals.ts";
 import { isIsoDate } from "./days.ts";
-import type { ArrivalSetting, Backdating, Family, Unit } from "./policies.ts";
+import type {
+  ArrivalSetting,
+  Backdating,
+  Family,
+  LeaveYear,
+  Unit,
+} from "./policies.ts";
+import type {
+  RuleEmployment,
+  SchedulingPiece,
+  SchedulingRule,
+} from "./scheduling.ts";
 
 /** The form's fields. */
 export const timeOffFields = [
@@ -116,6 +127,18 @@ export interface OfferedType {
   colour?: number;
   /** How its Effective Policy counts it per Arrival, when it does. */
   arrival?: ArrivalSetting;
+  /**
+   * Its Scheduling rules, when it has any, with the Worker's Standing
+   * Time off of it around the Leave year, that new Time off is judged with.
+   */
+  scheduling?: {
+    rules: readonly SchedulingRule[];
+    pieces: readonly SchedulingPiece[];
+    /** Where its Effective Policy starts a Leave year. */
+    leaveYear: LeaveYear;
+    /** The Worker's employment, which its Requirements are judged by. */
+    employed: RuleEmployment;
+  };
 }
 
 /** A Type as the form's picker names it, with its unit: "Annual leave (in hours)". */

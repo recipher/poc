@@ -434,6 +434,186 @@
         "total": 0,
         "items": []
       }
+    },
+    "scheduling-denmark": {
+      "leaveYear": {
+        "year": 2026,
+        "firstDay": "2026-09-01",
+        "lastDay": "2027-08-31"
+      },
+      "link": "/time/my-time-off/2026",
+      "types": {
+        "total": 2,
+        "items": [
+          {
+            "id": "01MA5ERJFJFZRABB3SGCD5DK01",
+            "name": "Annual leave",
+            "family": "leave",
+            "offered": true,
+            "needsApproval": true
+          },
+          {
+            "id": "01MA5ERJG7469J7FBMKMNZCT41",
+            "name": "Sickness",
+            "family": "absence",
+            "offered": true,
+            "needsApproval": false
+          }
+        ]
+      },
+      "balances": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5DK01",
+            "unit": "working days",
+            "entitlement": 25,
+            "taken": 3,
+            "booked": 0,
+            "awaiting": 0,
+            "left": 22,
+            "scheduling": {
+              "requirements": [
+                {
+                  "rule": "3 weeks in one go between 1 May and 30 Sep",
+                  "state": "notYetBooked"
+                }
+              ],
+              "brokenLimits": []
+            }
+          }
+        ]
+      },
+      "timeOff": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5DK01",
+            "state": "approved",
+            "firstDay": "2026-11-23",
+            "lastDay": "2026-11-25",
+            "days": 3,
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCRDK101"
+          }
+        ]
+      }
+    },
+    "scheduling-denmark-in-may": {
+      "leaveYear": {
+        "year": 2025,
+        "firstDay": "2025-09-01",
+        "lastDay": "2026-08-31"
+      },
+      "link": "/time/my-time-off/2025",
+      "types": {
+        "total": 2,
+        "items": [
+          {
+            "id": "01MA5ERJFJFZRABB3SGCD5DK01",
+            "name": "Annual leave",
+            "family": "leave",
+            "offered": true,
+            "needsApproval": true
+          },
+          {
+            "id": "01MA5ERJG7469J7FBMKMNZCT41",
+            "name": "Sickness",
+            "family": "absence",
+            "offered": true,
+            "needsApproval": false
+          }
+        ]
+      },
+      "balances": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5DK01",
+            "unit": "working days",
+            "entitlement": 25,
+            "taken": 5,
+            "booked": 0,
+            "awaiting": 0,
+            "left": 20,
+            "scheduling": {
+              "requirements": [
+                {
+                  "rule": "3 weeks in one go between 1 May and 30 Sep",
+                  "state": "notYetBooked"
+                }
+              ],
+              "brokenLimits": []
+            }
+          }
+        ]
+      },
+      "timeOff": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5DK01",
+            "state": "approved",
+            "firstDay": "2026-02-16",
+            "lastDay": "2026-02-20",
+            "days": 5,
+            "link": "/time/my-time-off/2025?timeoff=01MA5ERJKFV69K5RN6SCRDK103"
+          }
+        ]
+      }
+    },
+    "scheduling-france": {
+      "leaveYear": {
+        "year": 2026,
+        "firstDay": "2026-01-01",
+        "lastDay": "2026-12-31"
+      },
+      "link": "/time/my-time-off/2026",
+      "types": {
+        "total": 2,
+        "items": [
+          {
+            "id": "01MA5ERJFJFZRABB3SGCDFR001",
+            "name": "Annual leave",
+            "family": "leave",
+            "offered": true,
+            "needsApproval": true
+          },
+          {
+            "id": "01MA5ERJG7469J7FBMKMNZCT41",
+            "name": "Sickness",
+            "family": "absence",
+            "offered": true,
+            "needsApproval": false
+          }
+        ]
+      },
+      "balances": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCDFR001",
+            "unit": "working days",
+            "entitlement": 25,
+            "taken": 0,
+            "booked": 0,
+            "awaiting": 0,
+            "left": 25,
+            "scheduling": {
+              "requirements": [
+                {
+                  "rule": "2 weeks in one go between 1 May and 31 Oct",
+                  "state": "notYetBooked"
+                }
+              ],
+              "brokenLimits": []
+            }
+          }
+        ]
+      },
+      "timeOff": {
+        "total": 0,
+        "items": []
+      }
     }
   },
   "get_my_working_days": {
@@ -617,6 +797,75 @@
             "lastDay": "2026-08-14",
             "days": 10,
             "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2026?timeoff=01MA5HZCDG34KDKKRY0VRDX1D9"
+          }
+        ]
+      }
+    },
+    "a-request-breaking-a-limit": {
+      "note": "This covers Leave only, not Absence or parental leave. Team shows everyone who's off. Some Time off breaks a Limit, not agreed: each is in its Balance's `scheduling.brokenLimits`, with its `rule` and its `link`. Say so, wording the rule only as its `rule` gives it, as \"the rule\", and never whose it is, not the Policy's, the Type's, an employer's, a law's or a country's: that's allowed, with a warning, and never refused. Link to it only by its `link`, exactly as given, as a Markdown link's target: never build a link or change one, for it or any other request. Approving a request that breaks a Limit agrees to it, and it's decided in Time, at that request's own `link`, never by the Assistant.",
+      "worker": {
+        "id": "01KEN5MG00JT6C9RPDZ898H13J",
+        "name": "Lotte Peeters",
+        "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J"
+      },
+      "leaveYear": {
+        "year": 2027,
+        "firstDay": "2027-01-01",
+        "lastDay": "2027-12-31"
+      },
+      "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2027",
+      "types": {
+        "total": 1,
+        "items": [
+          {
+            "id": "01MA5HZCA6VT9HC0DCDGX3BS1B",
+            "name": "Annual leave",
+            "needsApproval": true
+          }
+        ]
+      },
+      "balances": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5HZCA6VT9HC0DCDGX3BS1B",
+            "unit": "working days",
+            "entitlement": 25,
+            "taken": 0,
+            "booked": 0,
+            "awaiting": 5,
+            "left": 20,
+            "scheduling": {
+              "requirements": [
+                {
+                  "rule": "2 weeks in one go between 1 May and 31 Oct",
+                  "state": "notYetBooked"
+                }
+              ],
+              "brokenLimits": [
+                {
+                  "firstDay": "2027-01-04",
+                  "lastDay": "2027-01-08",
+                  "state": "requested",
+                  "rule": "1 month’s notice",
+                  "agreed": false,
+                  "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2027?timeoff=01MA5HZCFJ87XBQAD6JBP6EJBN"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "leave": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5HZCA6VT9HC0DCDGX3BS1B",
+            "state": "requested",
+            "firstDay": "2027-01-04",
+            "lastDay": "2027-01-08",
+            "days": 5,
+            "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2027?timeoff=01MA5HZCFJ87XBQAD6JBP6EJBN"
           }
         ]
       }

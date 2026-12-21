@@ -147,6 +147,8 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     year,
     bounds,
     balances,
+    brokenLimits,
+    requirements,
     arrivalCards,
     arrivals,
     today,
@@ -250,6 +252,8 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
         balances={balances.filter((balance) => balance.year === year)}
         arrivals={arrivalCards}
         timeOff={timeOff}
+        brokenLimits={brokenLimits}
+        requirements={requirements}
         today={today}
         forApprover
         arrivalActions={(card) => (
