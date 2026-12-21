@@ -38,7 +38,7 @@ import {
   type StandingPieceOfType,
 } from "./scheduling.ts";
 import type { TimeOffSpan } from "./time-off.ts";
-import { dayOf, type WorkingCalendar } from "./working-days.ts";
+import { type WorkingCalendar, workingDaysOf } from "./working-days.ts";
 /**
  * `days` of a Block as a rule in `unit` says them: "17 days", or in weeks
  * of `daysAWeek` days "4 weeks and 1 day", "3 weeks", "2.5 days".
@@ -244,9 +244,9 @@ function aheadText(givenOn: string, firstDay: string, unit: NoticeLengthUnit) {
 }
 
 /**
- * The Working days of `piece` from `firstDay` to `lastDay`: the first and
- * last, each run of them, and how many, a Half day at the piece's ends
- * counting half. None when there's no Working day.
+ * The Working days of `piece` from `firstDay` to `lastDay`: one run, from
+ * the first of them to the last, and how many, a Half day at the piece's
+ * ends counting half. No run when there's no Working day.
  */
 function workingDaysIn(
   piece: TimeOffSpan,
@@ -254,20 +254,15 @@ function workingDaysIn(
   lastDay: string,
   calendar: WorkingCalendar,
 ) {
-  const runs: DaySpan[] = [];
-  let days = 0;
-  let last: string | undefined;
-  for (let day = firstDay; day <= lastDay; day = addDays(day, 1)) {
-    if (dayOf(calendar, day).kind !== "working") continue;
-    days +=
-      1 -
-      (day === piece.firstDay && piece.startsAfternoon ? 0.5 : 0) -
-      (day === piece.lastDay && piece.endsMorning ? 0.5 : 0);
-    if (last !== undefined && runs.at(-1)!.lastDay === last) {
-      runs.at(-1)!.lastDay = day;
-    } else runs.push({ firstDay: day, lastDay: day });
-    last = day;
-  }
+  const working = workingDaysOf(calendar, firstDay, lastDay);
+  const days =
+    working.length -
+    (piece.startsAfternoon && working.includes(piece.firstDay) ? 0.5 : 0) -
+    (piece.endsMorning && working.includes(piece.lastDay) ? 0.5 : 0);
+  const runs: DaySpan[] =
+    working.length === 0
+      ? []
+      : [{ firstDay: working[0]!, lastDay: working.at(-1)! }];
   return { runs, days };
 }
 

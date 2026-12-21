@@ -5,7 +5,7 @@
  */
 import { blocksOf } from "./blocks.ts";
 import { expiryDateOf } from "./carry-overs.ts";
-import { addDays, type DaySpan, shortDayText } from "./days.ts";
+import { addDays, dayNumber, type DaySpan, shortDayText } from "./days.ts";
 import {
   arrivalAmountText,
   type ArrivalUnit,
@@ -17,7 +17,7 @@ import {
 } from "./policies.ts";
 import type { TimeOffSpan } from "./time-off.ts";
 import { countedText } from "./units.ts";
-import { dayOf, type WorkingCalendar } from "./working-days.ts";
+import { dayOf, type WorkingCalendar, workingDaysOf } from "./working-days.ts";
 
 /** A Window by dates: its first and last days, inclusive, ISO. */
 export interface WindowDates {
@@ -677,11 +677,9 @@ function daysCounted(
   from: string,
   to: string,
 ) {
-  let count = 0;
-  for (let day = from; day <= to; day = addDays(day, 1)) {
-    if (unit === "weeks" || dayOf(calendar, day).kind === "working") count++;
-  }
-  return count;
+  return unit === "weeks"
+    ? Math.max(0, dayNumber(to) - dayNumber(from) + 1)
+    : workingDaysOf(calendar, from, to).length;
 }
 
 /**

@@ -22,7 +22,7 @@ import {
 } from "./leave-year.ts";
 import { daysText, type LeaveYear, weeksText } from "./policies.ts";
 import type { StandingState, TimeOffSpan } from "./time-off.ts";
-import { dayOf, type WorkingCalendar } from "./working-days.ts";
+import { type WorkingCalendar, workingDaysOf } from "./working-days.ts";
 import {
   dayMonthName,
   isSeason,
@@ -522,15 +522,6 @@ const piecesWithin = (
         ],
   );
 
-/** The Working days from `from` to `to`, inclusive. */
-function workingDaysFrom(calendar: WorkingCalendar, from: string, to: string) {
-  let days = 0;
-  for (let day = from; day <= to; day = addDays(day, 1)) {
-    if (dayOf(calendar, day).kind === "working") days += 1;
-  }
-  return days;
-}
-
 /**
  * Why a Requirement's length is cut down, in a sentence, as "How this
  * Entitlement is made up" says it.
@@ -625,7 +616,7 @@ export function requirementsOf({
     const working =
       employedFrom > employedTo
         ? 0
-        : workingDaysFrom(calendar, employedFrom, employedTo);
+        : workingDaysOf(calendar, employedFrom, employedTo).length;
     const parts = season ? partsIn(season) : inYear;
     const ended = today > span.lastDay;
     const cut =

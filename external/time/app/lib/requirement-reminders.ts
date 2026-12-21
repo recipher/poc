@@ -22,7 +22,7 @@ import {
   type SchedulingRule,
 } from "./scheduling.ts";
 import type { TimeOffSpan } from "./time-off.ts";
-import { dayOf, type WorkingCalendar } from "./working-days.ts";
+import { type WorkingCalendar, workingDaysOf } from "./working-days.ts";
 
 /**
  * The last day a Block of `requirement`'s length could start and still
@@ -44,14 +44,13 @@ export function lastStartOf({
     firstDay: bounds.start,
     lastDay: bounds.end,
   };
-  let working = 0;
-  for (let day = lastDay; day >= firstDay; day = addDays(day, -1)) {
-    if (dayOf(calendar, day).kind !== "working") continue;
-    working += 1;
-    const needed = inDays(requirement.length, daysAWeekOn(calendar, day));
-    if (working + epsilon >= needed) return day;
-  }
-  return undefined;
+  return workingDaysOf(calendar, firstDay, lastDay)
+    .reverse()
+    .find(
+      (day, before) =>
+        before + 1 + epsilon >=
+        inDays(requirement.length, daysAWeekOn(calendar, day)),
+    );
 }
 
 /** A Requirement due its reminder, in the Leave year it's for. */
