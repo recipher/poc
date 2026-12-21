@@ -10,6 +10,10 @@ export interface DaySpan {
   lastDay: string;
 }
 
+/** Whether `a` and `b` share a day. */
+export const overlaps = (a: DaySpan, b: DaySpan) =>
+  a.firstDay <= b.lastDay && a.lastDay >= b.firstDay;
+
 /** An ISO weekday: Monday 1 to Sunday 7. */
 export type IsoWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 

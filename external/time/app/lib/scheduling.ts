@@ -3,7 +3,8 @@
  * counted per Leave year about when and in what shape its Leave is taken,
  * how each is worded and when a set of them makes sense, and the pieces of
  * Standing Time off they're judged on: Limits in `limits.ts`, Requirements
- * in `requirements.ts`. None ever refuses Time off. Pure and client-safe.
+ * in `requirements.ts`. None ever refuses Time off. Pure and client-safe:
+ * today is always an argument.
  */
 import { daysText, weeksText } from "./policies.ts";
 import type { StandingState, TimeOffSpan } from "./time-off.ts";

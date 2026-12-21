@@ -12,6 +12,7 @@ import {
   datesText,
   type DaySpan,
   dayNumber,
+  overlaps,
 } from "./days.ts";
 import { leaveYearBounds, leaveYearOn } from "./leave-year.ts";
 import { daysText, type LeaveYear, shownDays, weeksText } from "./policies.ts";
@@ -157,20 +158,11 @@ function noticeHolding(
   );
   return (span) => {
     const holding = tied.filter(({ tiedTo }) =>
-      meeting.some(
-        ({ id, block }) =>
-          id === tiedTo &&
-          block.firstDay <= span.lastDay &&
-          block.lastDay >= span.firstDay,
-      ),
+      meeting.some(({ id, block }) => id === tiedTo && overlaps(block, span)),
     );
     return holding.length > 0 ? holding : untied;
   };
 }
-
-/** Whether `a` and `b` share a day. */
-const overlaps = (a: DaySpan, b: DaySpan) =>
-  a.firstDay <= b.lastDay && a.lastDay >= b.firstDay;
 
 /**
  * The Limits on a Block in `rules` that `block` breaks, by the Worker's
@@ -180,7 +172,7 @@ function limitsOfBlock(
   rules: readonly BlockLimit[],
   block: Block,
   calendar: WorkingCalendar,
-  agreed: boolean,
+  { agreed }: { agreed: boolean },
 ): { rule: BlockLimit; line: string }[] {
   if (block.days <= 0) return [];
   const daysAWeek = daysAWeekOn(calendar, block.firstDay);
@@ -212,7 +204,7 @@ function blockLimitsOf(
   return blocksOf(pieces, calendar).flatMap((block) => {
     const inBlock = pieces.filter((piece) => overlaps(piece, block));
     const agreed = inBlock.every(({ state }) => state === "approved");
-    return limitsOfBlock(rules, block, calendar, agreed).map(
+    return limitsOfBlock(rules, block, calendar, { agreed }).map(
       ({ rule, line }) => ({
         rule,
         firstDay: block.firstDay,
@@ -418,7 +410,7 @@ export function brokenLimitsIn({
       calendar,
       requirements: { leaveYear, employed, today },
     })
-      .filter(({ firstDay, lastDay }) => firstDay <= to && lastDay >= from)
+      .filter((limit) => overlaps(limit, { firstDay: from, lastDay: to }))
       .map((limit) => ({ ...limit, typeId })),
   );
 }
@@ -464,7 +456,9 @@ export function proposedLimitsOf({
   const blockLimits = rules.filter(isBlockLimit());
   const blocks = blocksOf(after, calendar)
     .filter((block) => overlaps(proposed, block))
-    .flatMap((block) => limitsOfBlock(blockLimits, block, calendar, false))
+    .flatMap((block) =>
+      limitsOfBlock(blockLimits, block, calendar, { agreed: false }),
+    )
     .map(({ line }) => line);
   // The notice that holds for it, by the Block it makes.
   const notices = noticeHolding(
