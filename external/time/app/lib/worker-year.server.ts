@@ -155,7 +155,8 @@ export async function workerYearOf(
  * The Scheduling rules of `timeOff`'s Type, with the Standing Time off
  * of it they judge a change of its dates with, when it has any and is
  * among them, and the Worker's employment, which its Requirements are cut
- * down by.
+ * down by. Opened Time off always starts in the Leave year shown, as
+ * `workerYearOf` goes to its own, so it's among them while it's Standing.
  */
 function scheduledIn(
   offered: readonly OfferedType[],
