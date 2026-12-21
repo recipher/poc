@@ -38,7 +38,7 @@ import {
   type StandingPieceOfType,
 } from "./scheduling.ts";
 import type { TimeOffSpan } from "./time-off.ts";
-import { type WorkingCalendar, workingDaysOf } from "./working-days.ts";
+import { type WorkingCalendar, workingDaysBetween } from "./working-days.ts";
 /**
  * `days` of a Block as a rule in `unit` says them: "17 days", or in weeks
  * of `daysAWeek` days "4 weeks and 1 day", "3 weeks", "2.5 days".
@@ -254,7 +254,7 @@ function workingDaysIn(
   lastDay: string,
   calendar: WorkingCalendar,
 ) {
-  const working = workingDaysOf(calendar, firstDay, lastDay);
+  const working = workingDaysBetween(calendar, firstDay, lastDay);
   const days =
     working.length -
     (piece.startsAfternoon && working.includes(piece.firstDay) ? 0.5 : 0) -

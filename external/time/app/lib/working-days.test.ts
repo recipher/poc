@@ -7,7 +7,7 @@ import {
   dayOf,
   workingCalendarOf,
   type WorkingCalendarInput,
-  workingDaysOf,
+  workingDaysBetween,
 } from "./working-days.ts";
 
 // A Worker's Working days (ADR 0066): their Country's Working week,
@@ -263,7 +263,7 @@ describe("A Worker's Working days from one day to another", () => {
     overrides: Partial<WorkingCalendarInput>,
     from: string,
     to: string,
-  ) => workingDaysOf(workingCalendarOf(input(overrides)), from, to);
+  ) => workingDaysBetween(workingCalendarOf(input(overrides)), from, to);
 
   it("are the days of their Working week, both ends included, in order", () => {
     expect(workingDaysIn({}, "2026-12-16", "2026-12-22")).toEqual([

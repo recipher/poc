@@ -15,7 +15,7 @@ import {
   type TimeOffState,
   type TimeOffSpan,
 } from "./time-off.ts";
-import { type WorkingCalendar, workingDaysOf } from "./working-days.ts";
+import { type WorkingCalendar, workingDaysBetween } from "./working-days.ts";
 
 /** What a Worker's Missing days are worked out from. */
 export interface MissingDaysInput {
@@ -98,7 +98,7 @@ export function missingDays(input: MissingDaysInput): string[] {
       .map(({ date }) => date),
   );
   const missing: string[] = [];
-  for (const date of workingDaysOf(calendar, from, to)) {
+  for (const date of workingDaysBetween(calendar, from, to)) {
     if (kept.has(date)) continue;
     const halves = standing.map((piece) => halvesOn(piece, date));
     const covered =

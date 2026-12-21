@@ -22,7 +22,7 @@ import {
 } from "./leave-year.ts";
 import { daysText, type LeaveYear, weeksText } from "./policies.ts";
 import type { StandingState, TimeOffSpan } from "./time-off.ts";
-import { type WorkingCalendar, workingDaysOf } from "./working-days.ts";
+import { type WorkingCalendar, workingDaysBetween } from "./working-days.ts";
 import {
   dayMonthName,
   isSeason,
@@ -613,10 +613,11 @@ export function requirementsOf({
       employed.leavingDate !== null && employed.leavingDate < span.lastDay
         ? employed.leavingDate
         : span.lastDay;
-    const working =
-      employedFrom > employedTo
-        ? 0
-        : workingDaysOf(calendar, employedFrom, employedTo).length;
+    const working = workingDaysBetween(
+      calendar,
+      employedFrom,
+      employedTo,
+    ).length;
     const parts = season ? partsIn(season) : inYear;
     const ended = today > span.lastDay;
     const cut =

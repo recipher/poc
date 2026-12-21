@@ -17,7 +17,11 @@ import {
 } from "./policies.ts";
 import type { TimeOffSpan } from "./time-off.ts";
 import { countedText } from "./units.ts";
-import { dayOf, type WorkingCalendar, workingDaysOf } from "./working-days.ts";
+import {
+  dayOf,
+  type WorkingCalendar,
+  workingDaysBetween,
+} from "./working-days.ts";
 
 /** A Window by dates: its first and last days, inclusive, ISO. */
 export interface WindowDates {
@@ -679,7 +683,7 @@ function daysCounted(
 ) {
   return unit === "weeks"
     ? Math.max(0, dayNumber(to) - dayNumber(from) + 1)
-    : workingDaysOf(calendar, from, to).length;
+    : workingDaysBetween(calendar, from, to).length;
 }
 
 /**

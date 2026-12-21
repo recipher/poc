@@ -22,7 +22,7 @@ import {
   type SchedulingRule,
 } from "./scheduling.ts";
 import type { TimeOffSpan } from "./time-off.ts";
-import { type WorkingCalendar, workingDaysOf } from "./working-days.ts";
+import { type WorkingCalendar, workingDaysBetween } from "./working-days.ts";
 
 /**
  * The last day a Block of `requirement`'s length could start and still
@@ -44,11 +44,11 @@ export function lastStartOf({
     firstDay: bounds.start,
     lastDay: bounds.end,
   };
-  return workingDaysOf(calendar, firstDay, lastDay)
+  return workingDaysBetween(calendar, firstDay, lastDay)
     .reverse()
     .find(
-      (day, before) =>
-        before + 1 + epsilon >=
+      (day, later) =>
+        later + 1 + epsilon >=
         inDays(requirement.length, daysAWeekOn(calendar, day)),
     );
 }

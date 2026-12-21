@@ -228,7 +228,7 @@ export function dayOf(calendar: WorkingCalendar, date: string): Day {
  * Holiday is one and a Holiday or Closure isn't. None when `to` is before
  * `from`. How many is its length; a Half day is the caller's to count.
  */
-export function workingDaysOf(
+export function workingDaysBetween(
   calendar: WorkingCalendar,
   from: string,
   to: string,
