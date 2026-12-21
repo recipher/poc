@@ -28,7 +28,7 @@ const sanne = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
 const today = "2026-06-15";
 let annual = "";
 
-const line = "3 Aug – 11 Sept is 30 days in one Block, more than 24 days";
+const line = "3 Aug – 11 Sep is 30 days in one Block, more than 24 days";
 
 beforeAll(async () => {
   const { id } = await policies.defaultPolicy();

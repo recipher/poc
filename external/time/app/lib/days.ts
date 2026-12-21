@@ -70,7 +70,15 @@ const formatted = (options: Intl.DateTimeFormatOptions) => {
     ...options,
     timeZone: "UTC",
   });
-  return (iso: string) => format.format(Date.parse(`${iso}T00:00:00Z`));
+  // en-GB writes September in short as "Sept"; Time writes "Sep", as a
+  // Season does.
+  return (iso: string) =>
+    format
+      .formatToParts(Date.parse(`${iso}T00:00:00Z`))
+      .map(({ type, value }) =>
+        type === "month" && value === "Sept" ? "Sep" : value,
+      )
+      .join("");
 };
 
 const weekdayText = formatted({ weekday: "long" });

@@ -123,14 +123,14 @@ describe("a Requirement whose Season runs past its Leave year's end", () => {
   it("stays on the current card, naming its year, until the Season closes", async () => {
     renderAt("/my-time-off/2026", data, ownerOn("2026-09-01"));
     expect(await requirementLines()).toEqual([
-      `For the Leave year to 31 Aug 2026: ${summer}: booked, 7–25 Sept`,
+      `For the Leave year to 31 Aug 2026: ${summer}: booked, 7–25 Sep`,
       `${summer}: not yet booked`,
     ]);
 
     cleanup();
     renderAt(`/team/${sanne.id}/2026`, data, approverOn("2026-09-01"));
     expect(await requirementLines()).toEqual([
-      `For the Leave year to 31 Aug 2026: ${summer}: booked, 7–25 Sept`,
+      `For the Leave year to 31 Aug 2026: ${summer}: booked, 7–25 Sep`,
       `${summer}: not yet booked`,
     ]);
 
@@ -142,7 +142,7 @@ describe("a Requirement whose Season runs past its Leave year's end", () => {
 
   it("then shows on its own year's card, as met", async () => {
     renderAt("/my-time-off/2025", data, ownerOn("2026-10-01"));
-    expect(await requirementLines()).toEqual([`${summer}: met, 7–25 Sept`]);
+    expect(await requirementLines()).toEqual([`${summer}: met, 7–25 Sep`]);
 
     cleanup();
     renderAt("/my-time-off/2026", data, ownerOn("2026-10-01"));

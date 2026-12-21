@@ -100,14 +100,14 @@ describe("the Working pattern tab", () => {
     );
     expect(
       await screen.findByText(
-        "Today: 2-week cycle · 35h a week on average, since 7 Sept 2026.",
+        "Today: 2-week cycle · 35h a week on average, since 7 Sep 2026.",
       ),
     ).toBeVisible();
     const list = screen.getByRole("list", { name: "Working patterns" });
     const items = [...list.children] as HTMLElement[];
     expect(items.map((item) => item.getAttribute("aria-label"))).toEqual([
       "From 4 Jan 2027",
-      "From 7 Sept 2026",
+      "From 7 Sep 2026",
       "From 5 Jan 2026",
       null,
     ]);
@@ -176,7 +176,7 @@ describe("the Working pattern tab", () => {
     renderAt(`/team/${kenji.id}/working-pattern`, data, approverOf(kenji.id));
 
     const item = within(
-      await screen.findByRole("listitem", { name: "From 7 Sept 2026" }),
+      await screen.findByRole("listitem", { name: "From 7 Sep 2026" }),
     );
     fireEvent.click(item.getByRole("button", { name: "Remove" }));
 

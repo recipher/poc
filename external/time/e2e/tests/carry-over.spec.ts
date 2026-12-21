@@ -77,7 +77,7 @@ test("makes Aoife Byrne's Carry-over as her Leave year ends, shown in Team and i
   const row = page
     .getByRole("table", { name: "Carry-overs" })
     .getByRole("row", { name: `${name}, Annual leave` });
-  await expect(row).toContainText("14 Sept");
+  await expect(row).toContainText("14 Sep");
   await expect(row).toContainText("all in use");
 
   // A second run finds nothing to make and no one to remind.
