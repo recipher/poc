@@ -15,6 +15,7 @@ import {
   type Timesheet,
   type TimesheetState,
 } from "../lib/policies.ts";
+import { rulesProblem } from "../lib/scheduling.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
   beforeCalendarChange,
@@ -42,6 +43,8 @@ import {
   pausersIn,
   protectorsIn,
   readPolicy,
+  schedulingRulesIn,
+  schedulingRulesStored,
   storedSettings,
   tiersStored,
   updatedByOf,
@@ -180,6 +183,12 @@ export function createPolicyEdits(author: Author) {
     if (!(await allTypes(trx, [...protectors, ...pausers]))) {
       return { ok: false, failure: "typeNotFound" };
     }
+    if (
+      entry !== "withdrawn" &&
+      rulesProblem(schedulingRulesIn(entry)) !== undefined
+    ) {
+      return { ok: false, failure: "schedulingRulesRefused" };
+    }
     const before = await readPoliciesInUse(trx);
     const inherited = unitAbove(before, current, typeId);
     const was = changeValueOf(await entryIn(trx, policyId, typeId), inherited);
@@ -225,6 +234,19 @@ export function createPolicyEdits(author: Author) {
         await trx
           .insertInto("policyTypeTiers")
           .values(tiers.map((tier) => ({ policyId, typeId, ...tier })))
+          .execute();
+      }
+      // Its Scheduling rules, replaced whole, as its Tiers are.
+      await trx
+        .deleteFrom("policyTypeSchedulingRules")
+        .where("policyId", "=", policyId)
+        .where("typeId", "=", typeId)
+        .execute();
+      const rules = schedulingRulesStored(entry);
+      if (rules.length > 0) {
+        await trx
+          .insertInto("policyTypeSchedulingRules")
+          .values(rules.map((rule) => ({ policyId, typeId, ...rule })))
           .execute();
       }
       await recordPolicyEdit(

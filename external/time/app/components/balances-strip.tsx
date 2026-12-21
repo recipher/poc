@@ -24,8 +24,10 @@ import {
   hoursText,
   shownDays,
 } from "../lib/policies";
+import type { TypeBrokenLimit } from "../lib/scheduling";
 import { typeColour } from "../lib/type-colours";
 import { ArrivalCard, type ShownArrivalCard } from "./arrival-card";
+import { BrokenLimits } from "./broken-limits";
 
 /**
  * A Balance as the strip draws it, with its Type's colour and its
@@ -52,13 +54,16 @@ export type ShownBalance = Balance & { colour: number; strip: StripPart[] };
  * Under Accrual, an amber line for each of their Standing `timeOff`
  * beyond what will have been earned by its last day, and `forApprover`,
  * under one awaiting a decision, in bold, that approving it is the
- * agreement to take it early. After them, a card for each Type and Arrival the Leave year shows
- * (`arrivals`).
+ * agreement to take it early. Under it too, a line for each Limit of its
+ * Scheduling rules a Block of theirs breaks (`brokenLimits`), amber, or
+ * muted once agreed. After them, a card for each Type and Arrival the
+ * Leave year shows (`arrivals`).
  */
 export function BalancesStrip({
   balances,
   arrivals = [],
   timeOff = [],
+  brokenLimits = [],
   today,
   forApprover = false,
   arrivalActions,
@@ -67,6 +72,8 @@ export function BalancesStrip({
   arrivals?: readonly ShownArrivalCard[];
   /** Their Standing Time off in the Leave year. */
   timeOff?: readonly StandingPiece[];
+  /** The Limits of their Types' Scheduling rules their Blocks break. */
+  brokenLimits?: readonly Pick<TypeBrokenLimit, "typeId" | "line" | "agreed">[];
   today: string;
   forApprover?: boolean;
   /** What may be done from an Arrival's card, under it. */
@@ -83,6 +90,12 @@ export function BalancesStrip({
               timeOff={timeOff}
               today={today}
               forApprover={forApprover}
+            />
+            <BrokenLimits
+              label={`${balance.type.name}’s Limits`}
+              limits={brokenLimits.filter(
+                ({ typeId }) => typeId === balance.type.id,
+              )}
             />
           </li>
         ))}

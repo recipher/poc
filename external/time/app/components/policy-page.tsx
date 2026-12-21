@@ -36,6 +36,7 @@ import {
   type Protector,
 } from "../lib/policies";
 import type { PolicyFormResult } from "../lib/policy-forms";
+import type { SchedulingRule } from "../lib/scheduling";
 import { sectionPaths } from "../lib/sections";
 import { durationText } from "../lib/timesheet";
 import { PolicyGrid } from "./policy-grid";
@@ -124,6 +125,7 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
     accrual,
     pausedBy,
     waitingPeriod,
+    schedulingRules,
   } = value as Record<string, unknown>;
   if (
     typeof approval !== "boolean" ||
@@ -194,6 +196,11 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
                 ...(changedWaitingPeriodOf(waitingPeriod) && {
                   waitingPeriod: changedWaitingPeriodOf(waitingPeriod),
                 }),
+                // Only counted, so a kind it doesn't know still counts.
+                ...(Array.isArray(schedulingRules) &&
+                  schedulingRules.length > 0 && {
+                    schedulingRules: schedulingRules as SchedulingRule[],
+                  }),
               }
             : doesNotCount,
     },

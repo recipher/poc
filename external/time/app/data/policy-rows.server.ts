@@ -15,6 +15,7 @@ import {
   type Unit,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
+import type { SchedulingRule } from "../lib/scheduling.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
   entryOf,
@@ -221,6 +222,33 @@ export const pausersIn = (entry: PolicyEntry): readonly string[] =>
       });
 
 /**
+ * The Scheduling rules of a Type in `entry` (ADR 0099), in order: none
+ * unless it counts per Leave year.
+ */
+export const schedulingRulesIn = (
+  entry: PolicyEntry,
+): readonly SchedulingRule[] =>
+  entry === "withdrawn"
+    ? []
+    : byCounting(entry.counting, {
+        none: () => [],
+        leaveYear: ({ schedulingRules = [] }) => schedulingRules,
+        arrival: () => [],
+      });
+
+/**
+ * A Type's Scheduling rules in `entry` as `policy_type_scheduling_rules`
+ * stores them, each in its place from 0.
+ */
+export const schedulingRulesStored = (entry: PolicyEntry) =>
+  schedulingRulesIn(entry).map(({ kind, length }, position) => ({
+    position,
+    kind,
+    length: String(length.amount),
+    lengthUnit: length.unit,
+  }));
+
+/**
  * The Tiers of a Type's carry-over rule in `entry` as `policy_type_tiers`
  * stores them (ADR 0088), each cap in its row's unit as `storedSettings`
  * stores its amounts: none unless it counts per Leave year.
@@ -250,7 +278,8 @@ export const tiersStored = (entry: PolicyEntry, inherited: DayUnit = "days") =>
 /**
  * What a Policy's Change holds of a Type it touched: `withdrawn`, the whole
  * set as `policy_types` keeps it, with its protecting Types as
- * `protectedBy` where it has any, or `null` when it sets nothing.
+ * `protectedBy` and its Scheduling rules as `schedulingRules` where it has
+ * any, or `null` when it sets nothing.
  */
 export function changeValueOf(
   entry: PolicyEntry | undefined,
@@ -284,6 +313,7 @@ export function changeValueOf(
       ? (entry.counting.waitingPeriod ?? null)
       : null;
   const protectedBy = protectorsIn(entry);
+  const schedulingRules = schedulingRulesIn(entry);
   const tiers =
     entry.counting.per === "leaveYear"
       ? entry.counting.carryOver.tiers
@@ -372,6 +402,14 @@ export function changeValueOf(
         .map(({ typeId, expiryMonths }) => ({ typeId, expiryMonths }))
         .sort((a, b) => (a.typeId < b.typeId ? -1 : 1)),
     }),
+    // Only where it has any, so a Change of one with none reads as it did
+    // before there were Scheduling rules.
+    ...(schedulingRules.length > 0 && {
+      schedulingRules: schedulingRules.map(({ kind, length }) => ({
+        kind,
+        length: { amount: length.amount, unit: length.unit },
+      })),
+    }),
   };
 }
 
@@ -437,7 +475,12 @@ export async function readPolicy(trx: Kysely<DB>, id: string): Promise<Policy> {
     .selectAll()
     .where("policyId", "=", id)
     .execute();
-  return policyOf(row, types, protectors, tiers);
+  const rules = await trx
+    .selectFrom("policyTypeSchedulingRules")
+    .selectAll()
+    .where("policyId", "=", id)
+    .execute();
+  return policyOf(row, types, protectors, tiers, rules);
 }
 
 /**
@@ -481,7 +524,13 @@ export const entryIn = async (
     .where("policyId", "=", policyId)
     .where("typeId", "=", typeId)
     .execute();
-  return entryOf(row, protectors, tiers);
+  const rules = await trx
+    .selectFrom("policyTypeSchedulingRules")
+    .selectAll()
+    .where("policyId", "=", policyId)
+    .where("typeId", "=", typeId)
+    .execute();
+  return entryOf(row, protectors, tiers, rules);
 };
 
 /** Whether each of `protectors` is a Type, Archived or not, read in `trx`. */

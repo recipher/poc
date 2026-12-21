@@ -926,7 +926,7 @@ describe("a Type's Protected days", () => {
     const form = await dialog();
     expect(
       form.getByText(
-        "“Use Default” drops all of Lasting leave’s settings here, its Protected days too.",
+        "“Use Default” drops all of Lasting leave’s settings here, its Protected days and Scheduling rules too.",
       ),
     ).toBeVisible();
     fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {

@@ -43,6 +43,12 @@ import {
   type WindowCloseUnit,
 } from "../lib/policies";
 import { isIsoDate } from "../lib/days";
+import {
+  isRuleKind,
+  rulesProblem,
+  rulesProblemText,
+  type SchedulingRule,
+} from "../lib/scheduling";
 
 /** Each wrong field's first error, by field, of `fields`. */
 export type FieldErrors<F extends string> = Partial<Record<F, string>>;
@@ -132,6 +138,37 @@ function protectedMonthsOf(value: string) {
     : undefined;
 }
 
+/**
+ * The Scheduling rules a form sends, as JSON in `schedulingRules`: none
+ * when it sends none, `undefined` when they aren't a list of rules, each
+ * a kind and a length, an amount and a unit, whatever the amount.
+ */
+function schedulingRulesSent(values: unknown): SchedulingRule[] | undefined {
+  const sent = (values as Record<string, unknown>).schedulingRules;
+  if (sent === undefined || sent === "") return [];
+  if (typeof sent !== "string") return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(sent);
+  } catch {
+    return undefined;
+  }
+  if (!Array.isArray(parsed)) return undefined;
+  const rules: SchedulingRule[] = [];
+  for (const rule of parsed as unknown[]) {
+    const { kind, length } = (rule ?? {}) as Record<string, unknown>;
+    const { amount, unit } = (length ?? {}) as Record<string, unknown>;
+    if (!isRuleKind(kind) || (unit !== "days" && unit !== "weeks")) {
+      return undefined;
+    }
+    rules.push({
+      kind,
+      length: { amount: typeof amount === "number" ? amount : NaN, unit },
+    });
+  }
+  return rules;
+}
+
 /** Whether `value` is a whole or half number from 0 to `most`. */
 const inHalves = (value: number | undefined, most = mostAllowance) =>
   value !== undefined &&
@@ -189,7 +226,8 @@ const wholeIn = (value: number | undefined, least: number, most: number) =>
  * `waitingPeriod` (`none`, or its unit with `waitingPeriodLength` and
  * `waitingPeriodVariant`, omitted to inherit),
  * its carry-over rule and its protecting
- * Types, a field for each by `protectorField`, and, where `proRateShown`
+ * Types, a field for each by `protectorField`, its Scheduling rules as
+ * JSON in `schedulingRules` (`schedulingRulesValues`), and, where `proRateShown`
  * says the form has it, whether it's pro-rated by Working pattern
  * (`proRate` ticked); per Arrival, its
  * Allowance (unless `noLimit`), another for two or more children (when
@@ -203,6 +241,7 @@ export const typeSettingsInput = z
       ...(values as object),
       protectedBy: protectorsSent(values),
       pausedBy: pausersSent(values),
+      schedulingRules: schedulingRulesSent(values),
     }),
     z.object({
       counts: z.enum(["none", "leaveYear", "arrival"], {
@@ -254,6 +293,8 @@ export const typeSettingsInput = z
         z.object({ typeId: z.string(), expiry: z.string() }),
       ),
       pausedBy: z.array(z.string()),
+      // Checked below, for a Type counted per Leave year alone.
+      schedulingRules: z.custom<SchedulingRule[] | undefined>(),
     }),
   )
   .transform((input) => {
@@ -321,6 +362,13 @@ export const typeSettingsInput = z
       )
     ) {
       issue("protectedBy", messages.protectedBy);
+    }
+    const rulesRefused =
+      input.schedulingRules === undefined
+        ? "length"
+        : rulesProblem(input.schedulingRules);
+    if (rulesRefused) {
+      issue("schedulingRules", rulesProblemText[rulesRefused]);
     }
     if (!input.carriesOver) return;
     const capped = (cap: number | undefined) =>
@@ -402,6 +450,9 @@ export const typeSettingsInput = z
               ...(input.accrual && { accrual: input.accrual }),
               ...(input.pausedBy.length > 0 && {
                 pausedBy: input.pausedBy.sort(),
+              }),
+              ...(input.schedulingRules!.length > 0 && {
+                schedulingRules: input.schedulingRules!,
               }),
               ...(input.waitingPeriod && {
                 waitingPeriod:

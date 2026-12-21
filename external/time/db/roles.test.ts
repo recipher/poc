@@ -154,7 +154,7 @@ describe("time_app", () => {
     }
   });
 
-  it("can add to and change Types and Policies but never delete them, and delete only a Policy's say on a Type and its protecting Types", async () => {
+  it("can add to and change Types and Policies but never delete them, and delete only a Policy's say on a Type, its protecting Types and its Scheduling rules", async () => {
     await grantAppRole(owner, "time", "time_app");
 
     const { rows } = await sql<{
@@ -165,7 +165,7 @@ describe("time_app", () => {
       select t as table,
         has_table_privilege('time_app', t, 'delete') as deletes,
         has_table_privilege('time_app', t, 'update') as updates
-      from unnest(array['types', 'policies', 'policy_types', 'policy_type_protectors', 'history']) as t
+      from unnest(array['types', 'policies', 'policy_types', 'policy_type_protectors', 'policy_type_scheduling_rules', 'history']) as t
       order by t
     `.execute(owner);
     expect(rows).toEqual([
@@ -173,6 +173,7 @@ describe("time_app", () => {
       { table: "policies", deletes: false, updates: true },
       { table: "policy_type_protectors", deletes: true, updates: true },
       { table: "policy_types", deletes: true, updates: true },
+      { table: "policy_type_scheduling_rules", deletes: true, updates: true },
       { table: "types", deletes: false, updates: true },
     ]);
   });

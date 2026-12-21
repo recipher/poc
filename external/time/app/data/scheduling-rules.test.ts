@@ -1,0 +1,268 @@
+// @vitest-environment node
+import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
+import { readHistory } from "@poc/history";
+import type { Country } from "@poc/ui/lib/countries";
+import { describe, expect, it } from "vitest";
+
+import { seededAccount } from "../../db/seeded-accounts.ts";
+import type { DB } from "../../db/types.ts";
+import { effectivePolicy } from "../lib/effective-policy.ts";
+import {
+  doesNotCount,
+  noCarryOver,
+  type TypeSettings,
+} from "../lib/policies.ts";
+import type { SchedulingRule } from "../lib/scheduling.ts";
+import { createPoliciesData } from "./policies.server.ts";
+
+// A Type's Scheduling rules, set with the rest of its settings in a
+// Policy and read through the Effective Policy, Default/Country/Account.
+// Each case uses its own Countries and Types, so none clashes with
+// another's.
+
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
+const data = createPoliciesData(db, alice, memoryPublisher());
+
+const acme = seededAccount("Acme Construction");
+
+/** France's most in one Block: 4 weeks. */
+const fourWeeksAtMost: SchedulingRule = {
+  kind: "mostInOneBlock",
+  length: { amount: 4, unit: "weeks" },
+};
+
+/** Denmark's shortest Block: 1 week. */
+const aWeekAtLeast: SchedulingRule = {
+  kind: "shortestBlock",
+  length: { amount: 1, unit: "weeks" },
+};
+
+/** Annual leave, with `schedulingRules` where given. */
+const annual = (schedulingRules?: SchedulingRule[]): TypeSettings => ({
+  approval: true,
+  backdating: "none",
+  counting: {
+    per: "leaveYear",
+    allowance: 25,
+    carryOver: noCarryOver,
+    ...(schedulingRules && { schedulingRules }),
+  },
+});
+
+async function added(name: string) {
+  const result = await data.addType({ name, family: "leave" });
+  if (!result.ok) throw new Error(`${name} was refused`);
+  return result.value;
+}
+
+async function addedPolicy(country: Country, accountId: string | null = null) {
+  const result = await data.addPolicy(country, accountId);
+  if (!result.ok) throw new Error(`${country} ${accountId} was refused`);
+  return result.value;
+}
+
+async function set(policyId: string, typeId: string, settings: TypeSettings) {
+  const result = await data.setPolicyType(policyId, typeId, settings);
+  if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
+}
+
+describe("a Type's Scheduling rules", () => {
+  it("are set with the rest of its settings, in order, and said in the Policy's Change", async () => {
+    const type = await added("Scheduled leave");
+    const { id } = await data.defaultPolicy();
+    await set(id, type.id, annual());
+
+    await set(id, type.id, annual([fourWeeksAtMost, aWeekAtLeast]));
+
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(
+      annual([fourWeeksAtMost, aWeekAtLeast]),
+    );
+    const [change] = (await readHistory(db, { record: "policy", id })).changes;
+    expect(change.before?.[type.id]).not.toHaveProperty("schedulingRules");
+    expect(change.after[type.id]).toMatchObject({
+      schedulingRules: [fourWeeksAtMost, aWeekAtLeast],
+    });
+  });
+
+  it("are replaced whole, and the same ones write nothing", async () => {
+    const type = await added("Replaced scheduled leave");
+    const { id } = await data.defaultPolicy();
+    await set(id, type.id, annual([fourWeeksAtMost, aWeekAtLeast]));
+
+    await set(id, type.id, annual([aWeekAtLeast]));
+    const { version } = await data.defaultPolicy();
+    await set(id, type.id, annual([aWeekAtLeast]));
+
+    const policy = await data.defaultPolicy();
+    expect(policy.entries[type.id]).toEqual(annual([aWeekAtLeast]));
+    expect(policy.version).toBe(version);
+  });
+
+  it("come from the lowest Policy that sets the Type, whose empty list overrides the layer above", async () => {
+    const type = await added("Layered scheduled leave");
+    const defaults = await data.defaultPolicy();
+    const country = await addedPolicy("FR");
+    const account = await addedPolicy("FR", acme);
+    const rulesOf = async (accountId: string | null) => {
+      const { types } = effectivePolicy({
+        policies: await data.policiesInUse(),
+        types: [type],
+        worker: { country: "FR", accountId },
+        accountArchived: false,
+      });
+      const { counting } = types[0]!.settings;
+      return counting.per === "leaveYear"
+        ? (counting.schedulingRules ?? [])
+        : undefined;
+    };
+
+    await set(defaults.id, type.id, annual([aWeekAtLeast]));
+    expect(await rulesOf(acme)).toEqual([aWeekAtLeast]);
+    await set(country.id, type.id, annual([fourWeeksAtMost]));
+    expect(await rulesOf(null)).toEqual([fourWeeksAtMost]);
+    expect(await rulesOf(acme)).toEqual([fourWeeksAtMost]);
+    await set(account.id, type.id, annual([]));
+    expect(await rulesOf(acme)).toEqual([]);
+    expect(await rulesOf(null)).toEqual([fourWeeksAtMost]);
+    await data.clearPolicyType(account.id, type.id);
+    expect(await rulesOf(acme)).toEqual([fourWeeksAtMost]);
+  });
+
+  it("go when the Type stops counting per Leave year, or is handed back", async () => {
+    const type = await added("Dropped scheduled leave");
+    const country = await addedPolicy("BE");
+    await set(country.id, type.id, annual([fourWeeksAtMost]));
+
+    await set(country.id, type.id, { ...annual(), counting: doesNotCount });
+    await set(country.id, type.id, annual());
+    expect((await data.policyAt("BE", null))!.entries[type.id]).toEqual(
+      annual(),
+    );
+
+    await set(country.id, type.id, annual([fourWeeksAtMost]));
+    await data.clearPolicyType(country.id, type.id);
+    expect(
+      await owner
+        .selectFrom("policyTypeSchedulingRules")
+        .selectAll()
+        .where("typeId", "=", type.id)
+        .execute(),
+    ).toEqual([]);
+  });
+
+  it("refuse a second Limit of the same kind and a malformed length, and save contradictions", async () => {
+    const type = await added("Refused scheduled leave");
+    const { id } = await data.defaultPolicy();
+    await set(id, type.id, annual());
+    const { version } = await data.defaultPolicy();
+
+    expect(
+      await data.setPolicyType(
+        id,
+        type.id,
+        annual([fourWeeksAtMost, fourWeeksAtMost]),
+      ),
+    ).toEqual({ ok: false, failure: "schedulingRulesRefused" });
+    expect(
+      await data.setPolicyType(
+        id,
+        type.id,
+        annual([
+          { kind: "shortestBlock", length: { amount: 1.5, unit: "weeks" } },
+        ]),
+      ),
+    ).toEqual({ ok: false, failure: "schedulingRulesRefused" });
+    expect((await data.defaultPolicy()).version).toBe(version);
+
+    const contradicting = annual([
+      fourWeeksAtMost,
+      { kind: "shortestBlock", length: { amount: 5, unit: "weeks" } },
+    ]);
+    await set(id, type.id, contradicting);
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(
+      contradicting,
+    );
+  });
+
+  it("keep to one Limit of a kind and whole weeks or half days, by the checks", async () => {
+    const type = await added("Checked scheduled leave");
+    const { id } = await data.defaultPolicy();
+    await set(id, type.id, annual());
+    const row = { policyId: id, typeId: type.id };
+
+    await expect(
+      owner
+        .insertInto("policyTypeSchedulingRules")
+        .values({
+          ...row,
+          position: 0,
+          kind: "shortestBlock",
+          length: "1.5",
+          lengthUnit: "weeks",
+        })
+        .execute(),
+    ).rejects.toThrow(/policy_type_scheduling_rules_length_check/);
+    await expect(
+      owner
+        .insertInto("policyTypeSchedulingRules")
+        .values({
+          ...row,
+          position: 0,
+          kind: "shortestBlock",
+          length: "0",
+          lengthUnit: "days",
+        })
+        .execute(),
+    ).rejects.toThrow(/policy_type_scheduling_rules_length_check/);
+    await owner
+      .insertInto("policyTypeSchedulingRules")
+      .values({
+        ...row,
+        position: 0,
+        kind: "shortestBlock",
+        length: "2.5",
+        lengthUnit: "days",
+      })
+      .execute();
+    await expect(
+      owner
+        .insertInto("policyTypeSchedulingRules")
+        .values({
+          ...row,
+          position: 1,
+          kind: "shortestBlock",
+          length: "1",
+          lengthUnit: "weeks",
+        })
+        .execute(),
+    ).rejects.toThrow(/policy_type_scheduling_rules_limit_key/);
+  });
+
+  it("let the server a deploy behind edit a Type that has them, and hand it back", async () => {
+    const type = await added("Older scheduled leave");
+    const { id } = await data.defaultPolicy();
+    await set(id, type.id, annual([fourWeeksAtMost]));
+
+    // As the server a deploy behind writes, knowing nothing of them, as
+    // the App's role.
+    await db
+      .updateTable("policyTypes")
+      .set({ allowance: "20" })
+      .where("policyId", "=", id)
+      .where("typeId", "=", type.id)
+      .execute();
+    expect((await data.defaultPolicy()).entries[type.id]).toMatchObject({
+      counting: { allowance: 20, schedulingRules: [fourWeeksAtMost] },
+    });
+    await db
+      .deleteFrom("policyTypes")
+      .where("policyId", "=", id)
+      .where("typeId", "=", type.id)
+      .execute();
+
+    expect((await data.defaultPolicy()).entries).not.toHaveProperty(type.id);
+  });
+});

@@ -29,6 +29,7 @@ import {
 } from "../lib/time-off-forms";
 import { typeColour } from "../lib/type-colours";
 import type { WorkingCalendar } from "../lib/working-days";
+import { BrokenLimits } from "./broken-limits";
 import { StateBadge } from "./state-badge";
 import { Choice, Field } from "./time-off-form";
 
@@ -60,6 +61,11 @@ export interface OpenedTimeOff {
    * in Team, where the page gives its own actions.
    */
   may?: WorkerMay;
+  /**
+   * The Limits of its Type's Scheduling rules the Block it's part of
+   * breaks, worded: none where none is broken.
+   */
+  brokenLimits?: { line: string; agreed: boolean }[];
   /** For Open Absence, how it stands today. */
   open?: {
     soFar: number;
@@ -93,7 +99,8 @@ const datesText = (timeOff: OpenedTimeOff) =>
  * Approver may do (correct its dates, or Open Absence's first day, cancel
  * it with a reason, end Open Absence), and `children` follow it; the Time off Open Absence runs into
  * opens with `approver.onOpen`. Leave for an Arrival opens it with
- * `arrival.onOpen`.
+ * `arrival.onOpen`. Standing Time off whose Block breaks a Limit of its
+ * Type's Scheduling rules says so, as its Balance card does.
  */
 export function TimeOffDetail({
   timeOff,
@@ -172,6 +179,9 @@ export function TimeOffDetail({
         </span>
       </p>
       {sentence && <p className="text-xs text-muted-foreground">{sentence}</p>}
+      {standing && (
+        <BrokenLimits label="Limits" limits={timeOff.brokenLimits ?? []} />
+      )}
       {timeOff.arrival && (
         <p className="flex flex-wrap items-center gap-2">
           {timeOff.arrival}

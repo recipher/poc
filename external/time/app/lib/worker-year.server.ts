@@ -24,6 +24,7 @@ import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
 import { type NamedDay, outsideNotes } from "./time-off";
 import { historyLines } from "./time-off-history";
+import { brokenLimitsIn } from "./scheduling";
 import { todayContext } from "./today.server";
 import { colourIndexes } from "./type-colours";
 import { workingDaysOf } from "./units";
@@ -136,6 +137,10 @@ export async function workerYearOf(
         ...(opened.open ? { open: opened.open } : {}),
         colour: colours[opened.timeOff.typeId] ?? 0,
         history: historyLines(opened.history),
+        // The Limits the Block it's part of breaks.
+        brokenLimits: view.brokenLimits.filter(({ timeOffIds }) =>
+          timeOffIds.includes(opened.timeOff.id),
+        ),
       },
     },
   };
@@ -164,6 +169,17 @@ export async function readWorkerYear(
 ) {
   const workerId = worker.id;
   const bounds = leaveYearBounds(policy.leaveYear, year);
+  // The Types with Scheduling rules (ADR 0099): their Blocks run across a
+  // Leave year's ends, so the years either side are read too.
+  const ruled = policy.types.flatMap(({ type, settings: { counting } }) =>
+    counting.per === "leaveYear" && (counting.schedulingRules ?? []).length > 0
+      ? [{ typeId: type.id, rules: counting.schedulingRules! }]
+      : [],
+  );
+  const around = {
+    start: leaveYearBounds(policy.leaveYear, year - 1).start,
+    end: leaveYearBounds(policy.leaveYear, year + 1).end,
+  };
   const arrivals = await timeOffData.arrivals(workerId, today);
   // The year after too, so the form counts days picked past the Leave year,
   // and every year an Arrival's Standing Time off spans, to join its Blocks.
@@ -177,7 +193,10 @@ export async function readWorkerYear(
   );
   const years = [];
   for (
-    let calendarYear = Math.min(partsOf(bounds.start).year, ...spanned);
+    let calendarYear = Math.min(
+      partsOf(ruled.length > 0 ? around.start : bounds.start).year,
+      ...spanned,
+    );
     calendarYear <= Math.max(partsOf(bounds.end).year + 1, ...spanned);
     calendarYear++
   ) {
@@ -199,6 +218,7 @@ export async function readWorkerYear(
     arrivalBefore,
     arrivalAfter,
     held,
+    ruledTimeOff,
   ] = await Promise.all([
     time.workingCalendarInput(workerId, years),
     policies.listTypes(),
@@ -242,6 +262,9 @@ export async function readWorkerYear(
           "9999-12-31",
         ),
     timeOffData.heldHolidays(workerId),
+    ruled.length === 0
+      ? []
+      : timeOffData.standingTimeOff(workerId, around.start, around.end),
   ]);
   // What pauses a Type's Accrual in any of the three years (ADR 0097),
   // a closed one's by the list its Carry-over stored.
@@ -323,6 +346,15 @@ export async function readWorkerYear(
     year,
     bounds,
     balances,
+    // The Limits their Standing Time off breaks, by Type, in the Leave year.
+    brokenLimits: brokenLimitsIn({
+      types: ruled,
+      pieces: ruledTimeOff,
+      calendar,
+      from: bounds.start,
+      to: bounds.end,
+      today,
+    }),
     // Beside the Balances: a card for each Type and Arrival of theirs.
     arrivalCards: arrivalCardsIn(arrivals, bounds, calendar, today).map(
       (card) => ({

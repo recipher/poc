@@ -11,8 +11,15 @@ import type { FieldControl } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import type { ReactNode } from "react";
 
-import { amountText, type Unit } from "../../lib/policies";
-import type { Typed } from "./dialog-values";
+import {
+  amountText,
+  protectorValues,
+  schedulingRulesValues,
+  type Protector,
+  type Unit,
+} from "../../lib/policies";
+import type { SchedulingRule } from "../../lib/scheduling";
+import { sentProtectors, type Typed } from "./dialog-values";
 
 /** A refusal that belongs to no one field, above the form's buttons. */
 export function FormError({ children }: { children?: string }) {
@@ -174,4 +181,35 @@ export function Suggestion({
       {withNote && ` (${suggestion.note})`}
     </button>
   );
+}
+
+/**
+ * The hidden fields that keep a Type's settings set in their own dialogs
+ * as they are, in the Type settings dialog: its Protected days and its
+ * Scheduling rules, as `values` sent them when refused, else as they
+ * stand in `perYear`.
+ */
+export function KeptFields({
+  values,
+  perYear,
+}: {
+  values: Record<string, string> | undefined;
+  perYear:
+    | {
+        carryOver: { protectedBy: readonly Protector[] };
+        schedulingRules?: readonly SchedulingRule[];
+      }
+    | undefined;
+}) {
+  const kept = {
+    ...(values
+      ? sentProtectors(values)
+      : protectorValues(perYear?.carryOver.protectedBy ?? [])),
+    ...(values?.schedulingRules !== undefined
+      ? { schedulingRules: values.schedulingRules }
+      : schedulingRulesValues(perYear?.schedulingRules ?? [])),
+  };
+  return Object.entries(kept).map(([field, value]) => (
+    <input key={field} type="hidden" name={field} value={value} />
+  ));
 }

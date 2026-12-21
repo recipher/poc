@@ -22,7 +22,6 @@ import {
   type ArrivalSetting,
   pauserField,
   pauserValues,
-  protectorValues,
   type CountingPer,
   type PolicyEntry,
   type TypeSettings,
@@ -54,11 +53,11 @@ import {
   Buttons,
   FormDialog,
   FormError,
+  KeptFields,
   Suggestion,
 } from "./dialog-parts";
 import {
   amountOf,
-  sentProtectors,
   titleName,
   typedOf,
   type NamedPolicy,
@@ -801,18 +800,11 @@ function TypeSettingsForm({
           </p>
         )}
       </div>
-      {/* Its Protected days, set in their own dialog, kept as they are. */}
-      {Object.entries(
-        values
-          ? sentProtectors(values)
-          : protectorValues(perYear?.carryOver.protectedBy ?? []),
-      ).map(([field, value]) => (
-        <input key={field} type="hidden" name={field} value={value} />
-      ))}
+      <KeptFields values={values} perYear={perYear} />
       {!check && entry !== undefined && countsPerYear(entry) && (
         <p className="text-xs text-muted-foreground">
           “{handBackLabel(policy, entry, above)}” drops all of {type.name}’s
-          settings here, its Protected days too.
+          settings here, its Protected days and Scheduling rules too.
         </p>
       )}
       <FormError>{errors.form}</FormError>
