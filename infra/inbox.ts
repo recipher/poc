@@ -4,6 +4,7 @@ import {
   carryOverExpiringDetailType,
   holidaysDetailTypes,
   holidaysSource,
+  requirementNotYetBookedDetailType,
   settingsSource,
   timeOffDetailTypes,
   timesheetDayChangedDetailType,
@@ -38,7 +39,9 @@ const shell = shellUrl();
  * and the Worker of what others did to their Time off, finding them by
  * FGA's ListUsers through its own reader, `InboxFga` (ADR 0072), and,
  * from Time's `Carry-over expiring`, tells the Worker alone that carried
- * days are about to Lapse (ADR 0074), and from Time's `Timesheet day
+ * days are about to Lapse (ADR 0074), and from Time's `Requirement not
+ * yet booked`, tells the Worker and their Approvers that a Requirement's
+ * Block is still to book, and from Time's `Timesheet day
  * changed`, tells the Worker of a day someone else saved for them, and
  * from Time's `Timesheet missing`, tells the Worker alone of their days
  * newly Missing (ADR 0079), and from Time's `Working pattern added`,
@@ -64,6 +67,7 @@ if (novu.length > 0) {
       [timeSource]: [
         ...Object.values(timeOffDetailTypes),
         carryOverExpiringDetailType,
+        requirementNotYetBookedDetailType,
         ...Object.values(workingPatternDetailTypes),
         timesheetDayChangedDetailType,
         timesheetMissingDetailType,
