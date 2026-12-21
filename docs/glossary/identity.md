@@ -2,7 +2,7 @@
 
 Who the people using the product are, how they sign in, and what they may do.
 
-Uses **Shell**, **App** and **Unmigrated Application** from [Platform](platform.md), **Author**, **Owner**, **Worker**, **Account**, **Change**, **Note**, **Archived** and **System** from [Records](records.md), **Notification** and **Notification preference** from [Notifications](notifications.md), and **Legal Entity**, **Pay group**, **Schedule** and **Operations team** from [Entities](entities.md).
+Uses **Shell**, **App** and **Unmigrated Application** from [Platform](platform.md), **Author**, **Owner**, **Worker**, **Account**, **Change**, **Note**, **Archived** and **System** from [Records](records.md), **Notification** and **Notification preference** from [Notifications](notifications.md), **Legal Entity**, **Pay group**, **Schedule** and **Operations team** from [Entities](entities.md), and **Pay run** from [Track](track.md).
 
 ## Language
 
@@ -27,7 +27,7 @@ What an **Account member** may do on their **Account**, beyond seeing it: **Payr
 _Avoid_: Role (alone: Administrators are not a role), permission, access level
 
 **Payroll manager**:
-An **Account role** that sees the **Account**'s **Legal Entities**, their **Pay groups** and their **Schedules** in the Entities **App**, without changing them, and the Payroll **Unmigrated Application**. They see nothing of the **Account**'s **Workers**.
+An **Account role** that sees the **Account**'s **Legal Entities**, their **Pay groups** and their **Schedules** in the Entities **App**, and their **Pay runs** in the Track **App**, without changing them, and the Payroll **Unmigrated Application**. They see nothing of the **Account**'s **Workers**.
 _Avoid_: Payroll admin, payroll contact
 
 **Workforce manager**:
