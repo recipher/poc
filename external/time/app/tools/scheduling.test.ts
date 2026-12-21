@@ -48,10 +48,10 @@ const france: SchedulingRule[] = [
 
 /** The sentence each Balance Tool's description gains. */
 const schedulingRule =
-  "`scheduling` holds the Policy's rules on when and in what shape this leave is taken: a Requirement `notYetBooked` is still to plan; a broken Limit is allowed, with a warning, and never refused. State each `rule` as given, never whose rule it is, and propose no dates to meet a Requirement.";
+  "`scheduling` holds the rules on when and in what shape this leave is taken: a Requirement `notYetBooked` is still to plan; a broken Limit is allowed, with a warning, and never refused. Word each rule only as its `rule` gives it, as \"the rule\", and never say whose rule it is: not the Policy's, the Type's, an employer's, a law's or a country's. Propose no dates to meet a Requirement.";
 
 const brokenNote =
-  "Some Time off breaks a Limit, not agreed: each is in its Balance's `scheduling.brokenLimits`, with its `rule`. Say so, stating the rule as given and never whose it is: that's allowed, with a warning, and never refused.";
+  "Some Time off breaks a Limit, not agreed: each is in its Balance's `scheduling.brokenLimits`, with its `rule`. Say so, wording the rule only as its `rule` gives it, as \"the rule\", and never whose it is, not the Policy's, the Type's, an employer's, a law's or a country's: that's allowed, with a warning, and never refused.";
 
 let ferie = "";
 let conges = "";
@@ -282,7 +282,7 @@ describe("the Balance Tools' scheduling", () => {
         .scheduling.requirements[1],
     ).not.toHaveProperty("forLeaveYearEnding");
     expect(result.note).toBe(
-      "3 weeks in one go between 1 May and 30 Sep, for the Leave year to 2026-08-31, is not yet booked, and the last day a Block could start and still meet it is 2026-09-10: say it's still to book, and propose no dates.",
+      "3 weeks in one go between 1 May and 30 Sep, for the Leave year to 2026-08-31, is not yet booked, and the last day a Block could start and still meet it is 2026-09-10: say it's still to book, never whose rule it is, and propose no dates.",
     );
   });
 
