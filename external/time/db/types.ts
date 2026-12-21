@@ -331,6 +331,14 @@ export interface PolicyTypeTiers {
   typeId: string;
 }
 
+export interface RequirementReminders {
+  leaveYearFirstDay: string;
+  remindedAt: Generated<Timestamp>;
+  requirementId: string;
+  typeId: string;
+  workerId: string;
+}
+
 export interface TimeOff {
   arrivalId: string | null;
   countedTo: string | null;
@@ -464,6 +472,7 @@ export interface DB {
   policyTypes: PolicyTypes;
   policyTypeSchedulingRules: PolicyTypeSchedulingRules;
   policyTypeTiers: PolicyTypeTiers;
+  requirementReminders: RequirementReminders;
   timeOff: TimeOff;
   timeOffDays: TimeOffDays;
   timeOffGiven: TimeOffGiven;

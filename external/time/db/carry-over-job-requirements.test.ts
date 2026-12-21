@@ -1,0 +1,123 @@
+// @vitest-environment node
+import { writerPaused } from "@poc/auth/maintenance";
+import { appConnection } from "@poc/db/local/constants";
+import { testDb } from "@poc/db/testing";
+import type { TimeEvent } from "@poc/events";
+import { memoryPublisher } from "@poc/events/server";
+import { sql } from "kysely";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { createPoliciesData } from "../app/data/policies.server.ts";
+import { noCarryOver } from "../app/lib/policies.ts";
+import { carryOverJob } from "./carry-over-job.ts";
+import { seededWorkers } from "./seeded-workers.ts";
+import type { DB } from "./types.ts";
+
+// `TimeCarryOverJob`'s Requirement reminders (ADR 0074, ADR 0079), as
+// `time_app`: after the Carry-overs and their reminders, a run sends the
+// Requirement reminders due, then drains the outbox; under Maintenance it
+// sends none (ADR 0048). Portugal's Annual leave needs 2 weeks in one go
+// between 1 May and 30 September, due a reminder from 20 August 2026.
+
+const db = await testDb<DB>();
+const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
+const joao = seededWorkers.find(({ name }) => name === "João Ferreira")!;
+const ines = seededWorkers.find(({ name }) => name === "Inês Carvalho")!;
+
+let connection: object;
+
+/** The job's handler at five past midnight UTC on 20 August 2026. */
+function job(publisher = memoryPublisher<TimeEvent>(), value: object = {}) {
+  vi.stubEnv("POC_MAINTENANCE", JSON.stringify(value));
+  return carryOverJob({
+    connection: () => connection as never,
+    publisher,
+    paused: writerPaused("time"),
+    now: () => new Date("2026-08-20T00:05:00Z"),
+  });
+}
+
+/** Whom the `Requirement not yet booked` Events `published` remind. */
+const reminded = (published: readonly TimeEvent[]) =>
+  published.flatMap(({ detailType, detail }) =>
+    detailType === "Requirement not yet booked"
+      ? [(detail as { workerId: string }).workerId]
+      : [],
+  );
+
+beforeAll(async () => {
+  const {
+    rows: [{ database }],
+  } = await sql<{
+    database: string;
+  }>`select current_database() as database`.execute(db);
+  connection = { ...appConnection("time", database), ssl: false };
+
+  const policies = createPoliciesData(db, alice, memoryPublisher<TimeEvent>());
+  const added = await policies.addType({
+    name: "Annual leave",
+    family: "leave",
+  });
+  if (!added.ok) throw new Error("Annual leave was refused");
+  const counted = {
+    approval: true,
+    backdating: "none",
+    counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
+  } as const;
+  const { id } = await policies.defaultPolicy();
+  await policies.setPolicyType(id, added.value.id, counted);
+  const portugal = await policies.addPolicy("PT", null);
+  if (!portugal.ok) throw new Error("Portugal's Policy was refused");
+  const set = await policies.setPolicyType(portugal.value.id, added.value.id, {
+    ...counted,
+    counting: {
+      ...counted.counting,
+      schedulingRules: [
+        {
+          kind: "requirement",
+          id: "01JREQUIREMENT0000000000PT",
+          length: { amount: 2, unit: "weeks" },
+          season: { from: { day: 1, month: 5 }, to: { day: 30, month: 9 } },
+        },
+      ],
+    },
+  });
+  if (!set.ok) throw new Error("Portugal's Annual leave was refused");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+describe("TimeCarryOverJob's Requirement reminders", () => {
+  it("sends none under Maintenance", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const publisher = memoryPublisher<TimeEvent>();
+
+    await job(publisher, {
+      apps: { time: { since: "2026-08-19T09:00:00Z" } },
+    })();
+
+    expect(reminded(publisher.published)).toEqual([]);
+  });
+
+  it("announces each due through the outbox to the Bus, after the Carry-overs'", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const publisher = memoryPublisher<TimeEvent>();
+
+    await job(publisher)();
+
+    expect(log).toHaveBeenCalledWith("Reminded 2 Requirements on 2026-08-20.");
+    expect(reminded(publisher.published).sort()).toEqual(
+      [joao.id, ines.id].sort(),
+    );
+    expect(
+      await db
+        .selectFrom("outbox")
+        .select("detailType")
+        .where("detailType", "=", "Requirement not yet booked")
+        .execute(),
+    ).toEqual([]);
+  });
+});
