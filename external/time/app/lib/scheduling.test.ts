@@ -7,6 +7,7 @@ import {
   proposedLimitsOf,
   ruleText,
   rulesProblem,
+  type SchedulingPiece,
   type SchedulingRule,
 } from "./scheduling.ts";
 import type { WorkingCalendar } from "./working-days.ts";
@@ -283,6 +284,7 @@ describe("a proposed booking", () => {
         pieces,
         proposed: proposal("2026-08-24", "2026-09-11"),
         calendar,
+        today: "2026-01-01",
       }),
     ).toEqual(["3 Aug – 11 Sept is 30 days in one Block, more than 24 days"]);
     // On its own, the second 15 days keeps to it.
@@ -292,6 +294,7 @@ describe("a proposed booking", () => {
         pieces: [],
         proposed: proposal("2026-08-24", "2026-09-11"),
         calendar,
+        today: "2026-01-01",
       }),
     ).toEqual([]);
   });
@@ -306,6 +309,7 @@ describe("a proposed booking", () => {
         pieces,
         proposed: proposal("2026-08-24", "2026-08-25"),
         calendar,
+        today: "2026-01-01",
       }),
     ).toEqual(["24–25 Aug is 2 days in one Block, less than 1 week"]);
     // Growing it, the proposal is judged with it, and not agreed.
@@ -315,8 +319,212 @@ describe("a proposed booking", () => {
         pieces,
         proposed: proposal("2026-08-03", "2026-08-07"),
         calendar,
+        today: "2026-01-01",
       }),
     ).toEqual(["1 Jun – 7 Aug is 50 days in one Block, more than 24 days"]);
+  });
+});
+
+describe("notice", () => {
+  /** Denmark's notice otherwise: 1 month. */
+  const aMonthsNotice: SchedulingRule = {
+    kind: "notice",
+    length: { amount: 1, unit: "months" },
+  };
+  /** A piece, all of it given on `givenOn`. */
+  const given = (
+    firstDay: string,
+    lastDay: string,
+    givenOn: string,
+    state: "requested" | "approved" | "recorded" = "requested",
+  ) => ({
+    ...piece(firstDay, lastDay, { state }),
+    given: [{ firstDay, lastDay, givenOn }],
+  });
+  const lines = (rules: SchedulingRule[], pieces: SchedulingPiece[]) =>
+    brokenLimitsOf({ rules, pieces, calendar }).map(({ line }) => line);
+
+  it("is judged per group of days given, from that day to its first day, in calendar time", () => {
+    // Monday 1 to Friday 19 June, asked for on Monday 11 May: 3 weeks.
+    const asked = given("2026-06-01", "2026-06-19", "2026-05-11");
+
+    expect(
+      brokenLimitsOf({ rules: [aMonthsNotice], pieces: [asked], calendar }),
+    ).toEqual([
+      {
+        rule: aMonthsNotice,
+        firstDay: "2026-06-01",
+        lastDay: "2026-06-19",
+        timeOffIds: [asked.id],
+        agreed: false,
+        line: "1–19 Jun was asked for 3 weeks ahead, less than 1 month’s notice",
+      },
+    ]);
+    // Asked for on 1 May, a month ahead, it keeps to it.
+    expect(
+      lines([aMonthsNotice], [given("2026-06-01", "2026-06-19", "2026-05-01")]),
+    ).toEqual([]);
+  });
+
+  it("counts months as a Carry-over's expiry does", () => {
+    // A month from 31 January is 28 February, so Monday 1 March 2027 has
+    // a month's notice; Friday 26 February hasn't.
+    expect(
+      lines([aMonthsNotice], [given("2027-03-01", "2027-03-05", "2027-01-31")]),
+    ).toEqual([]);
+    expect(
+      lines([aMonthsNotice], [given("2027-02-26", "2027-03-05", "2027-01-31")]),
+    ).toEqual([
+      "26 Feb – 5 Mar was asked for 3 weeks and 5 days ahead, less than 1 month’s notice",
+    ]);
+    // In a leap year, 29 February.
+    expect(
+      lines([aMonthsNotice], [given("2028-02-29", "2028-03-03", "2028-01-31")]),
+    ).toEqual([]);
+    expect(
+      lines([aMonthsNotice], [given("2028-02-28", "2028-03-03", "2028-01-31")]),
+    ).toHaveLength(1);
+  });
+
+  it("says how far ahead in the rule's unit", () => {
+    const tenDays: SchedulingRule = {
+      kind: "notice",
+      length: { amount: 10, unit: "days" },
+    };
+    const threeMonths: SchedulingRule = {
+      kind: "notice",
+      length: { amount: 3, unit: "months" },
+    };
+
+    expect(
+      lines([tenDays], [given("2026-06-09", "2026-06-12", "2026-06-01")]),
+    ).toEqual([
+      "9–12 Jun was asked for 8 days ahead, less than 10 days’ notice",
+    ]);
+    expect(
+      lines([threeMonths], [given("2026-05-20", "2026-05-22", "2026-03-01")]),
+    ).toEqual([
+      "20–22 May was asked for 2 months and 19 days ahead, less than 3 months’ notice",
+    ]);
+  });
+
+  it("judges each group of days given on its own, from its first Working day", () => {
+    // Monday 8 to Friday 19 June asked for on 1 April; then on Thursday 18
+    // June, Saturday 20 to Tuesday 23 June added: its Working days, 22
+    // and 23 June, were asked for 4 days ahead.
+    const changed = {
+      ...piece("2026-06-08", "2026-06-23"),
+      given: [
+        {
+          firstDay: "2026-06-08",
+          lastDay: "2026-06-19",
+          givenOn: "2026-04-01",
+        },
+        {
+          firstDay: "2026-06-20",
+          lastDay: "2026-06-23",
+          givenOn: "2026-06-18",
+        },
+      ],
+    };
+
+    expect(lines([aMonthsNotice], [changed])).toEqual([
+      "22–23 Jun was asked for 4 days ahead, less than 1 month’s notice, agreed when it was approved",
+    ]);
+  });
+
+  it("doesn't judge days given on or after their first day", () => {
+    expect(
+      lines(
+        [aMonthsNotice],
+        [
+          given("2026-06-01", "2026-06-05", "2026-06-01", "recorded"),
+          given("2026-06-08", "2026-06-12", "2026-06-15", "recorded"),
+        ],
+      ),
+    ).toEqual([]);
+  });
+
+  it("is agreed when its Time off is Approved", () => {
+    expect(
+      lines(
+        [aMonthsNotice],
+        [given("2026-06-01", "2026-06-05", "2026-05-25", "approved")],
+      ),
+    ).toEqual([
+      "1–5 Jun was asked for 1 week ahead, less than 1 month’s notice, agreed when it was approved",
+    ]);
+  });
+
+  describe("on a proposed booking", () => {
+    const proposal = (firstDay: string, lastDay: string) => ({
+      firstDay,
+      lastDay,
+      startsAfternoon: false,
+      endsMorning: false,
+    });
+
+    it("is judged from today, unless it's backdated", () => {
+      expect(
+        proposedLimitsOf({
+          rules: [aMonthsNotice],
+          pieces: [],
+          proposed: proposal("2026-06-01", "2026-06-19"),
+          calendar,
+          today: "2026-05-11",
+        }),
+      ).toEqual([
+        "1–19 Jun is asked for 3 weeks ahead, less than 1 month’s notice",
+      ]);
+      expect(
+        proposedLimitsOf({
+          rules: [aMonthsNotice],
+          pieces: [],
+          proposed: proposal("2026-06-01", "2026-06-19"),
+          calendar,
+          today: "2026-06-01",
+        }),
+      ).toEqual([]);
+    });
+
+    it("judges only the days a change adds, from the day of the change", () => {
+      // 8 to 19 June, asked for on 1 June with too little notice.
+      const asked = given("2026-06-08", "2026-06-19", "2026-06-01");
+      const change = (firstDay: string, lastDay: string, today: string) =>
+        proposedLimitsOf({
+          rules: [aMonthsNotice],
+          pieces: [asked],
+          proposed: proposal(firstDay, lastDay),
+          replacing: asked.id,
+          calendar,
+          today,
+        });
+
+      expect(change("2026-06-08", "2026-06-23", "2026-06-18")).toEqual([
+        "The 2 days added, 22–23 Jun, are asked for 4 days ahead, less than 1 month’s notice.",
+      ]);
+      expect(change("2026-06-05", "2026-06-19", "2026-06-01")).toEqual([
+        "The 1 day added, 5 Jun, is asked for 4 days ahead, less than 1 month’s notice.",
+      ]);
+      // Giving days back never breaks it, nor does adding none.
+      expect(change("2026-06-10", "2026-06-12", "2026-06-09")).toEqual([]);
+      expect(change("2026-06-08", "2026-06-21", "2026-06-09")).toEqual([]);
+    });
+
+    it("judges a change's Blocks as the change leaves them", () => {
+      const asked = given("2026-06-08", "2026-06-19", "2026-04-01");
+
+      expect(
+        proposedLimitsOf({
+          rules: [aWeekAtLeast],
+          pieces: [asked],
+          proposed: proposal("2026-06-08", "2026-06-09"),
+          replacing: asked.id,
+          calendar,
+          today: "2026-05-01",
+        }),
+      ).toEqual(["8–9 Jun is 2 days in one Block, less than 1 week"]);
+    });
   });
 });
 
@@ -330,6 +538,18 @@ describe("a rule's card sentence", () => {
         length: { amount: 2.5, unit: "days" },
       }),
     ).toBe("At least 2.5 days in one Block");
+    expect(
+      ruleText({ kind: "notice", length: { amount: 1, unit: "months" } }),
+    ).toBe("1 month’s notice");
+    expect(
+      ruleText({ kind: "notice", length: { amount: 3, unit: "months" } }),
+    ).toBe("3 months’ notice");
+    expect(
+      ruleText({ kind: "notice", length: { amount: 2, unit: "weeks" } }),
+    ).toBe("2 weeks’ notice");
+    expect(
+      ruleText({ kind: "notice", length: { amount: 1, unit: "days" } }),
+    ).toBe("1 day’s notice");
   });
 });
 
@@ -347,6 +567,35 @@ describe("a list of rules", () => {
     ]) {
       expect(rulesProblem([{ kind: "shortestBlock", length }])).toBe("length");
     }
+  });
+
+  it("refuses a second untied notice, and notice that isn't whole days, weeks or months", () => {
+    const notice = (amount: number, unit: "days" | "weeks" | "months") =>
+      ({ kind: "notice", length: { amount, unit } }) as const;
+
+    expect(
+      rulesProblem([notice(1, "months"), fourWeeksAtMost]),
+    ).toBeUndefined();
+    expect(rulesProblem([notice(1, "months"), notice(3, "weeks")])).toBe(
+      "duplicate",
+    );
+    for (const length of [
+      notice(0.5, "days"),
+      notice(0, "months"),
+      notice(13, "months"),
+      notice(1.5, "months"),
+    ]) {
+      expect(rulesProblem([length])).toBe("length");
+    }
+    // Months are notice's alone.
+    expect(
+      rulesProblem([
+        {
+          kind: "shortestBlock",
+          length: { amount: 1, unit: "months" },
+        } as unknown as SchedulingRule,
+      ]),
+    ).toBe("length");
   });
 
   it("notes a shortest Block longer than the most in one Block, without refusing it", () => {

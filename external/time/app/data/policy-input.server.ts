@@ -158,13 +158,20 @@ function schedulingRulesSent(values: unknown): SchedulingRule[] | undefined {
   for (const rule of parsed as unknown[]) {
     const { kind, length } = (rule ?? {}) as Record<string, unknown>;
     const { amount, unit } = (length ?? {}) as Record<string, unknown>;
-    if (!isRuleKind(kind) || (unit !== "days" && unit !== "weeks")) {
+    if (
+      !isRuleKind(kind) ||
+      !(
+        unit === "days" ||
+        unit === "weeks" ||
+        (unit === "months" && kind === "notice")
+      )
+    ) {
       return undefined;
     }
     rules.push({
       kind,
       length: { amount: typeof amount === "number" ? amount : NaN, unit },
-    });
+    } as SchedulingRule);
   }
   return rules;
 }

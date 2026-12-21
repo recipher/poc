@@ -21,46 +21,66 @@ import {
   type TypeSettings,
 } from "../../lib/policies";
 import {
-  blockLimitKinds,
   contradictionsOf,
-  isRuleLength,
+  hasRuleLength,
+  limitKinds,
   ruleKindNames,
   ruleText,
-  type RuleLengthUnit,
   type SchedulingRule,
   type SchedulingRuleKind,
+  type SchedulingRuleUnit,
 } from "../../lib/scheduling";
 import { useDialogForm } from "../../lib/dialog-form";
 import { Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
 
-/** Where a new Limit of each kind starts: France's 4 weeks, Denmark's 1. */
+/**
+ * Where a new Limit of each kind starts: France's 4 weeks, Denmark's 1,
+ * and Denmark's month's notice.
+ */
 const freshLength = {
   mostInOneBlock: { amount: 4, unit: "weeks" },
   shortestBlock: { amount: 1, unit: "weeks" },
+  notice: { amount: 1, unit: "months" },
 } as const satisfies Record<SchedulingRuleKind, SchedulingRule["length"]>;
+
+/** The units each kind's length may be in, as its select offers them. */
+const unitsOf = (kind: SchedulingRuleKind): [SchedulingRuleUnit, string][] =>
+  kind === "notice"
+    ? [
+        ["days", "Days"],
+        ["weeks", "Weeks"],
+        ["months", "Months"],
+      ]
+    : [
+        ["days", "Days"],
+        ["weeks", "Weeks"],
+      ];
 
 /** A rule as the dialog edits it: its kind, its length as typed, and a key. */
 interface Editing {
   key: number;
   kind: SchedulingRuleKind;
   amount: string;
-  unit: RuleLengthUnit;
+  unit: SchedulingRuleUnit;
 }
 
 /** What an edited rule comes to, its amount `NaN` while it isn't a number. */
-const ruleOf = ({ kind, amount, unit }: Editing): SchedulingRule => ({
-  kind,
-  length: {
-    amount: amount.trim() === "" ? Number.NaN : Number(amount),
-    unit,
-  },
-});
+const ruleOf = ({ kind, amount, unit }: Editing): SchedulingRule =>
+  // The select offers months for notice alone.
+  ({
+    kind,
+    length: {
+      amount: amount.trim() === "" ? Number.NaN : Number(amount),
+      unit,
+    },
+  }) as SchedulingRule;
 
 /**
- * Sets `type`'s Scheduling rules in `policy` (ADR 0099): so far its Limits
- * on a Block, each a kind chosen from a select, its length in days (whole
- * and half) or whole weeks, edited in place, removable, its card sentence
+ * Sets `type`'s Scheduling rules in `policy` (ADR 0099): so far its Limits,
+ * each a kind chosen from a select, a Limit on a Block's length in days
+ * (whole and half) or whole weeks, notice's in whole days, weeks or
+ * months, edited in place, removable, its card sentence
  * shown under it as it's typed. Contradictions draw an amber note and
  * still save. The rules are part of the Type's whole set of settings, so
  * saving sets all of them in `policy`, copied from the layer above where
@@ -152,9 +172,7 @@ function SchedulingRulesForm({
       all.map((rule) => (rule.key === key ? { ...rule, ...to } : rule)),
     );
   const sent = editing.map(ruleOf);
-  const contradictions = contradictionsOf(
-    sent.filter(({ length }) => isRuleLength(length)),
-  );
+  const contradictions = contradictionsOf(sent.filter(hasRuleLength));
   // The Type's other settings, sent whole as they are.
   const rest = Object.entries(settingsValues(settings, inherited)).filter(
     ([field]) => field !== "schedulingRules",
@@ -191,7 +209,7 @@ function SchedulingRulesForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {blockLimitKinds.map((option) => (
+                {limitKinds.map((option) => (
                   <SelectItem key={option} value={option}>
                     {ruleKindNames[option]}
                   </SelectItem>
@@ -236,8 +254,12 @@ function SchedulingRulesForm({
                     <Input
                       type="number"
                       inputMode="decimal"
-                      min={0.5}
-                      step={rule.unit === "weeks" ? 1 : 0.5}
+                      min={rule.kind === "notice" ? 1 : 0.5}
+                      step={
+                        rule.kind === "notice" || rule.unit === "weeks"
+                          ? 1
+                          : 0.5
+                      }
                       aria-label={`${name} length`}
                       className="w-20"
                       value={rule.amount}
@@ -248,15 +270,20 @@ function SchedulingRulesForm({
                     <Select
                       value={rule.unit}
                       onValueChange={(value) =>
-                        change(rule.key, { unit: value as RuleLengthUnit })
+                        change(rule.key, {
+                          unit: value as SchedulingRuleUnit,
+                        })
                       }
                     >
                       <SelectTrigger aria-label={`${name} in`} className="w-28">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="days">Days</SelectItem>
-                        <SelectItem value="weeks">Weeks</SelectItem>
+                        {unitsOf(rule.kind).map(([unit, label]) => (
+                          <SelectItem key={unit} value={unit}>
+                            {label}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                     <Button
@@ -273,7 +300,7 @@ function SchedulingRulesForm({
                       Remove
                     </Button>
                   </div>
-                  {isRuleLength(length.length) && (
+                  {hasRuleLength(length) && (
                     <p className="text-xs text-muted-foreground">
                       {ruleText(length)}
                     </p>

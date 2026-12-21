@@ -19,8 +19,8 @@ import type {
   WindowCloseUnit,
 } from "../app/lib/policies.ts";
 import type {
-  RuleLengthUnit,
   SchedulingRuleKind,
+  SchedulingRuleUnit,
 } from "../app/lib/scheduling.ts";
 import type { TimeOffState } from "../app/lib/time-off.ts";
 import type { Stretch } from "../app/lib/timesheet.ts";
@@ -309,7 +309,7 @@ export interface PolicyTypes {
 export interface PolicyTypeSchedulingRules {
   kind: SchedulingRuleKind;
   length: Numeric;
-  lengthUnit: RuleLengthUnit;
+  lengthUnit: SchedulingRuleUnit;
   policyId: string;
   position: number;
   typeId: string;
