@@ -350,7 +350,7 @@ export async function readWorkerYear(
               },
             }
           : {}),
-        // What a booking of it is judged with (ADR 0099).
+        // What new Time off of it is judged with (ADR 0099).
         ...(rules
           ? {
               scheduling: {

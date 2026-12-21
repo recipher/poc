@@ -719,7 +719,7 @@ export function cardRequirementsOf({
 const changedId = "changed";
 
 /**
- * What a booking or a change to one Type's Standing Time off `pieces`
+ * What new Time off or a change to one Type's Standing Time off `pieces`
  * does to its Requirements, in the Leave years it touches, on `leaveYear`
  * its Effective Policy starts: removing the piece `removing`, if any, and
  * adding `adding`, if any, judged with the Blocks they make. A Requirement

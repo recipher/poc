@@ -204,7 +204,7 @@ describe("notice tied to a Requirement", () => {
   });
 });
 
-describe("a proposed booking or change, against tied notice", () => {
+describe("proposed new Time off or a change, against tied notice", () => {
   const span = (firstDay: string, lastDay: string) => ({
     firstDay,
     lastDay,
@@ -233,7 +233,7 @@ describe("a proposed booking or change, against tied notice", () => {
       today,
     });
 
-  it("judges a booking that meets the Requirement by its tied notice", () => {
+  it("judges new Time off that meets the Requirement by its tied notice", () => {
     expect(proposing(span("2026-07-06", "2026-07-24"), "2026-05-01")).toEqual([
       "6–24 Jul is asked for 2 months and 5 days ahead, less than 3 months’ notice for the 3 weeks between 1 May and 30 Sep",
     ]);

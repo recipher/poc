@@ -163,7 +163,7 @@ function formRefusal(
 }
 
 /**
- * What the form says of a booking of `span` of the Type `typeId` by its
+ * What the form says of new Time off of `span` of the Type `typeId` by its
  * Scheduling rules (ADR 0099), in `view`, the Worker's Leave year: the
  * Requirements it meets and the Limits it breaks, each a sentence.
  * Nothing for a Type without rules.

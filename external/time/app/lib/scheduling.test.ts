@@ -262,7 +262,7 @@ describe("a broken Limit", () => {
   });
 });
 
-describe("a proposed booking", () => {
+describe("proposed new Time off", () => {
   /** France's most in one Block, in Time's days: 24. */
   const twentyFourAtMost: SchedulingRule = {
     kind: "mostInOneBlock",
@@ -459,7 +459,7 @@ describe("notice", () => {
     ]);
   });
 
-  describe("on a proposed booking", () => {
+  describe("on proposed new Time off", () => {
     const proposal = (firstDay: string, lastDay: string) => ({
       firstDay,
       lastDay,
@@ -848,7 +848,7 @@ describe("a Requirement", () => {
   });
 });
 
-describe("a booking or change, against the Requirements", () => {
+describe("new Time off or a change, against the Requirements", () => {
   const judged = (
     pieces: SchedulingPiece[],
     change: {
@@ -1179,7 +1179,7 @@ describe("a Requirement on the card", () => {
   });
 });
 
-describe("a booking, against a Requirement with a Season", () => {
+describe("new Time off, against a Requirement with a Season", () => {
   it("meets the Requirement of the Leave year before with days in its Season", () => {
     expect(
       requirementChangesOf({

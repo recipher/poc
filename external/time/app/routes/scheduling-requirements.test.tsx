@@ -199,7 +199,7 @@ describe("a Requirement on the Balance card", () => {
 });
 
 describe("booking against a Requirement", () => {
-  it("says, neutrally, that a booking meets it, and still requests it", async () => {
+  it("says, neutrally, that the Time off asked for meets it, and still requests it", async () => {
     renderAt(`/my-time-off/2026`, data, ownerOf);
 
     fireEvent.click(await dayButton("Monday 3 August 2026"));
@@ -215,7 +215,7 @@ describe("booking against a Requirement", () => {
     ).toBeInTheDocument();
   });
 
-  it("warns, in amber, that cancelling the booking that meets it puts it back to not yet booked, and still cancels it", async () => {
+  it("warns, in amber, that cancelling the Time off that meets it puts it back to not yet booked, and still cancels it", async () => {
     const booked = await asked("2026-08-03", "2026-08-07", "approved");
     renderAt(`/my-time-off/2026?timeoff=${booked.id}`, data, ownerOf);
 
