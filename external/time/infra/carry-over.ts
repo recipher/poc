@@ -1,5 +1,6 @@
 // `TimeCarryOverJob`: the System's daily run that makes the missing
-// Carry-overs (ADR 0073), in Time's own SST app. Separate from
+// Carry-overs (ADR 0073) and sends the reminders due (ADR 0074), in Time's
+// own SST app. Separate from
 // `TimeOutboxSweep`, which is the platform's vendored handler. Its row in
 // the platform's `infra/writers.ts` names it, so `npm run maintenance`
 // knows it's Time's (ADR 0048).
@@ -13,7 +14,8 @@ const schedule = "cron(5 0 * * ? *)";
 
 /**
  * `TimeCarryOverJob`: a `CronV2` at five past midnight UTC every day that
- * makes the missing Carry-overs, then drains the outbox, as `time_app`
+ * makes the missing Carry-overs, sends the Carry-overs' and Requirements'
+ * reminders due, then drains the outbox, as `time_app`
  * (`db/carry-over-job.handler`), linked to `database` and to `bus` with
  * only `events:PutEvents` (ADR 0044), as `TimeOutboxSweep` is. In Time's
  * network, out to the Bus through the platform's NAT. It skips its runs

@@ -315,11 +315,11 @@ export function daysAWeekOn(calendar: WorkingCalendar, date: string) {
 }
 
 /** `length` in a Worker's days, at `daysAWeek`. */
-const inDays = ({ amount, unit }: RuleLength, daysAWeek: number) =>
+export const inDays = ({ amount, unit }: RuleLength, daysAWeek: number) =>
   unit === "weeks" ? amount * daysAWeek : amount;
 
 /** Tolerance for comparing days worked out from an averaged week. */
-const epsilon = 1e-9;
+export const epsilon = 1e-9;
 
 /**
  * `days` of a Block as a rule in `unit` says them: "17 days", or in weeks
