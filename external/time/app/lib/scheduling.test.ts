@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   brokenLimitsOf,
   contradictionsOf,
+  proposedLimitsOf,
   ruleText,
   rulesProblem,
   type SchedulingRule,
@@ -254,6 +255,68 @@ describe("a broken Limit", () => {
       brokenLimitsOf({ rules: [fourWeeksAtMost], pieces, calendar }),
     ).toEqual([]);
     expect(brokenLimitsOf({ rules: [], pieces, calendar })).toEqual([]);
+  });
+});
+
+describe("a proposed booking", () => {
+  /** France's most in one Block, in Time's days: 24. */
+  const twentyFourAtMost: SchedulingRule = {
+    kind: "mostInOneBlock",
+    length: { amount: 24, unit: "days" },
+  };
+  /** A proposal, whole days. */
+  const proposal = (firstDay: string, lastDay: string) => ({
+    firstDay,
+    lastDay,
+    startsAfternoon: false,
+    endsMorning: false,
+  });
+
+  it("touching an existing Block is judged on the whole Block", () => {
+    // 3 to 21 August, Assumption Day a Saturday: 15 Working days, Approved.
+    // Then 24 August to 11 September asked for: 15 more, 30 in one Block.
+    const pieces = [piece("2026-08-03", "2026-08-21")];
+
+    expect(
+      proposedLimitsOf({
+        rules: [twentyFourAtMost],
+        pieces,
+        proposed: proposal("2026-08-24", "2026-09-11"),
+        calendar,
+      }),
+    ).toEqual(["3 Aug – 11 Sept is 30 days in one Block, more than 24 days"]);
+    // On its own, the second 15 days keeps to it.
+    expect(
+      proposedLimitsOf({
+        rules: [twentyFourAtMost],
+        pieces: [],
+        proposed: proposal("2026-08-24", "2026-09-11"),
+        calendar,
+      }),
+    ).toEqual([]);
+  });
+
+  it("names only the Limits its own Block breaks, never agreed", () => {
+    // An agreed Block that breaks the Limit, apart from the proposal.
+    const pieces = [piece("2026-06-01", "2026-07-31")];
+
+    expect(
+      proposedLimitsOf({
+        rules: [twentyFourAtMost, aWeekAtLeast],
+        pieces,
+        proposed: proposal("2026-08-24", "2026-08-25"),
+        calendar,
+      }),
+    ).toEqual(["24–25 Aug is 2 days in one Block, less than 1 week"]);
+    // Growing it, the proposal is judged with it, and not agreed.
+    expect(
+      proposedLimitsOf({
+        rules: [twentyFourAtMost],
+        pieces,
+        proposed: proposal("2026-08-03", "2026-08-07"),
+        calendar,
+      }),
+    ).toEqual(["1 Jun – 7 Aug is 50 days in one Block, more than 24 days"]);
   });
 });
 

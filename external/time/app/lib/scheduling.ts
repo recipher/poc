@@ -258,6 +258,32 @@ export function brokenLimitsOf({
   });
 }
 
+/** A piece of Standing Time off of any Type, open with no last day. */
+export type StandingPieceOfType = Omit<SchedulingPiece, "lastDay"> & {
+  typeId: string;
+  lastDay: string | null;
+};
+
+/**
+ * The pieces of `pieces` of the Type `typeId`, as the rules judge them:
+ * an open piece runs to `today`, or its first day if later.
+ */
+export const piecesOfType = (
+  pieces: readonly StandingPieceOfType[],
+  typeId: string,
+  today: string,
+): SchedulingPiece[] =>
+  pieces
+    .filter((piece) => piece.typeId === typeId)
+    .map(({ id, state, firstDay, lastDay, startsAfternoon, endsMorning }) => ({
+      id,
+      state,
+      firstDay,
+      lastDay: lastDay ?? (today > firstDay ? today : firstDay),
+      startsAfternoon,
+      endsMorning,
+    }));
+
 /** A broken Limit of one Type's Scheduling rules. */
 export type TypeBrokenLimit = BrokenLimit & { typeId: string };
 
@@ -277,10 +303,7 @@ export function brokenLimitsIn({
   today,
 }: {
   types: readonly { typeId: string; rules: readonly SchedulingRule[] }[];
-  pieces: readonly (Omit<SchedulingPiece, "lastDay"> & {
-    typeId: string;
-    lastDay: string | null;
-  })[];
+  pieces: readonly StandingPieceOfType[];
   calendar: WorkingCalendar;
   from: string;
   to: string;
@@ -289,21 +312,40 @@ export function brokenLimitsIn({
   return types.flatMap(({ typeId, rules }) =>
     brokenLimitsOf({
       rules,
-      pieces: pieces
-        .filter((piece) => piece.typeId === typeId)
-        .map(
-          ({ id, state, firstDay, lastDay, startsAfternoon, endsMorning }) => ({
-            id,
-            state,
-            firstDay,
-            lastDay: lastDay ?? (today > firstDay ? today : firstDay),
-            startsAfternoon,
-            endsMorning,
-          }),
-        ),
+      pieces: piecesOfType(pieces, typeId, today),
       calendar,
     })
       .filter(({ firstDay, lastDay }) => firstDay <= to && lastDay >= from)
       .map((limit) => ({ ...limit, typeId })),
   );
+}
+
+/** The id a proposal goes by among the pieces it's judged with. */
+const proposedId = "proposed";
+
+/**
+ * The Limits of `rules` that `proposed`, a booking not yet made of one
+ * Type, would break, as the warnings say them: judged on the Block it
+ * makes with `pieces`, the Type's Standing Time off around it, so a
+ * booking touching an existing Block is judged on the whole Block. Only
+ * the Limits its own Block breaks, and never agreed, as nothing new is.
+ */
+export function proposedLimitsOf({
+  rules,
+  pieces,
+  proposed,
+  calendar,
+}: {
+  rules: readonly SchedulingRule[];
+  pieces: readonly SchedulingPiece[];
+  proposed: TimeOffSpan;
+  calendar: WorkingCalendar;
+}): string[] {
+  return brokenLimitsOf({
+    rules,
+    pieces: [...pieces, { ...proposed, id: proposedId, state: "requested" }],
+    calendar,
+  })
+    .filter(({ timeOffIds }) => timeOffIds.includes(proposedId))
+    .map(({ line }) => line);
 }

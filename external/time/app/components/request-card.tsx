@@ -86,7 +86,8 @@ export function RequestCard({
 
 /**
  * What a request leaves, with any shortfall, the carried days it uses,
- * its warnings, and who else of the Account is off then (tinted at half
+ * its warnings, then the Limits its Block breaks, in bold that approving
+ * it agrees to each, and who else of the Account is off then (tinted at half
  * the Account, never a bar).
  */
 function RequestLines({ request }: { request: RequestToDecideView }) {
@@ -122,6 +123,15 @@ function RequestLines({ request }: { request: RequestToDecideView }) {
             className="font-medium text-amber-700 dark:text-amber-400"
           >
             {warning}
+          </p>
+        ))}
+        {request.brokenLimits.map((line) => (
+          <p
+            key={line}
+            className="font-medium text-amber-700 dark:text-amber-400"
+          >
+            {line}
+            <strong className="font-bold"> · approving it agrees to it</strong>
           </p>
         ))}
       </div>

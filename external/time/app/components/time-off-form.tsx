@@ -27,6 +27,7 @@ import {
   windowRefusalText,
 } from "../lib/arrivals";
 import { blocksOf } from "../lib/blocks";
+import { proposedLimitsOf } from "../lib/scheduling";
 import { countedText } from "../lib/units";
 import { type Balance, leavesOf, leavesText } from "../lib/balances";
 import { addDays, dayNumber, isIsoDate, shortDayText } from "../lib/days";
@@ -74,6 +75,8 @@ export interface TimeOffDraft {
  * Balance in each Leave year it falls in (each pot's from and to while
  * the Type has unexpired carried days there, warning when some will
  * still lapse), warning (never refusing) when it's more than is left,
+ * then of each Limit of the Type's Scheduling rules it would break, judged
+ * on the Block it makes with the Worker's Standing Time off (ADR 0099),
  * and whether it goes to an Approver or is
  * recorded straight away; its button follows the Type. Absence needing no
  * approval that has begun may be left with no last day ("I don't know
@@ -268,6 +271,11 @@ export function TimeOffForm({
     recordingFor !== undefined && type
       ? earliestFirstDay(type.backdating, today)
       : undefined;
+  // The Limits of its Scheduling rules it would break, judged on its Block.
+  const brokenLimits =
+    span && !problem && type?.scheduling
+      ? proposedLimitsOf({ ...type.scheduling, proposed: span, calendar })
+      : [];
   const backdated =
     earliest !== undefined && isIsoDate(firstDay) && firstDay < earliest
       ? `${recordingFor} couldn’t have entered this themself: ${type!.name} can’t start before ${shortDayText(earliest)}.`
@@ -528,6 +536,7 @@ export function TimeOffForm({
               ...(backdated ? [backdated] : []),
               ...(leaves?.warnings ?? []),
               ...(arrivalLeaves?.warnings ?? []),
+              ...brokenLimits,
             ].map((warning) => (
               <p
                 key={warning}

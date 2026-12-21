@@ -9,6 +9,7 @@ import {
 } from "./arrivals.ts";
 import { isIsoDate } from "./days.ts";
 import type { ArrivalSetting, Backdating, Family, Unit } from "./policies.ts";
+import type { SchedulingPiece, SchedulingRule } from "./scheduling.ts";
 
 /** The form's fields. */
 export const timeOffFields = [
@@ -116,6 +117,14 @@ export interface OfferedType {
   colour?: number;
   /** How its Effective Policy counts it per Arrival, when it does. */
   arrival?: ArrivalSetting;
+  /**
+   * Its Scheduling rules, when it has any, with the Worker's Standing
+   * Time off of it around the Leave year, that a booking is judged with.
+   */
+  scheduling?: {
+    rules: readonly SchedulingRule[];
+    pieces: readonly SchedulingPiece[];
+  };
 }
 
 /** A Type as the form's picker names it, with its unit: "Annual leave (in hours)". */

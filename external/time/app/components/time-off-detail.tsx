@@ -100,7 +100,8 @@ const datesText = (timeOff: OpenedTimeOff) =>
  * it with a reason, end Open Absence), and `children` follow it; the Time off Open Absence runs into
  * opens with `approver.onOpen`. Leave for an Arrival opens it with
  * `arrival.onOpen`. Standing Time off whose Block breaks a Limit of its
- * Type's Scheduling rules says so, as its Balance card does.
+ * Type's Scheduling rules says so, as its Balance card does, and to an
+ * Approver deciding it, that approving it agrees to it.
  */
 export function TimeOffDetail({
   timeOff,
@@ -180,7 +181,13 @@ export function TimeOffDetail({
       </p>
       {sentence && <p className="text-xs text-muted-foreground">{sentence}</p>}
       {standing && (
-        <BrokenLimits label="Limits" limits={timeOff.brokenLimits ?? []} />
+        <BrokenLimits
+          label="Limits"
+          limits={timeOff.brokenLimits ?? []}
+          approving={
+            approver?.may.correct === true && timeOff.state === "requested"
+          }
+        />
       )}
       {timeOff.arrival && (
         <p className="flex flex-wrap items-center gap-2">
