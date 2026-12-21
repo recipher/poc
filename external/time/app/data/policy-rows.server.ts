@@ -15,7 +15,12 @@ import {
   type Unit,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
-import { isRequirement, type SchedulingRule } from "../lib/scheduling.ts";
+import {
+  isNotice,
+  isRequirement,
+  type SchedulingRule,
+  withoutOrphanedNotice,
+} from "../lib/scheduling.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
   entryOf,
@@ -223,7 +228,8 @@ export const pausersIn = (entry: PolicyEntry): readonly string[] =>
 
 /**
  * The Scheduling rules of a Type in `entry` (ADR 0099), in order: none
- * unless it counts per Leave year.
+ * unless it counts per Leave year, and no notice tied to a Requirement
+ * that isn't among them, which goes with its Requirement.
  */
 export const schedulingRulesIn = (
   entry: PolicyEntry,
@@ -232,7 +238,8 @@ export const schedulingRulesIn = (
     ? []
     : byCounting(entry.counting, {
         none: () => [],
-        leaveYear: ({ schedulingRules = [] }) => schedulingRules,
+        leaveYear: ({ schedulingRules = [] }) =>
+          withoutOrphanedNotice(schedulingRules),
         arrival: () => [],
       });
 
@@ -248,6 +255,7 @@ export const schedulingRulesStored = (entry: PolicyEntry) =>
     lengthUnit: rule.length.unit,
     // A Limit's is the column's default: nothing knows it again yet.
     ...(isRequirement(rule) && { id: rule.id }),
+    ...(isNotice(rule) && rule.tiedTo !== undefined && { tiedTo: rule.tiedTo }),
     ...(isRequirement(rule) &&
       rule.season && {
         seasonFromDay: rule.season.from.day,
@@ -419,6 +427,8 @@ export function changeValueOf(
         ...(isRequirement(rule) && { id: rule.id }),
         length: { amount: rule.length.amount, unit: rule.length.unit },
         ...(isRequirement(rule) && rule.season && { season: rule.season }),
+        ...(isNotice(rule) &&
+          rule.tiedTo !== undefined && { tiedTo: rule.tiedTo }),
       })),
     }),
   };

@@ -50,6 +50,7 @@ import {
   schedulingRuleOf,
   rulesProblemText,
   type SchedulingRule,
+  withoutOrphanedNotice,
 } from "../lib/scheduling";
 import type { Season } from "../lib/seasons";
 
@@ -179,7 +180,7 @@ function schedulingRulesSent(values: unknown): SchedulingRule[] | undefined {
   if (!Array.isArray(parsed)) return undefined;
   const rules: SchedulingRule[] = [];
   for (const rule of parsed as unknown[]) {
-    const { kind, length, id, season } = (rule ?? {}) as Record<
+    const { kind, length, id, season, tiedTo } = (rule ?? {}) as Record<
       string,
       unknown
     >;
@@ -197,6 +198,12 @@ function schedulingRulesSent(values: unknown): SchedulingRule[] | undefined {
     if (id !== undefined && (typeof id !== "string" || id.length > 64)) {
       return undefined;
     }
+    if (
+      tiedTo !== undefined &&
+      (typeof tiedTo !== "string" || tiedTo.length > 64 || kind !== "notice")
+    ) {
+      return undefined;
+    }
     const sentSeason = seasonSent(season);
     if (sentSeason === null || (sentSeason && kind !== "requirement")) {
       return undefined;
@@ -208,10 +215,12 @@ function schedulingRulesSent(values: unknown): SchedulingRule[] | undefined {
         // A new Requirement gets its id here, kept from then on.
         id ?? newId(),
         sentSeason,
+        tiedTo,
       ),
     );
   }
-  return rules;
+  // A notice tied to a Requirement no longer sent goes with it.
+  return withoutOrphanedNotice(rules);
 }
 
 /** Whether `value` is a whole or half number from 0 to `most`. */

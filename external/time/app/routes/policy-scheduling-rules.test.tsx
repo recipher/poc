@@ -188,7 +188,7 @@ describe("a Type's Scheduling rules dialog", () => {
     fireEvent.click(form.getByRole("button", { name: "Save" }));
     expect(
       await form.findByText(
-        "A Type has one Most in one Block, one Shortest Block and one Notice at most",
+        "A Type has one Most in one Block, one Shortest Block, one Notice for any Time off and one Notice for each Requirement at most",
       ),
     ).toBeVisible();
     fireEvent.click(
@@ -439,7 +439,7 @@ describe("a Type's Scheduling rules dialog", () => {
     fireEvent.click(form.getByRole("button", { name: "Save" }));
     expect(
       await form.findByText(
-        "A Type has one Most in one Block, one Shortest Block and one Notice at most",
+        "A Type has one Most in one Block, one Shortest Block, one Notice for any Time off and one Notice for each Requirement at most",
       ),
     ).toBeVisible();
     fireEvent.click(form.getAllByRole("button", { name: "Remove Notice" })[1]!);
@@ -455,6 +455,126 @@ describe("a Type's Scheduling rules dialog", () => {
     expect((await policies.defaultPolicy()).entries[type.id]).toEqual(
       annual([{ kind: "notice", length: { amount: 3, unit: "weeks" } }]),
     );
+  });
+
+  it("ties Notice to a Requirement, reading for it and otherwise, and removes it with its Requirement", async () => {
+    const summer: SchedulingRule = {
+      kind: "requirement",
+      id: "norwegian-summer",
+      length: { amount: 3, unit: "weeks" },
+      season: { from: { day: 1, month: 5 }, to: { day: 30, month: 9 } },
+    };
+    const aMonthsNotice: SchedulingRule = {
+      kind: "notice",
+      length: { amount: 1, unit: "months" },
+    };
+    const type = await offered("Tied leave");
+    const norway = await addedPolicy("NO");
+    await policies.setPolicyType(
+      norway.id,
+      type.id,
+      annual([summer, aMonthsNotice]),
+    );
+    open("/policies/NO");
+
+    fireEvent.click(
+      await (
+        await grid("Norway")
+      ).findByRole("button", { name: /^Tied leave’s Scheduling rules/ }),
+    );
+    let form = await dialog();
+    await chooseOption(form, "Kind of Limit", "Notice");
+    fireEvent.click(form.getByRole("button", { name: "Add a Limit" }));
+    const tied = within(
+      form.getAllByRole("combobox", { name: "Notice for" })[1]!.closest("li")!,
+    );
+    fireEvent.change(tied.getByRole("spinbutton", { name: "Notice length" }), {
+      target: { value: "3" },
+    });
+    // Any Time off, or each Requirement by its sentence.
+    expect(
+      tied.getByRole("combobox", { name: "Notice for" }),
+    ).toHaveTextContent("Any Time off");
+    await chooseOption(
+      tied,
+      "Notice for",
+      "3 weeks in one go between 1 May and 30 Sep",
+    );
+    expect(
+      form.getByText(
+        "3 months’ notice for the 3 weeks between 1 May and 30 Sep",
+      ),
+    ).toBeVisible();
+    expect(form.getByText("1 month’s notice otherwise")).toBeVisible();
+    // The Requirement's row says what removing it takes along.
+    const removing =
+      "Removing this Requirement removes 3 months’ notice for the 3 weeks between 1 May and 30 Sep too.";
+    expect(form.getByText(removing)).toBeVisible();
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    await (
+      await grid("Norway")
+    ).findByRole("button", {
+      name: "Tied leave’s Scheduling rules: 3 weeks in one go between 1 May and 30 Sep; 1 month’s notice otherwise; 3 months’ notice for the 3 weeks between 1 May and 30 Sep",
+    });
+    const rulesIn = async () => {
+      const entry = (await policies.policyAt("NO", null))?.entries[type.id];
+      return entry &&
+        entry !== "withdrawn" &&
+        entry.counting.per === "leaveYear"
+        ? (entry.counting.schedulingRules ?? [])
+        : [];
+    };
+    expect(await rulesIn()).toEqual([
+      summer,
+      aMonthsNotice,
+      {
+        kind: "notice",
+        length: { amount: 3, unit: "months" },
+        tiedTo: summer.id,
+      },
+    ]);
+
+    // A second tie to the same Requirement is refused.
+    fireEvent.click(
+      (await grid("Norway")).getByRole("button", {
+        name: /^Tied leave’s Scheduling rules/,
+      }),
+    );
+    form = await dialog();
+    await chooseOption(form, "Kind of Limit", "Notice");
+    fireEvent.click(form.getByRole("button", { name: "Add a Limit" }));
+    await chooseOption(
+      within(
+        form
+          .getAllByRole("combobox", { name: "Notice for" })[2]!
+          .closest("li")!,
+      ),
+      "Notice for",
+      "3 weeks in one go between 1 May and 30 Sep",
+    );
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    expect(
+      await form.findByText(
+        "A Type has one Most in one Block, one Shortest Block, one Notice for any Time off and one Notice for each Requirement at most",
+      ),
+    ).toBeVisible();
+    fireEvent.click(form.getAllByRole("button", { name: "Remove Notice" })[2]!);
+
+    // Removing the Requirement removes the notice tied to it.
+    fireEvent.click(form.getByRole("button", { name: "Remove Requirement" }));
+    expect(form.getAllByRole("button", { name: "Remove Notice" })).toHaveLength(
+      1,
+    );
+    expect(form.getByText("1 month’s notice")).toBeVisible();
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    await (
+      await grid("Norway")
+    ).findByRole("button", {
+      name: "Tied leave’s Scheduling rules: 1 month’s notice",
+    });
+    expect(await rulesIn()).toEqual([aMonthsNotice]);
   });
 
   it("are kept when the Type's settings are saved", async () => {

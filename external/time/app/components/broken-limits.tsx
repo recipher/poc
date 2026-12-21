@@ -1,6 +1,6 @@
 import { cn } from "@poc/ui/lib/utils";
 
-import type { BrokenLimit } from "../lib/scheduling";
+import type { BrokenLimit } from "../lib/limits";
 
 /**
  * A line for each broken Limit of a Scheduling rule, amber, or muted once

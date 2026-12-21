@@ -91,6 +91,7 @@ export interface SchedulingRuleRow {
   seasonFromMonth: number | null;
   seasonToDay: number | null;
   seasonToMonth: number | null;
+  tiedTo: string | null;
 }
 
 /** A Type's Scheduling rules from their rows, in their order. */
@@ -112,6 +113,7 @@ const schedulingRulesFromRows = (
               from: { day: row.seasonFromDay, month: row.seasonFromMonth! },
               to: { day: row.seasonToDay!, month: row.seasonToMonth! },
             },
+        row.tiedTo ?? undefined,
       ),
     );
 

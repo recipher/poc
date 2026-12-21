@@ -574,5 +574,113 @@ describe("a Type's Scheduling rules", () => {
         /policy_type_scheduling_rules_notice_key/,
       );
     });
+
+    describe("tied to a Requirement", () => {
+      /** Denmark's 3 weeks in one go, and its 3 months' notice for them. */
+      const summer: SchedulingRule = {
+        kind: "requirement",
+        id: "01JREQUIREMENT0000000000DK",
+        length: { amount: 3, unit: "weeks" },
+        season: { from: { day: 1, month: 5 }, to: { day: 30, month: 9 } },
+      };
+      const summerNotice: SchedulingRule = {
+        kind: "notice",
+        length: { amount: 3, unit: "months" },
+        tiedTo: summer.id,
+      };
+
+      it("is set and read beside the untied one, and said in the Policy's Change", async () => {
+        const type = await added("Tied noticed leave");
+        const { id } = await data.defaultPolicy();
+        await set(id, type.id, annual());
+
+        const denmark = [summer, aWeekAtLeast, summerNotice, aMonthsNotice];
+        await set(id, type.id, annual(denmark));
+
+        expect((await data.defaultPolicy()).entries[type.id]).toEqual(
+          annual(denmark),
+        );
+        const [change] = (await readHistory(db, { record: "policy", id }))
+          .changes;
+        expect(change.after[type.id]).toMatchObject({
+          schedulingRules: denmark,
+        });
+      });
+
+      it("is refused as a second tie to the same Requirement", async () => {
+        const type = await added("Twice tied noticed leave");
+        const { id } = await data.defaultPolicy();
+        await set(id, type.id, annual());
+
+        expect(
+          await data.setPolicyType(
+            id,
+            type.id,
+            annual([
+              summer,
+              summerNotice,
+              { ...aMonthsNotice, tiedTo: summer.id },
+            ]),
+          ),
+        ).toEqual({ ok: false, failure: "schedulingRulesRefused" });
+      });
+
+      it("is removed with its Requirement", async () => {
+        const type = await added("Untied noticed leave");
+        const { id } = await data.defaultPolicy();
+        await set(id, type.id, annual([summer, summerNotice, aMonthsNotice]));
+
+        // Saved without the Requirement, the notice tied to it goes too.
+        await set(id, type.id, annual([summerNotice, aMonthsNotice]));
+        expect((await data.defaultPolicy()).entries[type.id]).toEqual(
+          annual([aMonthsNotice]),
+        );
+
+        // And by the checks, a Requirement's row deleted takes it along.
+        await set(id, type.id, annual([summer, summerNotice]));
+        await owner
+          .deleteFrom("policyTypeSchedulingRules")
+          .where("policyId", "=", id)
+          .where("typeId", "=", type.id)
+          .where("kind", "=", "requirement")
+          .execute();
+        expect((await data.defaultPolicy()).entries[type.id]).toEqual(annual());
+      });
+
+      it("keeps to one notice tied to each Requirement, and ties to a Requirement of the Type, by the checks", async () => {
+        const type = await added("Checked tied noticed leave");
+        const { id } = await data.defaultPolicy();
+        await set(id, type.id, annual([summer, aWeekInOneGo]));
+        const insert = (
+          position: number,
+          tiedTo: string,
+          kind: SchedulingRule["kind"] = "notice",
+        ) =>
+          owner
+            .insertInto("policyTypeSchedulingRules")
+            .values({
+              policyId: id,
+              typeId: type.id,
+              position,
+              kind,
+              length: "1",
+              lengthUnit: kind === "notice" ? "months" : "weeks",
+              tiedTo,
+            })
+            .execute();
+
+        await insert(2, summer.id);
+        await insert(3, aWeekInOneGo.id);
+        await expect(insert(4, summer.id)).rejects.toThrow(
+          /policy_type_scheduling_rules_notice_key/,
+        );
+        await expect(insert(4, "nothing")).rejects.toThrow(
+          /policy_type_scheduling_rules_tied_to_fkey/,
+        );
+        await expect(insert(4, summer.id, "shortestBlock")).rejects.toThrow(
+          /policy_type_scheduling_rules_tied_to_check/,
+        );
+      });
+    });
   });
 });

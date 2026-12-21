@@ -27,7 +27,8 @@ import {
   windowRefusalText,
 } from "../lib/arrivals";
 import { blocksOf } from "../lib/blocks";
-import { proposedLimitsOf, requirementChangesOf } from "../lib/scheduling";
+import { proposedLimitsOf } from "../lib/limits";
+import { requirementChangesOf } from "../lib/scheduling";
 import { countedText } from "../lib/units";
 import { type Balance, leavesOf, leavesText } from "../lib/balances";
 import { addDays, dayNumber, isIsoDate, shortDayText } from "../lib/days";

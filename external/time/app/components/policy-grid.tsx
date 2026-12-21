@@ -56,6 +56,7 @@ import {
   waitingPeriodLengthText,
 } from "../lib/policies";
 import {
+  isNotice,
   isRequirement,
   ruleText,
   type SchedulingRule,
@@ -399,9 +400,19 @@ const schedulingRulesIn = (resolved: Resolved | undefined) =>
     },
   );
 
+/** A rule's key among a Type's Scheduling rules: there's one of each. */
+const ruleKey = (rule: SchedulingRule) =>
+  isRequirement(rule)
+    ? rule.id
+    : isNotice(rule) && rule.tiedTo !== undefined
+      ? `notice ${rule.tiedTo}`
+      : rule.kind;
+
 /** A Type's Scheduling rules in a line: their card sentences, or "None". */
 const schedulingRulesText = (rules: readonly SchedulingRule[]) =>
-  rules.length === 0 ? "None" : rules.map(ruleText).join("; ");
+  rules.length === 0
+    ? "None"
+    : rules.map((rule) => ruleText(rule, rules)).join("; ");
 
 /**
  * The Scheduling rules row under a Type's Protected days in the Policy's
@@ -450,11 +461,8 @@ function SchedulingRulesRow({
               {rules.length === 0
                 ? "None"
                 : rules.map((rule) => (
-                    <span
-                      key={isRequirement(rule) ? rule.id : rule.kind}
-                      className="block"
-                    >
-                      {ruleText(rule)}
+                    <span key={ruleKey(rule)} className="block">
+                      {ruleText(rule, rules)}
                     </span>
                   ))}
             </span>

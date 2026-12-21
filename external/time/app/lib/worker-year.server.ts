@@ -24,8 +24,8 @@ import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
 import { type NamedDay, outsideNotes } from "./time-off";
 import { historyLines } from "./time-off-history";
+import { brokenLimitsIn } from "./limits";
 import {
-  brokenLimitsIn,
   cardRequirementsOf,
   piecesOfType,
   type RuleEmployment,
@@ -357,6 +357,7 @@ export async function readWorkerYear(
                 rules,
                 pieces: piecesOfType(ruledPieces, type.id, today),
                 leaveYear: policy.leaveYear,
+                employed,
               },
             }
           : {}),
@@ -406,6 +407,8 @@ export async function readWorkerYear(
       calendar,
       from: bounds.start,
       to: bounds.end,
+      leaveYear: policy.leaveYear,
+      employed,
       today,
     }),
     // The Requirements that apply to them, by Type, on the Leave year's

@@ -317,6 +317,7 @@ export interface PolicyTypeSchedulingRules {
   seasonFromMonth: number | null;
   seasonToDay: number | null;
   seasonToMonth: number | null;
+  tiedTo: string | null;
   typeId: string;
 }
 

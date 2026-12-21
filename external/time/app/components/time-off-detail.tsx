@@ -30,11 +30,8 @@ import {
 } from "../lib/time-off-forms";
 import { typeColour } from "../lib/type-colours";
 import type { WorkingCalendar } from "../lib/working-days";
-import {
-  proposedLimitsOf,
-  requirementChangesOf,
-  type RuleEmployment,
-} from "../lib/scheduling";
+import { proposedLimitsOf } from "../lib/limits";
+import { requirementChangesOf, type RuleEmployment } from "../lib/scheduling";
 import { BrokenLimits } from "./broken-limits";
 import { StateBadge } from "./state-badge";
 import { Choice, Field } from "./time-off-form";
