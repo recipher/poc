@@ -16,7 +16,7 @@ import {
 } from "@poc/stub/stub";
 
 import { readScope } from "./contract.ts";
-import { createGateway, type LogLine } from "./gateway.ts";
+import { createGateway, type GatewayOptions, type LogLine } from "./gateway.ts";
 
 export interface LocalGatewayOptions {
   port: number;
@@ -26,6 +26,7 @@ export interface LocalGatewayOptions {
   certificateDir: string;
   users: Record<string, StubUser>;
   clients: StubExternalAgent[];
+  asker: GatewayOptions["asker"];
   log?: (line: LogLine) => void;
 }
 
@@ -36,6 +37,7 @@ export async function serveLocalGateway({
   certificateDir,
   users,
   clients,
+  asker,
   log,
 }: LocalGatewayOptions) {
   const files = await ensureCertificate(certificateDir);
@@ -65,7 +67,7 @@ export async function serveLocalGateway({
   );
   const gateway = createServer(
     toNodeHandler({
-      fetch: createGateway({ resource, issuer: `${stubUrl}/`, log }),
+      fetch: createGateway({ resource, issuer: `${stubUrl}/`, asker, log }),
     }),
   );
   await new Promise<void>((resolve) =>

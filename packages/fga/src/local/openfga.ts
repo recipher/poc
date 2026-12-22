@@ -5,7 +5,7 @@ import { OpenFgaClient } from "@openfga/sdk";
 import { transformer } from "@openfga/syntax-transformer";
 
 import { clientCredentials, type FgaLink } from "../client.ts";
-import { allPages, ignoreConflicts } from "../tuples.ts";
+import { allPages, higherConsistency, ignoreConflicts } from "../tuples.ts";
 import type { StoreAdmin, Tuple } from "./stores.ts";
 
 /**
@@ -56,6 +56,7 @@ export function openFgaAdmin(
     read: (storeId, filter) =>
       allPages(async (continuationToken) => {
         const response = await client.read(filter, {
+          ...higherConsistency,
           storeId,
           continuationToken,
         });
