@@ -3,23 +3,34 @@
 
 import { transformer } from "@openfga/syntax-transformer";
 
-import { administratorTuple, platform, type Tuple } from "../model.ts";
+import {
+  administratorTuple,
+  platform,
+  type Tuple,
+  userObject,
+} from "../model.ts";
 
 export type { Tuple };
 
 /**
- * The tuple making `email` an Administrator, for the hand-run scripts: an
- * email FGA can't know is refused naming it, as the one running the script
- * typed it, unlike `administratorTuple`, whose error may reach a log.
+ * A User's object, for the hand-run scripts: an email FGA can't know is
+ * refused naming it, as the one running the script typed it, unlike
+ * `userObject`, whose error may reach a log.
  */
-export function namedAdministratorTuple(email: string): Tuple {
+export function namedUserObject(email: string): string {
   try {
-    return administratorTuple(email);
+    return userObject(email);
   } catch {
     throw new Error(
       `FGA can't know a User by "${email}": an email can't be empty or contain # or :.`,
     );
   }
+}
+
+/** The tuple making `email` an Administrator, refused as {@link namedUserObject} does. */
+export function namedAdministratorTuple(email: string): Tuple {
+  namedUserObject(email);
+  return administratorTuple(email);
 }
 
 /** What setting up a store needs of OpenFGA. */
@@ -159,8 +170,8 @@ async function syncAdministrators(
 export const batchSize = 40;
 
 /** Writes, then deletes, `batchSize` tuples a request. */
-async function writeAll(
-  admin: StoreAdmin,
+export async function writeAll(
+  admin: Pick<StoreAdmin, "write">,
   storeId: string,
   { writes = [], deletes = [] }: { writes?: Tuple[]; deletes?: Tuple[] },
 ): Promise<void> {

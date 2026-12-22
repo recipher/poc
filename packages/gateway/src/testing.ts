@@ -7,6 +7,8 @@ import {
 import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
 
 import { emailClaim } from "@poc/auth/core/email-claim";
+import { platform, userObject } from "@poc/fga";
+import { fakeAsker } from "@poc/fga/testing";
 
 import { createGateway, type LogLine } from "./gateway.ts";
 
@@ -62,6 +64,32 @@ export async function fakeAuth0() {
   return auth0;
 }
 
+/**
+ * FGA as the gateway asks it: the emails `listed` may use External agents,
+ * and no one else. `down` stands for an outage, and `asked` is every email
+ * it was asked about.
+ */
+function fakeFga() {
+  const fga = {
+    listed: [alice.email],
+    down: false,
+    asked: [] as string[],
+
+    asker(email: string) {
+      // As the real asker: it refuses an email FGA can't know.
+      userObject(email);
+      fga.asked.push(email);
+      return fakeAsker(
+        fga.listed.includes(email)
+          ? { [platform]: ["can_use_external_agents"] }
+          : {},
+        { unavailable: fga.down },
+      );
+    },
+  };
+  return fga;
+}
+
 /** The two protocol versions the gateway serves, by what Claude calls first. */
 export const protocols = {
   current: { pin: "2026-07-28" },
@@ -71,16 +99,19 @@ export const protocols = {
 /** The gateway with its fakes, and every line it logged. */
 export async function frontDoor() {
   const auth0 = await fakeAuth0();
+  const fga = fakeFga();
   const logged: LogLine[] = [];
   const gateway = createGateway({
     resource,
     issuer,
     fetch: auth0.fetch,
+    asker: fga.asker,
     log: (line) => logged.push(line),
   });
 
   return {
     auth0,
+    fga,
     logged,
     /** A plain HTTP request to the gateway, at a path of its host. */
     request: (path: string, init?: RequestInit) =>

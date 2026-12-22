@@ -17,9 +17,9 @@ export function metadataUrl(resource: string): string {
 
 /**
  * The `WWW-Authenticate` that tells an External agent where to sign the User
- * in and what to ask for. It says nothing of why a token was refused. On a
- * stage Lambda renames the header, and nothing restores it yet
- * (`infra/gateway.ts`).
+ * in and what to ask for. It says nothing of why a token was refused, as one
+ * value has to do for every response: Lambda renames the header, so on a
+ * stage CloudFront sets it (`infra/gateway.ts`).
  */
 export function challenge(resource: string): string {
   return `Bearer resource_metadata="${metadataUrl(resource)}", scope="${readScope}"`;

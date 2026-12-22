@@ -368,15 +368,13 @@ Account has the same script: `npm run tool -w @poc/account -- find_accounts '{"q
 
 Only `qa` has the MCP gateway ([ADR 0101](adr/0101-external-agents-reach-every-apps-tools-through-one-mcp-gateway-that-swaps-their-token-at-auth0.md)), at `https://mcp.poc.qa.testglobal.net/mcp`. Every other stage shares a tenant, which can hold only one import of Claude, and runs the gateway against the stub ([`@poc/gateway`'s README](../packages/gateway/README.md#running-it-locally)).
 
-**Until one more AWS resource is approved, Claude can't find the sign-in address on a deployed stage.** Lambda renames the 401's `WWW-Authenticate`, which says where to sign in, and putting it back takes a CloudFront response headers policy the owner hasn't approved. So don't go past step 4 below until the policy is deployed: a failure before then says nothing about [ADR 0101](adr/0101-external-agents-reach-every-apps-tools-through-one-mcp-gateway-that-swaps-their-token-at-auth0.md).
-
 The deploy makes nearly all of its Auth0 setup (`infra/gateway-auth.ts`): the gateway's API and client, the internal API that stands for the Apps' tool endpoints, their grants, the Action that adds the User's email to those two APIs' tokens, Claude's import with its grant and lifetimes, and the two tenant settings. One step is by hand, since `infra/` doesn't own the `Global` connection and declaring it would take over all its settings. Do this once, in order:
 
 1. **Give the deploying client its scopes** for APIs and Actions ([its scopes](#the-deploying-clients-scopes)).
 2. **Check there are no active Rules** on the tenant (Auth Pipeline, Rules). Auth0 fails every sign-in to an imported client while there's one.
 3. **Deploy.** If it stops at `ClaudeClient` with `CIMD registration failed`, look in the tenant's Settings, Advanced, for Client ID Metadata Document Registration: Auth0 has it as Early Access, and the tenant may need it turned on by Auth0. Leave Dynamic CIMD Registration off, or any External agent could register itself.
 4. **By hand: open the database connection to third-party clients.** In the dashboard, on `qa`'s tenant: Authentication, Database, `Global`, Settings, Advanced, turn on Promote Connection to Domain Level, and save. Without it Claude's sign-in finds no connection to use. It opens the connection to every third-party client on the tenant, which is Claude alone.
-5. **Check discovery**, once the headers policy is deployed and before opening Claude:
+5. **Check discovery**, before opening Claude:
 
    ```sh
    curl -si -X POST https://mcp.poc.qa.testglobal.net/mcp
@@ -397,11 +395,28 @@ The deploy makes nearly all of its Auth0 setup (`infra/gateway-auth.ts`): the ga
 
 7. **Check what Auth0 made.** In the dashboard, under User Management, Users, the User, Authorized Applications lists Claude. In Monitoring, Logs, the sign-in and the token exchange are for the imported client.
 
+8. **List the first Users** ([below](#who-may-use-external-agents)). Until then every call is refused, though anyone can connect.
+
 **If discovery or sign-in fails at the custom domain, stop: [ADR 0101](adr/0101-external-agents-reach-every-apps-tools-through-one-mcp-gateway-that-swaps-their-token-at-auth0.md) rests on it and must be reopened.** First rule out:
 
 - **Unknown client.** Claude may identify itself by its other document, whose address ends in `/confidential_client`, since Auth0's metadata lists `private_key_jwt`. The sign-in address's `client_id` and the tenant's logs show which it sent.
 - **A 401 after signing in.** The gateway's log has a line of JSON for each refused token, with the reason: `claims` means the issuer or audience differs from the metadata's, and `scope` that the grant or the consent lacks `read:tools`.
 - **Service not found.** The address entered isn't the gateway API's identifier, letter for letter.
+
+#### Who may use External agents
+
+Anyone can connect, but the gateway refuses each call unless FGA says the User may use External agents ([ADR 0102](adr/0102-a-connection-outlives-the-session-only-reads-and-is-kept-by-auth0.md)). A script keeps the list, by the email each signs in with. There's no screen for it, and an Administrator isn't on it unless added.
+
+```sh
+npm run fga:external-agents -- --stage qa list
+npm run fga:external-agents -- --stage qa add ada@example.com bob@example.com
+npm run fga:external-agents -- --stage qa remove bob@example.com
+```
+
+- **It runs itself through `sst shell --stage <stage>`**, as the `deploy` client, as `fga:administrator` does. The stage must have been deployed with the relation in its model. `--local`, in place of `--stage`, is your own `dev` store, once `npm run fga:dev` has run.
+- **Removing someone stops their calls** within the seconds FGA may cache its last answer. It doesn't end their Connection, which works again if they're added back in time.
+- **To open it to every User**, `add everyone`. It writes one tuple, `platform:poc#external_agent_user@user:*`, and needs no code or deploy. `remove everyone` goes back to those listed. While everyone may, removing an email stops nothing, and the script says so.
+- **The list is by email**, and an Email change doesn't move it: remove the old email and add the new one.
 
 ## The dev tenant is shared
 
