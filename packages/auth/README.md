@@ -46,6 +46,7 @@ The MCP gateway proves a User to an App for an **External agent** ([ADR 0101](..
 
 - **`signGatewayCredential({ privateKey, stage, app, accessToken })`** (`@poc/auth/core/gateway-credential`) signs one: sign one per call, for the App with that slug, with the `GatewayCredentialSigner` link's key and SST's own stage. `accessToken` is always the swapped token, never the External agent's own. Swap it at the `Auth0` link's domain, since an App takes only that issuer's.
 - **It gives the User alone.** There's no `sid`, so neither the sign-out nor the Impersonation record is read, and code behind a tool endpoint must do without `getSid`. The token carries no name, so the User's name is their email.
+- **It only reads.** Its check marks what it found `from: "gateway"`, and [`@poc/tools`](../tools/README.md#the-endpoints) refuses it any Tool that acts.
 - **The email is the token's `emailClaim`** (`@poc/auth/core/email-claim`), which an Auth0 Action adds. A token without one is refused, as `access-token`.
 - **`GatewayCredential` holds what an App checks it by**: the public keys, the identifier of the Auth0 API that stands for the tool endpoints, and the gateway's client id. On a stage without the gateway the link is absent, or empty in an External App, and every credential of the gateway's is refused as `not-configured`.
 - **`@poc/auth/testing`** stands in for the gateway and its Auth0 in an App's route test, with every credential the App must refuse (`badGatewayCredentials`): Worker's `app/routes/tools.gateway.test.ts` is the model.

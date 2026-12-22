@@ -113,10 +113,16 @@ export type CredentialRefusal =
  * User, during an Impersonation, with the Impersonator beside them) and the
  * Session's `sid`, as a page's request gives an App, or why it was refused.
  * The gateway's credential comes from no Session, so has no `sid` and never
- * an Impersonator (ADR 0101).
+ * an Impersonator, and its own check marks it with `from` (ADR 0101).
  */
 export type CheckedCredential =
-  | { kind: "user"; sid?: string; user: User; impersonator?: User }
+  | {
+      kind: "user";
+      sid?: string;
+      user: User;
+      impersonator?: User;
+      from?: "gateway";
+    }
   | { kind: "refused"; reason: CredentialRefusal };
 
 /**
