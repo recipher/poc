@@ -16,7 +16,7 @@ The App checks both signatures and takes the User from Auth0's token alone. Then
 
 **External agents get the Assistant's Tools**, under the same names (`worker_find_workers`) and with the same results, but for three things the gateway does: it makes each Shell path a full address, leaves out every Tool that acts, and marks the rest read-only. The Shell's own Tools aren't among them.
 
-**The token swap is proved before anything else is built**, on the dev tenant, with sign-in from Claude's own apps. This decision rests on Auth0's documentation until then. If the swap fails, this ADR is reopened: the gateway naming the User itself is not the fallback.
+**The token swap is proved**, by a trial on the dev tenant before anything was built. Claude on the web, desktop and mobile signed a User in, and Auth0 swapped each token for one that named the same User and carried their email. Still unproved are sign-in through a custom Auth0 domain, as `qa` has, and a User with MFA.
 
 ## Considered Options
 
@@ -31,8 +31,9 @@ The App checks both signatures and takes the User from Auth0's token alone. Then
 - This amends 0091: an App accepts a second kind of credential, from a second issuer with its own public key. The change is additive, but every External App must re-vendor `@poc/auth` and deploy before its Tools reach External agents.
 - This amends 0092: MCP arrives as one gateway, not as a route in each App, and the envelope now has two callers.
 - A stage with the gateway needs an Auth0 Action again, to put the User's email in the token, since FGA knows a User by email ([0033](./0033-fga-knows-a-user-by-email-and-answers-every-permission-as-a-relation.md)).
-- Auth0 limits how often tokens may be swapped, by plan, so the gateway keeps a swapped token until shortly before it expires.
+- A swap took 0.5 to 1.9 seconds in the trial, and Auth0 limits how often tokens may be swapped, by plan. So the gateway keeps a swapped token in memory, only for the token it was swapped from and never past either one's expiry. It still checks the External agent's token on every call. Without that cache a block would stop the very next call. With it, a block can take as long as that token has left, which is the 10 minutes [0102](./0102-a-connection-outlives-the-session-only-reads-and-is-kept-by-auth0.md) accepts.
+- The Action that adds the email runs on every swap, not only at sign-in, so it must stay quick and call nothing outside.
 - A compromised gateway can read as the Users whose tokens reach it, while those tokens last, and as nobody else.
-- Tool results go to the External agent's provider, where none of our controls reach. **Holidays**' data is included, treated like a User copying a page they may see. So a lapsed licence can't purge it there ([0093](./0093-an-administrators-only-app-answers-every-user-through-a-relation-in-fga-and-a-lapsed-licence-deletes-the-conversations-that-carried-holidays.md)). That's our reading of the terms, not legal advice. The gateway stores no results, and `carriesHolidays` lets it leave those Tools out.
+- Tool results go to the External agent's provider, where none of our controls reach. **Holidays**' data is included, treated like a User copying a page they may see. So a lapsed licence can't purge it there ([0093](./0093-an-administrators-only-app-answers-every-user-through-a-relation-in-fga-and-a-lapsed-licence-deletes-the-conversations-that-carried-holidays.md)). That was accepted as within HolidayAPI's terms, as showing Holidays to every User was. The gateway stores no results, and `carriesHolidays` lets it leave those Tools out.
 - The **Daily limit** counts what the model costs, and here that isn't ours to pay. Calls are limited by rate instead, for each User.
 - A Tool's description now has two kinds of reader, so it names neither the Assistant nor its card.
