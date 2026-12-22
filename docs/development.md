@@ -368,15 +368,13 @@ Account has the same script: `npm run tool -w @poc/account -- find_accounts '{"q
 
 Only `qa` has the MCP gateway ([ADR 0101](adr/0101-external-agents-reach-every-apps-tools-through-one-mcp-gateway-that-swaps-their-token-at-auth0.md)), at `https://mcp.poc.qa.testglobal.net/mcp`. Every other stage shares a tenant, which can hold only one import of Claude, and runs the gateway against the stub ([`@poc/gateway`'s README](../packages/gateway/README.md#running-it-locally)).
 
-**Until one more AWS resource is approved, Claude can't find the sign-in address on a deployed stage.** Lambda renames the 401's `WWW-Authenticate`, which says where to sign in, and putting it back takes a CloudFront response headers policy the owner hasn't approved. So don't go past step 4 below until the policy is deployed: a failure before then says nothing about [ADR 0101](adr/0101-external-agents-reach-every-apps-tools-through-one-mcp-gateway-that-swaps-their-token-at-auth0.md).
-
 The deploy makes nearly all of its Auth0 setup (`infra/gateway-auth.ts`): the gateway's API and client, the internal API that stands for the Apps' tool endpoints, their grants, the Action that adds the User's email to those two APIs' tokens, Claude's import with its grant and lifetimes, and the two tenant settings. One step is by hand, since `infra/` doesn't own the `Global` connection and declaring it would take over all its settings. Do this once, in order:
 
 1. **Give the deploying client its scopes** for APIs and Actions ([its scopes](#the-deploying-clients-scopes)).
 2. **Check there are no active Rules** on the tenant (Auth Pipeline, Rules). Auth0 fails every sign-in to an imported client while there's one.
 3. **Deploy.** If it stops at `ClaudeClient` with `CIMD registration failed`, look in the tenant's Settings, Advanced, for Client ID Metadata Document Registration: Auth0 has it as Early Access, and the tenant may need it turned on by Auth0. Leave Dynamic CIMD Registration off, or any External agent could register itself.
 4. **By hand: open the database connection to third-party clients.** In the dashboard, on `qa`'s tenant: Authentication, Database, `Global`, Settings, Advanced, turn on Promote Connection to Domain Level, and save. Without it Claude's sign-in finds no connection to use. It opens the connection to every third-party client on the tenant, which is Claude alone.
-5. **Check discovery**, once the headers policy is deployed and before opening Claude:
+5. **Check discovery**, before opening Claude:
 
    ```sh
    curl -si -X POST https://mcp.poc.qa.testglobal.net/mcp

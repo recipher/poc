@@ -13,7 +13,7 @@ The MCP gateway: the one address a **User** gives an **External agent**, such as
 - **Both protocol versions**, 2026-07-28 and the ones before it, each request alone, through the MCP TypeScript SDK's `createMcpHandler`. It offers no subscriptions, which would hold a Lambda open to say that nothing had changed.
 - **The log never holds a token**, or an error's message, which might quote a request: only what `LogLine` allows.
 
-**On a deployed stage, Claude can't find the sign-in address yet.** Lambda renames `WWW-Authenticate` on its way out, so the 401 arrives without it. Putting it back takes a CloudFront response headers policy, an AWS resource the owner hasn't approved. The policy will set one fixed value on every answer, so keep `challenge` (`src/contract.ts`) the same for every refusal. Locally the header arrives as sent.
+On a stage, CloudFront sets `WWW-Authenticate`, on every answer, because Lambda renames the header on its way out (`infra/gateway.ts`). So `challenge` (`src/contract.ts`) has one value for every refusal: one that varied would be lost there.
 
 ## Connections
 
