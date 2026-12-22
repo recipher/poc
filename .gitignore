@@ -46,3 +46,6 @@ coverage/
 
 # the Assistant's live checks' transcripts
 packages/assistant/.live-checks/
+
+# the local gateway's stub's certificate
+packages/gateway/.certificate/
