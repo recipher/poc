@@ -136,6 +136,7 @@ makes it ask for that Tool, by the name the model is offered (the App's slug, th
 `stub/gateway.ts` serves the gateway as `qa` runs it (`@poc/gateway/stage`), at `gatewayUrl` in `stub/config.ts`, with a signing key of its own from `stub/credential.ts`, whose public half Worker and Account hold. The stub signs in `externalAgent` and swaps its token. `external-agent.spec.ts` is the MCP SDK's own client, with no browser ([ADR 0101](../../docs/adr/0101-external-agents-reach-every-apps-tools-through-one-mcp-gateway-that-swaps-their-token-at-auth0.md)).
 
 - **Nobody may use it at first**, alice included: `letUseExternalAgents(email)` in `tests/fga.ts` lists a User for the rest of the run. Don't list lucy, who's shown being refused.
+- **Its calls are counted in DynamoDB Local**, as on `qa`, so a journey that makes more than 60 a minute as one User is refused.
 - **The stand-in Time doesn't take its credential**, so it reads as not answering, as an External App vendored before the gateway does.
 
 ## Browsers

@@ -43,6 +43,7 @@ import {
 } from "./stub/config.ts";
 import { devPayrollUrl } from "../../infra/unmigrated.ts";
 import { localAssistantEnvironment } from "../../infra/local-assistant.ts";
+import { DYNAMODB_ENDPOINT } from "@poc/db/local/constants";
 import type { GatewayEnvironment } from "@poc/gateway/stage";
 import {
   credentialLink,
@@ -290,6 +291,9 @@ const gatewayEnv = {
     account: urls.account,
     time: timeUrl,
   }),
+  // Made in DynamoDB Local on the first call.
+  GATEWAY_CALLS_TABLE: "poc-e2e-GatewayCalls",
+  GATEWAY_DYNAMODB_ENDPOINT: DYNAMODB_ENDPOINT,
   NODE_EXTRA_CA_CERTS: certificateFile,
   SST_RESOURCE_Auth0: link(auth0),
   ...gatewayCredentialSignerLinks(),

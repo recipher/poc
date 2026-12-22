@@ -10,6 +10,16 @@ export const readScope = "read:tools";
  */
 export const stopsWithinMinutes = 10;
 
+/**
+ * The table of each User's calls in each minute, for the call limit, in the
+ * shape `sst.aws.Dynamo` takes. A row expires by itself, by `ttl`.
+ */
+export const callsTable = {
+  fields: { sub: "string", minute: "number" },
+  primaryIndex: { hashKey: "sub", rangeKey: "minute" },
+  ttl: "expiresAt",
+} as const;
+
 const metadataPath = "/.well-known/oauth-protected-resource";
 
 /**

@@ -78,11 +78,14 @@ export function gatewayTools({
   waits: { listMs, callMs = callWaitMs } = {},
   swap,
   refusalOf,
+  overLimit,
   log,
 }: GatewayToolsOptions & {
   swap: TokenSwap;
   /** Why a User may not call a Tool, if they may not. */
   refusalOf: (claims: JWTPayload) => Promise<CallRefusal | undefined>;
+  /** Counts a User's call, and says so if it's one too many. */
+  overLimit: (sub: string) => Promise<string | undefined>;
   log: (line: LogLine) => void;
 }) {
   // One for each App, so a call waits for its own App's list alone.
@@ -182,6 +185,8 @@ export function gatewayTools({
     }
     const refusal = await refusalOf(caller.claims);
     if (refusal) return failed(refusalText[refusal], refusal);
+    const tooMany = await overLimit(caller.claims.sub);
+    if (tooMany) return failed(tooMany, "over_limit");
 
     if (!app) return failed(noLongerOffered, "not_offered");
     // First, so that its time isn't taken out of the wait for the App's list,

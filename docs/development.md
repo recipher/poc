@@ -404,6 +404,7 @@ The deploy makes nearly all of its Auth0 setup (`infra/gateway-auth.ts`): the ga
 - **Unknown client.** Claude may identify itself by its other document, whose address ends in `/confidential_client`, since Auth0's metadata lists `private_key_jwt`. The sign-in address's `client_id` and the tenant's logs show which it sent.
 - **A 401 after signing in.** The gateway's log has a line of JSON for each refused token, with the reason: `claims` means the issuer or audience differs from the metadata's, and `scope` that the grant or the consent lacks `read:tools`.
 - **Calls refused as unconfirmed by the sign-in.** The log's `token_swap` line has Auth0's status and code for the failed swap; the tenant's Logs say more.
+- **Calls that aren't being counted.** A `call_uncounted` line has the AWS error's name: the call ran, but [the limit](../packages/gateway/README.md#the-limits) isn't holding.
 - **An App that isn't answering.** Its own log says why it refused the credential. An External App must be re-vendored, and deployed since the platform first published the gateway's parameters.
 - **Service not found.** The address entered isn't the gateway API's identifier, letter for letter.
 

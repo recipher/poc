@@ -14,12 +14,13 @@ import { decodeJwt } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { emailClaim } from "@poc/auth/core/email-claim";
+import { maintenanceReader } from "@poc/auth/maintenance";
 import { platform } from "@poc/fga";
 import { fakeAsker } from "@poc/fga/testing";
 import { signInAt } from "@poc/stub/browser";
 
 import { serveLocalGateway } from "./local-stub.ts";
-import { fakeApps, protocols } from "./testing.ts";
+import { fakeApps, fakeCallCounter, protocols } from "./testing.ts";
 
 const clientId = "https://claude.example.com/client";
 const redirectUrl = "https://claude.example.com/callback";
@@ -51,6 +52,8 @@ describe("the local gateway", () => {
         users: { alice: { name: "Alice", email: "alice@example.com" } },
         clients: [{ clientId, redirectUris: [redirectUrl] }],
         asker: () => fakeAsker({ [platform]: ["can_use_external_agents"] }),
+        countCall: fakeCallCounter(),
+        maintenance: maintenanceReader({ fetch: async () => undefined }),
         apps: ["worker"],
         client: apps,
         shellUrl: "https://platform.example.com",

@@ -6,5 +6,5 @@
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["../../sst-resource.d.ts", "src", "vitest.config.ts"]
+  "include": ["../../sst-resource.d.ts", "src", "vitest.*.ts"]
 }

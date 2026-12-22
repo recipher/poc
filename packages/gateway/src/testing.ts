@@ -28,6 +28,7 @@ import {
 import { defineTool, notFound } from "@poc/tools";
 import { fakeAppTools } from "@poc/tools/testing";
 
+import type { CallCounter } from "./call-counter.ts";
 import { createGateway, type GatewayOptions } from "./gateway.ts";
 import type { LogLine } from "./log.ts";
 
@@ -168,6 +169,16 @@ function fakeFga() {
   return fga;
 }
 
+/** Counts calls in memory, as the table does. */
+export function fakeCallCounter(): CallCounter {
+  const calls = new Map<string, number>();
+  return async (sub, minute) => {
+    const key = `${sub} ${minute}`;
+    calls.set(key, (calls.get(key) ?? 0) + 1);
+    return calls.get(key)!;
+  };
+}
+
 /** An App's one Tool that finds records, each with a link. */
 const finds = (what: string, link: string) =>
   defineTool({
@@ -233,6 +244,7 @@ export async function frontDoor(options: Partial<GatewayOptions> = {}) {
     issuer,
     fetch: auth0.fetch,
     asker: fga.asker,
+    countCall: fakeCallCounter(),
     log: (line) => logged.push(line),
     maintenance: maintenanceReader({
       fetch: async () => JSON.stringify(maintenance),
