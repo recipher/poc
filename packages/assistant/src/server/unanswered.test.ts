@@ -1,5 +1,6 @@
 import { defineTool, notFound, type ToolCallLog } from "@poc/tools";
 import type { Unanswered } from "@poc/tools/client";
+import type { ToolListLog } from "@poc/tools/gather";
 import { fakeAppTools } from "@poc/tools/testing";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -13,7 +14,6 @@ import type { Turn } from "./model.ts";
 import { defaultLimits } from "./limits.ts";
 import { repliesAction } from "./replies.ts";
 import type { AssistantMessage } from "./store.ts";
-import type { ToolListLog } from "./tools.ts";
 
 // What a reply comes to when an App is slow, down, in Maintenance or
 // refuses: the scripted fake model asks for Tools, and `@poc/tools`'

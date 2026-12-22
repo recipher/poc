@@ -10,6 +10,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
+    "./gather": "./src/gather.ts",
     "./keys": "./src/keys.ts",
     "./react-router.server": "./src/react-router.server.ts",
     "./react-router.testing": "./src/react-router.testing.ts",

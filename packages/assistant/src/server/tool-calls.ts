@@ -14,6 +14,12 @@ import type {
   ToolOutcome,
   Unanswered,
 } from "@poc/tools/client";
+import {
+  loggedAs,
+  offeredName,
+  type OfferedTool,
+  type ToolGatherer,
+} from "@poc/tools/gather";
 
 import { deadline, orAborted } from "./abort.ts";
 import type { ModelToolCall, ModelToolResult } from "./model.ts";
@@ -27,13 +33,7 @@ import type {
   StoredProposal,
   StoredToolCall,
 } from "./store.ts";
-import {
-  type CredentialFor,
-  loggedAs,
-  offeredName,
-  type OfferedTool,
-  type ToolGatherer,
-} from "./tools.ts";
+import type { CredentialFor } from "./tools.ts";
 
 /** What a reply's tool calls are run with. */
 export interface ToolCalls {

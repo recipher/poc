@@ -1,4 +1,5 @@
 import type { ToolCallLog, ToolCallLogLevel } from "@poc/tools";
+import type { ToolGatherer } from "@poc/tools/gather";
 
 import type { UnansweredApp } from "../index.ts";
 import {
@@ -31,11 +32,7 @@ import {
   type ToolCalls,
   unansweredOf,
 } from "./tool-calls.ts";
-import type {
-  CredentialFor,
-  ToolGatherer,
-  ToolGathererOptions,
-} from "./tools.ts";
+import type { CredentialFor, ToolGathererOptions } from "./tools.ts";
 import { costOfAll, estimatedUsage, sum } from "./usage.ts";
 
 /** What every reply of the route is made with. */
