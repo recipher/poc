@@ -10,7 +10,7 @@ One product made of separately built and deployed web apps, shown to the user in
 - [Notifications](docs/glossary/notifications.md): the **Notifications** a **User** is sent, and reads
 - [Holidays](docs/glossary/holidays.md): the **Holidays** of every **Country** and **Region**, and the **Sync** that brings them in
 - [Entities](docs/glossary/entities.md): the **Legal Entities** that employ and pay **Workers**, ours and our **Accounts'**, the **Pay groups** each pays them in, the **Payroll providers** that run their payroll, the **Operations teams** that operate them, the **Milestone sets** of their **Pay periods**' work, and each **Country**'s **Working week**
-- [Assistant](docs/glossary/assistant.md): the **Assistant** a **User** talks to from the **Shell**, and their **Conversations** with it
+- [Assistant](docs/glossary/assistant.md): the **Assistant** a **User** talks to from the **Shell**, their **Conversations** with it, and the **External agents** they connect
 - [Time](docs/glossary/time.md): the **Leave** and **Absence** of **Workers**, their **Types**, and the **Policies** that decide them
 
 ## Relationships
@@ -24,7 +24,7 @@ One product made of separately built and deployed web apps, shown to the user in
 - **Holidays → Records**: every **Holiday** has a **History**, whose **Changes** are by an **Administrator** or, for **Sync**'s, by **System**
 - **Holidays → Notifications**: the **Administrator** who started a **Sync** is told when it finishes
 - **Platform → Assistant**: the **Shell**, not any **App**, offers the **Assistant**, which knows the **App** and **Location** the **User** is at
-- **Identity → Assistant**: every **Conversation** is one **User**'s
+- **Identity → Assistant**: every **Conversation** and every **Connection** is one **User**'s
 - **Entities → Records**: a **Worker** is paid in at most one **Pay group**, of a **Legal Entity** in the **Worker**'s **Country** that is either Internal or its **Account**'s; a **Worker** with an **Account** paid by an **Internal Legal Entity** is an **EOR worker**, and that **Legal Entity** their **Employer of record**
 - **Records → Entities**: a **Legal Entity** that isn't an **Internal Legal Entity** belongs to one **Account**, and each **App** keeps a **Copy** of the other's; an **Account**'s **Closures** and **Worked Holidays** are kept with it and reach Entities in its **Copy**
 - **Identity → Entities**: **Administrators** see all of the Entities **App**; an **Account Owner** or **Payroll manager** sees only their **Accounts**' **Legal Entities**, **Pay groups**, **Schedules** and **Workers** there, and the **Employer of record** of their **Accounts**' **EOR workers**
