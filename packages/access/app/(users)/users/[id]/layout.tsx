@@ -18,7 +18,7 @@ import {
 } from "../../../lib/users";
 import { AdministratorBadge } from "../../../components/administrator-badge";
 import { AllUsersLink } from "../../../components/all-users-link";
-import { Block, Unblock } from "../../../components/block";
+import { Block, ConnectionsLeft, Unblock } from "../../../components/block";
 import { BlockedBadge } from "../../../components/blocked-badge";
 
 /**
@@ -65,6 +65,7 @@ export default function SelectedUserLayout({
       ) : (
         <>
           <UserHeader user={user} />
+          <ConnectionsLeft user={user} />
           <TabBar
             label="User"
             tabs={[

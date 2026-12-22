@@ -7,6 +7,7 @@ import {
 } from "../app/lib/sign-ins";
 import {
   administratorsOf,
+  type BlockAnswer,
   type Invitation,
   type ListedUser,
   pageOf,
@@ -82,7 +83,9 @@ function pageIn<T>(items: T[], asked: string | null, size: number) {
  * list badges `administrators` (emails), and with `?administrators=1` shows
  * only them, then their emails with no User, which
  * `DELETE /api/administrators/<email>` removes; `canManageAdministrators`
- * (true unless given) says whether the signed-in Administrator may. `refuse`
+ * (true unless given) says whether the signed-in Administrator may. With
+ * `connectionsLeft`, blocking a User says it couldn't end their Connections,
+ * which `DELETE /api/users/<id>/connections` then does. `refuse`
  * makes every request (or only those to `pathname`) answer with a refusal
  * instead, `hold` keeps answers (or only those to `pathname`) back until
  * it's released, to see what shows meanwhile, and `requests` records each
@@ -95,11 +98,13 @@ export function fakeApi(
     permissions = {},
     administrators = [],
     canManageAdministrators = true,
+    connectionsLeft = false,
   }: {
     signIns?: Record<string, SignIn[]>;
     permissions?: Record<string, Permissions>;
     administrators?: string[];
     canManageAdministrators?: boolean;
+    connectionsLeft?: boolean;
   } = {},
 ) {
   const all = [...users];
@@ -204,13 +209,16 @@ export function fakeApi(
     }
 
     const [, segment, tab] =
-      /^\/api\/users\/([^/]+)(?:\/(sign-ins|permissions))?$/.exec(
+      /^\/api\/users\/([^/]+)(?:\/(sign-ins|permissions|connections))?$/.exec(
         url.pathname,
       ) ?? [undefined, ""];
     const id = decodeURIComponent(segment);
     const index = all.findIndex((user) => user.id === id);
     if (index === -1) {
       return Response.json({ error: "No such User" }, { status: 404 });
+    }
+    if (tab === "connections" && method === "DELETE") {
+      return new Response(null, { status: 204 });
     }
     if (tab === "permissions") {
       const now = (granted[id] ??= somePermissions());
@@ -230,7 +238,12 @@ export function fakeApi(
       } satisfies SignInPage);
     }
     if (method === "PATCH") all[index] = { ...all[index], ...body };
-    return Response.json(all[index]);
+    return Response.json({
+      ...all[index],
+      ...(method === "PATCH" &&
+        body.blocked &&
+        connectionsLeft && { connectionsLeft: true }),
+    } satisfies BlockAnswer);
   }
 
   vi.stubGlobal(

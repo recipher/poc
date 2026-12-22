@@ -47,6 +47,15 @@ function logQuery(q: string) {
   };
 }
 
+/** A User's grant, in the Management API's shape. */
+export interface TenantGrant {
+  id: string;
+  clientID: string;
+  user_id: string;
+  audience: string;
+  scope: string[];
+}
+
 /** A Change Password email requested of the fake tenant: its request's body. */
 export interface PasswordEmail {
   client_id: string;
@@ -59,7 +68,11 @@ export interface PasswordEmail {
  * client-credentials tokens and keeps `users`, answering the Management
  * API's lookup by email (`GET /api/v2/users-by-email`), create (`POST
  * /api/v2/users`, a 409 for an email it holds) and update of `app_metadata`
- * (`PATCH /api/v2/users/<id>`, merged, a null removing a key) from them. The
+ * and `blocked` (`PATCH /api/v2/users/<id>`, metadata merged, a null
+ * removing a key) from them, and one User by id (`GET /api/v2/users/<id>`).
+ * It keeps `grants`, listed by User and audience a page at a time (`GET
+ * /api/v2/grants`) and deleted one by one (`DELETE /api/v2/grants/<id>`, a
+ * 204). The
  * Authentication API's Change Password email (`POST
  * /dbconnections/change_password`) is recorded in `passwordEmails`, not
  * sent. It keeps `logs` too, and answers the Management API's log search
@@ -79,21 +92,24 @@ export function fakeAuth0Tenant({
   domain,
   users = [],
   logs = [],
+  grants = [],
 }: {
   domain: string;
   users?: TenantUser[];
   logs?: TenantLog[];
+  grants?: TenantGrant[];
 }) {
   const base = `https://${domain}`;
   const refusals: { status: number; method?: string; path?: string }[] = [];
   const state = {
     users: [...users],
+    grants: [...grants],
     requests: [] as string[],
     passwordEmails: [] as PasswordEmail[],
     creating: undefined as (() => void) | undefined,
     refuseNext(
       status: number,
-      method?: "GET" | "POST" | "PATCH",
+      method?: "GET" | "POST" | "PATCH" | "DELETE",
       path?: string,
     ) {
       refusals.push({ status, method, path });
@@ -218,17 +234,40 @@ export function fakeAuth0Tenant({
         return Response.json(created, { status: 201 });
       }
 
+      if (request.method === "GET" && url.pathname === "/api/v2/grants") {
+        const query = url.searchParams;
+        const perPage = Number(query.get("per_page") ?? 50);
+        const start = Number(query.get("page") ?? 0) * perPage;
+        const matches = (value: string, param: string) =>
+          !query.has(param) || query.get(param) === value;
+        return Response.json(
+          state.grants
+            .filter(
+              ({ user_id, audience }) =>
+                matches(user_id, "user_id") && matches(audience, "audience"),
+            )
+            .slice(start, start + perPage),
+        );
+      }
+      const deleted = /^\/api\/v2\/grants\/([^/]+)$/.exec(url.pathname);
+      if (request.method === "DELETE" && deleted) {
+        const id = decodeURIComponent(deleted[1]);
+        state.grants = state.grants.filter((grant) => grant.id !== id);
+        return new Response(null, { status: 204 });
+      }
+
       const patched = /^\/api\/v2\/users\/([^/]+)$/.exec(url.pathname);
-      if (request.method === "PATCH" && patched) {
+      if (["GET", "PATCH"].includes(request.method) && patched) {
         const user = state.users.find(
           ({ user_id }) => user_id === decodeURIComponent(patched[1]),
         );
         if (!user) {
           return Response.json({ message: "Not found" }, { status: 404 });
         }
-        const { app_metadata = {} } = (await request.json()) as {
-          app_metadata?: Record<string, unknown>;
-        };
+        const { app_metadata = {}, blocked } = (
+          request.method === "PATCH" ? await request.json() : {}
+        ) as { app_metadata?: Record<string, unknown>; blocked?: boolean };
+        if (blocked !== undefined) user.blocked = blocked;
         const merged = { ...user.app_metadata, ...app_metadata };
         user.app_metadata = Object.fromEntries(
           Object.entries(merged).filter(([, value]) => value !== null),

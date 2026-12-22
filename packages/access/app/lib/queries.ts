@@ -1,6 +1,7 @@
 import { toastError, toastSuccess } from "@poc/ui/components/sonner";
 import {
   type QueryClient,
+  skipToken,
   useMutation,
   useQuery,
   useQueryClient,
@@ -10,6 +11,7 @@ import { api } from "./api";
 import type { SignInPage } from "./sign-ins";
 import {
   type AdministratorRequest,
+  type BlockAnswer,
   type BlockRequest,
   displayName,
   type ListSearch,
@@ -248,18 +250,73 @@ function setListedAdministrator(
   );
 }
 
+/** Access's API for ending a Blocked User's Connections (`DELETE`). */
+export function connectionsPath(id: string) {
+  return `${userPath(id)}/connections`;
+}
+
+/**
+ * The key of whether a block left a User's Connections, apart from `["user",
+ * id]`, which is refetched: only the block's answer says so.
+ */
+function connectionsLeftKey(id: string) {
+  return ["connections-left", id] as const;
+}
+
+/**
+ * Whether the last block of the User with `id` couldn't end their
+ * Connections, and trying again hasn't since. Kept until the page reloads.
+ */
+export function useConnectionsLeft(id: string) {
+  const { data = false } = useQuery<boolean>({
+    queryKey: connectionsLeftKey(id),
+    queryFn: skipToken,
+    gcTime: Infinity,
+  });
+  return data;
+}
+
+/**
+ * Tries again to end a Blocked User's Connections, when blocking them
+ * couldn't. A toast says how it went: "Ended Ada Lovelace's Connections", or
+ * why it couldn't.
+ */
+export function useEndConnections(user: UserDetails) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>(connectionsPath(user.id), { method: "DELETE" }),
+    onSuccess: () => {
+      queryClient.setQueryData(connectionsLeftKey(user.id), false);
+      toastSuccess(`Ended ${displayName(user)}'s Connections`);
+    },
+    onError: (error) =>
+      toastError(
+        `Couldn't end ${displayName(user)}'s Connections: ${error.message}`,
+      ),
+  });
+}
+
 /**
  * Blocks or unblocks `user`, writing them into the cached User and list on
  * success, since Auth0's search hears of it only a moment later. A toast
- * says how it went: "Blocked Ada Lovelace", or why it couldn't.
+ * says how it went: "Blocked Ada Lovelace", or why it couldn't. A block that
+ * couldn't end their Connections says that too, and `useConnectionsLeft`
+ * then does.
  */
 export function useSetBlocked(user: UserDetails) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (request: BlockRequest) =>
-      api<UserDetails>(userPath(user.id), { method: "PATCH", body: request }),
-    onSuccess: (updated, { blocked }) => {
+      api<BlockAnswer>(userPath(user.id), { method: "PATCH", body: request }),
+    onSuccess: ({ connectionsLeft = false, ...updated }, { blocked }) => {
       updateListedUser(queryClient, updated);
+      queryClient.setQueryData(connectionsLeftKey(user.id), connectionsLeft);
+      if (connectionsLeft) {
+        toastError(
+          `Blocked ${displayName(user)}, but couldn't end their Connections`,
+        );
+        return;
+      }
       toastSuccess(`${blocked ? "Blocked" : "Unblocked"} ${displayName(user)}`);
     },
     onError: (error, { blocked }) =>
