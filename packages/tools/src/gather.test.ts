@@ -1,20 +1,20 @@
-import type { IssuedCredential } from "@poc/auth/react-router.server";
-import { defineTool } from "@poc/tools";
-import type { AppTools, Unanswered, ToolsListed } from "@poc/tools/client";
-import { fakeAppTools } from "@poc/tools/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
+import type { AppTools, Unanswered, ToolsListed } from "./client.ts";
 import {
+  type CredentialFor,
   toolGatherer,
   type ToolListLog,
   toolListLimitMs,
   toolListWaitMs,
-} from "./tools.ts";
+} from "./gather.ts";
+import { fakeAppTools } from "./testing.ts";
+import { defineTool } from "./tool.ts";
 
-// A listing that outlasts a reply's wait: the reply goes without it, and
-// the listing runs on for the replies after. The clock is Vitest's, and
-// `@poc/tools`' stand-in is made slow or silent.
+// A listing that outlasts a gathering's wait: the gathering goes without it,
+// and the listing runs on for the ones after. The clock is Vitest's, and the
+// client's stand-in is made slow or silent.
 
 const accountApp = {
   tools: [
@@ -31,8 +31,8 @@ const accountApp = {
 
 /** A credential that names its User, so a test can tell whose was sent. */
 const credentialOf =
-  (user: string) =>
-  async (app: string): Promise<IssuedCredential> => ({
+  (user: string): CredentialFor =>
+  async (app) => ({
     kind: "credential",
     credential: `${user}-${app}`,
   });
@@ -62,12 +62,14 @@ function setUp({ listingTakesMs = 0 }: { listingTakesMs?: number } = {}) {
   const logged: string[] = [];
   const unlisted: ToolListLog[] = [];
   const gatherer = toolGatherer({
+    caller: "The Assistant",
+    reserved: ["account_kept"],
     apps: ["account"],
     client: listingTakesMs > 0 ? listingAfter(client, listingTakesMs) : client,
     log: (message) => logged.push(message),
     logUnlisted: (entry) => unlisted.push(entry),
   });
-  /** A reply's gathering, begun now, by default Bob's. */
+  /** A gathering begun now, by default Bob's. */
   const gather = (credentialFor = bob, userSub = "auth0|bob") =>
     gatherer.gather(credentialFor, userSub);
   const names = async (credentialFor = bob) =>
@@ -82,8 +84,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("an App whose list of Tools takes longer than a reply waits", () => {
-  it("is left out of that reply and known to the next, without being asked again", async () => {
+describe("an App whose list of Tools takes longer than a gathering waits", () => {
+  it("is left out of that gathering and known to the next, without being asked again", async () => {
     const { client, gather, names } = setUp({ listingTakesMs: 5_000 });
 
     const first = gather();
@@ -96,7 +98,7 @@ describe("an App whose list of Tools takes longer than a reply waits", () => {
     expect(client.lists).toHaveLength(1);
   });
 
-  it("is known to be in Maintenance by the next reply, where that's what it answered", async () => {
+  it("is known to be in Maintenance by the next gathering, where that's what it answered", async () => {
     const { client, gather } = setUp({ listingTakesMs: 5_000 });
     client.answer("account", { kind: "maintenance" });
 
@@ -116,7 +118,7 @@ describe("an App whose list of Tools takes longer than a reply waits", () => {
     });
   });
 
-  it("is asked afresh by the next reply where it answered nothing to keep", async () => {
+  it("is asked afresh by the next gathering where it answered nothing to keep", async () => {
     const { client, gather, names } = setUp({ listingTakesMs: 5_000 });
     client.answer("account", {
       kind: "unavailable",
@@ -135,7 +137,7 @@ describe("an App whose list of Tools takes longer than a reply waits", () => {
     expect(client.lists).toHaveLength(2);
   });
 
-  it("has one request under way at a time, which a second reply waits on for its own wait", async () => {
+  it("has one request under way at a time, which a second gathering waits on for its own wait", async () => {
     const { client, gather, names } = setUp({ listingTakesMs: 4_000 });
 
     const first = gather(bob);
@@ -151,7 +153,7 @@ describe("an App whose list of Tools takes longer than a reply waits", () => {
     ]);
   });
 
-  it("leaves a second reply out too, once its own wait is over", async () => {
+  it("leaves a second gathering without it too, once its own wait is over", async () => {
     const { client, gather } = setUp({ listingTakesMs: 10_000 });
 
     void gather(bob);
@@ -163,7 +165,7 @@ describe("an App whose list of Tools takes longer than a reply waits", () => {
     expect(client.lists).toHaveLength(1);
   });
 
-  it("is given up on at the limit, keeping nothing, and asked again by the reply after", async () => {
+  it("is given up on at the limit, keeping nothing, and asked again by the gathering after", async () => {
     const { client, gather } = setUp();
     client.answer("account", "never");
 
@@ -197,8 +199,8 @@ describe("an App whose list of Tools takes longer than a reply waits", () => {
   });
 });
 
-describe("a 403 to a list of Tools that outlasted its reply's wait", () => {
-  it("is kept for nobody: the next reply asks as its own User", async () => {
+describe("a 403 to a list of Tools that outlasted its gathering's wait", () => {
+  it("is kept for nobody: the next gathering asks as its own User", async () => {
     const { client, gather } = setUp({ listingTakesMs: 5_000 });
     client.answer("account", { kind: "not_permitted" });
 
@@ -220,7 +222,7 @@ describe("a 403 to a list of Tools that outlasted its reply's wait", () => {
     ]);
   });
 
-  it("isn't told to another User's reply waiting on the same request", async () => {
+  it("isn't told to another User's gathering waiting on the same request", async () => {
     const { client, gather } = setUp({ listingTakesMs: 2_000 });
     client.answer("account", { kind: "not_permitted" });
 
@@ -235,7 +237,7 @@ describe("a 403 to a list of Tools that outlasted its reply's wait", () => {
 });
 
 describe("an App that can't be asked for its list of Tools", () => {
-  it("is logged and left out, the reply going ahead", async () => {
+  it("is logged and left out, the gathering going ahead", async () => {
     const { gatherer, logged } = setUp();
 
     const gathered = await gatherer.gather(async () => {
@@ -245,6 +247,38 @@ describe("an App that can't be asked for its list of Tools", () => {
     expect(gathered).toMatchObject({ tools: [], leftOut: ["account"] });
     expect(logged).toEqual([
       "The Assistant couldn't ask account for its Tools: Error: no key",
+    ]);
+  });
+});
+
+describe("a Tool that can't be offered", () => {
+  it("is dropped and logged in the caller's name, the rest kept: malformed, a second of its name, one the caller keeps, or over the limit", async () => {
+    const { client, names, logged } = setUp();
+    const tool = (name: string) => ({
+      name,
+      description: "Finds.",
+      input: { type: "object" },
+      kind: "reads",
+      carriesHolidays: false,
+    });
+    client.listing("account", [
+      { name: "find_nothing" },
+      tool("find_accounts"),
+      tool("find_accounts"),
+      tool("kept"),
+      tool("a".repeat(57)),
+      tool("a".repeat(56)),
+    ]);
+
+    expect(await names()).toEqual([
+      "account_find_accounts",
+      `account_${"a".repeat(56)}`,
+    ]);
+    expect(logged).toEqual([
+      "The Assistant dropped a malformed Tool of account's.",
+      "The Assistant dropped account's second Tool named find_accounts.",
+      "The Assistant dropped account's Tool kept: account_kept is the Shell's own.",
+      expect.stringContaining("is over 64 characters"),
     ]);
   });
 });
@@ -273,7 +307,7 @@ describe("the log of a list of Tools an App didn't give", () => {
     ],
     [{ kind: "unavailable", why: "network" }, "unavailable: network"],
   ])(
-    "names one refused or failed by how, once, for the User whose reply asked",
+    "names one refused or failed by how, once, for the User whose gathering asked",
     async (as, outcome) => {
       const { client, gather, unlisted } = setUp({ listingTakesMs: 2_000 });
       client.answer("account", as);
