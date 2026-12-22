@@ -113,6 +113,14 @@ const ruleOf = ({
     tiedTo,
   );
 
+/**
+ * The column every row's button sits in, Add and Remove alike, so their
+ * edges line up; a row without one pads past it, and each row's selects
+ * end 12px (`gap-3`) short of it.
+ */
+const buttonColumn = "w-20 shrink-0";
+const pastButtonColumn = "pr-23";
+
 /** The "For" select's value for notice held for any Time off. */
 const anyTimeOff = "any";
 
@@ -342,7 +350,7 @@ function SchedulingRulesForm({
           <h3 id={`${id}-limits`} className="text-sm font-medium">
             Limits
           </h3>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <Select
               value={kind}
               onValueChange={(value) => setKind(value as LimitRule["kind"])}
@@ -414,6 +422,7 @@ function AddButton({ label, onAdd }: { label: string; onAdd: () => void }) {
       type="button"
       variant="outline"
       size="sm"
+      className={buttonColumn}
       aria-label={label}
       onClick={onAdd}
     >
@@ -440,8 +449,8 @@ function SeasonFields({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="flex w-36 items-center gap-2">
+      <div className={`flex flex-wrap items-center gap-3 ${pastButtonColumn}`}>
+        <label className="mr-auto flex w-36 items-center gap-2">
           <input
             type="checkbox"
             className={tickClass}
@@ -453,21 +462,26 @@ function SeasonFields({
           Between
         </label>
         {season && (
-          <>
-            <DayMonthPicker
-              label="From"
-              value={season.from}
-              onChange={(from) => onChange({ ...season, from })}
-            />
-            <span>and</span>
-            <DayMonthPicker
-              label="To"
-              value={season.to}
-              onChange={(to) => onChange({ ...season, to })}
-            />
-          </>
+          <DayMonthPicker
+            label="From"
+            value={season.from}
+            onChange={(from) => onChange({ ...season, from })}
+          />
         )}
       </div>
+      {season && (
+        // "and" under "Between", the end lined up under the start.
+        <div
+          className={`flex flex-wrap items-center gap-3 ${pastButtonColumn}`}
+        >
+          <span className="mr-auto w-36 pl-6">and</span>
+          <DayMonthPicker
+            label="To"
+            value={season.to}
+            onChange={(to) => onChange({ ...season, to })}
+          />
+        </div>
+      )}
       {season && isSeason(season) && (
         <p className="text-xs text-muted-foreground">{example(season)}</p>
       )}
@@ -491,7 +505,7 @@ function DayMonthPicker({
 }) {
   const days = daysInMonth(value.month);
   return (
-    <span className="flex items-center gap-1">
+    <span className="flex items-center gap-1.5">
       <Select
         value={String(value.day)}
         onValueChange={(day) => onChange({ ...value, day: Number(day) })}
@@ -589,39 +603,43 @@ function RuleRow({
   const edited = ruleOf(rule);
   return (
     <li className="flex flex-col gap-1 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="w-36 font-medium">{name}</span>
-        <Input
-          type="number"
-          inputMode="decimal"
-          min={rule.kind === "notice" ? 1 : 0.5}
-          step={rule.kind === "notice" || rule.unit === "weeks" ? 1 : 0.5}
-          aria-label={`${name} length`}
-          className="w-20"
-          value={rule.amount}
-          onChange={(event) => onChange({ amount: event.target.value })}
-        />
-        <Select
-          value={rule.unit}
-          onValueChange={(value) =>
-            onChange({ unit: value as SchedulingRuleUnit })
-          }
-        >
-          <SelectTrigger aria-label={`${name} in`} className="w-28">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {unitsOf(rule.kind).map(([unit, label]) => (
-              <SelectItem key={unit} value={unit}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="mr-auto w-36 font-medium">{name}</span>
+        <span className="flex items-center gap-1.5">
+          <Input
+            type="number"
+            inputMode="decimal"
+            min={rule.kind === "notice" ? 1 : 0.5}
+            step={rule.kind === "notice" || rule.unit === "weeks" ? 1 : 0.5}
+            aria-label={`${name} length`}
+            className="w-20"
+            value={rule.amount}
+            onChange={(event) => onChange({ amount: event.target.value })}
+          />
+          <Select
+            value={rule.unit}
+            onValueChange={(value) =>
+              onChange({ unit: value as SchedulingRuleUnit })
+            }
+          >
+            <SelectTrigger aria-label={`${name} in`} className="w-28">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {unitsOf(rule.kind).map(([unit, label]) => (
+                <SelectItem key={unit} value={unit}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </span>
         <Button
           type="button"
           variant="ghost"
           size="sm"
+          // At the row's end, under the section's Add.
+          className={buttonColumn}
           aria-label={`Remove ${name}`}
           onClick={onRemove}
         >
