@@ -174,6 +174,11 @@ describe("platformParameters", () => {
       Credential: {
         publicKeys: "/poc/alice/platform/credential/public-keys",
       },
+      GatewayCredential: {
+        publicKeys: "/poc/alice/platform/gateway-credential/public-keys",
+        audience: "/poc/alice/platform/gateway-credential/audience",
+        clientId: "/poc/alice/platform/gateway-credential/client-id",
+      },
       contract: "/poc/alice/platform/contract",
     });
   });
@@ -294,6 +299,34 @@ describe("platformParameterValues", () => {
         type: "String",
         value: '["a-public-key"]',
       },
+    ]);
+  });
+
+  it("publishes what the gateway's credential is checked by in parameters of its own", () => {
+    expect(
+      platformParameterValues("qa", {
+        GatewayCredential: {
+          publicKeys: '["a-public-key"]',
+          audience: "https://tools.example.com",
+          clientId: "gateway-client",
+        },
+      }).map(({ name, type, value }) => [name, type, value]),
+    ).toEqual([
+      [
+        "/poc/qa/platform/gateway-credential/public-keys",
+        "String",
+        '["a-public-key"]',
+      ],
+      [
+        "/poc/qa/platform/gateway-credential/audience",
+        "String",
+        "https://tools.example.com",
+      ],
+      [
+        "/poc/qa/platform/gateway-credential/client-id",
+        "String",
+        "gateway-client",
+      ],
     ]);
   });
 
@@ -459,6 +492,7 @@ describe("platformLinkProperties", () => {
       Auth0: { domain: "auth.example.com", shellClientId: "shell-client" },
       SignOutRecord: { name: "sign-out-table" },
       Credential: { publicKeys: '["a-public-key"]' },
+      GatewayCredential: { publicKeys: "", audience: "", clientId: "" },
       ImpersonationRecord: { name: "impersonation-table" },
       ImpersonationLookup: {
         domain: "tenant.auth0.com",
@@ -484,6 +518,31 @@ describe("platformLinkProperties", () => {
     );
   });
 
+  // The platform may not have the gateway, or not have deployed it (ADR
+  // 0101): the App deploys, and refuses the gateway's credential.
+  it.each([
+    ["all it publishes for the gateway's credential", 3, "keys"],
+    ["none of it, when part is missing", 2, ""],
+  ])("rebuilds %s", (_, count, publicKeys) => {
+    const gateway = `/poc/qa/platform/gateway-credential`;
+    const parameters = [
+      { name: `${gateway}/public-keys`, value: "keys" },
+      { name: `${gateway}/audience`, value: "api" },
+      { name: `${gateway}/client-id`, value: "client" },
+    ].slice(0, count);
+    expect(
+      platformLinkProperties({
+        stage: "qa",
+        level: 1,
+        parameters: [...published("qa", false), ...parameters],
+      }).GatewayCredential,
+    ).toEqual(
+      publicKeys
+        ? { publicKeys, audience: "api", clientId: "client" }
+        : { publicKeys: "", audience: "", clientId: "" },
+    );
+  });
+
   it("rebuilds no Impersonation links on qa", () => {
     expect(
       platformLinkProperties({
@@ -495,6 +554,7 @@ describe("platformLinkProperties", () => {
       Auth0: { domain: "auth.example.com", shellClientId: "shell-client" },
       SignOutRecord: { name: "sign-out-table" },
       Credential: { publicKeys: '["a-public-key"]' },
+      GatewayCredential: { publicKeys: "", audience: "", clientId: "" },
     });
   });
 
@@ -510,6 +570,7 @@ describe("platformLinkProperties", () => {
       Auth0: { domain: "auth.example.com", shellClientId: "shell-client" },
       SignOutRecord: { name: "sign-out-table" },
       Credential: { publicKeys: '["a-public-key"]' },
+      GatewayCredential: { publicKeys: "", audience: "", clientId: "" },
       Realtime: { endpoint: "iot.example.com", authorizer: "authoriser" },
       Nudges: { topicPrefix: "poc/qa" },
       NudgesSecret: { secret: "nudges-secret" },
@@ -525,7 +586,7 @@ describe("platformLinkProperties", () => {
           parameters: [...published("qa", false), ...publishedNudges("qa")],
         }),
       ),
-    ).toEqual(["Auth0", "SignOutRecord", "Credential"]);
+    ).toEqual(["Auth0", "SignOutRecord", "Credential", "GatewayCredential"]);
   });
 
   it("fails when Nudge links are asked for and the platform hasn't published them", () => {
@@ -594,6 +655,7 @@ describe("platformLinkGrants", () => {
       Auth0: [],
       SignOutRecord: ["dynamodb:GetItem"],
       Credential: [],
+      GatewayCredential: [],
       ImpersonationRecord: ["dynamodb:GetItem"],
       ImpersonationLookup: [],
     });
@@ -604,6 +666,7 @@ describe("platformLinkGrants", () => {
       Auth0: [],
       SignOutRecord: ["dynamodb:GetItem"],
       Credential: [],
+      GatewayCredential: [],
     });
   });
 
@@ -613,6 +676,7 @@ describe("platformLinkGrants", () => {
       Auth0: [],
       SignOutRecord: ["dynamodb:GetItem"],
       Credential: [],
+      GatewayCredential: [],
       Realtime: [],
       Nudges: [],
       NudgesSecret: [],

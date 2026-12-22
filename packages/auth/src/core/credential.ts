@@ -3,7 +3,8 @@
  * User to one App, for a call no browser makes. The Shell signs a one-minute
  * assertion addressed to one App on one stage, carrying its own Auth0 ID
  * token; the App's check takes the User and `sid` from the ID token alone,
- * so Auth0 names the User and the Shell only addresses the call.
+ * so Auth0 names the User and the Shell only addresses the call. The MCP
+ * gateway's is in `./gateway-credential`.
  *
  * Nothing here logs: a credential, or the ID token in it, never reaches a
  * log.
@@ -13,37 +14,25 @@ import {
   createRemoteJWKSet,
   customFetch as joseFetch,
   decodeJwt,
-  errors,
-  importPKCS8,
-  importSPKI,
-  jwtVerify,
-  SignJWT,
 } from "jose";
 
-import type { ImpersonationRecord } from "./impersonation";
 import {
-  credentialSeconds,
-  replySeconds,
-  sessionCookieSeconds,
-} from "./lifetimes";
+  type AssertionKind,
+  assertionReader,
+  clockToleranceSeconds,
+  isInvalid,
+  signAssertion,
+} from "./assertion";
+import type { ImpersonationRecord } from "./impersonation";
+import { replySeconds, sessionCookieSeconds } from "./lifetimes";
 import type { SignOutRecord } from "./sign-out-record";
 import type { User } from "./user";
 
-/** The assertion's signature: the deploy's key pair is ECDSA on P-256. */
-const assertionAlgorithm = "ES256";
-
-/** The assertion's issuer, on every stage: the stage is in its audience. */
-const issuer = "poc:shell";
-
-/** How far two servers' clocks may disagree, in seconds. */
-const clockToleranceSeconds = 5;
-
-/** The App on the stage an assertion is addressed to, as its audience. */
-function audience(stage: string, app: string) {
-  return `poc:${stage}:${app}`;
-}
-
-const privateKeys = new Map<string, ReturnType<typeof importPKCS8>>();
+/** The Shell's assertion, on every stage: the stage is in its audience. */
+const shellAssertion: AssertionKind = {
+  issuer: "poc:shell",
+  tokenClaim: "id_token",
+};
 
 /**
  * A credential for `app` on `stage`: a one-minute assertion signed with the
@@ -55,7 +44,7 @@ export async function signCredential({
   stage,
   app,
   idToken,
-  now = new Date(),
+  now,
 }: {
   privateKey: string;
   stage: string;
@@ -63,26 +52,20 @@ export async function signCredential({
   idToken: string;
   now?: Date;
 }): Promise<string> {
-  // Imported once per process: one is signed for every tool call.
-  let key = privateKeys.get(privateKey);
-  if (!key) {
-    key = importPKCS8(privateKey, assertionAlgorithm);
-    privateKeys.set(privateKey, key);
-  }
-  const issuedAt = Math.floor(now.getTime() / 1000);
-  return new SignJWT({ id_token: idToken })
-    .setProtectedHeader({ alg: assertionAlgorithm })
-    .setIssuer(issuer)
-    .setAudience(audience(stage, app))
-    .setIssuedAt(issuedAt)
-    .setExpirationTime(issuedAt + credentialSeconds)
-    .sign(await key);
+  return signAssertion(shellAssertion, {
+    privateKey,
+    stage,
+    app,
+    token: idToken,
+    now,
+  });
 }
 
 /**
- * The signing key's public halves, from the `Credential` link's
- * `publicKeys`: a JSON list of SPKI PEMs, so a key rotates by publishing the
- * next one beside it. Undefined when it isn't such a list.
+ * A signing key's public halves, from the `Credential` or
+ * `GatewayCredential` link's `publicKeys`: a JSON list of SPKI PEMs, so a
+ * key rotates by publishing the next one beside it. Undefined when it isn't
+ * such a list.
  */
 export function parsePublicKeys(publicKeys: string): string[] | undefined {
   try {
@@ -100,11 +83,17 @@ export function parsePublicKeys(publicKeys: string): string[] | undefined {
 /**
  * Why a credential was refused. None says anything of the credential itself.
  *
- * - `not-configured`: the App has no public key, stage or sign-in.
- * - `assertion`: not signed by the Shell's key, not addressed to this App on
- *   this stage, expired, or malformed.
+ * - `not-configured`: the App has no stage or sign-in, or lacks what it
+ *   checks that kind of credential by, as for the gateway's on a stage
+ *   without one.
+ * - `assertion`: not signed by the key of the Shell or gateway, whichever it
+ *   says it's from, not addressed to this App on this stage, expired, or
+ *   malformed.
  * - `id-token`: not signed by Auth0, not this tenant's, not issued to the
  *   Shell's client, or without a `sid`.
+ * - `access-token`: the gateway's (ADR 0101) carries a token not signed by
+ *   Auth0, not this tenant's, not meant for the tool endpoints, not issued
+ *   to the gateway's client, expired, or without the User's email.
  * - `session-over`: the ID token is older than a Session may be.
  * - `signed-out`: the Session has been signed out.
  * - `unavailable`: the sign-out record, the Impersonation record or Auth0's
@@ -114,6 +103,7 @@ export type CredentialRefusal =
   | "not-configured"
   | "assertion"
   | "id-token"
+  | "access-token"
   | "session-over"
   | "signed-out"
   | "unavailable";
@@ -122,9 +112,11 @@ export type CredentialRefusal =
  * What a credential's check found: the User to act as (the Impersonated
  * User, during an Impersonation, with the Impersonator beside them) and the
  * Session's `sid`, as a page's request gives an App, or why it was refused.
+ * The gateway's credential comes from no Session, so has no `sid` and never
+ * an Impersonator (ADR 0101).
  */
 export type CheckedCredential =
-  | { kind: "user"; sid: string; user: User; impersonator?: User }
+  | { kind: "user"; sid?: string; user: User; impersonator?: User }
   | { kind: "refused"; reason: CredentialRefusal };
 
 /**
@@ -142,7 +134,7 @@ export type CredentialCheck = (
   credential: string,
 ) => Promise<CheckedCredential>;
 
-function refused(reason: CredentialRefusal): CheckedCredential {
+export function refused(reason: CredentialRefusal): CheckedCredential {
   return { kind: "refused", reason };
 }
 
@@ -150,17 +142,8 @@ function refused(reason: CredentialRefusal): CheckedCredential {
 export const notConfiguredCheck: CredentialCheck = async () =>
   refused("not-configured");
 
-/** Whether `error` is jose's for a token that doesn't verify. */
-function isInvalid(error: unknown) {
-  return (
-    error instanceof errors.JOSEError &&
-    !(error instanceof errors.JWKSTimeout) &&
-    error.code !== "ERR_JOSE_GENERIC"
-  );
-}
-
 /**
- * The check an App makes of a credential (ADR 0091), in order:
+ * The check an App makes of the Shell's credential (ADR 0091), in order:
  *
  * 1. The assertion: signed by one of the Shell's `publicKeys` (SPKI PEMs),
  *    issued by the Shell, addressed to `app` on `stage`, and within its
@@ -195,36 +178,17 @@ export function credentialCheck({
 }): CredentialCheck {
   if (!publicKeys || publicKeys.length === 0) return notConfiguredCheck;
 
-  const keys = publicKeys.map((key) => importSPKI(key, assertionAlgorithm));
+  const idTokenIn = assertionReader(shellAssertion, {
+    publicKeys,
+    stage,
+    app,
+  });
   const auth0Issuer = `https://${auth0.domain}/`;
   // Auth0's keys, fetched once and again when a token names one not held.
   const auth0Keys = createRemoteJWKSet(
     new URL(".well-known/jwks.json", auth0Issuer),
     customFetch && { [joseFetch]: customFetch },
   );
-
-  /** The ID token an assertion carries, if any of the keys signed it. */
-  async function idTokenIn(credential: string, currentDate: Date) {
-    for (const key of keys) {
-      try {
-        const { payload } = await jwtVerify(credential, await key, {
-          algorithms: [assertionAlgorithm],
-          issuer,
-          audience: audience(stage, app),
-          currentDate,
-          clockTolerance: clockToleranceSeconds,
-          // The minute is the App's to hold, whatever the assertion claims.
-          maxTokenAge: credentialSeconds,
-          requiredClaims: ["exp"],
-        });
-        const idToken = payload.id_token;
-        return typeof idToken === "string" ? idToken : undefined;
-      } catch {
-        // Not this key's, or not a good assertion: the next key may say.
-      }
-    }
-    return undefined;
-  }
 
   return async (credential) => {
     const currentDate = now();

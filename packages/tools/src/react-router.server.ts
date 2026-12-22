@@ -70,8 +70,8 @@ async function callOf(request: Request): Promise<ToolCall> {
 
 /**
  * An App's two tool endpoints: its Tools listed at `GET /tools` and run at
- * `POST /tools/<name>`, as the envelope says, accepting only the credential
- * (ADR 0091). A Tool that acts runs the half the call's `step` names, and
+ * `POST /tools/<name>`, as the envelope says, accepting only the credential,
+ * the Shell's (ADR 0091) or the MCP gateway's (ADR 0101). A Tool that acts runs the half the call's `step` names, and
  * its `do` only with the call's `key` and `fingerprint` (`callTool`).
  *
  * The App's root middleware stays as it is, with three of its entries
@@ -165,7 +165,8 @@ export function toolEndpoints<Context>({
       }
       context.set(credentialCheckedContext, true);
       context.set(userContext, checked.user);
-      context.set(sidContext, checked.sid);
+      // None from the gateway, which calls for no Session (ADR 0101).
+      context.set(sidContext, checked.sid ?? null);
       context.set(impersonationContext, {
         offered: false,
         impersonator: checked.impersonator,

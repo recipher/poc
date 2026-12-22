@@ -1,5 +1,7 @@
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 
+import { emailClaim } from "./email-claim";
+
 /** A User as the fake Auth0 knows them. */
 export type FakeUser = {
   sub: string;
@@ -58,6 +60,34 @@ export async function fakeAuth0(domain: string, { padding = 0 } = {}) {
       .sign(privateKey);
   }
 
+  async function accessToken(
+    user: Pick<FakeUser, "sub"> & { email?: string },
+    {
+      audience,
+      clientId,
+      issuedAt = new Date(),
+      seconds = 10 * 60,
+    }: {
+      audience: string;
+      clientId: string;
+      issuedAt?: Date;
+      seconds?: number;
+    },
+  ) {
+    const issued = Math.floor(issuedAt.getTime() / 1000);
+    return new SignJWT({
+      azp: clientId,
+      ...(user.email !== undefined && { [emailClaim]: user.email }),
+    })
+      .setProtectedHeader({ alg: "RS256", typ: "JWT", kid: "key" })
+      .setIssuer(issuer)
+      .setAudience(audience)
+      .setSubject(user.sub)
+      .setIssuedAt(issued)
+      .setExpirationTime(issued + seconds)
+      .sign(privateKey);
+  }
+
   const customFetch: typeof fetch = async (input, init) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
@@ -106,6 +136,12 @@ export async function fakeAuth0(domain: string, { padding = 0 } = {}) {
      * ten hours by its own expiry, as Auth0's are.
      */
     idToken,
+    /**
+     * The access token Auth0 gives the client `clientId` for `user`, meant
+     * for `audience`, as a swap does (ADR 0101): good for ten minutes, or
+     * `seconds`, from `issuedAt`. Without an email it has no email claim.
+     */
+    accessToken,
     /**
      * The User signs in on Auth0's page for an authorize URL: returns the
      * callback URL Auth0 sends them back to, with a code.
