@@ -95,7 +95,7 @@ const bindingsPath = "actions/triggers/post-login/bindings";
 async function connection(): Promise<Connection> {
   const found = await api<Connection[]>(
     "GET",
-    `connections?name=${connectionName}&fields=id,name,is_domain_connection`,
+    `connections?name=${connectionName}&fields=options&include_fields=false`,
   );
   return found[0] ?? fail(`No connection called ${connectionName}.`);
 }
