@@ -120,6 +120,16 @@ declare module "sst" {
       storeId: string;
       type: "sst.sst.Linkable";
     };
+    GatewayCredential: {
+      audience: string;
+      clientId: string;
+      publicKeys: string;
+      type: "sst.sst.Linkable";
+    };
+    GatewayCredentialSigner: {
+      privateKey: string;
+      type: "sst.sst.Linkable";
+    };
     Holidays: {
       type: "sst.sst.Linkable";
       url: string;
