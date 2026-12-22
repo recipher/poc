@@ -154,7 +154,9 @@ function declare() {
 
   const signOutRecord = recordLinks("SignOutRecord", "SignOutTable");
 
-  const accessManagement = declareAccessManagement(tenantDomain, opts);
+  const accessManagement = declareAccessManagement(tenantDomain, opts, {
+    connections: gateway !== undefined,
+  });
   const settingsManagement = declareSettingsManagement(tenantDomain, opts, {
     connections: gateway !== undefined,
   });
@@ -352,7 +354,9 @@ function declareImpersonation(
  * 0008), separate from its sign-in client, which stays an ordinary web client
  * with no grant. Granted only what Access does with Users: read (and look up
  * by email), invite (create and a password-change ticket), block, read a
- * User's Sign-ins from the logs, and create Owners' Users, marking a `qa` Owner until their email is sent (ADR 0017). Its link, `AccessManagement`, goes to Access and
+ * User's Sign-ins from the logs, and create Owners' Users, marking a `qa` Owner until their email is sent (ADR 0017),
+ * and with `connections`, where there's a gateway, list and end a Blocked
+ * User's Connections (ADR 0102). Its link, `AccessManagement`, goes to Access and
  * `AccessSubscriber` alone, with the tenant's canonical domain, since a Management API
  * token is for the domain it was got through. It isn't enabled on the
  * database connection: it has no Users of its own.
@@ -363,6 +367,7 @@ function declareImpersonation(
 function declareAccessManagement(
   tenantDomain: sst.Secret,
   opts: { provider: auth0.Provider },
+  { connections }: { connections: boolean },
 ) {
   const client = new auth0.Client(
     "AccessManagementClient",
@@ -396,6 +401,7 @@ function declareAccessManagement(
         "create:user_tickets",
         // A User's Sign-ins, through the log search.
         "read:logs",
+        ...(connections ? connectionScopes : []),
       ],
     },
     opts,
@@ -666,9 +672,9 @@ export function settingsManagementLinks() {
 }
 
 /**
- * What Settings lists a User's Connections by (ADR 0102), `Connections`: the
- * gateway's address and the approved External agents, by the client ids Auth0
- * gave them. Nothing on a stage without a gateway.
+ * What Settings lists a User's Connections by, and Settings and Access end
+ * them by (ADR 0102), `Connections`: the gateway's address and the approved
+ * External agents, by the client ids Auth0 gave them. Nothing on a stage without a gateway.
  */
 export function connectionsLinks() {
   return declared?.connections ? [declared.connections] : [];

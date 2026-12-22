@@ -242,10 +242,10 @@ export function managementClient(link: ManagementLink) {
 
   /**
    * `method` on `/api/v2/<path>`, with a JSON `body` if given, answering
-   * with the response's JSON.
+   * with the response's JSON, or undefined for a 204, which has none.
    */
   async function call<T>(
-    method: "GET" | "POST" | "PATCH",
+    method: "GET" | "POST" | "PATCH" | "DELETE",
     path: string,
     body?: unknown,
   ): Promise<T> {
@@ -263,10 +263,15 @@ export function managementClient(link: ManagementLink) {
       if (response.status === 401) token = undefined;
       throw await refusal(response);
     }
+    if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
   }
 
   return {
+    /** Any other call, for a User's Connections (`@poc/gateway`). */
+    call: (method: "GET" | "DELETE", path: string) =>
+      call<unknown>(method, path),
+
     /**
      * A page (zero-based) of Users whose name or email matches `search`,
      * or of everyone without one, latest sign-in first, `perPage` to a page.

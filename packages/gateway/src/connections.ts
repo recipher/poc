@@ -1,6 +1,6 @@
 // A User's Connections, which are Auth0's grants for the gateway and nothing
-// else (ADR 0102). Settings lists and ends them through its own Management
-// API client, so the rule for which grants count is here, once. It depends on
+// else (ADR 0102). Settings lists and ends them, and Access ends a Blocked
+// User's, each through its own Management API client, so the rule for which grants count is here, once. It depends on
 // nothing, so any package may import it.
 
 /**
@@ -81,4 +81,24 @@ export async function endConnection(
       if ((error as { status?: number }).status !== 404) throw error;
     }
   }
+}
+
+/**
+ * Ends every Connection of the User with `userSub`, as {@link connectionsOf}
+ * finds them; with none, it does nothing. If Auth0 refuses one it still ends
+ * the rest, then throws the first refusal, so asking again ends what's left.
+ */
+export async function endConnections(
+  call: ManagementCall,
+  of: { gateway: string; userSub: string },
+): Promise<void> {
+  const refusals: unknown[] = [];
+  for (const connection of await connectionsOf(call, of)) {
+    try {
+      await endConnection(call, connection);
+    } catch (error) {
+      refusals.push(error);
+    }
+  }
+  if (refusals.length > 0) throw refusals[0];
 }

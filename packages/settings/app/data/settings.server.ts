@@ -12,7 +12,11 @@ import {
   drainAfterWrite,
   type Publisher,
 } from "@poc/events/server";
-import { connectionsOf, endConnection } from "@poc/gateway/connections";
+import {
+  connectionsOf,
+  endConnection,
+  endConnections,
+} from "@poc/gateway/connections";
 import type { NovuEnvironment } from "@poc/inbox/novu/api";
 import type { Kysely } from "kysely";
 import { createContext } from "react-router";
@@ -171,6 +175,14 @@ export interface EmailChangeToConfirm {
   newEmail: string;
 }
 
+/** A confirmed Email change: the emails, from and to. */
+export interface ConfirmedEmailChange {
+  from: string;
+  to: string;
+  /** Whether the User's Connections couldn't be ended, so may be in place. */
+  connectionsLeft?: true;
+}
+
 /** How recent a sign-in an Email change needs, in milliseconds. */
 export const emailChangeSignInMs = 5 * 60 * 1000;
 
@@ -262,10 +274,15 @@ export interface SettingsData {
    * and to, trimmed and lowercased; refused as {@link EmailConfirmRefusal}
    * says. Throws if Auth0 fails, and then the change stays pending. Ending
    * the User's Session is the caller's.
+   *
+   * Then, on a stage with the gateway, it ends the User's Connections,
+   * whoever asked for the change, so none carries the old email (ADR 0102).
+   * If it can't, the change stands: it logs why and answers
+   * `connectionsLeft`.
    */
   confirmEmailChange(
     token: string,
-  ): Promise<Result<{ from: string; to: string }, EmailConfirmRefusal>>;
+  ): Promise<Result<ConfirmedEmailChange, EmailConfirmRefusal>>;
   /**
    * Puts `Session ended` on the Bus for the Session `sid`, once an Email
    * change has ended it with `endSession`, for Service to show it as
@@ -341,6 +358,24 @@ export function createSettingsData({
     if (change.expiresAt <= at) return { ok: false, failure: "expired" };
     const { id, oldEmail, newEmail } = change;
     return { ok: true, value: { id, oldEmail, newEmail } };
+  }
+
+  /** Ends the User's Connections, answering whether any may be left. */
+  async function endAllConnections(): Promise<{ connectionsLeft?: true }> {
+    if (!connectionsSetup || !management) return {};
+    try {
+      await endConnections(management.call, {
+        gateway: connectionsSetup.gateway,
+        userSub: user.id,
+      });
+      return {};
+    } catch (error) {
+      console.error(
+        "Couldn't end the User's Connections after an Email change",
+        error,
+      );
+      return { connectionsLeft: true };
+    }
   }
 
   /** The User's Connections as Auth0 has them now, or why not. */
@@ -485,8 +520,12 @@ export function createSettingsData({
             return { ok: true, value: { from, to: newEmail } };
           },
         );
-      if (confirmed.ok && publisher) await drainAfterWrite(db, publisher);
-      return confirmed;
+      if (!confirmed.ok) return confirmed;
+      if (publisher) await drainAfterWrite(db, publisher);
+      return {
+        ok: true,
+        value: { ...confirmed.value, ...(await endAllConnections()) },
+      };
     },
 
     async sessionEnded(sid) {

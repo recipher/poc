@@ -71,6 +71,12 @@ export interface BlockRequest {
   blocked: boolean;
 }
 
+/** What `PATCH /api/users/<id>` answers: the User, blocked or unblocked. */
+export interface BlockAnswer extends UserDetails {
+  /** Whether a block couldn't end their Connections, so some may be left. */
+  connectionsLeft?: true;
+}
+
 /**
  * Why an Administrator can't block themselves: the API's 409, and what
  * Block's dialog says on their own page.
