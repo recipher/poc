@@ -21,6 +21,10 @@ import ConfirmEmail, {
   action as confirmEmailAction,
   loader as confirmEmailLoader,
 } from "../routes/confirm-email";
+import Connections, {
+  action as connectionsAction,
+  loader as connectionsLoader,
+} from "../routes/connections";
 import Info, {
   action as infoAction,
   loader as infoLoader,
@@ -183,6 +187,12 @@ export function renderPage(
                 action: passwordAction,
               },
               { path: "notifications", Component: Notifications },
+              {
+                path: "connections",
+                Component: Connections,
+                loader: connectionsLoader,
+                action: connectionsAction,
+              },
             ],
           },
         ],

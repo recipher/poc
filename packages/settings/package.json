@@ -26,6 +26,7 @@
     "@poc/events": "*",
     "@poc/fga": "*",
     "@poc/frame": "*",
+    "@poc/gateway": "*",
     "@poc/inbox": "*",
     "@poc/notifications": "*",
     "@poc/ui": "*",

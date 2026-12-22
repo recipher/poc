@@ -4,10 +4,14 @@
 
 /**
  * Signs `user` (their id at the stub) in for an authorize URL, and returns
- * where the stub sends the browser back to, with its code or error.
+ * where the stub sends the browser back to, with its code or error. Its
+ * cookies stay in `cookies`, for a test that goes on in the same browser.
  */
-export async function signInAt(authorizeUrl: URL, user: string): Promise<URL> {
-  const cookies = new Map<string, string>();
+export async function signInAt(
+  authorizeUrl: URL,
+  user: string,
+  cookies = new Map<string, string>(),
+): Promise<URL> {
   let url = authorizeUrl;
   let form: URLSearchParams | undefined;
 
