@@ -11,7 +11,7 @@ import {
   grantFgaAdministrators,
 } from "./index.ts";
 import { namedAdministratorTuple } from "../local/stores.ts";
-import { rerunInShell } from "./shell.ts";
+import { rerunInShell, stageArgs } from "./shell.ts";
 
 const usage = "Usage: npm run fga:administrator -- --stage <stage> <email>...";
 
@@ -23,14 +23,7 @@ export function administratorArgs(args: string[]): {
   stage: string;
   emails: string[];
 } {
-  let stage: string | undefined;
-  const emails: string[] = [];
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === "--stage") stage = args[++i];
-    else if (arg.startsWith("--stage=")) stage = arg.slice("--stage=".length);
-    else emails.push(arg);
-  }
+  const { stage, rest: emails } = stageArgs(args);
   if (!stage) throw new Error(`No --stage. ${usage}`);
   if (emails.length === 0) throw new Error(`No email given. ${usage}`);
   for (const email of emails) namedAdministratorTuple(email);
@@ -48,7 +41,7 @@ export function deployLink(
   const value = env[`SST_RESOURCE_${fgaLinkNames.deploy}`];
   if (!value) {
     throw new Error(
-      `The ${stage} stage has no FgaDeploy link: only stages with Auth0 FGA (qa, production) have one, once deployed with their FGA secrets set. Local stores get their Administrators from POC_ADMINISTRATORS.`,
+      `The ${stage} stage has no FgaDeploy link: only stages with Auth0 FGA (qa, production) have one, once deployed with their FGA secrets set.`,
     );
   }
   const { apiUrl, storeId, credentials } = JSON.parse(value) as FgaDeployLink;

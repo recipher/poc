@@ -30,6 +30,7 @@
     "fga:down": "npm run fga:down -w @poc/fga --",
     "fga:dev": "npm run fga:dev -w @poc/fga",
     "fga:administrator": "node packages/fga/src/deploy/scripts.ts",
+    "fga:external-agents": "node packages/fga/src/deploy/external-agents-script.ts",
     "fga:reconcile": "node scripts/fga-reconcile.ts",
     "maintenance": "node scripts/maintenance.ts",
     "assistant:checks": "node packages/assistant/src/checks/main.ts",
