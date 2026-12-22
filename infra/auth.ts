@@ -3,8 +3,8 @@
 // sign-out record, Impersonation's record and lookup client (ADR 0015, off
 // `qa`), Access's and Settings' Management API clients, the credential's
 // signing key pair (ADR 0091), the MCP gateway's own setup
-// (`gateway-auth.ts`, on `qa` only), and the links that
-// hand them to the packages. Only stages
+// (`gateway-auth.ts`) and its signing key (ADR 0101), on `qa` only, and the
+// links that hand them to the packages. Only stages
 // with a Shell URL (`qa` and `sst dev`) get any of it; deployed stages without
 // a domain get nothing, and their packages refuse every page.
 
@@ -169,6 +169,8 @@ function declare() {
   const gatewayAuth = gateway
     ? declareGatewayAuth({ url: gateway, tenant, provider })
     : undefined;
+  const gatewayCredential =
+    gatewayAuth && declareGatewayCredential(gatewayAuth);
 
   const connections =
     gateway && gatewayAuth
@@ -178,9 +180,9 @@ function declare() {
       : undefined;
 
   return {
-    gatewayAuth,
     connections,
     credential,
+    gatewayCredential,
     auth0Link,
     clients,
     signOutRecord,
@@ -246,6 +248,43 @@ function declareCredential() {
     }),
     link: new sst.Linkable("Credential", {
       properties: { publicKeys: $jsonStringify([key.publicKeyPem]) },
+    }),
+  };
+}
+
+/** What names a token Auth0 swapped for the gateway (ADR 0101). */
+type GatewayTokens = {
+  /** The identifier of the API that stands for the Apps' tool endpoints. */
+  audience: $util.Input<string>;
+  /** The gateway's own client's id. */
+  clientId: $util.Input<string>;
+};
+
+/**
+ * The gateway's credential (ADR 0101), on a stage with the gateway: a
+ * signing key pair of its own, made and rotated as `declareCredential`'s is,
+ * so that neither the Shell nor the gateway can sign as the other. `signer`,
+ * `GatewayCredentialSigner`, has the private half and is the gateway's
+ * alone. `link`, `GatewayCredential`, has the public halves and the
+ * `tokens` an App holds the credential's token to: Platform Apps link it,
+ * and External Apps rebuild it from the parameters `infra/platform.ts`
+ * publishes.
+ */
+function declareGatewayCredential(tokens: GatewayTokens) {
+  const key = new tls.PrivateKey("GatewayCredentialKey", {
+    algorithm: "ECDSA",
+    ecdsaCurve: "P256",
+  });
+  return {
+    signer: new sst.Linkable("GatewayCredentialSigner", {
+      properties: { privateKey: key.privateKeyPemPkcs8 },
+    }),
+    link: new sst.Linkable("GatewayCredential", {
+      properties: {
+        publicKeys: $jsonStringify([key.publicKeyPem]),
+        audience: tokens.audience,
+        clientId: tokens.clientId,
+      },
     }),
   };
 }
@@ -538,11 +577,13 @@ const declared = shellUrl() ? declare() : undefined;
  * Settings `SignOutRecordWriter`, to end the Session of a User who confirms
  * an Email change (ADR 0031). For the credential (ADR 0091), the Shell
  * alone gets `CredentialSigner`, its private key, and every App
- * `Credential`, the public keys. Nothing on deployed stages without a domain.
+ * `Credential`, the public keys, and on a stage with the MCP gateway
+ * `GatewayCredential` (ADR 0101). Nothing on deployed stages without a domain.
  */
 export function authLinks(name: Package) {
   if (!declared) return [];
-  const { signOutRecord, impersonation, credential } = declared;
+  const { signOutRecord, impersonation, credential, gatewayCredential } =
+    declared;
   const records = impersonation
     ? [signOutRecord, impersonation.record]
     : [signOutRecord];
@@ -556,6 +597,7 @@ export function authLinks(name: Package) {
     ),
     ...(impersonation ? [impersonation.lookup] : []),
     name === "shell" ? credential.signer : credential.link,
+    ...(name !== "shell" && gatewayCredential ? [gatewayCredential.link] : []),
   ];
 }
 
@@ -568,30 +610,29 @@ export function gatewayLinks() {
 }
 
 /**
- * What an App checks a token the gateway swapped by (ADR 0101): the internal
- * API's identifier, its `audience`, and the gateway's own client id. Undefined
- * on a stage with no gateway.
- *
- * @public
- */
-export function gatewayTokens() {
-  return declared?.gatewayAuth;
-}
-
-/**
  * The links' properties that every External App rebuilds its own from (ADR
  * 0025), which `infra/platform.ts` publishes: `Auth0`'s, `SignOutRecord`'s,
- * `Credential`'s (the public keys alone, ADR 0091), and off `qa`
+ * `Credential`'s (the public keys alone, ADR 0091), on a stage with the MCP
+ * gateway `GatewayCredential`'s (ADR 0101), and off `qa`
  * `ImpersonationRecord`'s and `ImpersonationLookup`'s.
  * Undefined on deployed stages without a domain.
  */
 export function sharedLinkProperties() {
   if (!declared) return undefined;
-  const { auth0Link, signOutRecord, impersonation, credential } = declared;
+  const {
+    auth0Link,
+    signOutRecord,
+    impersonation,
+    credential,
+    gatewayCredential,
+  } = declared;
   return {
     Auth0: auth0Link.properties,
     SignOutRecord: signOutRecord.reader.properties,
     Credential: credential.link.properties,
+    ...(gatewayCredential && {
+      GatewayCredential: gatewayCredential.link.properties,
+    }),
     ...(impersonation && {
       ImpersonationRecord: impersonation.record.reader.properties,
       ImpersonationLookup: impersonation.lookup.properties,

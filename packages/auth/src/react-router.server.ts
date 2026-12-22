@@ -78,7 +78,8 @@ export const sidContext = createContext<string | null>(null);
 /**
  * The request's Session id (the ID token's `sid`, which a sign-out records as
  * ended, ADR 0005), in a loader or action: undefined where no Session was
- * found, such as a route that lets a signed-out request through. For keying
+ * found, such as a route that lets a signed-out request through, or a tool
+ * endpoint the MCP gateway called (ADR 0101). For keying
  * what happens in a Session, such as its Page views (ADR 0037).
  */
 export function getSid(
@@ -242,8 +243,9 @@ export function createAuth(options: AuthOptions) {
      * Checks a credential the Shell signed for this App (ADR 0091): the
      * User to act as and the Session's `sid`, as a page's request gives
      * them, with the Impersonator during an Impersonation, or why it's
-     * refused. It refuses every one where sign-in isn't configured, or
-     * the App has no stage or public key. Never log the credential.
+     * refused. Or one the MCP gateway signed (ADR 0101): the User alone. It
+     * refuses every one where sign-in isn't configured, or the App has no
+     * stage or public key. Never log the credential.
      */
     checkCredential: (credential: string): Promise<CheckedCredential> =>
       (client?.checkCredential ?? notConfiguredCheck)(credential),
