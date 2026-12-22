@@ -78,12 +78,4 @@ export {
 } from "./store.ts";
 export { assistantTable, createLocalTable } from "./table.ts";
 export { sentenceFor, toldOf } from "./tool-calls.ts";
-export {
-  type GatheredTools,
-  type OfferedTool,
-  offeredName,
-  type ToolGathererOptions,
-  toolListCacheMs,
-  toolListWaitMs,
-  toolNameLimit,
-} from "./tools.ts";
+export type { ToolGathererOptions } from "./tools.ts";
