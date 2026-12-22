@@ -248,7 +248,7 @@ describe("get_worker_leave", () => {
         ],
       });
       expect(result.note).toBe(
-        `${leaveOnly} ${accruingNote} Some Time off goes beyond what will have been earned by its last day: each is in its Balance's \`beyondEarned\`, with how much \`more\`. Say so: that's allowed, with a warning, and never refused. Approving a request of it that's awaiting a decision is the agreement to take it early, and it's decided in Time, at its link, never by the Assistant.`,
+        `${leaveOnly} ${accruingNote} Some Time off goes beyond what will have been earned by its last day: each is in its Balance's \`beyondEarned\`, with how much \`more\`. Say so: that's allowed, with a warning, and never refused. Approving a request of it that's awaiting a decision is the agreement to take it early, and it's decided in Time, at its link, never by you.`,
       );
     });
 

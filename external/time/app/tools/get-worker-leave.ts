@@ -69,7 +69,7 @@ export const getWorkerLeave = defineTool({
     "A Balance's figures are all in its `unit`. `left` below nothing means over.",
     balanceRule,
     schedulingRule,
-    "Why Leave was Declined or Cancelled isn't returned: say that it was, and give its link. A request is decided in Time, at its link, never by the Assistant.",
+    "Why Leave was Declined or Cancelled isn't returned: say that it was, and give its link. A request is decided in Time, at its link, never by you.",
     todayRule,
     "It answers for an Archived Worker too, with `archived` on `worker`: say that they are Archived, as find_team_leave leaves their Leave out.",
     "It refuses a User who is nobody's Approver, and finds no Worker they aren't an Approver of.",
@@ -186,10 +186,10 @@ export const getWorkerLeave = defineTool({
         accruing(shownBalances) && accruingNote,
         beyond.length > 0 && beyondEarnedNote,
         beyond.some(({ state }) => state === "requested") &&
-          "Approving a request of it that's awaiting a decision is the agreement to take it early, and it's decided in Time, at its link, never by the Assistant.",
+          "Approving a request of it that's awaiting a decision is the agreement to take it early, and it's decided in Time, at its link, never by you.",
         notAgreed.length > 0 && brokenLimitNote,
         notAgreed.some(({ state }) => state === "requested") &&
-          "Approving a request that breaks a Limit agrees to it, and it's decided in Time, at that request's own `link`, never by the Assistant.",
+          "Approving a request that breaks a Limit agrees to it, and it's decided in Time, at that request's own `link`, never by you.",
         ...scheduled.flatMap(({ scheduling }) => scheduling.notes),
       ]
         .filter((sentence) => sentence !== false)
