@@ -69,6 +69,17 @@ export function domain(name: string) {
 }
 
 /**
+ * The MCP gateway's address (ADR 0101), exactly as a User enters it in an
+ * External agent and as its tokens name it. It has a path, since a bare host
+ * may or may not gain a slash on the way. Undefined on every stage but `qa`:
+ * the rest share a tenant, which can hold one import of Claude.
+ */
+export function gatewayUrl() {
+  const host = hostname("mcp");
+  return host && `https://${host}/mcp`;
+}
+
+/**
  * A package's URL under `sst dev`: its own `poc.localhost` hostname, on the
  * fixed port in its `vite.config.ts`. Its own hostname, as on `qa`, keeps
  * each package's cookies to itself: on one shared `localhost`, every request
