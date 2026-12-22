@@ -19,6 +19,7 @@
     "@poc/events": "*",
     "@poc/fga": "*",
     "@poc/frame": "*",
+    "@poc/gateway": "*",
     "@poc/ui": "*",
     "@tanstack/react-query": "^5.108.4",
     "next": "^16.5.0",

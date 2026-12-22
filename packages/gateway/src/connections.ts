@@ -1,6 +1,6 @@
 // A User's Connections, which are Auth0's grants for the gateway and nothing
-// else (ADR 0102). Settings lists and ends them through its own Management
-// API client, so the rule for which grants count is here, once. It depends on
+// else (ADR 0102). Settings lists and ends them, and Access ends a Blocked
+// User's, each through its own Management API client, so the rule for which grants count is here, once. It depends on
 // nothing, so any package may import it.
 
 /**

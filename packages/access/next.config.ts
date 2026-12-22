@@ -10,6 +10,7 @@ const config: NextConfig = {
     "@poc/chrome",
     "@poc/fga",
     "@poc/frame",
+    "@poc/gateway",
     "@poc/ui",
   ],
   // Keeps `next dev` from writing an AGENTS.md here: Access's README.md
