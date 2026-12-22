@@ -45,6 +45,7 @@ import {
 import { auth } from "./lib/auth.server";
 import { fga } from "./lib/fga.server";
 import { settingsAuthentication } from "./lib/authentication.server";
+import { connectionsSetup } from "./lib/connections.server";
 import { settingsDb } from "./lib/db.server";
 import {
   novuEnvironment,
@@ -92,6 +93,7 @@ export const middleware: Route.MiddlewareFunction[] = [
         sharesDevTenant: sharesDevTenant(user.email),
         novu: novuEnvironment(),
         sendsEmail: sendsEmail(),
+        connectionsSetup: connectionsSetup(),
         shellUrl: process.env.SHELL_URL,
         publisher: settingsPublisher,
       }),

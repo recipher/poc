@@ -32,7 +32,7 @@ describe("Settings' Sections", () => {
     expect(screen.getByTestId("at")).toHaveTextContent("/info");
   });
 
-  it("lists My Information, Password and Notifications, each at its own address", async () => {
+  it("lists My Information, Password, Notifications and Connections, each at its own address", async () => {
     renderPage("/info");
     await screen.findByRole("heading", { name: "My Information" });
 
@@ -44,6 +44,7 @@ describe("Settings' Sections", () => {
       ["My Information", "/info"],
       ["Password", "/password"],
       ["Notifications", "/notifications"],
+      ["Connections", "/connections"],
     ]);
   });
 

@@ -96,6 +96,11 @@ declare module "sst" {
       name: string;
       type: "sst.aws.Bus";
     };
+    Connections: {
+      externalAgents: { clientId: string; name: string }[];
+      gateway: string;
+      type: "sst.sst.Linkable";
+    };
     Credential: {
       publicKeys: string;
       type: "sst.sst.Linkable";

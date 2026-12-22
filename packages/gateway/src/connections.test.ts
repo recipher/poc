@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+
+import { connectionsOf, endConnection } from "./connections.ts";
+
+const gateway = "https://mcp.example.com/mcp";
+const ada = "auth0|ada";
+
+interface Grant {
+  id: string;
+  clientID: string;
+  user_id: string;
+  audience: string;
+}
+
+const grant = (id: string, over: Partial<Grant> = {}): Grant => ({
+  id,
+  clientID: "claude",
+  user_id: ada,
+  audience: gateway,
+  ...over,
+});
+
+/** The Management API's grants, filtering unless told not to. */
+function managementApi(grants: Grant[], { filters = true } = {}) {
+  const calls: string[] = [];
+  const held = [...grants];
+  async function call(method: "GET" | "DELETE", path: string) {
+    calls.push(`${method} ${path}`);
+    const url = new URL(path, "https://tenant.auth0.test/api/v2/");
+    if (method === "GET") {
+      const query = url.searchParams;
+      const perPage = Number(query.get("per_page"));
+      const start = Number(query.get("page")) * perPage;
+      return held
+        .filter(
+          ({ user_id, audience }) =>
+            !filters ||
+            (user_id === query.get("user_id") &&
+              audience === query.get("audience")),
+        )
+        .slice(start, start + perPage);
+    }
+    const id = decodeURIComponent(url.pathname.split("/").pop()!);
+    const index = held.findIndex((each) => each.id === id);
+    if (index < 0) {
+      throw Object.assign(new Error("Not found"), { status: 404 });
+    }
+    held.splice(index, 1);
+  }
+  return { call, calls, held };
+}
+
+describe("a User's Connections", () => {
+  it("are their grants for the gateway, one for each External agent", async () => {
+    const { call } = managementApi([
+      grant("1"),
+      grant("2", { clientID: "other" }),
+      grant("3"),
+    ]);
+
+    expect(await connectionsOf(call, { gateway, userSub: ada })).toEqual([
+      { clientId: "claude", grantIds: ["1", "3"] },
+      { clientId: "other", grantIds: ["2"] },
+    ]);
+  });
+
+  it("leave out another User's grants and those for anything else, even if Auth0 answers with them", async () => {
+    const { call } = managementApi(
+      [
+        grant("bobs", { user_id: "auth0|bob" }),
+        grant("api", { audience: "https://tenant.auth0.test/api/v2/" }),
+        grant("slash", { audience: `${gateway}/` }),
+        grant("1"),
+      ],
+      { filters: false },
+    );
+
+    expect(await connectionsOf(call, { gateway, userSub: ada })).toEqual([
+      { clientId: "claude", grantIds: ["1"] },
+    ]);
+  });
+
+  it("are read to the last page", async () => {
+    const { call, calls } = managementApi(
+      Array.from({ length: 101 }, (_, n) =>
+        grant(String(n), { clientID: `client-${n}` }),
+      ),
+    );
+
+    const connections = await connectionsOf(call, { gateway, userSub: ada });
+
+    expect(connections).toHaveLength(101);
+    expect(calls).toHaveLength(2);
+  });
+});
+
+describe("ending a Connection", () => {
+  it("deletes its grants and no others", async () => {
+    const { call, held } = managementApi([
+      grant("1"),
+      grant("2"),
+      grant("other", { clientID: "other" }),
+    ]);
+
+    await endConnection(call, { clientId: "claude", grantIds: ["1", "2"] });
+
+    expect(held.map(({ id }) => id)).toEqual(["other"]);
+  });
+
+  it("goes on past a grant that's already gone", async () => {
+    const { call, held } = managementApi([grant("2")]);
+
+    await endConnection(call, { clientId: "claude", grantIds: ["1", "2"] });
+
+    expect(held).toEqual([]);
+  });
+
+  it("throws when Auth0 refuses", async () => {
+    const refused = Object.assign(new Error("Too many"), { status: 429 });
+
+    await expect(
+      endConnection(() => Promise.reject(refused), {
+        clientId: "claude",
+        grantIds: ["1"],
+      }),
+    ).rejects.toBe(refused);
+  });
+});

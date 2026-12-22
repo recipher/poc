@@ -1,6 +1,6 @@
 # @poc/settings
 
-Settings, where any User changes what is theirs alone (see Settings in the [Identity glossary](../../docs/glossary/identity.md), and ADRs [0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md) and [0032](../../docs/adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)): a React Router App (framework mode) rendered on the server, set up like Service, running the same contract as every App through `@poc/frame`'s and `@poc/auth`'s React Router adapters ([ADR 0009](../../docs/adr/0009-the-shell-app-contract-has-a-framework-neutral-core.md)). It opens with its App header, "Settings", whose Sections are **My Information** (name and email), **Password** and **Notifications**; `app/routes.ts` lays them out, and a new Section is a child route of the layout in `routes/settings.tsx` and an entry in its `sections`.
+Settings, where any User changes what is theirs alone (see Settings in the [Identity glossary](../../docs/glossary/identity.md), and ADRs [0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md) and [0032](../../docs/adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)): a React Router App (framework mode) rendered on the server, set up like Service, running the same contract as every App through `@poc/frame`'s and `@poc/auth`'s React Router adapters ([ADR 0009](../../docs/adr/0009-the-shell-app-contract-has-a-framework-neutral-core.md)). It opens with its App header, "Settings", whose Sections are **My Information** (name and email), **Password**, **Notifications** and **Connections**; `app/routes.ts` lays them out, and a new Section is a child route of the layout in `routes/settings.tsx` and an entry in its `sections`.
 
 Every User reaches it from the **user menu** (and the small-screen sheet); it has no sidebar entry and isn't `gated` (`@poc/chrome`'s registry). The Shell frames it at `/settings/*`. It is declared in `infra/settings.ts`, signs in as its own Auth0 client (`SettingsAuth`), and runs in Isolation with `npm run dev:isolated -w @poc/settings` ([docs/development.md](../../docs/development.md)).
 
@@ -17,7 +17,7 @@ Settings owns its Postgres database ([ADR 0010](../../docs/adr/0010-each-app-own
 
 ### The Management API
 
-Settings has its own machine-to-machine client, `SettingsManagement` (`infra/auth.ts`), on the model of Access's: only `read:users` and `update:users`, on the tenant's canonical domain, since a Management API token works only through the domain it was got through. **On a personal stage it changes the dev tenant's Users, which every developer shares.**
+Settings has its own machine-to-machine client, `SettingsManagement` (`infra/auth.ts`), on the model of Access's: only `read:users` and `update:users`, with `read:grants` and `delete:grants` on a stage with the MCP gateway, on the tenant's canonical domain, since a Management API token works only through the domain it was got through. **On a personal stage it changes the dev tenant's Users, which every developer shares.**
 
 ## My Information
 
@@ -52,6 +52,16 @@ Send link asks Auth0 for its Change Password email (the one "Forgot password" se
 ## Notifications tab
 
 Notification preferences live in Novu ([ADR 0032](../../docs/adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)), so `routes/notifications.tsx` reads and saves them in the browser through `@poc/notifications`, not through the data factory, for the effective User, as the Inbox does. Rows are the `notifyingApps` the User sees, by `isVisible` on the root loader's `visibleApps` (`@poc/fga`'s `visibleAppsOf`, [ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)); while FGA is unavailable there are none, with a line saying so and Try again. Critical workflows are never rows. On a stage that doesn't send email, the Email column shows off and disabled, whatever Novu holds.
+
+## Connections
+
+A Connection is Auth0's grant to an External agent, for the gateway, and Settings keeps no record beside it ([ADR 0102](../../docs/adr/0102-a-connection-outlives-the-session-only-reads-and-is-kept-by-auth0.md)). Which grants count is [`@poc/gateway`'s rule](../gateway/README.md#connections).
+
+- **Disconnect takes the External agent's client id, never a grant's**, and finds the grants among the User's own, so no request can reach another User's or one for another API.
+- **An External agent's name** comes from the approved list, through the `Connections` link, which only a stage with the gateway has. One that isn't on it shows as unknown, and can be disconnected.
+- **Auth0 failing is never shown as having no Connections**, or as one having ended.
+- **It works until its access token expires**, up to 10 minutes after.
+- **Disconnecting inside the External agent leaves Auth0's grant**, so it's still listed, and the page says so.
 
 ## Tests
 

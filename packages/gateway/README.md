@@ -15,6 +15,12 @@ The MCP gateway: the one address a **User** gives an **External agent**, such as
 
 On a stage, CloudFront sets `WWW-Authenticate`, on every answer, because Lambda renames the header on its way out (`infra/gateway.ts`). So `challenge` (`src/contract.ts`) has one value for every refusal: one that varied would be lost there.
 
+## Connections
+
+A User's **Connections** are Auth0's grants to External agents for the gateway ([ADR 0102](../../docs/adr/0102-a-connection-outlives-the-session-only-reads-and-is-kept-by-auth0.md)). `src/connections.ts` finds and ends them, for any package with a Management API client granted its `connectionScopes`, and is the one place that says which grants count: the User's, for this gateway's exact address. Auth0 filters by both, and each grant it answers with is checked again before anything is deleted. Never use Auth0's `DELETE /api/v2/grants?user_id=`, which deletes every grant the User has.
+
+`src/external-agents.ts` is the approved list: the deploy imports each one into Auth0 from it, and Settings names Connections by it.
+
 ## Running it locally
 
 It needs no Auth0 tenant, no AWS and no `sst dev`: the stub ([`@poc/stub`](../stub/README.md)) signs you in, and the local OpenFGA's `dev` store says who may call a Tool.
