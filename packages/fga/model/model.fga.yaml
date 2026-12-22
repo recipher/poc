@@ -1226,3 +1226,65 @@ tests:
           can_use_tools: [app:holidays]
           can_view: []
           can_create: []
+
+  - name: Only listed Users may use External agents, not an Administrator by default, and being listed opens no App
+    tuples:
+      - {
+          user: user:nora@example.com,
+          relation: external_agent_user,
+          object: platform:poc,
+        }
+    check:
+      - user: user:nora@example.com
+        object: platform:poc
+        assertions:
+          can_use_external_agents: true
+          administrator: false
+          can_manage_administrators: false
+      - user: user:ada@example.com
+        object: platform:poc
+        assertions: { can_use_external_agents: false, administrator: true }
+      - user: user:owen@example.com
+        object: platform:poc
+        assertions: { can_use_external_agents: false }
+      - user: user:will@example.com
+        object: platform:poc
+        assertions: { can_use_external_agents: false }
+    list_objects:
+      - user: user:nora@example.com
+        type: app
+        assertions:
+          can_view: []
+          can_create: []
+          # Holidays', as every User's.
+          can_use_tools: [app:holidays]
+      - user: user:nora@example.com
+        type: account
+        assertions: { can_view: [] }
+      - user: user:nora@example.com
+        type: worker
+        assertions: { can_view: [] }
+
+  - name: One tuple lets every User use External agents, and opens no App
+    tuples:
+      - { user: "user:*", relation: external_agent_user, object: platform:poc }
+    check:
+      - user: user:nora@example.com
+        object: platform:poc
+        assertions:
+          can_use_external_agents: true
+          administrator: false
+          can_manage_administrators: false
+      - user: user:ada@example.com
+        object: platform:poc
+        assertions: { can_use_external_agents: true }
+      - user: user:will@example.com
+        object: platform:poc
+        assertions: { can_use_external_agents: true }
+    list_objects:
+      - user: user:nora@example.com
+        type: app
+        assertions:
+          can_view: []
+          can_create: []
+          can_use_tools: [app:holidays]

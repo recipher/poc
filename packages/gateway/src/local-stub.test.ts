@@ -12,6 +12,7 @@ import {
 } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { fakeAsker } from "@poc/fga/testing";
 import { signInAt } from "@poc/stub/browser";
 
 import { serveLocalGateway } from "./local-stub.ts";
@@ -45,6 +46,7 @@ describe("the local gateway", () => {
         certificateDir: join(tmpdir(), "poc-gateway-test-certificate"),
         users: { alice: { name: "Alice", email: "alice@example.com" } },
         clients: [{ clientId, redirectUris: [redirectUrl] }],
+        asker: () => fakeAsker(),
         log: () => {},
       });
       stop = gateway.stop;

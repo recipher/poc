@@ -5,6 +5,7 @@
 
 import { gatewayLinks } from "./auth";
 import { domain, gatewayUrl } from "./domain";
+import { fgaLinks } from "./fga";
 
 function declare(url: string) {
   // Lambda renames an answer's `WWW-Authenticate` to
@@ -15,7 +16,7 @@ function declare(url: string) {
 
   new sst.aws.Function("GatewayServer", {
     handler: "packages/gateway/src/lambda.handler",
-    link: gatewayLinks(),
+    link: [...gatewayLinks(), ...fgaLinks("gateway")],
     environment: { GATEWAY_URL: url },
     // No cookies and no pages, so no browser of another site has a use for it.
     url: { router: { instance: router }, cors: false },

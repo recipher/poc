@@ -1,6 +1,9 @@
+import type { Client } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
 
-import { frontDoor, issuer, protocols, resource } from "./testing.ts";
+import { emailClaim } from "@poc/auth/core/email-claim";
+
+import { alice, frontDoor, issuer, protocols, resource } from "./testing.ts";
 
 const challenge =
   'Bearer resource_metadata="https://mcp.example.com/.well-known/oauth-protected-resource/mcp", scope="read:tools"';
@@ -126,6 +129,86 @@ describe("a call without a good token", () => {
     expect(logged).toEqual([
       { event: "token_unchecked", reason: "keys_unavailable" },
     ]);
+  });
+});
+
+describe("who may call a Tool", () => {
+  const call = (client: Client) =>
+    client.callTool({ name: "worker_find_workers", arguments: {} });
+  // What a User who may call gets, as the gateway offers no Tools yet.
+  const unknownTool = { code: -32602, message: expect.stringMatching(/tool/i) };
+  const refusal = (text: RegExp) => ({
+    isError: true,
+    content: [{ type: "text", text: expect.stringMatching(text) }],
+  });
+
+  describe.each(Object.keys(protocols) as (keyof typeof protocols)[])(
+    "in the %s protocol",
+    (protocol) => {
+      it("is a User on the list", async () => {
+        const { auth0, connect, fga, logged } = await frontDoor();
+        const { client } = await connect(await auth0.token(), protocol);
+
+        await expect(call(client)).rejects.toMatchObject(unknownTool);
+
+        expect(fga.asked).toEqual([alice.email]);
+        expect(logged).not.toContainEqual(
+          expect.objectContaining({ event: "call_refused" }),
+        );
+      });
+
+      it("isn't anyone else, who connects but is told why each call is refused", async () => {
+        const { auth0, connect, fga, logged } = await frontDoor();
+        fga.listed = [];
+
+        const { client } = await connect(await auth0.token(), protocol);
+
+        await expect(client.listTools()).resolves.toMatchObject({ tools: [] });
+        expect(await call(client)).toMatchObject(refusal(/isn't on the list/));
+        expect(logged).toEqual([
+          { event: "call_refused", reason: "not_listed" },
+        ]);
+      });
+    },
+  );
+
+  it("is asked on every call, so taking a User off the list stops the next", async () => {
+    const { auth0, connect, fga } = await frontDoor();
+    const { client } = await connect(await auth0.token());
+    await expect(call(client)).rejects.toMatchObject(unknownTool);
+
+    fga.listed = [];
+    expect(await call(client)).toMatchObject(refusal(/isn't on the list/));
+
+    fga.listed = [alice.email];
+    await expect(call(client)).rejects.toMatchObject(unknownTool);
+  });
+
+  it("is nobody while FGA doesn't answer, listed or not", async () => {
+    const { auth0, connect, fga, logged } = await frontDoor();
+    const { client } = await connect(await auth0.token());
+    fga.down = true;
+
+    expect(await call(client)).toMatchObject(refusal(/[Tt]ry again/));
+    expect(logged).toEqual([
+      { event: "call_refused", reason: "fga_unavailable" },
+    ]);
+  });
+
+  it.each([
+    ["no email", undefined],
+    ["an empty email", ""],
+    ["an email that isn't text", [alice.email]],
+    ["an email FGA can't know", "a#b@example.com"],
+  ])("isn't a User whose token carries %s", async (_, email) => {
+    const { auth0, connect, fga, logged } = await frontDoor();
+    const { client } = await connect(
+      await auth0.token({ [emailClaim]: email }),
+    );
+
+    expect(await call(client)).toMatchObject(refusal(/email/));
+    expect(fga.asked).toEqual([]);
+    expect(logged).toEqual([{ event: "call_refused", reason: "no_email" }]);
   });
 });
 
