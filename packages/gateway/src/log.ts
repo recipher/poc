@@ -13,6 +13,8 @@ export type LogLine =
   | { event: "token_swap"; ms: number; failure?: string }
   /** A credential that couldn't be signed, by its error's name alone. */
   | { event: "credential_unsigned"; app: string; error: string }
+  /** A call that couldn't be counted, and went on, by the error's name alone. */
+  | { event: "call_uncounted"; error: string }
   | ToolCallLine
   /** An App's list of Tools that didn't come. */
   | ({ event: "tool_list" } & ToolListLog)

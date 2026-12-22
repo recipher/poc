@@ -7,5 +7,6 @@ export default defineConfig({
     coverage: coverage(["src/**/*.ts"]),
     testTimeout,
     setupFiles: ["../../vitest.console.ts"],
+    globalSetup: ["./vitest.global-setup.ts"],
   },
 });

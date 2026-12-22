@@ -28,7 +28,7 @@ const auth = {
 
 export interface LocalGatewayOptions extends Pick<
   GatewayOptions,
-  "asker" | "apps" | "client" | "shellUrl" | "log"
+  "asker" | "countCall" | "maintenance" | "apps" | "client" | "shellUrl" | "log"
 > {
   port: number;
   /** The stub's own, on https. */

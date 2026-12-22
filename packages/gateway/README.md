@@ -9,7 +9,7 @@ The MCP gateway: the one address a **User** gives an **External agent**, such as
 - **The address has a path**, `/mcp`, and is the same string everywhere: what a User enters, the resource in the metadata, and the audience Auth0 puts in the token. A difference of one slash makes every token another audience's.
 - **Discovery.** Without a good token, the answer is a 401 whose `WWW-Authenticate` names the protected-resource metadata and the permission, `read:tools`. The metadata names Auth0, and the External agent finds the rest from there. It never says why a token was refused: the log does.
 - **The token** must be signed by Auth0, from this stage's issuer, meant for the gateway, unexpired, and have `read:tools`. When Auth0's keys can't be read the answer is a 503, not a 401, so nobody is asked to sign in again over an outage.
-- **Who may call a Tool** is asked of FGA on every call, as the User whose email the token carries (`src/call-gate.ts`): `can_use_external_agents` on `platform:poc` ([ADR 0102](../../docs/adr/0102-a-connection-outlives-the-session-only-reads-and-is-kept-by-auth0.md)). It comes before anything else in the `tools/call` handler, so every Tool is behind it. A User not on the list still connects and lists Tools, but each call is refused. FGA not answering, or a token with no email, refuses it too. Each is a tool error in plain words, never a protocol error, so the External agent can say why. Nothing is remembered between calls, so taking a User off the list stops them as soon as FGA's own cache lets go of its last answer (10 seconds locally). [Who may use External agents](../../docs/development.md#who-may-use-external-agents) has the script.
+- **Who may call a Tool** is asked of FGA on every call, as the User whose email the token carries (`src/call-gate.ts`): `can_use_external_agents` on `platform:poc` ([ADR 0102](../../docs/adr/0102-a-connection-outlives-the-session-only-reads-and-is-kept-by-auth0.md)). Only [the suite's Maintenance](#maintenance) comes before it, so every Tool is behind it. A User not on the list still connects and lists Tools, but each call is refused. FGA not answering, or a token with no email, refuses it too. Each is a tool error in plain words, never a protocol error, so the External agent can say why. Nothing is remembered between calls, so taking a User off the list stops them as soon as FGA's own cache lets go of its last answer (10 seconds locally). [Who may use External agents](../../docs/development.md#who-may-use-external-agents) has the script.
 - **Both protocol versions**, 2026-07-28 and the ones before it, each request alone, through the MCP TypeScript SDK's `createMcpHandler`. It offers no subscriptions, which would hold a Lambda open to say that nothing had changed.
 - **The log never holds a token**, a Tool's input or its result, or an error's message, which might quote one: only what `LogLine` (`src/log.ts`) allows. Each call is one line, refused or not, and each swap one, with its duration and what failed.
 
@@ -28,11 +28,27 @@ On a stage, CloudFront sets `WWW-Authenticate`, on every answer, because Lambda 
 
 ### A call
 
-After the [check of who may call](#how-it-answers), the gateway swaps the token, signs a credential for the one App ([`@poc/auth`](../auth/README.md#the-gateways-credential)) and runs the Tool.
+After the [check of who may call](#how-it-answers) and [the limit](#the-limits), the gateway swaps the token, signs a credential for the one App ([`@poc/auth`](../auth/README.md#the-gateways-credential)) and runs the Tool.
 
 - **The swap** (`src/swap.ts`) is Auth0's [on-behalf-of exchange](https://auth0.com/docs/secure/call-apis-on-users-behalf/on-behalf-of-token-exchange), as the gateway's own client. The External agent's token goes to Auth0 and nowhere else.
 - **A swapped token is kept** in this server's memory, under the exact token it was swapped from, until that token expires or 30 seconds before its own expiry, whichever is first. Calls at once with one token share one swap. A failed one isn't kept, so the next call tries again.
 - **When Auth0 won't swap**, the External agent is told that the sign-in couldn't confirm the Connection, and no App is asked. A blocked User reads the same as an outage: the log has Auth0's status and code.
+
+### Maintenance
+
+The gateway reads the same switch as every package, and keeps it 30 seconds ([ADR 0048](../../docs/adr/0048-maintenance-is-a-runtime-switch-in-ssm-checked-before-sign-in-with-subscribers-paused-behind-sqs.md)).
+
+- **Under the suite's**, every call is refused in plain words, straight after the check of its token: no FGA, count, swap or App. The log's outcome is `suite_maintenance`.
+- **Listing Tools** then gives the last list this server knows, however old, and asks nobody. A server that knows none answers with a protocol error, since an empty list would read as there being no Tools.
+- **Under one App's**, that App answers for itself, so its Tools say so and the others' work. The outcome is `maintenance`.
+
+### The limits
+
+- **A User may make 60 calls a minute** (`src/call-limit.ts`), counted across servers. The next is refused, saying in how many seconds to try again, and logged as `over_limit`. Minutes are the clock's, so 60 calls at the end of one and 60 at the start of the next are all let through.
+- **What counts** is every call by a User who may use External agents, whatever comes of it. Listing Tools doesn't, nor does a call refused before the count.
+- **The counts** are in a DynamoDB table, `GatewayCallsTable`: a row for each User's `sub` and minute, which DynamoDB deletes by itself some time after. The gateway may only `UpdateItem` there.
+- **A call that can't be counted runs.** The limit guards how busy the Apps are, not what anyone may see, which FGA has answered by then. Refusing would let a fault in the table shut the gateway to everyone, while the cap below still holds a loop back. It waits a second at most, and the log has a `call_uncounted` line.
+- **The gateway answers 20 requests at once** on a stage (`reservedConcurrency` in `infra/gateway.ts`, which says why 20), listing Tools among them. Past that Lambda answers a bare 429, before any of this code. It's reserved from the AWS account's own limit, so the deploy fails if fewer than 100 would be left for everything else.
 
 ## Connections
 
@@ -42,7 +58,7 @@ A User's **Connections** are Auth0's grants to External agents for the gateway (
 
 ## Running it locally
 
-It needs no Auth0 tenant, no AWS and no `sst dev`: the stub ([`@poc/stub`](../stub/README.md)) signs you in, and the local OpenFGA's `dev` store says who may call a Tool.
+It needs no Auth0 tenant, no AWS and no `sst dev`: the stub ([`@poc/stub`](../stub/README.md)) signs you in, and the local OpenFGA's `dev` store says who may call a Tool. Calls are counted in DynamoDB Local, and `POC_MAINTENANCE` puts it under [Maintenance](../../docs/development.md#maintenance-locally).
 
 ```sh
 npm run fga:dev
@@ -67,4 +83,4 @@ Claude Code can connect only here: on `qa` it isn't an approved External agent (
 
 ## Tests
 
-`src/testing.ts` is the harness for the gateway's HTTP front door: `frontDoor()` gives the gateway with a fake Auth0 that signs real tokens (`auth0.token({ … })` replaces any claim) and swaps them, a fake FGA (`fga.listed` is who may use External agents, `fga.down` an outage), the Apps' Tools in memory (`apps`), what was logged, `request` for plain HTTP, and `connect(token, protocol)`, an MCP client from the SDK in either protocol version. Test there rather than inside. `provedBy` runs an App's real check on a credential an App was sent. `src/local-stub.test.ts` signs a client in through the stub, over HTTP, from the gateway's address alone, and has the stub swap its token.
+`src/testing.ts` is the harness for the gateway's HTTP front door: `frontDoor()` gives the gateway with a fake Auth0 that signs real tokens (`auth0.token({ … })` replaces any claim) and swaps them, a fake FGA (`fga.listed` is who may use External agents, `fga.down` an outage), the Apps' Tools in memory (`apps`), the Maintenance switch (`maintenance`), a count of calls in memory, what was logged, `request` for plain HTTP, and `connect(token, protocol)`, an MCP client from the SDK in either protocol version. Test there rather than inside. `provedBy` runs an App's real check on a credential an App was sent. `src/call-limit.test.ts` counts in DynamoDB Local instead, so `npm test` needs Docker here. `src/local-stub.test.ts` signs a client in through the stub, over HTTP, from the gateway's address alone, and has the stub swap its token.

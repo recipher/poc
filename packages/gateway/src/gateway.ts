@@ -5,7 +5,9 @@ import { createMcpHandler, Server } from "@modelcontextprotocol/server";
 
 import type { Asker } from "@poc/fga";
 
+import type { CallCounter } from "./call-counter.ts";
 import { callGate } from "./call-gate.ts";
+import { callLimit } from "./call-limit.ts";
 import { challenge, metadataUrl, readScope } from "./contract.ts";
 import type { LogLine } from "./log.ts";
 import { type GatewayAuth, tokenSwap } from "./swap.ts";
@@ -25,6 +27,8 @@ export interface GatewayOptions extends GatewayToolsOptions {
   auth: GatewayAuth;
   /** Asks FGA as the User with an email: a new asker for each call. */
   asker: (email: string) => Asker;
+  /** Counts a User's calls, for the call limit. */
+  countCall: CallCounter;
   /** Reaches Auth0. */
   fetch?: typeof globalThis.fetch;
   log?: (line: LogLine) => void;
@@ -55,6 +59,7 @@ export function createGateway({
   issuer,
   auth,
   asker,
+  countCall,
   fetch,
   log = (line) => console.log(JSON.stringify(line)),
   ...offered
@@ -64,6 +69,7 @@ export function createGateway({
     ...offered,
     swap: tokenSwap({ issuer, auth, fetch, log }),
     refusalOf: callGate(asker),
+    overLimit: callLimit({ countCall, log }),
     log,
   });
   const { pathname: mcpPath } = new URL(resource);

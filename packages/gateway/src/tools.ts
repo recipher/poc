@@ -2,6 +2,7 @@ import type { CallToolResult, Tool } from "@modelcontextprotocol/server";
 import type { JWTPayload } from "jose";
 
 import { signGatewayCredential } from "@poc/auth/core/gateway-credential";
+import type { MaintenanceReader } from "@poc/auth/maintenance";
 import { appLabel } from "@poc/chrome/apps";
 import { fitToLog, resultBytes, resultLimitBytes, rowCount } from "@poc/tools";
 import {
@@ -43,6 +44,8 @@ export interface GatewayToolsOptions {
   signer: { privateKey: string; stage: string };
   /** The Shell's address, which the Tools' links are on. */
   shellUrl: string;
+  /** The Maintenance switch: under the suite's entry nothing is asked. */
+  maintenance: MaintenanceReader;
   /** Leaves out every Tool whose results carry Holidays' data. */
   withoutHolidays?: boolean;
   /** How long the Apps are waited for, in ms: for a list, and for a call. */
@@ -61,21 +64,28 @@ const failed = (text: string, outcome: string): Answer => ({
 const unswapped =
   "The call was refused because this connection couldn't be confirmed with the product's sign-in just now. Nothing was looked up. Try again in a few minutes. If it keeps happening, the User should disconnect and connect again.";
 
+const downForMaintenance =
+  "Everything is down for maintenance, so the call was refused and nothing was looked up. Try again later.";
+
 /** The Apps' Tools as every External agent gets them (ADR 0101). */
 export function gatewayTools({
   apps,
   client,
   signer,
   shellUrl,
+  maintenance,
   withoutHolidays = false,
   waits: { listMs, callMs = callWaitMs } = {},
   swap,
   refusalOf,
+  overLimit,
   log,
 }: GatewayToolsOptions & {
   swap: TokenSwap;
   /** Why a User may not call a Tool, if they may not. */
   refusalOf: (claims: JWTPayload) => Promise<CallRefusal | undefined>;
+  /** Counts a User's call, and says so if it's one too many. */
+  overLimit: (sub: string) => Promise<string | undefined>;
   log: (line: LogLine) => void;
 }) {
   // One for each App, so a call waits for its own App's list alone.
@@ -119,8 +129,11 @@ export function gatewayTools({
   const isOffered = (tool: OfferedTool) =>
     !tool.acts && !(withoutHolidays && tool.carriesHolidays);
 
-  const gather = (app: string, caller: Caller) =>
-    gatherers.get(app)!.gather(credentialOf(caller), caller.claims.sub);
+  const gather = (
+    app: string,
+    caller: Caller,
+    credentialFor = credentialOf(caller),
+  ) => gatherers.get(app)!.gather(credentialFor, caller.claims.sub);
 
   /** Asks `app` to run `tool`, and never to `propose` or `do`: no step is sent. */
   async function run(
@@ -166,8 +179,14 @@ export function gatewayTools({
     input: unknown,
     caller: Caller,
   ): Promise<Answer> {
+    // One App's Maintenance is for that App to answer.
+    if (await maintenance.shell()) {
+      return failed(downForMaintenance, "suite_maintenance");
+    }
     const refusal = await refusalOf(caller.claims);
     if (refusal) return failed(refusalText[refusal], refusal);
+    const tooMany = await overLimit(caller.claims.sub);
+    if (tooMany) return failed(tooMany, "over_limit");
 
     if (!app) return failed(noLongerOffered, "not_offered");
     // First, so that its time isn't taken out of the wait for the App's list,
@@ -192,11 +211,17 @@ export function gatewayTools({
   return {
     /** Every Tool on offer: the same list whoever asks, each only reading. */
     async list(caller: Caller): Promise<Tool[]> {
+      const shut = await maintenance.shell();
       // First, as for a call. Without it, what's known is still offered.
-      await swapFor(caller);
+      if (!shut) await swapFor(caller);
       const gathered = await Promise.all(
-        apps.map((app) => gather(app, caller)),
+        // Without a credential no App is asked.
+        apps.map((app) => gather(app, caller, shut && uncredentialed)),
       );
+      // An empty list would read as there being no Tools.
+      if (shut && gathered.every(({ leftOut }) => leftOut.length > 0)) {
+        throw new Error(downForMaintenance);
+      }
       return gathered
         .flatMap(({ tools }) => tools)
         .filter(isOffered)
@@ -233,6 +258,8 @@ export function gatewayTools({
     },
   };
 }
+
+const uncredentialed: CredentialFor = async () => ({ kind: "unavailable" });
 
 const unlisted: Unanswered = { kind: "unavailable", why: "network" };
 
