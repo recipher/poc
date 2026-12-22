@@ -73,6 +73,12 @@ declare module "sst" {
       name: string;
       type: "sst.aws.Function";
     };
+    GatewayCredential: {
+      audience: string;
+      clientId: string;
+      publicKeys: string;
+      type: "sst.sst.Linkable";
+    };
     ImpersonationLookup: {
       clientId: string;
       clientSecret: string;
