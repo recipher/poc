@@ -91,6 +91,22 @@ describe("Entities' Tools, asked by the gateway", () => {
     expect(log).toHaveBeenCalledWith(expect.stringContaining("auth0|alice"));
   });
 
+  it.each(["propose", "do"])("are refused at a %s step", async (step) => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const [, path] = endpoints[1];
+    const body = { input: {}, step, key: "01KEY", fingerprint: "any" };
+
+    const { status, text } = await ask(path, await gateway.credential(), {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+
+    expect(status).toBe(200);
+    expect(JSON.parse(text)).toMatchObject({
+      refusal: { reason: "invalid_call" },
+    });
+  });
+
   it.each(endpoints)(
     "are refused at %s to a User who may not use them",
     async (_, path, init) => {
