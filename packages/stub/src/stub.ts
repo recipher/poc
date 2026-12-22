@@ -51,6 +51,11 @@ export interface StubExternalAgents {
   /** The claim that carries the User's email in it. */
   emailClaim: string;
   clients: StubExternalAgent[];
+  /**
+   * The gateway's own client, which may swap their tokens for one meant for
+   * `audience`, the Apps' tool endpoints.
+   */
+  swap: { clientId: string; clientSecret: string; audience: string };
 }
 
 export interface StubOptions {
@@ -95,6 +100,12 @@ const cookieOptions = {
 
 const scope = "openid profile email";
 
+/** An access token's life at the stub: `qa`'s, in seconds (`infra/lifetimes.ts`). */
+const accessTokenSeconds = 10 * 60;
+
+const tokenExchange = "urn:ietf:params:oauth:grant-type:token-exchange";
+const accessTokenType = "urn:ietf:params:oauth:token-type:access_token";
+
 const bodies = new WeakMap<IncomingMessage, Promise<string>>();
 
 /** A request's body, read once, so each handler the stub asks may read it. */
@@ -116,6 +127,19 @@ function escapeHtml(text: string) {
     .replaceAll("&", "&amp;")
     .replaceAll('"', "&quot;")
     .replaceAll("<", "&lt;");
+}
+
+/** The claims of a token the stub signed, if it's a JWT. */
+function claimsOf(
+  token: string,
+): { aud: string; sub: string; exp: number } | undefined {
+  try {
+    return JSON.parse(
+      Buffer.from(token.split(".")[1], "base64url").toString("utf8"),
+    );
+  } catch {
+    return undefined;
+  }
 }
 
 export interface Stub {
@@ -224,6 +248,18 @@ export function createStub(options: StubOptions): Stub {
         response_types: ["code" as const],
         token_endpoint_auth_method: "none" as const,
       })),
+      ...(externalAgents
+        ? [
+            {
+              client_id: externalAgents.swap.clientId,
+              client_secret: externalAgents.swap.clientSecret,
+              redirect_uris: [],
+              grant_types: [tokenExchange],
+              response_types: [],
+              token_endpoint_auth_method: "client_secret_post" as const,
+            },
+          ]
+        : []),
     ],
     // Auth0's paths.
     routes: {
@@ -282,8 +318,7 @@ export function createStub(options: StubOptions): Stub {
           return {
             scope: externalAgents.scope,
             audience: externalAgents.gateway,
-            // `qa`'s, in seconds (`infra/lifetimes.ts`).
-            accessTokenTTL: 10 * 60,
+            accessTokenTTL: accessTokenSeconds,
             accessTokenFormat: "jwt",
             jwt: { sign: { alg: "RS256" } },
           };
@@ -340,6 +375,66 @@ export function createStub(options: StubOptions): Stub {
       ctx.body = `<!doctype html><title>Error</title><pre>${JSON.stringify(out)}</pre>`;
     },
   });
+
+  /**
+   * The tokens given to External agents, by the token: whose each is, and
+   * when it expires, in seconds since the epoch.
+   */
+  const agentTokens = new Map<string, { sub: string; exp: number }>();
+
+  // The gateway's on-behalf-of exchange, as Auth0 makes it (ADR 0101).
+  if (externalAgents) {
+    const { scope, swap } = externalAgents;
+    provider.registerGrantType<Record<string, string | undefined>>(
+      tokenExchange,
+      async (ctx) => {
+        const { client, params } = ctx.oidc;
+        const from = agentTokens.get(params.subject_token ?? "");
+        if (
+          !from ||
+          from.exp * 1000 <= Date.now() ||
+          params.subject_token_type !== accessTokenType
+        ) {
+          throw new errors.InvalidGrant();
+        }
+        if (params.audience !== swap.audience) throw new errors.InvalidTarget();
+        if (isBlocked(from.sub)) {
+          ctx.status = 403;
+          ctx.body = {
+            error: "access_denied",
+            error_description: "user is blocked",
+          };
+          return;
+        }
+        const token = new provider.AccessToken({
+          accountId: from.sub,
+          client,
+          scope,
+        } as ConstructorParameters<typeof provider.AccessToken>[0]);
+        token.resourceServer = new provider.ResourceServer(swap.audience, {
+          scope,
+          audience: swap.audience,
+          accessTokenTTL: accessTokenSeconds,
+          accessTokenFormat: "jwt",
+          jwt: { sign: { alg: "RS256" } },
+        });
+        ctx.body = {
+          access_token: await token.save(),
+          issued_token_type: accessTokenType,
+          token_type: "Bearer",
+          expires_in: accessTokenSeconds,
+          scope,
+        };
+      },
+      [
+        "subject_token",
+        "subject_token_type",
+        "requested_token_type",
+        "audience",
+        "scope",
+      ],
+    );
+  }
 
   // Auth0 gives every client the same `sid` for one session, in the ID
   // token. oidc-provider gives each client its own, and only to back-channel
@@ -494,6 +589,16 @@ ${buttons}
     }
 
     await next();
+
+    // A token for the gateway, which it may now swap.
+    const given = (ctx.body as { access_token?: unknown } | undefined)
+      ?.access_token;
+    if (ctx.path === "/oauth/token" && typeof given === "string") {
+      const claims = claimsOf(given);
+      if (claims && claims.aud === externalAgents?.gateway) {
+        agentTokens.set(given, claims);
+      }
+    }
   });
 
   provider.on("server_error", (_ctx, error) => console.error(error));

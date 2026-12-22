@@ -30,6 +30,7 @@ export {
   toolsPath,
 } from "./envelope.ts";
 export { mayUseTools } from "./gate.ts";
+export { isLinkKey, isShellPath } from "./links.ts";
 export {
   type AnyTool,
   callTool,

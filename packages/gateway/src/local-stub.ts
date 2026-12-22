@@ -1,5 +1,6 @@
 // The gateway against the stub in place of Auth0, for a developer's machine:
 // no tenant, no AWS and nothing deployed.
+import { generateKeyPairSync } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { getCACertificates, setDefaultCACertificates } from "node:tls";
@@ -16,9 +17,19 @@ import {
 } from "@poc/stub/stub";
 
 import { readScope } from "./contract.ts";
-import { createGateway, type GatewayOptions, type LogLine } from "./gateway.ts";
+import { createGateway, type GatewayOptions } from "./gateway.ts";
 
-export interface LocalGatewayOptions {
+/** The gateway's client at the stub. */
+const auth = {
+  clientId: "poc-local-gateway",
+  clientSecret: "poc-local-gateway-secret",
+  audience: "poc-local-tools",
+};
+
+export interface LocalGatewayOptions extends Pick<
+  GatewayOptions,
+  "asker" | "apps" | "client" | "shellUrl" | "log"
+> {
   port: number;
   /** The stub's own, on https. */
   stubPort: number;
@@ -26,8 +37,6 @@ export interface LocalGatewayOptions {
   certificateDir: string;
   users: Record<string, StubUser>;
   clients: StubExternalAgent[];
-  asker: GatewayOptions["asker"];
-  log?: (line: LogLine) => void;
 }
 
 /** Starts both, and says where the gateway is and how to stop them. */
@@ -37,8 +46,7 @@ export async function serveLocalGateway({
   certificateDir,
   users,
   clients,
-  asker,
-  log,
+  ...options
 }: LocalGatewayOptions) {
   const files = await ensureCertificate(certificateDir);
   // The gateway reads the stub's keys from this process.
@@ -61,13 +69,26 @@ export async function serveLocalGateway({
         scope: readScope,
         emailClaim,
         clients,
+        swap: auth,
       },
     }),
     { port: stubPort, ...files },
   );
+  // Its own for each run, so no App knows its public half.
+  const { privateKey } = generateKeyPairSync("ec", {
+    namedCurve: "P-256",
+    privateKeyEncoding: { type: "pkcs8", format: "pem" },
+    publicKeyEncoding: { type: "spki", format: "pem" },
+  });
   const gateway = createServer(
     toNodeHandler({
-      fetch: createGateway({ resource, issuer: `${stubUrl}/`, asker, log }),
+      fetch: createGateway({
+        ...options,
+        resource,
+        issuer: `${stubUrl}/`,
+        auth,
+        signer: { privateKey, stage: "local" },
+      }),
     }),
   );
   await new Promise<void>((resolve) =>

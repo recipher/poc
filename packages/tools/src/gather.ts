@@ -40,7 +40,8 @@ export interface OfferedTool {
 export interface GatheredTools {
   /**
    * In a fixed order: the Apps', then each App's own. None of an App in
-   * `noAccess`, whatever list of its Tools is known.
+   * `noAccess`, whatever list of its Tools is known, unless the caller
+   * offers those too (`offersRefused`).
    */
   tools: OfferedTool[];
   /** The Apps with no known list, by slug: none of their Tools are offered. */
@@ -49,8 +50,8 @@ export interface GatheredTools {
   inMaintenance?: string[];
   /**
    * The Apps that refused this gathering's User their list (a 403): the
-   * User has no access to them, so none of their Tools are among `tools`,
-   * whether or not a list of theirs is known.
+   * User has no access to them, so their Tools are among `tools` only for
+   * a caller that `offersRefused`.
    */
   noAccess?: string[];
 }
@@ -161,6 +162,11 @@ export interface ToolGathererOptions {
    * App's Tool is offered under one, whatever its slug and name join to.
    */
   reserved?: readonly string[];
+  /**
+   * Offers a User the known Tools of an App that refused them its list, so
+   * that every User is offered the same: each call is the App's to refuse.
+   */
+  offersRefused?: boolean;
   /** The Apps that offer Tools, by slug, in the order they're offered. */
   apps: readonly string[];
   /** How the Apps are reached. */
@@ -200,7 +206,8 @@ export interface ToolGatherer {
    * serves no Tools, which counts as offering none. One that answers 403
    * refuses the User whose credential asked, not the list every User
    * shares: what's known of it stays as it was, and that User's gathering is
-   * told (`noAccess`) if it's still waiting, and offered none of its Tools.
+   * told (`noAccess`) if it's still waiting, and offered none of its Tools
+   * unless the caller `offersRefused`.
    *
    * `userSub` is that User's, for the log of a list that doesn't come.
    */
@@ -225,6 +232,7 @@ interface Asking {
 export function toolGatherer({
   caller,
   reserved = [],
+  offersRefused = false,
   apps,
   client,
   now = () => new Date(),
@@ -349,7 +357,9 @@ export function toolGatherer({
       const leftOut = apps.filter((app) => !known.has(app));
       return {
         tools: apps.flatMap((app) =>
-          noAccess.has(app) ? [] : (known.get(app)?.tools ?? []),
+          noAccess.has(app) && !offersRefused
+            ? []
+            : (known.get(app)?.tools ?? []),
         ),
         leftOut,
         inMaintenance: leftOut.filter((app) => inMaintenance.has(app)),

@@ -6,6 +6,8 @@ import {
   certificateFile,
   clients,
   emailChangeFlag,
+  gatewayReadyUrl,
+  gatewayUrl,
   isolatedAccessPort,
   isolatedAccessReadyUrl,
   isolatedAccessUrl,
@@ -41,7 +43,13 @@ import {
 } from "./stub/config.ts";
 import { devPayrollUrl } from "../../infra/unmigrated.ts";
 import { localAssistantEnvironment } from "../../infra/local-assistant.ts";
-import { credentialLink, credentialSignerLink } from "./stub/credential.ts";
+import type { GatewayEnvironment } from "@poc/gateway/stage";
+import {
+  credentialLink,
+  credentialSignerLink,
+  gatewayCredentialLink,
+  gatewayCredentialSignerLinks,
+} from "./stub/credential.ts";
 import { databaseLink } from "./stub/databases.ts";
 import { fgaLink, fgaWriterLink } from "./stub/fga.ts";
 import { impersonationLinks } from "./stub/impersonation.ts";
@@ -208,8 +216,10 @@ function appEnv(
     ...(app === "settings" ? { ...novuLink(), ...emailChangeLinks } : {}),
     ...(app === "account" || app === "worker" ? emailChangeFlag() : {}),
     // Worker and Account check the credential the Shell signs for their
-    // Tools (ADR 0091).
-    ...(app === "worker" || app === "account" ? credentialLink() : {}),
+    // Tools (ADR 0091), and the gateway's (ADR 0101).
+    ...(app === "worker" || app === "account"
+      ? { ...credentialLink(), ...gatewayCredentialLink() }
+      : {}),
   };
 }
 
@@ -266,6 +276,25 @@ const timeEnv = (() => {
     AWS_SECRET_ACCESS_KEY,
   };
 })();
+
+/**
+ * The MCP gateway's links and env, as `qa` gives them. The stand-in Time has
+ * no link to check its credential by, as an External App that hasn't
+ * re-vendored doesn't.
+ */
+const gatewayEnv = {
+  GATEWAY_URL: gatewayUrl,
+  SHELL_URL: urls.shell,
+  APP_URLS: JSON.stringify({
+    worker: urls.worker,
+    account: urls.account,
+    time: timeUrl,
+  }),
+  NODE_EXTRA_CA_CERTS: certificateFile,
+  SST_RESOURCE_Auth0: link(auth0),
+  ...gatewayCredentialSignerLinks(),
+  ...fgaLink(),
+} satisfies GatewayEnvironment & Record<string, string>;
 
 /**
  * The servers for Maintenance (ADR 0048), the Shells and Workers with
@@ -347,8 +376,8 @@ const maintenanceServers = [
 /**
  * Starts the eight dev servers on the suite's own ports, wired as `sst dev`
  * would wire them, five more for the Worker, Access, Service, the Inbox and
- * Settings in Isolation, five for Maintenance, and the stub sign-in
- * provider standing in for Auth0, with no AWS involved. `npm run e2e` makes
+ * Settings in Isolation, five for Maintenance, the MCP gateway, and the
+ * stub sign-in provider standing in for Auth0, with no AWS involved. `npm run e2e` makes
  * the stub's certificate first.
  */
 export default defineConfig({
@@ -407,6 +436,13 @@ export default defineConfig({
       reuseExistingServer: true,
       timeout: serverTimeout,
       env: timeEnv,
+    },
+    {
+      command: "node stub/gateway.ts",
+      url: gatewayReadyUrl,
+      reuseExistingServer: true,
+      timeout: serverTimeout,
+      env: gatewayEnv,
     },
     server("shell", shellEnv),
     ...apps.map((app) => server(app, appEnv(app))),

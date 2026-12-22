@@ -4,40 +4,113 @@ import {
   Client,
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
-import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
+import {
+  decodeJwt,
+  exportJWK,
+  exportPKCS8,
+  exportSPKI,
+  generateKeyPair,
+  type JWTPayload,
+  jwtVerify,
+  SignJWT,
+} from "jose";
+import { expect } from "vitest";
+import { z } from "zod";
 
 import { emailClaim } from "@poc/auth/core/email-claim";
 import { platform, userObject } from "@poc/fga";
 import { fakeAsker } from "@poc/fga/testing";
+import { gatewayCredentialCheck } from "@poc/auth/core/gateway-credential";
+import { defineTool, notFound } from "@poc/tools";
+import { fakeAppTools } from "@poc/tools/testing";
 
-import { createGateway, type LogLine } from "./gateway.ts";
+import { createGateway, type GatewayOptions } from "./gateway.ts";
+import type { LogLine } from "./log.ts";
 
 /** The address a User enters: the gateway's resource. */
 export const resource = "https://mcp.example.com/mcp";
-export const issuer = "https://auth.example.com/";
+const auth0Domain = "auth.example.com";
+export const issuer = `https://${auth0Domain}/`;
+export const shellUrl = "https://platform.example.com";
+const stage = "test";
+
+/** The gateway at Auth0. */
+const auth = {
+  clientId: "gateway",
+  clientSecret: "gateway-secret",
+  audience: "https://tools.example.com",
+};
 
 /** The User a token is for, unless a test says otherwise. */
 export const alice = { sub: "auth0|alice", email: "alice@example.com" };
 
 /**
- * Auth0 as the gateway reaches it: its published keys, and the access tokens
- * it signs. `down` stands for an outage.
+ * Auth0 as the gateway reaches it: its published keys, the access tokens it
+ * signs, and the swap of one for the Apps' own. `down` stands for an outage.
  */
 export async function fakeAuth0() {
   const { privateKey, publicKey } = await generateKeyPair("RS256");
   const stranger = await generateKeyPair("RS256");
   const jwk = { ...(await exportJWK(publicKey)), kid: "key", alg: "RS256" };
 
+  const sign = (claims: JWTPayload, key = privateKey) =>
+    new SignJWT(claims)
+      .setProtectedHeader({ alg: "RS256", kid: "key" })
+      .sign(key);
+
   const auth0 = {
     down: false,
+    /** Every token swapped, oldest first, and what it was swapped for. */
+    swaps: [] as { from: string; to: string }[],
+    /** How long a swapped token is good for, in seconds. */
+    swappedSeconds: 600,
+    /** What a swap answers in place of a token. */
+    refuseSwap: undefined as (() => Response | Promise<Response>) | undefined,
 
     fetch: (async (input, init) => {
-      const { url } = new Request(input, init);
+      const request = new Request(input, init);
       if (auth0.down) throw new TypeError("fetch failed");
-      return url === `${issuer}.well-known/jwks.json`
-        ? Response.json({ keys: [jwk] })
-        : new Response("Not found", { status: 404 });
+      if (request.url === `${issuer}.well-known/jwks.json`) {
+        return Response.json({ keys: [jwk] });
+      }
+      if (request.url === `${issuer}oauth/token`) {
+        return auth0.swap(new URLSearchParams(await request.text()));
+      }
+      return new Response("Not found", { status: 404 });
     }) as typeof fetch,
+
+    /** An on-behalf-of exchange, as Auth0 takes one from the gateway. */
+    async swap(form: URLSearchParams): Promise<Response> {
+      if (auth0.refuseSwap) return auth0.refuseSwap();
+      const { subject_token: from, ...asked } = Object.fromEntries(form);
+      const accessToken = "urn:ietf:params:oauth:token-type:access_token";
+      expect(asked).toEqual({
+        grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+        client_id: auth.clientId,
+        client_secret: auth.clientSecret,
+        subject_token_type: accessToken,
+        requested_token_type: accessToken,
+        audience: auth.audience,
+        scope: "read:tools",
+      });
+      const { payload } = await jwtVerify(from, publicKey, {
+        audience: resource,
+      });
+      const now = Math.floor(Date.now() / 1000);
+      const to = await sign({
+        iss: issuer,
+        aud: auth.audience,
+        sub: payload.sub,
+        azp: auth.clientId,
+        scope: "read:tools",
+        [emailClaim]: payload[emailClaim],
+        jti: String(auth0.swaps.length),
+        iat: now,
+        exp: now + auth0.swappedSeconds,
+      });
+      auth0.swaps.push({ from, to });
+      return Response.json({ access_token: to, token_type: "Bearer" });
+    },
 
     /**
      * An access token for the gateway, good for 10 minutes, as Auth0 gives
@@ -46,19 +119,20 @@ export async function fakeAuth0() {
      */
     async token(claims: JWTPayload = {}, { forged = false } = {}) {
       const now = Math.floor(Date.now() / 1000);
-      return new SignJWT({
-        iss: issuer,
-        aud: resource,
-        sub: alice.sub,
-        azp: "claude",
-        scope: "read:tools offline_access",
-        [emailClaim]: alice.email,
-        iat: now,
-        exp: now + 600,
-        ...claims,
-      })
-        .setProtectedHeader({ alg: "RS256", kid: "key" })
-        .sign(forged ? stranger.privateKey : privateKey);
+      return sign(
+        {
+          iss: issuer,
+          aud: resource,
+          sub: alice.sub,
+          azp: "claude",
+          scope: "read:tools offline_access",
+          [emailClaim]: alice.email,
+          iat: now,
+          exp: now + 600,
+          ...claims,
+        },
+        forged ? stranger.privateKey : privateKey,
+      );
     },
   };
   return auth0;
@@ -90,6 +164,52 @@ function fakeFga() {
   return fga;
 }
 
+/** An App's one Tool that finds records, each with a link. */
+const finds = (what: string, link: string) =>
+  defineTool({
+    name: `find_${what}`,
+    description: `Finds ${what}.`,
+    kind: "reads",
+    input: z.object({ query: z.string().optional() }),
+    output: z.object({
+      total: z.number(),
+      found: z.array(z.object({ name: z.string(), link: z.string() })),
+    }),
+    run: async ({ query = "" }) =>
+      query === "nobody"
+        ? notFound("record")
+        : { total: 1, found: [{ name: `The ${query}`, link }] },
+  });
+
+/**
+ * The Apps' Tools in memory: Worker, which can also do something, Account
+ * and Holidays, whose Tool carries Holidays' data.
+ */
+export function fakeApps() {
+  return fakeAppTools({
+    worker: {
+      tools: [
+        finds("workers", "/worker/workers/1"),
+        defineTool({
+          name: "archive_worker",
+          description: "Archives a Worker.",
+          kind: "acts",
+          action: "Archive",
+          input: z.object({}),
+          output: z.object({}),
+          propose: async () => ({ summary: "Archive", fingerprint: "1" }),
+          done: async () => undefined,
+          do: async () => ({}),
+        }),
+      ],
+    },
+    account: { tools: [finds("accounts", "/account/accounts/1")] },
+    holidays: {
+      tools: [{ ...finds("holidays", "/holidays/1"), carriesHolidays: true }],
+    },
+  });
+}
+
 /** The two protocol versions the gateway serves, by what Claude calls first. */
 export const protocols = {
   current: { pin: "2026-07-28" },
@@ -97,9 +217,11 @@ export const protocols = {
 } as const;
 
 /** The gateway with its fakes, and every line it logged. */
-export async function frontDoor() {
+export async function frontDoor(options: Partial<GatewayOptions> = {}) {
   const auth0 = await fakeAuth0();
   const fga = fakeFga();
+  const apps = fakeApps();
+  const key = await generateKeyPair("ES256", { extractable: true });
   const logged: LogLine[] = [];
   const gateway = createGateway({
     resource,
@@ -107,12 +229,31 @@ export async function frontDoor() {
     fetch: auth0.fetch,
     asker: fga.asker,
     log: (line) => logged.push(line),
+    auth,
+    signer: { privateKey: await exportPKCS8(key.privateKey), stage },
+    shellUrl,
+    apps: ["worker", "account", "holidays"],
+    client: apps,
+    ...options,
   });
+  const publicKeys = JSON.stringify([await exportSPKI(key.publicKey)]);
 
   return {
     auth0,
     fga,
+    apps,
     logged,
+    /** Who a call's credential proves to its App, by the App's own check. */
+    provedBy: ({ app, credential }: { app: string; credential: string }) =>
+      gatewayCredentialCheck({
+        app,
+        stage,
+        auth0Domain,
+        link: { publicKeys, audience: auth.audience, clientId: auth.clientId },
+        customFetch: auth0.fetch,
+      })(credential),
+    /** The Auth0 token a credential carries. */
+    tokenIn: (credential: string) => decodeJwt(credential).access_token,
     /** A plain HTTP request to the gateway, at a path of its host. */
     request: (path: string, init?: RequestInit) =>
       gateway(new Request(new URL(path, resource), init)),

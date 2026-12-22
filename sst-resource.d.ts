@@ -125,6 +125,12 @@ declare module "sst" {
       storeId: string;
       type: "sst.sst.Linkable";
     };
+    GatewayAuth: {
+      audience: string;
+      clientId: string;
+      clientSecret: string;
+      type: "sst.sst.Linkable";
+    };
     GatewayCredential: {
       audience: string;
       clientId: string;

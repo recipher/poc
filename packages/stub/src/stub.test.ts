@@ -24,6 +24,7 @@ import { createStub, lookupClient } from "./stub.ts";
 let server: Server;
 let host: string;
 let url: string;
+const blocked = new Set(["carol"]);
 
 beforeAll(async () => {
   const { keyFile, certificateFile } = await ensureCertificate(
@@ -60,11 +61,16 @@ beforeAll(async () => {
       bob: { name: "Bob Okafor", email: "bob@example.com" },
       carol: { name: "Carol Diaz", email: "carol@example.com" },
     },
-    isBlocked: (id) => id === "carol",
+    isBlocked: (id) => blocked.has(id),
     externalAgents: {
       gateway: "http://localhost/mcp",
       scope: "read:tools",
       emailClaim: "https://example.com/email",
+      swap: {
+        clientId: "gateway",
+        clientSecret: "gateway-secret",
+        audience: "https://tools.example.com",
+      },
       clients: [
         {
           clientId: "https://claude.example.com/client",
@@ -355,6 +361,83 @@ describe("signing an External agent in", () => {
       "alice",
     );
     expect(app.searchParams.get("error")).toBe("invalid_target");
+  });
+
+  describe("the gateway's swap of its token", () => {
+    /** Claude's token for alice, by signing her in. */
+    async function agentToken() {
+      const callback = await signInAt(authorizeUrl(), "alice");
+      const { access_token } = await token({
+        grant_type: "authorization_code",
+        code: callback.searchParams.get("code")!,
+        redirect_uri: "https://claude.example.com/callback",
+        code_verifier: verifier,
+      });
+      return access_token;
+    }
+
+    /** The exchange as the gateway asks for it, but for `params`. */
+    const swap = (from: string, params: Record<string, string> = {}) =>
+      fetch(`${url}/oauth/token`, {
+        method: "POST",
+        body: new URLSearchParams({
+          grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+          client_id: "gateway",
+          client_secret: "gateway-secret",
+          subject_token: from,
+          subject_token_type: "urn:ietf:params:oauth:token-type:access_token",
+          requested_token_type: "urn:ietf:params:oauth:token-type:access_token",
+          audience: "https://tools.example.com",
+          scope: "read:tools",
+          ...params,
+        }),
+      });
+
+    it("gives a 10-minute one for the Apps, naming the same User and their email", async () => {
+      const response = await swap(await agentToken());
+
+      expect(response.status).toBe(200);
+      const { access_token, expires_in } = (await response.json()) as {
+        access_token: string;
+        expires_in: number;
+      };
+      expect(expires_in).toBe(600);
+      expect(claims(access_token)).toMatchObject({
+        iss: `${url}/`,
+        aud: "https://tools.example.com",
+        sub: "alice",
+        azp: "gateway",
+        scope: "read:tools",
+        "https://example.com/email": "alice@example.com",
+      });
+    });
+
+    it("is refused for a token it didn't give, another API, a wrong secret, or a token already swapped", async () => {
+      const good = await agentToken();
+      const { access_token: swapped } = (await (await swap(good)).json()) as {
+        access_token: string;
+      };
+
+      expect((await swap(`${good}x`)).status).toBe(400);
+      expect((await swap(swapped)).status).toBe(400);
+      expect(
+        (await swap(good, { audience: "https://other.example.com" })).status,
+      ).toBe(400);
+      expect((await swap(good, { client_secret: "wrong" })).status).toBe(401);
+    });
+
+    it("is refused once the User is blocked", async () => {
+      const good = await agentToken();
+      blocked.add("alice");
+      try {
+        const response = await swap(good);
+
+        expect(response.status).toBe(403);
+        expect(await response.json()).toMatchObject({ error: "access_denied" });
+      } finally {
+        blocked.delete("alice");
+      }
+    });
   });
 
   it("refuses a blocked User", async () => {

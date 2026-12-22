@@ -1,5 +1,5 @@
-// `@poc/tools/client`: how the Shell's server reaches the Apps' Tools, over
-// the envelope. Server-only, and the Shell's alone: an App never calls it.
+// `@poc/tools/client`: how the Shell's server and the MCP gateway reach the
+// Apps' Tools, over the envelope. Server-only: an App never calls it.
 
 import {
   credentialHeader,
@@ -37,6 +37,35 @@ export type Unanswered =
       status?: number;
       ranNothing?: true;
     };
+
+/**
+ * What whoever asked is told when an App gave neither a result nor a
+ * refusal: a fixed sentence about the App `name`, as the User knows it, and
+ * never the App's own error.
+ */
+export function unansweredSentence(
+  name: string,
+  { kind }: Pick<Unanswered, "kind">,
+): string {
+  switch (kind) {
+    case "maintenance":
+      return `${name} is down for maintenance.`;
+    case "not_permitted":
+      return `The User doesn't have access to ${name}.`;
+    case "no_such_tool":
+      return noLongerOffered;
+    case "credential":
+    case "unavailable":
+      return `${name} isn't answering just now.`;
+  }
+}
+
+/** What whoever asked is told of a call to a Tool that isn't on offer. */
+export const noLongerOffered = "That tool is no longer offered.";
+
+/** What whoever asked is told in place of a result over `resultLimitBytes`. */
+export const tooLargeSentence =
+  "That result is too much to read. Narrow it down: ask for less at once.";
 
 /** What became of asking an App for its Tools: the list as it sent it. */
 export type ToolsListed = { kind: "listed"; tools: unknown[] } | Unanswered;

@@ -6,7 +6,8 @@
   "exports": {
     "./connections": "./src/connections.ts",
     "./contract": "./src/contract.ts",
-    "./external-agents": "./src/external-agents.ts"
+    "./external-agents": "./src/external-agents.ts",
+    "./stage": "./src/stage.ts"
   },
   "scripts": {
     "dev": "node src/local.ts",
@@ -18,7 +19,9 @@
   "dependencies": {
     "@modelcontextprotocol/server": "^2.6.0",
     "@poc/auth": "*",
+    "@poc/chrome": "*",
     "@poc/fga": "*",
+    "@poc/tools": "*",
     "jose": "^6.2.19",
     "sst": "4.17.2"
   },
@@ -28,6 +31,7 @@
     "@poc/stub": "*",
     "@types/node": "^24",
     "typescript": "~6.0.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
   }
 }

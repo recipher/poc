@@ -391,16 +391,20 @@ The deploy makes nearly all of its Auth0 setup (`infra/gateway-auth.ts`): the ga
    2. Enter `https://mcp.poc.qa.testglobal.net/mcp` exactly, and continue. The sign-in method Claude finds is OAuth. Leave the choice of an OAuth client of your own alone.
    3. Add it, and choose Connect. The browser goes to `auth.poc.qa.testglobal.net`: sign in with the usual email and password.
    4. Read the consent screen. It should name Claude and say plainly that it can read. If the words for the permission aren't clear, add `flags: { useScopeDescriptionsForConsent: true }` to `gatewayTenantSettings`, which shows the permission's description instead, on every API of the tenant.
-   5. Accept. Claude shows the connector as connected, offering no tools.
+   5. Accept. Claude shows the connector as connected, with a tool for each lookup the Apps offer.
 
 7. **Check what Auth0 made.** In the dashboard, under User Management, Users, the User, Authorized Applications lists Claude. In Monitoring, Logs, the sign-in and the token exchange are for the imported client.
 
 8. **List the first Users** ([below](#who-may-use-external-agents)). Until then every call is refused, though anyone can connect.
 
+9. **Ask Claude about a Worker and an Account**, as one of them. The answers have full links into the Shell. For each call the gateway's log has a `tool_call` line with its outcome, and a `token_swap` line where it swapped a token.
+
 **If discovery or sign-in fails at the custom domain, stop: [ADR 0101](adr/0101-external-agents-reach-every-apps-tools-through-one-mcp-gateway-that-swaps-their-token-at-auth0.md) rests on it and must be reopened.** First rule out:
 
 - **Unknown client.** Claude may identify itself by its other document, whose address ends in `/confidential_client`, since Auth0's metadata lists `private_key_jwt`. The sign-in address's `client_id` and the tenant's logs show which it sent.
 - **A 401 after signing in.** The gateway's log has a line of JSON for each refused token, with the reason: `claims` means the issuer or audience differs from the metadata's, and `scope` that the grant or the consent lacks `read:tools`.
+- **Calls refused as unconfirmed by the sign-in.** The log's `token_swap` line has Auth0's status and code for the failed swap; the tenant's Logs say more.
+- **An App that isn't answering.** Its own log says why it refused the credential. An External App must be re-vendored, and deployed since the platform first published the gateway's parameters.
 - **Service not found.** The address entered isn't the gateway API's identifier, letter for letter.
 
 #### Who may use External agents

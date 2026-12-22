@@ -128,7 +128,8 @@ export function declareGatewayAuth({
     },
     opts,
   );
-  new auth0.ClientCredentials(
+  // Reading the secret back needs `read:client_keys`.
+  const credentials = new auth0.ClientCredentials(
     "GatewayCredentials",
     { clientId: gateway.clientId, authenticationMethod: "client_secret_post" },
     opts,
@@ -180,9 +181,16 @@ export function declareGatewayAuth({
     opts,
   );
 
+  const tokens = { audience: toolsAudience, clientId: gateway.clientId };
   return {
-    audience: toolsAudience,
-    clientId: gateway.clientId,
+    tokens,
+    /** `GatewayAuth`: what the gateway swaps a token with, and its alone. */
+    link: new sst.Linkable("GatewayAuth", {
+      properties: {
+        ...tokens,
+        clientSecret: credentials.clientSecret.apply((secret) => secret!),
+      },
+    }),
     /** The approved External agents, by the client ids Auth0 gave them. */
     externalAgents: approved,
   };

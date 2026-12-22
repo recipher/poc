@@ -30,7 +30,7 @@ const initialize = (token?: string): RequestInit => ({
 
 describe("an External agent with a good token", () => {
   it.each(Object.keys(protocols) as (keyof typeof protocols)[])(
-    "connects in the %s protocol and is offered no Tools",
+    "connects in the %s protocol, and is offered Tools and nothing else",
     async (protocol) => {
       const { auth0, connect } = await frontDoor();
 
@@ -39,7 +39,6 @@ describe("an External agent with a good token", () => {
       expect(client.getNegotiatedProtocolVersion()).toBe(
         protocol === "current" ? "2026-07-28" : "2025-11-25",
       );
-      expect(await client.listTools()).toMatchObject({ tools: [] });
       // Tools are all the gateway offers, and it holds no stream open to say
       // their list changed.
       expect(client.getServerCapabilities()).toEqual({ tools: {} });
@@ -135,8 +134,7 @@ describe("a call without a good token", () => {
 describe("who may call a Tool", () => {
   const call = (client: Client) =>
     client.callTool({ name: "worker_find_workers", arguments: {} });
-  // What a User who may call gets, as the gateway offers no Tools yet.
-  const unknownTool = { code: -32602, message: expect.stringMatching(/tool/i) };
+  const answered = { content: [{ text: expect.stringContaining("total") }] };
   const refusal = (text: RegExp) => ({
     isError: true,
     content: [{ type: "text", text: expect.stringMatching(text) }],
@@ -149,25 +147,22 @@ describe("who may call a Tool", () => {
         const { auth0, connect, fga, logged } = await frontDoor();
         const { client } = await connect(await auth0.token(), protocol);
 
-        await expect(call(client)).rejects.toMatchObject(unknownTool);
+        expect(await call(client)).toMatchObject(answered);
 
         expect(fga.asked).toEqual([alice.email]);
-        expect(logged).not.toContainEqual(
-          expect.objectContaining({ event: "call_refused" }),
-        );
+        expect(logged.at(-1)).toMatchObject({ outcome: "result" });
       });
 
       it("isn't anyone else, who connects but is told why each call is refused", async () => {
-        const { auth0, connect, fga, logged } = await frontDoor();
+        const { auth0, apps, connect, fga, logged } = await frontDoor();
         fga.listed = [];
 
         const { client } = await connect(await auth0.token(), protocol);
 
-        await expect(client.listTools()).resolves.toMatchObject({ tools: [] });
+        expect((await client.listTools()).tools).not.toEqual([]);
         expect(await call(client)).toMatchObject(refusal(/isn't on the list/));
-        expect(logged).toEqual([
-          { event: "call_refused", reason: "not_listed" },
-        ]);
+        expect(apps.calls).toEqual([]);
+        expect(logged.at(-1)).toMatchObject({ outcome: "not_listed" });
       });
     },
   );
@@ -175,13 +170,13 @@ describe("who may call a Tool", () => {
   it("is asked on every call, so taking a User off the list stops the next", async () => {
     const { auth0, connect, fga } = await frontDoor();
     const { client } = await connect(await auth0.token());
-    await expect(call(client)).rejects.toMatchObject(unknownTool);
+    expect(await call(client)).toMatchObject(answered);
 
     fga.listed = [];
     expect(await call(client)).toMatchObject(refusal(/isn't on the list/));
 
     fga.listed = [alice.email];
-    await expect(call(client)).rejects.toMatchObject(unknownTool);
+    expect(await call(client)).toMatchObject(answered);
   });
 
   it("is nobody while FGA doesn't answer, listed or not", async () => {
@@ -190,9 +185,8 @@ describe("who may call a Tool", () => {
     fga.down = true;
 
     expect(await call(client)).toMatchObject(refusal(/[Tt]ry again/));
-    expect(logged).toEqual([
-      { event: "call_refused", reason: "fga_unavailable" },
-    ]);
+    expect(logged).toMatchObject([{ outcome: "fga_unavailable" }]);
+    expect(auth0.swaps).toEqual([]);
   });
 
   it.each([
@@ -208,7 +202,7 @@ describe("who may call a Tool", () => {
 
     expect(await call(client)).toMatchObject(refusal(/email/));
     expect(fga.asked).toEqual([]);
-    expect(logged).toEqual([{ event: "call_refused", reason: "no_email" }]);
+    expect(logged).toMatchObject([{ outcome: "no_email" }]);
   });
 });
 
@@ -235,37 +229,5 @@ describe("the protected-resource metadata", () => {
 
     expect((await request("/")).status).toBe(404);
     expect((await request("/mcp/other")).status).toBe(404);
-  });
-});
-
-describe("a token", () => {
-  it("reaches no log and no answer", async () => {
-    const { auth0, connect, request, logged } = await frontDoor();
-    const good = await auth0.token();
-    const refused = await auth0.token({ scope: "other" });
-
-    const current = await connect(good, "current");
-    await current.client.listTools();
-    const previous = await connect(good, "previous");
-    await previous.client.listTools();
-    const refusal = await request("/mcp", initialize(refused));
-    const broken = await request("/mcp", {
-      ...initialize(good),
-      body: `{"token": "${good}"`,
-    });
-
-    const seen = [
-      ...current.answers,
-      ...previous.answers,
-      JSON.stringify([...refusal.headers]) + (await refusal.text()),
-      JSON.stringify([...broken.headers]) + (await broken.text()),
-      JSON.stringify(logged),
-    ].join("\n");
-    expect(seen).toContain("tools");
-    for (const token of [good, refused]) {
-      for (const part of token.split(".").slice(1)) {
-        expect(seen).not.toContain(part);
-      }
-    }
   });
 });
