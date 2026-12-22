@@ -599,7 +599,7 @@ describe("get_my_time_off", () => {
         refusal: {
           reason: "refused",
           message:
-            "`today` is the User's today, the date on their latest message, which is never more than a day from 2026-06-15, today in UTC. Give that date, or leave `today` out.",
+            "`today` is the User's today, the date on their latest message or, if it has none, their own date as best you know it, which is never more than a day from 2026-06-15, today in UTC. Give that date, or leave `today` out.",
         },
       });
     }

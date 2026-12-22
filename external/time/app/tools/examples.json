@@ -802,7 +802,7 @@
       }
     },
     "a-request-breaking-a-limit": {
-      "note": "This covers Leave only, not Absence or parental leave. Team shows everyone who's off. Some Time off breaks a Limit, not agreed: each is in its Balance's `scheduling.brokenLimits`, with its `rule` and its `link`. Say so, wording the rule only as its `rule` gives it, as \"the rule\", and never whose it is, not the Policy's, the Type's, an employer's, a law's or a country's: that's allowed, with a warning, and never refused. Link to it only by its `link`, exactly as given, as a Markdown link's target: never build a link or change one, for it or any other request. Approving a request that breaks a Limit agrees to it, and it's decided in Time, at that request's own `link`, never by the Assistant.",
+      "note": "This covers Leave only, not Absence or parental leave. Team shows everyone who's off. Some Time off breaks a Limit, not agreed: each is in its Balance's `scheduling.brokenLimits`, with its `rule` and its `link`. Say so, wording the rule only as its `rule` gives it, as \"the rule\", and never whose it is, not the Policy's, the Type's, an employer's, a law's or a country's: that's allowed, with a warning, and never refused. Link to it only by its `link`, exactly as given, as a Markdown link's target: never build a link or change one, for it or any other request. Approving a request that breaks a Limit agrees to it, and it's decided in Time, at that request's own `link`, never by you.",
       "worker": {
         "id": "01KEN5MG00JT6C9RPDZ898H13J",
         "name": "Lotte Peeters",

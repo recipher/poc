@@ -91,7 +91,8 @@ export function saysGateway(credential: string): boolean {
  *    unexpired, and with the User's email, by which FGA knows them.
  *
  * It comes from no Session, so there's no `sid`, and neither the sign-out
- * nor the Impersonation record is read. Without every part of `link` it
+ * nor the Impersonation record is read. The result says it's `from` the
+ * gateway, by which `@poc/tools` lets it only read. Without every part of `link` it
  * refuses every credential.
  */
 export function gatewayCredentialCheck({
@@ -155,6 +156,10 @@ export function gatewayCredentialCheck({
       return refused("access-token");
     }
     // The token carries no name.
-    return { kind: "user", user: { id: sub, name: email, email } };
+    return {
+      kind: "user",
+      from: "gateway",
+      user: { id: sub, name: email, email },
+    };
   };
 }
