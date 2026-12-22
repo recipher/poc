@@ -309,6 +309,37 @@ describe("signing an External agent in", () => {
     expect(claims(next.access_token)).toMatchObject(expected);
   });
 
+  it("goes on renewing it once the User has signed out", async () => {
+    const cookies = new Map<string, string>();
+    const callback = await signInAt(authorizeUrl(), "alice", cookies);
+    const first = await token({
+      grant_type: "authorization_code",
+      code: callback.searchParams.get("code")!,
+      redirect_uri: "https://claude.example.com/callback",
+      code_verifier: verifier,
+    });
+    const cookie = () =>
+      [...cookies].map(([name, value]) => `${name}=${value}`).join("; ");
+
+    const asked = await fetch(`${url}/oidc/logout?client_id=app`, {
+      headers: { cookie: cookie() },
+    });
+    const xsrf = /name="xsrf" value="([^"]+)"/.exec(await asked.text())![1];
+    const signedOut = await fetch(`${url}/oidc/logout/confirm`, {
+      method: "POST",
+      headers: { cookie: cookie() },
+      body: new URLSearchParams({ xsrf, logout: "yes" }),
+      redirect: "manual",
+    });
+    expect(signedOut.status).toBe(303);
+
+    const next = await token({
+      grant_type: "refresh_token",
+      refresh_token: first.refresh_token,
+    });
+    expect(claims(next.access_token)).toMatchObject({ sub: "alice" });
+  });
+
   it("gives a token for nothing but the gateway, and to no package", async () => {
     const elsewhere = await signInAt(
       authorizeUrl({ resource: "http://localhost/other" }),

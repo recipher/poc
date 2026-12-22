@@ -3,16 +3,43 @@
 // developer's machine it runs against the stub instead
 // (`packages/gateway/README.md`).
 
+import { challenge } from "@poc/gateway/contract";
+
 import { gatewayLinks } from "./auth";
 import { domain, gatewayUrl } from "./domain";
 import { fgaLinks } from "./fga";
 
 function declare(url: string) {
   // Lambda renames an answer's `WWW-Authenticate` to
-  // `x-amzn-remapped-www-authenticate`, and nothing puts it back: that takes
-  // a CloudFront response headers policy, an AWS resource that isn't approved
-  // yet. Until it is, a 401 here doesn't tell Claude where to sign in.
-  const router = new sst.aws.Router("Gateway", { domain: domain("mcp") });
+  // `x-amzn-remapped-www-authenticate`, so an External agent wouldn't see
+  // where to sign in. CloudFront puts it back here, as a function of its own
+  // on the response doesn't run for a 401. It's on every answer, which HTTP
+  // allows and MCP clients read only on a 401.
+  const headers = new aws.cloudfront.ResponseHeadersPolicy("GatewayHeaders", {
+    name: `poc-${$app.stage}-gateway`,
+    customHeadersConfig: {
+      items: [
+        { header: "WWW-Authenticate", value: challenge(url), override: true },
+      ],
+    },
+    removeHeadersConfig: {
+      items: [{ header: "x-amzn-remapped-www-authenticate" }],
+    },
+  });
+
+  const router = new sst.aws.Router("Gateway", {
+    domain: domain("mcp"),
+    transform: {
+      cdn: (args) => {
+        args.defaultCacheBehavior = $util
+          .output(args.defaultCacheBehavior)
+          .apply((behavior) => ({
+            ...behavior,
+            responseHeadersPolicyId: headers.id,
+          }));
+      },
+    },
+  });
 
   new sst.aws.Function("GatewayServer", {
     handler: "packages/gateway/src/lambda.handler",

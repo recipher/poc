@@ -10,6 +10,7 @@ const sections = [
   { label: "My Information", path: "/info" },
   { label: "Password", path: "/password" },
   { label: "Notifications", path: "/notifications" },
+  { label: "Connections", path: "/connections" },
 ];
 
 /** Every Section's title: what the Shell header and tab show. */
