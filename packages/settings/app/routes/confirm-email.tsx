@@ -43,6 +43,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
  * If the Session can't be ended, the email has changed all the same: it
  * answers `signOut`, with a 502 and the new email, and the page offers Sign
  * out everywhere, the `endSession` intent, which tries again.
+ *
+ * If the User's Connections can't be ended, the email change stands and the
+ * Session still ends. The answer says `connectionsLeft`, and the page tells
+ * the User to disconnect them once signed in again (ADR 0102).
  */
 export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
@@ -61,31 +65,40 @@ export async function action({ request, context }: Route.ActionArgs) {
     );
   }
   if (!confirmed.ok) return { ok: false as const, failure: confirmed.failure };
-  return endedEverywhere(context, confirmed.value.to);
+  const { to, connectionsLeft } = confirmed.value;
+  return endedEverywhere(context, { to, connectionsLeft });
+}
+
+/** What an Email change just confirmed did, for the page to say. */
+interface Changed {
+  /** The new email. */
+  to: string;
+  /** Whether the User's Connections couldn't be ended. */
+  connectionsLeft?: true;
 }
 
 /**
  * Ends the request's Session everywhere, answering `sessionEnded`, or
  * `signOut`, with a 502, if it couldn't. Once it has, it puts `Session
- * ended` on the Bus for Service's Trails (ADR 0037), best-effort. `to` is
- * the new email, if it has just changed.
+ * ended` on the Bus for Service's Trails (ADR 0037), best-effort. `changed`
+ * is the Email change, if it has just been confirmed.
  */
 async function endedEverywhere(
   context: Route.ActionArgs["context"],
-  to?: string,
+  changed?: Changed,
 ) {
   try {
     await endSession(context);
   } catch (error) {
     console.error("Couldn't end the Session after an Email change", error);
     return data(
-      { ok: false as const, failure: "signOut" as const, to },
+      { ok: false as const, failure: "signOut" as const, changed },
       { status: 502 },
     );
   }
   const sid = getSid(context);
   if (sid) await context.get(settingsDataContext).sessionEnded(sid);
-  return { ok: true as const, to, sessionEnded: true as const };
+  return { ok: true as const, changed, sessionEnded: true as const };
 }
 
 /** Not once confirming has ended the Session. */
@@ -136,7 +149,8 @@ function leaveThroughSignOut(
  * The page an Email change's link opens (`/info/confirm-email?token=…`):
  * the change, a warning that the User's Notifications so far stay with the
  * old email, and Confirm. Once confirmed, the User is signed out
- * everywhere, to sign in again with the new email. A link that can't be
+ * everywhere, to sign in again with the new email, once they've been told if
+ * their Connections couldn't be ended. A link that can't be
  * confirmed says why, and leads back to My Information.
  */
 export default function ConfirmEmail({ loaderData }: Route.ComponentProps) {
@@ -146,18 +160,22 @@ export default function ConfirmEmail({ loaderData }: Route.ComponentProps) {
   const root = useRouteLoaderData<typeof rootLoader>("root");
   const shellOrigin = root?.shellOrigin;
   const signOutUrl = root?.signOutUrl;
-  // The new email, once changed: a retried sign-out's answer doesn't say it.
-  const [changedTo, setChangedTo] = useState<string>();
-  const to = answer && "to" in answer ? answer.to : undefined;
-  if (to && to !== changedTo) setChangedTo(to);
+  // The change, once made: a retried sign-out's answer doesn't say it.
+  const [changed, setChanged] = useState<Changed>();
+  const justChanged =
+    answer && "changed" in answer ? answer.changed : undefined;
+  if (justChanged && justChanged !== changed) setChanged(justChanged);
+  // Stay to say so, unless the page already has, beside a failed sign-out.
+  const stays = justChanged?.connectionsLeft === true;
 
   useEffect(() => {
     if (!answer) return;
-    if (answer.ok) leaveThroughSignOut(shellOrigin, signOutUrl);
-    else if (answer.failure !== "signOut") {
+    if (answer.ok) {
+      if (!stays) leaveThroughSignOut(shellOrigin, signOutUrl);
+    } else if (answer.failure !== "signOut") {
       toastError(`Couldn't change your email: ${failures[answer.failure]}`);
     }
-  }, [answer, shellOrigin, signOutUrl]);
+  }, [answer, stays, shellOrigin, signOutUrl]);
 
   if (answer && !answer.ok && answer.failure === "signOut") {
     return (
@@ -169,9 +187,10 @@ export default function ConfirmEmail({ loaderData }: Route.ComponentProps) {
           Confirm your new email
         </h2>
         <p>
-          Your email is now {changedTo}, but we couldn’t sign you out
+          Your email is now {changed?.to}, but we couldn’t sign you out
           everywhere, so you’re still signed in with your old one.
         </p>
+        {changed?.connectionsLeft && <ConnectionsLeft />}
         <fetcher.Form method="post">
           <Button
             type="submit"
@@ -187,6 +206,32 @@ export default function ConfirmEmail({ loaderData }: Route.ComponentProps) {
     );
   }
 
+  if (answer?.ok && stays) {
+    return (
+      <section
+        aria-labelledby="confirm-heading"
+        className="flex max-w-xl flex-col gap-3 text-sm"
+      >
+        <h2 id="confirm-heading" className="text-xl font-semibold">
+          Confirm your new email
+        </h2>
+        <p>
+          Your email is now {changed?.to}. Sign out, to sign in again with it.
+        </p>
+        <ConnectionsLeft />
+        <div>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => leaveThroughSignOut(shellOrigin, signOutUrl)}
+          >
+            Sign out
+          </Button>
+        </div>
+      </section>
+    );
+  }
+
   if (answer?.ok) {
     return (
       <section
@@ -197,8 +242,8 @@ export default function ConfirmEmail({ loaderData }: Route.ComponentProps) {
           Confirm your new email
         </h2>
         <p>
-          Your email is now {changedTo}. Signing you out, to sign in again with
-          it…
+          Your email is now {changed?.to}. Signing you out, to sign in again
+          with it…
         </p>
         {signOutUrl && (
           <p className="text-xs text-muted-foreground">
@@ -267,5 +312,16 @@ export default function ConfirmEmail({ loaderData }: Route.ComponentProps) {
         </Button>
       </fetcher.Form>
     </section>
+  );
+}
+
+/** The User's Connections couldn't be ended, and what they can do about it. */
+function ConnectionsLeft() {
+  return (
+    <p role="alert" className="text-destructive">
+      We couldn’t end your Connections, so External agents may still be able to
+      read as you. Once you’ve signed in again, disconnect them in Settings,
+      under Connections.
+    </p>
   );
 }

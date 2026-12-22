@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { connectionsOf, endConnection } from "./connections.ts";
+import { connectionsOf, endConnection, endConnections } from "./connections.ts";
 
 const gateway = "https://mcp.example.com/mcp";
 const ada = "auth0|ada";
@@ -124,5 +124,46 @@ describe("ending a Connection", () => {
         grantIds: ["1"],
       }),
     ).rejects.toBe(refused);
+  });
+});
+
+describe("ending all of a User's Connections", () => {
+  it("deletes every grant of theirs for the gateway, and nothing else", async () => {
+    const { call, held } = managementApi([
+      grant("1"),
+      grant("2", { clientID: "other" }),
+      grant("api", { audience: "https://tenant.auth0.test/api/v2/" }),
+      grant("bobs", { user_id: "auth0|bob" }),
+    ]);
+
+    await endConnections(call, { gateway, userSub: ada });
+
+    expect(held.map(({ id }) => id)).toEqual(["api", "bobs"]);
+  });
+
+  it("succeeds with none left", async () => {
+    const { call, calls } = managementApi([]);
+
+    await endConnections(call, { gateway, userSub: ada });
+
+    expect(calls).toHaveLength(1);
+  });
+
+  it("ends the rest when Auth0 refuses one, then throws", async () => {
+    const { call, held } = managementApi([
+      grant("1"),
+      grant("2", { clientID: "other" }),
+    ]);
+    const refused = Object.assign(new Error("Too many"), { status: 429 });
+
+    await expect(
+      endConnections(
+        (method, path) =>
+          path === "grants/1" ? Promise.reject(refused) : call(method, path),
+        { gateway, userSub: ada },
+      ),
+    ).rejects.toBe(refused);
+
+    expect(held.map(({ id }) => id)).toEqual(["1"]);
   });
 });
