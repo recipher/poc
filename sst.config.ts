@@ -52,6 +52,8 @@ export default $config({
     const { service } = await import("./infra/service");
     const { settings } = await import("./infra/settings");
     const { shell } = await import("./infra/shell");
+    // The MCP gateway, on a stage with an address for one.
+    const { gatewayAddress } = await import("./infra/gateway");
     // The values External Apps rebuild their links from, and the Contract
     // floor, published to SSM (ADRs 0024 and 0025).
     await import("./infra/platform");
@@ -65,6 +67,7 @@ export default $config({
       service: service.url,
       inbox: inbox.url,
       settings: settings.url,
+      gateway: gatewayAddress,
     };
   },
 });

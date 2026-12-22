@@ -1,0 +1,40 @@
+# @poc/gateway
+
+The MCP gateway: the one address a **User** gives an **External agent**, such as Claude, to use the Apps' **Tools** as them ([ADR 0101](../../docs/adr/0101-external-agents-reach-every-apps-tools-through-one-mcp-gateway-that-swaps-their-token-at-auth0.md)). It isn't an App: it has no pages, no navigation entry and no Session cookie, and the Shell doesn't frame it. It offers an empty list of Tools.
+
+## How it answers
+
+`createGateway` (`src/gateway.ts`) is a function from an HTTP request to its response, and keeps no state between them. `src/lambda.ts` serves it on a stage and `src/local.ts` on your machine.
+
+- **The address has a path**, `/mcp`, and is the same string everywhere: what a User enters, the resource in the metadata, and the audience Auth0 puts in the token. A difference of one slash makes every token another audience's.
+- **Discovery.** Without a good token, the answer is a 401 whose `WWW-Authenticate` names the protected-resource metadata and the permission, `read:tools`. The metadata names Auth0, and the External agent finds the rest from there. It never says why a token was refused: the log does.
+- **The token** must be signed by Auth0, from this stage's issuer, meant for the gateway, unexpired, and have `read:tools`. When Auth0's keys can't be read the answer is a 503, not a 401, so nobody is asked to sign in again over an outage.
+- **Both protocol versions**, 2026-07-28 and the ones before it, each request alone, through the MCP TypeScript SDK's `createMcpHandler`. It offers no subscriptions, which would hold a Lambda open to say that nothing had changed.
+- **The log never holds a token**, or an error's message, which might quote a request: only what `LogLine` allows.
+
+On a stage, CloudFront sets `WWW-Authenticate`, on every answer, because Lambda renames the header on its way out (`infra/gateway.ts`). So `challenge` (`src/contract.ts`) has one value for every refusal: one that varied would be lost there.
+
+## Running it locally
+
+It needs no Auth0 tenant, no AWS and no `sst dev`: the stub ([`@poc/stub`](../stub/README.md)) signs you in.
+
+```sh
+npm run dev -w @poc/gateway
+```
+
+This serves the gateway at `http://localhost:5184/mcp` and the stub at `https://localhost:5185`, with two seeded Owners to sign in as. The stub's certificate is made in `packages/gateway/.certificate/`, and an MCP client has to trust it. To connect Claude Code, from the repo's root:
+
+```sh
+claude mcp add --transport http --client-id claude-code --callback-port 8976 poc-local http://localhost:5184/mcp
+NODE_EXTRA_CA_CERTS="$PWD/packages/gateway/.certificate/cert.pem" claude
+```
+
+Then run `/mcp`, choose `poc-local` and sign in. Your browser warns about the certificate once. The stub forgets every Connection when it stops. `claude mcp remove poc-local` takes it out again.
+
+Claude Code can connect only here: on `qa` it isn't an approved External agent ([ADR 0102](../../docs/adr/0102-a-connection-outlives-the-session-only-reads-and-is-kept-by-auth0.md)).
+
+`qa`'s setup, and connecting Claude to it, are in [`docs/development.md`](../../docs/development.md#a-stages-external-agents). No personal stage has a gateway.
+
+## Tests
+
+`src/testing.ts` is the harness for the gateway's HTTP front door: `frontDoor()` gives the gateway with a fake Auth0 that signs real tokens (`auth0.token({ … })` replaces any claim), what was logged, `request` for plain HTTP, and `connect(token, protocol)`, an MCP client from the SDK in either protocol version. Test there rather than inside. `src/local-stub.test.ts` signs a client in through the stub, over HTTP, from the gateway's address alone.

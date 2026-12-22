@@ -2,7 +2,8 @@
 // tenant's settings, the `qa` custom domain and Change Password email, the
 // sign-out record, Impersonation's record and lookup client (ADR 0015, off
 // `qa`), Access's and Settings' Management API clients, the credential's
-// signing key pair (ADR 0091), and the links that
+// signing key pair (ADR 0091), the MCP gateway's own setup
+// (`gateway-auth.ts`, on `qa` only), and the links that
 // hand them to the packages. Only stages
 // with a Shell URL (`qa` and `sst dev`) get any of it; deployed stages without
 // a domain get nothing, and their packages refuse every page.
@@ -10,7 +11,15 @@
 import { databaseConnection } from "@poc/auth/core/connection";
 import { readActions, type RecordName, writeActions } from "@poc/auth/infra";
 
-import { hostname, type Package, hostUrl, qaZone, shellUrl } from "./domain";
+import {
+  gatewayUrl,
+  hostname,
+  type Package,
+  hostUrl,
+  qaZone,
+  shellUrl,
+} from "./domain";
+import { declareGatewayAuth, gatewayTenantSettings } from "./gateway-auth";
 import { auth0IdleTimeoutHours, auth0SessionLifetimeHours } from "./lifetimes";
 import { titleCase } from "./names";
 
@@ -55,11 +64,13 @@ function declare() {
   });
   const opts = { provider };
 
-  new auth0.Tenant(
+  const gateway = gatewayUrl();
+  const tenant = new auth0.Tenant(
     "Auth0Tenant",
     {
       sessionLifetime: auth0SessionLifetimeHours,
       idleSessionLifetime: auth0IdleTimeoutHours,
+      ...(gateway && gatewayTenantSettings),
     },
     opts,
   );
@@ -152,7 +163,12 @@ function declare() {
 
   const credential = declareCredential();
 
+  const gatewayAuth = gateway
+    ? declareGatewayAuth({ url: gateway, tenant, provider })
+    : undefined;
+
   return {
+    gatewayAuth,
     credential,
     auth0Link,
     clients,
@@ -524,6 +540,25 @@ export function authLinks(name: Package) {
     ...(impersonation ? [impersonation.lookup] : []),
     name === "shell" ? credential.signer : credential.link,
   ];
+}
+
+/**
+ * What the gateway links to check a token: `Auth0`, for its domain. Nothing
+ * on deployed stages without a domain.
+ */
+export function gatewayLinks() {
+  return declared ? [declared.auth0Link] : [];
+}
+
+/**
+ * What an App checks a token the gateway swapped by (ADR 0101): the internal
+ * API's identifier, its `audience`, and the gateway's own client id. Undefined
+ * on a stage with no gateway.
+ *
+ * @public
+ */
+export function gatewayTokens() {
+  return declared?.gatewayAuth;
 }
 
 /**
