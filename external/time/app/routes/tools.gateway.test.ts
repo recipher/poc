@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
+import { toolFixtures } from "../test/tool-fixtures.ts";
 import { loader as rootLoader, middleware } from "../root";
 import { action } from "./tool";
 import { loader } from "./tools";
@@ -17,6 +18,8 @@ import { loader } from "./tools";
 const gateway = await vi.hoisted(async () => {
   process.env.APP_URL = "https://time.test";
   process.env.SHELL_URL = "https://shell.test";
+  // A Monday, so the Leave asked for below is always still to come.
+  process.env.TIME_TODAY = "2026-06-15";
   const { gatewayStandIn } = await import("@poc/auth/testing");
   return gatewayStandIn("time");
 });
@@ -66,6 +69,28 @@ async function ask(path: string, credential?: string, init: RequestInit = {}) {
   return { status: response.status, text: await response.text() };
 }
 
+/** The gateway's credential for Sanne, who has Leave of her own to request. */
+const sannesCredential = () =>
+  gateway.credential({ user: { sub: "auth0|sanne", email: sanne.email } });
+
+/** How many rows a request for Leave would add to, in each table it writes. */
+async function written() {
+  const db = await testDb<DB>({ owner: true });
+  const rows = async (table: "timeOff" | "history" | "outbox" | "toolKeys") =>
+    (
+      await db
+        .selectFrom(table)
+        .select(({ fn }) => fn.countAll().as("rows"))
+        .executeTakeFirstOrThrow()
+    ).rows;
+  return {
+    timeOff: await rows("timeOff"),
+    history: await rows("history"),
+    outbox: await rows("outbox"),
+    toolKeys: await rows("toolKeys"),
+  };
+}
+
 const endpoints: [string, string, RequestInit][] = [
   ["the listing endpoint", "/tools", {}],
   [
@@ -91,17 +116,77 @@ describe("Time's Tools, asked by the gateway", () => {
     const log = vi.spyOn(console, "info").mockImplementation(() => {});
     const [, path, init] = endpoints[1];
 
-    const credential = await gateway.credential({
-      user: { sub: "auth0|sanne", email: sanne.email },
-    });
-
-    const { status, text } = await ask(path, credential, init);
+    const { status, text } = await ask(path, await sannesCredential(), init);
 
     expect(status).toBe(200);
     expect(JSON.parse(text)).toMatchObject({
       result: { link: expect.stringMatching(/^\/time\/my-time-off/) },
     });
     expect(log).toHaveBeenCalledWith(expect.stringContaining("auth0|sanne"));
+  });
+
+  it.each(["propose", "do"])("are refused at a %s step", async (step) => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const [, path] = endpoints[1];
+    const body = { input: {}, step, key: "01KEY", fingerprint: "any" };
+
+    const { status, text } = await ask(path, await sannesCredential(), {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+
+    expect(status).toBe(200);
+    expect(JSON.parse(text)).toMatchObject({
+      refusal: { reason: "invalid_call" },
+    });
+  });
+
+  it("never request Leave: request_leave is refused at propose, at do and with no step, and nothing is requested", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const { offerTypes, toolsForOwner } = await toolFixtures();
+    const { annual } = await offerTypes();
+    const input = {
+      typeId: annual.id,
+      firstDay: "2026-07-06",
+      lastDay: "2026-07-07",
+    };
+    // Time would propose this very Leave to Sanne, with this fingerprint, so
+    // only the credential stands in its way.
+    const proposed = await toolsForOwner(sanne, "2026-06-15").run(
+      "request_leave",
+      input,
+      { step: "propose" },
+    );
+    if (!("proposal" in proposed)) {
+      throw new Error(`Answered ${JSON.stringify(proposed)}`);
+    }
+    const { fingerprint } = proposed.proposal;
+    const before = await written();
+
+    for (const step of [
+      { step: "propose" },
+      { step: "do", key: "01KH0000000000000000KEY001", fingerprint },
+      {},
+    ]) {
+      const { status, text } = await ask(
+        "/tools/request_leave",
+        await sannesCredential(),
+        { method: "POST", body: JSON.stringify({ input, ...step }) },
+      );
+
+      expect({ step, status, answer: JSON.parse(text) }).toEqual({
+        step,
+        status: 200,
+        answer: {
+          refusal: {
+            reason: "invalid_call",
+            message: "This caller can only run tools that read.",
+          },
+        },
+      });
+    }
+
+    expect(await written()).toEqual(before);
   });
 
   it.each(endpoints)(

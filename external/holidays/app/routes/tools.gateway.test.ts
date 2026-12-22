@@ -142,6 +142,22 @@ describe("Holidays' Tools, asked by the gateway", () => {
       }),
     ]);
   });
+
+  it.each(["propose", "do"])("are refused at a %s step", async (step) => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const [, path] = endpoints[1];
+    const body = { input: {}, step, key: "01KEY", fingerprint: "any" };
+
+    const { status, text } = await ask(path, await gateway.credential(), {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+
+    expect(status).toBe(200);
+    expect(JSON.parse(text)).toMatchObject({
+      refusal: { reason: "invalid_call" },
+    });
+  });
 });
 
 describe.each(endpoints)("Holidays' Tools: %s", (_, path, init) => {
