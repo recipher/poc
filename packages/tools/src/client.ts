@@ -1,5 +1,5 @@
-// `@poc/tools/client`: how the Shell's server reaches the Apps' Tools, over
-// the envelope. Server-only, and the Shell's alone: an App never calls it.
+// `@poc/tools/client`: how the Shell's server and the MCP gateway reach the
+// Apps' Tools, over the envelope. Server-only: an App never calls it.
 
 import {
   credentialHeader,
