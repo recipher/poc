@@ -58,6 +58,21 @@ const noCredential = () => refusedWith(401, { error: "credential" });
  */
 const credentialCheckedContext = createContext(false);
 
+/**
+ * Whether this request's credential may run a Tool that acts. Only the
+ * wrapped sign-in sets it, from what the credential's check found.
+ */
+const mayActContext = createContext(false);
+
+/**
+ * Whether `checked` is the Shell's credential, the only kind that may act:
+ * its check alone gives a `sid`, from the Session whose User confirms an
+ * action, and never says it's from elsewhere. The gateway's only reads (ADR
+ * 0101), and so does one that can't be told.
+ */
+const mayAct = (checked: CheckedCredential & { kind: "user" }): boolean =>
+  !checked.from && !!checked.sid;
+
 /** The running endpoint's body: a call with no `input` for one that isn't JSON. */
 async function callOf(request: Request): Promise<ToolCall> {
   try {
@@ -71,8 +86,10 @@ async function callOf(request: Request): Promise<ToolCall> {
 /**
  * An App's two tool endpoints: its Tools listed at `GET /tools` and run at
  * `POST /tools/<name>`, as the envelope says, accepting only the credential,
- * the Shell's (ADR 0091) or the MCP gateway's (ADR 0101). A Tool that acts runs the half the call's `step` names, and
- * its `do` only with the call's `key` and `fingerprint` (`callTool`).
+ * the Shell's (ADR 0091) or the MCP gateway's (ADR 0101). A Tool that acts
+ * runs the half the call's `step` names, and its `do` only with the call's
+ * `key` and `fingerprint` (`callTool`). With the gateway's credential, only
+ * a Tool that reads runs, and only without a step.
  *
  * The App's root middleware stays as it is, with three of its entries
  * wrapped, so that at a tool endpoint (`isToolPath`), and nowhere else:
@@ -164,6 +181,7 @@ export function toolEndpoints<Context>({
           : noCredential();
       }
       context.set(credentialCheckedContext, true);
+      context.set(mayActContext, mayAct(checked));
       context.set(userContext, checked.user);
       // None from the gateway, which calls for no Session (ADR 0101).
       context.set(sidContext, checked.sid ?? null);
@@ -229,6 +247,7 @@ export function toolEndpoints<Context>({
             call.input,
             toolContext(context),
             step,
+            { onlyReads: !context.get(mayActContext) },
           );
           if (called.kind === "no_such_tool") {
             logged("no_such_tool");

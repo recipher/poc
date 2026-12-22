@@ -99,13 +99,14 @@ afterEach(() => {
 });
 
 describe("the credential the gateway signs", () => {
-  it("gives the App the User the swapped token names, with no sid, and reads neither record", async () => {
+  it("gives the App the User the swapped token names, from the gateway, with no sid, and reads neither record", async () => {
     const { check, credential, records } = await setUp();
 
     const checked = await check(await credential());
 
     expect(checked).toEqual({
       kind: "user",
+      from: "gateway",
       user: {
         id: "auth0|alice",
         name: "alice@example.com",
