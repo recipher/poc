@@ -192,6 +192,14 @@ export interface ToolCall {
   asked?: { conversation: string; reply: string };
 }
 
+/** Every reason of a {@link Refusal}'s. */
+export const refusalReasons = [
+  "invalid_input",
+  "not_found",
+  "refused",
+  "invalid_call",
+] as const;
+
 /**
  * Why a Tool refused, in words for the model:
  *
@@ -206,7 +214,7 @@ export interface ToolCall {
  *   reads, with no step, called with the MCP gateway's credential.
  */
 export interface Refusal {
-  reason: "invalid_input" | "not_found" | "refused" | "invalid_call";
+  reason: (typeof refusalReasons)[number];
   message: string;
 }
 
