@@ -3,7 +3,8 @@
  * `SettingsManagement` (on the model of Access's `AccessManagement`, ADR
  * 0008), over plain `fetch`: a client-credentials token, kept until shortly
  * before it expires, and the calls Settings makes with it. Its grant has
- * only `read:users` and `update:users`. Only Settings' data factory uses it,
+ * only `read:users` and `update:users`, and `@poc/gateway`'s
+ * `connectionScopes` on a stage with the gateway. Only Settings' data factory uses it,
  * so only on the server.
  */
 
@@ -91,10 +92,10 @@ export function managementClient(link: ManagementLink) {
 
   /**
    * `method` on `/api/v2/<path>`, with a JSON `body` if given, answering
-   * with the response's JSON.
+   * with the response's JSON, or undefined for a 204, which has none.
    */
   async function call<T>(
-    method: "GET" | "PATCH",
+    method: "GET" | "PATCH" | "DELETE",
     path: string,
     body?: unknown,
   ): Promise<T> {
@@ -112,10 +113,15 @@ export function managementClient(link: ManagementLink) {
       if (response.status === 401) token = undefined;
       throw await refusal(response);
     }
+    if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
   }
 
   return {
+    /** Any other call, for the User's Connections (`@poc/gateway`). */
+    call: (method: "GET" | "DELETE", path: string) =>
+      call<unknown>(method, path),
+
     /**
      * Changes a User's `fields`, by id, answering with the User; a 404 if
      * there's none.

@@ -4,6 +4,12 @@
 /** The one permission a User consents to: to read what they can see. */
 export const readScope = "read:tools";
 
+/**
+ * How long an External agent may go on reading once its Connection has ended:
+ * as long as an access token lasts (ADR 0102).
+ */
+export const stopsWithinMinutes = 10;
+
 const metadataPath = "/.well-known/oauth-protected-resource";
 
 /**
@@ -17,9 +23,9 @@ export function metadataUrl(resource: string): string {
 
 /**
  * The `WWW-Authenticate` that tells an External agent where to sign the User
- * in and what to ask for. It says nothing of why a token was refused. On a
- * stage Lambda renames the header, and nothing restores it yet
- * (`infra/gateway.ts`).
+ * in and what to ask for. It says nothing of why a token was refused, as one
+ * value has to do for every response: Lambda renames the header, so on a
+ * stage CloudFront sets it (`infra/gateway.ts`).
  */
 export function challenge(resource: string): string {
   return `Bearer resource_metadata="${metadataUrl(resource)}", scope="${readScope}"`;

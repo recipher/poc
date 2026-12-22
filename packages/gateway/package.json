@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./connections": "./src/connections.ts",
     "./contract": "./src/contract.ts",
+    "./external-agents": "./src/external-agents.ts",
     "./stage": "./src/stage.ts"
   },
   "scripts": {

@@ -10,6 +10,7 @@
 
 import { databaseConnection } from "@poc/auth/core/connection";
 import { readActions, type RecordName, writeActions } from "@poc/auth/infra";
+import { connectionScopes } from "@poc/gateway/connections";
 
 import {
   gatewayUrl,
@@ -154,7 +155,9 @@ function declare() {
   const signOutRecord = recordLinks("SignOutRecord", "SignOutTable");
 
   const accessManagement = declareAccessManagement(tenantDomain, opts);
-  const settingsManagement = declareSettingsManagement(tenantDomain, opts);
+  const settingsManagement = declareSettingsManagement(tenantDomain, opts, {
+    connections: gateway !== undefined,
+  });
   const serviceManagement = declareServiceManagement(tenantDomain, opts);
 
   const impersonation = sharesDevTenant()
@@ -169,7 +172,15 @@ function declare() {
   const gatewayCredential =
     gatewayAuth && declareGatewayCredential(gatewayAuth.tokens);
 
+  const connections =
+    gateway && gatewayAuth
+      ? new sst.Linkable("Connections", {
+          properties: { gateway, externalAgents: gatewayAuth.externalAgents },
+        })
+      : undefined;
+
   return {
+    connections,
     credential,
     gatewayAuth,
     gatewayCredential,
@@ -403,7 +414,8 @@ function declareAccessManagement(
  * Settings' own machine-to-machine client for Auth0's Management API, on the
  * model of Access's: separate from its sign-in client, and granted only
  * what Settings does with the signed-in User, read them (and look them up
- * by email) and change their name or email. Its link, `SettingsManagement`,
+ * by email), change their name or email, and with `connections`, where
+ * there's a gateway, list and end their Connections (ADR 0102). Its link, `SettingsManagement`,
  * goes to Settings alone, with the tenant's canonical domain, since a
  * Management API token is for the domain it was got through. It isn't
  * enabled on the database connection: it has no Users of its own.
@@ -414,6 +426,7 @@ function declareAccessManagement(
 function declareSettingsManagement(
   tenantDomain: sst.Secret,
   opts: { provider: auth0.Provider },
+  { connections }: { connections: boolean },
 ) {
   const client = new auth0.Client(
     "SettingsManagementClient",
@@ -440,7 +453,11 @@ function declareSettingsManagement(
       audience: tenantDomain.value.apply(
         (domain) => `https://${domain}/api/v2/`,
       ),
-      scopes: ["read:users", "update:users"],
+      scopes: [
+        "read:users",
+        "update:users",
+        ...(connections ? connectionScopes : []),
+      ],
     },
     opts,
   );
@@ -646,6 +663,15 @@ export function accessManagementLinks() {
  */
 export function settingsManagementLinks() {
   return declared ? [declared.settingsManagement] : [];
+}
+
+/**
+ * What Settings lists a User's Connections by (ADR 0102), `Connections`: the
+ * gateway's address and the approved External agents, by the client ids Auth0
+ * gave them. Nothing on a stage without a gateway.
+ */
+export function connectionsLinks() {
+  return declared?.connections ? [declared.connections] : [];
 }
 
 /**
