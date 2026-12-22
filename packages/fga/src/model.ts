@@ -66,8 +66,8 @@ export const gated: readonly Gated[] = [
  * `account_app` incidentally grants. And the Worker App as Time's
  * `viewers_of`, so whoever may view the Worker App views Time, and no one
  * else, with no tuples per User (ADR 0065). And every User as Holidays'
- * `tool_user`, the model's one wildcard, so anyone may ask the Assistant
- * about Holidays while only Administrators view the App (ADR 0093).
+ * `tool_user`, so anyone may ask the Assistant about Holidays while only
+ * Administrators view the App (ADR 0093).
  */
 export const fixedTuples: Tuple[] = [
   ...gated.map((app) => ({
@@ -104,6 +104,17 @@ export function administratorTuple(email: string): Tuple {
     relation: "administrator",
     object: platform,
   };
+}
+
+/** Every User at once, where the model lets a relation hold them all. */
+export const everyUser = "user:*";
+
+/**
+ * The tuple that lets `user`, a User's object or {@link everyUser}, use
+ * External agents (ADR 0102). A script alone writes it.
+ */
+export function externalAgentTuple(user: string): Tuple {
+  return { user, relation: "external_agent_user", object: platform };
 }
 
 /** The model's DSL, from `model/model.fga`. */

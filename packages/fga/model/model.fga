@@ -7,6 +7,11 @@ type platform
   relations
     define administrator: [user]
     define can_manage_administrators: administrator
+    # Who may use External agents (ADR 0102): the Users a script lists, or
+    # every User at once. An Administrator isn't one unless listed.
+    define external_agent_user: [user, user:*]
+    # Asked by the MCP gateway on every call.
+    define can_use_external_agents: external_agent_user
 
 # The gated Apps (Account, Worker, Access, Service, Holidays, Entities and Time) and the gated
 # Unmigrated Applications (Payroll) only.
@@ -33,8 +38,8 @@ type app
     define creator: member from account_app or workforce_manager
     define can_view: member or member from viewer_app or account_member or payroll_manager or workforce_manager or can_view from viewers_of or administrator from platform
     define can_create: creator or administrator from platform
-    # Every User, on an App whose Tools the Assistant may use for anyone:
-    # the model's one wildcard. It grants no viewing.
+    # Every User, and only every User, on an App whose Tools anyone may use.
+    # It grants no viewing.
     define tool_user: [user:*]
     # Asked by every tool endpoint, through @poc/tools' gate.
     define can_use_tools: can_view or tool_user

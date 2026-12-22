@@ -397,11 +397,28 @@ The deploy makes nearly all of its Auth0 setup (`infra/gateway-auth.ts`): the ga
 
 7. **Check what Auth0 made.** In the dashboard, under User Management, Users, the User, Authorized Applications lists Claude. In Monitoring, Logs, the sign-in and the token exchange are for the imported client.
 
+8. **List the first Users** ([below](#who-may-use-external-agents)). Until then every call is refused, though anyone can connect.
+
 **If discovery or sign-in fails at the custom domain, stop: [ADR 0101](adr/0101-external-agents-reach-every-apps-tools-through-one-mcp-gateway-that-swaps-their-token-at-auth0.md) rests on it and must be reopened.** First rule out:
 
 - **Unknown client.** Claude may identify itself by its other document, whose address ends in `/confidential_client`, since Auth0's metadata lists `private_key_jwt`. The sign-in address's `client_id` and the tenant's logs show which it sent.
 - **A 401 after signing in.** The gateway's log has a line of JSON for each refused token, with the reason: `claims` means the issuer or audience differs from the metadata's, and `scope` that the grant or the consent lacks `read:tools`.
 - **Service not found.** The address entered isn't the gateway API's identifier, letter for letter.
+
+#### Who may use External agents
+
+Anyone can connect, but the gateway refuses each call unless FGA says the User may use External agents ([ADR 0102](adr/0102-a-connection-outlives-the-session-only-reads-and-is-kept-by-auth0.md)). A script keeps the list, by the email each signs in with. There's no screen for it, and an Administrator isn't on it unless added.
+
+```sh
+npm run fga:external-agents -- --stage qa list
+npm run fga:external-agents -- --stage qa add ada@example.com bob@example.com
+npm run fga:external-agents -- --stage qa remove bob@example.com
+```
+
+- **It runs itself through `sst shell --stage <stage>`**, as the `deploy` client, as `fga:administrator` does. The stage must have been deployed with the relation in its model. `--local`, in place of `--stage`, is your own `dev` store, once `npm run fga:dev` has run.
+- **Removing someone stops their calls** within the seconds FGA may cache its last answer. It doesn't end their Connection, which works again if they're added back in time.
+- **To open it to every User**, `add everyone`. It writes one tuple, `platform:poc#external_agent_user@user:*`, and needs no code or deploy. `remove everyone` goes back to those listed. While everyone may, removing an email stops nothing, and the script says so.
+- **The list is by email**, and an Email change doesn't move it: remove the old email and add the new one.
 
 ## The dev tenant is shared
 

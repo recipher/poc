@@ -1,10 +1,16 @@
 // `npm run dev`: the gateway on this machine (README.md, Running it locally).
 import { join } from "node:path";
 
+import { fgaAsker, fgaReader } from "@poc/fga";
+import { localLinks } from "@poc/fga/local";
+
 import { serveLocalGateway } from "./local-stub.ts";
 
 /** The callback port the README gives Claude Code. */
 const callbackPort = 8976;
+
+// The local OpenFGA's `dev` store, which says who may use External agents.
+const fga = fgaReader(localLinks("dev").reader);
 
 const { resource, certificateFile } = await serveLocalGateway({
   port: 5184,
@@ -19,6 +25,7 @@ const { resource, certificateFile } = await serveLocalGateway({
     },
     "auth0|priya": { name: "Priya Shah", email: "priyashah@recipher.co.uk" },
   },
+  asker: (email) => fgaAsker({ client: fga, email }),
   clients: [
     {
       clientId: "claude-code",
