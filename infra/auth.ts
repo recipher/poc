@@ -2,15 +2,24 @@
 // tenant's settings, the `qa` custom domain and Change Password email, the
 // sign-out record, Impersonation's record and lookup client (ADR 0015, off
 // `qa`), Access's and Settings' Management API clients, the credential's
-// signing key pair (ADR 0091), the MCP gateway's (ADR 0101), and the links
-// that hand them to the packages. Only stages
+// signing key pair (ADR 0091), the MCP gateway's own setup
+// (`gateway-auth.ts`) and its signing key (ADR 0101), on `qa` only, and the
+// links that hand them to the packages. Only stages
 // with a Shell URL (`qa` and `sst dev`) get any of it; deployed stages without
 // a domain get nothing, and their packages refuse every page.
 
 import { databaseConnection } from "@poc/auth/core/connection";
 import { readActions, type RecordName, writeActions } from "@poc/auth/infra";
 
-import { hostname, type Package, hostUrl, qaZone, shellUrl } from "./domain";
+import {
+  gatewayUrl,
+  hostname,
+  type Package,
+  hostUrl,
+  qaZone,
+  shellUrl,
+} from "./domain";
+import { declareGatewayAuth, gatewayTenantSettings } from "./gateway-auth";
 import { auth0IdleTimeoutHours, auth0SessionLifetimeHours } from "./lifetimes";
 import { titleCase } from "./names";
 
@@ -55,11 +64,13 @@ function declare() {
   });
   const opts = { provider };
 
-  new auth0.Tenant(
+  const gateway = gatewayUrl();
+  const tenant = new auth0.Tenant(
     "Auth0Tenant",
     {
       sessionLifetime: auth0SessionLifetimeHours,
       idleSessionLifetime: auth0IdleTimeoutHours,
+      ...(gateway && gatewayTenantSettings),
     },
     opts,
   );
@@ -151,8 +162,12 @@ function declare() {
     : undefined;
 
   const credential = declareCredential();
-  const tokens = gatewayTokens();
-  const gatewayCredential = tokens && declareGatewayCredential(tokens);
+
+  const gatewayCredential = gateway
+    ? declareGatewayCredential(
+        declareGatewayAuth({ url: gateway, tenant, provider }),
+      )
+    : undefined;
 
   return {
     credential,
@@ -233,14 +248,6 @@ type GatewayTokens = {
   /** The gateway's own client's id. */
   clientId: $util.Input<string>;
 };
-
-/**
- * The stage's {@link GatewayTokens}. Undefined on a stage without the
- * gateway's Auth0 setup, whose Apps refuse the gateway's credential.
- */
-function gatewayTokens(): GatewayTokens | undefined {
-  return undefined;
-}
 
 /**
  * The gateway's credential (ADR 0101), on a stage with the gateway: a
@@ -575,6 +582,14 @@ export function authLinks(name: Package) {
     name === "shell" ? credential.signer : credential.link,
     ...(name !== "shell" && gatewayCredential ? [gatewayCredential.link] : []),
   ];
+}
+
+/**
+ * What the gateway links to check a token: `Auth0`, for its domain. Nothing
+ * on deployed stages without a domain.
+ */
+export function gatewayLinks() {
+  return declared ? [declared.auth0Link] : [];
 }
 
 /**
