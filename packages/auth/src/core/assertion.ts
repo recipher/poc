@@ -6,7 +6,7 @@
  */
 import { errors, importPKCS8, importSPKI, jwtVerify, SignJWT } from "jose";
 
-import { credentialSeconds } from "./lifetimes";
+import { credentialSeconds } from "./lifetimes.ts";
 
 /** The assertion's signature: the deploy's key pairs are ECDSA on P-256. */
 const algorithm = "ES256";

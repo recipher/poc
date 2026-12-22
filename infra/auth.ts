@@ -163,14 +163,15 @@ function declare() {
 
   const credential = declareCredential();
 
-  const gatewayCredential = gateway
-    ? declareGatewayCredential(
-        declareGatewayAuth({ url: gateway, tenant, provider }),
-      )
+  const gatewayAuth = gateway
+    ? declareGatewayAuth({ url: gateway, tenant, provider })
     : undefined;
+  const gatewayCredential =
+    gatewayAuth && declareGatewayCredential(gatewayAuth.tokens);
 
   return {
     credential,
+    gatewayAuth,
     gatewayCredential,
     auth0Link,
     clients,
@@ -585,11 +586,18 @@ export function authLinks(name: Package) {
 }
 
 /**
- * What the gateway links to check a token: `Auth0`, for its domain. Nothing
- * on deployed stages without a domain.
+ * What the gateway links to prove a User to the Apps (ADR 0101): `Auth0`,
+ * for its domain, and two that are the gateway's alone, `GatewayAuth`, to
+ * swap a token, and `GatewayCredentialSigner`, to sign with. Nothing on a
+ * stage without a gateway.
  */
 export function gatewayLinks() {
-  return declared ? [declared.auth0Link] : [];
+  if (!declared?.gatewayAuth || !declared.gatewayCredential) return [];
+  return [
+    declared.auth0Link,
+    declared.gatewayAuth.link,
+    declared.gatewayCredential.signer,
+  ];
 }
 
 /**

@@ -36,6 +36,7 @@ export {
 } from "./lists.ts";
 export {
   administratorTuple,
+  externalAgentTuple,
   type Gated,
   gated,
   type GatedApp,

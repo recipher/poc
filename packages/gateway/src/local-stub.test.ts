@@ -10,13 +10,16 @@ import {
   StreamableHTTPClientTransport,
   UnauthorizedError,
 } from "@modelcontextprotocol/client";
+import { decodeJwt } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { emailClaim } from "@poc/auth/core/email-claim";
+import { platform } from "@poc/fga";
 import { fakeAsker } from "@poc/fga/testing";
 import { signInAt } from "@poc/stub/browser";
 
 import { serveLocalGateway } from "./local-stub.ts";
-import { protocols } from "./testing.ts";
+import { fakeApps, protocols } from "./testing.ts";
 
 const clientId = "https://claude.example.com/client";
 const redirectUrl = "https://claude.example.com/callback";
@@ -35,18 +38,22 @@ afterEach(() => stop?.());
 
 describe("the local gateway", () => {
   it.each(Object.keys(protocols) as (keyof typeof protocols)[])(
-    "signs an MCP client in through the stub, from its address alone, in the %s protocol",
+    "signs an MCP client in through the stub, from its address alone, and swaps its token there, in the %s protocol",
     async (protocol) => {
       // oidc-provider's of its in-memory store and keys, and where the stub is.
       vi.spyOn(console, "warn").mockImplementation(() => {});
       vi.spyOn(console, "log").mockImplementation(() => {});
+      const apps = fakeApps();
       const gateway = await serveLocalGateway({
         port: await freePort(),
         stubPort: await freePort(),
         certificateDir: join(tmpdir(), "poc-gateway-test-certificate"),
         users: { alice: { name: "Alice", email: "alice@example.com" } },
         clients: [{ clientId, redirectUris: [redirectUrl] }],
-        asker: () => fakeAsker(),
+        asker: () => fakeAsker({ [platform]: ["can_use_external_agents"] }),
+        apps: ["worker"],
+        client: apps,
+        shellUrl: "https://platform.example.com",
         log: () => {},
       });
       stop = gateway.stop;
@@ -89,7 +96,19 @@ describe("the local gateway", () => {
       const connected = client();
       await connected.connect(transport());
 
-      expect(await connected.listTools()).toMatchObject({ tools: [] });
+      expect(await connected.listTools()).toMatchObject({
+        tools: [{ name: "worker_find_workers" }],
+      });
+      expect(
+        await connected.callTool({ name: "worker_find_workers" }),
+      ).not.toHaveProperty("isError", true);
+      const { access_token: swapped } = decodeJwt(apps.calls[0].credential);
+      expect(decodeJwt(String(swapped))).toMatchObject({
+        sub: "alice",
+        aud: "poc-local-tools",
+        azp: "poc-local-gateway",
+        [emailClaim]: "alice@example.com",
+      });
       expect(tokens?.refresh_token).toBeTruthy();
       await connected.close();
     },

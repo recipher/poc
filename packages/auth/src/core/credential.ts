@@ -22,9 +22,9 @@ import {
   clockToleranceSeconds,
   isInvalid,
   signAssertion,
-} from "./assertion";
+} from "./assertion.ts";
 import type { ImpersonationRecord } from "./impersonation";
-import { replySeconds, sessionCookieSeconds } from "./lifetimes";
+import { replySeconds, sessionCookieSeconds } from "./lifetimes.ts";
 import type { SignOutRecord } from "./sign-out-record";
 import type { User } from "./user";
 

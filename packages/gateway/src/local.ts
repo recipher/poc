@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { fgaAsker, fgaReader } from "@poc/fga";
 import { localLinks } from "@poc/fga/local";
+import { httpAppTools } from "@poc/tools/client";
 
 import { serveLocalGateway } from "./local-stub.ts";
 
@@ -26,6 +27,10 @@ const { resource, certificateFile } = await serveLocalGateway({
     "auth0|priya": { name: "Priya Shah", email: "priyashah@recipher.co.uk" },
   },
   asker: (email) => fgaAsker({ client: fga, email }),
+  // None: under `sst dev` the Apps take only the dev tenant's tokens.
+  apps: [],
+  client: httpAppTools({ urlOf: () => undefined }),
+  shellUrl: "http://platform.poc.localhost:5173",
   clients: [
     {
       clientId: "claude-code",

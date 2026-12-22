@@ -57,13 +57,17 @@ function listingAfter(client: AppTools, ms: number): AppTools {
   };
 }
 
-function setUp({ listingTakesMs = 0 }: { listingTakesMs?: number } = {}) {
+function setUp({
+  listingTakesMs = 0,
+  offersRefused,
+}: { listingTakesMs?: number; offersRefused?: boolean } = {}) {
   const client = fakeAppTools({ account: accountApp });
   const logged: string[] = [];
   const unlisted: ToolListLog[] = [];
   const gatherer = toolGatherer({
     caller: "The Assistant",
     reserved: ["account_kept"],
+    offersRefused,
     apps: ["account"],
     client: listingTakesMs > 0 ? listingAfter(client, listingTakesMs) : client,
     log: (message) => logged.push(message),
@@ -233,6 +237,22 @@ describe("a 403 to a list of Tools that outlasted its gathering's wait", () => {
 
     expect((await bobs).noAccess).toEqual(["account"]);
     expect((await carols).noAccess).toEqual([]);
+  });
+});
+
+describe("a caller that offers every User one list", () => {
+  it("offers an App's known Tools to a User it refuses, and is told of the refusal", async () => {
+    const { client, gather, gatherer } = setUp({ offersRefused: true });
+    await gather(bob);
+    gatherer.askAgain("account");
+    client.answer("account", { kind: "not_permitted" });
+
+    const gathered = await gather(carol);
+
+    expect(gathered.tools.map(({ name }) => name)).toEqual([
+      "account_find_accounts",
+    ]);
+    expect(gathered.noAccess).toEqual(["account"]);
   });
 });
 

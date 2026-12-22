@@ -22,14 +22,14 @@ import {
   clockToleranceSeconds,
   isInvalid,
   signAssertion,
-} from "./assertion";
+} from "./assertion.ts";
 import {
   type CredentialCheck,
   notConfiguredCheck,
   parsePublicKeys,
   refused,
-} from "./credential";
-import { emailClaim } from "./email-claim";
+} from "./credential.ts";
+import { emailClaim } from "./email-claim.ts";
 
 /** The gateway's assertion, on every stage: the stage is in its audience. */
 const gatewayAssertion: AssertionKind = {

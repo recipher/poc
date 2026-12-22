@@ -103,6 +103,20 @@ export function hostUrl(name: Host) {
 }
 
 /**
+ * Every App's URL, by slug, for the gateway: one with none is left out. All
+ * of them, so that an App added later needs nothing here.
+ */
+export function appUrls() {
+  const slugs = Object.keys(hosts) as Host[];
+  return Object.fromEntries(
+    slugs.flatMap((slug) => {
+      const url = slug !== "shell" && hostUrl(slug);
+      return url ? [[slug, url]] : [];
+    }),
+  );
+}
+
+/**
  * The shell's URL, worked out up front so the apps can be given it without
  * linking the shell, which links them. Undefined on deployed stages without a domain, where
  * the apps have no shell to talk to and refuse to be framed, so the shell can't show
