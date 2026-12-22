@@ -289,6 +289,7 @@ describe("the User, to an App", () => {
     const [call] = apps.calls;
     expect(await provedBy(call)).toEqual({
       kind: "user",
+      from: "gateway",
       user: { id: alice.sub, name: alice.email, email: alice.email },
     });
     const asked = [...apps.lists, ...apps.calls];
