@@ -12,6 +12,15 @@ export interface TenantUser {
   last_login?: string;
 }
 
+/** A User's grant, in the Management API's shape. */
+export interface TenantGrant {
+  id: string;
+  clientID: string;
+  user_id: string;
+  audience: string;
+  scope: string[];
+}
+
 /** A Change Password email requested of the fake tenant: its request's body. */
 export interface PasswordEmail {
   client_id: string;
@@ -27,7 +36,9 @@ export interface PasswordEmail {
  * /api/v2/users/<id>`, the body's fields merged in) from them, and a 404
  * for one it doesn't hold, and its lookup by email (`GET
  * /api/v2/users-by-email?email=`, matched case-insensitively, as Auth0
- * keeps emails lowercased). The Authentication API's Change Password email
+ * keeps emails lowercased). It keeps `grants` too, listed by User and
+ * audience a page at a time (`GET /api/v2/grants`) and deleted one by one
+ * (`DELETE /api/v2/grants/<id>`). The Authentication API's Change Password email
  * (`POST /dbconnections/change_password`), which needs no token, is
  * recorded in `passwordEmails`, not sent. Add the other calls as Settings
  * makes them.
@@ -45,9 +56,11 @@ export interface PasswordEmail {
 export function fakeAuth0Tenant({
   domain,
   users = [],
+  grants = [],
 }: {
   domain: string;
   users?: TenantUser[];
+  grants?: TenantGrant[];
 }) {
   const base = `https://${domain}`;
   const refusals: { status: number; method?: string; path?: string }[] = [];
@@ -59,17 +72,18 @@ export function fakeAuth0Tenant({
   }[] = [];
   const state = {
     users: users.map((user) => ({ ...user })),
+    grants: grants.map((grant) => ({ ...grant })),
     requests: [] as string[],
     bodies: [] as unknown[],
     passwordEmails: [] as PasswordEmail[],
     refuseNext(
       status: number,
-      method?: "GET" | "POST" | "PATCH",
+      method?: "GET" | "POST" | "PATCH" | "DELETE",
       path?: string,
     ) {
       refusals.push({ status, method, path });
     },
-    holdNext(method?: "GET" | "POST" | "PATCH", path?: string) {
+    holdNext(method?: "GET" | "POST" | "PATCH" | "DELETE", path?: string) {
       let arrived!: () => void;
       let release!: () => void;
       const reached = new Promise<void>((resolve) => (arrived = resolve));
@@ -154,6 +168,28 @@ export function fakeAuth0Tenant({
         return Response.json(
           state.users.filter((user) => user.email.toLowerCase() === email),
         );
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/v2/grants") {
+        const query = url.searchParams;
+        const perPage = Number(query.get("per_page") ?? 50);
+        const start = Number(query.get("page") ?? 0) * perPage;
+        const matches = (value: string, param: string) =>
+          !query.has(param) || query.get(param) === value;
+        return Response.json(
+          state.grants
+            .filter(
+              ({ user_id, audience }) =>
+                matches(user_id, "user_id") && matches(audience, "audience"),
+            )
+            .slice(start, start + perPage),
+        );
+      }
+      const deleted = /^\/api\/v2\/grants\/([^/]+)$/.exec(url.pathname);
+      if (request.method === "DELETE" && deleted) {
+        const id = decodeURIComponent(deleted[1]);
+        state.grants = state.grants.filter((grant) => grant.id !== id);
+        return new Response(null, { status: 204 });
       }
 
       const one = /^\/api\/v2\/users\/([^/]+)$/.exec(url.pathname);

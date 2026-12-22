@@ -4,6 +4,12 @@
 /** The one permission a User consents to: to read what they can see. */
 export const readScope = "read:tools";
 
+/**
+ * How long an External agent may go on reading once its Connection has ended:
+ * as long as an access token lasts (ADR 0102).
+ */
+export const stopsWithinMinutes = 10;
+
 const metadataPath = "/.well-known/oauth-protected-resource";
 
 /**

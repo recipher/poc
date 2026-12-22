@@ -14,6 +14,12 @@ The MCP gateway: the one address a **User** gives an **External agent**, such as
 
 **On a deployed stage, Claude can't find the sign-in address yet.** Lambda renames `WWW-Authenticate` on its way out, so the 401 arrives without it. Putting it back takes a CloudFront response headers policy, an AWS resource the owner hasn't approved. The policy will set one fixed value on every answer, so keep `challenge` (`src/contract.ts`) the same for every refusal. Locally the header arrives as sent.
 
+## Connections
+
+A User's **Connections** are Auth0's grants to External agents for the gateway ([ADR 0102](../../docs/adr/0102-a-connection-outlives-the-session-only-reads-and-is-kept-by-auth0.md)). `src/connections.ts` finds and ends them, for any package with a Management API client granted its `connectionScopes`, and is the one place that says which grants count: the User's, for this gateway's exact address. Auth0 filters by both, and each grant it answers with is checked again before anything is deleted. Never use Auth0's `DELETE /api/v2/grants?user_id=`, which deletes every grant the User has.
+
+`src/external-agents.ts` is the approved list: the deploy imports each one into Auth0 from it, and Settings names Connections by it.
+
 ## Running it locally
 
 It needs no Auth0 tenant, no AWS and no `sst dev`: the stub ([`@poc/stub`](../stub/README.md)) signs you in.

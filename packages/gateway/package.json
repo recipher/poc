@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./contract": "./src/contract.ts"
+    "./connections": "./src/connections.ts",
+    "./contract": "./src/contract.ts",
+    "./external-agents": "./src/external-agents.ts"
   },
   "scripts": {
     "dev": "node src/local.ts",

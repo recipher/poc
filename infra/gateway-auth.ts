@@ -1,13 +1,15 @@
 // The MCP gateway's Auth0 setup (ADRs 0101 and 0102): its API and client, the
 // internal API that stands for the Apps' tool endpoints, the Action that puts
-// the User's email in both APIs' tokens, and Claude, the one External agent
-// that may connect. Only on a stage with a gateway, whose tenant is its own:
-// a tenant holds one import of Claude. One step is by hand, opening the
-// database connection to third-party clients, since `infra/` doesn't own it
-// (`docs/development.md`, A stage's External agents).
+// the User's email in both APIs' tokens, and the approved External agents
+// (`@poc/gateway/external-agents`), which alone may connect. Only on a stage
+// with a gateway, whose tenant is its own: a tenant holds one import of
+// Claude. One step is by hand, opening the database connection to third-party
+// clients, since `infra/` doesn't own it (`docs/development.md`, A stage's
+// External agents).
 
 import { emailClaim } from "@poc/auth/core/email-claim";
 import { readScope } from "@poc/gateway/contract";
+import { externalAgents } from "@poc/gateway/external-agents";
 
 import { qaZoneName } from "./domain";
 import { emailActionCode } from "./email-action";
@@ -16,12 +18,6 @@ import {
   connectionSeconds,
   gatewayTokenSeconds,
 } from "./lifetimes";
-
-/**
- * Claude on the web, desktop and mobile, by its published client document.
- * Claude Code has another, and isn't approved (ADR 0102).
- */
-const claudeDocument = "https://claude.ai/oauth/mcp-oauth-client-metadata";
 
 /**
  * The internal API's identifier, the audience of a swapped token. Only a
@@ -139,26 +135,29 @@ export function declareGatewayAuth({
   );
   grant("GatewayToolsGrant", gateway.clientId, toolsApi);
 
-  const claude = new auth0.ClientCimd(
-    "ClaudeClient",
-    {
-      externalClientId: claudeDocument,
-      description: "Claude on the web, desktop and mobile",
-      refreshToken: {
-        rotationType: "rotating",
-        expirationType: "expiring",
-        idleTokenLifetime: connectionIdleSeconds,
-        infiniteIdleTokenLifetime: false,
-        tokenLifetime: connectionSeconds,
-        infiniteTokenLifetime: false,
-        // Two of Claude's servers may renew at once, in seconds.
-        leeway: 30,
+  const approved = externalAgents.map(({ id, name, document, description }) => {
+    const client = new auth0.ClientCimd(
+      `${id}Client`,
+      {
+        externalClientId: document,
+        description,
+        refreshToken: {
+          rotationType: "rotating",
+          expirationType: "expiring",
+          idleTokenLifetime: connectionIdleSeconds,
+          infiniteIdleTokenLifetime: false,
+          tokenLifetime: connectionSeconds,
+          infiniteTokenLifetime: false,
+          // Two of an agent's servers may renew at once, in seconds.
+          leeway: 30,
+        },
       },
-    },
-    // Auth0 imports a client document only once the tenant allows them.
-    { ...opts, dependsOn: [tenant] },
-  );
-  grant("ClaudeGatewayGrant", claude.clientId, gatewayApi);
+      // Auth0 imports a client document only once the tenant allows them.
+      { ...opts, dependsOn: [tenant] },
+    );
+    grant(`${id}GatewayGrant`, client.clientId, gatewayApi);
+    return { clientId: client.clientId, name };
+  });
 
   const action = new auth0.Action(
     "GatewayEmailAction",
@@ -181,5 +180,10 @@ export function declareGatewayAuth({
     opts,
   );
 
-  return { audience: toolsAudience, clientId: gateway.clientId };
+  return {
+    audience: toolsAudience,
+    clientId: gateway.clientId,
+    /** The approved External agents, by the client ids Auth0 gave them. */
+    externalAgents: approved,
+  };
 }
