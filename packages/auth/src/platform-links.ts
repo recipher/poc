@@ -27,8 +27,9 @@ import {
  * The platform's links on `stage`, rebuilt for the External App `slug` from
  * what the platform publishes under `/poc/<stage>/platform/…`: `Auth0`,
  * `SignOutRecord`, `Credential` (the public keys an App checks a credential
- * by, ADR 0091), and off `qa` `ImpersonationRecord` and
- * `ImpersonationLookup`, named and shaped as the platform's, so `@poc/auth`
+ * by, ADR 0091), `GatewayCredential` (what it checks the MCP gateway's by,
+ * ADR 0101, each property empty where the platform publishes none), and off
+ * `qa` `ImpersonationRecord` and `ImpersonationLookup`, named and shaped as the platform's, so `@poc/auth`
  * reads them unchanged. The records grant only `dynamodb:GetItem`. With
  * `nudges`, for an App whose pages hear Nudges, also `Realtime`, `Nudges`
  * and `NudgesSecret`, the server-side Nudge links its token route reads,
