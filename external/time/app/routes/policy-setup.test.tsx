@@ -9,6 +9,7 @@ import { createEntitlementsData } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeData } from "../data/workers.server";
 import { noCarryOver, type TypeSettings } from "../lib/policies";
+import type { SchedulingRule } from "../lib/scheduling";
 import { location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 
@@ -263,6 +264,54 @@ describe("setting a Policy up in one go", () => {
       leaveYear: { day: 1, month: 9 },
       entries: { [leave.id]: "withdrawn" },
     });
+  });
+
+  it("keeps the Scheduling rules of a Type copied from another Policy, saying so on the Types step and the review", async () => {
+    const leave = await offered("Wizard ruled leave");
+    const gabon = await policies.addPolicy("GA", null);
+    if (!gabon.ok) throw new Error("Gabon was refused");
+    const rules: SchedulingRule[] = [
+      { kind: "mostInOneBlock", length: { amount: 4, unit: "weeks" } },
+      { kind: "shortestBlock", length: { amount: 5, unit: "days" } },
+    ];
+    const ruled: TypeSettings = {
+      ...perYear(25),
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: noCarryOver,
+        schedulingRules: rules,
+      },
+    };
+    await policies.setPolicyType(gabon.value.id, leave.id, ruled);
+    const wizard = await setUp("Ghana");
+
+    fireEvent.click(
+      await wizard.findByRole("radio", {
+        name: "A copy of what another Policy sets itself",
+      }),
+    );
+    await chooseOption(wizard, "Policy to copy", "Gabon");
+    await wizard.findByText(/^Copies 1 setting from Gabon/);
+    await next(wizard);
+    await next(wizard);
+    expect(
+      row(wizard, leave.name).getByText(/, 2 Scheduling rules$/),
+    ).toBeInTheDocument();
+    await next(wizard);
+    await next(wizard);
+    const changes = within(wizard.getByRole("list", { name: "Changes" }));
+    expect(
+      within(changes.getByRole("listitem")).getByText(
+        /^25 days a year, .*, 2 Scheduling rules$/,
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+
+    await waitFor(() => expect(location()).toBe("/policies/GH"));
+    expect(
+      (await policies.policyAt("GH", null))?.entries[leave.id],
+    ).toMatchObject({ counting: { schedulingRules: rules } });
   });
 
   it("can't Withdraw in an Account Policy, saying why, and adds its Country's too", async () => {

@@ -53,11 +53,11 @@ describe("My Working pattern", () => {
 
     expect(
       await screen.findByText(
-        "Today: Mon–Thu, 7h 30m a day · 30h a week, since 7 Sept 2026.",
+        "Today: Mon–Thu, 7h 30m a day · 30h a week, since 7 Sep 2026.",
       ),
     ).toBeVisible();
     expect(
-      screen.getByRole("listitem", { name: "From 7 Sept 2026" }),
+      screen.getByRole("listitem", { name: "From 7 Sep 2026" }),
     ).toBeVisible();
     expect(screen.getByText(/Your Approver sets it/)).toBeVisible();
     expect(
@@ -80,7 +80,7 @@ describe("My Working pattern", () => {
     expect(
       within(
         await screen.findByRole("list", { name: "Working patterns" }),
-      ).getByRole("listitem", { name: "From 7 Sept 2026" }),
+      ).getByRole("listitem", { name: "From 7 Sep 2026" }),
     ).toBeVisible();
   });
 

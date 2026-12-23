@@ -14,7 +14,12 @@
 import { impersonationEnvironment } from "@poc/auth/infra";
 import { accountSource, owningAppDetailTypes, workerSource } from "@poc/events";
 
-import { authLinks, settingsManagementLinks, sharesDevTenant } from "./auth";
+import {
+  authLinks,
+  connectionsLinks,
+  settingsManagementLinks,
+  sharesDevTenant,
+} from "./auth";
 import { bus } from "./bus";
 import {
   declareAppDatabase,
@@ -81,6 +86,7 @@ export const settings = new sst.aws.React("Settings", {
     ...authLinks("settings"),
     ...fgaLinks("settings"),
     ...settingsManagementLinks(),
+    ...connectionsLinks(),
     database,
     // Its writes drain the outbox to the Bus once they commit: `Email
     // changed`, from a confirmed Email change (ADR 0031).

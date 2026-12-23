@@ -4,7 +4,7 @@ The **Assistant** answers from the Apps' records through **Tools**, each one thi
 
 **Tools travel over plain HTTP, from two endpoints in each App**, at its own origin: `GET /tools` lists its Tools and `POST /tools/<name>` runs one. Both take only the credential ([0091](./0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)). `@poc/tools` holds both sides: the function that defines a Tool and the two route handlers for an App, and the client for the Shell.
 
-**A Tool is a plain object in MCP's shape**: a name, a description, input and output schemas, whether it reads or acts, and a function. It knows nothing of how it's reached, so MCP can be added later as one more route per App.
+**A Tool is a plain object in MCP's shape**: a name, a description, input and output schemas, whether it reads or acts, and a function. It knows nothing of how it's reached, so MCP can be added later as one more route per App. (_Amended by [0101](./0101-external-agents-reach-every-apps-tools-through-one-mcp-gateway-that-swaps-their-token-at-auth0.md): MCP is to come as one gateway in front of these endpoints, not a route per App._)
 
 **The Shell asks for the Tools at run time and has none built in.** At the start of each reply it asks every App flagged `tools: true` in `@poc/chrome`'s `apps` list, all at once, waits 3 seconds at most, and keeps each list in its server for about 5 minutes. An App that doesn't answer keeps its last known list, and one with no known list is left out of that reply. Its answer is still waited for behind the reply, for a bounded time, and kept for the next. A flagged App that serves no Tools counts as offering none, so the flag and the App's endpoints can ship in either order.
 

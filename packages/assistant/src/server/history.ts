@@ -8,8 +8,8 @@ import type {
   StoredToolCall,
 } from "./store.ts";
 import { appLabel } from "@poc/chrome/apps";
+import { offeredName } from "@poc/tools/gather";
 import { sentenceFor } from "./tool-calls.ts";
-import { offeredName } from "./tools.ts";
 
 /** How long after it was fetched a tool call is replayed to the model, in ms. */
 export const replayForMs = 24 * 60 * 60 * 1000;

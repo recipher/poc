@@ -39,6 +39,7 @@ import { readAdjustments } from "./entitlements.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
 import { openSince } from "./open-absence.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
+import { type DaysGiven, readDaysGiven } from "./days-given.server.ts";
 import {
   countedOf,
   type TimeOff,
@@ -173,6 +174,11 @@ export interface TimeOffReads {
     from: string,
     to: string,
   ): Promise<(TimeOff & { state: StandingState })[]>;
+  /**
+   * The runs of days given of the Time off with `ids` (ADR 0100), by
+   * piece, then first day: what notice is judged from.
+   */
+  daysGiven(ids: readonly string[]): Promise<DaysGiven[]>;
   /**
    * The Worker with `workerId`'s Arrivals, oldest first, with the setting
    * each fixed for a Type and what it counts by `today`, those no longer
@@ -378,6 +384,10 @@ export function createTimeOffReads(
 
     standingTimeOff(workerId, from, to) {
       return timeOffTouching(workerId, from, to, standingStates);
+    },
+
+    daysGiven(ids) {
+      return readDaysGiven(db, ids);
     },
 
     declinedAndCancelled(workerId, from, to) {

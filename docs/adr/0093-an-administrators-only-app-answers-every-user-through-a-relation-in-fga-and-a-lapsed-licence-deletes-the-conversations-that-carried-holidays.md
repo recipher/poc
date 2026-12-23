@@ -9,7 +9,7 @@ define tool_user: [user:*]
 define can_use_tools: can_view or tool_user
 ```
 
-**One fixed tuple makes every User a `tool_user` of Holidays**: `user:*` as `tool_user` on `app:holidays`, beside the model's other fixed tuples in `@poc/fga`, which every deploy writes. It's the model's one wildcard. Everyone means every User, one who sees no other App included. The endpoint still takes only the Shell's credential ([0091](./0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)), so nobody reaches it without being signed in.
+**One fixed tuple makes every User a `tool_user` of Holidays**: `user:*` as `tool_user` on `app:holidays`, beside the model's other fixed tuples in `@poc/fga`, which every deploy writes. It's the model's first wildcard. Everyone means every User, one who sees no other App included. The endpoint takes only a credential that proves a User: the Shell's ([0091](./0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)) or the MCP gateway's ([0101](./0101-external-agents-reach-every-apps-tools-through-one-mcp-gateway-that-swaps-their-token-at-auth0.md)). So nobody reaches it without having signed in.
 
 **`can_view` is untouched**, so nothing else of Holidays opens: its navigation entry, its pages, their data and their actions stay Administrators only, behind the same App gate. Holidays' code holds no exception: its root middleware runs for a tool endpoint as for a page, with the tool gate in the App gate's place, as in every App.
 

@@ -8,12 +8,21 @@ import {
   type ToolCallLog,
   type ToolCallLogLevel,
 } from "@poc/tools";
-import type {
-  AppToolCall,
-  AppTools,
-  ToolOutcome,
-  Unanswered,
+import {
+  type AppToolCall,
+  type AppTools,
+  noLongerOffered,
+  tooLargeSentence,
+  type ToolOutcome,
+  type Unanswered,
+  unansweredSentence,
 } from "@poc/tools/client";
+import {
+  loggedAs,
+  offeredName,
+  type OfferedTool,
+  type ToolGatherer,
+} from "@poc/tools/gather";
 
 import { deadline, orAborted } from "./abort.ts";
 import type { ModelToolCall, ModelToolResult } from "./model.ts";
@@ -27,13 +36,7 @@ import type {
   StoredProposal,
   StoredToolCall,
 } from "./store.ts";
-import {
-  type CredentialFor,
-  loggedAs,
-  offeredName,
-  type OfferedTool,
-  type ToolGatherer,
-} from "./tools.ts";
+import type { CredentialFor } from "./tools.ts";
 
 /** What a reply's tool calls are run with. */
 export interface ToolCalls {
@@ -180,23 +183,10 @@ export interface RanToolCall {
  */
 export function sentenceFor(
   app: string,
-  { kind }: Pick<Unanswered, "kind">,
+  not: Pick<Unanswered, "kind">,
 ): string {
-  const name = appLabel(app);
-  switch (kind) {
-    case "maintenance":
-      return `${name} is down for maintenance.`;
-    case "not_permitted":
-      return `The User doesn't have access to ${name}.`;
-    case "no_such_tool":
-      return noLongerOffered;
-    case "credential":
-    case "unavailable":
-      return `${name} isn't answering just now.`;
-  }
+  return unansweredSentence(appLabel(app), not);
 }
-
-const noLongerOffered = "That tool is no longer offered.";
 
 /**
  * What the model is told a call came to, as the JSON of its tool-result
@@ -233,10 +223,6 @@ export function pastCap(call: ModelToolCall): ModelToolResult {
     },
   };
 }
-
-/** What the model is told of a result over the limit, in place of it. */
-const tooMuch =
-  "That result is too much to read. Narrow it down: ask for less at once.";
 
 /** A call's outcome as the log names it. */
 export function loggedOutcome(outcome: ToolOutcome): string {
@@ -547,7 +533,7 @@ export async function runToolCall(
     proposal.claimed = false;
   }
   if (outcome.kind === "no_such_tool") calls.gatherer.askAgain(app);
-  if (tooLarge) return { result: told({ error: tooMuch }), app };
+  if (tooLarge) return { result: told({ error: tooLargeSentence }), app };
 
   const kept = await store.addToolCall(calls.userSub, calls.conversationId, {
     id,

@@ -30,7 +30,6 @@ async function askedAt(user: ReturnType<typeof someone>, at: Date) {
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 describe("the Password tab", () => {

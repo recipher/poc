@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     coverage: coverage(["src/**/*.{ts,tsx}"]),
     testTimeout,
+    unstubGlobals: true,
     environment: "jsdom",
     setupFiles: ["../../vitest.console.ts", "./vitest.setup.ts"],
   },

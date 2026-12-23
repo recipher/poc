@@ -1,14 +1,10 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { fakeNovu } from "../testing/novu.ts";
 import { deleteSubscribers } from "./subscribers.ts";
 
 const environment = { apiUrl: "http://novu.test", secretKey: "sk_test" };
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("deleteSubscribers", () => {
   it("deletes each subscriber, by lowercased email, with their Notifications", async () => {

@@ -1,5 +1,5 @@
 import { fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { selfAdministratorRefusal } from "../../../lib/users";
 import { aUser, fakeApi, somePermissions } from "../../../../testing/api";
@@ -33,10 +33,6 @@ function banner() {
 function administratorSwitch() {
   return screen.findByRole("switch", { name: "Administrator" });
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("a User's Permissions tab", () => {
   it("is the page at their own address, beside Sign-ins, keeping the list's search", async () => {

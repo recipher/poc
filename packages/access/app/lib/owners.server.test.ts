@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { databaseConnection } from "@poc/auth/core/connection";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { fakeAuth0Tenant } from "../../testing/auth0";
 import { ownersHandler } from "./owners.server";
@@ -124,10 +124,6 @@ const existing = {
   connection: databaseConnection,
   blocked: true,
 };
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("AccessSubscriber, on the dev tenant", () => {
   it("makes a new Worker a verified User with their name and the default password, and sends no email", async () => {

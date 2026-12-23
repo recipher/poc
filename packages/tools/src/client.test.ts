@@ -135,6 +135,17 @@ describe("httpAppTools", () => {
     });
   });
 
+  it("reads a reason it doesn't know as `refused`, since a reason is logged and an App could put anything there", async () => {
+    const { tools } = setUp(() =>
+      json({ refusal: { reason: "Kenji Watanabe", message: "Not now." } }),
+    );
+
+    expect(await tools.run("worker", { name: "get_worker" }, "c")).toEqual({
+      kind: "refusal",
+      refusal: { reason: "refused", message: "Not now." },
+    });
+  });
+
   it.each([
     [401, { error: "credential" }, { kind: "credential" }],
     [403, { error: "not_permitted" }, { kind: "not_permitted" }],

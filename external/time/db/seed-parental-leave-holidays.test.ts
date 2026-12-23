@@ -28,9 +28,24 @@ describe("Time's seeded parental leave, on 19 December 2026", () => {
     const [arrival] = await timeOff.arrivals(ashley, today);
     expect(arrival).toMatchObject({ actualDate: "2025-11-29" });
     expect(arrival!.types[0]!.standing).toEqual([
-      { firstDay: "2025-12-01", lastDay: "2025-12-26" },
-      { firstDay: "2026-06-08", lastDay: "2026-06-22" },
-      { firstDay: "2027-01-11", lastDay: "2027-01-22" },
+      {
+        firstDay: "2025-12-01",
+        lastDay: "2025-12-26",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      {
+        firstDay: "2026-06-08",
+        lastDay: "2026-06-22",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      {
+        firstDay: "2027-01-11",
+        lastDay: "2027-01-22",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
     ]);
   });
 });

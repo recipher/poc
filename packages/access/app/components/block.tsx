@@ -14,7 +14,11 @@ import {
 } from "@poc/ui/components/dialog";
 import { useState } from "react";
 
-import { useSetBlocked } from "../lib/queries";
+import {
+  useConnectionsLeft,
+  useEndConnections,
+  useSetBlocked,
+} from "../lib/queries";
 import { displayName, selfBlockRefusal, type UserDetails } from "../lib/users";
 import { useSignedInId } from "./signed-in";
 
@@ -108,5 +112,37 @@ export function Unblock({ user }: { user: UserDetails }) {
       <LockOpenIcon aria-hidden className="size-4" />
       Unblock
     </Button>
+  );
+}
+
+/**
+ * On a Blocked User's page, when the block couldn't end their Connections
+ * (ADR 0102): says so, and tries again. Nothing otherwise.
+ */
+export function ConnectionsLeft({ user }: { user: UserDetails }) {
+  const left = useConnectionsLeft(user.id);
+  const ending = useEndConnections(user);
+  if (!user.blocked || !left) return null;
+  return (
+    <div
+      role="note"
+      className="flex max-w-xl items-start justify-between gap-6 rounded-md border border-destructive p-4 text-sm"
+    >
+      <div className="flex flex-col gap-1">
+        <p className="font-medium">Their Connections couldn’t be ended</p>
+        <p className="text-muted-foreground">
+          If you unblock them before trying again, External agents they
+          connected may be able to read as them again.
+        </p>
+      </div>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={ending.isPending}
+        onClick={() => ending.mutate()}
+      >
+        Try again
+      </Button>
+    </div>
   );
 }

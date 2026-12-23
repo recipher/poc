@@ -19,6 +19,7 @@ import type { WorkingCalendar } from "../lib/working-days.ts";
 import { carryOverCauses, fixCarryOversAgain } from "./carry-overs.server.ts";
 import { lockedArrival } from "./arrivals.server.ts";
 import { violates } from "./constraints.server.ts";
+import { moveDaysGiven } from "./days-given.server.ts";
 import { openSince, giveBackToOpen } from "./open-absence.server.ts";
 import {
   type TimeOff,
@@ -188,6 +189,7 @@ export function createTimeOffRewrites(
             .insertInto("timeOffDays")
             .values(countedRows(before.id, corrected.days))
             .execute();
+          await moveDaysGiven(trx, before.id, before, after, today);
           await giveBackToOpen(trx, input.workerId, {
             ...before,
             lastDay: before.lastDay,
@@ -278,7 +280,10 @@ export function createTimeOffRewrites(
           .where("id", "=", before.id)
           .returning(writtenColumns)
           .executeTakeFirstOrThrow();
-        if (before.lastDay !== null) {
+        if (before.lastDay === null) {
+          // Its days after its new last day are gone.
+          await moveDaysGiven(trx, before.id, before, after, today);
+        } else {
           await giveBackToOpen(trx, input.workerId, {
             ...before,
             lastDay: before.lastDay,

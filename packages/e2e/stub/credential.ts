@@ -1,22 +1,22 @@
-// The suite's signing key for the credential (ADR 0091): the Shell signs
-// each tool call's with the private half, and Worker checks it against the
-// public half, as on a stage, where the deploy makes the pair.
+// The suite's signing keys for the credential: the Shell signs each tool
+// call's with one (ADR 0091) and the MCP gateway with another (ADR 0101), and
+// Worker and Account check it against their public halves, as on a stage,
+// where the deploy makes the pairs.
 
 import { generateKeyPairSync } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { certificateDir } from "./config.ts";
-
-const privateKeyFile = join(certificateDir, "credential-key.pem");
-const publicKeyFile = join(certificateDir, "credential-public.pem");
+import { certificateDir, gatewayAuth } from "./config.ts";
 
 /**
- * The key pair, as PEM (PKCS8 and SPKI), made on first use in the
+ * The key pair `name`, as PEM (PKCS8 and SPKI), made on first use in the
  * certificate's git-ignored folder and kept between runs, since servers
  * left up by an earlier run hold it.
  */
-function keyPair() {
+function keyPair(name: "credential" | "gateway-credential") {
+  const privateKeyFile = join(certificateDir, `${name}-key.pem`);
+  const publicKeyFile = join(certificateDir, `${name}-public.pem`);
   if (!existsSync(privateKeyFile) || !existsSync(publicKeyFile)) {
     const { privateKey, publicKey } = generateKeyPairSync("ec", {
       namedCurve: "P-256",
@@ -42,7 +42,9 @@ function keyPair() {
 export function appCredential() {
   return {
     stage: "e2e",
-    credential: { publicKeys: JSON.stringify([keyPair().publicKey]) },
+    credential: {
+      publicKeys: JSON.stringify([keyPair("credential").publicKey]),
+    },
   };
 }
 
@@ -59,7 +61,7 @@ export function credentialSignerLink(): Record<string, string> {
   return {
     ...stage,
     SST_RESOURCE_CredentialSigner: JSON.stringify({
-      privateKey: keyPair().privateKey,
+      privateKey: keyPair("credential").privateKey,
       type: "sst.sst.Linkable",
     }),
   };
@@ -71,6 +73,34 @@ export function credentialLink(): Record<string, string> {
     ...stage,
     SST_RESOURCE_Credential: JSON.stringify({
       ...appCredential().credential,
+      type: "sst.sst.Linkable",
+    }),
+  };
+}
+
+/** The gateway's own links to swap a token and sign with, and its stage. */
+export function gatewayCredentialSignerLinks(): Record<string, string> {
+  return {
+    ...stage,
+    SST_RESOURCE_GatewayAuth: JSON.stringify({
+      ...gatewayAuth,
+      type: "sst.sst.Linkable",
+    }),
+    SST_RESOURCE_GatewayCredentialSigner: JSON.stringify({
+      privateKey: keyPair("gateway-credential").privateKey,
+      type: "sst.sst.Linkable",
+    }),
+  };
+}
+
+/** An App's `GatewayCredential` link: what it checks the gateway's by. */
+export function gatewayCredentialLink(): Record<string, string> {
+  const { audience, clientId } = gatewayAuth;
+  return {
+    SST_RESOURCE_GatewayCredential: JSON.stringify({
+      publicKeys: JSON.stringify([keyPair("gateway-credential").publicKey]),
+      audience,
+      clientId,
       type: "sst.sst.Linkable",
     }),
   };

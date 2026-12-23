@@ -36,7 +36,7 @@ function notToday(from: string): ToolRefusal | undefined {
   const today = todayInUtc();
   return from < addDays(today, -1) || from > addDays(today, 1)
     ? refuse(
-        `\`from\` is the User's today, the date on their latest message, which is never more than a day from ${today}, today in UTC. Give that date, or leave \`from\` out.`,
+        `\`from\` is the User's today, the date on their latest message or, if it has none, their own date as best you know it, which is never more than a day from ${today}, today in UTC. Give that date, or leave \`from\` out.`,
       )
     : undefined;
 }
@@ -108,7 +108,7 @@ export const findPayDates = defineTool({
   name: "find_pay_dates",
   description: [
     "Lists the coming Pay dates, the days Workers are paid, from today on, by exactly one of an Account, a Legal Entity or a Pay group.",
-    "Always give `from`, the User's today: the date on their latest message, as an ISO date. Without it, today is taken in UTC, which near midnight is not the User's own date.",
+    "Always give `from`, the User's today: the date on their latest message or, if it has none, their own date as best you know it, as an ISO date. Without it, today is taken in UTC, which near midnight is not the User's own date.",
     "They come from Live Schedules only: a Pay period with no Live Schedule, such as one whose Schedule is still a Draft, has no Pay date here, so say there's none set, never guess one from how often a Pay group is paid.",
     `Returns at most ${listSize} Pay dates a page, soonest first, each with its Pay period, Pay group and Legal Entity; \`total\` is the exact number there are. The first row is the next Pay date.`,
     "A Pay date with no `cycle` is of its Pay group's Regular cycle. `cycle` names the Supplementary cycle, paid on its own Pay frequency, or the Off-cycle, a one-off payment with no Pay period, that it's of instead: say which when you give one. An Archived Supplementary cycle's or Off-cycle's are left out.",
@@ -124,7 +124,7 @@ export const findPayDates = defineTool({
       .date()
       .optional()
       .describe(
-        "The User's today, the date on their latest message, as an ISO date such as 2026-12-18: Pay dates on or after it are the coming ones. Left out, today in UTC.",
+        "The User's today, the date on their latest message or, if it has none, their own date as best you know it, as an ISO date such as 2026-12-18: Pay dates on or after it are the coming ones. Left out, today in UTC.",
       ),
     page: pageNumber.describe("The page of Pay dates, from 1."),
   }),

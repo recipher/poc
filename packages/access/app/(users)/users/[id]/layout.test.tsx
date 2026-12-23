@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { usersQuery } from "../../../lib/queries";
 import { pageSize, selfBlockRefusal } from "../../../lib/users";
@@ -71,10 +71,6 @@ async function confirmBlock() {
   fireEvent.click(dialog.getByRole("button", { name: "Block" }));
   return dialog;
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("a User's page", () => {
   it("says it's loading the User", async () => {
@@ -380,6 +376,79 @@ describe("blocking a User", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(api.requests.map((r) => r.method)).not.toContain("PATCH");
+  });
+});
+
+describe("a block that couldn't end the User's Connections", () => {
+  const notice = "Their Connections couldn’t be ended";
+
+  /** Blocks alice, whose Connections can't be ended, giving the API. */
+  async function blockedWithConnectionsLeft() {
+    const api = fakeApi([alice], { connectionsLeft: true });
+    renderAt("/users/auth0%7Calice");
+    await confirmBlock();
+    await screen.findByText(notice);
+    return api;
+  }
+
+  it("stands, and says so, offering to try again", async () => {
+    await blockedWithConnectionsLeft();
+
+    expect(blockedBadge()).toBeVisible();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Blocked Alice Archer, but couldn’t end their Connections",
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText(notice).closest("[role=note]")).toHaveTextContent(
+      "If you unblock them before trying again, External agents they connected may be able to read as them again.",
+    );
+    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+  });
+
+  it("no longer says so once trying again ends them", async () => {
+    const api = await blockedWithConnectionsLeft();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Ended Alice Archer’s Connections",
+    );
+    expect(screen.queryByText(notice)).toBeNull();
+    expect(blockedBadge()).toBeVisible();
+    expect(api.requests).toContainEqual({
+      method: "DELETE",
+      path: "/api/users/auth0%7Calice/connections",
+      body: undefined,
+    });
+  });
+
+  it("says why trying again failed, and still offers to", async () => {
+    const api = await blockedWithConnectionsLeft();
+    api.refuse(502, "Auth0 didn’t end them");
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Couldn’t end Alice Archer’s Connections: Auth0 didn’t end them",
+      ),
+    );
+    expect(screen.getByText(notice)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+  });
+
+  it("isn't said of them once unblocked and blocked again without a fault", async () => {
+    await blockedWithConnectionsLeft();
+
+    fireEvent.click(screen.getByRole("button", { name: "Unblock" }));
+    await screen.findByRole("button", { name: "Block" });
+    expect(screen.queryByText(notice)).toBeNull();
+
+    fakeApi([alice]);
+    await confirmBlock();
+    await screen.findByRole("button", { name: "Unblock" });
+
+    expect(screen.queryByText(notice)).toBeNull();
   });
 });
 

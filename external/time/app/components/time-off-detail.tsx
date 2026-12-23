@@ -24,11 +24,16 @@ import {
 import type { HistoryLine } from "../lib/time-off-history";
 import {
   mostReasonCharacters,
+  type OfferedType,
   type TimeOffField,
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
 import { typeColour } from "../lib/type-colours";
 import type { WorkingCalendar } from "../lib/working-days";
+import { proposedLimitsOf } from "../lib/limits";
+import { type RuleEmployment } from "../lib/scheduling";
+import { requirementChangesOf } from "../lib/requirements";
+import { BrokenLimits } from "./broken-limits";
 import { StateBadge } from "./state-badge";
 import { Choice, Field } from "./time-off-form";
 
@@ -60,6 +65,20 @@ export interface OpenedTimeOff {
    * in Team, where the page gives its own actions.
    */
   may?: WorkerMay;
+  /**
+   * The Limits of its Type's Scheduling rules the Block it's part of
+   * breaks, worded: none where none is broken.
+   */
+  brokenLimits?: { line: string; agreed: boolean }[];
+  /**
+   * Its Type's Scheduling rules, with the Standing Time off of it, where
+   * its Effective Policy starts a Leave year and the Worker's employment,
+   * that cancelling it or changing its dates is judged with, when it has
+   * any.
+   */
+  scheduling?: NonNullable<OfferedType["scheduling"]> & {
+    employed: RuleEmployment;
+  };
   /** For Open Absence, how it stands today. */
   open?: {
     soFar: number;
@@ -75,6 +94,39 @@ export interface OpenedTimeOff {
       endsMorning: boolean;
     }[];
   };
+}
+
+/**
+ * The Requirements cancelling `timeOff`, or changing its dates to `to`,
+ * would put back to not yet booked, in warnings: none where its Type has
+ * no Scheduling rules.
+ */
+const unbooksOf = (
+  timeOff: OpenedTimeOff,
+  calendar: WorkingCalendar,
+  today: string,
+  to?: TimeOffSpan,
+) =>
+  timeOff.scheduling
+    ? requirementChangesOf({
+        ...timeOff.scheduling,
+        calendar,
+        today,
+        removing: timeOff.id,
+        ...(to && { adding: to }),
+      }).unbooks
+    : [];
+
+/** Amber warnings, one a line. */
+function Warnings({ lines }: { lines: readonly string[] }) {
+  return lines.map((line) => (
+    <p
+      key={line}
+      className="text-xs font-medium text-amber-700 dark:text-amber-400"
+    >
+      {line}
+    </p>
+  ));
 }
 
 /** Its dates in words, an Open one's from its first day. */
@@ -93,7 +145,9 @@ const datesText = (timeOff: OpenedTimeOff) =>
  * Approver may do (correct its dates, or Open Absence's first day, cancel
  * it with a reason, end Open Absence), and `children` follow it; the Time off Open Absence runs into
  * opens with `approver.onOpen`. Leave for an Arrival opens it with
- * `arrival.onOpen`.
+ * `arrival.onOpen`. Standing Time off whose Block breaks a Limit of its
+ * Type's Scheduling rules says so, as its Balance card does, and to an
+ * Approver deciding it, that approving it agrees to it.
  */
 export function TimeOffDetail({
   timeOff,
@@ -133,6 +187,11 @@ export function TimeOffDetail({
   const sentence =
     spanDays &&
     daysSentence(timeOff.typeName, timeOff.unit, calendar, spanDays);
+  // What cancelling it would undo, said before the one click that does.
+  const cancelling =
+    standing && !changing && !ending && (may?.cancel || approver?.may.cancel)
+      ? unbooksOf(timeOff, calendar, today)
+      : [];
   return (
     <section
       aria-label="Opened time off"
@@ -172,6 +231,15 @@ export function TimeOffDetail({
         </span>
       </p>
       {sentence && <p className="text-xs text-muted-foreground">{sentence}</p>}
+      {standing && (
+        <BrokenLimits
+          label="Limits"
+          limits={timeOff.brokenLimits ?? []}
+          approving={
+            approver?.may.correct === true && timeOff.state === "requested"
+          }
+        />
+      )}
       {timeOff.arrival && (
         <p className="flex flex-wrap items-center gap-2">
           {timeOff.arrival}
@@ -219,6 +287,7 @@ export function TimeOffDetail({
           ))}
         </ol>
       </section>
+      <Warnings lines={cancelling} />
       {!may ? (
         <>
           {approver &&
@@ -242,6 +311,7 @@ export function TimeOffDetail({
                 giveBack={false}
                 correcting
                 calendar={calendar}
+                today={today}
                 onDone={() => setChanging(false)}
               />
             ) : approver.may.end ||
@@ -290,6 +360,7 @@ export function TimeOffDetail({
           timeOff={timeOff}
           giveBack={may.change.kind === "giveBack"}
           calendar={calendar}
+          today={today}
           onDone={() => setChanging(false)}
         />
       ) : may.change || may.end || may.cancel ? (
@@ -439,6 +510,7 @@ function ChangeDates({
   giveBack,
   correcting = false,
   calendar,
+  today,
   onDone,
 }: {
   timeOff: OpenedTimeOff;
@@ -446,6 +518,7 @@ function ChangeDates({
   /** An Approver's correction: any dates, its state staying. */
   correcting?: boolean;
   calendar: WorkingCalendar;
+  today: string;
   onDone: () => void;
 }) {
   const id = useId();
@@ -489,9 +562,24 @@ function ChangeDates({
   const problem = span && spanProblem(span);
   const counted =
     span && !problem ? countTimeOffIn(timeOff.unit, calendar, span) : undefined;
+  // The Limits of its Scheduling rules the change would break: notice
+  // only for the days it adds.
+  const brokenLimits =
+    span && !problem && timeOff.scheduling
+      ? proposedLimitsOf({
+          ...timeOff.scheduling,
+          proposed: span,
+          replacing: timeOff.id,
+          calendar,
+          today,
+        })
+      : [];
   const within = giveBack
     ? { min: timeOff.firstDay, max: timeOff.lastDay ?? undefined }
     : {};
+  // What the new dates would undo, never refused.
+  const unbooks =
+    span && !problem ? unbooksOf(timeOff, calendar, today, span) : [];
 
   return (
     <fetcher.Form
@@ -578,6 +666,15 @@ function ChangeDates({
           </>
         ) : null}
       </p>
+      {brokenLimits.map((warning) => (
+        <p
+          key={warning}
+          className="text-sm font-medium text-amber-700 dark:text-amber-400"
+        >
+          {warning}
+        </p>
+      ))}
+      <Warnings lines={unbooks} />
       {errors.form && (
         <p role="alert" className="text-sm font-medium text-destructive">
           {errors.form}

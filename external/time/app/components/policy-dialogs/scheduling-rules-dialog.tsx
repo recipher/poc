@@ -1,0 +1,657 @@
+import { PlusIcon } from "@heroicons/react/16/solid";
+import { Button } from "@poc/ui/components/button";
+import { Input } from "@poc/ui/components/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@poc/ui/components/select";
+import { type ReactNode, useId, useRef, useState } from "react";
+
+import type { Resolved } from "../../lib/effective-policy";
+import {
+  byCounting,
+  countsInHours,
+  type LeaveYear,
+  monthNames,
+  settingsValues,
+  type DayUnit,
+  type PolicyEntry,
+  type Type,
+  type TypeSettings,
+} from "../../lib/policies";
+import {
+  contradictionsOf,
+  hasRuleLength,
+  isNotice,
+  isRequirement,
+  type LimitRule,
+  limitKinds,
+  ruleKindNames,
+  ruleText,
+  schedulingRuleOf,
+  type SchedulingRule,
+  type SchedulingRuleKind,
+  type SchedulingRuleUnit,
+} from "../../lib/scheduling";
+import {
+  type DayMonth,
+  daysInMonth,
+  isSeason,
+  type Season,
+  seasonExampleText,
+} from "../../lib/seasons";
+import { tickClass, useDialogForm } from "../../lib/dialog-form";
+import { Buttons, FormDialog, FormError } from "./dialog-parts";
+import { titleName, type NamedPolicy } from "./dialog-values";
+
+/**
+ * Where a new rule of each kind starts: France's and Belgium's 2 weeks in
+ * one go, France's 4 weeks at most, Denmark's 1 week at least, and
+ * Denmark's month's notice.
+ */
+const freshLength = {
+  requirement: { amount: 2, unit: "weeks" },
+  mostInOneBlock: { amount: 4, unit: "weeks" },
+  shortestBlock: { amount: 1, unit: "weeks" },
+  notice: { amount: 1, unit: "months" },
+} as const satisfies Record<SchedulingRuleKind, SchedulingRule["length"]>;
+
+/** The units each kind's length may be in, as its select offers them. */
+const unitsOf = (kind: SchedulingRuleKind): [SchedulingRuleUnit, string][] =>
+  kind === "notice"
+    ? [
+        ["days", "Days"],
+        ["weeks", "Weeks"],
+        ["months", "Months"],
+      ]
+    : [
+        ["days", "Days"],
+        ["weeks", "Weeks"],
+      ];
+
+/** Where a Season starts when "Between" is ticked: France's summer. */
+const freshSeason: Season = {
+  from: { day: 1, month: 5 },
+  to: { day: 31, month: 10 },
+};
+
+/**
+ * A rule as the dialog edits it: its kind, a Requirement's id and Season,
+ * the Requirement a notice is tied to, its length as typed, and a key.
+ */
+interface Editing {
+  key: number;
+  kind: SchedulingRuleKind;
+  id: string;
+  amount: string;
+  unit: SchedulingRuleUnit;
+  season?: Season;
+  tiedTo?: string;
+}
+
+/** What an edited rule comes to, its amount `NaN` while it isn't a number. */
+// The select offers months for notice alone.
+const ruleOf = ({
+  kind,
+  id,
+  amount,
+  unit,
+  season,
+  tiedTo,
+}: Editing): SchedulingRule =>
+  schedulingRuleOf(
+    kind,
+    {
+      amount: amount.trim() === "" ? Number.NaN : Number(amount),
+      unit,
+    } as SchedulingRule["length"],
+    id,
+    season,
+    tiedTo,
+  );
+
+/**
+ * The column every row's button sits in, Add and Remove alike, so their
+ * edges line up; a row without one pads past it, and each row's selects
+ * end 12px (`gap-3`) short of it.
+ */
+const buttonColumn = "w-20 shrink-0";
+const pastButtonColumn = "pr-23";
+
+/** The "For" select's value for notice held for any Time off. */
+const anyTimeOff = "any";
+
+/**
+ * Sets `type`'s Scheduling rules in `policy` (ADR 0099): its Requirements,
+ * any number, and its Limits, each a kind chosen from a select, a
+ * Requirement's or a Limit on a Block's length in days (whole and half)
+ * or whole weeks, notice's in whole days, weeks or months, edited in
+ * place, removable, its card sentence shown under it as it's typed. A new
+ * Requirement gets its id here, kept from then on, and "Between" gives it
+ * a Season, from a day and month to another, the days following the
+ * month, shown in dates for the Leave year open `today` on `leaveYear`.
+ * Contradictions draw an amber note and still save. The rules are part of the Type's whole set of settings, so
+ * saving sets all of them in `policy`, copied from the layer above where
+ * it sets none, which it says. An empty list saves, overriding the layer
+ * above.
+ */
+export function SchedulingRulesDialog({
+  type,
+  policy,
+  entry,
+  above,
+  leaveYear,
+  today,
+  open,
+  onOpenChange,
+}: {
+  type: Type;
+  policy: NamedPolicy;
+  /** Where the Policy's stack starts a Leave year. */
+  leaveYear: LeaveYear;
+  today: string;
+  /** What the Policy says of it now, if anything. */
+  entry: PolicyEntry | undefined;
+  /** What the layers above give, and which Policy that comes from. */
+  above: Resolved<NamedPolicy> | undefined;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const close = () => onOpenChange(false);
+  const settings = entry && entry !== "withdrawn" ? entry : above?.settings;
+  const perYear =
+    settings &&
+    byCounting(settings.counting, {
+      none: () => undefined,
+      leaveYear: (counting) => counting,
+      arrival: () => undefined,
+    });
+  const note =
+    above &&
+    (entry === undefined
+      ? `Saving sets all of ${type.name}’s settings in ${titleName(policy)}, copied from ${above.from.name}: later changes there won’t reach it.`
+      : `${type.name} is set in ${titleName(policy)}. To use ${above.from.name}’s Scheduling rules again, hand back all of its settings from its own cell.`);
+  return (
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`${type.name}’s Scheduling rules in ${titleName(policy)}`}
+      description={`When and in what shape ${type.name} is taken. None is ever refused: each is shown to the Worker and their Approvers.`}
+    >
+      {open && settings && perYear && (
+        <SchedulingRulesForm
+          type={type}
+          settings={settings}
+          inherited={above && countsInHours(above.settings) ? "hours" : "days"}
+          rules={perYear.schedulingRules ?? []}
+          example={(season) => seasonExampleText(season, leaveYear, today)}
+          note={note}
+          close={close}
+        />
+      )}
+    </FormDialog>
+  );
+}
+
+function SchedulingRulesForm({
+  type,
+  settings,
+  inherited,
+  rules,
+  example,
+  note,
+  close,
+}: {
+  type: Type;
+  settings: TypeSettings;
+  /** A Season in dates, for the Leave year open now. */
+  example: (season: Season) => string;
+  /** The unit the layers above come to, which its amounts are in if it leaves its own to them. */
+  inherited: DayUnit;
+  rules: readonly SchedulingRule[];
+  note: string | undefined;
+  close: () => void;
+}) {
+  const id = useId();
+  const { fetcher, saving, errors } = useDialogForm(close);
+  const next = useRef(rules.length);
+  const [editing, setEditing] = useState<Editing[]>(() =>
+    rules.map((rule, key) => ({
+      key,
+      kind: rule.kind,
+      id: isRequirement(rule) ? rule.id : "",
+      amount: String(rule.length.amount),
+      unit: rule.length.unit,
+      ...(isRequirement(rule) && rule.season && { season: rule.season }),
+      ...(isNotice(rule) &&
+        rule.tiedTo !== undefined && { tiedTo: rule.tiedTo }),
+    })),
+  );
+  const [kind, setKind] = useState<LimitRule["kind"]>("mostInOneBlock");
+  const change = (key: number, to: Partial<Editing>) =>
+    setEditing((all) =>
+      all.map((rule) => (rule.key === key ? { ...rule, ...to } : rule)),
+    );
+  const add = (kind: SchedulingRuleKind) =>
+    setEditing((all) => [
+      ...all,
+      {
+        key: next.current++,
+        kind,
+        id: kind === "requirement" ? crypto.randomUUID() : "",
+        amount: String(freshLength[kind].amount),
+        unit: freshLength[kind].unit,
+      },
+    ]);
+  // A Requirement removed takes the notice tied to it along.
+  const remove = (key: number) =>
+    setEditing((all) => {
+      const removed = all.find((rule) => rule.key === key);
+      return all.filter(
+        (rule) =>
+          rule.key !== key &&
+          !(
+            removed?.kind === "requirement" &&
+            rule.kind === "notice" &&
+            rule.tiedTo === removed.id
+          ),
+      );
+    });
+  const requirements = editing.filter(({ kind }) => kind === "requirement");
+  const limits = editing.filter(({ kind }) => kind !== "requirement");
+  // Requirements first, then Limits, each in its order.
+  const sent = [...requirements, ...limits].map(ruleOf);
+  // Each Requirement by its sentence, as notice's "For" offers them.
+  const forOptions = requirements.map((rule) => {
+    const requirement = ruleOf(rule);
+    return {
+      id: rule.id,
+      name: hasRuleLength(requirement)
+        ? ruleText(requirement)
+        : ruleKindNames.requirement,
+    };
+  });
+  /** The notice tied to the Requirement `id`, in its sentence, if any. */
+  const tiedNotice = (id: string) => {
+    const notice = limits.find(
+      (rule) => rule.kind === "notice" && rule.tiedTo === id,
+    );
+    const edited = notice && ruleOf(notice);
+    return edited && hasRuleLength(edited) ? ruleText(edited, sent) : undefined;
+  };
+  const contradictions = contradictionsOf(sent.filter(hasRuleLength));
+  // The Type's other settings, sent whole as they are.
+  const rest = Object.entries(settingsValues(settings, inherited)).filter(
+    ([field]) => field !== "schedulingRules",
+  );
+  return (
+    <fetcher.Form
+      method="post"
+      // The action is the authority, its errors shown under the rules.
+      noValidate
+      aria-label={`${type.name}’s Scheduling rules`}
+      className="flex flex-col gap-3"
+    >
+      <input type="hidden" name="intent" value="set-type" />
+      <input type="hidden" name="typeId" value={type.id} />
+      {rest.map(([field, value]) => (
+        <input key={field} type="hidden" name={field} value={value} />
+      ))}
+      <input
+        type="hidden"
+        name="schedulingRules"
+        value={JSON.stringify(sent)}
+      />
+      <section
+        aria-labelledby={`${id}-requirements`}
+        className="flex flex-col gap-2"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id={`${id}-requirements`} className="text-sm font-medium">
+            Requirements
+          </h3>
+          <AddButton
+            label="Add a Requirement"
+            onAdd={() => add("requirement")}
+          />
+        </div>
+        {requirements.length === 0 ? (
+          <p className="text-xs text-muted-foreground">None.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {requirements.map((rule) => (
+              <RuleRow
+                key={rule.key}
+                rule={rule}
+                rules={sent}
+                onChange={(to) => change(rule.key, to)}
+                onRemove={() => remove(rule.key)}
+              >
+                <SeasonFields
+                  season={rule.season}
+                  example={example}
+                  onChange={(season) => change(rule.key, { season })}
+                />
+                {tiedNotice(rule.id) && (
+                  <p className="text-xs font-medium text-amber-700">
+                    Removing this Requirement removes {tiedNotice(rule.id)} too.
+                  </p>
+                )}
+              </RuleRow>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section aria-labelledby={`${id}-limits`} className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id={`${id}-limits`} className="text-sm font-medium">
+            Limits
+          </h3>
+          <div className="flex items-center gap-3">
+            <Select
+              value={kind}
+              onValueChange={(value) => setKind(value as LimitRule["kind"])}
+            >
+              <SelectTrigger aria-label="Kind of Limit" className="w-44">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {limitKinds.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {ruleKindNames[option]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <AddButton label="Add a Limit" onAdd={() => add(kind)} />
+          </div>
+        </div>
+        {limits.length === 0 ? (
+          <p className="text-xs text-muted-foreground">None.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {limits.map((rule) => (
+              <RuleRow
+                key={rule.key}
+                rule={rule}
+                rules={sent}
+                onChange={(to) => change(rule.key, to)}
+                onRemove={() => remove(rule.key)}
+              >
+                {rule.kind === "notice" && (
+                  <NoticeFor
+                    tiedTo={rule.tiedTo}
+                    options={forOptions}
+                    onChange={(tiedTo) => change(rule.key, { tiedTo })}
+                  />
+                )}
+              </RuleRow>
+            ))}
+          </ul>
+        )}
+      </section>
+      {editing.length === 0 && (
+        <p className="text-xs text-muted-foreground">
+          Saving with none sets none here, whatever the layer above says.
+        </p>
+      )}
+      {contradictions.map((line) => (
+        <p key={line} className="text-xs font-medium text-amber-700">
+          {line}
+        </p>
+      ))}
+      {errors.schedulingRules && (
+        <p className="text-xs font-medium text-destructive">
+          {errors.schedulingRules}
+        </p>
+      )}
+      {note && <p className="text-xs font-medium text-amber-700">{note}</p>}
+      <FormError>{errors.form}</FormError>
+      <Buttons saving={saving} onCancel={close} />
+    </fetcher.Form>
+  );
+}
+
+/** A section's Add button, named for what it adds. */
+function AddButton({ label, onAdd }: { label: string; onAdd: () => void }) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className={buttonColumn}
+      aria-label={label}
+      onClick={onAdd}
+    >
+      <PlusIcon aria-hidden className="size-4" />
+      Add
+    </Button>
+  );
+}
+
+/**
+ * A Requirement's Season: a "Between" tick that opens a day and a month
+ * to start on and a day and a month to end on, each day's choices
+ * following its month, never 29 February, and the Season in dates for
+ * the Leave year open now.
+ */
+function SeasonFields({
+  season,
+  example,
+  onChange,
+}: {
+  season: Season | undefined;
+  example: (season: Season) => string;
+  onChange: (season: Season | undefined) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <div className={`flex flex-wrap items-center gap-3 ${pastButtonColumn}`}>
+        <label className="mr-auto flex w-36 items-center gap-2">
+          <input
+            type="checkbox"
+            className={tickClass}
+            checked={season !== undefined}
+            onChange={(event) =>
+              onChange(event.target.checked ? freshSeason : undefined)
+            }
+          />
+          Between
+        </label>
+        {season && (
+          <DayMonthPicker
+            label="From"
+            value={season.from}
+            onChange={(from) => onChange({ ...season, from })}
+          />
+        )}
+      </div>
+      {season && (
+        // "and" under "Between", the end lined up under the start.
+        <div
+          className={`flex flex-wrap items-center gap-3 ${pastButtonColumn}`}
+        >
+          <span className="mr-auto w-36 pl-6">and</span>
+          <DayMonthPicker
+            label="To"
+            value={season.to}
+            onChange={(to) => onChange({ ...season, to })}
+          />
+        </div>
+      )}
+      {season && isSeason(season) && (
+        <p className="text-xs text-muted-foreground">{example(season)}</p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A day and a month, `label` naming both ("From day", "From month"): the
+ * days as many as the month has, never 29 February, a day past the end
+ * of a newly chosen month moved to its last.
+ */
+function DayMonthPicker({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: DayMonth;
+  onChange: (value: DayMonth) => void;
+}) {
+  const days = daysInMonth(value.month);
+  return (
+    <span className="flex items-center gap-1.5">
+      <Select
+        value={String(value.day)}
+        onValueChange={(day) => onChange({ ...value, day: Number(day) })}
+      >
+        <SelectTrigger aria-label={`${label} day`} className="w-16">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {Array.from({ length: days }, (_, index) => (
+            <SelectItem key={index} value={String(index + 1)}>
+              {index + 1}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select
+        value={String(value.month)}
+        onValueChange={(chosen) => {
+          const month = Number(chosen);
+          onChange({ month, day: Math.min(value.day, daysInMonth(month)) });
+        }}
+      >
+        <SelectTrigger aria-label={`${label} month`} className="w-32">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {monthNames.map((name, index) => (
+            <SelectItem key={name} value={String(index + 1)}>
+              {name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </span>
+  );
+}
+
+/**
+ * What notice holds for: "Any Time off", or one of the Type's
+ * Requirements, each by its sentence.
+ */
+function NoticeFor({
+  tiedTo,
+  options,
+  onChange,
+}: {
+  tiedTo: string | undefined;
+  options: readonly { id: string; name: string }[];
+  onChange: (tiedTo: string | undefined) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="w-36">For</span>
+      <Select
+        value={tiedTo ?? anyTimeOff}
+        onValueChange={(value) =>
+          onChange(value === anyTimeOff ? undefined : value)
+        }
+      >
+        <SelectTrigger aria-label="Notice for" className="w-80">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={anyTimeOff}>Any Time off</SelectItem>
+          {options.map(({ id, name }) => (
+            <SelectItem key={id} value={id}>
+              {name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+/**
+ * One rule, edited in place: its kind's name, its length and unit, Remove,
+ * what else its kind has (`children`), and its card sentence under it,
+ * among `rules`, once its length is one a rule may have.
+ */
+function RuleRow({
+  rule,
+  rules,
+  onChange,
+  onRemove,
+  children,
+}: {
+  rule: Editing;
+  rules: readonly SchedulingRule[];
+  onChange: (to: Partial<Editing>) => void;
+  onRemove: () => void;
+  children?: ReactNode;
+}) {
+  const name = ruleKindNames[rule.kind];
+  const edited = ruleOf(rule);
+  return (
+    <li className="flex flex-col gap-1 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="mr-auto w-36 font-medium">{name}</span>
+        <span className="flex items-center gap-1.5">
+          <Input
+            type="number"
+            inputMode="decimal"
+            min={rule.kind === "notice" ? 1 : 0.5}
+            step={rule.kind === "notice" || rule.unit === "weeks" ? 1 : 0.5}
+            aria-label={`${name} length`}
+            className="w-20"
+            value={rule.amount}
+            onChange={(event) => onChange({ amount: event.target.value })}
+          />
+          <Select
+            value={rule.unit}
+            onValueChange={(value) =>
+              onChange({ unit: value as SchedulingRuleUnit })
+            }
+          >
+            <SelectTrigger aria-label={`${name} in`} className="w-28">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {unitsOf(rule.kind).map(([unit, label]) => (
+                <SelectItem key={unit} value={unit}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          // At the row's end, under the section's Add.
+          className={buttonColumn}
+          aria-label={`Remove ${name}`}
+          onClick={onRemove}
+        >
+          Remove
+        </Button>
+      </div>
+      {children}
+      {hasRuleLength(edited) && (
+        <p className="text-xs text-muted-foreground">
+          {ruleText(edited, rules)}
+        </p>
+      )}
+    </li>
+  );
+}

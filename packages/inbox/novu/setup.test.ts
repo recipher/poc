@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { notificationWorkflows } from "@poc/chrome/apps";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { fakeNovu } from "../testing/novu.ts";
 import {
@@ -38,10 +38,6 @@ const ses: EmailIntegration = {
 function setUp(email: EmailIntegration = mailpit, key = secretKey) {
   return setUpNovu({ apiUrl, secretKey: key, email });
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 /** A record Event's in-app step, as `worker-changed` and `account-changed` have it. */
 const recordInAppStep = {

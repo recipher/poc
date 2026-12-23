@@ -13,12 +13,18 @@ import {
   withFramedCopies,
 } from "./cookies";
 import {
+  type CheckedCredential,
   credentialCheck,
   type IssuedCredential,
   notConfiguredCheck,
   parsePublicKeys,
   signCredential,
 } from "./credential";
+import {
+  gatewayCredentialCheck,
+  type GatewayCredentialLink,
+  saysGateway,
+} from "./gateway-credential";
 import { sessionCookieSeconds } from "./lifetimes";
 import { createLoopGuard } from "./loop-guard";
 import { errorName } from "./pages";
@@ -119,6 +125,8 @@ export type ClientOptions = {
   credentialSigner?: { privateKey: string };
   /** The signing key's public halves, a JSON list of SPKI PEMs. */
   credential?: { publicKeys: string };
+  /** What an App checks the gateway's credential by (ADR 0101). */
+  gatewayCredential?: GatewayCredentialLink;
   customFetch?: typeof fetch;
 };
 
@@ -292,7 +300,7 @@ export function createClient(options: ClientOptions) {
       : undefined;
 
   const { stage, credentialSigner } = options;
-  const checkCredential = stage
+  const checkShells = stage
     ? credentialCheck({
         app: options.name,
         stage,
@@ -305,15 +313,28 @@ export function createClient(options: ClientOptions) {
         customFetch: options.customFetch,
       })
     : notConfiguredCheck;
+  const checkGateways = stage
+    ? gatewayCredentialCheck({
+        app: options.name,
+        stage,
+        link: options.gatewayCredential,
+        auth0Domain: options.auth0.domain,
+        customFetch: options.customFetch,
+      })
+    : notConfiguredCheck;
 
   return {
     /**
-     * Checks a credential the Shell signed for this App on this stage (ADR
-     * 0091), giving the User and `sid` a page's request would, or why it's
-     * refused. Without the stage or the signing key's public half, it
+     * Checks a credential signed for this App on this stage, by the Shell
+     * (ADR 0091), giving the User and `sid` a page's request would, or by
+     * the gateway (ADR 0101), giving the User alone; or says why it's
+     * refused. Without the stage, or what it checks that kind by, it
      * refuses every one.
      */
-    checkCredential,
+    checkCredential: (credential: string): Promise<CheckedCredential> =>
+      saysGateway(credential)
+        ? checkGateways(credential)
+        : checkShells(credential),
 
     /**
      * A credential that proves a signed-in Session's own User to `app` on

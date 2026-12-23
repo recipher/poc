@@ -198,7 +198,6 @@ describe("the maintenance page, framed or not", () => {
   }
 
   afterEach(() => {
-    vi.unstubAllGlobals();
     document.documentElement.className = "";
   });
 
@@ -248,7 +247,6 @@ describe("the maintenance page, as time passes", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
-    vi.unstubAllGlobals();
     reload.mockReset();
     fetch.mockReset();
   });

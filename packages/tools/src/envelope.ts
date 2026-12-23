@@ -192,6 +192,14 @@ export interface ToolCall {
   asked?: { conversation: string; reply: string };
 }
 
+/** Every reason of a {@link Refusal}'s. */
+export const refusalReasons = [
+  "invalid_input",
+  "not_found",
+  "refused",
+  "invalid_call",
+] as const;
+
 /**
  * Why a Tool refused, in words for the model:
  *
@@ -202,10 +210,11 @@ export interface ToolCall {
  * - `refused`: anything else the Tool won't do, in its own words.
  * - `invalid_call`: the call can't be run as it was made, which is its
  *   caller's mistake and never the model's: a Tool that acts called with no
- *   step, or `do` without its key and fingerprint.
+ *   step, `do` without its key and fingerprint, or anything but a Tool that
+ *   reads, with no step, called with the MCP gateway's credential.
  */
 export interface Refusal {
-  reason: "invalid_input" | "not_found" | "refused" | "invalid_call";
+  reason: (typeof refusalReasons)[number];
   message: string;
 }
 

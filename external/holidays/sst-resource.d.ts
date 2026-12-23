@@ -31,6 +31,12 @@ declare module "sst" {
       publicKeys: string;
       type: "sst.sst.Linkable";
     };
+    GatewayCredential: {
+      audience: string;
+      clientId: string;
+      publicKeys: string;
+      type: "sst.sst.Linkable";
+    };
     HolidayApiKey: {
       type: "sst.sst.Secret";
       value: string;

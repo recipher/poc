@@ -4,7 +4,13 @@
  * passes over, how far back a Worker may enter it, and how its dates are
  * worded. Pure and client-safe; today is always an argument.
  */
-import { addDays, dayNumber, isoOf, shortDayText } from "./days.ts";
+import {
+  addDays,
+  type DaySpan,
+  dayNumber,
+  isoOf,
+  shortDayText,
+} from "./days.ts";
 import type { ArrivalUnit, Backdating, Family, Unit } from "./policies.ts";
 import { countedText, isOne } from "./units.ts";
 import { dayLengthOf, dayOf, type WorkingCalendar } from "./working-days.ts";
@@ -89,9 +95,7 @@ export const stateNames = {
  * its ends only: the first may start in the afternoon, the last may end
  * after the morning, and one day may be either half.
  */
-export interface TimeOffSpan {
-  firstDay: string;
-  lastDay: string;
+export interface TimeOffSpan extends DaySpan {
   startsAfternoon: boolean;
   endsMorning: boolean;
 }
@@ -331,9 +335,9 @@ export type OutsideEmployment =
  * when none does.
  */
 export function outsideEmployment(
-  { firstDay, lastDay }: { firstDay: string; lastDay: string },
+  { firstDay, lastDay }: DaySpan,
   { startDate, leavingDate }: EmployedDays,
-  was?: { firstDay: string; lastDay: string },
+  was?: DaySpan,
 ): OutsideEmployment | undefined {
   // Whether the days `from` to `to` hold one `was` didn't cover.
   const newly = (from: string, to: string) =>

@@ -5,9 +5,9 @@ import {
   type Refusal,
 } from "@poc/tools";
 import type { AppTools, ToolOutcome } from "@poc/tools/client";
+import { offeredName } from "@poc/tools/gather";
 import { z } from "zod";
 
-import { offeredName } from "../server/tools.ts";
 import type { Committed } from "./apps.ts";
 import type { Answer } from "./case.ts";
 

@@ -56,7 +56,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 describe("a Management API client", () => {
@@ -196,6 +195,29 @@ describe("a Management API client", () => {
       message: "Bad Gateway",
     });
   });
+});
+
+describe("a call given a signal", () => {
+  it.each([
+    ["the token", "POST", "/oauth/token"],
+    ["the call", "GET", "/api/v2/grants"],
+  ] as const)(
+    "gives up on a stalled Auth0 once it aborts: %s",
+    async (_, method, path) => {
+      fakeAuth0Tenant({ domain: link.domain }).stallNext(method, path);
+      const waiting = new AbortController();
+      const asked = managementClient(link).call(
+        "GET",
+        "grants",
+        waiting.signal,
+      );
+      const givenUp = new Error("Long enough");
+
+      waiting.abort(givenUp);
+
+      await expect(asked).rejects.toBe(givenUp);
+    },
+  );
 });
 
 describe("searching a User's Sign-ins", () => {

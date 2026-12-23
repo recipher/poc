@@ -1,8 +1,9 @@
 // Makes the suite's database afresh, migrated and seeded with Time's Copies
 // of the platform's seeded Workers and Accounts and its own records, then
 // Archives one seeded Worker's Copy and adds alice's own, lucia's and
-// diego's in Spain, and rhys's on Cobalt Facilities, through `receive`, and gives Kenji Watanabe a Timesheet
-// with a day recorded:
+// diego's in Spain, rhys's on Cobalt Facilities and freja's in Denmark,
+// through `receive`, and gives Kenji Watanabe a Timesheet with a day
+// recorded and Denmark a Policy:
 // run by the global setup, under `tsx`, since it imports the vendored
 // `@poc/db`.
 //
@@ -32,6 +33,7 @@ import {
   e2eDatabase,
   kenjisRecordedDay,
   recordingWorker,
+  schedulingWorker,
   today,
   users,
 } from "./config.ts";
@@ -55,7 +57,8 @@ await recreateDatabase({ ...time, seed: localSeedOn(today) }, e2eDatabase);
 // My time off too; and lucia's and diego's, in Spain, whose Timesheets the
 // seed's Spanish Policy makes Required, for `my-timesheet.spec.ts`; and
 // rhys's, on Cobalt Facilities in the United Kingdom, whose Policy there
-// offers Paternity leave, for `parental-leave.spec.ts`. Time's Events go
+// offers Paternity leave, for `parental-leave.spec.ts`; and freja's, in
+// Denmark, for `scheduling-rules.spec.ts`. Time's Events go
 // no further here: they wait in the outbox until a write's drain publishes
 // them to the stub.
 const by = { id: "alice", name: users.alice.name, email: users.alice.email };
@@ -128,6 +131,31 @@ try {
     },
     today,
   );
+  await receive(
+    db,
+    {
+      source: workerSource,
+      detailType: workerDetailTypes.added,
+      detail: {
+        id: "01KH000000000000000000DKE1",
+        by,
+        worker: worker({
+          id: schedulingWorker.id,
+          name: schedulingWorker.name,
+          role: "Electrician",
+          location: "Copenhagen",
+          country: "DK",
+          region: "DK-84",
+          email: users.freja.email,
+          startDate: "2024-01-08",
+          accountId: null,
+          archived: false,
+          version: 1,
+        }),
+      },
+    },
+    today,
+  );
   for (const [i, { id, name, email }] of [
     { ...recordingWorker, email: users.lucia.email },
     { ...correctingWorker, email: users.diego.email },
@@ -186,13 +214,15 @@ try {
   // Kenji's Timesheet, for tom's Correction from Team's Timesheet tab:
   // Brightside Homes' Policy in Japan makes it Required from 1 June,
   // whatever Japan's own comes to (`policies.spec.ts` changes that), and
-  // he recorded a day that evening. Written as the seed writes, sending
-  // nothing.
+  // he recorded a day that evening; and Denmark's Policy, setting
+  // nothing. Written as the seed writes, sending nothing.
   await seedingInOne(
     db,
     async () => true,
     async (db, publisher) => {
       const policies = createPoliciesData(db, by, publisher);
+      // Denmark's, setting nothing yet, for `scheduling-rules.spec.ts`.
+      valueOf(await policies.addPolicy("DK", null), "add Denmark's Policy");
       const policy = valueOf(
         await policies.addPolicy("JP", seededAccount("Brightside Homes")),
         "add Brightside Homes' Policy in Japan",

@@ -1,5 +1,5 @@
 import { fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { aUser, fakeApi } from "../../testing/api";
 import { navigateTo, router } from "../../testing/next";
@@ -36,10 +36,6 @@ function renderAt(url: string) {
 function list() {
   return within(screen.getByRole("region", { name: "Users" }));
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("the list of Users", () => {
   it("lists every User beside the prompt to pick one", async () => {

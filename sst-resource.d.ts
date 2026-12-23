@@ -96,6 +96,11 @@ declare module "sst" {
       name: string;
       type: "sst.aws.Bus";
     };
+    Connections: {
+      externalAgents: { clientId: string; name: string }[];
+      gateway: string;
+      type: "sst.sst.Linkable";
+    };
     Credential: {
       publicKeys: string;
       type: "sst.sst.Linkable";
@@ -118,6 +123,22 @@ declare module "sst" {
       apiUrl: string;
       modelId: string;
       storeId: string;
+      type: "sst.sst.Linkable";
+    };
+    GatewayAuth: {
+      audience: string;
+      clientId: string;
+      clientSecret: string;
+      type: "sst.sst.Linkable";
+    };
+    GatewayCredential: {
+      audience: string;
+      clientId: string;
+      publicKeys: string;
+      type: "sst.sst.Linkable";
+    };
+    GatewayCredentialSigner: {
+      privateKey: string;
       type: "sst.sst.Linkable";
     };
     Holidays: {

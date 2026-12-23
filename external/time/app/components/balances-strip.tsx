@@ -24,8 +24,11 @@ import {
   hoursText,
   shownDays,
 } from "../lib/policies";
+import type { TypeBrokenLimit } from "../lib/limits";
+import type { TypeRequirement } from "../lib/requirements";
 import { typeColour } from "../lib/type-colours";
 import { ArrivalCard, type ShownArrivalCard } from "./arrival-card";
+import { BrokenLimits } from "./broken-limits";
 
 /**
  * A Balance as the strip draws it, with its Type's colour and its
@@ -52,13 +55,20 @@ export type ShownBalance = Balance & { colour: number; strip: StripPart[] };
  * Under Accrual, an amber line for each of their Standing `timeOff`
  * beyond what will have been earned by its last day, and `forApprover`,
  * under one awaiting a decision, in bold, that approving it is the
- * agreement to take it early. After them, a card for each Type and Arrival the Leave year shows
- * (`arrivals`).
+ * agreement to take it early. Under it, a line for each Requirement of
+ * its Scheduling rules that applies (`requirements`), how it stands,
+ * amber where unmet, one cut down saying why in how the Entitlement is
+ * made up. Under it too, a line for each Limit of its
+ * Scheduling rules a Block of theirs breaks (`brokenLimits`), amber, or
+ * muted once agreed. After them, a card for each Type and Arrival the
+ * Leave year shows (`arrivals`).
  */
 export function BalancesStrip({
   balances,
   arrivals = [],
   timeOff = [],
+  brokenLimits = [],
+  requirements = [],
   today,
   forApprover = false,
   arrivalActions,
@@ -67,6 +77,13 @@ export function BalancesStrip({
   arrivals?: readonly ShownArrivalCard[];
   /** Their Standing Time off in the Leave year. */
   timeOff?: readonly StandingPiece[];
+  /** The Limits of their Types' Scheduling rules their Blocks break. */
+  brokenLimits?: readonly Pick<TypeBrokenLimit, "typeId" | "line" | "agreed">[];
+  /** The Requirements of their Types' Scheduling rules that apply. */
+  requirements?: readonly Pick<
+    TypeRequirement,
+    "typeId" | "line" | "state" | "madeUp"
+  >[];
   today: string;
   forApprover?: boolean;
   /** What may be done from an Arrival's card, under it. */
@@ -83,6 +100,15 @@ export function BalancesStrip({
               timeOff={timeOff}
               today={today}
               forApprover={forApprover}
+              requirements={requirements.filter(
+                ({ typeId }) => typeId === balance.type.id,
+              )}
+            />
+            <BrokenLimits
+              label={`${balance.type.name}’s Limits`}
+              limits={brokenLimits.filter(
+                ({ typeId }) => typeId === balance.type.id,
+              )}
             />
           </li>
         ))}
@@ -102,11 +128,13 @@ function BalanceCard({
   timeOff,
   today,
   forApprover,
+  requirements,
 }: {
   balance: ShownBalance;
   timeOff: readonly StandingPiece[];
   today: string;
   forApprover: boolean;
+  requirements: readonly Pick<TypeRequirement, "line" | "state" | "madeUp">[];
 }) {
   const { type, bounds, entitlement, taken, booked, awaiting, left, unit } =
     balance;
@@ -179,7 +207,10 @@ function BalanceCard({
         </PopoverTrigger>
         <PopoverContent align="start" className="gap-2">
           <p className="font-medium">How this Entitlement is made up</p>
-          {madeUpText(type.name, entitlement, unit).map((sentence) => (
+          {[
+            ...madeUpText(type.name, entitlement, unit),
+            ...requirements.flatMap(({ madeUp }) => (madeUp ? [madeUp] : [])),
+          ].map((sentence) => (
             <p key={sentence}>{sentence}</p>
           ))}
           <p>
@@ -195,6 +226,24 @@ function BalanceCard({
           {allowanceLineOf(entitlement, unit)}
         </p>
       </div>
+      {requirements.length > 0 && (
+        <ul
+          aria-label={`${type.name}’s Requirements`}
+          className="mt-1 flex flex-col gap-0.5 px-1 text-xs"
+        >
+          {requirements.map(({ line, state }) => (
+            <li
+              key={line}
+              className={cn(
+                state === "unmet" &&
+                  "font-medium text-amber-700 dark:text-amber-400",
+              )}
+            >
+              {line}
+            </li>
+          ))}
+        </ul>
+      )}
       {rows.beyondEarned && (
         <ul
           aria-label="Beyond what will have been earned"

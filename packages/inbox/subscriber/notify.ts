@@ -14,7 +14,9 @@
  * and the Worker whose Time off someone else changed, found by FGA's
  * ListUsers (ADR 0072, `time-off.ts`), and Time's `Carry-over expiring`,
  * for which it triggers `time-off` for the Worker alone (ADR 0074,
- * `carry-over.ts`), and Time's `Working pattern added`, `changed` and
+ * `carry-over.ts`), and Time's `Requirement not yet booked`, for which it
+ * triggers `time-off` for the Worker and their Approvers
+ * (`requirement.ts`), and Time's `Working pattern added`, `changed` and
  * `removed`, for which it triggers `time-off` for the Worker when someone
  * else made the change (`working-pattern.ts`), and Time's `Timesheet day changed`, for which it
  * triggers `time-off` for the Worker when someone else saved the day
@@ -31,6 +33,8 @@ import {
   holidaysDetailTypes,
   type HolidaysEvent,
   owningAppDetailTypes,
+  requirementNotYetBookedDetailType,
+  type RequirementNotYetBookedEvent,
   isNoteAddedEvent,
   isOwningAppRecordEvent,
   settingsDetailTypes,
@@ -68,6 +72,7 @@ import { type Trigger, trigger } from "../novu/trigger.ts";
 import { carryOverNotifications } from "./carry-over.ts";
 import { emailChangedTrigger, moveSubscriber } from "./email-change.ts";
 import { emailChangeRefusedNotification } from "./email-change-refused.ts";
+import { requirementNotifications } from "./requirement.ts";
 import { syncNotification } from "./sync.ts";
 import { timeOffNotifications } from "./time-off.ts";
 import {
@@ -157,6 +162,13 @@ function isCarryOverExpiring(event: {
   return event.detailType === carryOverExpiringDetailType;
 }
 
+/** Whether a Time Event is a reminder of a Requirement not yet booked. */
+function isRequirementNotYetBooked(event: {
+  detailType: string;
+}): event is RequirementNotYetBookedEvent {
+  return event.detailType === requirementNotYetBookedDetailType;
+}
+
 /** Whether a Time Event is Time off added or changed. */
 function isTimeOffChange(event: { detailType: string }): event is TimeOffEvent {
   return (Object.values(timeOffDetailTypes) as string[]).includes(
@@ -244,13 +256,16 @@ export function notificationsHandler({
       // a Working pattern to its Worker, a Timesheet day someone else saved
       // to its Worker, and a
       // Carry-over about to expire and Missing Timesheet days to its Worker
-      // alone (ADRs 0074, 0079), never Time off announced again nor a Type's Events,
+      // alone (ADRs 0074, 0079), a Requirement not yet booked to its Worker
+      // and their Approvers, never Time off announced again nor a Type's Events,
       // which the Inbox's rule doesn't name, so only a misrouted one gets
       // here (ADR 0072).
       if (event.source === timeSource) {
         let notifications;
         if (isCarryOverExpiring(event)) {
           notifications = await carryOverNotifications(event, users());
+        } else if (isRequirementNotYetBooked(event)) {
+          notifications = await requirementNotifications(event, users());
         } else if (isTimeOffChange(event)) {
           notifications = await timeOffNotifications(event, users());
         } else if (isWorkingPatternChange(event)) {

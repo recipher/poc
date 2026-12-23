@@ -1,7 +1,7 @@
 import { AssistantButton } from "@poc/chrome/components/assistant-button";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { encodeReplyEvent, type ReplyEvent } from "../sse.ts";
 import { useAssistantPanel } from "./use-assistant-panel.tsx";
@@ -74,10 +74,6 @@ function stubRoutes() {
 beforeEach(() => {
   window.history.replaceState(null, "", "/worker");
   document.title = "Workers";
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
 });
 
 /** The panel, open, with a request sent and its reply on the way. */

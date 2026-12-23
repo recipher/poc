@@ -14,6 +14,7 @@ export default [
     route("info/confirm-email", "routes/confirm-email.tsx"),
     route("password", "routes/password.tsx"),
     route("notifications", "routes/notifications.tsx"),
+    route("connections", "routes/connections.tsx"),
   ]),
   route("auth/*", "routes/auth.ts"),
   route("*", "routes/not-found.tsx"),

@@ -113,7 +113,6 @@ async function pendingOf(id: string, email: string) {
 }
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 

@@ -11,6 +11,7 @@ export default defineConfig({
   test: {
     coverage: coverage(["app/**/*.{ts,tsx}", "db/**/*.{ts,tsx}"]),
     testTimeout,
+    unstubGlobals: true,
     environment: "jsdom",
     setupFiles: ["../../vitest.console.ts", "./vitest.setup.ts"],
     // A migrated, seeded copy of Home's database for each test file.

@@ -55,11 +55,18 @@ import {
   type Type,
   waitingPeriodLengthText,
 } from "../lib/policies";
+import {
+  isNotice,
+  isRequirement,
+  ruleText,
+  type SchedulingRule,
+} from "../lib/scheduling";
 import { FormError } from "./policy-dialogs/dialog-parts";
 import { FullTimeWeekDialog } from "./policy-dialogs/full-time-week-dialog";
 import { HolidaysDialog } from "./policy-dialogs/holidays-dialog";
 import { LeaveYearDialog } from "./policy-dialogs/leave-year-dialog";
 import { ProtectedDaysDialog } from "./policy-dialogs/protected-days-dialog";
+import { SchedulingRulesDialog } from "./policy-dialogs/scheduling-rules-dialog";
 import { StandardDayDialog } from "./policy-dialogs/standard-day-dialog";
 import { TimesheetDialog } from "./policy-dialogs/timesheet-dialog";
 import { TypeNameDialog } from "./policy-dialogs/type-name-dialog";
@@ -301,7 +308,10 @@ const protectedByIn = (resolved: Resolved | undefined) =>
 
 /** Which of the grid's dialogs is open, and for which Type. */
 type Open =
-  | { dialog: "settings" | "rename" | "protected-days"; type: Type }
+  | {
+      dialog: "settings" | "rename" | "protected-days" | "scheduling-rules";
+      type: Type;
+    }
   | {
       dialog:
         | "add"
@@ -364,6 +374,113 @@ function ProtectedDaysRow({
                 type="button"
                 className={cn(cell, "hover:bg-muted")}
                 aria-label={`${type.name}’s Protected days: ${protectedDaysText(protectedBy ?? [], typeName)}`}
+                onClick={onOpen}
+              >
+                {content}
+              </button>
+            ) : (
+              <span className={cell}>{content}</span>
+            )}
+          </td>
+        );
+      })}
+    </tr>
+  );
+}
+
+/** A resolved Type's Scheduling rules: none if it isn't per Leave year. */
+const schedulingRulesIn = (resolved: Resolved | undefined) =>
+  resolved &&
+  byCounting<readonly SchedulingRule[] | undefined>(
+    resolved.settings.counting,
+    {
+      none: () => undefined,
+      leaveYear: ({ schedulingRules = [] }) => schedulingRules,
+      arrival: () => undefined,
+    },
+  );
+
+/** A rule's key among a Type's Scheduling rules: there's one of each. */
+const ruleKey = (rule: SchedulingRule) =>
+  isRequirement(rule)
+    ? rule.id
+    : isNotice(rule) && rule.tiedTo !== undefined
+      ? `notice ${rule.tiedTo}`
+      : rule.kind;
+
+/** A Type's Scheduling rules in a line: their card sentences, or "None". */
+const schedulingRulesText = (rules: readonly SchedulingRule[]) =>
+  rules.length === 0
+    ? "None"
+    : rules.map((rule) => ruleText(rule, rules)).join("; ");
+
+/**
+ * The Scheduling rules row under a Type's Protected days in the Policy's
+ * own stack, indented, drawn as that row is: a line for each rule in the
+ * card's words, or "None", bold where the layer sets the Type and faint
+ * where it comes from the left, a dash where the Type doesn't count per
+ * Leave year; only the Policy's own cell opening the dialog that sets
+ * them, while the Type isn't Archived.
+ */
+function SchedulingRulesRow({
+  type,
+  stack,
+  onOpen,
+}: {
+  type: Type;
+  stack: GridLayer[];
+  onOpen: () => void;
+}) {
+  const policy = stack.at(-1)!;
+  const cell = "block w-full rounded px-2 py-1.5 text-left";
+  return (
+    <tr>
+      <th
+        scope="row"
+        className="sticky left-0 z-10 border-b bg-background py-2 pr-3 pl-4 text-left align-top font-normal"
+      >
+        Scheduling rules
+      </th>
+      {stack.map((layer, index) => {
+        const rules = schedulingRulesIn(
+          resolveType(stack.slice(0, index + 1), type.id),
+        );
+        const setHere = layer.entries[type.id] !== undefined;
+        const content =
+          rules === undefined ? (
+            <span aria-hidden>–</span>
+          ) : (
+            <span
+              className={cn(
+                "block text-xs",
+                setHere
+                  ? "font-medium text-foreground"
+                  : "text-muted-foreground/70",
+              )}
+            >
+              {rules.length === 0
+                ? "None"
+                : rules.map((rule) => (
+                    <span key={ruleKey(rule)} className="block">
+                      {ruleText(rule, rules)}
+                    </span>
+                  ))}
+            </span>
+          );
+        const own = layer.id === policy.id;
+        return (
+          <td
+            key={layer.id}
+            className={cn(
+              "border-b border-l p-0.5 align-top",
+              own && "bg-primary/5",
+            )}
+          >
+            {own && !type.archived && rules !== undefined ? (
+              <button
+                type="button"
+                className={cn(cell, "hover:bg-muted")}
+                aria-label={`${type.name}’s Scheduling rules: ${schedulingRulesText(rules)}`}
                 onClick={onOpen}
               >
                 {content}
@@ -759,6 +876,14 @@ export function PolicyGrid({
                             setOpen({ dialog: "protected-days", type })
                           }
                         />,
+                        <SchedulingRulesRow
+                          key={`${type.id}-scheduling`}
+                          type={type}
+                          stack={stack}
+                          onOpen={() =>
+                            setOpen({ dialog: "scheduling-rules", type })
+                          }
+                        />,
                       ]
                     : []),
                 ]),
@@ -847,6 +972,18 @@ export function PolicyGrid({
             }
             types={types}
             open={open.dialog === "protected-days"}
+            onOpenChange={closing}
+          />
+          <SchedulingRulesDialog
+            type={open.type}
+            policy={policy}
+            entry={policy.entries[open.type.id]}
+            above={
+              above.length > 0 ? resolveType(above, open.type.id) : undefined
+            }
+            leaveYear={resolveLeaveYear(stack).leaveYear}
+            today={today}
+            open={open.dialog === "scheduling-rules"}
             onOpenChange={closing}
           />
         </>

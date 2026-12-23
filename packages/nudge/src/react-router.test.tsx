@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { useNudges } from "./react-router.tsx";
 
@@ -11,10 +11,6 @@ import { useNudges } from "./react-router.tsx";
 
 const connect = vi.hoisted(() => vi.fn());
 vi.mock("mqtt", () => ({ connect }));
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 function Workers() {
   useNudges({ kinds: ["worker"] });

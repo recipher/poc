@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { RequestListener } from "node:http";
 import { createServer, type Server } from "node:https";
@@ -14,6 +15,7 @@ import {
 } from "@poc/auth/core/impersonation";
 import { dynamoSignOutRecord } from "@poc/auth/core/sign-out-record";
 
+import { signInAt } from "./browser.ts";
 import { ensureCertificate } from "./certificate.ts";
 import { createStub, lookupClient } from "./stub.ts";
 
@@ -22,6 +24,7 @@ import { createStub, lookupClient } from "./stub.ts";
 let server: Server;
 let host: string;
 let url: string;
+const blocked = new Set(["carol"]);
 
 beforeAll(async () => {
   const { keyFile, certificateFile } = await ensureCertificate(
@@ -58,7 +61,23 @@ beforeAll(async () => {
       bob: { name: "Bob Okafor", email: "bob@example.com" },
       carol: { name: "Carol Diaz", email: "carol@example.com" },
     },
-    isBlocked: (id) => id === "carol",
+    isBlocked: (id) => blocked.has(id),
+    externalAgents: {
+      gateway: "http://localhost/mcp",
+      scope: "read:tools",
+      emailClaim: "https://example.com/email",
+      swap: {
+        clientId: "gateway",
+        clientSecret: "gateway-secret",
+        audience: "https://tools.example.com",
+      },
+      clients: [
+        {
+          clientId: "https://claude.example.com/client",
+          redirectUris: ["https://claude.example.com/callback"],
+        },
+      ],
+    },
   }).listener;
   expect(warn.mock.calls.map(([message]) => String(message))).toEqual([
     expect.stringContaining("development-only in-memory adapter"),
@@ -214,5 +233,216 @@ describe("signing in", () => {
     });
 
     expect(response.status).toBe(400);
+  });
+});
+
+describe("signing an External agent in", () => {
+  const verifier = "v".repeat(43);
+
+  /** Where an MCP client sends the User, asking for the gateway's token. */
+  function authorizeUrl(params: Record<string, string> = {}) {
+    const query = new URLSearchParams({
+      client_id: "https://claude.example.com/client",
+      redirect_uri: "https://claude.example.com/callback",
+      response_type: "code",
+      scope: "read:tools offline_access",
+      resource: "http://localhost/mcp",
+      prompt: "consent",
+      code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+      code_challenge_method: "S256",
+      ...params,
+    });
+    return new URL(`${url}/authorize?${query}`);
+  }
+
+  async function token(params: Record<string, string>) {
+    const response = await fetch(`${url}/oauth/token`, {
+      method: "POST",
+      body: new URLSearchParams({
+        client_id: "https://claude.example.com/client",
+        ...params,
+      }),
+    });
+    expect(response.status).toBe(200);
+    return (await response.json()) as {
+      access_token: string;
+      refresh_token: string;
+      expires_in: number;
+    };
+  }
+
+  const claims = (jwt: string) =>
+    JSON.parse(Buffer.from(jwt.split(".")[1], "base64url").toString());
+
+  it("says at both well-known paths that it takes a client's document as its id", async () => {
+    for (const path of ["oauth-authorization-server", "openid-configuration"]) {
+      const response = await fetch(`${url}/.well-known/${path}`);
+
+      expect(await response.json()).toMatchObject({
+        issuer: `${url}/`,
+        client_id_metadata_document_supported: true,
+        token_endpoint_auth_methods_supported: expect.arrayContaining(["none"]),
+        scopes_supported: expect.arrayContaining(["offline_access"]),
+      });
+    }
+  });
+
+  it("gives it a 10-minute token for the gateway, naming the User and their email, and renews it", async () => {
+    const callback = await signInAt(authorizeUrl(), "alice");
+    const first = await token({
+      grant_type: "authorization_code",
+      code: callback.searchParams.get("code")!,
+      redirect_uri: "https://claude.example.com/callback",
+      code_verifier: verifier,
+    });
+
+    const expected = {
+      iss: `${url}/`,
+      aud: "http://localhost/mcp",
+      sub: "alice",
+      azp: "https://claude.example.com/client",
+      scope: "read:tools",
+      "https://example.com/email": "alice@example.com",
+    };
+    expect(first.expires_in).toBe(600);
+    expect(claims(first.access_token)).toMatchObject(expected);
+
+    const next = await token({
+      grant_type: "refresh_token",
+      refresh_token: first.refresh_token,
+    });
+    expect(next.refresh_token).not.toBe(first.refresh_token);
+    expect(claims(next.access_token)).toMatchObject(expected);
+  });
+
+  it("goes on renewing it once the User has signed out", async () => {
+    const cookies = new Map<string, string>();
+    const callback = await signInAt(authorizeUrl(), "alice", cookies);
+    const first = await token({
+      grant_type: "authorization_code",
+      code: callback.searchParams.get("code")!,
+      redirect_uri: "https://claude.example.com/callback",
+      code_verifier: verifier,
+    });
+    const cookie = () =>
+      [...cookies].map(([name, value]) => `${name}=${value}`).join("; ");
+
+    const asked = await fetch(`${url}/oidc/logout?client_id=app`, {
+      headers: { cookie: cookie() },
+    });
+    const xsrf = /name="xsrf" value="([^"]+)"/.exec(await asked.text())![1];
+    const signedOut = await fetch(`${url}/oidc/logout/confirm`, {
+      method: "POST",
+      headers: { cookie: cookie() },
+      body: new URLSearchParams({ xsrf, logout: "yes" }),
+      redirect: "manual",
+    });
+    expect(signedOut.status).toBe(303);
+
+    const next = await token({
+      grant_type: "refresh_token",
+      refresh_token: first.refresh_token,
+    });
+    expect(claims(next.access_token)).toMatchObject({ sub: "alice" });
+  });
+
+  it("gives a token for nothing but the gateway, and to no package", async () => {
+    const elsewhere = await signInAt(
+      authorizeUrl({ resource: "http://localhost/other" }),
+      "alice",
+    );
+    expect(elsewhere.searchParams.get("error")).toBe("invalid_target");
+
+    const app = await signInAt(
+      authorizeUrl({
+        client_id: "app",
+        redirect_uri: "http://app.localhost/auth/callback",
+      }),
+      "alice",
+    );
+    expect(app.searchParams.get("error")).toBe("invalid_target");
+  });
+
+  describe("the gateway's swap of its token", () => {
+    /** Claude's token for alice, by signing her in. */
+    async function agentToken() {
+      const callback = await signInAt(authorizeUrl(), "alice");
+      const { access_token } = await token({
+        grant_type: "authorization_code",
+        code: callback.searchParams.get("code")!,
+        redirect_uri: "https://claude.example.com/callback",
+        code_verifier: verifier,
+      });
+      return access_token;
+    }
+
+    /** The exchange as the gateway asks for it, but for `params`. */
+    const swap = (from: string, params: Record<string, string> = {}) =>
+      fetch(`${url}/oauth/token`, {
+        method: "POST",
+        body: new URLSearchParams({
+          grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+          client_id: "gateway",
+          client_secret: "gateway-secret",
+          subject_token: from,
+          subject_token_type: "urn:ietf:params:oauth:token-type:access_token",
+          requested_token_type: "urn:ietf:params:oauth:token-type:access_token",
+          audience: "https://tools.example.com",
+          scope: "read:tools",
+          ...params,
+        }),
+      });
+
+    it("gives a 10-minute one for the Apps, naming the same User and their email", async () => {
+      const response = await swap(await agentToken());
+
+      expect(response.status).toBe(200);
+      const { access_token, expires_in } = (await response.json()) as {
+        access_token: string;
+        expires_in: number;
+      };
+      expect(expires_in).toBe(600);
+      expect(claims(access_token)).toMatchObject({
+        iss: `${url}/`,
+        aud: "https://tools.example.com",
+        sub: "alice",
+        azp: "gateway",
+        scope: "read:tools",
+        "https://example.com/email": "alice@example.com",
+      });
+    });
+
+    it("is refused for a token it didn't give, another API, a wrong secret, or a token already swapped", async () => {
+      const good = await agentToken();
+      const { access_token: swapped } = (await (await swap(good)).json()) as {
+        access_token: string;
+      };
+
+      expect((await swap(`${good}x`)).status).toBe(400);
+      expect((await swap(swapped)).status).toBe(400);
+      expect(
+        (await swap(good, { audience: "https://other.example.com" })).status,
+      ).toBe(400);
+      expect((await swap(good, { client_secret: "wrong" })).status).toBe(401);
+    });
+
+    it("is refused once the User is blocked", async () => {
+      const good = await agentToken();
+      blocked.add("alice");
+      try {
+        const response = await swap(good);
+
+        expect(response.status).toBe(403);
+        expect(await response.json()).toMatchObject({ error: "access_denied" });
+      } finally {
+        blocked.delete("alice");
+      }
+    });
+  });
+
+  it("refuses a blocked User", async () => {
+    const callback = await signInAt(authorizeUrl(), "carol");
+
+    expect(callback.searchParams.get("error")).toBe("unauthorized");
   });
 });

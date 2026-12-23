@@ -177,7 +177,14 @@ describe("asking for leave for a new Arrival", () => {
             taken: 0,
             booked: 0,
             awaiting: 12,
-            standing: [{ firstDay: "2027-02-08", lastDay: "2027-02-19" }],
+            standing: [
+              {
+                firstDay: "2027-02-08",
+                lastDay: "2027-02-19",
+                startsAfternoon: false,
+                endsMorning: false,
+              },
+            ],
             adjustments: [],
           },
         ],
@@ -619,8 +626,18 @@ describe("what's left for an Arrival", () => {
         booked: 7,
         awaiting: 7,
         standing: [
-          { firstDay: "2027-03-01", lastDay: "2027-03-14" },
-          { firstDay: "2027-03-15", lastDay: "2027-03-21" },
+          {
+            firstDay: "2027-03-01",
+            lastDay: "2027-03-14",
+            startsAfternoon: false,
+            endsMorning: false,
+          },
+          {
+            firstDay: "2027-03-15",
+            lastDay: "2027-03-21",
+            startsAfternoon: false,
+            endsMorning: false,
+          },
         ],
       }),
     ]);

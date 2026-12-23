@@ -453,10 +453,6 @@ describe("the Nudge client", () => {
 });
 
 describe("fetchGrant", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   function answering(response: Response) {
     const fetch = vi.fn(async () => response);
     vi.stubGlobal("fetch", fetch);

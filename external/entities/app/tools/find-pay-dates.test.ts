@@ -327,7 +327,7 @@ describe("find_pay_dates", () => {
         refusal: {
           reason: "refused",
           message:
-            "`from` is the User's today, the date on their latest message, which is never more than a day from 2026-12-11, today in UTC. Give that date, or leave `from` out.",
+            "`from` is the User's today, the date on their latest message or, if it has none, their own date as best you know it, which is never more than a day from 2026-12-11, today in UTC. Give that date, or leave `from` out.",
         },
       });
     }

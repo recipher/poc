@@ -137,7 +137,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 const assistantButton = () => screen.getByRole("button", { name: "Assistant" });

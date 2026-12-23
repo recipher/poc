@@ -1,4 +1,6 @@
+import { endBlockedUsersConnections } from "../../../lib/connections.server";
 import {
+  type BlockAnswer,
   type BlockRequest,
   selfBlockRefusal,
   type UserDetails,
@@ -18,6 +20,10 @@ export const GET = forAdministrators<{ id: string }>(
  * `PATCH /api/users/<id>` with `{ blocked }`: blocks or unblocks the User,
  * answering with them, or a 404. An Administrator can't block themselves
  * (409), so they can't lock the last Administrator out.
+ *
+ * Blocking then ends the User's Connections (ADR 0102). If it can't, the
+ * block stands and the answer says `connectionsLeft`: `DELETE
+ * /api/users/<id>/connections` tries again.
  */
 export const PATCH = forAdministrators<{ id: string }>(
   async (request, { user, management, params }) => {
@@ -29,10 +35,14 @@ export const PATCH = forAdministrators<{ id: string }>(
     if (body.blocked && params.id === user.id) {
       return refuse(409, selfBlockRefusal);
     }
-    return Response.json(
-      toUserDetails(
-        await management.setBlocked(params.id, body.blocked),
-      ) satisfies UserDetails,
-    );
+    const updated = await management.setBlocked(params.id, body.blocked);
+    // After the block, so no new one can be made meanwhile.
+    const ended =
+      !body.blocked ||
+      (await endBlockedUsersConnections(management, params.id));
+    return Response.json({
+      ...toUserDetails(updated),
+      ...(!ended && { connectionsLeft: true }),
+    } satisfies BlockAnswer);
   },
 );

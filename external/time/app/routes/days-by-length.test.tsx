@@ -246,7 +246,7 @@ describe("the Time off dialog", () => {
     expect(dialog.getByText(/· 48h$/)).toBeVisible();
     expect(
       dialog.getByText(
-        "Mon 8h, Tue 8h, Wed 4h, Thu 8h, Tue 8h, Wed 4h, Thu 8h. Not counted: Fri 28 Aug, not a Working day; Mon 31 Aug, Summer Bank Holiday; Fri 4 Sept, not a Working day.",
+        "Mon 8h, Tue 8h, Wed 4h, Thu 8h, Tue 8h, Wed 4h, Thu 8h. Not counted: Fri 28 Aug, not a Working day; Mon 31 Aug, Summer Bank Holiday; Fri 4 Sep, not a Working day.",
       ),
     ).toBeVisible();
   });

@@ -22,11 +22,7 @@ import {
 } from "../lib/carry-overs.ts";
 import { pausingTimeOff, waitingPeriodYoursFrom } from "../lib/accrual.ts";
 import { addDays } from "../lib/days.ts";
-import {
-  effectivePolicy,
-  type EffectivePolicy,
-  proRateByOf,
-} from "../lib/effective-policy.ts";
+import { type EffectivePolicy, proRateByOf } from "../lib/effective-policy.ts";
 import { floatingHolidaysCount, floatingOf } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
 import {
@@ -39,7 +35,6 @@ import { standardDayMinutes } from "../lib/working-days.ts";
 import { readAdjustments } from "./entitlements.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
 import { readPatterns } from "./held-patterns.server.ts";
-import { createPoliciesData } from "./policies.server.ts";
 import {
   coveredBy,
   coveringOf,
@@ -60,6 +55,7 @@ import {
 } from "./carry-over-rows.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
+import { workersWithPolicies } from "./workers-in-use.server.ts";
 import {
   waitingPeriodColumns,
   waitingPeriodFrom,
@@ -188,40 +184,16 @@ export async function makeCarryOvers(
   db: Kysely<DB>,
   today: string,
 ): Promise<number> {
-  const policies = createPoliciesData(db, SYSTEM, announcesNothing);
-  const [{ goLive }, inUse, types, workers] = await Promise.all([
+  const [{ goLive }, { workers, types }] = await Promise.all([
     db.selectFrom("carryOverGoLive").select("goLive").executeTakeFirstOrThrow(),
-    policies.policiesInUse(),
-    policies.listTypes(),
-    db
-      .selectFrom("workerCopies")
-      .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
-      .select((eb) => [
-        "workerCopies.id",
-        "workerCopies.country",
-        "workerCopies.accountId",
-        "workerCopies.startDate",
-        "workerCopies.leavingDate",
-        eb.fn
-          .coalesce("accountCopies.archived", eb.val(false))
-          .as("accountArchived"),
-      ])
-      .where("workerCopies.archived", "=", false)
-      .orderBy("workerCopies.id")
-      .execute(),
+    workersWithPolicies(db, today, { includingLeft: true }),
   ]);
   const due: {
     worker: ClosingWorker;
     policy: EffectivePolicy;
     year: number;
   }[] = [];
-  for (const worker of workers) {
-    const policy = effectivePolicy({
-      policies: inUse,
-      types,
-      worker,
-      accountArchived: worker.accountArchived,
-    });
+  for (const { policy, ...worker } of workers) {
     const year = leaveYearOn(policy.leaveYear, today) - 1;
     const bounds = leaveYearBounds(policy.leaveYear, year);
     const anchor = addDays(bounds.end, 1);

@@ -28,6 +28,7 @@
         "playwright.config.ts",
         "global-setup.ts",
         "stub/server.ts",
+        "stub/gateway.ts",
         "stub/time.ts",
         "stub/time-app.ts",
         "stub/certificate.ts",

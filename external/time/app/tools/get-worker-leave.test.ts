@@ -248,7 +248,7 @@ describe("get_worker_leave", () => {
         ],
       });
       expect(result.note).toBe(
-        `${leaveOnly} ${accruingNote} Some Time off goes beyond what will have been earned by its last day: each is in its Balance's \`beyondEarned\`, with how much \`more\`. Say so: that's allowed, with a warning, and never refused. Approving a request of it that's awaiting a decision is the agreement to take it early, and it's decided in Time, at its link, never by the Assistant.`,
+        `${leaveOnly} ${accruingNote} Some Time off goes beyond what will have been earned by its last day: each is in its Balance's \`beyondEarned\`, with how much \`more\`. Say so: that's allowed, with a warning, and never refused. Approving a request of it that's awaiting a decision is the agreement to take it early, and it's decided in Time, at its link, never by you.`,
       );
     });
 
@@ -430,7 +430,7 @@ describe("get_worker_leave", () => {
           refusal: {
             reason: "refused",
             message:
-              "`today` is the User's today, the date on their latest message, which is never more than a day from 2026-06-15, today in UTC. Give that date, or leave `today` out.",
+              "`today` is the User's today, the date on their latest message or, if it has none, their own date as best you know it, which is never more than a day from 2026-06-15, today in UTC. Give that date, or leave `today` out.",
           },
         });
       }
