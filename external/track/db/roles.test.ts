@@ -87,4 +87,36 @@ describe("track_app", () => {
       { table: "pay_runs", deletes: false, inserts: true, updates: true },
     ]);
   });
+
+  it("can add to and change its Copies of Operations teams and Payroll providers but never delete them", async () => {
+    await grantAppRole(owner, "track", "track_app");
+
+    const { rows } = await sql<{
+      table: string;
+      deletes: boolean;
+      inserts: boolean;
+      updates: boolean;
+    }>`
+      select t as table,
+        has_table_privilege('track_app', t, 'delete') as deletes,
+        has_table_privilege('track_app', t, 'insert') as inserts,
+        has_table_privilege('track_app', t, 'update') as updates
+      from unnest(array['operations_team_copies', 'payroll_provider_copies']) as t
+      order by t
+    `.execute(owner);
+    expect(rows).toEqual([
+      {
+        table: "operations_team_copies",
+        deletes: false,
+        inserts: true,
+        updates: true,
+      },
+      {
+        table: "payroll_provider_copies",
+        deletes: false,
+        inserts: true,
+        updates: true,
+      },
+    ]);
+  });
 });

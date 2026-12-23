@@ -8,9 +8,15 @@ import type {
   LegalEntityAnnouncedEvent,
   LegalEntityEvent,
   LegalEntityRecord,
+  OperationsTeamAnnouncedEvent,
+  OperationsTeamEvent,
+  OperationsTeamRecord,
   PayGroupAnnouncedEvent,
   PayGroupEvent,
   PayGroupRecord,
+  PayrollProviderAnnouncedEvent,
+  PayrollProviderEvent,
+  PayrollProviderRecord,
   ScheduleEvent,
   ScheduleMilestone,
   ScheduleRecord,
@@ -117,6 +123,63 @@ export function payGroupEvent(
     detailType,
     detail: { id: testId("E"), by, payGroup },
   } as PayGroupEvent | PayGroupAnnouncedEvent;
+}
+
+/** An Operations team, as Entities' Events carry it. */
+export function operationsTeamRecord(
+  changes: Partial<OperationsTeamRecord> = {},
+) {
+  return {
+    id: testId("T"),
+    name: "UK Payroll",
+    country: "GB",
+    region: "GB-SCT",
+    ...audited,
+    ...changes,
+  } satisfies OperationsTeamRecord;
+}
+
+/** An Operations team Event of `detailType` carrying `operationsTeam`. */
+export function operationsTeamEvent(
+  detailType: (
+    OperationsTeamEvent | OperationsTeamAnnouncedEvent
+  )["detailType"],
+  operationsTeam: OperationsTeamRecord,
+): OperationsTeamEvent | OperationsTeamAnnouncedEvent {
+  return {
+    source: "poc.entities",
+    detailType,
+    detail: { id: testId("E"), by, operationsTeam },
+  } as OperationsTeamEvent | OperationsTeamAnnouncedEvent;
+}
+
+/** A Payroll provider, as Entities' Events carry it. */
+export function payrollProviderRecord(
+  changes: Partial<PayrollProviderRecord> = {},
+) {
+  return {
+    id: testId("V"),
+    name: "PayCo",
+    kind: "partner",
+    country: "GB",
+    region: null,
+    ...audited,
+    ...changes,
+  } satisfies PayrollProviderRecord;
+}
+
+/** A Payroll provider Event of `detailType` carrying `payrollProvider`. */
+export function payrollProviderEvent(
+  detailType: (
+    PayrollProviderEvent | PayrollProviderAnnouncedEvent
+  )["detailType"],
+  payrollProvider: PayrollProviderRecord,
+): PayrollProviderEvent | PayrollProviderAnnouncedEvent {
+  return {
+    source: "poc.entities",
+    detailType,
+    detail: { id: testId("E"), by, payrollProvider },
+  } as PayrollProviderEvent | PayrollProviderAnnouncedEvent;
 }
 
 /** Three Milestones, in order, the last the Pay date's own. */
