@@ -62,6 +62,15 @@ describe("every package's server", () => {
   });
 });
 
+describe("the MCP gateway", () => {
+  it("can read the switch", () => {
+    const text = readFileSync(join(import.meta.dirname, "gateway.ts"), "utf8");
+    const server = text.slice(text.indexOf('new sst.aws.Function("Gateway'));
+    expect(server).toContain("...maintenanceServer.permissions");
+    expect(server).toContain("...maintenanceServer.environment");
+  });
+});
+
 /**
  * Each scheduled job (`new sst.aws.CronV2`) and unbuffered subscriber (a
  * bare `.subscribe`) declared in infra/, by its name's source, with its

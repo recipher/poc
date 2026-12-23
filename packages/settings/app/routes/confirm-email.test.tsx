@@ -11,7 +11,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createSettingsData, type SettingsDeps } from "../data/settings.server";
 import { managementClient } from "../lib/management-client.server";
-import { fakeAuth0Tenant } from "../test/auth0";
+import { fakeAuth0Tenant, type TenantGrant } from "../test/auth0";
+import { db } from "../test/db";
 import { renderPage, testDeps } from "../test/render-page";
 
 const domain = "tenant.test";
@@ -36,7 +37,10 @@ function someone(name: string) {
  * `user` on a stage with its own tenant, with an Email change to
  * `<name>.new@example.com` started: its link's token.
  */
-async function started(user: ReturnType<typeof someone>) {
+async function started(
+  user: ReturnType<typeof someone>,
+  grants: TenantGrant[] = [],
+) {
   const novu = fakeNovu({ apiUrl, secretKey });
   const auth0 = fakeAuth0Tenant({
     domain,
@@ -48,6 +52,7 @@ async function started(user: ReturnType<typeof someone>) {
         email_verified: true,
       },
     ],
+    grants,
   });
   const publisher = memoryPublisher<EmailChangedEvent | SessionEndedEvent>();
   const deps: Partial<SettingsDeps> = {
@@ -71,6 +76,27 @@ async function started(user: ReturnType<typeof someone>) {
   const token = new URL(link).searchParams.get("token")!;
   return { auth0, publisher, deps, settings, token };
 }
+
+const gateway = "https://mcp.example.com/mcp";
+
+/** What Settings has of the gateway, on a stage with one. */
+const connectionsSetup = {
+  gateway,
+  externalAgents: [{ clientId: "claude", name: "Claude" }],
+};
+
+/** A User's grant to Claude, for the gateway unless told otherwise. */
+const grant = (
+  id: string,
+  user_id: string,
+  audience = gateway,
+): TenantGrant => ({
+  id,
+  clientID: "claude",
+  user_id,
+  audience,
+  scope: ["read:tools"],
+});
 
 /** The confirmation page, once it has loaded. */
 function confirmation() {
@@ -198,6 +224,196 @@ describe("the confirmation page", () => {
         detail: { sid: "sid-lu" },
       },
     ]);
+  });
+
+  it("ends the User's Connections, and nothing else of theirs or anyone's", async () => {
+    const user = userEvent.setup();
+    const mo = someone("mo");
+    const { auth0, deps, token } = await started(mo, [
+      grant("1", mo.id),
+      grant("other-api", mo.id, "https://other.example.com"),
+      grant("graces", "auth0|grace"),
+    ]);
+    const open = opened();
+    renderPage(
+      `/info/confirm-email?token=${token}`,
+      { ...deps, connectionsSetup },
+      { signOutUrl },
+    );
+
+    await user.click(
+      within(await confirmation()).getByRole("button", {
+        name: "Confirm new email",
+      }),
+    );
+
+    await waitFor(() => expect(open).toHaveBeenCalledWith(signOutUrl, "_top"));
+    expect(auth0.users[0].email).toBe("mo.new@example.com");
+    expect(auth0.grants.map(({ id }) => id)).toEqual(["other-api", "graces"]);
+  });
+
+  it("ends them for a change someone else asked for too", async () => {
+    const user = userEvent.setup();
+    const ned = someone("ned");
+    const { auth0, deps, token } = await started(ned, [grant("1", ned.id)]);
+    await db
+      .updateTable("emailChanges")
+      .set({
+        askedBy: { id: "auth0|al", name: "Al", email: "al@example.com" },
+      })
+      .where("userId", "=", ned.id)
+      .execute();
+    const open = opened();
+    renderPage(
+      `/info/confirm-email?token=${token}`,
+      { ...deps, connectionsSetup },
+      { signOutUrl },
+    );
+
+    await user.click(
+      within(await confirmation()).getByRole("button", {
+        name: "Confirm new email",
+      }),
+    );
+
+    await waitFor(() => expect(open).toHaveBeenCalled());
+    expect(auth0.grants).toEqual([]);
+  });
+
+  it("says so when the Connections can't be ended: the email has changed and the Session ended, and it leaves only when told to", async () => {
+    const user = userEvent.setup();
+    const oz = someone("oz");
+    const { auth0, publisher, deps, token } = await started(oz, [
+      grant("1", oz.id),
+    ]);
+    const endSession = vi.fn(async () => {});
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const open = opened();
+    auth0.refuseNext(503, "DELETE");
+    renderPage(
+      `/info/confirm-email?token=${token}`,
+      { ...deps, connectionsSetup },
+      { endSession, signOutUrl },
+    );
+
+    await user.click(
+      within(await confirmation()).getByRole("button", {
+        name: "Confirm new email",
+      }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We couldn’t end your Connections, so External agents may still be able to read as you. Once you’ve signed in again, disconnect them in Settings, under Connections.",
+    );
+    expect(screen.getByText(/Your email is now/)).toHaveTextContent(
+      "Your email is now oz.new@example.com.",
+    );
+    expect(auth0.users[0].email).toBe("oz.new@example.com");
+    expect(publisher.published).toHaveLength(1);
+    expect(endSession).toHaveBeenCalledOnce();
+    expect(log).toHaveBeenCalledWith(
+      "Couldn't end the User's Connections after an Email change",
+      expect.objectContaining({ status: 503 }),
+    );
+    expect(open).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+
+    expect(open).toHaveBeenCalledWith(signOutUrl, "_top");
+  });
+
+  it("doesn't wait for a stalled Auth0 to end the Connections: the email has changed, the Session ends, and it says so", async () => {
+    const user = userEvent.setup();
+    const rae = someone("rae");
+    const { auth0, deps, token } = await started(rae, [grant("1", rae.id)]);
+    const endSession = vi.fn(async () => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    // The wait, in a hundredth of its time.
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) =>
+      timeout(ms / 100),
+    );
+    const stalled = auth0.holdNext("GET", "/api/v2/grants");
+    renderPage(
+      `/info/confirm-email?token=${token}`,
+      { ...deps, connectionsSetup },
+      { endSession, signOutUrl },
+    );
+
+    await user.click(
+      within(await confirmation()).getByRole("button", {
+        name: "Confirm new email",
+      }),
+    );
+    await stalled.reached;
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We couldn’t end your Connections",
+    );
+    expect(screen.getByText(/Your email is now/)).toHaveTextContent(
+      "Your email is now rae.new@example.com.",
+    );
+    expect(auth0.users[0].email).toBe("rae.new@example.com");
+    expect(endSession).toHaveBeenCalledOnce();
+  });
+
+  it("says both when neither the Connections nor the Session can be ended, and leaves once the Session has", async () => {
+    const user = userEvent.setup();
+    const pam = someone("pam");
+    const { auth0, deps, token } = await started(pam, [grant("1", pam.id)]);
+    const failed = new Error("The sign-out record is unavailable");
+    const endSession = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(failed)
+      .mockRejectedValueOnce(failed)
+      .mockResolvedValue(undefined);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const open = opened();
+    auth0.refuseNext(503, "GET", "/api/v2/grants");
+    renderPage(
+      `/info/confirm-email?token=${token}`,
+      { ...deps, connectionsSetup },
+      { endSession, signOutUrl },
+    );
+
+    await user.click(
+      within(await confirmation()).getByRole("button", {
+        name: "Confirm new email",
+      }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We couldn’t end your Connections",
+    );
+    const signOut = screen.getByRole("button", { name: "Sign out everywhere" });
+    await user.click(signOut);
+    await waitFor(() => expect(endSession).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(signOut).toBeEnabled());
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "We couldn’t end your Connections",
+    );
+    expect(open).not.toHaveBeenCalled();
+
+    await user.click(signOut);
+
+    await waitFor(() => expect(open).toHaveBeenCalledWith(signOutUrl, "_top"));
+  });
+
+  it("asks Auth0 for no grants on a stage without the gateway", async () => {
+    const user = userEvent.setup();
+    const quin = someone("quin");
+    const { auth0, deps, token } = await started(quin);
+    const open = opened();
+    renderPage(`/info/confirm-email?token=${token}`, deps, { signOutUrl });
+
+    await user.click(
+      within(await confirmation()).getByRole("button", {
+        name: "Confirm new email",
+      }),
+    );
+
+    await waitFor(() => expect(open).toHaveBeenCalled());
+    expect(auth0.requests.filter((r) => r.includes("grants"))).toEqual([]);
   });
 
   it.each([

@@ -1,0 +1,39 @@
+{
+  "name": "@poc/gateway",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./connections": "./src/connections.ts",
+    "./contract": "./src/contract.ts",
+    "./external-agents": "./src/external-agents.ts",
+    "./stage": "./src/stage.ts"
+  },
+  "scripts": {
+    "dev": "node src/local.ts",
+    "typecheck": "tsc",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1184.0",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "@poc/auth": "*",
+    "@poc/chrome": "*",
+    "@poc/fga": "*",
+    "@poc/tools": "*",
+    "jose": "^6.2.19",
+    "sst": "4.17.2"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@modelcontextprotocol/node": "^2.1.3",
+    "@poc/db": "*",
+    "@poc/stub": "*",
+    "@types/node": "^24",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
+  }
+}

@@ -15,6 +15,7 @@ import {
   managementUserLookup,
   type UserLookup,
 } from "./impersonation";
+import type { GatewayCredentialLink } from "./gateway-credential";
 import {
   maintenanceReader,
   type MaintenanceReader,
@@ -84,6 +85,12 @@ export type AuthOptions = {
    * which an App checks a credential. Without it the App refuses every one.
    */
   credential?: { publicKeys: string };
+  /**
+   * `Resource.GatewayCredential`, when linked: what an App checks the MCP
+   * gateway's credential by (ADR 0101). Without it, on a stage without the
+   * gateway, the App refuses every one of those.
+   */
+  gatewayCredential?: GatewayCredentialLink;
   /** Stands in for Auth0 in unit tests. */
   customFetch?: typeof fetch;
   /** Stands in for the sign-out record's table in unit tests. */
@@ -165,24 +172,30 @@ type CredentialResources = {
   App?: { stage: string };
   CredentialSigner?: { privateKey: string };
   Credential?: { publicKeys: string };
+  GatewayCredential?: GatewayCredentialLink;
 };
 
 /**
- * The credential's three options (ADR 0091), for a package to spread into
- * its sign-in's: the stage, from SST's own `App` link, and whichever half of
- * the signing key the package links, the Shell `CredentialSigner` and an
- * App `Credential`. Read from the package's own `Resource` as
+ * The credential's options (ADR 0091), for a package to spread into its
+ * sign-in's: the stage, from SST's own `App` link, whichever half of the
+ * signing key the package links, the Shell `CredentialSigner` and an App
+ * `Credential`, and an App's `GatewayCredential` (ADR 0101). Read from the package's own `Resource` as
  * `"X" in Resource`, so that an absent one is `undefined`.
  */
 export function credentialOptions(
   links: object,
-): Pick<AuthOptions, "stage" | "credentialSigner" | "credential"> {
+): Pick<
+  AuthOptions,
+  "stage" | "credentialSigner" | "credential" | "gatewayCredential"
+> {
   const resource = links as CredentialResources;
   return {
     stage: "App" in resource ? resource.App?.stage : undefined,
     credentialSigner:
       "CredentialSigner" in resource ? resource.CredentialSigner : undefined,
     credential: "Credential" in resource ? resource.Credential : undefined,
+    gatewayCredential:
+      "GatewayCredential" in resource ? resource.GatewayCredential : undefined,
   };
 }
 
@@ -282,6 +295,7 @@ export type AuthLinks = Pick<
   | "stage"
   | "credentialSigner"
   | "credential"
+  | "gatewayCredential"
   | "customFetch"
   | "record"
   | "onSessionEnded"

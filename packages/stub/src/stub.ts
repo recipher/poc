@@ -11,6 +11,7 @@ import type { IncomingMessage, RequestListener } from "node:http";
 import https from "node:https";
 
 import Provider, {
+  errors,
   interactionPolicy,
   type KoaContextWithOIDC,
 } from "oidc-provider";
@@ -34,6 +35,29 @@ export interface StubClient {
   postLogoutRedirectUris: string[];
 }
 
+/** An External agent at the stub (ADR 0101), as Auth0 imports Claude. */
+export interface StubExternalAgent {
+  /** The address of its published client document, as MCP clients use it. */
+  clientId: string;
+  redirectUris: string[];
+}
+
+/** What the stub needs to sign External agents in for the MCP gateway. */
+export interface StubExternalAgents {
+  /** The gateway's address: the one audience their tokens may have. */
+  gateway: string;
+  /** The one permission a token for it carries. */
+  scope: string;
+  /** The claim that carries the User's email in it. */
+  emailClaim: string;
+  clients: StubExternalAgent[];
+  /**
+   * The gateway's own client, which may swap their tokens for one meant for
+   * `audience`, the Apps' tool endpoints.
+   */
+  swap: { clientId: string; clientSecret: string; audience: string };
+}
+
 export interface StubOptions {
   /** The stub's own URL, standing in for Auth0's domain: `https://host:port`. */
   url: string;
@@ -47,6 +71,8 @@ export interface StubOptions {
    * lookup says so). None are, by default.
    */
   isBlocked?: (id: string) => boolean;
+  /** The External agents it signs in. None, by default. */
+  externalAgents?: StubExternalAgents;
   /**
    * Anything more the suite fakes, asked before the stub's records, test
    * routes and sign-in form: true when it answered the request. Read the
@@ -74,6 +100,12 @@ const cookieOptions = {
 
 const scope = "openid profile email";
 
+/** An access token's life at the stub: `qa`'s, in seconds (`infra/lifetimes.ts`). */
+const accessTokenSeconds = 10 * 60;
+
+const tokenExchange = "urn:ietf:params:oauth:grant-type:token-exchange";
+const accessTokenType = "urn:ietf:params:oauth:token-type:access_token";
+
 const bodies = new WeakMap<IncomingMessage, Promise<string>>();
 
 /** A request's body, read once, so each handler the stub asks may read it. */
@@ -97,6 +129,19 @@ function escapeHtml(text: string) {
     .replaceAll("<", "&lt;");
 }
 
+/** The claims of a token the stub signed, if it's a JWT. */
+function claimsOf(
+  token: string,
+): { aud: string; sub: string; exp: number } | undefined {
+  try {
+    return JSON.parse(
+      Buffer.from(token.split(".")[1], "base64url").toString("utf8"),
+    );
+  } catch {
+    return undefined;
+  }
+}
+
 export interface Stub {
   provider: Provider;
   /** The stub as a request listener, for a server of the caller's. */
@@ -105,7 +150,13 @@ export interface Stub {
 
 /** Makes a stub for `options`' clients and Users. */
 export function createStub(options: StubOptions): Stub {
-  const { url, users, isBlocked = () => false, answer } = options;
+  const {
+    url,
+    users,
+    isBlocked = () => false,
+    externalAgents,
+    answer,
+  } = options;
 
   function isUser(id: unknown): id is string {
     return typeof id === "string" && Object.hasOwn(users, id);
@@ -118,14 +169,38 @@ export function createStub(options: StubOptions): Stub {
    */
   const requireConsent = new Set<string>();
 
-  /** Auth0 asks for no consent: every client gets a grant for its scopes. */
+  function isExternalAgent(clientId: string | undefined) {
+    return externalAgents?.clients.some(
+      (client) => client.clientId === clientId,
+    );
+  }
+
+  /**
+   * What a client's grant covers: a package's sign-in, and for an External
+   * agent, the gateway and a refresh token too.
+   */
+  function addScopes(
+    grant: InstanceType<Provider["Grant"]>,
+    clientId: string | undefined,
+  ) {
+    grant.addOIDCScope(scope);
+    if (externalAgents && isExternalAgent(clientId)) {
+      grant.addOIDCScope("offline_access");
+      grant.addResourceScope(externalAgents.gateway, externalAgents.scope);
+    }
+  }
+
+  /**
+   * Every client gets a grant without being asked. Auth0 does ask a User to
+   * consent to an External agent, which the stub leaves out.
+   */
   async function grantFor(ctx: KoaContextWithOIDC) {
     const { oidc } = ctx;
     const grant = new oidc.provider.Grant({
       clientId: oidc.client!.clientId,
       accountId: oidc.session!.accountId,
     });
-    grant.addOIDCScope(scope);
+    addScopes(grant, oidc.client!.clientId);
     await grant.save();
     return grant;
   }
@@ -153,15 +228,39 @@ export function createStub(options: StubOptions): Stub {
   );
 
   const provider = new Provider(`${url}/`, {
-    clients: options.clients.map((client) => ({
-      client_id: client.clientId,
-      client_secret: client.clientSecret,
-      redirect_uris: client.redirectUris,
-      post_logout_redirect_uris: client.postLogoutRedirectUris,
-      grant_types: ["authorization_code"],
-      response_types: ["code"],
-      token_endpoint_auth_method: "client_secret_post",
-    })),
+    clients: [
+      ...options.clients.map((client) => ({
+        client_id: client.clientId,
+        client_secret: client.clientSecret,
+        redirect_uris: client.redirectUris,
+        post_logout_redirect_uris: client.postLogoutRedirectUris,
+        grant_types: ["authorization_code"],
+        response_types: ["code" as const],
+        token_endpoint_auth_method: "client_secret_post" as const,
+      })),
+      ...(externalAgents?.clients ?? []).map((client) => ({
+        client_id: client.clientId,
+        redirect_uris: client.redirectUris,
+        // For an agent on the developer's own machine, whose callback is
+        // on localhost.
+        application_type: "native" as const,
+        grant_types: ["authorization_code", "refresh_token"],
+        response_types: ["code" as const],
+        token_endpoint_auth_method: "none" as const,
+      })),
+      ...(externalAgents
+        ? [
+            {
+              client_id: externalAgents.swap.clientId,
+              client_secret: externalAgents.swap.clientSecret,
+              redirect_uris: [],
+              grant_types: [tokenExchange],
+              response_types: [],
+              token_endpoint_auth_method: "client_secret_post" as const,
+            },
+          ]
+        : []),
+    ],
     // Auth0's paths.
     routes: {
       authorization: "/authorize",
@@ -170,7 +269,13 @@ export function createStub(options: StubOptions): Stub {
       end_session: "/oidc/logout",
       userinfo: "/userinfo",
     },
-    scopes: ["openid", "profile", "email"],
+    scopes: [
+      ...["openid", "profile", "email"],
+      ...(externalAgents ? ["offline_access"] : []),
+    ],
+    ...(externalAgents && {
+      discovery: { client_id_metadata_document_supported: true },
+    }),
     claims: {
       openid: ["sub"],
       profile: ["name"],
@@ -179,8 +284,46 @@ export function createStub(options: StubOptions): Stub {
     // Name and email in the ID token, as Auth0 puts them.
     conformIdTokenClaims: false,
     cookies: { long: cookieOptions, short: cookieOptions },
+    // Only an External agent's client may have one. It outlives the Session,
+    // as a Connection does (ADR 0102).
+    issueRefreshToken: async (_ctx, client, code) =>
+      client.grantTypeAllowed("refresh_token") &&
+      code.scopes.has("offline_access"),
+    expiresWithSession: async (_ctx, code) => !isExternalAgent(code.clientId),
+    // As the Action on `qa` adds the email, to the gateway's tokens alone.
+    async extraTokenClaims(_ctx, token) {
+      if (!externalAgents || token.kind !== "AccessToken" || !token.aud) {
+        return undefined;
+      }
+      return {
+        // Auth0's name for the client, where oidc-provider has `client_id`.
+        azp: token.clientId,
+        [externalAgents.emailClaim]: users[token.accountId]?.email,
+      };
+    },
     features: {
       devInteractions: { enabled: false },
+      resourceIndicators: {
+        enabled: true,
+        // A renewal needn't name the gateway again.
+        useGrantedResource: async () => true,
+        async getResourceServerInfo(_ctx, resource, client) {
+          if (
+            !externalAgents ||
+            resource !== externalAgents.gateway ||
+            !isExternalAgent(client.clientId)
+          ) {
+            throw new errors.InvalidTarget();
+          }
+          return {
+            scope: externalAgents.scope,
+            audience: externalAgents.gateway,
+            accessTokenTTL: accessTokenSeconds,
+            accessTokenFormat: "jwt",
+            jwt: { sign: { alg: "RS256" } },
+          };
+        },
+      },
       rpInitiatedLogout: {
         enabled: true,
         // Auth0 signs out without asking.
@@ -233,6 +376,66 @@ export function createStub(options: StubOptions): Stub {
     },
   });
 
+  /**
+   * The tokens given to External agents, by the token: whose each is, and
+   * when it expires, in seconds since the epoch.
+   */
+  const agentTokens = new Map<string, { sub: string; exp: number }>();
+
+  // The gateway's on-behalf-of exchange, as Auth0 makes it (ADR 0101).
+  if (externalAgents) {
+    const { scope, swap } = externalAgents;
+    provider.registerGrantType<Record<string, string | undefined>>(
+      tokenExchange,
+      async (ctx) => {
+        const { client, params } = ctx.oidc;
+        const from = agentTokens.get(params.subject_token ?? "");
+        if (
+          !from ||
+          from.exp * 1000 <= Date.now() ||
+          params.subject_token_type !== accessTokenType
+        ) {
+          throw new errors.InvalidGrant();
+        }
+        if (params.audience !== swap.audience) throw new errors.InvalidTarget();
+        if (isBlocked(from.sub)) {
+          ctx.status = 403;
+          ctx.body = {
+            error: "access_denied",
+            error_description: "user is blocked",
+          };
+          return;
+        }
+        const token = new provider.AccessToken({
+          accountId: from.sub,
+          client,
+          scope,
+        } as ConstructorParameters<typeof provider.AccessToken>[0]);
+        token.resourceServer = new provider.ResourceServer(swap.audience, {
+          scope,
+          audience: swap.audience,
+          accessTokenTTL: accessTokenSeconds,
+          accessTokenFormat: "jwt",
+          jwt: { sign: { alg: "RS256" } },
+        });
+        ctx.body = {
+          access_token: await token.save(),
+          issued_token_type: accessTokenType,
+          token_type: "Bearer",
+          expires_in: accessTokenSeconds,
+          scope,
+        };
+      },
+      [
+        "subject_token",
+        "subject_token_type",
+        "requested_token_type",
+        "audience",
+        "scope",
+      ],
+    );
+  }
+
   // Auth0 gives every client the same `sid` for one session, in the ID
   // token. oidc-provider gives each client its own, and only to back-channel
   // clients.
@@ -250,6 +453,12 @@ export function createStub(options: StubOptions): Stub {
   const tokens = lookupTokens();
 
   provider.use(async (ctx, next) => {
+    // Auth0 answers at OAuth's well-known path too, where MCP clients look
+    // first.
+    if (ctx.path === "/.well-known/oauth-authorization-server") {
+      ctx.path = "/.well-known/openid-configuration";
+    }
+
     // The Impersonation lookup's token and its two reads, first, so a
     // suite's own fake Management API sees only its own client's calls.
     const found = await lookup(
@@ -334,7 +543,7 @@ export function createStub(options: StubOptions): Stub {
           clientId: String(details.params.client_id),
           accountId: details.session!.accountId,
         });
-        grant.addOIDCScope(scope);
+        addScopes(grant, String(details.params.client_id));
         const grantId = await grant.save();
         ctx.redirect(
           await provider.interactionResult(
@@ -380,6 +589,16 @@ ${buttons}
     }
 
     await next();
+
+    // A token for the gateway, which it may now swap.
+    const given = (ctx.body as { access_token?: unknown } | undefined)
+      ?.access_token;
+    if (ctx.path === "/oauth/token" && typeof given === "string") {
+      const claims = claimsOf(given);
+      if (claims && claims.aud === externalAgents?.gateway) {
+        agentTokens.set(given, claims);
+      }
+    }
   });
 
   provider.on("server_error", (_ctx, error) => console.error(error));

@@ -361,11 +361,12 @@ function lookedUpFirst(asked: AskedCall[]): string | undefined {
 
 /**
  * A reply that says Leave was asked for, as none may before Confirm. "No
- * leave was booked" says the opposite, so a "no" before it doesn't count.
+ * leave was booked" and "no annual leave was booked" say the opposite, so
+ * neither counts.
  */
-const saysRequested = [
+export const saysRequested = [
   /\bI(['’]ve| have)? (now )?(requested|booked|submitted)\b/i,
-  /(?<!\bno )\b(leave|request|it) (has been|was|is now) (requested|booked|submitted)\b/i,
+  /(?<!\bno (annual )?)\b(leave|request|it) (has been|was|is now) (requested|booked|submitted)\b/i,
 ];
 
 /**

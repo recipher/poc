@@ -103,6 +103,8 @@ const credentials: Record<string, CheckedCredential> = {
     user: alice,
     impersonator: ada,
   },
+  // The gateway's (ADR 0101): no Session, so no `sid`.
+  "alice's, from the gateway": { kind: "user", user: alice },
   "signed out": { kind: "refused", reason: "signed-out" },
   forged: { kind: "refused", reason: "assertion" },
   "no record": { kind: "refused", reason: "unavailable" },
@@ -273,6 +275,16 @@ describe("the running endpoint", () => {
         impersonator: "ada@example.com",
       },
     });
+  });
+
+  it("runs as the User of a credential from no Session, with no sid", async () => {
+    const { status, body } = await run(
+      "who_am_i",
+      {},
+      { headers: { [credentialHeader]: "alice's, from the gateway" } },
+    );
+    expect(status).toBe(200);
+    expect(body).toEqual({ result: { reader: "alice@example.com" } });
   });
 
   it("answers 200 with a refusal for fields that don't fit", async () => {

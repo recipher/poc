@@ -292,6 +292,10 @@ export function invalidInput(error: z.ZodError): Refusal {
  * undeclared leaves the App. Asks nothing of who's calling: that's the
  * credential's and the gate's, before this.
  *
+ * With `onlyReads`, as for the MCP gateway's credential (ADR 0101), it
+ * refuses any Tool that doesn't say it reads, and any call with a step,
+ * before anything of the Tool runs, its input's check included.
+ *
  * A Tool that acts runs only the half `step` names, and is refused without
  * one: `propose` answers what it would do, and writes nothing. `do` takes
  * the call's `key` and `fingerprint`, and:
@@ -317,9 +321,13 @@ export async function callTool<Context>(
   input: unknown,
   context: Context,
   { step, key, fingerprint }: ToolCallStep = {},
+  { onlyReads = false }: { onlyReads?: boolean } = {},
 ): Promise<Called> {
   const tool = tools.find((each) => each.name === name);
   if (!tool) return { kind: "no_such_tool" };
+  if (onlyReads && (tool.kind !== "reads" || step)) {
+    return miscalled("This caller can only run tools that read.");
+  }
   if (tool.kind === "acts" && !step) {
     return miscalled("This tool acts, so it can't be run without a step.");
   }

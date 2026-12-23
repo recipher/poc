@@ -336,7 +336,7 @@ describe("the Balance Tools' scheduling", () => {
       [
         leaveOnly,
         brokenNote,
-        "Approving a request that breaks a Limit agrees to it, and it's decided in Time, at that request's own `link`, never by the Assistant.",
+        "Approving a request that breaks a Limit agrees to it, and it's decided in Time, at that request's own `link`, never by you.",
       ].join(" "),
     );
   });

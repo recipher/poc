@@ -1,5 +1,6 @@
 import { appLabel } from "@poc/chrome/apps";
 import { shellPath } from "@poc/frame/shell";
+import { isLinkKey, isShellPath } from "@poc/tools";
 import type { RouterContextProvider } from "react-router";
 
 import type { Where } from "../index.ts";
@@ -209,17 +210,8 @@ function pageName(
   return appLabel(appOf(address));
 }
 
-/** A path on the Shell, and not another site's protocol-relative URL. */
-const isShellPath = (address: string) =>
-  address.startsWith("/") &&
-  !address.startsWith("//") &&
-  !address.includes("\\");
-
 /** The slug of the App a Shell path is in. */
 const appOf = (address: string) => /^\/([^/?#]*)/.exec(address)![1];
-
-/** A key a Tool's result holds a link under: `link`, `listLink`, `list_link`. */
-const linkKey = /^link$|Link$|_link$/;
 
 /** A link in a Tool's result, with the `name` of the record it sits in. */
 interface ResultLink {
@@ -238,7 +230,7 @@ function linksIn(result: unknown): ResultLink[] {
   if (typeof result !== "object" || result === null) return [];
   const { name } = result as { name?: unknown };
   return Object.entries(result).flatMap(([key, value]) =>
-    linkKey.test(key) && typeof value === "string"
+    isLinkKey(key) && typeof value === "string"
       ? [{ address: value, ...(typeof name === "string" && { name }) }]
       : linksIn(value),
   );

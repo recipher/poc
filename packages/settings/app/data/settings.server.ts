@@ -12,6 +12,11 @@ import {
   drainAfterWrite,
   type Publisher,
 } from "@poc/events/server";
+import {
+  connectionsOf,
+  endConnection,
+  endConnections,
+} from "@poc/gateway/connections";
 import type { NovuEnvironment } from "@poc/inbox/novu/api";
 import type { Kysely } from "kysely";
 import { createContext } from "react-router";
@@ -64,6 +69,8 @@ export interface SettingsDeps {
    * the Email change's link needs: false unless told otherwise.
    */
   sendsEmail?: boolean;
+  /** What Connections need, on a stage with the gateway. */
+  connectionsSetup?: ConnectionsSetup;
   /** The Shell's URL, where the Email change's link goes. */
   shellUrl?: string;
   /**
@@ -74,6 +81,29 @@ export interface SettingsDeps {
    */
   publisher?: Publisher<EmailChangedEvent | SessionEndedEvent>;
 }
+
+/**
+ * What Connections need of the stage, the `Connections` link: the gateway's
+ * address, which a User enters in an External agent, and the approved
+ * External agents, by the client ids Auth0 gave them.
+ */
+export interface ConnectionsSetup {
+  gateway: string;
+  externalAgents: { clientId: string; name: string }[];
+}
+
+/** An External agent the User has connected. */
+export interface ConnectedAgent {
+  clientId: string;
+  /** Unless it isn't one of the approved. */
+  name?: string;
+}
+
+/**
+ * Why Connections can't be listed or ended: on a stage without the gateway,
+ * or during an Impersonation.
+ */
+export type ConnectionsRefusal = "notAvailable" | "impersonating";
 
 /** What My Information shows of the User. */
 export interface Me {
@@ -143,6 +173,14 @@ export interface EmailChangeToConfirm {
   /** The email as the User's Session had it when they started the change. */
   oldEmail: string;
   newEmail: string;
+}
+
+/** A confirmed Email change: the emails, from and to. */
+export interface ConfirmedEmailChange {
+  from: string;
+  to: string;
+  /** Whether the User's Connections couldn't be ended, so may be in place. */
+  connectionsLeft?: true;
 }
 
 /** How recent a sign-in an Email change needs, in milliseconds. */
@@ -236,10 +274,15 @@ export interface SettingsData {
    * and to, trimmed and lowercased; refused as {@link EmailConfirmRefusal}
    * says. Throws if Auth0 fails, and then the change stays pending. Ending
    * the User's Session is the caller's.
+   *
+   * Then, on a stage with the gateway, it ends the User's Connections,
+   * whoever asked for the change, so none carries the old email (ADR 0102).
+   * If it can't, or Auth0 stalls, the change stands: it logs why and answers
+   * `connectionsLeft`.
    */
   confirmEmailChange(
     token: string,
-  ): Promise<Result<{ from: string; to: string }, EmailConfirmRefusal>>;
+  ): Promise<Result<ConfirmedEmailChange, EmailConfirmRefusal>>;
   /**
    * Puts `Session ended` on the Bus for the Session `sid`, once an Email
    * change has ended it with `endSession`, for Service to show it as
@@ -248,6 +291,18 @@ export interface SettingsData {
    * `source`, which only Service hears.
    */
   sessionEnded(sid: string): Promise<void>;
+  /**
+   * The External agents the User has connected (ADR 0102), and the address
+   * to connect another with. Throws if Auth0 fails.
+   */
+  connections(): Promise<
+    Result<{ gateway: string; agents: ConnectedAgent[] }, ConnectionsRefusal>
+  >;
+  /**
+   * Ends the User's Connection to the External agent with `clientId`, if they
+   * have one. Throws if Auth0 fails, when it may still be in place.
+   */
+  disconnect(clientId: string): Promise<Result<void, ConnectionsRefusal>>;
 }
 
 /**
@@ -264,6 +319,7 @@ export function createSettingsData({
   sharesDevTenant = true,
   novu,
   sendsEmail = false,
+  connectionsSetup,
   shellUrl,
   publisher,
 }: SettingsDeps): SettingsData {
@@ -302,6 +358,41 @@ export function createSettingsData({
     if (change.expiresAt <= at) return { ok: false, failure: "expired" };
     const { id, oldEmail, newEmail } = change;
     return { ok: true, value: { id, oldEmail, newEmail } };
+  }
+
+  /** Ends the User's Connections, answering whether any may be left. */
+  async function endAllConnections(): Promise<{ connectionsLeft?: true }> {
+    if (!connectionsSetup || !management) return {};
+    try {
+      await endConnections(management.call, {
+        gateway: connectionsSetup.gateway,
+        userSub: user.id,
+      });
+      return {};
+    } catch (error) {
+      console.error(
+        "Couldn't end the User's Connections after an Email change",
+        error,
+      );
+      return { connectionsLeft: true };
+    }
+  }
+
+  /** The User's Connections as Auth0 has them now, or why not. */
+  async function readConnections() {
+    if (impersonating) return { ok: false, failure: "impersonating" } as const;
+    if (!connectionsSetup || !management) {
+      return { ok: false, failure: "notAvailable" } as const;
+    }
+    const { gateway, externalAgents } = connectionsSetup;
+    const connections = await connectionsOf(management.call, {
+      gateway,
+      userSub: user.id,
+    });
+    return {
+      ok: true,
+      value: { gateway, externalAgents, connections, call: management.call },
+    } as const;
   }
 
   return {
@@ -429,12 +520,37 @@ export function createSettingsData({
             return { ok: true, value: { from, to: newEmail } };
           },
         );
-      if (confirmed.ok && publisher) await drainAfterWrite(db, publisher);
-      return confirmed;
+      if (!confirmed.ok) return confirmed;
+      if (publisher) await drainAfterWrite(db, publisher);
+      return {
+        ok: true,
+        value: { ...confirmed.value, ...(await endAllConnections()) },
+      };
     },
 
     async sessionEnded(sid) {
       if (publisher) await announceSessionEnded(publisher, { now })(sid);
+    },
+
+    async connections() {
+      const read = await readConnections();
+      if (!read.ok) return read;
+      const { gateway, externalAgents, connections } = read.value;
+      const agents = connections.map(({ clientId }) => ({
+        clientId,
+        name: externalAgents.find((agent) => agent.clientId === clientId)?.name,
+      }));
+      return { ok: true, value: { gateway, agents } };
+    },
+
+    async disconnect(clientId) {
+      // Found among the User's own, so nothing else can be asked for.
+      const read = await readConnections();
+      if (!read.ok) return read;
+      const { connections, call } = read.value;
+      const connection = connections.find((each) => each.clientId === clientId);
+      if (connection) await endConnection(call, connection);
+      return { ok: true, value: undefined };
     },
 
     async rename(name) {

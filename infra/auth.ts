@@ -2,15 +2,25 @@
 // tenant's settings, the `qa` custom domain and Change Password email, the
 // sign-out record, Impersonation's record and lookup client (ADR 0015, off
 // `qa`), Access's and Settings' Management API clients, the credential's
-// signing key pair (ADR 0091), and the links that
-// hand them to the packages. Only stages
+// signing key pair (ADR 0091), the MCP gateway's own setup
+// (`gateway-auth.ts`) and its signing key (ADR 0101), on `qa` only, and the
+// links that hand them to the packages. Only stages
 // with a Shell URL (`qa` and `sst dev`) get any of it; deployed stages without
 // a domain get nothing, and their packages refuse every page.
 
 import { databaseConnection } from "@poc/auth/core/connection";
 import { readActions, type RecordName, writeActions } from "@poc/auth/infra";
+import { connectionScopes } from "@poc/gateway/connections";
 
-import { hostname, type Package, hostUrl, qaZone, shellUrl } from "./domain";
+import {
+  gatewayUrl,
+  hostname,
+  type Package,
+  hostUrl,
+  qaZone,
+  shellUrl,
+} from "./domain";
+import { declareGatewayAuth, gatewayTenantSettings } from "./gateway-auth";
 import { auth0IdleTimeoutHours, auth0SessionLifetimeHours } from "./lifetimes";
 import { titleCase } from "./names";
 
@@ -55,11 +65,13 @@ function declare() {
   });
   const opts = { provider };
 
-  new auth0.Tenant(
+  const gateway = gatewayUrl();
+  const tenant = new auth0.Tenant(
     "Auth0Tenant",
     {
       sessionLifetime: auth0SessionLifetimeHours,
       idleSessionLifetime: auth0IdleTimeoutHours,
+      ...(gateway && gatewayTenantSettings),
     },
     opts,
   );
@@ -142,8 +154,12 @@ function declare() {
 
   const signOutRecord = recordLinks("SignOutRecord", "SignOutTable");
 
-  const accessManagement = declareAccessManagement(tenantDomain, opts);
-  const settingsManagement = declareSettingsManagement(tenantDomain, opts);
+  const accessManagement = declareAccessManagement(tenantDomain, opts, {
+    connections: gateway !== undefined,
+  });
+  const settingsManagement = declareSettingsManagement(tenantDomain, opts, {
+    connections: gateway !== undefined,
+  });
   const serviceManagement = declareServiceManagement(tenantDomain, opts);
 
   const impersonation = sharesDevTenant()
@@ -152,8 +168,24 @@ function declare() {
 
   const credential = declareCredential();
 
+  const gatewayAuth = gateway
+    ? declareGatewayAuth({ url: gateway, tenant, provider })
+    : undefined;
+  const gatewayCredential =
+    gatewayAuth && declareGatewayCredential(gatewayAuth.tokens);
+
+  const connections =
+    gateway && gatewayAuth
+      ? new sst.Linkable("Connections", {
+          properties: { gateway, externalAgents: gatewayAuth.externalAgents },
+        })
+      : undefined;
+
   return {
+    connections,
     credential,
+    gatewayAuth,
+    gatewayCredential,
     auth0Link,
     clients,
     signOutRecord,
@@ -223,6 +255,43 @@ function declareCredential() {
   };
 }
 
+/** What names a token Auth0 swapped for the gateway (ADR 0101). */
+type GatewayTokens = {
+  /** The identifier of the API that stands for the Apps' tool endpoints. */
+  audience: $util.Input<string>;
+  /** The gateway's own client's id. */
+  clientId: $util.Input<string>;
+};
+
+/**
+ * The gateway's credential (ADR 0101), on a stage with the gateway: a
+ * signing key pair of its own, made and rotated as `declareCredential`'s is,
+ * so that neither the Shell nor the gateway can sign as the other. `signer`,
+ * `GatewayCredentialSigner`, has the private half and is the gateway's
+ * alone. `link`, `GatewayCredential`, has the public halves and the
+ * `tokens` an App holds the credential's token to: Platform Apps link it,
+ * and External Apps rebuild it from the parameters `infra/platform.ts`
+ * publishes.
+ */
+function declareGatewayCredential(tokens: GatewayTokens) {
+  const key = new tls.PrivateKey("GatewayCredentialKey", {
+    algorithm: "ECDSA",
+    ecdsaCurve: "P256",
+  });
+  return {
+    signer: new sst.Linkable("GatewayCredentialSigner", {
+      properties: { privateKey: key.privateKeyPemPkcs8 },
+    }),
+    link: new sst.Linkable("GatewayCredential", {
+      properties: {
+        publicKeys: $jsonStringify([key.publicKeyPem]),
+        audience: tokens.audience,
+        clientId: tokens.clientId,
+      },
+    }),
+  };
+}
+
 /**
  * Impersonation's infrastructure (ADR 0015), off `qa` only: the record of
  * running Impersonations, keyed by the Session's `sid` and expiring after
@@ -285,7 +354,9 @@ function declareImpersonation(
  * 0008), separate from its sign-in client, which stays an ordinary web client
  * with no grant. Granted only what Access does with Users: read (and look up
  * by email), invite (create and a password-change ticket), block, read a
- * User's Sign-ins from the logs, and create Owners' Users, marking a `qa` Owner until their email is sent (ADR 0017). Its link, `AccessManagement`, goes to Access and
+ * User's Sign-ins from the logs, and create Owners' Users, marking a `qa` Owner until their email is sent (ADR 0017),
+ * and with `connections`, where there's a gateway, list and end a Blocked
+ * User's Connections (ADR 0102). Its link, `AccessManagement`, goes to Access and
  * `AccessSubscriber` alone, with the tenant's canonical domain, since a Management API
  * token is for the domain it was got through. It isn't enabled on the
  * database connection: it has no Users of its own.
@@ -296,6 +367,7 @@ function declareImpersonation(
 function declareAccessManagement(
   tenantDomain: sst.Secret,
   opts: { provider: auth0.Provider },
+  { connections }: { connections: boolean },
 ) {
   const client = new auth0.Client(
     "AccessManagementClient",
@@ -329,6 +401,7 @@ function declareAccessManagement(
         "create:user_tickets",
         // A User's Sign-ins, through the log search.
         "read:logs",
+        ...(connections ? connectionScopes : []),
       ],
     },
     opts,
@@ -347,7 +420,8 @@ function declareAccessManagement(
  * Settings' own machine-to-machine client for Auth0's Management API, on the
  * model of Access's: separate from its sign-in client, and granted only
  * what Settings does with the signed-in User, read them (and look them up
- * by email) and change their name or email. Its link, `SettingsManagement`,
+ * by email), change their name or email, and with `connections`, where
+ * there's a gateway, list and end their Connections (ADR 0102). Its link, `SettingsManagement`,
  * goes to Settings alone, with the tenant's canonical domain, since a
  * Management API token is for the domain it was got through. It isn't
  * enabled on the database connection: it has no Users of its own.
@@ -358,6 +432,7 @@ function declareAccessManagement(
 function declareSettingsManagement(
   tenantDomain: sst.Secret,
   opts: { provider: auth0.Provider },
+  { connections }: { connections: boolean },
 ) {
   const client = new auth0.Client(
     "SettingsManagementClient",
@@ -384,7 +459,11 @@ function declareSettingsManagement(
       audience: tenantDomain.value.apply(
         (domain) => `https://${domain}/api/v2/`,
       ),
-      scopes: ["read:users", "update:users"],
+      scopes: [
+        "read:users",
+        "update:users",
+        ...(connections ? connectionScopes : []),
+      ],
     },
     opts,
   );
@@ -505,11 +584,13 @@ const declared = shellUrl() ? declare() : undefined;
  * Settings `SignOutRecordWriter`, to end the Session of a User who confirms
  * an Email change (ADR 0031). For the credential (ADR 0091), the Shell
  * alone gets `CredentialSigner`, its private key, and every App
- * `Credential`, the public keys. Nothing on deployed stages without a domain.
+ * `Credential`, the public keys, and on a stage with the MCP gateway
+ * `GatewayCredential` (ADR 0101). Nothing on deployed stages without a domain.
  */
 export function authLinks(name: Package) {
   if (!declared) return [];
-  const { signOutRecord, impersonation, credential } = declared;
+  const { signOutRecord, impersonation, credential, gatewayCredential } =
+    declared;
   const records = impersonation
     ? [signOutRecord, impersonation.record]
     : [signOutRecord];
@@ -523,23 +604,49 @@ export function authLinks(name: Package) {
     ),
     ...(impersonation ? [impersonation.lookup] : []),
     name === "shell" ? credential.signer : credential.link,
+    ...(name !== "shell" && gatewayCredential ? [gatewayCredential.link] : []),
+  ];
+}
+
+/**
+ * What the gateway links to prove a User to the Apps (ADR 0101): `Auth0`,
+ * for its domain, and two that are the gateway's alone, `GatewayAuth`, to
+ * swap a token, and `GatewayCredentialSigner`, to sign with. Nothing on a
+ * stage without a gateway.
+ */
+export function gatewayLinks() {
+  if (!declared?.gatewayAuth || !declared.gatewayCredential) return [];
+  return [
+    declared.auth0Link,
+    declared.gatewayAuth.link,
+    declared.gatewayCredential.signer,
   ];
 }
 
 /**
  * The links' properties that every External App rebuilds its own from (ADR
  * 0025), which `infra/platform.ts` publishes: `Auth0`'s, `SignOutRecord`'s,
- * `Credential`'s (the public keys alone, ADR 0091), and off `qa`
+ * `Credential`'s (the public keys alone, ADR 0091), on a stage with the MCP
+ * gateway `GatewayCredential`'s (ADR 0101), and off `qa`
  * `ImpersonationRecord`'s and `ImpersonationLookup`'s.
  * Undefined on deployed stages without a domain.
  */
 export function sharedLinkProperties() {
   if (!declared) return undefined;
-  const { auth0Link, signOutRecord, impersonation, credential } = declared;
+  const {
+    auth0Link,
+    signOutRecord,
+    impersonation,
+    credential,
+    gatewayCredential,
+  } = declared;
   return {
     Auth0: auth0Link.properties,
     SignOutRecord: signOutRecord.reader.properties,
     Credential: credential.link.properties,
+    ...(gatewayCredential && {
+      GatewayCredential: gatewayCredential.link.properties,
+    }),
     ...(impersonation && {
       ImpersonationRecord: impersonation.record.reader.properties,
       ImpersonationLookup: impersonation.lookup.properties,
@@ -562,6 +669,15 @@ export function accessManagementLinks() {
  */
 export function settingsManagementLinks() {
   return declared ? [declared.settingsManagement] : [];
+}
+
+/**
+ * What Settings lists a User's Connections by, and Settings and Access end
+ * them by (ADR 0102), `Connections`: the gateway's address and the approved
+ * External agents, by the client ids Auth0 gave them. Nothing on a stage without a gateway.
+ */
+export function connectionsLinks() {
+  return declared?.connections ? [declared.connections] : [];
 }
 
 /**

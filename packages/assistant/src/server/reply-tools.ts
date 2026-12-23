@@ -1,11 +1,8 @@
+import type { GatheredTools, ToolGatherer } from "@poc/tools/gather";
+
 import type { ModelToolCall } from "./model.ts";
 import { leftOutLine, noAccessLine } from "./tool-calls.ts";
-import {
-  type CredentialFor,
-  type GatheredTools,
-  type ToolGatherer,
-  type ToolGathererOptions,
-} from "./tools.ts";
+import type { CredentialFor, ToolGathererOptions } from "./tools.ts";
 
 /**
  * The whole reply to a Session that began before the Shell kept ID tokens,

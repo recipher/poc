@@ -1,10 +1,11 @@
-// `@poc/tools/client`: how the Shell's server reaches the Apps' Tools, over
-// the envelope. Server-only, and the Shell's alone: an App never calls it.
+// `@poc/tools/client`: how the Shell's server and the MCP gateway reach the
+// Apps' Tools, over the envelope. Server-only: an App never calls it.
 
 import {
   credentialHeader,
   type Proposed,
   type Refusal,
+  refusalReasons,
   type ToolAnswer,
   type ToolCall,
   type ToolError,
@@ -37,6 +38,35 @@ export type Unanswered =
       status?: number;
       ranNothing?: true;
     };
+
+/**
+ * What whoever asked is told when an App gave neither a result nor a
+ * refusal: a fixed sentence about the App `name`, as the User knows it, and
+ * never the App's own error.
+ */
+export function unansweredSentence(
+  name: string,
+  { kind }: Pick<Unanswered, "kind">,
+): string {
+  switch (kind) {
+    case "maintenance":
+      return `${name} is down for maintenance.`;
+    case "not_permitted":
+      return `The User doesn't have access to ${name}.`;
+    case "no_such_tool":
+      return noLongerOffered;
+    case "credential":
+    case "unavailable":
+      return `${name} isn't answering just now.`;
+  }
+}
+
+/** What whoever asked is told of a call to a Tool that isn't on offer. */
+export const noLongerOffered = "That tool is no longer offered.";
+
+/** What whoever asked is told in place of a result over `resultLimitBytes`. */
+export const tooLargeSentence =
+  "That result is too much to read. Narrow it down: ask for less at once.";
 
 /** What became of asking an App for its Tools: the list as it sent it. */
 export type ToolsListed = { kind: "listed"; tools: unknown[] } | Unanswered;
@@ -176,9 +206,8 @@ export function httpAppTools({
           unknown
         >
       >;
-      if (isRefusal(answer.refusal)) {
-        return { kind: "refusal", refusal: answer.refusal };
-      }
+      const refusal = refusalFrom(answer.refusal);
+      if (refusal) return { kind: "refusal", refusal };
       if ("proposal" in answer) {
         return isProposed(answer.proposal)
           ? { kind: "proposal", proposal: answer.proposal }
@@ -206,10 +235,19 @@ async function errorOf(
   }
 }
 
-function isRefusal(value: unknown): value is Refusal {
-  if (value === null || typeof value !== "object") return false;
-  const { reason, message } = value as Partial<Refusal>;
-  return typeof reason === "string" && typeof message === "string";
+/**
+ * A refusal as an App sent it, or undefined if it isn't one. A reason this
+ * server doesn't know reads as `refused`: callers log the reason, so an App
+ * can't put its own words, or a User's, in their logs.
+ */
+function refusalFrom(value: unknown): Refusal | undefined {
+  if (value === null || typeof value !== "object") return undefined;
+  const { reason, message } = value as Partial<Record<keyof Refusal, unknown>>;
+  if (typeof reason !== "string" || typeof message !== "string") {
+    return undefined;
+  }
+  const known = refusalReasons.find((each) => each === reason);
+  return { reason: known ?? "refused", message };
 }
 
 function isProposed(value: unknown): value is Proposed {

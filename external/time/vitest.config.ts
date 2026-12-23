@@ -15,6 +15,7 @@ export default defineConfig({
     // The platform's copy, which this can't import, is in the poc repo's
     // vitest.timeouts.ts: keep the two the same.
     testTimeout: 20_000,
+    hookTimeout: 20_000,
     // A migrated, seeded copy of Time's database for each test file.
     globalSetup: ["./vitest.global-setup.ts"],
   },

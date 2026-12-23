@@ -2,7 +2,7 @@
 
 Who the people using the product are, how they sign in, and what they may do.
 
-Uses **Shell**, **App** and **Unmigrated Application** from [Platform](platform.md), **Author**, **Owner**, **Worker**, **Account**, **Change**, **Note**, **Archived** and **System** from [Records](records.md), **Notification** and **Notification preference** from [Notifications](notifications.md), and **Legal Entity**, **Pay group**, **Schedule** and **Operations team** from [Entities](entities.md).
+Uses **Shell**, **App** and **Unmigrated Application** from [Platform](platform.md), **Author**, **Owner**, **Worker**, **Account**, **Change**, **Note**, **Archived** and **System** from [Records](records.md), **Notification** and **Notification preference** from [Notifications](notifications.md), **Legal Entity**, **Pay group**, **Schedule** and **Operations team** from [Entities](entities.md), and **Connection** from [Assistant](assistant.md).
 
 ## Language
 
@@ -53,9 +53,9 @@ The **Administrator** whose **Session** an **Impersonation** runs in.
 The **User** an **Impersonator** acts as. They are the **Author** of whatever is done during the **Impersonation**.
 
 **Settings**:
-The **App** where a **User** changes what is theirs alone: their name, their email, their password and their **Notification preferences**. Every **User** may use it. During an **Impersonation** it shows the **Impersonated User**'s, and changes only their **Notification preferences**.
+The **App** where a **User** changes what is theirs alone: their name, their email, their password, their **Notification preferences** and their **Connections**, which it lists and ends. Every **User** may use it. During an **Impersonation** it shows the **Impersonated User**'s, but for their **Connections**, and changes only their **Notification preferences**.
 _Avoid_: Profile, preferences, account settings, Account (an **App**'s business record)
 
 **Email change**:
-A **User** moving to a new email, which happens only once they follow the confirmation link sent to it, while signed in as themselves, within a day of starting it. The **User** starts one in **Settings**; whoever may change the email on a **Worker** or **Account** they own may start one for them instead, rather than making someone else its **Owner**. It is refused for an email another **User** has. Once confirmed, their **Session** ends everywhere, their old address is told, and the **Workers** and **Accounts** they own move to the new email, as **Changes** by **System**. **Notifications** they already had stay with the old email.
+A **User** moving to a new email, which happens only once they follow the confirmation link sent to it, while signed in as themselves, within a day of starting it. The **User** starts one in **Settings**; whoever may change the email on a **Worker** or **Account** they own may start one for them instead, rather than making someone else its **Owner**. It is refused for an email another **User** has. Once confirmed, their **Session** ends everywhere, so do their **Connections**, their old address is told, and the **Workers** and **Accounts** they own move to the new email, as **Changes** by **System**. **Notifications** they already had stay with the old email.
 _Avoid_: Email update, re-verification

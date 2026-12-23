@@ -2,6 +2,8 @@
 // applies the tenant's settings; `@poc/auth` must use the same Session cookie
 // lifetime and sign-out record TTL.
 
+import { stopsWithinMinutes } from "@poc/gateway/contract";
+
 const hour = 60 * 60;
 const day = 24 * hour;
 
@@ -22,3 +24,16 @@ export const signOutRecordTtlSeconds = 7 * day;
  * TTL): Auth0's absolute session lifetime.
  */
 export const impersonationRecordTtlSeconds = auth0SessionLifetimeHours * hour;
+
+/**
+ * An access token for the gateway, or one swapped from it for the Apps' tool
+ * endpoints, in seconds: how long an ended Connection may still answer (ADR
+ * 0102).
+ */
+export const gatewayTokenSeconds = stopsWithinMinutes * 60;
+
+/** How long a Connection lasts unused, in seconds (ADR 0102). */
+export const connectionIdleSeconds = 30 * day;
+
+/** How long a Connection lasts at most, in seconds (ADR 0102). */
+export const connectionSeconds = 90 * day;

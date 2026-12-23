@@ -22,6 +22,7 @@ import {
   describe,
   expect,
   it,
+  onTestFinished,
   vi,
 } from "vitest";
 
@@ -366,6 +367,26 @@ describe("the root middleware", () => {
         }),
       }),
     ]);
+  });
+
+  it("lists Connections only on a stage with the gateway's link", async () => {
+    fakeAuth0Tenant({ domain: "tenant.auth0.test" });
+    const without = await requestContext(ada);
+    resource.Connections = {
+      gateway: "https://mcp.example.com/mcp",
+      externalAgents: [],
+    };
+    onTestFinished(() => void delete resource.Connections);
+    const withGateway = await requestContext(ada);
+
+    expect(await without.get(settingsDataContext).connections()).toEqual({
+      ok: false,
+      failure: "notAvailable",
+    });
+    expect(await withGateway.get(settingsDataContext).connections()).toEqual({
+      ok: true,
+      value: { gateway: "https://mcp.example.com/mcp", agents: [] },
+    });
   });
 
   it("says whether an Impersonation is running, so the Impersonated User's sign-in stays theirs", async () => {

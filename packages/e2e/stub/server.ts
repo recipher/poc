@@ -7,11 +7,16 @@
 // Nothing test-only reaches the packages: tests drive it only through the
 // browser and `/__test/*`.
 
+import { emailClaim } from "@poc/auth/core/email-claim";
+import { readScope } from "@poc/gateway/contract";
 import { createStub, readBody, serveStub } from "@poc/stub/stub";
 
 import {
   certificateFile,
   clients,
+  externalAgent,
+  gatewayAuth,
+  gatewayUrl,
   isolatedAccessUrl,
   isolatedInboxUrl,
   isolatedServiceUrl,
@@ -80,6 +85,13 @@ const stub = createStub({
   users: signInUsers,
   // An Administrator blocks a User through the fake Management API.
   isBlocked,
+  externalAgents: {
+    gateway: gatewayUrl,
+    scope: readScope,
+    emailClaim,
+    clients: [externalAgent],
+    swap: gatewayAuth,
+  },
   async answer(ctx) {
     // Access's calls to the Management API, and its token for them.
     const answer = await management({

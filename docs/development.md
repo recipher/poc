@@ -5,6 +5,7 @@
 Each package is served at the root of its own origin, and the Shell frames each App's origin at `/<slug>/*`.
 
 - **`qa`**: `<name>.poc.qa.testglobal.net` (the Shell is `platform`), in the zone `infra/domain.ts` looks up.
+- **The MCP gateway** has a hostname there too, `mcp`, and only there ([A stage's External agents](#a-stages-external-agents)).
 - **Other deployed stages**: their CloudFront URLs. They have no Shell URL, so they set no `frame-ancestors` and get no Auth0: the Shell can't show the Apps there ([ADR 0003](adr/0003-framing-is-allow-listed-and-fails-closed.md)), and their packages refuse every page.
 - **Dev**: a hostname per package under `poc.localhost`, on a fixed port (`devUrl` in `infra/domain.ts`).
 - **External Apps** follow the same convention (Holidays is `holidays`, on port 5180), computed on both sides: by the platform, for the Shell, and by the External App's own SST app, for itself ([External Apps](#external-apps)).
@@ -359,9 +360,72 @@ Account has the same script: `npm run tool -w @poc/account -- find_accounts '{"q
   - **shadcn's components in `@poc/ui`**, listed in its `vitest.config.ts`, except those we've added behaviour to and test. Add a component there when `npx shadcn add` brings one in.
 - The e2e suite isn't covered.
 
-## `qa`'s tenant is its own
+## `qa`'s tenant is shared
 
-`qa` signs in with an Auth0 tenant no one else deploys to, and keeps it that way. Its deploy owns tenant-wide settings (the session lifetimes) and the tenant's custom domain, `auth.poc.qa.testglobal.net` ([ADR 0004](adr/0004-each-package-signs-in-as-its-own-auth0-client.md)). On a tenant shared with another team, these clashed: their pipeline assumed the tenant's only custom domain was theirs.
+No other stage of ours uses `qa`'s Auth0 tenant, `acting-dev-safeguard`, but other teams' systems do, with their own clients, login Actions and custom domain. So tell its owners before a deploy that changes anything tenant-wide:
+
+- **Tenant settings.** `qa`'s deploy sets the session lifetimes, and what MCP clients need, for every client on the tenant.
+- **The custom domains.** `qa`'s is `auth.poc.qa.testglobal.net` ([ADR 0004](adr/0004-each-package-signs-in-as-its-own-auth0-client.md)), beside another team's, which is the tenant's primary one. The two have clashed on a shared tenant before: that team's pipeline assumed the only custom domain was theirs.
+- **Login Actions.** Every Action in the tenant's Login flow runs for every client, ours included. Add one with `auth0.TriggerAction`, never `auth0.TriggerActions`, which would take over the whole flow and remove theirs.
+
+### A stage's External agents
+
+Only `qa` has the MCP gateway ([ADR 0101](adr/0101-external-agents-reach-every-apps-tools-through-one-mcp-gateway-that-swaps-their-token-at-auth0.md)), at `https://mcp.poc.qa.testglobal.net/mcp`. Every other stage shares the dev tenant, which can hold only one import of Claude, and runs the gateway against the stub ([`@poc/gateway`'s README](../packages/gateway/README.md#running-it-locally)).
+
+The deploy makes nearly all of its Auth0 setup (`infra/gateway-auth.ts`): the gateway's API and client, the internal API that stands for the Apps' tool endpoints, their grants, the Action that adds the User's email to those two APIs' tokens, Claude's import with its grant and lifetimes, and the two tenant settings. One step is by hand, since `infra/` doesn't own the `Global` connection and declaring it would take over all its settings. Do this once, in order:
+
+1. **Give the deploying client its scopes** for APIs and Actions ([its scopes](#the-deploying-clients-scopes)).
+2. **Check there are no active Rules** on the tenant (Auth Pipeline, Rules). Auth0 fails every sign-in to an imported client while there's one. The tenant [is shared](#qas-tenant-is-shared), so ask its owners to keep them off, and tell them what this deploy changes.
+3. **Deploy.** If it stops at `ClaudeClient` with `CIMD registration failed`, look in the tenant's Settings, Advanced, for Client ID Metadata Document Registration: Auth0 has it as Early Access, and the tenant may need it turned on by Auth0. Leave Dynamic CIMD Registration off, or any External agent could register itself.
+4. **By hand: open the database connection to third-party clients.** In the dashboard, on `qa`'s tenant: Authentication, Database, `Global`, Settings, Advanced, turn on Promote Connection to Domain Level, and save. Without it Claude's sign-in finds no connection to use. It opens the connection to every third-party client on the tenant, other teams' included. Claude should be the only one: check for others first.
+5. **Check discovery**, before opening Claude:
+
+   ```sh
+   curl -si -X POST https://mcp.poc.qa.testglobal.net/mcp
+   curl -s https://mcp.poc.qa.testglobal.net/.well-known/oauth-protected-resource/mcp
+   curl -s https://auth.poc.qa.testglobal.net/.well-known/oauth-authorization-server
+   ```
+
+   - The first is a 401 with a `www-authenticate` header holding `resource_metadata="https://mcp.poc.qa.testglobal.net/.well-known/oauth-protected-resource/mcp"` and `scope="read:tools"`, and no `x-amzn-remapped-www-authenticate`.
+   - The second has `"resource":"https://mcp.poc.qa.testglobal.net/mcp"` and `"authorization_servers":["https://auth.poc.qa.testglobal.net/"]`.
+   - The third has that same address as its `issuer`, and `"client_id_metadata_document_supported":true`.
+
+6. **Connect Claude on the web**, as a User of `qa` without MFA and with a verified email (another team's login Action, `verify_email`, signs out anyone without one):
+   1. At `https://claude.ai/customize/connectors`, choose Add, then Add custom connector. (On a Team or Enterprise plan an Owner adds it, in Organization settings, Connectors, and then each person connects.)
+   2. Enter `https://mcp.poc.qa.testglobal.net/mcp` exactly, and continue. The sign-in method Claude finds is OAuth. Leave the choice of an OAuth client of your own alone.
+   3. Add it, and choose Connect. The browser goes to `auth.poc.qa.testglobal.net`: sign in with the usual email and password.
+   4. Read the consent screen. It should name Claude and say plainly that it can read. If the words for the permission aren't clear, add `flags: { useScopeDescriptionsForConsent: true }` to `gatewayTenantSettings`, which shows the permission's description instead, on every API of the tenant.
+   5. Accept. Claude shows the connector as connected, with a tool for each lookup the Apps offer.
+
+7. **Check what Auth0 made.** In the dashboard, under User Management, Users, the User, Authorized Applications lists Claude. In Monitoring, Logs, the sign-in and the token exchange are for the imported client.
+
+8. **List the first Users** ([below](#who-may-use-external-agents)). Until then every call is refused, though anyone can connect.
+
+9. **Ask Claude about a Worker and an Account**, as one of them. The answers have full links into the Shell. For each call the gateway's log has a `tool_call` line with its outcome, and a `token_swap` line where it swapped a token.
+
+**If discovery or sign-in fails at the custom domain, stop: [ADR 0101](adr/0101-external-agents-reach-every-apps-tools-through-one-mcp-gateway-that-swaps-their-token-at-auth0.md) rests on it and must be reopened.** First rule out:
+
+- **Unknown client.** Claude may identify itself by its other document, whose address ends in `/confidential_client`, since Auth0's metadata lists `private_key_jwt`. The sign-in address's `client_id` and the tenant's logs show which it sent.
+- **A 401 after signing in.** The gateway's log has a line of JSON for each refused token, with the reason: `claims` means the issuer or audience differs from the metadata's, and `scope` that the grant or the consent lacks `read:tools`.
+- **Calls refused as unconfirmed by the sign-in.** The log's `token_swap` line has Auth0's status and code for the failed swap; the tenant's Logs say more.
+- **Calls that aren't being counted.** A `call_uncounted` line has the AWS error's name: the call ran, but [the limit](../packages/gateway/README.md#the-limits) isn't holding.
+- **An App that isn't answering.** Its own log says why it refused the credential. An External App must be re-vendored, and deployed since the platform first published the gateway's parameters.
+- **Service not found.** The address entered isn't the gateway API's identifier, letter for letter.
+
+#### Who may use External agents
+
+Anyone can connect, but the gateway refuses each call unless FGA says the User may use External agents ([ADR 0102](adr/0102-a-connection-outlives-the-session-only-reads-and-is-kept-by-auth0.md)). A script keeps the list, by the email each signs in with. There's no screen for it, and an Administrator isn't on it unless added.
+
+```sh
+npm run fga:external-agents -- --stage qa list
+npm run fga:external-agents -- --stage qa add ada@example.com bob@example.com
+npm run fga:external-agents -- --stage qa remove bob@example.com
+```
+
+- **It runs itself through `sst shell --stage <stage>`**, as the `deploy` client, as `fga:administrator` does. The stage must have been deployed with the relation in its model. `--local`, in place of `--stage`, is your own `dev` store, once `npm run fga:dev` has run.
+- **Removing someone stops their calls** within the seconds FGA may cache its last answer. It doesn't end their Connection, which works again if they're added back in time.
+- **To open it to every User**, `add everyone`. It writes one tuple, `platform:poc#external_agent_user@user:*`, and needs no code or deploy. `remove everyone` goes back to those listed. While everyone may, removing an email stops nothing, and the script says so.
+- **The list is by email**, and an Email change doesn't move it: remove the old email and add the new one.
 
 ## The dev tenant is shared
 
@@ -397,8 +461,9 @@ The deploying client is the machine-to-machine application whose id is the `Auth
 - `read:connections`, `update:connections` (looking `Global` up, and enabling each client on it)
 - `read:tenant_settings`, `update:tenant_settings`
 - `read:custom_domains`, `create:custom_domains`, `update:custom_domains`, `delete:custom_domains` (on `qa`)
-- `read:actions`, `delete:actions`, `read:triggers`, `update:triggers`, and on `qa` `read:roles`, `delete:roles`: only while a stage on the tenant still has its post-login Action, which its deploy deletes, with its binding and `qa`'s `administrator` role ([The Auth0 roles' leftovers](#the-auth0-roles-leftovers))
-- `read:client_grants`, `create:client_grants`, `update:client_grants`, `delete:client_grants` (for Access's, Settings' and Service's Management API clients, and Impersonation's)
+- on `qa`, for its External agents ([A stage's External agents](#a-stages-external-agents)): `read:resource_servers`, `create:resource_servers`, `update:resource_servers`, `delete:resource_servers`, and `read:actions`, `create:actions`, `update:actions`, `delete:actions`, `read:triggers`, `update:triggers`
+- `read:actions`, `delete:actions`, `read:triggers`, `update:triggers`, and on `qa` `read:roles`, `delete:roles`: only while a stage on the tenant still has its roles Action, which its deploy deletes, with its binding and `qa`'s `administrator` role ([The Auth0 roles' leftovers](#the-auth0-roles-leftovers))
+- `read:client_grants`, `create:client_grants`, `update:client_grants`, `delete:client_grants` (for Access's, Settings' and Service's Management API clients, and Impersonation's, and on `qa` the gateway's and Claude's)
 
 An External App deploys its own Auth0 client with its own deploying client, `poc-<slug>-deploy`, scoped to the clients, client keys and connections scopes above only ([An External App's deploy client](external-apps.md#the-deploy-client)).
 
@@ -406,7 +471,7 @@ An External App deploys its own Auth0 client with its own deploying client, `poc
 
 FGA decides what a User may see and do ([ADR 0036](adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), and nothing reads Auth0 roles. A stage's deploy deletes its post-login Action (`poc-<stage>-roles-claim`) and its binding, if it still has them, and on `qa` the `administrator` role. The dev tenant's `administrator` role belongs to no stage, and a personal stage that doesn't deploy keeps its Action. So:
 
-- [ ] On `qa`, when its Action is gone: take the Actions, triggers and roles scopes off its deploying client ([its scopes](#the-deploying-clients-scopes)).
+- [ ] On `qa`, when its Action is gone: take the roles scopes off its deploying client, but not the Actions and triggers ones, which its External agents need ([its scopes](#the-deploying-clients-scopes)).
 - [ ] On the dev tenant, when no live personal stage still has its Action (Actions, Library): delete the `administrator` role (User Management, Roles); delete every `poc-<stage>-roles-claim` Action left, taking it out of the Login flow first if it's still bound; and take the same scopes off its deploying client.
 
 ## AWS IAM role names
@@ -444,7 +509,7 @@ On a deployed stage without a domain it has no URL, so the Shell leaves it out o
 
 ### The platform's stage first
 
-An External App rebuilds the platform's links from values the platform publishes to SSM, once per stage, under `/poc/<stage>/platform/…` (`infra/platform.ts`): the `Auth0` link's domain and Shell client id, the `SignOutRecord` table's name, the public keys an App checks the Shell's credential by ([ADR 0091](adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)), off `qa` the `ImpersonationRecord` table's name and the `ImpersonationLookup` client (its secret a `SecureString`), and the Contract floor. On deployed stages it also publishes its private network under `/poc/<stage>/platform/network/…`: the VPC id, the two private subnet ids (a `StringList`) and the NAT instance's security group id, which an External App reads with `platformNetwork()` to put its own cluster in those subnets behind its own security group ([ADR 0026](adr/0026-an-external-app-owns-an-aurora-cluster-in-the-platforms-private-subnets.md)); `sst dev` publishes no network. `@poc/auth/infra`'s `platformParameters(stage)` and `platformNetworkParameters(stage)` name them, for both sides.
+An External App rebuilds the platform's links from values the platform publishes to SSM, once per stage, under `/poc/<stage>/platform/…` (`infra/platform.ts`): the `Auth0` link's domain and Shell client id, the `SignOutRecord` table's name, the public keys an App checks the Shell's credential by ([ADR 0091](adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)), on a stage with the MCP gateway what an App checks the gateway's by ([ADR 0101](adr/0101-external-agents-reach-every-apps-tools-through-one-mcp-gateway-that-swaps-their-token-at-auth0.md)), off `qa` the `ImpersonationRecord` table's name and the `ImpersonationLookup` client (its secret a `SecureString`), and the Contract floor. On deployed stages it also publishes its private network under `/poc/<stage>/platform/network/…`: the VPC id, the two private subnet ids (a `StringList`) and the NAT instance's security group id, which an External App reads with `platformNetwork()` to put its own cluster in those subnets behind its own security group ([ADR 0026](adr/0026-an-external-app-owns-an-aurora-cluster-in-the-platforms-private-subnets.md)); `sst dev` publishes no network. `@poc/auth/infra`'s `platformParameters(stage)` and `platformNetworkParameters(stage)` name them, for both sides.
 
 On every stage, personal ones included, it also publishes its Bus's name and ARN under `/poc/<stage>/platform/bus/…` (`platformBusParameters(stage)`), which an External App's `platformBus()` rebuilds into a `Bus` link granting only `events:PutEvents`, for whatever announces on it ([ADR 0028](adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)). Under `sst dev` that's your personal stage's real Bus, so an External App's announcements reach your `sst dev`'s subscribers.
 

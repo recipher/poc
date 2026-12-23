@@ -4,6 +4,7 @@
 
 import { fileURLToPath } from "node:url";
 
+import { metadataUrl } from "@poc/gateway/contract";
 import { certificateFiles } from "@poc/stub/certificate";
 
 /**
@@ -158,6 +159,28 @@ export const maintenance = {
 export const timePort = 5293;
 export const timeUrl = `http://time.poc.localhost:${timePort}`;
 export const timeReadyUrl = `http://localhost:${timePort}/tools`;
+
+/**
+ * And the MCP gateway (ADR 0101), as a stage runs it (`gateway.ts`). At plain
+ * `localhost`, since an MCP client is Node here and can't resolve
+ * `*.localhost`. Waited on at its metadata, which anyone may read.
+ */
+export const gatewayPort = 5294;
+export const gatewayUrl = `http://localhost:${gatewayPort}/mcp`;
+export const gatewayReadyUrl = metadataUrl(gatewayUrl);
+
+/** The gateway's client at the stub, in the `GatewayAuth` link's shape. */
+export const gatewayAuth = {
+  clientId: "poc-e2e-gateway",
+  clientSecret: "poc-e2e-gateway-secret",
+  audience: "https://poc-e2e.localhost/tools",
+};
+
+/** The External agent the stub signs in, as Auth0 has Claude. */
+export const externalAgent = {
+  clientId: "https://claude.example.com/client",
+  redirectUris: ["https://claude.example.com/callback"],
+};
 
 /** The stub sign-in provider, standing in for Auth0's domain. */
 export const stubPort = 5280;

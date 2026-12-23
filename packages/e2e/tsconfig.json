@@ -9,6 +9,7 @@
     "erasableSyntaxOnly": true
   },
   "include": [
+    "../../sst-resource.d.ts",
     "playwright.config.ts",
     "global-setup.ts",
     "tests",
