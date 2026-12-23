@@ -4,7 +4,12 @@
 // Time's (ADR 0068), off the Bus. The authoriser and forwarder are `dev: false`: they run in AWS even
 // under `sst dev`, so changing them means redeploying the personal stage.
 
-import { accountSource, timeSource, workerSource } from "@poc/events";
+import {
+  accountSource,
+  timeSource,
+  trackSource,
+  workerSource,
+} from "@poc/events";
 
 import { bus } from "./bus";
 import { maintenanceServer } from "./maintenance";
@@ -70,8 +75,9 @@ export const nudgeServerLinkProperties = {
 
 /**
  * `NudgeForwarder`: publishes each Worker and Account Event as a Nudge on
- * its owning App's topic, and each of Time's Time off Events as a Nudge
- * about its Worker on Time's (ADR 0068). A failed publish is logged and dropped, never retried.
+ * its owning App's topic, each of Time's Time off Events as a Nudge
+ * about its Worker on Time's, and each of Track's Events as a Nudge about
+ * its Pay run on Track's (ADR 0068). A failed publish is logged and dropped, never retried.
  * Outside the VPC: it needs no database. While the whole suite is under
  * Maintenance (ADR 0048), it drops every Event, reading the switch.
  */
@@ -86,5 +92,9 @@ bus.subscribe(
     permissions: maintenanceServer.permissions,
     environment: { ...maintenanceServer.environment },
   },
-  { pattern: { source: [accountSource, workerSource, timeSource] } },
+  {
+    pattern: {
+      source: [accountSource, workerSource, timeSource, trackSource],
+    },
+  },
 );
