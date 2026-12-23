@@ -104,6 +104,10 @@ describe("an Account's Owner or Payroll manager", () => {
     });
     expect(await viewer.readPayRun(theirs.id)).toBeUndefined();
     expect(await viewer.listPayRunVersions(theirs.id)).toBeUndefined();
+    expect(await viewer.findScheduledPayRun(own.schedule.id)).toBe(own.id);
+    expect(
+      await viewer.findScheduledPayRun(theirs.schedule.id),
+    ).toBeUndefined();
   });
 
   it("sees every Account they view, and only those in the Account filter", async () => {

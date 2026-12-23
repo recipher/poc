@@ -77,6 +77,14 @@ export const payGroupPage = (id: string): AppPage =>
 export const payRunPage = (id: string): AppPage =>
   page("track", `/pay-runs/${segment(id)}`);
 
+/**
+ * The Pay run of a Schedule, in Track, by the Schedule's id, for an App
+ * that knows the Schedule but not Track's own id for its Pay run: Track
+ * opens that Pay run's page.
+ */
+export const scheduledPayRunPage = (scheduleId: string): AppPage =>
+  page("track", `/schedules/${segment(scheduleId)}`);
+
 /** A Pay group's page, in Track: its Pay runs. */
 export const trackPayGroupPage = (id: string): AppPage =>
   page("track", `/pay-groups/${segment(id)}`);

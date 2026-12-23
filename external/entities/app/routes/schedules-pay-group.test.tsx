@@ -230,6 +230,26 @@ describe("/schedules/:payGroupId", () => {
     );
   });
 
+  it("links to its Pay runs in Track", async () => {
+    renderAt(`/schedules/${acmeMonthly}`, data, {
+      shellOrigin: "https://shell.example",
+    });
+    const header = (
+      await within(await pane()).findByRole("heading", {
+        name: "Acme Construction Ltd Monthly",
+      })
+    ).closest("header")!;
+
+    const link = within(header).getByRole("link", {
+      name: "Pay runs in Track",
+    });
+    expect(link).toHaveAttribute(
+      "href",
+      `https://shell.example/track/pay-groups/${acmeMonthly}`,
+    );
+    expect(link).toHaveAttribute("target", "_top");
+  });
+
   it("has no Generate of its own, the App header's being the way in", async () => {
     renderAt(`/schedules/${acmeMonthly}`, data);
 

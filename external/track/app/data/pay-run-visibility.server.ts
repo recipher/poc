@@ -139,6 +139,42 @@ export async function payGroupSeenBy(
 }
 
 /**
+ * How `asker`'s User sees the Pay run `id`, as `payGroupSeenBy` says of
+ * its Pay group, or `undefined` when Track holds none or they may not.
+ */
+export async function payRunSeenBy(
+  db: Kysely<DB>,
+  asker: Asker,
+  id: string,
+): Promise<Seen | undefined> {
+  const row = await db
+    .selectFrom("payRuns")
+    .leftJoin("payGroupCopies", "payGroupCopies.id", "payRuns.payGroupId")
+    .leftJoin(
+      "legalEntityCopies",
+      "legalEntityCopies.id",
+      "payGroupCopies.legalEntityId",
+    )
+    .select([
+      "payRuns.payGroupId",
+      "legalEntityCopies.id as legalEntityId",
+      "legalEntityCopies.accountId",
+    ])
+    .where("payRuns.id", "=", id)
+    .executeTakeFirst();
+  return row && payGroupSeenBy(db, asker, row.payGroupId, legalEntityOf(row));
+}
+
+/**
+ * The Legal Entity a row names, as `payGroupSeenBy` asks of it, or
+ * `undefined` while Track's Copies don't hold it.
+ */
+export const legalEntityOf = (row: {
+  legalEntityId: string | null;
+  accountId: string | null;
+}) => (row.legalEntityId === null ? undefined : { accountId: row.accountId });
+
+/**
  * Of the Accounts `accountIds`, those with a Worker, not Archived, in the
  * Pay group `payGroupId`, as Track's Copy of Workers holds them now.
  */

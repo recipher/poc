@@ -43,8 +43,10 @@ import {
 } from "./pay-run-versions.server.ts";
 import {
   isAdministratorAs,
+  legalEntityOf,
   listedFor,
   payGroupSeenBy,
+  payRunSeenBy,
   type Viewer,
   viewerOf,
   withheld,
@@ -279,6 +281,13 @@ export interface TrackData {
    */
   readPayRun(id: string): Promise<PayRun | undefined>;
   /**
+   * The id of the Pay run that holds the Schedule `scheduleId`, as an App
+   * that knows the Schedule but not the Pay run links to it, or
+   * `undefined` when Track holds none or the User may not see it, as for
+   * `readPayRun`.
+   */
+  findScheduledPayRun(scheduleId: string): Promise<string | undefined>;
+  /**
    * Page `page` of the History of the Pay run `id` and every one of its
    * Milestones, as one, newest first, or `undefined` when the User isn't
    * an Administrator, who alone sees History.
@@ -468,28 +477,7 @@ export function createTrackData(
         "offCycleCopies.archived as offCycleArchived",
       ]);
 
-  /**
-   * How the User sees the Pay run `id`, asked live (`payGroupSeenBy`), or
-   * `undefined` when Track holds none or they may not see it.
-   */
-  const seenPayRun = async (id: string) => {
-    const row = await db
-      .selectFrom("payRuns")
-      .leftJoin("payGroupCopies", "payGroupCopies.id", "payRuns.payGroupId")
-      .leftJoin(
-        "legalEntityCopies",
-        "legalEntityCopies.id",
-        "payGroupCopies.legalEntityId",
-      )
-      .select([
-        "payRuns.payGroupId",
-        "legalEntityCopies.id as legalEntityId",
-        "legalEntityCopies.accountId",
-      ])
-      .where("payRuns.id", "=", id)
-      .executeTakeFirst();
-    return row && payGroupSeenBy(db, asker, row.payGroupId, legalEntityOf(row));
-  };
+  const seenPayRun = (id: string) => payRunSeenBy(db, asker, id);
 
   /**
    * `query` narrowed by the `filters` its columns answer: all but the
@@ -821,6 +809,15 @@ export function createTrackData(
       };
     },
 
+    async findScheduledPayRun(scheduleId) {
+      const row = await db
+        .selectFrom("payRuns")
+        .select("id")
+        .where("scheduleId", "=", scheduleId)
+        .executeTakeFirst();
+      return row && (await seenPayRun(row.id)) ? row.id : undefined;
+    },
+
     async listPayRunVersions(id) {
       if (!(await seenPayRun(id))) return undefined;
       return listVersions(db, id);
@@ -990,12 +987,6 @@ const listedColumns = {
   legalEntityId: "legalEntityCopies.id",
   accountId: "legalEntityCopies.accountId",
 };
-
-/** The Legal Entity a row names, as visibility asks, `undefined` if unheld. */
-const legalEntityOf = (row: {
-  legalEntityId: string | null;
-  accountId: string | null;
-}) => (row.legalEntityId === null ? undefined : { accountId: row.accountId });
 
 /** Whether `listing` has the derived status and Overdue `filters` ask for. */
 const derivedMatch = (listing: PayRunListing, filters: PayRunFilters) =>

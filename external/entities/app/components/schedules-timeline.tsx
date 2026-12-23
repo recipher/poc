@@ -1,3 +1,5 @@
+import { scheduledPayRunPage } from "@poc/chrome/record-pages";
+import { ShellLink } from "@poc/frame/react-router";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Checkbox } from "@poc/ui/components/checkbox";
 import {
@@ -82,6 +84,11 @@ export interface TimelineEntry {
   /** The Cycle's Milestones, in order. */
   milestones: readonly TimelineMilestone[];
   cells?: Record<string, TimelineCell> | undefined;
+  /**
+   * The id of the Live Schedule it shows, whose Pay run in Track it links
+   * to: none while it shows a Draft, or no Schedule.
+   */
+  payRun?: string | undefined;
   draft?:
     | {
         id: string;
@@ -92,6 +99,8 @@ export interface TimelineEntry {
     | undefined;
   versions: readonly {
     number: number;
+    /** Its id, while it's Live, whose Pay run in Track it links to. */
+    payRun?: string | undefined;
     state: string;
     approved: string;
     cells: Record<string, TimelineCell>;
@@ -260,9 +269,11 @@ export function SchedulesTimeline({
  * One Schedule's row: its status stripe; a checkbox, should it have a
  * `choice`; its Pay date; its Cycle, by swatch and name; its Pay period,
  * with its status in a tooltip and beneath it its review (New, or
- * Replaces version n, and each changed input named), or its status; and
- * its Milestones as a chain of `Name date` chips, the Pay date's bold.
- * Should it have versions, its label opens them beneath it, `opened`.
+ * Replaces version n, and each changed input named), or its status, and
+ * a link to its Pay run in Track while it shows a Live Schedule; and its
+ * Milestones as a chain of `Name date` chips, the Pay date's bold. Should
+ * it have versions, its label opens them beneath it, `opened`, the Live
+ * one linking to its Pay run too.
  * Its chips on a day of `clashes` (ISO) have a warning marker. Needs a
  * `TooltipProvider` about it.
  */
@@ -371,6 +382,7 @@ export function TimelineRow({
                 status
               )}
             </span>
+            {entry.payRun && <PayRunLink scheduleId={entry.payRun} />}
           </div>
         </TableCell>
         <TableCell className="align-top">
@@ -403,6 +415,7 @@ export function TimelineRow({
                   <span className="block text-xs text-muted-foreground">
                     {version.approved}
                   </span>
+                  {version.payRun && <PayRunLink scheduleId={version.payRun} />}
                 </div>
               </TableCell>
               <TableCell className="align-top">
@@ -412,6 +425,18 @@ export function TimelineRow({
           );
         })}
     </>
+  );
+}
+
+/** A Live Schedule's Pay run, in Track, by the Schedule's id. */
+function PayRunLink({ scheduleId }: { scheduleId: string }) {
+  return (
+    <ShellLink
+      {...scheduledPayRunPage(scheduleId)}
+      className="block text-xs underline"
+    >
+      Pay run
+    </ShellLink>
   );
 }
 
