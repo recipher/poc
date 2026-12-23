@@ -10,10 +10,11 @@ It isn't on `@poc/frame`'s contract list ([ADR 0024](../../docs/adr/0024-the-she
 
 ## The table
 
-An App adds `historyMigration`, then `historyReasonMigration`, to its own migrations list under names of its own (see the doc comments in `src/migration.ts`). A change to History's shape is a new, expand-only migration beside them.
+An App adds `historyMigration`, then `historyReasonMigration`, to its own migrations list under names of its own (see the doc comments in `src/migration.ts`), and `historyRemovedKindMigration` after them if it adds `removed` Changes. A change to History's shape is a new, expand-only migration beside them.
 
 - **It starts no record's History**: an App whose records exist before it gives each a `started` Change by System in a migration of its own, as Worker's and Account's did.
 - **`reason`** says why a Change was made when its Author alone doesn't, such as `Email change` for an Owner email System moved on `Email changed` ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)). `readHistory` reads the column through the row as JSON, so a History without it, such as an External App's that hasn't added it, reads as having no reasons: only `addChange` given a `reason` needs the column.
+- **`removed`** is a Change to a record a write took out but kept, marked so and never deleted, such as a Milestone a later Schedule version drops from Track's Pay run. The table's check on `kind` refuses it until `historyRemovedKindMigration` has run.
 - `@poc/db`'s role step lets `<app>_app` insert into and select from `history`, never update or delete it.
 
 ## Adding a Change
