@@ -516,7 +516,11 @@ describe("what a Conversation keeps of a lookup", () => {
         },
       ]),
     );
-    expect(JSON.stringify(logged)).not.toMatch(/kenji|w9/i);
+    // But for the ids, which are random, so hold a "W9" now and then.
+    const said = JSON.stringify(logged)
+      .replaceAll(id, "")
+      .replaceAll(reply.id, "");
+    expect(said).not.toMatch(/kenji|w9/i);
   });
 
   it("tells the App which Conversation and reply each call is for, for its own log", async () => {
