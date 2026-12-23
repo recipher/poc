@@ -22,7 +22,7 @@ import {
 } from "@poc/events";
 import { applyToCopy, type ReceivedEvent } from "@poc/events/server";
 import { listCache } from "@poc/fga/server";
-import type { Kysely } from "kysely";
+import type { Insertable, Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 
@@ -60,7 +60,7 @@ export async function receiveAccount(
         id: account.id,
         name: account.name,
         // None from a publisher before Accounts had an Owner email.
-        ownerEmail: emailKeys(account.ownerEmail)[0] ?? null,
+        ownerEmail: keysOfEmails(account.ownerEmail)[0] ?? null,
         ...(account.members && {
           memberEmails: account.members.map(({ email }) => toEmailKey(email)),
         }),
@@ -71,8 +71,8 @@ export async function receiveAccount(
     if (!applied || event.detailType === accountAnnouncedDetailType) return;
     await listCache<DB>(trx).clear([
       ...new Set([
-        ...emailKeys(held?.ownerEmail, ...(held?.memberEmails ?? [])),
-        ...emailKeys(account.ownerEmail, before?.ownerEmail),
+        ...keysOfEmails(held?.ownerEmail, ...(held?.memberEmails ?? [])),
+        ...keysOfEmails(account.ownerEmail, before?.ownerEmail),
         ...accountMemberEmails(event.detail),
       ]),
     ]);
@@ -80,15 +80,54 @@ export async function receiveAccount(
 }
 
 /**
- * The emails among `emails`, as keys, skipping any that isn't a string: an
- * Owner's email after an Event and in its untyped `before`, which may not
- * hold one.
+ * The keys of those of `emails` that are emails, dropping anything that
+ * isn't a string and any blank one: an Owner's email after an Event and in
+ * its untyped `before`, which may not hold one.
  */
-function emailKeys(...emails: readonly unknown[]): string[] {
+function keysOfEmails(...emails: readonly unknown[]): string[] {
   return emails.flatMap((email) =>
     typeof email === "string" && email.trim() !== "" ? [toEmailKey(email)] : [],
   );
 }
+
+/** What every Copied record carries: its id, Archived or not, and `version`. */
+interface CopiedRecord {
+  id: string;
+  archived: boolean;
+  version: number;
+}
+
+/**
+ * A Copy's row of `record`: its `id`, `archived` and `version`, with its
+ * `fields` as they are and its `optional` ones as none where the Event
+ * doesn't carry them, from a publisher a deploy behind.
+ */
+function copyRow<
+  Held extends CopiedRecord,
+  Field extends keyof Held,
+  Optional extends keyof Held = never,
+>(
+  record: Held,
+  fields: readonly Field[],
+  optional: readonly Optional[] = [],
+): CopyRow<Held, Field, Optional> {
+  const row: { [key: PropertyKey]: unknown } = {
+    id: record.id,
+    archived: record.archived,
+    version: record.version,
+  };
+  for (const field of fields) row[field] = record[field];
+  for (const field of optional) row[field] = record[field] ?? null;
+  return row as CopyRow<Held, Field, Optional>;
+}
+
+type CopyRow<
+  Held extends CopiedRecord,
+  Field extends keyof Held,
+  Optional extends keyof Held,
+> = Pick<Held, Field | keyof CopiedRecord> & {
+  [Key in Optional]: Exclude<Held[Key], undefined> | null;
+};
 
 /**
  * Applies a Worker Event, `Worker added`, `changed`, `archived`,
@@ -102,15 +141,12 @@ export async function receiveWorker(
   db: Kysely<DB>,
   event: WorkerEvent | WorkerAnnouncedEvent,
 ): Promise<void> {
-  const { id, accountId, payGroupId, archived, version } = event.detail.worker;
-  await applyToCopy<DB, "workerCopies">(db, "workerCopies", {
-    id,
-    accountId,
-    // None from a publisher before Workers had a Pay group.
-    payGroupId: payGroupId ?? null,
-    archived,
-    version,
-  });
+  await applyToCopy<DB, "workerCopies">(
+    db,
+    "workerCopies",
+    // No Pay group from a publisher before Workers had one.
+    copyRow(event.detail.worker, ["accountId"], ["payGroupId"]),
+  );
 }
 
 /**
@@ -130,87 +166,54 @@ export async function receiveEntities(
   db: Kysely<DB>,
   event: ReceivedEvent,
 ): Promise<void> {
-  if (isLegalEntityEvent(event)) {
-    const { legalEntity } = event.detail;
-    await applyToCopy<DB, "legalEntityCopies">(db, "legalEntityCopies", {
-      id: legalEntity.id,
-      legalName: legalEntity.legalName,
-      country: legalEntity.country,
-      accountId: legalEntity.accountId,
-      operationsTeamId: legalEntity.operationsTeamId ?? null,
-      payrollProviderId: legalEntity.payrollProviderId ?? null,
-      archived: legalEntity.archived,
-      version: legalEntity.version,
-    });
-    return;
-  }
-  if (isPayGroupEvent(event)) {
-    const { payGroup } = event.detail;
-    await applyToCopy<DB, "payGroupCopies">(db, "payGroupCopies", {
-      id: payGroup.id,
-      legalEntityId: payGroup.legalEntityId,
-      name: payGroup.name,
-      payrollProviderId: payGroup.payrollProviderId ?? null,
-      frequency: payGroup.frequency ?? null,
-      archived: payGroup.archived,
-      version: payGroup.version,
-    });
-    return;
-  }
-  if (isSupplementaryCycleEvent(event)) {
-    const { supplementaryCycle } = event.detail;
-    await applyToCopy<DB, "supplementaryCycleCopies">(
-      db,
-      "supplementaryCycleCopies",
-      {
-        id: supplementaryCycle.id,
-        payGroupId: supplementaryCycle.payGroupId,
-        name: supplementaryCycle.name,
-        frequency: supplementaryCycle.frequency,
-        archived: supplementaryCycle.archived,
-        version: supplementaryCycle.version,
-      },
-    );
-    return;
-  }
-  if (isOffCycleEvent(event)) {
-    const { offCycle } = event.detail;
-    await applyToCopy<DB, "offCycleCopies">(db, "offCycleCopies", {
-      id: offCycle.id,
-      payGroupId: offCycle.payGroupId,
-      name: offCycle.name,
-      archived: offCycle.archived,
-      version: offCycle.version,
-    });
-    return;
-  }
-  // A Pay run's effective Operations team and Payroll provider, by name.
-  if (isOperationsTeamEvent(event)) {
-    const { operationsTeam } = event.detail;
-    await applyToCopy<DB, "operationsTeamCopies">(db, "operationsTeamCopies", {
-      id: operationsTeam.id,
-      name: operationsTeam.name,
-      country: operationsTeam.country,
-      region: operationsTeam.region ?? null,
-      archived: operationsTeam.archived,
-      version: operationsTeam.version,
-    });
-    return;
-  }
-  if (isPayrollProviderEvent(event)) {
-    const { payrollProvider } = event.detail;
-    await applyToCopy<DB, "payrollProviderCopies">(
-      db,
-      "payrollProviderCopies",
-      {
-        id: payrollProvider.id,
-        name: payrollProvider.name,
-        kind: payrollProvider.kind,
-        country: payrollProvider.country,
-        region: payrollProvider.region ?? null,
-        archived: payrollProvider.archived,
-        version: payrollProvider.version,
-      },
-    );
+  for (const copy of entitiesCopies) {
+    const applying = copy(db, event);
+    if (applying) return applying;
   }
 }
+
+/** Applies `event` to its Copy, if it's this Copy's, else returns nothing. */
+type Copy = (db: Kysely<DB>, event: ReceivedEvent) => Promise<void> | undefined;
+
+/** The Copy `table` of the Events `is` tells apart, each its `row`. */
+function copyOf<Event extends ReceivedEvent, Table extends keyof DB & string>(
+  is: (event: ReceivedEvent) => event is Event,
+  table: Table,
+  row: (event: Event) => Insertable<DB[Table]> & CopiedRecord,
+): Copy {
+  return (db, event) =>
+    is(event)
+      ? applyToCopy<DB, Table>(db, table, row(event)).then(() => undefined)
+      : undefined;
+}
+
+/** Entities' Copies, each with the Events it takes. */
+const entitiesCopies: readonly Copy[] = [
+  copyOf(isLegalEntityEvent, "legalEntityCopies", ({ detail }) =>
+    copyRow(
+      detail.legalEntity,
+      ["legalName", "country", "accountId"],
+      ["operationsTeamId", "payrollProviderId"],
+    ),
+  ),
+  copyOf(isPayGroupEvent, "payGroupCopies", ({ detail }) =>
+    copyRow(
+      detail.payGroup,
+      ["legalEntityId", "name"],
+      ["payrollProviderId", "frequency"],
+    ),
+  ),
+  copyOf(isSupplementaryCycleEvent, "supplementaryCycleCopies", ({ detail }) =>
+    copyRow(detail.supplementaryCycle, ["payGroupId", "name", "frequency"]),
+  ),
+  copyOf(isOffCycleEvent, "offCycleCopies", ({ detail }) =>
+    copyRow(detail.offCycle, ["payGroupId", "name"]),
+  ),
+  // A Pay run's effective Operations team and Payroll provider, by name.
+  copyOf(isOperationsTeamEvent, "operationsTeamCopies", ({ detail }) =>
+    copyRow(detail.operationsTeam, ["name", "country"], ["region"]),
+  ),
+  copyOf(isPayrollProviderEvent, "payrollProviderCopies", ({ detail }) =>
+    copyRow(detail.payrollProvider, ["name", "kind", "country"], ["region"]),
+  ),
+];
