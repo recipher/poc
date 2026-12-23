@@ -425,6 +425,88 @@ describe("a subscriber's handler", () => {
   );
 
   it.each([
+    "Operations team added",
+    "Operations team announced",
+    "Payroll provider announced",
+    "Off-cycle archived",
+  ])("hands receive Entities' %s, for Track's Copies", async (detailType) => {
+    const { received, receive } = recording();
+    const handler = subscriberHandler({ ...open, connection, receive });
+    const record = {
+      id: "01KH00000000000000000000T1",
+      archived: false,
+      version: 2,
+      updatedAt: "2026-12-05T10:00:00.000Z",
+      updatedBy: by,
+    };
+    const detail = detailType.startsWith("Operations team")
+      ? {
+          id: "01KH00000000000000000000N7",
+          by,
+          operationsTeam: { ...record, name: "UK", country: "GB" },
+        }
+      : detailType.startsWith("Payroll provider")
+        ? {
+            id: "01KH00000000000000000000N7",
+            by,
+            payrollProvider: {
+              ...record,
+              name: "Paytech",
+              kind: "partner",
+              country: "GB",
+            },
+          }
+        : {
+            id: "01KH00000000000000000000N7",
+            by,
+            offCycle: {
+              ...record,
+              payGroupId: "01KH00000000000000000000G1",
+              name: "December correction",
+            },
+          };
+
+    await handler(batch(envelope(detailType, detail, "poc.entities")));
+
+    expect(received.map(({ event }) => event)).toEqual([
+      { source: "poc.entities", detailType, detail },
+    ]);
+  });
+
+  it.each(["Schedule approved", "Schedule announced"])(
+    "hands receive Entities' %s, for Track's Pay runs",
+    async (detailType) => {
+      const { received, receive } = recording();
+      const handler = subscriberHandler({ ...open, connection, receive });
+      const detail = {
+        id: "01KH00000000000000000000N8",
+        by,
+        schedule: {
+          id: "01KH00000000000000000000S1",
+          payGroupId: "01KH00000000000000000000G1",
+          supplementaryCycleId: null,
+          offCycleId: null,
+          periodFirstDay: "2027-01-01",
+          periodLastDay: "2027-01-31",
+          payDate: "2027-01-28",
+          number: 1,
+          supersededScheduleId: null,
+          milestoneSetVersionId: "01KH00000000000000000000M1",
+          approvedAt: "2026-12-20T09:30:00.000Z",
+          approvedBy: by,
+          milestones: [],
+        },
+      };
+
+      await handler(batch(envelope(detailType, detail, "poc.entities")));
+
+      expect(received.map(({ event }) => event)).toEqual([
+        { source: "poc.entities", detailType, detail },
+      ]);
+    },
+  );
+
+  it.each([
     [
       "Worker note added",
       "poc.worker",
