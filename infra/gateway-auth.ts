@@ -2,10 +2,11 @@
 // internal API that stands for the Apps' tool endpoints, the Action that puts
 // the User's email in both APIs' tokens, and the approved External agents
 // (`@poc/gateway/external-agents`), which alone may connect. Only on a stage
-// with a gateway, whose tenant is its own: a tenant holds one import of
-// Claude. One step is by hand, opening the database connection to third-party
-// clients, since `infra/` doesn't own it (`docs/development.md`, A stage's
-// External agents).
+// with a gateway, the only one of ours on its tenant: a tenant holds one
+// import of Claude. Other teams' systems share that tenant, so nothing here
+// may take over what's theirs. One step is by hand, opening the database
+// connection to third-party clients, since `infra/` doesn't own it
+// (`docs/development.md`, A stage's External agents).
 
 import { emailClaim } from "@poc/auth/core/email-claim";
 import { readScope } from "@poc/gateway/contract";

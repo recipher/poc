@@ -360,20 +360,24 @@ Account has the same script: `npm run tool -w @poc/account -- find_accounts '{"q
   - **shadcn's components in `@poc/ui`**, listed in its `vitest.config.ts`, except those we've added behaviour to and test. Add a component there when `npx shadcn add` brings one in.
 - The e2e suite isn't covered.
 
-## `qa`'s tenant is its own
+## `qa`'s tenant is shared
 
-`qa` signs in with an Auth0 tenant no one else deploys to, and keeps it that way. Its deploy owns tenant-wide settings (the session lifetimes, and what MCP clients need) and the tenant's custom domain, `auth.poc.qa.testglobal.net` ([ADR 0004](adr/0004-each-package-signs-in-as-its-own-auth0-client.md)). On a tenant shared with another team, these clashed: their pipeline assumed the tenant's only custom domain was theirs.
+No other stage of ours uses `qa`'s Auth0 tenant, `acting-dev-safeguard`, but other teams' systems do, with their own clients, login Actions and custom domain. So tell its owners before a deploy that changes anything tenant-wide:
+
+- **Tenant settings.** `qa`'s deploy sets the session lifetimes, and what MCP clients need, for every client on the tenant.
+- **The custom domains.** `qa`'s is `auth.poc.qa.testglobal.net` ([ADR 0004](adr/0004-each-package-signs-in-as-its-own-auth0-client.md)), beside another team's, which is the tenant's primary one. The two have clashed on a shared tenant before: that team's pipeline assumed the only custom domain was theirs.
+- **Login Actions.** Every Action in the tenant's Login flow runs for every client, ours included. Add one with `auth0.TriggerAction`, never `auth0.TriggerActions`, which would take over the whole flow and remove theirs.
 
 ### A stage's External agents
 
-Only `qa` has the MCP gateway ([ADR 0101](adr/0101-external-agents-reach-every-apps-tools-through-one-mcp-gateway-that-swaps-their-token-at-auth0.md)), at `https://mcp.poc.qa.testglobal.net/mcp`. Every other stage shares a tenant, which can hold only one import of Claude, and runs the gateway against the stub ([`@poc/gateway`'s README](../packages/gateway/README.md#running-it-locally)).
+Only `qa` has the MCP gateway ([ADR 0101](adr/0101-external-agents-reach-every-apps-tools-through-one-mcp-gateway-that-swaps-their-token-at-auth0.md)), at `https://mcp.poc.qa.testglobal.net/mcp`. Every other stage shares the dev tenant, which can hold only one import of Claude, and runs the gateway against the stub ([`@poc/gateway`'s README](../packages/gateway/README.md#running-it-locally)).
 
 The deploy makes nearly all of its Auth0 setup (`infra/gateway-auth.ts`): the gateway's API and client, the internal API that stands for the Apps' tool endpoints, their grants, the Action that adds the User's email to those two APIs' tokens, Claude's import with its grant and lifetimes, and the two tenant settings. One step is by hand, since `infra/` doesn't own the `Global` connection and declaring it would take over all its settings. Do this once, in order:
 
 1. **Give the deploying client its scopes** for APIs and Actions ([its scopes](#the-deploying-clients-scopes)).
-2. **Check there are no active Rules** on the tenant (Auth Pipeline, Rules). Auth0 fails every sign-in to an imported client while there's one.
+2. **Check there are no active Rules** on the tenant (Auth Pipeline, Rules). Auth0 fails every sign-in to an imported client while there's one. The tenant [is shared](#qas-tenant-is-shared), so ask its owners to keep them off, and tell them what this deploy changes.
 3. **Deploy.** If it stops at `ClaudeClient` with `CIMD registration failed`, look in the tenant's Settings, Advanced, for Client ID Metadata Document Registration: Auth0 has it as Early Access, and the tenant may need it turned on by Auth0. Leave Dynamic CIMD Registration off, or any External agent could register itself.
-4. **By hand: open the database connection to third-party clients.** In the dashboard, on `qa`'s tenant: Authentication, Database, `Global`, Settings, Advanced, turn on Promote Connection to Domain Level, and save. Without it Claude's sign-in finds no connection to use. It opens the connection to every third-party client on the tenant, which is Claude alone.
+4. **By hand: open the database connection to third-party clients.** In the dashboard, on `qa`'s tenant: Authentication, Database, `Global`, Settings, Advanced, turn on Promote Connection to Domain Level, and save. Without it Claude's sign-in finds no connection to use. It opens the connection to every third-party client on the tenant, other teams' included. Claude should be the only one: check for others first.
 5. **Check discovery**, before opening Claude:
 
    ```sh
@@ -386,7 +390,7 @@ The deploy makes nearly all of its Auth0 setup (`infra/gateway-auth.ts`): the ga
    - The second has `"resource":"https://mcp.poc.qa.testglobal.net/mcp"` and `"authorization_servers":["https://auth.poc.qa.testglobal.net/"]`.
    - The third has that same address as its `issuer`, and `"client_id_metadata_document_supported":true`.
 
-6. **Connect Claude on the web**, as a User of `qa` without MFA:
+6. **Connect Claude on the web**, as a User of `qa` without MFA and with a verified email (another team's login Action, `verify_email`, signs out anyone without one):
    1. At `https://claude.ai/customize/connectors`, choose Add, then Add custom connector. (On a Team or Enterprise plan an Owner adds it, in Organization settings, Connectors, and then each person connects.)
    2. Enter `https://mcp.poc.qa.testglobal.net/mcp` exactly, and continue. The sign-in method Claude finds is OAuth. Leave the choice of an OAuth client of your own alone.
    3. Add it, and choose Connect. The browser goes to `auth.poc.qa.testglobal.net`: sign in with the usual email and password.
