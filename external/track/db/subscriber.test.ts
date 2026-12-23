@@ -113,6 +113,8 @@ describe("TrackSubscriber", () => {
     expect(await copy("01KH2DJ200SHCYE5YWRWCEN6CD")).toEqual({
       id: "01KH2DJ200SHCYE5YWRWCEN6CD",
       name: "Acme Demolition",
+      ownerEmail: "priyashah@recipher.co.uk",
+      memberEmails: [],
       archived: false,
       version: 2,
     });

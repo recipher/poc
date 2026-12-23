@@ -26,6 +26,9 @@ import type {
   SupplementaryCycleAnnouncedEvent,
   SupplementaryCycleEvent,
   SupplementaryCycleRecord,
+  WorkerAnnouncedEvent,
+  WorkerEvent,
+  WorkerRecord,
 } from "@poc/events";
 
 /** Who made a hand-made Event's record. */
@@ -76,6 +79,39 @@ export function accountEvent(
     detailType,
     detail: { id: testId("E"), by, account },
   } as AccountEvent | AccountAnnouncedEvent;
+}
+
+/** A Worker, as Worker's Events carry it. */
+export function workerRecord(
+  changes: Partial<WorkerRecord> & {
+    accountId: string | null;
+    payGroupId: string | null;
+  },
+) {
+  return {
+    id: testId("W"),
+    name: "Wendy Park",
+    role: "Engineer",
+    location: "Lisbon",
+    status: "Active",
+    email: "wendy@example.com",
+    country: "PT",
+    startDate: "2025-01-06",
+    ...audited,
+    ...changes,
+  } satisfies WorkerRecord;
+}
+
+/** A Worker Event of `detailType` carrying `worker`. */
+export function workerEvent(
+  detailType: (WorkerEvent | WorkerAnnouncedEvent)["detailType"],
+  worker: WorkerRecord,
+): WorkerEvent | WorkerAnnouncedEvent {
+  return {
+    source: "poc.worker",
+    detailType,
+    detail: { id: testId("E"), by, worker },
+  } as WorkerEvent | WorkerAnnouncedEvent;
 }
 
 /** A Legal Entity, as Entities' Events carry it. */

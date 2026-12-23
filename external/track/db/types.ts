@@ -33,7 +33,9 @@ export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 export interface AccountCopies {
   archived: boolean;
   id: string;
+  memberEmails: Generated<string[]>;
   name: string;
+  ownerEmail: string | null;
   version: number;
 }
 
@@ -59,6 +61,14 @@ export interface LegalEntityCopies {
   operationsTeamId: string | null;
   payrollProviderId: string | null;
   version: number;
+}
+
+export interface ListCache {
+  email: string;
+  fetchedAt: Timestamp;
+  ids: string[];
+  relation: string;
+  type: string;
 }
 
 export interface OffCycleCopies {
@@ -162,10 +172,19 @@ export interface SupplementaryCycleCopies {
   version: number;
 }
 
+export interface WorkerCopies {
+  accountId: string | null;
+  archived: boolean;
+  id: string;
+  payGroupId: string | null;
+  version: number;
+}
+
 export interface DB {
   accountCopies: AccountCopies;
   history: History;
   legalEntityCopies: LegalEntityCopies;
+  listCache: ListCache;
   offCycleCopies: OffCycleCopies;
   operationsTeamCopies: OperationsTeamCopies;
   payGroupCopies: PayGroupCopies;
@@ -175,4 +194,5 @@ export interface DB {
   payRuns: PayRuns;
   payRunVersions: PayRunVersions;
   supplementaryCycleCopies: SupplementaryCycleCopies;
+  workerCopies: WorkerCopies;
 }

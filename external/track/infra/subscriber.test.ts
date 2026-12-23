@@ -52,7 +52,7 @@ describe("TrackSubscriber's rule and mapping", () => {
     const pattern = rule && property(rule, "pattern");
 
     expect(pattern?.getText(source).replace(/\s+/g, " ")).toBe(
-      "{ source: [accountSource, entitiesSource] }",
+      "{ source: [accountSource, workerSource, entitiesSource] }",
     );
   });
 

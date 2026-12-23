@@ -141,4 +141,25 @@ describe("track_app", () => {
       },
     ]);
   });
+  it("can add to and change its Copy of Workers and its cached lists but never delete them", async () => {
+    await grantAppRole(owner, "track", "track_app");
+
+    const { rows } = await sql<{
+      table: string;
+      deletes: boolean;
+      inserts: boolean;
+      updates: boolean;
+    }>`
+      select t as table,
+        has_table_privilege('track_app', t, 'delete') as deletes,
+        has_table_privilege('track_app', t, 'insert') as inserts,
+        has_table_privilege('track_app', t, 'update') as updates
+      from unnest(array['list_cache', 'worker_copies']) as t
+      order by t
+    `.execute(owner);
+    expect(rows).toEqual([
+      { table: "list_cache", deletes: false, inserts: true, updates: true },
+      { table: "worker_copies", deletes: false, inserts: true, updates: true },
+    ]);
+  });
 });
