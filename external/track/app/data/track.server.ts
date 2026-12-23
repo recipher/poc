@@ -266,6 +266,13 @@ export interface TrackData {
    */
   readPayRun(id: string): Promise<PayRun | undefined>;
   /**
+   * The id of the Pay run that holds the Schedule `scheduleId`, as an App
+   * that knows the Schedule but not the Pay run links to it, or
+   * `undefined` when Track holds none or the User may not see it, as for
+   * `readPayRun`.
+   */
+  findScheduledPayRun(scheduleId: string): Promise<string | undefined>;
+  /**
    * Page `page` of the History of the Pay run `id` and every one of its
    * Milestones, as one, newest first, or `undefined` when the User isn't
    * an Administrator, who alone sees History.
@@ -772,6 +779,14 @@ export function createTrackData(
         superseded: await hasVersions(db, id),
         administrator: true,
       };
+    },
+
+    async findScheduledPayRun(scheduleId) {
+      if (!(await isAdministrator())) return undefined;
+      const row = await payRuns()
+        .where("payRuns.scheduleId", "=", scheduleId)
+        .executeTakeFirst();
+      return row?.id;
     },
 
     async listPayRunVersions(id) {

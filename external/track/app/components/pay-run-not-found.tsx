@@ -21,6 +21,41 @@ export function BackToList() {
  * Anything else goes to the root's.
  */
 export function PayRunNotFound({ error }: { error: unknown }) {
+  return (
+    <NotFound error={error}>
+      <p className="text-sm text-muted-foreground">
+        Pick a pay run from the list.
+      </p>
+    </NotFound>
+  );
+}
+
+/**
+ * A route's error boundary for a Schedule whose Pay run Track doesn't
+ * hold, as yet, or the User may not see, a 404: not found, saying nothing
+ * of which, with a link to the list. Anything else goes to the root's.
+ */
+export function ScheduledPayRunNotFound({ error }: { error: unknown }) {
+  return (
+    <NotFound error={error}>
+      <p className="text-sm text-muted-foreground">
+        Track has no pay run for this schedule yet.
+      </p>
+      <Link to="/pay-runs" className="self-start text-sm underline">
+        All pay runs
+      </Link>
+    </NotFound>
+  );
+}
+
+/** Pay run not found, above `children`, for a 404 alone. */
+function NotFound({
+  error,
+  children,
+}: {
+  error: unknown;
+  children: React.ReactNode;
+}) {
   if (!isRouteErrorResponse(error) || error.status !== 404) throw error;
   return (
     <section
@@ -33,9 +68,7 @@ export function PayRunNotFound({ error }: { error: unknown }) {
           Pay run not found
         </h2>
       </div>
-      <p className="text-sm text-muted-foreground">
-        Pick a pay run from the list.
-      </p>
+      {children}
     </section>
   );
 }
