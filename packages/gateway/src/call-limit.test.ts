@@ -26,7 +26,10 @@ import { frontDoor } from "./testing.ts";
 
 const table = `gateway-test-${crypto.randomUUID()}`;
 const dynamo = dynamoClient(DYNAMODB_ENDPOINT);
-const countCall = dynamoCallCounter({ client: dynamo, table });
+// Sixty writes at once to DynamoDB Local can outlast production's 1 s wait
+// when the machine is busy; an aborted count runs uncounted and leaves the
+// 61st call under the limit. The wait itself is tested below.
+const countCall = dynamoCallCounter({ client: dynamo, table, waitMs: 10_000 });
 
 beforeAll(() => createCallsTable(dynamo, table));
 afterAll(async () => {
