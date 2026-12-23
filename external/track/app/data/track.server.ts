@@ -4,13 +4,30 @@
 // decided here, asked of FGA through the request's asker.
 import { type Author, newId } from "@poc/db";
 import { type Asker, platform } from "@poc/fga";
-import { type RecordChangesPage, readHistory } from "@poc/history";
+import {
+  addChange,
+  type RecordChange,
+  type RecordChangesPage,
+  readHistory,
+} from "@poc/history";
 import type { Kysely, Selectable } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB, PayRunNotes } from "../../db/types.ts";
-import type { CycleKind, MilestoneState } from "../lib/pay-runs.ts";
 import {
+  type CycleKind,
+  isActive,
+  isOpen,
+  isOverdue,
+  type MilestoneState,
+  needsReason,
+  type PayRunStatus,
+  payRunStatusOf,
+  reasonMaxLength,
+  todayUtc,
+} from "../lib/pay-runs.ts";
+import {
+  milestoneFields,
   payRunMilestoneRecord,
   payRunRecord,
 } from "./pay-run-history.server.ts";
@@ -31,7 +48,19 @@ export interface PayRunListing {
   payGroup: Named;
   /** Its Pay group's, or `null` while Track's Copies don't say which. */
   legalEntity: Named | null;
+  /** Its Pay run status, derived from its live Milestones. */
+  status: PayRunStatus;
+  /** Whether any of its Milestones is Overdue, by today's UTC date. */
+  overdue: boolean;
+  /** Its first open Milestone, in order, or `null` once none is open. */
+  nextMilestone: { name: string; plannedDate: string } | null;
 }
+
+/**
+ * Which Pay runs a list shows: the active, anything but Completed, by Pay
+ * date ascending, or the historical, by Pay date descending.
+ */
+export type PayRunView = "active" | "historical";
 
 /** One Milestone of a Pay run, in order. */
 export interface PayRunMilestone {
@@ -42,6 +71,33 @@ export interface PayRunMilestone {
   role: string | null;
   plannedDate: string;
   state: MilestoneState;
+  /** Open and planned before today's UTC date. */
+  overdue: boolean;
+  /** When it was Completed, an ISO time, while it is. */
+  completedAt: string | null;
+  /** Why it's Blocked or Skipped, while it is: an Administrator's alone. */
+  reason: string | null;
+  /** Who Completed it, while it is: an Administrator's alone. */
+  completedBy: Author | null;
+}
+
+/** What moving a Milestone did: `ok`, or why it was refused. */
+export type MilestoneMove =
+  | { ok: true }
+  | {
+      ok: false;
+      failure: "notPermitted" | "notFound" | "reasonRequired" | "reasonTooLong";
+    };
+
+/** One Change of a Pay run's History, labelled with its Milestone's name. */
+export interface PayRunChange extends RecordChange {
+  /** Its Milestone's name, for a Milestone's Change. */
+  subject?: string;
+}
+
+/** A page of a Pay run's History and its Milestones'. */
+export interface PayRunChangesPage extends Omit<RecordChangesPage, "changes"> {
+  changes: PayRunChange[];
 }
 
 /** A Pay run as its page shows it. */
@@ -56,6 +112,11 @@ export interface PayRun extends PayRunListing {
   account: Named | null;
   /** Its live Milestones, in order. */
   milestones: PayRunMilestone[];
+  /**
+   * Whether the User is an Administrator, who alone moves Milestones and
+   * sees reasons, Authors and History.
+   */
+  administrator: boolean;
 }
 
 /** A Note an Administrator keeps on a Pay run: never changed or removed. */
@@ -76,10 +137,11 @@ export type AddedNote =
 
 export interface TrackData {
   /**
-   * The Pay runs the User may see, by Pay date then id: every one for an
-   * Administrator, none for anyone else.
+   * The Pay runs the User may see in `view` (active by default): every one
+   * for an Administrator, none for anyone else. Active ones come by Pay
+   * date ascending, historical ones descending, then by id.
    */
-  listPayRuns(): Promise<PayRunListing[]>;
+  listPayRuns(options?: { view?: PayRunView }): Promise<PayRunListing[]>;
   /**
    * The Pay run `id`, with its live Milestones in order, or `undefined`
    * when Track holds none or the User may not see it.
@@ -93,7 +155,21 @@ export interface TrackData {
   readPayRunHistory(
     id: string,
     options?: { page?: number },
-  ): Promise<RecordChangesPage | undefined>;
+  ): Promise<PayRunChangesPage | undefined>;
+  /**
+   * Moves the Pay run `payRunId`'s live Milestone `milestoneId` to
+   * `state`, last write winning, as an Administrator alone may, asked of
+   * FGA live. Blocked and Skipped need a `reason`, trimmed, of at most
+   * `reasonMaxLength` characters; any other state ignores it and clears
+   * the one held. Completed stamps the time and the User; leaving it
+   * clears them. Each move adds an `edited` Change on the Milestone; a
+   * move that changes nothing adds none.
+   */
+  moveMilestone(
+    payRunId: string,
+    milestoneId: string,
+    move: { state: MilestoneState; reason?: string },
+  ): Promise<MilestoneMove>;
   /**
    * The Notes on the Pay run `id`, newest first, or `undefined` when Track
    * holds none or the User isn't an Administrator, who alone sees Notes.
@@ -124,6 +200,43 @@ export function createTrackData(
     asker.check(platform, "administrator", options);
   // The User as a Note keeps them, whatever else the context carries.
   const author: Author = { id: user.id, name: user.name, email: user.email };
+  /** The live Milestones of the Pay runs `ids`, in order. */
+  const liveMilestones = (ids: string[]) =>
+    ids.length === 0
+      ? Promise.resolve([])
+      : db
+          .selectFrom("payRunMilestones")
+          .select([
+            "id",
+            "payRunId",
+            "position",
+            "name",
+            "side",
+            "role",
+            "plannedDate",
+            "state",
+            "reason",
+            "completedAt",
+            "completedBy",
+          ])
+          .where("payRunId", "in", ids)
+          .where("removed", "=", false)
+          .orderBy("payRunId")
+          .orderBy("position")
+          .execute();
+  type MilestoneRow = Awaited<ReturnType<typeof liveMilestones>>[number];
+
+  /** What a Pay run's live Milestones, in order, say of it today. */
+  const progressOf = (milestones: MilestoneRow[], today: string) => {
+    const next = milestones.find(({ state }) => isOpen(state));
+    return {
+      status: payRunStatusOf(milestones.map(({ state }) => state)),
+      overdue: milestones.some((milestone) => isOverdue(milestone, today)),
+      nextMilestone: next
+        ? { name: next.name, plannedDate: next.plannedDate }
+        : null,
+    };
+  };
 
   /** Pay runs with the names their Copies give them. */
   const payRuns = () =>
@@ -160,7 +273,12 @@ export function createTrackData(
     ReturnType<ReturnType<typeof payRuns>["executeTakeFirstOrThrow"]>
   >;
 
-  const listingOf = (row: Row): PayRunListing => ({
+  const listingOf = (
+    row: Row,
+    milestones: MilestoneRow[],
+    today: string,
+  ): PayRunListing => ({
+    ...progressOf(milestones, today),
     id: row.id,
     cycleKind: row.cycleKind,
     payDate: row.payDate,
@@ -175,13 +293,23 @@ export function createTrackData(
   });
 
   return {
-    async listPayRuns() {
+    async listPayRuns({ view = "active" } = {}) {
       if (!(await isAdministrator())) return [];
+      const today = todayUtc();
+      const historical = view === "historical";
       const rows = await payRuns()
-        .orderBy("payRuns.payDate")
+        .orderBy("payRuns.payDate", historical ? "desc" : "asc")
         .orderBy("payRuns.id")
         .execute();
-      return rows.map(listingOf);
+      const milestones = new Map<string, MilestoneRow[]>();
+      for (const milestone of await liveMilestones(rows.map(({ id }) => id))) {
+        const held = milestones.get(milestone.payRunId) ?? [];
+        held.push(milestone);
+        milestones.set(milestone.payRunId, held);
+      }
+      return rows
+        .map((row) => listingOf(row, milestones.get(row.id) ?? [], today))
+        .filter(({ status }) => isActive(status) !== historical);
     },
 
     async readPayRun(id) {
@@ -190,23 +318,10 @@ export function createTrackData(
         .where("payRuns.id", "=", id)
         .executeTakeFirst();
       if (!row) return undefined;
-      const milestones = await db
-        .selectFrom("payRunMilestones")
-        .select([
-          "id",
-          "position",
-          "name",
-          "side",
-          "role",
-          "plannedDate",
-          "state",
-        ])
-        .where("payRunId", "=", id)
-        .where("removed", "=", false)
-        .orderBy("position")
-        .execute();
+      const today = todayUtc();
+      const milestones = await liveMilestones([id]);
       return {
-        ...listingOf(row),
+        ...listingOf(row, milestones, today),
         scheduleId: row.scheduleId,
         scheduleNumber: row.scheduleNumber,
         periodFirstDay: row.periodFirstDay,
@@ -215,7 +330,20 @@ export function createTrackData(
           row.accountId === null
             ? null
             : { id: row.accountId, name: row.accountName ?? row.accountId },
-        milestones,
+        milestones: milestones.map((milestone): PayRunMilestone => ({
+          id: milestone.id,
+          position: milestone.position,
+          name: milestone.name,
+          side: milestone.side,
+          role: milestone.role,
+          plannedDate: milestone.plannedDate,
+          state: milestone.state,
+          overdue: isOverdue(milestone, today),
+          completedAt: milestone.completedAt?.toISOString() ?? null,
+          reason: milestone.reason,
+          completedBy: milestone.completedBy,
+        })),
+        administrator: true,
       };
     },
 
@@ -223,10 +351,11 @@ export function createTrackData(
       if (!(await isAdministrator())) return undefined;
       const milestones = await db
         .selectFrom("payRunMilestones")
-        .select("id")
+        .select(["id", "name"])
         .where("payRunId", "=", id)
         .execute();
-      return readHistory(db, {
+      const names = new Map(milestones.map(({ id, name }) => [id, name]));
+      const { changes, ...pages } = await readHistory(db, {
         records: [
           { record: payRunRecord, id },
           ...milestones.map((milestone) => ({
@@ -235,6 +364,70 @@ export function createTrackData(
           })),
         ],
         page,
+      });
+      return {
+        ...pages,
+        changes: changes.map((change) =>
+          change.record === payRunMilestoneRecord
+            ? { ...change, subject: names.get(change.recordId) }
+            : change,
+        ),
+      };
+    },
+
+    async moveMilestone(payRunId, milestoneId, { state, reason }) {
+      if (!(await isAdministrator({ mutation: true }))) {
+        return { ok: false, failure: "notPermitted" };
+      }
+      const kept = needsReason(state) ? (reason ?? "").trim() : null;
+      if (kept === "") return { ok: false, failure: "reasonRequired" };
+      if (kept && kept.length > reasonMaxLength) {
+        return { ok: false, failure: "reasonTooLong" };
+      }
+      return db.transaction().execute(async (trx): Promise<MilestoneMove> => {
+        const before = await trx
+          .selectFrom("payRunMilestones")
+          .selectAll()
+          .where("id", "=", milestoneId)
+          .where("payRunId", "=", payRunId)
+          .where("removed", "=", false)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!before) return { ok: false, failure: "notFound" };
+        if (before.state === state && before.reason === kept) {
+          return { ok: true };
+        }
+        // Completed keeps its first stamp while it stays Completed.
+        const completion =
+          state !== "completed"
+            ? { completedAt: null, completedBy: null }
+            : before.state === "completed"
+              ? {
+                  completedAt: before.completedAt,
+                  completedBy: before.completedBy,
+                }
+              : { completedAt: new Date(), completedBy: author };
+        const after = await trx
+          .updateTable("payRunMilestones")
+          .set({
+            state,
+            reason: kept,
+            completedAt: completion.completedAt,
+            completedBy: completion.completedBy,
+            version: before.version + 1,
+            updatedAt: new Date(),
+          })
+          .where("id", "=", milestoneId)
+          .returningAll()
+          .executeTakeFirstOrThrow();
+        await addChange(trx, {
+          record: payRunMilestoneRecord,
+          kind: "edited",
+          by: author,
+          before: milestoneFields(before),
+          after: milestoneFields(after),
+        });
+        return { ok: true };
       });
     },
 

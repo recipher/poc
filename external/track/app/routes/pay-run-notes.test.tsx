@@ -55,7 +55,7 @@ describe("a Pay run's Notes tab", () => {
       within(tabs)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Milestones", "Notes"]);
+    ).toEqual(["Milestones", "Notes", "Changes"]);
 
     fireEvent.click(within(tabs).getByRole("link", { name: "Notes" }));
 
