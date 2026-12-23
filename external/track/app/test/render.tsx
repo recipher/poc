@@ -52,6 +52,13 @@ export interface RenderOptions {
 /** Track's data holding no Pay run, for a test that gives no database. */
 const noPayRuns: TrackData = {
   listPayRuns: async () => [],
+  listPayRunFilterOptions: async () => ({
+    held: false,
+    accounts: [],
+    legalEntities: [],
+    operationsTeams: [],
+    payrollProviders: [],
+  }),
   readPayRun: async () => undefined,
   readPayRunHistory: async () => undefined,
   listPayRunNotes: async () => undefined,
