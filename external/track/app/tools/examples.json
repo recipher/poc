@@ -191,6 +191,7 @@
       "periodLastDay": "2026-12-31",
       "scheduleVersion": 2,
       "superseded": true,
+      "total": 4,
       "milestones": [
         {
           "name": "Inputs due",
@@ -259,6 +260,7 @@
       "periodLastDay": "2026-12-31",
       "scheduleVersion": 2,
       "superseded": true,
+      "total": 4,
       "milestones": [
         {
           "name": "Inputs due",

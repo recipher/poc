@@ -90,7 +90,7 @@
     },
     {
       "name": "get_pay_run",
-      "description": "Gives one Pay run, by its id from track_find_pay_runs: its Milestones in order, each with its planned date, its state (Pending, In progress, Blocked, Completed or Skipped), when it was Completed and whether it's Overdue, and the Pay run's status, Pay date and Pay period. `scheduleVersion` is the number of the Schedule version it follows now, and `superseded` says whether an earlier one was Superseded by it; the earlier versions themselves aren't here. A Milestone is Overdue when it's still open and its planned date is before `today`, UTC's date. Give the Pay run's `link`, which opens its page. For when a Pay group is paid, the planned Pay dates alone with no progress, use entities_find_pay_dates instead.",
+      "description": "Gives one Pay run, by its id from track_find_pay_runs: its Milestones in order, each with its planned date, its state (Pending, In progress, Blocked, Completed or Skipped), when it was Completed and whether it's Overdue, and the Pay run's status, Pay date and Pay period. `scheduleVersion` is the number of the Schedule version it follows now, and `superseded` says whether an earlier one was Superseded by it; the earlier versions themselves aren't here. It gives at most the first 30 Milestones; `total` is how many it has. A Milestone is Overdue when it's still open and its planned date is before `today`, UTC's date. Give the Pay run's `link`, which opens its page. For when a Pay group is paid, the planned Pay dates alone with no progress, use entities_find_pay_dates instead.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

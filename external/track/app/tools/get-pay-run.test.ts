@@ -31,6 +31,7 @@ const administrator = trackDataOf(db);
 const { run, result } = trackTool<{
   note?: string;
   today: string;
+  total: number;
   milestones: Record<string, unknown>[];
 }>(db, "get_pay_run");
 
@@ -107,6 +108,7 @@ describe("get_pay_run", () => {
       payrollProvider: null,
       scheduleVersion: 1,
       superseded: false,
+      total: 3,
       milestones: [
         {
           name: "Inputs due",
@@ -243,10 +245,10 @@ describe("get_pay_run", () => {
     expect(await run({ id }, { unavailable: true })).toEqual({ status: 503 });
   });
 
-  it("fits a Pay run of 30 Milestones, Blocked with the longest names and reasons, in a result", async () => {
+  it("gives the first 30 of a Pay run's 40 Milestones, Blocked with the longest names and reasons, in a result, saying there are more and where", async () => {
     const long = (what: string, characters: number) =>
       `${what} ${"é".repeat(characters)}`.slice(0, characters);
-    const many = Array.from({ length: 30 }, (_, position) => ({
+    const many = Array.from({ length: 40 }, (_, position) => ({
       ...milestones[0]!,
       position,
       name: long(`Milestone ${position}`, 100),
@@ -261,7 +263,27 @@ describe("get_pay_run", () => {
     }
 
     const found = await result({ id });
+    expect(found.total).toBe(40);
     expect(found.milestones).toHaveLength(30);
+    expect(found.milestones[29]!.name).toMatch(/^Milestone 29 /);
+    expect(found.note).toBe(
+      "Only the first 30 of this Pay run's 40 Milestones are here: its page, at `link`, shows them all.",
+    );
     expect(found.bytes).toBeLessThan(resultLimitBytes);
+  });
+
+  it("says, to anyone but an Administrator, both that reasons are withheld and that there are more Milestones", async () => {
+    const many = Array.from({ length: 31 }, (_, position) => ({
+      ...milestones[0]!,
+      position,
+      name: `Milestone ${position}`,
+    }));
+    const { id, account } = await aProgressedPayRun({ milestones: many });
+
+    const found = await result({ id }, ownerOf(account.id));
+    expect(found.milestones).toHaveLength(30);
+    expect(found.note).toBe(
+      `${withheldNote} Only the first 30 of this Pay run's 31 Milestones are here: its page, at \`link\`, shows them all.`,
+    );
   });
 });
