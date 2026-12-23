@@ -16,17 +16,19 @@ export const testUser = {
 /**
  * Track's data over `db`, for a User FGA grants `grants` (an
  * Administrator's by default), or for whom FGA doesn't answer, with
- * `unavailable`.
+ * `unavailable`. `stale` is what FGA's lagging reads still grant, as
+ * `fakeAsker` takes it.
  */
 export function trackDataOf(
   db: Kysely<DB>,
   {
     grants = administratorGrants(),
     unavailable = false,
-  }: { grants?: Grants; unavailable?: boolean } = {},
+    stale,
+  }: { grants?: Grants; unavailable?: boolean; stale?: Grants } = {},
 ) {
   return createTrackData(db, {
     user: testUser,
-    asker: fakeAsker(grants, { unavailable }),
+    asker: fakeAsker(grants, { unavailable, stale }),
   });
 }

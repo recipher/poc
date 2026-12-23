@@ -7,7 +7,7 @@ Track is the fourth **External App**: a React Router App the Shell frames at `/t
 - **Pay runs**, at `/pay-runs`, Track's landing page: `/` opens it, keeping any search.
 - **Pay groups**, at `/pay-groups`.
 
-**Pay runs** lists every Pay run, by Pay date, each named by its Pay group and Legal Entity, with its Cycle kind and Pay date. A Pay run's page, at `/pay-runs/:payRunId`, heads it with its Pay group, Legal Entity, Account, Cycle kind, Pay period, Pay date and Schedule version, above its Milestones tab, at the page's own address: its Milestones in order, each with its planned date and Milestone state, read-only. Only an Administrator sees any Pay run: anyone else, and an Administrator before one arrives, sees "No pay runs to track yet.", and a Pay run's page is Not found to them. **Pay groups** says "No pay runs to track yet." to everyone. Track announces no Events, offers no Tools and sends no Notifications, though its Admission lists it with `tools`, as an App that serves none offers none.
+**Pay runs** lists every Pay run, by Pay date, each named by its Pay group and Legal Entity, with its Cycle kind and Pay date. A Pay run's page, at `/pay-runs/:payRunId`, heads it with its Pay group, Legal Entity, Account, Cycle kind, Pay period, Pay date and Schedule version, above its Milestones tab, at the page's own address: its Milestones in order, each with its planned date and Milestone state, read-only. An Administrator also sees its Notes tab, at `/pay-runs/:payRunId/notes`: an "Add note" box above the Pay run's Notes, newest first, each plain text with its Author and time. Notes are append-only, never edited or removed, and adding one is no Change. Only an Administrator may add one, asked of FGA live (`HIGHER_CONSISTENCY`), and to anyone else the tab doesn't show and its address is Not found. Only an Administrator sees any Pay run: anyone else, and an Administrator before one arrives, sees "No pay runs to track yet.", and a Pay run's page is Not found to them. **Pay groups** says "No pay runs to track yet." to everyone. Track announces no Events, offers no Tools and sends no Notifications, though its Admission lists it with `tools`, as an App that serves none offers none.
 
 **Where Pay runs come from.** `TrackSubscriber` hears Account's and Entities' Events on the platform's Bus (ADR 0043) through `TrackEvents`, a buffered queue with `TrackFailedEvents` as its dead-letter queue (`infra/subscriber.ts`, `db/subscriber.ts`), and hands each to `receive(db, event)` (`app/data/receive.server.ts`):
 
@@ -36,7 +36,7 @@ Every step is by hand: nothing deploys for you. On `qa` and production, first ma
 
 ## The database
 
-Track's database is laid out as [every External App's](../../docs/external-apps.md#the-database): its Copies, `pay_runs` and `pay_run_milestones`, and its `history`. Its seed (`db/seed.ts`) writes nothing: on a dev stage, Pay runs come from Entities' `npm run announce`. Track connects as `track_app`, which reads, inserts and updates what later migrations create, but never deletes or creates a table (`db/roles.test.ts`).
+Track's database is laid out as [every External App's](../../docs/external-apps.md#the-database): its Copies, `pay_runs`, `pay_run_milestones` and `pay_run_notes`, and its `history`. Its seed (`db/seed.ts`) writes nothing: on a dev stage, Pay runs come from Entities' `npm run announce`. Track connects as `track_app`, which reads, inserts and updates what later migrations create, but never deletes or creates a table (`db/roles.test.ts`).
 
 ## Maintenance
 

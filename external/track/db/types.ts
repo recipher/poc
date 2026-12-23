@@ -85,6 +85,14 @@ export interface PayRunMilestones {
   version: Generated<number>;
 }
 
+export interface PayRunNotes {
+  at: Generated<Timestamp>;
+  author: Author;
+  id: string;
+  payRunId: string;
+  text: string;
+}
+
 export interface PayRuns {
   createdAt: Generated<Timestamp>;
   cycleKind: CycleKind;
@@ -107,5 +115,6 @@ export interface DB {
   legalEntityCopies: LegalEntityCopies;
   payGroupCopies: PayGroupCopies;
   payRunMilestones: PayRunMilestones;
+  payRunNotes: PayRunNotes;
   payRuns: PayRuns;
 }
