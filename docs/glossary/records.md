@@ -54,11 +54,11 @@ A **Worker**, **Account** or **Legal Entity** taken out of everyday use without 
 _Avoid_: Deleted, removed, inactive
 
 **Change**:
-One write to a **Worker**, **Account**, **Holiday**, **Legal Entity**, **Time off**, **Type**, **Policy**, **Carry-over**, **Working pattern** or day of a **Timesheet** that altered it, as kept by the **App** that owns it: by an **Author**, at a moment, from what it was before to what it was after. Writes to a **Copy** are not **Changes**, and nor is making an **Adjustment**.
+One write to a **Worker**, **Account**, **Holiday**, **Legal Entity**, **Time off**, **Type**, **Policy**, **Carry-over**, **Working pattern**, day of a **Timesheet**, **Pay run** or **Milestone** of a **Pay run** that altered it, as kept by the **App** that owns it: by an **Author**, at a moment, from what it was before to what it was after. Writes to a **Copy** are not **Changes**, and nor is making an **Adjustment**.
 _Avoid_: Audit entry, audit log, revision, version, Event
 
 **History**:
-Every **Change** to one **Worker**, **Account**, **Holiday**, **Legal Entity**, **Time off**, **Type**, **Policy**, **Carry-over**, **Working pattern** or day of a **Timesheet**, which can never be altered or removed. A record that existed before **History** was kept starts with a **Change** by **System** that holds its state at that moment.
+Every **Change** to one **Worker**, **Account**, **Holiday**, **Legal Entity**, **Time off**, **Type**, **Policy**, **Carry-over**, **Working pattern**, day of a **Timesheet**, **Pay run** or **Milestone** of a **Pay run**, which can never be altered or removed. A record that existed before **History** was kept starts with a **Change** by **System** that holds its state at that moment.
 _Avoid_: Audit log, audit trail, changelog
 
 **Copy**:
@@ -66,9 +66,9 @@ An **App**'s read-only record of another **App**'s **Worker**, **Account** or **
 _Avoid_: Replica, cache, mirror, projection
 
 **Event**:
-What an **App** announces so that other **Apps**, or its own open pages, can act on it: one of its **Workers**, **Accounts**, **Legal Entities**, **Types** or **Time off** added, changed, **Archived** or restored, so that they can keep their **Copies** up to date; one of its **Accounts** announced again, so that a **Copy** can be filled; a **Country**'s **Working week** set, changed or removed, so that the Time **App** can count in it; a **Carry-over** about to expire, so that its **Worker** is told; a **Worker**'s **Working pattern** added, changed or removed, so that they are told; a day of a **Timesheet** recorded or changed, so that its **Worker** is told when someone else saved it; a **Note** added to one of its **Workers** or **Accounts**, so that its own open pages are nudged; a **Sync** finished, so that the **Administrator** who started it is told; an **Email change** asked for from a **Worker** or **Account**, so that **Settings** starts it, or refused, so that whoever asked is told; or a **Page view** or the end of a **Session**, so that **Trails** can be kept.
+What an **App** announces so that other **Apps**, or its own open pages, can act on it: one of its **Workers**, **Accounts**, **Legal Entities**, **Types** or **Time off** added, changed, **Archived** or restored, so that they can keep their **Copies** up to date; one of its **Accounts** announced again, so that a **Copy** can be filled; a **Country**'s **Working week** set, changed or removed, so that the Time **App** can count in it; a **Carry-over** about to expire, so that its **Worker** is told; a **Worker**'s **Working pattern** added, changed or removed, so that they are told; a day of a **Timesheet** recorded or changed, so that its **Worker** is told when someone else saved it; a **Note** added to one of its **Workers** or **Accounts**, so that its own open pages are nudged; a **Pay run** added or moved to a new **Schedule version**, a **Milestone**'s state changed, or a **Note** added to a **Pay run**, so that Track's own open pages are nudged; a **Sync** finished, so that the **Administrator** who started it is told; an **Email change** asked for from a **Worker** or **Account**, so that **Settings** starts it, or refused, so that whoever asked is told; or a **Page view** or the end of a **Session**, so that **Trails** can be kept.
 _Avoid_: Message, notification
 
 **Nudge**:
-An **App** telling its open pages that a **Worker**, **Account** or **Legal Entity** they may show has changed, or, in Time, that a **Worker**'s **Time off** or **Timesheet** has, so that they fetch it again. It carries no data. Unlike an **Event**, it goes from an **App** to its own pages, not between **Apps**, and one can be lost.
+An **App** telling its open pages that a **Worker**, **Account** or **Legal Entity** they may show has changed, or, in Time, that a **Worker**'s **Time off** or **Timesheet** has, or, in Track, that a **Pay run** has, so that they fetch it again. It carries no data. Unlike an **Event**, it goes from an **App** to its own pages, not between **Apps**, and one can be lost.
 _Avoid_: Notification, push, live update, message
