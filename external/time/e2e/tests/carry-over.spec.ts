@@ -5,7 +5,9 @@ import { promisify } from "node:util";
 import {
   e2eConnection,
   link,
+  ownWorker,
   stubBusEnv,
+  stubUrl,
   timeUrl,
   today,
   yearEndingWorker,
@@ -19,7 +21,8 @@ import { expect, open, test } from "../test.ts";
 // +5 carried, to use by 14 September, all in use by her Requested 6 to 10
 // July. The job also reminds Sanne Visser, whose statutory carried days
 // lapse after 30 June, inside the 28 days, with 1.5 of them unused: its one
-// Event. Her extra days last to 2030, far outside it.
+// Event, which the spec looks for at the stub, as another spec's write may
+// drain it first. Her extra days last to 2030, far outside it.
 // No other spec touches Aoife, and none other runs the job.
 
 const { id, name } = yearEndingWorker;
@@ -52,6 +55,19 @@ async function runTheJob(): Promise<string> {
 test("makes Aoife Byrne's Carry-over as her Leave year ends, shown in Team and in the Carry-overs view", async ({
   page,
 }) => {
+  /** The Workers of the `Carry-over expiring` Events the stub's Bus accepted. */
+  const remindedAtTheStub = async () => {
+    const accepted = await page.request.get(`${stubUrl}/__test/events`);
+    expect(accepted.ok()).toBe(true);
+    const events = (await accepted.json()) as {
+      detailType: string;
+      detail: { workerId: string };
+    }[];
+    return events
+      .filter(({ detailType }) => detailType === "Carry-over expiring")
+      .map(({ detail }) => detail.workerId);
+  };
+
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, `${timeUrl}/team/${id}`);
   const annual = page
@@ -62,11 +78,10 @@ test("makes Aoife Byrne's Carry-over as her Leave year ends, shown in Team and i
   await expect(annual).toContainText("20 days left of 25");
   await expect(annual).not.toContainText("Carried over");
 
-  // The first run makes hers and sends Sanne's reminder, which the stub's
-  // Bus accepts, or the run fails.
+  // The first run makes hers and sends Sanne's reminder.
   const first = await runTheJob();
   expect(first).toContain(`Reminded 1 Carry-overs on ${today}.`);
-  expect(first).toMatch(/Published \d+ Events.*, 1 Carry-over expiring[,.]/);
+  await expect.poll(remindedAtTheStub).toEqual([ownWorker.id]);
 
   await open(page, `${timeUrl}/team/${id}`);
   await expect(annual).toContainText("25 days left of 30");
@@ -84,5 +99,5 @@ test("makes Aoife Byrne's Carry-over as her Leave year ends, shown in Team and i
   const second = await runTheJob();
   expect(second).toContain(`Made 0 Carry-overs on ${today}.`);
   expect(second).toContain(`Reminded 0 Carry-overs on ${today}.`);
-  expect(second).not.toContain("Carry-over expiring");
+  expect(await remindedAtTheStub()).toEqual([ownWorker.id]);
 });
