@@ -1,3 +1,4 @@
+import { useNudges } from "@poc/nudge/react-router";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { RecordHeader } from "@poc/ui/components/record-header";
 import { formatDate } from "@poc/ui/lib/date";
@@ -44,6 +45,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
  */
 export default function PayGroup({ loaderData }: Route.ComponentProps) {
   const { payGroup } = loaderData;
+  // Its Pay runs' Nudges name the Pay run, not the Pay group, so any.
+  useNudges({ kinds: ["pay-run"] });
 
   return (
     <article className="flex flex-col gap-4">

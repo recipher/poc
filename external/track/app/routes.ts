@@ -30,5 +30,8 @@ export default [
     ]),
   ]),
   route("auth/*", "routes/auth.ts"),
+  // A token for a page to hear Track's Nudges: outside `/auth/`, so only a
+  // live Session reaches it.
+  route("nudges/token", "routes/nudge-token.ts"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

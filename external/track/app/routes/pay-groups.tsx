@@ -1,3 +1,4 @@
+import { useNudges } from "@poc/nudge/react-router";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { SearchInput } from "@poc/ui/components/search-input";
 import {
@@ -53,6 +54,8 @@ export function meta() {
  */
 export default function PayGroups({ loaderData }: Route.ComponentProps) {
   const { search, payGroups, accounts, legalEntities } = loaderData;
+  // Any Pay run's change may move a Pay group's latest status.
+  useNudges({ kinds: ["pay-run"] });
   const { pathname, search: query } = useLocation();
   const navigate = useNavigate();
   const selected = pathname.replace(/\/$/, "") !== "/pay-groups";
