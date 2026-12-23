@@ -129,10 +129,16 @@ describe("Account's Events and the cached Pay runs lists", () => {
 
   it("clear nothing for a repeat, an older version or an announcement", async () => {
     const account = accountRecord({ ownerEmail: "steady@owner.test" });
-    await receive(db, accountEvent("Account added", { ...account, version: 2 }));
+    await receive(
+      db,
+      accountEvent("Account added", { ...account, version: 2 }),
+    );
     await cached("steady@owner.test");
 
-    await receive(db, accountEvent("Account added", { ...account, version: 2 }));
+    await receive(
+      db,
+      accountEvent("Account added", { ...account, version: 2 }),
+    );
     await receive(db, accountEvent("Account changed", account));
     await receive(
       db,
