@@ -206,13 +206,17 @@ describe("a Legal Entity's Payroll provider", () => {
     });
   });
 
-  it("isn't announced: an Edit of only it writes its Change but announces nothing", async () => {
+  it("is announced: an Edit of only it announces the Legal Entity, a version on, with it as before", async () => {
     const id = await added("Stumm GmbH", lohnwerk);
-    const published = publisher.published.length;
 
     await editPayrollProvider(id, "Stumm GmbH", northgate);
 
-    expect(publisher.published).toHaveLength(published);
+    const event = publisher.published.at(-1)!;
+    expect(event.detailType).toBe("Legal Entity changed");
+    expect(event.detail).toMatchObject({
+      legalEntity: { id, payrollProviderId: northgate, version: 2 },
+      before: { payrollProviderId: lohnwerk },
+    });
     expect(await ownChanges(id)).toEqual([
       expect.objectContaining({
         kind: "edited",
@@ -223,14 +227,20 @@ describe("a Legal Entity's Payroll provider", () => {
     ]);
   });
 
-  it("isn't carried by the Legal Entity Event of an Edit that changes more", async () => {
+  it("is carried by the Legal Entity's Events, with its Operations team", async () => {
     const id = await added("Laut GmbH", lohnwerk);
 
     await editPayrollProvider(id, "Laut AG", northgate);
 
-    const event = publisher.published.at(-1)!;
-    expect(event.detailType).toBe("Legal Entity changed");
-    expect(Object.keys(event.detail.legalEntity).sort()).toEqual(
+    const [added_, changed] = publisher.published
+      .filter(({ detailType }) => detailType.startsWith("Legal Entity"))
+      .slice(-2);
+    expect(added_!.detail.legalEntity).toMatchObject({
+      payrollProviderId: lohnwerk,
+      operationsTeamId: expect.any(String),
+    });
+    expect(changed!.detailType).toBe("Legal Entity changed");
+    expect(Object.keys(changed!.detail.legalEntity).sort()).toEqual(
       [
         "id",
         "legalName",
@@ -238,6 +248,8 @@ describe("a Legal Entity's Payroll provider", () => {
         "region",
         "registrationNumber",
         "accountId",
+        "operationsTeamId",
+        "payrollProviderId",
         "closures",
         "workedHolidays",
         "archived",
@@ -246,15 +258,9 @@ describe("a Legal Entity's Payroll provider", () => {
         "updatedBy",
       ].sort(),
     );
-  });
-
-  it("leaves an Edit's Event's before to the fields it carries", async () => {
-    const id = await added("Beide GmbH", lohnwerk);
-
-    await editPayrollProvider(id, "Beide AG", northgate);
-
-    expect(publisher.published.at(-1)!.detail.before).toEqual({
-      legalName: "Beide GmbH",
+    expect(changed!.detail.before).toEqual({
+      legalName: "Laut GmbH",
+      payrollProviderId: lohnwerk,
     });
   });
 });

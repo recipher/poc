@@ -6,6 +6,8 @@ import {
   shownPage,
   type Author,
 } from "@poc/db";
+import type { EntitiesEvent } from "@poc/events";
+import type { Publisher } from "@poc/events/server";
 import type { Viewable } from "@poc/fga";
 import { readHistory, type RecordChangesPage } from "@poc/history";
 import type { Country } from "@poc/ui/lib/countries";
@@ -326,13 +328,15 @@ async function draftCounts(db: Kysely<DB>, payGroupId: string) {
 
 /**
  * The Schedules section's reads and writes, in `db`, by `author`, finding
- * a Pay group's Milestone set with `milestoneSets`.
+ * a Pay group's Milestone set with `milestoneSets`. Approvals announce
+ * their Live Schedules to `publisher`, through the outbox.
  */
 export function createSchedulesData(
   db: Kysely<DB>,
   author: Author,
   milestoneSets: Pick<MilestoneSetsData, "findMilestoneSet"> &
     Pick<PayGroupMilestoneSetData, "findEffectiveMilestoneSet">,
+  publisher: Publisher<EntitiesEvent>,
 ): SchedulesData {
   return {
     generateSchedules: (cycle, range) =>
@@ -388,7 +392,7 @@ export function createSchedulesData(
     },
 
     approveSchedules: (payGroupId, draftIds) =>
-      approveSchedules(db, author, payGroupId, draftIds),
+      approveSchedules(db, author, payGroupId, draftIds, publisher),
 
     discardSchedules: (payGroupId, draftIds) =>
       discardSchedules(db, author, payGroupId, draftIds),

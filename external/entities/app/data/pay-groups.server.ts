@@ -184,15 +184,21 @@ export type WrittenPayGroup = Pick<
 >;
 
 /** The fields of a Pay group its Events carry, beside its bookkeeping. */
-const announcedFields = ["name", "legalEntityId", "archived"];
+const announcedFields = [
+  "name",
+  "legalEntityId",
+  "payrollProviderId",
+  "frequency",
+  "archived",
+];
 
 /**
  * The Event announcing a write of kind `kind` by `by` that left a Pay group
  * as `row` (ADR 0044): the Pay group as a Copy keeps it, and, of a Change's
- * `before`, only the fields it carries, none if that leaves none. A write
- * to only the fields it doesn't carry (its Pay frequency, Pay date rule,
- * Payroll provider, Milestone set) still announces it, so a Copy's
- * `version` keeps up.
+ * `before`, only the fields it carries, none if that leaves none, its
+ * Payroll provider null where the Change has it follow its Legal
+ * Entity's. A write to only the fields it doesn't carry (its Pay date
+ * rule, Milestone set) still announces it, so a Copy's `version` keeps up.
  */
 export function payGroupEventOf(
   kind: EventKind,
@@ -201,9 +207,14 @@ export function payGroupEventOf(
   before: ChangeFields | null = null,
 ): PayGroupEvent {
   const announced = Object.fromEntries(
-    Object.entries(before ?? {}).filter(([field]) =>
-      announcedFields.includes(field),
-    ),
+    Object.entries(before ?? {})
+      .filter(([field]) => announcedFields.includes(field))
+      .map(([field, value]) => [
+        field,
+        field === "payrollProviderId" && value === followsLegalEntity
+          ? null
+          : value,
+      ]),
   );
   return {
     source: entitiesSource,
@@ -217,11 +228,17 @@ export function payGroupEventOf(
   };
 }
 
-/** A Pay group as its Events carry it, from the row a write left. */
+/**
+ * A Pay group as its Events carry it, from the row a write left: its own
+ * Payroll provider, null when it follows its Legal Entity's, and its Pay
+ * frequency, which Track keeps.
+ */
 export function payGroupRecordOf({
   id,
   name,
   legalEntityId,
+  payrollProviderId,
+  frequency,
   archived,
   version,
   updatedAt,
@@ -231,6 +248,8 @@ export function payGroupRecordOf({
     id,
     name,
     legalEntityId,
+    payrollProviderId,
+    frequency,
     archived,
     version,
     updatedAt: updatedAt.toISOString(),

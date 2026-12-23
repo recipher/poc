@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { seededLegalEntities } from "../../db/seeded-legal-entities.ts";
 import { seededPayGroups } from "../../db/seeded-pay-groups.ts";
 import type { DB } from "../../db/types.ts";
-import { announceEntities } from "./announce.server.ts";
+import { announceEntities, announceOptionsOf } from "./announce.server.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 
 // Its own database, so the Legal Entities, Pay groups, Working weeks and
@@ -35,10 +35,31 @@ const seededWorkingWeeks = 13;
 /** The announced Events of `detailType`, by the id of what they carry. */
 function announced(
   bus: ReturnType<typeof memoryPublisher<EntitiesEvent>>,
-  detailType:
-    "Legal Entity announced" | "Pay group announced" | "Working week announced",
+  detailType: EntitiesEvent["detailType"],
 ) {
   return bus.published.filter((event) => event.detailType === detailType);
+}
+
+/** How many rows `table` has. */
+async function rowsOf(
+  table:
+    | "operationsTeams"
+    | "payrollProviders"
+    | "supplementaryCycles"
+    | "offCycles",
+) {
+  return db.selectFrom(table).select(["id"]).execute();
+}
+
+/** The Live Schedules, by id, with their Pay dates as they landed. */
+async function liveSchedules() {
+  return db
+    .selectFrom("schedules")
+    .innerJoin("scheduleDates", "scheduleDates.scheduleId", "schedules.id")
+    .select(["schedules.id", "scheduleDates.landed as payDate"])
+    .where("schedules.state", "=", "live")
+    .where("scheduleDates.side", "=", "pay-date")
+    .execute();
 }
 
 /** The version the write that Archived a Pay group announced it at. */
@@ -52,9 +73,19 @@ function archivedVersion(
   return event.detail.payGroup.version;
 }
 
-/** Everything `npm run announce` reads: one of each kind. */
-const everything =
-  seededLegalEntities.length + seededPayGroups.length + seededWorkingWeeks;
+/** Everything `npm run announce` reads, as the database holds it now. */
+async function everything() {
+  return (
+    seededLegalEntities.length +
+    seededPayGroups.length +
+    seededWorkingWeeks +
+    (await rowsOf("operationsTeams")).length +
+    (await rowsOf("payrollProviders")).length +
+    (await rowsOf("supplementaryCycles")).length +
+    (await rowsOf("offCycles")).length +
+    (await liveSchedules()).length
+  );
+}
 
 describe("npm run announce", () => {
   it("puts one Legal Entity announced per Legal Entity and one Pay group announced per Pay group on the Bus, Archived ones included, whole and at its current version", async () => {
@@ -73,7 +104,7 @@ describe("npm run announce", () => {
 
     const legalEntities = announced(bus, "Legal Entity announced");
     const payGroups = announced(bus, "Pay group announced");
-    expect(count).toBe(everything);
+    expect(count).toBe(await everything());
     expect(bus.published).toHaveLength(count);
     expect(bus.published.every(({ source }) => source === "poc.entities")).toBe(
       true,
@@ -110,6 +141,8 @@ describe("npm run announce", () => {
         accountId: null,
         closures: [],
         workedHolidays: [],
+        operationsTeamId: recipherLtd.operationsTeamId,
+        payrollProviderId: recipherLtd.payrollProviderId,
         archived: false,
         version: 1,
         updatedAt: iso,
@@ -136,6 +169,8 @@ describe("npm run announce", () => {
         id: recipherPayGroup.id,
         name: recipherPayGroup.name,
         legalEntityId: recipherLtd.id,
+        payrollProviderId: null,
+        frequency: recipherPayGroup.frequency,
         archived: true,
         version: archivedVersion(writes),
         updatedAt: iso,
@@ -215,7 +250,11 @@ describe("npm run announce", () => {
 
     await announceEntities(db, bus);
 
-    expect(bus.batches.map((batch) => batch.length)).toEqual([10, 10, 10, 10]);
+    const sizes = bus.batches.map((batch) => batch.length);
+    expect(sizes.slice(0, -1).every((size) => size === 10)).toBe(true);
+    expect(sizes.at(-1)).toBeGreaterThan(0);
+    expect(sizes.at(-1)).toBeLessThanOrEqual(10);
+    expect(sizes.reduce((sum, size) => sum + size, 0)).toBe(await everything());
   });
 
   it("goes on past a refused batch, then throws naming those it couldn't announce", async () => {
@@ -226,7 +265,7 @@ describe("npm run announce", () => {
 
     await expect(announceEntities(db, bus)).rejects.toThrow(PublishError);
 
-    expect(bus.published).toHaveLength(everything - 1);
+    expect(bus.published).toHaveLength((await everything()) - 1);
   });
 
   it("writes nothing: no version, Change or outbox row", async () => {
@@ -288,5 +327,145 @@ describe("npm run announce", () => {
     expect(carried(harbour.id)).toMatchObject({
       legalEntity: { closures: [], workedHolidays: [] },
     });
+  });
+
+  it("puts one announced per Operations team, Payroll provider, Supplementary cycle and Off-cycle on the Bus, Archived ones included, whole and at its current version", async () => {
+    const data = createEntitiesData(db, alice, memoryPublisher());
+    const team = await data.addOperationsTeam({
+      name: `Team ${Date.now()}`,
+      country: "GB",
+      region: null,
+    });
+    if (!team.ok) throw new Error(team.failure);
+    await data.archiveOperationsTeam(team.value.id);
+    const bus = memoryPublisher<EntitiesEvent>();
+
+    await announceEntities(db, bus);
+
+    const idsOf = (detailType: EntitiesEvent["detailType"], key: string) =>
+      new Set(
+        announced(bus, detailType).map(
+          ({ detail }) =>
+            (detail as unknown as Record<string, { id: string }>)[key]!.id,
+        ),
+      );
+    const idsIn = async (table: Parameters<typeof rowsOf>[0]) =>
+      new Set((await rowsOf(table)).map(({ id }) => id));
+    expect(idsOf("Operations team announced", "operationsTeam")).toEqual(
+      await idsIn("operationsTeams"),
+    );
+    expect(idsOf("Payroll provider announced", "payrollProvider")).toEqual(
+      await idsIn("payrollProviders"),
+    );
+    expect(
+      idsOf("Supplementary cycle announced", "supplementaryCycle"),
+    ).toEqual(await idsIn("supplementaryCycles"));
+    expect(idsOf("Off-cycle announced", "offCycle")).toEqual(
+      await idsIn("offCycles"),
+    );
+    expect((await idsIn("supplementaryCycles")).size).toBeGreaterThan(0);
+    expect((await idsIn("offCycles")).size).toBeGreaterThan(0);
+    expect(
+      announced(bus, "Operations team announced").find(
+        ({ detail }) =>
+          "operationsTeam" in detail &&
+          detail.operationsTeam.id === team.value.id,
+      )!.detail,
+    ).toEqual({
+      id: ulid,
+      by: system,
+      operationsTeam: {
+        id: team.value.id,
+        name: team.value.name,
+        country: "GB",
+        region: null,
+        archived: true,
+        version: 2,
+        updatedAt: iso,
+        updatedBy: alice,
+      },
+    });
+  });
+
+  it("puts one Schedule announced per Live Schedule on the Bus, by System, never a Draft or a Superseded one", async () => {
+    const bus = memoryPublisher<EntitiesEvent>();
+
+    await announceEntities(db, bus);
+
+    const schedules = announced(bus, "Schedule announced").map(({ detail }) =>
+      "schedule" in detail ? detail.schedule : undefined,
+    );
+    const live = await liveSchedules();
+    expect(live.length).toBeGreaterThan(0);
+    expect(new Set(schedules.map((schedule) => schedule!.id))).toEqual(
+      new Set(live.map(({ id }) => id)),
+    );
+    expect(
+      announced(bus, "Schedule announced").every(
+        ({ detail }) => detail.by.id === system.id,
+      ),
+    ).toBe(true);
+    // A later version names the Superseded one a version before it.
+    const later = schedules.find((schedule) => schedule!.number > 1)!;
+    expect(
+      await db
+        .selectFrom("schedules")
+        .select(["state", "number", "payGroupId"])
+        .where("id", "=", later.supersededScheduleId)
+        .executeTakeFirst(),
+    ).toEqual({
+      state: "superseded",
+      number: later.number - 1,
+      payGroupId: later.payGroupId,
+    });
+  });
+
+  it("puts only the Live Schedules paid on or after `schedulesFrom` on the Bus, and every other record still", async () => {
+    const live = (await liveSchedules()).sort((a, b) =>
+      a.payDate < b.payDate ? -1 : 1,
+    );
+    const from = live[Math.floor(live.length / 2)]!.payDate;
+    const bus = memoryPublisher<EntitiesEvent>();
+
+    const count = await announceEntities(db, bus, { schedulesFrom: from });
+
+    const kept = live.filter(({ payDate }) => payDate >= from);
+    expect(kept.length).toBeLessThan(live.length);
+    expect(
+      new Set(
+        announced(bus, "Schedule announced").map(({ detail }) =>
+          "schedule" in detail ? detail.schedule.id : undefined,
+        ),
+      ),
+    ).toEqual(new Set(kept.map(({ id }) => id)));
+    expect(count).toBe((await everything()) - (live.length - kept.length));
+  });
+});
+
+describe("announceOptionsOf", () => {
+  it("announces every Live Schedule when not given `--schedules-from`", () => {
+    expect(announceOptionsOf([])).toEqual({});
+  });
+
+  it("takes `--schedules-from` as the first Pay date, in either form", () => {
+    expect(announceOptionsOf(["--schedules-from", "2027-01-01"])).toEqual({
+      schedulesFrom: "2027-01-01",
+    });
+    expect(announceOptionsOf(["--schedules-from=2027-02-28"])).toEqual({
+      schedulesFrom: "2027-02-28",
+    });
+  });
+
+  it("refuses a day that isn't one, or anything else", () => {
+    expect(() => announceOptionsOf(["--schedules-from", "2027-02-30"])).toThrow(
+      "--schedules-from takes a day, YYYY-MM-DD: not 2027-02-30",
+    );
+    expect(() => announceOptionsOf(["--schedules-from", "1 Jan"])).toThrow(
+      "--schedules-from takes a day, YYYY-MM-DD: not 1 Jan",
+    );
+    expect(() => announceOptionsOf(["--schedules-from", "2027-13-45"])).toThrow(
+      "--schedules-from takes a day, YYYY-MM-DD: not 2027-13-45",
+    );
+    expect(() => announceOptionsOf(["--everything"])).toThrow();
   });
 });

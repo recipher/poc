@@ -563,12 +563,25 @@ describe("Entities' seeded Legal Entities' Payroll providers", () => {
       before: { payrollProviderId: unassigned },
       after: { payrollProviderId: recipherPayrollNl },
     });
-    // The Legal Entity Event carries no Payroll provider, so there's
-    // nothing to announce, as for an Edit of only that.
-    expect(await owner.selectFrom("outbox").selectAll().execute()).toEqual([]);
+    // The Legal Entity Event carries its Payroll provider, so it's
+    // announced, as for an Edit of only that.
+    expect(
+      await owner
+        .selectFrom("outbox")
+        .select(["detailType", "detail"])
+        .execute(),
+    ).toMatchObject([
+      {
+        detailType: "Legal Entity changed",
+        detail: {
+          legalEntity: { payrollProviderId: recipherPayrollNl, version: 2 },
+          before: { payrollProviderId: unassigned },
+        },
+      },
+    ]);
   });
 
-  it("puts back one that differs in more, announcing it without its Payroll provider", async () => {
+  it("puts back one that differs in more, announcing it with its Payroll provider", async () => {
     const recipherPayroll = "01KJ4M8Z2B3W5Q6R7T8V9PP001";
     await owner
       .updateTable("legalEntities")
@@ -588,13 +601,16 @@ describe("Entities' seeded Legal Entities' Payroll providers", () => {
     expect(events).toHaveLength(1);
     expect(events[0]!.detailType).toBe("Legal Entity changed");
     expect(events[0]!.detail).toMatchObject({
-      legalEntity: { legalName: "Recipher B.V.", version: 2 },
-      before: { legalName: "Recipher Holland" },
+      legalEntity: {
+        legalName: "Recipher B.V.",
+        payrollProviderId: recipherPayrollNl,
+        version: 2,
+      },
+      before: {
+        legalName: "Recipher Holland",
+        payrollProviderId: recipherPayroll,
+      },
     });
-    expect(events[0]!.detail).not.toHaveProperty(
-      "legalEntity.payrollProviderId",
-    );
-    expect(events[0]!.detail).not.toHaveProperty("before.payrollProviderId");
     const { changes } = await readHistory(owner, {
       record: "legal-entity",
       id: recipherBv,
@@ -1058,7 +1074,7 @@ describe("Entities' seeded Legal Entities' Operations teams", () => {
     ).toEqual(["Acme Construction (Scotland) Ltd"]);
   });
 
-  it("puts back one whose team differs, recording it, announcing nothing", async () => {
+  it("puts back one whose team differs, recording and announcing it", async () => {
     await owner
       .updateTable("legalEntities")
       .set({ operationsTeamId: ukPayrollTeam })
@@ -1084,7 +1100,20 @@ describe("Entities' seeded Legal Entities' Operations teams", () => {
       before: { operationsTeamId: ukPayrollTeam },
       after: { operationsTeamId: netherlandsPayrollTeam },
     });
-    expect(await owner.selectFrom("outbox").selectAll().execute()).toEqual([]);
+    expect(
+      await owner
+        .selectFrom("outbox")
+        .select(["detailType", "detail"])
+        .execute(),
+    ).toMatchObject([
+      {
+        detailType: "Legal Entity changed",
+        detail: {
+          legalEntity: { operationsTeamId: netherlandsPayrollTeam },
+          before: { operationsTeamId: ukPayrollTeam },
+        },
+      },
+    ]);
   });
 });
 

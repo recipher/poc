@@ -83,6 +83,8 @@ describe("announcing Pay groups", () => {
             id,
             name: "Weekly staff",
             legalEntityId,
+            payrollProviderId: null,
+            frequency: "monthly",
             archived: false,
             version: 1,
             updatedAt: iso,
@@ -113,6 +115,8 @@ describe("announcing Pay groups", () => {
           id,
           name: "Monthly staff",
           legalEntityId,
+          payrollProviderId: null,
+          frequency: "monthly",
           archived: false,
           version: 2,
           updatedAt: iso,
@@ -143,6 +147,21 @@ describe("announcing Pay groups", () => {
     });
   });
 
+  it("announces its own Payroll provider, none when it follows its Legal Entity's, with its before", async () => {
+    const legalEntityId = await addLegalEntity();
+    const id = await added(legalEntityId);
+
+    await data.editPayGroup(legalEntityId, id, {
+      ...monthlyPayGroup,
+      payrollProviderId: recipherPayroll,
+    });
+
+    expect(publisher.published.at(-1)!.detail).toMatchObject({
+      payGroup: { id, payrollProviderId: recipherPayroll, version: 2 },
+      before: { payrollProviderId: null },
+    });
+  });
+
   it("announces nothing for a save that changes nothing", async () => {
     const legalEntityId = await addLegalEntity();
     const id = await added(legalEntityId);
@@ -166,7 +185,7 @@ describe("announcing Pay groups", () => {
       publisher.published.slice(-2).map(({ detailType, detail }) => ({
         detailType,
         payGroup: "payGroup" in detail ? detail.payGroup : undefined,
-        before: detail.before,
+        before: "before" in detail ? detail.before : undefined,
       })),
     ).toEqual([
       {
@@ -175,6 +194,8 @@ describe("announcing Pay groups", () => {
           id,
           name: "Monthly",
           legalEntityId,
+          payrollProviderId: null,
+          frequency: "monthly",
           archived: true,
           version: 2,
           updatedAt: iso,
@@ -188,6 +209,8 @@ describe("announcing Pay groups", () => {
           id,
           name: "Monthly",
           legalEntityId,
+          payrollProviderId: null,
+          frequency: "monthly",
           archived: false,
           version: 3,
           updatedAt: iso,
@@ -241,6 +264,8 @@ describe("announcing Pay groups", () => {
         id: payGroup!.id,
         name: "Monthly salaried",
         legalEntityId: result.value.id,
+        payrollProviderId: null,
+        frequency: "monthly",
         archived: false,
         version: 1,
         updatedAt: iso,
