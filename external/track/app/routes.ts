@@ -20,6 +20,9 @@ export default [
         route("changes", "routes/pay-run-changes.tsx"),
       ]),
     ]),
+    // A Schedule's Pay run, by the Schedule's id, as Entities links it:
+    // it opens the Pay run's page.
+    route("schedules/:scheduleId", "routes/scheduled-pay-run.tsx"),
     // The Pay groups list, beside a Pay group's page: its Pay runs.
     route("pay-groups", "routes/pay-groups.tsx", [
       index("routes/pay-groups-index.tsx"),
