@@ -54,6 +54,11 @@ export interface PayRunListing {
   overdue: boolean;
   /** Its first open Milestone, in order, or `null` once none is open. */
   nextMilestone: { name: string; plannedDate: string } | null;
+  /**
+   * Whether any of its parents, its Account, Legal Entity, Pay group,
+   * Supplementary cycle or Off-cycle, is Archived, as Track's Copies say.
+   */
+  archived: boolean;
 }
 
 /**
@@ -86,7 +91,12 @@ export type MilestoneMove =
   | { ok: true }
   | {
       ok: false;
-      failure: "notPermitted" | "notFound" | "reasonRequired" | "reasonTooLong";
+      failure:
+        | "notPermitted"
+        | "notFound"
+        | "reasonRequired"
+        | "reasonTooLong"
+        | "offCycleArchived";
     };
 
 /** One Change of a Pay run's History, labelled with its Milestone's name. */
@@ -112,6 +122,11 @@ export interface PayRun extends PayRunListing {
   account: Named | null;
   /** Its live Milestones, in order. */
   milestones: PayRunMilestone[];
+  /**
+   * Whether its Milestones are locked, since its Off-cycle is Archived:
+   * none moves until Entities Restores it.
+   */
+  locked: boolean;
   /**
    * Whether the User is an Administrator, who alone moves Milestones and
    * sees reasons, Authors and History.
@@ -163,7 +178,9 @@ export interface TrackData {
    * `reasonMaxLength` characters; any other state ignores it and clears
    * the one held. Completed stamps the time and the User; leaving it
    * clears them. Each move adds an `edited` Change on the Milestone; a
-   * move that changes nothing adds none.
+   * move that changes nothing adds none, and one to the state it's in
+   * with a new reason edits only the reason. While the Pay run's Off-cycle
+   * is Archived, every move is refused, `offCycleArchived`.
    */
   moveMilestone(
     payRunId: string,
@@ -226,12 +243,25 @@ export function createTrackData(
           .execute();
   type MilestoneRow = Awaited<ReturnType<typeof liveMilestones>>[number];
 
-  /** What a Pay run's live Milestones, in order, say of it today. */
-  const progressOf = (milestones: MilestoneRow[], today: string) => {
+  /**
+   * What a Pay run's live Milestones, in order, say of it today, `cancelled`
+   * when its Off-cycle is Archived: a Cancelled one is never Overdue.
+   */
+  const progressOf = (
+    milestones: MilestoneRow[],
+    today: string,
+    cancelled: boolean,
+  ) => {
     const next = milestones.find(({ state }) => isOpen(state));
+    const status = payRunStatusOf(
+      milestones.map(({ state }) => state),
+      { cancelled },
+    );
     return {
-      status: payRunStatusOf(milestones.map(({ state }) => state)),
-      overdue: milestones.some((milestone) => isOverdue(milestone, today)),
+      status,
+      overdue:
+        status !== "cancelled" &&
+        milestones.some((milestone) => isOverdue(milestone, today)),
       nextMilestone: next
         ? { name: next.name, plannedDate: next.plannedDate }
         : null,
@@ -253,6 +283,12 @@ export function createTrackData(
         "accountCopies.id",
         "legalEntityCopies.accountId",
       )
+      .leftJoin(
+        "supplementaryCycleCopies",
+        "supplementaryCycleCopies.id",
+        "payRuns.supplementaryCycleId",
+      )
+      .leftJoin("offCycleCopies", "offCycleCopies.id", "payRuns.offCycleId")
       .select([
         "payRuns.id",
         "payRuns.cycleKind",
@@ -267,6 +303,12 @@ export function createTrackData(
         "payRuns.scheduleNumber",
         "payRuns.periodFirstDay",
         "payRuns.periodLastDay",
+        // Whether each parent is Archived, `null` while its Copy is missing.
+        "accountCopies.archived as accountArchived",
+        "legalEntityCopies.archived as legalEntityArchived",
+        "payGroupCopies.archived as payGroupArchived",
+        "supplementaryCycleCopies.archived as supplementaryCycleArchived",
+        "offCycleCopies.archived as offCycleArchived",
       ]);
 
   type Row = Awaited<
@@ -278,7 +320,7 @@ export function createTrackData(
     milestones: MilestoneRow[],
     today: string,
   ): PayRunListing => ({
-    ...progressOf(milestones, today),
+    ...progressOf(milestones, today, row.offCycleArchived === true),
     id: row.id,
     cycleKind: row.cycleKind,
     payDate: row.payDate,
@@ -290,6 +332,13 @@ export function createTrackData(
             id: row.legalEntityId,
             name: row.legalEntityName ?? row.legalEntityId,
           },
+    archived: [
+      row.accountArchived,
+      row.legalEntityArchived,
+      row.payGroupArchived,
+      row.supplementaryCycleArchived,
+      row.offCycleArchived,
+    ].includes(true),
   });
 
   return {
@@ -320,8 +369,10 @@ export function createTrackData(
       if (!row) return undefined;
       const today = todayUtc();
       const milestones = await liveMilestones([id]);
+      const listing = listingOf(row, milestones, today);
+      const cancelled = listing.status === "cancelled";
       return {
-        ...listingOf(row, milestones, today),
+        ...listing,
         scheduleId: row.scheduleId,
         scheduleNumber: row.scheduleNumber,
         periodFirstDay: row.periodFirstDay,
@@ -338,11 +389,12 @@ export function createTrackData(
           role: milestone.role,
           plannedDate: milestone.plannedDate,
           state: milestone.state,
-          overdue: isOverdue(milestone, today),
+          overdue: !cancelled && isOverdue(milestone, today),
           completedAt: milestone.completedAt?.toISOString() ?? null,
           reason: milestone.reason,
           completedBy: milestone.completedBy,
         })),
+        locked: row.offCycleArchived === true,
         administrator: true,
       };
     },
@@ -394,6 +446,19 @@ export function createTrackData(
           .forUpdate()
           .executeTakeFirst();
         if (!before) return { ok: false, failure: "notFound" };
+        // Locked while its Off-cycle is Archived, reopening included.
+        const offCycle = await trx
+          .selectFrom("payRuns")
+          .innerJoin(
+            "offCycleCopies",
+            "offCycleCopies.id",
+            "payRuns.offCycleId",
+          )
+          .select("offCycleCopies.archived")
+          .where("payRuns.id", "=", payRunId)
+          .executeTakeFirst();
+        if (offCycle?.archived)
+          return { ok: false, failure: "offCycleArchived" };
         if (before.state === state && before.reason === kept) {
           return { ok: true };
         }
