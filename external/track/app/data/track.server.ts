@@ -3,32 +3,35 @@
 // `trackDataContext` by the root's middleware. What a User may see is
 // decided here, asked of FGA through the request's asker, by the rules of
 // `pay-run-visibility.server.ts`.
-import { type Author, newId } from "@poc/db";
+import type { Author } from "@poc/db";
 import type { Asker } from "@poc/fga";
 import {
-  addChange,
   type RecordChange,
   type RecordChangesPage,
   readHistory,
 } from "@poc/history";
 import type { TrackEvent } from "@poc/events";
-import { drainAfterWrite, type Publisher } from "@poc/events/server";
-import type { Kysely, Selectable } from "kysely";
+import type { Publisher } from "@poc/events/server";
+import type { Kysely } from "kysely";
 import { createContext } from "react-router";
 
-import type { DB, PayRunNotes } from "../../db/types.ts";
+import type { DB } from "../../db/types.ts";
 import type { PayRunFilters } from "../lib/pay-run-filters.ts";
 import {
   isActive,
   isOverdue,
   type MilestoneState,
-  needsReason,
   type PayRunStatus,
-  reasonMaxLength,
   todayUtc,
 } from "../lib/pay-runs.ts";
+import { type MilestoneMove, moveMilestone } from "./milestone-moves.server.ts";
 import {
-  milestoneFields,
+  type AddedNote,
+  addNote,
+  listNotes,
+  type PayRunNote,
+} from "./pay-run-notes.server.ts";
+import {
   payRunMilestoneRecord,
   payRunRecord,
 } from "./pay-run-history.server.ts";
@@ -61,12 +64,16 @@ import {
   viewerOf,
   withheld,
 } from "./pay-run-visibility.server.ts";
-import {
-  announceMilestoneChanged,
-  announceNoteAdded,
-} from "./track-events.server.ts";
 
-export type { Named, PayRunListing, PayRunVersion, PayRunVersionListing };
+export type {
+  AddedNote,
+  MilestoneMove,
+  Named,
+  PayRunListing,
+  PayRunNote,
+  PayRunVersion,
+  PayRunVersionListing,
+};
 
 /**
  * Which Pay runs a list shows: the active, anything but Completed, by Pay
@@ -150,19 +157,6 @@ export interface PayRunMilestone {
   completedBy: Author | null;
 }
 
-/** What moving a Milestone did: `ok`, or why it was refused. */
-export type MilestoneMove =
-  | { ok: true }
-  | {
-      ok: false;
-      failure:
-        | "notPermitted"
-        | "notFound"
-        | "reasonRequired"
-        | "reasonTooLong"
-        | "offCycleArchived";
-    };
-
 /** One Change of a Pay run's History, labelled with its Milestone's name. */
 export interface PayRunChange extends RecordChange {
   /** Its Milestone's name, for a Milestone's Change. */
@@ -202,22 +196,6 @@ export interface PayRun extends PayRunListing {
    */
   administrator: boolean;
 }
-
-/** A Note an Administrator keeps on a Pay run: never changed or removed. */
-export interface PayRunNote {
-  id: string;
-  /** Plain text, trimmed, its line breaks kept. */
-  text: string;
-  /** Who wrote it, as they were then. */
-  by: Author;
-  /** When it was written. */
-  at: Date;
-}
-
-/** What adding a Note did: added it, or why not. */
-export type AddedNote =
-  | { ok: true; note: PayRunNote }
-  | { ok: false; failure: "notPermitted" | "notFound" };
 
 export interface TrackData {
   /**
@@ -699,96 +677,22 @@ export function createTrackData(
       };
     },
 
-    async moveMilestone(payRunId, milestoneId, { state, reason }) {
+    async moveMilestone(payRunId, milestoneId, move) {
       if (!(await isAdministrator({ mutation: true }))) {
         return { ok: false, failure: "notPermitted" };
       }
-      const kept = needsReason(state) ? (reason ?? "").trim() : null;
-      if (kept === "") return { ok: false, failure: "reasonRequired" };
-      if (kept && kept.length > reasonMaxLength) {
-        return { ok: false, failure: "reasonTooLong" };
-      }
-      const move = await db
-        .transaction()
-        .execute(async (trx): Promise<MilestoneMove> => {
-          const before = await trx
-            .selectFrom("payRunMilestones")
-            .selectAll()
-            .where("id", "=", milestoneId)
-            .where("payRunId", "=", payRunId)
-            .where("removed", "=", false)
-            .forUpdate()
-            .executeTakeFirst();
-          if (!before) return { ok: false, failure: "notFound" };
-          // Locked while its Off-cycle is Archived, reopening included.
-          const offCycle = await trx
-            .selectFrom("payRuns")
-            .innerJoin(
-              "offCycleCopies",
-              "offCycleCopies.id",
-              "payRuns.offCycleId",
-            )
-            .select("offCycleCopies.archived")
-            .where("payRuns.id", "=", payRunId)
-            .executeTakeFirst();
-          if (offCycle?.archived)
-            return { ok: false, failure: "offCycleArchived" };
-          if (before.state === state && before.reason === kept) {
-            return { ok: true };
-          }
-          // Completed keeps its first stamp while it stays Completed.
-          const completion =
-            state !== "completed"
-              ? { completedAt: null, completedBy: null }
-              : before.state === "completed"
-                ? {
-                    completedAt: before.completedAt,
-                    completedBy: before.completedBy,
-                  }
-                : { completedAt: new Date(), completedBy: author };
-          const after = await trx
-            .updateTable("payRunMilestones")
-            .set({
-              state,
-              reason: kept,
-              completedAt: completion.completedAt,
-              completedBy: completion.completedBy,
-              version: before.version + 1,
-              updatedAt: new Date(),
-            })
-            .where("id", "=", milestoneId)
-            .returningAll()
-            .executeTakeFirstOrThrow();
-          await addChange(trx, {
-            record: payRunMilestoneRecord,
-            kind: "edited",
-            by: author,
-            before: milestoneFields(before),
-            after: milestoneFields(after),
-          });
-          await announceMilestoneChanged(trx, { by: author, payRunId });
-          return { ok: true };
-        });
-      if (move.ok) await drainAfterWrite(db, publisher);
-      return move;
+      return moveMilestone(
+        db,
+        { author, publisher },
+        payRunId,
+        milestoneId,
+        move,
+      );
     },
 
     async listPayRunNotes(id) {
       if (!(await isAdministrator())) return undefined;
-      const payRun = await db
-        .selectFrom("payRuns")
-        .select("id")
-        .where("id", "=", id)
-        .executeTakeFirst();
-      if (!payRun) return undefined;
-      const notes = await db
-        .selectFrom("payRunNotes")
-        .select(noteColumns)
-        .where("payRunId", "=", id)
-        .orderBy("at", "desc")
-        .orderBy("id", "desc")
-        .execute();
-      return notes.map(toNote);
+      return listNotes(db, id);
     },
 
     async addPayRunNote(id, { text }) {
@@ -796,23 +700,7 @@ export function createTrackData(
       if (!(await isAdministrator({ mutation: true }))) {
         return { ok: false, failure: "notPermitted" };
       }
-      const payRun = await db
-        .selectFrom("payRuns")
-        .select("id")
-        .where("id", "=", id)
-        .executeTakeFirst();
-      if (!payRun) return { ok: false, failure: "notFound" };
-      const note = await db.transaction().execute(async (trx) => {
-        const note = await trx
-          .insertInto("payRunNotes")
-          .values({ id: newId(), payRunId: id, text, author })
-          .returning(noteColumns)
-          .executeTakeFirstOrThrow();
-        await announceNoteAdded(trx, { id: note.id, by: author, payRunId: id });
-        return note;
-      });
-      await drainAfterWrite(db, publisher);
-      return { ok: true, note: toNote(note) };
+      return addNote(db, { author, publisher }, id, text);
     },
   };
 }
@@ -828,13 +716,3 @@ const listedColumns = {
 const derivedMatch = (listing: PayRunListing, filters: PayRunFilters) =>
   (filters.status === undefined || listing.status === filters.status) &&
   (!filters.overdue || listing.overdue);
-
-const noteColumns = ["id", "text", "author", "at"] as const;
-
-/** A Note as the pages show it, from its row. */
-function toNote({
-  author,
-  ...note
-}: Pick<Selectable<PayRunNotes>, (typeof noteColumns)[number]>): PayRunNote {
-  return { ...note, by: author };
-}
