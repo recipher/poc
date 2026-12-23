@@ -9,6 +9,7 @@ export default defineConfig({
   test: {
     coverage: coverage(["app/**/*.{ts,tsx}", "proxy.ts"]),
     testTimeout,
+    unstubGlobals: true,
     environment: "jsdom",
     setupFiles: ["../../vitest.console.ts", "./vitest.setup.ts"],
   },

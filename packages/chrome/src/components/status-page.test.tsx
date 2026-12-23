@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { maintenancePage } from "../maintenance";
 import { StatusPage } from "./status-page";
@@ -9,10 +9,6 @@ import { StatusPage } from "./status-page";
 function errorResponse(status: number, statusText = "") {
   return { status, statusText, internal: false, data: null };
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("StatusPage", () => {
   it("says a missing page doesn't exist, under the App's name, with a link home", () => {

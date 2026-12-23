@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { usersQuery } from "../../../lib/queries";
 import { pageSize, selfBlockRefusal } from "../../../lib/users";
@@ -71,10 +71,6 @@ async function confirmBlock() {
   fireEvent.click(dialog.getByRole("button", { name: "Block" }));
   return dialog;
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("a User's page", () => {
   it("says it's loading the User", async () => {

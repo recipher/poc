@@ -1,7 +1,7 @@
 import { AssistantButton } from "@poc/chrome/components/assistant-button";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ConversationDetail, ConversationList } from "../index.ts";
 import { encodeReplyEvent, type ReplyEvent } from "../sse.ts";
@@ -147,10 +147,6 @@ function stubRoutes({
 beforeEach(() => {
   window.history.replaceState(null, "", "/worker/jobs/42");
   document.title = "Job 42";
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
 });
 
 async function openPanel() {

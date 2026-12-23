@@ -5,7 +5,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { SignIn } from "../../../../lib/sign-ins";
 import { aSignIn, aUser, fakeApi } from "../../../../../testing/api";
@@ -44,10 +44,6 @@ async function rows() {
     .getAllByRole<HTMLTableRowElement>("row")
     .map((row) => [...row.cells].map((cell) => cell.textContent));
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("a User's Sign-ins", () => {
   it("lists when, whether it succeeded, the App, where from and the browser, newest first as given", async () => {

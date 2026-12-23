@@ -47,7 +47,6 @@ async function myInformation() {
 }
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 

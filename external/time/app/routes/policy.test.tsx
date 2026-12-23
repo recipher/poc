@@ -2136,6 +2136,12 @@ describe("a Type's unit", () => {
 
     fireEvent.change(secondCap, { target: { value: "40" } });
     fireEvent.click(form.getByRole("button", { name: "Save" }));
+    // The open dialog hides the grid. On a loaded CI runner this save and
+    // the page's reload outlasted the shared wait (vitest.setup.ts), so the
+    // close gets longer, and the test room for it (below).
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), {
+      timeout: 15_000,
+    });
     expect(
       await (
         await grid("Bulgaria")
@@ -2143,7 +2149,7 @@ describe("a Type's unit", () => {
         name: "Restated tiers: 200h a year, approval in advance, no backdating, up to 160h for 6 months, then up to 40h for 60 months",
       }),
     ).toBeVisible();
-  });
+  }, 30_000);
 
   it("goes back to the layer above's amounts when its unit is chosen again", async () => {
     await offered("Changed back leave");

@@ -278,10 +278,6 @@ function renderImpersonationHeader(impersonation: ImpersonationState) {
 }
 
 describe("Sign in as…", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   /** Answers the list route with these Users. */
   function listing(users: ImpersonationCandidate[]) {
     const fetch = vi.fn(async () => Response.json({ users }));

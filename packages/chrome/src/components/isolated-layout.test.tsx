@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { UnmigratedSlug } from "../apps";
 import { ChromeInIsolation, IsolatedLayout } from "./isolated-layout";
@@ -286,10 +286,6 @@ describe("ChromeInIsolation", () => {
 });
 
 describe("ChromeInIsolation, with Impersonation", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   const bob = { id: "2", name: "Bob Dylan", email: "bob@example.com" };
 
   /**

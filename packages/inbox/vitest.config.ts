@@ -14,6 +14,7 @@ export default defineConfig({
       "subscriber/**/*.ts",
     ]),
     testTimeout,
+    unstubGlobals: true,
     environment: "jsdom",
     setupFiles: ["../../vitest.console.ts", "./vitest.setup.ts"],
   },

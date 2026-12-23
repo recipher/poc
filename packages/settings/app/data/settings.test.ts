@@ -5,7 +5,7 @@ import { testDb } from "@poc/db/testing";
 import { type EmailChangedEvent, emailChangedDetail } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { fakeNovu } from "@poc/inbox/testing/novu";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types";
 import { authenticationClient } from "../lib/authentication.server";
@@ -68,10 +68,6 @@ function tenant() {
   });
   return { auth0, management };
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("me", () => {
   it("gives the User's name and email", async () => {

@@ -1,7 +1,7 @@
 import { AssistantButton } from "@poc/chrome/components/assistant-button";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createMemoryRouter,
   Outlet,
@@ -119,10 +119,6 @@ async function ask(
 beforeEach(() => {
   window.history.replaceState(null, "", "/worker/jobs/42");
   document.title = "Job 42";
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
 });
 
 describe("a reply's Markdown", () => {
