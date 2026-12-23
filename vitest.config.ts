@@ -40,6 +40,7 @@ export default defineConfig({
           name: "root",
           include: ["{infra,scripts}/**/*.test.ts"],
           setupFiles: ["./vitest.console.ts"],
+          unstubGlobals: true,
         },
       },
     ],

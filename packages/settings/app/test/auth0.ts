@@ -52,7 +52,7 @@ export interface PasswordEmail {
  * the token's, as `METHOD path` (decoded), and `bodies` each one's JSON
  * body, if any. A call to any other origin goes to the `fetch` it
  * replaced, so another fake (`@poc/inbox`'s `fakeNovu`) stubbed first still
- * answers its own. Vitest restores it before the next test (`unstubGlobals`).
+ * answers its own. Vitest restores the stubbed `fetch` before the next test (`unstubGlobals`).
  */
 export function fakeAuth0Tenant({
   domain,

@@ -20,7 +20,7 @@ Judgement calls for review. ESLint, TypeScript and Prettier enforce the mechanic
 - **A client gets only what its credentials may do.** Where a service splits read and write credentials, the code path that writes holds a writer and the one that reads a reader, even where local development doesn't enforce the split.
 - **Tests ask what browsers answer.** jsdom gives roles that browsers don't (a `<header>` inside `<main>` is a `banner` in jsdom only): query by a role the e2e suite could also find, or by a named region.
 - **A test awaits an effect's side effect.** What a `useEffect` causes (a `window.open`, a `postMessage`, a fetch, a callback) is asserted inside `waitFor`, not straight after a `findBy…` for something else: the effect can run a tick after the render the `findBy…` saw.
-- **A test leaves its stubbed globals to Vitest.** Each package's config sets `unstubGlobals: true`, which restores them before the next test, after Testing Library has unmounted the last one. A test's own `afterEach(vi.unstubAllGlobals)` runs before that unmount, so an effect still to run calls the real `fetch` and logs its failure. Stub in `beforeEach`, not `beforeAll`: the restore undoes a stub made once for the file.
+- **A test leaves its stubbed globals to Vitest.** Each platform Vitest project sets `unstubGlobals: true`, which restores them before the file's next test, after Testing Library has unmounted the last one. A test's own `afterEach(vi.unstubAllGlobals)` runs before that unmount, so an effect still to run calls the real `fetch` and logs its failure. Stub in `beforeEach`, not `beforeAll`: the restore undoes a stub made once for the file.
 
 ## Infrastructure
 
