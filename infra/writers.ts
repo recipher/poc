@@ -83,7 +83,7 @@ export const writers = {
   },
   track: {
     subscribers: [{ name: "TrackSubscriber", buffered: true }],
-    jobs: [],
+    jobs: ["TrackOutboxSweep"],
     external: true,
   },
 } as const satisfies Record<WriterOwner, Writers>;

@@ -1,6 +1,8 @@
 // Track's data seam for tests: `createTrackData` over a test database, as
 // a User FGA grants `grants`, an Administrator's unless given.
 import { administratorGrants, fakeAsker, type Grants } from "@poc/fga/testing";
+import type { TrackEvent } from "@poc/events";
+import { memoryPublisher, type Publisher } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -17,7 +19,8 @@ export const testUser = {
  * Track's data over `db`, for a User FGA grants `grants` (an
  * Administrator's by default), or for whom FGA doesn't answer, with
  * `unavailable`. `stale` is what FGA's lagging reads still grant, as
- * `fakeAsker` takes it.
+ * `fakeAsker` takes it. Its writes' Events go to `publisher`, a
+ * `memoryPublisher` unless given.
  */
 export function trackDataOf(
   db: Kysely<DB>,
@@ -25,10 +28,17 @@ export function trackDataOf(
     grants = administratorGrants(),
     unavailable = false,
     stale,
-  }: { grants?: Grants; unavailable?: boolean; stale?: Grants } = {},
+    publisher = memoryPublisher<TrackEvent>(),
+  }: {
+    grants?: Grants;
+    unavailable?: boolean;
+    stale?: Grants;
+    publisher?: Publisher<TrackEvent>;
+  } = {},
 ) {
   return createTrackData(db, {
     user: testUser,
     asker: fakeAsker(grants, { unavailable, stale }),
+    publisher,
   });
 }

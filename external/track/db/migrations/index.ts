@@ -8,6 +8,7 @@ import * as createCycleCopies from "./2026122305_1137_create_cycle_copies.ts";
 import * as addHistoryRemovedKind from "./2026122306_1136_add_history_removed_kind.ts";
 import * as createPayRunVersions from "./2026122306_1136_create_pay_run_versions.ts";
 import * as createOperationsTeamAndPayrollProviderCopies from "./2026122339_create_operations_team_and_payroll_provider_copies.ts";
+import * as createOutbox from "./2026122341_1141_create_outbox.ts";
 
 /** Track's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -21,4 +22,5 @@ export const migrations: Migrations = {
   "2026122306_1136_create_pay_run_versions": createPayRunVersions,
   "2026122339_create_operations_team_and_payroll_provider_copies":
     createOperationsTeamAndPayrollProviderCopies,
+  "2026122341_1141_create_outbox": createOutbox,
 };

@@ -78,6 +78,14 @@ export interface OperationsTeamCopies {
   version: number;
 }
 
+export interface Outbox {
+  createdAt: Generated<Timestamp>;
+  detail: Json;
+  detailType: string;
+  id: string;
+  source: string;
+}
+
 export interface PayGroupCopies {
   archived: boolean;
   frequency: string | null;
@@ -168,6 +176,7 @@ export interface DB {
   legalEntityCopies: LegalEntityCopies;
   offCycleCopies: OffCycleCopies;
   operationsTeamCopies: OperationsTeamCopies;
+  outbox: Outbox;
   payGroupCopies: PayGroupCopies;
   payrollProviderCopies: PayrollProviderCopies;
   payRunMilestones: PayRunMilestones;

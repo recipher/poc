@@ -32,7 +32,7 @@ export default $config({
   },
   async run() {
     const { impersonationEnvironment } = await import("@poc/auth/infra");
-    const { platformLinks, platformMaintenance } =
+    const { platformBus, platformLinks, platformMaintenance } =
       await import("@poc/auth/platform-links");
     const { trackAuth } = await import("./infra/auth");
     const { trackFga } = await import("./infra/fga");
@@ -40,6 +40,7 @@ export default $config({
       declareDatabase,
       declareLocalDatabase,
       declareNetwork,
+      declareOutboxSweep,
       withRdsCertificates,
     } = await import("./infra/database");
     const { devUrl, domain, hostUrl } = await import("./infra/domain");
@@ -59,17 +60,26 @@ export default $config({
     // (ADR 0012).
     if ($dev) declareLocalDatabase();
     const network = $dev ? undefined : declareNetwork();
-    const { database, migration } = declareDatabase(network);
 
-    // The platform's Maintenance switch (ADR 0048), which the server and the
-    // subscriber read, with `ssm:GetParameter` on it alone.
+    // The platform's Bus, with only `events:PutEvents` on it, linked to
+    // what drains Track's outbox and nothing else: the site, after each
+    // write; the subscriber, after each Event; the migrator; and the sweep
+    // (ADR 0044). Track's Events nudge its pages through the platform's
+    // forwarder (ADR 0068).
+    const bus = platformBus({ stage: $app.stage });
+    const { database, migration } = declareDatabase(bus, network);
+
+    // The platform's Maintenance switch (ADR 0048), which the server, the
+    // sweep and the subscriber read, with `ssm:GetParameter` on it alone.
     const maintenance = platformMaintenance({ stage: $app.stage });
+    declareOutboxSweep({ database, bus, network, maintenance });
 
     // Hears Account's and Entities' Events by a rule on the platform's Bus,
     // through `TrackEvents`, keeping Track's Copies and making its Pay runs
     // (ADR 0043), retrying into `TrackFailedEvents`, and paused by
-    // Maintenance (ADR 0048).
-    declareSubscriber({ database, network, migration, maintenance });
+    // Maintenance (ADR 0048). Linked to the Bus, to drain the Events its
+    // Pay runs leave in the outbox.
+    declareSubscriber({ database, bus, network, migration, maintenance });
 
     const track = new sst.aws.React("Track", {
       path: ".",
@@ -80,12 +90,19 @@ export default $config({
         trackAuth(url),
         // Its Copies, cached lists and own records, as `track_app`.
         database,
+        // Where its writes announce their Events, through the platform's
+        // NAT on deployed stages.
+        bus,
         // Where it asks FGA who may see it, as its own read-only client.
         trackFga(),
         // `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and
         // `ImpersonationLookup`: the platform's, rebuilt from SSM, reading
         // only. Track grants itself nothing else on the platform's tables.
-        ...platformLinks({ stage: $app.stage, slug: "track" }),
+        // With `nudges`, `Realtime`, `Nudges` and `NudgesSecret`, for its
+        // token route to hand pages a token to hear Track's Nudges,
+        // granting nothing: the platform's forwarder publishes them (ADR
+        // 0068).
+        ...platformLinks({ stage: $app.stage, slug: "track", nudges: true }),
       ],
       environment: {
         // Impersonation (ADR 0015), honoured under `sst dev` only.
