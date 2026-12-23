@@ -22,6 +22,7 @@ const { resource } = vi.hoisted(() => ({
     Holidays: { url: "https://poc-holidays.example" },
     Entities: { url: "https://poc-entities.example" },
     Time: { url: "https://poc-time.example" },
+    Track: { url: "https://poc-track.example" },
     Access: { url: "https://poc-access.example" },
     Service: { url: "https://poc-service.example" },
     Inbox: { url: "https://poc-inbox.example" },
@@ -53,6 +54,7 @@ function administrator() {
         "holidays",
         "entities",
         "time",
+        "track",
         "access",
         "service",
       ].map((app) => [`app:${app}`, ["can_view"]]),
@@ -132,10 +134,20 @@ describe("app frame loader", () => {
     });
   });
 
+  it("frames Track, an External App, at its Pay runs", async () => {
+    expect(await load("/track/pay-runs")).toMatchObject({
+      slug: "track",
+      label: "Track",
+      origin: "https://poc-track.example",
+      src: "https://poc-track.example/pay-runs",
+    });
+  });
+
   it.each([
     ["Holidays", "/holidays"],
     ["Entities", "/entities"],
     ["Time", "/time"],
+    ["Track", "/track"],
   ])(
     "can't show %s, an External App with no URL, on a stage without a domain",
     async (name, path) => {
@@ -220,7 +232,7 @@ describe("app frame loader", () => {
     await expectStatus("/worker", 503, fakeAsker({}, { unavailable: true }));
   });
 
-  // As if Holidays, Entities, Time, Access and Service didn't exist, with no frame. A Bridged Shell asks
+  // As if Holidays, Entities, Time, Track, Access and Service didn't exist, with no frame. A Bridged Shell asks
   // the same loader, so their Own URLs answer the same.
   it("responds 404 for a gated app FGA says the User may not view", async () => {
     for (const path of [
@@ -238,6 +250,8 @@ describe("app frame loader", () => {
       "/entities/entities/42",
       "/time",
       "/time/workers/42",
+      "/track",
+      "/track/pay-runs",
     ]) {
       await expectStatus(path, 404, ownsNothing());
     }

@@ -4,7 +4,7 @@
 
 /** The Apps, as a spec names a release of one: `Time v5`. */
 const apps =
-  "Shell|Time|Holidays|Entities|Worker|Access|Account|Assistant|Home|Inbox|Notifications|Service|Settings";
+  "Shell|Time|Track|Holidays|Entities|Worker|Access|Account|Assistant|Home|Inbox|Notifications|Service|Settings";
 
 /**
  * The file's comments, but directives, as one text each: a run of `//` lines

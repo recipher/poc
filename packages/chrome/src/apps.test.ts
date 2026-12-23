@@ -1,5 +1,6 @@
 import {
   CalendarIcon,
+  ClipboardDocumentCheckIcon,
   ClockIcon,
   CurrencyDollarIcon,
   GlobeEuropeAfricaIcon,
@@ -32,6 +33,7 @@ describe("apps", () => {
       "Account",
       "Holidays",
       "Legal Entities",
+      "Track",
       "Access",
       "Service",
       "Inbox",
@@ -53,6 +55,18 @@ describe("apps", () => {
       tools: true,
     });
     expect(notifyingApps).not.toContain(entities);
+  });
+
+  it("shows Track after Legal Entities, gated, with the clipboard icon, its Tools and no Inbox folder", () => {
+    const track = findApp("track");
+    expect(track).toEqual({
+      slug: "track",
+      label: "Track",
+      icon: ClipboardDocumentCheckIcon,
+      gated: true,
+      tools: true,
+    });
+    expect(notifyingApps).not.toContain(track);
   });
 
   it("shows Time after Worker, gated, with the clock icon, an Inbox folder and Tools for the Assistant", () => {
@@ -88,6 +102,7 @@ describe("appSlugs", () => {
       "account",
       "holidays",
       "entities",
+      "track",
       "access",
       "service",
       "inbox",
@@ -104,6 +119,7 @@ describe("toolApps", () => {
       "account",
       "holidays",
       "entities",
+      "track",
     ]);
   });
 });
@@ -200,7 +216,7 @@ describe("unmigratedApplications", () => {
 });
 
 describe("gated Apps", () => {
-  it("are those FGA decides: Worker, Time, Account, Holidays, Entities, Access and Service", () => {
+  it("are those FGA decides: Worker, Time, Account, Holidays, Entities, Track, Access and Service", () => {
     expect(
       apps.filter((app) => "gated" in app && app.gated).map((app) => app.slug),
     ).toEqual([
@@ -209,6 +225,7 @@ describe("gated Apps", () => {
       "account",
       "holidays",
       "entities",
+      "track",
       "access",
       "service",
     ]);
