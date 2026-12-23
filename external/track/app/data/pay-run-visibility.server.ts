@@ -21,14 +21,16 @@
 // What a User sees of a Pay run they may see is split by `administrator`:
 // only an Administrator sees Notes, Blocked and Skipped reasons, Authors
 // and History (`withheld`).
-import { type AskOptions, type Asker, platform } from "@poc/fga";
+import {
+  type AskOptions,
+  type Asker,
+  canViewLegalEntities,
+  platform,
+} from "@poc/fga";
 import { listCache } from "@poc/fga/server";
 import { type Kysely, type RawBuilder, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-
-/** The relation on `account` that lets a User see its Pay runs. */
-export const viewsPayRuns = "can_view_legal_entities";
 
 /**
  * Whom a list is for: an Administrator, who sees every Pay run, or anyone
@@ -61,7 +63,7 @@ export const isAdministratorAs = (asker: Asker, options?: AskOptions) =>
 export async function viewerOf(db: Kysely<DB>, asker: Asker): Promise<Viewer> {
   if (await isAdministratorAs(asker)) return { administrator: true };
   const accounts = await asker.listViewable("account", listCache(db), {
-    relation: viewsPayRuns,
+    relation: canViewLegalEntities,
   });
   return accounts === "all"
     ? { administrator: true }
@@ -123,17 +125,17 @@ export async function payGroupSeenBy(
   if (!legalEntity) return undefined;
   const { accountId } = legalEntity;
   if (accountId !== null) {
-    return (await asker.check(`account:${accountId}`, viewsPayRuns))
+    return (await asker.check(`account:${accountId}`, canViewLegalEntities))
       ? { administrator: false }
       : undefined;
   }
   const viewable = await asker.listViewable("account", listCache(db), {
-    relation: viewsPayRuns,
+    relation: canViewLegalEntities,
   });
   if (viewable === "all") return { administrator: true };
   const employing = await employingAccounts(db, payGroupId, viewable);
   const confirmed = await Promise.all(
-    employing.map((id) => asker.check(`account:${id}`, viewsPayRuns)),
+    employing.map((id) => asker.check(`account:${id}`, canViewLegalEntities)),
   );
   return confirmed.includes(true) ? { administrator: false } : undefined;
 }
