@@ -47,6 +47,10 @@ import PayRunNotes, {
 } from "../routes/pay-run-notes";
 import PayRuns, { loader as payRunsLoader } from "../routes/pay-runs";
 import PayRunsIndex from "../routes/pay-runs-index";
+import ScheduledPayRun, {
+  ErrorBoundary as ScheduledPayRunError,
+  loader as scheduledPayRunLoader,
+} from "../routes/scheduled-pay-run";
 import Sections from "../routes/sections";
 import { TestRoot, TestRootError } from "./test-root";
 
@@ -85,6 +89,7 @@ const noPayRuns: TrackData = {
     payrollProviders: [],
   }),
   readPayRun: async () => undefined,
+  findScheduledPayRun: async () => undefined,
   readPayRunHistory: async () => undefined,
   listPayRunNotes: async () => undefined,
   listPayRunVersions: async () => undefined,
@@ -187,6 +192,12 @@ export function renderAt(url: string, options: RenderOptions = {}) {
                     ],
                   },
                 ],
+              },
+              {
+                path: "schedules/:scheduleId",
+                Component: ScheduledPayRun,
+                loader: scheduledPayRunLoader,
+                ErrorBoundary: ScheduledPayRunError,
               },
               {
                 path: "pay-groups",

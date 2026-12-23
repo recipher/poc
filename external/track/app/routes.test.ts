@@ -1,5 +1,9 @@
 // @vitest-environment node
-import { payRunPage, trackPayGroupPage } from "@poc/chrome/record-pages";
+import {
+  payRunPage,
+  scheduledPayRunPage,
+  trackPayGroupPage,
+} from "@poc/chrome/record-pages";
 import { matchRoutes, type RouteObject } from "react-router";
 import { describe, expect, it } from "vitest";
 
@@ -66,6 +70,10 @@ describe("Track's record pages, as the other Apps link them", () => {
   it.each([
     [payRunPage("01KH0000000000000000000PR1"), "routes/pay-run-milestones.tsx"],
     [trackPayGroupPage("01KH0000000000000000000PG1"), "routes/pay-group.tsx"],
+    [
+      scheduledPayRunPage("01KH0000000000000000000SC1"),
+      "routes/scheduled-pay-run.tsx",
+    ],
   ])("%o is served by %s", (page, file) => {
     expect(page.app).toBe("track");
     expect(filesAt(page.to).at(-1)).toBe(file);
