@@ -99,7 +99,7 @@ describe("the Pay runs list", () => {
     ]);
   });
 
-  it("shows anyone but an Administrator no pay runs to track yet", async () => {
+  it("shows a User who views no Account no pay runs to track yet", async () => {
     renderAt("/pay-runs", { db, grants: ownerGrants });
 
     expect(await screen.findByText("No pay runs to track yet.")).toBeVisible();
