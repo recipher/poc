@@ -192,3 +192,38 @@ describe("the Pay runs list's empty states", () => {
     ).toBeNull();
   });
 });
+
+describe("the Pay runs list's rows", () => {
+  it("badge a Pay run Archived under an Archived parent", async () => {
+    const archived = await payGroupOf(db, {
+      account: "Calder Ltd",
+      legalEntity: "Calder Payroll Ltd",
+      payGroup: "Calder weekly",
+    });
+    await receive(
+      db,
+      scheduleEvent(scheduleRecord({ payGroupId: archived.id })),
+    );
+    await receive(
+      db,
+      payGroupEvent("Pay group archived", {
+        ...archived,
+        archived: true,
+        version: 2,
+      }),
+    );
+    renderAt(`/pay-runs?q=calder`, { db });
+
+    const list = await screen.findByRole("list", { name: "Pay runs" });
+    expect(within(list).getByRole("listitem")).toHaveTextContent("Archived");
+  });
+
+  it("badge no Pay run Archived while its parents aren't", async () => {
+    renderAt(`/pay-runs?q=bolt`, { db });
+
+    const list = await screen.findByRole("list", { name: "Pay runs" });
+    expect(within(list).getByRole("listitem")).not.toHaveTextContent(
+      "Archived",
+    );
+  });
+});

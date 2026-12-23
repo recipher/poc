@@ -9,6 +9,8 @@ import {
   accountRecord,
   legalEntityEvent,
   legalEntityRecord,
+  offCycleEvent,
+  offCycleRecord,
   operationsTeamEvent,
   operationsTeamRecord,
   payGroupEvent,
@@ -213,6 +215,25 @@ const boltDecember = await payRunOf(
     milestones: plannedOn(["2026-12-18", "2026-12-23", "2026-12-30"]),
   }),
 );
+/** Bolt's Off-cycle in April, Archived in Entities: Cancelled. */
+const cancelledOffCycle = offCycleRecord({ payGroupId: boltGroup.id });
+const boltCancelled = await payRunOf(
+  scheduleRecord({
+    payGroupId: boltGroup.id,
+    offCycleId: cancelledOffCycle.id,
+    periodFirstDay: null,
+    periodLastDay: null,
+    payDate: "2027-04-09",
+    milestones: plannedOn(["2027-01-04", "2027-04-02", "2027-04-09"]),
+  }),
+);
+await receive(
+  db,
+  offCycleEvent("Off-cycle archived", {
+    ...cancelledOffCycle,
+    archived: true,
+  }),
+);
 {
   const supplementary = (await track.readPayRun(acmeSupplementary))!;
   await track.moveMilestone(
@@ -233,7 +254,13 @@ const boltDecember = await payRunOf(
   }
 }
 
-const received = [acmeRegular, acmeSupplementary, boltOffCycle, boltDecember];
+const received = [
+  acmeRegular,
+  acmeSupplementary,
+  boltOffCycle,
+  boltDecember,
+  boltCancelled,
+];
 
 /** The ids `listPayRuns(options)` lists of those received just above. */
 async function listed(options: Parameters<typeof track.listPayRuns>[0]) {
@@ -301,6 +328,10 @@ describe("filtering the Pay runs list", () => {
     expect(await listed({ view: "historical", status: "completed" })).toEqual([
       boltDecember,
     ]);
+    expect(await listed({ view: "historical", status: "cancelled" })).toEqual([
+      boltCancelled,
+    ]);
+    expect(await listed({ view: "historical", overdue: true })).toEqual([]);
   });
 
   it("narrows to the Overdue, by today's UTC date", async () => {

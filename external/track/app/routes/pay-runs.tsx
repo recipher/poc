@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
@@ -52,7 +53,7 @@ export function meta() {
  * The Pay runs Section, Track's landing page: the Pay runs column, under
  * its Active and Historical switch, Active by default, each named by its
  * Pay group and Legal Entity, with its Cycle kind, Pay date, status,
- * Overdue badge once it is and next open Milestone, beside the Pay run
+ * Overdue badge once it is, Archived badge under an Archived parent and next open Milestone, beside the Pay run
  * selected, if any, under the filters (`PayRunFilterBar`), which say "No
  * pay runs match." with a link to clear them when they leave none. Narrow, it shows only one of them. With none to show
  * in Active, the same "No pay runs to track yet." for every role, in
@@ -154,6 +155,7 @@ export default function PayRuns({ loaderData }: Route.ComponentProps) {
                 <span className="flex flex-wrap items-center gap-2">
                   <PayRunStatusBadge data-field status={payRun.status} />
                   {payRun.overdue && <OverdueBadge data-field />}
+                  {payRun.archived && <ArchivedBadge data-field />}
                 </span>
                 {payRun.nextMilestone && (
                   <span data-field className="text-sm text-muted-foreground">

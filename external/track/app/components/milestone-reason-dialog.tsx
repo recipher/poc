@@ -24,7 +24,8 @@ import {
  * marked `state`, Blocked or Skipped, while `state` is given: a short
  * reason, which it needs before it submits, through `fetcher`, to the
  * Milestones tab's action, closing as it does. Closing it by Cancel
- * changes nothing.
+ * changes nothing. Given the `reason` it holds, it edits that reason
+ * instead, the Milestone staying `state`.
  */
 export function MilestoneReasonDialog({
   milestoneId,
@@ -32,14 +33,18 @@ export function MilestoneReasonDialog({
   state,
   fetcher,
   onClose,
+  reason: held,
 }: {
   milestoneId: string;
   name: string;
   state: MilestoneState | null;
   fetcher: FetcherWithComponents<{ refused?: string } | null>;
   onClose: () => void;
+  /** The reason it holds, when editing it. */
+  reason?: string;
 }) {
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(held ?? "");
+  const editing = held !== undefined;
   const id = useId();
   const label = state ? milestoneStateLabels[state] : "";
 
@@ -53,7 +58,7 @@ export function MilestoneReasonDialog({
       <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>
-            Mark {name} {label}
+            {editing ? `Edit why ${name} is ${label}` : `Mark ${name} ${label}`}
           </DialogTitle>
           <DialogDescription>
             Say why, in a line: Administrators see it on the Milestone.
@@ -84,7 +89,7 @@ export function MilestoneReasonDialog({
               </Button>
             </DialogClose>
             <Button type="submit" disabled={reason.trim() === ""}>
-              Mark {label}
+              {editing ? "Save reason" : `Mark ${label}`}
             </Button>
           </DialogFooter>
         </fetcher.Form>

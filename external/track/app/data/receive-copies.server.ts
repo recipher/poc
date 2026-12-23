@@ -1,15 +1,18 @@
 // Track's read-only Copies (ADR 0043): of Account's Accounts, and of
-// Entities' Legal Entities and Pay groups, which name a Pay run and say
-// whom it belongs to, and Operations teams and Payroll providers, which
-// name its effective team and provider. `receive` (`receive.server.ts`) hands them their
+// Entities' Legal Entities, Pay groups, Supplementary cycles and
+// Off-cycles, which name a Pay run, say whom it belongs to and whether
+// its parents are Archived, and Operations teams and Payroll providers,
+// which name its effective team and provider. `receive` (`receive.server.ts`) hands them their
 // Events.
 import {
   type AccountAnnouncedEvent,
   type AccountEvent,
   isLegalEntityEvent,
+  isOffCycleEvent,
   isOperationsTeamEvent,
   isPayGroupEvent,
   isPayrollProviderEvent,
+  isSupplementaryCycleEvent,
 } from "@poc/events";
 import { applyToCopy, type ReceivedEvent } from "@poc/events/server";
 import type { Kysely } from "kysely";
@@ -42,8 +45,11 @@ export async function receiveAccount(
  * `payroll_provider_copies`, with `applyToCopy`, as `receiveAccount`
  * applies Account's: Internal Legal Entities are kept with no Account, and
  * an Operations team, Payroll provider or frequency the Event doesn't
- * carry, from a publisher a deploy behind, is kept as none. Any other
- * Event from Entities is ignored.
+ * carry, from a publisher a deploy behind, is kept as none. A
+ * Supplementary cycle's or Off-cycle's Event applies to
+ * `supplementary_cycle_copies` or `off_cycle_copies` alike: Archiving an
+ * Off-cycle Cancels its Pay run and Restoring it resumes it, both derived,
+ * so neither writes a Change. Any other Event from Entities is ignored.
  */
 export async function receiveEntities(
   db: Kysely<DB>,
@@ -73,6 +79,33 @@ export async function receiveEntities(
       frequency: payGroup.frequency ?? null,
       archived: payGroup.archived,
       version: payGroup.version,
+    });
+    return;
+  }
+  if (isSupplementaryCycleEvent(event)) {
+    const { supplementaryCycle } = event.detail;
+    await applyToCopy<DB, "supplementaryCycleCopies">(
+      db,
+      "supplementaryCycleCopies",
+      {
+        id: supplementaryCycle.id,
+        payGroupId: supplementaryCycle.payGroupId,
+        name: supplementaryCycle.name,
+        frequency: supplementaryCycle.frequency,
+        archived: supplementaryCycle.archived,
+        version: supplementaryCycle.version,
+      },
+    );
+    return;
+  }
+  if (isOffCycleEvent(event)) {
+    const { offCycle } = event.detail;
+    await applyToCopy<DB, "offCycleCopies">(db, "offCycleCopies", {
+      id: offCycle.id,
+      payGroupId: offCycle.payGroupId,
+      name: offCycle.name,
+      archived: offCycle.archived,
+      version: offCycle.version,
     });
     return;
   }

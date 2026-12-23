@@ -57,6 +57,14 @@ export interface LegalEntityCopies {
   version: number;
 }
 
+export interface OffCycleCopies {
+  archived: boolean;
+  id: string;
+  name: string;
+  payGroupId: string;
+  version: number;
+}
+
 export interface OperationsTeamCopies {
   archived: boolean;
   country: string;
@@ -128,14 +136,25 @@ export interface PayRuns {
   version: Generated<number>;
 }
 
+export interface SupplementaryCycleCopies {
+  archived: boolean;
+  frequency: string;
+  id: string;
+  name: string;
+  payGroupId: string;
+  version: number;
+}
+
 export interface DB {
   accountCopies: AccountCopies;
   history: History;
   legalEntityCopies: LegalEntityCopies;
+  offCycleCopies: OffCycleCopies;
   operationsTeamCopies: OperationsTeamCopies;
   payGroupCopies: PayGroupCopies;
   payrollProviderCopies: PayrollProviderCopies;
   payRunMilestones: PayRunMilestones;
   payRunNotes: PayRunNotes;
   payRuns: PayRuns;
+  supplementaryCycleCopies: SupplementaryCycleCopies;
 }
