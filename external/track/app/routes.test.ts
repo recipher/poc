@@ -51,6 +51,7 @@ describe("Track's routes", () => {
       ["routes/sections.tsx", "routes/pay-groups.tsx", "routes/pay-group.tsx"],
     ],
     ["/auth/callback", ["routes/auth.ts"]],
+    ["/nudges/token", ["routes/nudge-token.ts"]],
   ])("serve %s", (path, files) => {
     expect(filesAt(path)).toEqual(files);
   });

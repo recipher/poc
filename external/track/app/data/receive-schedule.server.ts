@@ -19,6 +19,10 @@ import {
   payRunRecord,
   supersessionReason,
 } from "./pay-run-history.server.ts";
+import {
+  announcePayRunAdded,
+  announcePayRunChanged,
+} from "./track-events.server.ts";
 
 /**
  * Which kind of Cycle `schedule` plans: an Off-cycle's when it names one,
@@ -52,6 +56,9 @@ const inOrder = (schedule: ScheduleRecord) =>
  *   the version is kept as a Superseded snapshot of its plan alone, once
  *   however often it comes, with no Change.
  * - **The same version**, delivered again: nothing.
+ *
+ * A Pay run made announces `Pay run added`, and one superseded `Pay run
+ * changed`, in the same transaction (ADR 0068); nothing else does.
  *
  * It names its Pay group, Supplementary cycle and Off-cycle by Entities'
  * ids, with no foreign key to a Copy, so a Schedule that arrives before
@@ -91,6 +98,7 @@ export async function receiveSchedule(
         after: payRunFields(added),
       });
       await addMilestones(trx, added.id, inOrder(schedule));
+      await announcePayRunAdded(trx, added.id);
       return;
     }
 
@@ -101,6 +109,7 @@ export async function receiveSchedule(
       return;
     }
     await supersede(trx, payRun, schedule);
+    await announcePayRunChanged(trx, payRun.id);
   });
 }
 

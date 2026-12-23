@@ -10,6 +10,8 @@ import {
   type RecordChangesPage,
   readHistory,
 } from "@poc/history";
+import type { TrackEvent } from "@poc/events";
+import { drainAfterWrite, type Publisher } from "@poc/events/server";
 import { type Kysely, type Selectable, sql } from "kysely";
 import { createContext } from "react-router";
 
@@ -40,6 +42,10 @@ import {
   readVersion,
   supersededBy,
 } from "./pay-run-versions.server.ts";
+import {
+  announceMilestoneChanged,
+  announceNoteAdded,
+} from "./track-events.server.ts";
 
 export type { PayRunVersion, PayRunVersionListing };
 
@@ -331,11 +337,16 @@ export const trackDataContext = createContext<TrackData>();
  * Track's data, read as `user` and asked of FGA through `asker`, the
  * request's User's (ADR 0036). Each read asks whether the User is an
  * Administrator, `administrator` on `platform:poc`, and throws
- * `FgaUnavailable` when FGA doesn't answer, never a "no".
+ * `FgaUnavailable` when FGA doesn't answer, never a "no". Each write's
+ * Event goes to `publisher` once it commits (ADR 0068).
  */
 export function createTrackData(
   db: Kysely<DB>,
-  { user, asker }: { user: Author; asker: Asker },
+  {
+    user,
+    asker,
+    publisher,
+  }: { user: Author; asker: Asker; publisher: Publisher<TrackEvent> },
 ): TrackData {
   const isAdministrator = (options?: { mutation?: boolean }) =>
     asker.check(platform, "administrator", options);
@@ -847,64 +858,69 @@ export function createTrackData(
       if (kept && kept.length > reasonMaxLength) {
         return { ok: false, failure: "reasonTooLong" };
       }
-      return db.transaction().execute(async (trx): Promise<MilestoneMove> => {
-        const before = await trx
-          .selectFrom("payRunMilestones")
-          .selectAll()
-          .where("id", "=", milestoneId)
-          .where("payRunId", "=", payRunId)
-          .where("removed", "=", false)
-          .forUpdate()
-          .executeTakeFirst();
-        if (!before) return { ok: false, failure: "notFound" };
-        // Locked while its Off-cycle is Archived, reopening included.
-        const offCycle = await trx
-          .selectFrom("payRuns")
-          .innerJoin(
-            "offCycleCopies",
-            "offCycleCopies.id",
-            "payRuns.offCycleId",
-          )
-          .select("offCycleCopies.archived")
-          .where("payRuns.id", "=", payRunId)
-          .executeTakeFirst();
-        if (offCycle?.archived)
-          return { ok: false, failure: "offCycleArchived" };
-        if (before.state === state && before.reason === kept) {
+      const move = await db
+        .transaction()
+        .execute(async (trx): Promise<MilestoneMove> => {
+          const before = await trx
+            .selectFrom("payRunMilestones")
+            .selectAll()
+            .where("id", "=", milestoneId)
+            .where("payRunId", "=", payRunId)
+            .where("removed", "=", false)
+            .forUpdate()
+            .executeTakeFirst();
+          if (!before) return { ok: false, failure: "notFound" };
+          // Locked while its Off-cycle is Archived, reopening included.
+          const offCycle = await trx
+            .selectFrom("payRuns")
+            .innerJoin(
+              "offCycleCopies",
+              "offCycleCopies.id",
+              "payRuns.offCycleId",
+            )
+            .select("offCycleCopies.archived")
+            .where("payRuns.id", "=", payRunId)
+            .executeTakeFirst();
+          if (offCycle?.archived)
+            return { ok: false, failure: "offCycleArchived" };
+          if (before.state === state && before.reason === kept) {
+            return { ok: true };
+          }
+          // Completed keeps its first stamp while it stays Completed.
+          const completion =
+            state !== "completed"
+              ? { completedAt: null, completedBy: null }
+              : before.state === "completed"
+                ? {
+                    completedAt: before.completedAt,
+                    completedBy: before.completedBy,
+                  }
+                : { completedAt: new Date(), completedBy: author };
+          const after = await trx
+            .updateTable("payRunMilestones")
+            .set({
+              state,
+              reason: kept,
+              completedAt: completion.completedAt,
+              completedBy: completion.completedBy,
+              version: before.version + 1,
+              updatedAt: new Date(),
+            })
+            .where("id", "=", milestoneId)
+            .returningAll()
+            .executeTakeFirstOrThrow();
+          await addChange(trx, {
+            record: payRunMilestoneRecord,
+            kind: "edited",
+            by: author,
+            before: milestoneFields(before),
+            after: milestoneFields(after),
+          });
+          await announceMilestoneChanged(trx, { by: author, payRunId });
           return { ok: true };
-        }
-        // Completed keeps its first stamp while it stays Completed.
-        const completion =
-          state !== "completed"
-            ? { completedAt: null, completedBy: null }
-            : before.state === "completed"
-              ? {
-                  completedAt: before.completedAt,
-                  completedBy: before.completedBy,
-                }
-              : { completedAt: new Date(), completedBy: author };
-        const after = await trx
-          .updateTable("payRunMilestones")
-          .set({
-            state,
-            reason: kept,
-            completedAt: completion.completedAt,
-            completedBy: completion.completedBy,
-            version: before.version + 1,
-            updatedAt: new Date(),
-          })
-          .where("id", "=", milestoneId)
-          .returningAll()
-          .executeTakeFirstOrThrow();
-        await addChange(trx, {
-          record: payRunMilestoneRecord,
-          kind: "edited",
-          by: author,
-          before: milestoneFields(before),
-          after: milestoneFields(after),
         });
-        return { ok: true };
-      });
+      if (move.ok) await drainAfterWrite(db, publisher);
+      return move;
     },
 
     async listPayRunNotes(id) {
@@ -936,11 +952,16 @@ export function createTrackData(
         .where("id", "=", id)
         .executeTakeFirst();
       if (!payRun) return { ok: false, failure: "notFound" };
-      const note = await db
-        .insertInto("payRunNotes")
-        .values({ id: newId(), payRunId: id, text, author })
-        .returning(noteColumns)
-        .executeTakeFirstOrThrow();
+      const note = await db.transaction().execute(async (trx) => {
+        const note = await trx
+          .insertInto("payRunNotes")
+          .values({ id: newId(), payRunId: id, text, author })
+          .returning(noteColumns)
+          .executeTakeFirstOrThrow();
+        await announceNoteAdded(trx, { id: note.id, by: author, payRunId: id });
+        return note;
+      });
+      await drainAfterWrite(db, publisher);
       return { ok: true, note: toNote(note) };
     },
   };

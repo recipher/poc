@@ -22,6 +22,11 @@ declare module "sst" {
       type: "sst.sst.Secret";
       value: string;
     };
+    Bus: {
+      arn: string;
+      name: string;
+      type: "sst.sst.Linkable";
+    };
     ImpersonationLookup: {
       clientId: string;
       clientSecret: string;
@@ -30,6 +35,19 @@ declare module "sst" {
     };
     ImpersonationRecord: {
       name: string;
+      type: "sst.sst.Linkable";
+    };
+    Nudges: {
+      topicPrefix: string;
+      type: "sst.sst.Linkable";
+    };
+    NudgesSecret: {
+      secret: string;
+      type: "sst.sst.Linkable";
+    };
+    Realtime: {
+      authorizer: string;
+      endpoint: string;
       type: "sst.sst.Linkable";
     };
     SignOutRecord: {

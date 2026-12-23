@@ -45,6 +45,7 @@ import type { Route } from "./+types/root";
 import { Button } from "@poc/ui/components/button";
 import "@poc/ui/globals.css";
 import { createTrackData, trackDataContext } from "./data/track.server";
+import { publisher } from "./lib/publisher.server";
 import { auth } from "./lib/auth.server";
 import { trackDb } from "./lib/db.server";
 import { fgaContext, trackAsker } from "./lib/fga.server";
@@ -77,7 +78,11 @@ export const middleware: Route.MiddlewareFunction[] = [
   withUser((user, context) =>
     context.set(
       trackDataContext,
-      createTrackData(trackDb(), { user, asker: context.get(fgaContext) }),
+      createTrackData(trackDb(), {
+        user,
+        asker: context.get(fgaContext),
+        publisher,
+      }),
     ),
   ),
   // Loaded at the top level, Track shows itself inside the Shell; framed,

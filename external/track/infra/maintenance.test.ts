@@ -39,9 +39,9 @@ describe("what writes or serves for Track", () => {
   const jobs = declared("infra/database.ts", ["sst.aws.CronV2"]);
   const subscribers = declared("infra/subscriber.ts", ["sst.aws.Function"]);
 
-  it("is found: the server and the subscriber, and no job", () => {
+  it("is found: the server, the subscriber and the outbox sweep", () => {
     expect([...servers.keys()]).toEqual(["Track"]);
-    expect([...jobs.keys()]).toEqual([]);
+    expect([...jobs.keys()]).toEqual(["TrackOutboxSweep"]);
     expect([...subscribers.keys()]).toEqual(["TrackSubscriber"]);
   });
 

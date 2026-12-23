@@ -8,6 +8,8 @@ import {
   timesheetDayChangedDetailType,
   timesheetDayRecord,
   timeSource,
+  trackDetailTypes,
+  trackSource,
   workerNoteAddedDetail,
   workerRecord,
   workingPatternDetailTypes,
@@ -116,13 +118,33 @@ function timeNudge(detailType: string, detail: unknown): Nudged | undefined {
   return { app: "time", nudge: { kind: "worker", id: id.data } };
 }
 
+/** Track's Events, every one of which names its Pay run by `payRunId`. */
+const trackDetailTypeSet = new Set<string>(Object.values(trackDetailTypes));
+
+/** The id of the Pay run a Track Event names. Only the id is checked. */
+const trackPayRunIds = z
+  .object({ payRunId: z.string() })
+  .transform(({ payRunId }) => payRunId);
+
+/**
+ * The Nudge for Track's pages about a Track Event (ADR 0068): `Pay run
+ * added`, `Pay run changed`, `Milestone changed` or `Note added`, each
+ * named for its Pay run, which the Pay run page and every list listen for.
+ */
+function trackNudge(detailType: string, detail: unknown): Nudged | undefined {
+  if (!trackDetailTypeSet.has(detailType)) return undefined;
+  const id = trackPayRunIds.safeParse(detail);
+  if (!id.success) return undefined;
+  return { app: "track", nudge: { kind: "pay-run", id: id.data } };
+}
+
 /**
  * The Nudge for the owning App's pages about the record an Event announces,
  * or a Note was added to, or `undefined` for an Event from no owning App,
  * one with no record id, or `Account announced` or `Worker announced`, which
  * change no record (ADR 0045), so no page need refetch. Time's Time off
- * Events and Timesheet day saves nudge Time's pages about their Worker
- * (ADR 0068).
+ * Events and Timesheet day saves nudge Time's pages about their Worker,
+ * and Track's Events Track's pages about their Pay run (ADR 0068).
  */
 export function forwardedNudge({
   source,
@@ -130,6 +152,7 @@ export function forwardedNudge({
   detail,
 }: ForwardedEnvelope): Nudged | undefined {
   if (source === timeSource) return timeNudge(detailType, detail);
+  if (source === trackSource) return trackNudge(detailType, detail);
   if (!Object.hasOwn(kindBySource, source)) return undefined;
   if (isOwningAppAnnouncedEvent({ source, detailType })) return undefined;
   const kind = kindBySource[source as keyof typeof kindBySource];
@@ -144,7 +167,7 @@ export function forwardedNudge({
 
 /**
  * The forwarder's Lambda handler, on the Bus filtered on the owning Apps'
- * sources and Time's: publishes each Event as a Nudge on the topic of the
+ * sources, Time's and Track's: publishes each Event as a Nudge on the topic of the
  * App whose pages show its record. An Event
  * goes out only after its write commits, so the owning App's pages refetch
  * committed data. A failed publish is logged and swallowed, so EventBridge
