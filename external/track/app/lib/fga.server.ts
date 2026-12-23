@@ -5,7 +5,10 @@ import {
   fgaAsker,
   fgaReader,
   fgaReaderLink,
+  platform,
 } from "@poc/fga";
+import { askFga } from "@poc/fga/react-router.server";
+import type { RouterContextProvider } from "react-router";
 import { Resource } from "sst";
 
 /**
@@ -49,4 +52,16 @@ export function trackAdministratorCheck():
   ((email: string) => Promise<boolean>) | undefined {
   const client = trackClient();
   return client && administratorCheck(client);
+}
+
+/**
+ * Whether the request's User is an Administrator, `administrator` on
+ * `platform:poc`, asked as the request's User: for a page to show what
+ * only they may see, such as the Notes tab. Throws a 503 when FGA doesn't
+ * answer, never a "no".
+ */
+export function isAdministrator(
+  context: Readonly<RouterContextProvider>,
+): Promise<boolean> {
+  return askFga(context, (asker) => asker.check(platform, "administrator"));
 }

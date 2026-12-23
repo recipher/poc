@@ -4,6 +4,7 @@ import { formatDate } from "@poc/ui/lib/date";
 import { data, Link, Outlet, useLocation } from "react-router";
 
 import { BackToList, PayRunNotFound } from "../components/pay-run-not-found";
+import { isAdministrator } from "../lib/fga.server";
 import { cycleKindLabels } from "../lib/pay-runs";
 import { readTrack } from "../lib/track-data.server";
 
@@ -11,14 +12,15 @@ import type { Route } from "./+types/pay-run";
 
 /**
  * The Pay run `payRunId`, or Not found, a 404, when Track holds none or
- * the User may not see it.
+ * the User may not see it, and whether the User is an Administrator, who
+ * alone sees its Administrator-only tabs.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const payRun = await readTrack(context, (track) =>
     track.readPayRun(params.payRunId),
   );
   if (!payRun) throw data(null, { status: 404 });
-  return { payRun };
+  return { payRun, administrator: await isAdministrator(context) };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -26,10 +28,14 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 /**
- * The Pay run's tabs, each a child route at its address plus `path`:
- * Milestones, the index, at the page's own address.
+ * The Pay run's tabs, in order, each a child route at its address plus
+ * `path`: Milestones, the index, at the page's own address, then Notes.
+ * One marked `administrator` shows only to an Administrator.
  */
-const tabs = [{ label: "Milestones", path: "" }];
+const tabs = [
+  { label: "Milestones", path: "" },
+  { label: "Notes", path: "/notes", administrator: true },
+];
 
 /**
  * A Pay run's page, beside the list: its header, named by its Pay group,
@@ -38,7 +44,7 @@ const tabs = [{ label: "Milestones", path: "" }];
  * below them.
  */
 export default function PayRun({ loaderData }: Route.ComponentProps) {
-  const { payRun } = loaderData;
+  const { payRun, administrator } = loaderData;
   const { pathname, search } = useLocation();
   // A trailing slash reaches the same tab, so it's the same page.
   const path = pathname.replace(/\/+$/, "");
@@ -70,11 +76,13 @@ export default function PayRun({ loaderData }: Route.ComponentProps) {
       />
       <TabBar
         label="Pay run"
-        tabs={tabs.map((tab) => ({
-          label: tab.label,
-          href: `${base}${tab.path}${search}`,
-          current: path === `${base}${tab.path}`,
-        }))}
+        tabs={tabs
+          .filter((tab) => administrator || !tab.administrator)
+          .map((tab) => ({
+            label: tab.label,
+            href: `${base}${tab.path}${search}`,
+            current: path === `${base}${tab.path}`,
+          }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />
       <Outlet />

@@ -41,7 +41,7 @@ describe("track_app", () => {
     ).rejects.toThrow(/permission denied/);
   });
 
-  it("can add to and change its Copies, Pay runs and Milestones but never delete them, and only add to its History", async () => {
+  it("can add to and change its Copies, Pay runs, Milestones and Notes but never delete them, and only add to its History", async () => {
     await grantAppRole(owner, "track", "track_app");
 
     const { rows } = await sql<{
@@ -54,7 +54,7 @@ describe("track_app", () => {
         has_table_privilege('track_app', t, 'delete') as deletes,
         has_table_privilege('track_app', t, 'insert') as inserts,
         has_table_privilege('track_app', t, 'update') as updates
-      from unnest(array['account_copies', 'legal_entity_copies', 'pay_group_copies', 'pay_runs', 'pay_run_milestones', 'history']) as t
+      from unnest(array['account_copies', 'legal_entity_copies', 'pay_group_copies', 'pay_runs', 'pay_run_milestones', 'pay_run_notes', 'history']) as t
       order by t
     `.execute(owner);
     expect(rows).toEqual([
@@ -74,6 +74,12 @@ describe("track_app", () => {
       },
       {
         table: "pay_run_milestones",
+        deletes: false,
+        inserts: true,
+        updates: true,
+      },
+      {
+        table: "pay_run_notes",
         deletes: false,
         inserts: true,
         updates: true,
