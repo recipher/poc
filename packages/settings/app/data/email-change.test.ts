@@ -1,6 +1,6 @@
 import { testDb } from "@poc/db/testing";
 import { fakeNovu } from "@poc/inbox/testing/novu";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types";
 import { authenticationClient } from "../lib/authentication.server";
@@ -69,10 +69,6 @@ function settingsOf(user: EmailChangeUser) {
     sendsEmail: true,
   });
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("starting an Email change for a given User", () => {
   it("keeps it pending for 24 hours, which the User's own Settings then shows", async () => {

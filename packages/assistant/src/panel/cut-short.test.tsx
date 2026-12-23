@@ -1,7 +1,7 @@
 import { AssistantButton } from "@poc/chrome/components/assistant-button";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ConversationDetail } from "../index.ts";
 import { encodeReplyEvent, type ReplyEvent } from "../sse.ts";
@@ -75,10 +75,6 @@ async function replied(...events: ReplyEvent[]) {
 beforeEach(() => {
   window.history.replaceState(null, "", "/worker");
   document.title = "Workers";
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
 });
 
 describe("a reply that ran out of length", () => {

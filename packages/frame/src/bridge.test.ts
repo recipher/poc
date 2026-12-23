@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { bridgeDocument, bridgeFallbackScript } from "./bridge";
 
@@ -100,10 +100,6 @@ describe("bridge", () => {
       return assign;
     }
 
-    afterEach(() => {
-      vi.unstubAllGlobals();
-    });
-
     function postFromShell(frame: HTMLIFrameElement, data: unknown) {
       window.dispatchEvent(
         new MessageEvent("message", {
@@ -195,10 +191,6 @@ describe("bridge", () => {
       return assign;
     }
 
-    afterEach(() => {
-      vi.unstubAllGlobals();
-    });
-
     it("finishes the sign-out at Auth0 when the shell's frame asks", () => {
       const frame = runBridge();
       const assign = watchNavigation();
@@ -250,10 +242,6 @@ describe("bridge", () => {
       vi.stubGlobal("location", { origin: "https://worker.example", assign });
       return assign;
     }
-
-    afterEach(() => {
-      vi.unstubAllGlobals();
-    });
 
     function postFromShell(
       frame: HTMLIFrameElement,

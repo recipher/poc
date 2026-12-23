@@ -6,7 +6,7 @@ import {
   redirectDocument,
   RouterProvider,
 } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   assistantPaths,
@@ -149,10 +149,6 @@ function asABrowserGives(answer: Response, init?: RequestInit): Response {
 beforeEach(() => {
   window.history.replaceState(null, "", "/time");
   document.title = "My time off";
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
 });
 
 /** The panel, open, with a request sent and its reply on the way. */

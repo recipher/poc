@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createSettingsData } from "../data/settings.server";
 import { managementClient } from "../lib/management-client.server";
@@ -50,10 +50,6 @@ async function disconnect(name: string) {
   const dialog = await screen.findByRole("dialog");
   await user.click(within(dialog).getByRole("button", { name: "Disconnect" }));
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("the Connections Section", () => {
   it("lists the External agents the User has connected, and explains disconnecting inside one", async () => {

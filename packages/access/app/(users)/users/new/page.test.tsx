@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { usersQuery } from "../../../lib/queries";
 import { pageSize } from "../../../lib/users";
@@ -37,10 +37,6 @@ async function toast(role: "status" | "alert") {
   const toaster = await screen.findByRole("region", { name: /Notifications/ });
   return within(toaster).findByRole(role);
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("the Invite page", () => {
   it("asks for an email and a name, both required", () => {

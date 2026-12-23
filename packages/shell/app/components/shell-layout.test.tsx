@@ -469,7 +469,6 @@ describe("ShellLayout", () => {
 
       afterEach(() => {
         vi.useRealTimers();
-        vi.unstubAllGlobals();
       });
 
       /**

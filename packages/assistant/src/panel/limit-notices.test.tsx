@@ -67,7 +67,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   process.env.TZ = timeZone;
 });
 

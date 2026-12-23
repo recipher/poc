@@ -364,7 +364,6 @@ describe("AppFrame", () => {
     }
 
     afterEach(() => {
-      vi.unstubAllGlobals();
       vi.restoreAllMocks();
     });
 
@@ -413,7 +412,6 @@ describe("AppFrame", () => {
     }
 
     afterEach(() => {
-      vi.unstubAllGlobals();
       vi.restoreAllMocks();
     });
 
@@ -719,7 +717,6 @@ describe("AppFrame while the Shell switches Apps", () => {
 
   afterEach(() => {
     vi.useRealTimers();
-    vi.unstubAllGlobals();
     gate = undefined;
   });
 

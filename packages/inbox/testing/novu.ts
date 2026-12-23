@@ -99,7 +99,7 @@ function preferencesIn(workflow: FakeWorkflow) {
  * `refuseNext(status, method?, path?, { after? })` answers the next
  * matching call (or the one after `after` more) with that status instead, and `breakNext(method?, path?)` fails it as the
  * network would, `fetch` rejecting. `requests` records each call as
- * `METHOD path`. Call `vi.unstubAllGlobals()` after each test.
+ * `METHOD path`. Vitest restores it before the next test (`unstubGlobals`).
  */
 export function fakeNovu({
   apiUrl,

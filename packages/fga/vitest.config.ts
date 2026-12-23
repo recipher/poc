@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     coverage: coverage(["src/**/*.ts"]),
     testTimeout,
+    unstubGlobals: true,
     setupFiles: ["../../vitest.console.ts"],
     // A migrated database holding a tuple outbox and a list cache, copied
     // for each test file.

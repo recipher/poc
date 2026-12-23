@@ -89,7 +89,7 @@ export interface PasswordEmail {
  * does. `requests` records each call but
  * the token's as `METHOD path`.
  * `creating` runs just before a create is applied, to add a User
- * concurrently. Call `vi.unstubAllGlobals()` after each test.
+ * concurrently. Vitest restores it before the next test (`unstubGlobals`).
  */
 export function fakeAuth0Tenant({
   domain,
