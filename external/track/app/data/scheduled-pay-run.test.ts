@@ -27,9 +27,7 @@ describe("A Schedule's Pay run", () => {
 
     const id = await administrator.findScheduledPayRun(scheduleId);
     expect(id).toBeDefined();
-    expect((await administrator.readPayRun(id!))?.scheduleId).toBe(
-      scheduleId,
-    );
+    expect((await administrator.readPayRun(id!))?.scheduleId).toBe(scheduleId);
   });
 
   it("is none for a Schedule Track hasn't received", async () => {
