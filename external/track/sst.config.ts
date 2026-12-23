@@ -43,6 +43,7 @@ export default $config({
       withRdsCertificates,
     } = await import("./infra/database");
     const { devUrl, domain, hostUrl } = await import("./infra/domain");
+    const { declareSubscriber } = await import("./infra/subscriber");
 
     const url = hostUrl("track");
     const shell = hostUrl("shell");
@@ -60,9 +61,15 @@ export default $config({
     const network = $dev ? undefined : declareNetwork();
     const { database, migration } = declareDatabase(network);
 
-    // The platform's Maintenance switch (ADR 0048), which the server reads,
-    // with `ssm:GetParameter` on it alone.
+    // The platform's Maintenance switch (ADR 0048), which the server and the
+    // subscriber read, with `ssm:GetParameter` on it alone.
     const maintenance = platformMaintenance({ stage: $app.stage });
+
+    // Hears Account's and Entities' Events by a rule on the platform's Bus,
+    // through `TrackEvents`, keeping Track's Copies and making its Pay runs
+    // (ADR 0043), retrying into `TrackFailedEvents`, and paused by
+    // Maintenance (ADR 0048).
+    declareSubscriber({ database, network, migration, maintenance });
 
     const track = new sst.aws.React("Track", {
       path: ".",

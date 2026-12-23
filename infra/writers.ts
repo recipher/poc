@@ -81,10 +81,8 @@ export const writers = {
     jobs: ["TimeOutboxSweep", "TimeCarryOverJob", "TimeTimesheetReminderJob"],
     external: true,
   },
-  // None yet: its subscriber and outbox sweep come with its receiver and
-  // its Nudges, in its own SST app.
   track: {
-    subscribers: [],
+    subscribers: [{ name: "TrackSubscriber", buffered: true }],
     jobs: [],
     external: true,
   },

@@ -15,7 +15,18 @@ export const track: LocalApp = {
   seed,
   types: {
     outFile: fileURLToPath(new URL("./types.ts", import.meta.url)),
-    columns: {},
-    imports: {},
+    // Track's own records keep their Cycle kind, Milestone state and
+    // Authors as the App types them.
+    columns: {
+      "pay_runs.cycle_kind": "CycleKind",
+      "pay_run_milestones.state":
+        "ColumnType<MilestoneState, MilestoneState | undefined, MilestoneState>",
+      "pay_run_milestones.completed_by": "Author | null",
+    },
+    imports: {
+      Author: "@poc/db#Author",
+      CycleKind: "../app/lib/pay-runs.ts#CycleKind",
+      MilestoneState: "../app/lib/pay-runs.ts#MilestoneState",
+    },
   },
 };

@@ -16,7 +16,23 @@ function filesAt(path: string) {
 describe("Track's routes", () => {
   it.each([
     ["/", ["routes/home.tsx"]],
-    ["/pay-runs", ["routes/sections.tsx", "routes/pay-runs.tsx"]],
+    [
+      "/pay-runs",
+      [
+        "routes/sections.tsx",
+        "routes/pay-runs.tsx",
+        "routes/pay-runs-index.tsx",
+      ],
+    ],
+    [
+      "/pay-runs/01KH0000000000000000000PR1",
+      [
+        "routes/sections.tsx",
+        "routes/pay-runs.tsx",
+        "routes/pay-run.tsx",
+        "routes/pay-run-milestones.tsx",
+      ],
+    ],
     ["/pay-groups", ["routes/sections.tsx", "routes/pay-groups.tsx"]],
     ["/auth/callback", ["routes/auth.ts"]],
   ])("serve %s", (path, files) => {

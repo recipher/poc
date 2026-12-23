@@ -3,12 +3,28 @@ import { fgaContext } from "@poc/fga/react-router.server";
 import type { Asker } from "@poc/fga";
 import { administratorGrants, fakeAsker, type Grants } from "@poc/fga/testing";
 import { render, screen } from "@testing-library/react";
+import type { Kysely } from "kysely";
 import { createRoutesStub, RouterContextProvider } from "react-router";
+
+import type { DB } from "../../db/types.ts";
+import {
+  createTrackData,
+  type TrackData,
+  trackDataContext,
+} from "../data/track.server";
 
 import Home, { loader as homeLoader } from "../routes/home";
 import NotFound, { loader as notFoundLoader } from "../routes/not-found";
 import PayGroups from "../routes/pay-groups";
-import PayRuns from "../routes/pay-runs";
+import PayRun, {
+  ErrorBoundary as PayRunError,
+  loader as payRunLoader,
+} from "../routes/pay-run";
+import PayRunMilestones, {
+  loader as payRunMilestonesLoader,
+} from "../routes/pay-run-milestones";
+import PayRuns, { loader as payRunsLoader } from "../routes/pay-runs";
+import PayRunsIndex from "../routes/pay-runs-index";
 import Sections from "../routes/sections";
 import { TestRoot, TestRootError } from "./test-root";
 
@@ -18,7 +34,19 @@ export interface RenderOptions {
   grants?: Grants;
   unavailable?: boolean;
   asker?: Asker;
+  /**
+   * The database Track's data reads, a test's `testDb`: without it, Track
+   * holds no Pay run.
+   */
+  db?: Kysely<DB>;
 }
+
+/** Track's data holding no Pay run, for a test that gives no database. */
+const noPayRuns: TrackData = {
+  listPayRuns: async () => [],
+  readPayRun: async () => undefined,
+  readPayRunHistory: async () => undefined,
+};
 
 /**
  * The router context Track's root middleware leaves a request, as
@@ -29,10 +57,16 @@ export function contextOf({
   unavailable = false,
   asker = fakeAsker(grants, { unavailable }),
   email = "someone@example.com",
+  db,
 }: RenderOptions = {}) {
   const context = new RouterContextProvider();
+  const user = { id: "auth0|user", name: "A User", email };
   context.set(fgaContext, asker);
-  context.set(userContext, { id: "auth0|user", name: "A User", email });
+  context.set(userContext, user);
+  context.set(
+    trackDataContext,
+    db ? createTrackData(db, { user, asker }) : noPayRuns,
+  );
   return context;
 }
 
@@ -41,6 +75,7 @@ export function contextOf({
  * the router context as the root middleware leaves it. `grants` are what
  * FGA grants the User, who is past the App gate: an Administrator's unless
  * given, signed in with `email`. With `unavailable`, FGA doesn't answer.
+ * Track's data reads `db`, if given, and otherwise holds no Pay run.
  * `asker`, if given, answers in their place, to watch what's asked.
  */
 export function renderAt(url: string, options: RenderOptions = {}) {
@@ -57,7 +92,27 @@ export function renderAt(url: string, options: RenderOptions = {}) {
           {
             Component: Sections,
             children: [
-              { path: "pay-runs", Component: PayRuns },
+              {
+                path: "pay-runs",
+                Component: PayRuns,
+                loader: payRunsLoader,
+                children: [
+                  { index: true, Component: PayRunsIndex },
+                  {
+                    path: ":payRunId",
+                    Component: PayRun,
+                    loader: payRunLoader,
+                    ErrorBoundary: PayRunError,
+                    children: [
+                      {
+                        index: true,
+                        Component: PayRunMilestones,
+                        loader: payRunMilestonesLoader,
+                      },
+                    ],
+                  },
+                ],
+              },
               { path: "pay-groups", Component: PayGroups },
             ],
           },

@@ -1,0 +1,32 @@
+// Track's data seam for tests: `createTrackData` over a test database, as
+// a User FGA grants `grants`, an Administrator's unless given.
+import { administratorGrants, fakeAsker, type Grants } from "@poc/fga/testing";
+import type { Kysely } from "kysely";
+
+import type { DB } from "../../db/types.ts";
+import { createTrackData } from "../data/track.server.ts";
+
+/** The User a test's data reads and writes as. */
+export const testUser = {
+  id: "auth0|user",
+  name: "A User",
+  email: "someone@example.com",
+};
+
+/**
+ * Track's data over `db`, for a User FGA grants `grants` (an
+ * Administrator's by default), or for whom FGA doesn't answer, with
+ * `unavailable`.
+ */
+export function trackDataOf(
+  db: Kysely<DB>,
+  {
+    grants = administratorGrants(),
+    unavailable = false,
+  }: { grants?: Grants; unavailable?: boolean } = {},
+) {
+  return createTrackData(db, {
+    user: testUser,
+    asker: fakeAsker(grants, { unavailable }),
+  });
+}

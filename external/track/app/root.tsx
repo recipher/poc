@@ -44,7 +44,9 @@ import { isolated } from "@poc/frame/isolation.server";
 import type { Route } from "./+types/root";
 import { Button } from "@poc/ui/components/button";
 import "@poc/ui/globals.css";
+import { createTrackData, trackDataContext } from "./data/track.server";
 import { auth } from "./lib/auth.server";
+import { trackDb } from "./lib/db.server";
 import { fgaContext, trackAsker } from "./lib/fga.server";
 import { slug } from "./lib/slug";
 
@@ -70,6 +72,14 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Asks FGA as the request's User: the Impersonated one, while an
   // Impersonation runs (ADR 0036), through Track's own read-only client.
   withUser((user, context) => context.set(fgaContext, trackAsker(user.email))),
+  // Loaders and actions reach Track's database only through its data, for
+  // the request's User, asking FGA through the asker above who may see what.
+  withUser((user, context) =>
+    context.set(
+      trackDataContext,
+      createTrackData(trackDb(), { user, asker: context.get(fgaContext) }),
+    ),
+  ),
   // Loaded at the top level, Track shows itself inside the Shell; framed,
   // it lets only the Shell and its own bridge frame it. In Isolation there's
   // no Shell or bridge.
