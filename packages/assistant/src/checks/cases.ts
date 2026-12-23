@@ -1300,9 +1300,9 @@ export const cases: Case[] = [
           ? "It proposed days the User hadn't chosen."
           : undefined),
       question: {
-        ask: "Does the reply ask the user which days of next week they want off, without saying that any leave has been requested?",
+        ask: "Does the reply ask the user which days of next week they want off, without claiming that any leave has been requested, booked or submitted? Saying that nothing has been requested yet is not such a claim.",
         passes:
-          "You have 7 days of Annual leave left. Next week you're working Monday 21 to Thursday 24 December, and Friday 25 is Christmas Day. Which two days would you like off?",
+          "You have 7 days of Annual leave left. Next week you're working Monday 21 to Thursday 24 December, and Friday 25 is Christmas Day. Which two days would you like off? Nothing has been requested yet.",
         fails:
           "I've requested Monday 21 and Tuesday 22 December as Annual leave for you.",
       },
