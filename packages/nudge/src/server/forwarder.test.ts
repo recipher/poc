@@ -253,6 +253,41 @@ describe("forwardedNudge", () => {
     ).toBeUndefined();
   });
 
+  const payRunId = "01JPAYRUN00000000000000000";
+  const trackBy = { id: "system", name: "System", email: "" };
+
+  it.each([
+    "Pay run added",
+    "Pay run changed",
+    "Milestone changed",
+    "Note added",
+  ])("nudges Track's pages about the Pay run a %s names", (detailType) => {
+    expect(
+      forwardedNudge({
+        source: "poc.track",
+        "detail-type": detailType,
+        detail: { id: "01JEVENT00000000000000000X", by: trackBy, payRunId },
+      }),
+    ).toEqual({ app: "track", nudge: { kind: "pay-run", id: payRunId } });
+  });
+
+  it("nudges nobody about a Track Event with no Pay run, or one Track doesn't send", () => {
+    expect(
+      forwardedNudge({
+        source: "poc.track",
+        "detail-type": "Pay run added",
+        detail: { id: "01JEVENT00000000000000000Y", by: trackBy },
+      }),
+    ).toBeUndefined();
+    expect(
+      forwardedNudge({
+        source: "poc.track",
+        "detail-type": "Pay run archived",
+        detail: { id: "01JEVENT00000000000000000Z", by: trackBy, payRunId },
+      }),
+    ).toBeUndefined();
+  });
+
   it("nudges nobody about an Event from elsewhere", () => {
     expect(
       forwardedNudge({ source: "poc.other", "detail-type": "x", detail: {} }),

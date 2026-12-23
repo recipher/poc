@@ -1,4 +1,10 @@
-import { announced, trackUrl, stubUrl, users } from "../config.ts";
+import {
+  announced,
+  seededPayRun,
+  stubUrl,
+  trackUrl,
+  users,
+} from "../config.ts";
 import { expect, open, test } from "../test.ts";
 
 test("an Administrator, as FGA says, signs in and lands on Pay runs", async ({
@@ -13,10 +19,13 @@ test("an Administrator, as FGA says, signs in and lands on Pay runs", async ({
   ).toBeVisible();
   const strip = page.getByRole("navigation", { name: "Sections" });
   await expect(strip.getByRole("link")).toHaveText(["Pay runs", "Pay groups"]);
+  // The suite's Pay runs: `seededPayRun`, which only an Administrator
+  // sees, and Acme Construction's.
   await expect(
-    page
-      .getByRole("list", { name: "Pay runs" })
-      .getByText(announced.payGroup.name),
+    page.getByRole("link", { name: new RegExp(seededPayRun.payGroupName) }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: new RegExp(announced.payGroup.name) }),
   ).toBeVisible();
   // In Isolation, Track draws the header itself, with the User's name, and
   // the sidebar, with Track right after Legal Entities.
@@ -54,11 +63,14 @@ test.describe("a Payroll manager, who views Entities", () => {
   test("sees Track's Pay runs too, their Account's", async ({ page }) => {
     await page.goto(`${trackUrl}/pay-runs`);
 
+    // Her Account's Pay run, but not the suite's other one, whose Legal
+    // Entity Track doesn't hold, so only an Administrator sees it.
     await expect(
-      page
-        .getByRole("list", { name: "Pay runs" })
-        .getByText(announced.payGroup.name),
+      page.getByRole("link", { name: new RegExp(announced.payGroup.name) }),
     ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: new RegExp(seededPayRun.payGroupName) }),
+    ).toHaveCount(0);
   });
 });
 

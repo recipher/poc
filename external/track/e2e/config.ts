@@ -73,7 +73,10 @@ export const announced = {
     id: "01KH2DJ200SHCYE5YWRWCEN6NT",
     name: "Acme Construction Ltd",
   },
-  payGroup: { id: "01KH2DJ200SHCYE5YWRWCEN6PG", name: "Acme monthly" },
+  payGroup: {
+    id: "01KH2DJ200SHCYE5YWRWCEN6PG",
+    name: "Acme Construction payroll",
+  },
   schedule: { id: "01KH2DJ200SHCYE5YWRWCEN6SC" },
   milestones: ["Inputs due", "Payroll approved", "Pay date"],
 } as const;
@@ -119,3 +122,42 @@ export const fgaStore = "track-e2e";
  * Git-ignored: a fresh Postgres volume gives the store a new id.
  */
 export const fgaFile = fileURLToPath(new URL("./.fga.json", import.meta.url));
+
+/** Stands in for an `sst.Linkable`'s link: `Resource.<Name>` reads this. */
+export function link(properties: object) {
+  return JSON.stringify({ ...properties, type: "sst.sst.Linkable" });
+}
+
+/**
+ * The topic prefix Track's Nudges go under at the stub's broker, as
+ * `poc/<stage>`, in the `Nudges` link Playwright's config hands Track.
+ */
+export const nudgesTopicPrefix = "poc/track-e2e";
+
+/**
+ * What Track's server needs to publish its Events to the stub's Bus: the
+ * platform's `Bus` link, EventBridge's endpoint at the stub, which ignores
+ * the dummy credentials' signature, and trust in its self-signed
+ * certificate.
+ */
+export const stubBusEnv = {
+  SST_RESOURCE_Bus: JSON.stringify({
+    name: "poc-track-e2e-Bus",
+    arn: "arn:aws:events:eu-west-2:000000000000:event-bus/poc-track-e2e-Bus",
+    type: "sst.aws.Bus",
+  }),
+  AWS_ENDPOINT_URL_EVENTBRIDGE: stubUrl,
+  AWS_REGION: "eu-west-2",
+  AWS_ACCESS_KEY_ID: "e2e",
+  AWS_SECRET_ACCESS_KEY: "e2e",
+  NODE_EXTRA_CA_CERTS: certificateFile,
+};
+
+/**
+ * The Pay run `database.ts` makes, from a Live Schedule as Entities
+ * announces it: its Pay group's name, and its Milestones' names, in order.
+ */
+export const seededPayRun = {
+  payGroupName: "Acme monthly staff",
+  milestones: ["Inputs due", "Payroll approved", "Pay date"],
+} as const;

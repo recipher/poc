@@ -7,7 +7,10 @@
 // platform's private subnets, behind Track's own security group, migrated
 // on every deploy (ADR 0012).
 
-import { platformNetwork } from "@poc/auth/platform-links";
+import {
+  platformNetwork,
+  type platformMaintenance,
+} from "@poc/auth/platform-links";
 import { appConnection, appRole } from "@poc/db/local/constants";
 
 /**
@@ -37,6 +40,16 @@ const production = $app.stage === "production";
  * when production goes live**, as the platform's.
  */
 const minCapacity = "0 ACU";
+
+/**
+ * How often `TrackOutboxSweep` runs, as the platform's: daily while
+ * the cluster can pause, since sweeping every minute would keep it awake,
+ * and every minute once it can't, so raising `minCapacity` is go-live's
+ * only edit. A write's own drain publishes its Event at once; the sweep
+ * only publishes what a drain left.
+ */
+const outboxSweepSchedule =
+  minCapacity === "0 ACU" ? "rate(1 day)" : "rate(1 minute)";
 
 /**
  * Where Lambda keeps the RDS certificates, so `pg` can verify the cluster's
@@ -113,8 +126,14 @@ export function declareNetwork(): TrackNetwork {
  * (`undefined` under `sst dev`). Give it to Track's server as
  * `TRACK_DATABASE_MIGRATION`, so the server waits for the migrator and
  * updates only when the schema changes.
+ *
+ * The migrator links `bus`, the platform's from `platformBus()`, to publish
+ * what's in the outbox once it's migrated and seeded (ADR 0044).
  */
-export function declareDatabase(network?: TrackNetwork) {
+export function declareDatabase(
+  bus: sst.Linkable<object>,
+  network?: TrackNetwork,
+) {
   if (!network) {
     const database = new sst.Linkable("TrackDatabase", {
       properties: { ...appConnection(app), ssl: false },
@@ -147,8 +166,9 @@ export function declareDatabase(network?: TrackNetwork) {
     handler: "db/migrator.handler",
     vpc: network,
     timeout: "5 minutes",
-    // The master user (the cluster), and the password `track_app` gets.
-    link: [cluster, database],
+    // The master user (the cluster), the password `track_app` gets, and
+    // the platform's Bus, for what's in the outbox.
+    link: [cluster, database, bus],
     environment: migratorEnvironment,
   });
 
@@ -161,6 +181,47 @@ export function declareDatabase(network?: TrackNetwork) {
   });
 
   return { database, migration: latestMigration(invocation) };
+}
+
+/**
+ * `TrackOutboxSweep`, as the platform's `declareOutboxSweep`: a `CronV2` on
+ * `outboxSweepSchedule` that publishes whatever Track's writes left in its
+ * outbox to the platform's Bus, as `track_app` (`db/sweep.handler`), linked
+ * to `bus` with only `events:PutEvents` (ADR 0044). In Track's network on
+ * deployed stages, out to the Bus through the platform's NAT; under `sst
+ * dev` (no `network`) it runs on the laptop against the local container.
+ * It skips its runs while Track, or the suite, is under Maintenance (ADR
+ * 0048).
+ */
+export function declareOutboxSweep({
+  database,
+  bus,
+  network,
+  maintenance,
+}: {
+  database: sst.Linkable<object>;
+  bus: sst.Linkable<object>;
+  network?: TrackNetwork;
+  /** The read grant on the Maintenance switch: `platformMaintenance()`'s. */
+  maintenance: ReturnType<typeof platformMaintenance>;
+}) {
+  return new sst.aws.CronV2("TrackOutboxSweep", {
+    schedule: outboxSweepSchedule,
+    function: {
+      handler: "db/sweep.handler",
+      vpc: network,
+      link: [database, bus],
+      // A paused cluster takes about 15 s to resume.
+      timeout: "30 seconds",
+      // Reads the Maintenance switch, to skip its runs while Track is under
+      // Maintenance (ADR 0048).
+      permissions: maintenance.permissions,
+      environment: {
+        ...(network ? rdsCertificates : {}),
+        ...maintenance.environment,
+      },
+    },
+  });
 }
 
 /**

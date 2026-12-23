@@ -1,3 +1,4 @@
+import { useNudges } from "@poc/nudge/react-router";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { RecordHeader } from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
@@ -54,10 +55,12 @@ const tabs = [
  * (Cancelled, once its Off-cycle is Archived), Overdue once it is, and
  * Archived while any of its parents is, above its tabs and the tab below
  * them. Its Pay group links to its Schedule and its Legal Entity to its
- * page in Entities, its Account to its page in Account.
+ * page in Entities, its Account to its page in Account. On every tab, it
+ * refetches when a Nudge names this Pay run (ADR 0068).
  */
 export default function PayRun({ loaderData }: Route.ComponentProps) {
   const { payRun, administrator } = loaderData;
+  useNudges({ kinds: ["pay-run"], id: payRun.id });
   const { pathname, search } = useLocation();
   // A trailing slash reaches the same tab, so it's the same page.
   const path = pathname.replace(/\/+$/, "");

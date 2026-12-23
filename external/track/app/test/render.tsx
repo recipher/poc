@@ -1,5 +1,7 @@
 import { userContext } from "@poc/auth/react-router.server";
 import { fgaContext } from "@poc/fga/react-router.server";
+import type { TrackEvent } from "@poc/events";
+import { memoryPublisher } from "@poc/events/server";
 import type { Asker } from "@poc/fga";
 import { administratorGrants, fakeAsker, type Grants } from "@poc/fga/testing";
 import { render, screen } from "@testing-library/react";
@@ -113,7 +115,13 @@ export function contextOf({
   context.set(userContext, user);
   context.set(
     trackDataContext,
-    db ? createTrackData(db, { user, asker }) : noPayRuns,
+    db
+      ? createTrackData(db, {
+          user,
+          asker,
+          publisher: memoryPublisher<TrackEvent>(),
+        })
+      : noPayRuns,
   );
   return context;
 }

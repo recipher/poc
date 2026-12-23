@@ -10,6 +10,7 @@ import * as createPayRunVersions from "./2026122306_1136_create_pay_run_versions
 import * as createOperationsTeamAndPayrollProviderCopies from "./2026122339_create_operations_team_and_payroll_provider_copies.ts";
 import * as createListCache from "./2026122340_1138_create_list_cache.ts";
 import * as createWorkerCopies from "./2026122341_1138_create_worker_copies.ts";
+import * as createOutbox from "./2026122341_1141_create_outbox.ts";
 import * as addAccountCopiesEmails from "./2026122342_1138_add_account_copies_emails.ts";
 
 /** Track's migrations, by name, in the order they run. */
@@ -26,5 +27,6 @@ export const migrations: Migrations = {
     createOperationsTeamAndPayrollProviderCopies,
   "2026122340_1138_create_list_cache": createListCache,
   "2026122341_1138_create_worker_copies": createWorkerCopies,
+  "2026122341_1141_create_outbox": createOutbox,
   "2026122342_1138_add_account_copies_emails": addAccountCopiesEmails,
 };

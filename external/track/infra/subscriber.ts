@@ -53,8 +53,9 @@ const maximumConcurrency = 2;
  * Pay run of each Live Schedule, as `track_app` (`db/subscriber.handler`).
  * In the platform's private subnets on deployed stages, with a 30 s
  * timeout. It takes `migration` as `TRACK_DATABASE_MIGRATION`, so it
- * updates only after Track'ss migrations have run. It nudges nobody: Track'ss
- * pages refetch on navigation.
+ * updates only after Track's migrations have run. It nudges nobody itself:
+ * a Pay run it makes or supersedes announces an Event, which the platform's
+ * forwarder turns into a Nudge (ADR 0068).
  *
  * It's buffered, as the platform's are (ADR 0048): its rule puts each Event
  * on `TrackEvents`, a standard queue kept 14 days, which feeds the Lambda
@@ -77,11 +78,14 @@ const maximumConcurrency = 2;
  */
 export function declareSubscriber({
   database,
+  bus,
   network,
   migration,
   maintenance,
 }: {
   database: sst.Linkable<object>;
+  /** The platform's Bus, to drain what a Schedule's Pay run left in the outbox. */
+  bus: sst.Linkable<object>;
   network?: TrackNetwork;
   migration?: $util.Input<string>;
   /** The read grant on the Maintenance switch: `platformMaintenance()`'s. */
@@ -123,7 +127,7 @@ export function declareSubscriber({
   const subscriber = new sst.aws.Function("TrackSubscriber", {
     handler: "db/subscriber.handler",
     vpc: network,
-    link: [database],
+    link: [database, bus],
     // A paused cluster takes about 15 s to resume.
     timeout: "30 seconds",
     environment: {

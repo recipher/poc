@@ -1,14 +1,15 @@
-// Makes the suite's database afresh, migrated and seeded, then announces
-// Acme Construction, one of its Legal Entities and Pay groups, and a Live
-// Schedule of it through `receive`, as Account's and Entities' Events
-// would: run by the global setup, under `tsx`, since it imports the
-// vendored `@poc/db`.
+// Makes the suite's database afresh, migrated and seeded, with two Pay runs
+// received as Entities would announce them: `seededPayRun`, whose Legal
+// Entity Track doesn't hold, so only an Administrator sees it, and
+// `announced`, of Acme Construction, with its Account, Legal Entity and
+// Pay group, which its Payroll manager paula sees too. Run by the global
+// setup, under `tsx`, since it imports the vendored `@poc/db`.
 //
 //   tsx e2e/database.ts
 
 import { isDeepStrictEqual } from "node:util";
 
-import { createDb } from "@poc/db";
+import { createDb, SYSTEM } from "@poc/db";
 import { appConnection, recreateDatabase, up } from "@poc/db/local";
 import {
   accountSource,
@@ -24,6 +25,7 @@ import {
   e2eConnection,
   e2eDatabase,
   payrollManagerOf,
+  seededPayRun,
   users,
 } from "./config.ts";
 
@@ -39,8 +41,62 @@ if (!isDeepStrictEqual(connection, e2eConnection)) {
 await up();
 await recreateDatabase(track, e2eDatabase);
 
-const db = createDb<DB>(connection);
+// Its Pay run, from a Pay group and a Live Schedule of it.
+const db = createDb<DB>(e2eConnection);
+const payGroupId = "01KH0000000000000000E2EPG1";
+const at = "2026-12-20T09:00:00.000Z";
 try {
+  await receive(db, {
+    source: "poc.entities",
+    detailType: "Pay group added",
+    detail: {
+      id: "01KH0000000000000000E2EEV1",
+      by: SYSTEM,
+      payGroup: {
+        id: payGroupId,
+        legalEntityId: "01KH0000000000000000E2EEN1",
+        name: seededPayRun.payGroupName,
+        payrollProviderId: null,
+        frequency: "monthly",
+        archived: false,
+        version: 1,
+        updatedAt: at,
+        updatedBy: SYSTEM,
+      },
+    },
+  });
+  await receive(db, {
+    source: "poc.entities",
+    detailType: "Schedule approved",
+    detail: {
+      id: "01KH0000000000000000E2EEV2",
+      by: SYSTEM,
+      schedule: {
+        id: "01KH0000000000000000E2ESC1",
+        payGroupId,
+        supplementaryCycleId: null,
+        offCycleId: null,
+        periodFirstDay: "2027-01-01",
+        periodLastDay: "2027-01-31",
+        payDate: "2027-01-29",
+        number: 1,
+        supersededScheduleId: null,
+        milestoneSetVersionId: "01KH0000000000000000E2EMS1",
+        approvedAt: at,
+        approvedBy: SYSTEM,
+        milestones: seededPayRun.milestones.map((name, position) => ({
+          position,
+          name,
+          side: position === 2 ? "pay-date" : "before",
+          plannedDate: ["2027-01-18", "2027-01-25", "2027-01-29"][position]!,
+          role: null,
+          parties: position === 2 ? ["legalEntity"] : ["client"],
+        })),
+      },
+    },
+  });
+
+  // Acme Construction's Pay run, which its Payroll manager sees.
   const by = { id: "alice", name: users.alice.name, email: users.alice.email };
   const audited = {
     archived: false,

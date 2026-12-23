@@ -1,3 +1,4 @@
+import { useNudges } from "@poc/nudge/react-router";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
@@ -69,6 +70,8 @@ export function meta() {
  */
 export default function PayRuns({ loaderData }: Route.ComponentProps) {
   const { payRuns, view, filters, filterOptions } = loaderData;
+  // Any Pay run's change may move the list, and the page beside it.
+  useNudges({ kinds: ["pay-run"] });
   const { payGroupId } = filters;
   const { pathname, search } = useLocation();
   const selected = pathname.replace(/\/$/, "") !== "/pay-runs";

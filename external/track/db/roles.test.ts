@@ -100,6 +100,24 @@ describe("track_app", () => {
     ]);
   });
 
+  it("can add to the outbox and delete from it, once published, after the role step runs again", async () => {
+    await grantAppRole(owner, "track", "track_app");
+    const id = "01KH00000000000000000000TR";
+
+    await app
+      .insertInto("outbox")
+      .values({
+        id,
+        source: "poc.track",
+        detailType: "Pay run added",
+        detail: JSON.stringify({ id }),
+      })
+      .execute();
+    await app.deleteFrom("outbox").where("id", "=", id).execute();
+
+    expect(await app.selectFrom("outbox").select("id").execute()).toEqual([]);
+  });
+
   it("can add Superseded snapshots but never delete them", async () => {
     await grantAppRole(owner, "track", "track_app");
 
