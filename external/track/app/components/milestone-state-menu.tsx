@@ -27,7 +27,7 @@ import { MilestoneReasonDialog } from "./milestone-reason-dialog";
  * reason in `MilestoneReasonDialog`. Each posts `milestoneId`, `state` and
  * any `reason` to the Milestones tab's action, through its own fetcher, so
  * the page stays put, and shows the state it's moving to meanwhile. A
- * Blocked or Skipped Milestone's menu also offers "Edit reason…", which
+ * Blocked or Skipped Milestone's menu also offers “Edit reason…”, which
  * reopens the dialog with the reason it holds, the state unchanged.
  * `disabled` while the Pay run's Off-cycle is Archived.
  */

@@ -49,9 +49,9 @@ export function meta() {
  * name, searched by name and filtered by Account (offered only to a User
  * who sees more than one) and Legal Entity, each with its Legal Entity, Pay
  * frequency and latest Pay run's status, its Archived ones only once Show
- * archived is on, beside the Pay group
- * selected, if any. Narrow, it shows only one of them. With none to show
- * at all, the same "No pay runs to track yet." for every role.
+ * archived is on, beside the Pay group selected, if any. Narrow, it shows
+ * only one of them. With none to show at all, the same “No pay runs to
+ * track yet.” for every role.
  */
 export default function PayGroups({ loaderData }: Route.ComponentProps) {
   const { search, payGroups, accounts, legalEntities } = loaderData;

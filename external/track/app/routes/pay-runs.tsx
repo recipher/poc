@@ -62,11 +62,12 @@ export function meta() {
  * The Pay runs Section, Track's landing page: the Pay runs column, under
  * its Active and Historical switch, Active by default, each named by its
  * Pay group and Legal Entity, with its Cycle kind, Pay date, status,
- * Overdue badge once it is, Archived badge under an Archived parent and next open Milestone, beside the Pay run
- * selected, if any, under the filters (`PayRunFilterBar`), which say "No
- * pay runs match." with a link to clear them when they leave none. Narrow, it shows only one of them. With none to show
- * in Active, the same "No pay runs to track yet." for every role, in
- * place of the list, so it says nothing of other Accounts.
+ * Overdue badge once it is, Archived badge under an Archived parent and
+ * next open Milestone, beside the Pay run selected, if any, under the
+ * filters (`PayRunFilterBar`), which say “No pay runs match.” with a link
+ * to clear them when they leave none. Narrow, it shows only one of them.
+ * With none to show in Active, the same “No pay runs to track yet.” for
+ * every role, in place of the list, so it says nothing of other Accounts.
  */
 export default function PayRuns({ loaderData }: Route.ComponentProps) {
   const { payRuns, view, filters, filterOptions } = loaderData;
