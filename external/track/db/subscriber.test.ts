@@ -31,6 +31,17 @@ vi.mock("@aws-sdk/client-sqs", () => ({
   },
 }));
 
+// The platform's Bus isn't here either: a publisher that keeps what it's
+// given stands in, for what the subscriber drains after each Event.
+const bus = vi.hoisted(() => ({ published: [] as { detailType: string }[] }));
+vi.mock("../app/lib/publisher.server.ts", () => ({
+  publisher: {
+    async publish(events: { detailType: string }[]) {
+      bus.published.push(...events);
+    },
+  },
+}));
+
 const db = await testDb<DB>();
 
 /** The link `TrackSubscriber` gets, pointed at this file's copy. */
@@ -131,6 +142,23 @@ describe("TrackSubscriber", () => {
       (await track.listPayRuns()).map(({ id }) => track.readPayRun(id)),
     );
     expect(held.map((payRun) => payRun?.scheduleId)).toContain(schedule.id);
+  });
+
+  it("publishes the Pay run added a Schedule left in the outbox, once applied", async () => {
+    const schedule = scheduleRecord({ payGroupId: testId("P") });
+    bus.published.length = 0;
+
+    await handler(
+      batch(
+        "Schedule approved",
+        scheduleEvent(schedule).detail,
+        "poc.entities",
+      ),
+    );
+
+    expect(bus.published.map(({ detailType }) => detailType)).toEqual([
+      "Pay run added",
+    ]);
   });
 
   it("acknowledges a detail-type it doesn't know, from a publisher a deploy ahead", async () => {
