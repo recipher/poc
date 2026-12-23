@@ -6,6 +6,7 @@ import {
   type PayRunStatus,
   payRunStatusLabels,
 } from "./pay-runs.ts";
+import { firstPage } from "./list-page.ts";
 
 /**
  * What a list of Pay runs is narrowed to, every one optional and all of
@@ -100,8 +101,7 @@ export const isFiltered = (filters: ListFilters) =>
  * search or `""`.
  */
 export function searchWith(search: string, filters: ListFilters) {
-  const params = new URLSearchParams(search);
-  params.delete("page");
+  const params = firstPage(new URLSearchParams(search));
   for (const parameter of Object.values(parameters)) params.delete(parameter);
   for (const [key, parameter] of Object.entries(parameters)) {
     const value = filters[key as keyof ListFilters];

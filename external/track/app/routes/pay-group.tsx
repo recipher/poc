@@ -78,10 +78,10 @@ export default function PayGroup({ loaderData }: Route.ComponentProps) {
         aria-label={`Pay runs of ${payGroup.name}`}
         className="flex flex-col gap-1"
       >
-        {payGroup.payRuns.map((payRun) => (
+        {payGroup.payRuns.map((payRun, index) => (
           <li key={payRun.id}>
             <Link
-              to={payRunInPayGroup(payRun.id, payGroup.id)}
+              to={payRunInPayGroup(payRun.id, payGroup.id, index)}
               className="flex flex-wrap items-center gap-3 rounded-md px-3 py-2 hover:bg-muted"
             >
               <span data-field className="font-medium">

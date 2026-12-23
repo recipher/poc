@@ -4,7 +4,7 @@ import { z } from "zod";
 import { pageOfList } from "../lib/list-page.ts";
 import { todayUtc } from "../lib/pay-runs.ts";
 import type { TrackToolContext } from "./context.server.ts";
-import { pageSize } from "./lists.ts";
+import { toolPageSize } from "./lists.ts";
 import {
   cycleKind,
   payDatesElsewhere,
@@ -32,7 +32,7 @@ export const findPayRuns = defineTool({
     "Without `view`, it finds the active ones, anything not yet Completed or Cancelled, by Pay date, soonest first; `view: historical` finds the Completed and Cancelled ones, latest first.",
     "Filter by an Account, a Legal Entity, a Pay group, an Operations team or a Payroll provider, and by Cycle kind, status, Overdue and Pay date range.",
     "It takes ids, never names: find an Account's id with account_find_accounts, a Legal Entity's with entities_find_legal_entities and a Pay group's with entities_get_legal_entity first. An Operations team's or a Payroll provider's id is on each Pay run this returns.",
-    `Returns at most ${pageSize} Pay runs a page, each with the names behind its ids, its effective Operations team and Payroll provider, its next open Milestone and a link to its page; \`total\` is the exact number that match.`,
+    `Returns at most ${toolPageSize} Pay runs a page, each with the names behind its ids, its effective Operations team and Payroll provider, its next open Milestone and a link to its page; \`total\` is the exact number that match.`,
     "A Pay run is Overdue when any open Milestone's planned date is before `today`, UTC's date. `archived` says one of its parents is Archived: it's still listed. Use track_get_pay_run for one Pay run's Milestones.",
     payDatesElsewhere,
   ].join(" "),
@@ -109,7 +109,7 @@ export const findPayRuns = defineTool({
       payDateFrom,
       payDateTo,
     });
-    const { items, ...pages } = pageOfList(found, asked, pageSize);
+    const { items, ...pages } = pageOfList(found, asked, toolPageSize);
     return {
       today: todayUtc(),
       ...pages,

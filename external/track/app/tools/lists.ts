@@ -6,7 +6,7 @@
  * on a result (`resultLimitBytes`), which the model can't narrow its way
  * out of.
  */
-export const pageSize = 10;
+export const toolPageSize = 10;
 
 /**
  * The most a name takes in a result, in bytes as JSON. A legal name may be

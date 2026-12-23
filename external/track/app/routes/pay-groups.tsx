@@ -1,6 +1,5 @@
 import { useNudges } from "@poc/nudge/react-router";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
-import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
 import {
   Select,
@@ -11,8 +10,9 @@ import {
 } from "@poc/ui/components/select";
 import { Switch } from "@poc/ui/components/switch";
 import { cn } from "@poc/ui/lib/utils";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
+import { ListPager } from "../components/list-pager";
 import { NoPayRuns } from "../components/no-pay-runs";
 import { PayRunStatusBadge } from "../components/pay-run-badges";
 import {
@@ -21,7 +21,7 @@ import {
   payGroupSearchFor,
   payGroupSearchOf,
 } from "../lib/pay-groups";
-import { askedPageOf, pageOfList, searchForPage } from "../lib/list-page";
+import { askedPageOf, pageOfList } from "../lib/list-page";
 import { readTrack } from "../lib/track-data.server";
 
 import type { Route } from "./+types/pay-groups";
@@ -30,9 +30,9 @@ import type { Route } from "./+types/pay-groups";
 const all = "all";
 
 /**
- * The page the search asks for (`?page=`, 10 to a page) of the Pay groups
- * the User may see that match it, and the Accounts and Legal Entities its
- * dropdowns offer.
+ * The page the search asks for (`?page=`, `pageSize` to a page) of the
+ * Pay groups the User may see that match it, and the Accounts and Legal
+ * Entities its dropdowns offer.
  */
 export async function loader({ url, context }: Route.LoaderArgs) {
   // `url`, not `request.url`, which ends `.data` on a client-side navigation.
@@ -56,10 +56,9 @@ export function meta() {
  * name, searched by name and filtered by Account (offered only to a User
  * who sees more than one) and Legal Entity, each with its Legal Entity, Pay
  * frequency and latest Pay run's status, its Archived ones only once Show
- * archived is on, 10 to a page under a Pager, beside the Pay group
- * selected, if any. Narrow, it shows
- * only one of them. With none to show at all, the same “No pay runs to
- * track yet.” for every role.
+ * archived is on, a page at a time under a Pager, beside the Pay group
+ * selected, if any. Narrow, it shows only one of them. With none to show
+ * at all, the same “No pay runs to track yet.” for every role.
  */
 export default function PayGroups({ loaderData }: Route.ComponentProps) {
   const { search, payGroups, total, page, pages, accounts, legalEntities } =
@@ -198,17 +197,7 @@ export default function PayGroups({ loaderData }: Route.ComponentProps) {
             ))}
           </ul>
         )}
-        {total > 0 && (
-          // Previous and Next keep the path, so the selection stays open.
-          <Pager
-            page={page}
-            pages={pages}
-            href={(to) => pathname + searchForPage(query, to)}
-            renderLink={({ href, ...props }) => (
-              <Link to={href} preventScrollReset {...props} />
-            )}
-          />
-        )}
+        {total > 0 && <ListPager page={page} pages={pages} />}
       </section>
       <section
         aria-label="Selected pay group"

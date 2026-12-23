@@ -1,6 +1,7 @@
 // A list shown a page at a time, from rows already found and sorted: pure,
-// so the loaders and the Tools share it.
+// so the loaders, the pages and the Tools share it.
 import { offsetOf, pageOf, pageSize, pagesOf, shownPage } from "@poc/db/paging";
+import { searchOf } from "@poc/ui/lib/search-string";
 
 /**
  * The page `asked` of `all`, `size` to a page (`pageSize` by default): the
@@ -34,7 +35,19 @@ export const askedPageOf = (search: string) =>
 export function searchForPage(search: string, page: number) {
   const params = new URLSearchParams(search);
   if (page > 1) params.set("page", String(page));
-  else params.delete("page");
-  const query = params.toString();
-  return query ? `?${query}` : "";
+  else firstPage(params);
+  return searchOf(params);
 }
+
+/**
+ * `params` back on its list's first page, as any change to the list's view
+ * or filters puts it.
+ */
+export function firstPage(params: URLSearchParams) {
+  params.delete("page");
+  return params;
+}
+
+/** The page of a list that holds its row at `index`, from 0. */
+export const pageHolding = (index: number, size = pageSize) =>
+  Math.floor(index / size) + 1;

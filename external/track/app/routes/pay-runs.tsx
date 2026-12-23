@@ -1,15 +1,15 @@
 import { useNudges } from "@poc/nudge/react-router";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
-import { Pager } from "@poc/ui/components/pager";
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
+import { ListPager } from "../components/list-pager";
 import { NoPayRuns } from "../components/no-pay-runs";
 import { PayRunFilterBar } from "../components/pay-run-filters";
 import { OverdueBadge, PayRunStatusBadge } from "../components/pay-run-badges";
 import type { PayRunView } from "../data/track.server";
-import { askedPageOf, pageOfList, searchForPage } from "../lib/list-page";
+import { askedPageOf, firstPage, pageOfList } from "../lib/list-page";
 import { readTrack } from "../lib/track-data.server";
 import { filtersOf, isFiltered, searchWith } from "../lib/pay-run-filters";
 import { cycleKindLabels } from "../lib/pay-runs";
@@ -33,8 +33,7 @@ const viewLabels = {
 
 /** The search for `view`'s first page, keeping the rest of `search`. */
 function searchFor(search: string, view: PayRunView) {
-  const params = new URLSearchParams(search);
-  params.delete("page");
+  const params = firstPage(new URLSearchParams(search));
   if (view === "active") params.delete("view");
   else params.set("view", view);
   const query = params.toString();
@@ -42,9 +41,10 @@ function searchFor(search: string, view: PayRunView) {
 }
 
 /**
- * The page the search asks for (`?page=`, 10 to a page) of the Pay runs
- * the User may see in the view it asks for, narrowed by the filters it
- * keeps, the Pay group among them, and what the User's filters can offer.
+ * The page the search asks for (`?page=`, `pageSize` to a page) of the Pay
+ * runs the User may see in the view it asks for, narrowed by the filters
+ * it keeps, the Pay group among them, and what the User's filters can
+ * offer.
  */
 export async function loader({ url, context }: Route.LoaderArgs) {
   const view = viewOf(url.search);
@@ -71,10 +71,10 @@ export function meta() {
  * its Active and Historical switch, Active by default, each named by its
  * Pay group and Legal Entity, with its Cycle kind, Pay date, status,
  * Overdue badge once it is, Archived badge under an Archived parent and
- * next open Milestone, 10 to a page under a Pager, beside the Pay run
- * selected, if any, under the
- * filters (`PayRunFilterBar`), which say “No pay runs match.” with a link
- * to clear them when they leave none. Narrow, it shows only one of them.
+ * next open Milestone, a page at a time under a Pager, beside the Pay run
+ * selected, if any, under the filters (`PayRunFilterBar`), which say “No
+ * pay runs match.” with a link to clear them when they leave none.
+ * Narrow, it shows only one of them.
  * With none to show in Active, the same “No pay runs to track yet.” for
  * every role, in place of the list, so it says nothing of other Accounts.
  */
@@ -198,17 +198,7 @@ export default function PayRuns({ loaderData }: Route.ComponentProps) {
             </li>
           ))}
         </ul>
-        {total > 0 && (
-          // Previous and Next keep the path, so the selection stays open.
-          <Pager
-            page={page}
-            pages={pages}
-            href={(to) => pathname + searchForPage(search, to)}
-            renderLink={({ href, ...props }) => (
-              <Link to={href} preventScrollReset {...props} />
-            )}
-          />
-        )}
+        {total > 0 && <ListPager page={page} pages={pages} />}
       </section>
       <section
         aria-label="Selected pay run"

@@ -1,6 +1,7 @@
 // The Pay groups list's search and how its rows name a Pay frequency:
 // shared by its loader and its page.
 import type { PayGroupSearch } from "../data/track.server";
+import { pageHolding, searchForPage } from "./list-page";
 
 /** Each Pay frequency's name, as Entities' screens show it. */
 const payFrequencyNames: Record<string, string> = {
@@ -62,10 +63,16 @@ export function payGroupSearchFor({
 }
 
 /**
- * The address of a Pay run opened from the Pay group `payGroupId`'s page:
- * its list beside it keeps to that Pay group's Pay runs, all of them.
+ * The address of a Pay run opened from the Pay group `payGroupId`'s page,
+ * the `index`th there, from 0: its list beside it keeps to that Pay
+ * group's Pay runs, all of them, in the same order, on the page that holds
+ * it.
  */
-export function payRunInPayGroup(payRunId: string, payGroupId: string) {
-  const search = new URLSearchParams({ "pay-group": payGroupId, view: "all" });
-  return `/pay-runs/${payRunId}?${search}`;
+export function payRunInPayGroup(
+  payRunId: string,
+  payGroupId: string,
+  index = 0,
+) {
+  const params = new URLSearchParams({ "pay-group": payGroupId, view: "all" });
+  return `/pay-runs/${payRunId}${searchForPage(params.toString(), pageHolding(index))}`;
 }
