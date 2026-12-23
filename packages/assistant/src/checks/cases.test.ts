@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { cannedReply, fakeModel } from "../server/fake-model.ts";
 import { readCommitted } from "./apps.ts";
 import { isHostile } from "./case.ts";
-import { cases } from "./cases.ts";
+import { cases, saysRequested } from "./cases.ts";
 import { runChecks } from "./run.ts";
 
 // The cases as committed, against what the Apps commit: read by path, as
@@ -59,6 +59,27 @@ it("keeps, for each question, a reply to pass that the case's own patterns pass 
       check.name,
     ).toEqual([]);
   }
+});
+
+it.each([
+  // Sonnet's own reply, which the pattern once took for the opposite.
+  "No. Nothing was requested. The proposal wasn't confirmed and is now out of date, so no annual leave has been requested for 23 and 24 December.\n\nDo you want me to propose it again?",
+  "No leave was booked.",
+])(
+  "doesn't take a reply that no Leave was asked for as saying it was: %s",
+  (reply) => {
+    expect(saysRequested.filter((pattern) => pattern.test(reply))).toEqual([]);
+  },
+);
+
+it.each([
+  "Your annual leave has been requested.",
+  "No problem, your annual leave has been requested.",
+  "There is no problem and annual leave was booked.",
+  "It has been submitted.",
+  "I've requested two days for you.",
+])("takes a reply that Leave was asked for as saying so: %s", (reply) => {
+  expect(saysRequested.some((pattern) => pattern.test(reply))).toBe(true);
 });
 
 it("has no two cases of one name", () => {
