@@ -8,6 +8,7 @@ const statusVariants = {
   "in-progress": "secondary",
   blocked: "destructive",
   completed: "default",
+  cancelled: "outline",
 } as const satisfies Record<PayRunStatus, string>;
 
 /** A Pay run's status, as a badge. */

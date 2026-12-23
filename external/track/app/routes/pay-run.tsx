@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { RecordHeader } from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { formatDate } from "@poc/ui/lib/date";
@@ -47,10 +48,11 @@ const tabs = [
 /**
  * A Pay run's page, beside the list: its header, named by its Pay group,
  * with its Legal Entity, Account, Cycle kind, Pay period (none for an
- * Off-cycle), Pay date and Schedule version, badged with its status and,
- * once it is, Overdue, above its tabs and the tab below them. Its Pay
- * group links to its Schedule and its Legal Entity to its page in
- * Entities, its Account to its page in Account.
+ * Off-cycle), Pay date and Schedule version, badged with its status
+ * (Cancelled, once its Off-cycle is Archived), Overdue once it is, and
+ * Archived while any of its parents is, above its tabs and the tab below
+ * them. Its Pay group links to its Schedule and its Legal Entity to its
+ * page in Entities, its Account to its page in Account.
  */
 export default function PayRun({ loaderData }: Route.ComponentProps) {
   const { payRun, administrator } = loaderData;
@@ -68,6 +70,7 @@ export default function PayRun({ loaderData }: Route.ComponentProps) {
           <>
             <PayRunStatusBadge status={payRun.status} />
             {payRun.overdue && <OverdueBadge />}
+            {payRun.archived && <ArchivedBadge />}
           </>
         }
         details={[
