@@ -2136,6 +2136,12 @@ describe("a Type's unit", () => {
 
     fireEvent.change(secondCap, { target: { value: "40" } });
     fireEvent.click(form.getByRole("button", { name: "Save" }));
+    // The open dialog hides the grid. On a loaded CI runner this save and
+    // the page's reload outlasted the usual 8 s wait, so it gets 15 s, within
+    // the test's 20 s.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), {
+      timeout: 15_000,
+    });
     expect(
       await (
         await grid("Bulgaria")
