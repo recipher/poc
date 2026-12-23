@@ -35,13 +35,14 @@ const types: pg.CustomTypesConfig = {
 
 /**
  * A Kysely over a `pg` pool, with camelCase names in TypeScript and
- * snake_case in the database.
+ * snake_case in the database. A connection waits 25 s by default: a paused
+ * cluster has taken 22 s to resume, and the App's server times out at 30.
  */
 export function createDb<DB>(
   connection: Connection,
   {
     max = 3,
-    connectionTimeoutMillis = 20_000,
+    connectionTimeoutMillis = 25_000,
   }: { max?: number; connectionTimeoutMillis?: number } = {},
 ): Kysely<DB> {
   const { host, port, database, user, password, ssl = false } = connection;
