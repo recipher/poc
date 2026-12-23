@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { grantAppRole } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
@@ -38,5 +39,46 @@ describe("track_app", () => {
         .addColumn("id", "text", (column) => column.primaryKey())
         .execute(),
     ).rejects.toThrow(/permission denied/);
+  });
+
+  it("can add to and change its Copies, Pay runs and Milestones but never delete them, and only add to its History", async () => {
+    await grantAppRole(owner, "track", "track_app");
+
+    const { rows } = await sql<{
+      table: string;
+      deletes: boolean;
+      inserts: boolean;
+      updates: boolean;
+    }>`
+      select t as table,
+        has_table_privilege('track_app', t, 'delete') as deletes,
+        has_table_privilege('track_app', t, 'insert') as inserts,
+        has_table_privilege('track_app', t, 'update') as updates
+      from unnest(array['account_copies', 'legal_entity_copies', 'pay_group_copies', 'pay_runs', 'pay_run_milestones', 'history']) as t
+      order by t
+    `.execute(owner);
+    expect(rows).toEqual([
+      { table: "account_copies", deletes: false, inserts: true, updates: true },
+      { table: "history", deletes: false, inserts: true, updates: false },
+      {
+        table: "legal_entity_copies",
+        deletes: false,
+        inserts: true,
+        updates: true,
+      },
+      {
+        table: "pay_group_copies",
+        deletes: false,
+        inserts: true,
+        updates: true,
+      },
+      {
+        table: "pay_run_milestones",
+        deletes: false,
+        inserts: true,
+        updates: true,
+      },
+      { table: "pay_runs", deletes: false, inserts: true, updates: true },
+    ]);
   });
 });

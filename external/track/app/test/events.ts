@@ -99,6 +99,8 @@ export function payGroupRecord(
   return {
     id: testId("P"),
     name: "Monthly",
+    // Following its Legal Entity's Payroll provider.
+    payrollProviderId: null,
     frequency: "monthly",
     ...audited,
     ...changes,
@@ -141,7 +143,8 @@ export const milestones: ScheduleMilestone[] = [
     side: "pay-date",
     plannedDate: "2027-01-29",
     role: null,
-    parties: [],
+    // As Entities ticks the Pay date's own.
+    parties: ["legalEntity"],
   },
 ];
 

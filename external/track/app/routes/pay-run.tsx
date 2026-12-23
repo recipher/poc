@@ -1,0 +1,88 @@
+import { RecordHeader } from "@poc/ui/components/record-header";
+import { TabBar } from "@poc/ui/components/tab-bar";
+import { formatDate } from "@poc/ui/lib/date";
+import { data, Link, Outlet, useLocation } from "react-router";
+
+import { BackToList, PayRunNotFound } from "../components/pay-run-not-found";
+import { cycleKindLabels } from "../lib/pay-runs";
+import { readTrack } from "../lib/track-data.server";
+
+import type { Route } from "./+types/pay-run";
+
+/**
+ * The Pay run `payRunId`, or Not found, a 404, when Track holds none or
+ * the User may not see it.
+ */
+export async function loader({ params, context }: Route.LoaderArgs) {
+  const payRun = await readTrack(context, (track) =>
+    track.readPayRun(params.payRunId),
+  );
+  if (!payRun) throw data(null, { status: 404 });
+  return { payRun };
+}
+
+export function meta({ loaderData }: Route.MetaArgs) {
+  return [{ title: loaderData?.payRun.payGroup.name ?? "Pay run" }];
+}
+
+/**
+ * The Pay run's tabs, each a child route at its address plus `path`:
+ * Milestones, the index, at the page's own address.
+ */
+const tabs = [{ label: "Milestones", path: "" }];
+
+/**
+ * A Pay run's page, beside the list: its header, named by its Pay group,
+ * with its Legal Entity, Account, Cycle kind, Pay period (none for an
+ * Off-cycle), Pay date and Schedule version, above its tabs and the tab
+ * below them.
+ */
+export default function PayRun({ loaderData }: Route.ComponentProps) {
+  const { payRun } = loaderData;
+  const { pathname, search } = useLocation();
+  // A trailing slash reaches the same tab, so it's the same page.
+  const path = pathname.replace(/\/+$/, "");
+  const base = `/pay-runs/${payRun.id}`;
+
+  return (
+    <article className="flex flex-col gap-4">
+      <RecordHeader
+        back={<BackToList />}
+        title={payRun.payGroup.name}
+        details={[
+          {
+            label: "Legal entity",
+            value: payRun.legalEntity?.name ?? "Not known",
+          },
+          { label: "Account", value: payRun.account?.name ?? "None" },
+          { label: "Cycle", value: cycleKindLabels[payRun.cycleKind] },
+          ...(payRun.periodFirstDay && payRun.periodLastDay
+            ? [
+                {
+                  label: "Pay period",
+                  value: `${formatDate(payRun.periodFirstDay)} – ${formatDate(payRun.periodLastDay)}`,
+                },
+              ]
+            : []),
+          { label: "Pay date", value: formatDate(payRun.payDate) },
+          { label: "Schedule version", value: String(payRun.scheduleNumber) },
+        ]}
+      />
+      <TabBar
+        label="Pay run"
+        tabs={tabs.map((tab) => ({
+          label: tab.label,
+          href: `${base}${tab.path}${search}`,
+          current: path === `${base}${tab.path}`,
+        }))}
+        renderLink={({ href, ...props }) => <Link to={href} {...props} />}
+      />
+      <Outlet />
+    </article>
+  );
+}
+
+/** A Pay run Track doesn't hold: not found, beside the list. */
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <PayRunNotFound error={error} />;
+}

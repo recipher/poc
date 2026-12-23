@@ -7,7 +7,14 @@ Track is the fourth **External App**: a React Router App the Shell frames at `/t
 - **Pay runs**, at `/pay-runs`, Track's landing page: `/` opens it, keeping any search.
 - **Pay groups**, at `/pay-groups`.
 
-So far each says "No pay runs to track yet.": nothing reaches Track yet. It hears no Events, announces none, offers no Tools and sends no Notifications, though its Admission lists it with `tools`, as an App that serves none offers none.
+**Pay runs** lists every Pay run, by Pay date, each named by its Pay group and Legal Entity, with its Cycle kind and Pay date. A Pay run's page, at `/pay-runs/:payRunId`, heads it with its Pay group, Legal Entity, Account, Cycle kind, Pay period, Pay date and Schedule version, above its Milestones tab, at the page's own address: its Milestones in order, each with its planned date and Milestone state, read-only. Only an Administrator sees any Pay run: anyone else, and an Administrator before one arrives, sees "No pay runs to track yet.", and a Pay run's page is Not found to them. **Pay groups** says "No pay runs to track yet." to everyone. Track announces no Events, offers no Tools and sends no Notifications, though its Admission lists it with `tools`, as an App that serves none offers none.
+
+**Where Pay runs come from.** `TrackSubscriber` hears Account's and Entities' Events on the platform's Bus (ADR 0043) through `TrackEvents`, a buffered queue with `TrackFailedEvents` as its dead-letter queue (`infra/subscriber.ts`, `db/subscriber.ts`), and hands each to `receive(db, event)` (`app/data/receive.server.ts`):
+
+- Account, Legal Entity and Pay group Events fill Track's Copies, `account_copies`, `legal_entity_copies` and `pay_group_copies`, a higher `version` winning and nothing ever deleted, so a repeat or a late older version changes nothing.
+- `Schedule approved` and `Schedule announced` alike make a Pay run of a Live Schedule, unless Track holds one for its schedule key already: its Pay group's and Pay period's for a Regular cycle, its Supplementary cycle's and Pay period's for a Supplementary cycle, or its Off-cycle's. A Schedule delivered again changes nothing. The Pay run gets an id of Track's own, and its Milestones come in order, each Pending. It names its Pay group and cycles by Entities' ids with no foreign key, so a Schedule arriving before its Pay group or Legal Entity still lands, shown by its Pay group's id until the Copies catch up. Its History, and each Milestone's, starts with an `added` Change by System, under the record kinds `pay-run` and `pay-run-milestone`.
+
+Every loader reads through Track's data, `createTrackData(db, { user, asker })` (`app/data/track.server.ts`), which the root's middleware sets on `trackDataContext` for the request's User, and which asks FGA, through the request's asker, whether they're an Administrator. When FGA doesn't answer, a page answers 503 with Try again, never Not found.
 
 What every External App shares, its setup, running it, its database, its checks and its vendored `@poc/*`, is in [docs/external-apps.md](../../docs/external-apps.md): this README holds what is Track's own.
 
@@ -15,7 +22,7 @@ What every External App shares, its setup, running it, its database, its checks 
 
 Set up as [every External App is](../../docs/external-apps.md#setup), with `track` as its slug: its own SST app, `poc-track`, its deploy client, `poc-track-deploy`, and its FGA client, `track`, whose secrets are `FgaTrackClientId` and `FgaTrackClientSecret`. Its dev port is 5184.
 
-The AWS resources a deploy creates are Track's server (the `Track` site's Lambda and its assets, in the platform's private subnets), its database (`TrackSecurityGroup`, `TrackCluster`, its database `trackdb`, `TrackMigrator` and its invocation, `TrackMigration`: [On deployed stages](../../docs/external-apps.md#on-deployed-stages)) and, on `qa`, its certificate, DNS record and CloudFront distribution. In Auth0 it creates Track's client, its credentials and its enablement on the database connection. It has no subscriber, outbox or sweep yet, so its row in the platform's `infra/writers.ts` is empty.
+The AWS resources a deploy creates are Track's server (the `Track` site's Lambda and its assets, in the platform's private subnets), its database (`TrackSecurityGroup`, `TrackCluster`, its database `trackdb`, `TrackMigrator` and its invocation, `TrackMigration`: [On deployed stages](../../docs/external-apps.md#on-deployed-stages)), its subscriber (`TrackSubscriber`, its queues `TrackEvents` and `TrackFailedEvents`, its rule on the platform's Bus and `TrackEventSourceMapping`) and, on `qa`, its certificate, DNS record and CloudFront distribution. In Auth0 it creates Track's client, its credentials and its enablement on the database connection. It has no outbox or sweep, so its row in the platform's `infra/writers.ts` holds only `TrackSubscriber`.
 
 **The gate.** The root's last middleware, the vendored `appGate`, checks `can_view` on `app:track`, asked through Track's own read-only client, `TrackFga` (`app/lib/fga.server.ts`). The platform's model gives `app:track` the viewers of `app:entities` through one fixed tuple, `app:track#viewers_of@app:entities`, beside `app:track#platform@platform:poc`, so whoever may use Entities may use Track. There's no `tool_user` tuple, so `can_use_tools` on `app:track` is `can_view`. Anyone else sees Not permitted with "You don't have access to this in Track.", and when FGA doesn't answer, Track answers 503 with "Track couldn't check your access" and Try again, never a refusal. `/auth/*` goes through without asking.
 
@@ -29,15 +36,15 @@ Every step is by hand: nothing deploys for you. On `qa` and production, first ma
 
 ## The database
 
-Track's database is laid out as [every External App's](../../docs/external-apps.md#the-database), and so far holds no table: no migration has run, and its seed (`db/seed.ts`) writes nothing. Track connects as `track_app`, which reads, inserts and updates what later migrations create, but never deletes or creates a table (`db/roles.test.ts`).
+Track's database is laid out as [every External App's](../../docs/external-apps.md#the-database): its Copies, `pay_runs` and `pay_run_milestones`, and its `history`. Its seed (`db/seed.ts`) writes nothing: on a dev stage, Pay runs come from Entities' `npm run announce`. Track connects as `track_app`, which reads, inserts and updates what later migrations create, but never deletes or creates a table (`db/roles.test.ts`).
 
 ## Maintenance
 
-Track honours Maintenance [as every External App does](../../docs/external-apps.md#maintenance): its server shows the maintenance page. It has no background writer to pause yet.
+Track honours Maintenance [as every External App does](../../docs/external-apps.md#maintenance): its server shows the maintenance page, and `TrackSubscriber` is paused, its Events waiting on `TrackEvents`.
 
 ## Checks
 
-Run [every External App's checks](../../docs/external-apps.md#checks) from `external/track/`. A route test renders Track's pages through `app/test/render.tsx`'s `renderAt`, with what FGA grants the User.
+Run [every External App's checks](../../docs/external-apps.md#checks) from `external/track/`. A route test renders Track's pages through `app/test/render.tsx`'s `renderAt`, with what FGA grants the User and, as `db`, the test database Track's data reads. A data or receiver test fills Track through `receive` with the hand-made Events of `app/test/events.ts`, and reads it back through `app/test/data.ts`'s `trackDataOf`.
 
 ### e2e
 
