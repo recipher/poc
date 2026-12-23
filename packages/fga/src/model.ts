@@ -15,6 +15,13 @@ export interface Tuple {
 export const platform = "platform:poc";
 
 /**
+ * The relation on an `account` that lets a User see its Legal Entities in
+ * Entities, read-only, and so their Pay runs in Track (ADRs 0062, 0065): an
+ * Account's Owner and Payroll managers hold it.
+ */
+export const canViewLegalEntities = "can_view_legal_entities";
+
+/**
  * The Apps FGA gates. Home, Inbox and Settings aren't among them: every
  * User sees those.
  */

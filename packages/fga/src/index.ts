@@ -36,6 +36,7 @@ export {
 } from "./lists.ts";
 export {
   administratorTuple,
+  canViewLegalEntities,
   externalAgentTuple,
   type Gated,
   gated,
