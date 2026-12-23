@@ -68,6 +68,13 @@ const noPayRuns: TrackData = {
     legalEntities: [],
   }),
   readPayGroup: async () => undefined,
+  listPayRunFilterOptions: async () => ({
+    held: false,
+    accounts: [],
+    legalEntities: [],
+    operationsTeams: [],
+    payrollProviders: [],
+  }),
   readPayRun: async () => undefined,
   readPayRunHistory: async () => undefined,
   listPayRunNotes: async () => undefined,
