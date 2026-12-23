@@ -2,7 +2,7 @@
 // through): `createTrackData`, for one request's User, set on
 // `trackDataContext` by the root's middleware. What a User may see is
 // decided here, asked of FGA through the request's asker.
-import type { Author } from "@poc/db";
+import { type Author, newId } from "@poc/db";
 import { type Asker, platform } from "@poc/fga";
 import {
   addChange,
@@ -10,10 +10,10 @@ import {
   type RecordChangesPage,
   readHistory,
 } from "@poc/history";
-import type { Kysely } from "kysely";
+import type { Kysely, Selectable } from "kysely";
 import { createContext } from "react-router";
 
-import type { DB } from "../../db/types.ts";
+import type { DB, PayRunNotes } from "../../db/types.ts";
 import {
   type CycleKind,
   isActive,
@@ -119,6 +119,22 @@ export interface PayRun extends PayRunListing {
   administrator: boolean;
 }
 
+/** A Note an Administrator keeps on a Pay run: never changed or removed. */
+export interface PayRunNote {
+  id: string;
+  /** Plain text, trimmed, its line breaks kept. */
+  text: string;
+  /** Who wrote it, as they were then. */
+  by: Author;
+  /** When it was written. */
+  at: Date;
+}
+
+/** What adding a Note did: added it, or why not. */
+export type AddedNote =
+  | { ok: true; note: PayRunNote }
+  | { ok: false; failure: "notPermitted" | "notFound" };
+
 export interface TrackData {
   /**
    * The Pay runs the User may see in `view` (active by default): every one
@@ -154,6 +170,17 @@ export interface TrackData {
     milestoneId: string,
     move: { state: MilestoneState; reason?: string },
   ): Promise<MilestoneMove>;
+  /**
+   * The Notes on the Pay run `id`, newest first, or `undefined` when Track
+   * holds none or the User isn't an Administrator, who alone sees Notes.
+   */
+  listPayRunNotes(id: string): Promise<PayRunNote[] | undefined>;
+  /**
+   * Adds a Note of `text`, already checked and trimmed, to the Pay run
+   * `id`, as the User, if FGA, asked live, says they're an Administrator.
+   * It's no Change: the Pay run's History and version stay as they are.
+   */
+  addPayRunNote(id: string, input: { text: string }): Promise<AddedNote>;
 }
 
 /** The request's Track data, set by the root's middleware. */
@@ -169,9 +196,10 @@ export function createTrackData(
   db: Kysely<DB>,
   { user, asker }: { user: Author; asker: Asker },
 ): TrackData {
-  const isAdministrator = (options?: { mutation: boolean }) =>
+  const isAdministrator = (options?: { mutation?: boolean }) =>
     asker.check(platform, "administrator", options);
-
+  // The User as a Note keeps them, whatever else the context carries.
+  const author: Author = { id: user.id, name: user.name, email: user.email };
   /** The live Milestones of the Pay runs `ids`, in order. */
   const liveMilestones = (ids: string[]) =>
     ids.length === 0
@@ -378,7 +406,7 @@ export function createTrackData(
                   completedAt: before.completedAt,
                   completedBy: before.completedBy,
                 }
-              : { completedAt: new Date(), completedBy: user };
+              : { completedAt: new Date(), completedBy: author };
         const after = await trx
           .updateTable("payRunMilestones")
           .set({
@@ -395,12 +423,59 @@ export function createTrackData(
         await addChange(trx, {
           record: payRunMilestoneRecord,
           kind: "edited",
-          by: user,
+          by: author,
           before: milestoneFields(before),
           after: milestoneFields(after),
         });
         return { ok: true };
       });
     },
+
+    async listPayRunNotes(id) {
+      if (!(await isAdministrator())) return undefined;
+      const payRun = await db
+        .selectFrom("payRuns")
+        .select("id")
+        .where("id", "=", id)
+        .executeTakeFirst();
+      if (!payRun) return undefined;
+      const notes = await db
+        .selectFrom("payRunNotes")
+        .select(noteColumns)
+        .where("payRunId", "=", id)
+        .orderBy("at", "desc")
+        .orderBy("id", "desc")
+        .execute();
+      return notes.map(toNote);
+    },
+
+    async addPayRunNote(id, { text }) {
+      // Live, so a former Administrator can't add one while FGA's reads lag.
+      if (!(await isAdministrator({ mutation: true }))) {
+        return { ok: false, failure: "notPermitted" };
+      }
+      const payRun = await db
+        .selectFrom("payRuns")
+        .select("id")
+        .where("id", "=", id)
+        .executeTakeFirst();
+      if (!payRun) return { ok: false, failure: "notFound" };
+      const note = await db
+        .insertInto("payRunNotes")
+        .values({ id: newId(), payRunId: id, text, author })
+        .returning(noteColumns)
+        .executeTakeFirstOrThrow();
+      return { ok: true, note: toNote(note) };
+    },
   };
+}
+
+const noteColumns = ["id", "text", "author", "at"] as const;
+
+/** A Note as the pages show it, from its row. */
+function toNote({
+  author,
+  ...note
+}: Pick<Selectable<PayRunNotes>, (typeof noteColumns)[number]>): PayRunNote {
+  return { ...note, by: author };
 }

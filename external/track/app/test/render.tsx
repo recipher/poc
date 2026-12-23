@@ -27,6 +27,10 @@ import PayRunMilestones, {
   action as payRunMilestonesAction,
   loader as payRunMilestonesLoader,
 } from "../routes/pay-run-milestones";
+import PayRunNotes, {
+  action as payRunNotesAction,
+  loader as payRunNotesLoader,
+} from "../routes/pay-run-notes";
 import PayRuns, { loader as payRunsLoader } from "../routes/pay-runs";
 import PayRunsIndex from "../routes/pay-runs-index";
 import Sections from "../routes/sections";
@@ -50,6 +54,8 @@ const noPayRuns: TrackData = {
   listPayRuns: async () => [],
   readPayRun: async () => undefined,
   readPayRunHistory: async () => undefined,
+  listPayRunNotes: async () => undefined,
+  addPayRunNote: async () => ({ ok: false, failure: "notFound" }),
   moveMilestone: async () => ({ ok: false, failure: "notFound" }),
 };
 
@@ -119,6 +125,12 @@ export function renderAt(url: string, options: RenderOptions = {}) {
                         path: "changes",
                         Component: PayRunChanges,
                         loader: payRunChangesLoader,
+                      },
+                      {
+                        path: "notes",
+                        Component: PayRunNotes,
+                        loader: payRunNotesLoader,
+                        action: payRunNotesAction,
                       },
                     ],
                   },

@@ -11,11 +11,12 @@ export default [
   // The App header, with the Sections, above every Section's pages.
   layout("routes/sections.tsx", [
     // The Pay runs list, beside a Pay run's page and its tabs: Milestones
-    // at the page's own address, then Changes.
+    // at the page's own address, then Notes and Changes.
     route("pay-runs", "routes/pay-runs.tsx", [
       index("routes/pay-runs-index.tsx"),
       route(":payRunId", "routes/pay-run.tsx", [
         index("routes/pay-run-milestones.tsx"),
+        route("notes", "routes/pay-run-notes.tsx"),
         route("changes", "routes/pay-run-changes.tsx"),
       ]),
     ]),
