@@ -1,4 +1,4 @@
-import { trackUrl, stubUrl, users } from "../config.ts";
+import { seededPayRun, stubUrl, trackUrl, users } from "../config.ts";
 import { expect, open, test } from "../test.ts";
 
 test("an Administrator, as FGA says, signs in and lands on Pay runs", async ({
@@ -13,7 +13,11 @@ test("an Administrator, as FGA says, signs in and lands on Pay runs", async ({
   ).toBeVisible();
   const strip = page.getByRole("navigation", { name: "Sections" });
   await expect(strip.getByRole("link")).toHaveText(["Pay runs", "Pay groups"]);
-  await expect(page.getByText("No pay runs to track yet.")).toBeVisible();
+  // The suite's one Pay run (`seededPayRun`), which only an Administrator
+  // sees.
+  await expect(
+    page.getByRole("link", { name: new RegExp(seededPayRun.payGroupName) }),
+  ).toBeVisible();
   // In Isolation, Track draws the header itself, with the User's name, and
   // the sidebar, with Track right after Legal Entities.
   await expect(page.getByText(users.alice.name)).toBeVisible();
@@ -50,6 +54,7 @@ test.describe("a Payroll manager, who views Entities", () => {
   test("sees Track's Pay runs too", async ({ page }) => {
     await page.goto(`${trackUrl}/pay-runs`);
 
+    // Not the suite's Pay run, which only an Administrator sees.
     await expect(page.getByText("No pay runs to track yet.")).toBeVisible();
   });
 });
