@@ -34,6 +34,7 @@ const parameters = {
   search: "q",
   accountId: "account",
   legalEntityId: "legal-entity",
+  payGroupId: "pay-group",
   operationsTeamId: "operations-team",
   payrollProviderId: "payroll-provider",
   cycleKind: "cycle",
@@ -71,6 +72,7 @@ export function filtersOf(search: string): ListFilters {
     search: value("search"),
     accountId: value("accountId"),
     legalEntityId: value("legalEntityId"),
+    payGroupId: value("payGroupId"),
     operationsTeamId: value("operationsTeamId"),
     payrollProviderId: value("payrollProviderId"),
     cycleKind: isIn(cycleKindLabels, value("cycleKind")),
@@ -84,9 +86,13 @@ export function filtersOf(search: string): ListFilters {
   );
 }
 
-/** Whether `filters` narrow the list at all. */
+/**
+ * Whether `filters` narrow the list beyond the Pay group it keeps to, if
+ * any: `?pay-group=` scopes the list, as a Pay group's page opens it, and
+ * clearing the filters keeps it.
+ */
 export const isFiltered = (filters: ListFilters) =>
-  Object.keys(filters).length > 0;
+  Object.keys(filters).some((key) => key !== "payGroupId");
 
 /**
  * `search` with `filters` in place of the filters it keeps, keeping the

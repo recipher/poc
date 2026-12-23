@@ -6,6 +6,11 @@ import { data, Link, Outlet, useLocation } from "react-router";
 
 import { OverdueBadge, PayRunStatusBadge } from "../components/pay-run-badges";
 import { BackToList, PayRunNotFound } from "../components/pay-run-not-found";
+import {
+  AccountLink,
+  LegalEntityLink,
+  PayGroupScheduleLink,
+} from "../components/record-links";
 import { isAdministrator } from "../lib/fga.server";
 import { cycleKindLabels } from "../lib/pay-runs";
 import { readTrack } from "../lib/track-data.server";
@@ -49,7 +54,8 @@ const tabs = [
  * Off-cycle), Pay date and Schedule version, badged with its status
  * (Cancelled, once its Off-cycle is Archived), Overdue once it is, and
  * Archived while any of its parents is, above its tabs and the tab below
- * them.
+ * them. Its Pay group links to its Schedule and its Legal Entity to its
+ * page in Entities, its Account to its page in Account.
  */
 export default function PayRun({ loaderData }: Route.ComponentProps) {
   const { payRun, administrator } = loaderData;
@@ -72,10 +78,18 @@ export default function PayRun({ loaderData }: Route.ComponentProps) {
         }
         details={[
           {
-            label: "Legal entity",
-            value: payRun.legalEntity?.name ?? "Not known",
+            label: "Pay group",
+            value: (
+              <PayGroupScheduleLink payGroupId={payRun.payGroup.id}>
+                {payRun.payGroup.name}
+              </PayGroupScheduleLink>
+            ),
           },
-          { label: "Account", value: payRun.account?.name ?? "None" },
+          {
+            label: "Legal entity",
+            value: <LegalEntityLink legalEntity={payRun.legalEntity} />,
+          },
+          { label: "Account", value: <AccountLink account={payRun.account} /> },
           { label: "Cycle", value: cycleKindLabels[payRun.cycleKind] },
           ...(payRun.periodFirstDay && payRun.periodLastDay
             ? [

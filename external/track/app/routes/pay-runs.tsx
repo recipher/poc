@@ -13,12 +13,20 @@ import { cycleKindLabels } from "../lib/pay-runs";
 
 import type { Route } from "./+types/pay-runs";
 
-/** The list's view its search asks for: `?view=historical`, or Active. */
+/**
+ * The list's view its search asks for: `?view=historical`, `?view=all`
+ * (as a Pay group's page opens it), or Active.
+ */
 function viewOf(search: string): PayRunView {
-  return new URLSearchParams(search).get("view") === "historical"
-    ? "historical"
-    : "active";
+  const view = new URLSearchParams(search).get("view");
+  return view === "historical" || view === "all" ? view : "active";
 }
+
+const viewLabels = {
+  active: "Active",
+  historical: "Historical",
+  all: "All",
+} satisfies Record<PayRunView, string>;
 
 /** The search for `view`, keeping the rest of `search`. */
 function searchFor(search: string, view: PayRunView) {
@@ -31,7 +39,7 @@ function searchFor(search: string, view: PayRunView) {
 
 /**
  * The Pay runs the User may see in the view the search asks for, narrowed
- * by the filters it keeps, and what the User's filters can offer.
+ * by the filters it keeps, the Pay group among them, and what the User's filters can offer.
  */
 export async function loader({ url, context }: Route.LoaderArgs) {
   const view = viewOf(url.search);
@@ -61,6 +69,7 @@ export function meta() {
  */
 export default function PayRuns({ loaderData }: Route.ComponentProps) {
   const { payRuns, view, filters, filterOptions } = loaderData;
+  const { payGroupId } = filters;
   const { pathname, search } = useLocation();
   const selected = pathname.replace(/\/$/, "") !== "/pay-runs";
   const filtered = isFiltered(filters);
@@ -88,12 +97,23 @@ export default function PayRuns({ loaderData }: Route.ComponentProps) {
           selected && "hidden",
         )}
       >
+        {payGroupId && (
+          <Link
+            to={`/pay-groups/${payGroupId}`}
+            className="text-sm text-muted-foreground underline"
+          >
+            Back to {payRuns[0]?.payGroup.name ?? "the pay group"}
+          </Link>
+        )}
         <div
           role="group"
           aria-label="Pay runs view"
           className="flex w-fit gap-1 rounded-md bg-muted p-1 text-sm"
         >
-          {(["active", "historical"] as const).map((each) => (
+          {(payGroupId
+            ? (["active", "historical", "all"] as const)
+            : (["active", "historical"] as const)
+          ).map((each) => (
             <Link
               key={each}
               to={{ pathname, search: searchFor(search, each) }}
@@ -103,7 +123,7 @@ export default function PayRuns({ loaderData }: Route.ComponentProps) {
                 each === view && "bg-background font-medium text-foreground",
               )}
             >
-              {each === "active" ? "Active" : "Historical"}
+              {viewLabels[each]}
             </Link>
           ))}
         </div>
@@ -113,13 +133,13 @@ export default function PayRuns({ loaderData }: Route.ComponentProps) {
             <p className="text-sm text-muted-foreground">
               No pay runs match.{" "}
               <Link
-                to={{ pathname, search: searchWith(search, {}) }}
+                to={{ pathname, search: searchWith(search, { payGroupId }) }}
                 className="text-foreground underline underline-offset-4"
               >
                 Clear filters
               </Link>
             </p>
-          ) : view === "active" ? (
+          ) : view !== "historical" ? (
             <NoPayRuns />
           ) : (
             <p className="text-sm text-muted-foreground">

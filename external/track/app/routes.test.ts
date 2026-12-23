@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { payRunPage, trackPayGroupPage } from "@poc/chrome/record-pages";
 import { matchRoutes, type RouteObject } from "react-router";
 import { describe, expect, it } from "vitest";
 
@@ -33,7 +34,18 @@ describe("Track's routes", () => {
         "routes/pay-run-milestones.tsx",
       ],
     ],
-    ["/pay-groups", ["routes/sections.tsx", "routes/pay-groups.tsx"]],
+    [
+      "/pay-groups",
+      [
+        "routes/sections.tsx",
+        "routes/pay-groups.tsx",
+        "routes/pay-groups-index.tsx",
+      ],
+    ],
+    [
+      "/pay-groups/01KH0000000000000000000PG1",
+      ["routes/sections.tsx", "routes/pay-groups.tsx", "routes/pay-group.tsx"],
+    ],
     ["/auth/callback", ["routes/auth.ts"]],
   ])("serve %s", (path, files) => {
     expect(filesAt(path)).toEqual(files);
@@ -45,4 +57,16 @@ describe("Track's routes", () => {
       expect(filesAt(path)).toEqual(["routes/not-found.tsx"]);
     },
   );
+});
+
+// The other Apps link to these pages through `@poc/chrome/record-pages`
+// (ADR 0095): moving one of them means changing its line there.
+describe("Track's record pages, as the other Apps link them", () => {
+  it.each([
+    [payRunPage("01KH0000000000000000000PR1"), "routes/pay-run-milestones.tsx"],
+    [trackPayGroupPage("01KH0000000000000000000PG1"), "routes/pay-group.tsx"],
+  ])("%o is served by %s", (page, file) => {
+    expect(page.app).toBe("track");
+    expect(filesAt(page.to).at(-1)).toBe(file);
+  });
 });

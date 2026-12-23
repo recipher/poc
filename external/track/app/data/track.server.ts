@@ -13,7 +13,7 @@ import {
 import { type Kysely, type Selectable, sql } from "kysely";
 import { createContext } from "react-router";
 
-import type { DB, PayRunNotes, PayRunVersions } from "../../db/types.ts";
+import type { DB, PayRunNotes } from "../../db/types.ts";
 import type { PayRunFilters } from "../lib/pay-run-filters.ts";
 import {
   type CycleKind,
@@ -26,14 +26,22 @@ import {
   payRunStatusOf,
   reasonMaxLength,
   todayUtc,
-  type VersionMilestone,
 } from "../lib/pay-runs.ts";
 import {
   milestoneFields,
   payRunMilestoneRecord,
   payRunRecord,
-  supersessionReason,
 } from "./pay-run-history.server.ts";
+import {
+  hasVersions,
+  listVersions,
+  type PayRunVersion,
+  type PayRunVersionListing,
+  readVersion,
+  supersededBy,
+} from "./pay-run-versions.server.ts";
+
+export type { PayRunVersion, PayRunVersionListing };
 
 /** A record a Pay run names, by Entities' or Account's id and its name. */
 export interface Named {
@@ -76,9 +84,53 @@ export interface PayRunListing {
 
 /**
  * Which Pay runs a list shows: the active, anything but Completed, by Pay
- * date ascending, or the historical, by Pay date descending.
+ * date ascending, the historical, by Pay date descending, or all of them,
+ * the active then the historical, as a Pay group's page lists them.
  */
-export type PayRunView = "active" | "historical";
+export type PayRunView = "active" | "historical" | "all";
+
+/** A Pay group as the Pay groups list shows it. */
+export interface PayGroupListing extends Named {
+  /** Whether Track's Copy says it's Archived. */
+  archived: boolean;
+  /** Its Pay frequency, Entities' value, or `null` while not known. */
+  frequency: string | null;
+  /** Its Legal Entity, or `null` while Track's Copies don't say which. */
+  legalEntity: Named | null;
+  /** Its Legal Entity's Account, or `null` when Internal or not known. */
+  account: Named | null;
+  /** The status of its Pay run with the latest Pay date. */
+  latestStatus: PayRunStatus;
+}
+
+/** What the Pay groups list asks for: every filter is optional. */
+export interface PayGroupSearch {
+  /** Part of the Pay group's or its Legal Entity's name, any case. */
+  query?: string;
+  /** Entities' id of the Account whose Pay groups to list. */
+  accountId?: string;
+  /** Entities' id of the Legal Entity whose Pay groups to list. */
+  legalEntityId?: string;
+  /** Whether to list Archived Pay groups too. */
+  archived?: boolean;
+}
+
+/**
+ * The Pay groups list: the Pay groups matching the search, by name, and
+ * the Accounts and Legal Entities its dropdowns offer, by name: those of
+ * every Pay group it would list unfiltered.
+ */
+export interface PayGroupList {
+  payGroups: PayGroupListing[];
+  accounts: Named[];
+  legalEntities: Named[];
+}
+
+/** A Pay group as its page shows it: with every one of its Pay runs. */
+export interface PayGroup extends Omit<PayGroupListing, "latestStatus"> {
+  /** Its Pay runs of every Cycle, active ones first, as `all` orders them. */
+  payRuns: PayRunListing[];
+}
 
 /** What a list of Pay runs can be filtered by, each by name. */
 export interface PayRunFilterOptions {
@@ -131,30 +183,6 @@ export interface PayRunChange extends RecordChange {
    * superseded, whose Superseded snapshot it links to.
    */
   superseded?: number;
-}
-
-/** A Superseded snapshot of a Pay run, as its Versions tab lists it. */
-export interface PayRunVersionListing {
-  /** Its Schedule version number. */
-  number: number;
-  payDate: string;
-  /**
-   * Whether it holds its plan alone: an older version that arrived after
-   * the Pay run had moved past it.
-   */
-  plannedOnly: boolean;
-  /** When Track kept it. */
-  recordedAt: Date;
-}
-
-/** A Superseded snapshot of a Pay run, read-only, as its page shows it. */
-export interface PayRunVersion extends PayRunVersionListing {
-  periodFirstDay: string | null;
-  periodLastDay: string | null;
-  /** Its Milestones in order, as they stood when it was superseded. */
-  milestones: VersionMilestone[];
-  /** Whether the User is an Administrator, who alone sees reasons and Authors. */
-  administrator: boolean;
 }
 
 /** A page of a Pay run's History and its Milestones'. */
@@ -221,6 +249,17 @@ export interface TrackData {
    * None for anyone who sees no Pay run, so it says nothing of others'.
    */
   listPayRunFilterOptions(): Promise<PayRunFilterOptions>;
+  /**
+   * The Pay groups Track holds a Pay run of that match `search`, as the
+   * Pay groups list shows them: every one for an Administrator, none for
+   * anyone else. Archived ones only when `search.archived`.
+   */
+  listPayGroups(search?: PayGroupSearch): Promise<PayGroupList>;
+  /**
+   * The Pay group `id` with all its Pay runs, or `undefined` when Track
+   * holds no Pay run of it or the User may not see it.
+   */
+  readPayGroup(id: string): Promise<PayGroup | undefined>;
   /**
    * The Pay run `id`, with its live Milestones in order, or `undefined`
    * when Track holds none or the User may not see it.
@@ -424,33 +463,6 @@ export function createTrackData(
     );
 
   /**
-   * The Schedule versions the Pay run `id` held before its current one,
-   * by the reason of the supersession that superseded each: version N's
-   * supersession superseded the highest version it held below N.
-   */
-  const supersededBy = async (id: string) => {
-    const payRun = await db
-      .selectFrom("payRuns")
-      .select("scheduleNumber")
-      .where("id", "=", id)
-      .executeTakeFirst();
-    const versions = await db
-      .selectFrom("payRunVersions")
-      .select("scheduleNumber")
-      .where("payRunId", "=", id)
-      .where("plannedOnly", "=", false)
-      .orderBy("scheduleNumber")
-      .execute();
-    const numbers = versions.map(({ scheduleNumber }) => scheduleNumber);
-    const by = new Map<string, number>();
-    numbers.forEach((number, index) => {
-      const next = numbers[index + 1] ?? payRun?.scheduleNumber;
-      if (next !== undefined) by.set(supersessionReason(next), number);
-    });
-    return by;
-  };
-
-  /**
    * `query` narrowed by the `filters` its columns answer: all but the
    * derived status and Overdue, which `derivedMatch` answers.
    */
@@ -540,25 +552,151 @@ export function createTrackData(
     payrollProvider: namedOf(row.payrollProviderId, row.payrollProviderName),
   });
 
+  /**
+   * The Pay runs `filters` narrow to as the lists show them: the active by
+   * Pay date ascending, then the historical by Pay date descending, each
+   * then by id.
+   */
+  const listings = async (filters: PayRunFilters = {}) => {
+    const today = todayUtc();
+    const rows = await filtered(payRuns(), filters).execute();
+    const milestones = new Map<string, MilestoneRow[]>();
+    for (const milestone of await liveMilestones(rows.map(({ id }) => id))) {
+      const held = milestones.get(milestone.payRunId) ?? [];
+      held.push(milestone);
+      milestones.set(milestone.payRunId, held);
+    }
+    const listed = rows
+      .map((row) => listingOf(row, milestones.get(row.id) ?? [], today))
+      .filter((listing) => derivedMatch(listing, filters));
+    const active = listed.filter(({ status }) => isActive(status));
+    const historical = listed.filter(({ status }) => !isActive(status));
+    return [
+      ...active.sort(byPayDate),
+      ...historical.sort(
+        (a, b) => b.payDate.localeCompare(a.payDate) || byId(a, b),
+      ),
+    ];
+  };
+
+  /** The Pay groups Track holds a Pay run of, with their Copies' names. */
+  const payGroupRows = () =>
+    db
+      .selectFrom(
+        db.selectFrom("payRuns").select("payGroupId").distinct().as("held"),
+      )
+      .leftJoin("payGroupCopies", "payGroupCopies.id", "held.payGroupId")
+      .leftJoin(
+        "legalEntityCopies",
+        "legalEntityCopies.id",
+        "payGroupCopies.legalEntityId",
+      )
+      .leftJoin(
+        "accountCopies",
+        "accountCopies.id",
+        "legalEntityCopies.accountId",
+      )
+      .select([
+        "held.payGroupId",
+        "payGroupCopies.name",
+        "payGroupCopies.archived",
+        "payGroupCopies.frequency",
+        "legalEntityCopies.id as legalEntityId",
+        "legalEntityCopies.legalName as legalEntityName",
+        "legalEntityCopies.accountId",
+        "accountCopies.name as accountName",
+      ]);
+
+  type PayGroupRow = Awaited<
+    ReturnType<ReturnType<typeof payGroupRows>["executeTakeFirstOrThrow"]>
+  >;
+
+  const payGroupOf = (
+    row: PayGroupRow,
+  ): Omit<PayGroupListing, "latestStatus"> => ({
+    id: row.payGroupId,
+    name: row.name ?? row.payGroupId,
+    archived: row.archived ?? false,
+    frequency: row.frequency,
+    legalEntity:
+      row.legalEntityId === null
+        ? null
+        : {
+            id: row.legalEntityId,
+            name: row.legalEntityName ?? row.legalEntityId,
+          },
+    account:
+      row.accountId === null
+        ? null
+        : { id: row.accountId, name: row.accountName ?? row.accountId },
+  });
+
   return {
     async listPayRuns({ view = "active", ...filters } = {}) {
       if (!(await isAdministrator())) return [];
-      const today = todayUtc();
-      const historical = view === "historical";
-      const rows = await filtered(payRuns(), filters)
-        .orderBy("payRuns.payDate", historical ? "desc" : "asc")
-        .orderBy("payRuns.id")
-        .execute();
-      const milestones = new Map<string, MilestoneRow[]>();
-      for (const milestone of await liveMilestones(rows.map(({ id }) => id))) {
-        const held = milestones.get(milestone.payRunId) ?? [];
-        held.push(milestone);
-        milestones.set(milestone.payRunId, held);
+      const listed = await listings(filters);
+      return view === "all"
+        ? listed
+        : listed.filter(
+            ({ status }) => isActive(status) === (view === "active"),
+          );
+    },
+
+    async listPayGroups({
+      query = "",
+      accountId,
+      legalEntityId,
+      archived = false,
+    } = {}) {
+      if (!(await isAdministrator())) {
+        return { payGroups: [], accounts: [], legalEntities: [] };
       }
-      return rows
-        .map((row) => listingOf(row, milestones.get(row.id) ?? [], today))
-        .filter(({ status }) => isActive(status) !== historical)
-        .filter((listing) => derivedMatch(listing, filters));
+      const rows = await payGroupRows()
+        .$if(!archived, (qb) =>
+          qb.where((eb) =>
+            eb.or([
+              eb("payGroupCopies.archived", "is", null),
+              eb("payGroupCopies.archived", "=", false),
+            ]),
+          ),
+        )
+        .execute();
+      // Each Pay group's Pay run with the latest Pay date, then id.
+      const latest = new Map<string, PayRunListing>();
+      for (const payRun of await listings()) {
+        const held = latest.get(payRun.payGroup.id);
+        if (!held || byPayDate(held, payRun) < 0) {
+          latest.set(payRun.payGroup.id, payRun);
+        }
+      }
+      const all = rows.map((row): PayGroupListing => ({
+        ...payGroupOf(row),
+        latestStatus: latest.get(row.payGroupId)!.status,
+      }));
+      const needle = query.trim().toLowerCase();
+      const matches = (each: PayGroupListing) =>
+        (!needle ||
+          each.name.toLowerCase().includes(needle) ||
+          (each.legalEntity?.name.toLowerCase().includes(needle) ?? false)) &&
+        (accountId === undefined || each.account?.id === accountId) &&
+        (legalEntityId === undefined || each.legalEntity?.id === legalEntityId);
+      return {
+        payGroups: all.filter(matches).sort(byName),
+        accounts: distinct(all.map(({ account }) => account)),
+        legalEntities: distinct(all.map(({ legalEntity }) => legalEntity)),
+      };
+    },
+
+    async readPayGroup(id) {
+      if (!(await isAdministrator())) return undefined;
+      const row = await payGroupRows()
+        .where("held.payGroupId", "=", id)
+        .executeTakeFirst();
+      if (!row) return undefined;
+      return {
+        ...payGroupOf(row),
+        payRuns: await listings({ payGroupId: id }),
+      };
     },
 
     async listPayRunFilterOptions() {
@@ -631,14 +769,7 @@ export function createTrackData(
           completedBy: milestone.completedBy,
         })),
         locked: row.offCycleArchived === true,
-        superseded: Boolean(
-          await db
-            .selectFrom("payRunVersions")
-            .select("id")
-            .where("payRunId", "=", id)
-            .limit(1)
-            .executeTakeFirst(),
-        ),
+        superseded: await hasVersions(db, id),
         administrator: true,
       };
     },
@@ -646,37 +777,13 @@ export function createTrackData(
     async listPayRunVersions(id) {
       if (!(await isAdministrator())) return undefined;
       if (!(await held(id))) return undefined;
-      return db
-        .selectFrom("payRunVersions")
-        .select(versionListingColumns)
-        .where("payRunId", "=", id)
-        .orderBy("scheduleNumber", "desc")
-        .execute()
-        .then((rows) => rows.map(toVersionListing));
+      return listVersions(db, id);
     },
 
     async readPayRunVersion(id, number) {
       if (!(await isAdministrator())) return undefined;
-      const row = await db
-        .selectFrom("payRunVersions")
-        .select([
-          ...versionListingColumns,
-          "periodFirstDay",
-          "periodLastDay",
-          "milestones",
-        ])
-        .where("payRunId", "=", id)
-        .where("scheduleNumber", "=", number)
-        .executeTakeFirst();
-      if (!row) return undefined;
-      const { periodFirstDay, periodLastDay, milestones } = row;
-      return {
-        ...toVersionListing(row),
-        periodFirstDay,
-        periodLastDay,
-        milestones,
-        administrator: true,
-      };
+      const version = await readVersion(db, id, number);
+      return version && { ...version, administrator: true };
     },
 
     async readPayRunHistory(id, { page } = {}) {
@@ -687,7 +794,7 @@ export function createTrackData(
         .where("payRunId", "=", id)
         .execute();
       const names = new Map(milestones.map(({ id, name }) => [id, name]));
-      const superseded = await supersededBy(id);
+      const superseded = await supersededBy(db, id);
       const { changes, ...pages } = await readHistory(db, {
         records: [
           { record: payRunRecord, id },
@@ -835,24 +942,25 @@ const namedOf = (id: string | null, name: string | null): Named | null =>
 
 const noteColumns = ["id", "text", "author", "at"] as const;
 
-const versionListingColumns = [
-  "scheduleNumber",
-  "payDate",
-  "plannedOnly",
-  "recordedAt",
-] as const;
+/** Pay runs by Pay date, then id. */
+function byPayDate(a: PayRunListing, b: PayRunListing) {
+  return a.payDate.localeCompare(b.payDate) || byId(a, b);
+}
 
-/** A Superseded snapshot as the Versions tab lists it, from its row. */
-function toVersionListing({
-  scheduleNumber,
-  payDate,
-  plannedOnly,
-  recordedAt,
-}: Pick<
-  Selectable<PayRunVersions>,
-  (typeof versionListingColumns)[number]
->): PayRunVersionListing {
-  return { number: scheduleNumber, payDate, plannedOnly, recordedAt };
+function byId(a: { id: string }, b: { id: string }) {
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/** Records by name, then id. */
+function byName(a: Named, b: Named) {
+  return a.name.localeCompare(b.name) || byId(a, b);
+}
+
+/** The records named, each once, by name. */
+function distinct(named: (Named | null)[]): Named[] {
+  const byIds = new Map<string, Named>();
+  for (const each of named) if (each) byIds.set(each.id, each);
+  return [...byIds.values()].sort(byName);
 }
 
 /** A Note as the pages show it, from its row. */
