@@ -23,10 +23,11 @@ export function trackDataOf(
   {
     grants = administratorGrants(),
     unavailable = false,
-  }: { grants?: Grants; unavailable?: boolean } = {},
+    stale,
+  }: { grants?: Grants; unavailable?: boolean; stale?: Grants } = {},
 ) {
   return createTrackData(db, {
     user: testUser,
-    asker: fakeAsker(grants, { unavailable }),
+    asker: fakeAsker(grants, { unavailable, stale }),
   });
 }

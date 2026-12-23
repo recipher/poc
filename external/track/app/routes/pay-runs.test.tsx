@@ -1,6 +1,6 @@
 import { testDb } from "@poc/db/testing";
 import { fireEvent, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { receive } from "../data/receive.server.ts";
@@ -58,6 +58,16 @@ const regular = (await trackDataOf(db).listPayRuns()).find(
   ({ cycleKind }) => cycleKind === "regular",
 )!;
 
+beforeEach(() => {
+  // Before the Milestones' planned dates, so none is Overdue.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-01-04T09:00:00.000Z"));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("the Pay runs list", () => {
   it("lists every Pay run to an Administrator, by Pay date, with its Pay group, Legal Entity, Cycle kind and Pay date", async () => {
     renderAt("/pay-runs", { db });
@@ -72,8 +82,20 @@ describe("the Pay runs list", () => {
           ),
         ),
     ).toEqual([
-      ["Monthly staff · Acme Payroll Ltd", "Regular", "29 Jan 2027"],
-      ["Monthly staff · Acme Payroll Ltd", "Off-cycle", "12 Feb 2027"],
+      [
+        "Monthly staff · Acme Payroll Ltd",
+        "Regular",
+        "29 Jan 2027",
+        "Not started",
+        "Next: Inputs due, 18 Jan 2027",
+      ],
+      [
+        "Monthly staff · Acme Payroll Ltd",
+        "Off-cycle",
+        "12 Feb 2027",
+        "Not started",
+        "Next: Inputs due, 18 Jan 2027",
+      ],
     ]);
   });
 
@@ -140,9 +162,9 @@ describe("a Pay run's page", () => {
             .map((cell) => cell.textContent),
         ),
     ).toEqual([
-      ["Inputs due", "18 Jan 2027", "Pending"],
-      ["Payroll approved", "25 Jan 2027", "Pending"],
-      ["Pay date", "29 Jan 2027", "Pending"],
+      ["Inputs due", "18 Jan 2027", "Pending", "", ""],
+      ["Payroll approved", "25 Jan 2027", "Pending", "", ""],
+      ["Pay date", "29 Jan 2027", "Pending", "", ""],
     ]);
   });
 

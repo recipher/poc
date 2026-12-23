@@ -20,7 +20,11 @@ import PayRun, {
   ErrorBoundary as PayRunError,
   loader as payRunLoader,
 } from "../routes/pay-run";
+import PayRunChanges, {
+  loader as payRunChangesLoader,
+} from "../routes/pay-run-changes";
 import PayRunMilestones, {
+  action as payRunMilestonesAction,
   loader as payRunMilestonesLoader,
 } from "../routes/pay-run-milestones";
 import PayRuns, { loader as payRunsLoader } from "../routes/pay-runs";
@@ -46,6 +50,7 @@ const noPayRuns: TrackData = {
   listPayRuns: async () => [],
   readPayRun: async () => undefined,
   readPayRunHistory: async () => undefined,
+  moveMilestone: async () => ({ ok: false, failure: "notFound" }),
 };
 
 /**
@@ -108,6 +113,12 @@ export function renderAt(url: string, options: RenderOptions = {}) {
                         index: true,
                         Component: PayRunMilestones,
                         loader: payRunMilestonesLoader,
+                        action: payRunMilestonesAction,
+                      },
+                      {
+                        path: "changes",
+                        Component: PayRunChanges,
+                        loader: payRunChangesLoader,
                       },
                     ],
                   },

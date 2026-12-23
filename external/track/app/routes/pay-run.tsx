@@ -3,6 +3,7 @@ import { TabBar } from "@poc/ui/components/tab-bar";
 import { formatDate } from "@poc/ui/lib/date";
 import { data, Link, Outlet, useLocation } from "react-router";
 
+import { OverdueBadge, PayRunStatusBadge } from "../components/pay-run-badges";
 import { BackToList, PayRunNotFound } from "../components/pay-run-not-found";
 import { cycleKindLabels } from "../lib/pay-runs";
 import { readTrack } from "../lib/track-data.server";
@@ -27,15 +28,19 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 /**
  * The Pay run's tabs, each a child route at its address plus `path`:
- * Milestones, the index, at the page's own address.
+ * Milestones, the index, at the page's own address, then those only an
+ * Administrator has.
  */
-const tabs = [{ label: "Milestones", path: "" }];
+const tabs = [
+  { label: "Milestones", path: "" },
+  { label: "Changes", path: "/changes", administrator: true },
+];
 
 /**
  * A Pay run's page, beside the list: its header, named by its Pay group,
  * with its Legal Entity, Account, Cycle kind, Pay period (none for an
- * Off-cycle), Pay date and Schedule version, above its tabs and the tab
- * below them.
+ * Off-cycle), Pay date and Schedule version, badged with its status and,
+ * once it is, Overdue, above its tabs and the tab below them.
  */
 export default function PayRun({ loaderData }: Route.ComponentProps) {
   const { payRun } = loaderData;
@@ -49,6 +54,12 @@ export default function PayRun({ loaderData }: Route.ComponentProps) {
       <RecordHeader
         back={<BackToList />}
         title={payRun.payGroup.name}
+        badges={
+          <>
+            <PayRunStatusBadge status={payRun.status} />
+            {payRun.overdue && <OverdueBadge />}
+          </>
+        }
         details={[
           {
             label: "Legal entity",
@@ -70,11 +81,13 @@ export default function PayRun({ loaderData }: Route.ComponentProps) {
       />
       <TabBar
         label="Pay run"
-        tabs={tabs.map((tab) => ({
-          label: tab.label,
-          href: `${base}${tab.path}${search}`,
-          current: path === `${base}${tab.path}`,
-        }))}
+        tabs={tabs
+          .filter((tab) => !tab.administrator || payRun.administrator)
+          .map((tab) => ({
+            label: tab.label,
+            href: `${base}${tab.path}${search}`,
+            current: path === `${base}${tab.path}`,
+          }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />
       <Outlet />

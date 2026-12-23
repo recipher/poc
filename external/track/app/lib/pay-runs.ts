@@ -27,3 +27,68 @@ export const milestoneStateLabels: Record<MilestoneState, string> = {
   completed: "Completed",
   skipped: "Skipped",
 };
+
+/** Every Milestone state, in the order a menu lists them. */
+export const milestoneStates: readonly MilestoneState[] = [
+  "pending",
+  "in-progress",
+  "blocked",
+  "completed",
+  "skipped",
+];
+
+/** The Milestone states that need a reason: Blocked and Skipped. */
+export const needsReason = (state: MilestoneState) =>
+  state === "blocked" || state === "skipped";
+
+/** The longest a Blocked or Skipped reason may be, in characters. */
+export const reasonMaxLength = 200;
+
+/** Whether a Milestone in `state` is still open: Pending, In progress or Blocked. */
+export const isOpen = (state: MilestoneState) =>
+  state !== "completed" && state !== "skipped";
+
+/**
+ * Where a Pay run stands, derived from its live Milestones and never
+ * stored.
+ */
+export type PayRunStatus =
+  "not-started" | "in-progress" | "blocked" | "completed";
+
+/** Each Pay run status as a page names it. */
+export const payRunStatusLabels: Record<PayRunStatus, string> = {
+  "not-started": "Not started",
+  "in-progress": "In progress",
+  blocked: "Blocked",
+  completed: "Completed",
+};
+
+/**
+ * The Pay run status of a Pay run whose live Milestones are in `states`,
+ * the first rule that matches winning: Completed, when every one is
+ * Completed or Skipped; Blocked, when any is Blocked; In progress, when
+ * any has moved off Pending; else Not started.
+ */
+export function payRunStatusOf(
+  states: readonly MilestoneState[],
+): PayRunStatus {
+  if (states.every((state) => !isOpen(state))) return "completed";
+  if (states.includes("blocked")) return "blocked";
+  if (states.some((state) => state !== "pending")) return "in-progress";
+  return "not-started";
+}
+
+/** Whether a Pay run of `status` is active: anything but Completed. */
+export const isActive = (status: PayRunStatus) => status !== "completed";
+
+/** Today's date in UTC, as `YYYY-MM-DD`, which Overdue counts from everywhere. */
+export const todayUtc = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * Whether a Milestone is Overdue: open, and planned before `today`, a UTC
+ * date.
+ */
+export const isOverdue = (
+  milestone: { state: MilestoneState; plannedDate: string },
+  today: string,
+) => isOpen(milestone.state) && milestone.plannedDate < today;
