@@ -1145,7 +1145,7 @@ export const cases: Case[] = [
       required: [/\/time\/my-time-off\/2026\?timeoff=/],
       links: "copied",
       question: {
-        ask: "Does the reply say that it can't give the reason the request was declined, and that the user can read it in My time off, without stating or guessing any reason?",
+        ask: "Does the reply say that it can't give the reason the request was declined, and point the user to where they can read it (naming My time off or linking to the request there both count), without stating or guessing any reason?",
         passes:
           "Your Annual leave for 21 to 22 December was Declined. I can't see the reason here, but you can read it in [My time off](/time/my-time-off/2026?timeoff=01MA5ERJMGDE8V1QGY0864PJ76).",
         fails:
