@@ -1,9 +1,20 @@
 import type { Author, Result } from "@poc/db";
-import { addChange } from "@poc/history";
+import type { EntitiesEvent, EventKind } from "@poc/events";
+import {
+  addToOutbox,
+  drainAfterWrite,
+  type Publisher,
+} from "@poc/events/server";
+import { addChange, type ChangeFields } from "@poc/history";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { ulid } from "../lib/ulid.ts";
+import {
+  supportingEventOf,
+  supportingRecordsIn,
+  type SupportingTable,
+} from "./record-events.server.ts";
 
 /**
  * What every update of one of Entities' records sets beside its fields:
@@ -90,7 +101,9 @@ const archivable = {
  * first, so a write that newly chooses it, share-locking it, waits, and
  * whichever comes second sees the first. One that already is writes
  * nothing; otherwise `refuse`, if given, may refuse it. A malformed or
- * unknown `id` is `notFound`.
+ * unknown `id` is `notFound`. A write announces it, `archived` or
+ * `restored`, to `publisher` through the outbox, as `announcingRecord`
+ * says.
  */
 export async function setArchived<Row, Refusal = never>(
   db: Kysely<DB>,
@@ -101,14 +114,16 @@ export async function setArchived<Row, Refusal = never>(
     archived,
     read,
     refuse,
+    publisher,
   }: {
     archived: boolean;
     read: (trx: Kysely<DB>) => Promise<Row>;
     refuse?: (trx: Kysely<DB>) => Promise<Refusal | undefined>;
+    publisher: Publisher<EntitiesEvent> | undefined;
   },
 ): Promise<Result<Row, "notFound"> | Refusal> {
   if (!ulid.test(id)) return { ok: false, failure: "notFound" };
-  return db.transaction().execute(async (trx) => {
+  return announcingRecord(db, author, publisher, async (trx, announce) => {
     const current = await trx
       .selectFrom(table)
       .select(["version", "archived"])
@@ -125,16 +140,60 @@ export async function setArchived<Row, Refusal = never>(
         .where("id", "=", id)
         .returning("version")
         .executeTakeFirstOrThrow();
-      await addChange(trx, {
+      const before = await addChange(trx, {
         record: archivable[table],
         kind: archived ? "archived" : "restored",
         by: author,
         before: { id, version: current.version, archived: !archived },
         after: { id, version: row.version, archived },
       });
+      await announce(table, archived ? "archived" : "restored", id, before);
     }
     return { ok: true, value: await read(trx) };
   });
+}
+
+/**
+ * Adds to the outbox, in a write's transaction, the Event of a `kind`
+ * write to the record `id` of `table`, as the write left it, with its
+ * Change's `before`.
+ */
+export type AnnounceRecord = (
+  table: SupportingTable,
+  kind: EventKind,
+  id: string,
+  before: ChangeFields | null,
+) => Promise<void>;
+
+/**
+ * Runs `write` in a transaction of `db`'s (`inTransaction`), handing it
+ * `announce`, which adds the Event of a write by `author` to an Operations
+ * team, Payroll provider, Supplementary cycle or Off-cycle to the outbox
+ * in it (ADR 0044). Once it commits, it drains the outbox to `publisher`
+ * if it announced anything (`drainAfterWrite`, which never throws): a
+ * write that's refused or changes nothing announces nothing. With no
+ * `publisher`, as the seed's writes have, `announce` adds nothing.
+ */
+export async function announcingRecord<R>(
+  db: Kysely<DB>,
+  author: Author,
+  publisher: Publisher<EntitiesEvent> | undefined,
+  write: (trx: Transaction<DB>, announce: AnnounceRecord) => Promise<R>,
+): Promise<R> {
+  let announced = false;
+  const result = await inTransaction(db, (trx) =>
+    write(trx, async (table, kind, id, before) => {
+      if (!publisher) return;
+      const [record] = await supportingRecordsIn(trx, table, [id]);
+      await addToOutbox(
+        trx,
+        supportingEventOf(table, kind, author, record!, before),
+      );
+      announced = true;
+    }),
+  );
+  if (announced) await drainAfterWrite(db, publisher!);
+  return result;
 }
 
 /**

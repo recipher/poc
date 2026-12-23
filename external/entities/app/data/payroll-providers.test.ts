@@ -152,7 +152,7 @@ describe("findPayrollProvider", () => {
 });
 
 describe("addPayrollProvider", () => {
-  it("adds one, by the User, with its Added Change, announcing nothing", async () => {
+  it("adds one, by the User, with its Added Change, announcing it", async () => {
     const before = publisher.published.length;
     const added = await data.addPayrollProvider({
       name: "Paie Parisienne",
@@ -200,7 +200,9 @@ describe("addPayrollProvider", () => {
     expect(
       await owner.selectFrom("outbox").select("detailType").execute(),
     ).toEqual([]);
-    expect(publisher.published).toHaveLength(before);
+    expect(
+      publisher.published.slice(before).map(({ detailType }) => detailType),
+    ).toEqual(["Payroll provider added"]);
   });
 
   it("allows a name another Country already has", async () => {

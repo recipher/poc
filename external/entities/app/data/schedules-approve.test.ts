@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { testDb } from "@poc/db/testing";
-import type { LegalEntityEvent } from "@poc/events";
+import type { EntitiesEvent, LegalEntityEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { newId, SYSTEM } from "@poc/db";
 import { readHistory } from "@poc/history";
@@ -505,6 +505,210 @@ describe("discardSchedules across Cycles", () => {
     });
     expect(changes[0]).toEqual(
       expect.objectContaining({ kind: "discarded", reason: "Discarded" }),
+    );
+  });
+});
+
+describe("Schedule approved", () => {
+  /** Entities' data as Alice, announcing to a Bus of its own. */
+  function announcing() {
+    const bus = memoryPublisher<EntitiesEvent>();
+    return { bus, data: createEntitiesData(db, alice, bus) };
+  }
+
+  /** The Schedule Events `bus` has had. */
+  const scheduleEvents = (bus: ReturnType<typeof memoryPublisher>) =>
+    bus.published.filter(({ detailType }) => detailType.startsWith("Schedule"));
+
+  it("announces a first approval as version 1, superseding nothing, with its Milestones in order as they landed", async () => {
+    const { bus, data } = announcing();
+    const { payGroupId, milestoneSetId } = await addSchedulablePayGroup(
+      owner,
+      data,
+      "NL",
+    );
+    await holdCountryYears(owner, "NL", {
+      2026: { Oudejaarsdag: "2026-12-31" },
+      2027: {},
+    });
+    await data.generateSchedules(regularCycleOf(payGroupId), {
+      from: "2026-12-01",
+      to: "2026-12-01",
+    });
+    const id = (await draftIds(payGroupId))["2026-12-01"]!;
+    const [version] = await db
+      .selectFrom("milestoneSetVersions")
+      .select("id")
+      .where("milestoneSetId", "=", milestoneSetId)
+      .execute();
+
+    await data.approveSchedules(payGroupId, [id]);
+
+    expect(scheduleEvents(bus)).toEqual([
+      {
+        source: "poc.entities",
+        detailType: "Schedule approved",
+        detail: {
+          id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+          by: alice,
+          schedule: {
+            id,
+            payGroupId,
+            supplementaryCycleId: null,
+            offCycleId: null,
+            periodFirstDay: "2026-12-01",
+            periodLastDay: "2026-12-31",
+            payDate: "2026-12-30",
+            number: 1,
+            supersededScheduleId: null,
+            milestoneSetVersionId: version!.id,
+            approvedAt: "2026-12-11T12:00:00.000Z",
+            approvedBy: alice,
+            milestones: [
+              {
+                position: 0,
+                name: "Funding",
+                side: "before",
+                plannedDate: "2026-12-28",
+                role: null,
+                parties: ["payrollProvider"],
+              },
+              {
+                position: 1,
+                name: "Pay date",
+                side: "pay-date",
+                plannedDate: "2026-12-30",
+                role: null,
+                parties: ["legalEntity"],
+              },
+            ],
+          },
+        },
+      },
+    ]);
+  });
+
+  it("announces an approval over a Live Schedule as the next version, naming the one it Superseded, and nothing else", async () => {
+    const { bus, data } = announcing();
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "LU");
+    await holdCountryYears(owner, "LU", { 2026: {}, 2027: {} });
+    const range = { from: "2026-12-01", to: "2026-12-01" };
+    await data.generateSchedules(regularCycleOf(payGroupId), range);
+    const first = (await draftIds(payGroupId))["2026-12-01"]!;
+    await data.approveSchedules(payGroupId, [first]);
+    await holdCountryYears(
+      owner,
+      "LU",
+      { 2026: { Silvester: "2026-12-31" } },
+      2,
+    );
+    await data.generateSchedules(regularCycleOf(payGroupId), range);
+    const second = (await draftIds(payGroupId))["2026-12-01"]!;
+
+    await data.approveSchedules(payGroupId, [second]);
+
+    expect(
+      scheduleEvents(bus).map(({ detailType, detail }) => ({
+        detailType,
+        schedule:
+          "schedule" in detail
+            ? {
+                id: detail.schedule.id,
+                number: detail.schedule.number,
+                supersededScheduleId: detail.schedule.supersededScheduleId,
+                payDate: detail.schedule.payDate,
+              }
+            : undefined,
+      })),
+    ).toEqual([
+      {
+        detailType: "Schedule approved",
+        schedule: {
+          id: first,
+          number: 1,
+          supersededScheduleId: null,
+          payDate: "2026-12-31",
+        },
+      },
+      {
+        detailType: "Schedule approved",
+        schedule: {
+          id: second,
+          number: 2,
+          supersededScheduleId: first,
+          payDate: "2026-12-30",
+        },
+      },
+    ]);
+  });
+
+  it("announces nothing for generating, discarding, or an approval it refuses", async () => {
+    const { bus, data } = announcing();
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "PL");
+    await holdCountryYears(owner, "PL", { 2026: {}, 2027: {} });
+    await data.generateSchedules(regularCycleOf(payGroupId), {
+      from: "2026-12-01",
+      to: "2027-01-01",
+    });
+    const ids = await draftIds(payGroupId);
+    await data.discardSchedules(payGroupId, [ids["2027-01-01"]!]);
+
+    expect(
+      await data.approveSchedules(payGroupId, [
+        ids["2026-12-01"]!,
+        ids["2027-01-01"]!,
+      ]),
+    ).toEqual({ ok: false, failure: "changed" });
+
+    expect(scheduleEvents(bus)).toEqual([]);
+    expect(
+      await db
+        .selectFrom("outbox")
+        .select("detailType")
+        .where("detailType", "like", "Schedule%")
+        .execute(),
+    ).toEqual([]);
+  });
+
+  it("announces a Supplementary cycle's approval as its, with a Regular one approved with it", async () => {
+    const { bus, data } = announcing();
+    const added = await addSchedulablePayGroup(owner, data, "PT");
+    await holdCountryYears(owner, "PT", { 2026: {}, 2027: {} });
+    const { cycle, cycleId } = await addSupplementaryCycle(owner, data, added);
+    await data.generateSchedules(regularCycleOf(added.payGroupId), {
+      from: "2026-12-01",
+      to: "2026-12-01",
+    });
+    await data.generateSchedules(cycle, {
+      from: "2026-10-01",
+      to: "2026-10-01",
+    });
+    const regular = (await draftIds(added.payGroupId))["2026-12-01"]!;
+    const supplementary = (await cycleDraftIds(cycle))["2026-10-01"]!;
+
+    await data.approveSchedules(added.payGroupId, [regular, supplementary]);
+
+    const schedules = scheduleEvents(bus).map(({ detail }) =>
+      "schedule" in detail ? detail.schedule : undefined,
+    );
+    expect(schedules).toHaveLength(2);
+    expect(schedules).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: regular,
+          supplementaryCycleId: null,
+          periodFirstDay: "2026-12-01",
+          number: 1,
+        }),
+        expect.objectContaining({
+          id: supplementary,
+          supplementaryCycleId: cycleId,
+          offCycleId: null,
+          periodFirstDay: "2026-10-01",
+          periodLastDay: "2026-12-31",
+          number: 1,
+        }),
+      ]),
     );
   });
 });

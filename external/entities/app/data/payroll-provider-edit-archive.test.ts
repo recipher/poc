@@ -31,7 +31,7 @@ async function kindsOf(id: string) {
 }
 
 describe("editPayrollProvider", () => {
-  it("saves its name, kind and Country, by the User, with an Edited Change of only what changed, announcing nothing", async () => {
+  it("saves its name, kind and Country, by the User, with an Edited Change of only what changed, announcing it", async () => {
     const id = await add({
       name: "Paie Parisienne",
       kind: "external",
@@ -81,7 +81,9 @@ describe("editPayrollProvider", () => {
     expect(
       await owner.selectFrom("outbox").select("detailType").execute(),
     ).toEqual([]);
-    expect(publisher.published).toEqual([]);
+    expect(publisher.published.at(-1)?.detailType).toBe(
+      "Payroll provider changed",
+    );
   });
 
   it("changes its kind", async () => {
@@ -279,7 +281,7 @@ describe("editPayrollProvider's refusals", () => {
 });
 
 describe("archivePayrollProvider", () => {
-  it("Archives it, by the User: it leaves the list but still opens, with an Archived Change, announcing nothing", async () => {
+  it("Archives it, by the User: it leaves the list but still opens, with an Archived Change, announcing it", async () => {
     const id = await add({
       name: "Archivable Payroll",
       kind: "external",
@@ -311,7 +313,9 @@ describe("archivePayrollProvider", () => {
         after: { archived: true },
       }),
     );
-    expect(publisher.published).toEqual([]);
+    expect(publisher.published.at(-1)?.detailType).toBe(
+      "Payroll provider archived",
+    );
   });
 
   it("writes nothing and adds no Change for one already Archived", async () => {
