@@ -7,7 +7,7 @@ describe("the system prompt", () => {
   it("says in a line what records each of the Apps holds", () => {
     const lines = systemPrompt.split("\n");
 
-    expect(apps).toHaveLength(10);
+    expect(apps).toHaveLength(11);
     for (const { label } of apps) {
       expect(lines).toContainEqual(
         expect.stringMatching(new RegExp(`^- ${label}: \\S.{20,}$`)),

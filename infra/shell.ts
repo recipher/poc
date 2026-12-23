@@ -21,6 +21,7 @@ import { payroll } from "./payroll";
 import { service } from "./service";
 import { settings } from "./settings";
 import { time } from "./time";
+import { track } from "./track";
 import { worker } from "./worker";
 
 const url = shellUrl();
@@ -40,6 +41,7 @@ export const shell = new sst.aws.React("Shell", {
     holidays,
     entities,
     time,
+    track,
     payroll,
     access,
     service,

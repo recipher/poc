@@ -1,0 +1,293 @@
+{
+  "find_pay_runs": {
+    "brightside-homes": {
+      "today": "2026-12-18",
+      "total": 2,
+      "page": 1,
+      "pages": 1,
+      "payRuns": [
+        {
+          "id": "01KPR0DEC2026BR9GHTS9DE000",
+          "link": "/track/pay-runs/01KPR0DEC2026BR9GHTS9DE000",
+          "cycleKind": "regular",
+          "payDate": "2026-12-30",
+          "status": "blocked",
+          "overdue": true,
+          "nextMilestone": {
+            "name": "Payroll approved",
+            "plannedDate": "2026-12-16"
+          },
+          "archived": false,
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "name": "Brightside Homes, Inc."
+          },
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          },
+          "operationsTeam": {
+            "id": "01KJ7T3AM0P5Q8R2S4V6W8TM01",
+            "name": "US Payroll"
+          },
+          "payrollProvider": {
+            "id": "01KJ7P9RV0D3E5F7G9H1J3PV01",
+            "name": "Gusto"
+          }
+        },
+        {
+          "id": "01KPR0JAN2027BR9GHTS9DE001",
+          "link": "/track/pay-runs/01KPR0JAN2027BR9GHTS9DE001",
+          "cycleKind": "regular",
+          "payDate": "2027-01-14",
+          "status": "not-started",
+          "overdue": false,
+          "nextMilestone": {
+            "name": "Inputs due",
+            "plannedDate": "2027-01-06"
+          },
+          "archived": false,
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "name": "Brightside Homes, Inc."
+          },
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          },
+          "operationsTeam": {
+            "id": "01KJ7T3AM0P5Q8R2S4V6W8TM01",
+            "name": "US Payroll"
+          },
+          "payrollProvider": {
+            "id": "01KJ7P9RV0D3E5F7G9H1J3PV01",
+            "name": "Gusto"
+          }
+        }
+      ]
+    },
+    "overdue": {
+      "today": "2026-12-18",
+      "total": 2,
+      "page": 1,
+      "pages": 1,
+      "payRuns": [
+        {
+          "id": "01KPR0DEC2026ACME0M0NTH7Y1",
+          "link": "/track/pay-runs/01KPR0DEC2026ACME0M0NTH7Y1",
+          "cycleKind": "regular",
+          "payDate": "2026-12-24",
+          "status": "in-progress",
+          "overdue": true,
+          "nextMilestone": {
+            "name": "Inputs due",
+            "plannedDate": "2026-12-10"
+          },
+          "archived": false,
+          "payGroup": {
+            "id": "01KJ4M8Z2BACME0M0NTH7PG001",
+            "name": "Monthly staff"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTACMEC0NSTRTD0010",
+            "name": "Acme Construction Ltd"
+          },
+          "account": {
+            "id": "01KHA4R700A7CMEC0NSTR8CT00",
+            "name": "Acme Construction"
+          },
+          "operationsTeam": {
+            "id": "01KJ7T3AM0VKPAYR0TTEAM001X",
+            "name": "UK Payroll"
+          },
+          "payrollProvider": null
+        },
+        {
+          "id": "01KPR0DEC2026BR9GHTS9DE000",
+          "link": "/track/pay-runs/01KPR0DEC2026BR9GHTS9DE000",
+          "cycleKind": "regular",
+          "payDate": "2026-12-30",
+          "status": "blocked",
+          "overdue": true,
+          "nextMilestone": {
+            "name": "Payroll approved",
+            "plannedDate": "2026-12-16"
+          },
+          "archived": false,
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "name": "Brightside Homes, Inc."
+          },
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          },
+          "operationsTeam": {
+            "id": "01KJ7T3AM0P5Q8R2S4V6W8TM01",
+            "name": "US Payroll"
+          },
+          "payrollProvider": {
+            "id": "01KJ7P9RV0D3E5F7G9H1J3PV01",
+            "name": "Gusto"
+          }
+        }
+      ]
+    },
+    "none-found": {
+      "today": "2026-12-18",
+      "total": 0,
+      "page": 1,
+      "pages": 1,
+      "payRuns": []
+    }
+  },
+  "get_pay_run": {
+    "brightside-homes-december": {
+      "today": "2026-12-18",
+      "id": "01KPR0DEC2026BR9GHTS9DE000",
+      "link": "/track/pay-runs/01KPR0DEC2026BR9GHTS9DE000",
+      "cycleKind": "regular",
+      "payDate": "2026-12-30",
+      "status": "blocked",
+      "overdue": true,
+      "nextMilestone": {
+        "name": "Payroll approved",
+        "plannedDate": "2026-12-16"
+      },
+      "archived": false,
+      "payGroup": {
+        "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+        "name": "Semi-monthly"
+      },
+      "legalEntity": {
+        "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+        "name": "Brightside Homes, Inc."
+      },
+      "account": {
+        "id": "01KHA4R700G65WGGBC6TEJW7C0",
+        "name": "Brightside Homes"
+      },
+      "operationsTeam": {
+        "id": "01KJ7T3AM0P5Q8R2S4V6W8TM01",
+        "name": "US Payroll"
+      },
+      "payrollProvider": {
+        "id": "01KJ7P9RV0D3E5F7G9H1J3PV01",
+        "name": "Gusto"
+      },
+      "periodFirstDay": "2026-12-16",
+      "periodLastDay": "2026-12-31",
+      "scheduleVersion": 2,
+      "superseded": true,
+      "total": 4,
+      "milestones": [
+        {
+          "name": "Inputs due",
+          "plannedDate": "2026-12-09",
+          "state": "completed",
+          "overdue": false,
+          "completedAt": "2026-12-09T16:12:00.000Z",
+          "completedBy": "Alice Admin"
+        },
+        {
+          "name": "Payroll approved",
+          "plannedDate": "2026-12-16",
+          "state": "blocked",
+          "overdue": true,
+          "reason": "Waiting on the client to confirm two new starters' bank details."
+        },
+        {
+          "name": "Funds received",
+          "plannedDate": "2026-12-23",
+          "state": "pending",
+          "overdue": false
+        },
+        {
+          "name": "Pay date",
+          "plannedDate": "2026-12-30",
+          "state": "pending",
+          "overdue": false
+        }
+      ]
+    },
+    "withheld": {
+      "note": "Only an Administrator sees why a Milestone is Blocked or Skipped and who Completed it, so neither is here: never say a Milestone has no reason, say the User can't see it.",
+      "today": "2026-12-18",
+      "id": "01KPR0DEC2026BR9GHTS9DE000",
+      "link": "/track/pay-runs/01KPR0DEC2026BR9GHTS9DE000",
+      "cycleKind": "regular",
+      "payDate": "2026-12-30",
+      "status": "blocked",
+      "overdue": true,
+      "nextMilestone": {
+        "name": "Payroll approved",
+        "plannedDate": "2026-12-16"
+      },
+      "archived": false,
+      "payGroup": {
+        "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+        "name": "Semi-monthly"
+      },
+      "legalEntity": {
+        "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+        "name": "Brightside Homes, Inc."
+      },
+      "account": {
+        "id": "01KHA4R700G65WGGBC6TEJW7C0",
+        "name": "Brightside Homes"
+      },
+      "operationsTeam": {
+        "id": "01KJ7T3AM0P5Q8R2S4V6W8TM01",
+        "name": "US Payroll"
+      },
+      "payrollProvider": {
+        "id": "01KJ7P9RV0D3E5F7G9H1J3PV01",
+        "name": "Gusto"
+      },
+      "periodFirstDay": "2026-12-16",
+      "periodLastDay": "2026-12-31",
+      "scheduleVersion": 2,
+      "superseded": true,
+      "total": 4,
+      "milestones": [
+        {
+          "name": "Inputs due",
+          "plannedDate": "2026-12-09",
+          "state": "completed",
+          "overdue": false,
+          "completedAt": "2026-12-09T16:12:00.000Z"
+        },
+        {
+          "name": "Payroll approved",
+          "plannedDate": "2026-12-16",
+          "state": "blocked",
+          "overdue": true
+        },
+        {
+          "name": "Funds received",
+          "plannedDate": "2026-12-23",
+          "state": "pending",
+          "overdue": false
+        },
+        {
+          "name": "Pay date",
+          "plannedDate": "2026-12-30",
+          "state": "pending",
+          "overdue": false
+        }
+      ]
+    }
+  }
+}

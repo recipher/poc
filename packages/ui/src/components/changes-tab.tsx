@@ -22,6 +22,12 @@ export interface ChangeEntry {
    * as `Pay group Monthly` among a Legal Entity's own.
    */
   subject?: string;
+  /**
+   * Where the Change points, labelled, such as the Superseded version a
+   * Pay run's supersession Change replaced: shown after its reason, through
+   * the tab's `renderLink`.
+   */
+  link?: { label: string; href: string };
   at: Date;
   /** The changed fields before: `null` for `added` and `started`. */
   before: Record<string, unknown> | null;
@@ -104,7 +110,8 @@ const withoutFields = new Set(["archived", "restored"]);
  * shared Pager, labelled "Changes pages". Each Change shows its kind's label,
  * what it's to if it says (its `subject`, such as a Pay group among a
  * Legal Entity's Changes), its Author's name, its reason if it gives one (an Email change, by
- * System), when it was relative to now (the exact time on hover),
+ * System), a link to where it points if it gives one (`link`, through
+ * `renderLink`), when it was relative to now (the exact time on hover),
  * and, but for Archive and Restore, a row per field it holds: its label,
  * then *before → after*, or just its value for `added` and `started`. The
  * labels share one column down the page, as on a Details tab, so every
@@ -114,7 +121,8 @@ const withoutFields = new Set(["archived", "restored"]);
  * field it doesn't name, from a newer deploy say, follows them, by its key
  * and raw value. `showArchiveFields` gives Archive and Restore their field
  * rows too, such as *Archived No → Yes*. `href` and `renderLink` are the
- * Pager's: the App's own page param (`changes-page`) and router link.
+ * Pager's: the App's own page param (`changes-page`) and router link, which
+ * a Change's `link` renders through too.
  */
 export function ChangesTab({
   changes,
@@ -165,6 +173,14 @@ export function ChangesTab({
                 {change.reason && (
                   <span className="text-sm text-muted-foreground before:mr-2 before:content-['·']">
                     {change.reason}
+                  </span>
+                )}
+                {change.link && (
+                  <span className="text-sm before:mr-2 before:text-muted-foreground before:content-['·']">
+                    {renderLink({
+                      href: change.link.href,
+                      children: change.link.label,
+                    })}
                   </span>
                 )}
               </header>

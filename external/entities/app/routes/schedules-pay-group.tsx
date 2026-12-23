@@ -1,3 +1,5 @@
+import { trackPayGroupPage } from "@poc/chrome/record-pages";
+import { ShellLink } from "@poc/frame/react-router";
 import { Flag } from "@poc/ui/components/flag";
 import { RecordHeader } from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
@@ -132,8 +134,9 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * Legal Entity and its name, with its Legal Entity, whom that belongs to,
  * its Payroll provider and Operations team (none of which its Employer of
  * record's Accounts see), how its Pay dates are worked out, and its
- * Milestone set at its latest version, a line beneath saying why it's read-only when it or
- * its Legal Entity is Archived, above its tabs and the tab below them.
+ * Milestone set at its latest version, and a link to its Pay runs in
+ * Track, a line beneath saying why it's read-only when it or its Legal
+ * Entity is Archived, above its tabs and the tab below them.
  * Generate is the App header's, not the page's.
  */
 export default function SchedulesPayGroup({
@@ -159,6 +162,15 @@ export default function SchedulesPayGroup({
       <RecordHeader
         back={<BackToSchedules />}
         title={titleOf(legalEntity.legalName, payGroup.name)}
+        // How its Schedules' Pay runs are going, in Track.
+        actions={
+          <ShellLink
+            {...trackPayGroupPage(payGroup.id)}
+            className="text-sm underline"
+          >
+            Pay runs in Track
+          </ShellLink>
+        }
         details={[
           {
             label: "Legal entity",

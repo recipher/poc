@@ -108,7 +108,7 @@ export async function resetE2eStore(administrators: string[]): Promise<void> {
  * Makes the local OpenFGA's store named `name` up to date, creating it if
  * there's none, then empties it and rewrites its fixed tuples, with
  * `administrators` (emails) its only Administrators. For an External App's
- * e2e, whose store is its own (`holidays-e2e`, `entities-e2e`, `time-e2e`), beside the fixed ones in the
+ * e2e, whose store is its own (`holidays-e2e`, `entities-e2e`, `time-e2e`, `track-e2e`), beside the fixed ones in the
  * same container. Gives the store's API URL, id and model id. Needs the
  * local OpenFGA running (`up`).
  */

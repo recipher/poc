@@ -15,6 +15,13 @@ export interface Tuple {
 export const platform = "platform:poc";
 
 /**
+ * The relation on an `account` that lets a User see its Legal Entities in
+ * Entities, read-only, and so their Pay runs in Track (ADRs 0062, 0065): an
+ * Account's Owner and Payroll managers hold it.
+ */
+export const canViewLegalEntities = "can_view_legal_entities";
+
+/**
  * The Apps FGA gates. Home, Inbox and Settings aren't among them: every
  * User sees those.
  */
@@ -26,6 +33,7 @@ export const gatedApps = [
   "holidays",
   "entities",
   "time",
+  "track",
 ] as const;
 
 export type GatedApp = (typeof gatedApps)[number];
@@ -65,7 +73,9 @@ export const gated: readonly Gated[] = [
  * Entities' `member`s directly, and nothing asks the `can_create` Payroll's
  * `account_app` incidentally grants. And the Worker App as Time's
  * `viewers_of`, so whoever may view the Worker App views Time, and no one
- * else, with no tuples per User (ADR 0065). And every User as Holidays'
+ * else, with no tuples per User (ADR 0065), and Entities as Track's
+ * `viewers_of` the same way, so Track's viewers, and the Users of its
+ * Tools, are exactly Entities'. And every User as Holidays'
  * `tool_user`, so anyone may ask the Assistant about Holidays while only
  * Administrators view the App (ADR 0093).
  */
@@ -79,6 +89,7 @@ export const fixedTuples: Tuple[] = [
   { user: "app:account", relation: "account_app", object: "app:payroll" },
   { user: "app:account", relation: "viewer_app", object: "app:entities" },
   { user: "app:worker", relation: "viewers_of", object: "app:time" },
+  { user: "app:entities", relation: "viewers_of", object: "app:track" },
   { user: "user:*", relation: "tool_user", object: "app:holidays" },
 ];
 

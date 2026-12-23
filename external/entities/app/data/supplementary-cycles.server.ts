@@ -2,6 +2,8 @@
 // and their History, record kind `supplementary-cycle`, read beside the
 // Legal Entity's.
 import { newId, type Author, type Result } from "@poc/db";
+import type { EntitiesEvent } from "@poc/events";
+import type { Publisher } from "@poc/events/server";
 import { addChange } from "@poc/history";
 import { sql, type Kysely, type Selectable } from "kysely";
 
@@ -36,7 +38,7 @@ import {
   type PayGroupLockRefusal,
 } from "./schedule-records.server.ts";
 import {
-  inTransaction,
+  announcingRecord,
   refusingTakenName,
   updatedBy,
   type NameHolder,
@@ -288,10 +290,15 @@ export function supplementaryCycleChangeFields(
   };
 }
 
-/** Entities' Supplementary cycles, in `db`, written by `author`. */
+/**
+ * Entities' Supplementary cycles, in `db`, written by `author`. Each write
+ * that changes one announces it to `publisher`, through the outbox
+ * (`announcingRecord`); the seed's, with none, announce nothing.
+ */
 export function createSupplementaryCyclesData(
   db: Kysely<DB>,
   author: Author,
+  publisher?: Publisher<EntitiesEvent>,
 ): SupplementaryCyclesData {
   return {
     async listSupplementaryCycles(legalEntityId) {
@@ -323,9 +330,11 @@ export function createSupplementaryCyclesData(
       return refusingTakenName(
         "supplementary_cycles_name_key",
         () =>
-          inTransaction(
+          announcingRecord(
             db,
-            async (trx): Promise<SaveSupplementaryCycleResult> => {
+            author,
+            publisher,
+            async (trx, announce): Promise<SaveSupplementaryCycleResult> => {
               const payGroup = await trx
                 .selectFrom("payGroups")
                 .innerJoin(
@@ -381,6 +390,7 @@ export function createSupplementaryCyclesData(
                   ),
                 }),
               });
+              await announce("supplementaryCycles", "added", cycle.id, null);
               return { ok: true, value: cycle };
             },
           ),
@@ -433,9 +443,11 @@ export function createSupplementaryCyclesData(
       return refusingTakenName(
         "supplementary_cycles_name_key",
         () =>
-          inTransaction(
+          announcingRecord(
             db,
-            async (trx): Promise<EditSupplementaryCycleResult> => {
+            author,
+            publisher,
+            async (trx, announce): Promise<EditSupplementaryCycleResult> => {
               const payGroup = await trx
                 .selectFrom("payGroups")
                 .innerJoin(
@@ -513,7 +525,7 @@ export function createSupplementaryCyclesData(
                 .returning([...cycleColumns, "version"])
                 .executeTakeFirstOrThrow();
               const cycle = supplementaryCycleOf(row);
-              await addChange(trx, {
+              const changed = await addChange(trx, {
                 record: "supplementary-cycle",
                 kind: "edited",
                 by: author,
@@ -534,6 +546,12 @@ export function createSupplementaryCyclesData(
                   ),
                 }),
               });
+              await announce(
+                "supplementaryCycles",
+                "changed",
+                cycleId,
+                changed,
+              );
               return { ok: true, value: cycle };
             },
           ),
@@ -562,7 +580,7 @@ export function createSupplementaryCyclesData(
     if (![legalEntityId, payGroupId, cycleId].every((id) => ulid.test(id))) {
       return { ok: false, failure: "notFound" };
     }
-    return inTransaction(db, async (trx) => {
+    return announcingRecord(db, author, publisher, async (trx, announce) => {
       const payGroup = await trx
         .selectFrom("payGroups")
         .select("id")
@@ -596,7 +614,7 @@ export function createSupplementaryCyclesData(
         .where("id", "=", cycleId)
         .returning([...cycleColumns, "version"])
         .executeTakeFirstOrThrow();
-      await addChange(trx, {
+      const before = await addChange(trx, {
         record: "supplementary-cycle",
         kind: archived ? "archived" : "restored",
         by: author,
@@ -607,6 +625,12 @@ export function createSupplementaryCyclesData(
         },
         after: { id: cycleId, version: row.version, archived },
       });
+      await announce(
+        "supplementaryCycles",
+        archived ? "archived" : "restored",
+        cycleId,
+        before,
+      );
       return { ok: true, value: supplementaryCycleOf(row) };
     });
   }

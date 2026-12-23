@@ -8,6 +8,8 @@ import {
   type Author,
   type Result,
 } from "@poc/db";
+import type { EntitiesEvent } from "@poc/events";
+import type { Publisher } from "@poc/events/server";
 import { addChange, readHistory, type RecordChangesPage } from "@poc/history";
 import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
@@ -20,6 +22,7 @@ import type {
 import { ulid } from "../lib/ulid.ts";
 import type { PayrollProviderInput } from "./payroll-provider-input.server.ts";
 import {
+  announcingRecord,
   pickColumns,
   refusingTakenName,
   setArchived,
@@ -172,12 +175,14 @@ export function payrollProviderChangeFields({
 
 /**
  * Entities' Payroll providers, read and written as `author`, whom writes
- * record as their Author. `createEntitiesData` gives them with the rest of
+ * record as their Author. Each write that changes one announces it to
+ * `publisher`, through the outbox (`announcingRecord`). `createEntitiesData` gives them with the rest of
  * Entities' data.
  */
 export function createPayrollProvidersData(
   db: Kysely<DB>,
   author: Author,
+  publisher?: Publisher<EntitiesEvent>,
 ): PayrollProvidersData {
   const updatedByAuthor = updatedBy(author);
 
@@ -260,7 +265,7 @@ export function createPayrollProvidersData(
 
     async addPayrollProvider(input) {
       return refusingTakenNameOf(input, () =>
-        db.transaction().execute(async (trx) => {
+        announcingRecord(db, author, publisher, async (trx, announce) => {
           const row = await trx
             .insertInto("payrollProviders")
             .values({
@@ -278,7 +283,11 @@ export function createPayrollProvidersData(
             before: null,
             after: payrollProviderChangeFields(row),
           });
-          return { ok: true, value: pickColumns(row, payrollProviderColumns) };
+          await announce("payrollProviders", "added", row.id, null);
+          return {
+            ok: true as const,
+            value: pickColumns(row, payrollProviderColumns),
+          };
         }),
       );
     },
@@ -286,9 +295,11 @@ export function createPayrollProvidersData(
     async editPayrollProvider(id, input) {
       if (!ulid.test(id)) return { ok: false, failure: "notFound" };
       return refusingTakenNameOf(input, () =>
-        db
-          .transaction()
-          .execute(async (trx): Promise<EditPayrollProviderResult> => {
+        announcingRecord(
+          db,
+          author,
+          publisher,
+          async (trx, announce): Promise<EditPayrollProviderResult> => {
             const current = await trx
               .selectFrom("payrollProviders")
               .select([...payrollProviderColumns, "version"])
@@ -315,18 +326,20 @@ export function createPayrollProvidersData(
               .where("id", "=", id)
               .returning([...payrollProviderColumns, "version"])
               .executeTakeFirstOrThrow();
-            await addChange(trx, {
+            const before = await addChange(trx, {
               record: "payroll-provider",
               kind: "edited",
               by: author,
               before: payrollProviderChangeFields(current),
               after: payrollProviderChangeFields(row),
             });
+            await announce("payrollProviders", "changed", id, before);
             return {
               ok: true,
               value: pickColumns(row, payrollProviderColumns),
             };
-          }),
+          },
+        ),
       );
     },
 
@@ -354,6 +367,7 @@ export function createPayrollProvidersData(
   function setArchivedTo(id: string, archived: boolean) {
     return setArchived(db, author, "payrollProviders", id, {
       archived,
+      publisher,
       read: (trx) =>
         trx
           .selectFrom("payrollProviders")

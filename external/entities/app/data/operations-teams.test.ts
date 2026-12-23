@@ -34,7 +34,7 @@ async function kindsOf(id: string) {
 }
 
 describe("addOperationsTeam", () => {
-  it("adds a team, by the User, with an Added Change of its fields, announcing nothing", async () => {
+  it("adds a team, by the User, with an Added Change of its fields, announcing it", async () => {
     const added = await data.addOperationsTeam({
       name: "Glasgow Payroll Team",
       country: "GB",
@@ -69,7 +69,9 @@ describe("addOperationsTeam", () => {
         },
       }),
     ]);
-    expect(publisher.published).toEqual([]);
+    expect(publisher.published.map(({ detailType }) => detailType)).toEqual([
+      "Operations team added",
+    ]);
   });
 
   it("lets a Country have any number of teams", async () => {
@@ -156,7 +158,7 @@ describe("findOperationsTeam", () => {
 });
 
 describe("editOperationsTeam", () => {
-  it("saves its name, Country and Region, by the User, with an Edited Change of only what changed", async () => {
+  it("saves its name, Country and Region, by the User, with an Edited Change of only what changed, announcing it", async () => {
     const id = await add({
       name: "Edinburgh Team",
       country: "GB",
@@ -193,7 +195,10 @@ describe("editOperationsTeam", () => {
         after: { name: "Belfast Team", region: "GB-NIR" },
       }),
     );
-    expect(publisher.published).toEqual([]);
+    expect(publisher.published.at(-1)).toMatchObject({
+      detailType: "Operations team changed",
+      detail: { before: { name: "Edinburgh Team", region: "GB-SCT" } },
+    });
   });
 
   it("writes nothing for a save that changes nothing", async () => {

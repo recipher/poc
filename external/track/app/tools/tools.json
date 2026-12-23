@@ -1,0 +1,113 @@
+{
+  "tools": [
+    {
+      "name": "find_pay_runs",
+      "description": "Finds and counts Pay runs: the payroll work of one Live Schedule of a Pay group, its Milestones moved through Pending, In progress, Blocked, Completed or Skipped on the way to its Pay date, among those the User can see. Without `view`, it finds the active ones, anything not yet Completed or Cancelled, by Pay date, soonest first; `view: historical` finds the Completed and Cancelled ones, latest first. Filter by an Account, a Legal Entity, a Pay group, an Operations team or a Payroll provider, and by Cycle kind, status, Overdue and Pay date range. It takes ids, never names: find an Account's id with account_find_accounts, a Legal Entity's with entities_find_legal_entities and a Pay group's with entities_get_legal_entity first. An Operations team's or a Payroll provider's id is on each Pay run this returns. Returns at most 10 Pay runs a page, each with the names behind its ids, its effective Operations team and Payroll provider, its next open Milestone and a link to its page; `total` is the exact number that match. A Pay run is Overdue when any open Milestone's planned date is before `today`, UTC's date. `archived` says one of its parents is Archived: it's still listed. Use track_get_pay_run for one Pay run's Milestones. For when a Pay group is paid, the planned Pay dates alone with no progress, use entities_find_pay_dates instead.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "account": {
+            "description": "An Account's id, for its Pay runs only.",
+            "type": "string",
+            "pattern": "^[\\w-]{1,64}$"
+          },
+          "legalEntity": {
+            "description": "A Legal Entity's id, for its Pay runs only.",
+            "type": "string",
+            "pattern": "^[\\w-]{1,64}$"
+          },
+          "payGroup": {
+            "description": "A Pay group's id, for its Pay runs only.",
+            "type": "string",
+            "pattern": "^[\\w-]{1,64}$"
+          },
+          "operationsTeam": {
+            "description": "An effective Operations team's id, for its Pay runs only.",
+            "type": "string",
+            "pattern": "^[\\w-]{1,64}$"
+          },
+          "payrollProvider": {
+            "description": "An effective Payroll provider's id, for its Pay runs only.",
+            "type": "string",
+            "pattern": "^[\\w-]{1,64}$"
+          },
+          "cycle": {
+            "description": "`regular`, `supplementary` or `off-cycle`, for that Cycle kind's Pay runs only.",
+            "type": "string",
+            "enum": [
+              "regular",
+              "supplementary",
+              "off-cycle"
+            ]
+          },
+          "view": {
+            "description": "`active` (the default), anything not yet Completed or Cancelled, or `historical`, the Completed and Cancelled ones.",
+            "type": "string",
+            "enum": [
+              "active",
+              "historical"
+            ]
+          },
+          "status": {
+            "description": "A Pay run status, for those in it only. `completed` and `cancelled` are historical: give `view: historical` with them.",
+            "type": "string",
+            "enum": [
+              "not-started",
+              "in-progress",
+              "blocked",
+              "completed",
+              "cancelled"
+            ]
+          },
+          "overdue": {
+            "description": "true for the Overdue Pay runs only.",
+            "type": "boolean"
+          },
+          "payDateFrom": {
+            "description": "The first Pay date to include, as an ISO date.",
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "payDateTo": {
+            "description": "The last Pay date to include, as an ISO date.",
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "page": {
+            "description": "The page of matches, from 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "kind": "reads",
+      "carriesHolidays": false,
+      "holidays": false
+    },
+    {
+      "name": "get_pay_run",
+      "description": "Gives one Pay run, by its id from track_find_pay_runs: its Milestones in order, each with its planned date, its state (Pending, In progress, Blocked, Completed or Skipped), when it was Completed and whether it's Overdue, and the Pay run's status, Pay date and Pay period. `scheduleVersion` is the number of the Schedule version it follows now, and `superseded` says whether an earlier one was Superseded by it; the earlier versions themselves aren't here. It gives at most the first 30 Milestones; `total` is how many it has. A Milestone is Overdue when it's still open and its planned date is before `today`, UTC's date. Give the Pay run's `link`, which opens its page. For when a Pay group is paid, the planned Pay dates alone with no progress, use entities_find_pay_dates instead.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[\\w-]{1,64}$",
+            "description": "The Pay run's id, as track_find_pay_runs gives it. Find it there first, by the ids of its Account, Legal Entity or Pay group from Entities."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "kind": "reads",
+      "carriesHolidays": false,
+      "holidays": false
+    }
+  ]
+}

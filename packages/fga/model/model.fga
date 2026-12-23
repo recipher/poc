@@ -13,7 +13,7 @@ type platform
     # Asked by the MCP gateway on every call.
     define can_use_external_agents: external_agent_user
 
-# The gated Apps (Account, Worker, Access, Service, Holidays, Entities and Time) and the gated
+# The gated Apps (Account, Worker, Access, Service, Holidays, Entities, Time and Track) and the gated
 # Unmigrated Applications (Payroll) only.
 type app
   relations
@@ -33,7 +33,8 @@ type app
     # manager of any Account (ADR 0062).
     define workforce_manager: [user]
     # An App whose viewers view this one: the Worker App on app:time, so
-    # Time's viewers are always Worker's, with no tuples per User (ADR 0065).
+    # Time's viewers are always Worker's, and Entities on app:track, so
+    # Track's are Entities', with no tuples per User (ADR 0065).
     define viewers_of: [app]
     define creator: member from account_app or workforce_manager
     define can_view: member or member from viewer_app or account_member or payroll_manager or workforce_manager or can_view from viewers_of or administrator from platform

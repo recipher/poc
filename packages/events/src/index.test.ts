@@ -53,6 +53,30 @@ import {
   timesheetDayChangedDetailType,
   timesheetDayRecord,
   requirementNotYetBookedDetail,
+  scheduleDetail,
+  trackSource,
+  trackDetailTypes,
+  payRunDetail,
+  milestoneChangedDetail,
+  payRunNoteAddedDetail,
+  operationsTeamDetail,
+  operationsTeamDetailTypes,
+  operationsTeamAnnouncedDetailType,
+  isOperationsTeamEvent,
+  payrollProviderDetail,
+  payrollProviderDetailTypes,
+  payrollProviderAnnouncedDetailType,
+  isPayrollProviderEvent,
+  supplementaryCycleDetail,
+  supplementaryCycleDetailTypes,
+  supplementaryCycleAnnouncedDetailType,
+  isSupplementaryCycleEvent,
+  offCycleDetail,
+  offCycleDetailTypes,
+  offCycleAnnouncedDetailType,
+  isOffCycleEvent,
+  scheduleDetailTypes,
+  isScheduleEvent,
   requirementNotYetBookedDetailType,
   timesheetMissingDetail,
   timesheetMissingDetailType,
@@ -295,6 +319,28 @@ describe("a Legal Entity Event's detail", () => {
     expect(legalEntityDetail.parse(internal)).toEqual(internal);
   });
 
+  it("accepts its Operations team and Payroll provider, none, or neither, as one a deploy behind sends", () => {
+    for (const record of [
+      {
+        ...legalEntity,
+        operationsTeamId: "01KH00000000000000000000T1",
+        payrollProviderId: "01KH00000000000000000000P1",
+      },
+      {
+        ...legalEntity,
+        operationsTeamId: null,
+        payrollProviderId: "01KH00000000000000000000P1",
+      },
+      legalEntity,
+    ]) {
+      expect(legalEntityRecord.parse(record)).toEqual(record);
+    }
+    expect(
+      legalEntityRecord.safeParse({ ...legalEntity, operationsTeamId: "UK" })
+        .success,
+    ).toBe(false);
+  });
+
   it("accepts a Legal Entity with or without its Closures and Worked Holidays", () => {
     for (const record of [
       legalEntity,
@@ -408,10 +454,28 @@ describe("a Pay group Event's detail", () => {
     expect(payGroupDetail.parse(archived)).toEqual(archived);
   });
 
-  it("strips fields it doesn't know, such as the Pay group's Pay frequency", () => {
-    expect(payGroupRecord.parse({ ...payGroup, frequency: "monthly" })).toEqual(
+  it("strips fields it doesn't know, such as the Pay group's Pay date rule", () => {
+    expect(payGroupRecord.parse({ ...payGroup, ruleKind: "last-day" })).toEqual(
       payGroup,
     );
+  });
+
+  it("accepts its Pay frequency and Payroll provider, none, or neither, as one a deploy behind sends", () => {
+    for (const record of [
+      {
+        ...payGroup,
+        payrollProviderId: "01KH00000000000000000000P1",
+        frequency: "monthly",
+      },
+      { ...payGroup, payrollProviderId: null, frequency: "weekly" },
+      payGroup,
+    ]) {
+      expect(payGroupRecord.parse(record)).toEqual(record);
+    }
+    expect(
+      payGroupRecord.safeParse({ ...payGroup, payrollProviderId: "Paytech" })
+        .success,
+    ).toBe(false);
   });
 
   it("refuses a Pay group with no Legal Entity, or one that isn't a ULID", () => {
@@ -1829,7 +1893,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(48);
+    expect(Object.keys(detailSchemas)).toHaveLength(74);
   });
 });
 
@@ -2120,5 +2184,319 @@ describe("accountMemberEmails", () => {
     expect(
       accountMemberEmails({ account, before: { members: "pam@x.test" } }),
     ).toEqual([]);
+  });
+});
+
+const schedule = {
+  id: "01KH00000000000000000000S2",
+  payGroupId: payGroup.id,
+  supplementaryCycleId: null,
+  offCycleId: null,
+  periodFirstDay: "2027-01-01",
+  periodLastDay: "2027-01-31",
+  payDate: "2027-01-28",
+  number: 2,
+  supersededScheduleId: "01KH00000000000000000000S1",
+  milestoneSetVersionId: "01KH00000000000000000000M1",
+  approvedAt: "2026-12-20T09:30:00.000Z",
+  approvedBy: by,
+  milestones: [
+    {
+      position: 0,
+      name: "Inputs received",
+      side: "before",
+      plannedDate: "2027-01-18",
+      role: "inputs",
+      parties: ["client"],
+    },
+    {
+      position: 1,
+      name: "Pay date",
+      side: "pay-date",
+      plannedDate: "2027-01-28",
+      role: null,
+      parties: [],
+    },
+  ],
+};
+
+describe("a Schedule Event's detail", () => {
+  const detail = { id: "01KH00000000000000000000E9", by, schedule };
+
+  it("accepts a Live Schedule with its ordered Milestones, by its approver", () => {
+    expect(scheduleDetail.parse(detail)).toEqual(detail);
+  });
+
+  it("accepts an Off-cycle's, with no Pay period, and a first version, superseding none", () => {
+    const offCycle = {
+      ...detail,
+      schedule: {
+        ...schedule,
+        offCycleId: "01KH00000000000000000000C1",
+        periodFirstDay: null,
+        periodLastDay: null,
+        number: 1,
+        supersededScheduleId: null,
+      },
+    };
+    expect(scheduleDetail.parse(offCycle)).toEqual(offCycle);
+  });
+
+  it("refuses a Milestone with no planned date, or a Pay date that isn't one", () => {
+    const [first, second] = schedule.milestones;
+    const undated: Partial<typeof first> = { ...first };
+    delete undated.plannedDate;
+    expect(
+      scheduleDetail.safeParse({
+        ...detail,
+        schedule: { ...schedule, milestones: [undated, second] },
+      }).success,
+    ).toBe(false);
+    expect(
+      scheduleDetail.safeParse({
+        ...detail,
+        schedule: { ...schedule, payDate: "28 January" },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("is Schedule approved or Schedule announced, from Entities, with a Schedule's schema", () => {
+    expect(Object.values(scheduleDetailTypes)).toEqual([
+      "Schedule approved",
+      "Schedule announced",
+    ]);
+    for (const detailType of Object.values(scheduleDetailTypes)) {
+      expect(detailSchemas[detailType]).toEqual({
+        source: "poc.entities",
+        schema: scheduleDetail,
+      });
+    }
+  });
+
+  it("isn't a record Event, as it has no version, but is told apart as a Schedule's", () => {
+    for (const detailType of Object.values(scheduleDetailTypes)) {
+      const event = { source: entitiesSource, detailType, detail } as const;
+      expect(isRecordEvent(event)).toBe(false);
+      expect(isScheduleEvent(event)).toBe(true);
+    }
+    expect(
+      isScheduleEvent({
+        source: entitiesSource,
+        detailType: payGroupAnnouncedDetailType,
+        detail: { id: "01KH00000000000000000000E8", by, payGroup },
+      }),
+    ).toBe(false);
+  });
+});
+
+const audit = {
+  archived: false,
+  version: 2,
+  updatedAt: "2026-12-05T10:00:00.000Z",
+  updatedBy: by,
+};
+
+describe.each([
+  {
+    record: "Operations team",
+    field: "operationsTeam",
+    detailTypes: operationsTeamDetailTypes,
+    announced: operationsTeamAnnouncedDetailType,
+    schema: operationsTeamDetail,
+    isOf: isOperationsTeamEvent,
+    valid: {
+      id: "01KH00000000000000000000T1",
+      name: "UK & Ireland",
+      country: "GB",
+      region: null,
+      ...audit,
+    },
+    invalid: { name: "UK & Ireland", country: "GB", region: null, ...audit },
+  },
+  {
+    record: "Payroll provider",
+    field: "payrollProvider",
+    detailTypes: payrollProviderDetailTypes,
+    announced: payrollProviderAnnouncedDetailType,
+    schema: payrollProviderDetail,
+    isOf: isPayrollProviderEvent,
+    valid: {
+      id: "01KH00000000000000000000P1",
+      name: "Paytech Ltd",
+      kind: "partner",
+      country: "GB",
+      region: "GB-SCT",
+      ...audit,
+    },
+    invalid: {
+      id: "01KH00000000000000000000P1",
+      name: "Paytech Ltd",
+      country: "GB",
+      region: null,
+      ...audit,
+    },
+  },
+  {
+    record: "Supplementary cycle",
+    field: "supplementaryCycle",
+    detailTypes: supplementaryCycleDetailTypes,
+    announced: supplementaryCycleAnnouncedDetailType,
+    schema: supplementaryCycleDetail,
+    isOf: isSupplementaryCycleEvent,
+    valid: {
+      id: "01KH00000000000000000000Y1",
+      payGroupId: payGroup.id,
+      name: "Monthly bonus",
+      frequency: "monthly",
+      ...audit,
+    },
+    invalid: {
+      id: "01KH00000000000000000000Y1",
+      payGroupId: "monthly",
+      name: "Monthly bonus",
+      frequency: "monthly",
+      ...audit,
+    },
+  },
+  {
+    record: "Off-cycle",
+    field: "offCycle",
+    detailTypes: offCycleDetailTypes,
+    announced: offCycleAnnouncedDetailType,
+    schema: offCycleDetail,
+    isOf: isOffCycleEvent,
+    valid: {
+      id: "01KH00000000000000000000C1",
+      payGroupId: payGroup.id,
+      name: "December correction",
+      ...audit,
+    },
+    invalid: {
+      id: "01KH00000000000000000000C1",
+      payGroupId: payGroup.id,
+      name: "December correction",
+      ...audit,
+      version: 0,
+    },
+  },
+])(
+  "a $record Event's detail",
+  ({ record, field, detailTypes, announced, schema, isOf, valid, invalid }) => {
+    const detail = { id: "01KH00000000000000000000EA", by, [field]: valid };
+    // The table's records differ, so each Event is cast through unknown.
+    const entitiesEvent = (detailType: string) =>
+      ({ source: entitiesSource, detailType, detail }) as unknown as BusEvent;
+
+    it("accepts the whole record with its id and Author, with or without the changed fields' before", () => {
+      expect(schema.parse(detail)).toEqual(detail);
+      const changed = { ...detail, before: { name: "Earlier" } };
+      expect(schema.parse(changed)).toEqual(changed);
+    });
+
+    it("refuses a record missing a field, or with one of the wrong kind", () => {
+      expect(schema.safeParse({ ...detail, [field]: invalid }).success).toBe(
+        false,
+      );
+    });
+
+    it("names four from Entities, and one announced, each with its schema", () => {
+      expect(Object.values(detailTypes)).toEqual([
+        `${record} added`,
+        `${record} changed`,
+        `${record} archived`,
+        `${record} restored`,
+      ]);
+      expect(announced).toBe(`${record} announced`);
+      for (const detailType of [...Object.values(detailTypes), announced]) {
+        expect(detailSchemas[detailType as keyof typeof detailSchemas]).toEqual(
+          { source: "poc.entities", schema },
+        );
+      }
+    });
+
+    it("is a record Event a Copy is kept of, but not an owning App's, unless announced again", () => {
+      for (const detailType of Object.values(detailTypes)) {
+        expect(isRecordEvent(entitiesEvent(detailType))).toBe(true);
+        expect(isOwningAppRecordEvent(entitiesEvent(detailType))).toBe(false);
+      }
+      expect(isRecordEvent(entitiesEvent(announced))).toBe(false);
+    });
+
+    it("is told apart from Entities' others", () => {
+      for (const detailType of [...Object.values(detailTypes), announced]) {
+        expect(isOf(entitiesEvent(detailType))).toBe(true);
+      }
+      expect(
+        isOf({
+          source: entitiesSource,
+          detailType: payGroupAnnouncedDetailType,
+          detail: { id: "01KH00000000000000000000E8", by, payGroup },
+        }),
+      ).toBe(false);
+    });
+  },
+);
+
+describe("Track's Events", () => {
+  const system = { id: "system", name: "System", email: "" };
+  const payRunId = "01KH00000000000000000000R9";
+
+  it("come from poc.track, a known source", () => {
+    expect(trackSource).toBe("poc.track");
+    expect(Object.values(trackDetailTypes)).toEqual([
+      "Pay run added",
+      "Pay run changed",
+      "Milestone changed",
+      "Note added",
+    ]);
+    for (const detailType of Object.values(trackDetailTypes)) {
+      expect(detailSchemas[detailType].source).toBe("poc.track");
+    }
+  });
+
+  it("each carry the Pay run's id, by its Author or System", () => {
+    const added = { id: "01KH00000000000000000000EB", by: system, payRunId };
+    expect(payRunDetail.parse(added)).toEqual(added);
+    const milestone = { id: "01KH00000000000000000000EC", by, payRunId };
+    expect(milestoneChangedDetail.parse(milestone)).toEqual(milestone);
+    const note = { id: "01KH00000000000000000000ED", by, payRunId };
+    expect(payRunNoteAddedDetail.parse(note)).toEqual(note);
+    expect(detailSchemas["Pay run added"].schema).toBe(payRunDetail);
+    expect(detailSchemas["Pay run changed"].schema).toBe(payRunDetail);
+    expect(detailSchemas["Milestone changed"].schema).toBe(
+      milestoneChangedDetail,
+    );
+    expect(detailSchemas["Note added"].schema).toBe(payRunNoteAddedDetail);
+  });
+
+  it("refuse one without the Pay run's id, or with one that isn't a ULID", () => {
+    for (const schema of [
+      payRunDetail,
+      milestoneChangedDetail,
+      payRunNoteAddedDetail,
+    ]) {
+      expect(
+        schema.safeParse({ id: "01KH00000000000000000000EE", by }).success,
+      ).toBe(false);
+      expect(
+        schema.safeParse({
+          id: "01KH00000000000000000000EE",
+          by,
+          payRunId: "run-1",
+        }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("aren't record Events a Copy is kept of", () => {
+    for (const detailType of Object.values(trackDetailTypes)) {
+      expect(
+        isRecordEvent({
+          source: trackSource,
+          detailType,
+          detail: { id: "01KH00000000000000000000EF", by, payRunId },
+        } as BusEvent),
+      ).toBe(false);
+    }
   });
 });

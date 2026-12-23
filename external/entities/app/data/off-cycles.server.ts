@@ -2,6 +2,8 @@
 // History, record kind `off-cycle`, read on the Pay group's Changes tab
 // in Schedules.
 import { newId, type Author, type Result } from "@poc/db";
+import type { EntitiesEvent } from "@poc/events";
+import type { Publisher } from "@poc/events/server";
 import { addChange } from "@poc/history";
 import { sql, type Kysely, type Transaction } from "kysely";
 
@@ -51,6 +53,7 @@ import {
   type PayGroupLockRefusal,
 } from "./schedule-records.server.ts";
 import {
+  announcingRecord,
   inTransaction,
   refusingTakenName,
   updatedBy,
@@ -253,11 +256,20 @@ export interface OffCyclesData {
   ): Promise<string | undefined>;
 }
 
-/** Entities' Off-cycles, in `db`, written by `author`. */
+/**
+ * Entities' Off-cycles, in `db`, written by `author`. Each write that
+ * changes one announces it to `publisher`, through the outbox
+ * (`announcingRecord`); the seed's, with none, announce nothing.
+ */
 export function createOffCyclesData(
   db: Kysely<DB>,
   author: Author,
+  publisher?: Publisher<EntitiesEvent>,
 ): OffCyclesData {
+  /** Runs `write` as `announcingRecord` says. */
+  const announcing = <R>(write: Parameters<typeof announcingRecord<R>>[3]) =>
+    announcingRecord(db, author, publisher, write);
+
   return {
     async listPayGroupOffCycles(payGroupId) {
       if (!ulid.test(payGroupId)) return [];
@@ -288,7 +300,7 @@ export function createOffCyclesData(
       return refusingTakenName(
         "off_cycles_name_key",
         () =>
-          inTransaction(db, async (trx): Promise<AddOffCycleResult> => {
+          announcing(async (trx, announce): Promise<AddOffCycleResult> => {
             const payGroup = await trx
               .selectFrom("payGroups")
               .innerJoin(
@@ -351,6 +363,7 @@ export function createOffCyclesData(
             );
             // Its Pay group and set were checked above, under the lock.
             if (!generated.ok) throw new Error(generated.failure);
+            await announce("offCycles", "added", offCycle.id, null);
             return {
               ok: true,
               value: { offCycle, generation: generated.value },
@@ -368,7 +381,7 @@ export function createOffCyclesData(
       return refusingTakenName(
         "off_cycles_name_key",
         () =>
-          inTransaction(db, async (trx): Promise<EditOffCycleResult> => {
+          announcing(async (trx, announce): Promise<EditOffCycleResult> => {
             const locked = await lockOffCycle(trx, payGroupId, offCycleId);
             if (!locked.ok) return locked;
             const { accountId, current } = locked.value;
@@ -418,7 +431,7 @@ export function createOffCyclesData(
               .returning([...offCycleColumns, "version"])
               .executeTakeFirstOrThrow();
             const offCycle = offCycleOf(row);
-            await addChange(trx, {
+            const changed = await addChange(trx, {
               record: "off-cycle",
               kind: "edited",
               by: author,
@@ -439,6 +452,7 @@ export function createOffCyclesData(
                 ),
               }),
             });
+            await announce("offCycles", "changed", offCycleId, changed);
             return { ok: true, value: offCycle };
           }),
         async () =>
@@ -559,7 +573,7 @@ export function createOffCyclesData(
     if (![payGroupId, offCycleId].every((id) => ulid.test(id))) {
       return { ok: false, failure: "notFound" };
     }
-    return inTransaction(db, async (trx): Promise<ArchiveOffCycleResult> => {
+    return announcing(async (trx, announce): Promise<ArchiveOffCycleResult> => {
       const locked = await lockOffCycle(trx, payGroupId, offCycleId);
       if (!locked.ok) return locked;
       const { current } = locked.value;
@@ -580,7 +594,7 @@ export function createOffCyclesData(
         .where("id", "=", offCycleId)
         .returning([...offCycleColumns, "version"])
         .executeTakeFirstOrThrow();
-      await addChange(trx, {
+      const before = await addChange(trx, {
         record: "off-cycle",
         kind: archived ? "archived" : "restored",
         by: author,
@@ -591,6 +605,12 @@ export function createOffCyclesData(
         },
         after: { id: offCycleId, version: row.version, archived },
       });
+      await announce(
+        "offCycles",
+        archived ? "archived" : "restored",
+        offCycleId,
+        before,
+      );
       return { ok: true, value: offCycleOf(row) };
     });
   }

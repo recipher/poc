@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
-import type { LegalEntityEvent } from "@poc/events";
+import type { EntitiesEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { readHistory } from "@poc/history";
 import type { Country } from "@poc/ui/lib/countries";
@@ -33,7 +33,8 @@ const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const data = createEntitiesData(db, alice, memoryPublisher<LegalEntityEvent>());
+const bus = memoryPublisher<EntitiesEvent>();
+const data = createEntitiesData(db, alice, bus);
 
 /** Today: Friday 11 December 2026. */
 beforeEach(() => {
@@ -439,6 +440,46 @@ describe("approving an Off-cycle's Draft", () => {
       id: scheduleRecordIdOf(offCycleScheduleKeyOf(key)),
     });
     expect(changes[0]).toMatchObject({ kind: "approved", by: alice });
+  });
+
+  it("announces its approvals, each a version on from the last, with no Pay period and its Pay date as it landed", async () => {
+    const { payGroupId, key, ids } = await withDrafts("AL");
+    await data.approveSchedules(payGroupId, [ids.offCycle]);
+    await redate(key, "2027-02-10");
+    await db
+      .transaction()
+      .execute((trx) => generateOffCycleIn(trx, alice, key));
+    const { draft } = await data.listOffCycleSchedules(key);
+
+    await data.approveSchedules(payGroupId, [draft!.id]);
+
+    const announced = bus.published.flatMap(({ detailType, detail }) =>
+      detailType === "Schedule approved" &&
+      "schedule" in detail &&
+      detail.schedule.offCycleId === key.offCycleId
+        ? [detail.schedule]
+        : [],
+    );
+    expect(announced).toMatchObject([
+      {
+        id: ids.offCycle,
+        payGroupId,
+        supplementaryCycleId: null,
+        offCycleId: key.offCycleId,
+        periodFirstDay: null,
+        periodLastDay: null,
+        // Saturday the 16th lands on Friday the 15th.
+        payDate: "2027-01-15",
+        number: 1,
+        supersededScheduleId: null,
+      },
+      {
+        id: draft!.id,
+        payDate: "2027-02-10",
+        number: 2,
+        supersededScheduleId: ids.offCycle,
+      },
+    ]);
   });
 
   it("approves over its Live Schedule as the next version, which may have another Pay date", async () => {

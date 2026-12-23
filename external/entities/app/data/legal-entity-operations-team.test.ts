@@ -198,25 +198,36 @@ describe("a Legal Entity's Operations team", () => {
     });
   });
 
-  it("isn't announced: an Edit of only it writes its Change but announces nothing", async () => {
-    const id = await added("Stumm Team GmbH", await addTeam());
-    const published = publisher.published.length;
+  it("is announced: an Edit of only it announces the Legal Entity, a version on, with it as before", async () => {
+    const team = await addTeam();
+    const id = await added("Stumm Team GmbH", team);
+    const other = await addTeam();
 
-    await editTeam(id, "Stumm Team GmbH", await addTeam());
-
-    expect(publisher.published).toHaveLength(published);
-    expect((await ownChanges(id))[0]).toMatchObject({ kind: "edited" });
-  });
-
-  it("isn't carried by the Legal Entity Event, nor its before", async () => {
-    const id = await added("Laut Team GmbH", await addTeam());
-
-    await editTeam(id, "Laut Team AG", await addTeam());
+    await editTeam(id, "Stumm Team GmbH", other);
 
     const event = publisher.published.at(-1)!;
     expect(event.detailType).toBe("Legal Entity changed");
-    expect(event.detail.legalEntity).not.toHaveProperty("operationsTeamId");
-    expect(event.detail.before).toEqual({ legalName: "Laut Team GmbH" });
+    expect(event.detail).toMatchObject({
+      legalEntity: { id, operationsTeamId: other, version: 2 },
+      before: { operationsTeamId: team },
+    });
+    expect((await ownChanges(id))[0]).toMatchObject({ kind: "edited" });
+  });
+
+  it("is carried by the Legal Entity Event, and its before", async () => {
+    const team = await addTeam();
+    const id = await added("Laut Team GmbH", team);
+    const other = await addTeam();
+
+    await editTeam(id, "Laut Team AG", other);
+
+    const event = publisher.published.at(-1)!;
+    expect(event.detailType).toBe("Legal Entity changed");
+    expect(event.detail.legalEntity).toMatchObject({ operationsTeamId: other });
+    expect(event.detail.before).toEqual({
+      legalName: "Laut Team GmbH",
+      operationsTeamId: team,
+    });
   });
 });
 

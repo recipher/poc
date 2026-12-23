@@ -9,6 +9,9 @@ import {
   newWorkerPage,
   pageLink,
   payGroupPage,
+  payRunPage,
+  scheduledPayRunPage,
+  trackPayGroupPage,
   workerChangesPage,
   workerPage,
 } from "./record-pages";
@@ -37,6 +40,9 @@ describe("record pages", () => {
       { app: "entities", to: "/entities/new?belongs-to=A1" },
     ],
     [payGroupPage("P1"), { app: "entities", to: "/schedules/P1" }],
+    [payRunPage("R1"), { app: "track", to: "/pay-runs/R1" }],
+    [trackPayGroupPage("P1"), { app: "track", to: "/pay-groups/P1" }],
+    [scheduledPayRunPage("S1"), { app: "track", to: "/schedules/S1" }],
   ])("addresses %o", (page, expected) => {
     expect(page).toEqual(expected);
   });

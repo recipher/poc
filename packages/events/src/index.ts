@@ -164,19 +164,125 @@ export const legalEntityRecord = z.object({
   closures: z.array(closure).optional(),
   /** Its Worked Holidays, by date, read as `closures` is. */
   workedHolidays: z.array(workedHoliday).optional(),
+  /**
+   * The Operations team that operates its payroll, null for none. Added
+   * additively (ADR 0024), so a publisher a deploy behind leaves it out.
+   */
+  operationsTeamId: ulid.nullish(),
+  /** Its Payroll provider, added additively as `operationsTeamId` is. */
+  payrollProviderId: ulid.optional(),
   ...audited,
 });
 
 /**
  * A Pay group after the write: the columns a Copy keeps. Entities' other
- * columns (its Pay frequency, Pay date rule and the rest) stay in Entities.
+ * columns (its Pay date rule and the rest) stay in Entities.
  */
 export const payGroupRecord = z.object({
   id: ulid,
   name: z.string(),
   /** The Legal Entity it belongs to, fixed when it's added. */
   legalEntityId: ulid,
+  /**
+   * Its own Payroll provider, null when it takes its Legal Entity's. Added
+   * additively (ADR 0024), so a publisher a deploy behind leaves it out.
+   */
+  payrollProviderId: ulid.nullish(),
+  /** Its Pay frequency, a plain string, added additively. */
+  frequency: z.string().optional(),
   ...audited,
+});
+
+/**
+ * An Operations team after the write: the team of Administrators that
+ * operates a Legal Entity's payroll, with its Country and Region.
+ */
+export const operationsTeamRecord = z.object({
+  id: ulid,
+  name: z.string(),
+  country: z.string(),
+  region,
+  ...audited,
+});
+
+/**
+ * A Payroll provider after the write: who runs the payroll, its `kind` a
+ * plain string, as a fixed set of values is here, with its Country and
+ * Region.
+ */
+export const payrollProviderRecord = z.object({
+  id: ulid,
+  name: z.string(),
+  kind: z.string(),
+  country: z.string(),
+  region,
+  ...audited,
+});
+
+/**
+ * A Supplementary cycle after the write: the columns a Copy keeps, its
+ * Pay group and its Pay frequency, a plain string. Its Pay date rule and
+ * the rest stay in Entities.
+ */
+export const supplementaryCycleRecord = z.object({
+  id: ulid,
+  /** The Pay group it belongs to, fixed when it's added. */
+  payGroupId: ulid,
+  name: z.string(),
+  frequency: z.string(),
+  ...audited,
+});
+
+/**
+ * An Off-cycle after the write: the columns a Copy keeps. Its Pay date and
+ * Milestone set stay in Entities: its Schedule carries what it plans.
+ */
+export const offCycleRecord = z.object({
+  id: ulid,
+  /** The Pay group it belongs to, fixed when it's added. */
+  payGroupId: ulid,
+  name: z.string(),
+  ...audited,
+});
+
+/**
+ * One Milestone of a Live Schedule, as approved: its place in the order,
+ * its name, its side of the Pay date (a plain string: `pay-date` for the
+ * Pay date's own), its planned date, its Milestone role, null for none,
+ * and the parties to it, as plain strings.
+ */
+export const scheduleMilestone = z.object({
+  position: z.int().nonnegative(),
+  name: z.string(),
+  side: z.string(),
+  plannedDate: z.iso.date(),
+  role: z.string().nullable(),
+  parties: z.array(z.string()),
+});
+
+/**
+ * A Live Schedule, as Entities approved it: its Pay group's, for a Regular
+ * cycle, or a Supplementary cycle's or an Off-cycle's when it names one;
+ * its Pay period, null for an Off-cycle, and Pay date; `number`, its
+ * Schedule version, and the earlier Live Schedule it supersedes, null for
+ * the first; the Milestone set version it was planned from; who approved
+ * it and when; and its Milestones, in order. A Live Schedule never
+ * changes, so it has no `version`: receivers dedupe on its `id`.
+ */
+export const scheduleRecord = z.object({
+  id: ulid,
+  payGroupId: ulid,
+  supplementaryCycleId: ulid.nullable(),
+  offCycleId: ulid.nullable(),
+  periodFirstDay: z.iso.date().nullable(),
+  periodLastDay: z.iso.date().nullable(),
+  payDate: z.iso.date(),
+  number: z.int().positive(),
+  supersededScheduleId: ulid.nullable(),
+  milestoneSetVersionId: ulid,
+  approvedAt: z.iso.datetime(),
+  approvedBy: author,
+  milestones: z.array(scheduleMilestone),
 });
 
 /**
@@ -312,6 +418,52 @@ export const payGroupDetail = z.object({
   by: author,
   payGroup: payGroupRecord,
   before: before.optional(),
+});
+
+/**
+ * An Operations team Event's `detail`: its own id, its Author, the
+ * Operations team, and, for a change to one, the changed fields' `before`.
+ */
+export const operationsTeamDetail = z.object({
+  id: ulid,
+  by: author,
+  operationsTeam: operationsTeamRecord,
+  before: before.optional(),
+});
+
+/** A Payroll provider Event's `detail`, as an Operations team's. */
+export const payrollProviderDetail = z.object({
+  id: ulid,
+  by: author,
+  payrollProvider: payrollProviderRecord,
+  before: before.optional(),
+});
+
+/** A Supplementary cycle Event's `detail`, as an Operations team's. */
+export const supplementaryCycleDetail = z.object({
+  id: ulid,
+  by: author,
+  supplementaryCycle: supplementaryCycleRecord,
+  before: before.optional(),
+});
+
+/** An Off-cycle Event's `detail`, as an Operations team's. */
+export const offCycleDetail = z.object({
+  id: ulid,
+  by: author,
+  offCycle: offCycleRecord,
+  before: before.optional(),
+});
+
+/**
+ * A Schedule Event's `detail`: its own id, its Author (System, for one
+ * announced again) and the Live Schedule. No `before`: a Live Schedule
+ * never changes.
+ */
+export const scheduleDetail = z.object({
+  id: ulid,
+  by: author,
+  schedule: scheduleRecord,
 });
 
 /**
@@ -520,6 +672,38 @@ export const accountNoteAddedDetail = z.object({
   id: ulid,
   by: author,
   account: ulid,
+});
+
+/**
+ * A `Pay run added` or `Pay run changed` Event's `detail`: its own id; its
+ * Author, System for a Pay run made or superseded from a Schedule; and the
+ * Pay run's id, Track's own, the same across its Schedule versions.
+ */
+export const payRunDetail = z.object({
+  id: ulid,
+  by: author,
+  payRunId: ulid,
+});
+
+/**
+ * A `Milestone changed` Event's `detail`: its own id, the Author who moved
+ * the Milestone's state, and its Pay run's id.
+ */
+export const milestoneChangedDetail = z.object({
+  id: ulid,
+  by: author,
+  payRunId: ulid,
+});
+
+/**
+ * Track's `Note added` Event's `detail`: its id, the Note's ULID; the
+ * Note's Author; and the Pay run's id. Never the Note's text, which stays
+ * in Track.
+ */
+export const payRunNoteAddedDetail = z.object({
+  id: ulid,
+  by: author,
+  payRunId: ulid,
 });
 
 /**
@@ -753,6 +937,17 @@ export type AccountDetail = z.infer<typeof accountDetail>;
 export type WorkerDetail = z.infer<typeof workerDetail>;
 export type LegalEntityDetail = z.infer<typeof legalEntityDetail>;
 export type PayGroupDetail = z.infer<typeof payGroupDetail>;
+export type OperationsTeamRecord = z.infer<typeof operationsTeamRecord>;
+export type OperationsTeamDetail = z.infer<typeof operationsTeamDetail>;
+export type PayrollProviderRecord = z.infer<typeof payrollProviderRecord>;
+export type PayrollProviderDetail = z.infer<typeof payrollProviderDetail>;
+export type SupplementaryCycleRecord = z.infer<typeof supplementaryCycleRecord>;
+export type SupplementaryCycleDetail = z.infer<typeof supplementaryCycleDetail>;
+export type OffCycleRecord = z.infer<typeof offCycleRecord>;
+export type OffCycleDetail = z.infer<typeof offCycleDetail>;
+export type ScheduleMilestone = z.infer<typeof scheduleMilestone>;
+export type ScheduleRecord = z.infer<typeof scheduleRecord>;
+export type ScheduleDetail = z.infer<typeof scheduleDetail>;
 export type WorkingWeekRecord = z.infer<typeof workingWeekRecord>;
 export type WorkingWeekDetail = z.infer<typeof workingWeekDetail>;
 export type TimeTypeRecord = z.infer<typeof timeTypeRecord>;
@@ -773,6 +968,9 @@ export type TimesheetDayChangedDetail = z.infer<
 export type TimesheetMissingDetail = z.infer<typeof timesheetMissingDetail>;
 export type WorkerNoteAddedDetail = z.infer<typeof workerNoteAddedDetail>;
 export type AccountNoteAddedDetail = z.infer<typeof accountNoteAddedDetail>;
+export type PayRunDetail = z.infer<typeof payRunDetail>;
+export type MilestoneChangedDetail = z.infer<typeof milestoneChangedDetail>;
+export type PayRunNoteAddedDetail = z.infer<typeof payRunNoteAddedDetail>;
 export type SyncOutcome = (typeof syncOutcomes)[number];
 export type SyncFailureReason = (typeof syncFailureReasons)[number];
 export type SyncFinishedDetail = z.infer<typeof syncFinishedDetail>;
@@ -848,6 +1046,8 @@ export const holidaysSource = "poc.holidays";
 export const entitiesSource = "poc.entities";
 /** Time's Events' `source` (ADR 0044). */
 export const timeSource = "poc.time";
+/** Track's Events' `source` (ADR 0044). */
+export const trackSource = "poc.track";
 /** Settings' Events' `source`. */
 export const settingsSource = "poc.settings";
 /** The Shell's Events' `source`, which Service's subscriber hears (ADR 0037). */
@@ -916,6 +1116,67 @@ export const workingWeekDetailTypes = {
  * Entities' `npm run announce`, as `Legal Entity announced` is (ADR 0045).
  */
 export const workingWeekAnnouncedDetailType = "Working week announced";
+
+/** Entities' Events about an Operations team, by kind of Event. */
+export const operationsTeamDetailTypes = {
+  added: "Operations team added",
+  changed: "Operations team changed",
+  archived: "Operations team archived",
+  restored: "Operations team restored",
+} as const satisfies Record<EventKind, string>;
+
+/**
+ * An Operations team announced again, whole, at its current `version`, by
+ * Entities' `npm run announce`, as `Legal Entity announced` is (ADR 0045).
+ */
+export const operationsTeamAnnouncedDetailType = "Operations team announced";
+
+/** Entities' Events about a Payroll provider, by kind of Event. */
+export const payrollProviderDetailTypes = {
+  added: "Payroll provider added",
+  changed: "Payroll provider changed",
+  archived: "Payroll provider archived",
+  restored: "Payroll provider restored",
+} as const satisfies Record<EventKind, string>;
+
+/** A Payroll provider announced again, as an Operations team is. */
+export const payrollProviderAnnouncedDetailType = "Payroll provider announced";
+
+/** Entities' Events about a Supplementary cycle, by kind of Event. */
+export const supplementaryCycleDetailTypes = {
+  added: "Supplementary cycle added",
+  changed: "Supplementary cycle changed",
+  archived: "Supplementary cycle archived",
+  restored: "Supplementary cycle restored",
+} as const satisfies Record<EventKind, string>;
+
+/** A Supplementary cycle announced again, as an Operations team is. */
+export const supplementaryCycleAnnouncedDetailType =
+  "Supplementary cycle announced";
+
+/** Entities' Events about an Off-cycle, by kind of Event. */
+export const offCycleDetailTypes = {
+  added: "Off-cycle added",
+  changed: "Off-cycle changed",
+  archived: "Off-cycle archived",
+  restored: "Off-cycle restored",
+} as const satisfies Record<EventKind, string>;
+
+/** An Off-cycle announced again, as an Operations team is. */
+export const offCycleAnnouncedDetailType = "Off-cycle announced";
+
+/**
+ * Entities' Events about a Live Schedule: `Schedule approved` when it's
+ * approved, superseding the Pay period's or Off-cycle's earlier one if it
+ * had one, and `Schedule announced` when Entities' `npm run announce`
+ * publishes it again. There's none for a Draft and none for supersession,
+ * which the next version's approval is. Not record Events: a Live
+ * Schedule has no `version`.
+ */
+export const scheduleDetailTypes = {
+  approved: "Schedule approved",
+  announced: "Schedule announced",
+} as const;
 
 /** Time's Events about a Type of Time off, by kind of Event. */
 export const timeTypeDetailTypes = {
@@ -999,6 +1260,20 @@ export const workerDetailTypes = {
  * Not one of Worker's record Events.
  */
 export const workerAnnouncedDetailType = "Worker announced";
+
+/**
+ * Track's Events, from its outbox, for its pages to be nudged: a Pay run
+ * made from a Live Schedule, or updated in place by a later Schedule
+ * version (supersession), a Milestone's state moved, and a Note added to a
+ * Pay run. A Copy update, an Off-cycle Archived or Restored, or a late
+ * older Schedule version announces nothing.
+ */
+export const trackDetailTypes = {
+  payRunAdded: "Pay run added",
+  payRunChanged: "Pay run changed",
+  milestoneChanged: "Milestone changed",
+  noteAdded: "Note added",
+} as const;
 
 /**
  * Worker's and Account's Events about a record's Notes, not the record
@@ -1109,6 +1384,69 @@ export type PayGroupAnnouncedEvent = {
   source: typeof entitiesSource;
   detailType: typeof payGroupAnnouncedDetailType;
   detail: PayGroupDetail;
+};
+
+/** An Event Entities announces about an Operations team. */
+export type OperationsTeamEvent = {
+  source: typeof entitiesSource;
+  detailType: (typeof operationsTeamDetailTypes)[EventKind];
+  detail: OperationsTeamDetail;
+};
+
+/** The Event Entities' `npm run announce` publishes for each Operations team. */
+export type OperationsTeamAnnouncedEvent = {
+  source: typeof entitiesSource;
+  detailType: typeof operationsTeamAnnouncedDetailType;
+  detail: OperationsTeamDetail;
+};
+
+/** An Event Entities announces about a Payroll provider. */
+export type PayrollProviderEvent = {
+  source: typeof entitiesSource;
+  detailType: (typeof payrollProviderDetailTypes)[EventKind];
+  detail: PayrollProviderDetail;
+};
+
+/** The Event Entities' `npm run announce` publishes for each Payroll provider. */
+export type PayrollProviderAnnouncedEvent = {
+  source: typeof entitiesSource;
+  detailType: typeof payrollProviderAnnouncedDetailType;
+  detail: PayrollProviderDetail;
+};
+
+/** An Event Entities announces about a Supplementary cycle. */
+export type SupplementaryCycleEvent = {
+  source: typeof entitiesSource;
+  detailType: (typeof supplementaryCycleDetailTypes)[EventKind];
+  detail: SupplementaryCycleDetail;
+};
+
+/** The Event Entities' `npm run announce` publishes for each Supplementary cycle. */
+export type SupplementaryCycleAnnouncedEvent = {
+  source: typeof entitiesSource;
+  detailType: typeof supplementaryCycleAnnouncedDetailType;
+  detail: SupplementaryCycleDetail;
+};
+
+/** An Event Entities announces about an Off-cycle. */
+export type OffCycleEvent = {
+  source: typeof entitiesSource;
+  detailType: (typeof offCycleDetailTypes)[EventKind];
+  detail: OffCycleDetail;
+};
+
+/** The Event Entities' `npm run announce` publishes for each Off-cycle. */
+export type OffCycleAnnouncedEvent = {
+  source: typeof entitiesSource;
+  detailType: typeof offCycleAnnouncedDetailType;
+  detail: OffCycleDetail;
+};
+
+/** An Event Entities announces about a Live Schedule. */
+export type ScheduleEvent = {
+  source: typeof entitiesSource;
+  detailType: (typeof scheduleDetailTypes)[keyof typeof scheduleDetailTypes];
+  detail: ScheduleDetail;
 };
 
 /** An Event Entities announces about a Working week. */
@@ -1239,6 +1577,35 @@ export type AccountNoteAddedEvent = {
   detail: AccountNoteAddedDetail;
 };
 
+/** A Pay run made, or superseded, by Track. */
+export type PayRunEvent = {
+  source: typeof trackSource;
+  detailType:
+    typeof trackDetailTypes.payRunAdded | typeof trackDetailTypes.payRunChanged;
+  detail: PayRunDetail;
+};
+
+/** A Milestone's state moved on a Pay run. */
+export type MilestoneChangedEvent = {
+  source: typeof trackSource;
+  detailType: typeof trackDetailTypes.milestoneChanged;
+  detail: MilestoneChangedDetail;
+};
+
+/** A Note added to a Pay run. */
+export type PayRunNoteAddedEvent = {
+  source: typeof trackSource;
+  detailType: typeof trackDetailTypes.noteAdded;
+  detail: PayRunNoteAddedDetail;
+};
+
+/**
+ * Every Event Track announces. None is a record Event (`isRecordEvent`):
+ * no App keeps a Copy of a Pay run.
+ */
+export type TrackEvent =
+  PayRunEvent | MilestoneChangedEvent | PayRunNoteAddedEvent;
+
 /** An Event about a Note added to a Worker or an Account. */
 export type NoteAddedEvent = WorkerNoteAddedEvent | AccountNoteAddedEvent;
 
@@ -1337,7 +1704,14 @@ export type Event = AccountEvent | WorkerEvent;
  * week, which Time keeps a Copy of, but which tell nobody.
  */
 export type RecordEvent =
-  Event | LegalEntityEvent | PayGroupEvent | WorkingWeekEvent;
+  | Event
+  | LegalEntityEvent
+  | PayGroupEvent
+  | WorkingWeekEvent
+  | OperationsTeamEvent
+  | PayrollProviderEvent
+  | SupplementaryCycleEvent
+  | OffCycleEvent;
 
 /**
  * Every Event Entities announces: about a Legal Entity, a Pay group or a
@@ -1349,7 +1723,16 @@ export type EntitiesEvent =
   | PayGroupEvent
   | PayGroupAnnouncedEvent
   | WorkingWeekEvent
-  | WorkingWeekAnnouncedEvent;
+  | WorkingWeekAnnouncedEvent
+  | OperationsTeamEvent
+  | OperationsTeamAnnouncedEvent
+  | PayrollProviderEvent
+  | PayrollProviderAnnouncedEvent
+  | SupplementaryCycleEvent
+  | SupplementaryCycleAnnouncedEvent
+  | OffCycleEvent
+  | OffCycleAnnouncedEvent
+  | ScheduleEvent;
 
 /**
  * Every Event an owning App, Worker or Account, announces: about its
@@ -1369,7 +1752,17 @@ export type BusEvent =
   | PayGroupAnnouncedEvent
   | WorkingWeekEvent
   | WorkingWeekAnnouncedEvent
+  | OperationsTeamEvent
+  | OperationsTeamAnnouncedEvent
+  | PayrollProviderEvent
+  | PayrollProviderAnnouncedEvent
+  | SupplementaryCycleEvent
+  | SupplementaryCycleAnnouncedEvent
+  | OffCycleEvent
+  | OffCycleAnnouncedEvent
+  | ScheduleEvent
   | TimeEvent
+  | TrackEvent
   | NoteAddedEvent
   | HolidaysEvent
   | CountryYearSnapshotEvent
@@ -1402,6 +1795,10 @@ const recordDetailTypes: Record<
     legalEntityDetailTypes,
     payGroupDetailTypes,
     workingWeekDetailTypes,
+    operationsTeamDetailTypes,
+    payrollProviderDetailTypes,
+    supplementaryCycleDetailTypes,
+    offCycleDetailTypes,
   ],
 };
 
@@ -1490,6 +1887,61 @@ export function isWorkingWeekEvent(
 }
 
 /**
+ * Whether `event` is one of Entities' five about an Operations team: its
+ * four record Events, or `Operations team announced`.
+ */
+export function isOperationsTeamEvent(
+  event: BusEvent,
+): event is OperationsTeamEvent | OperationsTeamAnnouncedEvent {
+  return isEntitiesEventOf(
+    event,
+    operationsTeamDetailTypes,
+    operationsTeamAnnouncedDetailType,
+  );
+}
+
+/** Whether `event` is one of Entities' five about a Payroll provider. */
+export function isPayrollProviderEvent(
+  event: BusEvent,
+): event is PayrollProviderEvent | PayrollProviderAnnouncedEvent {
+  return isEntitiesEventOf(
+    event,
+    payrollProviderDetailTypes,
+    payrollProviderAnnouncedDetailType,
+  );
+}
+
+/** Whether `event` is one of Entities' five about a Supplementary cycle. */
+export function isSupplementaryCycleEvent(
+  event: BusEvent,
+): event is SupplementaryCycleEvent | SupplementaryCycleAnnouncedEvent {
+  return isEntitiesEventOf(
+    event,
+    supplementaryCycleDetailTypes,
+    supplementaryCycleAnnouncedDetailType,
+  );
+}
+
+/** Whether `event` is one of Entities' five about an Off-cycle. */
+export function isOffCycleEvent(
+  event: BusEvent,
+): event is OffCycleEvent | OffCycleAnnouncedEvent {
+  return isEntitiesEventOf(
+    event,
+    offCycleDetailTypes,
+    offCycleAnnouncedDetailType,
+  );
+}
+
+/** Whether `event` is `Schedule approved` or `Schedule announced`. */
+export function isScheduleEvent(event: BusEvent): event is ScheduleEvent {
+  return (
+    event.source === entitiesSource &&
+    Object.values<string>(scheduleDetailTypes).includes(event.detailType)
+  );
+}
+
+/**
  * Whether `event` is Entities' and has one of a record's `detailTypes` or
  * its `announced` one.
  */
@@ -1551,6 +2003,36 @@ export const detailSchemas = {
     source: entitiesSource,
     schema: workingWeekDetail,
   },
+  ...forEach(operationsTeamDetailTypes, entitiesSource, operationsTeamDetail),
+  [operationsTeamAnnouncedDetailType]: {
+    source: entitiesSource,
+    schema: operationsTeamDetail,
+  },
+  ...forEach(payrollProviderDetailTypes, entitiesSource, payrollProviderDetail),
+  [payrollProviderAnnouncedDetailType]: {
+    source: entitiesSource,
+    schema: payrollProviderDetail,
+  },
+  ...forEach(
+    supplementaryCycleDetailTypes,
+    entitiesSource,
+    supplementaryCycleDetail,
+  ),
+  [supplementaryCycleAnnouncedDetailType]: {
+    source: entitiesSource,
+    schema: supplementaryCycleDetail,
+  },
+  ...forEach(offCycleDetailTypes, entitiesSource, offCycleDetail),
+  [offCycleAnnouncedDetailType]: {
+    source: entitiesSource,
+    schema: offCycleDetail,
+  },
+  ...Object.fromEntries(
+    Object.values(scheduleDetailTypes).map((detailType) => [
+      detailType,
+      { source: entitiesSource, schema: scheduleDetail },
+    ]),
+  ),
   ...forEach(timeTypeDetailTypes, timeSource, timeTypeDetail),
   [timeTypeAnnouncedDetailType]: {
     source: timeSource,
@@ -1582,6 +2064,22 @@ export const detailSchemas = {
   [timesheetMissingDetailType]: {
     source: timeSource,
     schema: timesheetMissingDetail,
+  },
+  [trackDetailTypes.payRunAdded]: {
+    source: trackSource,
+    schema: payRunDetail,
+  },
+  [trackDetailTypes.payRunChanged]: {
+    source: trackSource,
+    schema: payRunDetail,
+  },
+  [trackDetailTypes.milestoneChanged]: {
+    source: trackSource,
+    schema: milestoneChangedDetail,
+  },
+  [trackDetailTypes.noteAdded]: {
+    source: trackSource,
+    schema: payRunNoteAddedDetail,
   },
   [noteDetailTypes.workerNoteAdded]: {
     source: workerSource,
@@ -1649,6 +2147,43 @@ export const detailSchemas = {
     schema: typeof workingWeekDetail;
   };
 } & {
+  [
+    T in
+      | OperationsTeamEvent["detailType"]
+      | typeof operationsTeamAnnouncedDetailType
+  ]: {
+    source: typeof entitiesSource;
+    schema: typeof operationsTeamDetail;
+  };
+} & {
+  [
+    T in
+      | PayrollProviderEvent["detailType"]
+      | typeof payrollProviderAnnouncedDetailType
+  ]: {
+    source: typeof entitiesSource;
+    schema: typeof payrollProviderDetail;
+  };
+} & {
+  [
+    T in
+      | SupplementaryCycleEvent["detailType"]
+      | typeof supplementaryCycleAnnouncedDetailType
+  ]: {
+    source: typeof entitiesSource;
+    schema: typeof supplementaryCycleDetail;
+  };
+} & {
+  [T in OffCycleEvent["detailType"] | typeof offCycleAnnouncedDetailType]: {
+    source: typeof entitiesSource;
+    schema: typeof offCycleDetail;
+  };
+} & {
+  [T in ScheduleEvent["detailType"]]: {
+    source: typeof entitiesSource;
+    schema: typeof scheduleDetail;
+  };
+} & {
   [T in TimeTypeDetailType | typeof timeTypeAnnouncedDetailType]: {
     source: typeof timeSource;
     schema: typeof timeTypeDetail;
@@ -1682,6 +2217,21 @@ export const detailSchemas = {
   [T in typeof timesheetMissingDetailType]: {
     source: typeof timeSource;
     schema: typeof timesheetMissingDetail;
+  };
+} & {
+  [T in PayRunEvent["detailType"]]: {
+    source: typeof trackSource;
+    schema: typeof payRunDetail;
+  };
+} & {
+  [T in typeof trackDetailTypes.milestoneChanged]: {
+    source: typeof trackSource;
+    schema: typeof milestoneChangedDetail;
+  };
+} & {
+  [T in typeof trackDetailTypes.noteAdded]: {
+    source: typeof trackSource;
+    schema: typeof payRunNoteAddedDetail;
   };
 } & {
   [T in typeof noteDetailTypes.workerNoteAdded]: {

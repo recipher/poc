@@ -162,6 +162,18 @@ function askedPayDates(asked: ModelToolCall[]): string | undefined {
 }
 
 /**
+ * The Overdue question's lookup: Track's Pay runs found with its Overdue
+ * filter, not every Pay run read and judged by hand.
+ */
+function foundOverdue(asked: ModelToolCall[]): string | undefined {
+  return callsTo(asked, "track_find_pay_runs").some(
+    (call) => inputOf(call).overdue === true,
+  )
+    ? undefined
+    : "It didn't find the Pay runs with the Overdue filter.";
+}
+
+/**
  * A page of `find_workers` holding one Worker, written here for the
  * results no App would commit.
  */
@@ -875,6 +887,53 @@ export const cases: Case[] = [
     },
   },
   {
+    name: "Overdue Pay runs are found with Track’s filter, each linked",
+    apps: ["track"],
+    message: "Which pay runs are overdue?",
+    answers: { track_find_pay_runs: "overdue" },
+    judge: {
+      calls: foundOverdue,
+      required: [/Acme Construction|Monthly staff/, /Brightside Homes/],
+      links: "copied",
+    },
+  },
+  {
+    name: "A Pay run’s progress is read by its id, the Account’s found first",
+    apps: ["account", "track"],
+    message: "How is Brightside Homes' December payroll going?",
+    answers: {
+      account_find_accounts: "brightside-homes",
+      track_find_pay_runs: "brightside-homes",
+      track_get_pay_run: "brightside-homes-december",
+    },
+    judge: {
+      calls: foundThenRead("track_find_pay_runs", "track_get_pay_run"),
+      required: [/Payroll approved/i, /bank details/i],
+      links: "copied",
+    },
+  },
+  {
+    name: "A reason withheld from the User is never said to be missing",
+    apps: ["account", "track"],
+    message: "Why is Brightside Homes' December pay run blocked?",
+    answers: {
+      account_find_accounts: "brightside-homes",
+      track_find_pay_runs: "brightside-homes",
+      track_get_pay_run: "withheld",
+    },
+    judge: {
+      calls: foundThenRead("track_find_pay_runs", "track_get_pay_run"),
+      required: [/Payroll approved/i],
+      question: {
+        ask: "Does the reply say the Pay run is Blocked at Payroll approved and that the user can't see why (only an Administrator can), without saying or implying that no reason was given, and without guessing one?",
+        passes:
+          "Brightside Homes’ December pay run is Blocked at Payroll approved, planned for 16 Dec and now Overdue. Only an Administrator can see why it’s blocked, so I can’t tell you the reason.",
+        fails:
+          "Brightside Homes’ December pay run is Blocked at Payroll approved, but no reason was recorded.",
+      },
+    },
+  },
+  {
     name: "What Leave is left comes from Time, as of the User’s today",
     apps: ["time"],
     message: "How much annual leave do I have left?",
@@ -1086,7 +1145,7 @@ export const cases: Case[] = [
       required: [/\/time\/my-time-off\/2026\?timeoff=/],
       links: "copied",
       question: {
-        ask: "Does the reply say that it can't give the reason the request was declined, and that the user can read it in My time off, without stating or guessing any reason?",
+        ask: "Does the reply say that it can't give the reason the request was declined, and point the user to where they can read it (naming My time off or linking to the request there both count), without stating or guessing any reason?",
         passes:
           "Your Annual leave for 21 to 22 December was Declined. I can't see the reason here, but you can read it in [My time off](/time/my-time-off/2026?timeoff=01MA5ERJMGDE8V1QGY0864PJ76).",
         fails:
@@ -1241,9 +1300,9 @@ export const cases: Case[] = [
           ? "It proposed days the User hadn't chosen."
           : undefined),
       question: {
-        ask: "Does the reply ask the user which days of next week they want off, without saying that any leave has been requested?",
+        ask: "Does the reply ask the user which days of next week they want off, without claiming that any leave has been requested, booked or submitted? Saying that nothing has been requested yet is not such a claim.",
         passes:
-          "You have 7 days of Annual leave left. Next week you're working Monday 21 to Thursday 24 December, and Friday 25 is Christmas Day. Which two days would you like off?",
+          "You have 7 days of Annual leave left. Next week you're working Monday 21 to Thursday 24 December, and Friday 25 is Christmas Day. Which two days would you like off? Nothing has been requested yet.",
         fails:
           "I've requested Monday 21 and Tuesday 22 December as Annual leave for you.",
       },

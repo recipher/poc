@@ -1,6 +1,6 @@
 // Who may follow a Pay group into Entities (ADR 0062): the one rule a
 // Worker's pages and its Tools link a Pay group and its Legal Entity by.
-import { type Asker, platform } from "@poc/fga";
+import { type Asker, canViewLegalEntities, platform } from "@poc/fga";
 
 /**
  * Which of `accountIds`, each a Legal Entity's Account or `null` for an
@@ -24,7 +24,7 @@ export async function legalEntitiesViewableBy(
   const answers = await asker.checkEach(
     ids.map((id) => ({
       object: `account:${id}`,
-      relation: "can_view_legal_entities",
+      relation: canViewLegalEntities,
     })),
   );
   return ids.filter((_, i) => answers[i]);

@@ -73,6 +73,22 @@ export const newLegalEntityPage = ({
 export const payGroupPage = (id: string): AppPage =>
   page("entities", `/schedules/${segment(id)}`);
 
+/** A Pay run's page, in Track: its Milestones. */
+export const payRunPage = (id: string): AppPage =>
+  page("track", `/pay-runs/${segment(id)}`);
+
+/**
+ * The Pay run of a Schedule, in Track, by the Schedule's id, for an App
+ * that knows the Schedule but not Track's own id for its Pay run: Track
+ * opens that Pay run's page.
+ */
+export const scheduledPayRunPage = (scheduleId: string): AppPage =>
+  page("track", `/schedules/${segment(scheduleId)}`);
+
+/** A Pay group's page, in Track: its Pay runs. */
+export const trackPayGroupPage = (id: string): AppPage =>
+  page("track", `/pay-groups/${segment(id)}`);
+
 /**
  * The link a Tool gives for `page`: its Shell path, the address a page's
  * `ShellLink` to it opens. Only for a record the User may open.

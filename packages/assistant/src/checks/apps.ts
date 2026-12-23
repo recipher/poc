@@ -16,6 +16,7 @@ const committedApps: Record<string, string> = {
   account: "packages/account/app/tools",
   holidays: "external/holidays/app/tools",
   entities: "external/entities/app/tools",
+  track: "external/track/app/tools",
 };
 
 /** What an App commits: its tool list as its listing endpoint gives it. */

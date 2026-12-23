@@ -9,8 +9,18 @@ import {
   detailSchemas,
   type EmailChangedEvent,
   holidaysDetailTypes,
+  isOffCycleEvent,
+  isOperationsTeamEvent,
   isOwningAppAnnouncedEvent,
+  isPayrollProviderEvent,
   isRecordEvent,
+  isScheduleEvent,
+  isSupplementaryCycleEvent,
+  type OffCycleAnnouncedEvent,
+  type OperationsTeamAnnouncedEvent,
+  type PayrollProviderAnnouncedEvent,
+  type ScheduleEvent,
+  type SupplementaryCycleAnnouncedEvent,
   legalEntityAnnouncedDetailType,
   type LegalEntityAnnouncedEvent,
   payGroupAnnouncedDetailType,
@@ -190,11 +200,12 @@ export function eventHandler({
 /**
  * What `subscriberHandler` hands an App with a database: Events about
  * records, an owning App's or Entities' Legal Entities, Pay groups and
- * Working weeks, which it keeps Copies of; `Account announced`, `Worker
- * announced`, `Legal Entity announced`, `Pay group announced` and
- * `Working week announced`, for an App that keeps a Copy of them to apply
- * as it applies any of the record's Events, and any other to ignore (ADR
- * 0045); Settings' `Email changed`, for it to move the records it keys
+ * Working weeks, and the Operations teams, Payroll providers,
+ * Supplementary cycles and Off-cycles Track copies, which it keeps Copies
+ * of; each of those announced again, for an App that keeps a Copy of them
+ * to apply as it applies any of the record's Events, and any other to
+ * ignore (ADR 0045); Entities' `Schedule approved` and `Schedule
+ * announced`, for Track's Pay runs; Settings' `Email changed`, for it to move the records it keys
  * by the old email (ADR 0031); and Holidays' Country-year snapshots,
  * `Holidays changed` and `Holidays announced`, for Entities' and Account's
  * Copies of Holidays (ADRs 0055, 0063).
@@ -206,6 +217,11 @@ export type ReceivedEvent =
   | LegalEntityAnnouncedEvent
   | PayGroupAnnouncedEvent
   | WorkingWeekAnnouncedEvent
+  | OperationsTeamAnnouncedEvent
+  | PayrollProviderAnnouncedEvent
+  | SupplementaryCycleAnnouncedEvent
+  | OffCycleAnnouncedEvent
+  | ScheduleEvent
   | EmailChangedEvent
   | CountryYearSnapshotEvent;
 
@@ -217,6 +233,11 @@ function isReceivedEvent(event: BusEvent): event is ReceivedEvent {
     event.detailType === legalEntityAnnouncedDetailType ||
     event.detailType === payGroupAnnouncedDetailType ||
     event.detailType === workingWeekAnnouncedDetailType ||
+    isOperationsTeamEvent(event) ||
+    isPayrollProviderEvent(event) ||
+    isSupplementaryCycleEvent(event) ||
+    isOffCycleEvent(event) ||
+    isScheduleEvent(event) ||
     event.detailType === settingsDetailTypes.emailChanged ||
     event.detailType === holidaysDetailTypes.holidaysChanged ||
     event.detailType === holidaysDetailTypes.holidaysAnnounced
