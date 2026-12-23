@@ -287,11 +287,11 @@ export function useEndConnections(user: UserDetails) {
     mutationFn: () => api<void>(connectionsPath(user.id), { method: "DELETE" }),
     onSuccess: () => {
       queryClient.setQueryData(connectionsLeftKey(user.id), false);
-      toastSuccess(`Ended ${displayName(user)}'s Connections`);
+      toastSuccess(`Ended ${displayName(user)}’s Connections`);
     },
     onError: (error) =>
       toastError(
-        `Couldn't end ${displayName(user)}'s Connections: ${error.message}`,
+        `Couldn’t end ${displayName(user)}’s Connections: ${error.message}`,
       ),
   });
 }
@@ -313,7 +313,7 @@ export function useSetBlocked(user: UserDetails) {
       queryClient.setQueryData(connectionsLeftKey(user.id), connectionsLeft);
       if (connectionsLeft) {
         toastError(
-          `Blocked ${displayName(user)}, but couldn't end their Connections`,
+          `Blocked ${displayName(user)}, but couldn’t end their Connections`,
         );
         return;
       }

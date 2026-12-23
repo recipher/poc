@@ -160,7 +160,7 @@ describe("who may call a Tool", () => {
         const { client } = await connect(await auth0.token(), protocol);
 
         expect((await client.listTools()).tools).not.toEqual([]);
-        expect(await call(client)).toMatchObject(refusal(/isn't on the list/));
+        expect(await call(client)).toMatchObject(refusal(/isn’t on the list/));
         expect(apps.calls).toEqual([]);
         expect(logged.at(-1)).toMatchObject({ outcome: "not_listed" });
       });
@@ -173,7 +173,7 @@ describe("who may call a Tool", () => {
     expect(await call(client)).toMatchObject(answered);
 
     fga.listed = [];
-    expect(await call(client)).toMatchObject(refusal(/isn't on the list/));
+    expect(await call(client)).toMatchObject(refusal(/isn’t on the list/));
 
     fga.listed = [alice.email];
     expect(await call(client)).toMatchObject(answered);

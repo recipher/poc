@@ -135,7 +135,7 @@ test("an External agent's User who isn't on the list is told so", async () => {
   const client = await connectAs("lucy");
 
   expect(await ask(client, "worker_find_workers", {})).toContain(
-    "isn't on the list",
+    "isn’t on the list",
   );
 
   await client.close();

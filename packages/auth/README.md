@@ -37,6 +37,8 @@ How the Shell's server proves the signed-in User to an App, for a call no browse
 
 - **`credentialFor(context, app)`**, in the Shell's loader or action, signs one for the App with that slug: sign one per call. It answers `unavailable` with `no-id-token` for a Session from before the Shell kept ID tokens, which gets one by signing in again, and with `not-configured` without the signing key or the stage.
 - **`auth.checkCredential(credential)`**, in an App, gives the User and `sid` a page's request would, with the Impersonator during an Impersonation, or `refused` with a reason. It never throws. `not-configured` (no public key, stage or sign-in) and `unavailable` (a record or Auth0's keys couldn't be read) are the App's or the platform's trouble, and the rest are the credential's.
+- **The audience is the stage's name**, so the Shell and the App must run on the same stage, as an External App's `platformLinks()` already needs.
+- **The ID token's own expiry is ignored.** Its age is held to the Session's hour plus how long a reply may last (`replySeconds`, which follows `@poc/assistant`'s `timeoutMs`).
 - **Never log a credential**, store it or show it to a model. The check logs nothing: log the refusal's reason.
 - **Only the Shell's Session keeps its ID token** (`capabilities(role).keepsIdToken`), which makes up most of its cookie: 3,841 bytes as measured with a real Auth0 token on a personal stage, in two of the library's chunks (3,091 + 750, names included). A test holds the whole cookie, every chunk with its name, to a budget of 6 KB of the 10 KB of request headers the CDN lets through, with an ID token the size of the real one: anything else kept in the Session has to fit inside that.
 
@@ -44,14 +46,12 @@ How the Shell's server proves the signed-in User to an App, for a call no browse
 
 The MCP gateway proves a User to an App for an **External agent** ([ADR 0101](../../docs/adr/0101-external-agents-reach-every-apps-tools-through-one-mcp-gateway-that-swaps-their-token-at-auth0.md)), beside the Shell's and through the same `auth.checkCredential`: an App that spreads `credentialOptions(Resource)` needs no more code for it. Its assertion is addressed as the Shell's is, with an issuer and key pair of its own, so neither can sign as the other, and it carries the Auth0 access token the gateway swapped for the Apps' tool endpoints.
 
-- **`signGatewayCredential({ privateKey, stage, app, accessToken })`** (`@poc/auth/core/gateway-credential`) signs one: sign one per call, for the App with that slug, with the `GatewayCredentialSigner` link's key and SST's own stage. `accessToken` is always the swapped token, never the External agent's own. Swap it at the `Auth0` link's domain, since an App takes only that issuer's.
+- **`core/gateway-credential` signs one**: sign one per call, with the `GatewayCredentialSigner` link's key. Give it the swapped token, never the External agent's own. Swap it at the `Auth0` link's domain, since an App takes only that issuer's.
 - **It gives the User alone.** There's no `sid`, so neither the sign-out nor the Impersonation record is read, and code behind a tool endpoint must do without `getSid`. The token carries no name, so the User's name is their email.
 - **It only reads.** Its check marks what it found `from: "gateway"`, and [`@poc/tools`](../tools/README.md#the-endpoints) refuses it any Tool that acts.
 - **The email is the token's `emailClaim`** (`@poc/auth/core/email-claim`), which an Auth0 Action adds. A token without one is refused, as `access-token`.
 - **`GatewayCredential` holds what an App checks it by**: the public keys, the identifier of the Auth0 API that stands for the tool endpoints, and the gateway's client id. On a stage without the gateway the link is absent, or empty in an External App, and every credential of the gateway's is refused as `not-configured`.
 - **`@poc/auth/testing`** stands in for the gateway and its Auth0 in an App's route test, with every credential the App must refuse (`badGatewayCredentials`): Worker's `app/routes/tools.gateway.test.ts` is the model.
-- **The audience is the stage's name**, so the Shell and the App must run on the same stage, as an External App's `platformLinks()` already needs.
-- **The ID token's own expiry is ignored.** Its age is held to the Session's hour plus how long a reply may last (`replySeconds`, which follows `@poc/assistant`'s `timeoutMs`).
 
 ## Signing in again
 

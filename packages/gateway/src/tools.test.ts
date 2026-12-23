@@ -344,17 +344,22 @@ describe("a swapped token", () => {
     expect(auth0.swaps[1].from).toBe(renewed);
   });
 
-  it("isn't used past its own expiry", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+  it("isn't used in the last 30 seconds before its own expiry, so its App can still check it", async () => {
+    // On a whole second, as a token's times are.
+    vi.useFakeTimers({ toFake: ["Date"], now: 1_800_000_000_000 });
     const { client, auth0, apps, provedBy } = await connected();
     auth0.swappedSeconds = 120;
     await findWorkers(client);
 
-    vi.setSystemTime(Date.now() + 121_000);
+    vi.setSystemTime(Date.now() + 89_000);
+    await findWorkers(client);
+    expect(auth0.swaps).toHaveLength(1);
+
+    vi.setSystemTime(Date.now() + 1_000);
     await findWorkers(client);
 
     expect(auth0.swaps).toHaveLength(2);
-    expect(await provedBy(apps.calls[1])).toMatchObject({ kind: "user" });
+    expect(await provedBy(apps.calls[2])).toMatchObject({ kind: "user" });
   });
 
   it("isn't used past the expiry of the token it was swapped from", async () => {
@@ -400,26 +405,63 @@ describe("a swapped token", () => {
       "network",
     ],
   ])(
-    "isn't had where Auth0 %s, which is said plainly and tried afresh",
+    "isn't had where Auth0 %s, which is said plainly and tried afresh ten seconds later",
     async (_, refuse, failure) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
       const { client, auth0, apps, logged } = await connected();
-      auth0.refuseSwap = refuse;
+      const refuseSwap = vi.fn(refuse);
+      auth0.refuseSwap = refuseSwap;
 
       const told = await findWorkers(client);
 
       expect(told).toMatchObject(toolError("sign-in"));
       expect(JSON.stringify(told)).not.toMatch(/blocked|Oops|fetch/);
       expect([...apps.lists, ...apps.calls]).toEqual([]);
-      expect(swapLines({ logged })[0]).toEqual({
-        event: "token_swap",
-        ms: expect.any(Number),
-        failure,
-      });
+      // Asked once, however many calls, or Apps in a listing, want it.
+      await client.listTools();
+      expect(await findWorkers(client)).toMatchObject(toolError("sign-in"));
+      expect(refuseSwap).toHaveBeenCalledOnce();
+      expect(swapLines({ logged })).toEqual([
+        { event: "token_swap", ms: expect.any(Number), failure },
+      ]);
 
       auth0.refuseSwap = undefined;
+      vi.setSystemTime(Date.now() + 10_000);
       expect(await findWorkers(client)).toMatchObject(result);
     },
   );
+
+  it("that Auth0 won't give one token is still swapped for another", async () => {
+    const { auth0, connect, client } = await connected();
+    auth0.refuseSwap = () => new Response(null, { status: 403 });
+    await findWorkers(client);
+    auth0.refuseSwap = undefined;
+    const { client: next } = await connect(await auth0.token({ jti: "next" }));
+
+    expect(await findWorkers(next)).toMatchObject(result);
+  });
+
+  it("is asked for by nobody for ten seconds once Auth0 says there were too many, though one already had is used", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { auth0, connect, client } = await connected();
+    await findWorkers(client);
+    const refuseSwap = vi.fn(() => new Response(null, { status: 429 }));
+    auth0.refuseSwap = refuseSwap;
+    const [second, third] = await Promise.all(
+      ["second", "third"].map(async (jti) =>
+        connect(await auth0.token({ jti })),
+      ),
+    );
+
+    await findWorkers(second.client);
+    expect(await findWorkers(third.client)).toMatchObject(toolError("sign-in"));
+    expect(refuseSwap).toHaveBeenCalledOnce();
+    expect(await findWorkers(client)).toMatchObject(result);
+
+    auth0.refuseSwap = undefined;
+    vi.setSystemTime(Date.now() + 10_000);
+    expect(await findWorkers(third.client)).toMatchObject(result);
+  });
 
   it("that Auth0 stops giving is said to be the sign-in's doing, not the App's", async () => {
     const { auth0, connect, client, logged } = await connected();

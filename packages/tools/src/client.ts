@@ -5,6 +5,7 @@ import {
   credentialHeader,
   type Proposed,
   type Refusal,
+  refusalReasons,
   type ToolAnswer,
   type ToolCall,
   type ToolError,
@@ -205,9 +206,8 @@ export function httpAppTools({
           unknown
         >
       >;
-      if (isRefusal(answer.refusal)) {
-        return { kind: "refusal", refusal: answer.refusal };
-      }
+      const refusal = refusalFrom(answer.refusal);
+      if (refusal) return { kind: "refusal", refusal };
       if ("proposal" in answer) {
         return isProposed(answer.proposal)
           ? { kind: "proposal", proposal: answer.proposal }
@@ -235,10 +235,19 @@ async function errorOf(
   }
 }
 
-function isRefusal(value: unknown): value is Refusal {
-  if (value === null || typeof value !== "object") return false;
-  const { reason, message } = value as Partial<Refusal>;
-  return typeof reason === "string" && typeof message === "string";
+/**
+ * A refusal as an App sent it, or undefined if it isn't one. A reason this
+ * server doesn't know reads as `refused`: callers log the reason, so an App
+ * can't put its own words, or a User's, in their logs.
+ */
+function refusalFrom(value: unknown): Refusal | undefined {
+  if (value === null || typeof value !== "object") return undefined;
+  const { reason, message } = value as Partial<Record<keyof Refusal, unknown>>;
+  if (typeof reason !== "string" || typeof message !== "string") {
+    return undefined;
+  }
+  const known = refusalReasons.find((each) => each === reason);
+  return { reason: known ?? "refused", message };
 }
 
 function isProposed(value: unknown): value is Proposed {

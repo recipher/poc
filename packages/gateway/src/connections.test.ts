@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { connectionsOf, endConnection, endConnections } from "./connections.ts";
 
@@ -147,6 +147,33 @@ describe("ending all of a User's Connections", () => {
     await endConnections(call, { gateway, userSub: ada });
 
     expect(calls).toHaveLength(1);
+  });
+
+  it("gives up on them all, and throws, when Auth0 takes over 5 seconds", async () => {
+    const waiting = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(waiting.signal);
+    const { call, held } = managementApi([
+      grant("1"),
+      grant("2", { clientID: "other" }),
+    ]);
+    const late = new Error("Too late");
+
+    await expect(
+      endConnections(
+        async (method, path, signal) => {
+          if (path === "grants/1") waiting.abort(late);
+          signal!.throwIfAborted();
+          return call(method, path);
+        },
+        { gateway, userSub: ada },
+      ),
+    ).rejects.toBe(late);
+
+    expect(timeout).toHaveBeenCalledWith(5_000);
+    expect(held).toHaveLength(2);
+    timeout.mockRestore();
   });
 
   it("ends the rest when Auth0 refuses one, then throws", async () => {

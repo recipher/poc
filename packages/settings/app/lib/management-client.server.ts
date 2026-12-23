@@ -66,7 +66,7 @@ export function managementClient(link: ManagementLink) {
   const base = `https://${link.domain}`;
   let token: { value: string; expires: number } | undefined;
 
-  async function accessToken() {
+  async function accessToken(signal?: AbortSignal) {
     if (token && token.expires > Date.now()) return token.value;
     const response = await fetch(`${base}/oauth/token`, {
       method: "POST",
@@ -77,6 +77,7 @@ export function managementClient(link: ManagementLink) {
         client_secret: link.clientSecret,
         audience: `${base}/api/v2/`,
       }),
+      signal,
     });
     if (!response.ok) throw await refusal(response);
     const { access_token, expires_in } = (await response.json()) as {
@@ -92,20 +93,23 @@ export function managementClient(link: ManagementLink) {
 
   /**
    * `method` on `/api/v2/<path>`, with a JSON `body` if given, answering
-   * with the response's JSON, or undefined for a 204, which has none.
+   * with the response's JSON, or undefined for a 204, which has none. It
+   * throws once `signal` aborts.
    */
   async function call<T>(
     method: "GET" | "PATCH" | "DELETE",
     path: string,
     body?: unknown,
+    signal?: AbortSignal,
   ): Promise<T> {
     const response = await fetch(`${base}/api/v2/${path}`, {
       method,
       headers: {
-        Authorization: `Bearer ${await accessToken()}`,
+        Authorization: `Bearer ${await accessToken(signal)}`,
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     });
     if (!response.ok) {
       // A token revoked or rotated early: forget it, so the next call gets
@@ -119,8 +123,8 @@ export function managementClient(link: ManagementLink) {
 
   return {
     /** Any other call, for the User's Connections (`@poc/gateway`). */
-    call: (method: "GET" | "DELETE", path: string) =>
-      call<unknown>(method, path),
+    call: (method: "GET" | "DELETE", path: string, signal?: AbortSignal) =>
+      call<unknown>(method, path, undefined, signal),
 
     /**
      * Changes a User's `fields`, by id, answering with the User; a 404 if

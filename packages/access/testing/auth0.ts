@@ -83,7 +83,10 @@ export interface PasswordEmail {
  *
  * `refuseNext(status, method?, path?)` answers the next call (with
  * `method` and to `path`, if given) with that status instead, as Auth0 does
- * when rate-limiting (429) or failing. `requests` records each call but
+ * when rate-limiting (429) or failing. `stallNext(method, path)` never
+ * answers the next such call, the token's included, as a stalled Auth0
+ * doesn't: it fails only once its caller's signal gives up on it, as `fetch`
+ * does. `requests` records each call but
  * the token's as `METHOD path`.
  * `creating` runs just before a create is applied, to add a User
  * concurrently. Call `vi.unstubAllGlobals()` after each test.
@@ -101,6 +104,7 @@ export function fakeAuth0Tenant({
 }) {
   const base = `https://${domain}`;
   const refusals: { status: number; method?: string; path?: string }[] = [];
+  const stalls: { method: string; path: string }[] = [];
   const state = {
     users: [...users],
     grants: [...grants],
@@ -114,7 +118,23 @@ export function fakeAuth0Tenant({
     ) {
       refusals.push({ status, method, path });
     },
+    stallNext(method: "GET" | "POST" | "PATCH" | "DELETE", path: string) {
+      stalls.push({ method, path });
+    },
   };
+
+  /** Never answers a call planned to stall. */
+  async function stalled({ method, signal }: Request, path: string) {
+    const index = stalls.findIndex(
+      (stall) => stall.method === method && stall.path === path,
+    );
+    if (index < 0) return;
+    stalls.splice(index, 1);
+    signal.throwIfAborted();
+    await new Promise((_, reject) =>
+      signal.addEventListener("abort", () => reject(signal.reason)),
+    );
+  }
 
   /** The refusal planned for this call, if any, as Auth0 would answer it. */
   function refused(request: Request, path: string) {
@@ -145,6 +165,7 @@ export function fakeAuth0Tenant({
       if (url.origin !== base) throw new Error(`Unexpected ${request.url}`);
 
       if (url.pathname === "/oauth/token") {
+        await stalled(request, url.pathname);
         return Response.json({ access_token: "token", expires_in: 86_400 });
       }
       if (
@@ -165,6 +186,7 @@ export function fakeAuth0Tenant({
       }
 
       state.requests.push(`${request.method} ${url.pathname}`);
+      await stalled(request, url.pathname);
       const refusal = refused(request, url.pathname);
       if (refusal) return refusal;
 

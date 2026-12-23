@@ -121,13 +121,14 @@ export function createGateway({
     }
 
     const { token, claims } = checked;
+    const agent = String(claims.azp ?? claims.client_id ?? "");
     return mcp.fetch(request, {
       authInfo: {
         token,
-        clientId: String(claims.azp ?? claims.client_id ?? ""),
+        clientId: agent,
         scopes: String(claims.scope).split(" "),
         expiresAt: claims.exp,
-        extra: { caller: { token, claims } satisfies Caller },
+        extra: { caller: { token, claims, agent } satisfies Caller },
       },
     });
   };
