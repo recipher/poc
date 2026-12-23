@@ -1,9 +1,10 @@
 import { defineTool, note, pageFields, pageNumber, recordId } from "@poc/tools";
 import { z } from "zod";
 
+import { pageOfList } from "../lib/list-page.ts";
 import { todayUtc } from "../lib/pay-runs.ts";
 import type { TrackToolContext } from "./context.server.ts";
-import { pageOf, pageSize } from "./lists.ts";
+import { pageSize } from "./lists.ts";
 import {
   cycleKind,
   payDatesElsewhere,
@@ -108,7 +109,7 @@ export const findPayRuns = defineTool({
       payDateFrom,
       payDateTo,
     });
-    const { items, ...pages } = pageOf(found, asked);
+    const { items, ...pages } = pageOfList(found, asked, pageSize);
     return {
       today: todayUtc(),
       ...pages,

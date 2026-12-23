@@ -8,18 +8,6 @@
  */
 export const pageSize = 10;
 
-/** The page `asked` of `all`, `pageSize` to a page: the last, past the end. */
-export function pageOf<Item>(all: readonly Item[], asked = 1) {
-  const pages = Math.max(1, Math.ceil(all.length / pageSize));
-  const page = Math.min(asked, pages);
-  return {
-    total: all.length,
-    page,
-    pages,
-    items: all.slice((page - 1) * pageSize, page * pageSize),
-  };
-}
-
 /**
  * The most a name takes in a result, in bytes as JSON. A legal name may be
  * 200 characters of several bytes each, so a page whose rows each carry

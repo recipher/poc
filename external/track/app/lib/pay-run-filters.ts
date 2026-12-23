@@ -95,11 +95,13 @@ export const isFiltered = (filters: ListFilters) =>
   Object.keys(filters).some((key) => key !== "payGroupId");
 
 /**
- * `search` with `filters` in place of the filters it keeps, keeping the
- * rest of it, the view among them, as a `?…` search or `""`.
+ * `search` with `filters` in place of the filters it keeps, on the list's
+ * first page, keeping the rest of it, the view among them, as a `?…`
+ * search or `""`.
  */
 export function searchWith(search: string, filters: ListFilters) {
   const params = new URLSearchParams(search);
+  params.delete("page");
   for (const parameter of Object.values(parameters)) params.delete(parameter);
   for (const [key, parameter] of Object.entries(parameters)) {
     const value = filters[key as keyof ListFilters];

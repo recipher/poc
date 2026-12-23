@@ -21,3 +21,11 @@ describe("a Pay runs list kept to a Pay group", () => {
     ).toBe("?view=all&pay-group=pg-1");
   });
 });
+
+describe("changing a Pay runs list's filters", () => {
+  it("goes back to the list's first page, keeping the view", () => {
+    expect(
+      searchWith("?view=historical&page=3&q=staff", { search: "crew" }),
+    ).toBe("?view=historical&q=crew");
+  });
+});

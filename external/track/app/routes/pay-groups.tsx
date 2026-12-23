@@ -1,5 +1,6 @@
 import { useNudges } from "@poc/nudge/react-router";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
 import {
   Select,
@@ -10,7 +11,7 @@ import {
 } from "@poc/ui/components/select";
 import { Switch } from "@poc/ui/components/switch";
 import { cn } from "@poc/ui/lib/utils";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
 import { NoPayRuns } from "../components/no-pay-runs";
 import { PayRunStatusBadge } from "../components/pay-run-badges";
@@ -20,6 +21,7 @@ import {
   payGroupSearchFor,
   payGroupSearchOf,
 } from "../lib/pay-groups";
+import { askedPageOf, pageOfList, searchForPage } from "../lib/list-page";
 import { readTrack } from "../lib/track-data.server";
 
 import type { Route } from "./+types/pay-groups";
@@ -28,16 +30,21 @@ import type { Route } from "./+types/pay-groups";
 const all = "all";
 
 /**
- * The Pay groups the User may see that match the search, and the Accounts
- * and Legal Entities its dropdowns offer.
+ * The page the search asks for (`?page=`, 10 to a page) of the Pay groups
+ * the User may see that match it, and the Accounts and Legal Entities its
+ * dropdowns offer.
  */
 export async function loader({ url, context }: Route.LoaderArgs) {
   // `url`, not `request.url`, which ends `.data` on a client-side navigation.
   const search = payGroupSearchOf(url.search);
-  return {
-    search,
-    ...(await readTrack(context, (track) => track.listPayGroups(search))),
-  };
+  const { payGroups: found, ...options } = await readTrack(context, (track) =>
+    track.listPayGroups(search),
+  );
+  const { items: payGroups, ...paged } = pageOfList(
+    found,
+    askedPageOf(url.search),
+  );
+  return { search, payGroups, ...paged, ...options };
 }
 
 export function meta() {
@@ -49,12 +56,14 @@ export function meta() {
  * name, searched by name and filtered by Account (offered only to a User
  * who sees more than one) and Legal Entity, each with its Legal Entity, Pay
  * frequency and latest Pay run's status, its Archived ones only once Show
- * archived is on, beside the Pay group selected, if any. Narrow, it shows
+ * archived is on, 10 to a page under a Pager, beside the Pay group
+ * selected, if any. Narrow, it shows
  * only one of them. With none to show at all, the same “No pay runs to
  * track yet.” for every role.
  */
 export default function PayGroups({ loaderData }: Route.ComponentProps) {
-  const { search, payGroups, accounts, legalEntities } = loaderData;
+  const { search, payGroups, total, page, pages, accounts, legalEntities } =
+    loaderData;
   // Any Pay run's change may move a Pay group's latest status.
   useNudges({ kinds: ["pay-run"] });
   const { pathname, search: query } = useLocation();
@@ -71,7 +80,7 @@ export default function PayGroups({ loaderData }: Route.ComponentProps) {
     });
 
   // A Pay group's address still gets its page, which says it's not found.
-  if (payGroups.length === 0 && !selected && !filtered && !search.archived) {
+  if (total === 0 && !selected && !filtered && !search.archived) {
     return (
       <main className="flex flex-1 flex-col px-6">
         <NoPayRuns />
@@ -139,7 +148,7 @@ export default function PayGroups({ loaderData }: Route.ComponentProps) {
           />
           Show archived
         </label>
-        {payGroups.length === 0 ? (
+        {total === 0 ? (
           <p className="text-sm text-muted-foreground">
             {search.query.trim() ? (
               <>
@@ -188,6 +197,17 @@ export default function PayGroups({ loaderData }: Route.ComponentProps) {
               </li>
             ))}
           </ul>
+        )}
+        {total > 0 && (
+          // Previous and Next keep the path, so the selection stays open.
+          <Pager
+            page={page}
+            pages={pages}
+            href={(to) => pathname + searchForPage(query, to)}
+            renderLink={({ href, ...props }) => (
+              <Link to={href} preventScrollReset {...props} />
+            )}
+          />
         )}
       </section>
       <section
