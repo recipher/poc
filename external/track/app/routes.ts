@@ -20,7 +20,11 @@ export default [
         route("changes", "routes/pay-run-changes.tsx"),
       ]),
     ]),
-    route("pay-groups", "routes/pay-groups.tsx"),
+    // The Pay groups list, beside a Pay group's page: its Pay runs.
+    route("pay-groups", "routes/pay-groups.tsx", [
+      index("routes/pay-groups-index.tsx"),
+      route(":payGroupId", "routes/pay-group.tsx"),
+    ]),
   ]),
   route("auth/*", "routes/auth.ts"),
   route("*", "routes/not-found.tsx"),

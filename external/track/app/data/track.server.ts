@@ -58,9 +58,53 @@ export interface PayRunListing {
 
 /**
  * Which Pay runs a list shows: the active, anything but Completed, by Pay
- * date ascending, or the historical, by Pay date descending.
+ * date ascending, the historical, by Pay date descending, or all of them,
+ * the active then the historical, as a Pay group's page lists them.
  */
-export type PayRunView = "active" | "historical";
+export type PayRunView = "active" | "historical" | "all";
+
+/** A Pay group as the Pay groups list shows it. */
+export interface PayGroupListing extends Named {
+  /** Whether Track's Copy says it's Archived. */
+  archived: boolean;
+  /** Its Pay frequency, Entities' value, or `null` while not known. */
+  frequency: string | null;
+  /** Its Legal Entity, or `null` while Track's Copies don't say which. */
+  legalEntity: Named | null;
+  /** Its Legal Entity's Account, or `null` when Internal or not known. */
+  account: Named | null;
+  /** The status of its Pay run with the latest Pay date. */
+  latestStatus: PayRunStatus;
+}
+
+/** What the Pay groups list asks for: every filter is optional. */
+export interface PayGroupSearch {
+  /** Part of the Pay group's or its Legal Entity's name, any case. */
+  query?: string;
+  /** Entities' id of the Account whose Pay groups to list. */
+  accountId?: string;
+  /** Entities' id of the Legal Entity whose Pay groups to list. */
+  legalEntityId?: string;
+  /** Whether to list Archived Pay groups too. */
+  archived?: boolean;
+}
+
+/**
+ * The Pay groups list: the Pay groups matching the search, by name, and
+ * the Accounts and Legal Entities its dropdowns offer, by name: those of
+ * every Pay group it would list unfiltered.
+ */
+export interface PayGroupList {
+  payGroups: PayGroupListing[];
+  accounts: Named[];
+  legalEntities: Named[];
+}
+
+/** A Pay group as its page shows it: with every one of its Pay runs. */
+export interface PayGroup extends Omit<PayGroupListing, "latestStatus"> {
+  /** Its Pay runs of every Cycle, active ones first, as `all` orders them. */
+  payRuns: PayRunListing[];
+}
 
 /** One Milestone of a Pay run, in order. */
 export interface PayRunMilestone {
@@ -141,7 +185,22 @@ export interface TrackData {
    * for an Administrator, none for anyone else. Active ones come by Pay
    * date ascending, historical ones descending, then by id.
    */
-  listPayRuns(options?: { view?: PayRunView }): Promise<PayRunListing[]>;
+  listPayRuns(options?: {
+    view?: PayRunView;
+    /** Entities' id of the Pay group whose Pay runs alone to list. */
+    payGroupId?: string;
+  }): Promise<PayRunListing[]>;
+  /**
+   * The Pay groups Track holds a Pay run of that match `search`, as the
+   * Pay groups list shows them: every one for an Administrator, none for
+   * anyone else. Archived ones only when `search.archived`.
+   */
+  listPayGroups(search?: PayGroupSearch): Promise<PayGroupList>;
+  /**
+   * The Pay group `id` with all its Pay runs, or `undefined` when Track
+   * holds no Pay run of it or the User may not see it.
+   */
+  readPayGroup(id: string): Promise<PayGroup | undefined>;
   /**
    * The Pay run `id`, with its live Milestones in order, or `undefined`
    * when Track holds none or the User may not see it.
@@ -292,24 +351,152 @@ export function createTrackData(
           },
   });
 
+  /**
+   * The Pay runs (of the Pay group `payGroupId` alone, if given) as the
+   * lists show them: the active by Pay date ascending, then the
+   * historical by Pay date descending, each then by id.
+   */
+  const listings = async (payGroupId?: string) => {
+    const today = todayUtc();
+    const rows = await payRuns()
+      .$if(payGroupId !== undefined, (qb) =>
+        qb.where("payRuns.payGroupId", "=", payGroupId!),
+      )
+      .execute();
+    const milestones = new Map<string, MilestoneRow[]>();
+    for (const milestone of await liveMilestones(rows.map(({ id }) => id))) {
+      const held = milestones.get(milestone.payRunId) ?? [];
+      held.push(milestone);
+      milestones.set(milestone.payRunId, held);
+    }
+    const listed = rows.map((row) =>
+      listingOf(row, milestones.get(row.id) ?? [], today),
+    );
+    const active = listed.filter(({ status }) => isActive(status));
+    const historical = listed.filter(({ status }) => !isActive(status));
+    return [
+      ...active.sort(byPayDate),
+      ...historical.sort(
+        (a, b) => b.payDate.localeCompare(a.payDate) || byId(a, b),
+      ),
+    ];
+  };
+
+  /** The Pay groups Track holds a Pay run of, with their Copies' names. */
+  const payGroupRows = () =>
+    db
+      .selectFrom(
+        db.selectFrom("payRuns").select("payGroupId").distinct().as("held"),
+      )
+      .leftJoin("payGroupCopies", "payGroupCopies.id", "held.payGroupId")
+      .leftJoin(
+        "legalEntityCopies",
+        "legalEntityCopies.id",
+        "payGroupCopies.legalEntityId",
+      )
+      .leftJoin(
+        "accountCopies",
+        "accountCopies.id",
+        "legalEntityCopies.accountId",
+      )
+      .select([
+        "held.payGroupId",
+        "payGroupCopies.name",
+        "payGroupCopies.archived",
+        "payGroupCopies.frequency",
+        "legalEntityCopies.id as legalEntityId",
+        "legalEntityCopies.legalName as legalEntityName",
+        "legalEntityCopies.accountId",
+        "accountCopies.name as accountName",
+      ]);
+
+  type PayGroupRow = Awaited<
+    ReturnType<ReturnType<typeof payGroupRows>["executeTakeFirstOrThrow"]>
+  >;
+
+  const payGroupOf = (
+    row: PayGroupRow,
+  ): Omit<PayGroupListing, "latestStatus"> => ({
+    id: row.payGroupId,
+    name: row.name ?? row.payGroupId,
+    archived: row.archived ?? false,
+    frequency: row.frequency,
+    legalEntity:
+      row.legalEntityId === null
+        ? null
+        : {
+            id: row.legalEntityId,
+            name: row.legalEntityName ?? row.legalEntityId,
+          },
+    account:
+      row.accountId === null
+        ? null
+        : { id: row.accountId, name: row.accountName ?? row.accountId },
+  });
+
   return {
-    async listPayRuns({ view = "active" } = {}) {
+    async listPayRuns({ view = "active", payGroupId } = {}) {
       if (!(await isAdministrator())) return [];
-      const today = todayUtc();
-      const historical = view === "historical";
-      const rows = await payRuns()
-        .orderBy("payRuns.payDate", historical ? "desc" : "asc")
-        .orderBy("payRuns.id")
-        .execute();
-      const milestones = new Map<string, MilestoneRow[]>();
-      for (const milestone of await liveMilestones(rows.map(({ id }) => id))) {
-        const held = milestones.get(milestone.payRunId) ?? [];
-        held.push(milestone);
-        milestones.set(milestone.payRunId, held);
+      const listed = await listings(payGroupId);
+      return view === "all"
+        ? listed
+        : listed.filter(
+            ({ status }) => isActive(status) === (view === "active"),
+          );
+    },
+
+    async listPayGroups({
+      query = "",
+      accountId,
+      legalEntityId,
+      archived = false,
+    } = {}) {
+      if (!(await isAdministrator())) {
+        return { payGroups: [], accounts: [], legalEntities: [] };
       }
-      return rows
-        .map((row) => listingOf(row, milestones.get(row.id) ?? [], today))
-        .filter(({ status }) => isActive(status) !== historical);
+      const rows = await payGroupRows()
+        .$if(!archived, (qb) =>
+          qb.where((eb) =>
+            eb.or([
+              eb("payGroupCopies.archived", "is", null),
+              eb("payGroupCopies.archived", "=", false),
+            ]),
+          ),
+        )
+        .execute();
+      // Each Pay group's Pay run with the latest Pay date, then id.
+      const latest = new Map<string, PayRunListing>();
+      for (const payRun of await listings()) {
+        const held = latest.get(payRun.payGroup.id);
+        if (!held || byPayDate(held, payRun) < 0) {
+          latest.set(payRun.payGroup.id, payRun);
+        }
+      }
+      const all = rows.map((row): PayGroupListing => ({
+        ...payGroupOf(row),
+        latestStatus: latest.get(row.payGroupId)!.status,
+      }));
+      const needle = query.trim().toLowerCase();
+      const matches = (each: PayGroupListing) =>
+        (!needle ||
+          each.name.toLowerCase().includes(needle) ||
+          (each.legalEntity?.name.toLowerCase().includes(needle) ?? false)) &&
+        (accountId === undefined || each.account?.id === accountId) &&
+        (legalEntityId === undefined || each.legalEntity?.id === legalEntityId);
+      return {
+        payGroups: all.filter(matches).sort(byName),
+        accounts: distinct(all.map(({ account }) => account)),
+        legalEntities: distinct(all.map(({ legalEntity }) => legalEntity)),
+      };
+    },
+
+    async readPayGroup(id) {
+      if (!(await isAdministrator())) return undefined;
+      const row = await payGroupRows()
+        .where("held.payGroupId", "=", id)
+        .executeTakeFirst();
+      if (!row) return undefined;
+      return { ...payGroupOf(row), payRuns: await listings(id) };
     },
 
     async readPayRun(id) {
@@ -471,6 +658,27 @@ export function createTrackData(
 }
 
 const noteColumns = ["id", "text", "author", "at"] as const;
+
+/** Pay runs by Pay date, then id. */
+function byPayDate(a: PayRunListing, b: PayRunListing) {
+  return a.payDate.localeCompare(b.payDate) || byId(a, b);
+}
+
+function byId(a: { id: string }, b: { id: string }) {
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/** Records by name, then id. */
+function byName(a: Named, b: Named) {
+  return a.name.localeCompare(b.name) || byId(a, b);
+}
+
+/** The records named, each once, by name. */
+function distinct(named: (Named | null)[]): Named[] {
+  const byIds = new Map<string, Named>();
+  for (const each of named) if (each) byIds.set(each.id, each);
+  return [...byIds.values()].sort(byName);
+}
 
 /** A Note as the pages show it, from its row. */
 function toNote({

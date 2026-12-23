@@ -15,7 +15,12 @@ import {
 
 import Home, { loader as homeLoader } from "../routes/home";
 import NotFound, { loader as notFoundLoader } from "../routes/not-found";
-import PayGroups from "../routes/pay-groups";
+import PayGroup, {
+  ErrorBoundary as PayGroupError,
+  loader as payGroupLoader,
+} from "../routes/pay-group";
+import PayGroups, { loader as payGroupsLoader } from "../routes/pay-groups";
+import PayGroupsIndex from "../routes/pay-groups-index";
 import PayRun, {
   ErrorBoundary as PayRunError,
   loader as payRunLoader,
@@ -47,11 +52,22 @@ export interface RenderOptions {
    * holds no Pay run.
    */
   db?: Kysely<DB>;
+  /**
+   * The Shell's origin, as the root loader gives it when framed: without
+   * it, the page is as in Isolation, its links to other Apps disabled.
+   */
+  shellOrigin?: string;
 }
 
 /** Track's data holding no Pay run, for a test that gives no database. */
 const noPayRuns: TrackData = {
   listPayRuns: async () => [],
+  listPayGroups: async () => ({
+    payGroups: [],
+    accounts: [],
+    legalEntities: [],
+  }),
+  readPayGroup: async () => undefined,
   readPayRun: async () => undefined,
   readPayRunHistory: async () => undefined,
   listPayRunNotes: async () => undefined,
@@ -96,6 +112,7 @@ export function renderAt(url: string, options: RenderOptions = {}) {
       {
         HydrateFallback: () => null,
         id: "root",
+        loader: () => ({ shellOrigin: options.shellOrigin }),
         Component: TestRoot,
         ErrorBoundary: TestRootError,
         children: [
@@ -136,7 +153,20 @@ export function renderAt(url: string, options: RenderOptions = {}) {
                   },
                 ],
               },
-              { path: "pay-groups", Component: PayGroups },
+              {
+                path: "pay-groups",
+                Component: PayGroups,
+                loader: payGroupsLoader,
+                children: [
+                  { index: true, Component: PayGroupsIndex },
+                  {
+                    path: ":payGroupId",
+                    Component: PayGroup,
+                    loader: payGroupLoader,
+                    ErrorBoundary: PayGroupError,
+                  },
+                ],
+              },
             ],
           },
           { path: "*", Component: NotFound, loader: notFoundLoader },

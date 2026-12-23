@@ -5,6 +5,11 @@ import { data, Link, Outlet, useLocation } from "react-router";
 
 import { OverdueBadge, PayRunStatusBadge } from "../components/pay-run-badges";
 import { BackToList, PayRunNotFound } from "../components/pay-run-not-found";
+import {
+  AccountLink,
+  LegalEntityLink,
+  PayGroupScheduleLink,
+} from "../components/record-links";
 import { isAdministrator } from "../lib/fga.server";
 import { cycleKindLabels } from "../lib/pay-runs";
 import { readTrack } from "../lib/track-data.server";
@@ -43,7 +48,9 @@ const tabs = [
  * A Pay run's page, beside the list: its header, named by its Pay group,
  * with its Legal Entity, Account, Cycle kind, Pay period (none for an
  * Off-cycle), Pay date and Schedule version, badged with its status and,
- * once it is, Overdue, above its tabs and the tab below them.
+ * once it is, Overdue, above its tabs and the tab below them. Its Pay
+ * group links to its Schedule and its Legal Entity to its page in
+ * Entities, its Account to its page in Account.
  */
 export default function PayRun({ loaderData }: Route.ComponentProps) {
   const { payRun, administrator } = loaderData;
@@ -65,10 +72,18 @@ export default function PayRun({ loaderData }: Route.ComponentProps) {
         }
         details={[
           {
-            label: "Legal entity",
-            value: payRun.legalEntity?.name ?? "Not known",
+            label: "Pay group",
+            value: (
+              <PayGroupScheduleLink payGroupId={payRun.payGroup.id}>
+                {payRun.payGroup.name}
+              </PayGroupScheduleLink>
+            ),
           },
-          { label: "Account", value: payRun.account?.name ?? "None" },
+          {
+            label: "Legal entity",
+            value: <LegalEntityLink legalEntity={payRun.legalEntity} />,
+          },
+          { label: "Account", value: <AccountLink account={payRun.account} /> },
           { label: "Cycle", value: cycleKindLabels[payRun.cycleKind] },
           ...(payRun.periodFirstDay && payRun.periodLastDay
             ? [

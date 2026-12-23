@@ -135,6 +135,7 @@ describe("a Pay run's page", () => {
         ]),
     );
     expect(details).toEqual({
+      "Pay group": "Monthly staff",
       "Legal entity": "Acme Payroll Ltd",
       Account: "Acme Construction",
       Cycle: "Regular",
