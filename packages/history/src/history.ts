@@ -16,10 +16,12 @@ import {
 /**
  * What a Change did to its record (ADR 0018): `edited`, never an Event's
  * `changed`. `started` is the start of a History, for a record that existed
- * before History was kept.
+ * before History was kept. `removed` is a record a write took out but kept,
+ * marked so and never deleted, such as a Milestone a later Schedule version
+ * drops from Track's Pay run.
  */
 export type ChangeKind =
-  "added" | "edited" | "archived" | "restored" | "started";
+  "added" | "edited" | "archived" | "restored" | "removed" | "started";
 
 /**
  * The kind of record a History holds Changes to, a name the App chooses
