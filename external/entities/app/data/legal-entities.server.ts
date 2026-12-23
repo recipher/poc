@@ -22,7 +22,6 @@ import {
 import {
   addChange,
   readHistory,
-  type ChangeFields,
   type NewChange,
   type RecordChangesPage,
 } from "@poc/history";
@@ -625,12 +624,9 @@ export function createEntitiesData(
    * its Event to the outbox in that transaction, as `writeAndAnnounce` does
    * for the platform's Apps (ADR 0044), then, once it commits, drains the
    * outbox to `publisher` (`drainAfterWrite`, which never throws). The Event
-   * carries the Legal Entity as its Events always have, and the Change's
-   * `before` of those fields, unless it has none: never its Payroll
-   * provider, which Entities keeps to itself. A write that changes nothing
-   * announces and drains nothing, nor does an Edit of only the Payroll
-   * provider, which leaves every field the Event carries as it was: a
-   * Copy takes any higher `version`, so it misses nothing by skipping one.
+   * carries the whole Legal Entity, its Payroll provider and Operations
+   * team included, and the Change's `before`, unless it has none. A write
+   * that changes nothing announces and drains nothing.
    */
   async function announcing<R>(
     write: (trx: Transaction<DB>) => Promise<Announcing<R>>,
@@ -641,7 +637,7 @@ export function createEntitiesData(
         const outcome = await write(trx);
         if (!outcome.written) return { ...outcome, announced: false };
         const { change, row } = outcome.written;
-        const before = announcedFields(await addChange(trx, change));
+        const before = await addChange(trx, change);
         // After the Legal Entity's, so its History reads in order.
         for (const followed of outcome.written.followedBy ?? []) {
           await addChange(trx, followed);
@@ -663,12 +659,12 @@ export function createEntitiesData(
   const payGroupMilestoneSets = createPayGroupMilestoneSetData(db);
 
   return {
-    ...createPayrollProvidersData(db, author),
+    ...createPayrollProvidersData(db, author, publisher),
     ...createPayrollProviderUseData(db),
     ...milestoneSets,
     ...payGroupMilestoneSets,
     ...createWorkingWeeksData(db, author, publisher),
-    ...createOperationsTeamsData(db, author),
+    ...createOperationsTeamsData(db, author, publisher),
     ...createPartyHolidaysData(db, author, {
       /**
        * A Legal Entity's day write announces it, whole, as `Legal Entity
@@ -688,12 +684,14 @@ export function createEntitiesData(
       drain: () => drainAfterWrite(db, publisher),
     }),
     ...createWorkersData(db),
-    ...createSupplementaryCyclesData(db, author),
-    ...createOffCyclesData(db, author),
-    ...createSchedulesData(db, author, {
-      ...milestoneSets,
-      ...payGroupMilestoneSets,
-    }),
+    ...createSupplementaryCyclesData(db, author, publisher),
+    ...createOffCyclesData(db, author, publisher),
+    ...createSchedulesData(
+      db,
+      author,
+      { ...milestoneSets, ...payGroupMilestoneSets },
+      publisher,
+    ),
 
     async searchLegalEntities(
       query,
@@ -1375,11 +1373,7 @@ export function createEntitiesData(
   }
 }
 
-/**
- * A Legal Entity as a write leaves it: what its Event carries, and its
- * Payroll provider and Operations team, which its Changes record but its
- * Event doesn't carry.
- */
+/** A Legal Entity as a write leaves it: what its Event carries. */
 export const writtenColumns = [
   "id",
   "legalName",
@@ -1473,8 +1467,8 @@ async function daysOf(db: Kysely<DB>, id: string) {
 
 /**
  * A Legal Entity as its Events carry it, with its Closures and Worked
- * Holidays (`days`, ADR 0082): never its Payroll provider or Operations
- * team, so the Legal Entity Event stays as it was before them.
+ * Holidays (`days`, ADR 0082), its Operations team and its Payroll
+ * provider, which Track keeps.
  */
 export function recordOf(
   {
@@ -1484,6 +1478,8 @@ export function recordOf(
     region,
     registrationNumber,
     accountId,
+    operationsTeamId,
+    payrollProviderId,
     archived,
     version,
     updatedAt,
@@ -1500,29 +1496,13 @@ export function recordOf(
     accountId,
     closures,
     workedHolidays,
+    operationsTeamId,
+    payrollProviderId,
     archived,
     version,
     updatedAt: updatedAt.toISOString(),
     updatedBy,
   };
-}
-
-/** The fields a Legal Entity's Changes record that its Events never carry. */
-const unannouncedFields = ["payrollProviderId", "operationsTeamId"];
-
-/**
- * A Change's `before` as the Event carries it: only the fields the Event
- * carries, so never the Payroll provider or Operations team, and none if
- * that leaves nothing.
- */
-function announcedFields(before: ChangeFields | null) {
-  if (!before) return null;
-  const announced = Object.fromEntries(
-    Object.entries(before).filter(
-      ([field]) => !unannouncedFields.includes(field),
-    ),
-  );
-  return Object.keys(announced).length > 0 ? announced : null;
 }
 
 /**

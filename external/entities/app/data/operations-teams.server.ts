@@ -1,4 +1,6 @@
 import { newId, type Author, type Result } from "@poc/db";
+import type { EntitiesEvent } from "@poc/events";
+import type { Publisher } from "@poc/events/server";
 import { addChange, readHistory, type RecordChangesPage } from "@poc/history";
 import { sql, type Kysely } from "kysely";
 
@@ -11,6 +13,7 @@ import type {
 import { ulid } from "../lib/ulid.ts";
 import type { OperationsTeamInput } from "./operations-team-input.server.ts";
 import {
+  announcingRecord,
   pickColumns,
   refuseNewChoice,
   refusingTakenName,
@@ -136,12 +139,15 @@ export function operationsTeamChangeFields({
 
 /**
  * Entities' Operations teams, read and written as `author`, whom writes
- * record as their Author. `createEntitiesData` gives them with the rest of
+ * record as their Author. Each write that changes one announces it to
+ * `publisher`, through the outbox (`announcingRecord`); the seed's, with
+ * none, announce nothing. `createEntitiesData` gives them with the rest of
  * Entities' data.
  */
 export function createOperationsTeamsData(
   db: Kysely<DB>,
   author: Author,
+  publisher?: Publisher<EntitiesEvent>,
 ): OperationsTeamsData {
   /**
    * Runs `write`, refusing it as `nameTaken`, naming the holder, if another
@@ -180,7 +186,7 @@ export function createOperationsTeamsData(
 
     async addOperationsTeam(input) {
       return refusingTakenNameOf(input, () =>
-        db.transaction().execute(async (trx) => {
+        announcingRecord(db, author, publisher, async (trx, announce) => {
           const row = await trx
             .insertInto("operationsTeams")
             .values({
@@ -198,7 +204,11 @@ export function createOperationsTeamsData(
             before: null,
             after: operationsTeamChangeFields(row),
           });
-          return { ok: true, value: pickColumns(row, operationsTeamColumns) };
+          await announce("operationsTeams", "added", row.id, null);
+          return {
+            ok: true as const,
+            value: pickColumns(row, operationsTeamColumns),
+          };
         }),
       );
     },
@@ -206,9 +216,11 @@ export function createOperationsTeamsData(
     async editOperationsTeam(id, input) {
       if (!ulid.test(id)) return { ok: false, failure: "notFound" };
       return refusingTakenNameOf(input, () =>
-        db
-          .transaction()
-          .execute(async (trx): Promise<EditOperationsTeamResult> => {
+        announcingRecord(
+          db,
+          author,
+          publisher,
+          async (trx, announce): Promise<EditOperationsTeamResult> => {
             const current = await trx
               .selectFrom("operationsTeams")
               .select([...operationsTeamColumns, "version"])
@@ -232,15 +244,17 @@ export function createOperationsTeamsData(
               .where("id", "=", id)
               .returning([...operationsTeamColumns, "version"])
               .executeTakeFirstOrThrow();
-            await addChange(trx, {
+            const before = await addChange(trx, {
               record: "operations-team",
               kind: "edited",
               by: author,
               before: operationsTeamChangeFields(current),
               after: operationsTeamChangeFields(row),
             });
+            await announce("operationsTeams", "changed", id, before);
             return { ok: true, value: pickColumns(row, operationsTeamColumns) };
-          }),
+          },
+        ),
       );
     },
 
@@ -266,6 +280,7 @@ export function createOperationsTeamsData(
     async archiveOperationsTeam(id) {
       return setArchived(db, author, "operationsTeams", id, {
         archived: true,
+        publisher,
         read: (trx) =>
           trx
             .selectFrom("operationsTeams")

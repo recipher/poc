@@ -36,10 +36,9 @@ const seededAt = new Date("2026-01-01T00:00:00Z");
  * Entities' seed, which `db:seed`, `db:reset`, the test harness and the
  * migrator off production run. A reseed is a write by System: it inserts a
  * missing seeded Legal Entity, puts back one that differs from the seed or
- * is Archived, bumping its `version` and announcing it (unless only its
- * Payroll provider or Operations team differs, which its Events don't
- * carry) with its Closures and Worked Holidays, as its own writes announce
- * it (ADR 0082), and leaves the
+ * is Archived, bumping its `version` and announcing it with its Closures
+ * and Worked Holidays, as its own writes announce it (ADR 0082), and leaves
+ * the
  * others exactly as they are. The seeded Payroll providers and Operations
  * teams come first, so a Legal Entity can use one, then the Legal Entities, then the seeded Pay
  * groups, Entities' Copy of the platform's seeded Accounts, its Copy of
@@ -58,9 +57,8 @@ export const seed: Seed<DB> = async (db) => {
       operationsTeamId: heldTeam(legalEntity.operationsTeamId),
     })),
     seededAt,
-    // As the App's own writes leave them out of the Legal Entity Event.
-    unannounced: ["payrollProviderId", "operationsTeamId"],
-    // And carry its Closures and Worked Holidays in it (ADR 0082).
+    // As the App's own writes carry its Closures and Worked Holidays in
+    // its Event (ADR 0082).
     carried: legalEntityDaysIn,
   });
   await seedPayGroups(db, held);
