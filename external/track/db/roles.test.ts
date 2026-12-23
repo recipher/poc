@@ -100,6 +100,16 @@ describe("track_app", () => {
     ]);
   });
 
+  it("can add Superseded snapshots but never delete them", async () => {
+    await grantAppRole(owner, "track", "track_app");
+
+    const { rows } = await sql<{ deletes: boolean; inserts: boolean }>`
+      select has_table_privilege('track_app', 'pay_run_versions', 'delete') as deletes,
+        has_table_privilege('track_app', 'pay_run_versions', 'insert') as inserts
+    `.execute(owner);
+    expect(rows).toEqual([{ deletes: false, inserts: true }]);
+  });
+
   it("can add to and change its Copies of Operations teams and Payroll providers but never delete them", async () => {
     await grantAppRole(owner, "track", "track_app");
 

@@ -100,4 +100,32 @@ describe("ChangesTab", () => {
       "No → Yes",
     );
   });
+  it("links a Change to what it points at, when it says", () => {
+    render(
+      <ChangesTab
+        changes={[
+          {
+            ...restored,
+            kind: "edited",
+            reason: "Schedule version 2",
+            link: { label: "Version 1", href: "/pay-runs/1/versions/1" },
+          },
+          archived,
+        ]}
+        page={1}
+        pages={1}
+        href={(to) => `?changes-page=${to}`}
+        renderLink={(link) => <a {...link} />}
+      />,
+    );
+    const [edited, archive] = within(
+      screen.getByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+
+    expect(
+      within(edited!).getByRole("link", { name: "Version 1" }),
+    ).toHaveAttribute("href", "/pay-runs/1/versions/1");
+    expect(edited).toHaveTextContent(/Schedule version 2\s*Version 1/);
+    expect(within(archive!).queryByRole("link")).toBeNull();
+  });
 });

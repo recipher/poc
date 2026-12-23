@@ -3,7 +3,11 @@
  * Please do not edit it manually.
  */
 
-import type { CycleKind, MilestoneState } from "../app/lib/pay-runs.ts";
+import type {
+  CycleKind,
+  MilestoneState,
+  VersionMilestone,
+} from "../app/lib/pay-runs.ts";
 import type { Author } from "@poc/db";
 import type { ColumnType } from "kysely";
 
@@ -136,6 +140,19 @@ export interface PayRuns {
   version: Generated<number>;
 }
 
+export interface PayRunVersions {
+  id: string;
+  milestones: ColumnType<VersionMilestone[], string, never>;
+  payDate: string;
+  payRunId: string;
+  periodFirstDay: string | null;
+  periodLastDay: string | null;
+  plannedOnly: boolean;
+  recordedAt: Generated<Timestamp>;
+  scheduleId: string;
+  scheduleNumber: number;
+}
+
 export interface SupplementaryCycleCopies {
   archived: boolean;
   frequency: string;
@@ -156,5 +173,6 @@ export interface DB {
   payRunMilestones: PayRunMilestones;
   payRunNotes: PayRunNotes;
   payRuns: PayRuns;
+  payRunVersions: PayRunVersions;
   supplementaryCycleCopies: SupplementaryCycleCopies;
 }

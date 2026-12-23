@@ -204,6 +204,36 @@ describe("a record's History", () => {
     expect(changes[1]).not.toHaveProperty("reason");
   });
 
+  it("keeps a removed Change, to a record a write took out but kept", async () => {
+    const holiday = christmas();
+    await addChange(db, {
+      record: "holiday",
+      kind: "added",
+      by,
+      before: null,
+      after: holiday,
+    });
+
+    await addChange(db, {
+      record: "holiday",
+      kind: "removed",
+      by: SYSTEM,
+      before: holiday,
+      after: { ...holiday, version: 2, removed: true },
+    });
+
+    const { changes } = await readHistory(db, {
+      record: "holiday",
+      id: holiday.id,
+    });
+    expect(changes[0]).toMatchObject({
+      kind: "removed",
+      version: 2,
+      before: { removed: false },
+      after: { removed: true },
+    });
+  });
+
   it("refuses a second Change at the same version of a record", async () => {
     const holiday = christmas();
     const change = {

@@ -101,3 +101,39 @@ export const historyReasonMigration: Migration = {
     await db.schema.alterTable("history").dropColumn("reason").execute();
   },
 };
+
+/**
+ * History's third migration: lets a Change be `removed`, to a record a
+ * write took out but kept, such as a Milestone a later Schedule version
+ * drops from Track's Pay run. For an App's own migrations list, after
+ * `historyReasonMigration`, only if it adds `removed` Changes:
+ *
+ * ```ts
+ * "2027010300_add_holidays_history_removed_kind": historyRemovedKindMigration,
+ * ```
+ *
+ * Expand only (ADR 0012): it widens the check on `kind`, so every Change a
+ * server a deploy behind writes still passes. Frozen like any applied
+ * migration.
+ */
+export const historyRemovedKindMigration: Migration = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async up(db: Kysely<any>): Promise<void> {
+    await sql`alter table history
+      drop constraint history_kind_check,
+      add constraint history_kind_check
+        check (kind in ('added', 'edited', 'archived', 'restored', 'removed', 'started'))`.execute(
+      db,
+    );
+  },
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async down(db: Kysely<any>): Promise<void> {
+    await sql`alter table history
+      drop constraint history_kind_check,
+      add constraint history_kind_check
+        check (kind in ('added', 'edited', 'archived', 'restored', 'started'))`.execute(
+      db,
+    );
+  },
+};

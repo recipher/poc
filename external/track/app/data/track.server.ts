@@ -32,6 +32,16 @@ import {
   payRunMilestoneRecord,
   payRunRecord,
 } from "./pay-run-history.server.ts";
+import {
+  hasVersions,
+  listVersions,
+  type PayRunVersion,
+  type PayRunVersionListing,
+  readVersion,
+  supersededBy,
+} from "./pay-run-versions.server.ts";
+
+export type { PayRunVersion, PayRunVersionListing };
 
 /** A record a Pay run names, by Entities' or Account's id and its name. */
 export interface Named {
@@ -168,6 +178,11 @@ export type MilestoneMove =
 export interface PayRunChange extends RecordChange {
   /** Its Milestone's name, for a Milestone's Change. */
   subject?: string;
+  /**
+   * For a supersession's Change, the number of the Schedule version it
+   * superseded, whose Superseded snapshot it links to.
+   */
+  superseded?: number;
 }
 
 /** A page of a Pay run's History and its Milestones'. */
@@ -187,6 +202,8 @@ export interface PayRun extends PayRunListing {
   account: Named | null;
   /** Its live Milestones, in order. */
   milestones: PayRunMilestone[];
+  /** Whether Track keeps a Superseded snapshot of it, for its Versions tab. */
+  superseded: boolean;
   /**
    * Whether its Milestones are locked, since its Off-cycle is Archived:
    * none moves until Entities Restores it.
@@ -264,6 +281,20 @@ export interface TrackData {
     id: string,
     options?: { page?: number },
   ): Promise<PayRunChangesPage | undefined>;
+  /**
+   * The Superseded snapshots of the Pay run `id`, newest first, or
+   * `undefined` when Track holds none or the User may not see it.
+   */
+  listPayRunVersions(id: string): Promise<PayRunVersionListing[] | undefined>;
+  /**
+   * The Superseded snapshot of the Pay run `id` at Schedule version
+   * `number`, or `undefined` when Track keeps none or the User may not see
+   * it.
+   */
+  readPayRunVersion(
+    id: string,
+    number: number,
+  ): Promise<PayRunVersion | undefined>;
   /**
    * Moves the Pay run `payRunId`'s live Milestone `milestoneId` to
    * `state`, last write winning, as an Administrator alone may, asked of
@@ -427,6 +458,16 @@ export function createTrackData(
         "supplementaryCycleCopies.archived as supplementaryCycleArchived",
         "offCycleCopies.archived as offCycleArchived",
       ]);
+
+  /** Whether Track holds the Pay run `id`. */
+  const held = async (id: string) =>
+    Boolean(
+      await db
+        .selectFrom("payRuns")
+        .select("id")
+        .where("id", "=", id)
+        .executeTakeFirst(),
+    );
 
   /**
    * `query` narrowed by the `filters` its columns answer: all but the
@@ -735,6 +776,7 @@ export function createTrackData(
           completedBy: milestone.completedBy,
         })),
         locked: row.offCycleArchived === true,
+        superseded: await hasVersions(db, id),
         administrator: true,
       };
     },
@@ -747,6 +789,18 @@ export function createTrackData(
       return row?.id;
     },
 
+    async listPayRunVersions(id) {
+      if (!(await isAdministrator())) return undefined;
+      if (!(await held(id))) return undefined;
+      return listVersions(db, id);
+    },
+
+    async readPayRunVersion(id, number) {
+      if (!(await isAdministrator())) return undefined;
+      const version = await readVersion(db, id, number);
+      return version && { ...version, administrator: true };
+    },
+
     async readPayRunHistory(id, { page } = {}) {
       if (!(await isAdministrator())) return undefined;
       const milestones = await db
@@ -755,6 +809,7 @@ export function createTrackData(
         .where("payRunId", "=", id)
         .execute();
       const names = new Map(milestones.map(({ id, name }) => [id, name]));
+      const superseded = await supersededBy(db, id);
       const { changes, ...pages } = await readHistory(db, {
         records: [
           { record: payRunRecord, id },
@@ -767,11 +822,19 @@ export function createTrackData(
       });
       return {
         ...pages,
-        changes: changes.map((change) =>
-          change.record === payRunMilestoneRecord
-            ? { ...change, subject: names.get(change.recordId) }
-            : change,
-        ),
+        changes: changes.map((change): PayRunChange => {
+          const version =
+            change.reason === undefined
+              ? undefined
+              : superseded.get(change.reason);
+          return {
+            ...change,
+            ...(change.record === payRunMilestoneRecord
+              ? { subject: names.get(change.recordId) }
+              : {}),
+            ...(version === undefined ? {} : { superseded: version }),
+          };
+        }),
       };
     },
 

@@ -4,6 +4,7 @@ import {
   dateValue,
   isOneOf,
   rawValue,
+  yesNo,
 } from "@poc/ui/components/changes-tab";
 import { exactTime } from "@poc/ui/lib/relative-time";
 import { data, Link, useLocation } from "react-router";
@@ -47,6 +48,7 @@ const fields = {
         : rawValue(value),
   },
   reason: { label: "Reason" },
+  removed: { label: "Removed", format: yesNo },
   completedAt: {
     label: "Completed",
     format: (value) =>
@@ -59,15 +61,30 @@ const fields = {
 /**
  * The Pay run's Changes tab, an Administrator's: its History and its
  * Milestones', newest first, each Milestone's Change named by the
- * Milestone.
+ * Milestone, and each supersession's Change linked to the version it
+ * superseded.
  */
-export default function PayRunChanges({ loaderData }: Route.ComponentProps) {
+export default function PayRunChanges({
+  loaderData,
+  params,
+}: Route.ComponentProps) {
   const { changes, page, pages } = loaderData;
   const { pathname, search } = useLocation();
+  const base = `/pay-runs/${params.payRunId}`;
 
   return (
     <ChangesTab
-      changes={changes}
+      changes={changes.map(({ superseded, ...change }) =>
+        superseded === undefined
+          ? change
+          : {
+              ...change,
+              link: {
+                label: `Version ${superseded}`,
+                href: `${base}/versions/${superseded}`,
+              },
+            },
+      )}
       page={page}
       pages={pages}
       fields={fields}

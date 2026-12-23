@@ -36,12 +36,15 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 /**
  * The Pay run's tabs, in order, each a child route at its address plus
- * `path`: Milestones, the index, at the page's own address, then Notes and
- * Changes. One marked `administrator` shows only to an Administrator.
+ * `path`: Milestones, the index, at the page's own address, then Notes,
+ * Versions and Changes. One marked `administrator` shows only to an
+ * Administrator, one marked `superseded` only once Track keeps an earlier
+ * version of the Pay run.
  */
 const tabs = [
   { label: "Milestones", path: "" },
   { label: "Notes", path: "/notes", administrator: true },
+  { label: "Versions", path: "/versions", superseded: true },
   { label: "Changes", path: "/changes", administrator: true },
 ];
 
@@ -104,10 +107,14 @@ export default function PayRun({ loaderData }: Route.ComponentProps) {
         label="Pay run"
         tabs={tabs
           .filter((tab) => administrator || !tab.administrator)
+          .filter((tab) => payRun.superseded || !tab.superseded)
           .map((tab) => ({
             label: tab.label,
             href: `${base}${tab.path}${search}`,
-            current: path === `${base}${tab.path}`,
+            // A version's own page is under its Versions tab.
+            current:
+              path === `${base}${tab.path}` ||
+              (tab.path !== "" && path.startsWith(`${base}${tab.path}/`)),
           }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />
