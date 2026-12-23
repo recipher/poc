@@ -228,7 +228,7 @@ describe("approving Drafts from the Schedules tab", () => {
           "",
           "Thu 31 Dec",
           "",
-          "Version 2 LiveApproved by Alice, 11 Dec 2026",
+          "Version 2 LiveApproved by Alice, 11 Dec 2026Pay run",
           "Funding Mon 28 Dec→Pay date Thu 31 Dec",
         ],
         [
@@ -244,6 +244,74 @@ describe("approving Drafts from the Schedules tab", () => {
     fireEvent.click(within(december).getByRole("button", { name: /Dec 2026/ }));
     // Dec 2026 and Jan 2027, their versions shut.
     expect(await rowsText()).toHaveLength(2);
+  });
+
+  it("links each Live Schedule, and no Draft or Superseded one, to its Pay run in Track", async () => {
+    const { payGroupId } = await liveAndReplaced("PT", "RO");
+    await approveAll(payGroupId);
+    await data.generateSchedules(regularCycleOf(payGroupId), {
+      from: "2027-02-01",
+      to: "2027-02-01",
+    });
+    const liveOf = async (first: string) =>
+      (await data.listSchedules(payGroupId))
+        .find((period) => period.first === first)!
+        .versions.find(({ state }) => state === "live")!.id;
+    const [december, january] = [
+      await liveOf("2026-12-01"),
+      await liveOf("2027-01-01"),
+    ];
+    renderAt(`/schedules/${payGroupId}`, data, {
+      shellOrigin: "https://shell.example",
+    });
+    const payRunLink = (tr: HTMLElement) =>
+      within(tr).queryByRole("link", { name: "Pay run" });
+
+    expect(payRunLink(await row("Dec 2026"))).toHaveAttribute(
+      "href",
+      `https://shell.example/track/schedules/${december}`,
+    );
+    expect(payRunLink(await row("Dec 2026"))).toHaveAttribute("target", "_top");
+    expect(payRunLink(await row("Jan 2027"))).toHaveAttribute(
+      "href",
+      `https://shell.example/track/schedules/${january}`,
+    );
+    expect(payRunLink(await row("Feb 2027"))).toBeNull();
+
+    fireEvent.click(
+      within(await row("Dec 2026")).getByRole("button", { name: /Dec 2026/ }),
+    );
+    const version = async (number: number) =>
+      (await grid())
+        .getAllByRole("row")
+        .find((tr) => tr.dataset.version === String(number))!;
+    expect(payRunLink(await version(2))).toHaveAttribute(
+      "href",
+      `https://shell.example/track/schedules/${december}`,
+    );
+    expect(payRunLink(await version(1))).toBeNull();
+  });
+
+  it("links a Live Schedule replaced by a Draft only from its own version's row", async () => {
+    const { payGroupId } = await liveAndReplaced("SK", "SI");
+    const live = (await data.listSchedules(payGroupId))
+      .find((period) => period.first === "2026-12-01")!
+      .versions.find(({ state }) => state === "live")!.id;
+    renderAt(`/schedules/${payGroupId}`, data, {
+      shellOrigin: "https://shell.example",
+    });
+
+    const december = await row("Dec 2026");
+    expect(
+      within(december).queryByRole("link", { name: "Pay run" }),
+    ).toBeNull();
+    fireEvent.click(within(december).getByRole("button", { name: /Dec 2026/ }));
+    const version = (await grid())
+      .getAllByRole("row")
+      .find((tr) => tr.dataset.version === "1")!;
+    expect(
+      within(version).getByRole("link", { name: "Pay run" }),
+    ).toHaveAttribute("href", `https://shell.example/track/schedules/${live}`);
   });
 
   describe("approves nothing", () => {

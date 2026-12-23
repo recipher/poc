@@ -112,12 +112,17 @@ export function rowOf(
         : "none") as TimelineEntry["status"],
     periodStatus,
     cells,
+    // The Live Schedule, shown, by id, which its Pay run in Track is
+    // found by: none for a Draft, shown in its place.
+    payRun: draft ? undefined : live?.id,
     draft: draft && {
       ...draftReviewOf(draft, live),
       outOfDate: draft.outOfDate,
     },
     versions: versions.map((version) => ({
       number: version.number,
+      // Only the Live version has a Pay run that tracks it.
+      payRun: version.state === "live" ? version.id : undefined,
       state: version.state === "live" ? "Live" : "Superseded",
       approved: `Approved by ${version.approvedBy.name}, ${formatDate(version.approvedAt.toISOString().slice(0, 10))}`,
       cells: cellsOf(version.dates, moves.get(version.id)),
