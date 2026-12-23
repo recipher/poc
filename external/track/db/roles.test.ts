@@ -54,7 +54,7 @@ describe("track_app", () => {
         has_table_privilege('track_app', t, 'delete') as deletes,
         has_table_privilege('track_app', t, 'insert') as inserts,
         has_table_privilege('track_app', t, 'update') as updates
-      from unnest(array['account_copies', 'legal_entity_copies', 'pay_group_copies', 'pay_runs', 'pay_run_milestones', 'pay_run_notes', 'history']) as t
+      from unnest(array['account_copies', 'legal_entity_copies', 'pay_group_copies', 'pay_runs', 'pay_run_milestones', 'pay_run_notes', 'supplementary_cycle_copies', 'off_cycle_copies', 'history']) as t
       order by t
     `.execute(owner);
     expect(rows).toEqual([
@@ -62,6 +62,12 @@ describe("track_app", () => {
       { table: "history", deletes: false, inserts: true, updates: false },
       {
         table: "legal_entity_copies",
+        deletes: false,
+        inserts: true,
+        updates: true,
+      },
+      {
+        table: "off_cycle_copies",
         deletes: false,
         inserts: true,
         updates: true,
@@ -85,6 +91,12 @@ describe("track_app", () => {
         updates: true,
       },
       { table: "pay_runs", deletes: false, inserts: true, updates: true },
+      {
+        table: "supplementary_cycle_copies",
+        deletes: false,
+        inserts: true,
+        updates: true,
+      },
     ]);
   });
 });
