@@ -7,8 +7,8 @@ import { describe, expect, it } from "vitest";
 
 // The SST app declares resources as it loads, so this reads its source
 // instead: Track's server reads the platform's Maintenance switch (ADR
-// 0048), so it spreads `platformMaintenance()`'s environment and grants, as
-// its sweep and subscriber will when they come, as the platform's `infra/maintenance.test.ts`
+// 0048), so it and its subscriber spread `platformMaintenance()`'s
+// environment and grants, as the platform's `infra/maintenance.test.ts`
 // holds its own to `maintenanceServer`.
 
 const root = join(import.meta.dirname, "..");
@@ -37,16 +37,21 @@ function declared(file: string, kinds: string[]) {
 describe("what writes or serves for Track", () => {
   const servers = declared("sst.config.ts", ["sst.aws.React"]);
   const jobs = declared("infra/database.ts", ["sst.aws.CronV2"]);
+  const subscribers = declared("infra/subscriber.ts", ["sst.aws.Function"]);
 
-  it("is found: the server, and no job yet", () => {
+  it("is found: the server and the subscriber, and no job", () => {
     expect([...servers.keys()]).toEqual(["Track"]);
     expect([...jobs.keys()]).toEqual([]);
+    expect([...subscribers.keys()]).toEqual(["TrackSubscriber"]);
   });
 
-  it.each([...servers, ...jobs])("%s can read the switch", (_, options) => {
-    expect(options).toMatch(
-      /permissions: (\[\s*\.\.\.)?maintenance\.permissions/,
-    );
-    expect(options).toContain("...maintenance.environment");
-  });
+  it.each([...servers, ...jobs, ...subscribers])(
+    "%s can read the switch",
+    (_, options) => {
+      expect(options).toMatch(
+        /permissions: (\[\s*\.\.\.)?maintenance\.permissions/,
+      );
+      expect(options).toContain("...maintenance.environment");
+    },
+  );
 });

@@ -1,4 +1,13 @@
 import type { Migrations } from "@poc/db";
+import * as createCopies from "./2026122300_create_copies.ts";
+import * as createHistory from "./2026122301_create_history.ts";
+import * as addHistoryReason from "./2026122302_add_history_reason.ts";
+import * as createPayRuns from "./2026122303_create_pay_runs.ts";
 
 /** Track's migrations, by name, in the order they run. */
-export const migrations: Migrations = {};
+export const migrations: Migrations = {
+  "2026122300_create_copies": createCopies,
+  "2026122301_create_history": createHistory,
+  "2026122302_add_history_reason": addHistoryReason,
+  "2026122303_create_pay_runs": createPayRuns,
+};

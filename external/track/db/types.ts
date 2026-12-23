@@ -3,4 +3,109 @@
  * Please do not edit it manually.
  */
 
-export interface DB {}
+import type { CycleKind, MilestoneState } from "../app/lib/pay-runs.ts";
+import type { Author } from "@poc/db";
+import type { ColumnType } from "kysely";
+
+export type Generated<T> =
+  T extends ColumnType<infer S, infer I, infer U>
+    ? ColumnType<S, I | undefined, U>
+    : ColumnType<T, T | undefined, T>;
+
+export type Json = JsonValue;
+
+export type JsonArray = JsonValue[];
+
+export type JsonObject = {
+  [x: string]: JsonValue | undefined;
+};
+
+export type JsonPrimitive = boolean | number | string | null;
+
+export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
+
+export type Timestamp = ColumnType<Date, Date | string, Date | string>;
+
+export interface AccountCopies {
+  archived: boolean;
+  id: string;
+  name: string;
+  version: number;
+}
+
+export interface History {
+  after: Json;
+  at: Generated<Timestamp>;
+  author: Json;
+  before: Json | null;
+  id: string;
+  kind: string;
+  reason: string | null;
+  recordId: string;
+  recordKind: string;
+  version: number;
+}
+
+export interface LegalEntityCopies {
+  accountId: string | null;
+  archived: boolean;
+  country: string;
+  id: string;
+  legalName: string;
+  operationsTeamId: string | null;
+  payrollProviderId: string | null;
+  version: number;
+}
+
+export interface PayGroupCopies {
+  archived: boolean;
+  frequency: string | null;
+  id: string;
+  legalEntityId: string;
+  name: string;
+  payrollProviderId: string | null;
+  version: number;
+}
+
+export interface PayRunMilestones {
+  completedAt: Timestamp | null;
+  completedBy: Author | null;
+  createdAt: Generated<Timestamp>;
+  id: string;
+  name: string;
+  payRunId: string;
+  plannedDate: string;
+  position: number;
+  reason: string | null;
+  removed: Generated<boolean>;
+  role: string | null;
+  side: string;
+  state: ColumnType<MilestoneState, MilestoneState | undefined, MilestoneState>;
+  updatedAt: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
+export interface PayRuns {
+  createdAt: Generated<Timestamp>;
+  cycleKind: CycleKind;
+  id: string;
+  offCycleId: string | null;
+  payDate: string;
+  payGroupId: string;
+  periodFirstDay: string | null;
+  periodLastDay: string | null;
+  scheduleId: string;
+  scheduleNumber: number;
+  supplementaryCycleId: string | null;
+  updatedAt: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
+export interface DB {
+  accountCopies: AccountCopies;
+  history: History;
+  legalEntityCopies: LegalEntityCopies;
+  payGroupCopies: PayGroupCopies;
+  payRunMilestones: PayRunMilestones;
+  payRuns: PayRuns;
+}
