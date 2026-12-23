@@ -209,12 +209,15 @@ test.describe("Acme Construction's seeded members", () => {
   }
 
   // A Payroll manager sees Entities, read-only for their Accounts' Legal
-  // Entities, and Payroll; a Workforce manager neither (ADR 0062). Entities
-  // doesn't run in this suite: its own e2e shows what paula sees in it.
+  // Entities, and so Track (ADR 0065), and Payroll; a Workforce manager
+  // neither (ADR 0062). Entities and Track don't run in this suite: their
+  // own e2e shows what paula sees in each.
   test.describe("paula, a Payroll manager", () => {
     test.use({ user: "paula" });
 
-    test("sees Entities and Payroll, and no Worker", async ({ page }) => {
+    test("sees Entities, Track and Payroll, and no Worker", async ({
+      page,
+    }) => {
       await page.goto(`${urls.shell}/home`);
 
       expect(await sidebarOf(page)).toEqual([
@@ -222,6 +225,7 @@ test.describe("Acme Construction's seeded members", () => {
         "Account",
         "Payroll",
         "Legal Entities",
+        "Track",
       ]);
     });
   });
@@ -229,13 +233,14 @@ test.describe("Acme Construction's seeded members", () => {
   test.describe("wendy, a Workforce manager", () => {
     test.use({ user: "wendy" });
 
-    test("sees neither Entities nor Payroll", async ({ page }) => {
+    test("sees neither Entities, Track nor Payroll", async ({ page }) => {
       await page.goto(`${urls.shell}/home`);
 
       const sidebar = await sidebarOf(page);
       expect(sidebar).toContain("Account");
       expect(sidebar).not.toContain("Payroll");
       expect(sidebar).not.toContain("Legal Entities");
+      expect(sidebar).not.toContain("Track");
     });
   });
 });

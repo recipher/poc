@@ -19,6 +19,8 @@ const descriptions: Partial<Record<string, string>> = {
   holidays: "the Holidays of every Country and Region.",
   entities:
     "the Legal Entities, ours and our Accounts', the Pay groups each pays its Workers in, and their Schedules and Pay dates.",
+  track:
+    "the Pay runs, one for each Live Schedule in Legal Entities, tracking how its Milestones are going, by Pay group.",
   access: "the Users: who may sign in, and what each may do.",
   service: "each User's Sessions and their Trails of Page views.",
   inbox: "the User's Notifications, reached from the bell.",

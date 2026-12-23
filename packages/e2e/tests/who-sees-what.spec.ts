@@ -13,13 +13,14 @@ import { appIn, apps, bridged } from "./frames";
 import { expect, signInAtStub, test } from "./test";
 
 // FGA decides which Apps a User sees (ADR 0036): the Shell's sidebar shows
-// the gated Apps (Worker, Account, Holidays, Entities, Time, Access and Service) a User may
+// the gated Apps (Worker, Account, Holidays, Entities, Time, Track, Access and Service) a User may
 // view (`can_view` on `app:<slug>`), and Home, Inbox and Settings always.
 // Each gated App checks the same in its root: "Not permitted" on a no, and
 // the Shell answers 404 for it. alice is an Administrator, by the tuple
 // global setup writes; tom owns the seeded Account Brightside Homes; sanne
 // is a seeded Worker; paula is a Payroll manager of Acme Construction; lucy
-// owns nothing. Time's viewers are the Worker App's (ADR 0065). Their records' tuples come from
+// owns nothing. Time's viewers are the Worker App's, and Track's
+// Entities' (ADR 0065). Their records' tuples come from
 // the e2e databases' rebuild, which drains them to the `e2e` store.
 
 /** The sidebar's entries, as their names, in order. */
@@ -57,6 +58,7 @@ test.describe("an Administrator", () => {
       "Payroll",
       "Holidays",
       "Legal Entities",
+      "Track",
       "Access",
       "Service",
     ]);
@@ -148,8 +150,9 @@ test.describe("an Account Owner", () => {
   test.use({ user: "tom" });
 
   // Every Account Owner sees Entities, read-only for their Accounts' Legal
-  // Entities (ADR 0062), and Time, as they see Worker (ADR 0065).
-  test("sees Account, Worker, Payroll, Entities and Time, and not Holidays, Access or Service", async ({
+  // Entities (ADR 0062), Time, as they see Worker, and Track, as they see
+  // Entities (ADR 0065).
+  test("sees Account, Worker, Payroll, Entities, Time and Track, and not Holidays, Access or Service", async ({
     page,
   }) => {
     await page.goto(`${urls.shell}/home`);
@@ -161,6 +164,7 @@ test.describe("an Account Owner", () => {
       "Account",
       "Payroll",
       "Legal Entities",
+      "Track",
     ]);
   });
 
@@ -458,7 +462,8 @@ test.describe("a Worker", () => {
   });
 });
 
-// A Payroll manager sees no Worker, so no Time either (ADR 0065).
+// A Payroll manager sees no Worker, so no Time either, but Entities, so
+// Track too (ADR 0065).
 test.describe("a Payroll manager", () => {
   test.use({ user: "paula" });
 
@@ -470,6 +475,7 @@ test.describe("a Payroll manager", () => {
       "Account",
       "Payroll",
       "Legal Entities",
+      "Track",
     ]);
   });
 });
