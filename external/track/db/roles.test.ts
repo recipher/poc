@@ -87,4 +87,14 @@ describe("track_app", () => {
       { table: "pay_runs", deletes: false, inserts: true, updates: true },
     ]);
   });
+
+  it("can add Superseded snapshots but never delete them", async () => {
+    await grantAppRole(owner, "track", "track_app");
+
+    const { rows } = await sql<{ deletes: boolean; inserts: boolean }>`
+      select has_table_privilege('track_app', 'pay_run_versions', 'delete') as deletes,
+        has_table_privilege('track_app', 'pay_run_versions', 'insert') as inserts
+    `.execute(owner);
+    expect(rows).toEqual([{ deletes: false, inserts: true }]);
+  });
 });

@@ -37,6 +37,25 @@ export const milestoneStates: readonly MilestoneState[] = [
   "skipped",
 ];
 
+/**
+ * One Milestone of a Superseded snapshot, as it stood when a later Schedule
+ * version superseded its version: its plan, and its Milestone state,
+ * reason and completion then. A late arrival's snapshot holds the plan
+ * alone, its `state` `null`.
+ */
+export interface VersionMilestone {
+  position: number;
+  name: string;
+  side: string;
+  role: string | null;
+  plannedDate: string;
+  state: MilestoneState | null;
+  reason: string | null;
+  /** When it was Completed, an ISO time, if it was. */
+  completedAt: string | null;
+  completedBy: { id: string; name: string; email: string } | null;
+}
+
 /** The Milestone states that need a reason: Blocked and Skipped. */
 export const needsReason = (state: MilestoneState) =>
   state === "blocked" || state === "skipped";

@@ -13,7 +13,7 @@ import {
 import type { Kysely, Selectable } from "kysely";
 import { createContext } from "react-router";
 
-import type { DB, PayRunNotes } from "../../db/types.ts";
+import type { DB, PayRunNotes, PayRunVersions } from "../../db/types.ts";
 import {
   type CycleKind,
   isActive,
@@ -25,11 +25,13 @@ import {
   payRunStatusOf,
   reasonMaxLength,
   todayUtc,
+  type VersionMilestone,
 } from "../lib/pay-runs.ts";
 import {
   milestoneFields,
   payRunMilestoneRecord,
   payRunRecord,
+  supersessionReason,
 } from "./pay-run-history.server.ts";
 
 /** A record a Pay run names, by Entities' or Account's id and its name. */
@@ -93,6 +95,35 @@ export type MilestoneMove =
 export interface PayRunChange extends RecordChange {
   /** Its Milestone's name, for a Milestone's Change. */
   subject?: string;
+  /**
+   * For a supersession's Change, the number of the Schedule version it
+   * superseded, whose Superseded snapshot it links to.
+   */
+  superseded?: number;
+}
+
+/** A Superseded snapshot of a Pay run, as its Versions tab lists it. */
+export interface PayRunVersionListing {
+  /** Its Schedule version number. */
+  number: number;
+  payDate: string;
+  /**
+   * Whether it holds its plan alone: an older version that arrived after
+   * the Pay run had moved past it.
+   */
+  plannedOnly: boolean;
+  /** When Track kept it. */
+  recordedAt: Date;
+}
+
+/** A Superseded snapshot of a Pay run, read-only, as its page shows it. */
+export interface PayRunVersion extends PayRunVersionListing {
+  periodFirstDay: string | null;
+  periodLastDay: string | null;
+  /** Its Milestones in order, as they stood when it was superseded. */
+  milestones: VersionMilestone[];
+  /** Whether the User is an Administrator, who alone sees reasons and Authors. */
+  administrator: boolean;
 }
 
 /** A page of a Pay run's History and its Milestones'. */
@@ -112,6 +143,8 @@ export interface PayRun extends PayRunListing {
   account: Named | null;
   /** Its live Milestones, in order. */
   milestones: PayRunMilestone[];
+  /** Whether Track keeps a Superseded snapshot of it, for its Versions tab. */
+  superseded: boolean;
   /**
    * Whether the User is an Administrator, who alone moves Milestones and
    * sees reasons, Authors and History.
@@ -156,6 +189,20 @@ export interface TrackData {
     id: string,
     options?: { page?: number },
   ): Promise<PayRunChangesPage | undefined>;
+  /**
+   * The Superseded snapshots of the Pay run `id`, newest first, or
+   * `undefined` when Track holds none or the User may not see it.
+   */
+  listPayRunVersions(id: string): Promise<PayRunVersionListing[] | undefined>;
+  /**
+   * The Superseded snapshot of the Pay run `id` at Schedule version
+   * `number`, or `undefined` when Track keeps none or the User may not see
+   * it.
+   */
+  readPayRunVersion(
+    id: string,
+    number: number,
+  ): Promise<PayRunVersion | undefined>;
   /**
    * Moves the Pay run `payRunId`'s live Milestone `milestoneId` to
    * `state`, last write winning, as an Administrator alone may, asked of
@@ -269,6 +316,43 @@ export function createTrackData(
         "payRuns.periodLastDay",
       ]);
 
+  /** Whether Track holds the Pay run `id`. */
+  const held = async (id: string) =>
+    Boolean(
+      await db
+        .selectFrom("payRuns")
+        .select("id")
+        .where("id", "=", id)
+        .executeTakeFirst(),
+    );
+
+  /**
+   * The Schedule versions the Pay run `id` held before its current one,
+   * by the reason of the supersession that superseded each: version N's
+   * supersession superseded the highest version it held below N.
+   */
+  const supersededBy = async (id: string) => {
+    const payRun = await db
+      .selectFrom("payRuns")
+      .select("scheduleNumber")
+      .where("id", "=", id)
+      .executeTakeFirst();
+    const versions = await db
+      .selectFrom("payRunVersions")
+      .select("scheduleNumber")
+      .where("payRunId", "=", id)
+      .where("plannedOnly", "=", false)
+      .orderBy("scheduleNumber")
+      .execute();
+    const numbers = versions.map(({ scheduleNumber }) => scheduleNumber);
+    const by = new Map<string, number>();
+    numbers.forEach((number, index) => {
+      const next = numbers[index + 1] ?? payRun?.scheduleNumber;
+      if (next !== undefined) by.set(supersessionReason(next), number);
+    });
+    return by;
+  };
+
   type Row = Awaited<
     ReturnType<ReturnType<typeof payRuns>["executeTakeFirstOrThrow"]>
   >;
@@ -343,6 +427,50 @@ export function createTrackData(
           reason: milestone.reason,
           completedBy: milestone.completedBy,
         })),
+        superseded: Boolean(
+          await db
+            .selectFrom("payRunVersions")
+            .select("id")
+            .where("payRunId", "=", id)
+            .limit(1)
+            .executeTakeFirst(),
+        ),
+        administrator: true,
+      };
+    },
+
+    async listPayRunVersions(id) {
+      if (!(await isAdministrator())) return undefined;
+      if (!(await held(id))) return undefined;
+      return db
+        .selectFrom("payRunVersions")
+        .select(versionListingColumns)
+        .where("payRunId", "=", id)
+        .orderBy("scheduleNumber", "desc")
+        .execute()
+        .then((rows) => rows.map(toVersionListing));
+    },
+
+    async readPayRunVersion(id, number) {
+      if (!(await isAdministrator())) return undefined;
+      const row = await db
+        .selectFrom("payRunVersions")
+        .select([
+          ...versionListingColumns,
+          "periodFirstDay",
+          "periodLastDay",
+          "milestones",
+        ])
+        .where("payRunId", "=", id)
+        .where("scheduleNumber", "=", number)
+        .executeTakeFirst();
+      if (!row) return undefined;
+      const { periodFirstDay, periodLastDay, milestones } = row;
+      return {
+        ...toVersionListing(row),
+        periodFirstDay,
+        periodLastDay,
+        milestones,
         administrator: true,
       };
     },
@@ -355,6 +483,7 @@ export function createTrackData(
         .where("payRunId", "=", id)
         .execute();
       const names = new Map(milestones.map(({ id, name }) => [id, name]));
+      const superseded = await supersededBy(id);
       const { changes, ...pages } = await readHistory(db, {
         records: [
           { record: payRunRecord, id },
@@ -367,11 +496,19 @@ export function createTrackData(
       });
       return {
         ...pages,
-        changes: changes.map((change) =>
-          change.record === payRunMilestoneRecord
-            ? { ...change, subject: names.get(change.recordId) }
-            : change,
-        ),
+        changes: changes.map((change): PayRunChange => {
+          const version =
+            change.reason === undefined
+              ? undefined
+              : superseded.get(change.reason);
+          return {
+            ...change,
+            ...(change.record === payRunMilestoneRecord
+              ? { subject: names.get(change.recordId) }
+              : {}),
+            ...(version === undefined ? {} : { superseded: version }),
+          };
+        }),
       };
     },
 
@@ -471,6 +608,26 @@ export function createTrackData(
 }
 
 const noteColumns = ["id", "text", "author", "at"] as const;
+
+const versionListingColumns = [
+  "scheduleNumber",
+  "payDate",
+  "plannedOnly",
+  "recordedAt",
+] as const;
+
+/** A Superseded snapshot as the Versions tab lists it, from its row. */
+function toVersionListing({
+  scheduleNumber,
+  payDate,
+  plannedOnly,
+  recordedAt,
+}: Pick<
+  Selectable<PayRunVersions>,
+  (typeof versionListingColumns)[number]
+>): PayRunVersionListing {
+  return { number: scheduleNumber, payDate, plannedOnly, recordedAt };
+}
 
 /** A Note as the pages show it, from its row. */
 function toNote({

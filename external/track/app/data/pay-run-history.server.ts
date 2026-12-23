@@ -62,3 +62,10 @@ export function milestoneFields(
     completedAt: row.completedAt?.toISOString() ?? null,
   };
 }
+
+/**
+ * The reason a supersession's Changes give, by System: the Schedule
+ * version `number` it moved the Pay run to.
+ */
+export const supersessionReason = (number: number) =>
+  `Schedule version ${number}`;

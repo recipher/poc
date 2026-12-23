@@ -23,11 +23,14 @@ export const track: LocalApp = {
         "ColumnType<MilestoneState, MilestoneState | undefined, MilestoneState>",
       "pay_run_milestones.completed_by": "Author | null",
       "pay_run_notes.author": "Author",
+      "pay_run_versions.milestones":
+        "ColumnType<VersionMilestone[], string, never>",
     },
     imports: {
       Author: "@poc/db#Author",
       CycleKind: "../app/lib/pay-runs.ts#CycleKind",
       MilestoneState: "../app/lib/pay-runs.ts#MilestoneState",
+      VersionMilestone: "../app/lib/pay-runs.ts#VersionMilestone",
     },
   },
 };
