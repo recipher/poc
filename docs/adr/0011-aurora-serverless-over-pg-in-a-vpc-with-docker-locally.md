@@ -12,7 +12,7 @@ Locally (`sst dev`, Isolation, tests and e2e) nothing in AWS is made for the dat
 
 ## Consequences
 
-- **A paused cluster takes about 15 seconds to resume**, so off production the first page after a quiet half hour is slow. The App's server times out at 30 seconds and its connections wait up to 20 (the migrator's 60), so the page loads rather than failing. Sessions idle for 10 minutes are closed, so a warm server's pool doesn't keep its cluster awake.
+- **A paused cluster takes about 15 seconds to resume**, and has taken 22, so off production the first page after a quiet half hour is slow. The App's server times out at 30 seconds and its connections wait up to 25 (the migrator's 60), so the page loads rather than failing, unless a resume takes longer still. Sessions idle for 10 minutes are closed, so a warm server's pool doesn't keep its cluster awake.
 - **Production pauses too, until it goes live.** Its minimum capacity is one setting in `infra/database.ts`, to raise to 0.5 ACU then. Production also gets deletion protection, a final snapshot and 35 days of backups.
 - **The NAT is one `t4g.nano`**, in one AZ, with no failover: if it or its AZ stops, the Apps lose Auth0, so sign-in fails. That's acceptable off production; a managed NAT gateway, or a NAT instance per AZ, is the upgrade for production.
 - **Aurora Postgres 17 requires TLS.** Deployed links set `ssl`, and the Lambdas load the RDS certificates through `NODE_EXTRA_CA_CERTS`.

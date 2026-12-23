@@ -1,4 +1,6 @@
+import { InformationCircleIcon } from "@heroicons/react/16/solid";
 import { stopsWithinMinutes } from "@poc/gateway/contract";
+import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import {
   Dialog,
@@ -145,7 +147,12 @@ function Unread() {
 function NoConnections({ gateway }: { gateway: string }) {
   return (
     <div className="flex flex-col gap-2 text-sm">
-      <p>You have no Connections.</p>
+      {/* A `note`, not an `alert`: having none is nothing to interrupt a
+          screen reader for. */}
+      <Alert role="note" className="border-0 bg-transparent px-0">
+        <InformationCircleIcon aria-hidden className="size-4" />
+        <AlertTitle>You have no Connections.</AlertTitle>
+      </Alert>
       <p>
         To make one, add this address in the External agent, then sign in:{" "}
         <code className="rounded bg-muted px-1.5 py-0.5 select-all">
@@ -165,14 +172,11 @@ function Connected({
 }) {
   return (
     <>
-      <ul
-        aria-label="Your Connections"
-        className="max-w-xl divide-y rounded-md border"
-      >
+      <ul aria-label="Your Connections" className="max-w-xl divide-y">
         {agents.map(({ clientId, name }) => (
           <li
             key={clientId}
-            className="flex items-center justify-between gap-4 p-3"
+            className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
           >
             <div className="flex flex-col gap-1 text-sm">
               <span className="font-medium">{name ?? unknownName}</span>

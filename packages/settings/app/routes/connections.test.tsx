@@ -92,7 +92,9 @@ describe("the Connections Section", () => {
     });
     renderPage("/connections", withGateway());
 
-    expect(await screen.findByText("You have no Connections.")).toBeVisible();
+    expect(await screen.findByRole("note")).toHaveTextContent(
+      "You have no Connections.",
+    );
     expect(screen.queryByRole("list", { name: "Your Connections" })).toBeNull();
   });
 
