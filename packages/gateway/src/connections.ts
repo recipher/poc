@@ -1,7 +1,8 @@
 // A User's Connections, which are Auth0's grants for the gateway and nothing
 // else (ADR 0102). Settings lists and ends them, and Access ends a Blocked
-// User's, each through its own Management API client, so the rule for which grants count is here, once. It depends on
-// nothing, so any package may import it.
+// User's, each through its own Management API client, so the rule for which
+// grants count is here, once. It depends on nothing, so any package may import
+// it.
 
 /**
  * One External agent's Connection: its client id at Auth0, and the grants it
@@ -15,11 +16,13 @@ export interface Connection {
 /**
  * A call to `/api/v2/<path>` as the caller's own Management API client, which
  * needs {@link connectionScopes}. Answers with the response's JSON, if any,
- * and throws an error with Auth0's `status` for a refusal.
+ * and throws an error with Auth0's `status` for a refusal. It must give up,
+ * and throw, once `signal` aborts.
  */
 export type ManagementCall = (
   method: "GET" | "DELETE",
   path: string,
+  signal?: AbortSignal,
 ) => Promise<unknown>;
 
 /** What a Management API client must be granted to list and end Connections. */
@@ -84,18 +87,29 @@ export async function endConnection(
 }
 
 /**
+ * How long {@link endConnections} waits for Auth0 in all, in ms: usually a
+ * token, a list and one deletion. It must leave time, in its callers' 30 s,
+ * for the rest of what they do.
+ */
+const endWaitMs = 5_000;
+
+/**
  * Ends every Connection of the User with `userSub`, as {@link connectionsOf}
  * finds them; with none, it does nothing. If Auth0 refuses one it still ends
  * the rest, then throws the first refusal, so asking again ends what's left.
+ * It throws too if Auth0 takes over 5 seconds in all, since what it's part of,
+ * a block or an Email change, has been done by then and mustn't look failed.
  */
 export async function endConnections(
   call: ManagementCall,
   of: { gateway: string; userSub: string },
 ): Promise<void> {
+  const signal = AbortSignal.timeout(endWaitMs);
+  const timely: ManagementCall = (method, path) => call(method, path, signal);
   const refusals: unknown[] = [];
-  for (const connection of await connectionsOf(call, of)) {
+  for (const connection of await connectionsOf(timely, of)) {
     try {
-      await endConnection(call, connection);
+      await endConnection(timely, connection);
     } catch (error) {
       refusals.push(error);
     }

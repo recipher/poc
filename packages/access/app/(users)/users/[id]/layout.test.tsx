@@ -400,7 +400,7 @@ describe("a block that couldn't end the User's Connections", () => {
 
     expect(blockedBadge()).toBeVisible();
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Blocked Alice Archer, but couldn't end their Connections",
+      "Blocked Alice Archer, but couldn’t end their Connections",
     );
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText(notice).closest("[role=note]")).toHaveTextContent(
@@ -415,7 +415,7 @@ describe("a block that couldn't end the User's Connections", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Ended Alice Archer's Connections",
+      "Ended Alice Archer’s Connections",
     );
     expect(screen.queryByText(notice)).toBeNull();
     expect(blockedBadge()).toBeVisible();
@@ -428,13 +428,13 @@ describe("a block that couldn't end the User's Connections", () => {
 
   it("says why trying again failed, and still offers to", async () => {
     const api = await blockedWithConnectionsLeft();
-    api.refuse(502, "Auth0 didn't end them");
+    api.refuse(502, "Auth0 didn’t end them");
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(
-        "Couldn't end Alice Archer's Connections: Auth0 didn't end them",
+        "Couldn’t end Alice Archer’s Connections: Auth0 didn’t end them",
       ),
     );
     expect(screen.getByText(notice)).toBeVisible();

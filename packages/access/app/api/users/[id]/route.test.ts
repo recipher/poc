@@ -64,14 +64,19 @@ function tenant(grants: TenantGrant[], { blocked = false } = {}) {
   });
 }
 
-/** Asks `handler`, at `/api/users/<bob>`, as alice, an Administrator. */
-function ask(handler: typeof PATCH, method: string, body?: unknown) {
+/** Asks `handler` about bob, as alice, an Administrator, unless told otherwise. */
+function ask(
+  handler: typeof PATCH,
+  method: string,
+  body?: unknown,
+  { user = alice, origin = "https://access.example" } = {},
+) {
   return handler(
     new Request("https://access.example/api/users/auth0%7Cbob", {
       method,
       headers: {
-        Origin: "https://access.example",
-        [userHeader]: encodeURIComponent(JSON.stringify(alice)),
+        Origin: origin,
+        [userHeader]: encodeURIComponent(JSON.stringify(user)),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     }),
@@ -82,6 +87,14 @@ function ask(handler: typeof PATCH, method: string, body?: unknown) {
 const setBlocked = (blocked: boolean) => ask(PATCH, "PATCH", { blocked });
 const endConnections = () => ask(DELETE, "DELETE");
 const isBlocked = async () => (await (await ask(GET, "GET")).json()).blocked;
+
+/** Has a call's wait for Auth0 end in a hundredth of its time. */
+function hurried() {
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) =>
+    timeout(ms / 100),
+  );
+}
 
 const ids = (grants: TenantGrant[]) => grants.map(({ id }) => id);
 
@@ -137,6 +150,30 @@ describe("blocking a User", () => {
     );
   });
 
+  it.each([
+    ["listing them", "GET", "/api/v2/grants"],
+    ["deleting one", "DELETE", "/api/v2/grants/1"],
+  ] as const)(
+    "stands when Auth0 stalls %s, saying so, and trying again ends what's left",
+    async (_, method, path) => {
+      const auth0 = tenant([grant("1"), grant("2", { clientID: "other" })]);
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      hurried();
+      auth0.stallNext(method, path);
+
+      const response = await setBlocked(true);
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        blocked: true,
+        connectionsLeft: true,
+      });
+      expect(await isBlocked()).toBe(true);
+      expect((await endConnections()).status).toBe(204);
+      expect(auth0.grants).toEqual([]);
+    },
+  );
+
   it("ends none when the block itself fails", async () => {
     const auth0 = tenant([grant("1")]);
     auth0.refuseNext(503, "PATCH");
@@ -184,11 +221,38 @@ describe("ending a Blocked User's Connections again", () => {
     const response = await endConnections();
 
     expect(response.status).toBe(502);
-    expect(await response.json()).toEqual({ error: "Auth0 didn't end them" });
+    expect(await response.json()).toEqual({ error: "Auth0 didn’t end them" });
     expect(log).toHaveBeenCalledWith(
       "Couldn't end a Blocked User's Connections",
       expect.objectContaining({ status: 503 }),
     );
+  });
+
+  it("says so when Auth0 stalls", async () => {
+    const auth0 = tenant([grant("1")], { blocked: true });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    hurried();
+    auth0.stallNext("GET", "/api/v2/grants");
+
+    expect((await endConnections()).status).toBe(502);
+  });
+
+  it.each([
+    [
+      "a User who isn't an Administrator",
+      {
+        user: { id: "auth0|carol", name: "Carol", email: "carol@example.com" },
+      },
+    ],
+    ["another origin", { origin: "https://evil.example" }],
+  ])("is refused to %s, asking Auth0 nothing", async (_, as) => {
+    const auth0 = tenant([grant("1")], { blocked: true });
+
+    const response = await ask(DELETE, "DELETE", undefined, as);
+
+    expect(response.status).toBe(403);
+    expect(auth0.requests).toEqual([]);
+    expect(ids(auth0.grants)).toEqual(["1"]);
   });
 
   it("is refused for a User who isn't blocked, whose Connections are their own", async () => {

@@ -322,6 +322,41 @@ describe("the confirmation page", () => {
     expect(open).toHaveBeenCalledWith(signOutUrl, "_top");
   });
 
+  it("doesn't wait for a stalled Auth0 to end the Connections: the email has changed, the Session ends, and it says so", async () => {
+    const user = userEvent.setup();
+    const rae = someone("rae");
+    const { auth0, deps, token } = await started(rae, [grant("1", rae.id)]);
+    const endSession = vi.fn(async () => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    // The wait, in a hundredth of its time.
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) =>
+      timeout(ms / 100),
+    );
+    const stalled = auth0.holdNext("GET", "/api/v2/grants");
+    renderPage(
+      `/info/confirm-email?token=${token}`,
+      { ...deps, connectionsSetup },
+      { endSession, signOutUrl },
+    );
+
+    await user.click(
+      within(await confirmation()).getByRole("button", {
+        name: "Confirm new email",
+      }),
+    );
+    await stalled.reached;
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We couldn’t end your Connections",
+    );
+    expect(screen.getByText(/Your email is now/)).toHaveTextContent(
+      "Your email is now rae.new@example.com.",
+    );
+    expect(auth0.users[0].email).toBe("rae.new@example.com");
+    expect(endSession).toHaveBeenCalledOnce();
+  });
+
   it("says both when neither the Connections nor the Session can be ended, and leaves once the Session has", async () => {
     const user = userEvent.setup();
     const pam = someone("pam");

@@ -277,7 +277,7 @@ export interface SettingsData {
    *
    * Then, on a stage with the gateway, it ends the User's Connections,
    * whoever asked for the change, so none carries the old email (ADR 0102).
-   * If it can't, the change stands: it logs why and answers
+   * If it can't, or Auth0 stalls, the change stands: it logs why and answers
    * `connectionsLeft`.
    */
   confirmEmailChange(

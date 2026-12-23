@@ -47,7 +47,8 @@ export interface PasswordEmail {
  * `method` and to `path`, if given) with that status instead, as Auth0 does
  * when rate-limiting (429) or failing. `holdNext(method?, path?)` keeps the
  * next such call waiting, as a slow Auth0 does: its `reached` resolves once
- * the call arrives, and `release()` lets it be answered. `requests` records each call but
+ * the call arrives, and `release()` lets it be answered. Until then it fails
+ * only once its caller's signal gives up on it, as `fetch` does. `requests` records each call but
  * the token's, as `METHOD path` (decoded), and `bodies` each one's JSON
  * body, if any. A call to any other origin goes to the `fetch` it
  * replaced, so another fake (`@poc/inbox`'s `fakeNovu`) stubbed first still
@@ -103,7 +104,15 @@ export function fakeAuth0Tenant({
     if (index < 0) return;
     const [{ arrived, released }] = holds.splice(index, 1);
     arrived();
-    await released;
+    request.signal.throwIfAborted();
+    await Promise.race([
+      released,
+      new Promise((_, reject) =>
+        request.signal.addEventListener("abort", () =>
+          reject(request.signal.reason),
+        ),
+      ),
+    ]);
   }
 
   /** The refusal planned for this call, if any, as Auth0 would answer it. */
