@@ -346,6 +346,10 @@ declare module "sst" {
       type: "sst.sst.Linkable";
       url: string;
     };
+    Track: {
+      type: "sst.sst.Linkable";
+      url: string;
+    };
     Worker: {
       type: "sst.aws.React";
       url: string;

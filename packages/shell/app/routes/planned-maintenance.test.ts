@@ -13,6 +13,7 @@ vi.mock("sst", () => ({
       "Holidays",
       "Entities",
       "Time",
+      "Track",
       "Access",
       "Service",
       "Inbox",

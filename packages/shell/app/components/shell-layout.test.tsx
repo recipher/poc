@@ -274,6 +274,7 @@ describe("ShellLayout", () => {
       holidays: "https://holidays.example",
       entities: "https://entities.example",
       time: "https://time.example",
+      track: "https://track.example",
       access: "https://access.example",
       service: "https://service.example",
       inbox: "https://inbox.example",

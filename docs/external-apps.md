@@ -1,6 +1,6 @@
 # Working in an External App
 
-What every **External App** in `external/<slug>/` (Holidays, Entities, Time) shares: its SST app, setup, running it, its database, its Events, its checks and its vendored `@poc/*`. Each App's own `README.md` holds what it does and whatever is its own: its links beyond these, its extra secrets and scripts, its deploy order and its seed. The platform's side (Admission, the platform's stage first, the Contract floor, packing) is in [docs/development.md](development.md#external-apps).
+What every **External App** in `external/<slug>/` (Holidays, Entities, Time, Track) shares: its SST app, setup, running it, its database, its Events, its checks and its vendored `@poc/*`. Each App's own `README.md` holds what it does and whatever is its own: its links beyond these, its extra secrets and scripts, its deploy order and its seed. The platform's side (Admission, the platform's stage first, the Contract floor, packing) is in [docs/development.md](development.md#external-apps).
 
 Below, `<slug>` is the App's slug (`holidays`) and `<App>` its name in resource names (`Holidays`). Run every command from `external/<slug>/` unless it says otherwise.
 
