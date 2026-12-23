@@ -1,7 +1,6 @@
 // `npm run dev`: the gateway on this machine (README.md, Running it locally).
 import { join } from "node:path";
 
-import { maintenanceReader } from "@poc/auth/maintenance";
 import { DYNAMODB_ENDPOINT } from "@poc/db/local/constants";
 import { fgaAsker, fgaReader } from "@poc/fga";
 import { localLinks } from "@poc/fga/local";
@@ -9,6 +8,7 @@ import { httpAppTools } from "@poc/tools/client";
 
 import { localCallCounter } from "./call-counter.ts";
 import { serveLocalGateway } from "./local-stub.ts";
+import { timelyMaintenance } from "./maintenance.ts";
 
 /** The callback port the README gives Claude Code. */
 const callbackPort = 8976;
@@ -31,7 +31,7 @@ const { resource, certificateFile } = await serveLocalGateway({
   },
   asker: (email) => fgaAsker({ client: fga, email }),
   countCall: localCallCounter(DYNAMODB_ENDPOINT, "poc-local-GatewayCalls"),
-  maintenance: maintenanceReader(),
+  maintenance: timelyMaintenance(),
   // None: under `sst dev` the Apps take only the dev tenant's tokens.
   apps: [],
   client: httpAppTools({ urlOf: () => undefined }),

@@ -6,10 +6,9 @@ import {
   jwtVerify,
 } from "jose";
 
-import { readScope } from "./contract.ts";
+import { clockToleranceSeconds, isInvalid } from "@poc/auth/core/assertion";
 
-/** How far Auth0's clock and ours may disagree, in seconds. */
-const clockToleranceSeconds = 5;
+import { readScope } from "./contract.ts";
 
 /**
  * Why a token was refused. None says anything of the token itself.
@@ -42,16 +41,9 @@ function refusalOf(error: unknown): CheckedToken {
   if (error instanceof errors.JWTClaimValidationFailed) {
     return { kind: "refused", reason: "claims" };
   }
-  // jose's own for a fetch of the keys that timed out or wasn't a 200; what
-  // `fetch` throws isn't jose's at all.
-  if (
-    !(error instanceof errors.JOSEError) ||
-    error instanceof errors.JWKSTimeout ||
-    error.code === "ERR_JOSE_GENERIC"
-  ) {
-    return { kind: "unavailable" };
-  }
-  return { kind: "refused", reason: "invalid" };
+  return isInvalid(error)
+    ? { kind: "refused", reason: "invalid" }
+    : { kind: "unavailable" };
 }
 
 /**

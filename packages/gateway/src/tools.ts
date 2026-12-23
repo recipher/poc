@@ -33,6 +33,8 @@ const callWaitMs = 20_000;
 export interface Caller {
   token: string;
   claims: JWTPayload & { sub: string };
+  /** The External agent, by its client id at Auth0. */
+  agent: string;
 }
 
 export interface GatewayToolsOptions {
@@ -62,7 +64,7 @@ const failed = (text: string, outcome: string): Answer => ({
 });
 
 const unswapped =
-  "The call was refused because this connection couldn't be confirmed with the product's sign-in just now. Nothing was looked up. Try again in a few minutes. If it keeps happening, the User should disconnect and connect again.";
+  "The call was refused because this Connection couldn’t be confirmed with the product’s sign-in just now. Nothing was looked up. Try again in a few minutes. If it keeps happening, the User should disconnect and connect again.";
 
 const downForMaintenance =
   "Everything is down for maintenance, so the call was refused and nothing was looked up. Try again later.";
@@ -242,12 +244,11 @@ export function gatewayTools({
       const started = performance.now();
       const app = apps.find((each) => name.startsWith(offeredName(each, "")));
       const { told, ...came } = await answer(name, app, input, caller);
-      const { sub, azp, client_id } = caller.claims;
       const tool = app ? name.slice(offeredName(app, "").length) : name;
       log({
         event: "tool_call",
-        sub,
-        agent: String(azp ?? client_id ?? ""),
+        sub: caller.claims.sub,
+        agent: caller.agent,
         ...(app && { app }),
         // The External agent's own words, unless they're a name.
         tool: fitToLog(tool) ? tool : "unnamed",

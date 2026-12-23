@@ -1,6 +1,5 @@
 import { Resource } from "sst";
 
-import { maintenanceReader } from "@poc/auth/maintenance";
 import { toolApps } from "@poc/chrome/apps";
 import { fgaAsker, fgaReader, fgaReaderLink, unavailableAsker } from "@poc/fga";
 import { httpAppTools } from "@poc/tools/client";
@@ -11,6 +10,7 @@ import {
   localCallCounter,
 } from "./call-counter.ts";
 import { createGateway } from "./gateway.ts";
+import { timelyMaintenance } from "./maintenance.ts";
 
 /**
  * The gateway's environment on a stage, set by `infra/gateway.ts`: beside
@@ -63,7 +63,7 @@ export function stageGateway() {
       countCall: endpoint
         ? localCallCounter(endpoint, table)
         : dynamoCallCounter({ client: dynamoClient(), table }),
-      maintenance: maintenanceReader(),
+      maintenance: timelyMaintenance(),
       apps: toolApps,
       client: httpAppTools({ urlOf: (app) => appUrls[app] }),
       shellUrl,

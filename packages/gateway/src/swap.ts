@@ -17,6 +17,12 @@ const swapWaitMs = 5_000;
  */
 const spareSeconds = 30;
 
+/**
+ * How long Auth0 isn't asked again after a swap failed, in seconds: for that
+ * token, or, where it said there were too many (a 429), for any.
+ */
+const backOffSeconds = 10;
+
 /** The gateway's client at Auth0, and what it swaps for, as `GatewayAuth` has them. */
 export interface GatewayAuth {
   clientId: string;
@@ -35,7 +41,7 @@ export type TokenSwap = (
   expiresAt: number,
 ) => Promise<string | undefined>;
 
-/** A swap, under way or done, and when it's let go of, as `expiresAt` is. */
+/** A swap, under way, done or failed, and when it's let go of, as `expiresAt` is. */
 interface Kept {
   swapped: Promise<string | undefined>;
   until: number;
@@ -44,7 +50,9 @@ interface Kept {
 /**
  * Auth0's on-behalf-of exchange (ADR 0101). A swapped token is kept, in this
  * server's memory alone, under the exact token it was swapped from, and
- * never past either one's expiry. A swap that failed is kept for nobody.
+ * never past either one's expiry. A swap that failed is kept too, briefly, so
+ * that a looping agent, or a listing that asks for every App, doesn't have
+ * Auth0 asked each time.
  */
 export function tokenSwap({
   issuer,
@@ -59,11 +67,16 @@ export function tokenSwap({
 }): TokenSwap {
   /** By the token swapped, and shared by the calls that wait on one swap. */
   const kept = new Map<string, Kept>();
+  /** When Auth0 may be asked again, after a 429, as `expiresAt` is. */
+  let resumesAt = 0;
 
   /** The swapped token, or what failed, in words fit to log. */
   async function exchange(
     token: string,
-  ): Promise<{ swapped: string; expiresAt: number } | { failure: string }> {
+  ): Promise<
+    | { swapped: string; expiresAt: number }
+    | { failure: string; tooMany?: boolean }
+  > {
     let response: Response;
     let body: { access_token?: unknown; error?: unknown };
     try {
@@ -94,7 +107,10 @@ export function tokenSwap({
     if (!response.ok) {
       // Auth0's code for it. Never its description, which is free text.
       const code = fitToLog(body?.error) ? `: ${body.error}` : "";
-      return { failure: `status ${response.status}${code}` };
+      return {
+        failure: `status ${response.status}${code}`,
+        tooMany: response.status === 429,
+      };
     }
     try {
       const swapped = body.access_token as string;
@@ -111,6 +127,7 @@ export function tokenSwap({
     }
     const held = kept.get(token);
     if (held) return held.swapped;
+    if (now < resumesAt) return undefined;
 
     const started = performance.now();
     const entry: Kept = {
@@ -119,7 +136,8 @@ export function tokenSwap({
         const ms = Math.round(performance.now() - started);
         if ("failure" in exchanged) {
           log({ event: "token_swap", ms, failure: exchanged.failure });
-          if (kept.get(token) === entry) kept.delete(token);
+          entry.until = Date.now() / 1000 + backOffSeconds;
+          if (exchanged.tooMany) resumesAt = entry.until;
           return undefined;
         }
         log({ event: "token_swap", ms });

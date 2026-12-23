@@ -1,6 +1,9 @@
 import type { Client } from "@modelcontextprotocol/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { MaintenanceSwitch } from "@poc/auth/maintenance";
+
+import { timelyMaintenance } from "./maintenance.ts";
 import { frontDoor, protocols } from "./testing.ts";
 
 /** Past the 30 seconds a server keeps what the switch said. */
@@ -59,6 +62,44 @@ describe.each(Object.keys(protocols) as (keyof typeof protocols)[])(
     });
   },
 );
+
+describe("a switch that can't be read in time", () => {
+  /** The switch as it's read, which never answers once `stalled`. */
+  function switchThatStalls(maintenance: MaintenanceSwitch) {
+    const reading = { stalled: false };
+    const fetch = () =>
+      reading.stalled
+        ? new Promise<never>(() => {})
+        : Promise.resolve(JSON.stringify(maintenance));
+    return { reading, reader: timelyMaintenance({ fetch, waitMs: 20 }) };
+  }
+
+  beforeEach(() => vi.spyOn(console, "error").mockImplementation(() => {}));
+  afterEach(() => vi.restoreAllMocks());
+
+  it("shuts nothing where it was never read", async () => {
+    const { reading, reader } = switchThatStalls({});
+    reading.stalled = true;
+    const { auth0, connect } = await frontDoor({ maintenance: reader });
+    const { client } = await connect(await auth0.token());
+
+    expect(await call(client, "worker_find_workers")).toMatchObject(result);
+  });
+
+  it("leaves shut what it last shut", async () => {
+    const { reading, reader } = switchThatStalls({
+      suite: { since: "2026-12-22T09:00:00Z" },
+    });
+    const { auth0, connect } = await frontDoor({ maintenance: reader });
+    const { client } = await connect(await auth0.token());
+    expect(await call(client, "worker_find_workers")).toMatchObject(shut);
+
+    reading.stalled = true;
+    later(switchKept);
+
+    expect(await call(client, "worker_find_workers")).toMatchObject(shut);
+  });
+});
 
 describe("the list of Tools under the suite's Maintenance", () => {
   it("is the one last known, however old, with nothing asked", async () => {

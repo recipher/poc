@@ -15,11 +15,11 @@ export type CallRefusal = "not_listed" | "no_email" | "fga_unavailable";
 /** What the External agent is told of each, for it to pass on to the User. */
 export const refusalText: Record<CallRefusal, string> = {
   not_listed:
-    "This User isn't on the list of people who may use this from an AI application yet, so the call was refused. Nothing is broken, and connecting again won't help: whoever runs the product has to add them.",
+    "This User isn’t on the list of Users who may use an External agent yet, so the call was refused. Nothing is broken, and connecting again won’t help: whoever runs the product has to add them.",
   no_email:
-    "The call was refused because this connection doesn't carry the User's email, so what they may see can't be checked. If it keeps happening, the User should disconnect and connect again.",
+    "The call was refused because this Connection doesn’t carry the User’s email, so what they may see can’t be checked. If it keeps happening, the User should disconnect and connect again.",
   fga_unavailable:
-    "The call was refused because what this User may see couldn't be checked just now. Nothing was looked up. Try again in a few minutes.",
+    "The call was refused because what this User may see couldn’t be checked just now. Nothing was looked up. Try again in a few minutes.",
 };
 
 /** The email in a token's claims, if it's one FGA can know a User by. */
