@@ -34,11 +34,13 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return {
     milestones: payRun.milestones,
     administrator: payRun.administrator,
+    locked: payRun.locked,
   };
 }
 
 /** Why a move was refused, as the reason dialog says it. */
 const refusals = {
+  offCycleArchived: "Restore the Off-cycle in Entities first.",
   reasonRequired: "Give a reason.",
   reasonTooLong: `Keep the reason to ${reasonMaxLength} characters.`,
 };
@@ -48,7 +50,8 @@ const refusals = {
  * for Blocked or Skipped, answering `null` once it's saved, or what's
  * wrong with the reason for the dialog to say. Anyone but an
  * Administrator, asked live, is Not permitted; a Milestone the Pay run
- * doesn't hold is Not found.
+ * doesn't hold is Not found; any move while the Pay run's Off-cycle is
+ * Archived is a Conflict, 409, saying to Restore it first.
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const form = await request.formData();
@@ -76,6 +79,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       });
     case "notFound":
       throw data(null, { status: 404 });
+    case "offCycleArchived":
+      return data({ refused: refusals[moved.failure] }, { status: 409 });
     default:
       return { refused: refusals[moved.failure] };
   }
@@ -96,10 +101,10 @@ function completion(milestone: {
  * order, each with its planned date, Overdue once it is, its Milestone
  * state and when it was Completed. An Administrator also sees who
  * Completed it and why it's Blocked or Skipped, and moves it through the
- * state menu.
+ * state menu, disabled while the Pay run's Off-cycle is Archived.
  */
 export default function PayRunMilestones({ loaderData }: Route.ComponentProps) {
-  const { milestones, administrator } = loaderData;
+  const { milestones, administrator, locked } = loaderData;
   return (
     <Table aria-label="Milestones">
       <TableHeader>
@@ -123,7 +128,7 @@ export default function PayRunMilestones({ loaderData }: Route.ComponentProps) {
             </TableCell>
             <TableCell>
               {administrator ? (
-                <MilestoneStateMenu milestone={milestone} />
+                <MilestoneStateMenu milestone={milestone} disabled={locked} />
               ) : (
                 milestoneStateLabels[milestone.state]
               )}

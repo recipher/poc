@@ -8,12 +8,18 @@ import type {
   LegalEntityAnnouncedEvent,
   LegalEntityEvent,
   LegalEntityRecord,
+  OffCycleAnnouncedEvent,
+  OffCycleEvent,
+  OffCycleRecord,
   PayGroupAnnouncedEvent,
   PayGroupEvent,
   PayGroupRecord,
   ScheduleEvent,
   ScheduleMilestone,
   ScheduleRecord,
+  SupplementaryCycleAnnouncedEvent,
+  SupplementaryCycleEvent,
+  SupplementaryCycleRecord,
 } from "@poc/events";
 
 /** Who made a hand-made Event's record. */
@@ -183,4 +189,55 @@ export function scheduleEvent(
     detailType,
     detail: { id: testId("E"), by, schedule },
   };
+}
+
+/** A Supplementary cycle of the Pay group `payGroupId`, as Entities' Events carry it. */
+export function supplementaryCycleRecord(
+  changes: Partial<SupplementaryCycleRecord> & { payGroupId: string },
+) {
+  return {
+    id: testId("Q"),
+    name: "Bonus",
+    frequency: "quarterly",
+    ...audited,
+    ...changes,
+  } satisfies SupplementaryCycleRecord;
+}
+
+/** A Supplementary cycle Event of `detailType` carrying `supplementaryCycle`. */
+export function supplementaryCycleEvent(
+  detailType: (
+    SupplementaryCycleEvent | SupplementaryCycleAnnouncedEvent
+  )["detailType"],
+  supplementaryCycle: SupplementaryCycleRecord,
+): SupplementaryCycleEvent | SupplementaryCycleAnnouncedEvent {
+  return {
+    source: "poc.entities",
+    detailType,
+    detail: { id: testId("E"), by, supplementaryCycle },
+  } as SupplementaryCycleEvent | SupplementaryCycleAnnouncedEvent;
+}
+
+/** An Off-cycle of the Pay group `payGroupId`, as Entities' Events carry it. */
+export function offCycleRecord(
+  changes: Partial<OffCycleRecord> & { payGroupId: string },
+) {
+  return {
+    id: testId("R"),
+    name: "Correction run",
+    ...audited,
+    ...changes,
+  } satisfies OffCycleRecord;
+}
+
+/** An Off-cycle Event of `detailType` carrying `offCycle`. */
+export function offCycleEvent(
+  detailType: (OffCycleEvent | OffCycleAnnouncedEvent)["detailType"],
+  offCycle: OffCycleRecord,
+): OffCycleEvent | OffCycleAnnouncedEvent {
+  return {
+    source: "poc.entities",
+    detailType,
+    detail: { id: testId("E"), by, offCycle },
+  } as OffCycleEvent | OffCycleAnnouncedEvent;
 }

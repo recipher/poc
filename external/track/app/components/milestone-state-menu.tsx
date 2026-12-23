@@ -3,8 +3,10 @@ import { Button } from "@poc/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@poc/ui/components/dropdown-menu";
 import { useState } from "react";
@@ -24,16 +26,29 @@ import { MilestoneReasonDialog } from "./milestone-reason-dialog";
  * progress and Completed save at once; Blocked and Skipped first ask for a
  * reason in `MilestoneReasonDialog`. Each posts `milestoneId`, `state` and
  * any `reason` to the Milestones tab's action, through its own fetcher, so
- * the page stays put, and shows the state it's moving to meanwhile.
+ * the page stays put, and shows the state it's moving to meanwhile. A
+ * Blocked or Skipped Milestone's menu also offers "Edit reason…", which
+ * reopens the dialog with the reason it holds, the state unchanged.
+ * `disabled` while the Pay run's Off-cycle is Archived.
  */
 export function MilestoneStateMenu({
   milestone,
+  disabled = false,
 }: {
-  milestone: { id: string; name: string; state: MilestoneState };
+  milestone: {
+    id: string;
+    name: string;
+    state: MilestoneState;
+    reason: string | null;
+  };
+  disabled?: boolean;
 }) {
   const fetcher = useFetcher<{ refused?: string } | null>();
   // The dialog checks the reason as the action does, so it closes as it submits.
-  const [asking, setAsking] = useState<MilestoneState | null>(null);
+  const [asking, setAsking] = useState<{
+    state: MilestoneState;
+    editing: boolean;
+  } | null>(null);
   const moving = fetcher.formData?.get("state") as MilestoneState | undefined;
   const shown = moving ?? milestone.state;
 
@@ -41,7 +56,7 @@ export function MilestoneStateMenu({
     const state = value as MilestoneState;
     if (state === milestone.state) return;
     if (needsReason(state)) {
-      setAsking(state);
+      setAsking({ state, editing: false });
       return;
     }
     void fetcher.submit(
@@ -57,6 +72,7 @@ export function MilestoneStateMenu({
           <Button
             variant="ghost"
             size="sm"
+            disabled={disabled}
             aria-label={`State of ${milestone.name}`}
             className="-ml-2"
           >
@@ -73,14 +89,25 @@ export function MilestoneStateMenu({
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
+          {needsReason(shown) && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={() => setAsking({ state: shown, editing: true })}
+              >
+                Edit reason…
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       <MilestoneReasonDialog
         // A fresh reason each time it opens.
-        key={asking ?? "closed"}
+        key={asking ? `${asking.state}-${asking.editing}` : "closed"}
         milestoneId={milestone.id}
         name={milestone.name}
-        state={asking}
+        state={asking?.state ?? null}
+        reason={asking?.editing ? (milestone.reason ?? "") : undefined}
         fetcher={fetcher}
         onClose={() => setAsking(null)}
       />

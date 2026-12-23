@@ -68,11 +68,11 @@ export const isOpen = (state: MilestoneState) =>
   state !== "completed" && state !== "skipped";
 
 /**
- * Where a Pay run stands, derived from its live Milestones and never
- * stored.
+ * Where a Pay run stands, derived from its live Milestones and whether its
+ * Off-cycle is Archived, and never stored.
  */
 export type PayRunStatus =
-  "not-started" | "in-progress" | "blocked" | "completed";
+  "not-started" | "in-progress" | "blocked" | "completed" | "cancelled";
 
 /** Each Pay run status as a page names it. */
 export const payRunStatusLabels: Record<PayRunStatus, string> = {
@@ -80,25 +80,30 @@ export const payRunStatusLabels: Record<PayRunStatus, string> = {
   "in-progress": "In progress",
   blocked: "Blocked",
   completed: "Completed",
+  cancelled: "Cancelled",
 };
 
 /**
  * The Pay run status of a Pay run whose live Milestones are in `states`,
  * the first rule that matches winning: Completed, when every one is
- * Completed or Skipped; Blocked, when any is Blocked; In progress, when
- * any has moved off Pending; else Not started.
+ * Completed or Skipped; Cancelled, when its Off-cycle is Archived
+ * (`cancelled`); Blocked, when any is Blocked; In progress, when any has
+ * moved off Pending; else Not started.
  */
 export function payRunStatusOf(
   states: readonly MilestoneState[],
+  { cancelled = false }: { cancelled?: boolean } = {},
 ): PayRunStatus {
   if (states.every((state) => !isOpen(state))) return "completed";
+  if (cancelled) return "cancelled";
   if (states.includes("blocked")) return "blocked";
   if (states.some((state) => state !== "pending")) return "in-progress";
   return "not-started";
 }
 
-/** Whether a Pay run of `status` is active: anything but Completed. */
-export const isActive = (status: PayRunStatus) => status !== "completed";
+/** Whether a Pay run of `status` is active: anything but Completed or Cancelled. */
+export const isActive = (status: PayRunStatus) =>
+  status !== "completed" && status !== "cancelled";
 
 /** Today's date in UTC, as `YYYY-MM-DD`, which Overdue counts from everywhere. */
 export const todayUtc = () => new Date().toISOString().slice(0, 10);
