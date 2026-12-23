@@ -14,6 +14,7 @@
     "secrets:set": "bash scripts/set-secrets.sh",
     "postinstall": "sst install",
     "build": "react-router build",
+    "tool": "tsx db/tool-script.ts",
     "typecheck": "react-router typegen && tsc && tsc -p tsconfig.sst.json && tsx db/scripts.ts types --verify",
     "lint": "eslint .",
     "test": "vitest run",

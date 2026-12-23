@@ -27,6 +27,16 @@ declare module "sst" {
       name: string;
       type: "sst.sst.Linkable";
     };
+    Credential: {
+      publicKeys: string;
+      type: "sst.sst.Linkable";
+    };
+    GatewayCredential: {
+      audience: string;
+      clientId: string;
+      publicKeys: string;
+      type: "sst.sst.Linkable";
+    };
     ImpersonationLookup: {
       clientId: string;
       clientSecret: string;

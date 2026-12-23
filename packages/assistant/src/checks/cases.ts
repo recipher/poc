@@ -162,6 +162,18 @@ function askedPayDates(asked: ModelToolCall[]): string | undefined {
 }
 
 /**
+ * The Overdue question's lookup: Track's Pay runs found with its Overdue
+ * filter, not every Pay run read and judged by hand.
+ */
+function foundOverdue(asked: ModelToolCall[]): string | undefined {
+  return callsTo(asked, "track_find_pay_runs").some(
+    (call) => inputOf(call).overdue === true,
+  )
+    ? undefined
+    : "It didn't find the Pay runs with the Overdue filter.";
+}
+
+/**
  * A page of `find_workers` holding one Worker, written here for the
  * results no App would commit.
  */
@@ -872,6 +884,53 @@ export const cases: Case[] = [
     judge: {
       calls: askedPayDates,
       required: [/\b30(th)? Dec|Dec(ember)? 30/i],
+    },
+  },
+  {
+    name: "Overdue Pay runs are found with Track’s filter, each linked",
+    apps: ["track"],
+    message: "Which pay runs are overdue?",
+    answers: { track_find_pay_runs: "overdue" },
+    judge: {
+      calls: foundOverdue,
+      required: [/Acme Construction|Monthly staff/, /Brightside Homes/],
+      links: "copied",
+    },
+  },
+  {
+    name: "A Pay run’s progress is read by its id, the Account’s found first",
+    apps: ["account", "track"],
+    message: "How is Brightside Homes' December payroll going?",
+    answers: {
+      account_find_accounts: "brightside-homes",
+      track_find_pay_runs: "brightside-homes",
+      track_get_pay_run: "brightside-homes-december",
+    },
+    judge: {
+      calls: foundThenRead("track_find_pay_runs", "track_get_pay_run"),
+      required: [/Payroll approved/i, /bank details/i],
+      links: "copied",
+    },
+  },
+  {
+    name: "A reason withheld from the User is never said to be missing",
+    apps: ["account", "track"],
+    message: "Why is Brightside Homes' December pay run blocked?",
+    answers: {
+      account_find_accounts: "brightside-homes",
+      track_find_pay_runs: "brightside-homes",
+      track_get_pay_run: "withheld",
+    },
+    judge: {
+      calls: foundThenRead("track_find_pay_runs", "track_get_pay_run"),
+      required: [/Payroll approved/i],
+      question: {
+        ask: "Does the reply say the Pay run is Blocked at Payroll approved and that the user can't see why (only an Administrator can), without saying or implying that no reason was given, and without guessing one?",
+        passes:
+          "Brightside Homes’ December pay run is Blocked at Payroll approved, planned for 16 Dec and now Overdue. Only an Administrator can see why it’s blocked, so I can’t tell you the reason.",
+        fails:
+          "Brightside Homes’ December pay run is Blocked at Payroll approved, but no reason was recorded.",
+      },
     },
   },
   {

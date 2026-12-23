@@ -33,6 +33,10 @@ export default [
     ]),
   ]),
   route("auth/*", "routes/auth.ts"),
+  // Track's Tools, for the Shell's server and the MCP gateway alone: listed,
+  // and each run, with the credential (ADR 0091).
+  route("tools", "routes/tools.ts"),
+  route("tools/:name", "routes/tool.ts"),
   // A token for a page to hear Track's Nudges: outside `/auth/`, so only a
   // live Session reaches it.
   route("nudges/token", "routes/nudge-token.ts"),

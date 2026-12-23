@@ -13,20 +13,17 @@ import {
 } from "@poc/history";
 import type { TrackEvent } from "@poc/events";
 import { drainAfterWrite, type Publisher } from "@poc/events/server";
-import { type Kysely, type Selectable, sql } from "kysely";
+import type { Kysely, Selectable } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB, PayRunNotes } from "../../db/types.ts";
 import type { PayRunFilters } from "../lib/pay-run-filters.ts";
 import {
-  type CycleKind,
   isActive,
-  isOpen,
   isOverdue,
   type MilestoneState,
   needsReason,
   type PayRunStatus,
-  payRunStatusOf,
   reasonMaxLength,
   todayUtc,
 } from "../lib/pay-runs.ts";
@@ -45,6 +42,16 @@ import {
 } from "./pay-run-versions.server.ts";
 import { byId, byName, byPayDate, distinct } from "./ordering.server.ts";
 import {
+  listingOf,
+  liveMilestones,
+  type MilestoneRow,
+  type Named,
+  namedOf,
+  type PayRunListing,
+  type PayRunRow,
+  payRunRows,
+} from "./pay-run-listings.server.ts";
+import {
   isAdministratorAs,
   legalEntityOf,
   listedFor,
@@ -59,46 +66,7 @@ import {
   announceNoteAdded,
 } from "./track-events.server.ts";
 
-export type { PayRunVersion, PayRunVersionListing };
-
-/** A record a Pay run names, by Entities' or Account's id and its name. */
-export interface Named {
-  id: string;
-  /** Its id, while Track's Copy doesn't hold it. */
-  name: string;
-}
-
-/** A Pay run as the Pay runs list shows it. */
-export interface PayRunListing {
-  /** Track's own id, the same across Schedule versions. */
-  id: string;
-  cycleKind: CycleKind;
-  payDate: string;
-  payGroup: Named;
-  /** Its Pay group's, or `null` while Track's Copies don't say which. */
-  legalEntity: Named | null;
-  /**
-   * Its effective Operations team, its Legal Entity's, as Track's Copies
-   * say now, or `null` when it has none or they don't say.
-   */
-  operationsTeam: Named | null;
-  /**
-   * Its effective Payroll provider, its Pay group's, or else its Legal
-   * Entity's, as Track's Copies say now, or `null` when neither says.
-   */
-  payrollProvider: Named | null;
-  /** Its Pay run status, derived from its live Milestones. */
-  status: PayRunStatus;
-  /** Whether any of its Milestones is Overdue, by today's UTC date. */
-  overdue: boolean;
-  /** Its first open Milestone, in order, or `null` once none is open. */
-  nextMilestone: { name: string; plannedDate: string } | null;
-  /**
-   * Whether any of its parents, its Account, Legal Entity, Pay group,
-   * Supplementary cycle or Off-cycle, is Archived, as Track's Copies say.
-   */
-  archived: boolean;
-}
+export type { Named, PayRunListing, PayRunVersion, PayRunVersionListing };
 
 /**
  * Which Pay runs a list shows: the active, anything but Completed, by Pay
@@ -219,8 +187,6 @@ export interface PayRun extends PayRunListing {
   /** Its Pay period, `null` for an Off-cycle. */
   periodFirstDay: string | null;
   periodLastDay: string | null;
-  /** Its Legal Entity's, or `null` when Internal or not yet known. */
-  account: Named | null;
   /** Its live Milestones, in order. */
   milestones: PayRunMilestone[];
   /** Whether Track keeps a Superseded snapshot of it, for its Versions tab. */
@@ -370,124 +336,6 @@ export function createTrackData(
     isAdministratorAs(asker, options);
   // The User as a Note keeps them, whatever else the context carries.
   const author: Author = { id: user.id, name: user.name, email: user.email };
-  /** The live Milestones of the Pay runs `ids`, in order. */
-  const liveMilestones = (ids: string[]) =>
-    ids.length === 0
-      ? Promise.resolve([])
-      : db
-          .selectFrom("payRunMilestones")
-          .select([
-            "id",
-            "payRunId",
-            "position",
-            "name",
-            "side",
-            "role",
-            "plannedDate",
-            "state",
-            "reason",
-            "completedAt",
-            "completedBy",
-          ])
-          .where("payRunId", "in", ids)
-          .where("removed", "=", false)
-          .orderBy("payRunId")
-          .orderBy("position")
-          .execute();
-  type MilestoneRow = Awaited<ReturnType<typeof liveMilestones>>[number];
-
-  /**
-   * What a Pay run's live Milestones, in order, say of it today, `cancelled`
-   * when its Off-cycle is Archived: a Cancelled one is never Overdue.
-   */
-  const progressOf = (
-    milestones: MilestoneRow[],
-    today: string,
-    cancelled: boolean,
-  ) => {
-    const next = milestones.find(({ state }) => isOpen(state));
-    const status = payRunStatusOf(
-      milestones.map(({ state }) => state),
-      { cancelled },
-    );
-    return {
-      status,
-      overdue:
-        status !== "cancelled" &&
-        milestones.some((milestone) => isOverdue(milestone, today)),
-      nextMilestone: next
-        ? { name: next.name, plannedDate: next.plannedDate }
-        : null,
-    };
-  };
-
-  /** Pay runs with the names their Copies give them. */
-  const payRuns = () =>
-    db
-      .selectFrom("payRuns")
-      .leftJoin("payGroupCopies", "payGroupCopies.id", "payRuns.payGroupId")
-      .leftJoin(
-        "legalEntityCopies",
-        "legalEntityCopies.id",
-        "payGroupCopies.legalEntityId",
-      )
-      .leftJoin(
-        "accountCopies",
-        "accountCopies.id",
-        "legalEntityCopies.accountId",
-      )
-      .leftJoin(
-        "supplementaryCycleCopies",
-        "supplementaryCycleCopies.id",
-        "payRuns.supplementaryCycleId",
-      )
-      .leftJoin("offCycleCopies", "offCycleCopies.id", "payRuns.offCycleId")
-      // Worked out as it's read, never kept: a reassignment shows at once.
-      .leftJoin(
-        "operationsTeamCopies",
-        "operationsTeamCopies.id",
-        "legalEntityCopies.operationsTeamId",
-      )
-      .leftJoin("payrollProviderCopies", (join) =>
-        join.onRef(
-          "payrollProviderCopies.id",
-          "=",
-          sql`coalesce(${sql.ref("payGroupCopies.payrollProviderId")}, ${sql.ref("legalEntityCopies.payrollProviderId")})`,
-        ),
-      )
-      .select((eb) => [
-        "legalEntityCopies.operationsTeamId",
-        "operationsTeamCopies.name as operationsTeamName",
-        eb.fn
-          .coalesce(
-            "payGroupCopies.payrollProviderId",
-            "legalEntityCopies.payrollProviderId",
-          )
-          .as("payrollProviderId"),
-        "payrollProviderCopies.name as payrollProviderName",
-      ])
-      .select([
-        "payRuns.id",
-        "payRuns.cycleKind",
-        "payRuns.payDate",
-        "payRuns.payGroupId",
-        "payGroupCopies.name as payGroupName",
-        "legalEntityCopies.id as legalEntityId",
-        "legalEntityCopies.legalName as legalEntityName",
-        "legalEntityCopies.accountId",
-        "accountCopies.name as accountName",
-        "payRuns.scheduleId",
-        "payRuns.scheduleNumber",
-        "payRuns.periodFirstDay",
-        "payRuns.periodLastDay",
-        // Whether each parent is Archived, `null` while its Copy is missing.
-        "accountCopies.archived as accountArchived",
-        "legalEntityCopies.archived as legalEntityArchived",
-        "payGroupCopies.archived as payGroupArchived",
-        "supplementaryCycleCopies.archived as supplementaryCycleArchived",
-        "offCycleCopies.archived as offCycleArchived",
-      ]);
-
   const seenPayRun = (id: string) => payRunSeenBy(db, asker, id);
 
   /**
@@ -495,7 +343,7 @@ export function createTrackData(
    * derived status and Overdue, which `derivedMatch` answers.
    */
   const filtered = (
-    query: ReturnType<typeof payRuns>,
+    query: ReturnType<typeof payRunRows>,
     filters: PayRunFilters,
   ) => {
     const search = filters.search?.trim();
@@ -548,38 +396,6 @@ export function createTrackData(
       );
   };
 
-  type Row = Awaited<
-    ReturnType<ReturnType<typeof payRuns>["executeTakeFirstOrThrow"]>
-  >;
-
-  const listingOf = (
-    row: Row,
-    milestones: MilestoneRow[],
-    today: string,
-  ): PayRunListing => ({
-    ...progressOf(milestones, today, row.offCycleArchived === true),
-    id: row.id,
-    cycleKind: row.cycleKind,
-    payDate: row.payDate,
-    payGroup: { id: row.payGroupId, name: row.payGroupName ?? row.payGroupId },
-    legalEntity:
-      row.legalEntityId === null
-        ? null
-        : {
-            id: row.legalEntityId,
-            name: row.legalEntityName ?? row.legalEntityId,
-          },
-    archived: [
-      row.accountArchived,
-      row.legalEntityArchived,
-      row.payGroupArchived,
-      row.supplementaryCycleArchived,
-      row.offCycleArchived,
-    ].includes(true),
-    operationsTeam: namedOf(row.operationsTeamId, row.operationsTeamName),
-    payrollProvider: namedOf(row.payrollProviderId, row.payrollProviderName),
-  });
-
   /**
    * The Pay runs `filters` narrow to as the lists show them: the active by
    * Pay date ascending, then the historical by Pay date descending, each
@@ -587,11 +403,14 @@ export function createTrackData(
    */
   const listings = async (filters: PayRunFilters, viewer: Viewer) => {
     const today = todayUtc();
-    const rows = await filtered(payRuns(), filters)
+    const rows = await filtered(payRunRows(db), filters)
       .where(listedFor(viewer, listedColumns))
       .execute();
     const milestones = new Map<string, MilestoneRow[]>();
-    for (const milestone of await liveMilestones(rows.map(({ id }) => id))) {
+    for (const milestone of await liveMilestones(
+      db,
+      rows.map(({ id }) => id),
+    )) {
       const held = milestones.get(milestone.payRunId) ?? [];
       held.push(milestone);
       milestones.set(milestone.payRunId, held);
@@ -745,11 +564,11 @@ export function createTrackData(
         payrollProviders: [],
       };
       const viewer = await viewerOf(db, asker);
-      const rows = await payRuns()
+      const rows = await payRunRows(db)
         .where(listedFor(viewer, listedColumns))
         .execute();
       if (rows.length === 0) return options;
-      const each = (named: (row: Row) => Named | null) =>
+      const each = (named: (row: PayRunRow) => Named | null) =>
         [
           ...new Map(
             rows.flatMap((row) => {
@@ -778,12 +597,12 @@ export function createTrackData(
     async readPayRun(id) {
       const seen = await seenPayRun(id);
       if (!seen) return undefined;
-      const row = await payRuns()
+      const row = await payRunRows(db)
         .where("payRuns.id", "=", id)
         .executeTakeFirst();
       if (!row) return undefined;
       const today = todayUtc();
-      const milestones = await liveMilestones([id]);
+      const milestones = await liveMilestones(db, [id]);
       const listing = listingOf(row, milestones, today);
       const cancelled = listing.status === "cancelled";
       return {
@@ -792,10 +611,6 @@ export function createTrackData(
         scheduleNumber: row.scheduleNumber,
         periodFirstDay: row.periodFirstDay,
         periodLastDay: row.periodLastDay,
-        account:
-          row.accountId === null
-            ? null
-            : { id: row.accountId, name: row.accountName ?? row.accountId },
         milestones: milestones.map((milestone): PayRunMilestone =>
           withheld(
             {
@@ -1002,7 +817,7 @@ export function createTrackData(
   };
 }
 
-/** The columns of `payRuns()` a list's visibility (`listedFor`) reads. */
+/** The columns of `payRunRows` a list's visibility (`listedFor`) reads. */
 const listedColumns = {
   payGroupId: "payRuns.payGroupId",
   legalEntityId: "legalEntityCopies.id",
@@ -1013,10 +828,6 @@ const listedColumns = {
 const derivedMatch = (listing: PayRunListing, filters: PayRunFilters) =>
   (filters.status === undefined || listing.status === filters.status) &&
   (!filters.overdue || listing.overdue);
-
-/** The record `id` names, by its Copy's `name` or else its id, if any. */
-const namedOf = (id: string | null, name: string | null): Named | null =>
-  id === null ? null : { id, name: name ?? id };
 
 const noteColumns = ["id", "text", "author", "at"] as const;
 
