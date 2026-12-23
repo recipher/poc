@@ -1,11 +1,14 @@
+import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
 import { NoPayRuns } from "../components/no-pay-runs";
+import { PayRunFilterBar } from "../components/pay-run-filters";
 import { OverdueBadge, PayRunStatusBadge } from "../components/pay-run-badges";
 import type { PayRunView } from "../data/track.server";
 import { readTrack } from "../lib/track-data.server";
+import { filtersOf, isFiltered, searchWith } from "../lib/pay-run-filters";
 import { cycleKindLabels } from "../lib/pay-runs";
 
 import type { Route } from "./+types/pay-runs";
@@ -26,13 +29,20 @@ function searchFor(search: string, view: PayRunView) {
   return query ? `?${query}` : "";
 }
 
-/** The Pay runs the User may see in the view the search asks for. */
+/**
+ * The Pay runs the User may see in the view the search asks for, narrowed
+ * by the filters it keeps, and what the User's filters can offer.
+ */
 export async function loader({ url, context }: Route.LoaderArgs) {
   const view = viewOf(url.search);
-  return {
-    view,
-    payRuns: await readTrack(context, (track) => track.listPayRuns({ view })),
-  };
+  const filters = filtersOf(url.search);
+  const [payRuns, filterOptions] = await readTrack(context, (track) =>
+    Promise.all([
+      track.listPayRuns({ view, ...filters }),
+      track.listPayRunFilterOptions(),
+    ]),
+  );
+  return { view, filters, filterOptions, payRuns };
 }
 
 export function meta() {
@@ -43,18 +53,25 @@ export function meta() {
  * The Pay runs Section, Track's landing page: the Pay runs column, under
  * its Active and Historical switch, Active by default, each named by its
  * Pay group and Legal Entity, with its Cycle kind, Pay date, status,
- * Overdue badge once it is and next open Milestone, beside the Pay run
- * selected, if any. Narrow, it shows only one of them. With none to show
+ * Overdue badge once it is, Archived badge under an Archived parent and next open Milestone, beside the Pay run
+ * selected, if any, under the filters (`PayRunFilterBar`), which say "No
+ * pay runs match." with a link to clear them when they leave none. Narrow, it shows only one of them. With none to show
  * in Active, the same "No pay runs to track yet." for every role, in
  * place of the list, so it says nothing of other Accounts.
  */
 export default function PayRuns({ loaderData }: Route.ComponentProps) {
-  const { payRuns, view } = loaderData;
+  const { payRuns, view, filters, filterOptions } = loaderData;
   const { pathname, search } = useLocation();
   const selected = pathname.replace(/\/$/, "") !== "/pay-runs";
+  const filtered = isFiltered(filters);
 
   // A Pay run's address still gets its page, which says it's not found.
-  if (payRuns.length === 0 && !selected && view === "active") {
+  // With none at all to see, filtered or not, it says nothing of others'.
+  if (
+    payRuns.length === 0 &&
+    !selected &&
+    ((view === "active" && !filtered) || !filterOptions.held)
+  ) {
     return (
       <main className="flex flex-1 flex-col px-6">
         <NoPayRuns />
@@ -90,8 +107,19 @@ export default function PayRuns({ loaderData }: Route.ComponentProps) {
             </Link>
           ))}
         </div>
+        <PayRunFilterBar filters={filters} options={filterOptions} />
         {payRuns.length === 0 &&
-          (view === "active" ? (
+          (filtered ? (
+            <p className="text-sm text-muted-foreground">
+              No pay runs match.{" "}
+              <Link
+                to={{ pathname, search: searchWith(search, {}) }}
+                className="text-foreground underline underline-offset-4"
+              >
+                Clear filters
+              </Link>
+            </p>
+          ) : view === "active" ? (
             <NoPayRuns />
           ) : (
             <p className="text-sm text-muted-foreground">
@@ -127,6 +155,7 @@ export default function PayRuns({ loaderData }: Route.ComponentProps) {
                 <span className="flex flex-wrap items-center gap-2">
                   <PayRunStatusBadge data-field status={payRun.status} />
                   {payRun.overdue && <OverdueBadge data-field />}
+                  {payRun.archived && <ArchivedBadge data-field />}
                 </span>
                 {payRun.nextMilestone && (
                   <span data-field className="text-sm text-muted-foreground">

@@ -1,14 +1,17 @@
 // Track's read-only Copies (ADR 0043): of Account's Accounts, and of
 // Entities' Legal Entities, Pay groups, Supplementary cycles and
 // Off-cycles, which name a Pay run, say whom it belongs to and whether
-// its parents are Archived. `receive` (`receive.server.ts`) hands them their
+// its parents are Archived, and Operations teams and Payroll providers,
+// which name its effective team and provider. `receive` (`receive.server.ts`) hands them their
 // Events.
 import {
   type AccountAnnouncedEvent,
   type AccountEvent,
   isLegalEntityEvent,
   isOffCycleEvent,
+  isOperationsTeamEvent,
   isPayGroupEvent,
+  isPayrollProviderEvent,
   isSupplementaryCycleEvent,
 } from "@poc/events";
 import { applyToCopy, type ReceivedEvent } from "@poc/events/server";
@@ -36,8 +39,10 @@ export async function receiveAccount(
 }
 
 /**
- * Applies a Legal Entity Event to `legal_entity_copies`, or a Pay group
- * Event to `pay_group_copies`, with `applyToCopy`, as `receiveAccount`
+ * Applies a Legal Entity Event to `legal_entity_copies`, a Pay group
+ * Event to `pay_group_copies`, an Operations team Event to
+ * `operations_team_copies`, or a Payroll provider Event to
+ * `payroll_provider_copies`, with `applyToCopy`, as `receiveAccount`
  * applies Account's: Internal Legal Entities are kept with no Account, and
  * an Operations team, Payroll provider or frequency the Event doesn't
  * carry, from a publisher a deploy behind, is kept as none. A
@@ -102,5 +107,35 @@ export async function receiveEntities(
       archived: offCycle.archived,
       version: offCycle.version,
     });
+    return;
+  }
+  // A Pay run's effective Operations team and Payroll provider, by name.
+  if (isOperationsTeamEvent(event)) {
+    const { operationsTeam } = event.detail;
+    await applyToCopy<DB, "operationsTeamCopies">(db, "operationsTeamCopies", {
+      id: operationsTeam.id,
+      name: operationsTeam.name,
+      country: operationsTeam.country,
+      region: operationsTeam.region ?? null,
+      archived: operationsTeam.archived,
+      version: operationsTeam.version,
+    });
+    return;
+  }
+  if (isPayrollProviderEvent(event)) {
+    const { payrollProvider } = event.detail;
+    await applyToCopy<DB, "payrollProviderCopies">(
+      db,
+      "payrollProviderCopies",
+      {
+        id: payrollProvider.id,
+        name: payrollProvider.name,
+        kind: payrollProvider.kind,
+        country: payrollProvider.country,
+        region: payrollProvider.region ?? null,
+        archived: payrollProvider.archived,
+        version: payrollProvider.version,
+      },
+    );
   }
 }
