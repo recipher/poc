@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(npm run deploy*)",
+      "Bash(npm run dev)",
+      "Bash(npm run dev -- *)",
+      "Bash(npx sst deploy*)",
+      "Bash(npx sst dev*)",
+      "Bash(npx sst remove*)",
+      "Bash(sst deploy*)",
+      "Bash(sst dev*)",
+      "Bash(sst remove*)"
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+# dependencies
+node_modules/
+
+# sst, and the sst-env.d.ts it generates for the stage it last ran on
+# (sst-resource.d.ts types every stage's links)
+.sst
+sst-env.d.ts
+
+# react router
+.react-router/
+build/
+
+# misc
+.DS_Store
+.env
+.env.*
+!.env.example
+*.log
+*.tsbuildinfo
+coverage/
+
+# playwright, the e2e stub's certificate and the e2e FGA store's ids
+test-results/
+playwright-report/
+e2e/.certificate/
+e2e/.fga.json
