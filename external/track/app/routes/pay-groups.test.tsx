@@ -1,4 +1,5 @@
 import { testDb } from "@poc/db/testing";
+import { canViewLegalEntities } from "@poc/fga";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -165,6 +166,21 @@ describe("the Pay groups list", () => {
     expect(screen.getByRole("combobox", { name: "Account" })).toHaveTextContent(
       "Acme Construction",
     );
+  });
+
+  it("offers no Account filter to a User who sees only one Account", async () => {
+    renderAt("/pay-groups", {
+      db,
+      grants: { [`account:${acme.id}`]: [canViewLegalEntities] },
+    });
+
+    expect((await listedRows()).map(([name]) => name)).toEqual([
+      "Monthly staff",
+    ]);
+    expect(
+      screen.getByRole("combobox", { name: "Legal entity" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("combobox", { name: "Account" })).toBeNull();
   });
 
   it("filters by Legal Entity", async () => {
