@@ -1,4 +1,10 @@
-import { seededPayRun, stubUrl, trackUrl, users } from "../config.ts";
+import {
+  announced,
+  seededPayRun,
+  stubUrl,
+  trackUrl,
+  users,
+} from "../config.ts";
 import { expect, open, test } from "../test.ts";
 
 test("an Administrator, as FGA says, signs in and lands on Pay runs", async ({
@@ -13,10 +19,13 @@ test("an Administrator, as FGA says, signs in and lands on Pay runs", async ({
   ).toBeVisible();
   const strip = page.getByRole("navigation", { name: "Sections" });
   await expect(strip.getByRole("link")).toHaveText(["Pay runs", "Pay groups"]);
-  // The suite's one Pay run (`seededPayRun`), which only an Administrator
-  // sees.
+  // The suite's Pay runs: `seededPayRun`, which only an Administrator
+  // sees, and Acme Construction's.
   await expect(
     page.getByRole("link", { name: new RegExp(seededPayRun.payGroupName) }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: new RegExp(announced.payGroup.name) }),
   ).toBeVisible();
   // In Isolation, Track draws the header itself, with the User's name, and
   // the sidebar, with Track right after Legal Entities.
@@ -51,11 +60,17 @@ test("an Administrator signs out, back to the stub's sign-in", async ({
 test.describe("a Payroll manager, who views Entities", () => {
   test.use({ user: "paula" });
 
-  test("sees Track's Pay runs too", async ({ page }) => {
+  test("sees Track's Pay runs too, their Account's", async ({ page }) => {
     await page.goto(`${trackUrl}/pay-runs`);
 
-    // Not the suite's Pay run, which only an Administrator sees.
-    await expect(page.getByText("No pay runs to track yet.")).toBeVisible();
+    // Her Account's Pay run, but not the suite's other one, whose Legal
+    // Entity Track doesn't hold, so only an Administrator sees it.
+    await expect(
+      page.getByRole("link", { name: new RegExp(announced.payGroup.name) }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: new RegExp(seededPayRun.payGroupName) }),
+    ).toHaveCount(0);
   });
 });
 

@@ -1,7 +1,7 @@
-// `TrackSubscriber`: Track hears Account's and Entities' Events by a rule
-// on the platform's Bus, in Track'ss own SST app (ADR 0043), and applies
-// them to its Copies of Accounts, Legal Entities and Pay groups, and its
-// Pay runs. Copied from Entities' `infra/subscriber.ts`, and so from the
+// `TrackSubscriber`: Track hears Account's, Worker's and Entities' Events
+// by a rule on the platform's Bus, in Track's own SST app (ADR 0043), and
+// applies them to its Copies of Accounts, Workers, Legal Entities and Pay
+// groups, and its Pay runs. Copied from Entities' `infra/subscriber.ts`, and so from the
 // platform's `declareBusSubscriber`
 // (`infra/subscriber.ts`) and `declareSubscriber` (`infra/database.ts`),
 // which are the reference: when the platform changes how it declares a
@@ -15,7 +15,7 @@ import {
   platformBusArn,
   type platformMaintenance,
 } from "@poc/auth/platform-links";
-import { accountSource, entitiesSource } from "@poc/events";
+import { accountSource, entitiesSource, workerSource } from "@poc/events";
 
 import { type TrackNetwork, rdsCertificates } from "./database";
 
@@ -115,7 +115,7 @@ export function declareSubscriber({
     platformBusArn({ stage: $app.stage }),
     events,
     {
-      pattern: { source: [accountSource, entitiesSource] },
+      pattern: { source: [accountSource, workerSource, entitiesSource] },
       transform: {
         target: (args) => {
           args.deadLetterConfig = { arn: failedEvents.arn };

@@ -12,7 +12,6 @@ import {
   LegalEntityLink,
   PayGroupScheduleLink,
 } from "../components/record-links";
-import { isAdministrator } from "../lib/fga.server";
 import { cycleKindLabels } from "../lib/pay-runs";
 import { readTrack } from "../lib/track-data.server";
 
@@ -28,7 +27,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     track.readPayRun(params.payRunId),
   );
   if (!payRun) throw data(null, { status: 404 });
-  return { payRun, administrator: await isAdministrator(context) };
+  return { payRun, administrator: payRun.administrator };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {

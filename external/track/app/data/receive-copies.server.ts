@@ -1,4 +1,5 @@
-// Track's read-only Copies (ADR 0043): of Account's Accounts, and of
+// Track's read-only Copies (ADR 0043): of Account's Accounts, of Worker's
+// Workers, whose EOR workers let their Accounts see a Pay group, and of
 // Entities' Legal Entities, Pay groups, Supplementary cycles and
 // Off-cycles, which name a Pay run, say whom it belongs to and whether
 // its parents are Archived, and Operations teams and Payroll providers,
@@ -6,15 +7,21 @@
 // Events.
 import {
   type AccountAnnouncedEvent,
+  accountAnnouncedDetailType,
   type AccountEvent,
+  accountMemberEmails,
   isLegalEntityEvent,
   isOffCycleEvent,
   isOperationsTeamEvent,
   isPayGroupEvent,
   isPayrollProviderEvent,
   isSupplementaryCycleEvent,
+  toEmailKey,
+  type WorkerAnnouncedEvent,
+  type WorkerEvent,
 } from "@poc/events";
 import { applyToCopy, type ReceivedEvent } from "@poc/events/server";
+import { listCache } from "@poc/fga/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -23,16 +30,84 @@ import type { DB } from "../../db/types.ts";
  * Applies an Account Event to `account_copies` with `applyToCopy`: a
  * higher `version` wins, so a repeat or an older version arriving late
  * changes nothing. Every kind, `announced` included (ADR 0045), applies
- * alike; Archived Accounts stay as rows, and it never deletes.
+ * alike; Archived Accounts stay as rows, and it never deletes. It keeps the
+ * Account's Owner and Account members by email, as keys, and its members as
+ * they were from an Event that carries none, from before Accounts had them.
+ *
+ * When the Copy changes, in the same transaction, it clears the cached Pay
+ * runs lists (ADRs 0035, 0062) of the Account's Owner and members before,
+ * read from the Copy before applying and from the Event's `before`, and
+ * after, from the Event: an Owner or member change moves the Account's Pay
+ * runs from one list to another. `Account announced` clears nothing: it
+ * changes no record, only fills the Copy.
  */
 export async function receiveAccount(
   db: Kysely<DB>,
   event: AccountEvent | AccountAnnouncedEvent,
 ): Promise<void> {
-  const { id, name, archived, version } = event.detail.account;
-  await applyToCopy<DB, "accountCopies">(db, "accountCopies", {
+  const { account, before } = event.detail;
+  await db.transaction().execute(async (trx) => {
+    const held = await trx
+      .selectFrom("accountCopies")
+      .select(["ownerEmail", "memberEmails"])
+      .where("id", "=", account.id)
+      .forUpdate()
+      .executeTakeFirst();
+    const applied = await applyToCopy<DB, "accountCopies">(
+      trx,
+      "accountCopies",
+      {
+        id: account.id,
+        name: account.name,
+        // None from a publisher before Accounts had an Owner email.
+        ownerEmail: emailKeys(account.ownerEmail)[0] ?? null,
+        ...(account.members && {
+          memberEmails: account.members.map(({ email }) => toEmailKey(email)),
+        }),
+        archived: account.archived,
+        version: account.version,
+      },
+    );
+    if (!applied || event.detailType === accountAnnouncedDetailType) return;
+    await listCache<DB>(trx).clear([
+      ...new Set([
+        ...emailKeys(held?.ownerEmail, ...(held?.memberEmails ?? [])),
+        ...emailKeys(account.ownerEmail, before?.ownerEmail),
+        ...accountMemberEmails(event.detail),
+      ]),
+    ]);
+  });
+}
+
+/**
+ * The emails among `emails`, as keys, skipping any that isn't a string: an
+ * Owner's email after an Event and in its untyped `before`, which may not
+ * hold one.
+ */
+function emailKeys(...emails: readonly unknown[]): string[] {
+  return emails.flatMap((email) =>
+    typeof email === "string" && email.trim() !== "" ? [toEmailKey(email)] : [],
+  );
+}
+
+/**
+ * Applies a Worker Event, `Worker added`, `changed`, `archived`,
+ * `restored` and `announced` alike, to `worker_copies` with `applyToCopy`,
+ * by `version` as Accounts are: only whom they work for and where they're
+ * paid, whether they're Archived, so whose Accounts see an Internal Legal
+ * Entity's Pay group as their Employer of record (ADR 0064). Visibility
+ * reads it live, so it clears no cached list.
+ */
+export async function receiveWorker(
+  db: Kysely<DB>,
+  event: WorkerEvent | WorkerAnnouncedEvent,
+): Promise<void> {
+  const { id, accountId, payGroupId, archived, version } = event.detail.worker;
+  await applyToCopy<DB, "workerCopies">(db, "workerCopies", {
     id,
-    name,
+    accountId,
+    // None from a publisher before Workers had a Pay group.
+    payGroupId: payGroupId ?? null,
     archived,
     version,
   });

@@ -59,7 +59,27 @@ export type UserName = keyof typeof users;
  * The seeded Account whose Payroll manager paula is, in the suite's FGA
  * store as the Account App would write it (ADR 0062).
  */
-export const payrollManagerOf = { id: "01KH2DJ200SHCYE5YWRWCEN6CD" };
+export const payrollManagerOf = {
+  id: "01KH2DJ200SHCYE5YWRWCEN6CD",
+  name: "Acme Construction",
+};
+
+/**
+ * The Pay run every run starts with: Acme Construction's, of a Schedule
+ * `e2e/database.ts` announces through `receive`, its Milestones in order.
+ */
+export const announced = {
+  legalEntity: {
+    id: "01KH2DJ200SHCYE5YWRWCEN6NT",
+    name: "Acme Construction Ltd",
+  },
+  payGroup: {
+    id: "01KH2DJ200SHCYE5YWRWCEN6PG",
+    name: "Acme Construction payroll",
+  },
+  schedule: { id: "01KH2DJ200SHCYE5YWRWCEN6SC" },
+  milestones: ["Inputs due", "Payroll approved", "Pay date"],
+} as const;
 
 /** The suite's own database, beside Track's dev one. */
 export const e2eDatabase = "track_e2e";
