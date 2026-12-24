@@ -8,13 +8,18 @@
  * with them. Pure and client-safe.
  */
 import type { StandingDay } from "./balances.ts";
-import { datesText, dayNumber, partsOf, shortDayText } from "./days.ts";
+import { datesNamed, shortDayText } from "./days.ts";
 import { type EffectivePolicy, proRateByOf } from "./effective-policy.ts";
 import type { DayUnit, Family } from "./policies.ts";
 import { type RollingSetting, rollingSpanText } from "./rolling-setting.ts";
 import type { ProRateBy } from "./pro-rating.ts";
 import {
+  type RollingAdjustment,
+  rollingAdjustmentsIn,
+} from "./rolling-adjustments.ts";
+import {
   countsRolling,
+  type DatedAmount,
   onePeriodText,
   periodDatesText,
   rollingLeaveOf,
@@ -28,23 +33,26 @@ type HeldDay = Pick<StandingDay, "state" | "date" | "amount" | "minutes">;
 
 /**
  * What new Time off of a Type counted per Rolling period is judged with:
- * its setting, the Worker's Standing days of it in every Leave year, and
- * their Full-time week.
+ * its setting, the Worker's Standing days of it in every Leave year, the
+ * Adjustments to it, in its unit, and their Full-time week.
  */
 export interface RollingOffered {
   setting: RollingSetting;
   days: readonly HeldDay[];
+  adjustments: readonly DatedAmount[];
   fullTimeWeek: ProRateBy["fullTimeWeek"];
 }
 
 /**
  * `RollingOffered` for each Type `policy` counts per Rolling period, by its
  * id, from `days`, the Worker's Standing days of any Type with neither an
- * Occasion nor an Arrival, and their `calendar`.
+ * Occasion nor an Arrival, the Adjustments to any Type's Rolling periods,
+ * and their `calendar`.
  */
 export const rollingOfferedOf = (
   policy: Pick<EffectivePolicy, "types" | "fullTimeWeek" | "standardDay">,
   days: readonly StandingDay[],
+  adjustments: readonly RollingAdjustment[],
   calendar: Parameters<typeof proRateByOf>[1],
 ): Map<string, RollingOffered> => {
   if (!countsRolling(policy)) return new Map();
@@ -65,6 +73,13 @@ export const rollingOfferedOf = (
                     amount,
                     minutes,
                   })),
+                // Neither why nor by whom, which the form never says.
+                adjustments: rollingAdjustmentsIn(
+                  adjustments,
+                  type.id,
+                  counting.unit ?? "days",
+                  { policy, patterns: calendar.patterns },
+                ).map(({ date, amount }) => ({ date, amount })),
                 fullTimeWeek,
               },
             ] as const,
@@ -141,7 +156,7 @@ const states = ["approved", "recorded", "requested"] as const;
  * is judged in date order, so it may be days already there that go over.
  */
 export function askingInRolling({
-  rolling: { setting, days, fullTimeWeek },
+  rolling: { setting, days, adjustments, fullTimeWeek },
   asked,
   from,
   patterns,
@@ -154,7 +169,14 @@ export function askingInRolling({
   today: string;
 }): RollingAsking {
   const leaveOf = (counted: readonly HeldDay[]) =>
-    rollingLeaveOf({ setting, days: counted, patterns, fullTimeWeek, today });
+    rollingLeaveOf({
+      setting,
+      days: counted,
+      adjustments,
+      patterns,
+      fullTimeWeek,
+      today,
+    });
   const without = leaveOf(days);
   const having = leaveOf([
     ...days,
@@ -223,23 +245,6 @@ export function askingInRolling({
       return dates.length > 0 ? [{ state, dates }] : [];
     }),
   };
-}
-
-/** `dates`, in order, days in a row joined: "15–16 Jun 2027, 2 Aug 2027". */
-function daysNamed(dates: readonly string[]) {
-  const runs: { first: string; last: string }[] = [];
-  for (const date of dates) {
-    const run = runs.at(-1);
-    if (run && dayNumber(date) === dayNumber(run.last) + 1) run.last = date;
-    else runs.push({ first: date, last: date });
-  }
-  return runs
-    .map(({ first, last }) =>
-      partsOf(first).year === partsOf(last).year
-        ? `${datesText(first, last)} ${partsOf(last).year}`
-        : datesText(first, last),
-    )
-    .join(", ");
 }
 
 /** "2 days in the 12 months 8 Jun 2026 – 7 Jun 2027". */
@@ -312,16 +317,16 @@ export function overRollingText(
   const given =
     over.given === undefined
       ? "what’s given"
-      : `the ${countedText(over.given, unit)} given`;
+      : `the ${countedText(Math.max(0, over.given), unit)} given`;
   const warnings = [
     ...(over.amount > 0
       ? [
-          `${countedText(over.amount, unit)} over ${given} ${rollingSpanText({ length, runs })}: ${daysNamed(over.dates)}.`,
+          `${countedText(over.amount, unit)} over ${given} ${rollingSpanText({ length, runs })}: ${datesNamed(over.dates)}.`,
         ]
       : []),
     ...puts.map(
       ({ state, dates }) =>
-        `Puts ${family} already ${stateNames[state]} over too: ${daysNamed(dates)}.`,
+        `Puts ${family} already ${stateNames[state]} over too: ${datesNamed(dates)}.`,
     ),
   ];
   return warnings.length === 0 && after < 0 && after < before

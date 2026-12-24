@@ -18,6 +18,10 @@ import {
   type AdjustedOccasion,
   OccasionAdjustmentDialog,
 } from "../components/occasion-adjustment-dialog";
+import {
+  type AdjustedRolling,
+  RollingAdjustmentDialog,
+} from "../components/rolling-adjustment-dialog";
 import { CarryOversView } from "../components/carry-overs-view";
 import { WorkerPlace } from "../components/worker-place";
 import {
@@ -31,6 +35,9 @@ import { type Entitlement, signedText, sumText } from "../lib/balances";
 import { carryOverStatusOf } from "../lib/carry-overs-explained";
 import { shortDayText } from "../lib/days";
 import { occasionLeftText } from "../lib/occasion-figures";
+import { rollingLeaveWith } from "../lib/rolling-entitlement";
+import { rollingLeftText } from "../lib/rolling-periods";
+import { rollingSpanText } from "../lib/rolling-setting";
 import {
   adjustmentsShown,
   type EntitlementsSearch,
@@ -108,6 +115,9 @@ const madeAmountText = (made: MadeAdjustment) => {
 const madeToText = (made: MadeAdjustment) => {
   if ("leaveYearStart" in made) {
     return `Leave year from ${shortDayText(made.leaveYearStart)}${made.counts ? "" : ", made when it counted per Leave year"}`;
+  }
+  if ("date" in made) {
+    return `on ${shortDayText(made.date)}${made.counts ? "" : ", made when it counted per Rolling period"}`;
   }
   return "arrival" in made
     ? `${made.arrival}${windowChangeText(made.extension)}`
@@ -213,6 +223,50 @@ function OccasionsCell({
   return <div className="flex flex-col">{row.occasions.map(button)}</div>;
 }
 
+type ListedRolling = AdjustedRolling["rolling"];
+
+/**
+ * A Worker's Types counted per Rolling period: a button for each, with
+ * what's left `today`, opening its Adjustment dialog.
+ */
+function RollingCell({
+  row,
+  today,
+  adjust,
+}: {
+  row: { name: string; rolling: ListedRolling[] };
+  today: string;
+  adjust: (rolling: ListedRolling) => void;
+}) {
+  if (row.rolling.length === 0) {
+    return <span className="block px-2 py-1.5 text-muted-foreground">–</span>;
+  }
+  const button = (rolling: ListedRolling) => {
+    const { unit, balanceOn } = rollingLeaveWith(rolling, today);
+    const left = rollingLeftText(balanceOn(today).left, unit);
+    return (
+      <button
+        key={rolling.typeId}
+        type="button"
+        aria-label={`Adjust ${row.name}’s ${rolling.typeName}: ${left}`}
+        className="block w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        onClick={() => adjust(rolling)}
+      >
+        <span className="block font-medium whitespace-nowrap">
+          {rolling.typeName}
+        </span>
+        <span className="block text-xs whitespace-nowrap text-muted-foreground">
+          {rollingSpanText(rolling.rolling.setting)}
+        </span>
+        <span className="block text-xs whitespace-nowrap tabular-nums">
+          {left}
+        </span>
+      </button>
+    );
+  };
+  return <div className="flex flex-col">{row.rolling.map(button)}</div>;
+}
+
 /**
  * The Entitlements Section: the search, the table of Workers by the Types
  * that count, which scrolls sideways with the Worker column pinned, each
@@ -233,6 +287,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
     rows,
     anyArrivals,
     anyOccasions,
+    anyRolling,
     made,
     carryOvers,
     today,
@@ -243,6 +298,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
   const [cell, setCell] = useState<AdjustedCell>();
   const [arrivalCell, setArrivalCell] = useState<AdjustedArrival>();
   const [occasionCell, setOccasionCell] = useState<AdjustedOccasion>();
+  const [rollingCell, setRollingCell] = useState<AdjustedRolling>();
   const search: EntitlementsSearch = {
     query,
     page,
@@ -373,6 +429,11 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                           Occasions
                         </th>
                       )}
+                      {anyRolling && (
+                        <th className="py-2 pr-4 font-medium whitespace-nowrap">
+                          Rolling periods
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -497,6 +558,25 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                             />
                           </td>
                         )}
+                        {anyRolling && (
+                          <td className="p-0.5 pr-4 align-top">
+                            <RollingCell
+                              row={row}
+                              today={today}
+                              adjust={(rolling) =>
+                                setRollingCell({
+                                  worker: {
+                                    id: row.id,
+                                    name: row.name,
+                                    startDate: row.startDate,
+                                    leavingDate: row.leavingDate,
+                                  },
+                                  rolling,
+                                })
+                              }
+                            />
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -579,6 +659,11 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
       <OccasionAdjustmentDialog
         adjusted={occasionCell}
         onClose={() => setOccasionCell(undefined)}
+      />
+      <RollingAdjustmentDialog
+        adjusted={rollingCell}
+        today={today}
+        onClose={() => setRollingCell(undefined)}
       />
     </TimePage>
   );

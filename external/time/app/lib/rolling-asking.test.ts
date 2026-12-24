@@ -50,6 +50,7 @@ const asking = (
     patterns = [],
     family = "leave",
     runs = "backward",
+    adjustments = [],
   }: {
     allowance?: number;
     unit?: "days" | "hours";
@@ -57,6 +58,7 @@ const asking = (
     patterns?: ReturnType<typeof pattern>[];
     family?: "leave" | "absence";
     runs?: "forward" | "backward";
+    adjustments?: { date: string; amount: number }[];
   } = {},
 ) => {
   const asks = askingInRolling({
@@ -69,6 +71,7 @@ const asking = (
         proRate: true,
       },
       days: held,
+      adjustments,
       fullTimeWeek: { days: 5, minutes: 2400 },
     },
     asked,
@@ -94,6 +97,23 @@ describe("asking for leave in a backward Rolling period", () => {
       left: ["Left on 10 Mar 2027: 3 days → 2 days"],
       warnings: [],
     });
+  });
+
+  it("counts an Adjustment on the days whose period holds its date", () => {
+    const adjustments = [{ date: "2027-05-06", amount: 2 }];
+    // The first three days fall before it, and have the five given.
+    expect(asking([], days("2027-05-03", 7), { adjustments })).toEqual({
+      says: ["On 3 May 2027, 5 days could be taken."],
+      starts: [],
+      left: ["Left on 3 May 2027: 5 days → 0 days"],
+      warnings: [],
+    });
+    expect(
+      asking([], days("2027-05-03", 1), {
+        allowance: 0,
+        adjustments: [{ date: "2027-05-03", amount: -1 }],
+      }).warnings,
+    ).toEqual(["1 day over the 0 days given in any 12 months: 3 May 2027."]);
   });
 
   it("splits one long leave into what's within the amount and what's over", () => {

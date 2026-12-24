@@ -9,6 +9,7 @@ import {
   type CountingEffects,
   type CountingWay,
   startsRolling,
+  stopsRolling,
 } from "../lib/counting-change.ts";
 import {
   type PolicyLayer,
@@ -77,6 +78,9 @@ const rollsLeave = ({ before, after }: Turned) => startsRolling(before, after);
 const stopsAdjustments = ({ before, after }: Turned) =>
   before.per === "leaveYear" &&
   (after?.per === "occasion" || after?.per === "rolling");
+
+/** Whether a change stops a Rolling period's Adjustments counting. */
+const stopsDated = ({ before, after }: Turned) => stopsRolling(before, after);
 
 /** Whether a change of unit leaves Occasions in the one they fixed. */
 const keepsUnits = ({ before, after }: Turned) =>
@@ -185,14 +189,18 @@ async function withoutOccasion(
   return rows.map(({ workerId }) => workerId);
 }
 
-/** Whose each Leave year's Adjustment of a Type is, among `workers`. */
+/**
+ * Whose each Adjustment of a Type is, among `workers`: those to a Leave
+ * year, or in `rollingAdjustments`, to a Rolling period.
+ */
 async function adjustmentsHeld(
   db: Kysely<DB>,
+  table: "adjustments" | "rollingAdjustments",
   workers: readonly WorkerUnderLayer[],
   typeId: string,
 ) {
   const rows = await db
-    .selectFrom("adjustments")
+    .selectFrom(table)
     .select("workerId")
     .where("typeId", "=", typeId)
     .where("workerId", "=", anyOf(workers))
@@ -206,7 +214,8 @@ async function adjustmentsHeld(
  * back to the layers above (`clear`), or withdraw it (`withdraw`): each in
  * numbers among the Workers in use it reaches, those whose own Account's
  * Policy says otherwise aside. Only where per Occasion is on either side
- * of the change, or it starts Rolling periods, or runs them the other way.
+ * of the change, or it starts or stops Rolling periods, or runs them the
+ * other way.
  */
 export async function countingEffects(
   db: Kysely<DB>,
@@ -251,7 +260,7 @@ export async function countingEffects(
     const workers = touched(how);
     return workers.length === 0 ? [] : from(workers);
   };
-  const [occasions, withNone, adjustments] = await Promise.all([
+  const [occasions, withNone, yearly, dated] = await Promise.all([
     read(
       (turned) => closesOccasions(turned) || keepsUnits(turned),
       (workers) => occasionsHeld(db, workers, typeId, today),
@@ -260,7 +269,12 @@ export async function countingEffects(
       (turned) => stopsCounting(turned) || rollsLeave(turned),
       (workers) => withoutOccasion(db, workers, typeId),
     ),
-    read(stopsAdjustments, (workers) => adjustmentsHeld(db, workers, typeId)),
+    read(stopsAdjustments, (workers) =>
+      adjustmentsHeld(db, "adjustments", workers, typeId),
+    ),
+    read(stopsDated, (workers) =>
+      adjustmentsHeld(db, "rollingAdjustments", workers, typeId),
+    ),
   ]);
 
   const effectOf = (turned: readonly Turned[]): CountingEffect => {
@@ -291,7 +305,9 @@ export async function countingEffects(
       ).size,
       uncounted: withNone.filter(among(stopsCounting)).length,
       rolled: withNone.filter(among(rollsLeave)).length,
-      adjustments: adjustments.filter(among(stopsAdjustments)).length,
+      adjustments:
+        yearly.filter(among(stopsAdjustments)).length +
+        dated.filter(among(stopsDated)).length,
       keptUnits: occasionUnits.filter((unit) => keptUnits.has(unit)),
     };
   };

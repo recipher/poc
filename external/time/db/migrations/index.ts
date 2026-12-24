@@ -69,6 +69,7 @@ import * as addPolicyTypesPerRollingPeriod from "./2026123400_add_policy_types_p
 import * as addOccasionDeadlinesAndMostBlocks from "./2026123410_add_occasion_deadlines_and_most_blocks.ts";
 import * as countOccasionsInCalendarDays from "./2026123420_count_occasions_in_calendar_days.ts";
 import * as createOccasionAdjustments from "./2026123430_create_occasion_adjustments.ts";
+import * as createRollingAdjustments from "./2026123480_create_rolling_adjustments.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -151,4 +152,5 @@ export const migrations: Migrations = {
     addOccasionDeadlinesAndMostBlocks,
   "2026123420_count_occasions_in_calendar_days": countOccasionsInCalendarDays,
   "2026123430_create_occasion_adjustments": createOccasionAdjustments,
+  "2026123480_create_rolling_adjustments": createRollingAdjustments,
 };
