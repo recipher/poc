@@ -14,6 +14,7 @@ import type {
   OccasionAdjustment,
   OccasionShown,
 } from "../lib/occasions.ts";
+import { casesOf } from "../lib/cases.ts";
 import { type DeadlineKind, deadlineFrom } from "../lib/deadlines.ts";
 import {
   type Counting,
@@ -35,18 +36,25 @@ export const occasionRecord = "occasion";
  */
 export interface OccasionChoice {
   occasionId?: string;
-  newOccasion?: { date: string };
+  /** With its Case's name, where the Worker's Policy lists any for the Type. */
+  newOccasion?: { date: string; caseName?: string };
 }
 
 /**
  * Why Time off is refused by what it's for: its Type counts per Occasion
  * and none is given (`occasionNeeded`), or doesn't and one is
  * (`notPerOccasion`), as an Occasion takes no more once its Type counts
- * another way; or the Worker has no such Occasion of that Type
- * (`occasionNotFound`).
+ * another way; the Worker has no such Occasion of that Type
+ * (`occasionNotFound`); or a new one says no Case where the Policy lists
+ * them (`caseNeeded`), or one it doesn't list, or no longer does
+ * (`caseNotFound`).
  */
 export type OccasionFailure =
-  "occasionNeeded" | "notPerOccasion" | "occasionNotFound";
+  | "occasionNeeded"
+  | "notPerOccasion"
+  | "occasionNotFound"
+  | "caseNeeded"
+  | "caseNotFound";
 
 /** Why `choice` doesn't fit a Type counted as `counting`, or nothing. */
 export function occasionProblem(
@@ -54,8 +62,15 @@ export function occasionProblem(
   { occasionId, newOccasion }: OccasionChoice,
 ): Exclude<OccasionFailure, "occasionNotFound"> | undefined {
   const given = occasionId !== undefined || newOccasion !== undefined;
-  if (counting.per === "occasion") return given ? undefined : "occasionNeeded";
-  return given ? "notPerOccasion" : undefined;
+  if (counting.per !== "occasion") return given ? "notPerOccasion" : undefined;
+  if (!given) return "occasionNeeded";
+  if (occasionId !== undefined) return undefined;
+  const caseName = newOccasion?.caseName;
+  const cases = casesOf(counting.gives);
+  if (cases && caseName === undefined) return "caseNeeded";
+  return caseName === undefined || cases?.some(({ name }) => name === caseName)
+    ? undefined
+    : "caseNotFound";
 }
 
 const occasionColumns = [
@@ -72,6 +87,7 @@ const occasionColumns = [
   "deadlineCount",
   "deadlineUnit",
   "mostBlocks",
+  "caseName",
 ] as const;
 
 /** The setting an Occasion fixed, its Allowance in hours in minutes. */
@@ -86,7 +102,9 @@ const settingOf = (row: {
   deadlineCount: number | null;
   deadlineUnit: WindowCloseUnit | null;
   mostBlocks: number | null;
+  caseName: string | null;
 }): FixedOccasionSetting => ({
+  ...(row.caseName !== null && { caseName: row.caseName }),
   unit: row.unit,
   proRate: row.proRate,
   gives: {
@@ -106,25 +124,34 @@ const settingOf = (row: {
 });
 
 /**
- * The setting a new Occasion fixes: its Type's `counting`, as `policy`, the
- * Worker's Effective Policy, has it today, never pro-rated in weeks or calendar days, and
- * the Policy's Full-time week, or where it sets none the Worker's
+ * The settings a new Occasion may fix: for each of its Type's Cases, in
+ * order, or its one amount alone, as `counting` has them in `policy`, the
+ * Worker's Effective Policy, today, never pro-rated in weeks or calendar
+ * days, and the Policy's Full-time week, or where it sets none the Worker's
  * `workingWeek` at its Standard day.
  */
-export const settingToFix = (
+export function settingsToFix(
   { unit, proRate, gives }: OccasionSetting,
   { fullTimeWeek, standardDay }: EffectivePolicy,
   workingWeek: readonly IsoWeekday[],
-): FixedOccasionSetting => ({
-  unit,
-  proRate: proRate && !countsEveryDay(unit),
-  gives,
-  fullTimeWeek: fullTimeWeekOf(
-    fullTimeWeek.fullTimeWeek,
-    workingWeek,
-    standardDay.minutes,
-  ),
-});
+): FixedOccasionSetting[] {
+  const shared = {
+    unit,
+    proRate: proRate && !countsEveryDay(unit),
+    fullTimeWeek: fullTimeWeekOf(
+      fullTimeWeek.fullTimeWeek,
+      workingWeek,
+      standardDay.minutes,
+    ),
+  };
+  return "cases" in gives
+    ? gives.cases.map(({ name, ...amount }) => ({
+        caseName: name,
+        ...shared,
+        gives: amount,
+      }))
+    : [{ ...shared, gives }];
+}
 
 /**
  * The setting the Worker with `workerId`'s Occasion with `id` fixed, locked
@@ -174,16 +201,18 @@ export const occasionAdjustmentOf = (row: {
 /**
  * The setting of the Occasion Time off of the Worker with `workerId` and
  * the Type with `typeId` is for, in `trx`: the one it fixed, locked, for
- * `occasionId`; `fresh`, today's, for a new one; none when they have no
- * such Occasion of that Type.
+ * `occasionId`; for a new one, that of `fresh`, today's, its Case is; none
+ * when they have no such Occasion of that Type.
  */
 export async function settingFor(
   trx: Transaction<DB>,
   { workerId, typeId }: { workerId: string; typeId: string },
-  { occasionId }: OccasionChoice,
-  fresh: FixedOccasionSetting,
+  { occasionId, newOccasion }: OccasionChoice,
+  fresh: readonly FixedOccasionSetting[],
 ): Promise<FixedOccasionSetting | undefined> {
-  if (occasionId === undefined) return fresh;
+  if (occasionId === undefined) {
+    return fresh.find(({ caseName }) => caseName === newOccasion?.caseName);
+  }
   const row = await trx
     .selectFrom("occasions")
     .select(occasionColumns)
@@ -210,7 +239,7 @@ export async function occasionFor(
 ): Promise<string> {
   if (occasionId !== undefined) return occasionId;
   const { date } = newOccasion!;
-  const { unit, proRate, gives, fullTimeWeek } = setting;
+  const { unit, proRate, gives, fullTimeWeek, caseName = null } = setting;
   const row = await trx
     .insertInto("occasions")
     .values({
@@ -232,6 +261,7 @@ export async function occasionFor(
       deadlineCount: gives.deadline?.count ?? null,
       deadlineUnit: gives.deadline?.unit ?? null,
       mostBlocks: gives.mostBlocks,
+      caseName,
       createdBy: author,
       updatedBy: author,
     })

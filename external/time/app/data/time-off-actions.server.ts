@@ -118,21 +118,33 @@ export function timeOffInput(
 /**
  * The Occasion the form's `values` give, if any: one of the Worker's by its
  * id, sent as `occasion`, or, `new`, a new one, whose `occasionDate` must
- * be given. Or that field's error.
+ * be given, with the Case chosen in `occasionCase`, which is sent, blank
+ * until it's chosen, only where there are Cases. Or each wrong field's error.
  */
 function occasionInput(
   values: Record<string, string>,
 ): { ok: true; value: OccasionChoice } | { ok: false; errors: Errors } {
-  const { occasion = "", occasionDate = "" } = values;
+  const { occasion = "", occasionDate = "", occasionCase } = values;
   if (occasion === "") return { ok: true, value: {} };
   if (occasion !== newOccasionChoice) {
     return { ok: true, value: { occasionId: occasion } };
   }
-  return isIsoDate(occasionDate)
-    ? { ok: true, value: { newOccasion: { date: occasionDate } } }
+  const errors: Errors = {
+    ...(occasionCase === "" && { occasionCase: timeOffMessages.occasionCase }),
+    ...(!isIsoDate(occasionDate) && {
+      occasionDate: timeOffMessages.occasionDate,
+    }),
+  };
+  return Object.keys(errors).length > 0
+    ? { ok: false, errors }
     : {
-        ok: false,
-        errors: { occasionDate: timeOffMessages.occasionDate },
+        ok: true,
+        value: {
+          newOccasion: {
+            date: occasionDate,
+            ...(occasionCase !== undefined && { caseName: occasionCase }),
+          },
+        },
       };
 }
 
@@ -390,6 +402,12 @@ export function refusalText(
     case "occasionNotFound":
       return {
         occasion: `That isn’t one of ${own ? "yours" : "theirs"}: choose another`,
+      };
+    case "caseNeeded":
+      return { occasionCase: timeOffMessages.occasionCase };
+    case "caseNotFound":
+      return {
+        occasionCase: "That isn’t one of the choices any more: choose another",
       };
     case "notPerOccasion":
       return {

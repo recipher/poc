@@ -33,7 +33,7 @@ import { brokenLimitsOf } from "./limits";
 import { piecesOfType } from "./scheduling";
 import { outsideNotes, type TimeOffSpan } from "./time-off";
 import type { OfferedType } from "./time-off-forms";
-import { occasionsBeside } from "./occasion-figures";
+import { occasionsBeside, whatForOf } from "./occasion-figures";
 import type { OccasionShown } from "./occasions";
 import { uncountedText } from "./uncounted";
 import { countedText, dayInUnit } from "./units";
@@ -286,13 +286,17 @@ export async function requestsToDecideOf(
               days: counted,
             },
             worker: by,
-            sameDate: beside.same.length > 0,
+            sameAgain: beside.again,
             uncounted: asked?.uncounted
               ? [uncountedText(request.typeName, asked.uncounted)]
               : [],
             outside,
           }),
-          itsFor: { date: occasion.date, ...beside },
+          itsFor: {
+            ...whatForOf(occasion),
+            same: beside.same,
+            others: beside.others,
+          },
           clash,
         };
       }

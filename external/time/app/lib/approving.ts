@@ -139,7 +139,7 @@ export function approvingForArrival({
  * Approving a request for an Occasion that asks for `asked`, `occasion`
  * counting everything but that: more than is given for it, days past its
  * Deadline, more Blocks than usual, that there's another of its Type with
- * the same date (`sameDate`), what they have of the Type that counts against
+ * the same date, and Case (`sameAgain`), what they have of the Type that counts against
  * nothing (`uncounted`, in words), and days `outside` the Worker's
  * employment. One that takes no more says so in place of what's left.
  */
@@ -147,14 +147,14 @@ export function approvingForOccasion({
   occasion,
   asked,
   worker,
-  sameDate,
+  sameAgain,
   uncounted = [],
   outside,
 }: {
   occasion: OccasionCounted;
   asked: OccasionAsked;
   worker: OccasionReader;
-  sameDate: boolean;
+  sameAgain: boolean;
   uncounted?: readonly string[];
   outside: readonly string[];
 }): Approving {
@@ -165,7 +165,7 @@ export function approvingForOccasion({
   );
   const agrees = linesOf([
     ...warnings,
-    ...(sameDate ? [sameDateText] : []),
+    ...(sameAgain ? [sameDateText] : []),
     ...uncounted,
     ...outside,
   ]);

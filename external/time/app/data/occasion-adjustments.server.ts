@@ -7,7 +7,7 @@ import { newId, type Author, type Result } from "@poc/db";
 import type { ExpressionOrFactory, Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { OccasionAdjustment } from "../lib/occasions.ts";
+import type { OccasionAdjustment, WhatFor } from "../lib/occasions.ts";
 import type { OccasionUnit } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
@@ -99,12 +99,12 @@ export async function addOccasionAdjustment(
   });
 }
 
-/** An Adjustment to an Occasion, with whose, its Type, its date and unit. */
+/** An Adjustment to an Occasion, with whose, its Type, what it's for and its unit. */
 export type MadeOccasionAdjustment = OccasionAdjustment & {
   workerId: string;
   workerName: string;
   typeName: string;
-  occasion: { date: string };
+  occasion: WhatFor;
   unit: OccasionUnit;
 };
 
@@ -126,6 +126,7 @@ export async function madeOccasionAdjustments(
     .select([
       "occasions.workerId",
       "occasions.date",
+      "occasions.caseName",
       "occasions.unit",
       "workerCopies.name as workerName",
       "types.name as typeName",
@@ -140,7 +141,10 @@ export async function madeOccasionAdjustments(
     workerId: row.workerId,
     workerName: row.workerName,
     typeName: row.typeName,
-    occasion: { date: row.date },
+    occasion: {
+      date: row.date,
+      ...(row.caseName !== null && { caseName: row.caseName }),
+    },
     unit: row.unit,
   }));
 }

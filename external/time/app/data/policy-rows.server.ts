@@ -2,6 +2,7 @@ import type { Author } from "@poc/db";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { casesOf } from "../lib/cases.ts";
 import type { DeadlineKind } from "../lib/deadlines.ts";
 import {
   byCounting,
@@ -9,6 +10,7 @@ import {
   type Backdating,
   countsEveryDay,
   type DayUnit,
+  type OccasionAmount,
   type OccasionGives,
   type RollingLengthUnit,
   type RollingRuns,
@@ -56,6 +58,7 @@ interface StoredCounting extends WaitingPeriodColumns {
   windowCloses: number | null;
   windowClosesUnit: WindowCloseUnit | null;
   mostBlocks: number | null;
+  occasionByCase: boolean;
   occasionGives: OccasionGives | null;
   occasionAllowance: string | null;
   occasionAllowanceMinutes: number | null;
@@ -90,6 +93,7 @@ const noArrival = {
 
 /** The per-Occasion columns of a row that doesn't count per Occasion. */
 const noOccasion = {
+  occasionByCase: false,
   occasionGives: null,
   occasionAllowance: null,
   occasionAllowanceMinutes: null,
@@ -213,20 +217,28 @@ export function storedSettings(
         };
       },
       occasion: ({ unit, proRate, gives }) => {
-        const allowed = storedAmount(unit, gives.allowance);
+        // Its Cases, where it lists any, are in `policy_type_cases`.
+        const one = "cases" in gives ? undefined : gives;
+        const allowed = storedAmount(unit, one?.allowance ?? null);
         return {
           counts: false,
           unit,
           allowance: null,
           allowanceMinutes: null,
           ...noCarryOverColumns,
-          occasionGives: gives.allowance === null ? "noFixedAmount" : "amount",
+          occasionByCase: one === undefined,
+          occasionGives:
+            one === undefined
+              ? null
+              : one.allowance === null
+                ? "noFixedAmount"
+                : "amount",
           occasionAllowance: allowed.days,
           occasionAllowanceMinutes: allowed.minutes,
-          occasionDeadlineBy: gives.deadline?.by ?? null,
-          occasionDeadlineCount: gives.deadline?.count ?? null,
-          occasionDeadlineUnit: gives.deadline?.unit ?? null,
-          occasionMostBlocks: gives.mostBlocks,
+          occasionDeadlineBy: one?.deadline?.by ?? null,
+          occasionDeadlineCount: one?.deadline?.count ?? null,
+          occasionDeadlineUnit: one?.deadline?.unit ?? null,
+          occasionMostBlocks: one?.mostBlocks ?? null,
           ...noRolling,
           ...noArrival,
           proRate: proRate && !countsEveryDay(unit),
@@ -363,6 +375,48 @@ export const schedulingRulesStored = (entry: PolicyEntry) =>
   }));
 
 /**
+ * A Type's Cases in `entry` (ADR 0103) as `policy_type_cases` stores them,
+ * each in its place from 0: none unless it counts per Occasion by Case.
+ */
+export function casesStored(entry: PolicyEntry) {
+  if (entry === "withdrawn" || entry.counting.per !== "occasion") return [];
+  const { unit, gives } = entry.counting;
+  return (casesOf(gives) ?? []).map(
+    ({ name, allowance, deadline, mostBlocks }, position) => {
+      const allowed = storedAmount(unit, allowance);
+      return {
+        position,
+        name,
+        unit,
+        allowance: allowed.days,
+        allowanceMinutes: allowed.minutes,
+        deadlineBy: deadline?.by ?? null,
+        deadlineCount: deadline?.count ?? null,
+        deadlineUnit: deadline?.unit ?? null,
+        mostBlocks,
+      };
+    },
+  );
+}
+
+/**
+ * What a Policy's Change holds of what an Occasion is given: its Deadline
+ * and most Blocks only where it has them, so a Change of one with neither
+ * reads as it did before there were any.
+ */
+const changedAmountOf = ({
+  allowance,
+  deadline,
+  mostBlocks,
+}: OccasionAmount) => ({
+  allowance,
+  ...(deadline && {
+    deadline: { by: deadline.by, count: deadline.count, unit: deadline.unit },
+  }),
+  ...(mostBlocks !== null && { mostBlocks }),
+});
+
+/**
  * The Tiers of a Type's carry-over rule in `entry` as `policy_type_tiers`
  * stores them (ADR 0088), each cap in its row's unit as `storedSettings`
  * stores its amounts: none unless it counts per Leave year.
@@ -395,8 +449,8 @@ export const tiersStored = (entry: PolicyEntry, inherited: DayUnit = "days") =>
  * What a Policy's Change holds of a Type it touched: `withdrawn`, the whole
  * set as `policy_types` keeps it, with its protecting Types as
  * `protectedBy` and its Scheduling rules as `schedulingRules` where it has
- * any, its per-Occasion setting whole as `occasion`, its Allowance in its
- * unit, minutes in hours, its per-Rolling-period one as `rolling`, its
+ * any, its per-Occasion setting whole as `occasion`, its Cases in order
+ * where it lists any, its Allowance in its unit, minutes in hours, its per-Rolling-period one as `rolling`, its
  * Allowance in hours as `allowanceMinutes`, as its unit may be left to the
  * layers above, or `null` when it sets nothing.
  */
@@ -514,15 +568,15 @@ export function changeValueOf(
       occasion: {
         unit: occasion.unit,
         proRate,
-        gives: {
-          allowance: occasion.gives.allowance,
-          // Only where it has them, so a Change of one with neither reads as
-          // it did before there were any.
-          ...(occasion.gives.deadline && { deadline: occasion.gives.deadline }),
-          ...(occasion.gives.mostBlocks !== null && {
-            mostBlocks: occasion.gives.mostBlocks,
-          }),
-        },
+        gives:
+          "cases" in occasion.gives
+            ? {
+                cases: occasion.gives.cases.map((one) => ({
+                  name: one.name,
+                  ...changedAmountOf(one),
+                })),
+              }
+            : changedAmountOf(occasion.gives),
       },
     }),
     ...(rolling && {
@@ -632,7 +686,12 @@ export async function readPolicy(trx: Kysely<DB>, id: string): Promise<Policy> {
     .selectAll()
     .where("policyId", "=", id)
     .execute();
-  return policyOf(row, types, protectors, tiers, rules);
+  const cases = await trx
+    .selectFrom("policyTypeCases")
+    .selectAll()
+    .where("policyId", "=", id)
+    .execute();
+  return policyOf(row, types, protectors, tiers, rules, cases);
 }
 
 /**
@@ -682,7 +741,13 @@ export const entryIn = async (
     .where("policyId", "=", policyId)
     .where("typeId", "=", typeId)
     .execute();
-  return entryOf(row, protectors, tiers, rules);
+  const cases = await trx
+    .selectFrom("policyTypeCases")
+    .selectAll()
+    .where("policyId", "=", policyId)
+    .where("typeId", "=", typeId)
+    .execute();
+  return entryOf(row, protectors, tiers, rules, cases);
 };
 
 /** Whether each of `protectors` is a Type, Archived or not, read in `trx`. */

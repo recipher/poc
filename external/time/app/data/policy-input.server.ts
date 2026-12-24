@@ -18,7 +18,6 @@ import {
   doesNotCount,
   families,
   mostBackdatingDays,
-  mostBlocksLimit,
   mostProtectedMonths,
   pauserField,
   protectorField,
@@ -47,15 +46,25 @@ import {
   type TypeSettings,
   type WindowCloseUnit,
 } from "../lib/policies";
-import { type DeadlineKind, deadlineKinds } from "../lib/deadlines";
 import {
   amountMessage,
   inHalves,
   inMinutes,
   isAmount,
   minutesTyped,
+  ticked,
+  typedNumber,
   wholeIn,
 } from "./policy-amounts.server.ts";
+import {
+  blocksIssue,
+  type CaseSent,
+  casesIssues,
+  casesSent,
+  occasionAmountFields,
+  occasionAmountIssues,
+  occasionAmountOf,
+} from "./policy-cases.server.ts";
 import {
   isRuleKind,
   rulesProblem,
@@ -87,6 +96,26 @@ export function fieldErrors<F extends string>(
   return errors;
 }
 
+/**
+ * As `fieldErrors`, for a Type's settings, with those of each of its Cases
+ * by the names `caseField` gives them.
+ */
+export function settingsErrors(
+  error: z.ZodError,
+): Partial<Record<string, string>> {
+  const errors: Partial<Record<string, string>> = fieldErrors(
+    error,
+    settingsFields,
+  );
+  for (const { path, message } of error.issues) {
+    const [field] = path;
+    if (typeof field === "string" && field.startsWith("cases.")) {
+      errors[field] ??= message;
+    }
+  }
+  return errors;
+}
+
 /** A Type's name, as the add and rename forms send it, trimmed. */
 const typeName = z
   .string({ error: messages.typeName })
@@ -106,20 +135,6 @@ export const addTypeInput = z
 export const renameTypeInput = z
   .object({ typeName })
   .transform(({ typeName }) => typeName);
-
-/** A ticked checkbox, as a form sends it: present or not. */
-const ticked = z
-  .string()
-  .optional()
-  .transform((value) => value !== undefined);
-
-/** A number typed into a form, or nothing. */
-const typedNumber = z
-  .string()
-  .optional()
-  .transform((value) =>
-    value === undefined || value.trim() === "" ? undefined : Number(value),
-  );
 
 /** The prefix of each protecting Type's field, before its id. */
 const protectorPrefix = protectorField("");
@@ -261,7 +276,9 @@ function schedulingRulesSent(values: unknown): SchedulingRule[] | undefined {
  * (`proRate` ticked); per Rolling period, its `rollingAllowance`, its
  * length, `rollingLength` of `rollingLengthUnit`, which way it runs
  * (`rollingRuns`) and whether it's pro-rated (`proRate` ticked); per
- * Occasion, its `occasionAllowance` (unless
+ * Occasion, where `occasionGives` is `cases` its Cases as JSON in `cases`
+ * (`casesValues`), each with a `name` and the fields a single amount has,
+ * and otherwise that amount, its `occasionAllowance` (unless
  * `noFixedAmount`), its Deadline (`deadlineCount` of `deadlineUnit` where
  * `deadlineBy` is `start` or `finish`), its most Blocks (when
  * `blocksLimited`) and, but in weeks or calendar days, whether it's pro-rated (`proRate`
@@ -279,6 +296,7 @@ export const typeSettingsInput = z
       protectedBy: protectorsSent(values),
       pausedBy: pausersSent(values),
       schedulingRules: schedulingRulesSent(values),
+      cases: casesSent(values),
     }),
     z.object({
       counts: z.enum(countingPers, { error: messages.counts }),
@@ -321,16 +339,10 @@ export const typeSettingsInput = z
       rollingRuns: z
         .enum(rollingRuns, { error: messages.rollingRuns })
         .optional(),
-      noFixedAmount: ticked,
-      occasionAllowance: typedNumber,
-      occasionAllowanceMinutes: typedNumber,
-      deadlineBy: z
-        .enum(["none", ...deadlineKinds], { error: messages.deadlineBy })
-        .optional(),
-      deadlineCount: typedNumber,
-      deadlineUnit: z
-        .enum(windowCloseUnits, { error: messages.deadlineUnit })
-        .optional(),
+      occasionGives: z.enum(["one", "cases"]).optional(),
+      // Checked below, for a Type counted per Occasion by Case alone.
+      cases: z.custom<CaseSent[] | undefined>(),
+      ...occasionAmountFields,
       arrivalUnit: z.enum(arrivalUnits).optional(),
       noLimit: ticked,
       arrivalAllowance: typedNumber,
@@ -341,8 +353,6 @@ export const typeSettingsInput = z
       windowOpensWeeks: typedNumber,
       windowCloses: typedNumber,
       windowClosesUnit: z.enum(windowCloseUnits).optional(),
-      blocksLimited: ticked,
-      mostBlocks: typedNumber,
       protectedBy: z.array(
         z.object({ typeId: z.string(), expiry: z.string() }),
       ),
@@ -371,10 +381,6 @@ export const typeSettingsInput = z
         input.rollingAllowance,
         input.rollingAllowanceMinutes,
       ),
-      occasionAllowance: amount(
-        input.occasionAllowance,
-        input.occasionAllowanceMinutes,
-      ),
       arrivalAllowance: amount(
         input.arrivalAllowance,
         input.arrivalAllowanceMinutes,
@@ -386,7 +392,7 @@ export const typeSettingsInput = z
     };
   })
   .superRefine((input, ctx) => {
-    const issue = (field: (typeof settingsFields)[number], message: string) =>
+    const issue = (field: string, message: string) =>
       ctx.addIssue({ code: "custom", path: [field], message });
     if (input.counts === "arrival") {
       if (input.inherits) issue("unit", messages.unit);
@@ -508,17 +514,15 @@ export const typeSettingsInput = z
           unit,
           // Never in weeks or calendar days, where every day counts.
           proRate: input.proRate && !countsEveryDay(unit),
-          gives: {
-            allowance: input.noFixedAmount ? null : input.occasionAllowance!,
-            deadline: hasDeadline(input)
+          gives:
+            input.occasionGives === "cases"
               ? {
-                  by: input.deadlineBy,
-                  count: input.deadlineCount!,
-                  unit: input.deadlineUnit!,
+                  cases: input.cases!.map((one) => ({
+                    name: one.name,
+                    ...occasionAmountOf(one, unit),
+                  })),
                 }
-              : null,
-            mostBlocks: input.blocksLimited ? input.mostBlocks! : null,
-          },
+              : occasionAmountOf(input, unit),
         },
       };
     }
@@ -665,58 +669,26 @@ function rollingIssues(
 
 /**
  * What's wrong with a per-Occasion setting, each said to `issue`: its unit,
- * always its own; its Allowance, in whole weeks or whole and half days;
- * its Deadline, at most 18 years, and most Blocks, where it has them; and any of a Leave year's settings sent with it.
+ * always its own; its one amount (`occasionAmountIssues`) or its Cases
+ * (`casesIssues`); and any of a Leave year's settings sent with it.
  */
 function occasionIssues(
-  input: YearlySent & {
-    unit?: Unit;
-    inherits: boolean;
-    noFixedAmount: boolean;
-    occasionAllowance?: number;
-    deadlineBy?: DeadlineKind | "none";
-    deadlineCount?: number;
-    deadlineUnit?: WindowCloseUnit;
-    blocksLimited: boolean;
-    mostBlocks?: number;
-  },
-  issue: (field: (typeof settingsFields)[number], message: string) => void,
+  input: YearlySent &
+    Parameters<typeof occasionAmountIssues>[0] & {
+      unit?: Unit;
+      inherits: boolean;
+      occasionGives?: "one" | "cases";
+      cases?: CaseSent[];
+    },
+  issue: (field: string, message: string) => void,
 ) {
   const { unit } = input;
   if (input.inherits || !(occasionUnits as readonly unknown[]).includes(unit)) {
     issue("unit", messages.occasionUnit);
   }
-  if (!input.noFixedAmount && !isAmount(input.occasionAllowance, unit)) {
-    issue("occasionAllowance", amountMessage(unit));
-  }
-  if (hasDeadline(input)) {
-    const { deadlineUnit } = input;
-    if (deadlineUnit === undefined) {
-      issue("deadlineUnit", messages.deadlineUnit);
-    } else if (
-      !wholeIn(input.deadlineCount, 1, mostWindowClose[deadlineUnit])
-    ) {
-      issue("deadlineCount", messages.deadlineCount);
-    }
-  }
-  blocksIssue(input, issue);
+  if (input.occasionGives === "cases") casesIssues(input.cases, unit, issue);
+  else occasionAmountIssues(input, unit, issue);
   if (sendsYearly(input)) issue("counts", messages.notPerOccasion);
-}
-
-/** Whether the form gives a Deadline: none sent is none. */
-const hasDeadline = <Sent extends { deadlineBy?: DeadlineKind | "none" }>(
-  input: Sent,
-): input is Sent & { deadlineBy: DeadlineKind } =>
-  input.deadlineBy !== undefined && input.deadlineBy !== "none";
-
-/** Most Blocks that aren't a whole number of them, said to `issue`. */
-function blocksIssue(
-  input: { blocksLimited: boolean; mostBlocks?: number },
-  issue: (field: (typeof settingsFields)[number], message: string) => void,
-) {
-  if (input.blocksLimited && !wholeIn(input.mostBlocks, 1, mostBlocksLimit)) {
-    issue("mostBlocks", messages.mostBlocks);
-  }
 }
 
 /**

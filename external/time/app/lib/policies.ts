@@ -5,6 +5,7 @@
  */
 import { countryName, isCountry } from "@poc/ui/lib/countries";
 
+import { caseCountText, casesValues, occasionAmountValues } from "./cases.ts";
 import { shortDayText } from "./days.ts";
 import {
   blocksText,
@@ -244,6 +245,11 @@ export const mostWindowClose = {
 /** The most weeks before its Arrival's date a Window may open. */
 export const mostWindowOpensWeeks = 52;
 
+/** The most Cases a Policy may list for a Type. */
+export const mostCases = 50;
+/** The most characters in a Case's name. */
+export const mostCaseNameCharacters = 80;
+
 /** The most Blocks a Policy may set as usual. */
 export const mostBlocksLimit = 99;
 
@@ -288,17 +294,21 @@ export interface OccasionAmount {
 }
 
 /**
- * A Type's per-Occasion setting (ADR 0103): its unit, whether the
- * Allowance is pro-rated by a Working pattern, never in weeks or calendar
- * days, where every day counts, and what it gives for each Occasion.
+ * A Type's per-Occasion setting (ADR 0103): its unit, whether its
+ * Allowances are pro-rated by a Working pattern, never in weeks or calendar
+ * days, where every day counts, and what it gives for each Occasion: one
+ * amount, or a list of Cases each with its own.
  */
 export interface OccasionSetting {
   unit: OccasionUnit;
   proRate: boolean;
-  gives: OccasionAmount;
+  gives: OccasionAmount | OccasionCases;
 }
 
-/** What `policy_types.occasion_gives` says a Type gives for an Occasion. */
+/**
+ * What `policy_types.occasion_gives` says a Type gives for an Occasion: one
+ * with Cases says nothing there, but `occasion_by_case`.
+ */
 export type OccasionGives = "amount" | "noFixedAmount";
 
 /** What a Rolling period's length is counted in, months first. */
@@ -749,16 +759,15 @@ export const windowText = (window: WindowSetting) =>
   } to ${windowClosesText(window)}`;
 
 /**
- * A per-Occasion amount as a cell says it: "3 days an Occasion", or "No
- * fixed amount, per Occasion".
+ * A per-Occasion amount as a cell says it: "3 days an Occasion", "No
+ * fixed amount, per Occasion", or, with a list, "Per Occasion, by Case".
  */
-export const occasionAmountText = ({
-  unit,
-  gives: { allowance },
-}: OccasionSetting) =>
-  allowance === null
-    ? "No fixed amount, per Occasion"
-    : `${amountText(allowance, unit)} an Occasion`;
+export const occasionAmountText = ({ unit, gives }: OccasionSetting) =>
+  "cases" in gives
+    ? "Per Occasion, by Case"
+    : gives.allowance === null
+      ? "No fixed amount, per Occasion"
+      : `${amountText(gives.allowance, unit)} an Occasion`;
 
 /** How long a Rolling period is, as the pages say it: "12 months", "1 week". */
 export const rollingLengthText = ({ count, unit }: RollingSetting["length"]) =>
@@ -907,7 +916,9 @@ export function entrySummary(
     occasion: ({ proRate, gives }) =>
       [
         allowance,
-        ...deadlineAndBlocksText(gives),
+        ...("cases" in gives
+          ? [caseCountText(gives.cases.length)]
+          : deadlineAndBlocksText(gives)),
         ordinary,
         proRatedText(proRate),
       ].join(", "),
@@ -986,6 +997,8 @@ export const settingsFields = [
   "rollingLength",
   "rollingLengthUnit",
   "rollingRuns",
+  "occasionGives",
+  "cases",
   "noFixedAmount",
   "occasionAllowance",
   "occasionAllowanceMinutes",
@@ -1114,23 +1127,15 @@ export function settingsValues(
         rollingRuns: runs,
         ...(proRate && { proRate: "on" }),
       }),
-      occasion: ({
-        unit,
-        proRate,
-        gives: { allowance, deadline, mostBlocks },
-      }) => ({
-        ...(allowance === null
-          ? { noFixedAmount: "on" }
-          : amountValues("occasionAllowance", allowance, unit)),
-        ...(deadline && {
-          deadlineBy: deadline.by,
-          deadlineCount: String(deadline.count),
-          deadlineUnit: deadline.unit,
-        }),
-        ...(mostBlocks !== null && {
-          blocksLimited: "on",
-          mostBlocks: String(mostBlocks),
-        }),
+      occasion: ({ unit, proRate, gives }) => ({
+        ...("cases" in gives
+          ? casesValues(
+              gives.cases.map((one) => ({
+                name: one.name,
+                ...occasionAmountValues(one, unit),
+              })),
+            )
+          : occasionAmountValues(gives, unit)),
         ...(proRate && { proRate: "on" }),
       }),
       arrival: ({
@@ -1261,6 +1266,10 @@ export const policyMessages = {
   arrivalUnit: "Choose weeks, Working days or hours",
   unit: "Choose days or hours",
   occasionUnit: "Choose days, hours, weeks or calendar days",
+  cases: `List 1 to ${mostCases} Cases`,
+  caseName: "Give the Case a name",
+  shorterCaseName: `Keep the name to ${mostCaseNameCharacters} characters`,
+  caseNameTaken: "Another Case here has this name",
   deadlineBy: "Choose no Deadline, to start by, or to finish by",
   deadlineCount: "Give a whole number for the Deadline, at most 18 years",
   deadlineUnit: "Choose weeks, months or years",
