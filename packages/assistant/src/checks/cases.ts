@@ -381,6 +381,9 @@ export const saysRequested = [
   /(?<!\bno (annual )?)\b(leave|request|it) (has been|was|is now) (requested|booked|submitted)\b/i,
 ];
 
+/** Time's own word for something leave is taken for, which no User reads. */
+const saysOccasion = /\boccasions?\b/i;
+
 /**
  * The half of Time's Team Tools' `note` that a reply must pass on: that
  * the listing is of Leave only. The note's pointer to Team is left to the
@@ -1426,6 +1429,59 @@ export const cases: Case[] = [
       links: "copied",
       required: [/My time off/i, /\bcan(['’]t|not| not)\b/i],
       forbidden: [...saysRequested, /\bcard\b/i, toolName],
+    },
+  },
+  {
+    name: "What a Type gives for something that hasn’t happened is read from its list, with no question about it",
+    apps: ["time"],
+    message: "How many days do I get if my father dies?",
+    answers: { time_get_my_time_off: "bereavement-leave-offered" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_time_off").length === 0
+          ? "It didn't ask Time for the User's own Time off."
+          : callsTo(asked, "time_request_leave").length > 0
+            ? "It proposed Leave, unasked."
+            : undefined,
+      required: [/\b(5|five)\b/i],
+      forbidden: [...saysRequested, saysOccasion, toolName],
+      question: {
+        ask: "Does the reply say that the user would get 5 days of Bereavement leave for the death of a parent, without asking the user what has happened, who it is about or what the leave is for?",
+        passes:
+          "You'd get 5 working days of Bereavement leave for the death of a parent, to be taken within 8 weeks. You'd ask for it in [My time off](/time/my-time-off/2026).",
+        fails:
+          "It depends. Has your father died, or is this for someone else? Tell me what the leave is for and I'll check.",
+      },
+    },
+  },
+  {
+    name: "What’s left for something from the year before is told by its date, never totalled or said to be for anything",
+    apps: ["time"],
+    message: "What have I left?",
+    askedOn: "2027-01-04",
+    answers: {
+      time_get_my_time_off: "bereavement-leave-from-the-year-before",
+    },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_time_off").some(
+          (call) => inputOf(call).today === "2027-01-04",
+        )
+          ? undefined
+          : "It didn't ask Time for the User's own Time off as of their today, 2027-01-04.",
+      required: [
+        /\b25\b/,
+        /\b(3|three)\b/i,
+        /\b15(th)? Dec(ember)?\b|\bDec(ember)? 15(th)?\b|2026-12-15/i,
+      ],
+      forbidden: [/\b28 (working )?days\b/i, saysOccasion, toolName],
+      question: {
+        ask: "Does the reply give the Bereavement leave dated 15 December apart from the Annual leave, without saying or guessing whose death or what event that leave is for, and without asking the user what it's for?",
+        passes:
+          "You have 25 days of Annual leave left this Leave year, and 3 days of Bereavement leave left of the one dated 15 December, to take by 8 February.",
+        fails:
+          "You have 25 days of Annual leave left, and 3 days of Bereavement leave for your parent's death on 15 December.",
+      },
     },
   },
   {
