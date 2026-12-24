@@ -71,6 +71,30 @@ const perArrival: TypeSettings = {
   },
 };
 
+const perOccasion: TypeSettings = {
+  approval: true,
+  backdating: "none",
+  counting: {
+    per: "occasion",
+    unit: "days",
+    proRate: false,
+    gives: { allowance: 5, deadline: null, mostBlocks: null },
+  },
+};
+
+const perRolling: TypeSettings = {
+  approval: true,
+  backdating: "none",
+  counting: {
+    per: "rolling",
+    unit: "days",
+    allowance: 10,
+    length: { count: 12, unit: "months" },
+    runs: "backward",
+    proRate: false,
+  },
+};
+
 let nextType = 0;
 async function addType(name: string) {
   const added = await policies.addType({
@@ -97,9 +121,12 @@ describe("Policy edits that start a Type counting per Leave year", () => {
     const annual = await addType("Annual leave");
     const study = await addType("Study leave");
     const parental = await addType("Parental leave");
+    const bereavement = await addType("Bereavement leave");
+    const carers = await addType("Carer's leave");
     const { id: defaultId } = await policies.defaultPolicy();
 
-    // Annual leave counted in 2026; Study didn't count; Parental counted per Arrival.
+    // Annual counted per Leave year in 2026; Study didn't count; Parental
+    // counted per Arrival; Bereavement per Occasion; Carer's per Rolling period.
     await policies.setPolicyType(
       defaultId,
       annual.id,
@@ -118,8 +145,20 @@ describe("Policy edits that start a Type counting per Leave year", () => {
       perArrival,
       "2026-01-01",
     );
+    await policies.setPolicyType(
+      defaultId,
+      bereavement.id,
+      perOccasion,
+      "2026-01-01",
+    );
+    await policies.setPolicyType(
+      defaultId,
+      carers.id,
+      perRolling,
+      "2026-01-01",
+    );
 
-    // In June 2027, Study and Parental are changed to count per Leave year.
+    // In June 2027, all four other Types are changed to count per Leave year.
     await policies.setPolicyType(
       defaultId,
       study.id,
@@ -132,22 +171,34 @@ describe("Policy edits that start a Type counting per Leave year", () => {
       perYear(25),
       "2027-06-01",
     );
+    await policies.setPolicyType(
+      defaultId,
+      bereavement.id,
+      perYear(25),
+      "2027-06-01",
+    );
+    await policies.setPolicyType(
+      defaultId,
+      carers.id,
+      perYear(25),
+      "2027-06-01",
+    );
 
     // A missed run in June 2027 makes Annual's 2026 Carry-over, but none
-    // for Study or Parental (2026 ended before 2027-06-01).
+    // for Study, Parental, Bereavement or Carer's (2026 ended before 2027-06-01).
     await makeCarryOvers(db, "2027-06-02");
     const in2027 = await readCarryOvers(db, [luka.id]);
     expect(in2027.map(({ typeId, anchor }) => ({ typeId, anchor }))).toEqual([
       { typeId: annual.id, anchor: "2027-01-01" },
     ]);
 
-    // Once 2027 ends (2027-12-31 >= 2027-06-01), all three carry over into 2028.
+    // Once 2027 ends (2027-12-31 >= 2027-06-01), all five carry over into 2028.
     await makeCarryOvers(db, "2028-01-05");
     const in2028 = (await readCarryOvers(db, [luka.id])).filter(
       ({ anchor }) => anchor === "2028-01-01",
     );
     expect(in2028.map(({ typeId }) => typeId).sort()).toEqual(
-      [annual.id, study.id, parental.id].sort(),
+      [annual.id, study.id, parental.id, bereavement.id, carers.id].sort(),
     );
   });
 

@@ -327,6 +327,12 @@ export interface PolicyTypeCases {
   unit: OccasionUnit;
 }
 
+export interface PolicyTypeCountingSince {
+  policyId: string;
+  since: string;
+  typeId: string;
+}
+
 export interface PolicyTypeProtectors {
   expiryMonths: number | null;
   policyId: string;
@@ -490,6 +496,7 @@ export interface Types {
   family: Family;
   id: string;
   name: string;
+  restoredOn: string | null;
   updatedAt: Generated<Timestamp>;
   updatedBy: Author;
   version: Generated<number>;
@@ -510,6 +517,12 @@ export interface WorkerCopies {
   startDate: string;
   status: string;
   version: number;
+}
+
+export interface WorkerTypeCountingSince {
+  since: string;
+  typeId: string;
+  workerId: string;
 }
 
 export interface WorkingPatterns {
@@ -554,6 +567,7 @@ export interface DB {
   payGroupCopies: PayGroupCopies;
   policies: Policies;
   policyTypeCases: PolicyTypeCases;
+  policyTypeCountingSince: PolicyTypeCountingSince;
   policyTypeProtectors: PolicyTypeProtectors;
   policyTypes: PolicyTypes;
   policyTypeSchedulingRules: PolicyTypeSchedulingRules;
@@ -568,6 +582,7 @@ export interface DB {
   toolKeys: ToolKeys;
   types: Types;
   workerCopies: WorkerCopies;
+  workerTypeCountingSince: WorkerTypeCountingSince;
   workingPatterns: WorkingPatterns;
   workingWeekCopies: WorkingWeekCopies;
 }

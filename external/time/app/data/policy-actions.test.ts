@@ -4,6 +4,7 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { fgaContext } from "@poc/fga/react-router.server";
 import { administratorGrants, fakeAsker } from "@poc/fga/testing";
+import type { Country } from "@poc/ui/lib/countries";
 import { sql } from "kysely";
 import { RouterContextProvider } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -36,13 +37,17 @@ function submit(
   fields: Record<string, string>,
   policyId: string,
   today: string,
+  layer: { country: Country | null; accountId: string | null } = {
+    country: null,
+    accountId: null,
+  },
 ) {
   const body = new URLSearchParams(fields);
   const request = new Request("http://time.poc.localhost/policies/default", {
     method: "POST",
     body,
   });
-  return policyAction(request, contextOn(today), () =>
+  return policyAction(request, contextOn(today), layer, () =>
     Promise.resolve(policyId),
   );
 }
@@ -133,6 +138,7 @@ describe("policyAction passes today when a Type begins counting per Leave year",
         { intent: "clear-type", typeId: clearedByAction.id },
         nl.value.id,
         "2027-06-01",
+        { country: "NL", accountId: null },
       ),
     ).toEqual({ intent: "clear-type", ok: true });
     // 3. restore-type restores restoredByAction
