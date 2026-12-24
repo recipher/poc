@@ -496,9 +496,12 @@ export const timeTypeDetail = z.object({
  * when it has one; and `typeName`, its Type's name at the write, which the
  * Inbox words its Notifications with (ADR 0072), since it keeps no Copy of
  * Types. A publisher from before it had one leaves it out. And `unit`, what
- * the Time off's `days` count (ADR 0084): `weeks`, where they're calendar
- * days, seven to a week, or `days`, Working days. Missing means Working
- * days, as every Event before it. It names no Arrival, nor does any Event.
+ * the Time off is counted in: `weeks` (ADR 0084), where its `days` are
+ * calendar days, seven to a week; `calendarDays` (ADR 0103), where they're
+ * calendar days, each counting one; `days`, Working days; or `hours` (ADR
+ * 0086), where its `minutes` are the count. Missing means Working days, as
+ * every Event before it. It names no Arrival and no Occasion, not even by
+ * id, nor does any Event.
  */
 export const timeOffDetail = z.object({
   id: ulid,
@@ -507,7 +510,7 @@ export const timeOffDetail = z.object({
   before: before.optional(),
   reason: z.string().optional(),
   typeName: z.string().optional(),
-  unit: z.enum(["weeks", "days", "hours"]).optional(),
+  unit: z.enum(["weeks", "days", "hours", "calendarDays"]).optional(),
 });
 
 /**
