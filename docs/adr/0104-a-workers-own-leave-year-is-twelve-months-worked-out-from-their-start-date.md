@@ -14,6 +14,12 @@ A **Leave year** starts on a day and month the **Policy** sets, the same for eve
 - **Earlier service doesn't move it.** A Worker's **Service date**, the day their **Length of service** counts from where that is before their Start date, changes neither their Leave years nor a Waiting period. Austria's Supreme Court says the same of its leave year (RS0077291).
 - **Japan** is an offset of 6 months and a 6-month Waiting period in which nothing is earned until it ends: nothing in the first part year, then the whole Allowance on the day the next begins. This replaces the second variant [0097](./0097-accrual-earns-a-monthly-share-of-the-allowance-not-a-rate-and-a-waiting-period-is-its-own-setting.md) gave it, which would earn 5.5 days of 10 in the part year and could carry them over on top of the first grant.
 
+## Requirements and Seasons
+
+- **A Season stays whole, in the Leave year it opens in**, as [0100](./0100-scheduling-rules-are-worked-out-when-read-and-time-stores-only-the-day-each-day-of-time-off-was-given.md) has Denmark's. With France's 2 weeks between 1 May and 31 October, a Worker who starts on 1 June 2026 meets their first year's in summer 2027, though most of those days count in their second. Summer 2026 asks nothing of them, and every later summer is asked for once.
+- **A Waiting period in which nothing is earned cuts a Requirement down**, as it does the **Allowance**: the Worker counts as employed from the day after it, for the Requirement's length and for whether it applies. Japan's first part year therefore has none. One credited when it ends changes nothing. This holds on a fixed Leave year too.
+- **A Season starting on 28 February** opens on the day the Leave year starts, for a Worker whose years start on the last day of February. Otherwise the year from 28 February 2031 would hold two openings and the next none.
+
 ## When a Start date is corrected
 
 - **Every Leave year worked out from it moves, the closed ones too.** A **Carry-over** also stores what its year started on, the offset or a fixed day and month. One whose year ran from the Start date gets new first and last days and a new anchor, then is fixed again by what it stored, oldest first and on down the chain. No day falls in two of those years, or in none. One that closed on a fixed day and month keeps its dates, and a year cut down where the two meet stretches or shrinks to fit ([0106](./0106-when-a-leave-year-moves-closed-years-stay-and-the-one-after-them-is-cut-down.md)).
@@ -30,6 +36,8 @@ For example, a Start date of 15 March 2025 is corrected to 1 March in June 2026,
 
 - **A short first year**, from the Start date to the day before the first offset date: it and the next would start in the same calendar year, which is how a Leave year is named and addressed (`/my-time-off/:year`), and it would be the only Leave year that isn't twelve months.
 - **Starting on the 1st of the next month** where a month has no such date, as the civil codes of Japan and South Korea are read to. The month's last day comes a day earlier, never later, and Japan allows a grant to come early. Following the codes would mean changing how a Waiting period ends too, or a matching pair would be a day apart.
+- **Splitting a Season between the Leave years it crosses**: neither part may be long enough for the **Block**, and one summer would be judged twice.
+- **Giving a Season to the Leave year holding most of it**: a few days' difference in Start date would move it, and it would change Denmark's.
 - **Working each year out from the one before**: one short month would move every later year for good.
 - **Tying the Waiting period to the offset**: a shorter, longer or missing Waiting period each gives a result an employer may mean.
 - **Starting it from the Service date**: a length of service would then always be reached as a Leave year starts, but the Leave year would no longer be the Worker's own from the day they joined, and Austria's rule would be broken.
@@ -46,3 +54,4 @@ For example, a Start date of 15 March 2025 is corrected to 1 March in June 2026,
 - With an offset, the first Leave year may be named by a calendar year before the Worker joined.
 - Correcting a Start date moves every Leave year worked out from it, and can change days carried, use-by dates and Lapses after the Worker has seen them.
 - Workers on one Policy are in different Leave years on the same day.
+- A Requirement's reminder is sent once per Leave year, known by its first day, so one whose year moves may be sent again if it's still not booked and still due.

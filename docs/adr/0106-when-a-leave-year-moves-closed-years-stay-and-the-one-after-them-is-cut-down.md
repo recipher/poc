@@ -10,6 +10,7 @@ A **Worker**'s **Leave year** moves when their **Policy** changes when it starts
 - **The last Carry-over says where the closed years end**, so nothing records the old setting. A Worker with no closed year has nothing to overlap, and is worked out afresh.
 - **The first day it counts from is treated as a Start date partway through a year is**, for pro-rating, **Accrual**, **Floating Holidays** and **Steps**. A **Waiting period** still runs from the Worker's own Start date.
 - **All of its unused share carries**, whatever the Policy's **Tiers** say, and may be used until the last day of the next Leave year. A deficit always carries. Days carried into it keep their own use-by dates.
+- **Its Requirements are a joiner's too.** One with a **Season** applies only if the Season opens in the days the year counts, so each belongs to one Leave year and none is missed. One without has its length cut to the year's share, however short: "2 weeks in one go" over 59 days is 1.5 days.
 - **An Adjustment stays on its date.** A closed year takes none, so one made for an open year falls in the cut-down year or a later one.
 - **The daily job closes it** like any other. If it's already over when the change is saved, the next run does. Changing back before then leaves no trace; after, the short year stays closed and the next is cut down in its turn.
 - **It fills exactly the space between its neighbours.** When a corrected Start date moves the years on one side of it, its days and its share are worked out again. If no days are left it goes, with any Carry-over it has.
@@ -26,6 +27,7 @@ For example, a Worker who started on 1 March 2025 has 25 days on a Leave year fr
 - **Starting the new setting when the open year ends**: the Policy would have to keep the old one beside it, which 0069 rejects, and the first new year would still overlap or leave a gap.
 - **Joining the cut-down year to the next**: no two would share a name, but one could last almost two years.
 - **Carrying by the Policy's own Tiers**: a cap of 5 days cut to two months keeps less than 1 of the 4.5, and a short expiry may have passed before the change was made.
+- **No Requirements in a cut-down year**: it would avoid odd lengths, but one can last ten months, and a whole summer would go unasked for.
 - **Showing each Worker's figures before saving**: every Balance worked out twice while a dialog is open.
 
 ## Consequences
