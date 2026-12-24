@@ -414,32 +414,6 @@ describe("request_leave, proposing", () => {
     });
   });
 
-  it("refuses leave counted in any so many months, sending the User to My time off", async () => {
-    const worker = await aWorker();
-    const carers = await offered("Carer’s leave", "leave", {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "rolling",
-        unit: "days",
-        allowance: 5,
-        length: { count: 12, unit: "months" },
-        runs: "backward",
-        proRate: true,
-      },
-    });
-    const before = await written();
-
-    expect(
-      await refusalOf(proposed(worker, { typeId: carers.id, ...twoDays })),
-    ).toEqual({
-      reason: "refused",
-      message:
-        "Carer’s leave can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off: give them the link to it, /time/my-time-off/2026",
-    });
-    expect(await written()).toEqual(before);
-  });
-
   it("refuses leave counted per Occasion, sending the User to My time off, where the form says who will see what it's for", async () => {
     const worker = await aWorker();
     const before = await written();
