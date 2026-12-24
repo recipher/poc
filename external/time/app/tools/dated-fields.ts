@@ -1,4 +1,3 @@
-import { listSize, resultBytes, resultLimitBytes } from "@poc/tools";
 import { z } from "zod";
 
 import { deadlineKinds, lengthText } from "../lib/deadlines.ts";
@@ -77,7 +76,10 @@ export const givesField = {
     ),
 };
 
-type Gives = NonNullable<z.infer<z.ZodObject<typeof givesField>>["gives"]>;
+/** What {@link givesField} holds, on a Type that has it. */
+export type Gives = NonNullable<
+  z.infer<z.ZodObject<typeof givesField>>["gives"]
+>;
 
 /** What the description says of {@link datedFields} and {@link givesField}. */
 export const datedRule = [
@@ -167,64 +169,4 @@ export function givesOf(
       };
     }),
   };
-}
-
-/** The `note` sentence of a result that lists `listed` of `total` Balances. */
-const balancesCutNote = (listed: number, total: number) =>
-  `Only ${listed} of the ${total} Balances are listed: the rest are in My time off.`;
-
-/** A result as `fitted` cuts it. */
-interface Fitting {
-  note?: string;
-  types: { items: { gives?: Gives }[] };
-  balances: { total: number; items: unknown[] };
-}
-
-/**
- * `result` cut to what a result may be (`resultLimitBytes`), as a Worker may
- * have any number of dated Balances, and a Policy may give for any number of
- * things. First the last Balances go, the oldest dated, until the rest fits,
- * its `note` saying how many are listed. Then each Type's `gives` has as
- * many of its first `listSize` items as there's room for, shared out one of
- * each Type at a time, so a long list leaves room for the others. Each
- * list's `total` stays whole.
- */
-export function fitted<Result extends Fitting>(result: Result): Result {
-  const types = result.types.items.map((type) =>
-    type.gives ? { ...type, gives: { ...type.gives, items: [] } } : type,
-  );
-  const { total } = result.balances;
-  const withBalances = (count: number): Result => ({
-    ...result,
-    ...(count < total && {
-      note: [result.note, balancesCutNote(count, total)]
-        .filter((sentence) => sentence !== undefined)
-        .join(" "),
-    }),
-    types: { ...result.types, items: types },
-    balances: { total, items: result.balances.items.slice(0, count) },
-  });
-  let count = result.balances.items.length;
-  let cut = withBalances(count);
-  while (count > 0 && resultBytes(cut) >= resultLimitBytes) {
-    count -= 1;
-    cut = withBalances(count);
-  }
-
-  let used = resultBytes(cut);
-  const lists = result.types.items.flatMap(({ gives }, index) =>
-    gives ? [{ all: gives.items, kept: types[index]!.gives!.items }] : [],
-  );
-  for (let index = 0; index < listSize; index++) {
-    for (const { all, kept } of lists) {
-      const item = all[index];
-      // In order, so nothing after one that didn't fit.
-      if (!item || kept.length < index) continue;
-      const bytes = resultBytes(item) + 1;
-      if (used + bytes >= resultLimitBytes) continue;
-      used += bytes;
-      kept.push(item);
-    }
-  }
-  return cut;
 }

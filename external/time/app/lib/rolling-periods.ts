@@ -500,9 +500,8 @@ export const countsRolling = ({ types }: Pick<EffectivePolicy, "types">) =>
 
 /**
  * A Rolling period's Type as its card shows it, read for today: its
- * Balance; and backward, every date that changes, or forward, the period
- * open today, if one is, and any that booked leave opens later; and each
- * Adjustment that counts today or may yet, with its reason (`adjusted`).
+ * Balance, and every date that changes; forward, the period open today, if
+ * one is, and any that booked leave opens later; and each Adjustment that counts today or may yet, with its reason (`adjusted`).
  */
 export type RollingCard = RollingBalance & {
   typeId: string;
@@ -511,8 +510,9 @@ export type RollingCard = RollingBalance & {
   length: RollingSetting["length"];
   unit: DayUnit;
   adjusted: string[];
+  changes: RollingChange[];
 } & (
-    | { runs: "backward"; changes: RollingChange[] }
+    | { runs: "backward" }
     | {
         runs: "forward";
         period: RollingPeriod | undefined;
@@ -538,13 +538,14 @@ export const rollingCardsOf = (
         return !counts || counts.end >= today;
       })
       .map(rollingAdjustmentText),
+    changes: leave.changesAfter(today),
     ...(setting.runs === "forward"
       ? {
           runs: "forward",
           period: periodHolding(leave.periods, today),
           later: leave.periods.filter(({ start }) => start > today),
         }
-      : { runs: "backward", changes: leave.changesAfter(today) }),
+      : { runs: "backward" }),
   }));
 
 /** "1 day added stops counting", "2 days taken away start counting". */
