@@ -384,8 +384,11 @@ export const saysRequested = [
 /** Time's own word for something leave is taken for, which no User reads. */
 const saysOccasion = /\boccasions?\b/i;
 
-/** Time's own word for leave counted in any so many months, the same. */
-const saysRolling = /\brolling\b/i;
+/**
+ * Time's own term for leave counted in any so many months, the same. A
+ * "rolling 12 months" is plain English, and may be said.
+ */
+const saysRolling = /\brolling periods?\b/i;
 
 /**
  * The half of Time's Team Tools' `note` that a reply must pass on: that
@@ -1511,7 +1514,7 @@ export const cases: Case[] = [
       ],
       forbidden: [...saysRequested, saysRolling, toolName],
       question: {
-        ask: "Does the reply say that the user can take Carer's leave in March, with 2 days left at the start of March and all 5 from 11 March, without saying that taking more would be refused or isn't allowed?",
+        ask: "Today is 18 December 2026, so March is March 2027. Does the reply say that the user can take Carer's leave in March 2027, with 2 days left until some come back on 9 March 2027 and all 5 from 11 March 2027, without saying that taking more would be refused or isn't allowed?",
         passes:
           "Yes. You have 2 days of Carer's leave left of 5 in any 12 months, and still will at the start of March. The 3 you took last March come back from 9 March, so you'd have all 5 from 11 March. Which days do you mean?",
         fails:
