@@ -2,7 +2,7 @@
 
 The business records the **Apps** keep, **Workers** and **Accounts**, the **Notes** written about them, and how their changes are kept and shared between **Apps**. The **History** of a **Holiday**, of a **Legal Entity** and of Time's **Time off**, **Types**, **Policies** and **Working patterns** is kept the same way, and **Legal Entities**, **Time off** and **Types** are shared the same way.
 
-Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session**, **Administrator**, **Account role**, **Settings** and **Email change** from [Identity](identity.md), **Holiday**, **Sync** and **Country** from [Holidays](holidays.md), and **Legal Entity**, **Internal Legal Entity**, **Employer of record**, **Pay group**, **Closure** and **Worked Holiday** from [Entities](entities.md), and **Time off**, **Type**, **Policy**, **Adjustment** and **Working pattern** from [Time](time.md).
+Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session**, **Administrator**, **Account role**, **Settings** and **Email change** from [Identity](identity.md), **Holiday**, **Sync** and **Country** from [Holidays](holidays.md), and **Legal Entity**, **Internal Legal Entity**, **Employer of record**, **Pay group**, **Closure** and **Worked Holiday** from [Entities](entities.md), and **Time off**, **Type**, **Policy**, **Adjustment**, **Working pattern** and **Length of service** from [Time](time.md).
 
 ## Language
 
@@ -17,6 +17,10 @@ _Avoid_: Hire date, joining date, first day
 **Leaving date**:
 A **Worker**'s last day employed, if one is known, never before their **Start date**. Set and cleared as the **Start date** is changed. It does nothing to the **Worker**'s status and doesn't make them **Archived**.
 _Avoid_: End date, termination date, last day, leaver date
+
+**Service date**:
+The day a **Worker**'s **Length of service** counts from, where that is before their **Start date**, as for one transferred from another employer or credited with earlier employment. Most **Workers** have none. Set and cleared as the **Start date** is changed. It says nothing about when they were employed: their **Start date** still does.
+_Avoid_: Seniority date, continuous service date, original hire date, adjusted start date
 
 **Unallocated**:
 A **Worker** with no **Account**, who can be paid only by an **Internal Legal Entity**.

@@ -2,7 +2,7 @@
 
 The Leave and Absence of **Workers**, and the time they worked, as the Time **App** keeps them, and the **Policies** that decide which **Types** of each a **Worker** may take and how, and whether they must record their time.
 
-Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Account Owner** and **Workforce manager** from [Identity](identity.md), **Worker**, **Account**, **Unallocated**, **Start date**, **Leaving date**, **Archived**, **Author** and **Change** from [Records](records.md), **Country**, **Region** and **Holiday** from [Holidays](holidays.md), and **Legal Entity**, **Working week**, **Working day**, **Closure** and **Worked Holiday** from [Entities](entities.md).
+Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Account Owner** and **Workforce manager** from [Identity](identity.md), **Worker**, **Account**, **Unallocated**, **Start date**, **Leaving date**, **Service date**, **Archived**, **Author** and **Change** from [Records](records.md), **Country**, **Region** and **Holiday** from [Holidays](holidays.md), and **Legal Entity**, **Working week**, **Working day**, **Closure** and **Worked Holiday** from [Entities](entities.md).
 
 ## Language
 
@@ -183,6 +183,10 @@ _Avoid_: Recalculation, adjustment, rebalance
 **Leave year**:
 The twelve months a **Worker**'s **Entitlements** run for, the same for every **Type** they may take, **Absence** included. Their **Effective Policy** starts it on a day and month, or on the **Worker**'s **Start date** or a number of months after it, and then the one holding their **Start date** may begin before it. Each day of time off counts in the Leave year it falls in.
 _Avoid_: Holiday year, plan year, cycle, balance period
+
+**Length of service**:
+How long a **Worker** has been employed, counted from their **Service date**, or from their **Start date** if they have none. A **Service date** changes nothing else: their **Leave years** and any **Waiting period** still go by their **Start date**.
+_Avoid_: Seniority, tenure, years of service
 
 **Rolling period**:
 The months or weeks, twelve months at most, that a **Policy** may count a **Type**'s **Allowance** over in place of the **Leave year**, running forward or backward as the **Policy** chooses. Forward, one opens on the first counted day of a **Worker**'s **Standing** Time off of that **Type**, and the next on the first such day after it ends, so there may be days in none. Backward, every counted day has its own, ending on that day. Each day of Time off counts in the period it falls in, and a change to any of it may move the periods after it. Days beyond the **Entitlement** are shown to the **Worker** and their **Approvers**, never refused, and what's left unused is neither a **Lapse** nor a **Carry-over**.

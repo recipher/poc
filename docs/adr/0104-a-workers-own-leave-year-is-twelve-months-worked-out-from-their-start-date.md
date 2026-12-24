@@ -11,6 +11,7 @@ A **Leave year** starts on a day and month the **Policy** sets, the same for eve
 - **A month without the date** starts the year on its last day. A Start date of 29 February 2028 gives years from 28 February 2029, 2030 and 2031, and 29 February 2032; one of 31 August 2026 with 6 months gives 28 February 2027, then 29 February 2028. A **Waiting period** ends by the same rule, so one of the same length ends the day before a Leave year starts.
 - **A year may run a day over twelve months** from its own first day, as 28 February 2031 to 28 February 2032 does. **Accrual**'s twelfth month runs to the Leave year's last day, so no day falls outside its months.
 - **The offset and a Waiting period are independent.** The offset is the whole Policy's and a Waiting period is one **Type**'s. Where they differ, the **Administrator** is shown a note, never refused.
+- **Earlier service doesn't move it.** A Worker's **Service date**, the day their **Length of service** counts from where that is before their Start date, changes neither their Leave years nor a Waiting period. Austria's Supreme Court says the same of its leave year (RS0077291).
 - **Japan** is an offset of 6 months and a 6-month Waiting period in which nothing is earned until it ends: nothing in the first part year, then the whole Allowance on the day the next begins. This replaces the second variant [0097](./0097-accrual-earns-a-monthly-share-of-the-allowance-not-a-rate-and-a-waiting-period-is-its-own-setting.md) gave it, which would earn 5.5 days of 10 in the part year and could carry them over on top of the first grant.
 
 ## Considered Options
@@ -19,6 +20,8 @@ A **Leave year** starts on a day and month the **Policy** sets, the same for eve
 - **Starting on the 1st of the next month** where a month has no such date, as the civil codes of Japan and South Korea are read to. The month's last day comes a day earlier, never later, and Japan allows a grant to come early. Following the codes would mean changing how a Waiting period ends too, or a matching pair would be a day apart.
 - **Working each year out from the one before**: one short month would move every later year for good.
 - **Tying the Waiting period to the offset**: a shorter, longer or missing Waiting period each gives a result an employer may mean.
+- **Starting it from the Service date**: a length of service would then always be reached as a Leave year starts, but the Leave year would no longer be the Worker's own from the day they joined, and Austria's rule would be broken.
+- **Running a Waiting period from the Service date**: right for a Worker whose contract carried over from another employer, but wrong for one only credited with earlier service, whose wait would end early. An **Adjustment** gives the first their days, as a Waiting period doesn't hold it back.
 - **A date set by hand for one Worker**: a second source for what the Start date already says, to keep in step with it.
 
 ## Consequences
