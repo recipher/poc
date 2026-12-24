@@ -150,6 +150,23 @@ export function leaveYearsBetween(
 }
 
 /**
+ * The Leave years that have ended by `today` since `last`, a closed one,
+ * did, oldest first, however long each is: those still to close. Where
+ * there's no `last`, only the one that ended last. `last` is the last
+ * closed unless given, as for a Type that closed others.
+ */
+export function leaveYearsEnded(
+  years: WorkerLeaveYears,
+  today: string,
+  last: LeaveYearBounds | undefined = years.closed.at(-1),
+): WorkerLeaveYear[] {
+  const ended = leaveYearBefore(years, leaveYearHolding(years, today).bounds);
+  return last
+    ? leaveYearsBetween(years, addDays(last.end, 1), ended.bounds.end)
+    : [ended];
+}
+
+/**
  * The calendar year `param`, a page's `:year`, gives, for `leaveYearsNamed`:
  * the one naming the Leave year today falls in when it's missing, and
  * nothing when it isn't a four-digit year, which the page treats as Not

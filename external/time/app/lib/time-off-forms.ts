@@ -161,7 +161,7 @@ export interface OfferedType {
     pieces: readonly SchedulingPiece[];
     /** The Worker's Leave years, which its Requirements are judged in. */
     leaveYears: WorkerLeaveYears;
-    /** The Worker's employment, which its Requirements are judged by. */
+    /** The Worker's employment, and its Waiting period, which its Requirements are judged by. */
     employed: RuleEmployment;
   };
 }

@@ -22,11 +22,12 @@ import {
   leaveYearHolding,
   leaveYearsOf,
 } from "../lib/leave-year.ts";
-import type { LeaveYear } from "../lib/policies.ts";
+import { type LeaveYear, waitingPeriodIn } from "../lib/policies.ts";
 import { requirementRemindersDue } from "../lib/requirement-reminders.ts";
 import {
   isRequirement,
   piecesOfType,
+  type RuleEmployment,
   ruleText,
   type SchedulingRule,
 } from "../lib/scheduling.ts";
@@ -44,9 +45,13 @@ interface RequiredWorker {
   id: string;
   name: string;
   startDate: string;
-  leavingDate: string | null;
   leaveYear: LeaveYear;
-  types: { id: string; name: string; rules: readonly SchedulingRule[] }[];
+  types: {
+    id: string;
+    name: string;
+    rules: readonly SchedulingRule[];
+    employed: RuleEmployment;
+  }[];
 }
 
 /**
@@ -72,7 +77,18 @@ export async function remindRequirements(
     const ruled = policy.types.flatMap(({ type, settings: { counting } }) =>
       counting.per === "leaveYear" &&
       (counting.schedulingRules ?? []).some(isRequirement)
-        ? [{ id: type.id, name: type.name, rules: counting.schedulingRules! }]
+        ? [
+            {
+              id: type.id,
+              name: type.name,
+              rules: counting.schedulingRules!,
+              employed: {
+                startDate: row.startDate,
+                leavingDate: row.leavingDate,
+                waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
+              },
+            },
+          ]
         : [],
     );
     return ruled.length === 0
@@ -82,7 +98,6 @@ export async function remindRequirements(
             id: row.id,
             name: row.name,
             startDate: row.startDate,
-            leavingDate: row.leavingDate,
             leaveYear: policy.leaveYear,
             types: ruled,
           },
@@ -129,17 +144,13 @@ async function remindWorker(
     ),
   ]);
   if (!calendar) return 0;
-  const employed = {
-    startDate: worker.startDate,
-    leavingDate: worker.leavingDate,
-  };
   const due = worker.types.flatMap((type) =>
     requirementRemindersDue({
       rules: type.rules,
       pieces: piecesOfType(standing, type.id, today),
       calendar,
       leaveYears,
-      employed,
+      employed: type.employed,
       today,
     }).map((reminder) => ({ ...reminder, type })),
   );
