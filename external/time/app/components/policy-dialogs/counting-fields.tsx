@@ -68,20 +68,26 @@ export function CountingFields({
         <legend id={`${id}-counts`} className="mb-1.5 text-sm font-medium">
           Counts
         </legend>
-        {countingChoices.map(([value, label, hint]) => (
-          <label key={value} className="flex items-center gap-2">
-            <input
-              type="radio"
-              name="counts"
-              value={value}
-              className={tickClass}
-              checked={counts === value}
-              onChange={() => onCounts(value)}
-            />
-            {label}
-            <span className="text-xs text-muted-foreground">{hint}</span>
-          </label>
-        ))}
+        {/* One grid, so every hint starts where the longest name ends. */}
+        <div className="grid grid-cols-[auto_auto_1fr] gap-x-2 gap-y-1.5">
+          {countingChoices.map(([value, label, hint]) => (
+            <label
+              key={value}
+              className="col-span-full grid grid-cols-subgrid items-center"
+            >
+              <input
+                type="radio"
+                name="counts"
+                value={value}
+                className={tickClass}
+                checked={counts === value}
+                onChange={() => onCounts(value)}
+              />
+              <span className="mr-3 whitespace-nowrap">{label}</span>
+              <span className="text-xs text-muted-foreground">{hint}</span>
+            </label>
+          ))}
+        </div>
         {errors.counts && (
           <p className="text-xs font-medium text-destructive">
             {errors.counts}
