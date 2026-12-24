@@ -7,6 +7,7 @@
 import {
   dayMonthText,
   dayNumber,
+  type DaySpan,
   isoFrom,
   partsOf,
   shortDayText,
@@ -95,6 +96,15 @@ export function seasonIn(season: Season, bounds: LeaveYearBounds) {
 }
 
 /**
+ * A Season's own dates, always with their year: "1 May–30 Sep 2027", or
+ * across 31 December "1 Nov 2026 – 31 Mar 2027".
+ */
+export const seasonDatesText = ({ firstDay, lastDay }: DaySpan) =>
+  partsOf(firstDay).year === partsOf(lastDay).year
+    ? `${dayMonthText(firstDay)}–${shortDayText(lastDay)}`
+    : `${shortDayText(firstDay)} – ${shortDayText(lastDay)}`;
+
+/**
  * `season` in dates, for the Leave year starting on `leaveYear` that's
  * open on `today`: "For the Leave year from 1 Sep 2026: 1 May–30 Sep
  * 2027", or across 31 December "… 1 Nov 2026 – 31 Mar 2027".
@@ -109,10 +119,5 @@ export function seasonExampleText(
     leaveYearsOf({ leaveYear, startDate: today, carryOvers: [] }),
     today,
   );
-  const { firstDay, lastDay } = seasonIn(season, bounds);
-  const dates =
-    partsOf(firstDay).year === partsOf(lastDay).year
-      ? `${dayMonthName(partsOf(firstDay))}–${shortDayText(lastDay)}`
-      : `${shortDayText(firstDay)} – ${shortDayText(lastDay)}`;
-  return `For the Leave year from ${shortDayText(bounds.start)}: ${dates}`;
+  return `For the Leave year from ${shortDayText(bounds.start)}: ${seasonDatesText(seasonIn(season, bounds))}`;
 }

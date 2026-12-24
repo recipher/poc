@@ -383,19 +383,21 @@ export function brokenLimitsIn({
   from,
   to,
   leaveYears,
-  employed,
   today,
 }: {
-  types: readonly { typeId: string; rules: readonly SchedulingRule[] }[];
+  types: readonly {
+    typeId: string;
+    rules: readonly SchedulingRule[];
+    employed: RuleEmployment;
+  }[];
   pieces: readonly StandingPieceOfType[];
   calendar: WorkingCalendar;
   from: string;
   to: string;
   leaveYears: WorkerLeaveYears;
-  employed: RuleEmployment;
   today: string;
 }): TypeBrokenLimit[] {
-  return types.flatMap(({ typeId, rules }) =>
+  return types.flatMap(({ typeId, rules, employed }) =>
     brokenLimitsOf({
       rules,
       pieces: piecesOfType(pieces, typeId, today),
