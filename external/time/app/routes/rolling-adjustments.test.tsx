@@ -164,6 +164,33 @@ describe("Adjustments to a Rolling period", () => {
     ]);
   });
 
+  it("makes up what today gives, not what leave booked later holds it to", async () => {
+    const worker = await team.aWorker();
+    await entitlements.addRollingAdjustment({
+      workerId: worker.id,
+      typeId: carers,
+      date: "2025-09-01",
+      unit: "days",
+      amount: 2,
+      reason: "A second relative",
+    });
+    // A period that no longer holds the Adjustment, but does hold today.
+    await team.added(
+      worker,
+      { typeId: carers, firstDay: "2026-12-07", lastDay: "2026-12-11" },
+      today,
+    );
+    opened(worker);
+
+    const dialog = await dialogFor(worker, "Carer’s leave");
+    const madeUp = dialog.getByRole("list", { name: "How it’s made up" });
+    expect(madeUp).toHaveTextContent(
+      /^Allowance5 days.*\+2 days.*Today, in any 12 months7 days$/,
+    );
+    expect(madeUp).not.toHaveTextContent("pro-rated");
+    expect(dialog.getByText(/^Left today/)).toHaveTextContent("0 days");
+  });
+
   it("says that it must be dated on or before the days over to clear them, and whether it does", async () => {
     const worker = await team.aWorker();
     await team.added(

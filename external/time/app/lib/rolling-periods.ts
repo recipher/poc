@@ -136,6 +136,13 @@ export interface RollingLeave {
    */
   balanceOn(day: string): RollingBalance;
   /**
+   * What the period of `day` itself gives, whatever later leave holds back
+   * of it: backward, the one ending on it; forward, the one holding it, or
+   * one that opened on it. Its `allowance`, once pro-rated, and with the
+   * Adjustments that count on it (`countsOn`) its `entitlement`.
+   */
+  givenOn(day: string): { allowance: number; entitlement: number };
+  /**
    * The days an Adjustment dated `dated` counts for: backward, each whose
    * period holds the date; forward, those of the period that holds it, or
    * else of the next to open, or none where no leave has opened one yet.
@@ -150,7 +157,7 @@ export interface RollingLeave {
 /** What reading a setting one way or the other gives, `changesAfter` aside. */
 interface Read extends Pick<
   RollingLeave,
-  "days" | "periods" | "balanceOn" | "countsFor" | "countsOn"
+  "days" | "periods" | "balanceOn" | "givenOn" | "countsFor" | "countsOn"
 > {
   /** The only days the Balance can change, leave alone considered. */
   changeDays: string[];
@@ -219,6 +226,10 @@ function readBackward({
           (least, { balance }) => (balance.left < least.left ? balance : least),
           periodEnding(day),
         ),
+    givenOn: (day) => ({
+      allowance: allowanceOn(day),
+      entitlement: entitlementOn(day),
+    }),
     // Leave comes into reach, is taken, is behind or drops out.
     changeDays: judged.flatMap(({ date, start }) => [
       start,
@@ -271,6 +282,13 @@ function readForward({
       (!its || its.start > day) && dated <= forwardPeriodOf(day, length).end
     );
   };
+  const givenOn = (day: string) => {
+    const allowance = allowanceOn(holding(day)?.start ?? day);
+    return {
+      allowance,
+      entitlement: allowance + adjustedBy((dated) => countsOn(dated, day)),
+    };
+  };
   /** The first day a period could open and still reach `dated`. */
   const reachedFrom = (dated: string) => {
     let day = backwardPeriodOf(dated, length).start;
@@ -302,14 +320,12 @@ function readForward({
     balanceOn(day) {
       const open = holding(day);
       if (!open) {
-        return balanceIn(
-          { start: day, end: day },
-          allowanceOn(day) + adjustedBy((dated) => countsOn(dated, day)),
-        );
+        return balanceIn({ start: day, end: day }, givenOn(day).entitlement);
       }
       const { entitlement, taken, booked, awaiting, left } = open;
       return { entitlement, taken, booked, awaiting, left };
     },
+    givenOn,
     changeDays: periods.flatMap(({ start, end }) => [start, addDays(end, 1)]),
     // One open keeps the amount it opened with.
     byPattern(day) {
@@ -394,7 +410,7 @@ export function rollingLeaveOf({
       };
     },
   });
-  const { balanceOn, countsOn, countsFor } = read;
+  const { balanceOn, givenOn, countsOn, countsFor } = read;
   const leaveDays = new Set(read.changeDays);
 
   return {
@@ -402,6 +418,7 @@ export function rollingLeaveOf({
     days: read.days,
     periods: read.periods,
     balanceOn,
+    givenOn,
     countsOn,
     countsFor,
     changesAfter(day) {
