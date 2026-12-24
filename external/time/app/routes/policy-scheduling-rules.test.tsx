@@ -73,7 +73,7 @@ const dialog = async () => within(await screen.findByRole("dialog"));
 /** The row under `typeName`'s Protected days: its Scheduling rules. */
 const rulesRow = (table: ReturnType<typeof within>, typeName: string) =>
   table.getByRole("rowheader", { name: typeName }).closest("tr")!
-    .nextElementSibling!.nextElementSibling as HTMLElement;
+    .nextElementSibling!.nextElementSibling!.nextElementSibling as HTMLElement;
 
 describe("a Type's Scheduling rules row", () => {
   it("sits under Protected days, a line for each rule in the card's words, None, or a dash", async () => {

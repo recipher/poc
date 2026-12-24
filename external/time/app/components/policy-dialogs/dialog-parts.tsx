@@ -20,6 +20,8 @@ import {
   type Unit,
 } from "../../lib/policies";
 import type { SchedulingRule } from "../../lib/scheduling";
+import type { Steps } from "../../lib/steps";
+import { stepsValues } from "../../lib/steps-form";
 import { sentProtectors, type Typed } from "./dialog-values";
 
 /** A refusal that belongs to no one field, above the form's buttons. */
@@ -205,11 +207,13 @@ export function Suggestion({
  * The hidden fields that keep a Type's settings set in their own dialogs
  * as they are, in the Type settings dialog: its Protected days and its
  * Scheduling rules, as `values` sent them when refused, else as they
- * stand in `perYear`.
+ * stand in `perYear`, and its `steps`, their Allowances in `unit`.
  */
 export function KeptFields({
   values,
   perYear,
+  steps,
+  unit,
 }: {
   values: Record<string, string> | undefined;
   perYear:
@@ -218,6 +222,8 @@ export function KeptFields({
         schedulingRules?: readonly SchedulingRule[];
       }
     | undefined;
+  steps: Steps | undefined;
+  unit: Unit;
 }) {
   const kept = {
     ...(values
@@ -226,6 +232,7 @@ export function KeptFields({
     ...(values?.schedulingRules !== undefined
       ? { schedulingRules: values.schedulingRules }
       : schedulingRulesValues(perYear?.schedulingRules ?? [])),
+    ...stepsValues(steps, unit),
   };
   return Object.entries(kept).map(([field, value]) => (
     <input key={field} type="hidden" name={field} value={value} />

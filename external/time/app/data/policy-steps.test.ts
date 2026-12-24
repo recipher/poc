@@ -12,10 +12,16 @@ import {
   type DayUnit,
   doesNotCount,
   noCarryOver,
+  settingsValues,
   type TypeSettings,
 } from "../lib/policies.ts";
 import type { Steps } from "../lib/steps.ts";
 import { createPoliciesData } from "./policies.server.ts";
+import {
+  policySetupInput,
+  settingsErrors,
+  typeSettingsInput,
+} from "./policy-input.server.ts";
 
 // A Type's Steps (ADR 0105), set with the rest of its settings in a Policy
 // and read through the Effective Policy. Each case uses its own Countries
@@ -245,5 +251,145 @@ describe("a Type's Steps", () => {
       .where("typeId", "=", type.id)
       .execute();
     expect(await defaultEntry(type.id)).toBeUndefined();
+  });
+});
+
+describe("the form's Steps", () => {
+  /** What the form refuses of `steps` over `annual`'s other fields. */
+  const refused = (
+    steps: unknown,
+    settings: Parameters<typeof annual>[1] = {},
+  ) => {
+    const parsed = typeSettingsInput.safeParse({
+      ...settingsValues(annual(undefined, settings)),
+      steps: typeof steps === "string" ? steps : JSON.stringify(steps),
+    });
+    return parsed.success ? {} : settingsErrors(parsed.error);
+  };
+  const line = (years: string, months: string, allowance: string) => ({
+    years,
+    months,
+    allowance,
+  });
+
+  it("are sent and read whole, in days or in hours, whether the unit is its own or left to the layers above", () => {
+    const inHours: Steps = {
+      countFrom: "next",
+      list: [
+        { months: 18, allowance: 12_150 },
+        { months: 30, allowance: 12_600 },
+      ],
+    };
+    for (const settings of [
+      annual({ ...steps, countFrom: "next" }, { unit: "days" }),
+      annual(inHours, { allowance: 12_000, unit: "hours" }),
+      annual(undefined, { unit: "days" }),
+    ]) {
+      expect(typeSettingsInput.parse(settingsValues(settings))).toEqual(
+        settings,
+      );
+    }
+    const inheriting = annual(inHours, { allowance: 12_000 });
+    expect(
+      typeSettingsInput.parse(settingsValues(inheriting, "hours")),
+    ).toEqual(inheriting);
+  });
+
+  it("are part of a Policy set up in one go", () => {
+    const entry = annual(steps, { unit: "days" });
+    const setup = {
+      leaveYear: null,
+      holidays: null,
+      timesheet: null,
+      entries: { leave: entry },
+    };
+    expect(policySetupInput.parse(JSON.stringify(setup)).entries).toEqual({
+      leave: entry,
+    });
+  });
+
+  it("are put in order of service, years and months together", () => {
+    const { counting } = typeSettingsInput.parse({
+      ...settingsValues(annual()),
+      steps: JSON.stringify([line("5", "", "30"), line("1", "6", "26.5")]),
+    });
+    expect(counting).toMatchObject({
+      steps: {
+        countFrom: "reachedIn",
+        list: [
+          { months: 18, allowance: 26.5 },
+          { months: 60, allowance: 30 },
+        ],
+      },
+    });
+  });
+
+  it("are refused on their own line, by the one before in order of service", () => {
+    expect(refused([line("5", "0", "26"), line("1", "0", "27")])).toEqual({
+      "steps.0": "More than the 27 days before it",
+    });
+    expect(refused([line("2", "0", "26"), line("2", "0", "27")])).toEqual({
+      "steps.1": "There’s already a Step at 2 years",
+    });
+    for (const [years, months] of [
+      ["", ""],
+      ["0", "0"],
+      ["50", "1"],
+      ["1.5", "0"],
+      ["-1", "24"],
+      ["1", "x"],
+    ] as const) {
+      expect(refused([line(years, months, "26")])).toEqual({
+        "steps.0": "1 month to 50 years",
+      });
+    }
+    expect(refused([line("1", "0", ""), line("2", "0", "26.3")])).toEqual({
+      "steps.0": "Give an Allowance in whole or half days, from 0 to 366",
+      "steps.1": "Give an Allowance in whole or half days, from 0 to 366",
+    });
+  });
+
+  it("say what's before one in hours and minutes", () => {
+    expect(
+      refused(
+        [
+          { ...line("1", "0", "202"), allowanceMinutes: "30" },
+          { ...line("2", "0", "202"), allowanceMinutes: "30" },
+        ],
+        { allowance: 12_000, unit: "hours" },
+      ),
+    ).toEqual({ "steps.1": "More than the 202h 30m before it" });
+  });
+
+  it("refuse the Allowance too where it's no less than the first, for the dialog with no lines", () => {
+    expect(refused([line("1", "6", "25")])).toEqual({
+      allowance:
+        "Give less than its first Step, 25 days at 1 year 6 months, or change its Steps first",
+      "steps.0": "More than the 25 days before it",
+    });
+  });
+
+  it("are refused when malformed, or sent for a Type not counted per Leave year", () => {
+    for (const steps of ["nonsense", "{}", [1], [{ years: 1 }]]) {
+      expect(refused(steps)).toHaveProperty("steps");
+    }
+    const parsed = typeSettingsInput.safeParse({
+      ...settingsValues({
+        ...annual(),
+        counting: {
+          per: "rolling",
+          unit: "days",
+          allowance: 5,
+          length: { count: 12, unit: "months" },
+          runs: "backward",
+          proRate: false,
+        },
+      }),
+      steps: JSON.stringify([line("1", "0", "26")]),
+    });
+    expect(settingsErrors(parsed.error!)).toEqual({
+      counts:
+        "A Type counted per Rolling period has no Steps, Accrual, Waiting period, Carry-over, Protected days or Scheduling rules of its own",
+    });
   });
 });

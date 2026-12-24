@@ -43,6 +43,8 @@ import {
 import { rollingLengthUnits, rollingRuns } from "../lib/rolling-setting";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import type { SchedulingRule } from "../lib/scheduling";
+import { type Steps, stepsCountFrom } from "../lib/steps";
+import { allowanceInFullText } from "../lib/steps-text";
 import { sectionPaths } from "../lib/sections";
 import { durationText } from "../lib/timesheet";
 import { PolicyGrid } from "./policy-grid";
@@ -115,6 +117,8 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
     backdatingDays,
     counts,
     allowance,
+    allowanceMinutes,
+    steps,
     carryOverCap = null,
     carryOverExpiryMonths = null,
     carryOverDeficit = false,
@@ -176,7 +180,10 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
           : counts
             ? {
                 per: "leaveYear",
-                allowance: Number(allowance),
+                ...(typeof allowanceMinutes === "number"
+                  ? { unit: "hours" as const, allowance: allowanceMinutes }
+                  : { allowance: Number(allowance) }),
+                ...(changedStepsOf(steps) && { steps: changedStepsOf(steps) }),
                 // A Change made before carry-over has none of the rule's fields:
                 // the Type carried nothing and wrote a deficit off.
                 carryOver: {
@@ -218,9 +225,29 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
             : doesNotCount),
     },
     (id) => typeNames[id],
+    // Its Steps too, as the old figures show nowhere else.
+    allowanceInFullText,
   );
   // Each Case in full, in order, as a change to one, or their order, is.
   return cases ? `${summary}: ${casesText(cases, perOccasion.unit)}` : summary;
+}
+
+/**
+ * A Type's Steps as a Change holds them, their Allowances in the unit it was
+ * in when made, or nothing where it had none.
+ */
+function changedStepsOf(value: unknown): Steps | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { countFrom, list } = value as Record<string, unknown>;
+  if (!Array.isArray(list)) return undefined;
+  return {
+    countFrom:
+      stepsCountFrom.find((known) => known === countFrom) ?? "reachedIn",
+    list: list.map((step: Record<string, unknown> | null) => ({
+      months: Number(step?.months),
+      allowance: Number(step?.allowanceMinutes ?? step?.allowance),
+    })),
+  };
 }
 
 /** How a Change says a Type counts per Occasion, or nothing where it doesn't. */

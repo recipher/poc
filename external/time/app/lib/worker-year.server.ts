@@ -500,6 +500,7 @@ export async function readWorkerYear(
   const balances = [yearBefore, ...shown, yearAfter].flatMap((leaveYear) =>
     balancesOf({
       leaveYear,
+      leaveYears,
       types: policy.types,
       startDate: worker.startDate,
       leavingDate: worker.leavingDate,

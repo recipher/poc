@@ -17,6 +17,7 @@ import {
 } from "../lib/balances";
 import type { YearEnd } from "../lib/carry-overs";
 import { shortDayText } from "../lib/days";
+import { serviceLineOf, serviceReasonText } from "../lib/steps-text";
 import { patternToneOf } from "../lib/pattern-tones";
 import {
   amountText,
@@ -51,7 +52,9 @@ export type ShownBalance = Balance & { colour: number; strip: StripPart[] };
  * made up. Under it, the Allowance across the Leave year: a strip split
  * at each Working pattern's date, each part as wide as its share of the
  * year and as tall as its share of the Full-time week, in its pattern's
- * colour (none when full-time all year), and a line that sums it up. Time's own, for My time off and a Worker's page in Team alike;
+ * colour (none when full-time all year), a line that sums it up, and, where
+ * its Type has Steps (ADR 0105), one of the Length of service behind the
+ * Allowance and the next Step, the reason for it in how it's made up. Time's own, for My time off and a Worker's page in Team alike;
  * nothing when no Type counts. `forApprover`, under a card with days
  * carried over, it says that only an Administrator can extend an expiry
  * or give back lapsed days, so that an Approver sends the Worker to one.
@@ -172,6 +175,9 @@ function BalanceCard({
   const figure = (amount: number) =>
     unit === "hours" ? hoursText(amount) : shownDays(amount);
   const colour = typeColour(balance.colour);
+  const { allowance, service } = entitlement;
+  const line = service && serviceLineOf(service, allowance, unit);
+  const [gives, ...rest] = madeUpText(type.name, entitlement, unit);
   const rows = balanceRowsOf(balance, today, timeOff);
   const split =
     rows.carried.length > 0 ||
@@ -242,7 +248,20 @@ function BalanceCard({
         <PopoverContent align="start" className="gap-2">
           <p className="font-medium">How this Entitlement is made up</p>
           {[
-            ...madeUpText(type.name, entitlement, unit),
+            gives!,
+            ...(service
+              ? [
+                  serviceReasonText({
+                    service,
+                    allowance,
+                    unit,
+                    yearStart: bounds.start,
+                    today,
+                    forApprover,
+                  }),
+                ]
+              : []),
+            ...rest,
             ...requirements.flatMap(({ madeUp }) => (madeUp ? [madeUp] : [])),
           ].map((sentence) => (
             <p key={sentence}>{sentence}</p>
@@ -259,6 +278,14 @@ function BalanceCard({
         <p className="text-xs text-muted-foreground">
           {allowanceLineOf(entitlement, unit)}
         </p>
+        {line && (
+          <p className="text-xs">
+            {line.now}
+            {line.next && (
+              <span className="text-muted-foreground"> · {line.next}</span>
+            )}
+          </p>
+        )}
       </div>
       {requirements.length > 0 && (
         <ul
