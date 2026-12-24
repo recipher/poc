@@ -2212,6 +2212,15 @@ describe("a Policy's Full-time week", () => {
         .closest("tr")!,
     ).getAllByRole("cell");
 
+  it("offers no Remove for a Policy that sets only its Full-time week", async () => {
+    const policy = await addedPolicy("VU");
+    await policies.setFullTimeWeek(policy.id, { days: 5, minutes: 2250 });
+    open("/policies/VU");
+
+    await grid("Vanuatu");
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+  });
+
   it("shows each layer's under Standard day, the Working week × Standard day where no Policy sets it", async () => {
     const country = await addedPolicy("WF");
     await addedPolicy("WF", acme);

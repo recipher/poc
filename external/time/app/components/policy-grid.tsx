@@ -627,7 +627,8 @@ export function PolicyGrid({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="overflow-x-auto">
+      {/* `isolate` keeps the pinned column under the Shell’s sticky header. */}
+      <div className="isolate overflow-x-auto">
         <table
           aria-label={`${policy.name} Policy`}
           className="w-full max-w-4xl border-separate border-spacing-0 text-sm"

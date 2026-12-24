@@ -183,8 +183,8 @@ export type AddPolicyWithResult =
 /**
  * What removing a Policy did, or why it refused: there's no such Policy in
  * use (`notFound`), or it isn't empty (`notEmpty`): it sets a Type, a
- * Leave year, its Holidays, its Timesheet or its Standard day, has Account
- * Policies under it, or is the Default.
+ * Leave year, its Holidays, its Timesheet, its Standard day or its
+ * Full-time week, has Account Policies under it, or is the Default.
  */
 export type RemovePolicyResult = Result<undefined, "notFound" | "notEmpty">;
 

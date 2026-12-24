@@ -402,7 +402,8 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                 )}
               </p>
             ) : (
-              <div className="overflow-x-auto">
+              // `isolate` keeps the pinned column under the Shell’s sticky header.
+              <div className="isolate overflow-x-auto">
                 <table aria-label="Entitlements" className="text-sm">
                   <thead>
                     <tr className="border-b text-left">
