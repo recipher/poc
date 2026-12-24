@@ -181,7 +181,7 @@ _Avoid_: Recalculation, adjustment, rebalance
 ### Entitlements
 
 **Leave year**:
-The twelve months a **Worker**'s **Entitlements** run for, starting on the day and month their **Effective Policy** sets, the same for every **Type** they may take, **Absence** included. Each day of time off counts in the Leave year it falls in.
+The twelve months a **Worker**'s **Entitlements** run for, the same for every **Type** they may take, **Absence** included. Their **Effective Policy** starts it on a day and month, or on the **Worker**'s **Start date** or a number of months after it, and then the one holding their **Start date** may begin before it. Each day of time off counts in the Leave year it falls in.
 _Avoid_: Holiday year, plan year, cycle, balance period
 
 **Rolling period**:
