@@ -16,17 +16,28 @@ import type { PausingTimeOff } from "../lib/accrual.ts";
 import type { Adjustment, StandingDay } from "../lib/balances.ts";
 import { type CarryOver, carryOverRecord } from "../lib/carry-overs.ts";
 import type { CarryOverHistory } from "../lib/carry-overs-explained.ts";
-import { effectivePolicy } from "../lib/effective-policy.ts";
+import {
+  countsPerLeaveYearIn,
+  effectivePolicy,
+  stackOf,
+} from "../lib/effective-policy.ts";
 import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
 import { byCounting, unitOf } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
+import { workingDaysOf } from "../lib/units.ts";
 import {
   type ArrivalAdjustment,
   type ArrivalKind,
   arrivalText,
 } from "../lib/arrivals.ts";
-import type { ArrivalUnit } from "../lib/policies.ts";
+import type {
+  OccasionAdjustment,
+  OccasionShown,
+  WhatFor,
+} from "../lib/occasions.ts";
+import type { RollingAdjustment } from "../lib/rolling-adjustments.ts";
+import type { ArrivalUnit, OccasionUnit } from "../lib/policies.ts";
 import {
   type Arrival,
   arrivalAdjustmentColumns,
@@ -41,7 +52,22 @@ import {
 import { readCarryOvers } from "./carry-overs.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
 import { type HeldPattern, readPatterns } from "./held-patterns.server.ts";
+import {
+  addOccasionAdjustment,
+  type AddOccasionAdjustmentResult,
+  madeOccasionAdjustments,
+  type NewOccasionAdjustment,
+} from "./occasion-adjustments.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
+import {
+  addRollingAdjustment,
+  type AddRollingAdjustmentResult,
+  type MadeRollingAdjustment,
+  madeRollingAdjustments,
+  type NewRollingAdjustment,
+  readRollingAdjustments,
+} from "./rolling-adjustments.server.ts";
+import { calendarFor } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 
 /** An Adjustment to make: whose, of which Type, and for which Leave year. */
@@ -135,15 +161,27 @@ export interface EntitlementsWorker {
 /**
  * An Adjustment as the list beneath the Entitlements Section shows it: to an
  * Entitlement in a Leave year, or to one Type of an Arrival (`arrival`,
- * the Arrival in words, with the `unit` its amount counts in).
+ * the Arrival in words, with the `unit` its amount counts in), or to an
+ * `occasion`, in the `unit` it fixed, or to a Rolling period, by its
+ * `date`, in the `unit` it was made in.
  */
 export type MadeAdjustment = { workerName: string; typeName: string } & (
-  | (Adjustment & { workerId: string })
+  | (Adjustment & {
+      workerId: string;
+      /** Whether it counts now: only while its Type counts per Leave year. */
+      counts: boolean;
+    })
   | (ArrivalAdjustment & {
       workerId: string;
       arrival: string;
       unit: ArrivalUnit;
     })
+  | (OccasionAdjustment & {
+      workerId: string;
+      occasion: WhatFor;
+      unit: OccasionUnit;
+    })
+  | MadeRollingAdjustment
 );
 
 /** What the Entitlements Section reads, and the Adjustments it makes. */
@@ -186,6 +224,17 @@ export interface EntitlementsData {
    * with `workerIds` counts, as a Balance counts them on `today`.
    */
   standingDaysOf(
+    workerIds: readonly string[],
+    from: string,
+    to: string,
+    today: string,
+  ): Promise<(StandingDay & { workerId: string })[]>;
+  /**
+   * The Working days of their Standing leave for an Arrival or an
+   * Occasion, which `standingDaysOf` leaves out: they never use a Balance
+   * but may protect one (ADR 0085).
+   */
+  protectingDaysOf(
     workerIds: readonly string[],
     from: string,
     to: string,
@@ -239,6 +288,35 @@ export interface EntitlementsData {
   addArrivalAdjustment(
     input: NewArrivalAdjustment,
   ): Promise<AddArrivalAdjustmentResult>;
+  /**
+   * The Occasions of each of the Workers with `workerIds`, by Worker, as
+   * `readOccasions` gives them on `today`.
+   */
+  occasionsOf(
+    workerIds: readonly string[],
+    today: string,
+  ): Promise<Map<string, OccasionShown[]>>;
+  /**
+   * Makes an Adjustment to one of a Worker's Occasions, by the User, as
+   * `addOccasionAdjustment` does. Insert-only: no Change, no Event.
+   */
+  addOccasionAdjustment(
+    input: NewOccasionAdjustment,
+  ): Promise<AddOccasionAdjustmentResult>;
+  /**
+   * Every Adjustment to the Rolling periods of the Workers with
+   * `workerIds`, by date, each in the unit it was made in.
+   */
+  rollingAdjustmentsOf(
+    workerIds: readonly string[],
+  ): Promise<(RollingAdjustment & { workerId: string })[]>;
+  /**
+   * Makes an Adjustment to a Worker's Rolling periods of a Type, by the
+   * User, as `addRollingAdjustment` does. Insert-only: no Change, no Event.
+   */
+  addRollingAdjustment(
+    input: NewRollingAdjustment,
+  ): Promise<AddRollingAdjustmentResult>;
   /**
    * Extends a part of a Worker's Carry-over's use-by date, by the User
    * (ADR 0088), as `extendCarryOver` does, with a Change and no Event.
@@ -491,6 +569,25 @@ export function createEntitlementsData(
       return each.flat();
     },
 
+    async protectingDaysOf(workerIds, from, to, today) {
+      const reads = createTimeOffReads(db, author, publisher);
+      const each = await Promise.all(
+        workerIds.map(async (workerId) => {
+          const [arrivalDays, occasionDays] = await Promise.all([
+            reads.arrivalDays(workerId, from, to),
+            reads.occasionDays(workerId, from, to, today),
+          ]);
+          const days = [...arrivalDays, ...occasionDays];
+          if (days.length === 0) return [];
+          const calendar = await calendarFor(db, workerId, from, to);
+          return calendar
+            ? workingDaysOf(days, calendar).map((day) => ({ ...day, workerId }))
+            : [];
+        }),
+      );
+      return each.flat();
+    },
+
     async standingTimeOffOf(workerIds, from, to) {
       const reads = createTimeOffReads(db, author, publisher);
       const each = await Promise.all(
@@ -511,12 +608,19 @@ export function createEntitlementsData(
         .innerJoin("types", "types.id", "adjustments.typeId")
         .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
         .select(adjustmentColumns)
-        .select(["workerCopies.name as workerName", "types.name as typeName"]);
+        .select((eb) => [
+          "workerCopies.name as workerName",
+          "workerCopies.country",
+          "workerCopies.accountId",
+          accountArchived(eb),
+          "types.name as typeName",
+        ]);
       read =
         workerId !== undefined
           ? read.where("adjustments.workerId", "=", workerId)
           : matching(read, query);
-      // And those to an Arrival, of the same Workers.
+      // And those to an Arrival, an Occasion or a Rolling period, of the
+      // same Workers.
       const workers = matching(
         db
           .selectFrom("workerCopies")
@@ -528,7 +632,8 @@ export function createEntitlementsData(
           .select("workerCopies.id"),
         query,
       );
-      const [rows, arrivalRows] = await Promise.all([
+      const inUse = await policies.policiesInUse();
+      const [rows, arrivalRows, toOccasions, toRolling] = await Promise.all([
         read
           .orderBy("adjustments.madeAt", "desc")
           .orderBy("adjustments.id", "desc")
@@ -569,12 +674,24 @@ export function createEntitlementsData(
           .orderBy("arrivalAdjustments.id", "desc")
           .limit(limit + 1)
           .execute(),
+        madeOccasionAdjustments(
+          db,
+          workerId === undefined ? workers : [workerId],
+          limit + 1,
+        ),
+        madeRollingAdjustments(
+          db,
+          inUse,
+          workerId === undefined ? workers : [workerId],
+          limit + 1,
+        ),
       ]);
       const made: MadeAdjustment[] = [
         ...rows.map((row) => ({
           ...adjustmentOf(row),
           workerName: row.workerName,
           typeName: row.typeName,
+          counts: countsPerLeaveYearIn(stackOf(inUse, row), row.typeId),
         })),
         ...arrivalRows.map((row) => ({
           ...arrivalAdjustmentOf(row),
@@ -589,6 +706,8 @@ export function createEntitlementsData(
           }),
           unit: row.unit as ArrivalUnit,
         })),
+        ...toOccasions,
+        ...toRolling,
       ].sort((a, b) =>
         a.madeAt === b.madeAt
           ? b.id.localeCompare(a.id)
@@ -650,6 +769,8 @@ export function createEntitlementsData(
         byCounting(offered.settings.counting, {
           none: () => false,
           leaveYear: () => true,
+          rolling: () => false,
+          occasion: () => false,
           arrival: () => false,
         });
       if (!counted) {
@@ -767,6 +888,29 @@ export function createEntitlementsData(
           .executeTakeFirstOrThrow();
         return { ok: true, value: arrivalAdjustmentOf(row) };
       });
+    },
+
+    async occasionsOf(workerIds, today) {
+      const reads = createTimeOffReads(db, author, publisher);
+      const each = await Promise.all(
+        workerIds.map(
+          async (workerId) =>
+            [workerId, await reads.occasions(workerId, today)] as const,
+        ),
+      );
+      return new Map(each);
+    },
+
+    addOccasionAdjustment(input) {
+      return addOccasionAdjustment(db, author, input);
+    },
+
+    rollingAdjustmentsOf(workerIds) {
+      return readRollingAdjustments(db, workerIds);
+    },
+
+    addRollingAdjustment(input) {
+      return addRollingAdjustment(db, author, policies, input);
     },
 
     extendCarryOver(input) {

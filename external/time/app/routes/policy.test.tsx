@@ -907,6 +907,43 @@ describe("a Type's Protected days", () => {
     );
   });
 
+  it.each([
+    ["not pro-rated", { proRate: false }],
+    ["pro-rated", { proRate: true }],
+    ["that left to the layer above", {}],
+  ])("keep the Type %s", async (says, proRate) => {
+    const illness = await addedType(`Illness, ${says}`, "absence");
+    const base = perYear(25);
+    if (base.counting.per !== "leaveYear")
+      throw new Error("Not per Leave year");
+    const type = await offered(`Settled leave, ${says}`, {
+      ...base,
+      counting: { ...base.counting, ...proRate },
+    });
+    open("/policies/default");
+    fireEvent.click(
+      await (
+        await grid("Default")
+      ).findByRole("button", {
+        name: new RegExp(`^Settled leave, ${says}’s Protected days: None`),
+      }),
+    );
+    const form = await dialog();
+    fireEvent.click(form.getByRole("checkbox", { name: `Illness, ${says}` }));
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    await waitFor(async () => {
+      const entry = (await policies.defaultPolicy()).entries[type.id];
+      expect(entry).toMatchObject({
+        counting: { carryOver: { protectedBy: [{ typeId: illness.id }] } },
+      });
+      const { counting } = entry as TypeSettings;
+      expect("proRate" in counting ? counting.proRate : undefined).toBe(
+        "proRate" in proRate ? proRate.proRate : undefined,
+      );
+    });
+  });
+
   it("are kept when the Type's settings are saved, and the settings dialog says handing it back takes them too", async () => {
     const maternity = await addedType("Lasting maternity leave", "leave");
     const type = await offered("Lasting leave");
@@ -1376,9 +1413,7 @@ describe("removing a Policy", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "Remove Zimbabwe’s Policy" }),
     );
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Add" }, { timeout: 3000 }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
     await grid("Zimbabwe");
     expect((await policies.policyAt("ZW", null))?.id).toBe(policy.id);
 
@@ -2174,6 +2209,15 @@ describe("a Policy's Full-time week", () => {
         .getByRole("rowheader", { name: "Full-time week" })
         .closest("tr")!,
     ).getAllByRole("cell");
+
+  it("offers no Remove for a Policy that sets only its Full-time week", async () => {
+    const policy = await addedPolicy("VU");
+    await policies.setFullTimeWeek(policy.id, { days: 5, minutes: 2250 });
+    open("/policies/VU");
+
+    await grid("Vanuatu");
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+  });
 
   it("shows each layer's under Standard day, the Working week × Standard day where no Policy sets it", async () => {
     const country = await addedPolicy("WF");

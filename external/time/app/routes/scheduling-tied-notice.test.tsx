@@ -199,8 +199,12 @@ describe("notice tied to a Requirement in the warnings", () => {
     const card = within(
       await screen.findByRole("article", { name: /Annual leave/ }),
     );
-    expect(card.getByText(/^6–24 Jul was asked/)).toHaveTextContent(
-      `6–24 Jul was asked for 1 month and 22 days ahead, less than ${forSummer} · approving it agrees to it`,
+    expect(
+      within(
+        card.getByRole("group", { name: "1 thing approving it agrees to" }),
+      ).getByRole("listitem"),
+    ).toHaveTextContent(
+      `6–24 Jul was asked for 1 month and 22 days ahead, less than ${forSummer}`,
     );
   });
 });

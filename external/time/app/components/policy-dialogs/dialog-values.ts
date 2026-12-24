@@ -1,4 +1,9 @@
-import { protectorField, type Unit } from "../../lib/policies";
+import type { Resolved } from "../../lib/effective-policy";
+import {
+  type PolicyEntry,
+  protectorField,
+  type Unit,
+} from "../../lib/policies";
 import type { GridLayer } from "../policy-grid";
 
 /** The Policy a dialog writes to, named. */
@@ -40,3 +45,23 @@ export const amountOf = ({ value, minutes }: Typed, unit: Unit) =>
     : value.trim() === ""
       ? Number.NaN
       : Number(value);
+
+/** As `amountOf`, or nothing where it's blank or isn't an amount. */
+export function givenOf(typed: Typed, unit: Unit) {
+  const amount = amountOf(typed, unit);
+  return (typed.value.trim() !== "" || typed.minutes.trim() !== "") &&
+    Number.isFinite(amount)
+    ? amount
+    : undefined;
+}
+
+/** What the button that hands a Type back to the layer above says. */
+export function handBackLabel(
+  policy: NamedPolicy,
+  entry: PolicyEntry,
+  above: Resolved<NamedPolicy> | undefined,
+) {
+  if (policy.country === null) return "Stop offering";
+  if (above) return `Use ${above.from.name}`;
+  return entry === "withdrawn" ? "Stop withdrawing" : "Stop offering here";
+}

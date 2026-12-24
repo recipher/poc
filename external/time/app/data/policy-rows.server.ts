@@ -2,11 +2,16 @@ import type { Author } from "@poc/db";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { casesOf, listsCases } from "../lib/cases.ts";
+import type { DeadlineKind } from "../lib/deadlines.ts";
 import {
   byCounting,
   type Accrual,
   type Backdating,
+  countsEveryDay,
   type DayUnit,
+  type OccasionAmount,
+  type OccasionGives,
   type PolicyEntry,
   type Protector,
   type TypeSettings,
@@ -15,6 +20,7 @@ import {
   type Unit,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
+import type { RollingLengthUnit, RollingRuns } from "../lib/rolling-setting.ts";
 import {
   isNotice,
   isRequirement,
@@ -51,6 +57,19 @@ interface StoredCounting extends WaitingPeriodColumns {
   windowCloses: number | null;
   windowClosesUnit: WindowCloseUnit | null;
   mostBlocks: number | null;
+  occasionByCase: boolean;
+  occasionGives: OccasionGives | null;
+  occasionAllowance: string | null;
+  occasionAllowanceMinutes: number | null;
+  occasionDeadlineBy: DeadlineKind | null;
+  occasionDeadlineCount: number | null;
+  occasionDeadlineUnit: WindowCloseUnit | null;
+  occasionMostBlocks: number | null;
+  rollingAllowance: string | null;
+  rollingAllowanceMinutes: number | null;
+  rollingLength: number | null;
+  rollingLengthUnit: RollingLengthUnit | null;
+  rollingRuns: RollingRuns | null;
   proRate: boolean | null;
   accrual: Accrual | null;
   pausedBy: string[];
@@ -69,6 +88,27 @@ const noArrival = {
   windowCloses: null,
   windowClosesUnit: null,
   mostBlocks: null,
+} as const;
+
+/** The per-Occasion columns of a row that doesn't count per Occasion. */
+const noOccasion = {
+  occasionByCase: false,
+  occasionGives: null,
+  occasionAllowance: null,
+  occasionAllowanceMinutes: null,
+  occasionDeadlineBy: null,
+  occasionDeadlineCount: null,
+  occasionDeadlineUnit: null,
+  occasionMostBlocks: null,
+} as const;
+
+/** The per-Rolling-period columns of a row that doesn't count per one. */
+const noRolling = {
+  rollingAllowance: null,
+  rollingAllowanceMinutes: null,
+  rollingLength: null,
+  rollingLengthUnit: null,
+  rollingRuns: null,
 } as const;
 
 /**
@@ -96,7 +136,9 @@ const storedAmount = (unit: Unit, value: number | null) =>
  * its own, or `null` to inherit, its amounts then in `inherited`, the unit
  * the layers above come to. A Type
  * counted per Arrival always needs approval and is backdated without limit
- * (its Window limits it), and its row says it doesn't count.
+ * (its Window limits it), and its row says it doesn't count, as does one
+ * counted per Rolling period or per Occasion, which is never pro-rated in
+ * weeks or calendar days.
  */
 export function storedSettings(
   { approval, backdating, counting }: TypeSettings,
@@ -118,6 +160,8 @@ export function storedSettings(
         allowance: null,
         allowanceMinutes: null,
         ...noCarryOverColumns,
+        ...noOccasion,
+        ...noRolling,
         ...noArrival,
         proRate: null,
         accrual: null,
@@ -140,12 +184,66 @@ export function storedSettings(
           allowance: allowed.days,
           allowanceMinutes: allowed.minutes,
           carryOverDeficit: carryOver.deficitCarries,
+          ...noOccasion,
+          ...noRolling,
           ...noArrival,
           proRate,
           accrual,
           // By id, as they're read back, so the same ones write nothing.
           pausedBy: [...pausedBy].sort(),
           ...waitingPeriodSettingColumns(waitingPeriod),
+        };
+      },
+      rolling: ({ unit, allowance, length, runs, proRate }) => {
+        const allowed = storedAmount(unit ?? inherited, allowance);
+        return {
+          counts: false,
+          unit: unit ?? null,
+          allowance: null,
+          allowanceMinutes: null,
+          ...noCarryOverColumns,
+          ...noOccasion,
+          rollingAllowance: allowed.days,
+          rollingAllowanceMinutes: allowed.minutes,
+          rollingLength: length.count,
+          rollingLengthUnit: length.unit,
+          rollingRuns: runs,
+          ...noArrival,
+          proRate,
+          accrual: null,
+          pausedBy: [],
+          ...noWaitingPeriod,
+        };
+      },
+      occasion: ({ unit, proRate, gives }) => {
+        // Its Cases, where it lists any, are in `policy_type_cases`.
+        const one = listsCases(gives) ? undefined : gives;
+        const allowed = storedAmount(unit, one?.allowance ?? null);
+        return {
+          counts: false,
+          unit,
+          allowance: null,
+          allowanceMinutes: null,
+          ...noCarryOverColumns,
+          occasionByCase: one === undefined,
+          occasionGives:
+            one === undefined
+              ? null
+              : one.allowance === null
+                ? "noFixedAmount"
+                : "amount",
+          occasionAllowance: allowed.days,
+          occasionAllowanceMinutes: allowed.minutes,
+          occasionDeadlineBy: one?.deadline?.by ?? null,
+          occasionDeadlineCount: one?.deadline?.count ?? null,
+          occasionDeadlineUnit: one?.deadline?.unit ?? null,
+          occasionMostBlocks: one?.mostBlocks ?? null,
+          ...noRolling,
+          ...noArrival,
+          proRate: proRate && !countsEveryDay(unit),
+          accrual: null,
+          pausedBy: [],
+          ...noWaitingPeriod,
         };
       },
       arrival: (setting) => {
@@ -160,6 +258,8 @@ export function storedSettings(
           allowance: null,
           allowanceMinutes: null,
           ...noCarryOverColumns,
+          ...noOccasion,
+          ...noRolling,
           arrivalAllowance: allowed.days,
           arrivalAllowanceMinutes: allowed.minutes,
           arrivalAllowanceSeveral: several.days,
@@ -189,6 +289,8 @@ export const withdrawnRow = {
   allowance: null,
   allowanceMinutes: null,
   ...noCarryOverColumns,
+  ...noOccasion,
+  ...noRolling,
   ...noArrival,
   proRate: null,
   accrual: null,
@@ -210,6 +312,8 @@ export const protectorsIn = (entry: PolicyEntry): readonly Protector[] =>
     : byCounting(entry.counting, {
         none: () => [],
         leaveYear: ({ carryOver }) => carryOver.protectedBy,
+        rolling: () => [],
+        occasion: () => [],
         arrival: () => [],
       });
 
@@ -223,6 +327,8 @@ export const pausersIn = (entry: PolicyEntry): readonly string[] =>
     : byCounting(entry.counting, {
         none: () => [],
         leaveYear: ({ pausedBy = [] }) => pausedBy,
+        rolling: () => [],
+        occasion: () => [],
         arrival: () => [],
       });
 
@@ -240,6 +346,8 @@ export const schedulingRulesIn = (
         none: () => [],
         leaveYear: ({ schedulingRules = [] }) =>
           withoutOrphanedNotice(schedulingRules),
+        rolling: () => [],
+        occasion: () => [],
         arrival: () => [],
       });
 
@@ -266,6 +374,48 @@ export const schedulingRulesStored = (entry: PolicyEntry) =>
   }));
 
 /**
+ * A Type's Cases in `entry` (ADR 0103) as `policy_type_cases` stores them,
+ * each in its place from 0: none unless it counts per Occasion by Case.
+ */
+export function casesStored(entry: PolicyEntry) {
+  if (entry === "withdrawn" || entry.counting.per !== "occasion") return [];
+  const { unit, gives } = entry.counting;
+  return (casesOf(gives) ?? []).map(
+    ({ name, allowance, deadline, mostBlocks }, position) => {
+      const allowed = storedAmount(unit, allowance);
+      return {
+        position,
+        name,
+        unit,
+        allowance: allowed.days,
+        allowanceMinutes: allowed.minutes,
+        deadlineBy: deadline?.by ?? null,
+        deadlineCount: deadline?.count ?? null,
+        deadlineUnit: deadline?.unit ?? null,
+        mostBlocks,
+      };
+    },
+  );
+}
+
+/**
+ * What a Policy's Change holds of what an Occasion is given: its Deadline
+ * and most Blocks only where it has them, so a Change of one with neither
+ * reads as it did before there were any.
+ */
+const changedAmountOf = ({
+  allowance,
+  deadline,
+  mostBlocks,
+}: OccasionAmount) => ({
+  allowance,
+  ...(deadline && {
+    deadline: { by: deadline.by, count: deadline.count, unit: deadline.unit },
+  }),
+  ...(mostBlocks !== null && { mostBlocks }),
+});
+
+/**
  * The Tiers of a Type's carry-over rule in `entry` as `policy_type_tiers`
  * stores them (ADR 0088), each cap in its row's unit as `storedSettings`
  * stores its amounts: none unless it counts per Leave year.
@@ -289,6 +439,8 @@ export const tiersStored = (entry: PolicyEntry, inherited: DayUnit = "days") =>
               expiryMonths,
             };
           }),
+        rolling: () => [],
+        occasion: () => [],
         arrival: () => [],
       });
 
@@ -296,7 +448,10 @@ export const tiersStored = (entry: PolicyEntry, inherited: DayUnit = "days") =>
  * What a Policy's Change holds of a Type it touched: `withdrawn`, the whole
  * set as `policy_types` keeps it, with its protecting Types as
  * `protectedBy` and its Scheduling rules as `schedulingRules` where it has
- * any, or `null` when it sets nothing.
+ * any, its per-Occasion setting whole as `occasion`, its Cases in order
+ * where it lists any, its Allowance in its unit, minutes in hours, its per-Rolling-period one as `rolling`, its
+ * Allowance in hours as `allowanceMinutes`, as its unit may be left to the
+ * layers above, or `null` when it sets nothing.
  */
 export function changeValueOf(
   entry: PolicyEntry | undefined,
@@ -359,12 +514,15 @@ export function changeValueOf(
   const inHours =
     unit === "hours" || (unit === null && counts && allowance === null);
   const perArrival = windowOpensWeeks !== null;
+  const { counting } = entry;
+  const occasion = counting.per === "occasion" ? counting : undefined;
+  const rolling = counting.per === "rolling" ? counting : undefined;
   return {
     approval,
     backdating,
     backdatingDays,
     counts,
-    ...(!perArrival && unit !== null && { unit }),
+    ...(!perArrival && !occasion && !rolling && unit !== null && { unit }),
     allowance: numberOf(allowance),
     ...(inHours && counts && { allowanceMinutes }),
     carryOverCap: noLimit ? unlimited : numberOf(carryOverCap),
@@ -405,9 +563,34 @@ export function changeValueOf(
           windowClosesUnit,
           mostBlocks,
         }),
+    ...(occasion && {
+      occasion: {
+        unit: occasion.unit,
+        proRate,
+        gives: listsCases(occasion.gives)
+          ? {
+              cases: occasion.gives.cases.map((one) => ({
+                name: one.name,
+                ...changedAmountOf(one),
+              })),
+            }
+          : changedAmountOf(occasion.gives),
+      },
+    }),
+    ...(rolling && {
+      rolling: {
+        ...(rolling.unit && { unit: rolling.unit }),
+        ...((rolling.unit ?? inherited) === "hours"
+          ? { allowanceMinutes: rolling.allowance }
+          : { allowance: rolling.allowance }),
+        length: { count: rolling.length.count, unit: rolling.length.unit },
+        runs: rolling.runs,
+        proRate: rolling.proRate,
+      },
+    }),
     // Only where it says, so a Change of one that leaves it reads as it
     // did before there was a Pro-rate setting.
-    ...(proRate !== null && { proRate }),
+    ...(!occasion && !rolling && proRate !== null && { proRate }),
     ...(accrual !== null && { accrual }),
     // Only where it lists any, so a Change of one that lists none reads as
     // it did before there was a Paused by setting.
@@ -501,7 +684,12 @@ export async function readPolicy(trx: Kysely<DB>, id: string): Promise<Policy> {
     .selectAll()
     .where("policyId", "=", id)
     .execute();
-  return policyOf(row, types, protectors, tiers, rules);
+  const cases = await trx
+    .selectFrom("policyTypeCases")
+    .selectAll()
+    .where("policyId", "=", id)
+    .execute();
+  return policyOf(row, types, protectors, tiers, rules, cases);
 }
 
 /**
@@ -551,7 +739,13 @@ export const entryIn = async (
     .where("policyId", "=", policyId)
     .where("typeId", "=", typeId)
     .execute();
-  return entryOf(row, protectors, tiers, rules);
+  const cases = await trx
+    .selectFrom("policyTypeCases")
+    .selectAll()
+    .where("policyId", "=", policyId)
+    .where("typeId", "=", typeId)
+    .execute();
+  return entryOf(row, protectors, tiers, rules, cases);
 };
 
 /** Whether each of `protectors` is a Type, Archived or not, read in `trx`. */

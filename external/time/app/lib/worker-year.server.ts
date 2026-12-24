@@ -1,5 +1,6 @@
 import { data, redirect, type RouterContextProvider } from "react-router";
 
+import { settingsToFix } from "../data/occasions.server";
 import { policiesDataContext } from "../data/policies.server";
 import type { PoliciesData } from "../data/policies-data";
 import type { TimeOffWorker } from "../data/time-off-core.server";
@@ -15,21 +16,37 @@ import {
   outsideArrivalWindowNotes,
 } from "./arrivals";
 import { balancesOf, type StandingDay } from "./balances";
+import {
+  countsRolling,
+  rollingCardsOf,
+  rollingTypesOf,
+} from "./rolling-periods";
+import { rollingOfferedOf } from "./rolling-asking";
 import { proRateByOf } from "./effective-policy";
 import { floatingOf } from "./floating-holidays";
 import { addDays, partsOf } from "./days";
 import { leaveYearBounds, leaveYearOn, yearOf } from "./leave-year";
-import { type Unit, unitOf } from "./policies";
+import { type Unit, unitOf, workingUnitOf } from "./policies";
 import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
-import { type NamedDay, outsideNotes } from "./time-off";
+import { occasionCardsIn, whatForOf } from "./occasion-figures";
+import { occasionHistoryLines } from "./occasion-history";
+import { takingMoreBy } from "./occasions";
+import {
+  countsAsItsType,
+  type NamedDay,
+  outsideNotes,
+  standingStates,
+  type TimeOffState,
+} from "./time-off";
 import { historyLines } from "./time-off-history";
 import { brokenLimitsIn } from "./limits";
 import { piecesOfType, type RuleEmployment } from "./scheduling";
 import { cardRequirementsOf, type TypeRequirement } from "./requirements";
 import { todayContext } from "./today.server";
 import { colourIndexes } from "./type-colours";
-import { workingDaysOf } from "./units";
+import { uncountedOf, uncountedSince } from "./uncounted";
+import { dayInUnit, workingDaysOf } from "./units";
 import { workingCalendarOf } from "./working-days";
 
 /** What a Worker's Leave year is read from: Time's data, as a User reads it. */
@@ -44,14 +61,16 @@ interface WorkerYearReads {
  * Leave year `year`, a page's `:year`, starts in, or without it the one
  * today falls in; what `readWorkerYear` reads of it, with the Time off
  * `?timeoff=<id>` opens, with its History, and the Arrival `?arrival=<id>`
- * opens, with its History, while it's shown. `path` is the page's address
+ * opens, with its History, while it's shown, and, as `?for=<id>`, the
+ * Occasion with its History. `path` is the page's address
  * without its year.
  *
  * Not found for a Worker Time doesn't hold or a `:year` that isn't a year.
  * An opened id the Worker has no Time off with drops the parameter
  * quietly; one in another Leave year, or with no `:year`, goes to that
  * Leave year's address, keeping the query. An Arrival's id that isn't
- * shown drops the parameter quietly too.
+ * shown, or an Occasion's that isn't the Worker's, drops the parameter
+ * quietly too.
  */
 export async function workerYearOf(
   context: Readonly<RouterContextProvider>,
@@ -98,6 +117,15 @@ export async function workerYearOf(
     url.searchParams.delete("arrival");
     throw redirect(`${url.pathname}${url.search}`);
   }
+  const itsForId = url.searchParams.get("for");
+  const itsForHistory =
+    itsForId === null
+      ? undefined
+      : await timeOffData.occasionHistory(workerId, itsForId);
+  if (itsForId !== null && !itsForHistory) {
+    url.searchParams.delete("for");
+    throw redirect(`${url.pathname}${url.search}`);
+  }
   const read = await readWorkerYear(
     {
       time: context.get(timeDataContext),
@@ -110,6 +138,8 @@ export async function workerYearOf(
   );
   if (!read) throw data(null, { status: 404 });
   const { view, colours } = read;
+  const occasionId = opened?.timeOff.occasionId ?? null;
+  const occasion = view.occasions.find(({ id }) => id === occasionId);
   const arrivalOf = (arrivalId: string | null) => {
     const arrival = view.arrivals.find(({ id }) => id === arrivalId);
     return arrival ? { arrival: arrivalText(arrival) } : {};
@@ -127,15 +157,32 @@ export async function workerYearOf(
         id: openedArrival.arrival.id,
         history: arrivalHistoryLines(openedArrival.history),
       },
+      openedOccasion:
+        itsForId !== null && itsForHistory
+          ? { id: itsForId, history: occasionHistoryLines(itsForHistory) }
+          : undefined,
       opened: opened && {
         ...opened.timeOff,
-        // Leave not for an Arrival counts in its Type's unit today.
-        unit:
-          opened.timeOff.arrivalId === null
-            ? typeUnitOf(policy, opened.timeOff.typeId)
-            : opened.timeOff.unit,
+        // Time off for neither an Arrival nor an Occasion counts in its
+        // Type's unit today.
+        unit: countsAsItsType(opened.timeOff)
+          ? typeUnitOf(policy, opened.timeOff.typeId)
+          : opened.timeOff.unit,
         counted: opened.counted,
+        ...(countsAgainstNothing(policy, opened.timeOff) && {
+          countsAgainstNothing: true,
+        }),
         ...arrivalOf(opened.timeOff.arrivalId),
+        ...(occasion && {
+          occasion: {
+            id: occasion.id,
+            version: occasion.version,
+            ...whatForOf(occasion),
+            history: occasionHistoryLines(
+              (await timeOffData.occasionHistory(workerId, occasion.id)) ?? [],
+            ),
+          },
+        }),
         ...(opened.open ? { open: opened.open } : {}),
         colour: colours[opened.timeOff.typeId] ?? 0,
         history: historyLines(opened.history),
@@ -206,7 +253,11 @@ export async function withDaysGiven<T extends { id: string }>(
  * for the form's "Which arrival?", the cards of each Type and Arrival the
  * Leave year shows beside the Balances (`arrivalCards`), and what of their
  * Standing Time off falls outside its Arrival's Window, in words
- * (`arrivalOutside`). None when the Copy doesn't hold the Worker.
+ * (`arrivalOutside`). Their Occasions, for the form's "Is it for something
+ * already here?", and a card for each Type of theirs with those dated in the
+ * Leave year (`occasionCards`). A card for each Type counted per Rolling period, read for
+ * today whatever Leave year is asked for (`rollingCards`). None when the
+ * Copy doesn't hold the Worker.
  */
 export async function readWorkerYear(
   { time, timeOff: timeOffData, policies }: WorkerYearReads,
@@ -227,17 +278,20 @@ export async function readWorkerYear(
     start: leaveYearBounds(policy.leaveYear, year - 1).start,
     end: leaveYearBounds(policy.leaveYear, year + 1).end,
   };
-  const arrivals = await timeOffData.arrivals(workerId, today);
+  const [arrivals, everyOccasion] = await Promise.all([
+    timeOffData.arrivals(workerId, today),
+    timeOffData.occasions(workerId, today),
+  ]);
+  const occasions = takingMoreBy(everyOccasion, policy.types);
   // The year after too, so the form counts days picked past the Leave year,
-  // and every year an Arrival's Standing Time off spans, to join its Blocks.
-  const spanned = arrivals.flatMap(({ types }) =>
-    types.flatMap(({ standing }) =>
-      standing.flatMap(({ firstDay, lastDay }) => [
-        partsOf(firstDay).year,
-        partsOf(lastDay).year,
-      ]),
-    ),
-  );
+  // and every year an Arrival's Standing Time off spans, to join its Blocks,
+  // or an Occasion's, for the Working days inside its weeks.
+  const spanned = [...arrivals.flatMap(({ types }) => types), ...occasions]
+    .flatMap(({ standing }) => standing)
+    .flatMap(({ firstDay, lastDay }) => [
+      partsOf(firstDay).year,
+      partsOf(lastDay).year,
+    ]);
   const years = [];
   for (
     let calendarYear = Math.min(
@@ -264,8 +318,12 @@ export async function readWorkerYear(
     after,
     arrivalBefore,
     arrivalAfter,
+    occasionDays,
     held,
     ruledTimeOff,
+    everyDay,
+    rollingAdjustments,
+    recentDays,
   ] = await Promise.all([
     time.workingCalendarInput(workerId, years),
     policies.listTypes(),
@@ -308,10 +366,26 @@ export async function readWorkerYear(
           addDays(leavingDate, 1),
           "9999-12-31",
         ),
+    // As an Arrival's, for an Occasion, over every year at once.
+    timeOffData.occasionDays(workerId, "0001-01-01", "9999-12-31", today),
     timeOffData.heldHolidays(workerId),
     ruled.length === 0
       ? []
       : timeOffData.standingTimeOff(workerId, around.start, around.end),
+    // A Rolling period runs across Leave years, so is read from them all.
+    countsRolling(policy)
+      ? timeOffData.standingDays(workerId, "0001-01-01", "9999-12-31", today)
+      : [],
+    countsRolling(policy) ? timeOffData.rollingAdjustments(workerId) : [],
+    // What the form points out as counting against nothing.
+    policy.types.some(({ settings }) => settings.counting.per === "occasion")
+      ? timeOffData.standingDays(
+          workerId,
+          uncountedSince(today),
+          "9999-12-31",
+          today,
+        )
+      : [],
   ]);
   const ruledPieces = await withDaysGiven(timeOffData, ruledTimeOff);
   // What pauses a Type's Accrual in any of the three years (ADR 0097),
@@ -332,52 +406,82 @@ export async function readWorkerYear(
     pieces: readonly (StandingDay & Pick<NamedDay, "unit">)[],
   ): NamedDay[] =>
     pieces.map(({ typeId, ...day }) => ({
-      ...day,
+      // In hours, its minutes.
+      ...dayInUnit(day.unit ?? "days")(day),
       typeName: typeNames.get(typeId) ?? "Time off",
     }));
   const employed = { startDate, leavingDate };
-  const offered = policy.types.map(
-    ({ type, settings: { counting, ...settings } }): OfferedType => {
+  const calendar = workingCalendarOf(input);
+  const rolling = rollingOfferedOf(
+    policy,
+    everyDay,
+    rollingAdjustments,
+    calendar,
+  );
+  const offered = policy.types.flatMap(
+    ({ type, settings: { counting, ...settings } }): OfferedType[] => {
       const rules = ruled.find(({ typeId }) => typeId === type.id)?.rules;
-      return {
-        id: type.id,
-        name: type.name,
-        family: type.family,
-        approval: settings.approval,
-        backdating: settings.backdating,
-        unit: unitOf({ counting }),
-        colour: colours[type.id] ?? 0,
-        ...(counting.per === "arrival"
-          ? {
-              arrival: {
-                unit: counting.unit,
-                allowance: counting.allowance,
-                allowanceForSeveral: counting.allowanceForSeveral,
-                window: counting.window,
-                mostBlocks: counting.mostBlocks,
-              },
-            }
-          : {}),
-        // What new Time off of it is judged with (ADR 0099).
-        ...(rules
-          ? {
-              scheduling: {
-                rules,
-                pieces: piecesOfType(ruledPieces, type.id, today),
-                leaveYear: policy.leaveYear,
-                employed,
-              },
-            }
-          : {}),
-      };
+      const uncounted =
+        counting.per === "occasion"
+          ? uncountedOf(recentDays, type.id, workingUnitOf({ counting }), today)
+          : undefined;
+      return [
+        {
+          id: type.id,
+          name: type.name,
+          family: type.family,
+          approval: settings.approval,
+          backdating: settings.backdating,
+          unit: unitOf({ counting }),
+          colour: colours[type.id] ?? 0,
+          ...(counting.per === "arrival"
+            ? {
+                arrival: {
+                  unit: counting.unit,
+                  allowance: counting.allowance,
+                  allowanceForSeveral: counting.allowanceForSeveral,
+                  window: counting.window,
+                  mostBlocks: counting.mostBlocks,
+                },
+              }
+            : {}),
+          ...(counting.per === "occasion"
+            ? {
+                // As a new one would fix it, so the form says what it gives.
+                occasion: settingsToFix(counting, policy, calendar.workingWeek),
+              }
+            : {}),
+          ...(uncounted ? { uncounted } : {}),
+          // What new Time off of it is judged with (ADR 0103).
+          ...(rolling.has(type.id) ? { rolling: rolling.get(type.id)! } : {}),
+          // And under Scheduling rules (ADR 0099).
+          ...(rules
+            ? {
+                scheduling: {
+                  rules,
+                  pieces: piecesOfType(ruledPieces, type.id, today),
+                  leaveYear: policy.leaveYear,
+                  employed,
+                },
+              }
+            : {}),
+        },
+      ];
     },
   );
   const shownTypes = new Set([
     ...offered.map(({ id }) => id),
     ...standing.map(({ typeId }) => typeId),
   ]);
-  const calendar = workingCalendarOf(input);
-  const protectingDays = workingDaysOf(arrivalDays, calendar);
+  const protectingDays = workingDaysOf(
+    [
+      ...arrivalDays,
+      ...occasionDays.filter(
+        ({ date }) => date >= around.start && date <= around.end,
+      ),
+    ],
+    calendar,
+  );
   const balances = [year - 1, year, year + 1].flatMap((leaveYear) =>
     balancesOf({
       leaveYear: policy.leaveYear,
@@ -431,7 +535,29 @@ export async function readWorkerYear(
         today,
       }).map((requirement) => ({ ...requirement, typeId })),
     ),
-    // Beside the Balances: a card for each Type and Arrival of theirs.
+    // Beside the Balances: a card for each Type counted per Rolling
+    // period, read for today whichever Leave year this is.
+    rollingCards: rollingCardsOf(
+      rollingTypesOf(policy, {
+        days: everyDay,
+        adjustments: rollingAdjustments,
+        calendar,
+        today,
+      }),
+      today,
+    ).map((card) => ({ ...card, colour: colours[card.typeId] ?? 0 })),
+    // One for each Type with something of theirs dated in the Leave year.
+    occasionCards: occasionCardsIn(occasions, bounds, {
+      startDate,
+      patterns: calendar.patterns ?? [],
+      calendar,
+      today,
+    }).map((card) => ({
+      ...card,
+      typeName: typeNames.get(card.typeId) ?? "Time off",
+      colour: colours[card.typeId] ?? 0,
+    })),
+    // And one for each Type and Arrival of theirs.
     arrivalCards: arrivalCardsIn(arrivals, bounds, calendar, today).map(
       (card) => ({
         ...card,
@@ -444,8 +570,20 @@ export async function readWorkerYear(
     outside: outsideNotes(
       employed,
       {
-        before: [...named(before), ...named(arrivalBefore)],
-        after: [...named(after), ...named(arrivalAfter)],
+        before: [
+          ...named(before),
+          ...named(arrivalBefore),
+          ...named(occasionDays.filter(({ date }) => date < startDate)),
+        ],
+        after: [
+          ...named(after),
+          ...named(arrivalAfter),
+          ...named(
+            occasionDays.filter(
+              ({ date }) => leavingDate !== null && date > leavingDate,
+            ),
+          ),
+        ],
       },
       today,
     ),
@@ -478,6 +616,8 @@ export async function readWorkerYear(
         types,
       }),
     ),
+    // As the Arrivals: for the Worker and their Approvers alone.
+    occasions,
     timeOff: standing.map((piece) => ({
       ...piece,
       colour: colours[piece.typeId] ?? 0,
@@ -504,10 +644,30 @@ export async function readWorkerYear(
 }
 
 /**
- * The unit `policy` counts the Type with `typeId` in: days where it
- * doesn't offer it.
+ * The unit `policy` counts Time off for no Arrival or Occasion of the Type
+ * with `typeId` in: days where it doesn't offer it.
  */
 const typeUnitOf = (policy: EffectivePolicy, typeId: string): Unit => {
   const offered = policy.types.find(({ type }) => type.id === typeId);
-  return offered ? unitOf(offered.settings) : "days";
+  return offered ? workingUnitOf(offered.settings) : "days";
 };
+
+/**
+ * Whether `timeOff`, Standing, counts against nothing by `policy`: it's for
+ * neither an Arrival nor an Occasion, and its Type counts per Occasion.
+ */
+export const countsAgainstNothing = (
+  policy: EffectivePolicy,
+  timeOff: {
+    typeId: string;
+    state: TimeOffState;
+    arrivalId: string | null;
+    occasionId: string | null;
+  },
+) =>
+  countsAsItsType(timeOff) &&
+  (standingStates as readonly TimeOffState[]).includes(timeOff.state) &&
+  policy.types.some(
+    ({ type, settings }) =>
+      type.id === timeOff.typeId && settings.counting.per === "occasion",
+  );

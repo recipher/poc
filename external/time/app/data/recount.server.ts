@@ -23,6 +23,8 @@ import {
   calendarFor,
   countedOf,
   countedRows,
+  countsWorkingDays,
+  fixedUnit,
   lockWorker,
   spansOf,
   standingWithin,
@@ -80,24 +82,25 @@ export async function beforeCalendarChange(
 
 /**
  * Recounts the Standing Time off of `workerIds` with days after `today`,
- * but leave counted in weeks,
+ * but leave counted in weeks or calendar days,
  * by the calendar as it now stands in `trx`: rows of days up to today
  * stay, those after are rewritten. Time off whose total changes gets
  * its version bumped, an Edited Change by System with `cause`, and `Time
  * off changed` in the outbox; one whose total doesn't gets neither. Its
  * state stays, Time off left counting 0 too. Call it after
  * `beforeCalendarChange` and applying the Copy, under the same locks.
- * With `typeIds`, only Time off of those Types. Resolves to how many it
- * announced.
+ * With `hourlyTypeIds`, the Types counted in hours today, only Time off
+ * counted in hours: by its Arrival's or Occasion's own unit where it has
+ * one, else its Type's. Resolves to how many it announced.
  */
 export async function recount(
   trx: Transaction<DB>,
   workerIds: readonly string[],
   today: string,
   cause: RecountCause,
-  typeIds?: readonly string[],
+  hourlyTypeIds?: readonly string[],
 ): Promise<number> {
-  if (workerIds.length === 0 || typeIds?.length === 0) return 0;
+  if (workerIds.length === 0) return 0;
   const rows = await trx
     .selectFrom("timeOff")
     .innerJoin("types", "types.id", "timeOff.typeId")
@@ -106,22 +109,16 @@ export async function recount(
     .where("timeOff.workerId", "in", [...workerIds])
     .where("timeOff.state", "in", standingStates)
     .where("timeOff.lastDay", ">", today)
-    .$if(typeIds !== undefined, (qb) =>
-      qb.where("timeOff.typeId", "in", [...typeIds!]),
-    )
-    // Leave counted in weeks counts calendar days: no Recount touches it
-    // (ADR 0084).
-    .where(({ not, exists, selectFrom }) =>
-      not(
-        exists(
-          selectFrom("arrivalTypes")
-            .select("arrivalTypes.unit")
-            .whereRef("arrivalTypes.arrivalId", "=", "timeOff.arrivalId")
-            .whereRef("arrivalTypes.typeId", "=", "timeOff.typeId")
-            .where("arrivalTypes.unit", "=", "weeks"),
-        ),
+    .$if(hourlyTypeIds !== undefined, (qb) =>
+      qb.where(
+        sql<boolean>`case when ${fixedUnit} is null
+          then time_off.type_id = any(${[...hourlyTypeIds!]}::text[])
+          else ${fixedUnit} = 'hours' end`,
       ),
     )
+    // Leave counted in weeks or calendar days counts every day: no Recount
+    // touches it (ADR 0084).
+    .where(countsWorkingDays)
     .orderBy("timeOff.id")
     .forUpdate()
     .execute();
@@ -286,7 +283,7 @@ const totalOf = (days: readonly { amount: number }[]) =>
  * Worker with `workerId` from `from` up to, not including, `to` (or with
  * no end), days gone included, by the calendar as it now stands: the span
  * a change to their Working patterns affects (ADR 0066), the one Recount
- * that reaches days gone. Leave counted in weeks is never touched. Days
+ * that reaches days gone. Leave counted in weeks or calendar days is never touched. Days
  * outside the span keep their rows. Time off whose total changes gets its
  * version bumped, an Edited Change by System with the cause `Working
  * pattern changed`, and `Time off changed` in the outbox, keeping its
@@ -322,19 +319,9 @@ export async function recountPatternSpan(
         eb("timeOff.lastDay", ">=", from),
       ]),
     )
-    // Leave counted in weeks counts calendar days: no Recount touches it
-    // (ADR 0084).
-    .where(({ not, exists, selectFrom }) =>
-      not(
-        exists(
-          selectFrom("arrivalTypes")
-            .select("arrivalTypes.unit")
-            .whereRef("arrivalTypes.arrivalId", "=", "timeOff.arrivalId")
-            .whereRef("arrivalTypes.typeId", "=", "timeOff.typeId")
-            .where("arrivalTypes.unit", "=", "weeks"),
-        ),
-      ),
-    )
+    // Leave counted in weeks or calendar days counts every day: no Recount
+    // touches it (ADR 0084).
+    .where(countsWorkingDays)
     .orderBy("timeOff.id")
     .forUpdate()
     .execute();

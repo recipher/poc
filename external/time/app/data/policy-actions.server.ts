@@ -1,5 +1,6 @@
 import type { Country } from "@poc/ui/lib/countries";
 import { data, type RouterContextProvider } from "react-router";
+import { z } from "zod";
 
 import {
   byCounting,
@@ -9,11 +10,13 @@ import {
   leaveYearFields,
   standardDayFields,
   fullTimeWeekFields,
-  settingsFields,
   typeFields,
   typeNameTaken,
+  units,
   type TypeSettings,
 } from "../lib/policies";
+import { rollingRuns } from "../lib/rolling-setting";
+import { type CountingEffects, countingPers } from "../lib/counting-change";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
@@ -22,19 +25,30 @@ import type {
   HolidaysFloatInto,
   UnitInherited,
   PoliciesData,
+  Policy,
 } from "./policies-data";
 import {
   addTypeInput,
   fieldErrors,
+  policySetupInput,
+  renameTypeInput,
+  settingsErrors,
+  typeSettingsInput,
+} from "./policy-input.server";
+import {
   holidaysInput,
   timesheetInput,
   leaveYearInput,
-  policySetupInput,
   standardDayInput,
   fullTimeWeekInput,
-  renameTypeInput,
-  typeSettingsInput,
-} from "./policy-input.server";
+} from "./policy-own-input.server";
+
+/** How a Type would count, as its dialog asks what changing it would do. */
+const countingWayInput = z.object({
+  counts: z.enum(countingPers),
+  unit: z.enum(units),
+  runs: z.enum(rollingRuns).optional(),
+});
 
 /** Why a write that names a Type or the Policy is refused, for its form. */
 const refusals = {
@@ -58,18 +72,20 @@ const refusals = {
 
 /** A form's answer, without its `intent`. */
 type Answer =
-  { ok: true; checked?: unknown } | { errors: Partial<Record<string, string>> };
+  | { ok: true; checked?: unknown; effects?: CountingEffects }
+  | { errors: Partial<Record<string, string>> };
 
 /**
  * What a form's `intent` writes, from what it submitted and the id of the
- * Policy the page is of (none for one not in use), on `today`: what the
- * action answers, or `undefined` for a form that's malformed.
+ * Policy the page is of (none for one not in use), at `layer`, on `today`:
+ * what the action answers, or `undefined` for a form that's malformed.
  */
 type Write = (
   policies: PoliciesData,
   values: Record<string, string>,
   policyId: string | undefined,
   today: string,
+  layer: Pick<Policy, "country" | "accountId">,
 ) => Promise<Answer | undefined>;
 
 /**
@@ -131,6 +147,8 @@ const protectsItself = ({ counting }: TypeSettings, typeId: string) =>
     leaveYear: ({ carryOver, pausedBy = [] }) =>
       carryOver.protectedBy.some((protector) => protector.typeId === typeId) ||
       pausedBy.includes(typeId),
+    rolling: () => false,
+    occasion: () => false,
     arrival: () => false,
   });
 
@@ -173,7 +191,7 @@ const writes: Record<string, Write> = {
     if (!typeId) return undefined;
     const parsed = typeSettingsInput.safeParse(values);
     if (!parsed.success) {
-      return { errors: fieldErrors(parsed.error, settingsFields) };
+      return { errors: settingsErrors(parsed.error) };
     }
     // The dialog never offers a Type to protect or pause itself.
     if (protectsItself(parsed.data, typeId)) return undefined;
@@ -181,6 +199,21 @@ const writes: Record<string, Write> = {
     return answerOf(
       await policies.setPolicyType(policyId, typeId, parsed.data),
     );
+  },
+  // Says what the way chosen, and taking the Type off, would do, writing
+  // nothing, for a Policy in use or one being set up.
+  async "preview-type"(policies, { typeId, ...values }, _id, today, layer) {
+    const parsed = countingWayInput.safeParse(values);
+    if (!typeId || !parsed.success) return undefined;
+    const { counts: per, unit, runs } = parsed.data;
+    return {
+      ok: true,
+      effects: await policies.countingEffects(
+        layer,
+        { typeId, per, unit, runs },
+        today,
+      ),
+    };
   },
   async "clear-type"(policies, { typeId }, policyId) {
     if (!typeId) return undefined;
@@ -198,7 +231,7 @@ const writes: Record<string, Write> = {
     if (!typeId) return undefined;
     const parsed = typeSettingsInput.safeParse(values);
     if (!parsed.success) {
-      return { errors: fieldErrors(parsed.error, settingsFields) };
+      return { errors: settingsErrors(parsed.error) };
     }
     if (protectsItself(parsed.data, typeId)) return undefined;
     return { ok: true, checked: parsed.data };
@@ -283,7 +316,8 @@ const writes: Record<string, Write> = {
 
 /**
  * Writes what a Policy page's form's `intent` says, as an Administrator,
- * asked afresh, to the Policy `policyOf` finds (none if it isn't in use).
+ * asked afresh, to the Policy at `layer`, which `policyOf` finds (none if it
+ * isn't in use).
  * A form that
  * doesn't validate, or that the data refuses, comes back with each wrong
  * field's error, or one for the form, and what was typed.
@@ -291,6 +325,7 @@ const writes: Record<string, Write> = {
 export async function policyAction(
   request: Request,
   context: Readonly<RouterContextProvider>,
+  layer: Pick<Policy, "country" | "accountId">,
   policyOf: (policies: PoliciesData) => Promise<string | undefined>,
 ) {
   await requireAdministratorToWrite(context);
@@ -303,6 +338,7 @@ export async function policyAction(
     values,
     await policyOf(policies),
     context.get(todayContext),
+    layer,
   );
   if (!answer) throw data(null, { status: 400 });
   if ("ok" in answer) {
@@ -310,6 +346,7 @@ export async function policyAction(
       intent,
       ok: true,
       ...(answer.checked !== undefined && { checked: answer.checked }),
+      ...(answer.effects && { effects: answer.effects }),
     } satisfies PolicyFormResult;
   }
   return data(

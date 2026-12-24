@@ -9,11 +9,10 @@ import type { ApproverMay } from "../lib/approver-time-off";
 import { isIsoDate, shortDayText } from "../lib/days";
 import type { WorkerMay } from "../lib/own-time-off";
 import { countedText } from "../lib/units";
-import { type ArrivalUnit, daysText } from "../lib/policies";
+import { countsEveryDay, daysText, type Unit } from "../lib/policies";
 import { daysSentence, spanDaysOf } from "../lib/day-lengths";
 import {
   type CountedDay,
-  countTimeOff,
   countTimeOffIn,
   spanProblem,
   spanText,
@@ -28,6 +27,7 @@ import {
   type TimeOffField,
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
+import { countsAgainstNothingText } from "../lib/uncounted";
 import { typeColour } from "../lib/type-colours";
 import type { WorkingCalendar } from "../lib/working-days";
 import { proposedLimitsOf } from "../lib/limits";
@@ -35,6 +35,7 @@ import { type RuleEmployment } from "../lib/scheduling";
 import { requirementChangesOf } from "../lib/requirements";
 import { BrokenLimits } from "./broken-limits";
 import { StateBadge } from "./state-badge";
+import { type OpenedWhatFor, WhatForDetail } from "./what-for-detail";
 import { Choice, Field } from "./time-off-form";
 
 /** Time off opened, with its History and what may be done. */
@@ -48,14 +49,24 @@ export interface OpenedTimeOff {
   endsMorning: boolean;
   days: number | null;
   /**
-   * What its days count: calendar days for leave in weeks (ADR 0084), or
+   * What its days count: calendar days for leave in weeks or calendar days (ADR 0084), or
    * in hours their minutes.
    */
-  unit: ArrivalUnit;
+  unit: Unit;
   /** Its counted days, each with its minutes: none while it's Open. */
   counted?: CountedDay[];
   /** The Arrival it's for, in words, if it's for one. */
   arrival?: string;
+  /**
+   * What it's for, if its Type counted per Occasion: its Case, if it
+   * has one, the day it happens or began, and its History, newest first.
+   */
+  occasion?: OpenedWhatFor;
+  /**
+   * Whether it counts against nothing, as its Type now counts only what's
+   * for something that happened, and it isn't.
+   */
+  countsAgainstNothing?: boolean;
   /** Its Type's place in the palette (`colourIndexes`). */
   colour: number;
   /** Its History, newest first. */
@@ -145,7 +156,8 @@ const datesText = (timeOff: OpenedTimeOff) =>
  * Approver may do (correct its dates, or Open Absence's first day, cancel
  * it with a reason, end Open Absence), and `children` follow it; the Time off Open Absence runs into
  * opens with `approver.onOpen`. Leave for an Arrival opens it with
- * `arrival.onOpen`. Standing Time off whose Block breaks a Limit of its
+ * `arrival.onOpen`, and `onChangeWhatFor`, where the User may, what any
+ * other is for, to change it. Standing Time off whose Block breaks a Limit of its
  * Type's Scheduling rules says so, as its Balance card does, and to an
  * Approver deciding it, that approving it agrees to it.
  */
@@ -156,6 +168,7 @@ export function TimeOffDetail({
   onClose,
   approver,
   arrival,
+  onChangeWhatFor,
   children,
 }: {
   timeOff: OpenedTimeOff;
@@ -171,6 +184,8 @@ export function TimeOffDetail({
   };
   /** For leave for a shown Arrival: opening it, and what that's called. */
   arrival?: { label: string; onOpen: () => void };
+  /** Opens what it's for, to change that: none where the User may not. */
+  onChangeWhatFor?: (() => void) | undefined;
   children?: React.ReactNode;
 }) {
   const [changing, setChanging] = useState(false);
@@ -225,12 +240,13 @@ export function TimeOffDetail({
               ? `${
                   timeOff.unit === "hours"
                     ? countedText(timeOff.open.soFarMinutes, "hours")
-                    : daysText(timeOff.open.soFar)
+                    : countedText(timeOff.open.soFar, timeOff.unit)
                 } so far`
               : "counting so far"}
         </span>
       </p>
       {sentence && <p className="text-xs text-muted-foreground">{sentence}</p>}
+      {timeOff.countsAgainstNothing && <p>{countsAgainstNothingText}</p>}
       {standing && (
         <BrokenLimits
           label="Limits"
@@ -249,6 +265,9 @@ export function TimeOffDetail({
             </Button>
           )}
         </p>
+      )}
+      {timeOff.occasion && (
+        <WhatForDetail occasion={timeOff.occasion} onChange={onChangeWhatFor} />
       )}
       {timeOff.open?.runsInto.map((other) => {
         const what = `${other.typeName}, ${
@@ -547,11 +566,11 @@ function ChangeDates({
   const [to, setTo] = useState(timeOff.endsMorning ? "midday" : "end");
 
   const datesGiven = isIsoDate(firstDay) && isIsoDate(lastDay);
-  // Leave counted in weeks has no Half days (ADR 0084).
-  const inWeeks = timeOff.unit === "weeks";
+  // Leave counted in weeks or calendar days has no Half days (ADR 0084).
+  const everyDay = countsEveryDay(timeOff.unit);
   const span: TimeOffSpan | undefined = !datesGiven
     ? undefined
-    : inWeeks
+    : everyDay
       ? { firstDay, lastDay, startsAfternoon: false, endsMorning: false }
       : {
           firstDay,
@@ -616,7 +635,7 @@ function ChangeDates({
           />
         </Field>
       </div>
-      {inWeeks ? null : oneDay ? (
+      {everyDay ? null : oneDay ? (
         <Choice
           name="half"
           legend="Half days"
@@ -739,16 +758,18 @@ function CorrectOpenStart({
           required
         />
       </Field>
-      <Choice
-        name="from"
-        legend="Starts"
-        value={from}
-        onChange={setFrom}
-        options={[
-          ["morning", "From the morning"],
-          ["afternoon", "From the afternoon"],
-        ]}
-      />
+      {!countsEveryDay(timeOff.unit) && (
+        <Choice
+          name="from"
+          legend="Starts"
+          value={from}
+          onChange={setFrom}
+          options={[
+            ["morning", "From the morning"],
+            ["afternoon", "From the afternoon"],
+          ]}
+        />
+      )}
       <p>It stays {stateNames[timeOff.state]}, with no last day.</p>
       {errors.form && (
         <p role="alert" className="text-sm font-medium text-destructive">
@@ -805,7 +826,8 @@ function EndAbsence({
       }
     : undefined;
   const problem = span && spanProblem(span);
-  const counted = span && !problem ? countTimeOff(calendar, span) : undefined;
+  const counted =
+    span && !problem ? countTimeOffIn(timeOff.unit, calendar, span) : undefined;
 
   return (
     <fetcher.Form
@@ -826,22 +848,30 @@ function EndAbsence({
           required
         />
       </Field>
-      <Choice
-        name="to"
-        legend="Ends"
-        value={to}
-        onChange={setTo}
-        options={[
-          ["end", "To the end of the day"],
-          ["midday", "To midday"],
-        ]}
-      />
+      {!countsEveryDay(timeOff.unit) && (
+        <Choice
+          name="to"
+          legend="Ends"
+          value={to}
+          onChange={setTo}
+          options={[
+            ["end", "To the end of the day"],
+            ["midday", "To midday"],
+          ]}
+        />
+      )}
       <p aria-live="polite">
         {problem ? (
           <span className="text-destructive">{problem}</span>
         ) : counted ? (
           <>
-            Counts <strong>{daysText(counted.total)}</strong>.
+            Counts{" "}
+            <strong>
+              {countsEveryDay(timeOff.unit)
+                ? countedText(counted.total, timeOff.unit)
+                : daysText(counted.total)}
+            </strong>
+            .
           </>
         ) : null}
       </p>

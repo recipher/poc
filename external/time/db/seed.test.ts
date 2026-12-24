@@ -368,6 +368,7 @@ describe("Time's seed", () => {
         "Time's seed left out Annual leave for Sanne Visser: workerArchived",
         "Time's seed left out Sanne Visser's Timesheet: readOnly",
         "Time's seed left out an Adjustment for Sanne Visser: workerNotFound",
+        "Time's seed left out leave in a Rolling period for Sanne Visser: workerArchived",
       ]),
     );
   });

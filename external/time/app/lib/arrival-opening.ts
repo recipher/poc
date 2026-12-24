@@ -26,27 +26,27 @@ export interface ArrivalEditing {
   today: string;
 }
 
+/** What a Worker's page opens by address, one at a time. */
+const openings = ["timeoff", "arrival", "for"] as const;
+
 /**
- * Opens the Arrival with an id in `?arrival=`, closing any Time off
- * opened, or closes it with none.
+ * Opens the Arrival with an id in `?arrival=`, or, as `for`, what leave is
+ * for in `?for=`, closing any Time off or other opened, or closes it with
+ * none.
  */
-export function useOpenArrival() {
+export function useOpening(name: "arrival" | "for") {
   const [, setSearchParams] = useSearchParams();
   return useCallback(
     (id: string | undefined) =>
       setSearchParams(
         (params) => {
-          if (id) {
-            params.set("arrival", id);
-            params.delete("timeoff");
-          } else {
-            params.delete("arrival");
-          }
+          for (const other of id ? openings : [name]) params.delete(other);
+          if (id) params.set(name, id);
           return params;
         },
         { preventScrollReset: true },
       ),
-    [setSearchParams],
+    [setSearchParams, name],
   );
 }
 

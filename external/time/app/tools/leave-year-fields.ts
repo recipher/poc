@@ -15,6 +15,7 @@ export const unitWords = {
   days: "working days",
   hours: "minutes",
   weeks: "calendar days",
+  calendarDays: "calendar days",
 } as const;
 
 /** The Leave year a Tool is asked for. */
@@ -48,23 +49,24 @@ export const leaveYearOf = (year: number, bounds: LeaveYearBounds) => ({
   lastDay: bounds.end,
 });
 
+/** What figures count, as {@link unitWords} says it. */
+export const balanceUnit = z.enum(["working days", "minutes", "calendar days"]);
+
 /** A Balance: what's left of one Entitlement, and what took the rest. */
 export const balanceFields = {
   typeId: z.string(),
-  unit: z
-    .enum(["working days", "minutes", "calendar days"])
-    .describe("What every figure of this Balance counts."),
+  unit: balanceUnit.describe("What every figure of this Balance counts."),
   entitlement: z
     .number()
     .nullable()
-    .describe("null for leave with no limit but its Window."),
+    .describe("null for no fixed amount, or no limit but its Window."),
   taken: z.number(),
   booked: z.number(),
   awaiting: z.number().describe("Requested, awaiting a decision."),
   left: z
     .number()
     .nullable()
-    .describe("Below nothing when over. null with no limit."),
+    .describe("Below nothing when over. null where `entitlement` is."),
 };
 
 /** A Leave year's `balance` as {@link balanceFields}. */
@@ -91,7 +93,7 @@ export const balanceFieldsOf = ({
 
 /** What a Balance's description says of its figures, under Accrual too. */
 export const balanceRule =
-  "`entitlement` and `left` are for the whole Leave year. On a Type with `accrual`, `earned` is what's earned by today and `next` is the next share. Lead with what's left. Leave on a Type with `accrual` may go beyond what will have been earned by its last day: when asked about taking some, say so; that's allowed, with a warning on the request, and never refused.";
+  "On a Balance for the Leave year, `entitlement` and `left` are for the whole of it. On a Type with `accrual`, `earned` is what's earned by today and `next` is the next share. Lead with what's left. Leave on a Type with `accrual` may go beyond what will have been earned by its last day: when asked about taking some, say so; that's allowed, with a warning on the request, and never refused.";
 
 /**
  * A Balance's Accrual, as its card shows it (ADR 0098): only on a Type on

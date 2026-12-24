@@ -1,50 +1,61 @@
 import type { RouterContextProvider } from "react-router";
 
-import type { TimeOffWorker } from "../data/time-off-core.server";
+import type { TimeOff, TimeOffWorker } from "../data/time-off-core.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import {
   type Adjustment,
   balancesOf,
   carriedUsedText,
   leavesOf,
-  leavesText,
 } from "./balances";
 import { pausingTimeOff } from "./accrual";
+import {
+  approvingForArrival,
+  approvingForOccasion,
+  approvingInRolling,
+  approvingOf,
+} from "./approving";
+import { askingInRolling, otherDaysOf } from "./rolling-asking";
 import type { CarryOver } from "./carry-overs";
 import { clashOf, type Clash } from "./clash";
 import { type EffectivePolicy, proRateByOf } from "./effective-policy";
 import type { FloatingInto } from "./floating-holidays";
 import { leaveYearBounds, leaveYearOn } from "./leave-year";
 import {
-  arrivalLeavesOf,
   type ArrivalShown,
   arrivalText,
   fixedAllowanceOf,
   fixedWindowOf,
+  outsideArrivalWindowNotes,
 } from "./arrivals";
 import { blocksOf } from "./blocks";
 import { brokenLimitsOf } from "./limits";
 import { piecesOfType } from "./scheduling";
+import { outsideNotes, type TimeOffSpan } from "./time-off";
 import type { OfferedType } from "./time-off-forms";
-import { countedText } from "./units";
+import { occasionsBeside, whatForOf } from "./occasion-figures";
+import type { OccasionShown } from "./occasions";
+import { uncountedText } from "./uncounted";
+import { countedText, dayInUnit } from "./units";
 import { columnDaysOf, spanDaysOf } from "./day-lengths";
-import { type Unit, unitOf } from "./policies";
+import { countsEveryDay, type Unit, workingUnitOf } from "./policies";
 import { todayContext } from "./today.server";
 import { withDaysGiven } from "./worker-year.server";
 import type { WorkingCalendar } from "./working-days";
 
 /**
  * A Worker's Requested requests as Team's cards show them, each with what
- * it leaves of its Type's Balances, a shortfall warned of, the carried
- * days it uses that would otherwise lapse, and the clash it makes with
- * the rest of the Worker's Account: none for an Unallocated Worker. A
- * request for an Arrival says which, what it counts in its own unit and
- * what it leaves of the Arrival's Allowance, never of a Balance, warning of a deficit or Blocks past the most. `colours` are each Type's place in the palette, `adjustments`
- * and `carryOvers` the Worker's Adjustments and Carry-overs, and
- * `floatingInto` the Type their Holidays float into, which their Entitlements include.
- * After its warnings, each Limit of its Type's Scheduling rules the Block
- * it's part of breaks (`brokenLimits`), which approving it agrees to,
- * however far from the Leave year shown it is.
+ * `approving` it agrees to, with what's left before and after, and the
+ * clash it makes with the rest of the Worker's Account: none for an
+ * Unallocated Worker. A request for an Arrival counts in its own unit,
+ * against the Arrival's Allowance, never a Balance, as one for an Occasion
+ * does against that alone, with its date and the Worker's others of its Type
+ * (`itsFor`). A Limit the Block it's
+ * part of breaks is among what approving agrees to, however far from the
+ * Leave year shown it is. `colours` are each Type's place in the palette,
+ * `adjustments` and `carryOvers` the Worker's Adjustments and Carry-overs,
+ * and `floatingInto` the Type their Holidays float into, which their
+ * Entitlements include.
  */
 export async function requestsToDecideOf(
   context: Readonly<RouterContextProvider>,
@@ -55,7 +66,7 @@ export async function requestsToDecideOf(
     adjustments,
     carryOvers,
     floatingInto,
-    view: { arrivals, calendar, offered: offeredTypes },
+    view: { arrivals, occasions, calendar, offered: offeredTypes },
   }: {
     worker: TimeOffWorker;
     policy: EffectivePolicy;
@@ -64,11 +75,13 @@ export async function requestsToDecideOf(
     carryOvers: readonly CarryOver[];
     floatingInto?: FloatingInto | undefined;
     /**
-     * Their Arrivals, their Working days, which join Blocks, and the Types
-     * they may ask for, with their Scheduling rules.
+     * Their Arrivals and Occasions, their Working days, which join Blocks,
+     * and the Types they may ask for, with their Scheduling rules and
+     * what a Rolling period is judged with.
      */
     view: {
       arrivals: readonly ArrivalShown[];
+      occasions: readonly OccasionShown[];
       calendar: WorkingCalendar;
       offered: readonly OfferedType[];
     };
@@ -157,10 +170,38 @@ export async function requestsToDecideOf(
       const fixed = arrival?.types.find(
         ({ typeId }) => typeId === request.typeId,
       );
+      const asked = offeredTypes.find(({ id }) => id === request.typeId);
+      const occasion = occasions.find(({ id }) => id === request.occasionId);
+      const fixedUnit = fixed?.setting.unit ?? occasion?.setting.unit;
       const amount = countedText(request.days ?? 0, request.unit);
-      // Its days as columns, for any but leave in weeks.
+      const inWords = (unit: Unit) =>
+        unit === "hours"
+          ? countedText(
+              counted.reduce((sum, { minutes }) => sum + minutes, 0),
+              unit,
+            )
+          : amount;
+      const { startDate, leavingDate } = worker;
+      const named = counted.map((day) => ({
+        typeName: request.typeName,
+        state: "requested" as const,
+        date: day.date,
+        amount: dayInUnit(fixedUnit ?? "days")(day).amount,
+        ...(fixedUnit ? { unit: fixedUnit } : {}),
+      }));
+      const outside = outsideNotes(
+        worker,
+        {
+          before: named.filter(({ date }) => date < startDate),
+          after: named.filter(
+            ({ date }) => leavingDate !== null && date > leavingDate,
+          ),
+        },
+        today,
+      );
+      // Its days as columns, for any but leave in weeks or calendar days.
       const columnsOf = (unit: Unit) =>
-        unit === "weeks" || request.lastDay === null
+        countsEveryDay(unit) || request.lastDay === null
           ? []
           : columnDaysOf(
               calendar,
@@ -177,10 +218,8 @@ export async function requestsToDecideOf(
           colour: colours[request.typeId] ?? 0,
           daysText: amount,
           columns: columnsOf(fixed.setting.unit),
-          arrival: arrivalText(arrival),
-          counts: true,
           // Its own days are among the Arrival's Standing Time off already.
-          ...arrivalLeavesOf({
+          approving: approvingForArrival({
             typeName: request.typeName,
             unit: fixed.setting.unit,
             allowance: fixedAllowanceOf(fixed, arrival.children),
@@ -189,62 +228,188 @@ export async function requestsToDecideOf(
             asking,
             blocks: blocksOf(fixed.standing, calendar).length,
             window: fixedWindowOf(arrival, fixed),
+            outside: [
+              // Its own days a moved Window left outside.
+              ...outsideArrivalWindowNotes(
+                {
+                  ...arrival,
+                  types: [
+                    {
+                      ...fixed,
+                      standing: fixed.standing.filter((span) =>
+                        isSpanOf(span, request),
+                      ),
+                    },
+                  ],
+                },
+                () => request.typeName,
+                calendar,
+              ),
+              ...outside,
+            ],
           }),
-          carriedUsed: [] as string[],
-          brokenLimits: [] as string[],
+          clash,
+          itsFor: undefined,
+        };
+      }
+      if (occasion) {
+        const asking = counted
+          .map(dayInUnit(occasion.setting.unit))
+          .reduce((sum, { amount }) => sum + amount, 0);
+        const by = {
+          startDate,
+          patterns: calendar.patterns ?? [],
+          calendar,
+          today,
+        };
+        const beside = occasionsBeside(occasion, occasions, by);
+        return {
+          ...request,
+          colour: colours[request.typeId] ?? 0,
+          daysText: inWords(request.unit),
+          columns: columnsOf(request.unit),
+          approving: approvingForOccasion({
+            // Its own days are among those awaiting a decision already.
+            occasion: {
+              ...occasion,
+              awaiting: occasion.awaiting - asking,
+              standing: occasion.standing.filter(
+                (span) => !isSpanOf(span, request),
+              ),
+            },
+            asked: {
+              // Only Open Absence has no last day, and it's never Requested.
+              span: {
+                ...request,
+                lastDay: request.lastDay ?? request.firstDay,
+              },
+              days: counted,
+            },
+            worker: by,
+            sameAgain: beside.again,
+            uncounted: asked?.uncounted
+              ? [uncountedText(request.typeName, asked.uncounted)]
+              : [],
+            outside,
+          }),
+          itsFor: {
+            ...whatForOf(occasion),
+            version: occasion.version,
+            same: beside.same,
+            others: beside.others,
+          },
           clash,
         };
       }
       const counts = balances.some(({ type }) => type.id === request.typeId);
-      // Leave not for an Arrival counts in its Type's unit today.
+      // Time off for neither an Arrival nor an Occasion counts in its Type's
+      // unit today.
       const offered = policy.types.find(
         ({ type }) => type.id === request.typeId,
       );
-      const unit = offered ? unitOf(offered.settings) : request.unit;
-      const scheduling = await schedulingAround(
-        offeredTypes.find(({ id }) => id === request.typeId)?.scheduling,
-        request,
-      );
+      const unit = offered ? workingUnitOf(offered.settings) : request.unit;
+      const scheduling = await schedulingAround(asked?.scheduling, request);
       return {
         ...request,
         unit,
         colour: colours[request.typeId] ?? 0,
-        daysText:
-          unit === "hours"
-            ? countedText(
-                counted.reduce((sum, { minutes }) => sum + minutes, 0),
-                unit,
-              )
-            : amount,
+        daysText: inWords(unit),
         columns: columnsOf(unit),
-        arrival: undefined as string | undefined,
-        counts,
-        ...leavesText(
-          request.typeName,
-          leavesOf(balances, request.typeId, counted, { awaiting: true }),
-        ),
-        carriedUsed: carriedUsedText(
-          balances,
-          request.typeId,
-          counted,
-          days,
-          today,
-        ),
-        // The Limits the Block it's part of breaks, never agreed while
-        // it's Requested (ADR 0099).
-        brokenLimits: scheduling
-          ? brokenLimitsOf({
-              ...scheduling,
-              calendar,
-              requirements: { ...scheduling, today },
+        approving: asked?.rolling
+          ? approvingInRolling({
+              asking: askingInRolling({
+                // Its own days are among the Worker's Standing days already.
+                rolling: {
+                  ...asked.rolling,
+                  days: otherDaysOf(asked.rolling.days, counted),
+                },
+                asked: counted,
+                from: request.firstDay,
+                patterns: calendar.patterns ?? [],
+                today,
+              }),
+              family: asked.family,
+              outside,
             })
-              .filter(({ timeOffIds }) => timeOffIds.includes(request.id))
-              .map(({ line }) => line)
-          : [],
+          : approvingOf({
+              typeName: request.typeName,
+              leaves: counts
+                ? leavesOf(balances, request.typeId, counted, {
+                    awaiting: true,
+                  })
+                : undefined,
+              // The Limits the Block it's part of breaks, never agreed while
+              // it's Requested (ADR 0099).
+              brokenLimits: scheduling
+                ? brokenLimitsOf({
+                    ...scheduling,
+                    calendar,
+                    requirements: { ...scheduling, today },
+                  })
+                    .filter(({ timeOffIds }) => timeOffIds.includes(request.id))
+                    .map(({ line }) => line)
+                : [],
+              outside,
+              uncounted: asked?.occasion !== undefined,
+              carriedUsed: carriedUsedText(
+                balances,
+                request.typeId,
+                counted,
+                days,
+                today,
+              ),
+            }),
         clash,
+        itsFor: undefined,
       };
     }),
   );
+}
+
+/**
+ * Whether `span`, of an Arrival's or an Occasion's Standing Time off, is
+ * `request`'s: no two of a Worker's overlap, so its ends tell.
+ */
+const isSpanOf = (span: TimeOffSpan, request: TimeOff) =>
+  span.firstDay === request.firstDay &&
+  span.lastDay === request.lastDay &&
+  span.startsAfternoon === request.startsAfternoon &&
+  span.endsMorning === request.endsMorning;
+
+/**
+ * What of the Worker's Standing Time off falls outside its Arrival's
+ * Window, in words, but for `requests`, whose cards each say their own.
+ */
+export function arrivalOutsideBeside(
+  requests: readonly RequestToDecideView[],
+  {
+    arrivals,
+    typeNames,
+    calendar,
+  }: {
+    arrivals: readonly ArrivalShown[];
+    typeNames: Record<string, string>;
+    calendar: WorkingCalendar;
+  },
+) {
+  return arrivals
+    .filter(({ shown }) => shown)
+    .flatMap((arrival) =>
+      outsideArrivalWindowNotes(
+        {
+          ...arrival,
+          types: arrival.types.map((fixed) => ({
+            ...fixed,
+            standing: fixed.standing.filter(
+              (span) => !requests.some((request) => isSpanOf(span, request)),
+            ),
+          })),
+        },
+        (id) => typeNames[id] ?? "Time off",
+        calendar,
+        { named: true },
+      ),
+    );
 }
 
 /** A request as its card shows it. */

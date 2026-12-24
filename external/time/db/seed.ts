@@ -1,9 +1,12 @@
 import type { Seed } from "@poc/db";
 import { applyCountryYear, applyToCopy, seedCopy } from "@poc/events/server";
+import type { Kysely } from "kysely";
 
 import { localTodayOf, todayOf } from "../app/lib/today.server.ts";
+import { seedOccasionLeave } from "./seed-occasion-leave.ts";
 import { seedParentalLeave } from "./seed-parental-leave.ts";
 import { seedRecords } from "./seed-records.ts";
+import { seedRollingLeave } from "./seed-rolling-leave.ts";
 import { seedTimesheets } from "./seed-timesheets.ts";
 import { seedWorkingPatterns } from "./seed-working-patterns.ts";
 import { seededAccounts } from "./seeded-accounts.ts";
@@ -14,17 +17,27 @@ import { seededWorkingWeeks } from "./seeded-working-weeks.ts";
 import type { DB } from "./types.ts";
 
 /**
+ * Time's own records (`seedRecords`), parental leave (`seedParentalLeave`),
+ * Timesheets (`seedTimesheets`), Working patterns and hours
+ * (`seedWorkingPatterns`), leave for an Occasion (`seedOccasionLeave`) and
+ * in a Rolling period (`seedRollingLeave`), dated from `today`, each once, in the order each needs what's before it.
+ */
+async function seedOwn(db: Kysely<DB>, today: string) {
+  await seedRecords(db, today);
+  await seedParentalLeave(db, today);
+  await seedTimesheets(db, today);
+  await seedWorkingPatterns(db, today);
+  await seedOccasionLeave(db, today);
+  await seedRollingLeave(db, today);
+}
+
+/**
  * Time's seed, which the migrator runs off production: `seedCopies`, then
- * its own records (`seedRecords`), parental leave (`seedParentalLeave`),
- * Timesheets (`seedTimesheets`) and Working patterns and hours
- * (`seedWorkingPatterns`), dated from today, each once.
+ * what's its own (`seedOwn`), dated from today.
  */
 export const seed: Seed<DB> = async (db) => {
   await seedCopies(db);
-  await seedRecords(db, todayOf());
-  await seedParentalLeave(db, todayOf());
-  await seedTimesheets(db, todayOf());
-  await seedWorkingPatterns(db, todayOf());
+  await seedOwn(db, todayOf());
 };
 
 /**
@@ -57,9 +70,7 @@ export const seedCopies: Seed<DB> = async (db) => {
 };
 
 /**
- * `localCopies`, then Time's own records (`seedRecords`), parental leave
- * (`seedParentalLeave`), Timesheets (`seedTimesheets`) and Working patterns
- * and hours (`seedWorkingPatterns`), dated from
+ * `localCopies`, then what's Time's own (`seedOwn`), dated from
  * `today`: for `db:seed`, `db:reset` and Isolation, from the day it runs
  * (`localSeed`), and for the e2e run from its fixed today.
  */
@@ -67,10 +78,7 @@ export const localSeedOn =
   (today: string): Seed<DB> =>
   async (db) => {
     await localCopies(db);
-    await seedRecords(db, today);
-    await seedParentalLeave(db, today);
-    await seedTimesheets(db, today);
-    await seedWorkingPatterns(db, today);
+    await seedOwn(db, today);
   };
 
 /**

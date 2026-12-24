@@ -29,6 +29,7 @@ import {
   announceChanged,
   lockWorker,
 } from "./time-off-core.server.ts";
+import { lockedOccasion } from "./occasions.server.ts";
 import type { OutsideWindowFailure } from "./own-time-off.server.ts";
 import type { TimeOffReads } from "./time-off-reads.server.ts";
 import {
@@ -49,7 +50,7 @@ import {
  * it would newly cover a day before the Start date or after the Leaving
  * date (`beforeStartDate`, `afterLeavingDate`); or, for leave for an
  * Arrival, newly cover a day outside its Window (`outsideWindow`) or,
- * counted in weeks, have a Half day (`noHalfDays`).
+ * counted in weeks or calendar days, have a Half day (`noHalfDays`).
  */
 export type CorrectTimeOffResult =
   | Result<
@@ -95,18 +96,28 @@ function correctionProblem(
 
 /**
  * An Approver's decision on a Worker's request: approved, carrying no
- * reason, or declined, with an optional one.
+ * reason, but, for an Occasion, its `version` as the Approver saw it; or
+ * declined, with an optional reason.
  */
 export type Decision =
-  | { id: string; workerId: string; decision: "approved" }
+  | {
+      id: string;
+      workerId: string;
+      decision: "approved";
+      occasionVersion?: number;
+    }
   | { id: string; workerId: string; decision: "declined"; reason?: string };
 
 /**
  * What deciding a request did: decided it, or refused, as the Worker has
  * no such Time off (`notFound`) or it isn't Requested (`notRequested`),
- * decided already or never needing it.
+ * decided already or never needing it; or, approving it, its Occasion isn't
+ * at the version given, or none was (`occasionChanged`, ADR 0103).
  */
-export type DecideTimeOffResult = Result<TimeOff, "notFound" | "notRequested">;
+export type DecideTimeOffResult = Result<
+  TimeOff,
+  "notFound" | "notRequested" | "occasionChanged"
+>;
 
 /** What `createTimeOffData` writes as an Approver. */
 export interface ApproverTimeOffWrites {
@@ -239,6 +250,15 @@ export function createApproverTimeOffWrites(
           // Decided since it was read, perhaps: ask of the locked row.
           if (before.state !== "requested") {
             return { ok: false, failure: "notRequested" };
+          }
+          if (input.decision === "approved" && before.occasionId !== null) {
+            const occasion = await lockedOccasion(trx, {
+              id: before.occasionId,
+              workerId: input.workerId,
+            });
+            if (occasion?.version !== input.occasionVersion) {
+              return { ok: false, failure: "occasionChanged" };
+            }
           }
           const after = await trx
             .updateTable("timeOff")

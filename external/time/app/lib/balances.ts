@@ -58,6 +58,7 @@ import {
   ratioOver,
 } from "./pro-rating.ts";
 import { standardDayMinutes } from "./working-days.ts";
+import { countsAsItsType } from "./time-off.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
 import {
   byCounting,
@@ -79,7 +80,7 @@ import {
   waitingPeriodIn,
   type WaitingPeriodVariant,
 } from "./policies.ts";
-import { dayInUnit } from "./units.ts";
+import { dayInUnit, fromToAmounts } from "./units.ts";
 
 /**
  * A Worker's first and last days employed: the Start date, and the Leaving
@@ -648,8 +649,8 @@ export function balancesOf({
   leavingDate?: string | null;
   days: readonly StandingDay[];
   /**
-   * The Working days of their Standing leave for an Arrival, which never
-   * use a Balance but may protect one (ADR 0085).
+   * The Working days of their Standing leave for an Arrival or an
+   * Occasion, which never use a Balance but may protect one (ADR 0085).
    */
   protectingDays?: readonly StandingDay[];
   /**
@@ -696,6 +697,8 @@ export function balancesOf({
     const counting = byCounting(settings.counting, {
       none: () => undefined,
       leaveYear: (perYear) => perYear,
+      rolling: () => undefined,
+      occasion: () => undefined,
       arrival: () => undefined,
     });
     if (!counting) return [];
@@ -1735,12 +1738,15 @@ export interface StandingPiece {
   firstDay: string;
   /** Its last day, or `null` while it has no end date. */
   lastDay: string | null;
+  arrivalId?: string | null;
+  occasionId?: string | null;
 }
 
 /**
  * Each of `timeOff` of `balance`'s Type whose Standing Time off up to its
  * last day in the Leave year is more than will have been earned by then,
- * with how much more (`more`), in date order: none without Accrual. An
+ * with how much more (`more`), in date order: none without Accrual, nor
+ * for an Arrival's or an Occasion's, which the Balance doesn't count. An
  * open piece's last day is `today`.
  */
 export function beyondEarnedOf<T extends StandingPiece>(
@@ -1752,7 +1758,9 @@ export function beyondEarnedOf<T extends StandingPiece>(
   if (!standing) return [];
   const { start, end } = balance.bounds;
   return timeOff
-    .filter(({ typeId }) => typeId === balance.type.id)
+    .filter(
+      (piece) => piece.typeId === balance.type.id && countsAsItsType(piece),
+    )
     .flatMap((piece) => {
       const last = piece.lastDay ?? today;
       if (last < start || piece.firstDay > end) return [];
@@ -2043,10 +2051,7 @@ export function proRatedText(
  * the Leave year only when it crosses one. A warning, never a refusal.
  */
 export function leavesText(typeName: string, leaves: readonly Leaves[]) {
-  const inYear = (entry: Leaves) =>
-    leaves.length > 1
-      ? ` in the Leave year to ${shortDayText(entry.bounds.end)}`
-      : "";
+  const inYear = (entry: Leaves) => inYearText(entry, leaves);
   return {
     leaves: leaves.flatMap((entry) => {
       if (entry.pots) {
@@ -2069,25 +2074,49 @@ export function leavesText(typeName: string, leaves: readonly Leaves[]) {
       ];
     }),
     warnings: [
-      ...leaves.flatMap(({ beforeEarned, unit = "days" }) =>
-        beforeEarned
-          ? [
-              `That’s ${amountText(beforeEarned.more, unit)} more ${typeName} than will have been earned by ${dayMonthText(beforeEarned.on)}.`,
-            ]
-          : [],
-      ),
+      ...beforeEarnedText(typeName, leaves),
       ...leaves.flatMap(({ pots, unit = "days" }) =>
         pots ? lapsingText(pots, unit) : [],
       ),
-      ...leaves
-        .filter(({ more }) => more > 0)
-        .map(
-          (entry) =>
-            `That’s ${amountText(entry.more, entry.unit ?? "days")} more ${typeName} than is left${inYear(entry)}.`,
-        ),
+      ...moreThanLeftText(typeName, leaves),
     ],
   };
 }
+
+/** Names `entry`'s Leave year when `leaves` cross one; nothing otherwise. */
+const inYearText = (entry: Leaves, leaves: readonly Leaves[]) =>
+  leaves.length > 1
+    ? ` in the Leave year to ${shortDayText(entry.bounds.end)}`
+    : "";
+
+/** A warning for each Leave year a request has days in before they're earned. */
+export const beforeEarnedText = (typeName: string, leaves: readonly Leaves[]) =>
+  leaves.flatMap(({ beforeEarned, unit = "days" }) =>
+    beforeEarned
+      ? [
+          `That’s ${amountText(beforeEarned.more, unit)} more ${typeName} than will have been earned by ${dayMonthText(beforeEarned.on)}.`,
+        ]
+      : [],
+  );
+
+/** A warning for each Leave year a request takes more of than is left. */
+export const moreThanLeftText = (typeName: string, leaves: readonly Leaves[]) =>
+  leaves
+    .filter(({ more }) => more > 0)
+    .map(
+      (entry) =>
+        `That’s ${amountText(entry.more, entry.unit ?? "days")} more ${typeName} than is left${inYearText(entry, leaves)}.`,
+    );
+
+/**
+ * What's left of each Leave year's Balance without a request and with it:
+ * "Left: 22 days → 8 days over".
+ */
+export const beforeAndAfterText = (leaves: readonly Leaves[]) =>
+  leaves.map(
+    (entry) =>
+      `Left${inYearText(entry, leaves)}: ${fromToAmounts(entry.left + entry.days, entry.left, entry.unit ?? "days")}`,
+  );
 
 /** An amount of a pot: a bare number of days, or in hours, "1h 30m". */
 const potAmountText = (amount: number, unit: DayUnit) =>

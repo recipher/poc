@@ -8,6 +8,7 @@ import {
   mostChildren,
 } from "./arrivals.ts";
 import { isIsoDate } from "./days.ts";
+import type { FixedOccasionSetting } from "./occasions.ts";
 import type {
   ArrivalSetting,
   Backdating,
@@ -15,11 +16,13 @@ import type {
   LeaveYear,
   Unit,
 } from "./policies.ts";
+import type { RollingOffered } from "./rolling-asking.ts";
 import type {
   RuleEmployment,
   SchedulingPiece,
   SchedulingRule,
 } from "./scheduling.ts";
+import type { Uncounted } from "./uncounted.ts";
 
 /** The form's fields. */
 export const timeOffFields = [
@@ -34,6 +37,9 @@ export const timeOffFields = [
   "expectedDate",
   "actualDate",
   "children",
+  "occasion",
+  "occasionCase",
+  "occasionDate",
 ] as const;
 
 /** A field of the form, or `form` for an error of the whole. */
@@ -58,6 +64,11 @@ export const timeOffMessages = {
   expectedDate: "Give the expected date",
   actualDate: "Give the date it happened, or none",
   children: "Give how many children, from 1 to 9",
+  occasion: "Say which of these it’s for, or that it’s something new",
+  occasionCase: "Say what it’s for",
+  occasionDate: "Give the day it happens or began",
+  /** To an Approver, approving what changed since they opened it. */
+  occasionChanged: "What this is for has changed. Check it and decide again.",
 } as const;
 
 /** A new Arrival as the form holds it while it's filled in. */
@@ -111,6 +122,9 @@ export function arrivalFactsOf(draft: ArrivalDraft): ArrivalFacts | undefined {
 /** "Which Arrival?"'s choice of a new one, as the form sends it. */
 export const newArrivalChoice = "new";
 
+/** "Is it for something already here?"'s choice of something new, as sent. */
+export const newOccasionChoice = "new";
+
 /** The most an Approver's reason for a decision may say. */
 export const mostReasonCharacters = 500;
 
@@ -127,6 +141,22 @@ export interface OfferedType {
   colour?: number;
   /** How its Effective Policy counts it per Arrival, when it does. */
   arrival?: ArrivalSetting;
+  /**
+   * How its Effective Policy counts it per Occasion, when it does, as a new
+   * one would fix it: for each Case, in the Policy's order, or its one
+   * amount alone, with no `caseName`.
+   */
+  occasion?: readonly FixedOccasionSetting[];
+  /**
+   * What the Worker has of it from the last 12 months that counts against
+   * nothing, when it counts per Occasion and they have any.
+   */
+  uncounted?: Uncounted;
+  /**
+   * What new Time off of it is judged with, when its Effective Policy
+   * counts it per Rolling period.
+   */
+  rolling?: RollingOffered;
   /**
    * Its Scheduling rules, when it has any, with the Worker's Standing
    * Time off of it around the Leave year, that new Time off is judged with.

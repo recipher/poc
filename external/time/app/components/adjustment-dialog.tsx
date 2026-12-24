@@ -120,7 +120,7 @@ export function Entry({
           <span className="text-xs text-muted-foreground">{children}</span>
         )}
       </span>
-      <span className="tabular-nums">{days}</span>
+      <span className="whitespace-nowrap tabular-nums">{days}</span>
     </li>
   );
 }
