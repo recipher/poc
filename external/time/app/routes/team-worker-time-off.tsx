@@ -17,7 +17,7 @@ import {
 import { BalancesStrip } from "../components/balances-strip";
 import { DeclinedAndCancelled } from "../components/declined-and-cancelled";
 import { LeaveYears } from "../components/leave-years";
-import { leaveYearsText } from "../lib/leave-year";
+import { leaveYearsText } from "../lib/leave-year-names";
 import {
   OccasionDialog,
   OccasionRowActions,
@@ -343,7 +343,6 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
       )}
       <div className="-mb-3 flex">
         <LeaveYears
-          year={year}
           shown={shown}
           before={yearBefore}
           after={yearAfter}

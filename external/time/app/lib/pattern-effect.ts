@@ -2,6 +2,7 @@
  * What a proposed change to a Worker's Working patterns does, as the
  * preview works it out and the dialogs show it. Client-safe.
  */
+import type { LeaveYearBounds } from "./leave-year.ts";
 import type { Unit } from "./policies.ts";
 import type { StandingState } from "./time-off.ts";
 
@@ -33,7 +34,8 @@ export interface PatternEffect {
     typeName: string;
     /** The unit its figures are in: hours in minutes. */
     unit: Unit;
-    year: number;
+    /** The Leave year it's of. */
+    bounds: LeaveYearBounds;
     before: BalanceFigures;
     after: BalanceFigures;
   }[];

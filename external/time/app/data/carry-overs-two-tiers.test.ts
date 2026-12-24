@@ -433,6 +433,7 @@ describe("Reminding a rule's Tiers", () => {
         unusedDays: 2,
         lastDay: "2027-09-30",
         carriedFromYear: 2026,
+        carriedFrom: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
       }),
     ]);
   });

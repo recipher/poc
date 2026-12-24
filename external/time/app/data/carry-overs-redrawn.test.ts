@@ -608,8 +608,9 @@ describe("The use-by dates of days carried", () => {
     await makeCarryOvers(db, "2028-03-16");
     const passing = async () =>
       (await carryOversOf(ada, annual)).map(({ parts = [] }) =>
-        parts.map(({ carriedFrom, useBy, days }) => ({
+        parts.map(({ carriedFrom, carriedTo, useBy, days }) => ({
           carriedFrom,
+          carriedTo,
           useBy,
           days,
         })),
@@ -618,19 +619,53 @@ describe("The use-by dates of days carried", () => {
     // 30 months from 15 March 2026, and 10 days: 24 September 2028.
     expect(before).toEqual([
       [],
-      [{ carriedFrom: "2025-03-15", useBy: "2028-09-24", days: 5 }],
       [
-        { carriedFrom: "2026-03-15", useBy: "2029-09-14", days: 5 },
-        { carriedFrom: "2025-03-15", useBy: "2028-09-24", days: 5 },
+        {
+          carriedFrom: "2025-03-15",
+          carriedTo: "2026-03-14",
+          useBy: "2028-09-24",
+          days: 5,
+        },
+      ],
+      [
+        {
+          carriedFrom: "2026-03-15",
+          carriedTo: "2027-03-14",
+          useBy: "2029-09-14",
+          days: 5,
+        },
+        {
+          carriedFrom: "2025-03-15",
+          carriedTo: "2026-03-14",
+          useBy: "2028-09-24",
+          days: 5,
+        },
       ],
     ]);
     await corrected(ada, "2025-03-01", "2028-04-01");
     expect(await passing()).toEqual([
       [],
-      [{ carriedFrom: "2025-03-01", useBy: "2028-09-10", days: 5 }],
       [
-        { carriedFrom: "2026-03-01", useBy: "2029-08-31", days: 5 },
-        { carriedFrom: "2025-03-01", useBy: "2028-09-10", days: 5 },
+        {
+          carriedFrom: "2025-03-01",
+          carriedTo: "2026-02-28",
+          useBy: "2028-09-10",
+          days: 5,
+        },
+      ],
+      [
+        {
+          carriedFrom: "2026-03-01",
+          carriedTo: "2027-02-28",
+          useBy: "2029-08-31",
+          days: 5,
+        },
+        {
+          carriedFrom: "2025-03-01",
+          carriedTo: "2026-02-28",
+          useBy: "2028-09-10",
+          days: 5,
+        },
       ],
     ]);
   });

@@ -5,7 +5,7 @@
  * never steps by a calendar year or twelve months to find another. Pure and
  * client-safe; today is always an argument.
  */
-import { addDays, addMonths, isoFrom, partsOf, shortDayText } from "./days.ts";
+import { addDays, addMonths, isoFrom, partsOf } from "./days.ts";
 import type { LeaveYear } from "./policies.ts";
 
 /** A Leave year's first and last days, both inside it. */
@@ -271,6 +271,23 @@ export function leaveYearsEnded(
 }
 
 /**
+ * Whether a Worker's Leave years move between `before` and `after`: any
+ * from the one open `today` on has other days. It looks four years ahead,
+ * as two settings may differ only in a leap year.
+ */
+export function leaveYearsMove(
+  before: WorkerLeaveYears,
+  after: WorkerLeaveYears,
+  today: string,
+): boolean {
+  const daysOf = (years: WorkerLeaveYears) =>
+    leaveYearsBetween(years, today, addMonths(today, 48))
+      .map(({ bounds: { start, end } }) => `${start} ${end}`)
+      .join();
+  return daysOf(before) !== daysOf(after);
+}
+
+/**
  * The calendar year `param`, a page's `:year`, gives, for `leaveYearsNamed`:
  * the one naming the Leave year today falls in when it's missing, and
  * nothing when it isn't a four-digit year, which the page treats as Not
@@ -283,17 +300,4 @@ export function yearOf(
 ): number | undefined {
   if (param === undefined) return leaveYearHolding(years, today).year;
   return /^[1-9]\d{3}$/.test(param) ? Number(param) : undefined;
-}
-
-/**
- * What's shown in the page's words: "Leave year 1 Jan 2026 – 31 Dec 2026",
- * or where two or more share its `:year` (ADR 0106), each.
- */
-export function leaveYearsText(shown: readonly LeaveYearBounds[]) {
-  const each = shown.map(
-    ({ start, end }) => `${shortDayText(start)} – ${shortDayText(end)}`,
-  );
-  return each.length === 1
-    ? `Leave year ${each[0]!}`
-    : `Leave years ${each.slice(0, -1).join(", ")} and ${each.at(-1)!}`;
 }

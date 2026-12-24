@@ -17,7 +17,7 @@ import {
 import { BalancesStrip } from "../components/balances-strip";
 import { DeclinedAndCancelled } from "../components/declined-and-cancelled";
 import { LeaveYears } from "../components/leave-years";
-import { leaveYearsText } from "../lib/leave-year";
+import { leaveYearsText } from "../lib/leave-year-names";
 import {
   OccasionDialog,
   OccasionRowActions,
@@ -297,7 +297,6 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
           <div className="flex min-w-0 flex-1 flex-col gap-6">
             <div className="-mb-3 flex">
               <LeaveYears
-                year={year}
                 shown={shown}
                 before={yearBefore}
                 after={yearAfter}

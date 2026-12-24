@@ -183,7 +183,7 @@ describe("previewing an added Working pattern", () => {
             typeId: annual.id,
             typeName: "Annual leave",
             unit: "days",
-            year: 2026,
+            bounds: { start: "2026-01-01", end: "2026-12-31" },
             before: { entitlement: 25, takenAndBooked: 10, left: 15 },
             // 25 pro-rated to 4 days of 5 from 8 June: 22.2, up to 22.5.
             after: { entitlement: 22.5, takenAndBooked: 8, left: 14.5 },
@@ -240,7 +240,7 @@ describe("previewing an edited Working pattern", () => {
         daysGone: true,
         balances: [
           {
-            year: 2026,
+            bounds: { start: "2026-01-01", end: "2026-12-31" },
             // Pro-rated to 4 days of 5 from 15 June, then from 8 June.
             before: { entitlement: 22.5, takenAndBooked: 9, left: 13.5 },
             after: { entitlement: 22.5, takenAndBooked: 8, left: 14.5 },

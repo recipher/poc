@@ -25,6 +25,7 @@ import { partLabelOf } from "../lib/carry-overs";
 import { shortDayText } from "../lib/days";
 import type { TypeEntitlement } from "../lib/entitlements";
 import type { LeaveYearBounds } from "../lib/leave-year";
+import { leaveYearDatesText } from "../lib/leave-year-names";
 import { amountText, hoursText } from "../lib/policies";
 import {
   nextStepText,
@@ -51,10 +52,6 @@ export interface AdjustedCell {
   histories?: CarryOverHistory[];
   fix?: CarryOverFix;
 }
-
-/** A Leave year's dates, as the dialog says them. */
-const yearText = ({ start, end }: LeaveYearBounds) =>
-  `${shortDayText(start)} – ${shortDayText(end)}`;
 
 /**
  * Says how `cell`'s Entitlement this Leave year is made up, and makes an
@@ -174,9 +171,9 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
   return (
     <div className="rounded-md border px-3 py-1 text-sm">
       <div className="py-1.5 text-xs text-muted-foreground">
-        This Leave year, {yearText(current)}
+        This Leave year, {leaveYearDatesText(current)}
         {made.proRated?.cutDown && (
-          <span className="block">{cutDownYearText(current.start)}</span>
+          <span className="block">{cutDownYearText(current.start, true)}</span>
         )}
       </div>
       <ul aria-label="How it’s made up" className="divide-y border-t">
@@ -387,8 +384,8 @@ function AdjustmentForm({
               onChange={() => setLeaveYear(option)}
             />
             {option === "this"
-              ? `This Leave year, ${yearText(cell.current)}`
-              : `Next Leave year, ${yearText(cell.next)}`}
+              ? `This Leave year, ${leaveYearDatesText(cell.current)}`
+              : `Next Leave year, ${leaveYearDatesText(cell.next)}`}
           </label>
         ))}
         {carriedIn && (
@@ -402,8 +399,10 @@ function AdjustmentForm({
         <>
           <p className="text-sm text-muted-foreground">
             The Leave year{" "}
-            {yearText(leaveYear === "next" ? cell.next : cell.current)} has a
-            Carry-over, so it takes no Adjustments.
+            {leaveYearDatesText(
+              leaveYear === "next" ? cell.next : cell.current,
+            )}{" "}
+            has a Carry-over, so it takes no Adjustments.
           </p>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={close}>

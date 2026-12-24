@@ -30,8 +30,9 @@ const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 const oliver = seededWorkers.find(({ name }) => name === "Oliver Bennett")!;
 const today = "2027-02-01";
 
-const reason =
-  "When the Policy changed, this Leave year was cut down to start the day after the last one that had ended, 1 Jan 2027. That leaves part of the Allowance.";
+const reasonTo = (whose: string) =>
+  `When the start of ${whose} Leave year moved, this Leave year was cut down to start the day after the last one that had ended, 1 Jan 2027. That leaves part of the Allowance.`;
+const reason = reasonTo("your");
 
 beforeAll(async () => {
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
@@ -115,6 +116,41 @@ describe("Two Leave years sharing a `:year`", () => {
     expect(screen.getAllByText(/^(January|March) 20\d\d$/)).toHaveLength(4);
   });
 
+  it("show in Team, a Type's cards side by side, telling the Approver why one is short", async () => {
+    renderAt(`/team/${oliver.id}/time-off/2026`, data, {
+      email: "approver@example.com",
+      grants: {
+        [`worker:${oliver.id}`]: [
+          "can_view",
+          "can_manage_time",
+          "can_decide_time",
+        ],
+      },
+      policies,
+      timeOff,
+      today,
+    });
+
+    expect(
+      (await cards()).map((card) => [
+        within(card).getByText(/leave$/).textContent,
+        within(card).getByText(/^\d+ \w+ \d{4} – \d+ \w+ \d{4}$/).textContent,
+        within(card).queryByText(reasonTo("their")) !== null,
+      ]),
+    ).toEqual([
+      ["Annual leave", "1 Jan 2026 – 31 Dec 2026", false],
+      ["Annual leave", "1 Jan 2027 – 31 Mar 2027", true],
+      ["Study leave", "1 Jan 2026 – 31 Dec 2026", false],
+      ["Study leave", "1 Jan 2027 – 31 Mar 2027", true],
+    ]);
+    expect(
+      within(screen.getByRole("navigation", { name: "Leave years" })).getByText(
+        "1 Jan 2026 – 31 Mar 2027",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(reason)).toBeNull();
+  });
+
   it("each have their own Requirements", async () => {
     renderAt("/my-time-off/2026", data, ofOliver);
     const shown = await cards();
@@ -147,7 +183,7 @@ describe("Two Leave years sharing a `:year`", () => {
     const after = within(
       await screen.findByRole("navigation", { name: "Leave years" }),
     );
-    expect(after.getByText("2027")).toBeVisible();
+    expect(after.getByText("1 Apr 2027 – 31 Mar 2028")).toBeVisible();
     expect(
       after
         .getByRole("link", { name: "Previous Leave year" })
@@ -176,6 +212,15 @@ describe("A cut-down Leave year in Entitlements", () => {
       today,
     });
 
+  it("gives the row only the dates it counts", async () => {
+    open("/entitlements?q=oliver");
+    const row = within(
+      await screen.findByRole("table", { name: "Entitlements" }),
+    ).getByRole("row", { name: /Oliver Bennett/ });
+    expect(row).toHaveTextContent(/1 Jan 2027 –\s*31 Mar 2027/);
+    expect(row).not.toHaveTextContent("1 Apr 2026");
+  });
+
   it("says in the dialog why it's cut down, and that all that's left carries over", async () => {
     open("/entitlements?q=oliver");
     fireEvent.click(
@@ -184,7 +229,7 @@ describe("A cut-down Leave year in Entitlements", () => {
       }),
     );
     const dialog = within(await screen.findByRole("dialog"));
-    expect(dialog.getByText(reason)).toBeVisible();
+    expect(dialog.getByText(reasonTo("their"))).toBeVisible();
     expect(
       dialog.getByText(/The day after the last Leave year that had ended/),
     ).toBeVisible();
@@ -209,5 +254,25 @@ describe("A cut-down Leave year in Entitlements", () => {
     expect(row).toHaveTextContent(
       "31 Mar 202711.5+6.5all that’s left of its own, as this Leave year was cut down5 would lapse",
     );
+  });
+});
+
+// Last: it closes the cut-down year.
+describe("A cut-down Leave year that has closed", () => {
+  it("has a row in the Carry-overs view, by the day it ended and all that was left of it", async () => {
+    await makeCarryOvers(db, "2027-04-05");
+    renderAt("/entitlements?q=oliver&view=carry-overs", data, {
+      email: alice.email,
+      policies,
+      entitlements,
+      today: "2027-04-06",
+    });
+    const row = within(
+      await screen.findByRole("table", { name: "Carry-overs" }),
+    ).getByRole("row", { name: "Oliver Bennett, Annual leave" });
+    // 5 carried into it lapsed on its last day; its own 6.5 all carried,
+    // though the Policy's Tier keeps 5 for 3 months.
+    expect(row).toHaveTextContent(/31 Mar 2027.*\+6\.5.*31 Mar.*6\.5 unused/);
+    expect(row).not.toHaveTextContent("Policy has changed");
   });
 });

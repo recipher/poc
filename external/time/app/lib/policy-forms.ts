@@ -16,6 +16,11 @@ export type PolicyFormResult =
       checked?: unknown;
       /** For `preview-type`, which writes nothing, what the change would do. */
       effects?: CountingEffects;
+      /**
+       * For `preview-leave-year`, which writes nothing, how many Workers'
+       * Leave years the change would move.
+       */
+      moving?: number;
     }
   | {
       intent: string;
