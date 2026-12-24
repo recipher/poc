@@ -35,6 +35,8 @@ import {
   settingsErrors,
   typeSettingsInput,
 } from "./policy-input.server";
+import { standingSettings } from "./policy-layers.server";
+import { withStandingSteps } from "./policy-steps.server";
 import {
   holidaysInput,
   timesheetInput,
@@ -154,6 +156,22 @@ const protectsItself = ({ counting }: TypeSettings, typeId: string) =>
     arrival: () => false,
   });
 
+/** What a Type's form at `layer` sends, with the Steps that stand if it sends none. */
+const settingsSent = async (
+  policies: PoliciesData,
+  layer: Pick<Policy, "country" | "accountId">,
+  typeId: string,
+  values: Record<string, string>,
+) =>
+  typeSettingsInput.safeParse(
+    values.steps === undefined
+      ? withStandingSteps(
+          values,
+          standingSettings(await policies.policiesInUse(), layer, typeId),
+        )
+      : values,
+  );
+
 /** What each of a Policy page's forms' `intent`s writes. */
 const writes: Record<string, Write> = {
   async "add-type"(policies, values) {
@@ -189,9 +207,9 @@ const writes: Record<string, Write> = {
     const restored = await policies.setTypeArchived(typeId, false, today);
     return restored.ok ? { ok: true } : notFound();
   },
-  async "set-type"(policies, { typeId, ...values }, policyId, today) {
+  async "set-type"(policies, { typeId, ...values }, policyId, today, layer) {
     if (!typeId) return undefined;
-    const parsed = typeSettingsInput.safeParse(values);
+    const parsed = await settingsSent(policies, layer, typeId, values);
     if (!parsed.success) {
       return { errors: settingsErrors(parsed.error) };
     }
@@ -229,9 +247,9 @@ const writes: Record<string, Write> = {
   },
   // Each `check-…` checks one part of a Policy set up in one go, as its
   // `set-…` would, writing nothing, and answers what it comes to.
-  async "check-type"(_policies, { typeId, ...values }) {
+  async "check-type"(policies, { typeId, ...values }, _id, _today, layer) {
     if (!typeId) return undefined;
-    const parsed = typeSettingsInput.safeParse(values);
+    const parsed = await settingsSent(policies, layer, typeId, values);
     if (!parsed.success) {
       return { errors: settingsErrors(parsed.error) };
     }

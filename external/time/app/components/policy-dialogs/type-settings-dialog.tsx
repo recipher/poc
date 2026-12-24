@@ -815,6 +815,7 @@ function TypeSettingsForm({
           counts={counts}
           unit={unit}
           keepsSteps={steps !== undefined}
+          takesFrom={steps && ownUnit !== unit ? above?.from.name : undefined}
         />
       )}
       {!check && entry !== undefined && countsPerYear(entry) && (

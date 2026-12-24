@@ -3,7 +3,11 @@ import { Button } from "@poc/ui/components/button";
 import { Input } from "@poc/ui/components/input";
 import { useId, useRef, useState } from "react";
 
-import { type FormCheck, useDialogForm } from "../../lib/dialog-form";
+import {
+  type FormCheck,
+  tickClass,
+  useDialogForm,
+} from "../../lib/dialog-form";
 import type { Resolved } from "../../lib/effective-policy";
 import {
   amountText,
@@ -13,11 +17,22 @@ import {
   settingsValues,
   type Type,
   type TypeSettings,
+  unitNames,
 } from "../../lib/policies";
-import type { Steps } from "../../lib/steps";
+import { stepDifferences, stepsGiveLess } from "../../lib/step-differences";
+import type { Step, Steps, StepsCountFrom } from "../../lib/steps";
 import { stepField, type StepValues, stepValuesOf } from "../../lib/steps-form";
-import { AmountInput, Buttons, FormDialog, FormError } from "./dialog-parts";
-import { type NamedPolicy, titleName } from "./dialog-values";
+import { stepText } from "../../lib/steps-text";
+import { AboveGives, AddedTag } from "../case-marks";
+import {
+  AmountInput,
+  Buttons,
+  FormDialog,
+  FormError,
+  LessThanNote,
+} from "./dialog-parts";
+import { givenOf, type NamedPolicy, titleName } from "./dialog-values";
+import { StepsRule } from "./steps-rule";
 
 /**
  * Sets the Steps of `type`, counted per Leave year, in `policy` (ADR 0105).
@@ -50,6 +65,10 @@ export function StepsDialog({
     settings?.counting.per === "leaveYear" ? settings.counting : undefined;
   const inherited = above && countsInHours(above.settings) ? "hours" : "days";
   const unit = counting?.unit ?? inherited;
+  const abovePerYear =
+    above?.settings.counting.per === "leaveYear"
+      ? above.settings.counting
+      : undefined;
   return (
     <FormDialog
       open={open}
@@ -65,7 +84,17 @@ export function StepsDialog({
           type={type}
           unit={unit}
           rest={settingsValues(settings, inherited)}
+          allowance={counting.allowance}
           steps={counting.steps}
+          above={
+            above &&
+            abovePerYear && {
+              name: above.from.name,
+              unit: inherited,
+              allowance: abovePerYear.allowance,
+              steps: abovePerYear.steps,
+            }
+          }
           note={
             entry === undefined && above
               ? `Saving sets all of ${type.name}’s settings in ${titleName(policy)}, copied from ${above.from.name}: later changes there won’t reach it.`
@@ -82,21 +111,59 @@ export function StepsDialog({
 /** A Step as the dialog edits it: as typed, and a key. */
 type Editing = StepValues & { key: number };
 
+/** What the layer above gives of a Type counted per Leave year, and its name. */
+interface Above {
+  name: string;
+  unit: DayUnit;
+  allowance: number;
+  steps: Steps | undefined;
+}
+
 /** The months of service typed, 0 for anything that isn't a number. */
 const monthsOf = ({ years, months }: StepValues) =>
   (Number(years) || 0) * 12 + (Number(months) || 0);
+
+/** No Allowance typed yet, in `unit`. */
+const blankAllowance = (unit: DayUnit) => ({
+  allowance: "",
+  ...(unit === "hours" && { allowanceMinutes: "" }),
+});
+
+/** `one` as a Step in `unit`, its Allowance not a number while it isn't said. */
+const typedStepOf = (one: Editing, unit: DayUnit): Step => ({
+  months: monthsOf(one),
+  allowance:
+    givenOf(
+      { value: one.allowance, minutes: one.allowanceMinutes ?? "" },
+      unit,
+    ) ?? Number.NaN,
+});
+
+/** Which Leave year a Step reached partway through one counts for, as it's chosen. */
+const countFromChoices = [
+  ["reachedIn", "For the whole of that Leave year"],
+  ["next", "From the next Leave year"],
+] as const satisfies readonly (readonly [StepsCountFrom, string])[];
 
 /**
  * The form for a list of Steps, their Allowances in `unit`: a line each, in
  * any order, as saving puts them in order of service. It sends the Type's
  * other settings, `rest`, with it, set together; with `check`, checking
  * them for a Policy set up in one go, writing nothing.
+ *
+ * Each that differs from the layer above's is marked, and those left out
+ * are listed, struck through; the list can start again from that layer's,
+ * its amounts said afresh in another unit, or be filled in from a rule.
+ * Where these give less than it, or count later, a note says so, never a
+ * refusal.
  */
 function StepsForm({
   type,
   unit,
   rest,
+  allowance,
   steps,
+  above,
   note,
   close,
   check,
@@ -105,7 +172,10 @@ function StepsForm({
   unit: DayUnit;
   /** The fields of all the Type's settings, its Steps' replaced. */
   rest: Record<string, string>;
+  /** The Type's own, before the first Step. */
+  allowance: number;
   steps: Steps | undefined;
+  above: Above | undefined;
   note: string | undefined;
   close: () => void;
   check: FormCheck<TypeSettings> | undefined;
@@ -118,6 +188,11 @@ function StepsForm({
       steps?.list.map((step, key) => ({ ...stepValuesOf(step, unit), key })) ??
       [],
   );
+  const [countFrom, setCountFrom] = useState<StepsCountFrom>(
+    steps?.countFrom ?? "reachedIn",
+  );
+  // Whether it started again from amounts in another unit.
+  const [afresh, setAfresh] = useState(false);
   // The keys in the order last sent, which the errors' places are in.
   const [sent, setSent] = useState<readonly number[]>([]);
   const elsewhere = Object.entries(errors).flatMap(([field, message]) =>
@@ -132,6 +207,24 @@ function StepsForm({
     setEdited((all) =>
       all.map((one) => (one.key === key ? { ...one, ...to } : one)),
     );
+  const own = edited.map((one) => typedStepOf(one, unit));
+  const differences =
+    above &&
+    stepDifferences(
+      { unit, list: own },
+      { unit: above.unit, list: above.steps?.list ?? [] },
+    );
+  /** Puts `list` in place of the Steps there are, its amounts blank if `blank`. */
+  const replace = (list: readonly Step[], blank = false) => {
+    setEdited(
+      list.map((step) => ({
+        ...stepValuesOf(step, unit),
+        ...(blank && blankAllowance(unit)),
+        key: next.current++,
+      })),
+    );
+    setAfresh(blank);
+  };
   /** Adds one a year after the last, or at 1 year. */
   const add = () => {
     const key = next.current++;
@@ -142,8 +235,7 @@ function StepsForm({
           { months: Math.max(0, ...all.map(monthsOf)) + 12, allowance: 0 },
           unit,
         ),
-        allowance: "",
-        ...(unit === "hours" && { allowanceMinutes: "" }),
+        ...blankAllowance(unit),
         key,
       },
     ]);
@@ -160,7 +252,7 @@ function StepsForm({
         void fetcher.submit(
           {
             ...rest,
-            stepsCountFrom: steps?.countFrom ?? "reachedIn",
+            stepsCountFrom: countFrom,
             steps: JSON.stringify(edited, (field, value: unknown) =>
               field === "key" ? undefined : value,
             ),
@@ -250,7 +342,14 @@ function StepsForm({
                   >
                     <XMarkIcon className="size-4" />
                   </Button>
+                  {differences?.steps[index]!.added && <AddedTag />}
                 </div>
+                {above && differences?.steps[index]!.was && (
+                  <AboveGives
+                    name={above.name}
+                    was={[differences.steps[index]!.was]}
+                  />
+                )}
                 {error && (
                   <p
                     id={errorId}
@@ -264,6 +363,20 @@ function StepsForm({
           })}
         </ol>
       )}
+      {above && differences && differences.leftOut.length > 0 && (
+        <div className="flex flex-col gap-1 text-xs">
+          <span id={`${id}-left-out`} className="font-medium">
+            {above.name}’s Steps left out
+          </span>
+          <ul aria-labelledby={`${id}-left-out`}>
+            {differences.leftOut.map((step) => (
+              <li key={step.months} className="text-muted-foreground">
+                <s>{stepText(step, above.unit)}</s>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <Button
         type="button"
         size="sm"
@@ -274,15 +387,74 @@ function StepsForm({
         <PlusIcon aria-hidden className="size-4" />
         Add a Step
       </Button>
+      <StepsRule
+        allowance={allowance}
+        unit={unit}
+        replaces={edited.length > 0}
+        onFill={(filled) => replace(filled)}
+      />
+      {edited.length > 0 && (
+        <fieldset
+          aria-labelledby={`${id}-count-from`}
+          className="flex flex-col gap-1.5 text-sm"
+        >
+          <legend id={`${id}-count-from`} className="mb-1.5 font-medium">
+            A Step reached partway through a Leave year counts
+          </legend>
+          {countFromChoices.map(([value, label]) => (
+            <label key={value} className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="stepsCountFrom"
+                value={value}
+                className={tickClass}
+                checked={countFrom === value}
+                onChange={() => setCountFrom(value)}
+              />
+              {label}
+            </label>
+          ))}
+          {countFrom === "next" && above?.steps?.countFrom === "reachedIn" && (
+            <p className="text-xs font-medium text-amber-700">
+              Later than {above.name}, where a Step counts for the whole of the
+              Leave year it’s reached in. Allowed, but is it meant?
+            </p>
+          )}
+        </fieldset>
+      )}
+      {above && (
+        <LessThanNote
+          name={above.name}
+          less={stepsGiveLess(
+            { unit, allowance, list: own },
+            { ...above, list: above.steps?.list ?? [] },
+          )}
+        />
+      )}
+      {afresh && (
+        <p className="text-xs font-medium text-amber-700">
+          Counted in {unitNames[unit].toLowerCase()} here, each amount is said
+          afresh.
+        </p>
+      )}
       {note && <p className="text-xs font-medium text-amber-700">{note}</p>}
       {[...new Set(elsewhere)].map((message) => (
         <FormError key={message}>{message}</FormError>
       ))}
-      <Buttons
-        saving={saving}
-        label={check ? "Done" : "Save"}
-        onCancel={close}
-      />
+      <Buttons saving={saving} label={check ? "Done" : "Save"} onCancel={close}>
+        {above?.steps && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              replace(above.steps!.list, above.unit !== unit);
+              setCountFrom(above.steps!.countFrom);
+            }}
+          >
+            Start again from {above.name}’s
+          </Button>
+        )}
+      </Buttons>
     </form>
   );
 }

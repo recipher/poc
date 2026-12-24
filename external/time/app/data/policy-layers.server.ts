@@ -61,6 +61,29 @@ export const unitAbove = (
 };
 
 /**
+ * What a Type's dialogs start from in `policy`, among the Policies in use
+ * `policies`: its own settings, or where it sets none, or withdraws the
+ * Type, what the layers above come to.
+ */
+export const standingSettings = (
+  policies: readonly PolicyLayer[],
+  policy: Pick<PolicyLayer, "country" | "accountId">,
+  typeId: string,
+) => {
+  const stack = ownStack(policies, policy);
+  const own = stack.find(
+    ({ country, accountId }) =>
+      country === policy.country && accountId === policy.accountId,
+  );
+  return resolveType(
+    own?.entries[typeId] === "withdrawn"
+      ? stack.filter((layer) => layer !== own)
+      : stack,
+    typeId,
+  )?.settings;
+};
+
+/**
  * Whether `entry` counts per Leave year or per Rolling period with its
  * unit left to the layers above, so has amounts in the unit they come to.
  */
