@@ -53,7 +53,7 @@ export type Within = NonNullable<
 
 /** What the description says of {@link withinField}. */
 export const withinRule = [
-  "A Balance with `within` is counted over its `span`, not the Leave year. Whatever Leave year is asked about, its figures are what's left today, its `asOf`: say so.",
+  'A Balance with `within` is counted over its `span`, not the Leave year. Whatever Leave year is asked about, its figures are what\'s left today, its `asOf`: say so. Word that time as `span` does ("in any 12 months"), and call it nothing else.',
   "For a later day, what's left is `left` of the last of its `changes` on or before that day, or the Balance's own `left` where there's none: never work it out any other way. Where a `total` is more than its `items`, the rest are at the result's `link`: give that for a day after the last listed.",
   "With `open`, the time starts with the first day taken: `open` is the dates today is in, null when none has started, and `later` those that booked leave starts. Leave on a day in none starts a new one, which leave already booked inside it then counts in too.",
   "Going over is allowed, with a warning on the request, and never refused.",
