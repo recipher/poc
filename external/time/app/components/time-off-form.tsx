@@ -79,6 +79,9 @@ export interface TimeOffDraft {
   lastDay: string;
 }
 
+/** What Time off is for, before anything of it is chosen. */
+const nothingChosen = { typeId: "", which: "", caseName: "", date: "" };
+
 /**
  * The one form for Time off, Leave and Absence alike: its days, given by
  * clicking the calendar or with the pickers, its Type grouped by Family,
@@ -188,7 +191,7 @@ export function TimeOffForm({
   const [edits, setEdits] = useState<Record<string, ArrivalDraft>>({});
   const [weeks, setWeeks] = useState("");
   // What it's for, for the Type it was said of: never carried to another.
-  const [itsFor, setItsFor] = useState({ typeId: "", which: "", date: "" });
+  const [itsFor, setItsFor] = useState(nothingChosen);
 
   const { firstDay, lastDay } = draft;
   const perArrival = type?.arrival;
@@ -199,8 +202,23 @@ export function TimeOffForm({
   const fixed = arrival?.types.find(({ typeId }) => typeId === type?.id);
   const setting = fixed?.setting ?? perArrival;
   const ofThisType = occasions.filter(({ typeId }) => typeId === type?.id);
-  const { which: whichOccasion, date: occasionDate } =
-    itsFor.typeId === type?.id ? itsFor : { which: "", date: "" };
+  const {
+    which: whichOccasion,
+    caseName,
+    date: occasionDate,
+  } = itsFor.typeId === type?.id ? itsFor : nothingChosen;
+  const chooseItsFor = (to: Partial<typeof nothingChosen>) =>
+    setItsFor({
+      which: whichOccasion,
+      caseName,
+      date: occasionDate,
+      ...to,
+      typeId: type?.id ?? "",
+    });
+  // What a new one would fix: with Cases, only once one is chosen.
+  const freshSetting = type?.occasion?.find(
+    (one) => (one.caseName ?? "") === caseName,
+  );
   const occasion =
     type?.occasion && ofThisType.find(({ id }) => id === whichOccasion);
   // What it counts in: the unit its Arrival or Occasion fixed, else its Type's.
@@ -311,8 +329,8 @@ export function TimeOffForm({
     ofThisType.length === 0 || whichOccasion === newOccasionChoice;
   const countedOccasion =
     occasion ??
-    (type?.occasion && isNewOccasion && isIsoDate(occasionDate)
-      ? freshOccasion(occasionDate, type.occasion)
+    (freshSetting && isNewOccasion && isIsoDate(occasionDate)
+      ? freshOccasion(occasionDate, freshSetting)
       : undefined);
   const occasionLeaves =
     countedOccasion && counted && span
@@ -517,13 +535,12 @@ export function TimeOffForm({
           occasions={ofThisType}
           worker={occasionWorker}
           which={whichOccasion}
-          onWhich={(which) =>
-            setItsFor({ typeId: type.id, which, date: occasionDate })
-          }
+          onWhich={(which) => chooseItsFor({ which })}
+          fresh={type.occasion}
+          caseName={caseName}
+          onCaseName={(caseName) => chooseItsFor({ caseName })}
           date={occasionDate}
-          onDate={(date) =>
-            setItsFor({ typeId: type.id, which: whichOccasion, date })
-          }
+          onDate={(date) => chooseItsFor({ date })}
           errors={errors}
           recordingFor={recordingFor}
         />

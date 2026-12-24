@@ -31,6 +31,7 @@ import { type Entitlement, signedText, sumText } from "../lib/balances";
 import { carryOverStatusOf } from "../lib/carry-overs-explained";
 import { shortDayText } from "../lib/days";
 import { occasionLeftText } from "../lib/occasion-figures";
+import { whatForText } from "../lib/occasions";
 import {
   adjustmentsShown,
   type EntitlementsSearch,
@@ -111,7 +112,9 @@ const madeToText = (made: MadeAdjustment) => {
   }
   return "arrival" in made
     ? `${made.arrival}${windowChangeText(made.extension)}`
-    : `Occasion on ${shortDayText(made.occasion.date)}`;
+    : made.occasion.caseName === undefined
+      ? `Occasion on ${shortDayText(made.occasion.date)}`
+      : whatForText(made.occasion);
 };
 
 /** What an Adjustment to an Arrival did to its Window, if anything. */
@@ -188,21 +191,21 @@ function OccasionsCell({
     return <span className="block px-2 py-1.5 text-muted-foreground">–</span>;
   }
   const button = (occasion: ListedOccasion) => {
-    const date = shortDayText(occasion.date);
+    const what = whatForText(occasion);
     const left = occasionLeftText(occasion);
     return (
       <button
         key={occasion.occasionId}
         type="button"
-        aria-label={`Adjust ${row.name}’s ${occasion.typeName}, ${date}: ${left}`}
+        aria-label={`Adjust ${row.name}’s ${occasion.typeName}, ${what}: ${left}`}
         className="block w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         onClick={() => adjust(occasion)}
       >
         <span className="block font-medium whitespace-nowrap">
           {occasion.typeName}
         </span>
-        <span className="block text-xs whitespace-nowrap text-muted-foreground">
-          {date}
+        <span className="block max-w-56 text-xs break-words text-muted-foreground">
+          {what}
         </span>
         <span className="block text-xs whitespace-nowrap tabular-nums">
           {left}

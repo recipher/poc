@@ -36,6 +36,7 @@ import type {
 } from "./policies-data.ts";
 import {
   allTypes,
+  casesStored,
   changeValueOf,
   entryIn,
   lockedPolicy,
@@ -247,6 +248,19 @@ export function createPolicyEdits(author: Author) {
         await trx
           .insertInto("policyTypeSchedulingRules")
           .values(rules.map((rule) => ({ policyId, typeId, ...rule })))
+          .execute();
+      }
+      // Its Cases, replaced whole, as its Scheduling rules are.
+      await trx
+        .deleteFrom("policyTypeCases")
+        .where("policyId", "=", policyId)
+        .where("typeId", "=", typeId)
+        .execute();
+      const cases = casesStored(entry);
+      if (cases.length > 0) {
+        await trx
+          .insertInto("policyTypeCases")
+          .values(cases.map((one) => ({ policyId, typeId, ...one })))
           .execute();
       }
       await recordPolicyEdit(

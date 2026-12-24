@@ -10,6 +10,7 @@ import type { OccasionEntitlement } from "../lib/occasion-figures";
 import {
   type OccasionAdjustment,
   occasionAdjustmentText,
+  whatForText,
 } from "../lib/occasions";
 import {
   countedText,
@@ -49,7 +50,7 @@ export function OccasionAdjustmentDialog({
       }}
       title={
         adjusted
-          ? `Adjust ${adjusted.worker.name}’s ${adjusted.occasion.typeName}, ${shortDayText(adjusted.occasion.date)}`
+          ? `Adjust ${adjusted.worker.name}’s ${adjusted.occasion.typeName}, ${whatForText(adjusted.occasion)}`
           : "Adjust"
       }
       description="An Adjustment is never changed or removed: counter it with another."

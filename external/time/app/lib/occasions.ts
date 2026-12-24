@@ -6,13 +6,13 @@
  */
 import type { Author } from "@poc/db";
 
-import { lastDayWithin } from "./days.ts";
+import { isSameCase, type OneAmountSetting } from "./cases.ts";
+import { lastDayWithin, shortDayText } from "./days.ts";
 import { blocksText, type Deadline, deadlineText } from "./deadlines.ts";
 import {
   amountText,
   type FullTimeWeek,
   type OccasionAmount,
-  type OccasionSetting,
   type OccasionUnit,
 } from "./policies.ts";
 import { oneDayProRateExample } from "./pro-rating.ts";
@@ -20,12 +20,47 @@ import type { CountedDay, TimeOffSpan } from "./time-off.ts";
 import { countedText } from "./units.ts";
 
 /**
- * The setting an Occasion fixed when it was made, with the Full-time week
- * its Allowance is pro-rated against, even where no Policy set one.
+ * The setting an Occasion fixed when it was made: what the Case picked, or
+ * its Type's one amount, gave it, with the Case's name as it was then, and
+ * the Full-time week its Allowance is pro-rated against, even where no
+ * Policy set one. A Case's name is for its Worker and their Approvers alone.
  */
-export interface FixedOccasionSetting extends OccasionSetting {
+export interface FixedOccasionSetting extends OneAmountSetting {
+  /** Missing where its Type listed no Cases. */
+  caseName?: string;
   fullTimeWeek: FullTimeWeek;
 }
+
+/** What an Occasion is told by: its date, and its Case where it has one. */
+export interface WhatFor {
+  date: string;
+  caseName?: string | undefined;
+}
+
+/** What it's for, in words: "Death of a parent, 2 Nov 2026", or its date alone. */
+export const whatForText = ({ caseName, date }: WhatFor) =>
+  caseName === undefined
+    ? shortDayText(date)
+    : `${caseName}, ${shortDayText(date)}`;
+
+/** As `whatForText`, where it stands alone: "Death of a parent · 2 Nov 2026". */
+export const whatForHeading = (what: WhatFor) =>
+  what.caseName === undefined
+    ? `For what happens or began on ${shortDayText(what.date)}`
+    : `${what.caseName} · ${shortDayText(what.date)}`;
+
+/**
+ * Whether two of a Type may be for one thing: they have the same Case,
+ * whatever their dates, or, where either has none, the same date.
+ */
+export const mayBeSame = (a: WhatFor, b: WhatFor) =>
+  a.caseName !== undefined && b.caseName !== undefined
+    ? isSameCase(a.caseName, b.caseName)
+    : a.date === b.date;
+
+/** Whether two of a Type have the same date, and the same Case where both have one. */
+export const isSameAgain = (a: WhatFor, b: WhatFor) =>
+  a.date === b.date && mayBeSame(a, b);
 
 /**
  * An Adjustment to an Occasion as the page gets it: signed counted days in

@@ -38,6 +38,7 @@ export const timeOffFields = [
   "actualDate",
   "children",
   "occasion",
+  "occasionCase",
   "occasionDate",
 ] as const;
 
@@ -64,6 +65,7 @@ export const timeOffMessages = {
   actualDate: "Give the date it happened, or none",
   children: "Give how many children, from 1 to 9",
   occasion: "Say which of these it’s for, or that it’s something new",
+  occasionCase: "Say what it’s for",
   occasionDate: "Give the day it happens or began",
 } as const;
 
@@ -139,9 +141,10 @@ export interface OfferedType {
   arrival?: ArrivalSetting;
   /**
    * How its Effective Policy counts it per Occasion, when it does, as a new
-   * one would fix it.
+   * one would fix it: for each Case, in the Policy's order, or its one
+   * amount alone, with no `caseName`.
    */
-  occasion?: FixedOccasionSetting;
+  occasion?: readonly FixedOccasionSetting[];
   /**
    * What the Worker has of it from the last 12 months that counts against
    * nothing, when it counts per Occasion and they have any.

@@ -44,7 +44,7 @@ import {
   occasionFor,
   occasionProblem,
   settingFor,
-  settingToFix,
+  settingsToFix,
 } from "./occasions.server.ts";
 import {
   type TimeOff,
@@ -458,7 +458,7 @@ export function createOpenAbsenceWrites(
                     trx,
                     { workerId: worker.id, typeId: input.typeId },
                     input,
-                    settingToFix(counting, policy, calendar.workingWeek),
+                    settingsToFix(counting, policy, calendar.workingWeek),
                   )
                 : undefined;
             if (counting.per === "occasion" && !its) {

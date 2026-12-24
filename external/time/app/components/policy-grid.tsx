@@ -30,6 +30,7 @@ import {
   resolveType,
   type Resolved,
 } from "../lib/effective-policy";
+import { casesIn } from "../lib/cases";
 import { blocksText, deadlineAndBlocksText } from "../lib/deadlines";
 import { floatingHolidaysWarning } from "../lib/floating-holidays";
 import {
@@ -63,6 +64,8 @@ import {
   ruleText,
   type SchedulingRule,
 } from "../lib/scheduling";
+import { CasesRow } from "./cases-row";
+import { CasesDialog } from "./policy-dialogs/cases-dialog";
 import { FormError } from "./policy-dialogs/dialog-parts";
 import { FullTimeWeekDialog } from "./policy-dialogs/full-time-week-dialog";
 import { HolidaysDialog } from "./policy-dialogs/holidays-dialog";
@@ -158,7 +161,10 @@ function EntryCell({
         ),
         occasion: ({ proRate, gives }) => (
           <>
-            <DeadlineLine gives={gives} setHere={setHere} />
+            {/* With a list, each Case's are in the row below. */}
+            {!("cases" in gives) && (
+              <DeadlineLine gives={gives} setHere={setHere} />
+            )}
             <ApprovalLine resolved={resolved} setHere={setHere} />
             <ProRateLine proRate={proRate} setHere={setHere} />
           </>
@@ -390,7 +396,8 @@ const protectedByIn = (resolved: Resolved | undefined) =>
 /** Which of the grid's dialogs is open, and for which Type. */
 type Open =
   | {
-      dialog: "settings" | "rename" | "protected-days" | "scheduling-rules";
+      dialog:
+        "settings" | "rename" | "protected-days" | "scheduling-rules" | "cases";
       type: Type;
     }
   | {
@@ -975,6 +982,16 @@ export function PolicyGrid({
                         />,
                       ]
                     : []),
+                  ...(casesIn(resolveType(stack, type.id)?.settings)
+                    ? [
+                        <CasesRow
+                          key={`${type.id}-cases`}
+                          type={type}
+                          stack={stack}
+                          onOpen={() => setOpen({ dialog: "cases", type })}
+                        />,
+                      ]
+                    : []),
                 ]),
             ])}
           </tbody>
@@ -1073,6 +1090,16 @@ export function PolicyGrid({
             leaveYear={resolveLeaveYear(stack).leaveYear}
             today={today}
             open={open.dialog === "scheduling-rules"}
+            onOpenChange={closing}
+          />
+          <CasesDialog
+            type={open.type}
+            policy={policy}
+            entry={policy.entries[open.type.id]}
+            above={
+              above.length > 0 ? resolveType(above, open.type.id) : undefined
+            }
+            open={open.dialog === "cases"}
             onOpenChange={closing}
           />
         </>

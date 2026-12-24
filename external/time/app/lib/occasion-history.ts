@@ -16,9 +16,10 @@ export const occasionHistoryLines = (
   changes: readonly OccasionChange[],
 ): HistoryLine[] =>
   changes.map(({ id, by, at, kind, after }) => {
+    const { caseName } = (after.setting ?? {}) as Record<string, unknown>;
     const what =
       kind === "added" && typeof after.date === "string"
-        ? `Added with the date ${shortDayText(after.date)}`
+        ? `Added${typeof caseName === "string" ? ` for “${caseName}”,` : ""} with the date ${shortDayText(after.date)}`
         : "Changed";
     const whom = by.id === "system" ? "System" : by.name;
     return {

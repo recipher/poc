@@ -10,7 +10,6 @@ import {
   leaveYearFields,
   standardDayFields,
   fullTimeWeekFields,
-  settingsFields,
   typeFields,
   typeNameTaken,
   units,
@@ -33,6 +32,7 @@ import {
   fieldErrors,
   policySetupInput,
   renameTypeInput,
+  settingsErrors,
   typeSettingsInput,
 } from "./policy-input.server";
 import {
@@ -191,7 +191,7 @@ const writes: Record<string, Write> = {
     if (!typeId) return undefined;
     const parsed = typeSettingsInput.safeParse(values);
     if (!parsed.success) {
-      return { errors: fieldErrors(parsed.error, settingsFields) };
+      return { errors: settingsErrors(parsed.error) };
     }
     // The dialog never offers a Type to protect or pause itself.
     if (protectsItself(parsed.data, typeId)) return undefined;
@@ -231,7 +231,7 @@ const writes: Record<string, Write> = {
     if (!typeId) return undefined;
     const parsed = typeSettingsInput.safeParse(values);
     if (!parsed.success) {
-      return { errors: fieldErrors(parsed.error, settingsFields) };
+      return { errors: settingsErrors(parsed.error) };
     }
     if (protectsItself(parsed.data, typeId)) return undefined;
     return { ok: true, checked: parsed.data };
