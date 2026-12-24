@@ -6,6 +6,7 @@ import {
   leaveYearBefore,
   leaveYearHolding,
   leaveYearsBetween,
+  leaveYearsEnded,
   leaveYearsHolding,
   leaveYearsNamed,
   leaveYearsOf,
@@ -104,6 +105,45 @@ describe("The Leave years of several days", () => {
     // Both in one, whichever comes first.
     expect(between("2026-06-01", "2026-05-01")).toEqual([2026]);
     expect(between("2028-06-01", "2026-05-01")).toEqual([]);
+  });
+});
+
+describe("The Leave years ended since the last closed", () => {
+  /** A Worker's from 1 January, the calendar years `closed` closed. */
+  const closing = (...closed: number[]) =>
+    leaveYearsOf({
+      leaveYear: { day: 1, month: 1 },
+      startDate: "2020-03-02",
+      carryOvers: closed.map((year) => ({
+        yearFirstDay: `${year}-01-01`,
+        yearLastDay: `${year}-12-31`,
+      })),
+    });
+  const ended = (...args: Parameters<typeof leaveYearsEnded>) =>
+    leaveYearsEnded(...args).map(({ year }) => year);
+
+  it("are each one after it that's over, oldest first", () => {
+    expect(ended(closing(2025, 2026), "2029-12-31")).toEqual([2027, 2028]);
+    expect(ended(closing(2025, 2026), "2030-01-01")).toEqual([
+      2027, 2028, 2029,
+    ]);
+  });
+
+  it("are none once the last to end is closed", () => {
+    expect(ended(closing(2028), "2029-01-01")).toEqual([]);
+  });
+
+  it("are only the last to end with none closed", () => {
+    expect(ended(closing(), "2029-01-05")).toEqual([2028]);
+  });
+
+  it("go by another closed one when it's given", () => {
+    expect(
+      ended(closing(2026, 2027), "2029-01-05", {
+        start: "2026-01-01",
+        end: "2026-12-31",
+      }),
+    ).toEqual([2027, 2028]);
   });
 });
 
