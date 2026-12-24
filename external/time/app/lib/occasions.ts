@@ -4,6 +4,8 @@
  * gives less than another, and what pro-rating it gives. Pure and
  * client-safe.
  */
+import type { Author } from "@poc/db";
+
 import { lastDayWithin } from "./days.ts";
 import { blocksText, type Deadline, deadlineText } from "./deadlines.ts";
 import {
@@ -26,8 +28,23 @@ export interface FixedOccasionSetting extends OccasionSetting {
 }
 
 /**
+ * An Adjustment to an Occasion as the page gets it: signed counted days in
+ * its unit, or in hours minutes, with a reason the Worker reads. An
+ * Administrator's, never changed or removed.
+ */
+export interface OccasionAdjustment {
+  id: string;
+  amount: number;
+  reason: string;
+  /** When it was made, an ISO timestamp. */
+  madeAt: string;
+  madeBy: Author;
+}
+
+/**
  * A Worker's Occasion as they and their Approvers see it: its date, the
- * setting it fixed, and what its Standing Time off (`standing`, Open
+ * setting it fixed, the Adjustments made to it, oldest first, and what its
+ * Standing Time off (`standing`, Open
  * Absence to today) counts, in its unit, or in hours in minutes: taken,
  * booked and awaiting a decision; and those days themselves (`counted`).
  */
@@ -36,6 +53,7 @@ export interface OccasionShown {
   typeId: string;
   date: string;
   setting: FixedOccasionSetting;
+  adjustments: OccasionAdjustment[];
   taken: number;
   booked: number;
   awaiting: number;
@@ -43,6 +61,13 @@ export interface OccasionShown {
   /** Each day `standing` counts, by date. */
   counted: CountedDay[];
 }
+
+/** An Adjustment in words: "Added 2 days: “A long journey”." */
+export const occasionAdjustmentText = (
+  { amount, reason }: Pick<OccasionAdjustment, "amount" | "reason">,
+  unit: OccasionUnit,
+) =>
+  `${amount < 0 ? "Took away" : "Added"} ${countedText(amount, unit)}: “${reason}”.`;
 
 /**
  * What an Occasion's Standing Time off counts, in words: "2 days taken · 1

@@ -9,10 +9,10 @@ import { blocksOf } from "./blocks.ts";
 import { lastDayWithin, shortDayText } from "./days.ts";
 import type { DeadlineKind } from "./deadlines.ts";
 import type { FixedOccasionSetting, OccasionShown } from "./occasions.ts";
-import { occasionTotalsText } from "./occasions.ts";
+import { occasionAdjustmentText, occasionTotalsText } from "./occasions.ts";
 import { allowanceOn } from "./pro-rating.ts";
 import type { CountedDay, TimeOffSpan } from "./time-off.ts";
-import { countedText, dayInUnit } from "./units.ts";
+import { countedText, dayInUnit, signedCountedText } from "./units.ts";
 import type { WorkingCalendar } from "./working-days.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
 
@@ -25,20 +25,26 @@ export interface OccasionWorker {
   patterns: readonly WorkingPattern[];
 }
 
-/**
- * What an Occasion's figures are read by: its Worker, their Working days
- * (`calendar`), which join its Blocks, and `today`, which its Deadline may
- * be past.
- */
-export interface OccasionReader extends OccasionWorker {
-  calendar: WorkingCalendar;
+/** A Worker as of `today`, which an Occasion's Deadline may be past. */
+export interface OccasionWorkerToday extends OccasionWorker {
   today: string;
+}
+
+/** And their Working days (`calendar`), which join an Occasion's Blocks. */
+export interface OccasionReader extends OccasionWorkerToday {
+  calendar: WorkingCalendar;
 }
 
 /** What of an Occasion its figures are worked out from. */
 export type OccasionCounted = Pick<
   OccasionShown,
-  "date" | "setting" | "taken" | "booked" | "awaiting" | "standing"
+  | "date"
+  | "setting"
+  | "adjustments"
+  | "taken"
+  | "booked"
+  | "awaiting"
+  | "standing"
 >;
 
 /** One not made yet, on `date` by `setting`, which nothing counts against. */
@@ -48,6 +54,7 @@ export const freshOccasion = (
 ): OccasionCounted => ({
   date,
   setting,
+  adjustments: [],
   taken: 0,
   booked: 0,
   awaiting: 0,
@@ -55,12 +62,12 @@ export const freshOccasion = (
 });
 
 /**
- * What an Occasion on `date` gives, in its unit, or `null` for no fixed
- * amount: the Allowance it fixed, where pro-rated scaled up as well as down
+ * What an Occasion on `date` gives before its Adjustments, in its unit, or
+ * `null` for no fixed amount: the Allowance it fixed, where pro-rated scaled up as well as down
  * by the pattern in force on that date, or on the Worker's Start date if
  * later. Whole for a joiner or leaver, and never scaled in weeks.
  */
-export function occasionEntitlementOf(
+export function occasionAllowanceOf(
   { date, setting }: Pick<OccasionCounted, "date" | "setting">,
   { startDate, patterns }: OccasionWorker,
 ): number | null {
@@ -76,6 +83,23 @@ export function occasionEntitlementOf(
     allowance,
     { patterns, fullTimeWeek },
     unit,
+  );
+}
+
+/**
+ * What an Occasion gives, in its unit: its Allowance, as
+ * `occasionAllowanceOf`, and its Adjustments, never pro-rated. `null` for no
+ * fixed amount, whatever was added before.
+ */
+export function occasionEntitlementOf(
+  occasion: Pick<OccasionCounted, "date" | "setting" | "adjustments">,
+  by: OccasionWorker,
+): number | null {
+  const allowance = occasionAllowanceOf(occasion, by);
+  if (allowance === null) return null;
+  return occasion.adjustments.reduce(
+    (total, { amount }) => total + amount,
+    allowance,
   );
 }
 
@@ -118,10 +142,10 @@ export interface OccasionFigures {
   deadline: DeadlineDates | undefined;
 }
 
-/** The figures of `occasion`, read by `by`. */
+/** The figures of `occasion` for the Worker `by` describes. */
 export function occasionFiguresOf(
   occasion: OccasionCounted,
-  by: OccasionReader,
+  by: OccasionWorkerToday,
 ): OccasionFigures {
   const { setting, taken, booked, awaiting } = occasion;
   const entitlement = occasionEntitlementOf(occasion, by);
@@ -267,7 +291,7 @@ export function occasionLeavesOf(
     };
   }
   const left = after.left!;
-  const given = countedText(entitlement, unit);
+  const given = signedCountedText(entitlement, unit);
   if (left >= 0) {
     return {
       before,
@@ -293,12 +317,14 @@ export const sameDateText =
 
 /**
  * One Occasion as a card's row or a request's card lists it, with what its
- * Standing Time off is `warnings` for: late, or in more Blocks than usual.
+ * Standing Time off is `warnings` for, late or in more Blocks than
+ * usual, and each Adjustment to it in words (`adjusted`), oldest first.
  */
 export interface OccasionRow extends OccasionFigures {
   occasionId: string;
   date: string;
   warnings: string[];
+  adjusted: string[];
 }
 
 const rowOf = (occasion: OccasionShown, by: OccasionReader): OccasionRow => {
@@ -312,6 +338,9 @@ const rowOf = (occasion: OccasionShown, by: OccasionReader): OccasionRow => {
       ...lateText(unit, deadline, occasion.standing, occasion.counted),
       ...moreBlocksText(occasion, by.calendar),
     ],
+    adjusted: occasion.adjustments.map((adjustment) =>
+      occasionAdjustmentText(adjustment, unit),
+    ),
   };
 };
 
@@ -365,3 +394,37 @@ export function occasionsBeside(
     others: rows(beside.filter((one) => !isSame(one))),
   };
 }
+
+/**
+ * One Occasion as the Entitlements Section lists it, to adjust: its figures,
+ * with what its setting gives in full (`given`) and once pro-rated
+ * (`allowance`), both `null` for no fixed amount, and each Adjustment.
+ */
+export interface OccasionEntitlement extends OccasionFigures {
+  occasionId: string;
+  date: string;
+  typeId: string;
+  given: number | null;
+  allowance: number | null;
+  adjustments: OccasionShown["adjustments"];
+}
+
+/**
+ * Those of a Worker's `occasions` with Standing Time off, as the
+ * Entitlements Section lists them, whatever their Types count by now.
+ */
+export const occasionEntitlementsOf = (
+  occasions: readonly OccasionShown[],
+  by: OccasionWorkerToday,
+): OccasionEntitlement[] =>
+  occasions
+    .filter(({ standing }) => standing.length > 0)
+    .map((occasion) => ({
+      ...occasionFiguresOf(occasion, by),
+      occasionId: occasion.id,
+      date: occasion.date,
+      typeId: occasion.typeId,
+      given: occasion.setting.gives.allowance,
+      allowance: occasionAllowanceOf(occasion, by),
+      adjustments: occasion.adjustments,
+    }));

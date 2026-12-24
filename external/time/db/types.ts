@@ -239,6 +239,17 @@ export interface ListCache {
   type: string;
 }
 
+export interface OccasionAdjustments {
+  amount: Numeric | null;
+  amountMinutes: number | null;
+  id: string;
+  madeAt: Generated<Timestamp>;
+  madeBy: Author;
+  occasionId: string;
+  reason: string;
+  unit: OccasionUnit;
+}
+
 export interface Occasions {
   allowance: Numeric | null;
   allowanceMinutes: number | null;
@@ -505,6 +516,7 @@ export interface DB {
   holidayCountryYears: HolidayCountryYears;
   legalEntityCopies: LegalEntityCopies;
   listCache: ListCache;
+  occasionAdjustments: OccasionAdjustments;
   occasions: Occasions;
   outbox: Outbox;
   payGroupCopies: PayGroupCopies;

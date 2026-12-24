@@ -54,8 +54,8 @@ export function OccasionCard({ card }: { card: ShownOccasionCard }) {
  * One of them: its date, what's left ("N over" below nothing, "N lapsed"
  * once its Deadline has passed, or that there's no fixed amount), its bar,
  * what's taken, booked and awaiting a decision, with its Deadline while
- * something is left, and what of its leave is late or in more Blocks than
- * usual.
+ * something is left, what of its leave is late or in more Blocks than
+ * usual, and each Adjustment with its reason.
  */
 function Row({ row, colour }: { row: OccasionRow; colour: number }) {
   const date = shortDayText(row.date);
@@ -86,6 +86,11 @@ function Row({ row, colour }: { row: OccasionRow; colour: number }) {
           className="text-xs text-amber-700 dark:text-amber-400"
         >
           {warning}
+        </span>
+      ))}
+      {row.adjusted.map((sentence, index) => (
+        <span key={index} className="text-xs text-muted-foreground">
+          {sentence}
         </span>
       ))}
     </li>
