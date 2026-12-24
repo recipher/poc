@@ -53,8 +53,11 @@ describe("A cut-down Leave year's Entitlement", () => {
       "The Policy gives 25 days of Annual leave a Leave year.",
       "The day after the last Leave year that had ended, 1 Jan 2027, leaves 59 of the Leave year’s 365 days, so it’s pro-rated to 4.5 days, rounded up to the nearest half day.",
     ]);
-    expect(cutDownYearText("2027-01-01")).toBe(
-      "When the Policy changed, this Leave year was cut down to start the day after the last one that had ended, 1 Jan 2027. That leaves part of the Allowance.",
+    expect(cutDownYearText("2027-01-01", false)).toBe(
+      "When the start of your Leave year moved, this Leave year was cut down to start the day after the last one that had ended, 1 Jan 2027. That leaves part of the Allowance.",
+    );
+    expect(cutDownYearText("2027-01-01", true)).toMatch(
+      /^When the start of their Leave year moved, /,
     );
   });
 

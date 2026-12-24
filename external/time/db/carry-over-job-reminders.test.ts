@@ -241,6 +241,7 @@ describe("TimeCarryOverJob's reminders", () => {
       unusedDays: 5,
       lastDay: "2027-03-31",
       carriedFromYear: 2026,
+      carriedFrom: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
     });
     for (const { Detail } of reminders()) {
       expect(
@@ -284,6 +285,7 @@ describe("TimeCarryOverJob's reminders", () => {
         lastDay: "2027-12-31",
         protectedBy: "Sickness",
         carriedFromYear: 2026,
+        carriedFrom: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
       },
     ]);
     expect(
@@ -325,6 +327,7 @@ describe("TimeCarryOverJob's reminders", () => {
         unusedDays: 5,
         lastDay: "2028-03-31",
         carriedFromYear: 2027,
+        carriedFrom: { firstDay: "2027-01-01", lastDay: "2027-12-31" },
       }),
       expect.objectContaining({
         carryOverId: await into2028(longService.id),
@@ -332,6 +335,7 @@ describe("TimeCarryOverJob's reminders", () => {
         unusedDays: 10,
         lastDay: "2028-03-31",
         carriedFromYear: 2026,
+        carriedFrom: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
       }),
     ]);
     for (const detail of details) {

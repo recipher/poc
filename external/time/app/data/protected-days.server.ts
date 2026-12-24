@@ -6,7 +6,7 @@
 // from before they held more than Protected days, which the server a
 // deploy behind still reads.
 import { newId } from "@poc/db";
-import { sql, type Kysely, type Transaction } from "kysely";
+import { sql, type Kysely, type RawBuilder, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { Entitlement, StandingDay } from "../lib/balances.ts";
@@ -35,6 +35,26 @@ export type StoredCarryOverPart = CarryOverPart & {
   id: string;
   carryOverId: string;
 };
+
+/**
+ * The last day of the Leave year from `carriedFrom` that days in the
+ * Carry-over with id `carryOverId` were left in: where the same Type's
+ * Carry-over out of it says it ended, or none without one.
+ */
+export const carriedToOf = (
+  carryOverId: RawBuilder<unknown>,
+  carriedFrom: RawBuilder<unknown>,
+) => sql<string | null>`(
+  select origin.year_last_day
+  from carry_overs holder
+  join carry_overs origin
+    on origin.worker_id = holder.worker_id
+    and origin.type_id = holder.type_id
+    and origin.year_first_day = ${carriedFrom}
+  where holder.id = ${carryOverId}
+  order by origin.anchor
+  limit 1
+)`;
 
 /**
  * The parts of the Carry-overs with `carryOverIds`, by Carry-over, in the
@@ -68,6 +88,10 @@ export async function readParts(
       "carryOverProtectedDays.coveredInWeeksMinutes",
       "carryOverProtectedDays.minutes",
       "carryOverProtectedDays.remindedAt",
+      carriedToOf(
+        sql.ref("carryOverProtectedDays.carryOverId"),
+        sql.ref("carryOverProtectedDays.carriedFrom"),
+      ).as("carriedTo"),
     ])
     .where(
       "carryOverProtectedDays.carryOverId",
@@ -94,6 +118,7 @@ export async function readParts(
         protectorTypeId: row.protectorTypeId,
         protectorName: row.protectorName,
         carriedFrom: row.carriedFrom,
+        ...(row.carriedTo === null ? {} : { carriedTo: row.carriedTo }),
         passing: row.passing,
         expiryMonths: row.expiryMonths,
         useBy: row.useBy,

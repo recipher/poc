@@ -328,7 +328,7 @@ export function carryOverEntryText(
   sentences.push(
     ...(carryOver.parts ?? [])
       .filter(({ days }) => days > 0)
-      .map((part) => partText(part, carryOver.yearFirstDay)),
+      .map((part) => partText(part, carryOver)),
   );
   const when = history
     ? ` on ${shortDayText(history.madeAt.slice(0, 10))}`
@@ -380,10 +380,13 @@ export function carryOverEntryText(
 
 /**
  * A part of a Carry-over beyond its Tiers in a sentence: Protected days,
- * or days carried passing through, from the Leave year starting
- * `yearFirstDay` where it doesn't say.
+ * or days carried passing through, from the Leave year `carryOver` closed
+ * where it doesn't say.
  */
-function partText(part: CarryOverPart, yearFirstDay: string) {
+function partText(
+  part: CarryOverPart,
+  carryOver: Pick<CarryOver, "yearFirstDay" | "yearLastDay">,
+) {
   const useBy =
     part.useBy === null
       ? "kept for good"
@@ -392,7 +395,7 @@ function partText(part: CarryOverPart, yearFirstDay: string) {
     return `Second Tier: ${daysText(part.days)}, ${useBy}.`;
   }
   if (part.passing) {
-    return `${partLabelOf(part, { yearFirstDay })}, passed through: ${daysText(part.days)}, ${useBy}.`;
+    return `${partLabelOf(part, carryOver)}, passed through: ${daysText(part.days)}, ${useBy}.`;
   }
   return `Protected by ${part.protectorName}: ${daysText(part.days)} of the ${daysText(part.covered ?? 0).replace(/days?$/, (unit) => `Working ${unit}`)} it covered, ${useBy}.`;
 }

@@ -7,6 +7,7 @@ import { sql } from "kysely";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
+import { balanceRowsOf } from "../lib/balances.ts";
 import {
   type CarryOverRule,
   type LeaveYear,
@@ -583,6 +584,33 @@ describe("A change undone", () => {
       { year: "2027-01-01 2027-03-31", leftOver: 6.5, days: 6.5 },
       // The 6.5 keep their own date, 31 March 2028, so pass through beside.
       { year: "2027-04-01 2027-12-31", leftOver: 25.5, days: 19 },
+    ]);
+
+    // Each names the short year it came from by its own last day, on the
+    // card and in the reminder, though both began in 2027.
+    const on = "2028-03-10";
+    const [in2028] = await balancesOf(ada, annual, on, [2028]);
+    expect(balanceRowsOf(in2028!, on)).toMatchObject({
+      carried: [
+        { label: "Carried from the year to 31 Mar 2027", left: 6.5 },
+        { label: "Carried from the year to 31 Dec 2027", left: 19 },
+      ],
+      outlasting: [],
+    });
+    await owner.deleteFrom("outbox").execute();
+    await remindCarryOvers(db, on);
+    const sent = await owner.selectFrom("outbox").selectAll().execute();
+    expect(
+      sent
+        .map(({ detail }) => detail as { workerId: string })
+        .filter(({ workerId }) => workerId === ada.id),
+    ).toMatchObject([
+      {
+        unusedDays: 6.5,
+        lastDay: "2028-03-31",
+        carriedFromYear: 2027,
+        carriedFrom: { firstDay: "2027-01-01", lastDay: "2027-03-31" },
+      },
     ]);
   });
 });

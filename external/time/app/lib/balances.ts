@@ -59,6 +59,7 @@ import {
   type WorkerLeaveYear,
   type WorkerLeaveYears,
 } from "./leave-year.ts";
+import { carriedYearOf, carriedYearText } from "./leave-year-names.ts";
 import {
   periodsOf,
   proRatedAmount,
@@ -1076,7 +1077,7 @@ export interface CarriedPot extends Pot {
    * The Leave year its days were left in, where the Balance holds days
    * carried from more than one, as its rows say (ADR 0088).
    */
-  year?: number;
+  leftIn?: LeaveYearBounds;
 }
 
 /**
@@ -1197,7 +1198,7 @@ interface UnusedPot {
   /** The first day of the Leave year its days were left in. */
   carriedFrom: string;
   protectedBy?: string;
-  year?: number;
+  leftIn?: LeaveYearBounds;
 }
 
 /**
@@ -1219,8 +1220,7 @@ function unusedPotsOf({
   const ordinary: UnusedPot[] = [];
   const parts: UnusedPot[] = [];
   const byYear = labelledByYear({ carryOvers, uses, partUses });
-  const yearOf = (carriedFrom: string) =>
-    byYear ? { year: Number(carriedFrom.slice(0, 4)) } : {};
+  const leftIn = (year: LeaveYearBounds) => (byYear ? { leftIn: year } : {});
   carryOvers.forEach((carryOver, index) => {
     const use = uses[index];
     if (carryOver.days > 0 && use && !use.expired && use.unused > 0) {
@@ -1230,7 +1230,7 @@ function unusedPotsOf({
         expiryDate: use.expiryDate,
         part: false,
         carriedFrom: carryOver.yearFirstDay,
-        ...yearOf(carryOver.yearFirstDay),
+        ...leftIn(carriedYearOf({}, carryOver)),
       });
     }
     (carryOver.parts ?? []).forEach((part, partIndex) => {
@@ -1247,7 +1247,7 @@ function unusedPotsOf({
         ...(part.protectorName === null
           ? {}
           : { protectedBy: part.protectorName }),
-        ...yearOf(carriedFrom),
+        ...leftIn(carriedYearOf(part, carryOver)),
       });
     });
   });
@@ -1327,7 +1327,7 @@ function potsOf(
       ...(pot.protectedBy === undefined
         ? {}
         : { protectedBy: pot.protectedBy }),
-      ...(pot.year === undefined ? {} : { year: pot.year }),
+      ...(pot.leftIn && { leftIn: pot.leftIn }),
     });
   }
   const total = inYear.reduce((sum, { amount }) => sum + amount, 0);
@@ -1355,7 +1355,7 @@ function potsOf(
         ...(pot.protectedBy === undefined
           ? {}
           : { protectedBy: pot.protectedBy }),
-        ...(pot.year === undefined ? {} : { year: pot.year }),
+        ...(pot.leftIn && { leftIn: pot.leftIn }),
       });
     }
   }
@@ -1797,7 +1797,8 @@ function protectedText(
  * part of its Protected days' ("Protected by Sickness") or of days carried
  * passing through ("Carried over"), the days carried, what's left of them,
  * its date. Where the rows come from more than one Leave year, each says
- * which ("Carried from 2027", "Protected by Sickness, from 2027").
+ * which ("Carried from 2027", "Protected by Sickness, from the year to 14
+ * Jul 2027").
  */
 export interface CarriedRow {
   label: string;
@@ -1977,7 +1978,6 @@ export function balanceRowsOf(
   const outlasting: typeof carried = [];
   // Once there's more than one, each says the year it came from.
   const byYear = labelledByYear(entitlement);
-  const yearOf = (carriedFrom: string) => carriedFrom.slice(0, 4);
   let counted = 0;
   let used = 0;
   let deficit = 0;
@@ -1998,7 +1998,7 @@ export function balanceRowsOf(
         from: carryOver.yearFirstDay,
         row: {
           label: byYear
-            ? `Carried from ${yearOf(carryOver.yearFirstDay)}`
+            ? `Carried from ${carriedYearText(carriedYearOf({}, carryOver))}`
             : "Carried over",
           days: carryOver.days,
           left: use.expired ? 0 : use.unused,
@@ -2017,13 +2017,14 @@ export function balanceRowsOf(
       counted += part.days - partUse.lapse;
       used += partUse.used;
       const from = part.carriedFrom ?? carryOver.yearFirstDay;
+      const leftIn = carriedYearText(carriedYearOf(part, carryOver));
       const row = {
         label:
           part.protectorName === null
             ? byYear
-              ? `Carried from ${yearOf(from)}`
+              ? `Carried from ${leftIn}`
               : "Carried over"
-            : `Protected by ${part.protectorName}${byYear ? `, from ${yearOf(from)}` : ""}`,
+            : `Protected by ${part.protectorName}${byYear ? `, from ${leftIn}` : ""}`,
         days: part.days,
         left: partUse.expired ? 0 : partUse.unused,
         ...carriedDateOf(partUse, today, fullDayText, balance.unit),
@@ -2202,11 +2203,12 @@ export const allThatsLeft = (lapse: number) =>
 export const lastEndedText = "the day after the last Leave year that had ended";
 
 /**
- * Why a Leave year's first day, `start`, isn't its Policy's, on the card of
- * one cut down.
+ * Why a Leave year's first day, `start`, isn't its Policy's, for one cut
+ * down, to the Worker or `forApprover`. What moved it isn't kept, a changed
+ * Policy or another Country or Account, so it says only what's true of all.
  */
-export const cutDownYearText = (start: string) =>
-  `When the Policy changed, this Leave year was cut down to start the day after the last one that had ended, ${shortDayText(start)}. That leaves part of the Allowance.`;
+export const cutDownYearText = (start: string, forApprover: boolean) =>
+  `When the start of ${forApprover ? "their" : "your"} Leave year moved, this Leave year was cut down to start the day after the last one that had ended, ${shortDayText(start)}. That leaves part of the Allowance.`;
 
 /**
  * Why pro-rating brought an Allowance to `days`, in a sentence: by
@@ -2363,15 +2365,15 @@ const fromToText = ({ from, to }: Pot, unit: DayUnit) =>
 
 /**
  * Where a pot of carried days comes from: "carried over", "protected by
- * Sickness"; given its year, "carried from 2027", "protected by Sickness,
- * from 2027".
+ * Sickness"; given its Leave year, "carried from the year to 14 Jul 2027",
+ * "protected by Sickness, from 2027".
  */
-const sourceText = ({ protectedBy, year }: CarriedPot) =>
+const sourceText = ({ protectedBy, leftIn }: CarriedPot) =>
   protectedBy === undefined
-    ? year === undefined
-      ? "carried over"
-      : `carried from ${year}`
-    : `protected by ${protectedBy}${year === undefined ? "" : `, from ${year}`}`;
+    ? leftIn
+      ? `carried from ${carriedYearText(leftIn)}`
+      : "carried over"
+    : `protected by ${protectedBy}${leftIn ? `, from ${carriedYearText(leftIn)}` : ""}`;
 
 /**
  * Each pot a request takes from, a line each, in the order it takes them:

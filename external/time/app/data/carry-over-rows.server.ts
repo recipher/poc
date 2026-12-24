@@ -221,6 +221,7 @@ export const partOf = (
   protectorTypeId: part.protectorTypeId,
   protectorName: part.protectorName,
   ...(part.carriedFrom === undefined ? {} : { carriedFrom: part.carriedFrom }),
+  ...(part.carriedTo === undefined ? {} : { carriedTo: part.carriedTo }),
   passing: part.passing,
   expiryMonths: part.expiryMonths,
   useBy: part.useBy,

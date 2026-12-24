@@ -23,14 +23,16 @@ import {
 import type { DB } from "../../db/types.ts";
 import { entitlementOf } from "../lib/balances.ts";
 import { type CarryOver, reminderLead } from "../lib/carry-overs.ts";
-import { addDays } from "../lib/days.ts";
+import { addDays, partsOf } from "../lib/days.ts";
 import { type EffectivePolicy, proRateByOf } from "../lib/effective-policy.ts";
 import { floatingOf } from "../lib/floating-holidays.ts";
 import {
   leaveYearAfter,
+  type LeaveYearBounds,
   leaveYearHolding,
   leaveYearsOf,
 } from "../lib/leave-year.ts";
+import { carriedYearOf } from "../lib/leave-year-names.ts";
 import {
   byCounting,
   type DayUnit,
@@ -46,7 +48,7 @@ import {
 } from "./carry-overs.server.ts";
 import { readAdjustments } from "./entitlements.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
-import { passingOf } from "./protected-days.server.ts";
+import { carriedToOf, passingOf } from "./protected-days.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import {
@@ -78,6 +80,8 @@ type Candidate = RemindedWorker & {
   lastDay: string;
   /** The first day of the Leave year the days were left in. */
   carriedFrom: string;
+  /** That Leave year, both its days. */
+  leftIn: LeaveYearBounds;
   /** The Tier, where it's the Carry-over's own Tier part. */
   tier?: TierNumber;
   /** The Type whose Time off protects the days, `null` for ordinary days. */
@@ -97,6 +101,9 @@ interface PartRow {
   protectorName: string | null;
   useBy: string | null;
   carriedFrom: string;
+  carriedTo: string | null;
+  yearFirstDay: string;
+  yearLastDay: string;
   days: string | null;
   minutes: number | null;
   remindedAt: Date | null;
@@ -119,7 +126,8 @@ interface PartRow {
  * (ADR 0067). Use goes soonest to lapse first, as the Entitlement has it
  * (ADR 0085), counting all Standing Time off of the Type up to and
  * including the last day (Requested included). Every Event names the
- * Leave year its days were left in (`carriedFromYear`), and a Protected
+ * Leave year its days were left in, by its first and last days
+ * (`carriedFrom`) and the year it starts in (`carriedFromYear`), and a Protected
  * part's its protecting Type (`protectedBy`) too. Days that outlast the next
  * Leave year pass into its Carry-over as a part, and are reminded once
  * whichever Carry-over holds them, as the latest: the mark goes on them in
@@ -159,6 +167,11 @@ export async function remindCarryOvers(
       eb.fn
         .coalesce("part.carriedFrom", "carryOvers.yearFirstDay")
         .as("carriedFrom"),
+      carriedToOf(sql.ref("carryOvers.id"), sql.ref("part.carriedFrom")).as(
+        "carriedTo",
+      ),
+      "carryOvers.yearFirstDay",
+      "carryOvers.yearLastDay",
       "part.days",
       "part.minutes",
       "part.remindedAt",
@@ -234,6 +247,13 @@ export async function remindCarryOvers(
       typeName: latest.typeName,
       lastDay: latest.useBy!,
       carriedFrom: latest.carriedFrom,
+      leftIn: carriedYearOf(
+        {
+          carriedFrom: latest.carriedFrom,
+          ...(latest.carriedTo === null ? {} : { carriedTo: latest.carriedTo }),
+        },
+        latest,
+      ),
       ...(latest.tier === null ? {} : { tier: latest.tier }),
       protector:
         latest.protectorTypeId === null
@@ -347,7 +367,7 @@ async function remindCarryOver(
   // As it is now, under the lock: another run may have reminded it, or a
   // write fixed it again. Ordinary days began in a Tier part of the
   // Carry-over out of the year they came from.
-  const { protector, lastDay, carriedFrom } = candidate;
+  const { protector, lastDay, carriedFrom, leftIn } = candidate;
   const chain = await trx
     .with("part", everyPart)
     .selectFrom("part")
@@ -385,7 +405,9 @@ async function remindCarryOver(
         : { unusedDays: unused }),
       lastDay,
       ...(protector && { protectedBy: protector.name }),
-      carriedFromYear: Number(carriedFrom.slice(0, 4)),
+      // An Inbox from before `carriedFrom` words it by this.
+      carriedFromYear: partsOf(carriedFrom).year,
+      carriedFrom: { firstDay: leftIn.start, lastDay: leftIn.end },
     },
   } satisfies CarryOverExpiringEvent);
   for (const { carryOverId, tier } of chain) {

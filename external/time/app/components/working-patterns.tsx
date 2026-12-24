@@ -24,6 +24,7 @@ import { useFetcher } from "react-router";
 
 import { addDays, isoWeekdayOf, shortDayText } from "../lib/days";
 import type { IsoWeekday } from "../lib/days";
+import { leaveYearDatesText } from "../lib/leave-year-names";
 import type { PatternEffect } from "../lib/pattern-effect";
 import { patternToneOf } from "../lib/pattern-tones";
 import { stateNames } from "../lib/time-off";
@@ -758,10 +759,13 @@ function PatternEffectTables({ effect }: { effect: PatternEffect }) {
             </thead>
             <tbody>
               {balances.map(
-                ({ typeId, typeName, unit, year, before, after }) => (
-                  <tr key={`${typeId} ${year}`} className="border-t">
+                ({ typeId, typeName, unit, bounds, before, after }) => (
+                  <tr key={`${typeId} ${bounds.start}`} className="border-t">
                     <th scope="row" className="py-1 text-left font-normal">
-                      {typeName} {year}
+                      {typeName}
+                      <span className="block text-xs text-muted-foreground">
+                        {leaveYearDatesText(bounds)}
+                      </span>
                     </th>
                     <td className="text-right">
                       <Moved

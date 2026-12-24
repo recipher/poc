@@ -31,7 +31,7 @@ test("an Approver adds a Working pattern, sees what it does, and saves it", asyn
     dialog.getByText("From 15 Jun 2026: Mon–Wed, 8h a day · 24h a week"),
   ).toBeVisible();
   await expect(
-    dialog.getByRole("row", { name: /Annual leave 2026/ }),
+    dialog.getByRole("row", { name: /Annual leave ?1 Jan 2026 – 31 Dec 2026/ }),
   ).toContainText("25 days → 20 days");
   const save = dialog.getByRole("button", { name: "Save" });
   await expect(save).toBeEnabled();

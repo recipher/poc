@@ -5,6 +5,7 @@
  */
 import { addDays, addMonths } from "./days.ts";
 import type { LeaveYearBounds, WorkerLeaveYear } from "./leave-year.ts";
+import { carriedYearOf, carriedYearText } from "./leave-year-names.ts";
 import type { Steps } from "./steps.ts";
 import { amountIn, type AverageDayOn } from "./average-working-day.ts";
 import {
@@ -236,6 +237,11 @@ export interface CarryOverPart {
    */
   carriedFrom?: string;
   /**
+   * That Leave year's last day, where it's read from storage: the last day
+   * its own Carry-over closed.
+   */
+  carriedTo?: string;
+  /**
    * Whether it passed through from the Carry-over before, keeping its
    * use-by date, reason and reminded mark; otherwise newly Protected.
    */
@@ -288,14 +294,15 @@ export const isTierPart = (part: Pick<CarryOverPart, "tier">) =>
 /**
  * Where a part of `carryOver` comes from, in lower case: "protected by
  * Sickness", or for days carried by the ordinary rule passing through,
- * the Leave year they were left in, "carried from 2026".
+ * the Leave year they were left in, "carried from the year to 14 Jul
+ * 2027", or from 1 January to 31 December, "carried from 2026".
  */
 export const partSourceText = (
-  part: Pick<CarryOverPart, "protectorName" | "carriedFrom">,
-  carryOver: Pick<CarryOver, "yearFirstDay">,
+  part: Pick<CarryOverPart, "protectorName" | "carriedFrom" | "carriedTo">,
+  carryOver: Pick<CarryOver, "yearFirstDay" | "yearLastDay">,
 ) =>
   part.protectorName === null
-    ? `carried from ${(part.carriedFrom ?? carryOver.yearFirstDay).slice(0, 4)}`
+    ? `carried from ${carriedYearText(carriedYearOf(part, carryOver))}`
     : `protected by ${part.protectorName}`;
 
 /** `partSourceText` as a label: "Protected by Sickness", "Carried from 2026". */

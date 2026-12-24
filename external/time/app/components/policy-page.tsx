@@ -16,7 +16,7 @@ import type { PolicyPageData } from "../data/policy-page.server";
 import { sumText } from "../lib/balances";
 import { casesOf, casesText } from "../lib/cases";
 import { type Deadline, deadlineKinds } from "../lib/deadlines";
-import { leaveYearsText } from "../lib/leave-year";
+import { leaveYearsText } from "../lib/leave-year-names";
 import {
   type Counting,
   doesNotCount,

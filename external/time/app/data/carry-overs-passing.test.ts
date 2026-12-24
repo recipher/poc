@@ -202,7 +202,13 @@ describe("A Balance with days carried from more than one year", () => {
       left: 40,
       pots: {
         carried: [
-          { days: 2, from: 12, to: 10, expiryDate: "2028-12-31", year: 2026 },
+          {
+            days: 2,
+            from: 12,
+            to: 10,
+            expiryDate: "2028-12-31",
+            leftIn: { start: "2026-01-01", end: "2026-12-31" },
+          },
         ],
         thisYears: { days: 0, from: 25, to: 25 },
       },

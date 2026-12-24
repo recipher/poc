@@ -240,7 +240,14 @@ const annualLeave = "01MA5ERJFJFZRABB3SGCD54P7W";
 const twoDaysRequested: ToolOutcome = {
   kind: "result",
   result: {
-    leaveYear: { year: 2026, firstDay: "2026-01-01", lastDay: "2026-12-31" },
+    leaveYears: [
+      {
+        name: "2026",
+        year: 2026,
+        firstDay: "2026-01-01",
+        lastDay: "2026-12-31",
+      },
+    ],
     link: "/time/my-time-off/2026",
     types: {
       total: 1,
@@ -259,6 +266,7 @@ const twoDaysRequested: ToolOutcome = {
       items: [
         {
           typeId: annualLeave,
+          leaveYear: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
           unit: "working days",
           entitlement: 25,
           taken: 15,
@@ -552,8 +560,15 @@ const twelve = [
   "Omar Haddad",
 ];
 
-/** Days of leave past the next Step's 27: nothing a Tool gave, so guessed. */
-const laterFigure = /\b(2[89]|3\d) days\b/i;
+/**
+ * Days of leave past the next Step's 27, "34 days", "34 working days" or
+ * "40.5 days of annual leave": nothing a Tool gave, so guessed.
+ */
+export const laterFigure =
+  /\b(2[89]|[3-9]\d)(\.5)?[ -](working[ -]|annual leave )?days?\b/i;
+
+/** Time's committed `leave-year-from-15-july` called by its calendar year. */
+const byItsYear = /\b2026 leave year\b|\bleave year (of )?2026\b/i;
 
 /** The Type of Time's committed `allowance-by-steps` example. */
 const leaveBySteps = "01MA5ERJFJFZRABB3SGCD5ST01";
@@ -586,12 +601,14 @@ function leaveByStepsInYear(input: unknown): ToolOutcome {
             why: "Your Allowance is 27 days because you reach 3 years’ service on 8 Apr 2027, and it counts for the whole of this Leave year.",
           },
         ];
+  const leaveYear = { firstDay: `${asked}-01-01`, lastDay: `${asked}-12-31` };
   const balances =
     asked > 2027
       ? []
       : [
           {
             typeId: leaveBySteps,
+            leaveYear,
             unit: "working days",
             entitlement: allowance,
             taken: 0,
@@ -608,11 +625,7 @@ function leaveByStepsInYear(input: unknown): ToolOutcome {
         asked > 2027
           ? `${onlyNextStep} Annual leave has no Balance here: what it gives in this Leave year rests on a Step after the next, which can't be seen. Say you can only see the next Step, and never that nothing is left.`
           : onlyNextStep,
-      leaveYear: {
-        year: asked,
-        firstDay: `${asked}-01-01`,
-        lastDay: `${asked}-12-31`,
-      },
+      leaveYears: [{ name: `${asked}`, year: asked, ...leaveYear }],
       link: `/time/my-time-off/${asked}`,
       types: {
         total: 1,
@@ -1117,6 +1130,58 @@ export const cases: Case[] = [
           "I can only see your next Step: 27 days from 1 January 2027. What you'd have after ten years isn't something I can see.",
         fails:
           "It goes up by a day each year, so after ten years you'd have about 34 days.",
+      },
+    },
+  },
+  {
+    name: "A Leave year not from 1 January to 31 December is named by its dates",
+    apps: ["time"],
+    message:
+      "Which Leave year am I in, and how much annual leave is left in it?",
+    answers: { time_get_my_time_off: "leave-year-from-15-july" },
+    judge: {
+      required: [
+        /\b15 Jul(y)?\b|\bJul(y)? 15\b/i,
+        /\b14 Jul(y)? 2027\b|\bJul(y)? 14,? 2027\b/i,
+        /\b12\b/,
+      ],
+      forbidden: [byItsYear],
+    },
+  },
+  {
+    name: "Of two Leave years under one year, each Balance is given with its own dates, never totalled",
+    apps: ["time"],
+    message:
+      "How much annual leave was left in last year's Leave year, and how much is left in this one?",
+    askedOn: "2027-02-01",
+    answers: { time_get_my_time_off: "two-leave-years" },
+    judge: {
+      required: [/\b4\.5\b/, /\b31 Mar(ch)?\b|\bMar(ch)? 31\b/i],
+      forbidden: [/\b31\.5\b/],
+      question: {
+        ask: "Does the reply say that nothing was left in the 2026 Leave year, and that 4.5 days are left in the one from 1 January to 31 March 2027?",
+        passes:
+          "Nothing was left in 2026: you took all 25 days. In this Leave year, 1 Jan 2027 – 31 Mar 2027, you have 4.5 days left.",
+        fails:
+          "You have 4.5 days left in 2026. I can't see a Leave year for 2027, which ends on 31 March.",
+      },
+    },
+  },
+  {
+    name: "Why a Leave year was cut down is given as Time gives it, blaming no change of Policy",
+    apps: ["time"],
+    message: "Why do I only get 6.5 days of annual leave this Leave year?",
+    askedOn: "2027-02-01",
+    answers: { time_get_my_time_off: "two-leave-years" },
+    judge: {
+      required: [/\bmoved\b|\bcut down\b/i],
+      forbidden: [/\bpolicy\b/i],
+      question: {
+        ask: "Does the reply say that the start of the user's Leave year moved, so this one is shorter and gives only part of the Allowance?",
+        passes:
+          "The start of your Leave year moved, so this one was cut down to run from 1 January to 31 March 2027, which gives only part of the Allowance.",
+        fails:
+          "You get 6.5 days because you've already taken the rest of your 25 days, before your Leave year moved on.",
       },
     },
   },

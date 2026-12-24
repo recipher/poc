@@ -61,7 +61,14 @@ describe("get_worker_leave", () => {
         name: worker.name,
         link: `/time/team/${worker.id}`,
       },
-      leaveYear: { year: 2026, firstDay: "2026-01-01", lastDay: "2026-12-31" },
+      leaveYears: [
+        {
+          name: "2026",
+          year: 2026,
+          firstDay: "2026-01-01",
+          lastDay: "2026-12-31",
+        },
+      ],
       link: `/time/team/${worker.id}/time-off/2026`,
       types: {
         total: 1,
@@ -72,6 +79,7 @@ describe("get_worker_leave", () => {
         items: [
           {
             typeId: annual.id,
+            leaveYear: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
             unit: "working days",
             entitlement: 25,
             taken: 1,
@@ -230,6 +238,7 @@ describe("get_worker_leave", () => {
 
       expect(result.balances.items).toContainEqual({
         typeId: type.id,
+        leaveYear: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
         unit: "working days",
         entitlement: 25,
         taken: 0,
@@ -313,6 +322,7 @@ describe("get_worker_leave", () => {
       expect(result.balances.items).toEqual([
         {
           typeId: annual.id,
+          leaveYear: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
           unit: "working days",
           entitlement: 25,
           taken: 0,
@@ -356,7 +366,14 @@ describe("get_worker_leave", () => {
     );
     expect(next).toMatchObject({
       note: leaveOnly,
-      leaveYear: { year: 2027, firstDay: "2027-01-01", lastDay: "2027-12-31" },
+      leaveYears: [
+        {
+          name: "2027",
+          year: 2027,
+          firstDay: "2027-01-01",
+          lastDay: "2027-12-31",
+        },
+      ],
       link: `/time/team/${worker.id}/time-off/2027`,
     });
     expect(next.leave.items).toEqual([
@@ -393,18 +410,18 @@ describe("get_worker_leave", () => {
 
     // 20:00 on 31 December in Bogotá is 01:00 on 1 January in UTC.
     const bogota = await asked({ today: "2026-12-31" }, "2027-01-01");
-    expect(bogota).toMatchObject({ leaveYear: { year: 2026 } });
+    expect(bogota).toMatchObject({ leaveYears: [{ year: 2026 }] });
     expect(bogota.balances.items).toEqual([
       expect.objectContaining({ taken: 0, booked: 1 }),
     ]);
     // Left out, today is UTC's: the next Leave year.
     expect(await asked({}, "2027-01-01")).toMatchObject({
-      leaveYear: { year: 2027 },
+      leaveYears: [{ year: 2027 }],
     });
 
     // 09:00 on 1 January in Auckland is 20:00 on 31 December in UTC.
     expect(await asked({ today: "2027-01-01" }, "2026-12-31")).toMatchObject({
-      leaveYear: { year: 2027 },
+      leaveYears: [{ year: 2027 }],
     });
     const auckland = await asked(
       { today: "2027-01-01", year: 2026 },
