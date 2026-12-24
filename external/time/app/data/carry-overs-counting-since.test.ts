@@ -221,6 +221,31 @@ describe("Policy edits that start a Type counting per Leave year", () => {
     expect(await readCarryOvers(db, [luka.id])).toEqual([]);
   });
 
+  it("keeps an upper layer's counting-since date when a lower Policy adds a per-Leave-year override", async () => {
+    const study = await addType("Study leave");
+    const { id: defaultId } = await policies.defaultPolicy();
+    const nl = await policies.addPolicy("NL", null);
+    if (!nl.ok) throw new Error("NL was refused");
+
+    // Default starts counting Study in June 2027; NL later overrides its Allowance.
+    await policies.setPolicyType(
+      defaultId,
+      study.id,
+      perYear(10),
+      "2027-06-01",
+    );
+    await policies.setPolicyType(
+      nl.value.id,
+      study.id,
+      perYear(15),
+      "2027-06-10",
+    );
+
+    // NL's Workers still did not have Study counting in 2026.
+    await makeCarryOvers(db, "2027-06-11");
+    expect(await readCarryOvers(db, [sanne.id])).toEqual([]);
+  });
+
   it("makes no Carry-over out of a Leave year that ended before an Archived Type was restored", async () => {
     const study = await addType("Study leave");
     const { id: defaultId } = await policies.defaultPolicy();
@@ -516,6 +541,56 @@ describe("Worker moves and late-arriving Worker copies", () => {
     );
 
     await makeCarryOvers(db, "2027-06-02");
+    expect(await readCarryOvers(db, [w.id])).toEqual([]);
+  });
+
+  it("keeps a Worker's counting-since date when they move from a recently-started Policy to a pre-existing counting Policy", async () => {
+    const study = await addType("Study leave");
+    const { id: defaultId } = await policies.defaultPolicy();
+    const fr = await policies.addPolicy("FR", null);
+    if (!fr.ok) throw new Error("FR was refused");
+
+    // FR counted Study in 2026; Default only started counting it in June 2027.
+    await policies.setPolicyType(
+      fr.value.id,
+      study.id,
+      perYear(10),
+      "2026-01-01",
+    );
+
+    const w: WorkerRecord = {
+      id: "01KH0000000000000000000M04",
+      name: "Carry Forward Mover",
+      role: "Engineer",
+      location: "London",
+      status: "Active",
+      email: "carry-forward@example.com",
+      country: "GB",
+      region: null,
+      startDate: "2026-01-01",
+      accountId: null,
+      payGroupId: null,
+      archived: false,
+      version: 1,
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      updatedBy: alice,
+    };
+    await receive(db, workerChanged(w, "Worker added"), "2026-01-01");
+
+    // Default starts counting Study on 2027-06-01; then W moves GB -> FR on 2027-06-15.
+    await policies.setPolicyType(
+      defaultId,
+      study.id,
+      perYear(10),
+      "2027-06-01",
+    );
+    await receive(
+      db,
+      workerChanged({ ...w, country: "FR", version: 2 }),
+      "2027-06-15",
+    );
+
+    await makeCarryOvers(db, "2027-06-16");
     expect(await readCarryOvers(db, [w.id])).toEqual([]);
   });
 });

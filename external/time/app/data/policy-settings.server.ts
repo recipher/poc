@@ -4,7 +4,6 @@ import { drainAfterWrite, type Publisher } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { countsPerLeaveYearIn, stackOf } from "../lib/effective-policy.ts";
 import { isFullTimeWeek, type PolicyEntry } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
@@ -21,7 +20,7 @@ import {
 } from "./policy-rows.server.ts";
 import { entryRefusal, unitAbove } from "./policy-layers.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
-import { recordPolicyCountingSince } from "./counting-since.server.ts";
+import { recordPolicyStartedCounting } from "./counting-since.server.ts";
 
 /**
  * The writes of a Policy's settings, as `author`: its Types', its Leave
@@ -124,16 +123,13 @@ export function createPolicySettingsData(
               { [typeId]: null },
             );
             if (today) {
-              const placed = {
-                country: current.country ?? "",
-                accountId: current.accountId,
-              };
-              if (
-                !countsPerLeaveYearIn(stackOf(before, placed), typeId) &&
-                countsPerLeaveYearIn(stackOf(after, placed), typeId)
-              ) {
-                await recordPolicyCountingSince(trx, current.id, typeId, today);
-              }
+              await recordPolicyStartedCounting(trx, {
+                before,
+                after,
+                policy: current,
+                typeId,
+                today,
+              });
             }
           }
           return { ok: true, value: await readPolicy(trx, policyId) };

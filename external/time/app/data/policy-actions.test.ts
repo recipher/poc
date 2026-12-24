@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
+import type { TypeSettings } from "../lib/policies.ts";
 import { todayContext } from "../lib/today.server.ts";
 import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
 import { createPoliciesData, policiesDataContext } from "./policies.server.ts";
@@ -67,6 +68,20 @@ beforeEach(async () => {
   );
 });
 
+const perYear = (allowance: number): TypeSettings => ({
+  approval: true,
+  backdating: "none",
+  counting: {
+    per: "leaveYear",
+    allowance,
+    carryOver: {
+      tiers: [{ cap: 5, expiryMonths: 3 }],
+      deficitCarries: false,
+      protectedBy: [],
+    },
+  },
+});
+
 describe("policyAction passes today when a Type begins counting per Leave year", () => {
   it("passes today on set-type, clear-type and restore-type", async () => {
     const setByAction = await addType("Set by action");
@@ -81,38 +96,14 @@ describe("policyAction passes today when a Type begins counting per Leave year",
     await policies.setPolicyType(
       defaultId,
       clearedByAction.id,
-      {
-        approval: true,
-        backdating: "none",
-        counting: {
-          per: "leaveYear",
-          allowance: 10,
-          carryOver: {
-            tiers: [{ cap: 5, expiryMonths: 3 }],
-            deficitCarries: false,
-            protectedBy: [],
-          },
-        },
-      },
+      perYear(10),
       "2026-01-01",
     );
     await policies.withdrawPolicyType(nl.value.id, clearedByAction.id);
     await policies.setPolicyType(
       defaultId,
       restoredByAction.id,
-      {
-        approval: true,
-        backdating: "none",
-        counting: {
-          per: "leaveYear",
-          allowance: 10,
-          carryOver: {
-            tiers: [{ cap: 5, expiryMonths: 3 }],
-            deficitCarries: false,
-            protectedBy: [],
-          },
-        },
-      },
+      perYear(10),
       "2026-01-01",
     );
     await policies.setTypeArchived(restoredByAction.id, true, "2026-06-01");
