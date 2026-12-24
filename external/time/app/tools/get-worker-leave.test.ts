@@ -79,6 +79,7 @@ describe("get_worker_leave", () => {
         items: [
           {
             typeId: annual.id,
+            leaveYear: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
             unit: "working days",
             entitlement: 25,
             taken: 1,
@@ -237,6 +238,7 @@ describe("get_worker_leave", () => {
 
       expect(result.balances.items).toContainEqual({
         typeId: type.id,
+        leaveYear: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
         unit: "working days",
         entitlement: 25,
         taken: 0,
@@ -320,6 +322,7 @@ describe("get_worker_leave", () => {
       expect(result.balances.items).toEqual([
         {
           typeId: annual.id,
+          leaveYear: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
           unit: "working days",
           entitlement: 25,
           taken: 0,

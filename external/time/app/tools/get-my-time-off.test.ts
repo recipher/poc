@@ -120,6 +120,7 @@ describe("get_my_time_off", () => {
         items: [
           {
             typeId: annual.id,
+            leaveYear: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
             unit: "working days",
             entitlement: 25,
             taken: 0,
@@ -408,6 +409,7 @@ describe("get_my_time_off", () => {
       // 25 a year is 2.0833 a month: January to May's by 15 June.
       expect(result.balances.items).toContainEqual({
         typeId: type.id,
+        leaveYear: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
         unit: "working days",
         entitlement: 25,
         taken: 0,
