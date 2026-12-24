@@ -30,6 +30,7 @@
 - **Its History is its own**, and its Time off's never mentions its Case or date. It holds the Case and date it was made with and each change to them. As a changed Case fixes the setting afresh, that Change also holds the setting before and after, and is worded with both amounts. The **Worker** and whoever are their **Approvers** today read all of it.
 - **Approving is stopped once** if the Case or date has changed since the Approver opened the request, and they're asked to look again. Declining isn't.
 - **Going over and being late are never announced**, for an Occasion or a Rolling period, and there's no reminder that a Deadline is near. They're worked out when read, on the form, the cards and the request.
+- **A Tool gives an Occasion's date to its own Worker alone, and its Case to nobody.** What a **Tool** answers leaves Time: the **Shell** keeps it with the **Conversation**, and an **External agent** gets it too. The Worker's own Tool gives each Occasion's date and figures, and links to the page that says what it was for. It also gives what their Policy offers for each Case, which says nothing of what has happened to them. An Approver's Tools list **Leave** for an Occasion by its Type, as Who's off does, with nothing of the Occasion, its figures included. `request_leave` refuses a Type counted per Occasion and links to **My time off**, where the form says who will see what the leave is for.
 
 **A closed Leave year** has no bearing on either. The System makes no **Carry-over** for a Type counted either way, so [0073](./0073-a-leave-year-is-fixed-when-it-ends-its-carry-over-stores-the-allowance-and-rule-it-was-made-by.md) stands as written: Time off dated in a closed Leave year may be added, changed or Cancelled as usual, and reworks only the Occasion or the Rolling periods.
 
@@ -43,6 +44,9 @@
 - **Giving Time off already there an Occasion** when its Type changes to per Occasion: an action needed only around a change, and days counted as Working days would have to be counted again in weeks or calendar days.
 - **Naming the Case in an Approver's Notification**: they could tell a death from a wedding without opening it, but it would put "Death of a child" in emails and on lock screens, and in Events that other Apps can hear.
 - **Reminding a Worker before a Deadline**, as [0074](./0074-a-reminder-is-an-event-the-owning-apps-job-announces-once-marking-the-record-it-reminded.md) does for a Carry-over: Time can't tell a death from a wedding, as an Administrator writes the Case names, and a prompt to use up bereavement leave would land badly.
+- **Giving the Worker the Case through a Tool**: "2 days left for your father's funeral" is a more natural answer, but the date is enough to tell two Occasions apart, and "Death of a child" would be kept in Conversations and sent to External agents.
+- **Giving an Approver's Tools each Occasion's date and figures**: it would send the date of a colleague's bereavement outside Time.
+- **Leaving Leave for an Occasion out of an Approver's Tools**, as Leave for an Arrival is: who's off would miss people, and requests waiting would go unmentioned, to hide a Type that Who's off and the Notification already name.
 
 ## Consequences
 
@@ -54,3 +58,5 @@
 - An Occasion's Adjustments are always in its stored Unit, so they never convert. A Rolling period's convert as [0086](./0086-a-policy-counts-each-type-in-days-or-hours-and-every-counted-day-stores-both.md) has it.
 - A change to an Occasion notifies nobody, as one to an Arrival doesn't. An Approver who changes the Case of Approved Time off can leave the Worker with less, or over, and the Worker learns of it only from the card and the History.
 - A Case picked by mistake stays in the Occasion's History for good, as History is insert-only.
+- A Worker who tells the **Assistant** why they're asking has put that in the Conversation themselves. The Tools never ask, and never say which Case an Occasion has.
+- An Approver who asks what a Worker has left for an Occasion is given the link to the Worker's page.
