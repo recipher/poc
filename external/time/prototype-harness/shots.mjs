@@ -1,56 +1,31 @@
+// PROTOTYPE: node shots.mjs <dir>: every variant's pages, all at once.
 import { chromium } from "@playwright/test";
 const out = process.argv[2];
 const b = await chromium.launch();
-const url = (v, w, l) =>
-  `http://localhost:5997/prototype-harness/index.html?variant=${v}&world=${w}&layer=${l}`;
-const run = async (name, v, w, l, act) => {
-  const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
-  p.setDefaultTimeout(8000);
+const jobs = ["A", "B", "C"].flatMap((v) => [
+  ...["step", "first", "fixed", "service", "moved"].flatMap((w) => [
+    [`${v}-${w}`, `variant=${v}&who=${w}`],
+    [`${v}-${w}-book`, `variant=${v}&who=${w}&book=1`],
+  ]),
+  [`${v}-worker`, `variant=${v}&who=step&view=worker`],
+  [`${v}-team`, `variant=${v}&view=team`],
+]);
+const shot = async ([name, query]) => {
+  const p = await b.newPage({ viewport: { width: 1280, height: 860 } });
   p.on("pageerror", (e) => console.log(name, "ERR", e.message));
-  p.on(
-    "console",
-    (m) => m.type() === "error" && console.log(name, m.text().slice(0, 300)),
-  );
   try {
-    await p.goto(url(v, w, l));
-    await p.getByRole("rowheader", { name: "Leave year starts" }).waitFor();
-    await act?.(p);
+    await p.goto(`http://localhost:5997/prototype-harness/index.html?${query}`);
+    await p.getByText("PROTOTYPE · today").waitFor({ timeout: 15000 });
+    if (query.includes("book"))
+      await p.getByRole("dialog").waitFor({ timeout: 5000 });
+    await p.waitForTimeout(250);
+    await p.screenshot({ path: `${out}/${name}.png` });
   } catch (e) {
-    console.log(name, "FAILED", e.message.slice(0, 300));
+    console.log(name, "FAILED", e.message.slice(0, 200));
   }
-  await p.screenshot({ path: `${out}/${name}.png` });
   await p.close();
 };
-const cell = (row) => (p) =>
-  p
-    .getByRole("row")
-    .filter({ hasText: row })
-    .getByRole("button")
-    .last()
-    .click();
-await run("warm", "A", "jp", 2);
-await Promise.all(
-  ["A", "B", "C"].flatMap((v) => [
-    run(`${v}-grid`, v, "jp", 2),
-    run(`${v}-year`, v, "jp", 1, async (p) => {
-      await cell("Leave year starts")(p);
-      if (v === "C") {
-        await p.getByRole("combobox", { name: "Starts" }).click();
-        await p.getByRole("option", { name: "3 months after" }).click();
-      } else {
-        await p.getByRole("combobox", { name: "Months after" }).click();
-        await p.getByRole("option", { name: "3 months after" }).click();
-      }
-    }),
-    run(`${v}-leave`, v, "jp", 2, cell(/^Annual leave/)),
-    run(`${v}-wizard`, v, "jp", 1, (p) =>
-      p.getByRole("button", { name: /the wizard/ }).click(),
-    ),
-    run(`${v}-hours`, v, "gb", 2, cell(v === "B" ? /^Steps/ : /^Annual leave/)),
-  ]),
-);
-await run("B-steps", "B", "jp", 2, async (p) => {
-  await cell(/^Steps/)(p);
-  await p.getByRole("button", { name: /Fill in from a rule/ }).click();
-});
+await shot(jobs[0]);
+for (let i = 0; i < jobs.length; i += 6)
+  await Promise.all(jobs.slice(i, i + 6).map(shot));
 await b.close();

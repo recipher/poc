@@ -136,7 +136,10 @@ export function TimeOffForm({
   onDone,
   onCancel,
   recordingFor,
+  leavesSlot,
 }: {
+  /** PROTOTYPE: in place of the sentences saying what it leaves. */
+  leavesSlot?: (days: readonly { date: string; amount: number }[]) => ReactNode;
   types: readonly OfferedType[];
   /** The Worker's Working days, to count the days before they're sent. */
   calendar: WorkingCalendar;
@@ -626,11 +629,13 @@ export function TimeOffForm({
                 {couldBeTakenText(inRolling)}
               </p>
             )}
-            {leaves?.leaves.map((sentence) => (
-              <p key={sentence} className="text-muted-foreground">
-                {sentence}
-              </p>
-            ))}
+            {leavesSlot
+              ? leavesSlot(counted.days)
+              : leaves?.leaves.map((sentence) => (
+                  <p key={sentence} className="text-muted-foreground">
+                    {sentence}
+                  </p>
+                ))}
             {meets.map((sentence) => (
               <p key={sentence} className="text-muted-foreground">
                 {sentence}

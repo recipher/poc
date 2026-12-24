@@ -1,13 +1,13 @@
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
 import "@poc/ui/globals.css";
-import { ServicePolicyPrototype } from "../app/components/service-policy-prototype/prototype";
+import { WorkerYearPrototype } from "../app/components/worker-year-prototype/prototype";
 const router = createBrowserRouter([
   {
     path: "*",
     element: (
       <div className="p-6">
-        <ServicePolicyPrototype />
+        <WorkerYearPrototype />
       </div>
     ),
   },

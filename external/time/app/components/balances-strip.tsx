@@ -39,6 +39,14 @@ import { RollingCard, type ShownRollingCard } from "./rolling-card";
  */
 export type ShownBalance = Balance & { colour: number; strip: StripPart[] };
 
+/** PROTOTYPE. */
+export interface CardExtra {
+  headline?: string | undefined;
+  under?: React.ReactNode;
+  madeUp?: string[];
+  rewrite?: (sentence: string) => string;
+}
+
 /**
  * A Worker's Balances for one Leave year, a card each, wrapping on narrow
  * screens: the Type, the Leave year's dates, the days left ("N days over"
@@ -80,7 +88,10 @@ export function BalancesStrip({
   today,
   forApprover = false,
   arrivalActions,
+  extra,
 }: {
+  /** PROTOTYPE: what a variant puts on a card. */
+  extra?: (balance: ShownBalance) => CardExtra;
   balances: readonly ShownBalance[];
   /** Their Types counted per Rolling period, read for today. */
   rolling?: readonly ShownRollingCard[];
@@ -117,6 +128,7 @@ export function BalancesStrip({
               timeOff={timeOff}
               today={today}
               forApprover={forApprover}
+              extra={extra?.(balance)}
               requirements={requirements.filter(
                 ({ typeId }) => typeId === balance.type.id,
               )}
@@ -152,7 +164,9 @@ function BalanceCard({
   today,
   forApprover,
   requirements,
+  extra,
 }: {
+  extra: CardExtra | undefined;
   balance: ShownBalance;
   timeOff: readonly StandingPiece[];
   today: string;
@@ -197,9 +211,9 @@ function BalanceCard({
                   left < 0 && "text-destructive",
                 )}
               >
-                {leftText(left, unit)}
+                {extra?.headline ?? leftText(left, unit)}
               </strong>
-              {left >= 0 && (
+              {left >= 0 && !extra?.headline && (
                 <span className="text-sm text-muted-foreground">
                   {" "}
                   <span>of {amountText(entitlement.days, unit)}</span>
@@ -235,8 +249,11 @@ function BalanceCard({
         <PopoverContent align="start" className="gap-2">
           <p className="font-medium">How this Entitlement is made up</p>
           {[
-            ...madeUpText(type.name, entitlement, unit),
+            ...madeUpText(type.name, entitlement, unit).map(
+              extra?.rewrite ?? ((sentence) => sentence),
+            ),
             ...requirements.flatMap(({ madeUp }) => (madeUp ? [madeUp] : [])),
+            ...(extra?.madeUp ?? []),
           ].map((sentence) => (
             <p key={sentence}>{sentence}</p>
           ))}
@@ -247,6 +264,7 @@ function BalanceCard({
           </p>
         </PopoverContent>
       </Popover>
+      {extra?.under && <div className="px-1 text-xs">{extra.under}</div>}
       <div className="flex flex-col gap-1 px-1">
         {balance.strip.length > 0 && <AllowanceStrip parts={balance.strip} />}
         <p className="text-xs text-muted-foreground">
