@@ -14,6 +14,18 @@ A **Leave year** starts on a day and month the **Policy** sets, the same for eve
 - **Earlier service doesn't move it.** A Worker's **Service date**, the day their **Length of service** counts from where that is before their Start date, changes neither their Leave years nor a Waiting period. Austria's Supreme Court says the same of its leave year (RS0077291).
 - **Japan** is an offset of 6 months and a 6-month Waiting period in which nothing is earned until it ends: nothing in the first part year, then the whole Allowance on the day the next begins. This replaces the second variant [0097](./0097-accrual-earns-a-monthly-share-of-the-allowance-not-a-rate-and-a-waiting-period-is-its-own-setting.md) gave it, which would earn 5.5 days of 10 in the part year and could carry them over on top of the first grant.
 
+## When a Start date is corrected
+
+- **Every Leave year worked out from it moves, the closed ones too.** A **Carry-over** also stores what its year started on, the offset or a fixed day and month. One whose year ran from the Start date gets new first and last days and a new anchor, then is fixed again by what it stored, oldest first and on down the chain. No day falls in two of those years, or in none. One that closed on a fixed day and month keeps its dates.
+- **One rule for any size of correction.** Each closed year becomes the redrawn one that shares most of its days, the earlier of two that share as many. A few days nudge every year along; exactly a year leaves their dates as they were, and changes only which of them the Worker was employed in.
+- **An Adjustment made for a Leave year moves with it**, its amount, reason and **Author** unchanged. One made on a date of its own stays there.
+- **A closed year that hasn't ended once redrawn is open again.** Its Carry-over is removed, any extension of its days with it, and the daily job makes a new one when the year ends, by the **Policy** of that day. An open year that has now ended is closed by the job's next run.
+- **Use-by dates move with the anchor**, any extension kept on top, and the **Lapse** follows. A **Worker** already reminded is reminded again where the new date is still to come, as when one is extended.
+- **Years added before the first closed one** have no Carry-over and bring nothing forward, as those before go-live don't.
+- **Nobody is notified.** The Worker's **History** shows the Start date, and each Carry-over's shows its dates and days before and after, or that it was removed, by System, as "Start date changed". The Start date's hint in the Worker App says, for a Worker already there, that changing it may also change their Leave years and Balances in Time.
+
+For example, a Start date of 15 March 2025 is corrected to 1 March in June 2026, with 5 days carried. The closed year becomes 1 March 2025 to 28 February 2026, and its one Carry-over is anchored on 1 March 2026. Leave from 1 to 14 March 2026 now counts in the open year alone.
+
 ## Considered Options
 
 - **A short first year**, from the Start date to the day before the first offset date: it and the next would start in the same calendar year, which is how a Leave year is named and addressed (`/my-time-off/:year`), and it would be the only Leave year that isn't twelve months.
@@ -22,10 +34,15 @@ A **Leave year** starts on a day and month the **Policy** sets, the same for eve
 - **Tying the Waiting period to the offset**: a shorter, longer or missing Waiting period each gives a result an employer may mean.
 - **Starting it from the Service date**: a length of service would then always be reached as a Leave year starts, but the Leave year would no longer be the Worker's own from the day they joined, and Austria's rule would be broken.
 - **Running a Waiting period from the Service date**: right for a Worker whose contract carried over from another employer, but wrong for one only credited with earlier service, whose wait would end early. An **Adjustment** gives the first their days, as a Waiting period doesn't hold it back.
+- **Leaving closed years their old dates**, as [0073](./0073-a-leave-year-is-fixed-when-it-ends-its-carry-over-stores-the-allowance-and-rule-it-was-made-by.md) does when a Policy's Leave year moves: a closed year finds its Carry-over by its exact dates, so the job would make a second beside the first, and both would count. Stopping the second still leaves some days in two years or in none, for a mistyped date.
+- **Redrawing only for a large correction**: a few days is the commonest, and does the same harm.
+- **Keeping the Carry-over of a year open again**: it would be open by its dates, but closed to Policy edits and Adjustments.
+- **Showing what a correction will do before it's saved**: the Worker App would have to ask Time while its form is open, a link neither has today.
 - **A date set by hand for one Worker**: a second source for what the Start date already says, to keep in step with it.
 
 ## Consequences
 
 - A Leave year can no longer be read from the Policy alone: everything that works one out needs the Worker's Start date.
 - With an offset, the first Leave year may be named by a calendar year before the Worker joined.
-- Changing a Start date moves every Leave year of a Worker whose Policy goes by it, and Workers on one Policy are in different Leave years on the same day.
+- Correcting a Start date moves every Leave year worked out from it, and can change days carried, use-by dates and Lapses after the Worker has seen them.
+- Workers on one Policy are in different Leave years on the same day.
