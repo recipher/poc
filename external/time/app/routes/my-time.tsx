@@ -110,6 +110,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
     calendar,
     offered,
     arrivals,
+    occasions,
     timeOff,
     keyTypes,
     declinedAndCancelled,
@@ -192,6 +193,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       today={today}
       balances={balances}
       arrivals={arrivals}
+      occasions={occasions}
       employed={employed}
       draft={draft}
       onDraftChange={changeDraft}

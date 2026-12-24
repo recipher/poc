@@ -13,7 +13,6 @@ import { type ArrivalUnit, daysText } from "../lib/policies";
 import { daysSentence, spanDaysOf } from "../lib/day-lengths";
 import {
   type CountedDay,
-  countTimeOff,
   countTimeOffIn,
   spanProblem,
   spanText,
@@ -56,6 +55,11 @@ export interface OpenedTimeOff {
   counted?: CountedDay[];
   /** The Arrival it's for, in words, if it's for one. */
   arrival?: string;
+  /**
+   * What it's for, if its Type counted per Occasion: the day that happens or
+   * began, and its History, newest first.
+   */
+  occasion?: { date: string; history: HistoryLine[] };
   /** Its Type's place in the palette (`colourIndexes`). */
   colour: number;
   /** Its History, newest first. */
@@ -225,7 +229,7 @@ export function TimeOffDetail({
               ? `${
                   timeOff.unit === "hours"
                     ? countedText(timeOff.open.soFarMinutes, "hours")
-                    : daysText(timeOff.open.soFar)
+                    : countedText(timeOff.open.soFar, timeOff.unit)
                 } so far`
               : "counting so far"}
         </span>
@@ -249,6 +253,18 @@ export function TimeOffDetail({
             </Button>
           )}
         </p>
+      )}
+      {timeOff.occasion && (
+        <section aria-label="What it’s for" className="flex flex-col gap-1">
+          <p>
+            For what happens or began on {shortDayText(timeOff.occasion.date)}
+          </p>
+          <ol className="flex flex-col gap-1 border-l pl-3 text-xs text-muted-foreground">
+            {timeOff.occasion.history.map((line) => (
+              <li key={line.id}>{line.words}</li>
+            ))}
+          </ol>
+        </section>
       )}
       {timeOff.open?.runsInto.map((other) => {
         const what = `${other.typeName}, ${
@@ -739,16 +755,18 @@ function CorrectOpenStart({
           required
         />
       </Field>
-      <Choice
-        name="from"
-        legend="Starts"
-        value={from}
-        onChange={setFrom}
-        options={[
-          ["morning", "From the morning"],
-          ["afternoon", "From the afternoon"],
-        ]}
-      />
+      {timeOff.unit !== "weeks" && (
+        <Choice
+          name="from"
+          legend="Starts"
+          value={from}
+          onChange={setFrom}
+          options={[
+            ["morning", "From the morning"],
+            ["afternoon", "From the afternoon"],
+          ]}
+        />
+      )}
       <p>It stays {stateNames[timeOff.state]}, with no last day.</p>
       {errors.form && (
         <p role="alert" className="text-sm font-medium text-destructive">
@@ -805,7 +823,8 @@ function EndAbsence({
       }
     : undefined;
   const problem = span && spanProblem(span);
-  const counted = span && !problem ? countTimeOff(calendar, span) : undefined;
+  const counted =
+    span && !problem ? countTimeOffIn(timeOff.unit, calendar, span) : undefined;
 
   return (
     <fetcher.Form
@@ -826,22 +845,30 @@ function EndAbsence({
           required
         />
       </Field>
-      <Choice
-        name="to"
-        legend="Ends"
-        value={to}
-        onChange={setTo}
-        options={[
-          ["end", "To the end of the day"],
-          ["midday", "To midday"],
-        ]}
-      />
+      {timeOff.unit !== "weeks" && (
+        <Choice
+          name="to"
+          legend="Ends"
+          value={to}
+          onChange={setTo}
+          options={[
+            ["end", "To the end of the day"],
+            ["midday", "To midday"],
+          ]}
+        />
+      )}
       <p aria-live="polite">
         {problem ? (
           <span className="text-destructive">{problem}</span>
         ) : counted ? (
           <>
-            Counts <strong>{daysText(counted.total)}</strong>.
+            Counts{" "}
+            <strong>
+              {timeOff.unit === "weeks"
+                ? countedText(counted.total, "weeks")
+                : daysText(counted.total)}
+            </strong>
+            .
           </>
         ) : null}
       </p>

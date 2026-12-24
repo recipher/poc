@@ -60,12 +60,12 @@ function Asked({ request }: { request: RequestToDecideView }) {
 
 /**
  * Everything approving a request agrees to, counted and listed in one amber
- * box, or that it's within what the Worker has; then what's left before and
- * after, and its notes.
+ * box, or that it's within what the Worker has, where that's been weighed;
+ * then what's left before and after, and its notes.
  */
 function AgreesTo({ approving }: { approving: Approving }) {
   const id = useId();
-  const { agrees, left, notes } = approving;
+  const { agrees, left, notes, unweighed } = approving;
   const some = agrees.length > 0;
   return (
     <div
@@ -85,7 +85,9 @@ function AgreesTo({ approving }: { approving: Approving }) {
       >
         {some
           ? `${agrees.length} ${agrees.length === 1 ? "thing" : "things"} approving it agrees to`
-          : "Within what they have"}
+          : unweighed
+            ? "What it’s for"
+            : "Within what they have"}
       </p>
       {some && (
         <ul className="list-disc pl-4">

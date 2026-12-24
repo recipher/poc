@@ -1,16 +1,13 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
-import type { Grants } from "@poc/fga/testing";
 import type { Country } from "@poc/ui/lib/countries";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createEntitlementsData } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
-import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import {
   noCarryOver,
@@ -27,7 +24,6 @@ const data = createTimeData(db);
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const entitlements = createEntitlementsData(db, alice, memoryPublisher());
-const timeOff = createTimeOffData(db, alice, memoryPublisher());
 const acme = seededAccount("Acme Construction");
 
 const annual: TypeSettings = {
@@ -305,35 +301,5 @@ describe("a Type counted per Occasion", () => {
         name: "Giving occasion leave",
       }),
     ).toBeEnabled();
-  });
-});
-
-describe("the Time off form", () => {
-  it("doesn't offer a Type counted per Occasion", async () => {
-    await offered("Askable leave");
-    await offered("Unaskable leave", perOccasion());
-    const worker = seededWorkers.find(({ country }) => country === "GB")!;
-    renderAt("/my-time-off/2026", data, {
-      email: worker.email,
-      grants: { [`worker:${worker.id}`]: ["can_view", "owner"] } as Grants,
-      policies,
-      timeOff,
-    });
-
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Request time off" }),
-    );
-    const picker = within(await screen.findByRole("dialog")).getByRole(
-      "combobox",
-      { name: "Type" },
-    );
-    fireEvent.click(picker);
-    fireEvent.keyDown(picker, { key: "Enter" });
-
-    const list = within(await screen.findByRole("listbox"));
-    expect(
-      list.getByRole("option", { name: /^Askable leave/ }),
-    ).toBeInTheDocument();
-    expect(list.queryByRole("option", { name: /^Unaskable leave/ })).toBeNull();
   });
 });
