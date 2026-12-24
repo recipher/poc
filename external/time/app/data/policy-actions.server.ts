@@ -182,12 +182,12 @@ const writes: Record<string, Write> = {
     if (!archived.ok && archived.failure === "notFound") notFound();
     return answerOf(archived);
   },
-  async "restore-type"(policies, { typeId }) {
+  async "restore-type"(policies, { typeId }, _policyId, today) {
     if (!typeId) return undefined;
-    const restored = await policies.setTypeArchived(typeId, false);
+    const restored = await policies.setTypeArchived(typeId, false, today);
     return restored.ok ? { ok: true } : notFound();
   },
-  async "set-type"(policies, { typeId, ...values }, policyId) {
+  async "set-type"(policies, { typeId, ...values }, policyId, today) {
     if (!typeId) return undefined;
     const parsed = typeSettingsInput.safeParse(values);
     if (!parsed.success) {
@@ -197,7 +197,7 @@ const writes: Record<string, Write> = {
     if (protectsItself(parsed.data, typeId)) return undefined;
     if (!policyId) return policyGone;
     return answerOf(
-      await policies.setPolicyType(policyId, typeId, parsed.data),
+      await policies.setPolicyType(policyId, typeId, parsed.data, today),
     );
   },
   // Says what the way chosen, and taking the Type off, would do, writing
@@ -215,10 +215,10 @@ const writes: Record<string, Write> = {
       ),
     };
   },
-  async "clear-type"(policies, { typeId }, policyId) {
+  async "clear-type"(policies, { typeId }, policyId, today) {
     if (!typeId) return undefined;
     if (!policyId) return policyGone;
-    return answerOf(await policies.clearPolicyType(policyId, typeId));
+    return answerOf(await policies.clearPolicyType(policyId, typeId, today));
   },
   async "withdraw-type"(policies, { typeId }, policyId) {
     if (!typeId) return undefined;

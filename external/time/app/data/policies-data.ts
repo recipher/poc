@@ -375,7 +375,11 @@ export interface PoliciesData {
    * of it, for when it's restored. One already as asked writes nothing.
    * Archiving is refused while a Policy in use floats its Holidays into it.
    */
-  setTypeArchived(id: string, archived: boolean): Promise<ArchiveTypeResult>;
+  setTypeArchived(
+    id: string,
+    archived: boolean,
+    today?: string,
+  ): Promise<ArchiveTypeResult>;
   /**
    * Sets all of the Type with `typeId`'s settings in the Policy with
    * `policyId`, replacing any it had, by the User: one Edited Change on the
@@ -389,6 +393,7 @@ export interface PoliciesData {
     policyId: string,
     typeId: string,
     settings: TypeSettings,
+    today?: string,
   ): Promise<SetPolicyTypeResult>;
   /**
    * Takes the Type with `typeId` out of the Policy with `policyId`, its row
@@ -400,6 +405,7 @@ export interface PoliciesData {
   clearPolicyType(
     policyId: string,
     typeId: string,
+    today?: string,
   ): Promise<SetPolicyTypeResult>;
   /**
    * Sets when the Policy with `policyId`'s Leave year starts, or with

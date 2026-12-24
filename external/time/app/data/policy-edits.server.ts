@@ -4,7 +4,11 @@ import type { Country } from "@poc/ui/lib/countries";
 import type { Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { resolveTimesheet, stackOf } from "../lib/effective-policy.ts";
+import {
+  countsPerLeaveYearIn,
+  resolveTimesheet,
+  stackOf,
+} from "../lib/effective-policy.ts";
 import {
   isStandardDay,
   timesheetLower,
@@ -60,6 +64,7 @@ import {
   workersSwitched,
   workersWhoseStandardDayChanges,
 } from "./affected-workers.server.ts";
+import { recordPolicyCountingSince } from "./counting-since.server.ts";
 
 /**
  * The writes, inside a transaction, that edit a Policy as `author`, each
@@ -156,6 +161,7 @@ export function createPolicyEdits(author: Author) {
     policyId: string,
     typeId: string,
     entry: PolicyEntry,
+    today?: string,
   ): Promise<WithdrawPolicyTypeResult> {
     const current = await lockedPolicy(trx, policyId);
     if (!current) return { ok: false, failure: "notFound" };
@@ -269,6 +275,19 @@ export function createPolicyEdits(author: Author) {
         { [typeId]: was },
         { [typeId]: now },
       );
+      if (
+        today &&
+        entry !== "withdrawn" &&
+        entry.counting.per === "leaveYear"
+      ) {
+        const stack = stackOf(before, {
+          country: current.country ?? "",
+          accountId: current.accountId,
+        });
+        if (!countsPerLeaveYearIn(stack, typeId)) {
+          await recordPolicyCountingSince(trx, current.id, typeId, today);
+        }
+      }
     }
     return { ok: true, value: await readPolicy(trx, policyId) };
   }

@@ -1,0 +1,521 @@
+// @vitest-environment node
+import { testDb } from "@poc/db/testing";
+import type {
+  AccountEvent,
+  AccountRecord,
+  WorkerEvent,
+  WorkerRecord,
+} from "@poc/events";
+import { memoryPublisher } from "@poc/events/server";
+import { sql } from "kysely";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { seededWorkers } from "../../db/seeded-workers.ts";
+import type { DB } from "../../db/types.ts";
+import {
+  doesNotCount,
+  type CarryOverRule,
+  type TypeSettings,
+} from "../lib/policies.ts";
+import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
+import { createPoliciesData } from "./policies.server.ts";
+import { receive } from "./receive.server.ts";
+
+// No Carry-over out of a Leave year that ended before the Type began
+// counting per Leave year for that Worker (ADR 0073, amended).
+
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+
+const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
+const policies = createPoliciesData(db, alice, memoryPublisher());
+
+const worker = (name: string) =>
+  seededWorkers.find((worker) => worker.name === name)!;
+// In the Default Policy, Leave year from 1 January.
+const luka = worker("Luka Kovačević");
+// In the Netherlands (NL).
+const sanne = worker("Sanne Visser");
+
+const fiveForThreeMonths: CarryOverRule = {
+  tiers: [{ cap: 5, expiryMonths: 3 }],
+  deficitCarries: false,
+  protectedBy: [],
+};
+
+const perYear = (
+  allowance: number,
+  carryOver: CarryOverRule = fiveForThreeMonths,
+): TypeSettings => ({
+  approval: true,
+  backdating: "none",
+  counting: { per: "leaveYear", allowance, carryOver },
+});
+
+const notCounting: TypeSettings = {
+  approval: true,
+  backdating: "none",
+  counting: doesNotCount,
+};
+
+const perArrival: TypeSettings = {
+  approval: true,
+  backdating: "unlimited",
+  counting: {
+    per: "arrival",
+    unit: "weeks",
+    allowance: 52,
+    allowanceForSeveral: null,
+    window: { opensWeeksBefore: 11, closes: { count: 1, unit: "years" } },
+    mostBlocks: null,
+  },
+};
+
+let nextType = 0;
+async function addType(name: string) {
+  const added = await policies.addType({
+    name: `${name} ${(nextType += 1)}`,
+    family: "leave",
+  });
+  if (!added.ok) throw new Error(`${name} was refused`);
+  return added.value;
+}
+
+beforeEach(async () => {
+  await sql`
+    truncate carry_overs, policy_type_counting_since,
+      worker_type_counting_since, policy_types cascade
+  `.execute(owner);
+  await sql`delete from policies where country is not null`.execute(owner);
+  await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
+    owner,
+  );
+});
+
+describe("Policy edits that start a Type counting per Leave year", () => {
+  it("makes no Carry-over out of a Leave year that ended before a Type began counting per Leave year", async () => {
+    const annual = await addType("Annual leave");
+    const study = await addType("Study leave");
+    const parental = await addType("Parental leave");
+    const { id: defaultId } = await policies.defaultPolicy();
+
+    // Annual leave counted in 2026; Study didn't count; Parental counted per Arrival.
+    await policies.setPolicyType(
+      defaultId,
+      annual.id,
+      perYear(25),
+      "2026-01-01",
+    );
+    await policies.setPolicyType(
+      defaultId,
+      study.id,
+      notCounting,
+      "2026-01-01",
+    );
+    await policies.setPolicyType(
+      defaultId,
+      parental.id,
+      perArrival,
+      "2026-01-01",
+    );
+
+    // In June 2027, Study and Parental are changed to count per Leave year.
+    await policies.setPolicyType(
+      defaultId,
+      study.id,
+      perYear(25),
+      "2027-06-01",
+    );
+    await policies.setPolicyType(
+      defaultId,
+      parental.id,
+      perYear(25),
+      "2027-06-01",
+    );
+
+    // A missed run in June 2027 makes Annual's 2026 Carry-over, but none
+    // for Study or Parental (2026 ended before 2027-06-01).
+    await makeCarryOvers(db, "2027-06-02");
+    const in2027 = await readCarryOvers(db, [luka.id]);
+    expect(in2027.map(({ typeId, anchor }) => ({ typeId, anchor }))).toEqual([
+      { typeId: annual.id, anchor: "2027-01-01" },
+    ]);
+
+    // Once 2027 ends (2027-12-31 >= 2027-06-01), all three carry over into 2028.
+    await makeCarryOvers(db, "2028-01-05");
+    const in2028 = (await readCarryOvers(db, [luka.id])).filter(
+      ({ anchor }) => anchor === "2028-01-01",
+    );
+    expect(in2028.map(({ typeId }) => typeId).sort()).toEqual(
+      [annual.id, study.id, parental.id].sort(),
+    );
+  });
+
+  it("stamps a Country Policy that clears a withdrawal or non-counting override, without affecting other Countries", async () => {
+    const annual = await addType("Annual leave");
+    const study = await addType("Study leave");
+    const { id: defaultId } = await policies.defaultPolicy();
+    const nl = await policies.addPolicy("NL", null);
+    if (!nl.ok) throw new Error("NL was refused");
+
+    // Default counts both in 2026; NL withdraws Study and already counts Annual.
+    await policies.setPolicyType(
+      defaultId,
+      annual.id,
+      perYear(25),
+      "2026-01-01",
+    );
+    await policies.setPolicyType(
+      defaultId,
+      study.id,
+      perYear(10),
+      "2026-01-01",
+    );
+    await policies.withdrawPolicyType(nl.value.id, study.id);
+
+    // In June 2027, NL clears its withdrawal of Study (so NL inherits Default's)
+    // and edits Annual's Allowance (already counting, so should NOT reset).
+    await policies.clearPolicyType(nl.value.id, study.id, "2027-06-01");
+    await policies.setPolicyType(
+      nl.value.id,
+      annual.id,
+      perYear(28),
+      "2027-06-01",
+    );
+
+    await makeCarryOvers(db, "2027-06-02");
+    const sanne2027 = await readCarryOvers(db, [sanne.id]);
+    const luka2027 = await readCarryOvers(db, [luka.id]);
+
+    // Sanne (NL) gets Annual, NOT Study; Luka (Default) gets both.
+    expect(sanne2027.map(({ typeId }) => typeId)).toEqual([annual.id]);
+    expect(luka2027.map(({ typeId }) => typeId).sort()).toEqual(
+      [annual.id, study.id].sort(),
+    );
+  });
+
+  it("does not reset a Country that already counted a Type when Default later starts counting it", async () => {
+    const study = await addType("Study leave");
+    const { id: defaultId } = await policies.defaultPolicy();
+    const nl = await policies.addPolicy("NL", null);
+    if (!nl.ok) throw new Error("NL was refused");
+
+    // NL counted Study in 2026; Default didn't offer it until June 2027.
+    await policies.setPolicyType(
+      nl.value.id,
+      study.id,
+      perYear(10),
+      "2026-01-01",
+    );
+    await policies.setPolicyType(
+      defaultId,
+      study.id,
+      perYear(10),
+      "2027-06-01",
+    );
+
+    await makeCarryOvers(db, "2027-06-02");
+    expect((await readCarryOvers(db, [sanne.id])).map((c) => c.typeId)).toEqual(
+      [study.id],
+    );
+    expect(await readCarryOvers(db, [luka.id])).toEqual([]);
+  });
+
+  it("makes no Carry-over out of a Leave year that ended before an Archived Type was restored", async () => {
+    const study = await addType("Study leave");
+    const { id: defaultId } = await policies.defaultPolicy();
+    await policies.setPolicyType(
+      defaultId,
+      study.id,
+      perYear(10),
+      "2026-01-01",
+    );
+    await policies.setTypeArchived(study.id, true, "2026-06-01");
+    await policies.setTypeArchived(study.id, false, "2027-06-01");
+
+    await makeCarryOvers(db, "2027-06-02");
+    expect(await readCarryOvers(db, [luka.id])).toEqual([]);
+
+    await makeCarryOvers(db, "2028-01-05");
+    expect(
+      (await readCarryOvers(db, [luka.id])).map(({ typeId, anchor }) => ({
+        typeId,
+        anchor,
+      })),
+    ).toEqual([{ typeId: study.id, anchor: "2028-01-01" }]);
+  });
+});
+
+let eventSeq = 0;
+function workerChanged(
+  worker: WorkerRecord,
+  detailType: WorkerEvent["detailType"] = "Worker changed",
+): WorkerEvent {
+  eventSeq += 1;
+  return {
+    source: "poc.worker",
+    detailType,
+    detail: {
+      id: `01KH000000000000000000CS${String(eventSeq).padStart(2, "0")}`,
+      by: alice,
+      worker,
+    },
+  };
+}
+
+function accountChanged(
+  account: AccountRecord,
+  detailType: AccountEvent["detailType"],
+): AccountEvent {
+  eventSeq += 1;
+  return {
+    source: "poc.account",
+    detailType,
+    detail: {
+      id: `01KH000000000000000000CA${String(eventSeq).padStart(2, "0")}`,
+      by: alice,
+      account,
+    },
+  };
+}
+
+describe("Worker moves and late-arriving Worker copies", () => {
+  it("makes no Carry-over for a Type that only began counting per Leave year when the Worker moved Country, while keeping Types that already counted", async () => {
+    const annual = await addType("Annual leave");
+    const study = await addType("Study leave");
+    const { id: defaultId } = await policies.defaultPolicy();
+    const fr = await policies.addPolicy("FR", null);
+    if (!fr.ok) throw new Error("FR was refused");
+
+    // Default counts Annual only; FR counts both Annual and Study.
+    await policies.setPolicyType(
+      defaultId,
+      annual.id,
+      perYear(25),
+      "2026-01-01",
+    );
+    await policies.setPolicyType(
+      fr.value.id,
+      study.id,
+      perYear(10),
+      "2026-01-01",
+    );
+
+    const ada: WorkerRecord = {
+      id: "01KH0000000000000000000M01",
+      name: "Ada Mover",
+      role: "Engineer",
+      location: "London",
+      status: "Active",
+      email: "ada-mover@example.com",
+      country: "GB",
+      region: null,
+      startDate: "2026-01-01",
+      accountId: null,
+      payGroupId: null,
+      archived: false,
+      version: 1,
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      updatedBy: alice,
+    };
+    await receive(db, workerChanged(ada, "Worker added"), "2026-01-01");
+    // In June 2027, Ada moves from GB to FR.
+    await receive(
+      db,
+      workerChanged({ ...ada, country: "FR", version: 2 }),
+      "2027-06-01",
+    );
+
+    // Annual already counted in GB and FR -> gets 2026 Carry-over.
+    // Study only began counting for Ada on 2027-06-01 -> no 2026 Carry-over.
+    await makeCarryOvers(db, "2027-06-02");
+    expect(
+      (await readCarryOvers(db, [ada.id])).map(({ typeId, anchor }) => ({
+        typeId,
+        anchor,
+      })),
+    ).toEqual([{ typeId: annual.id, anchor: "2027-01-01" }]);
+
+    // Once 2027 ends, both carry over into 2028.
+    await makeCarryOvers(db, "2028-01-05");
+    expect(
+      (await readCarryOvers(db, [ada.id]))
+        .filter(({ anchor }) => anchor === "2028-01-01")
+        .map(({ typeId }) => typeId)
+        .sort(),
+    ).toEqual([annual.id, study.id].sort());
+  });
+
+  it("still makes a Carry-over for a late-arriving Worker copy whose Policy already counted the Type", async () => {
+    const annual = await addType("Annual leave");
+    const { id: defaultId } = await policies.defaultPolicy();
+    await policies.setPolicyType(
+      defaultId,
+      annual.id,
+      perYear(25),
+      "2026-01-01",
+    );
+
+    const late: WorkerRecord = {
+      id: "01KH0000000000000000000L01",
+      name: "Late Copy",
+      role: "Engineer",
+      location: "London",
+      status: "Active",
+      email: "late-copy@example.com",
+      country: "GB",
+      region: null,
+      startDate: "2026-01-01",
+      accountId: null,
+      payGroupId: null,
+      archived: false,
+      version: 1,
+      updatedAt: "2027-06-01T00:00:00.000Z",
+      updatedBy: alice,
+    };
+    // Worker copy arrives in Time for the first time in June 2027.
+    await receive(db, workerChanged(late, "Worker added"), "2027-06-01");
+
+    await makeCarryOvers(db, "2027-06-02");
+    expect(
+      (await readCarryOvers(db, [late.id])).map(({ typeId, anchor }) => ({
+        typeId,
+        anchor,
+      })),
+    ).toEqual([{ typeId: annual.id, anchor: "2027-01-01" }]);
+  });
+
+  it("makes no Carry-over for a Type that began counting when a Worker moved into an Account Policy", async () => {
+    const study = await addType("Study leave");
+    const acmeAccount: AccountRecord = {
+      id: "01KH0000000000000000000A01",
+      name: "Account Mover Ltd",
+      ownerEmail: "owner@mover.test",
+      country: "GB",
+      region: null,
+      plan: "Team",
+      status: "Active",
+      customerSince: "2021-01-01",
+      seats: 5,
+      members: [],
+      closures: [],
+      workedHolidays: [],
+      archived: false,
+      version: 1,
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      updatedBy: alice,
+    };
+    await receive(
+      db,
+      accountChanged(acmeAccount, "Account added"),
+      "2026-01-01",
+    );
+    const acctPolicy = await policies.addPolicy("GB", acmeAccount.id);
+    if (!acctPolicy.ok) throw new Error("Account Policy was refused");
+    await policies.setPolicyType(
+      acctPolicy.value.id,
+      study.id,
+      perYear(10),
+      "2026-01-01",
+    );
+
+    const w: WorkerRecord = {
+      id: "01KH0000000000000000000M02",
+      name: "Account Mover",
+      role: "Engineer",
+      location: "London",
+      status: "Active",
+      email: "acct-mover@example.com",
+      country: "GB",
+      region: null,
+      startDate: "2026-01-01",
+      accountId: null,
+      payGroupId: null,
+      archived: false,
+      version: 1,
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      updatedBy: alice,
+    };
+    await receive(db, workerChanged(w, "Worker added"), "2026-01-01");
+    await receive(
+      db,
+      workerChanged({ ...w, accountId: acmeAccount.id, version: 2 }),
+      "2027-06-01",
+    );
+
+    await makeCarryOvers(db, "2027-06-02");
+    expect(await readCarryOvers(db, [w.id])).toEqual([]);
+  });
+
+  it("makes no Carry-over when Archiving an Account lets the Country or Default Policy's Type start counting", async () => {
+    const study = await addType("Study leave");
+    const { id: defaultId } = await policies.defaultPolicy();
+    await policies.setPolicyType(
+      defaultId,
+      study.id,
+      perYear(10),
+      "2026-01-01",
+    );
+
+    const acct: AccountRecord = {
+      id: "01KH0000000000000000000A02",
+      name: "Archived Account Ltd",
+      ownerEmail: "owner@archived.test",
+      country: "GB",
+      region: null,
+      plan: "Team",
+      status: "Active",
+      customerSince: "2021-01-01",
+      seats: 5,
+      members: [],
+      closures: [],
+      workedHolidays: [],
+      archived: false,
+      version: 1,
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      updatedBy: alice,
+    };
+    await receive(db, accountChanged(acct, "Account added"), "2026-01-01");
+    const acctPolicy = await policies.addPolicy("GB", acct.id);
+    if (!acctPolicy.ok) throw new Error("Account Policy was refused");
+    // Account Policy disabled Study leave in 2026.
+    await policies.setPolicyType(
+      acctPolicy.value.id,
+      study.id,
+      notCounting,
+      "2026-01-01",
+    );
+
+    const w: WorkerRecord = {
+      id: "01KH0000000000000000000M03",
+      name: "Account Archived Worker",
+      role: "Engineer",
+      location: "London",
+      status: "Active",
+      email: "acct-archived@example.com",
+      country: "GB",
+      region: null,
+      startDate: "2026-01-01",
+      accountId: acct.id,
+      payGroupId: null,
+      archived: false,
+      version: 1,
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      updatedBy: alice,
+    };
+    await receive(db, workerChanged(w, "Worker added"), "2026-01-01");
+
+    // In June 2027, the Account is archived, so Default's Study leave applies.
+    await receive(
+      db,
+      accountChanged(
+        { ...acct, archived: true, version: 2 },
+        "Account archived",
+      ),
+      "2027-06-01",
+    );
+
+    await makeCarryOvers(db, "2027-06-02");
+    expect(await readCarryOvers(db, [w.id])).toEqual([]);
+  });
+});
