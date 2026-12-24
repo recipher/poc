@@ -29,8 +29,9 @@ import {
 } from "./effective-policy.ts";
 import { floatingOf, type HeldHolidays } from "./floating-holidays.ts";
 import {
-  leaveYearBounds,
-  leaveYearOn,
+  leaveYearAfter,
+  leaveYearHolding,
+  leaveYearsOf,
   type LeaveYearBounds,
 } from "./leave-year.ts";
 import { averageWorkingDays } from "./average-working-day.ts";
@@ -148,9 +149,13 @@ export function workerEntitlements({
     worker,
     accountArchived: worker.accountArchived,
   });
-  const year = leaveYearOn(policy.leaveYear, today);
-  const current = leaveYearBounds(policy.leaveYear, year);
-  const next = leaveYearBounds(policy.leaveYear, year + 1);
+  const leaveYears = leaveYearsOf({
+    leaveYear: policy.leaveYear,
+    startDate: worker.startDate,
+    carryOvers,
+  });
+  const { year, bounds: current } = leaveYearHolding(leaveYears, today);
+  const { bounds: next } = leaveYearAfter(leaveYears, current);
   const floatingInto = holidays && floatingOf(policy, holidays);
   const standardDay = policy.standardDay.minutes;
   const averageOn = averageWorkingDays(patterns, standardDay);

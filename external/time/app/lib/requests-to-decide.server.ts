@@ -20,7 +20,13 @@ import type { CarryOver } from "./carry-overs";
 import { clashOf, type Clash } from "./clash";
 import { type EffectivePolicy, proRateByOf } from "./effective-policy";
 import type { FloatingInto } from "./floating-holidays";
-import { leaveYearBounds, leaveYearOn } from "./leave-year";
+import {
+  leaveYearAfter,
+  leaveYearBefore,
+  leaveYearHolding,
+  leaveYearsHolding,
+  type WorkerLeaveYears,
+} from "./leave-year";
 import {
   type ArrivalShown,
   arrivalText,
@@ -62,6 +68,7 @@ export async function requestsToDecideOf(
   {
     worker,
     policy,
+    leaveYears,
     colours,
     adjustments,
     carryOvers,
@@ -70,6 +77,7 @@ export async function requestsToDecideOf(
   }: {
     worker: TimeOffWorker;
     policy: EffectivePolicy;
+    leaveYears: WorkerLeaveYears;
     colours: Record<string, number>;
     adjustments: readonly Adjustment[];
     carryOvers: readonly CarryOver[];
@@ -92,34 +100,26 @@ export async function requestsToDecideOf(
   const requests = await timeOffData.requestsToDecide(worker.id);
   if (requests.length === 0) return [];
   // Every Leave year the requests fall in, and its Balances as they stand.
-  const years = new Set<number>();
-  for (const request of requests) {
-    for (const { date } of request.counted) {
-      years.add(leaveYearOn(policy.leaveYear, date));
-    }
-  }
-  const sorted = [...years].sort((a, b) => a - b);
-  const days =
-    sorted.length === 0
-      ? []
-      : await timeOffData.standingDays(
-          worker.id,
-          leaveYearBounds(policy.leaveYear, sorted[0]!).start,
-          leaveYearBounds(policy.leaveYear, sorted.at(-1)!).end,
-          today,
-        );
+  const years = leaveYearsHolding(
+    leaveYears,
+    requests.flatMap(({ counted }) => counted.map(({ date }) => date)),
+  );
+  const [first, last] = [years[0], years.at(-1)];
+  const span = first &&
+    last && { start: first.bounds.start, end: last.bounds.end };
+  const days = span
+    ? await timeOffData.standingDays(worker.id, span.start, span.end, today)
+    : [];
   // What pauses a Type's Accrual in those years (ADR 0097).
-  const pausing =
-    sorted.length === 0
-      ? []
-      : await pausingTimeOff(policy, sorted[0]!, sorted.at(-1)!, (from, to) =>
-          timeOffData.standingTimeOff(worker.id, from, to),
-        );
-  const balances = sorted.flatMap((year) =>
+  const pausing = span
+    ? await pausingTimeOff(policy, span, (from, to) =>
+        timeOffData.standingTimeOff(worker.id, from, to),
+      )
+    : [];
+  const balances = years.flatMap((leaveYear) =>
     balancesOf({
-      leaveYear: policy.leaveYear,
+      leaveYear,
       types: policy.types,
-      year,
       startDate: worker.startDate,
       leavingDate: worker.leavingDate,
       days,
@@ -144,11 +144,11 @@ export async function requestsToDecideOf(
     if (!scheduling || scheduling.pieces.some(({ id }) => id === request.id)) {
       return scheduling;
     }
-    const year = leaveYearOn(policy.leaveYear, request.firstDay);
+    const { bounds } = leaveYearHolding(leaveYears, request.firstDay);
     const around = await timeOffData.standingTimeOff(
       worker.id,
-      leaveYearBounds(policy.leaveYear, year - 1).start,
-      leaveYearBounds(policy.leaveYear, year + 1).end,
+      leaveYearBefore(leaveYears, bounds).bounds.start,
+      leaveYearAfter(leaveYears, bounds).bounds.end,
     );
     return {
       ...scheduling,

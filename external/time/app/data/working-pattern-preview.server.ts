@@ -10,10 +10,9 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { pausingTimeOff } from "../lib/accrual.ts";
 import { balancesOf } from "../lib/balances.ts";
-import { addDays } from "../lib/days.ts";
 import { proRateByOf } from "../lib/effective-policy.ts";
 import { floatingOf } from "../lib/floating-holidays.ts";
-import { leaveYearOn } from "../lib/leave-year.ts";
+import { leaveYearHolding, leaveYearsBetween } from "../lib/leave-year.ts";
 import type { PatternEffect } from "../lib/pattern-effect.ts";
 import { standingState, standingStates } from "../lib/time-off.ts";
 import { announcesNothing, readCarryOvers } from "./carry-overs.server.ts";
@@ -200,31 +199,34 @@ async function figuresOf(
       timesheet.missingDays(workerId, now),
     ]);
   if (!found) return { balances: [], timeOff: totals, missing };
-  const { worker, policy } = found;
-  const first = leaveYearOn(policy.leaveYear, from);
+  const { worker, policy, leaveYears } = found;
+  const { bounds: first } = leaveYearHolding(leaveYears, from);
   const days = await reads.standingDays(
     workerId,
     // The whole Leave year `from` falls in: its Balance counts all of it.
-    addDays(from, -366),
+    first.start,
     "9999-12-31",
     today,
   );
-  const last = Math.max(
-    leaveYearOn(policy.leaveYear, today),
-    ...days.map(({ date }) => leaveYearOn(policy.leaveYear, date)),
+  const years = leaveYearsBetween(
+    leaveYears,
+    from,
+    days.reduce((last, { date }) => (date > last ? date : last), today),
   );
+  const end = years.at(-1)?.bounds.end ?? first.end;
   const holidays = held.get(workerId);
   const floatingInto = holidays && floatingOf(policy, holidays);
   // What pauses a Type's Accrual in those years (ADR 0097).
-  const pausing = await pausingTimeOff(policy, first, last, (from, to) =>
-    reads.standingTimeOff(workerId, from, to),
+  const pausing = await pausingTimeOff(
+    policy,
+    { start: first.start, end },
+    (from, to) => reads.standingTimeOff(workerId, from, to),
   );
   const balances = [];
-  for (let year = first; year <= last; year += 1) {
+  for (const leaveYear of years) {
     for (const balance of balancesOf({
-      leaveYear: policy.leaveYear,
+      leaveYear,
       types: policy.types,
-      year,
       startDate: worker.startDate,
       leavingDate: worker.leavingDate,
       days,
@@ -239,11 +241,11 @@ async function figuresOf(
         : { patterns }),
     })) {
       balances.push({
-        key: `${balance.type.id} ${year}`,
+        key: `${balance.type.id} ${balance.bounds.start}`,
         typeId: balance.type.id,
         typeName: balance.type.name,
         unit: balance.unit,
-        year,
+        year: balance.year,
         figures: {
           entitlement: balance.entitlement.days,
           takenAndBooked: balance.taken + balance.booked + balance.awaiting,

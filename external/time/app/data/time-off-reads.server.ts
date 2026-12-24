@@ -25,6 +25,7 @@ import {
   effectivePolicy,
   type EffectivePolicy,
 } from "../lib/effective-policy.ts";
+import { leaveYearsOf, type WorkerLeaveYears } from "../lib/leave-year.ts";
 import type { TimeOffChange } from "../lib/time-off-history.ts";
 import {
   asTeamLeave,
@@ -37,7 +38,7 @@ import {
 } from "../lib/time-off.ts";
 import { ulid } from "../lib/ulid.ts";
 import { type Arrival, readArrivals } from "./arrivals.server.ts";
-import { readCarryOvers } from "./carry-overs.server.ts";
+import { readCarryOvers, readClosedYears } from "./carry-overs.server.ts";
 import { readAdjustments } from "./entitlements.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
 import { occasionHistory, readOccasions } from "./occasions.server.ts";
@@ -162,15 +163,21 @@ export interface TeamLeavePage {
   pages: number;
 }
 
+/** A Worker, with what their Entitlements are worked out by. */
+export interface WorkerPolicy {
+  worker: TimeOffWorker;
+  policy: EffectivePolicy;
+  leaveYears: WorkerLeaveYears;
+}
+
 /** What Time's pages read of Time off. */
 export interface TimeOffReads {
   /**
-   * The Worker with `workerId` and their Effective Policy, resolved now
-   * from the Policies in use, or none when Time doesn't hold them.
+   * The Worker with `workerId`, their Effective Policy, resolved now from
+   * the Policies in use, and their Leave years by it, or none when Time
+   * doesn't hold them.
    */
-  workerPolicy(
-    workerId: string,
-  ): Promise<{ worker: TimeOffWorker; policy: EffectivePolicy } | undefined>;
+  workerPolicy(workerId: string): Promise<WorkerPolicy | undefined>;
   /**
    * The Worker with `workerId`'s Standing Time off touching `from` to `to`,
    * by first day, with its Type: Open Absence too.
@@ -402,18 +409,25 @@ export function createTimeOffReads(
         .where("workerCopies.id", "=", workerId)
         .executeTakeFirst();
       if (!worker) return undefined;
-      const [inUse, types] = await Promise.all([
+      const [inUse, types, closedYears] = await Promise.all([
         policies.policiesInUse(),
         policies.listTypes(),
+        readClosedYears(db, [workerId]),
       ]);
       const { accountArchived, ...rest } = worker;
+      const policy = effectivePolicy({
+        policies: inUse,
+        types,
+        worker: rest,
+        accountArchived: accountArchived ?? false,
+      });
       return {
         worker: rest,
-        policy: effectivePolicy({
-          policies: inUse,
-          types,
-          worker: rest,
-          accountArchived: accountArchived ?? false,
+        policy,
+        leaveYears: leaveYearsOf({
+          leaveYear: policy.leaveYear,
+          startDate: rest.startDate,
+          carryOvers: closedYears.get(workerId) ?? [],
         }),
       };
     },

@@ -106,6 +106,8 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
   const {
     workerId,
     year,
+    yearBefore,
+    yearAfter,
     bounds,
     balances,
     brokenLimits,
@@ -295,6 +297,8 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
             <div className="-mb-3 flex">
               <LeaveYears
                 year={year}
+                before={yearBefore}
+                after={yearAfter}
                 pathOf={(to) => `${sectionPaths.myTime}/${to}`}
               />
             </div>

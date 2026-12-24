@@ -6,20 +6,14 @@
  * an argument.
  */
 import { blocksOf } from "./blocks.ts";
+import { datesText, dayNumber, type DaySpan, shortDayText } from "./days.ts";
 import {
-  addDays,
-  addMonths,
-  datesText,
-  dayNumber,
-  type DaySpan,
-  shortDayText,
-} from "./days.ts";
-import {
-  leaveYearBounds,
-  leaveYearOn,
+  leaveYearBefore,
+  leaveYearHolding,
+  leaveYearsHolding,
   type LeaveYearBounds,
+  type WorkerLeaveYears,
 } from "./leave-year.ts";
-import type { LeaveYear } from "./policies.ts";
 import {
   daysAWeekOn,
   epsilon,
@@ -248,6 +242,7 @@ export function requirementsOf({
  * ("For the Leave year to 31 Aug 2026: …"), until it closes.
  */
 export function cardRequirementsOf({
+  leaveYears,
   bounds,
   today,
   ...judging
@@ -255,14 +250,12 @@ export function cardRequirementsOf({
   rules: readonly SchedulingRule[];
   pieces: readonly TimeOffSpan[];
   calendar: WorkingCalendar;
+  leaveYears: WorkerLeaveYears;
   bounds: LeaveYearBounds;
   employed: RuleEmployment;
   today: string;
 }): AppliedRequirement[] {
-  const before = {
-    start: addMonths(bounds.start, -12),
-    end: addDays(bounds.start, -1),
-  };
+  const { bounds: before } = leaveYearBefore(leaveYears, bounds);
   // Whether its year has ended and its Season hasn't closed.
   const carried = ({ season }: AppliedRequirement, { end }: LeaveYearBounds) =>
     season !== undefined && today > end && today <= season.lastDay;
@@ -281,9 +274,28 @@ export function cardRequirementsOf({
 }
 
 /**
+ * The Leave years the Requirements of Time off on `spans` are judged in:
+ * those its first and last days fall in, and the ones before, whose
+ * Seasons may run on into them.
+ */
+export const judgedLeaveYears = (
+  leaveYears: WorkerLeaveYears,
+  spans: readonly DaySpan[],
+) =>
+  leaveYearsHolding(
+    leaveYears,
+    spans.flatMap(({ firstDay, lastDay }) =>
+      [firstDay, lastDay].flatMap((day) => {
+        const { bounds } = leaveYearHolding(leaveYears, day);
+        return [leaveYearBefore(leaveYears, bounds).bounds.start, day];
+      }),
+    ),
+  );
+
+/**
  * What new Time off or a change to one Type's Standing Time off `pieces`
- * does to its Requirements, in the Leave years it touches, on `leaveYear`
- * its Effective Policy starts: removing the piece `removing`, if any, and
+ * does to its Requirements, in those of the Worker's `leaveYears` it
+ * touches: removing the piece `removing`, if any, and
  * adding `adding`, if any, judged with the Blocks they make. A Requirement
  * that wasn't met before and would be after, in a neutral line ("Meets 1
  * week in one go."), and one booked before and not after, in a warning
@@ -293,7 +305,7 @@ export function requirementChangesOf({
   rules,
   pieces,
   calendar,
-  leaveYear,
+  leaveYears,
   employed,
   today,
   removing,
@@ -302,7 +314,7 @@ export function requirementChangesOf({
   rules: readonly SchedulingRule[];
   pieces: readonly SchedulingPiece[];
   calendar: WorkingCalendar;
-  leaveYear: LeaveYear;
+  leaveYears: WorkerLeaveYears;
   employed: RuleEmployment;
   today: string;
   removing?: string;
@@ -317,27 +329,16 @@ export function requirementChangesOf({
     ...pieces.filter(({ id }) => id !== removing),
     ...(adding ? [adding] : []),
   ];
-  // The years it touches, and the ones before, whose Seasons may run on
-  // into them.
-  const years = new Set(
-    [removed, adding].flatMap((span) =>
-      span
-        ? [
-            leaveYearOn(leaveYear, span.firstDay),
-            leaveYearOn(leaveYear, span.lastDay),
-          ].flatMap((year) => [year - 1, year])
-        : [],
-    ),
-  );
+  const touched = [removed, adding].filter((span) => span !== undefined);
   const met = (state: RequirementState) =>
     state === "booked" || state === "met";
-  for (const year of [...years].sort()) {
+  for (const { bounds } of judgedLeaveYears(leaveYears, touched)) {
     const judged = (judging: readonly TimeOffSpan[]) =>
       requirementsOf({
         rules,
         pieces: judging,
         calendar,
-        bounds: leaveYearBounds(leaveYear, year),
+        bounds,
         employed,
         today,
       });

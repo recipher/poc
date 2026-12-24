@@ -49,7 +49,7 @@ import {
   type FloatingInto,
   type HeldHolidays,
 } from "./floating-holidays.ts";
-import { leaveYearBounds, type LeaveYearBounds } from "./leave-year.ts";
+import type { LeaveYearBounds, WorkerLeaveYear } from "./leave-year.ts";
 import {
   periodsOf,
   proRatedAmount,
@@ -74,7 +74,6 @@ import {
   shownDays,
   shownIn,
   hoursText,
-  type LeaveYear,
   type Type,
   type TypeSettings,
   type WaitingPeriod,
@@ -617,8 +616,8 @@ export function earnedBy({ entitlement, bounds }: Balance, day: string) {
 }
 
 /**
- * A Worker's Balances in the Leave year starting in `year`, one per Type
- * of their Effective Policy (its `leaveYear` and `types`) that counts
+ * A Worker's Balances in `leaveYear`, one of their Leave years, one per
+ * Type of their Effective Policy (its `types`) that counts
  * against an Entitlement, in its order: each Entitlement from the Start
  * date `startDate` to the Leaving date `leavingDate`, if any, less the Standing `days` falling in that Leave year,
  * a day gone once it's before `today`. Each says what the year's end does
@@ -630,9 +629,8 @@ export function earnedBy({ entitlement, bounds }: Balance, day: string) {
  * protecting Types would newly protect too.
  */
 export function balancesOf({
-  leaveYear,
+  leaveYear: { year, bounds },
   types,
-  year,
   startDate,
   leavingDate = null,
   days,
@@ -647,12 +645,11 @@ export function balancesOf({
   patterns = [],
   fullTimeWeek,
 }: {
-  leaveYear: LeaveYear;
+  leaveYear: WorkerLeaveYear;
   types: readonly {
     type: Pick<Type, "id" | "name" | "family">;
     settings: TypeSettings;
   }[];
-  year: number;
   startDate: string;
   /** Their last day employed, if one is set. */
   leavingDate?: string | null;
@@ -696,7 +693,6 @@ export function balancesOf({
   patterns?: readonly WorkingPattern[];
   fullTimeWeek?: FullTimeWeek;
 }): Balance[] {
-  const bounds = leaveYearBounds(leaveYear, year);
   const averageOn = averageWorkingDays(patterns, standardDay);
   const proRateBy: ProRateBy | undefined = fullTimeWeek && {
     patterns,
@@ -1016,7 +1012,7 @@ export function leavesOf(
       ...(pots ? { pots } : {}),
     });
   }
-  return leaves.sort((a, b) => a.year - b.year);
+  return leaves.sort((a, b) => a.bounds.start.localeCompare(b.bounds.start));
 }
 
 /**

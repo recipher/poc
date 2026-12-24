@@ -8,14 +8,9 @@ import {
   mostChildren,
 } from "./arrivals.ts";
 import { isIsoDate } from "./days.ts";
+import type { WorkerLeaveYears } from "./leave-year.ts";
 import type { FixedOccasionSetting } from "./occasions.ts";
-import type {
-  ArrivalSetting,
-  Backdating,
-  Family,
-  LeaveYear,
-  Unit,
-} from "./policies.ts";
+import type { ArrivalSetting, Backdating, Family, Unit } from "./policies.ts";
 import type { RollingOffered } from "./rolling-asking.ts";
 import type {
   RuleEmployment,
@@ -164,8 +159,8 @@ export interface OfferedType {
   scheduling?: {
     rules: readonly SchedulingRule[];
     pieces: readonly SchedulingPiece[];
-    /** Where its Effective Policy starts a Leave year. */
-    leaveYear: LeaveYear;
+    /** The Worker's Leave years, which its Requirements are judged in. */
+    leaveYears: WorkerLeaveYears;
     /** The Worker's employment, which its Requirements are judged by. */
     employed: RuleEmployment;
   };

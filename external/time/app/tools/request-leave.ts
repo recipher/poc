@@ -20,7 +20,7 @@ import {
   shortWeekdayText,
 } from "../lib/days.ts";
 import { ownsWorker } from "../lib/decider.ts";
-import { leaveYearOn } from "../lib/leave-year.ts";
+import { leaveYearHolding } from "../lib/leave-year.ts";
 import { proposedLimitsOf } from "../lib/limits.ts";
 import type { Family } from "../lib/policies.ts";
 import { requirementChangesOf } from "../lib/requirements.ts";
@@ -154,7 +154,9 @@ async function ownLeaveOf(asked: Input, context: TimeToolContext) {
     return noWorkerOfTheirOwn();
   }
   const offered = own.policy.types.find(({ type }) => type.id === asked.typeId);
-  const link = myTimeOffLink(leaveYearOn(own.policy.leaveYear, context.today));
+  const link = myTimeOffLink(
+    leaveYearHolding(own.leaveYears, context.today).year,
+  );
   if (offered?.type.family === "absence") {
     return refuseToMyTimeOff("Absence", link);
   }
@@ -258,14 +260,9 @@ async function saidOf(
   adding: Adding,
   timeOff: NewTimeOff,
 ): Promise<Said | undefined> {
-  const { worker, policy, offered, state, unit, counted } = adding;
-  const leaveYear = leaveYearOn(policy.leaveYear, timeOff.firstDay);
-  const read = await readWorkerYear(
-    adding,
-    { worker, policy },
-    leaveYear,
-    today,
-  );
+  const { leaveYears, offered, state, unit, counted } = adding;
+  const { year: leaveYear } = leaveYearHolding(leaveYears, timeOff.firstDay);
+  const read = await readWorkerYear(adding, adding, leaveYear, today);
   if (!read) return undefined;
   const passedOver = passedOverText(counted.passedOver);
   const { name: typeName } = offered.type;
@@ -403,7 +400,7 @@ export const requestLeave = defineTool({
       link: myTimeOffLink(
         // My time off sends a link in another Leave year on to the right one.
         found
-          ? leaveYearOn(found.policy.leaveYear, added.firstDay)
+          ? leaveYearHolding(found.leaveYears, added.firstDay).year
           : partsOf(added.firstDay).year,
         added.id,
       ),
