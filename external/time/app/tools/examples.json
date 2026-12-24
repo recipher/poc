@@ -1,11 +1,14 @@
 {
   "get_my_time_off": {
     "annual-leave": {
-      "leaveYear": {
-        "year": 2026,
-        "firstDay": "2026-01-01",
-        "lastDay": "2026-12-31"
-      },
+      "leaveYears": [
+        {
+          "name": "2026",
+          "year": 2026,
+          "firstDay": "2026-01-01",
+          "lastDay": "2026-12-31"
+        }
+      ],
       "link": "/time/my-time-off/2026",
       "types": {
         "total": 2,
@@ -31,6 +34,10 @@
         "items": [
           {
             "typeId": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "leaveYear": {
+              "firstDay": "2026-01-01",
+              "lastDay": "2026-12-31"
+            },
             "unit": "working days",
             "entitlement": 25,
             "taken": 15,
@@ -80,11 +87,14 @@
     },
     "a-request-declined": {
       "note": "Why Time off was Declined or Cancelled isn't given here: its link opens it in My time off, where the User can read the reason.",
-      "leaveYear": {
-        "year": 2026,
-        "firstDay": "2026-01-01",
-        "lastDay": "2026-12-31"
-      },
+      "leaveYears": [
+        {
+          "name": "2026",
+          "year": 2026,
+          "firstDay": "2026-01-01",
+          "lastDay": "2026-12-31"
+        }
+      ],
       "link": "/time/my-time-off/2026",
       "types": {
         "total": 2,
@@ -110,6 +120,10 @@
         "items": [
           {
             "typeId": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "leaveYear": {
+              "firstDay": "2026-01-01",
+              "lastDay": "2026-12-31"
+            },
             "unit": "working days",
             "entitlement": 25,
             "taken": 5,
@@ -142,11 +156,14 @@
       }
     },
     "paternity-leave-offered": {
-      "leaveYear": {
-        "year": 2026,
-        "firstDay": "2026-01-01",
-        "lastDay": "2026-12-31"
-      },
+      "leaveYears": [
+        {
+          "name": "2026",
+          "year": 2026,
+          "firstDay": "2026-01-01",
+          "lastDay": "2026-12-31"
+        }
+      ],
       "link": "/time/my-time-off/2026",
       "types": {
         "total": 3,
@@ -179,6 +196,10 @@
         "items": [
           {
             "typeId": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "leaveYear": {
+              "firstDay": "2026-01-01",
+              "lastDay": "2026-12-31"
+            },
             "unit": "working days",
             "entitlement": 25,
             "taken": 15,
@@ -242,11 +263,14 @@
     },
     "accrual-denmark": {
       "note": "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.",
-      "leaveYear": {
-        "year": 2026,
-        "firstDay": "2026-09-01",
-        "lastDay": "2027-08-31"
-      },
+      "leaveYears": [
+        {
+          "name": "1 Sep 2026 – 31 Aug 2027",
+          "year": 2026,
+          "firstDay": "2026-09-01",
+          "lastDay": "2027-08-31"
+        }
+      ],
       "link": "/time/my-time-off/2026",
       "types": {
         "total": 2,
@@ -272,6 +296,10 @@
         "items": [
           {
             "typeId": "01MA5ERJFJFZRABB3SGCD5DK01",
+            "leaveYear": {
+              "firstDay": "2026-09-01",
+              "lastDay": "2027-08-31"
+            },
             "unit": "working days",
             "entitlement": 25,
             "taken": 3,
@@ -304,11 +332,14 @@
     },
     "accrual-beyond-earned": {
       "note": "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused. Some Time off goes beyond what will have been earned by its last day: each is in its Balance's `beyondEarned`, with how much `more`. Say so: that's allowed, with a warning, and never refused.",
-      "leaveYear": {
-        "year": 2026,
-        "firstDay": "2026-09-01",
-        "lastDay": "2027-08-31"
-      },
+      "leaveYears": [
+        {
+          "name": "1 Sep 2026 – 31 Aug 2027",
+          "year": 2026,
+          "firstDay": "2026-09-01",
+          "lastDay": "2027-08-31"
+        }
+      ],
       "link": "/time/my-time-off/2026",
       "types": {
         "total": 2,
@@ -334,6 +365,10 @@
         "items": [
           {
             "typeId": "01MA5ERJFJFZRABB3SGCD5DK01",
+            "leaveYear": {
+              "firstDay": "2026-09-01",
+              "lastDay": "2027-08-31"
+            },
             "unit": "working days",
             "entitlement": 25,
             "taken": 3,
@@ -383,11 +418,14 @@
     },
     "accrual-waiting-period": {
       "note": "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.",
-      "leaveYear": {
-        "year": 2026,
-        "firstDay": "2026-04-01",
-        "lastDay": "2027-03-31"
-      },
+      "leaveYears": [
+        {
+          "name": "1 Apr 2026 – 31 Mar 2027",
+          "year": 2026,
+          "firstDay": "2026-04-01",
+          "lastDay": "2027-03-31"
+        }
+      ],
       "link": "/time/my-time-off/2026",
       "types": {
         "total": 2,
@@ -413,6 +451,10 @@
         "items": [
           {
             "typeId": "01MA5ERJFJFZRABB3SGCD5JP01",
+            "leaveYear": {
+              "firstDay": "2026-04-01",
+              "lastDay": "2027-03-31"
+            },
             "unit": "working days",
             "entitlement": 10,
             "taken": 0,
@@ -436,11 +478,14 @@
       }
     },
     "scheduling-denmark": {
-      "leaveYear": {
-        "year": 2026,
-        "firstDay": "2026-09-01",
-        "lastDay": "2027-08-31"
-      },
+      "leaveYears": [
+        {
+          "name": "1 Sep 2026 – 31 Aug 2027",
+          "year": 2026,
+          "firstDay": "2026-09-01",
+          "lastDay": "2027-08-31"
+        }
+      ],
       "link": "/time/my-time-off/2026",
       "types": {
         "total": 2,
@@ -466,6 +511,10 @@
         "items": [
           {
             "typeId": "01MA5ERJFJFZRABB3SGCD5DK01",
+            "leaveYear": {
+              "firstDay": "2026-09-01",
+              "lastDay": "2027-08-31"
+            },
             "unit": "working days",
             "entitlement": 25,
             "taken": 3,
@@ -499,11 +548,14 @@
       }
     },
     "scheduling-denmark-in-may": {
-      "leaveYear": {
-        "year": 2025,
-        "firstDay": "2025-09-01",
-        "lastDay": "2026-08-31"
-      },
+      "leaveYears": [
+        {
+          "name": "1 Sep 2025 – 31 Aug 2026",
+          "year": 2025,
+          "firstDay": "2025-09-01",
+          "lastDay": "2026-08-31"
+        }
+      ],
       "link": "/time/my-time-off/2025",
       "types": {
         "total": 2,
@@ -529,6 +581,10 @@
         "items": [
           {
             "typeId": "01MA5ERJFJFZRABB3SGCD5DK01",
+            "leaveYear": {
+              "firstDay": "2025-09-01",
+              "lastDay": "2026-08-31"
+            },
             "unit": "working days",
             "entitlement": 25,
             "taken": 5,
@@ -562,11 +618,14 @@
       }
     },
     "scheduling-france": {
-      "leaveYear": {
-        "year": 2026,
-        "firstDay": "2026-01-01",
-        "lastDay": "2026-12-31"
-      },
+      "leaveYears": [
+        {
+          "name": "2026",
+          "year": 2026,
+          "firstDay": "2026-01-01",
+          "lastDay": "2026-12-31"
+        }
+      ],
       "link": "/time/my-time-off/2026",
       "types": {
         "total": 2,
@@ -592,6 +651,10 @@
         "items": [
           {
             "typeId": "01MA5ERJFJFZRABB3SGCDFR001",
+            "leaveYear": {
+              "firstDay": "2026-01-01",
+              "lastDay": "2026-12-31"
+            },
             "unit": "working days",
             "entitlement": 25,
             "taken": 0,
@@ -616,11 +679,14 @@
       }
     },
     "bereavement-leave-offered": {
-      "leaveYear": {
-        "year": 2026,
-        "firstDay": "2026-01-01",
-        "lastDay": "2026-12-31"
-      },
+      "leaveYears": [
+        {
+          "name": "2026",
+          "year": 2026,
+          "firstDay": "2026-01-01",
+          "lastDay": "2026-12-31"
+        }
+      ],
       "link": "/time/my-time-off/2026",
       "types": {
         "total": 3,
@@ -683,6 +749,10 @@
         "items": [
           {
             "typeId": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "leaveYear": {
+              "firstDay": "2026-01-01",
+              "lastDay": "2026-12-31"
+            },
             "unit": "working days",
             "entitlement": 25,
             "taken": 10,
@@ -707,11 +777,14 @@
       }
     },
     "bereavement-leave-from-the-year-before": {
-      "leaveYear": {
-        "year": 2027,
-        "firstDay": "2027-01-01",
-        "lastDay": "2027-12-31"
-      },
+      "leaveYears": [
+        {
+          "name": "2027",
+          "year": 2027,
+          "firstDay": "2027-01-01",
+          "lastDay": "2027-12-31"
+        }
+      ],
       "link": "/time/my-time-off/2027",
       "types": {
         "total": 3,
@@ -774,6 +847,10 @@
         "items": [
           {
             "typeId": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "leaveYear": {
+              "firstDay": "2027-01-01",
+              "lastDay": "2027-12-31"
+            },
             "unit": "working days",
             "entitlement": 25,
             "taken": 0,
@@ -806,11 +883,14 @@
     },
     "carers-leave-in-any-12-months": {
       "note": "Each Balance with `within` is as of today, 2026-12-18, not for the Leave year: what's left stays as it is until the first of its `changes`, then goes by them. Asked about a later time, say what's left before that first date too. Going over is allowed, with a warning, and never refused.",
-      "leaveYear": {
-        "year": 2026,
-        "firstDay": "2026-01-01",
-        "lastDay": "2026-12-31"
-      },
+      "leaveYears": [
+        {
+          "name": "2026",
+          "year": 2026,
+          "firstDay": "2026-01-01",
+          "lastDay": "2026-12-31"
+        }
+      ],
       "link": "/time/my-time-off/2026",
       "types": {
         "total": 3,
@@ -843,6 +923,10 @@
         "items": [
           {
             "typeId": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "leaveYear": {
+              "firstDay": "2026-01-01",
+              "lastDay": "2026-12-31"
+            },
             "unit": "working days",
             "entitlement": 25,
             "taken": 10,
@@ -906,11 +990,14 @@
     },
     "care-leave-from-the-first-day-taken": {
       "note": "Each Balance with `within` is as of today, 2026-12-18, not for the Leave year: what's left stays as it is until the first of its `changes`, then goes by them. Asked about a later time, say what's left before that first date too. Going over is allowed, with a warning, and never refused.",
-      "leaveYear": {
-        "year": 2026,
-        "firstDay": "2026-01-01",
-        "lastDay": "2026-12-31"
-      },
+      "leaveYears": [
+        {
+          "name": "2026",
+          "year": 2026,
+          "firstDay": "2026-01-01",
+          "lastDay": "2026-12-31"
+        }
+      ],
       "link": "/time/my-time-off/2026",
       "types": {
         "total": 3,
@@ -943,6 +1030,10 @@
         "items": [
           {
             "typeId": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "leaveYear": {
+              "firstDay": "2026-01-01",
+              "lastDay": "2026-12-31"
+            },
             "unit": "working days",
             "entitlement": 25,
             "taken": 10,
@@ -1006,11 +1097,14 @@
     },
     "allowance-by-steps": {
       "note": "The Allowance of a Type with `service` grows by Steps, and only the next one can be seen. Asked about one after it, or how much there will be further on than it, say you can only see the next: give no figure for later, and never say there are none.",
-      "leaveYear": {
-        "year": 2026,
-        "firstDay": "2026-01-01",
-        "lastDay": "2026-12-31"
-      },
+      "leaveYears": [
+        {
+          "name": "2026",
+          "year": 2026,
+          "firstDay": "2026-01-01",
+          "lastDay": "2026-12-31"
+        }
+      ],
       "link": "/time/my-time-off/2026",
       "types": {
         "total": 1,
@@ -1029,6 +1123,10 @@
         "items": [
           {
             "typeId": "01MA5ERJFJFZRABB3SGCD5ST01",
+            "leaveYear": {
+              "firstDay": "2026-01-01",
+              "lastDay": "2026-12-31"
+            },
             "unit": "working days",
             "entitlement": 26,
             "taken": 14,
@@ -1047,7 +1145,7 @@
         ]
       },
       "timeOff": {
-        "total": 1,
+        "total": 3,
         "items": [
           {
             "typeId": "01MA5ERJFJFZRABB3SGCD5ST01",
@@ -1056,6 +1154,174 @@
             "lastDay": "2026-12-31",
             "days": 3,
             "link": "/time/my-time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCR8ST02"
+          },
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5ST01",
+            "state": "approved",
+            "firstDay": "2026-08-03",
+            "lastDay": "2026-08-14",
+            "days": 10,
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCR8ST03"
+          },
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5ST01",
+            "state": "approved",
+            "firstDay": "2026-04-13",
+            "lastDay": "2026-04-16",
+            "days": 4,
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCR8ST04"
+          }
+        ]
+      }
+    },
+    "two-leave-years": {
+      "leaveYears": [
+        {
+          "name": "2026",
+          "year": 2026,
+          "firstDay": "2026-01-01",
+          "lastDay": "2026-12-31"
+        },
+        {
+          "name": "1 Jan 2027 – 31 Mar 2027",
+          "year": 2026,
+          "firstDay": "2027-01-01",
+          "lastDay": "2027-03-31",
+          "cutDown": "When the start of your Leave year moved, this Leave year was cut down to start the day after the last one that had ended, 1 Jan 2027. That leaves part of the Allowance."
+        }
+      ],
+      "link": "/time/my-time-off/2026",
+      "types": {
+        "total": 1,
+        "items": [
+          {
+            "id": "01MA5ERJFJFZRABB3SGCD5TY01",
+            "name": "Annual leave",
+            "family": "leave",
+            "offered": true,
+            "needsApproval": true
+          }
+        ]
+      },
+      "balances": {
+        "total": 2,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5TY01",
+            "leaveYear": {
+              "firstDay": "2026-01-01",
+              "lastDay": "2026-12-31"
+            },
+            "unit": "working days",
+            "entitlement": 25,
+            "taken": 25,
+            "booked": 0,
+            "awaiting": 0,
+            "left": 0
+          },
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5TY01",
+            "leaveYear": {
+              "firstDay": "2027-01-01",
+              "lastDay": "2027-03-31"
+            },
+            "unit": "working days",
+            "entitlement": 6.5,
+            "taken": 0,
+            "booked": 2,
+            "awaiting": 0,
+            "left": 4.5
+          }
+        ]
+      },
+      "timeOff": {
+        "total": 3,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5TY01",
+            "state": "approved",
+            "firstDay": "2027-03-01",
+            "lastDay": "2027-03-02",
+            "days": 2,
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCR8TY02"
+          },
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5TY01",
+            "state": "approved",
+            "firstDay": "2026-08-03",
+            "lastDay": "2026-08-21",
+            "days": 15,
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCR8TY03"
+          },
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5TY01",
+            "state": "approved",
+            "firstDay": "2026-05-04",
+            "lastDay": "2026-05-15",
+            "days": 10,
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCR8TY04"
+          }
+        ]
+      }
+    },
+    "leave-year-from-15-july": {
+      "leaveYears": [
+        {
+          "name": "15 Jul 2026 – 14 Jul 2027",
+          "year": 2026,
+          "firstDay": "2026-07-15",
+          "lastDay": "2027-07-14"
+        }
+      ],
+      "link": "/time/my-time-off/2026",
+      "types": {
+        "total": 1,
+        "items": [
+          {
+            "id": "01MA5ERJFJFZRABB3SGCD5TY08",
+            "name": "Annual leave",
+            "family": "leave",
+            "offered": true,
+            "needsApproval": true
+          }
+        ]
+      },
+      "balances": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5TY08",
+            "leaveYear": {
+              "firstDay": "2026-07-15",
+              "lastDay": "2027-07-14"
+            },
+            "unit": "working days",
+            "entitlement": 25,
+            "taken": 10,
+            "booked": 3,
+            "awaiting": 0,
+            "left": 12
+          }
+        ]
+      },
+      "timeOff": {
+        "total": 2,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5TY08",
+            "state": "approved",
+            "firstDay": "2026-12-29",
+            "lastDay": "2026-12-31",
+            "days": 3,
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCR8TY09"
+          },
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5TY08",
+            "state": "approved",
+            "firstDay": "2026-08-03",
+            "lastDay": "2026-08-14",
+            "days": 10,
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCR8TY10"
           }
         ]
       }
@@ -1194,11 +1460,14 @@
         "name": "Lotte Peeters",
         "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J"
       },
-      "leaveYear": {
-        "year": 2026,
-        "firstDay": "2026-01-01",
-        "lastDay": "2026-12-31"
-      },
+      "leaveYears": [
+        {
+          "name": "2026",
+          "year": 2026,
+          "firstDay": "2026-01-01",
+          "lastDay": "2026-12-31"
+        }
+      ],
       "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2026",
       "types": {
         "total": 1,
@@ -1215,6 +1484,10 @@
         "items": [
           {
             "typeId": "01MA5HZCA6VT9HC0DCDGX3BS1B",
+            "leaveYear": {
+              "firstDay": "2026-01-01",
+              "lastDay": "2026-12-31"
+            },
             "unit": "working days",
             "entitlement": 25,
             "taken": 10,
@@ -1253,11 +1526,14 @@
         "name": "Lotte Peeters",
         "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J"
       },
-      "leaveYear": {
-        "year": 2027,
-        "firstDay": "2027-01-01",
-        "lastDay": "2027-12-31"
-      },
+      "leaveYears": [
+        {
+          "name": "2027",
+          "year": 2027,
+          "firstDay": "2027-01-01",
+          "lastDay": "2027-12-31"
+        }
+      ],
       "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2027",
       "types": {
         "total": 1,
@@ -1274,6 +1550,10 @@
         "items": [
           {
             "typeId": "01MA5HZCA6VT9HC0DCDGX3BS1B",
+            "leaveYear": {
+              "firstDay": "2027-01-01",
+              "lastDay": "2027-12-31"
+            },
             "unit": "working days",
             "entitlement": 25,
             "taken": 0,
@@ -1322,11 +1602,14 @@
         "name": "Lotte Peeters",
         "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J"
       },
-      "leaveYear": {
-        "year": 2026,
-        "firstDay": "2026-01-01",
-        "lastDay": "2026-12-31"
-      },
+      "leaveYears": [
+        {
+          "name": "2026",
+          "year": 2026,
+          "firstDay": "2026-01-01",
+          "lastDay": "2026-12-31"
+        }
+      ],
       "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2026",
       "types": {
         "total": 1,
@@ -1343,6 +1626,10 @@
         "items": [
           {
             "typeId": "01MA5ERJFJFZRABB3SGCD5ST01",
+            "leaveYear": {
+              "firstDay": "2026-01-01",
+              "lastDay": "2026-12-31"
+            },
             "unit": "working days",
             "entitlement": 26,
             "taken": 14,
@@ -1361,8 +1648,127 @@
         ]
       },
       "leave": {
-        "total": 0,
-        "items": []
+        "total": 3,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5ST01",
+            "state": "approved",
+            "firstDay": "2026-12-29",
+            "lastDay": "2026-12-31",
+            "days": 3,
+            "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCR8ST05"
+          },
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5ST01",
+            "state": "approved",
+            "firstDay": "2026-08-03",
+            "lastDay": "2026-08-14",
+            "days": 10,
+            "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCR8ST06"
+          },
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5ST01",
+            "state": "approved",
+            "firstDay": "2026-04-13",
+            "lastDay": "2026-04-16",
+            "days": 4,
+            "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCR8ST07"
+          }
+        ]
+      }
+    },
+    "two-leave-years": {
+      "note": "This covers Leave only, not Absence or parental leave. Team shows everyone who's off.",
+      "worker": {
+        "id": "01KEN5MG00JT6C9RPDZ898H13J",
+        "name": "Lotte Peeters",
+        "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J"
+      },
+      "leaveYears": [
+        {
+          "name": "2026",
+          "year": 2026,
+          "firstDay": "2026-01-01",
+          "lastDay": "2026-12-31"
+        },
+        {
+          "name": "1 Jan 2027 – 31 Mar 2027",
+          "year": 2026,
+          "firstDay": "2027-01-01",
+          "lastDay": "2027-03-31",
+          "cutDown": "When the start of their Leave year moved, this Leave year was cut down to start the day after the last one that had ended, 1 Jan 2027. That leaves part of the Allowance."
+        }
+      ],
+      "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2026",
+      "types": {
+        "total": 1,
+        "items": [
+          {
+            "id": "01MA5ERJFJFZRABB3SGCD5TY01",
+            "name": "Annual leave",
+            "needsApproval": true
+          }
+        ]
+      },
+      "balances": {
+        "total": 2,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5TY01",
+            "leaveYear": {
+              "firstDay": "2026-01-01",
+              "lastDay": "2026-12-31"
+            },
+            "unit": "working days",
+            "entitlement": 25,
+            "taken": 25,
+            "booked": 0,
+            "awaiting": 0,
+            "left": 0
+          },
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5TY01",
+            "leaveYear": {
+              "firstDay": "2027-01-01",
+              "lastDay": "2027-03-31"
+            },
+            "unit": "working days",
+            "entitlement": 6.5,
+            "taken": 0,
+            "booked": 2,
+            "awaiting": 0,
+            "left": 4.5
+          }
+        ]
+      },
+      "leave": {
+        "total": 3,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5TY01",
+            "state": "approved",
+            "firstDay": "2027-03-01",
+            "lastDay": "2027-03-02",
+            "days": 2,
+            "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCR8TY05"
+          },
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5TY01",
+            "state": "approved",
+            "firstDay": "2026-08-03",
+            "lastDay": "2026-08-21",
+            "days": 15,
+            "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCR8TY06"
+          },
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5TY01",
+            "state": "approved",
+            "firstDay": "2026-05-04",
+            "lastDay": "2026-05-15",
+            "days": 10,
+            "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCR8TY07"
+          }
+        ]
       }
     }
   },

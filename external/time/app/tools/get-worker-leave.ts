@@ -10,7 +10,7 @@ import {
 import { z } from "zod";
 
 import { deciderOf, timeAccessOf } from "../lib/decider.ts";
-import { leaveYearHolding } from "../lib/leave-year.ts";
+import { leaveYearHolding, leaveYearsNamed } from "../lib/leave-year.ts";
 import { asTeamLeave, timeOffStates } from "../lib/time-off.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
 import type { TimeToolContext } from "./context.server.ts";
@@ -25,9 +25,10 @@ import {
   accruing,
   accruingNote,
   beyondEarnedNote,
-  leaveYear,
+  leaveYears,
+  leaveYearsRule,
+  leaveYearsShown,
   latestFirst,
-  leaveYearOf,
   yearAsked,
   typesShown,
 } from "./leave-year-fields.ts";
@@ -84,6 +85,7 @@ export const getWorkerLeave = defineTool({
     leaveOnlyRule,
     `\`leave\` holds at most ${listSize}, latest first, with \`total\` saying how many there are. Each names its Type by \`typeId\`: find the name in \`types\`.`,
     "A Balance's figures are all in its `unit`. `left` below nothing means over.",
+    leaveYearsRule,
     balanceRule,
     serviceRule,
     withinRule,
@@ -103,7 +105,7 @@ export const getWorkerLeave = defineTool({
   output: z.object({
     note,
     worker: teamWorker,
-    leaveYear,
+    leaveYears,
     link: z.string().describe("Their Time off in Team, in this Leave year."),
     types: listOf(
       z.object({
@@ -240,7 +242,9 @@ export const getWorkerLeave = defineTool({
         .filter((sentence) => sentence !== false)
         .join(" "),
       worker: teamWorkerOf(worker),
-      leaveYear: leaveYearOf(year, view.bounds),
+      leaveYears: leaveYearsShown(leaveYearsNamed(found.leaveYears, year), {
+        forApprover: true,
+      }),
       link: teamTimeOffLink(workerId, { year }),
       types: listed(
         types.map(({ type: { id, name }, offered }) => ({

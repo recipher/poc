@@ -1,7 +1,5 @@
 # When a Leave year moves, closed years stay and the one after them is cut down
 
-Status: Proposed
-
 A **Worker**'s **Leave year** moves when their **Policy** changes when it starts, or when they move to a **Country** or **Account** whose Policy starts it elsewhere. [0073](./0073-a-leave-year-is-fixed-when-it-ends-its-carry-over-stores-the-allowance-and-rule-it-was-made-by.md) leaves closed years as they are and [0069](./0069-entitlements-and-balances-are-worked-out-from-todays-policy-and-nothing-is-versioned.md) redraws the rest, so a redrawn year can overlap a closed one: its days count twice, and the daily job makes a second **Carry-over** beside the first. **So the redrawn year that overlaps the last closed one counts only from the day after it, its Allowance cut down to match, as a joiner's is. What's left of it carries into the next in full.** No day counts twice or is missed, and nobody loses days by the change.
 
 ## How it works

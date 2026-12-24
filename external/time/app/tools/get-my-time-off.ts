@@ -1,7 +1,7 @@
 import { defineTool, listSize, note, ToolRefusal } from "@poc/tools";
 import { z } from "zod";
 
-import { leaveYearHolding } from "../lib/leave-year.ts";
+import { leaveYearHolding, leaveYearsNamed } from "../lib/leave-year.ts";
 import { countsEveryDay, families } from "../lib/policies.ts";
 import { timeOffStates } from "../lib/time-off.ts";
 import {
@@ -27,9 +27,10 @@ import {
   accruing,
   accruingNote,
   beyondEarnedNote,
-  leaveYear,
+  leaveYears,
+  leaveYearsRule,
+  leaveYearsShown,
   latestFirst,
-  leaveYearOf,
   unitWords,
   yearAsked,
   halves,
@@ -100,6 +101,7 @@ export const getMyTimeOff = defineTool({
     "A Balance's figures are all in its `unit`. One with a `window` is of parental leave: it is counted for one Arrival, not for the Leave year, and may be taken only from the window's `firstDay` to its `lastDay`. `left` below nothing means over. On one with a `window`, null means no limit but the window.",
     datedRule,
     withinRule,
+    leaveYearsRule,
     balanceRule,
     serviceRule,
     schedulingRule,
@@ -114,7 +116,7 @@ export const getMyTimeOff = defineTool({
   }),
   output: z.object({
     note,
-    leaveYear,
+    leaveYears,
     link: z.string().describe("My time off, in this Leave year."),
     types: listOf(
       z.object({
@@ -225,7 +227,9 @@ export const getMyTimeOff = defineTool({
 
     const result = {
       ...(notes.length > 0 && { note: notes.join(" ") }),
-      leaveYear: leaveYearOf(year, view.bounds),
+      leaveYears: leaveYearsShown(leaveYearsNamed(own.leaveYears, year), {
+        forApprover: false,
+      }),
       link: myTimeOffLink(year),
       types: listed(
         typesShown(read.types, view.offered, [

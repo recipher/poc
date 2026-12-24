@@ -5,7 +5,7 @@
  * never steps by a calendar year or twelve months to find another. Pure and
  * client-safe; today is always an argument.
  */
-import { addDays, addMonths, isoFrom, partsOf, shortDayText } from "./days.ts";
+import { addDays, addMonths, isoFrom, partsOf } from "./days.ts";
 import type { LeaveYear } from "./policies.ts";
 
 /** A Leave year's first and last days, both inside it. */
@@ -251,17 +251,4 @@ export function yearOf(
 ): number | undefined {
   if (param === undefined) return leaveYearHolding(years, today).year;
   return /^[1-9]\d{3}$/.test(param) ? Number(param) : undefined;
-}
-
-/**
- * What's shown in the page's words: "Leave year 1 Jan 2026 – 31 Dec 2026",
- * or where two or more share its `:year` (ADR 0106), each.
- */
-export function leaveYearsText(shown: readonly LeaveYearBounds[]) {
-  const each = shown.map(
-    ({ start, end }) => `${shortDayText(start)} – ${shortDayText(end)}`,
-  );
-  return each.length === 1
-    ? `Leave year ${each[0]!}`
-    : `Leave years ${each.slice(0, -1).join(", ")} and ${each.at(-1)!}`;
 }
