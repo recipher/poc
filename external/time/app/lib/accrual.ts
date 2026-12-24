@@ -1,7 +1,7 @@
 /** Monthly Accrual (ADR 0097). Worked out when read, in days or minutes. */
 import { addDays, addMonths, dayNumber } from "./days.ts";
-import { leaveYearBounds, type LeaveYearBounds } from "./leave-year.ts";
-import type { Counting, LeaveYear, WaitingPeriod } from "./policies.ts";
+import type { LeaveYearBounds } from "./leave-year.ts";
+import type { Counting, WaitingPeriod } from "./policies.ts";
 import type { StandingState } from "./time-off.ts";
 
 /** A share of the Allowance, earned on its date, fractions kept. */
@@ -276,28 +276,21 @@ export const pausesAccrual = (
   );
 
 /**
- * The Standing Time off that may pause Accrual from the start of the
- * Leave year `first` to the end of `last`, read with `standingTimeOff`:
+ * The Standing Time off that may pause Accrual in the Leave years from
+ * `start` to `end`, read with `standingTimeOff`:
  * none, and nothing read, unless one of `policy`'s Types is paused by
  * another ({@link pausesAccrual}) or one of the Worker's `carryOvers`
  * stored a Paused by list, which its closed year stays cut by.
  */
 export const pausingTimeOff = async <Piece>(
-  policy: {
-    leaveYear: LeaveYear;
-    types: Parameters<typeof pausesAccrual>[0];
-  },
-  first: number,
-  last: number,
+  policy: { types: Parameters<typeof pausesAccrual>[0] },
+  { start, end }: LeaveYearBounds,
   standingTimeOff: (from: string, to: string) => Promise<Piece[]>,
   carryOvers: readonly { pausedBy?: readonly string[] }[] = [],
 ): Promise<Piece[]> =>
   pausesAccrual(policy.types) ||
   carryOvers.some(({ pausedBy }) => (pausedBy?.length ?? 0) > 0)
-    ? standingTimeOff(
-        leaveYearBounds(policy.leaveYear, first).start,
-        leaveYearBounds(policy.leaveYear, last).end,
-      )
+    ? standingTimeOff(start, end)
     : [];
 
 /**

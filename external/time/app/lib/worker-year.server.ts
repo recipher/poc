@@ -25,7 +25,14 @@ import { rollingOfferedOf } from "./rolling-asking";
 import { proRateByOf } from "./effective-policy";
 import { floatingOf } from "./floating-holidays";
 import { addDays, partsOf } from "./days";
-import { leaveYearBounds, leaveYearOn, yearOf } from "./leave-year";
+import {
+  leaveYearAfter,
+  leaveYearBefore,
+  leaveYearHolding,
+  leaveYearsNamed,
+  type WorkerLeaveYears,
+  yearOf,
+} from "./leave-year";
 import { type Unit, unitOf, workingUnitOf } from "./policies";
 import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
@@ -89,8 +96,8 @@ export async function workerYearOf(
   const timeOffData = context.get(timeOffDataContext);
   const found = await timeOffData.workerPolicy(workerId);
   if (!found) throw data(null, { status: 404 });
-  const { policy } = found;
-  const year = yearOf(param, policy.leaveYear, today);
+  const { policy, leaveYears } = found;
+  const year = yearOf(param, leaveYears, today);
   if (year === undefined) throw data(null, { status: 404 });
   const url = new URL(request.url);
   const openedId = url.searchParams.get("timeoff");
@@ -103,7 +110,10 @@ export async function workerYearOf(
       url.searchParams.delete("timeoff");
       throw redirect(`${url.pathname}${url.search}`);
     }
-    const itsYear = leaveYearOn(policy.leaveYear, opened.timeOff.firstDay);
+    const { year: itsYear } = leaveYearHolding(
+      leaveYears,
+      opened.timeOff.firstDay,
+    );
     if (itsYear !== year || param === undefined) {
       throw redirect(`${path}/${itsYear}${url.search}`);
     }
@@ -146,6 +156,7 @@ export async function workerYearOf(
   };
   return {
     policy,
+    leaveYears,
     worker: read.worker,
     colours,
     adjustments: read.adjustments,
@@ -241,9 +252,9 @@ export async function withDaysGiven<T extends { id: string }>(
 }
 
 /**
- * The Leave year starting in `year` of a `worker` with their Effective
- * `policy`, on `today`, whoever asks, a page or a Tool: their Leave year's
- * start from their Effective Policy, their Working days in it, their
+ * What `year`, a page's `:year`, names of the `leaveYears` of a `worker`
+ * with their Effective `policy`, on `today`, whoever asks, a page or a
+ * Tool: its first and last days, their Working days in it, their
  * Standing Time off in it, the Types they may ask for, their Balances in
  * it and the Leave years either side, Adjustments and Carry-overs
  * included, its Declined and Cancelled Time off, their Start date and
@@ -256,17 +267,31 @@ export async function withDaysGiven<T extends { id: string }>(
  * (`arrivalOutside`). Their Occasions, for the form's "Is it for something
  * already here?", and a card for each Type of theirs with those dated in the
  * Leave year (`occasionCards`). A card for each Type counted per Rolling period, read for
- * today whatever Leave year is asked for (`rollingCards`). None when the
- * Copy doesn't hold the Worker.
+ * today whatever Leave year is asked for (`rollingCards`). The years that
+ * name the Leave years before and after it (`yearBefore`, `yearAfter`).
+ * None when the Copy doesn't hold the Worker, or `year` names none.
  */
 export async function readWorkerYear(
   { time, timeOff: timeOffData, policies }: WorkerYearReads,
-  { worker, policy }: { worker: TimeOffWorker; policy: EffectivePolicy },
+  {
+    worker,
+    policy,
+    leaveYears,
+  }: {
+    worker: TimeOffWorker;
+    policy: EffectivePolicy;
+    leaveYears: WorkerLeaveYears;
+  },
   year: number,
   today: string,
 ) {
   const workerId = worker.id;
-  const bounds = leaveYearBounds(policy.leaveYear, year);
+  const shown = leaveYearsNamed(leaveYears, year);
+  const [first, last] = [shown[0], shown.at(-1)];
+  if (!first || !last) return undefined;
+  const bounds = { start: first.bounds.start, end: last.bounds.end };
+  const yearBefore = leaveYearBefore(leaveYears, first.bounds);
+  const yearAfter = leaveYearAfter(leaveYears, last.bounds);
   // The Types with Scheduling rules (ADR 0099): their Blocks run across a
   // Leave year's ends, so the years either side are read too.
   const ruled = policy.types.flatMap(({ type, settings: { counting } }) =>
@@ -275,8 +300,8 @@ export async function readWorkerYear(
       : [],
   );
   const around = {
-    start: leaveYearBounds(policy.leaveYear, year - 1).start,
-    end: leaveYearBounds(policy.leaveYear, year + 1).end,
+    start: yearBefore.bounds.start,
+    end: yearAfter.bounds.end,
   };
   const [arrivals, everyOccasion] = await Promise.all([
     timeOffData.arrivals(workerId, today),
@@ -329,18 +354,9 @@ export async function readWorkerYear(
     policies.listTypes(),
     timeOffData.standingTimeOff(workerId, bounds.start, bounds.end),
     timeOffData.declinedAndCancelled(workerId, bounds.start, bounds.end),
-    timeOffData.standingDays(
-      workerId,
-      leaveYearBounds(policy.leaveYear, year - 1).start,
-      leaveYearBounds(policy.leaveYear, year + 1).end,
-      today,
-    ),
+    timeOffData.standingDays(workerId, around.start, around.end, today),
     // Leave for an Arrival, which may protect them (ADR 0085).
-    timeOffData.arrivalDays(
-      workerId,
-      leaveYearBounds(policy.leaveYear, year - 1).start,
-      leaveYearBounds(policy.leaveYear, year + 1).end,
-    ),
+    timeOffData.arrivalDays(workerId, around.start, around.end),
     timeOffData.adjustments(workerId),
     timeOffData.carryOvers(workerId),
     timeOffData.standingDays(
@@ -388,12 +404,11 @@ export async function readWorkerYear(
       : [],
   ]);
   const ruledPieces = await withDaysGiven(timeOffData, ruledTimeOff);
-  // What pauses a Type's Accrual in any of the three years (ADR 0097),
+  // What pauses a Type's Accrual in any of those years (ADR 0097),
   // a closed one's by the list its Carry-over stored.
   const pausing = await pausingTimeOff(
     policy,
-    year - 1,
-    year + 1,
+    around,
     (from, to) => timeOffData.standingTimeOff(workerId, from, to),
     carryOvers,
   );
@@ -460,7 +475,7 @@ export async function readWorkerYear(
                 scheduling: {
                   rules,
                   pieces: piecesOfType(ruledPieces, type.id, today),
-                  leaveYear: policy.leaveYear,
+                  leaveYears,
                   employed,
                 },
               }
@@ -482,11 +497,10 @@ export async function readWorkerYear(
     ],
     calendar,
   );
-  const balances = [year - 1, year, year + 1].flatMap((leaveYear) =>
+  const balances = [yearBefore, ...shown, yearAfter].flatMap((leaveYear) =>
     balancesOf({
-      leaveYear: policy.leaveYear,
+      leaveYear,
       types: policy.types,
-      year: leaveYear,
       startDate: worker.startDate,
       leavingDate: worker.leavingDate,
       days,
@@ -510,6 +524,8 @@ export async function readWorkerYear(
   );
   const view = {
     year,
+    yearBefore: yearBefore.year,
+    yearAfter: yearAfter.year,
     bounds,
     balances,
     // The Limits their Standing Time off breaks, by Type, in the Leave year.
@@ -519,21 +535,24 @@ export async function readWorkerYear(
       calendar,
       from: bounds.start,
       to: bounds.end,
-      leaveYear: policy.leaveYear,
+      leaveYears,
       employed,
       today,
     }),
     // The Requirements that apply to them, by Type, on the Leave year's
     // card: the year before's too while its Season runs on.
     requirements: ruled.flatMap(({ typeId, rules }): TypeRequirement[] =>
-      cardRequirementsOf({
-        rules,
-        pieces: piecesOfType(ruledPieces, typeId, today),
-        calendar,
-        bounds,
-        employed,
-        today,
-      }).map((requirement) => ({ ...requirement, typeId })),
+      shown.flatMap(({ bounds }) =>
+        cardRequirementsOf({
+          rules,
+          pieces: piecesOfType(ruledPieces, typeId, today),
+          calendar,
+          leaveYears,
+          bounds,
+          employed,
+          today,
+        }).map((requirement) => ({ ...requirement, typeId })),
+      ),
     ),
     // Beside the Balances: a card for each Type counted per Rolling
     // period, read for today whichever Leave year this is.

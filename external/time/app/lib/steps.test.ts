@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { leaveYearBounds, leaveYearOn } from "./leave-year.ts";
+import { yearFrom, yearsFrom } from "../test/leave-years.ts";
+import { leaveYearHolding } from "./leave-year.ts";
 import type { LeaveYear } from "./policies.ts";
 import { allowanceBySteps, type Steps, stepsProblem } from "./steps.ts";
 
@@ -12,7 +13,7 @@ const january: LeaveYear = { day: 1, month: 1 };
 
 /** The Leave year, from `start`, that holds a day. */
 const holding = (start: LeaveYear) => (day: string) =>
-  leaveYearBounds(start, leaveYearOn(start, day));
+  leaveYearHolding(yearsFrom(start), day).bounds;
 
 const years = (count: number, months = 0) => count * 12 + months;
 
@@ -26,7 +27,7 @@ const inYear = (
   allowanceBySteps({
     allowance,
     steps,
-    bounds: leaveYearBounds(start, year),
+    bounds: yearFrom(start, year).bounds,
     employment,
     yearHolding: holding(start),
   });
@@ -56,7 +57,7 @@ describe("the Allowance by Steps", () => {
     expect(
       allowanceBySteps({
         allowance: 25,
-        bounds: leaveYearBounds(january, 2031),
+        bounds: yearFrom(january, 2031).bounds,
         employment: { startDate: "2020-03-01" },
         yearHolding: holding(january),
       }),

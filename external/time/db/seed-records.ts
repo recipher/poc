@@ -8,8 +8,9 @@ import { createEntitlementsData } from "../app/data/entitlements.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { addDays, addMonths, partsOf } from "../app/lib/days.ts";
 import {
-  leaveYearBounds,
-  leaveYearOn,
+  leaveYearBefore,
+  leaveYearHolding,
+  leaveYearsOf,
   type LeaveYearBounds,
 } from "../app/lib/leave-year.ts";
 import {
@@ -269,8 +270,12 @@ async function seedCarryOvers(
 ) {
   const { as, story, request } = timeOffWriting(db, publisher, types, today);
   /** The Leave year from `leaveYear` that ended last, by today. */
-  const lastYear = (leaveYear: LeaveYear): LeaveYearBounds =>
-    leaveYearBounds(leaveYear, leaveYearOn(leaveYear, today) - 1);
+  const lastYear = (leaveYear: LeaveYear): LeaveYearBounds => {
+    // No one Worker's, as several take theirs by it, and none is closed yet.
+    const years = leaveYearsOf({ leaveYear, startDate: today, carryOvers: [] });
+    const { bounds } = leaveYearHolding(years, today);
+    return leaveYearBefore(years, bounds).bounds;
+  };
   /** Annual leave of `count` Working days, approved, asked 2 weeks before. */
   const taken = async (
     worker: { id: string; author: Author },

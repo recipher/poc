@@ -24,7 +24,12 @@ import { pausingTimeOff, waitingPeriodYoursFrom } from "../lib/accrual.ts";
 import { addDays } from "../lib/days.ts";
 import { type EffectivePolicy, proRateByOf } from "../lib/effective-policy.ts";
 import { floatingHolidaysCount, floatingOf } from "../lib/floating-holidays.ts";
-import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
+import {
+  leaveYearBefore,
+  leaveYearHolding,
+  leaveYearsOf,
+  type WorkerLeaveYear,
+} from "../lib/leave-year.ts";
 import {
   type AverageDayOn,
   averageWorkingDays,
@@ -142,6 +147,31 @@ export async function readCarryOvers(
   );
 }
 
+/**
+ * The closed Leave years of the Workers with `workerIds` on `db`, by
+ * Worker, one a Type closed each: what `leaveYearsOf` takes, where their
+ * Carry-overs aren't read whole.
+ */
+export async function readClosedYears(
+  db: Kysely<DB>,
+  workerIds: readonly string[],
+): Promise<Map<string, { yearFirstDay: string; yearLastDay: string }[]>> {
+  if (workerIds.length === 0) return new Map();
+  const rows = await db
+    .selectFrom("carryOvers")
+    .select(["workerId", "yearFirstDay", "yearLastDay"])
+    .where("workerId", "=", sql<string>`any(${[...workerIds]}::text[])`)
+    .execute();
+  const closed = new Map<
+    string,
+    { yearFirstDay: string; yearLastDay: string }[]
+  >();
+  for (const { workerId, ...year } of rows) {
+    closed.set(workerId, [...(closed.get(workerId) ?? []), year]);
+  }
+  return closed;
+}
+
 /** The ids of the Carry-overs in `rows` that closed by Steps, to read them for. */
 const idsWithSteps = (rows: readonly CarryOverRow[]) =>
   rows.flatMap(({ id, stepsCountFrom }) =>
@@ -208,12 +238,24 @@ export async function makeCarryOvers(
   const due: {
     worker: ClosingWorker;
     policy: EffectivePolicy;
-    year: number;
+    leaveYear: WorkerLeaveYear;
     eligibleTypeIds: Set<string>;
   }[] = [];
+  const closedYears = await readClosedYears(
+    db,
+    workers.map(({ id }) => id),
+  );
   for (const { policy, ...worker } of workers) {
-    const year = leaveYearOn(policy.leaveYear, today) - 1;
-    const bounds = leaveYearBounds(policy.leaveYear, year);
+    const leaveYears = leaveYearsOf({
+      leaveYear: policy.leaveYear,
+      startDate: worker.startDate,
+      carryOvers: closedYears.get(worker.id) ?? [],
+    });
+    const leaveYear = leaveYearBefore(
+      leaveYears,
+      leaveYearHolding(leaveYears, today).bounds,
+    );
+    const { bounds } = leaveYear;
     const anchor = addDays(bounds.end, 1);
     if (bounds.end < goLive) continue;
     if (worker.startDate > anchor) continue;
@@ -242,19 +284,19 @@ export async function makeCarryOvers(
     due.push({
       worker,
       policy,
-      year,
+      leaveYear,
       eligibleTypeIds: new Set(carrying.map(({ type }) => type.id)),
     });
   }
   return eachApart(
     db,
     due,
-    (trx, { worker, policy, year, eligibleTypeIds }) =>
+    (trx, { worker, policy, leaveYear, eligibleTypeIds }) =>
       makeWorkerCarryOvers(
         trx,
         worker,
         policy,
-        year,
+        leaveYear,
         today,
         types,
         eligibleTypeIds,
@@ -269,20 +311,20 @@ export async function makeCarryOvers(
 }
 
 /**
- * Makes the Worker's missing Carry-overs out of their Leave year starting
- * in `year`, by `policy`, in `trx` under their lock: resolves to how many.
+ * Makes the Worker's missing Carry-overs out of `leaveYear`, one of their
+ * Leave years, by `policy`, in `trx` under their lock: resolves to how many.
  */
 async function makeWorkerCarryOvers(
   trx: Transaction<DB>,
   worker: ClosingWorker,
   policy: EffectivePolicy,
-  year: number,
+  leaveYear: WorkerLeaveYear,
   today: string,
   types: readonly Pick<Type, "id" | "name">[],
   eligibleTypeIds: ReadonlySet<string>,
 ): Promise<number> {
   await lockWorker(trx, worker.id);
-  const bounds = leaveYearBounds(policy.leaveYear, year);
+  const { bounds } = leaveYear;
   const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
   const [days, occasionDays, adjustments, carryOvers, held, patterns] =
     await Promise.all([
@@ -294,15 +336,14 @@ async function makeWorkerCarryOvers(
       readPatterns(trx, [worker.id]),
     ]);
   // What pauses a Type's Accrual in the year (ADR 0097).
-  const pausing = await pausingTimeOff(policy, year, year, (from, to) =>
+  const pausing = await pausingTimeOff(policy, bounds, (from, to) =>
     reads.standingTimeOff(worker.id, from, to),
   );
   const holidays = held.get(worker.id);
   const floatingInto = holidays && floatingOf(policy, holidays);
   const balances = balancesOf({
-    leaveYear: policy.leaveYear,
+    leaveYear,
     types: policy.types,
-    year,
     startDate: worker.startDate,
     leavingDate: worker.leavingDate,
     days,

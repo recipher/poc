@@ -13,6 +13,7 @@ import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
+import { yearFrom } from "../test/leave-years.ts";
 
 // Protected days (ADR 0085): Annual leave a Worker couldn't take because
 // of Sickness or Maternity leave, kept beyond the Carry-over's cap, each
@@ -269,14 +270,13 @@ describe("Making a Carry-over with Protected days", () => {
   it("adds the parts to the next year's Balance", async () => {
     const carryOver = await carryOverOf(sione.id);
     const [balance] = balancesOf({
-      leaveYear: { day: 1, month: 1 },
+      leaveYear: yearFrom({ day: 1, month: 1 }, 2027),
       types: [
         {
           type: { id: annual.id, name: "Annual leave", family: "leave" },
           settings: annualSettings([]),
         },
       ],
-      year: 2027,
       startDate: sione.startDate,
       days: [],
       today: "2027-02-01",

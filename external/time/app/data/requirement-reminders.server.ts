@@ -16,7 +16,12 @@ import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { addMonths } from "../lib/days.ts";
-import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
+import {
+  leaveYearAfter,
+  leaveYearBefore,
+  leaveYearHolding,
+  leaveYearsOf,
+} from "../lib/leave-year.ts";
 import type { LeaveYear } from "../lib/policies.ts";
 import { requirementRemindersDue } from "../lib/requirement-reminders.ts";
 import {
@@ -25,7 +30,11 @@ import {
   ruleText,
   type SchedulingRule,
 } from "../lib/scheduling.ts";
-import { announcesNothing, eachApart } from "./carry-overs.server.ts";
+import {
+  announcesNothing,
+  eachApart,
+  readClosedYears,
+} from "./carry-overs.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { workersWithPolicies } from "./workers-in-use.server.ts";
@@ -102,11 +111,15 @@ async function remindWorker(
 ): Promise<number> {
   // As writes of Time off take it: one booked meanwhile is read as booked.
   await lockWorker(trx, worker.id);
-  const year = leaveYearOn(worker.leaveYear, today);
+  const leaveYears = leaveYearsOf({
+    ...worker,
+    carryOvers: (await readClosedYears(trx, [worker.id])).get(worker.id) ?? [],
+  });
+  const { bounds: current } = leaveYearHolding(leaveYears, today);
   // The Leave year before to the one after, and the Season of the last,
   // which may run on past its end.
-  const from = leaveYearBounds(worker.leaveYear, year - 1).start;
-  const to = addMonths(leaveYearBounds(worker.leaveYear, year + 1).end, 12);
+  const from = leaveYearBefore(leaveYears, current).bounds.start;
+  const to = addMonths(leaveYearAfter(leaveYears, current).bounds.end, 12);
   const [calendar, standing] = await Promise.all([
     calendarFor(trx, worker.id, from, to),
     createTimeOffReads(trx, SYSTEM, announcesNothing).standingTimeOff(
@@ -125,7 +138,7 @@ async function remindWorker(
       rules: type.rules,
       pieces: piecesOfType(standing, type.id, today),
       calendar,
-      leaveYear: worker.leaveYear,
+      leaveYears,
       employed,
       today,
     }).map((reminder) => ({ ...reminder, type })),

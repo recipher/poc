@@ -9,7 +9,7 @@ import { createEntitlementsData } from "../app/data/entitlements.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { extendedWindow, windowOf } from "../app/lib/arrivals.ts";
 import { addDays } from "../app/lib/days.ts";
-import { leaveYearBounds, leaveYearOn } from "../app/lib/leave-year.ts";
+import { leaveYearBefore, leaveYearHolding } from "../app/lib/leave-year.ts";
 import type {
   ArrivalUnit,
   CarryOverRule,
@@ -515,8 +515,8 @@ function parentalWriting(
   async function closedYearOf(name: ParentalWorker) {
     const found = await as(administrator).workerPolicy(seededWorker(name).id);
     if (!found) return undefined;
-    const { leaveYear } = found.policy;
-    return leaveYearBounds(leaveYear, leaveYearOn(leaveYear, today) - 1);
+    const { bounds } = leaveYearHolding(found.leaveYears, today);
+    return leaveYearBefore(found.leaveYears, bounds).bounds;
   }
 
   const closedYear = {
