@@ -162,3 +162,46 @@ test("adds a Policy for Portugal, sets a Type per Arrival and Annual leave's Pro
     }),
   ).toBeVisible();
 });
+
+// Belgium has no seeded Policy, and nothing else in the suite reads its.
+test("lists what a Type is given for in a new Policy for Belgium, and reads its Cases in the grid", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, `${timeUrl}/policies/BE`);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+
+  const grid = page.getByRole("table", { name: "Belgium Policy" });
+  await grid.getByRole("button", { name: /^Family-event leave: / }).click();
+  const setting = page.getByRole("dialog");
+  await setting.getByRole("radio", { name: /^Per Occasion/ }).check();
+  await setting.getByRole("radio", { name: /^A list of Cases/ }).check();
+  await setting.getByRole("button", { name: "Next: list the Cases" }).click();
+
+  const listing = page.getByRole("dialog", {
+    name: "Family-event leave’s Cases in Belgium",
+  });
+  await expect(listing).toContainText("Nothing is saved until this is.");
+  await listing.getByLabel("Case’s name").fill("Marriage");
+  await listing.getByRole("spinbutton", { name: "Allowance" }).fill("2");
+  await listing.getByRole("button", { name: "Add a Case" }).click();
+  await listing.getByLabel("Case’s name").fill("Death of a parent or child");
+  await listing.getByRole("spinbutton", { name: "Allowance" }).fill("10");
+  await listing.getByRole("button", { name: "Add a Case" }).click();
+  await listing.getByLabel("Case’s name").fill("A family council");
+  await listing.getByRole("checkbox", { name: "No fixed amount" }).check();
+  await listing.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // As the server keeps them, not as the dialog left them.
+  await open(page, `${timeUrl}/policies/BE`);
+  await expect(
+    grid.getByRole("button", { name: /^Family-event leave: / }),
+  ).toContainText("Per Occasion, by Case");
+  const cases = grid.getByRole("button", {
+    name: /^Family-event leave’s Cases: /,
+  });
+  await expect(cases).toContainText("Marriage: 2 days");
+  await expect(cases).toContainText("Death of a parent or child: 10 days");
+  await expect(cases).toContainText("A family council: No fixed amount");
+});
