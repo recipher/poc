@@ -58,7 +58,7 @@ import {
   type TimeOffField,
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
-import { freshOccasion, occasionLeavesOf } from "../lib/occasion-figures";
+import { occasionYetToMake, occasionLeavesOf } from "../lib/occasion-figures";
 import type { OccasionShown } from "../lib/occasions";
 import { uncountedText } from "../lib/uncounted";
 import type { WorkingCalendar } from "../lib/working-days";
@@ -330,7 +330,7 @@ export function TimeOffForm({
   const countedOccasion =
     occasion ??
     (freshSetting && isNewOccasion && isIsoDate(occasionDate)
-      ? freshOccasion(occasionDate, freshSetting)
+      ? occasionYetToMake(occasionDate, freshSetting)
       : undefined);
   const occasionLeaves =
     countedOccasion && counted && span

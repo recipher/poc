@@ -27,10 +27,9 @@ export interface OccasionCases {
 export const casesShown = 10;
 
 /** The Cases `gives` lists, or nothing where it gives one amount. */
-export const casesOf = (
-  gives: OccasionAmount | OccasionCases,
-): readonly OccasionCase[] | undefined =>
-  "cases" in gives ? gives.cases : undefined;
+export const casesOf = <Case = OccasionCase>(
+  gives: object | { cases: readonly Case[] },
+): readonly Case[] | undefined => ("cases" in gives ? gives.cases : undefined);
 
 /** A Type's per-Occasion setting with one amount and no Cases. */
 export interface OneAmountSetting extends OccasionSetting {

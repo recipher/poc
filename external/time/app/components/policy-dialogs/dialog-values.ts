@@ -46,6 +46,15 @@ export const amountOf = ({ value, minutes }: Typed, unit: Unit) =>
       ? Number.NaN
       : Number(value);
 
+/** As `amountOf`, or nothing where it's blank or isn't an amount. */
+export function givenOf(typed: Typed, unit: Unit) {
+  const amount = amountOf(typed, unit);
+  return (typed.value.trim() !== "" || typed.minutes.trim() !== "") &&
+    Number.isFinite(amount)
+    ? amount
+    : undefined;
+}
+
 /** What the button that hands a Type back to the layer above says. */
 export function handBackLabel(
   policy: NamedPolicy,

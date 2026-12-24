@@ -92,6 +92,12 @@ export function hoursAndMinutesOf(
   return h * 60 + m;
 }
 
+/** `count` as a whole number of `size` and the rest, signed alike, as typed. */
+export const splitBy = (count: number, size: number): [string, string] => {
+  const whole = Math.trunc(count / size);
+  return [String(whole), String(count - whole * size)];
+};
+
 /**
  * The Working days of counted `days` in their units, by `calendar`, which
  * must hold their years: a day counted in Working days as it is, and one

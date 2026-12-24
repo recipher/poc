@@ -12,7 +12,8 @@ import { createEntitlementsData } from "../data/entitlements.server";
 import { type Counting, noCarryOver, type TypeSettings } from "../lib/policies";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
-import { ownerGrants, toolFixtures, type Worker } from "../test/tool-fixtures";
+import { pagesOf, saysNeither } from "../test/occasion-pages";
+import { toolFixtures, type Worker } from "../test/tool-fixtures";
 
 // A Type that changes how it counts, per Occasion on either side (ADR
 // 0103), as the Policy's dialog says it before it's saved, and as its
@@ -45,22 +46,7 @@ const perYear = settings({
   carryOver: noCarryOver,
 });
 
-const asOwner = (worker: Worker) => ({
-  email: worker.email,
-  grants: ownerGrants(worker),
-  policies,
-  timeOff: team.timeOffOf(worker),
-  today,
-});
-const asApprover = (worker: Worker) => ({
-  email: "approver@example.com",
-  grants: {
-    [`worker:${worker.id}`]: ["can_view", "can_manage_time", "can_decide_time"],
-  } as ReturnType<typeof ownerGrants>,
-  policies,
-  timeOff: approver,
-  today,
-});
+const { asOwner, asApprover } = pagesOf(team, today);
 const asAdministrator = {
   email: team.alice.email,
   policies,
@@ -100,9 +86,6 @@ beforeEach(async () => {
   typeId = (await team.offered(name, "leave", perOccasion)).id;
   worker = await team.aWorker();
 });
-
-const saysNeither = () =>
-  expect(document.body.textContent).not.toMatch(/\bcase\b|occasion/i);
 
 describe("the Type's dialog", () => {
   const dialogOf = async () => {

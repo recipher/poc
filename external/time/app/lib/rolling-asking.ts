@@ -13,16 +13,13 @@ import { type EffectivePolicy, proRateByOf } from "./effective-policy.ts";
 import type { DayUnit, Family } from "./policies.ts";
 import { type RollingSetting, rollingSpanText } from "./rolling-setting.ts";
 import type { ProRateBy } from "./pro-rating.ts";
+import { type RollingAdjustment } from "./rolling-adjustments.ts";
 import {
-  type RollingAdjustment,
-  rollingAdjustmentsIn,
-} from "./rolling-adjustments.ts";
-import {
-  countsRolling,
   type DatedAmount,
   onePeriodText,
   periodDatesText,
   rollingLeaveOf,
+  rollingReadOf,
   type RollingPeriod,
 } from "./rolling-periods.ts";
 import { type CountedDay, stateNames, type StandingState } from "./time-off.ts";
@@ -54,40 +51,29 @@ export const rollingOfferedOf = (
   days: readonly StandingDay[],
   adjustments: readonly RollingAdjustment[],
   calendar: Parameters<typeof proRateByOf>[1],
-): Map<string, RollingOffered> => {
-  if (!countsRolling(policy)) return new Map();
-  const { fullTimeWeek } = proRateByOf(policy, calendar);
-  return new Map(
-    policy.types.flatMap(({ type, settings: { counting } }) =>
-      counting.per === "rolling"
-        ? [
-            [
-              type.id,
-              {
-                setting: counting,
-                days: days
-                  .filter(({ typeId }) => typeId === type.id)
-                  .map(({ state, date, amount, minutes }) => ({
-                    state,
-                    date,
-                    amount,
-                    minutes,
-                  })),
-                // Neither why nor by whom, which the form never says.
-                adjustments: rollingAdjustmentsIn(
-                  adjustments,
-                  type.id,
-                  counting.unit ?? "days",
-                  { policy, patterns: calendar.patterns },
-                ).map(({ date, amount }) => ({ date, amount })),
-                fullTimeWeek,
-              },
-            ] as const,
-          ]
-        : [],
+): Map<string, RollingOffered> =>
+  new Map(
+    rollingReadOf(policy, { days, adjustments, calendar }).map(
+      ({ type, setting, days, adjustments, proRateBy }) => [
+        type.id,
+        {
+          setting,
+          days: days.map(({ state, date, amount, minutes }) => ({
+            state,
+            date,
+            amount,
+            minutes,
+          })),
+          // Neither why nor by whom, which the form never says.
+          adjustments: adjustments.map(({ date, amount }) => ({
+            date,
+            amount,
+          })),
+          fullTimeWeek: proRateBy.fullTimeWeek,
+        },
+      ],
     ),
   );
-};
 
 /**
  * `days`, a Type's Standing days, without `counted`, those of a request

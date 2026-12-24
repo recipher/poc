@@ -157,6 +157,26 @@ export function mayEditOccasion(
 }
 
 /**
+ * Why `role`, or anyone who is neither, may not change an Occasion
+ * (`mayEditOccasion`), in words, without a full stop.
+ */
+export const occasionKeptText = ({
+  role,
+  archived,
+}: {
+  role: OccasionRole | undefined;
+  archived: boolean;
+}) =>
+  archived
+    ? `${role === "worker" ? "You’re" : "They’re"} Archived, so nobody can change it`
+    : role === "worker"
+      ? "Some of its Time off is Approved, so only an Approver can change it"
+      : "Only an Approver who can decide their Time off can change it";
+
+/** That an Occasion's Case can't be changed, before why. */
+export const caseKeptStart = "What it’s for can’t be changed now";
+
+/**
  * Why an Occasion's Case can't be changed: its Type doesn't count per
  * Occasion today (`notPerOccasion`), or lists no Cases (`noCases`), or
  * counts in another unit than the one it fixed (`unitDiffers`).
@@ -195,21 +215,20 @@ export function caseKeptText(
   unit: OccasionUnit,
   fresh: readonly FixedOccasionSetting[] = [],
 ) {
-  const cant = "What it’s for can’t be changed now";
   switch (kept) {
     case "notPerOccasion":
-      return `${cant}: ${typeName} no longer gives a fresh amount each time.`;
+      return `${caseKeptStart}: ${typeName} no longer gives a fresh amount each time.`;
     case "noCases":
-      return `${cant}: ${typeName} no longer has a choice of what it’s for.`;
+      return `${caseKeptStart}: ${typeName} no longer has a choice of what it’s for.`;
     case "unitDiffers": {
       const today = fresh[0]?.unit;
-      return `${cant}: it counts in ${countedIn[unit]}, and ${typeName} now counts in ${today ? countedIn[today] : "something else"}. To correct it, cancel its time off and enter it again for something new.`;
+      return `${caseKeptStart}: it counts in ${countedIn[unit]}, and ${typeName} now counts in ${today ? countedIn[today] : "something else"}. To correct it, cancel its Time off and enter it again for something new.`;
     }
   }
 }
 
 /** Each unit, as a sentence says what leave counts in. */
-const countedIn = {
+export const countedIn = {
   days: "Working days",
   hours: "hours",
   weeks: "weeks",

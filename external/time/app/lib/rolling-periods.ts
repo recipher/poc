@@ -467,49 +467,67 @@ export function rollingLeaveOf({
 type PatternsHeld = Parameters<typeof proRateByOf>[1];
 
 /**
- * What each Type `policy` offers counted per Rolling period comes to for
- * its Worker, in its order: by `days`, their Standing days in every Leave
- * year with neither an Occasion nor an Arrival (`standingDays`), and
- * `adjustments`, those to their Rolling periods, each of any Type, and the
- * Working patterns of their `calendar`.
+ * What each Type `policy` offers counted per Rolling period is worked out
+ * from, in its order: its setting; the Worker's days of it among `days`,
+ * their Standing days with neither an Occasion nor an Arrival
+ * (`standingDays`); the Adjustments to it among `adjustments`, those to
+ * their Rolling periods, in its unit; and what pro-rates it, by their
+ * `calendar`.
  */
-export const rollingTypesOf = (
+export const rollingReadOf = (
   policy: Pick<EffectivePolicy, "types" | "fullTimeWeek" | "standardDay">,
   {
     days,
     adjustments,
     calendar,
-    today,
   }: {
     days: readonly StandingDay[];
     adjustments: readonly RollingAdjustment[];
     calendar: PatternsHeld;
-    today: string;
   },
 ) =>
-  policy.types.flatMap(({ type, settings: { counting } }) => {
-    if (counting.per !== "rolling") return [];
-    const adjusted = rollingAdjustmentsIn(
+  policy.types.flatMap(({ type, settings: { counting } }) =>
+    counting.per === "rolling"
+      ? [
+          {
+            type,
+            setting: counting,
+            days: days.filter(({ typeId }) => typeId === type.id),
+            adjustments: rollingAdjustmentsIn(
+              adjustments,
+              type.id,
+              counting.unit ?? "days",
+              { policy, patterns: calendar.patterns },
+            ),
+            proRateBy: proRateByOf(policy, calendar),
+          },
+        ]
+      : [],
+  );
+
+/**
+ * What each Type `policy` offers counted per Rolling period comes to for
+ * its Worker, from what `rollingReadOf` reads, their Standing days in every
+ * Leave year.
+ */
+export const rollingTypesOf = (
+  policy: Parameters<typeof rollingReadOf>[0],
+  { today, ...read }: Parameters<typeof rollingReadOf>[1] & { today: string },
+) =>
+  rollingReadOf(policy, read).map(
+    ({ type, setting, days, adjustments, proRateBy }) => ({
+      type,
+      setting,
       adjustments,
-      type.id,
-      counting.unit ?? "days",
-      { policy, patterns: calendar.patterns },
-    );
-    return [
-      {
-        type,
-        setting: counting,
-        adjustments: adjusted,
-        leave: rollingLeaveOf({
-          setting: counting,
-          days: days.filter(({ typeId }) => typeId === type.id),
-          adjustments: adjusted,
-          today,
-          ...proRateByOf(policy, calendar),
-        }),
-      },
-    ];
-  });
+      leave: rollingLeaveOf({
+        setting,
+        days,
+        adjustments,
+        today,
+        ...proRateBy,
+      }),
+    }),
+  );
 
 /** Whether `policy` counts any Type per Rolling period, so its days are read. */
 export const countsRolling = ({ types }: Pick<EffectivePolicy, "types">) =>

@@ -24,8 +24,8 @@ import {
   rollingLessThan,
   rollingProRateExample,
 } from "../../lib/rolling-periods";
-import { AmountInput, Suggestion } from "./dialog-parts";
-import { amountOf, typedOf, type Typed } from "./dialog-values";
+import { AmountInput, LessThanNote, Suggestion } from "./dialog-parts";
+import { givenOf, typedOf, type Typed } from "./dialog-values";
 
 /**
  * The settings of a Type counted per Rolling period (ADR 0103), its unit
@@ -85,12 +85,7 @@ export function RollingFields({
   const [proRate, setProRate] = useState(
     values ? values.proRate !== undefined : initial.proRate,
   );
-  const amount = amountOf(allowance, unit);
-  const given =
-    (allowance.value.trim() !== "" || allowance.minutes.trim() !== "") &&
-    Number.isFinite(amount)
-      ? amount
-      : undefined;
+  const given = givenOf(allowance, unit);
   const length =
     Number.isInteger(Number(count)) &&
     Number(count) >= 1 &&
@@ -224,12 +219,7 @@ export function RollingFields({
           })}
         </p>
       </div>
-      {less.length > 0 && above && (
-        <p className="text-xs font-medium text-amber-700">
-          Less than {above.name} gives: {less.join("; ")}. Allowed, but is it
-          meant?
-        </p>
-      )}
+      {above && <LessThanNote name={above.name} less={less} />}
     </>
   );
 }

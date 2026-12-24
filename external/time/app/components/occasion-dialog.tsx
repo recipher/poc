@@ -18,6 +18,7 @@ import {
   type OccasionShown,
   whatForHeading,
   whatForText,
+  occasionKeptText,
 } from "../lib/occasions";
 import type { HistoryLine } from "../lib/time-off-history";
 import { useSavingFetcher } from "../lib/use-saving-fetcher";
@@ -165,14 +166,6 @@ function ChangeForm({
   );
 }
 
-/** Why the User can't change it. */
-const cantText = ({ role, archived }: OccasionEditing) =>
-  archived
-    ? `${role === "worker" ? "You’re" : "They’re"} Archived, so nobody can change it.`
-    : role === "worker"
-      ? "Some of its time off is Approved, so only an Approver can change it."
-      : "Only an Approver who can decide their time off can change it.";
-
 /**
  * The Occasion `?for=<id>` opens, in a dialog, never said in that word: to
  * change what it's for and its date, for whoever may, or why the User can't,
@@ -215,7 +208,7 @@ export function OccasionDialog({
           />
         )}
         {occasion && !may && (
-          <p className="text-sm text-muted-foreground">{cantText(editing)}</p>
+          <p className="text-sm text-muted-foreground">{`${occasionKeptText(editing)}.`}</p>
         )}
         <section aria-label="History" className="flex flex-col gap-1 text-sm">
           <h3 className="font-medium">History</h3>

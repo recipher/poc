@@ -1,10 +1,9 @@
-import { Button } from "@poc/ui/components/button";
 import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import { Textarea } from "@poc/ui/components/textarea";
 import { useId, useState } from "react";
 
-import { isIsoDate, shortDayText } from "../lib/days";
+import { isIsoDate } from "../lib/days";
 import { useDialogForm } from "../lib/dialog-form";
 import {
   type RollingAdjustment,
@@ -24,13 +23,14 @@ import {
   fromToAmounts,
   hoursAndMinutesOf,
   signedCountedText,
+  splitBy,
   weeksAndDaysOf,
 } from "../lib/units";
 import { Entry } from "./adjustment-dialog";
+import { AdjustmentEntry } from "./adjustment-entry";
 import { WeeksAndDays } from "./arrival-adjustment-dialog";
 import { HoursAndMinutes } from "./hours-and-minutes";
 import { Buttons, FormDialog, FormError } from "./policy-dialogs/dialog-parts";
-import { RecordBadge } from "./record-badge";
 
 /** One Type of a Worker's counted per Rolling period, as one is made to it. */
 export interface AdjustedRolling {
@@ -103,36 +103,15 @@ function MadeUp({
   const now = adjustments.filter(({ date }) => leave.countsOn(date, today));
   const others = adjustments.filter((one) => !now.includes(one));
   const given = rolling.setting.allowance;
-  const entry = (adjustment: RollingAdjustment) => {
-    const text = rollingAdjustmentText(adjustment);
-    return (
-      <Entry
-        key={adjustment.id}
-        label={
-          <>
-            <RecordBadge kind="adjustment" />
-            <span className="text-xs text-muted-foreground">
-              {adjustment.madeBy.name},{" "}
-              {shortDayText(adjustment.madeAt.slice(0, 10))}
-            </span>
-          </>
-        }
-        days={`${adjustment.amount < 0 ? "−" : "+"}${countedText(adjustment.amount, unit)}`}
-      >
-        {text}
-        <Button
-          type="button"
-          variant="link"
-          size="sm"
-          className="ml-2 h-auto p-0 text-xs"
-          aria-label={`Counter this: ${text}`}
-          onClick={() => counter(adjustment)}
-        >
-          Counter this
-        </Button>
-      </Entry>
-    );
-  };
+  const entry = (adjustment: RollingAdjustment) => (
+    <AdjustmentEntry
+      key={adjustment.id}
+      adjustment={adjustment}
+      unit={unit}
+      text={rollingAdjustmentText(adjustment)}
+      onCounter={() => counter(adjustment)}
+    />
+  );
   return (
     <div className="rounded-md border px-3 py-1 text-sm">
       <ul aria-label="How it’s made up" className="divide-y">
@@ -197,9 +176,9 @@ function RollingAdjustmentForm({
     const opposite = -adjustment.amount;
     setDate(adjustment.date);
     if (unit === "hours") {
-      const whole = Math.trunc(opposite / 60);
-      hours[1](String(whole));
-      minutes[1](String(opposite - whole * 60));
+      const [h, m] = splitBy(opposite, 60);
+      hours[1](h);
+      minutes[1](m);
     } else {
       days[1](String(opposite));
     }

@@ -14,7 +14,8 @@ import { shortDayText } from "../lib/days";
 import type { TypeSettings } from "../lib/policies";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
-import { ownerGrants, toolFixtures, type Worker } from "../test/tool-fixtures";
+import { pagesOf, saysNeither } from "../test/occasion-pages";
+import { toolFixtures, type Worker } from "../test/tool-fixtures";
 
 // Leave for an Occasion with a Case (ADR 0103) on My time off, Team and
 // Entitlements: picked in the form, and said wherever the Worker and their
@@ -67,22 +68,7 @@ const fifteenth = `${thisMonth.getFullYear()}-${String(
   thisMonth.getMonth() + 1,
 ).padStart(2, "0")}-15`;
 
-const asOwner = (worker: Worker) => ({
-  email: worker.email,
-  grants: ownerGrants(worker),
-  policies,
-  timeOff: team.timeOffOf(worker),
-  today,
-});
-const asApprover = (worker: Worker) => ({
-  email: "approver@example.com",
-  grants: {
-    [`worker:${worker.id}`]: ["can_view", "can_manage_time", "can_decide_time"],
-  } as ReturnType<typeof ownerGrants>,
-  policies,
-  timeOff: approver,
-  today,
-});
+const { asOwner, asApprover } = pagesOf(team, today);
 
 /** A day of Family leave for `caseName` on `date`. */
 const asked = (
@@ -122,8 +108,6 @@ async function dated(form: Form) {
 const request = (form: Form) =>
   fireEvent.click(form.getByRole("button", { name: "Request leave" }));
 const occasionsOf = (worker: Worker) => approver.occasions(worker.id, today);
-const saysNeither = () =>
-  expect(document.body.textContent).not.toMatch(/\bcases?\b|occasion/i);
 const same = "There’s already one with the same date. Is this another?";
 
 describe("the form", () => {

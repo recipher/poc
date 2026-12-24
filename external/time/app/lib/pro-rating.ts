@@ -155,6 +155,26 @@ export const fullTimeWeekOf = (
     minutes: workingWeek.length * standardDay,
   };
 
+/** What the Type dialog says where nobody's Allowance is pro-rated. */
+const wholeForAll =
+  "Every Worker gets the whole Allowance, whatever their Working pattern.";
+
+/**
+ * The week a pro-rating example is worked against: the Policy's
+ * `fullTimeWeek`, or where none is set Monday to Friday at the Standard day
+ * `standardDay`, which `where` then says.
+ */
+const exampleWeekOf = (
+  fullTimeWeek: FullTimeWeek | null,
+  standardDay: number,
+) =>
+  fullTimeWeek
+    ? { week: fullTimeWeek, where: "" }
+    : {
+        week: { days: 5, minutes: 5 * standardDay },
+        where: ", where the Working week is Monday to Friday",
+      };
+
 /** The part-time Worker the Type dialog works its pro-rating example for. */
 const partTimer = { text: "Mon–Thu, 7h 30m a day", days: 4, minutes: 1800 };
 
@@ -177,12 +197,10 @@ export function proRateExample({
   fullTimeWeek: FullTimeWeek | null;
   standardDay: number;
 }) {
-  if (!proRate) {
-    return "Every Worker gets the whole Allowance, whatever their Working pattern.";
-  }
+  if (!proRate) return wholeForAll;
   const against = `Against the Full-time week (${fullTimeWeekText(fullTimeWeek, standardDay)})`;
   if (allowance === undefined) return `${against}.`;
-  const week = fullTimeWeek ?? { days: 5, minutes: 5 * standardDay };
+  const { week, where } = exampleWeekOf(fullTimeWeek, standardDay);
   const ratio = Math.min(
     1,
     unit === "hours"
@@ -191,9 +209,6 @@ export function proRateExample({
   );
   const parts = unit === "hours" ? 1 : 2;
   const share = Math.ceil(allowance * parts * ratio - 1e-9) / parts;
-  const where = fullTimeWeek
-    ? ""
-    : ", where the Working week is Monday to Friday";
   return `${against}: a Worker on ${partTimer.text}${where}, gets ${amountText(share, unit)} of ${amountText(allowance, unit)}.`;
 }
 
@@ -224,13 +239,11 @@ export function oneDayProRateExample({
   fullTimeWeek: FullTimeWeek | null;
   standardDay: number;
 }) {
-  if (!proRate) {
-    return "Every Worker gets the whole Allowance, whatever their Working pattern.";
-  }
+  if (!proRate) return wholeForAll;
   const against = `By their pattern ${on}, against the Full-time week (${fullTimeWeekText(fullTimeWeek, standardDay)}).`;
   const uncapped = "Per Leave year, nobody gets more than the Allowance.";
   if (allowance === undefined) return `${against} ${uncapped}`;
-  const week = fullTimeWeek ?? { days: 5, minutes: 5 * standardDay };
+  const { week, where } = exampleWeekOf(fullTimeWeek, standardDay);
   const [fewer, more] = exampleDays.map((days) => ({
     week:
       unit === "hours"
@@ -238,8 +251,5 @@ export function oneDayProRateExample({
         : daysText(days),
     share: amountText(proRatedAmount(allowance, days / week.days, unit), unit),
   }));
-  const where = fullTimeWeek
-    ? ""
-    : ", where the Working week is Monday to Friday";
   return `${against} Of ${amountText(allowance, unit)}, a Worker on ${fewer!.week} gets ${fewer!.share}, and one on ${more!.week} ${more!.share}${where}. ${uncapped}`;
 }

@@ -30,13 +30,13 @@ export const deadlineFrom = (
 ): Deadline | null =>
   by === null || count === null || unit === null ? null : { by, count, unit };
 
-/** Weeks, months or years as the pages say them: "1 year", "18 months". */
+/** Days, weeks, months or years as the pages say them: "1 year", "18 months". */
 export const lengthText = ({
   count,
   unit,
 }: {
   count: number;
-  unit: WindowCloseUnit;
+  unit: "days" | WindowCloseUnit;
 }) => `${count} ${count === 1 ? unit.slice(0, -1) : unit}`;
 
 /** The most Blocks, as a cell says it: "up to 2 Blocks", "any number of Blocks". */

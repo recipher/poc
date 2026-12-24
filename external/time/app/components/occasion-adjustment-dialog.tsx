@@ -4,7 +4,6 @@ import { FormField } from "@poc/ui/components/form-field";
 import { Textarea } from "@poc/ui/components/textarea";
 import { useId, useState } from "react";
 
-import { shortDayText } from "../lib/days";
 import { useDialogForm } from "../lib/dialog-form";
 import type { OccasionEntitlement } from "../lib/occasion-figures";
 import {
@@ -16,13 +15,14 @@ import {
   countedText,
   hoursAndMinutesOf,
   signedCountedText,
+  splitBy,
   weeksAndDaysOf,
 } from "../lib/units";
 import { Entry } from "./adjustment-dialog";
+import { AdjustmentEntry } from "./adjustment-entry";
 import { WeeksAndDays } from "./arrival-adjustment-dialog";
 import { HoursAndMinutes } from "./hours-and-minutes";
 import { Buttons, FormDialog, FormError } from "./policy-dialogs/dialog-parts";
-import { RecordBadge } from "./record-badge";
 
 /** One of a Worker's Occasions, as an Adjustment is made to it. */
 export interface AdjustedOccasion {
@@ -86,45 +86,19 @@ function MadeUp({
             : undefined}
         </Entry>
         {occasion.adjustments.map((adjustment) => (
-          <Entry
+          <AdjustmentEntry
             key={adjustment.id}
-            label={
-              <>
-                <RecordBadge kind="adjustment" />
-                <span className="text-xs text-muted-foreground">
-                  {adjustment.madeBy.name},{" "}
-                  {shortDayText(adjustment.madeAt.slice(0, 10))}
-                </span>
-              </>
-            }
-            days={`${adjustment.amount < 0 ? "−" : "+"}${countedText(adjustment.amount, unit)}`}
-          >
-            {occasionAdjustmentText(adjustment, unit)}
-            {counter && (
-              <Button
-                type="button"
-                variant="link"
-                size="sm"
-                className="ml-2 h-auto p-0 text-xs"
-                aria-label={`Counter this: ${occasionAdjustmentText(adjustment, unit)}`}
-                onClick={() => counter(adjustment)}
-              >
-                Counter this
-              </Button>
-            )}
-          </Entry>
+            adjustment={adjustment}
+            unit={unit}
+            text={occasionAdjustmentText(adjustment, unit)}
+            onCounter={counter && (() => counter(adjustment))}
+          />
         ))}
         <Entry label="Given for this" days={amount(entitlement)} strong />
       </ul>
     </div>
   );
 }
-
-/** `count` as a whole number of `size` and the rest, signed alike, as typed. */
-const splitBy = (count: number, size: number): [string, string] => {
-  const whole = Math.trunc(count / size);
-  return [String(whole), String(count - whole * size)];
-};
 
 function OccasionAdjustmentForm({
   adjusted,

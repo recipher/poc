@@ -16,6 +16,7 @@ import {
   leaveTypesNamed,
   type SeededPolicy,
   writeOnSeededPolicies,
+  writeStories,
 } from "./seed-policies.ts";
 import {
   dateCarryOverChanges,
@@ -169,17 +170,12 @@ async function writeRollingLeave(
     policiesOf(types),
     "leave in a Rolling period",
   );
-  const stories = rollingWriting(db, publisher, types, today);
-  for (const [name, key] of Object.entries(givenBy)) {
-    if (written.has(key)) {
-      await stories[name as keyof typeof givenBy]();
-    } else {
-      skipped(
-        `${name}'s leave in a Rolling period`,
-        "the Policy that would give it wasn't written",
-      );
-    }
-  }
+  await writeStories(
+    rollingWriting(db, publisher, types, today),
+    givenBy,
+    written,
+    "leave in a Rolling period",
+  );
 }
 
 /**

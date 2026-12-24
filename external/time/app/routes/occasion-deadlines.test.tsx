@@ -8,7 +8,8 @@ import type {
 } from "../lib/policies";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
-import { ownerGrants, toolFixtures, type Worker } from "../test/tool-fixtures";
+import { pagesOf, saysNeither } from "../test/occasion-pages";
+import { toolFixtures, type Worker } from "../test/tool-fixtures";
 
 // An Occasion's Deadline and most Blocks (ADR 0103) on its card, the form
 // and a request's card: shown, never refused. Each case takes its own
@@ -67,22 +68,7 @@ beforeAll(async () => {
   );
 });
 
-const asOwner = (worker: Worker, on = today) => ({
-  email: worker.email,
-  grants: ownerGrants(worker),
-  policies,
-  timeOff: team.timeOffOf(worker),
-  today: on,
-});
-const asApprover = (worker: Worker) => ({
-  email: "approver@example.com",
-  grants: {
-    [`worker:${worker.id}`]: ["can_view", "can_manage_time", "can_decide_time"],
-  } as ReturnType<typeof ownerGrants>,
-  policies,
-  timeOff: approver,
-  today,
-});
+const { asOwner, asApprover } = pagesOf(team, today);
 
 /** Leave of `typeId` asked for, for something new, or one already here. */
 const asked = (
@@ -130,9 +116,6 @@ async function picked(first: string, last: string, type: string) {
 
 const counts = (form: ReturnType<typeof within>) =>
   form.getByRole("region", { name: "What it counts" });
-
-const saysNeither = () =>
-  expect(document.body.textContent).not.toMatch(/\bcase\b|occasion/i);
 
 describe("a card's row", () => {
   it("gives the Deadline while something is left, which lapses once it's passed", async () => {

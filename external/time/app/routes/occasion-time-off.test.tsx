@@ -5,14 +5,15 @@ import { shortDayText } from "../lib/days";
 import type { OccasionSetting, TypeSettings } from "../lib/policies";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
-import { ownerGrants, toolFixtures, type Worker } from "../test/tool-fixtures";
+import { pagesOf, saysNeither } from "../test/occasion-pages";
+import { toolFixtures, type Worker } from "../test/tool-fixtures";
 
 // Asking for, recording and deciding leave for an Occasion (ADR 0103) on
 // My time off and Team, neither of which ever says "Occasion" or "Case".
 // Each case takes its own Worker.
 
 const team = await toolFixtures();
-const { time, policies, approver } = team;
+const { time, approver } = team;
 const today = "2026-06-15";
 
 const perOccasion = (
@@ -58,22 +59,7 @@ const fifteenth = `${thisMonth.getFullYear()}-${String(
   thisMonth.getMonth() + 1,
 ).padStart(2, "0")}-15`;
 
-const asOwner = (worker: Worker) => ({
-  email: worker.email,
-  grants: ownerGrants(worker),
-  policies,
-  timeOff: team.timeOffOf(worker),
-  today,
-});
-const asApprover = (worker: Worker) => ({
-  email: "approver@example.com",
-  grants: {
-    [`worker:${worker.id}`]: ["can_view", "can_manage_time", "can_decide_time"],
-  } as ReturnType<typeof ownerGrants>,
-  policies,
-  timeOff: approver,
-  today,
-});
+const { asOwner, asApprover } = pagesOf(team, today);
 
 /** Two days of Bereavement leave for something on `date`. */
 const asked = (worker: Worker, date: string, firstDay = "2026-07-06") =>
@@ -116,9 +102,6 @@ async function dated(form: ReturnType<typeof within>) {
   const grid = await screen.findByRole("grid");
   fireEvent.click(within(grid).getByRole("button", { name: / 15th, / }));
 }
-
-const saysNeither = () =>
-  expect(document.body.textContent).not.toMatch(/\bcase\b|occasion/i);
 
 describe("the form", () => {
   it("asks only the day when there's nothing of the Type yet, blank, and says who will see it", async () => {
