@@ -20,6 +20,7 @@ import {
   rollingCardsOf,
   rollingTypesOf,
 } from "./rolling-periods";
+import { rollingOfferedOf } from "./rolling-asking";
 import { proRateByOf } from "./effective-policy";
 import { floatingOf } from "./floating-holidays";
 import { addDays, partsOf } from "./days";
@@ -366,6 +367,8 @@ export async function readWorkerYear(
       typeName: typeNames.get(typeId) ?? "Time off",
     }));
   const employed = { startDate, leavingDate };
+  const calendar = workingCalendarOf(input);
+  const rolling = rollingOfferedOf(policy, everyDay, calendar);
   const offered = policy.types.flatMap(
     ({ type, settings: { counting, ...settings } }): OfferedType[] => {
       const rules = ruled.find(({ typeId }) => typeId === type.id)?.rules;
@@ -398,7 +401,9 @@ export async function readWorkerYear(
                 },
               }
             : {}),
-          // What new Time off of it is judged with (ADR 0099).
+          // What new Time off of it is judged with (ADR 0103).
+          ...(rolling.has(type.id) ? { rolling: rolling.get(type.id)! } : {}),
+          // And under Scheduling rules (ADR 0099).
           ...(rules
             ? {
                 scheduling: {
@@ -417,7 +422,6 @@ export async function readWorkerYear(
     ...offered.map(({ id }) => id),
     ...standing.map(({ typeId }) => typeId),
   ]);
-  const calendar = workingCalendarOf(input);
   const protectingDays = workingDaysOf(
     [
       ...arrivalDays,

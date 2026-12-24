@@ -61,6 +61,11 @@ import type { OccasionShown } from "../lib/occasions";
 import type { WorkingCalendar } from "../lib/working-days";
 import { columnDaysOf, spanDaysOf } from "../lib/day-lengths";
 import { NewArrivalFields, WhichArrival, WhoSees } from "./arrival-fields";
+import {
+  askingInRolling,
+  couldBeTakenText,
+  overRollingText,
+} from "../lib/rolling-asking";
 import { DayColumns } from "./day-columns";
 import { WhatItsFor } from "./occasion-choice";
 
@@ -91,6 +96,10 @@ export interface TimeOffDraft {
  * Recording for the Worker `recordingFor` names, as an Approver, Leave is
  * Approved as recorded, and it warns where the Worker couldn't have
  * entered it themself, further back than the Type's backdating limit.
+ *
+ * Of a Type counted per Rolling period (ADR 0103) it says what could be
+ * taken on the first day, warning (never refusing) of its days over and of
+ * leave already there it would put over.
  *
  * A Type counted per Arrival (ADRs 0083, 0084) asks "Which Arrival?",
  * offering the Worker's `arrivals` or a new one, whose kind, expected date
@@ -266,6 +275,17 @@ export function TimeOffForm({
           asking: counted.total,
           blocks: blocksOf([...(fixed?.standing ?? []), span], calendar).length,
           window,
+        })
+      : undefined;
+  // What it does to its Type's Rolling periods, leave already there included.
+  const inRolling =
+    counted && type?.rolling
+      ? askingInRolling({
+          rolling: type.rolling,
+          asked: counted.days,
+          from: firstDay,
+          patterns: calendar.patterns ?? [],
+          today,
         })
       : undefined;
   const countedWords = (total: number) => countedText(total, unit);
@@ -573,6 +593,11 @@ export function TimeOffForm({
                 {sentence}
               </p>
             ))}
+            {inRolling && (
+              <p className="text-muted-foreground">
+                {couldBeTakenText(inRolling)}
+              </p>
+            )}
             {leaves?.leaves.map((sentence) => (
               <p key={sentence} className="text-muted-foreground">
                 {sentence}
@@ -587,6 +612,9 @@ export function TimeOffForm({
               ...(backdated ? [backdated] : []),
               ...(leaves?.warnings ?? []),
               ...(arrivalLeaves?.warnings ?? []),
+              ...(inRolling && type
+                ? overRollingText(inRolling, type.family)
+                : []),
               ...brokenLimits,
             ].map((warning) => (
               <p
