@@ -5,10 +5,15 @@
  * a request's card can't disagree; and each in words, which never say
  * "Occasion" or "Case". Pure and client-safe.
  */
+import { blocksOf } from "./blocks.ts";
+import { lastDayWithin, shortDayText } from "./days.ts";
+import type { DeadlineKind } from "./deadlines.ts";
 import type { FixedOccasionSetting, OccasionShown } from "./occasions.ts";
 import { occasionTotalsText } from "./occasions.ts";
 import { allowanceOn } from "./pro-rating.ts";
-import { countedText } from "./units.ts";
+import type { CountedDay, TimeOffSpan } from "./time-off.ts";
+import { countedText, dayInUnit } from "./units.ts";
+import type { WorkingCalendar } from "./working-days.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
 
 /**
@@ -20,17 +25,34 @@ export interface OccasionWorker {
   patterns: readonly WorkingPattern[];
 }
 
+/**
+ * What an Occasion's figures are read by: its Worker, their Working days
+ * (`calendar`), which join its Blocks, and `today`, which its Deadline may
+ * be past.
+ */
+export interface OccasionReader extends OccasionWorker {
+  calendar: WorkingCalendar;
+  today: string;
+}
+
 /** What of an Occasion its figures are worked out from. */
 export type OccasionCounted = Pick<
   OccasionShown,
-  "date" | "setting" | "taken" | "booked" | "awaiting"
+  "date" | "setting" | "taken" | "booked" | "awaiting" | "standing"
 >;
 
 /** One not made yet, on `date` by `setting`, which nothing counts against. */
 export const freshOccasion = (
   date: string,
   setting: FixedOccasionSetting,
-): OccasionCounted => ({ date, setting, taken: 0, booked: 0, awaiting: 0 });
+): OccasionCounted => ({
+  date,
+  setting,
+  taken: 0,
+  booked: 0,
+  awaiting: 0,
+  standing: [],
+});
 
 /**
  * What an Occasion on `date` gives, in its unit, or `null` for no fixed
@@ -58,9 +80,33 @@ export function occasionEntitlementOf(
 }
 
 /**
+ * An Occasion's Deadline by dates: what it's by, its last day, and whether
+ * `today` is past it.
+ */
+export interface DeadlineDates {
+  by: DeadlineKind;
+  lastDay: string;
+  passed: boolean;
+}
+
+/**
+ * The Deadline of an Occasion on `date`, that date its first day, by the
+ * one it fixed, as of `today`; nothing where it has none.
+ */
+export function deadlineOf(
+  { date, setting }: Pick<OccasionCounted, "date" | "setting">,
+  today: string,
+): DeadlineDates | undefined {
+  const { deadline } = setting.gives;
+  if (deadline === null) return undefined;
+  const lastDay = lastDayWithin(date, deadline);
+  return { by: deadline.by, lastDay, passed: today > lastDay };
+}
+
+/**
  * An Occasion's figures, in its `unit`: what it gives and what's left of it,
- * below nothing when over, both `null` with no fixed amount; and what's
- * taken, booked and awaiting a decision.
+ * below nothing when over, both `null` with no fixed amount; what's taken,
+ * booked and awaiting a decision; and its Deadline, if any.
  */
 export interface OccasionFigures {
   unit: FixedOccasionSetting["unit"];
@@ -69,12 +115,13 @@ export interface OccasionFigures {
   booked: number;
   awaiting: number;
   left: number | null;
+  deadline: DeadlineDates | undefined;
 }
 
-/** The figures of `occasion` for the Worker `by` describes. */
+/** The figures of `occasion`, read by `by`. */
 export function occasionFiguresOf(
   occasion: OccasionCounted,
-  by: OccasionWorker,
+  by: OccasionReader,
 ): OccasionFigures {
   const { setting, taken, booked, awaiting } = occasion;
   const entitlement = occasionEntitlementOf(occasion, by);
@@ -85,34 +132,114 @@ export function occasionFiguresOf(
     booked,
     awaiting,
     left: entitlement === null ? null : entitlement - taken - booked - awaiting,
+    deadline: deadlineOf(occasion, by.today),
   };
 }
 
-/** What's left, in words: "1 day left", "2 days over", "All used". */
+/**
+ * What's left, in words: "1 day left", or "1 day lapsed" once its Deadline
+ * has passed, "2 days over", "All used".
+ */
 export function occasionLeftText({
   unit,
   entitlement,
   left,
-}: Pick<OccasionFigures, "unit" | "entitlement" | "left">) {
+  deadline,
+}: Pick<OccasionFigures, "unit" | "entitlement" | "left" | "deadline">) {
   if (left === null) return "No fixed amount";
   if (left === 0 && entitlement !== 0) return "All used";
-  return `${countedText(left, unit)} ${left < 0 ? "over" : "left"}`;
+  const how =
+    left < 0 ? "over" : left > 0 && deadline?.passed ? "lapsed" : "left";
+  return `${countedText(left, unit)} ${how}`;
+}
+
+/** What a Deadline is for, in words. */
+const deadlineVerb = { start: "start it", finish: "take it" } as const;
+
+/**
+ * A Deadline while something is left, or there's no fixed amount: "Take it
+ * by 11 Jan 2027", or once it's passed "Last day to take it was 11 Jan
+ * 2027". Nothing otherwise.
+ */
+export function deadlineRowText({
+  left,
+  deadline,
+}: Pick<OccasionFigures, "left" | "deadline">) {
+  if (!deadline || (left !== null && left <= 0)) return undefined;
+  const { by, lastDay, passed } = deadline;
+  const verb = deadlineVerb[by];
+  const day = shortDayText(lastDay);
+  return passed
+    ? `Last day to ${verb} was ${day}`
+    : `${verb.charAt(0).toUpperCase()}${verb.slice(1)} by ${day}`;
+}
+
+/**
+ * How late `pieces` of an Occasion's Time off are for its `deadline`,
+ * `counted` the days they count: to start by, any that starts after its
+ * last day, however long; to finish by, every day after it. None before
+ * the Occasion's date is ever late. Nothing where none is.
+ */
+function lateText(
+  unit: FixedOccasionSetting["unit"],
+  deadline: DeadlineDates | undefined,
+  pieces: readonly TimeOffSpan[],
+  counted: readonly CountedDay[],
+) {
+  if (!deadline) return [];
+  const { by, lastDay } = deadline;
+  const last = `${shortDayText(lastDay)}, the last day to ${deadlineVerb[by]}.`;
+  if (by === "start") {
+    return pieces.some(({ firstDay }) => firstDay > lastDay)
+      ? [`Starts after ${last}`]
+      : [];
+  }
+  const late = amountIn(
+    unit,
+    counted.filter(({ date }) => date > lastDay),
+  );
+  return late > 0 ? [`${countedText(late, unit)} after ${last}`] : [];
+}
+
+/** What `days` count in `unit`: in hours their minutes. */
+const amountIn = (
+  unit: FixedOccasionSetting["unit"],
+  days: readonly CountedDay[],
+) => days.map(dayInUnit(unit)).reduce((sum, { amount }) => sum + amount, 0);
+
+/** That an Occasion's Time off makes more Blocks than usual, if it does. */
+function moreBlocksText(
+  { setting, standing }: Pick<OccasionCounted, "setting" | "standing">,
+  calendar: WorkingCalendar,
+) {
+  const { mostBlocks } = setting.gives;
+  if (mostBlocks === null) return [];
+  const blocks = blocksOf(standing, calendar).length;
+  return blocks > mostBlocks
+    ? [`Taken in ${blocks} Blocks: usually up to ${mostBlocks}.`]
+    : [];
 }
 
 /** An Occasion in a line: "2 days taken · 1 day left". */
 export const occasionLineText = (figures: OccasionFigures) =>
   `${occasionTotalsText(figures)} · ${occasionLeftText(figures)}`;
 
+/** Time off asked for: its dates, and the days it counts. */
+export interface OccasionAsked {
+  span: TimeOffSpan;
+  days: readonly CountedDay[];
+}
+
 /**
- * What asking for `asking` more, in its unit, does to `occasion`, which
- * doesn't count it yet: its figures before and after, what that leaves in
- * words (`leaves`), and what's only warned of (`warnings`), going over.
- * Never a refusal.
+ * What asking for `asked` does to `occasion`, which doesn't count it yet:
+ * its figures before and after, what that leaves in words (`leaves`), and
+ * what's only warned of (`warnings`): going over, its own days past the
+ * Deadline, and making more Blocks than usual. Never a refusal.
  */
 export function occasionLeavesOf(
   occasion: OccasionCounted,
-  asking: number,
-  by: OccasionWorker,
+  asked: OccasionAsked,
+  by: OccasionReader,
 ): {
   before: OccasionFigures;
   after: OccasionFigures;
@@ -120,17 +247,23 @@ export function occasionLeavesOf(
   warnings: string[];
 } {
   const before = occasionFiguresOf(occasion, by);
-  const after = occasionFiguresOf(
-    { ...occasion, awaiting: occasion.awaiting + asking },
-    by,
-  );
+  const withAsked = {
+    ...occasion,
+    awaiting: occasion.awaiting + amountIn(occasion.setting.unit, asked.days),
+    standing: [...occasion.standing, asked.span],
+  };
+  const after = occasionFiguresOf(withAsked, by);
   const { unit, entitlement } = after;
+  const beyond = [
+    ...lateText(unit, after.deadline, [asked.span], asked.days),
+    ...moreBlocksText(withAsked, by.calendar),
+  ];
   if (entitlement === null) {
     return {
       before,
       after,
       leaves: ["No fixed amount, so nothing to go over."],
-      warnings: [],
+      warnings: beyond,
     };
   }
   const left = after.left!;
@@ -140,7 +273,7 @@ export function occasionLeavesOf(
       before,
       after,
       leaves: [`Leaves ${countedText(left, unit)} of ${given}.`],
-      warnings: [],
+      warnings: beyond,
     };
   }
   return {
@@ -149,6 +282,7 @@ export function occasionLeavesOf(
     leaves: before.left! > 0 ? [`Uses all ${given}.`] : [],
     warnings: [
       `${countedText(left, unit)} more than the ${given} given for this.`,
+      ...beyond,
     ],
   };
 }
@@ -157,17 +291,29 @@ export function occasionLeavesOf(
 export const sameDateText =
   "There’s already one with the same date. Is this another?";
 
-/** One Occasion as a card's row or a request's card lists it. */
+/**
+ * One Occasion as a card's row or a request's card lists it, with what its
+ * Standing Time off is `warnings` for: late, or in more Blocks than usual.
+ */
 export interface OccasionRow extends OccasionFigures {
   occasionId: string;
   date: string;
+  warnings: string[];
 }
 
-const rowOf = (occasion: OccasionShown, by: OccasionWorker): OccasionRow => ({
-  occasionId: occasion.id,
-  date: occasion.date,
-  ...occasionFiguresOf(occasion, by),
-});
+const rowOf = (occasion: OccasionShown, by: OccasionReader): OccasionRow => {
+  const figures = occasionFiguresOf(occasion, by);
+  const { unit, deadline } = figures;
+  return {
+    occasionId: occasion.id,
+    date: occasion.date,
+    ...figures,
+    warnings: [
+      ...lateText(unit, deadline, occasion.standing, occasion.counted),
+      ...moreBlocksText(occasion, by.calendar),
+    ],
+  };
+};
 
 /** A Type's card: a row for each of its Occasions, by date, with no total. */
 export interface OccasionCard {
@@ -183,7 +329,7 @@ export interface OccasionCard {
 export function occasionCardsIn(
   occasions: readonly OccasionShown[],
   bounds: { start: string; end: string },
-  by: OccasionWorker,
+  by: OccasionReader,
 ): OccasionCard[] {
   const cards = new Map<string, OccasionCard>();
   for (const occasion of occasions) {
@@ -205,7 +351,7 @@ export function occasionCardsIn(
 export function occasionsBeside(
   occasion: OccasionShown,
   occasions: readonly OccasionShown[],
-  by: OccasionWorker,
+  by: OccasionReader,
 ): { same: OccasionRow[]; others: OccasionRow[] } {
   const beside = occasions.filter(
     ({ id, typeId, standing }) =>

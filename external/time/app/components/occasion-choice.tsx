@@ -6,7 +6,7 @@ import { shortDayText } from "../lib/days";
 import {
   occasionFiguresOf,
   occasionLineText,
-  type OccasionWorker,
+  type OccasionReader,
   sameDateText,
 } from "../lib/occasion-figures";
 import type { OccasionShown } from "../lib/occasions";
@@ -33,8 +33,8 @@ export function WhatItsFor({
   recordingFor,
 }: {
   occasions: readonly OccasionShown[];
-  /** What of the Worker each one's amount follows. */
-  worker: OccasionWorker;
+  /** What each one's figures are read by. */
+  worker: OccasionReader;
   /** The one chosen, `newOccasionChoice`, or "" for none yet. */
   which: string;
   onWhich: (which: string) => void;

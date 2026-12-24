@@ -5,6 +5,7 @@ import type { Country } from "@poc/ui/lib/countries";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { type DeadlineKind, deadlineFrom } from "../lib/deadlines.ts";
 import {
   doesNotCount,
   type Accrual,
@@ -60,6 +61,10 @@ interface PolicyTypeRow extends WaitingPeriodColumns {
   occasionGives: OccasionGives | null;
   occasionAllowance: string | null;
   occasionAllowanceMinutes: number | null;
+  occasionDeadlineBy: DeadlineKind | null;
+  occasionDeadlineCount: number | null;
+  occasionDeadlineUnit: WindowCloseUnit | null;
+  occasionMostBlocks: number | null;
   rollingAllowance: string | null;
   rollingAllowanceMinutes: number | null;
   rollingLength: number | null;
@@ -187,6 +192,12 @@ function countingOf(
           row.occasionAllowance,
           row.occasionAllowanceMinutes,
         ),
+        deadline: deadlineFrom(
+          row.occasionDeadlineBy,
+          row.occasionDeadlineCount,
+          row.occasionDeadlineUnit,
+        ),
+        mostBlocks: row.occasionMostBlocks,
       },
     };
   }

@@ -120,7 +120,7 @@ describe("setting a Type per Rolling period", () => {
         per: "occasion",
         unit: "weeks",
         proRate: false,
-        gives: { allowance: 1 },
+        gives: { allowance: 1, deadline: null, mostBlocks: null },
       },
     };
 
@@ -422,7 +422,7 @@ describe("the server a deploy behind", () => {
             per: "occasion",
             unit: "days",
             proRate: false,
-            gives: { allowance: null },
+            gives: { allowance: null, deadline: null, mostBlocks: null },
           },
         },
       ],

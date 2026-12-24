@@ -2,6 +2,7 @@ import type { Author } from "@poc/db";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import type { DeadlineKind } from "../lib/deadlines.ts";
 import {
   byCounting,
   type Accrual,
@@ -57,6 +58,10 @@ interface StoredCounting extends WaitingPeriodColumns {
   occasionGives: OccasionGives | null;
   occasionAllowance: string | null;
   occasionAllowanceMinutes: number | null;
+  occasionDeadlineBy: DeadlineKind | null;
+  occasionDeadlineCount: number | null;
+  occasionDeadlineUnit: WindowCloseUnit | null;
+  occasionMostBlocks: number | null;
   rollingAllowance: string | null;
   rollingAllowanceMinutes: number | null;
   rollingLength: number | null;
@@ -87,6 +92,10 @@ const noOccasion = {
   occasionGives: null,
   occasionAllowance: null,
   occasionAllowanceMinutes: null,
+  occasionDeadlineBy: null,
+  occasionDeadlineCount: null,
+  occasionDeadlineUnit: null,
+  occasionMostBlocks: null,
 } as const;
 
 /** The per-Rolling-period columns of a row that doesn't count per one. */
@@ -213,6 +222,10 @@ export function storedSettings(
           occasionGives: gives.allowance === null ? "noFixedAmount" : "amount",
           occasionAllowance: allowed.days,
           occasionAllowanceMinutes: allowed.minutes,
+          occasionDeadlineBy: gives.deadline?.by ?? null,
+          occasionDeadlineCount: gives.deadline?.count ?? null,
+          occasionDeadlineUnit: gives.deadline?.unit ?? null,
+          occasionMostBlocks: gives.mostBlocks,
           ...noRolling,
           ...noArrival,
           proRate: proRate && unit !== "weeks",
@@ -500,7 +513,15 @@ export function changeValueOf(
       occasion: {
         unit: occasion.unit,
         proRate,
-        gives: { allowance: occasion.gives.allowance },
+        gives: {
+          allowance: occasion.gives.allowance,
+          // Only where it has them, so a Change of one with neither reads as
+          // it did before there were any.
+          ...(occasion.gives.deadline && { deadline: occasion.gives.deadline }),
+          ...(occasion.gives.mostBlocks !== null && {
+            mostBlocks: occasion.gives.mostBlocks,
+          }),
+        },
       },
     }),
     ...(rolling && {

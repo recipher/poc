@@ -69,6 +69,23 @@ export const addMonths = (iso: string, months: number) => {
   return isoFrom(year, month + months, Math.min(day, lastDay));
 };
 
+/**
+ * The last day of `count` weeks, months or years from `iso`, which is the
+ * first of them: 4 weeks from 15 December end on 11 January. Where the
+ * month they'd end in has no such day, its last day comes off too, so 1
+ * month from 31 January ends on 27 February.
+ */
+export const lastDayWithin = (
+  iso: string,
+  { count, unit }: { count: number; unit: "weeks" | "months" | "years" },
+) =>
+  addDays(
+    unit === "weeks"
+      ? addDays(iso, 7 * count)
+      : addMonths(iso, unit === "years" ? 12 * count : count),
+    -1,
+  );
+
 /** Whether `value` is a real ISO `YYYY-MM-DD` date. */
 export const isIsoDate = (value: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(value) &&

@@ -39,7 +39,7 @@ const perOccasion = (
     per: "occasion",
     unit: "days",
     proRate: false,
-    gives: { allowance: 3 },
+    gives: { allowance: 3, deadline: null, mostBlocks: null },
     ...setting,
   },
 });
@@ -67,23 +67,38 @@ beforeAll(async () => {
   caring = await team.offered(
     "Caring leave",
     "leave",
-    perOccasion({ unit: "weeks", gives: { allowance: 26 } }),
+    perOccasion({
+      unit: "weeks",
+      gives: { allowance: 26, deadline: null, mostBlocks: null },
+    }),
   );
   hourly = await team.offered(
     "Hourly leave",
     "leave",
-    perOccasion({ unit: "hours", gives: { allowance: 960 } }),
+    perOccasion({
+      unit: "hours",
+      gives: { allowance: 960, deadline: null, mostBlocks: null },
+    }),
   );
   const absence = { approval: false };
   injury = await team.offered(
     "Injury",
     "absence",
-    perOccasion({ gives: { allowance: null } }, absence),
+    perOccasion(
+      { gives: { allowance: null, deadline: null, mostBlocks: null } },
+      absence,
+    ),
   );
   injuryWeeks = await team.offered(
     "Long injury",
     "absence",
-    perOccasion({ unit: "weeks", gives: { allowance: null } }, absence),
+    perOccasion(
+      {
+        unit: "weeks",
+        gives: { allowance: null, deadline: null, mostBlocks: null },
+      },
+      absence,
+    ),
   );
 });
 beforeEach(() => {
@@ -134,7 +149,7 @@ describe("asking for leave for something new", () => {
     const setting = {
       unit: "days",
       proRate: true,
-      gives: { allowance: 3 },
+      gives: { allowance: 3, deadline: null, mostBlocks: null },
       fullTimeWeek: { days: 5, minutes: 2400 },
     };
     expect(await occasionsOf(worker)).toEqual([
@@ -153,6 +168,10 @@ describe("asking for leave for something new", () => {
             startsAfternoon: false,
             endsMorning: false,
           },
+        ],
+        counted: [
+          { date: "2026-07-07", amount: 1, minutes: 480 },
+          { date: "2026-07-08", amount: 1, minutes: 480 },
         ],
       },
     ]);
@@ -313,7 +332,13 @@ describe("an Occasion once made", () => {
     const [made] = await occasionsOf(worker);
 
     // Still per Occasion, but in weeks: what's there counts in days.
-    await set(type.id, perOccasion({ unit: "weeks", gives: { allowance: 1 } }));
+    await set(
+      type.id,
+      perOccasion({
+        unit: "weeks",
+        gives: { allowance: 1, deadline: null, mostBlocks: null },
+      }),
+    );
     const second = await asked(worker, {
       typeId: type.id,
       occasionId,
@@ -342,6 +367,79 @@ describe("an Occasion once made", () => {
     ).toEqual([]);
   });
 
+  it("keeps the Deadline and most Blocks its Policy had when it was made, and one made before there were any has neither", async () => {
+    const gives = {
+      allowance: 2,
+      deadline: { by: "finish", count: 56, unit: "weeks" },
+      mostBlocks: 2,
+    } as const;
+    const type = await team.offered(
+      "Parental bereavement leave",
+      "leave",
+      perOccasion({ unit: "weeks", gives }),
+    );
+    const worker = await team.aWorker();
+    const first = await asked(worker, { typeId: type.id, newOccasion });
+    await set(
+      type.id,
+      perOccasion({
+        unit: "weeks",
+        gives: { ...gives, deadline: null, mostBlocks: null },
+      }),
+    );
+    const givenIn = async () => (await occasionsOf(worker))[0]!.setting.gives;
+
+    expect(await givenIn()).toEqual(gives);
+
+    // As one made before this has it: none of the columns written.
+    await db
+      .updateTable("occasions")
+      .set({
+        deadlineBy: null,
+        deadlineCount: null,
+        deadlineUnit: null,
+        mostBlocks: null,
+      })
+      .where("id", "=", first.occasionId)
+      .execute();
+    expect(await givenIn()).toEqual({
+      allowance: 2,
+      deadline: null,
+      mostBlocks: null,
+    });
+  });
+
+  it("takes late leave and more Blocks than usual, announcing nothing of either", async () => {
+    const type = await team.offered(
+      "Strict leave",
+      "leave",
+      perOccasion({
+        gives: {
+          allowance: 5,
+          deadline: { by: "start", count: 1, unit: "weeks" },
+          mostBlocks: 1,
+        },
+      }),
+    );
+    const worker = await team.aWorker();
+    const { occasionId } = await asked(worker, {
+      typeId: type.id,
+      newOccasion,
+    });
+    await asked(worker, {
+      typeId: type.id,
+      occasionId: occasionId!,
+      firstDay: "2026-07-14",
+      lastDay: "2026-07-14",
+    });
+
+    expect(await occasionsOf(worker)).toMatchObject([{ awaiting: 3 }]);
+    expect(publisher.published).toHaveLength(2);
+    expect(JSON.stringify(publisher.published)).not.toMatch(
+      /deadline|blocks|late|lapse/i,
+    );
+  });
+
   it("counts hours in minutes", async () => {
     const worker = await team.aWorker();
     await asked(worker, {
@@ -350,7 +448,12 @@ describe("an Occasion once made", () => {
       endsMorning: true,
     });
     expect(await occasionsOf(worker)).toMatchObject([
-      { setting: { gives: { allowance: 960 } }, awaiting: 720 },
+      {
+        setting: {
+          gives: { allowance: 960, deadline: null, mostBlocks: null },
+        },
+        awaiting: 720,
+      },
     ]);
   });
 });
@@ -602,6 +705,9 @@ describe("what leaves Time", () => {
 // Last, as it drops every case's Occasions.
 describe("the migration", () => {
   it("is undone and made again, leaving Time off in place", async () => {
+    // The migration that builds on it too, undone first.
+    const later =
+      migrations["2026123410_add_occasion_deadlines_and_most_blocks"]!;
     const migration = migrations["2026123390_create_occasions"]!;
     const count = () =>
       db
@@ -610,9 +716,11 @@ describe("the migration", () => {
         .executeTakeFirstOrThrow();
     const before = await count();
 
+    await later.down!(team.owner);
     await migration.down!(team.owner);
     expect(await count()).toEqual(before);
     await migration.up(team.owner);
+    await later.up(team.owner);
 
     expect(await count()).toEqual(before);
     expect(await db.selectFrom("occasions").select("id").execute()).toEqual([]);

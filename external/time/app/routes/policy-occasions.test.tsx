@@ -38,7 +38,7 @@ const perOccasion = (setting: Partial<OccasionSetting> = {}): TypeSettings => ({
     per: "occasion",
     unit: "days",
     proRate: false,
-    gives: { allowance: 5 },
+    gives: { allowance: 5, deadline: null, mostBlocks: null },
     ...setting,
   },
 });

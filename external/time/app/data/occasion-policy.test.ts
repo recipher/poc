@@ -51,7 +51,7 @@ const perOccasion = (
     per: "occasion",
     unit: "days",
     proRate: false,
-    gives: { allowance: 3 },
+    gives: { allowance: 3, deadline: null, mostBlocks: null },
     ...setting,
   },
 });
@@ -80,13 +80,47 @@ const entryOf = async (typeId: string) =>
 
 describe("setting a Type per Occasion", () => {
   it.each([
-    ["days", perOccasion({ gives: { allowance: 2.5 } })],
+    [
+      "days",
+      perOccasion({
+        gives: { allowance: 2.5, deadline: null, mostBlocks: null },
+      }),
+    ],
     ["hours, pro-rated", perOccasion({ unit: "hours", proRate: true })],
     ["weeks", perOccasion({ unit: "weeks" })],
-    ["none at all", perOccasion({ gives: { allowance: 0 } })],
+    [
+      "none at all",
+      perOccasion({
+        gives: { allowance: 0, deadline: null, mostBlocks: null },
+      }),
+    ],
     [
       "no fixed amount, in hours",
-      perOccasion({ unit: "hours", gives: { allowance: null } }),
+      perOccasion({
+        unit: "hours",
+        gives: { allowance: null, deadline: null, mostBlocks: null },
+      }),
+    ],
+    [
+      "with a Deadline to finish by and most Blocks",
+      perOccasion({
+        unit: "weeks",
+        gives: {
+          allowance: 2,
+          deadline: { by: "finish", count: 56, unit: "weeks" },
+          mostBlocks: 2,
+        },
+      }),
+    ],
+    [
+      "no fixed amount, with a Deadline to start by",
+      perOccasion({
+        gives: {
+          allowance: null,
+          deadline: { by: "start", count: 18, unit: "years" },
+          mostBlocks: null,
+        },
+      }),
     ],
     [
       "approval, backdated without limit",
@@ -118,7 +152,7 @@ describe("setting a Type per Occasion", () => {
     const type = await added("Said leave");
     const settings = perOccasion({
       unit: "hours",
-      gives: { allowance: 960 },
+      gives: { allowance: 960, deadline: null, mostBlocks: null },
     });
 
     await set(type.id, settings);
@@ -143,6 +177,24 @@ describe("setting a Type per Occasion", () => {
           proRate: false,
           gives: { allowance: 960 },
         },
+      },
+    });
+  });
+
+  it("says its Deadline and most Blocks in the Change, where it has them", async () => {
+    const type = await added("Dated leave");
+    const deadline = { by: "start", count: 4, unit: "weeks" } as const;
+
+    await set(
+      type.id,
+      perOccasion({ gives: { allowance: 3, deadline, mostBlocks: 1 } }),
+    );
+
+    const { id } = await data.defaultPolicy();
+    const { changes } = await readHistory(db, { record: "policy", id });
+    expect(changes[0]!.after).toMatchObject({
+      [type.id]: {
+        occasion: { gives: { allowance: 3, deadline, mostBlocks: 1 } },
       },
     });
   });
@@ -178,6 +230,44 @@ describe("setting a Type per Occasion", () => {
     await refused({ occasionGives: null });
     await refused({ unit: "hours" });
   });
+
+  it("has its Deadline whole and within its bounds, by the checks", async () => {
+    const type = await added("Checked deadline");
+    const { id } = await data.defaultPolicy();
+    const refused = (values: Record<string, unknown>, by: RegExp) =>
+      expect(
+        owner
+          .insertInto("policyTypes")
+          .values({
+            policyId: id,
+            typeId: type.id,
+            approval: true,
+            backdating: "none",
+            counts: false,
+            unit: "days",
+            proRate: false,
+            occasionGives: "noFixedAmount",
+            occasionDeadlineBy: "start",
+            occasionDeadlineCount: 4,
+            occasionDeadlineUnit: "weeks",
+            ...values,
+          })
+          .execute(),
+      ).rejects.toThrow(by);
+
+    const whole = /policy_types_occasion_deadline_check/;
+    await refused({ occasionDeadlineBy: null }, whole);
+    await refused({ occasionDeadlineCount: null }, whole);
+    await refused({ occasionDeadlineUnit: null }, whole);
+    await refused({ occasionDeadlineCount: 940 }, whole);
+    await refused(
+      { occasionDeadlineCount: 19, occasionDeadlineUnit: "years" },
+      whole,
+    );
+    await refused({ occasionGives: null, unit: null, proRate: null }, whole);
+    await refused({ occasionMostBlocks: 100 }, /occasion_most_blocks/);
+    await refused({ occasionMostBlocks: 0 }, /occasion_most_blocks/);
+  });
 });
 
 describe("what the form may send of a Type counted per Occasion", () => {
@@ -190,8 +280,14 @@ describe("what the form may send of a Type counted per Occasion", () => {
   it("is what its settings come to", () => {
     for (const settings of [
       perOccasion({ proRate: true }),
-      perOccasion({ unit: "hours", gives: { allowance: 450 } }),
-      perOccasion({ unit: "weeks", gives: { allowance: null } }),
+      perOccasion({
+        unit: "hours",
+        gives: { allowance: 450, deadline: null, mostBlocks: null },
+      }),
+      perOccasion({
+        unit: "weeks",
+        gives: { allowance: null, deadline: null, mostBlocks: null },
+      }),
     ]) {
       expect(typeSettingsInput.parse(settingsValues(settings))).toEqual(
         settings,
@@ -242,16 +338,66 @@ describe("what the form may send of a Type counted per Occasion", () => {
   });
 });
 
+describe("a Deadline and most Blocks the form may send", () => {
+  const gives = {
+    allowance: 10,
+    deadline: { by: "start", count: 4, unit: "weeks" },
+    mostBlocks: 99,
+  } as const;
+  const sent = settingsValues(perOccasion({ gives }));
+  const errorsOf = (values: Record<string, string>) =>
+    typeSettingsInput
+      .safeParse({ ...sent, ...values })
+      .error?.issues.map(({ path, message }) => [path[0], message]);
+
+  it("are what its settings come to, or none", () => {
+    expect(typeSettingsInput.parse(sent)).toEqual(perOccasion({ gives }));
+    expect(
+      typeSettingsInput.parse({ ...sent, deadlineBy: "none" }),
+    ).toMatchObject({ counting: { gives: { deadline: null } } });
+  });
+
+  it("go up to 18 years and 99 Blocks, in whole numbers from 1", () => {
+    for (const [unit, most] of [
+      ["weeks", 939],
+      ["months", 216],
+      ["years", 18],
+    ] as const) {
+      const inUnit = { deadlineUnit: unit };
+      expect(errorsOf({ ...inUnit, deadlineCount: `${most}` })).toBeUndefined();
+      for (const count of [`${most + 1}`, "0", "1.5", ""]) {
+        expect(errorsOf({ ...inUnit, deadlineCount: count })).toEqual([
+          [
+            "deadlineCount",
+            "Give a whole number for the Deadline, at most 18 years",
+          ],
+        ]);
+      }
+    }
+    for (const mostBlocks of ["100", "0", ""]) {
+      expect(errorsOf({ mostBlocks })).toEqual([
+        ["mostBlocks", "Give a whole number of Blocks from 1 to 99"],
+      ]);
+    }
+  });
+});
+
 describe("a Type counted per Occasion among a stack's layers", () => {
   it("is replaced whole by the lowest layer that sets it, which may give less", async () => {
     const type = await added(
       "Layered leave",
-      perOccasion({ proRate: true, gives: { allowance: 10 } }),
+      perOccasion({
+        proRate: true,
+        gives: { allowance: 10, deadline: null, mostBlocks: null },
+      }),
     );
     const country = await data.addPolicy("FJ", null);
     if (!country.ok) throw new Error("Fiji was refused");
     const less = perOccasion(
-      { unit: "weeks", gives: { allowance: 1 } },
+      {
+        unit: "weeks",
+        gives: { allowance: 1, deadline: null, mostBlocks: null },
+      },
       { approval: true, backdating: "none" },
     );
 
@@ -352,10 +498,14 @@ describe("the server a deploy behind", () => {
 
   it("is left Types that don't count when the migration is undone", async () => {
     const type = await added("Undone leave", perOccasion({ unit: "weeks" }));
-    const migration = migrations["2026123380_add_policy_types_per_occasion"]!;
+    // The migrations that build on it too, the latest undone first.
+    const undone = [
+      migrations["2026123410_add_occasion_deadlines_and_most_blocks"]!,
+      migrations["2026123380_add_policy_types_per_occasion"]!,
+    ];
 
-    await migration.down!(owner);
-    await migration.up(owner);
+    for (const migration of undone) await migration.down!(owner);
+    for (const migration of undone.reverse()) await migration.up(owner);
 
     expect(await entryOf(type.id)).toEqual({
       ...perOccasion(),
@@ -405,7 +555,17 @@ describe("the server a deploy behind", () => {
       ],
     ] as const) {
       for (const unit of ["weeks", "days"] as const) {
-        await set(type.id, perOccasion({ unit }));
+        await set(
+          type.id,
+          perOccasion({
+            unit,
+            gives: {
+              allowance: 3,
+              deadline: { by: "finish", count: 1, unit: "years" },
+              mostBlocks: 2,
+            },
+          }),
+        );
 
         await older(type.id, values);
 

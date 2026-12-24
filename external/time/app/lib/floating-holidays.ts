@@ -21,6 +21,31 @@ import {
   type WorkingPattern,
 } from "./working-patterns.ts";
 
+/** Why Floating Holidays add nothing, as `floatingHolidaysTrouble` says it. */
+export type FloatingHolidaysTrouble =
+  | "withdrawn"
+  | "notCounting"
+  | "countsPerRollingPeriod"
+  | "countsPerOccasion"
+  | "countsPerArrival"
+  | "notOffered";
+
+/** The warning a Policy's page gives when its Floating Holidays add nothing. */
+export const floatingHolidaysWarning = (
+  typeName: string,
+  trouble: FloatingHolidaysTrouble,
+) =>
+  `Holidays float into ${typeName}, which ${
+    {
+      withdrawn: "is withdrawn here",
+      notCounting: "doesn’t count against an Entitlement here",
+      countsPerRollingPeriod: "counts per Rolling period here",
+      countsPerOccasion: "counts per Occasion here",
+      countsPerArrival: "counts per Arrival here",
+      notOffered: "isn’t offered here",
+    }[trouble]
+  }, so they add nothing.`;
+
 /**
  * What a Worker's Floating Holidays are counted from: their Country and
  * Region, the Country-years held (of any Country and year: only their

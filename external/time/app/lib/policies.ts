@@ -6,6 +6,12 @@
 import { countryName, isCountry } from "@poc/ui/lib/countries";
 
 import { shortDayText } from "./days.ts";
+import {
+  blocksText,
+  type Deadline,
+  deadlineAndBlocksText,
+  lengthText,
+} from "./deadlines.ts";
 import type { SchedulingRule } from "./scheduling.ts";
 
 /** The longest a Standard day may be, in minutes: 24h. */
@@ -254,10 +260,14 @@ export interface ArrivalSetting {
 /**
  * What a Type counted per Occasion gives for one (ADR 0103): its
  * Allowance, in whole and half Working days, whole weeks or whole minutes,
- * 0 allowed, or `null` for no fixed amount, so no Balance.
+ * 0 allowed, or `null` for no fixed amount, so no Balance; its Deadline, or
+ * `null` for none; and the most Blocks it's usually taken in, or `null`,
+ * any number. Neither of those refuses anything.
  */
 export interface OccasionAmount {
   allowance: number | null;
+  deadline: Deadline | null;
+  mostBlocks: number | null;
 }
 
 /**
@@ -555,31 +565,6 @@ export const holidaysText = (
     ? "Fixed"
     : `Floating into ${typeName(holidays.typeId) ?? holidays.typeId}`;
 
-/** Why Floating Holidays add nothing, as `floatingHolidaysTrouble` says it. */
-export type FloatingHolidaysTrouble =
-  | "withdrawn"
-  | "notCounting"
-  | "countsPerRollingPeriod"
-  | "countsPerOccasion"
-  | "countsPerArrival"
-  | "notOffered";
-
-/** The warning a Policy's page gives when its Floating Holidays add nothing. */
-export const floatingHolidaysWarning = (
-  typeName: string,
-  trouble: FloatingHolidaysTrouble,
-) =>
-  `Holidays float into ${typeName}, which ${
-    {
-      withdrawn: "is withdrawn here",
-      notCounting: "doesn’t count against an Entitlement here",
-      countsPerRollingPeriod: "counts per Rolling period here",
-      countsPerOccasion: "counts per Occasion here",
-      countsPerArrival: "counts per Arrival here",
-      notOffered: "isn’t offered here",
-    }[trouble]
-  }, so they add nothing.`;
-
 /**
  * What a Policy makes a Worker's Timesheet (ADR 0075): Off, Optional, or
  * Required from the day `from` (ISO), the one dated setting on a Policy.
@@ -719,14 +704,6 @@ export function arrivalAllowanceText({
   return `${arrivalAmountText(allowance, unit)} an Arrival${several}`;
 }
 
-/** Years and months as the pages say them: "1 year", "18 months". */
-const closesText = ({ count, unit }: WindowSetting["closes"]) =>
-  unit === "weeks"
-    ? weeksText(count)
-    : unit === "months"
-      ? monthsText(count)
-      : `${count} ${count === 1 ? "year" : "years"}`;
-
 /** When a Window opens, as the pages say it: "on the day", "11 weeks before". */
 export const windowOpensText = ({ opensWeeksBefore }: WindowSetting) =>
   opensWeeksBefore === 0
@@ -735,7 +712,7 @@ export const windowOpensText = ({ opensWeeksBefore }: WindowSetting) =>
 
 /** When a Window closes, as the pages say it: "1 year after". */
 export const windowClosesText = ({ closes }: WindowSetting) =>
-  `${closesText(closes)} after`;
+  `${lengthText(closes)} after`;
 
 /**
  * A Window as a cell says it: "From 11 weeks before to 1 year after",
@@ -745,14 +722,6 @@ export const windowText = (window: WindowSetting) =>
   `From ${
     window.opensWeeksBefore === 0 ? "the day" : windowOpensText(window)
   } to ${windowClosesText(window)}`;
-
-/** The most Blocks, as a cell says it: "up to 2 Blocks", "any number of Blocks". */
-export const blocksText = ({
-  mostBlocks,
-}: Pick<ArrivalSetting, "mostBlocks">) =>
-  mostBlocks === null
-    ? "any number of Blocks"
-    : `up to ${mostBlocks} ${mostBlocks === 1 ? "Block" : "Blocks"}`;
 
 /**
  * A per-Occasion amount as a cell says it: "3 days an Occasion", or "No
@@ -880,9 +849,11 @@ export function entrySummary(
 ) {
   if (entry === undefined) return "Not offered";
   if (entry === "withdrawn") return "Withdrawn";
-  const settings = `${allowanceText(entry)}, ${approvalText(entry).toLowerCase()}, ${backdatingText(entry).toLowerCase()}`;
-  const proRated = ({ proRate }: { proRate: boolean }) =>
-    `${settings}, ${proRate ? "pro-rated by Working pattern" : "not pro-rated"}`;
+  const allowance = allowanceText(entry);
+  const ordinary = `${approvalText(entry).toLowerCase()}, ${backdatingText(entry).toLowerCase()}`;
+  const settings = `${allowance}, ${ordinary}`;
+  const proRatedText = (proRate: boolean) =>
+    proRate ? "pro-rated by Working pattern" : "not pro-rated";
   return byCounting(entry.counting, {
     none: () => settings,
     leaveYear: ({
@@ -907,8 +878,14 @@ export function entrySummary(
           ? ""
           : `, ${schedulingRules.length} ${schedulingRules.length === 1 ? "Scheduling rule" : "Scheduling rules"}`
       }`,
-    rolling: proRated,
-    occasion: proRated,
+    rolling: ({ proRate }) => `${settings}, ${proRatedText(proRate)}`,
+    occasion: ({ proRate, gives }) =>
+      [
+        allowance,
+        ...deadlineAndBlocksText(gives),
+        ordinary,
+        proRatedText(proRate),
+      ].join(", "),
     // Approval and backdating are fixed for it, so go unsaid.
     arrival: (setting) =>
       `${allowanceText(entry)}, ${windowText(setting.window).toLowerCase()}, ${blocksText(setting)}`,
@@ -987,6 +964,9 @@ export const settingsFields = [
   "noFixedAmount",
   "occasionAllowance",
   "occasionAllowanceMinutes",
+  "deadlineBy",
+  "deadlineCount",
+  "deadlineUnit",
   "arrivalUnit",
   "noLimit",
   "arrivalAllowance",
@@ -1109,10 +1089,23 @@ export function settingsValues(
         rollingRuns: runs,
         ...(proRate && { proRate: "on" }),
       }),
-      occasion: ({ unit, proRate, gives: { allowance } }) => ({
+      occasion: ({
+        unit,
+        proRate,
+        gives: { allowance, deadline, mostBlocks },
+      }) => ({
         ...(allowance === null
           ? { noFixedAmount: "on" }
           : amountValues("occasionAllowance", allowance, unit)),
+        ...(deadline && {
+          deadlineBy: deadline.by,
+          deadlineCount: String(deadline.count),
+          deadlineUnit: deadline.unit,
+        }),
+        ...(mostBlocks !== null && {
+          blocksLimited: "on",
+          mostBlocks: String(mostBlocks),
+        }),
         ...(proRate && { proRate: "on" }),
       }),
       arrival: ({
@@ -1243,6 +1236,9 @@ export const policyMessages = {
   arrivalUnit: "Choose weeks, Working days or hours",
   unit: "Choose days or hours",
   occasionUnit: "Choose days, hours or weeks",
+  deadlineBy: "Choose no Deadline, to start by, or to finish by",
+  deadlineCount: "Give a whole number for the Deadline, at most 18 years",
+  deadlineUnit: "Choose weeks, months or years",
   wholeWeeks: `Give an Allowance in whole weeks, from 0 to ${mostAllowance}`,
   windowOpensWeeks: `Give whole weeks from 0 to ${mostWindowOpensWeeks}`,
   windowCloses: "Give the Window’s close, at most 18 years after",

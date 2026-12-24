@@ -28,7 +28,7 @@ const perOccasion = (setting: Partial<OccasionSetting> = {}): TypeSettings => ({
     per: "occasion",
     unit: "days",
     proRate: false,
-    gives: { allowance: 3 },
+    gives: { allowance: 3, deadline: null, mostBlocks: null },
     ...setting,
   },
 });
@@ -44,10 +44,12 @@ beforeAll(async () => {
   bereavement = await offered("Bereavement leave");
   caring = await offered("Caring leave", {
     unit: "weeks",
-    gives: { allowance: 7 },
+    gives: { allowance: 7, deadline: null, mostBlocks: null },
   });
   scaled = await offered("Scaled leave", { proRate: true });
-  unlimited = await offered("Emergency leave", { gives: { allowance: null } });
+  unlimited = await offered("Emergency leave", {
+    gives: { allowance: null, deadline: null, mostBlocks: null },
+  });
 });
 
 const asOwner = (worker: Worker) => ({

@@ -22,7 +22,7 @@ beforeAll(async () => {
       per: "occasion",
       unit: "weeks",
       proRate: false,
-      gives: { allowance: 2 },
+      gives: { allowance: 2, deadline: null, mostBlocks: null },
     },
   });
   worker = await team.aWorker();

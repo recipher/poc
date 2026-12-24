@@ -8,13 +8,16 @@ import type {
   OccasionSetting,
   OccasionUnit,
 } from "../../lib/policies";
+import { DeadlineFields } from "./deadline-fields";
+import { deadlineTyped, typedDeadlineOf } from "./deadline-values";
 import { AmountInput, Suggestion } from "./dialog-parts";
 import { amountOf, typedOf, type Typed } from "./dialog-values";
 
 /**
  * The settings of a Type counted per Occasion (ADR 0103), its unit chosen
- * above them: its Allowance or no fixed amount, and, but in weeks, whether
- * it's pro-rated, with an example. Where the layer above counts it per
+ * above them: its Allowance or no fixed amount; its Deadline and most Blocks
+ * (`DeadlineFields`); and, but in weeks, whether it's pro-rated, with an
+ * example. Where the layer above counts it per
  * Occasion too and this gives less, a note says how, never a refusal.
  */
 export function OccasionFields({
@@ -60,22 +63,27 @@ export function OccasionFields({
   const [proRate, setProRate] = useState(
     values ? values.proRate !== undefined : initial.proRate,
   );
+  const [deadline, setDeadline] = useState(() =>
+    typedDeadlineOf(values, initial.gives),
+  );
   const amount = amountOf(allowance, unit);
   const given =
     (allowance.value.trim() !== "" || allowance.minutes.trim() !== "") &&
     Number.isFinite(amount)
       ? amount
       : undefined;
-  const less =
-    above &&
-    above.setting.unit === unit &&
-    (noFixedAmount || given !== undefined)
-      ? occasionLessThan(
-          { allowance: noFixedAmount ? null : given! },
-          above.setting.gives,
-          unit,
-        )
-      : [];
+  // An Allowance still to be given, or in another unit, isn't compared.
+  const compared = !noFixedAmount && above?.setting.unit === unit;
+  const less = above
+    ? occasionLessThan(
+        {
+          allowance: compared ? (given ?? null) : null,
+          ...deadlineTyped(deadline),
+        },
+        above.setting.gives,
+        unit,
+      )
+    : [];
 
   return (
     <>
@@ -124,6 +132,7 @@ export function OccasionFields({
         />
         No fixed amount
       </label>
+      <DeadlineFields typed={deadline} onChange={setDeadline} errors={errors} />
       {unit === "weeks" ? (
         <p className="text-xs text-muted-foreground">
           Never pro-rated: every calendar day counts, so a part-timer’s days off

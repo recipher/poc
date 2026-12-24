@@ -35,7 +35,7 @@ const perOccasion = (
     per: "occasion",
     unit: "days",
     proRate: false,
-    gives: { allowance: null },
+    gives: { allowance: null, deadline: null, mostBlocks: null },
     ...setting,
   },
 });

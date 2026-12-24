@@ -14,6 +14,7 @@ import { Form, Link, useFetcher, useLocation } from "react-router";
 
 import type { PolicyPageData } from "../data/policy-page.server";
 import { sumText } from "../lib/balances";
+import { type Deadline, deadlineKinds } from "../lib/deadlines";
 import {
   type Counting,
   doesNotCount,
@@ -220,13 +221,31 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
 function changedOccasionOf(value: unknown): Counting | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const { unit, proRate, gives } = value as Record<string, unknown>;
-  const { allowance = null } = (gives ?? {}) as Record<string, unknown>;
+  const {
+    allowance = null,
+    deadline = null,
+    mostBlocks = null,
+  } = (gives ?? {}) as Record<string, unknown>;
   return {
     per: "occasion",
     unit: occasionUnits.find((known) => known === unit) ?? "days",
     proRate: proRate === true,
-    gives: { allowance: numberOrNull(allowance) },
+    gives: {
+      allowance: numberOrNull(allowance),
+      deadline: changedDeadlineOf(deadline),
+      mostBlocks: numberOrNull(mostBlocks),
+    },
   };
+}
+
+/** A Deadline as a Change holds it, or `null` for none. */
+function changedDeadlineOf(value: unknown): Deadline | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { by, count, unit } = value as Record<string, unknown>;
+  const kind = deadlineKinds.find((known) => known === by);
+  return kind && isWindowCloseUnit(unit)
+    ? { by: kind, count: Number(count), unit }
+    : null;
 }
 
 /**

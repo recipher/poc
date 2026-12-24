@@ -2,6 +2,7 @@ import { cn } from "@poc/ui/lib/utils";
 
 import { shortDayText } from "../lib/days";
 import {
+  deadlineRowText,
   type OccasionCard as OccasionCardFigures,
   occasionLeftText,
   type OccasionRow,
@@ -50,9 +51,11 @@ export function OccasionCard({ card }: { card: ShownOccasionCard }) {
 }
 
 /**
- * One of them: its date, what's left ("N over" below nothing, or that
- * there's no fixed amount), its bar, and what's taken, booked and awaiting a
- * decision.
+ * One of them: its date, what's left ("N over" below nothing, "N lapsed"
+ * once its Deadline has passed, or that there's no fixed amount), its bar,
+ * what's taken, booked and awaiting a decision, with its Deadline while
+ * something is left, and what of its leave is late or in more Blocks than
+ * usual.
  */
 function Row({ row, colour }: { row: OccasionRow; colour: number }) {
   const date = shortDayText(row.date);
@@ -73,8 +76,18 @@ function Row({ row, colour }: { row: OccasionRow; colour: number }) {
       </span>
       <FiguresBar figures={row} of={row.entitlement} colour={colour} />
       <span className="text-xs text-muted-foreground">
-        {occasionTotalsText(row)}
+        {[occasionTotalsText(row), deadlineRowText(row)]
+          .filter(Boolean)
+          .join(" · ")}
       </span>
+      {row.warnings.map((warning) => (
+        <span
+          key={warning}
+          className="text-xs text-amber-700 dark:text-amber-400"
+        >
+          {warning}
+        </span>
+      ))}
     </li>
   );
 }

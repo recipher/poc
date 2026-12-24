@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import type { Deadline } from "./deadlines.ts";
+import { addDays, mondayToFriday } from "./days.ts";
 import {
+  deadlineOf,
+  deadlineRowText,
   freshOccasion,
   occasionCardsIn,
   occasionEntitlementOf,
@@ -25,7 +29,7 @@ const setting = (
 ): FixedOccasionSetting => ({
   unit: "days",
   proRate: false,
-  gives: { allowance: 3 },
+  gives: { allowance: 3, deadline: null, mostBlocks: null },
   fullTimeWeek: { days: 5, minutes: 2250 },
   ...given,
 });
@@ -48,10 +52,34 @@ const occasion = (given: Partial<OccasionShown> = {}): OccasionShown => ({
   booked: 0,
   awaiting: 0,
   standing,
+  counted: [],
   ...given,
 });
 
-const worker = { startDate: "2020-01-06", patterns: [] };
+const worker = {
+  startDate: "2020-01-06",
+  patterns: [],
+  calendar: {
+    workingWeek: [...mondayToFriday],
+    holidays: {},
+    closures: {},
+    workedHolidays: {},
+    floatingHolidays: {},
+  },
+  today: "2026-06-15",
+};
+
+/** Whole days from `firstDay` to `lastDay`, each counting one. */
+const leave = (firstDay: string, lastDay = firstDay) => {
+  const days = [];
+  for (let date = firstDay; date <= lastDay; date = addDays(date, 1)) {
+    days.push({ date, amount: 1, minutes: 480 });
+  }
+  return {
+    span: { firstDay, lastDay, startsAfternoon: false, endsMorning: false },
+    days,
+  };
+};
 
 describe("what an Occasion gives", () => {
   const proRated = setting({ proRate: true });
@@ -74,7 +102,7 @@ describe("what an Occasion gives", () => {
           setting: setting({
             unit: "hours",
             proRate: true,
-            gives: { allowance: 1200 },
+            gives: { allowance: 1200, deadline: null, mostBlocks: null },
           }),
         },
         { ...worker, patterns: [pattern("2026-01-05", 6)] },
@@ -107,7 +135,7 @@ describe("what an Occasion gives", () => {
           setting: setting({
             unit: "weeks",
             proRate: true,
-            gives: { allowance: 14 },
+            gives: { allowance: 14, deadline: null, mostBlocks: null },
           }),
         },
         by,
@@ -129,11 +157,20 @@ describe("an Occasion's line", () => {
     expect(line({ booked: 5 })).toBe("5 days booked · 2 days over");
     expect(line({})).toBe("None taken · 3 days left");
     expect(
-      line({ taken: 9, setting: setting({ gives: { allowance: null } }) }),
+      line({
+        taken: 9,
+        setting: setting({
+          gives: { allowance: null, deadline: null, mostBlocks: null },
+        }),
+      }),
     ).toBe("9 days taken · No fixed amount");
-    expect(line({ setting: setting({ gives: { allowance: 0 } }) })).toBe(
-      "None taken · 0 days left",
-    );
+    expect(
+      line({
+        setting: setting({
+          gives: { allowance: 0, deadline: null, mostBlocks: null },
+        }),
+      }),
+    ).toBe("None taken · 0 days left");
   });
 });
 
@@ -141,7 +178,7 @@ describe("what leave asked for leaves", () => {
   const asking = (days: number, given: Partial<OccasionShown> = {}) => {
     const { before, after, leaves, warnings } = occasionLeavesOf(
       occasion(given),
-      days,
+      leave("2027-01-01", addDays("2026-12-31", days)),
       worker,
     );
     return { left: [before.left, after.left], leaves, warnings };
@@ -173,7 +210,11 @@ describe("what leave asked for leaves", () => {
 
   it("has nothing to go over with no fixed amount", () => {
     expect(
-      asking(20, { setting: setting({ gives: { allowance: null } }) }),
+      asking(20, {
+        setting: setting({
+          gives: { allowance: null, deadline: null, mostBlocks: null },
+        }),
+      }),
     ).toEqual({
       left: [null, null],
       leaves: ["No fixed amount, so nothing to go over."],
@@ -183,8 +224,11 @@ describe("what leave asked for leaves", () => {
 
   it("reads the same for something new", () => {
     expect(
-      occasionLeavesOf(freshOccasion("2026-11-02", setting()), 2, worker)
-        .leaves,
+      occasionLeavesOf(
+        freshOccasion("2026-11-02", setting()),
+        leave("2026-11-03", "2026-11-04"),
+        worker,
+      ).leaves,
     ).toEqual(["Leaves 1 day of 3 days."]);
   });
 });
@@ -239,5 +283,177 @@ describe("the others beside an Occasion", () => {
     );
     expect(same.map(({ occasionId }) => occasionId)).toEqual(["twin"]);
     expect(others.map(({ occasionId }) => occasionId)).toEqual(["older"]);
+  });
+});
+
+describe("a Deadline", () => {
+  const lastDay = (
+    date: string,
+    count: number,
+    unit: Deadline["unit"],
+  ): string | undefined =>
+    deadlineOf(
+      {
+        date,
+        setting: setting({
+          gives: {
+            allowance: 3,
+            deadline: { by: "start", count, unit },
+            mostBlocks: null,
+          },
+        }),
+      },
+      worker.today,
+    )?.lastDay;
+
+  it("counts the date as day 1", () => {
+    expect(lastDay("2026-12-15", 4, "weeks")).toBe("2027-01-11");
+    expect(lastDay("2026-06-01", 12, "months")).toBe("2027-05-31");
+    expect(lastDay("2026-06-01", 1, "years")).toBe("2027-05-31");
+    expect(lastDay("2026-06-01", 18, "years")).toBe("2044-05-31");
+  });
+
+  it("goes by a shorter month's last day, a leap day's among them", () => {
+    // The 31st has no match in February, nor 29 February in 2029.
+    expect(lastDay("2027-01-31", 1, "months")).toBe("2027-02-27");
+    expect(lastDay("2028-01-31", 1, "months")).toBe("2028-02-28");
+    expect(lastDay("2028-02-29", 1, "years")).toBe("2029-02-27");
+    expect(lastDay("2028-02-29", 4, "years")).toBe("2032-02-28");
+    expect(lastDay("2027-03-01", 1, "years")).toBe("2028-02-29");
+  });
+
+  /** One dated 15 December 2026, whose Deadline of 4 weeks is 11 January. */
+  const due = (
+    by: Deadline["by"],
+    given: Partial<OccasionShown> = {},
+    mostBlocks: number | null = null,
+  ) =>
+    occasion({
+      date: "2026-12-15",
+      setting: setting({
+        gives: {
+          allowance: 10,
+          deadline: { by, count: 4, unit: "weeks" },
+          mostBlocks,
+        },
+      }),
+      standing: [],
+      ...given,
+    });
+  const warns = (
+    one: OccasionShown,
+    asked: ReturnType<typeof leave>,
+  ): string[] => occasionLeavesOf(one, asked, worker).warnings;
+
+  it("to start by judges each piece by its first day alone", () => {
+    expect(warns(due("start"), leave("2027-01-11", "2027-01-15"))).toEqual([]);
+    expect(warns(due("start"), leave("2027-01-12"))).toEqual([
+      "Starts after 11 Jan 2027, the last day to start it.",
+    ]);
+  });
+
+  it("to finish by makes every day after it late, in the unit it counts in", () => {
+    expect(warns(due("finish"), leave("2027-01-11"))).toEqual([]);
+    expect(warns(due("finish"), leave("2027-01-10", "2027-01-13"))).toEqual([
+      "2 days after 11 Jan 2027, the last day to take it.",
+    ]);
+    const inHours = due("finish");
+    inHours.setting = {
+      ...inHours.setting,
+      unit: "hours",
+      gives: { ...inHours.setting.gives, allowance: 9600 },
+    };
+    expect(warns(inHours, leave("2027-01-12"))).toEqual([
+      "8h after 11 Jan 2027, the last day to take it.",
+    ]);
+  });
+
+  it("never flags leave before the date", () => {
+    for (const by of ["start", "finish"] as const) {
+      expect(warns(due(by), leave("2026-12-01", "2026-12-04"))).toEqual([]);
+    }
+  });
+
+  it("says only the asked leave is late, not what's already there", () => {
+    const late = due("start", {
+      standing: [leave("2027-01-20").span],
+      counted: leave("2027-01-20").days,
+      booked: 1,
+    });
+    expect(warns(late, leave("2027-01-05"))).toEqual([]);
+  });
+
+  it("warns of more Blocks than usual, joined over a weekend", () => {
+    // Friday 18 December, then Tuesday 22.
+    const two = due(
+      "finish",
+      { standing: [leave("2026-12-18").span, leave("2026-12-22").span] },
+      2,
+    );
+    expect(warns(two, leave("2026-12-21"))).toEqual([]);
+    expect(warns(two, leave("2026-12-28"))).toEqual([
+      "Taken in 3 Blocks: usually up to 2.",
+    ]);
+  });
+
+  it("is given while something is left, which has lapsed once it's passed", () => {
+    const says = (
+      by: Deadline["by"],
+      today: string,
+      given: Partial<OccasionShown> = {},
+    ) => {
+      const figures = occasionFiguresOf(due(by, given), { ...worker, today });
+      return [occasionLineText(figures), deadlineRowText(figures)];
+    };
+    expect(says("start", "2027-01-11")).toEqual([
+      "None taken · 10 days left",
+      "Start it by 11 Jan 2027",
+    ]);
+    expect(says("finish", "2027-01-11")).toEqual([
+      "None taken · 10 days left",
+      "Take it by 11 Jan 2027",
+    ]);
+    expect(says("start", "2027-01-12", { taken: 4 })).toEqual([
+      "4 days taken · 6 days lapsed",
+      "Last day to start it was 11 Jan 2027",
+    ]);
+    expect(says("finish", "2027-01-12", { taken: 4 })).toEqual([
+      "4 days taken · 6 days lapsed",
+      "Last day to take it was 11 Jan 2027",
+    ]);
+    // Nothing left to lose.
+    expect(says("finish", "2027-01-12", { taken: 10 })).toEqual([
+      "10 days taken · All used",
+      undefined,
+    ]);
+    expect(says("finish", "2027-01-12", { taken: 11 })).toEqual([
+      "11 days taken · 1 day over",
+      undefined,
+    ]);
+  });
+
+  it("puts what's late and more Blocks than usual on the card's row", () => {
+    const [card] = occasionCardsIn(
+      [
+        due(
+          "finish",
+          {
+            standing: [leave("2026-12-18").span, leave("2027-01-13").span],
+            counted: [
+              leave("2026-12-18").days,
+              leave("2027-01-13").days,
+            ].flat(),
+            booked: 2,
+          },
+          1,
+        ),
+      ],
+      { start: "2026-01-01", end: "2026-12-31" },
+      worker,
+    );
+    expect(card!.rows[0]!.warnings).toEqual([
+      "1 day after 11 Jan 2027, the last day to take it.",
+      "Taken in 2 Blocks: usually up to 1.",
+    ]);
   });
 });

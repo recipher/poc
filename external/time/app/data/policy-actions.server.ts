@@ -26,15 +26,17 @@ import type {
 import {
   addTypeInput,
   fieldErrors,
-  holidaysInput,
-  timesheetInput,
-  leaveYearInput,
   policySetupInput,
-  standardDayInput,
-  fullTimeWeekInput,
   renameTypeInput,
   typeSettingsInput,
 } from "./policy-input.server";
+import {
+  holidaysInput,
+  timesheetInput,
+  leaveYearInput,
+  standardDayInput,
+  fullTimeWeekInput,
+} from "./policy-own-input.server";
 
 /** Why a write that names a Type or the Policy is refused, for its form. */
 const refusals = {

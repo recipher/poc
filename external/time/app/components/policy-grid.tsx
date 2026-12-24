@@ -30,21 +30,22 @@ import {
   resolveType,
   type Resolved,
 } from "../lib/effective-policy";
+import { blocksText, deadlineAndBlocksText } from "../lib/deadlines";
+import { floatingHolidaysWarning } from "../lib/floating-holidays";
 import {
   byCounting,
   countsInHours,
   allowanceText,
   approvalText,
   backdatingText,
-  blocksText,
   carryOverText,
   fullTimeWeekText,
+  type OccasionAmount,
   proRateText,
   windowText,
   entrySummary,
   familyNames,
   families,
-  floatingHolidaysWarning,
   holidaysText,
   leaveYearText,
   timesheetText,
@@ -73,6 +74,9 @@ import { TimesheetDialog } from "./policy-dialogs/timesheet-dialog";
 import { TypeNameDialog } from "./policy-dialogs/type-name-dialog";
 import { TypeSettingsDialog } from "./policy-dialogs/type-settings-dialog";
 
+const upperFirst = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
+
 /** The query parameter "Show archived Types" sets. */
 const archivedParam = "archived";
 
@@ -83,7 +87,7 @@ export type GridLayer = Policy & { name: string };
  * What a cell shows: what its Type comes to once its layer has had its
  * say, its Allowance, approval and backdating, and, for a Type that
  * counts per Leave year, its carry-over rule, or per Rolling period or per
- * Occasion, whether it's pro-rated, and per Rolling period what it changes
+ * Occasion, whether it's pro-rated, an Occasion's Deadline and most Blocks, and per Rolling period what it changes
  * of the layer above, bold where the layer sets it and faint
  * where it comes from the left; "Withdrawn" struck through where the layer withdraws it; a dash
  * where it isn't offered.
@@ -152,8 +156,9 @@ function EntryCell({
             ))}
           </>
         ),
-        occasion: ({ proRate }) => (
+        occasion: ({ proRate, gives }) => (
           <>
+            <DeadlineLine gives={gives} setHere={setHere} />
             <ApprovalLine resolved={resolved} setHere={setHere} />
             <ProRateLine proRate={proRate} setHere={setHere} />
           </>
@@ -171,7 +176,24 @@ function EntryCell({
   );
 }
 
-/** A cell's second line: whether its Type needs approval, and its backdating. */
+/** A cell's line of an Occasion's Deadline and most Blocks, where it has any. */
+function DeadlineLine({
+  gives,
+  setHere,
+}: {
+  gives: OccasionAmount;
+  setHere: boolean;
+}) {
+  const text = deadlineAndBlocksText(gives).join(" · ");
+  if (text === "") return null;
+  return (
+    <span className={cn("block text-xs", setHere && "text-muted-foreground")}>
+      {upperFirst(text)}
+    </span>
+  );
+}
+
+/** A cell's line: whether its Type needs approval, and its backdating. */
 function ApprovalLine({
   resolved,
   setHere,

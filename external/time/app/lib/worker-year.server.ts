@@ -494,6 +494,8 @@ export async function readWorkerYear(
     occasionCards: occasionCardsIn(occasions, bounds, {
       startDate,
       patterns: calendar.patterns ?? [],
+      calendar,
+      today,
     }).map((card) => ({
       ...card,
       typeName: typeNames.get(card.typeId) ?? "Time off",
