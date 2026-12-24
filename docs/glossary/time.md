@@ -30,7 +30,11 @@ _Avoid_: Leave type, absence code, reason, category
 
 **Arrival**:
 One child or several coming to one **Worker** at once, by birth or by placement, that their parental leave is taken for: its kind, **Birth** or **Placement**, how many children, an expected date and, once it has happened, its actual date. Twins are one Arrival; a second child is another. It is made with the first **Leave** asked for or recorded for it, and nobody decides it on its own: an **Approver** deciding that **Leave** judges it too. The **Worker** and their **Approvers** may put it right until it has its actual date; from then only an **Approver** may, who may also take that date away. Nobody may while the **Worker** is **Archived**. Only the **Worker** and their **Approvers** see it, and once all its Time off is **Declined** or **Cancelled** it is shown only as a choice when the **Worker** or an **Approver** enters **Leave** for an Arrival.
-_Avoid_: Occasion, child, birth record, family event, life event, Event (a **Records** term)
+_Avoid_: Child, birth record, family event, life event, Event (a **Records** term)
+
+**Occasion**:
+One thing that happened, or will, to one **Worker** that **Time off** of one **Type** is taken for, such as a death, a wedding or a parent's stay in hospital, and that gives them a fresh amount of that **Type**: its case, where their **Policy** names any, and its date, the day it happens or began, which is not the day the **Time off** starts. A second death is another Occasion. It is made with the first **Time off** asked for or recorded for it, and nobody decides it on its own: an **Approver** deciding that **Time off** judges it too. The **Worker** and their **Approvers** may put it right until any of its **Time off** is **Approved**; while any is, only an **Approver** may. Nobody may while the **Worker** is **Archived**. It never ends, though its **Policy** may set a deadline from its date; **Time off** past that is shown to the **Worker** and their **Approvers**, never refused. Only they see it, and once all its **Time off** is **Declined** or **Cancelled** it is shown only as a choice when **Time off** of its **Type** is entered. A child coming by birth or placement is an **Arrival**, however short the **Leave** for it.
+_Avoid_: Event (a **Records** term), life event, family event, incident, instance, reason
 
 ### Sections
 
