@@ -308,3 +308,20 @@ export function waitingPeriodYoursFrom(
     ? addMonths(startDate, length)
     : addDays(startDate, unit === "weeks" ? length * 7 : length);
 }
+
+/**
+ * The first day a Type counts a Worker employed from `startDate` as
+ * employed, and whether that's the day after its Waiting period (`waited`)
+ * and not the Start date. The one place that says which days come before
+ * employment: those of a Waiting period in which nothing is earned do, for
+ * the Allowance's share and a Requirement alike, and those of one credited
+ * when it ends don't (ADR 0097, ADR 0104).
+ */
+export function employedFrom(
+  startDate: string,
+  waitingPeriod: WaitingPeriod | null | undefined,
+): { day: string; waited: boolean } {
+  return waitingPeriod?.variant === "nothingUntilEnd"
+    ? { day: waitingPeriodYoursFrom(startDate, waitingPeriod), waited: true }
+    : { day: startDate, waited: false };
+}

@@ -120,18 +120,18 @@ const requirementLines = async () => {
 const summer = "3 weeks in one go between 1 May and 30 Sep";
 
 describe("a Requirement whose Season runs past its Leave year's end", () => {
-  it("stays on the current card, naming its year, until the Season closes", async () => {
+  it("stays on the current card until the Season closes, each giving its Season's dates", async () => {
     renderAt("/my-time-off/2026", data, ownerOn("2026-09-01"));
     expect(await requirementLines()).toEqual([
-      `For the Leave year to 31 Aug 2026: ${summer}: booked, 7–25 Sep`,
-      `${summer}: not yet booked`,
+      "3 weeks in one go, 1 May–30 Sep 2026: booked, 7–25 Sep",
+      "3 weeks in one go, 1 May–30 Sep 2027: not yet booked",
     ]);
 
     cleanup();
     renderAt(`/team/${sanne.id}/2026`, data, approverOn("2026-09-01"));
     expect(await requirementLines()).toEqual([
-      `For the Leave year to 31 Aug 2026: ${summer}: booked, 7–25 Sep`,
-      `${summer}: not yet booked`,
+      "3 weeks in one go, 1 May–30 Sep 2026: booked, 7–25 Sep",
+      "3 weeks in one go, 1 May–30 Sep 2027: not yet booked",
     ]);
 
     // Not on its own year's card meanwhile.

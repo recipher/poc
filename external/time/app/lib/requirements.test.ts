@@ -6,7 +6,12 @@ import {
   requirementChangesOf,
   requirementsOf,
 } from "./requirements.ts";
-import type { SchedulingPiece, SchedulingRule } from "./scheduling.ts";
+import type {
+  Requirement,
+  RuleEmployment,
+  SchedulingPiece,
+  SchedulingRule,
+} from "./scheduling.ts";
 import type { WorkingCalendar } from "./working-days.ts";
 import { yearsFrom } from "../test/leave-years.ts";
 
@@ -50,7 +55,7 @@ const piece = (
 });
 
 /** Belgium's 1 week at any time. */
-const aWeekInOneGo: SchedulingRule = {
+const aWeekInOneGo: Requirement = {
   kind: "requirement",
   id: "a-week",
   length: { amount: 1, unit: "weeks" },
@@ -261,6 +266,88 @@ describe("a Requirement", () => {
   });
 });
 
+describe("a Requirement and a Waiting period", () => {
+  // Six months from Saturday 1 November 2025, so earning from 1 May 2026.
+  const waiting = (
+    variant: "nothingUntilEnd" | "creditedAtEnd",
+    leavingDate: string | null = null,
+  ) => ({
+    startDate: "2025-11-01",
+    leavingDate,
+    waitingPeriod: { length: 6, unit: "months" as const, variant },
+  });
+  const judged = (
+    employed: ReturnType<typeof waiting>,
+    { rules = [aWeekInOneGo], bounds = year2026 } = {},
+  ) =>
+    requirementsOf({
+      rules,
+      pieces: [],
+      calendar,
+      bounds,
+      employed,
+      today: "2026-01-05",
+    }).map(({ line, madeUp }) => ({ line, madeUp }));
+
+  it("is cut down to the days after one in which nothing is earned, naming it", () => {
+    // 245 of 365 days, so 5 days come to 3.36, rounded down to 3.
+    expect(judged(waiting("nothingUntilEnd"))).toEqual([
+      {
+        line: "3 days in one go: not yet booked",
+        madeUp:
+          "The day after the Waiting period, 1 May 2026, leaves 245 of the Leave year’s 365 days, so 1 week in one go is cut down to 3 days in one go, rounded down to the nearest half day.",
+      },
+    ]);
+    // And to a Leaving date of 30 September: 153 days, 2.1, so 2.
+    expect(judged(waiting("nothingUntilEnd", "2026-09-30"))).toEqual([
+      {
+        line: "2 days in one go: not yet booked",
+        madeUp:
+          "The day after the Waiting period, 1 May 2026, and the Leaving date, 30 Sep 2026, leave 153 of the Leave year’s 365 days, so 1 week in one go is cut down to 2 days in one go, rounded down to the nearest half day.",
+      },
+    ]);
+  });
+
+  it("isn't changed by one credited when it ends", () => {
+    expect(judged(waiting("creditedAtEnd"))).toEqual([
+      { line: "1 week in one go: not yet booked", madeUp: undefined },
+    ]);
+  });
+
+  it("doesn't apply where nothing is earned all Leave year, or for too little of its Season", () => {
+    // Japan's first part year: from 1 November to 30 April, all of it waited.
+    expect(
+      judged(waiting("nothingUntilEnd"), {
+        bounds: { start: "2025-05-01", end: "2026-04-30" },
+      }),
+    ).toEqual([]);
+    // One cut short by the Leaving date never ends.
+    expect(judged(waiting("nothingUntilEnd", "2026-03-31"))).toEqual([]);
+    // Of a Season to Monday 4 May, Friday and Monday are after it: 2
+    // Working days, less than the 3 it's cut down to.
+    expect(
+      judged(waiting("nothingUntilEnd"), {
+        rules: [
+          {
+            ...aWeekInOneGo,
+            season: { from: { day: 1, month: 3 }, to: { day: 4, month: 5 } },
+          },
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  it("changes nothing in the Leave years after it ends", () => {
+    expect(
+      judged(waiting("nothingUntilEnd"), {
+        bounds: { start: "2027-01-01", end: "2027-12-31" },
+      }),
+    ).toEqual([
+      { line: "1 week in one go: not yet booked", madeUp: undefined },
+    ]);
+  });
+});
+
 describe("new Time off or a change, against the Requirements", () => {
   const judged = (
     pieces: SchedulingPiece[],
@@ -457,43 +544,64 @@ describe("a Requirement with a Season", () => {
 });
 
 describe("a Requirement on the card", () => {
-  const card = (bounds: { start: string; end: string }, today: string) =>
+  const card = (
+    bounds: { start: string; end: string },
+    today: string,
+    employed: RuleEmployment = allYear,
+  ) =>
     cardRequirementsOf({
       rules: [danishSummer],
       pieces: [piece("2026-09-07", "2026-09-25")],
       calendar,
       leaveYears: yearsFrom({ day: 1, month: 9 }),
       bounds,
-      employed: allYear,
+      employed,
       today,
-    }).map(({ line, forLeaveYearEnding }) => ({ line, forLeaveYearEnding }));
+    }).map(({ line, forLeaveYearEnding, showsTwice }) => ({
+      line,
+      forLeaveYearEnding,
+      showsTwice,
+    }));
   const danish2026 = { start: "2026-09-01", end: "2027-08-31" };
 
-  it("stays on the current card, naming its year, until its Season closes", () => {
+  it("stays on the current card until its Season closes, each giving its Season's dates", () => {
     expect(card(danish2026, "2026-09-01")).toEqual([
+      {
+        line: "3 weeks in one go, 1 May–30 Sep 2026: booked, 7–25 Sep",
+        showsTwice: true,
+      },
+      {
+        line: "3 weeks in one go, 1 May–30 Sep 2027: not yet booked",
+        showsTwice: true,
+      },
+    ]);
+    expect(card(danish2025, "2026-09-01")).toEqual([]);
+  });
+
+  it("names the Leave year before where it shows for that one alone", () => {
+    // Leaving on 15 October 2026, before the next summer.
+    expect(
+      card(danish2026, "2026-09-01", {
+        startDate: "2020-01-06",
+        leavingDate: "2026-10-15",
+      }),
+    ).toEqual([
       {
         line: "For the Leave year to 31 Aug 2026: 3 weeks in one go between 1 May and 30 Sep: booked, 7–25 Sep",
         forLeaveYearEnding: "2026-08-31",
       },
-      {
-        line: "3 weeks in one go between 1 May and 30 Sep: not yet booked",
-        forLeaveYearEnding: undefined,
-      },
     ]);
-    expect(card(danish2025, "2026-09-01")).toEqual([]);
   });
 
   it("then shows on its own year's card, as met or unmet", () => {
     expect(card(danish2026, "2026-10-01")).toEqual([
       {
         line: "3 weeks in one go between 1 May and 30 Sep: not yet booked",
-        forLeaveYearEnding: undefined,
       },
     ]);
     expect(card(danish2025, "2026-10-01")).toEqual([
       {
         line: "3 weeks in one go between 1 May and 30 Sep: met, 7–25 Sep",
-        forLeaveYearEnding: undefined,
       },
     ]);
     // In its own year, it's on its own card.
