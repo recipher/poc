@@ -23,7 +23,7 @@ import {
   calendarFor,
   countedOf,
   countedRows,
-  fixedUnit,
+  countsWorkingDays,
   lockWorker,
   spansOf,
   standingWithin,
@@ -81,7 +81,7 @@ export async function beforeCalendarChange(
 
 /**
  * Recounts the Standing Time off of `workerIds` with days after `today`,
- * but leave counted in weeks,
+ * but leave counted in weeks or calendar days,
  * by the calendar as it now stands in `trx`: rows of days up to today
  * stay, those after are rewritten. Time off whose total changes gets
  * its version bumped, an Edited Change by System with `cause`, and `Time
@@ -110,9 +110,9 @@ export async function recount(
     .$if(typeIds !== undefined, (qb) =>
       qb.where("timeOff.typeId", "in", [...typeIds!]),
     )
-    // Leave counted in weeks counts calendar days: no Recount touches it
-    // (ADR 0084).
-    .where(fixedUnit, "is distinct from", "weeks")
+    // Leave counted in weeks or calendar days counts every day: no Recount
+    // touches it (ADR 0084).
+    .where(countsWorkingDays)
     .orderBy("timeOff.id")
     .forUpdate()
     .execute();
@@ -277,7 +277,7 @@ const totalOf = (days: readonly { amount: number }[]) =>
  * Worker with `workerId` from `from` up to, not including, `to` (or with
  * no end), days gone included, by the calendar as it now stands: the span
  * a change to their Working patterns affects (ADR 0066), the one Recount
- * that reaches days gone. Leave counted in weeks is never touched. Days
+ * that reaches days gone. Leave counted in weeks or calendar days is never touched. Days
  * outside the span keep their rows. Time off whose total changes gets its
  * version bumped, an Edited Change by System with the cause `Working
  * pattern changed`, and `Time off changed` in the outbox, keeping its
@@ -313,9 +313,9 @@ export async function recountPatternSpan(
         eb("timeOff.lastDay", ">=", from),
       ]),
     )
-    // Leave counted in weeks counts calendar days: no Recount touches it
-    // (ADR 0084).
-    .where(fixedUnit, "is distinct from", "weeks")
+    // Leave counted in weeks or calendar days counts every day: no Recount
+    // touches it (ADR 0084).
+    .where(countsWorkingDays)
     .orderBy("timeOff.id")
     .forUpdate()
     .execute();

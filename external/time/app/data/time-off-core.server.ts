@@ -54,7 +54,7 @@ export interface TimeOff {
   days: number | null;
   /**
    * What its days count (ADR 0084): calendar days, for Time off for an
-   * Arrival or an Occasion counted in weeks, else Working days.
+   * Arrival or an Occasion counted in weeks or calendar days, else Working days.
    */
   unit: Unit;
   /** The Arrival it's for, which never changes, or `null` for none. */
@@ -472,6 +472,14 @@ export const fixedUnit = sql<Unit | null>`coalesce(
   (select occasions.unit from occasions
     where occasions.id = time_off.occasion_id)
 )`;
+
+/**
+ * Whether a `time_off` row counts Working days, in days or hours, in a
+ * query on `time_off`, as only those are Recounted: not in weeks or
+ * calendar days, which count every day (`countsEveryDay`).
+ */
+export const countsWorkingDays = sql<boolean>`
+  coalesce(${fixedUnit}, 'days') not in ('weeks', 'calendarDays')`;
 
 /** Time off as the pages show it, with its Type and counted days. */
 export const timeOffQuery = (on: Kysely<DB>) =>

@@ -3,17 +3,18 @@ import { useId, useState } from "react";
 
 import { tickClass } from "../../lib/dialog-form";
 import { occasionLessThan, occasionProRateExample } from "../../lib/occasions";
-import type {
-  FullTimeWeek,
-  OccasionSetting,
-  OccasionUnit,
+import {
+  countsEveryDay,
+  type FullTimeWeek,
+  type OccasionSetting,
+  type OccasionUnit,
 } from "../../lib/policies";
 import { AmountInput, Suggestion } from "./dialog-parts";
 import { amountOf, typedOf, type Typed } from "./dialog-values";
 
 /**
  * The settings of a Type counted per Occasion (ADR 0103), its unit chosen
- * above them: its Allowance or no fixed amount, and, but in weeks, whether
+ * above them: its Allowance or no fixed amount, and, but in weeks or calendar days, whether
  * it's pro-rated, with an example. Where the layer above counts it per
  * Occasion too and this gives less, a note says how, never a refusal.
  */
@@ -88,9 +89,11 @@ export function OccasionFields({
             hint={
               unit === "weeks"
                 ? "Whole weeks an Occasion; 0 for none"
-                : unit === "hours"
-                  ? "Hours and minutes an Occasion; 0 for none"
-                  : "Days an Occasion, in half days; 0 for none"
+                : unit === "calendarDays"
+                  ? "Whole calendar days an Occasion; 0 for none"
+                  : unit === "hours"
+                    ? "Hours and minutes an Occasion; 0 for none"
+                    : "Days an Occasion, in half days; 0 for none"
             }
             error={errors.occasionAllowance}
           >
@@ -124,7 +127,7 @@ export function OccasionFields({
         />
         No fixed amount
       </label>
-      {unit === "weeks" ? (
+      {countsEveryDay(unit) ? (
         <p className="text-xs text-muted-foreground">
           Never pro-rated: every calendar day counts, so a part-timer’s days off
           are in it already.

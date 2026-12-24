@@ -210,7 +210,9 @@ function OccasionAdjustmentForm({
           hint={
             unit === "days"
               ? "In half days, or negative to take away"
-              : "Added, or negative to take away"
+              : unit === "calendarDays"
+                ? "In whole calendar days, or negative to take away"
+                : "Added, or negative to take away"
           }
           error={errors.amount}
         />

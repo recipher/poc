@@ -14,7 +14,11 @@ import type {
   OccasionAdjustment,
   OccasionShown,
 } from "../lib/occasions.ts";
-import type { Counting, OccasionSetting } from "../lib/policies.ts";
+import {
+  type Counting,
+  countsEveryDay,
+  type OccasionSetting,
+} from "../lib/policies.ts";
 import type { EffectivePolicy } from "../lib/effective-policy.ts";
 import type { IsoWeekday } from "../lib/days.ts";
 import { fullTimeWeekOf } from "../lib/pro-rating.ts";
@@ -91,7 +95,7 @@ const settingOf = (row: {
 
 /**
  * The setting a new Occasion fixes: its Type's `counting`, as `policy`, the
- * Worker's Effective Policy, has it today, never pro-rated in weeks, and
+ * Worker's Effective Policy, has it today, never pro-rated in weeks or calendar days, and
  * the Policy's Full-time week, or where it sets none the Worker's
  * `workingWeek` at its Standard day.
  */
@@ -101,7 +105,7 @@ export const settingToFix = (
   workingWeek: readonly IsoWeekday[],
 ): FixedOccasionSetting => ({
   unit,
-  proRate: proRate && unit !== "weeks",
+  proRate: proRate && !countsEveryDay(unit),
   gives,
   fullTimeWeek: fullTimeWeekOf(
     fullTimeWeek.fullTimeWeek,

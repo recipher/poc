@@ -7,6 +7,7 @@
  */
 import type { FixedOccasionSetting, OccasionShown } from "./occasions.ts";
 import { occasionAdjustmentText, occasionTotalsText } from "./occasions.ts";
+import { countsEveryDay } from "./policies.ts";
 import { allowanceOn } from "./pro-rating.ts";
 import { countedText, signedCountedText } from "./units.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
@@ -43,7 +44,8 @@ export const freshOccasion = (
  * What an Occasion on `date` gives before its Adjustments, in its unit, or
  * `null` for no fixed amount: the Allowance it fixed, where pro-rated scaled up as well as down
  * by the pattern in force on that date, or on the Worker's Start date if
- * later. Whole for a joiner or leaver, and never scaled in weeks.
+ * later. Whole for a joiner or leaver, and never scaled in weeks or
+ * calendar days.
  */
 export function occasionAllowanceOf(
   { date, setting }: Pick<OccasionCounted, "date" | "setting">,
@@ -55,7 +57,7 @@ export function occasionAllowanceOf(
     gives: { allowance },
     fullTimeWeek,
   } = setting;
-  if (allowance === null || !proRate || unit === "weeks") return allowance;
+  if (allowance === null || !proRate || countsEveryDay(unit)) return allowance;
   return allowanceOn(
     date < startDate ? startDate : date,
     allowance,
