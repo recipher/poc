@@ -3,6 +3,7 @@ import type { ChangeEntry } from "@poc/ui/components/changes-tab";
 
 import type { GridLayer } from "../components/policy-grid";
 import type { Entitlement } from "../lib/balances";
+import type { LeaveYearBounds } from "../lib/leave-year";
 import { policyHref, policyName, type Type } from "../lib/policies";
 import { entitlementsOfWorkers } from "./entitlements-page.server";
 import type { EntitlementsData } from "./entitlements.server";
@@ -22,10 +23,11 @@ export interface PolicyPageData {
   stack: GridLayer[];
   types: Type[];
   /**
-   * The Workers it's a layer of, Archived ones aside, each with their
-   * Entitlements in the Leave year they're in.
+   * The Workers it's a layer of, Archived ones aside, each with the
+   * Leave year they're in and their Entitlements in it.
    */
   workers: (WorkerUnder & {
+    leaveYear: LeaveYearBounds;
     entitlements: {
       type: Pick<Type, "id" | "name">;
       entitlement: Entitlement;
@@ -136,7 +138,7 @@ export async function policyPageData(
     entitlements.carryOversOf(underIds),
     entitlements.heldHolidaysOf(underIds),
   ]);
-  const entitlementsOf = await entitlementsOfWorkers(policies, {
+  const theirs = await entitlementsOfWorkers(policies, {
     workers: under,
     adjustments,
     carryOvers,
@@ -145,7 +147,7 @@ export async function policyPageData(
   });
   const workers = under.map((worker) => ({
     ...worker,
-    entitlements: entitlementsOf.get(worker.id) ?? [],
+    ...theirs.get(worker.id)!,
   }));
   const named = (layer: Policy): GridLayer => ({
     ...layer,

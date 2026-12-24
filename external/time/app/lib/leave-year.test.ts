@@ -8,6 +8,7 @@ import {
   leaveYearsBetween,
   leaveYearsEnded,
   leaveYearsHolding,
+  leaveYearsMove,
   leaveYearsNamed,
   leaveYearsOf,
   yearOf,
@@ -314,5 +315,43 @@ describe("`:year`", () => {
     for (const param of ["26", "twenty", "2026x", "02026", "-202", "0999"]) {
       expect(yearOf(param, january, "2026-02-01")).toBeUndefined();
     }
+  });
+});
+
+describe("Whether a Worker's Leave years move", () => {
+  const closed2026 = [
+    { yearFirstDay: "2026-01-01", yearLastDay: "2026-12-31" },
+  ];
+  const after2026 = (day: number, month: number) =>
+    leaveYearsOf({
+      leaveYear: { day, month },
+      startDate: "2020-03-02",
+      carryOvers: closed2026,
+    });
+
+  it("is yes when the one open today has other days, a closed one before it or not", () => {
+    expect(leaveYearsMove(january, april6, "2027-06-01")).toBe(true);
+    expect(leaveYearsMove(after2026(1, 1), after2026(1, 4), "2027-06-01")).toBe(
+      true,
+    );
+    // Open on 1 February, it's cut down to end on 31 March.
+    expect(leaveYearsMove(after2026(1, 1), after2026(1, 4), "2027-02-01")).toBe(
+      true,
+    );
+  });
+
+  it("is no when each has the same days", () => {
+    expect(leaveYearsMove(january, from(1, 1), "2027-06-01")).toBe(false);
+    expect(leaveYearsMove(after2026(1, 1), after2026(1, 1), "2027-06-01")).toBe(
+      false,
+    );
+  });
+
+  it("is yes when only one to come has other days, as in a leap year", () => {
+    // 29 February is 1 March but in a leap year, the next of them 2028.
+    expect(leaveYearHolding(from(29, 2), "2025-06-01")).toEqual(
+      leaveYearHolding(from(1, 3), "2025-06-01"),
+    );
+    expect(leaveYearsMove(from(29, 2), from(1, 3), "2025-06-01")).toBe(true);
   });
 });

@@ -318,6 +318,16 @@ export interface PoliciesData {
     change: CountingWay & { typeId: string },
     today: string,
   ): Promise<CountingEffects>;
+  /**
+   * How many Workers' Leave years would move on `today` were the Policy at
+   * `layer`, in use or not yet added, to start them as `leaveYear` says,
+   * as `leaveYearsMoving` has it. Writes nothing.
+   */
+  leaveYearsMoving(
+    layer: Pick<Policy, "country" | "accountId">,
+    leaveYear: LeaveYear,
+    today: string,
+  ): Promise<number>;
   /** Every Account Time holds a Copy of, by name, for adding a Policy. */
   listAccounts(): Promise<PolicyAccount[]>;
   /**

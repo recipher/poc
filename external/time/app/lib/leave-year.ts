@@ -5,7 +5,7 @@
  * never steps by a calendar year or twelve months to find another. Pure and
  * client-safe; today is always an argument.
  */
-import { addDays, isoFrom, partsOf, shortDayText } from "./days.ts";
+import { addDays, addMonths, isoFrom, partsOf, shortDayText } from "./days.ts";
 import type { LeaveYear } from "./policies.ts";
 
 /** A Leave year's first and last days, both inside it. */
@@ -219,6 +219,23 @@ export function leaveYearsEnded(
   return last
     ? leaveYearsBetween(years, addDays(last.end, 1), ended.bounds.end)
     : [ended];
+}
+
+/**
+ * Whether a Worker's Leave years move between `before` and `after`: any
+ * from the one open `today` on has other days. It looks four years ahead,
+ * as two settings may differ only in a leap year.
+ */
+export function leaveYearsMove(
+  before: WorkerLeaveYears,
+  after: WorkerLeaveYears,
+  today: string,
+): boolean {
+  const daysOf = (years: WorkerLeaveYears) =>
+    leaveYearsBetween(years, today, addMonths(today, 48))
+      .map(({ bounds: { start, end } }) => `${start} ${end}`)
+      .join();
+  return daysOf(before) !== daysOf(after);
 }
 
 /**
