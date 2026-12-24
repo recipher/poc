@@ -6,6 +6,7 @@ import { localTodayOf, todayOf } from "../app/lib/today.server.ts";
 import { seedOccasionLeave } from "./seed-occasion-leave.ts";
 import { seedParentalLeave } from "./seed-parental-leave.ts";
 import { seedRecords } from "./seed-records.ts";
+import { seedRollingLeave } from "./seed-rolling-leave.ts";
 import { seedTimesheets } from "./seed-timesheets.ts";
 import { seedWorkingPatterns } from "./seed-working-patterns.ts";
 import { seededAccounts } from "./seeded-accounts.ts";
@@ -18,8 +19,8 @@ import type { DB } from "./types.ts";
 /**
  * Time's own records (`seedRecords`), parental leave (`seedParentalLeave`),
  * Timesheets (`seedTimesheets`), Working patterns and hours
- * (`seedWorkingPatterns`) and leave for an Occasion (`seedOccasionLeave`),
- * dated from `today`, each once, in the order each needs what's before it.
+ * (`seedWorkingPatterns`), leave for an Occasion (`seedOccasionLeave`) and
+ * in a Rolling period (`seedRollingLeave`), dated from `today`, each once, in the order each needs what's before it.
  */
 async function seedOwn(db: Kysely<DB>, today: string) {
   await seedRecords(db, today);
@@ -27,6 +28,7 @@ async function seedOwn(db: Kysely<DB>, today: string) {
   await seedTimesheets(db, today);
   await seedWorkingPatterns(db, today);
   await seedOccasionLeave(db, today);
+  await seedRollingLeave(db, today);
 }
 
 /**

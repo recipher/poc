@@ -1,8 +1,7 @@
 import { SYSTEM, type Author } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import type { Publisher } from "@poc/events/server";
-import type { Country } from "@poc/ui/lib/countries";
-import { sql, type Kysely } from "kysely";
+import type { Kysely } from "kysely";
 
 import { createEntitlementsData } from "../app/data/entitlements.server.ts";
 import type { OccasionChoice } from "../app/data/occasions.server.ts";
@@ -18,11 +17,15 @@ import {
 import type { TimeOffSpan } from "../app/lib/time-off.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import {
+  leaveTypesNamed,
+  type SeededPolicy,
+  writeOnSeededPolicies,
+} from "./seed-policies.ts";
+import {
   seededUser,
   seedingInOne,
   skipped,
   timeOffWriting,
-  valueOf,
 } from "./seed-writing.ts";
 import type { DB } from "./types.ts";
 
@@ -36,10 +39,10 @@ import type { DB } from "./types.ts";
  * before it gets it on the deploy that adds it. Like `seedRecords`, it
  * sends nothing and leaves out what a stage's Copies refuse.
  *
- * It goes after every other part: the United Kingdom's Policy is parental
- * leave's by then, and Spain's the Timesheets', which adds it and so can't
- * come second. It adds its Types to a Policy only the seed has written
- * (`isSeeds`), changing nothing that Policy sets; one anyone else added or
+ * It goes after the parts that make Policies: the United Kingdom's is
+ * parental leave's by then, and Spain's the Timesheets', which adds it and
+ * so can't come second. It adds its Types to a Policy only the seed has written
+ * (`writeOnSeededPolicies`), changing nothing that Policy sets; one anyone else added or
  * changed is left as it is, with a warning, and so is its Workers' leave.
  */
 export async function seedOccasionLeave(
@@ -71,21 +74,6 @@ async function noOccasionLeaveYet(db: Kysely<DB>) {
     .limit(1)
     .executeTakeFirst();
   return !occasion;
-}
-
-/**
- * Whether the seed alone has written the Policy with `id`: every Change on
- * its History is System's, whom the seed writes Policies as and an
- * Administrator never is.
- */
-async function isSeeds(db: Kysely<DB>, id: string) {
-  const changes = await db
-    .selectFrom("history")
-    .select(sql<string>`author ->> 'id'`.as("by"))
-    .where("recordKind", "=", "policy")
-    .where("recordId", "=", id)
-    .execute();
-  return changes.length > 0 && changes.every(({ by }) => by === SYSTEM.id);
 }
 
 /** Who decides each Worker's requests: their Account's Owner. */
@@ -188,59 +176,49 @@ const spanishCases: readonly OccasionCase[] = [
  * What each Policy gains, examples and not legal advice, an Account's after
  * its Country's, whose key it's `under`.
  */
-const policiesOf = (types: OccasionTypes) =>
-  [
-    {
-      key: "GB",
-      country: "GB",
-      accountId: null,
-      entries: [
-        [
-          types.bereavement,
-          perOccasion(
-            "weeks",
-            gives(2, {
-              deadline: { by: "finish", count: 56, unit: "weeks" },
-              mostBlocks: 2,
-            }),
-          ),
-        ],
-        [
-          types.dependants,
-          perOccasion("days", gives(null), { approval: false }),
-        ],
-        [types.compassionate, perOccasion("days", gives(5))],
+const policiesOf = (types: OccasionTypes): SeededPolicy[] => [
+  {
+    key: "GB",
+    country: "GB",
+    accountId: null,
+    entries: [
+      [
+        types.bereavement,
+        perOccasion(
+          "weeks",
+          gives(2, {
+            deadline: { by: "finish", count: 56, unit: "weeks" },
+            mostBlocks: 2,
+          }),
+        ),
       ],
-    },
-    {
-      key: "FR",
-      country: "FR",
-      accountId: null,
-      entries: [[types.family, perOccasion("days", { cases: frenchCases })]],
-    },
-    {
-      key: "FR/granite",
-      under: "FR",
-      country: "FR",
-      accountId: seededAccount("Granite & Co"),
-      entries: [[types.family, perOccasion("days", { cases: graniteCases })]],
-    },
-    {
-      key: "ES",
-      country: "ES",
-      accountId: null,
-      entries: [
-        [types.permisos, perOccasion("days", { cases: spanishCases })],
-        [types.marriage, perOccasion("calendarDays", gives(15))],
-      ],
-    },
-  ] satisfies {
-    key: string;
-    under?: string;
-    country: Country;
-    accountId: string | null;
-    entries: [string, TypeSettings][];
-  }[];
+      [types.dependants, perOccasion("days", gives(null), { approval: false })],
+      [types.compassionate, perOccasion("days", gives(5))],
+    ],
+  },
+  {
+    key: "FR",
+    country: "FR",
+    accountId: null,
+    entries: [[types.family, perOccasion("days", { cases: frenchCases })]],
+  },
+  {
+    key: "FR/granite",
+    under: "FR",
+    country: "FR",
+    accountId: seededAccount("Granite & Co"),
+    entries: [[types.family, perOccasion("days", { cases: graniteCases })]],
+  },
+  {
+    key: "ES",
+    country: "ES",
+    accountId: null,
+    entries: [
+      [types.permisos, perOccasion("days", { cases: spanishCases })],
+      [types.marriage, perOccasion("calendarDays", gives(15))],
+    ],
+  },
+];
 
 /** The Policy each Worker's leave is given by, by key. */
 const givenBy = {
@@ -257,33 +235,14 @@ async function writeOccasionLeave(
   today: string,
 ) {
   const policies = createPoliciesData(db, SYSTEM, publisher);
-  const types = await typesOf(policies);
+  const types = await leaveTypesNamed(policies, typeNames);
 
-  /** The ids of the Policies written, by key. */
-  const written = new Map<string, string>();
-  for (const { key, under, country, accountId, entries } of policiesOf(types)) {
-    if (under !== undefined && !written.has(under)) continue;
-    const there = await policies.policyAt(country, accountId);
-    if (there && !(await isSeeds(db, there.id))) {
-      skipped(
-        `leave for an Occasion in the ${key} Policy`,
-        "a Policy is already there, left as it is",
-      );
-      continue;
-    }
-    const { id } =
-      there ??
-      valueOf(
-        await policies.addPolicy(country, accountId),
-        `add the ${key} Policy`,
-      );
-    for (const [typeId, settings] of entries) {
-      const set = await policies.setPolicyType(id, typeId, settings);
-      // An Administrator may have Archived a Type of the same name.
-      if (!set.ok) skipped(`a Type in the ${key} Policy`, set.failure);
-    }
-    written.set(key, id);
-  }
+  const written = await writeOnSeededPolicies(
+    db,
+    policies,
+    policiesOf(types),
+    "leave for an Occasion",
+  );
 
   const stories = occasionWriting(db, publisher, types, today);
   for (const [name, key] of Object.entries(givenBy)) {
@@ -308,24 +267,6 @@ async function writeOccasionLeave(
     );
     if (!set.ok) skipped("Compassionate leave's change", set.failure);
   }
-}
-
-/** The Types leave for an Occasion is seen with, each reused by name or added. */
-async function typesOf(
-  policies: ReturnType<typeof createPoliciesData>,
-): Promise<OccasionTypes> {
-  const held = await policies.listTypes();
-  const types: Partial<OccasionTypes> = {};
-  for (const [key, name] of Object.entries(typeNames)) {
-    const found = held.find(
-      (type) => type.name.toLowerCase() === name.toLowerCase(),
-    );
-    types[key as keyof OccasionTypes] =
-      found?.id ??
-      valueOf(await policies.addType({ name, family: "leave" }), `add ${name}`)
-        .id;
-  }
-  return types as OccasionTypes;
 }
 
 /**
