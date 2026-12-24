@@ -2330,3 +2330,129 @@ describe("the day each day of Time off was given", () => {
     expect(rows).toEqual([{ deletes: true }]);
   });
 });
+
+describe("Steps, in Policies and Carry-overs", () => {
+  const policySteps = migrations["2026123510_create_policy_type_steps"]!;
+  const carryOverSteps = migrations["2026123520_create_carry_over_steps"]!;
+  const typeId = "01KH00000000000000000000ST";
+  const carryOverId = "01KH00000000000000000000SC";
+
+  /** A Carry-over as the server a deploy behind writes it. */
+  const carryOver = {
+    id: carryOverId,
+    workerId: "a-stepped-worker",
+    typeId,
+    yearFirstDay: "2026-01-01",
+    yearLastDay: "2026-12-31",
+    anchor: "2027-01-01",
+    deficitCarries: false,
+    allowance: 25,
+    leftOver: 7,
+    deficit: 0,
+  };
+
+  beforeEach(async () => {
+    await sql`truncate carry_overs cascade`.execute(owner);
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Stepped leave",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+  });
+
+  it("leaves a Type and a Carry-over from before it with none, and lets the server a deploy behind go on writing both", async () => {
+    await carryOverSteps.down!(owner);
+    await policySteps.down!(owner);
+    const { id: policyId } = await owner
+      .selectFrom("policies")
+      .select("id")
+      .where("country", "is", null)
+      .executeTakeFirstOrThrow();
+    const older = {
+      policyId,
+      typeId,
+      approval: true,
+      backdating: "none",
+      counts: true,
+      allowance: 25,
+    } as const;
+    await owner.insertInto("policyTypes").values(older).execute();
+    await owner.insertInto("carryOvers").values(carryOver).execute();
+
+    await policySteps.up(owner);
+    await carryOverSteps.up(owner);
+
+    const read = async () => ({
+      type: await app
+        .selectFrom("policyTypes")
+        .select(["allowance", "stepsCountFrom"])
+        .where("typeId", "=", typeId)
+        .executeTakeFirst(),
+      carryOver: await app
+        .selectFrom("carryOvers")
+        .select(["allowance", "ownAllowance", "stepsCountFrom"])
+        .where("id", "=", carryOverId)
+        .executeTakeFirst(),
+    });
+    expect(await read()).toEqual({
+      type: { allowance: "25.0", stepsCountFrom: null },
+      carryOver: {
+        allowance: "25.0",
+        ownAllowance: null,
+        stepsCountFrom: null,
+      },
+    });
+
+    await owner.deleteFrom("carryOvers").execute();
+    await app
+      .insertInto("policyTypes")
+      .values(older)
+      .onConflict((oc) =>
+        oc.columns(["policyId", "typeId"]).doUpdateSet({ allowance: 24 }),
+      )
+      .execute();
+    await app.insertInto("carryOvers").values(carryOver).execute();
+    expect(await read()).toEqual({
+      type: { allowance: "24.0", stepsCountFrom: null },
+      carryOver: {
+        allowance: "25.0",
+        ownAllowance: null,
+        stepsCountFrom: null,
+      },
+    });
+  });
+
+  it("holds a Carry-over's own Allowance only with Steps, in its unit, and its Steps go with it", async () => {
+    await expect(
+      app
+        .insertInto("carryOvers")
+        .values({ ...carryOver, stepsCountFrom: "next" })
+        .execute(),
+    ).rejects.toThrow(/carry_overs_steps_check/);
+    await expect(
+      app
+        .insertInto("carryOvers")
+        .values({ ...carryOver, ownAllowance: 25 })
+        .execute(),
+    ).rejects.toThrow(/carry_overs_steps_check/);
+
+    await app
+      .insertInto("carryOvers")
+      .values({ ...carryOver, stepsCountFrom: "next", ownAllowance: 24 })
+      .execute();
+    await app
+      .insertInto("carryOverSteps")
+      .values({ carryOverId, months: 12, allowance: 25 })
+      .execute();
+    await owner.deleteFrom("carryOvers").execute();
+    expect(
+      await owner.selectFrom("carryOverSteps").selectAll().execute(),
+    ).toEqual([]);
+  });
+});

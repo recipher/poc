@@ -57,6 +57,7 @@ import {
   type ProRatedPeriod,
   ratioOver,
 } from "./pro-rating.ts";
+import { allowanceBySteps, type Steps } from "./steps.ts";
 import { standardDayMinutes } from "./working-days.ts";
 import { countsAsItsType } from "./time-off.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
@@ -250,7 +251,8 @@ const carriedProtectedOf = (carryOvers: readonly CarryOver[]) =>
   );
 
 /**
- * The Entitlement an `allowance` a Leave year comes to in the Leave year
+ * The Entitlement an `allowance` a Leave year, or the one its `steps` give
+ * by Length of service (`allowanceBySteps`), comes to in the Leave year
  * `bounds`, for a Worker employed from their Start date to their Leaving
  * date, if any (`employment`), with their `adjustments` of the Type: the
  * whole Allowance when they're employed the whole year, otherwise
@@ -273,6 +275,7 @@ const carriedProtectedOf = (carryOvers: readonly CarryOver[]) =>
  */
 export function entitlementOf({
   allowance,
+  steps,
   accrual,
   paused,
   closes = false,
@@ -288,7 +291,9 @@ export function entitlementOf({
   proRateBy,
   averageOn = averageWorkingDays([], standardDay),
 }: {
+  /** The Type's own Allowance: what it gives before any Step. */
   allowance: number;
+  steps?: Steps | undefined;
   accrual?: Accrual | null;
   /**
    * The Types that pause it on Accrual, and the Worker's Time off that
@@ -341,8 +346,12 @@ export function entitlementOf({
     employment,
     bounds,
   );
+  // The year's one Allowance, which pro-rating and Accrual take (ADR 0105).
+  const yearAllowance =
+    closed?.allowance ??
+    allowanceBySteps({ allowance, steps, bounds, employment }).allowance;
   const allowed = proRatedOf(
-    closed?.allowance ?? allowance,
+    yearAllowance,
     bounds,
     // Under the first variant, earning starts the day it ends, as if
     // employed from then.
@@ -371,7 +380,7 @@ export function entitlementOf({
     // even once it reads as wholly earned, or closed (ADR 0097).
     const monthly = monthlyAccrualOf({
       bounds,
-      allowance: closed?.allowance ?? allowance,
+      allowance: yearAllowance,
       total: allowed.days,
       from,
       to,
@@ -711,6 +720,7 @@ export function balancesOf({
       .map((carryOver) => carryOverIn(carryOver, unit, averageOn));
     const entitlement = entitlementOf({
       allowance: counting.allowance,
+      steps: counting.steps,
       accrual: counting.accrual ?? null,
       // Given whatever the Policy says, as a closed year reads its
       // Carry-over's list.

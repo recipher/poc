@@ -34,7 +34,9 @@ import {
   schedulingRuleOf,
   type SchedulingRuleKind,
 } from "../lib/scheduling.ts";
+import type { StepsCountFrom } from "../lib/steps.ts";
 import type { Policy } from "./policies-data.ts";
+import { type StepColumns, stepsFromRows } from "./step-columns.server.ts";
 import {
   type WaitingPeriodColumns,
   waitingPeriodSettingFrom,
@@ -51,6 +53,7 @@ interface PolicyTypeRow extends WaitingPeriodColumns {
   unit: Unit | null;
   allowance: string | null;
   allowanceMinutes: number | null;
+  stepsCountFrom: StepsCountFrom | null;
   carryOverDeficit: boolean;
   arrivalAllowance: string | null;
   arrivalAllowanceMinutes: number | null;
@@ -127,6 +130,12 @@ export interface CaseRow {
   mostBlocks: number | null;
 }
 
+/** A `policy_type_steps` row as the database gives it. */
+export interface StepRow extends StepColumns {
+  policyId: string;
+  typeId: string;
+}
+
 /** A Type's Cases from their rows, in their order. */
 const casesFromRows = (
   rows: readonly CaseRow[],
@@ -196,6 +205,7 @@ function countingOf(
   tiers: readonly TierRow[],
   rules: readonly SchedulingRuleRow[],
   cases: readonly CaseRow[],
+  stepRows: readonly StepRow[],
 ): Counting {
   const inHours = row.unit === "hours";
   if (row.windowOpensWeeks !== null) {
@@ -275,10 +285,16 @@ function countingOf(
   const first = tiers.find(({ tier }) => tier === 1) ?? noTier;
   const second = tiers.find(({ tier }) => tier === 2);
   const waitingPeriod = waitingPeriodSettingFrom(row);
+  const steps = stepsFromRows(
+    stepRows,
+    minutes ? "hours" : "days",
+    row.stepsCountFrom,
+  );
   return {
     per: "leaveYear",
     ...(row.unit !== null && { unit: inHours ? "hours" : "days" }),
     allowance: amountOf(minutes, row.allowance, row.allowanceMinutes)!,
+    ...(steps && { steps }),
     carryOver: {
       tiers: tiersFrom(tierOf(first), second && tierOf(second)),
       deficitCarries: row.carryOverDeficit,
@@ -301,7 +317,8 @@ function countingOf(
  * counts per Leave year, by the protecting Type's id, and the
  * `policy_type_scheduling_rules` rows of its Scheduling rules, read only
  * for one that counts per Leave year too, and the `policy_type_cases` rows
- * of its Cases, for one that counts per Occasion by Case. A row with
+ * of its Cases, for one that counts per Occasion by Case, and the
+ * `policy_type_steps` rows of its Steps, for one per Leave year. A row with
  * per-Arrival columns counts per Arrival, and one with per-Occasion
  * columns per Occasion, or per-Rolling-period ones per Rolling period,
  * though it says it doesn't count for the server a deploy behind.
@@ -312,13 +329,14 @@ export function entryOf(
   tiers: readonly TierRow[],
   rules: readonly SchedulingRuleRow[] = [],
   cases: readonly CaseRow[] = [],
+  steps: readonly StepRow[] = [],
 ): PolicyEntry {
   if (row.withdrawn) return "withdrawn";
   return {
     approval: row.approval!,
     backdating:
       row.backdating === "days" ? row.backdatingDays! : row.backdating!,
-    counting: countingOf(row, protectors, tiers, rules, cases),
+    counting: countingOf(row, protectors, tiers, rules, cases, steps),
   };
 }
 
@@ -400,7 +418,8 @@ export function timesheetOf({
 /**
  * A Policy as its page shows it, from its row, its `policy_types` rows and
  * their `policy_type_protectors`, `policy_type_tiers`,
- * `policy_type_scheduling_rules` and `policy_type_cases` rows.
+ * `policy_type_scheduling_rules`, `policy_type_cases` and
+ * `policy_type_steps` rows.
  */
 export function policyOf(
   row: PolicyRow,
@@ -409,6 +428,7 @@ export function policyOf(
   tiers: readonly TierRow[],
   rules: readonly SchedulingRuleRow[],
   cases: readonly CaseRow[],
+  steps: readonly StepRow[],
 ): Policy {
   return {
     id: row.id,
@@ -428,6 +448,7 @@ export function policyOf(
           tiers.filter(({ typeId }) => typeId === type.typeId),
           rules.filter(({ typeId }) => typeId === type.typeId),
           cases.filter(({ typeId }) => typeId === type.typeId),
+          steps.filter(({ typeId }) => typeId === type.typeId),
         ),
       ]),
     ),
@@ -447,92 +468,107 @@ export async function readPoliciesInUse(
   db: Kysely<DB>,
   country?: Country,
 ): Promise<Policy[]> {
-  const [rows, types, protectors, tiers, rules, cases] = await Promise.all([
-    db
-      .selectFrom("policies")
-      .select(policyColumns)
-      .where("removed", "=", false)
-      .$if(country !== undefined, (qb) =>
-        qb.where((eb) =>
-          eb.or([eb("country", "is", null), eb("country", "=", country!)]),
-        ),
-      )
-      .execute(),
-    db
-      .selectFrom("policyTypes")
-      .innerJoin("policies", "policies.id", "policyTypes.policyId")
-      .selectAll("policyTypes")
-      .where("policies.removed", "=", false)
-      .$if(country !== undefined, (qb) =>
-        qb.where((eb) =>
-          eb.or([
-            eb("policies.country", "is", null),
-            eb("policies.country", "=", country!),
-          ]),
-        ),
-      )
-      .execute(),
-    db
-      .selectFrom("policyTypeProtectors")
-      .innerJoin("policies", "policies.id", "policyTypeProtectors.policyId")
-      .selectAll("policyTypeProtectors")
-      .where("policies.removed", "=", false)
-      .$if(country !== undefined, (qb) =>
-        qb.where((eb) =>
-          eb.or([
-            eb("policies.country", "is", null),
-            eb("policies.country", "=", country!),
-          ]),
-        ),
-      )
-      .execute(),
-    db
-      .selectFrom("policyTypeTiers")
-      .innerJoin("policies", "policies.id", "policyTypeTiers.policyId")
-      .selectAll("policyTypeTiers")
-      .where("policies.removed", "=", false)
-      .$if(country !== undefined, (qb) =>
-        qb.where((eb) =>
-          eb.or([
-            eb("policies.country", "is", null),
-            eb("policies.country", "=", country!),
-          ]),
-        ),
-      )
-      .execute(),
-    db
-      .selectFrom("policyTypeSchedulingRules")
-      .innerJoin(
-        "policies",
-        "policies.id",
-        "policyTypeSchedulingRules.policyId",
-      )
-      .selectAll("policyTypeSchedulingRules")
-      .where("policies.removed", "=", false)
-      .$if(country !== undefined, (qb) =>
-        qb.where((eb) =>
-          eb.or([
-            eb("policies.country", "is", null),
-            eb("policies.country", "=", country!),
-          ]),
-        ),
-      )
-      .execute(),
-    db
-      .selectFrom("policyTypeCases")
-      .innerJoin("policies", "policies.id", "policyTypeCases.policyId")
-      .selectAll("policyTypeCases")
-      .where("policies.removed", "=", false)
-      .$if(country !== undefined, (qb) =>
-        qb.where((eb) =>
-          eb.or([
-            eb("policies.country", "is", null),
-            eb("policies.country", "=", country!),
-          ]),
-        ),
-      )
-      .execute(),
-  ]);
+  const [rows, types, protectors, tiers, rules, cases, steps] =
+    await Promise.all([
+      db
+        .selectFrom("policies")
+        .select(policyColumns)
+        .where("removed", "=", false)
+        .$if(country !== undefined, (qb) =>
+          qb.where((eb) =>
+            eb.or([eb("country", "is", null), eb("country", "=", country!)]),
+          ),
+        )
+        .execute(),
+      db
+        .selectFrom("policyTypes")
+        .innerJoin("policies", "policies.id", "policyTypes.policyId")
+        .selectAll("policyTypes")
+        .where("policies.removed", "=", false)
+        .$if(country !== undefined, (qb) =>
+          qb.where((eb) =>
+            eb.or([
+              eb("policies.country", "is", null),
+              eb("policies.country", "=", country!),
+            ]),
+          ),
+        )
+        .execute(),
+      db
+        .selectFrom("policyTypeProtectors")
+        .innerJoin("policies", "policies.id", "policyTypeProtectors.policyId")
+        .selectAll("policyTypeProtectors")
+        .where("policies.removed", "=", false)
+        .$if(country !== undefined, (qb) =>
+          qb.where((eb) =>
+            eb.or([
+              eb("policies.country", "is", null),
+              eb("policies.country", "=", country!),
+            ]),
+          ),
+        )
+        .execute(),
+      db
+        .selectFrom("policyTypeTiers")
+        .innerJoin("policies", "policies.id", "policyTypeTiers.policyId")
+        .selectAll("policyTypeTiers")
+        .where("policies.removed", "=", false)
+        .$if(country !== undefined, (qb) =>
+          qb.where((eb) =>
+            eb.or([
+              eb("policies.country", "is", null),
+              eb("policies.country", "=", country!),
+            ]),
+          ),
+        )
+        .execute(),
+      db
+        .selectFrom("policyTypeSchedulingRules")
+        .innerJoin(
+          "policies",
+          "policies.id",
+          "policyTypeSchedulingRules.policyId",
+        )
+        .selectAll("policyTypeSchedulingRules")
+        .where("policies.removed", "=", false)
+        .$if(country !== undefined, (qb) =>
+          qb.where((eb) =>
+            eb.or([
+              eb("policies.country", "is", null),
+              eb("policies.country", "=", country!),
+            ]),
+          ),
+        )
+        .execute(),
+      db
+        .selectFrom("policyTypeCases")
+        .innerJoin("policies", "policies.id", "policyTypeCases.policyId")
+        .selectAll("policyTypeCases")
+        .where("policies.removed", "=", false)
+        .$if(country !== undefined, (qb) =>
+          qb.where((eb) =>
+            eb.or([
+              eb("policies.country", "is", null),
+              eb("policies.country", "=", country!),
+            ]),
+          ),
+        )
+        .execute(),
+      db
+        .selectFrom("policyTypeSteps")
+        .innerJoin("policies", "policies.id", "policyTypeSteps.policyId")
+        .selectAll("policyTypeSteps")
+        .where("policies.removed", "=", false)
+        .$if(country !== undefined, (qb) =>
+          qb.where((eb) =>
+            eb.or([
+              eb("policies.country", "is", null),
+              eb("policies.country", "=", country!),
+            ]),
+          ),
+        )
+        .execute(),
+    ]);
   return rows.map((row) =>
     policyOf(
       row,
@@ -541,6 +577,7 @@ export async function readPoliciesInUse(
       tiers.filter(({ policyId }) => policyId === row.id),
       rules.filter(({ policyId }) => policyId === row.id),
       cases.filter(({ policyId }) => policyId === row.id),
+      steps.filter(({ policyId }) => policyId === row.id),
     ),
   );
 }

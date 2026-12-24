@@ -16,6 +16,7 @@ import {
   type TimesheetState,
 } from "../lib/policies.ts";
 import { rulesProblem } from "../lib/scheduling.ts";
+import { stepsProblem } from "../lib/steps.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
   beforeCalendarChange,
@@ -46,6 +47,8 @@ import {
   readPolicy,
   schedulingRulesIn,
   schedulingRulesStored,
+  stepsIn,
+  stepsStored,
   storedSettings,
   tiersStored,
   updatedByOf,
@@ -192,6 +195,15 @@ export function createPolicyEdits(author: Author) {
     ) {
       return { ok: false, failure: "schedulingRulesRefused" };
     }
+    const steps = stepsIn(entry);
+    if (
+      steps &&
+      entry !== "withdrawn" &&
+      entry.counting.per === "leaveYear" &&
+      stepsProblem(entry.counting.allowance, steps.list) !== undefined
+    ) {
+      return { ok: false, failure: "stepsRefused" };
+    }
     const before = await readPoliciesInUse(trx);
     const inherited = unitAbove(before, current, typeId);
     const was = changeValueOf(await entryIn(trx, policyId, typeId), inherited);
@@ -263,6 +275,19 @@ export function createPolicyEdits(author: Author) {
         await trx
           .insertInto("policyTypeCases")
           .values(cases.map((one) => ({ policyId, typeId, ...one })))
+          .execute();
+      }
+      // Its Steps, replaced whole, as its Cases are.
+      await trx
+        .deleteFrom("policyTypeSteps")
+        .where("policyId", "=", policyId)
+        .where("typeId", "=", typeId)
+        .execute();
+      const storedSteps = stepsStored(entry, inherited);
+      if (storedSteps.length > 0) {
+        await trx
+          .insertInto("policyTypeSteps")
+          .values(storedSteps.map((step) => ({ policyId, typeId, ...step })))
           .execute();
       }
       await recordPolicyEdit(

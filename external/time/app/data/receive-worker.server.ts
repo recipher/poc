@@ -71,8 +71,9 @@ function causeOf(was: Placed, is: Placed): RecountCause | undefined {
  * (`beforeCalendarChange`), so the days it counted stay counted. A newer
  * Event that changes the Start date or Leaving date fixes the Worker's
  * Carry-overs again (`fixCarryOversAgain`), under their lock (ADR 0067):
- * those of the closed Leave years between the old date and the new, their
- * stored Allowance pro-rated to the new dates, carrying nothing where the
+ * those of the closed Leave years between the old date and the new, and any
+ * other whose stored Steps now give another Allowance (ADR 0105), their
+ * stored Allowance, picked again by its Steps, pro-rated to the new dates, carrying nothing where the
  * Worker is no longer employed on the anchor day, then on down the chain,
  * each one changed with its Change by System, "Start date changed" or
  * "Leaving date changed". It recounts nothing and announces nothing:
@@ -206,7 +207,8 @@ const never = "9999-12-31";
 /**
  * Fixes the Worker's Carry-overs again, in `trx` under their lock, for a
  * Start date or Leaving date that changed from the first of each pair to
- * the second: those whose closed Leave year lies between the two, then on
+ * the second: those whose closed Leave year lies between the two, or whose
+ * stored Steps now give another Allowance, then on
  * down the chain (`fixCarryOversAgain`), the Start date's first.
  */
 async function fixForEmployment(

@@ -27,6 +27,11 @@ import {
   type SchedulingRule,
   withoutOrphanedNotice,
 } from "../lib/scheduling.ts";
+import {
+  inOrderOfService,
+  type Steps,
+  type StepsCountFrom,
+} from "../lib/steps.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
   entryOf,
@@ -37,6 +42,7 @@ import {
   type PolicyRow,
 } from "./policies-in-use.server.ts";
 import type { Policy } from "./policies-data.ts";
+import { stepColumns } from "./step-columns.server.ts";
 import {
   type WaitingPeriodColumns,
   waitingPeriodSettingColumns,
@@ -48,6 +54,7 @@ interface StoredCounting extends WaitingPeriodColumns {
   unit: Unit | null;
   allowance: string | null;
   allowanceMinutes: number | null;
+  stepsCountFrom: StepsCountFrom | null;
   carryOverDeficit: boolean;
   arrivalAllowance: string | null;
   arrivalAllowanceMinutes: number | null;
@@ -112,11 +119,15 @@ const noRolling = {
 } as const;
 
 /**
- * The carry-over column of a row that doesn't count per Leave year: its
+ * The carry-over and Steps columns of a row that doesn't count per Leave
+ * year: its Steps are in `policy_type_steps` (ADR 0105), its
  * rule's Tiers are in `policy_type_tiers` (ADR 0088), and the old cap and
  * expiry columns are no longer written.
  */
-const noCarryOverColumns = { carryOverDeficit: false } as const;
+const noYearlyColumns = {
+  carryOverDeficit: false,
+  stepsCountFrom: null,
+} as const;
 
 /** A number of days or weeks as `numeric` stores it, or `null`. */
 const storedNumber = (value: number | null) =>
@@ -159,7 +170,7 @@ export function storedSettings(
         unit,
         allowance: null,
         allowanceMinutes: null,
-        ...noCarryOverColumns,
+        ...noYearlyColumns,
         ...noOccasion,
         ...noRolling,
         ...noArrival,
@@ -171,6 +182,7 @@ export function storedSettings(
       leaveYear: ({
         unit,
         allowance,
+        steps,
         carryOver,
         proRate = null,
         accrual = null,
@@ -183,6 +195,8 @@ export function storedSettings(
           unit: unit ?? null,
           allowance: allowed.days,
           allowanceMinutes: allowed.minutes,
+          stepsCountFrom:
+            steps && steps.list.length > 0 ? steps.countFrom : null,
           carryOverDeficit: carryOver.deficitCarries,
           ...noOccasion,
           ...noRolling,
@@ -201,7 +215,7 @@ export function storedSettings(
           unit: unit ?? null,
           allowance: null,
           allowanceMinutes: null,
-          ...noCarryOverColumns,
+          ...noYearlyColumns,
           ...noOccasion,
           rollingAllowance: allowed.days,
           rollingAllowanceMinutes: allowed.minutes,
@@ -224,7 +238,7 @@ export function storedSettings(
           unit,
           allowance: null,
           allowanceMinutes: null,
-          ...noCarryOverColumns,
+          ...noYearlyColumns,
           occasionByCase: one === undefined,
           occasionGives:
             one === undefined
@@ -257,7 +271,7 @@ export function storedSettings(
           unit: setting.unit,
           allowance: null,
           allowanceMinutes: null,
-          ...noCarryOverColumns,
+          ...noYearlyColumns,
           ...noOccasion,
           ...noRolling,
           arrivalAllowance: allowed.days,
@@ -288,7 +302,7 @@ export const withdrawnRow = {
   unit: null,
   allowance: null,
   allowanceMinutes: null,
-  ...noCarryOverColumns,
+  ...noYearlyColumns,
   ...noOccasion,
   ...noRolling,
   ...noArrival,
@@ -331,6 +345,29 @@ export const pausersIn = (entry: PolicyEntry): readonly string[] =>
         occasion: () => [],
         arrival: () => [],
       });
+
+/**
+ * The Steps of a Type in `entry` (ADR 0105), in order of service: none
+ * unless it counts per Leave year and lists any.
+ */
+export function stepsIn(entry: PolicyEntry): Steps | undefined {
+  if (entry === "withdrawn" || entry.counting.per !== "leaveYear") {
+    return undefined;
+  }
+  const { steps } = entry.counting;
+  return steps && steps.list.length > 0
+    ? { countFrom: steps.countFrom, list: inOrderOfService(steps.list) }
+    : undefined;
+}
+
+/**
+ * A Type's Steps in `entry` as `policy_type_steps` stores them, in its
+ * unit, or `inherited`, the one the layers above come to.
+ */
+export const stepsStored = (entry: PolicyEntry, inherited: DayUnit = "days") =>
+  entry === "withdrawn" || entry.counting.per !== "leaveYear"
+    ? []
+    : stepColumns(stepsIn(entry)?.list ?? [], entry.counting.unit ?? inherited);
 
 /**
  * The Scheduling rules of a Type in `entry` (ADR 0099), in order: none
@@ -446,7 +483,8 @@ export const tiersStored = (entry: PolicyEntry, inherited: DayUnit = "days") =>
 
 /**
  * What a Policy's Change holds of a Type it touched: `withdrawn`, the whole
- * set as `policy_types` keeps it, with its protecting Types as
+ * set as `policy_types` keeps it, with its Steps as `steps` where it has
+ * any, their Allowances in its unit, its protecting Types as
  * `protectedBy` and its Scheduling rules as `schedulingRules` where it has
  * any, its per-Occasion setting whole as `occasion`, its Cases in order
  * where it lists any, its Allowance in its unit, minutes in hours, its per-Rolling-period one as `rolling`, its
@@ -486,6 +524,7 @@ export function changeValueOf(
       : null;
   const protectedBy = protectorsIn(entry);
   const schedulingRules = schedulingRulesIn(entry);
+  const steps = stepsIn(entry);
   const tiers =
     entry.counting.per === "leaveYear"
       ? entry.counting.carryOver.tiers
@@ -525,6 +564,17 @@ export function changeValueOf(
     ...(!perArrival && !occasion && !rolling && unit !== null && { unit }),
     allowance: numberOf(allowance),
     ...(inHours && counts && { allowanceMinutes }),
+    // Only where it has any, so a Change of one with none reads as it did
+    // before there were Steps.
+    ...(steps && {
+      steps: {
+        countFrom: steps.countFrom,
+        list: steps.list.map(({ months, allowance }) => ({
+          months,
+          ...(inHours ? { allowanceMinutes: allowance } : { allowance }),
+        })),
+      },
+    }),
     carryOverCap: noLimit ? unlimited : numberOf(carryOverCap),
     ...(inHours &&
       counts && {
@@ -689,7 +739,12 @@ export async function readPolicy(trx: Kysely<DB>, id: string): Promise<Policy> {
     .selectAll()
     .where("policyId", "=", id)
     .execute();
-  return policyOf(row, types, protectors, tiers, rules, cases);
+  const steps = await trx
+    .selectFrom("policyTypeSteps")
+    .selectAll()
+    .where("policyId", "=", id)
+    .execute();
+  return policyOf(row, types, protectors, tiers, rules, cases, steps);
 }
 
 /**
@@ -745,7 +800,13 @@ export const entryIn = async (
     .where("policyId", "=", policyId)
     .where("typeId", "=", typeId)
     .execute();
-  return entryOf(row, protectors, tiers, rules, cases);
+  const steps = await trx
+    .selectFrom("policyTypeSteps")
+    .selectAll()
+    .where("policyId", "=", policyId)
+    .where("typeId", "=", typeId)
+    .execute();
+  return entryOf(row, protectors, tiers, rules, cases, steps);
 };
 
 /** Whether each of `protectors` is a Type, Archived or not, read in `trx`. */

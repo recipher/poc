@@ -6,10 +6,18 @@ import {
   type CarryOver,
   type CarryOverExtension,
   type CarryOverPart,
+  type ClosedSteps,
   withExtensions,
 } from "../lib/carry-overs.ts";
 import { type DayUnit, tiersFrom } from "../lib/policies.ts";
+import type { StepsCountFrom } from "../lib/steps.ts";
+import { type StepColumns, stepsFromRows } from "./step-columns.server.ts";
 import type { TierPart } from "./tier-parts.server.ts";
+import {
+  amountFromColumns,
+  inDaysColumn,
+  inMinutesColumn,
+} from "./unit-columns.server.ts";
 import {
   type WaitingPeriodColumns,
   waitingPeriodFrom,
@@ -38,6 +46,9 @@ export const carryOverColumns = [
   "waitingPeriodUnit",
   "waitingPeriodVariant",
   "pausedBy",
+  "stepsCountFrom",
+  "ownAllowance",
+  "ownAllowanceMinutes",
 ] as const;
 
 /** A Carry-over's row, as `carryOverColumns` reads it. */
@@ -60,6 +71,9 @@ export interface CarryOverRow extends WaitingPeriodColumns {
   deficitMinutes: number | null;
   protectedMinutes: number | null;
   pausedBy: string[];
+  stepsCountFrom: StepsCountFrom | null;
+  ownAllowance: string | null;
+  ownAllowanceMinutes: number | null;
 }
 
 /**
@@ -91,6 +105,9 @@ const amountsOf = (row: CarryOverRow): Amounts & { unit: DayUnit } =>
         protectedDays: Number(row.protectedDays),
       };
 
+/** The Allowance `row`'s Carry-over was fixed by, in its unit. */
+export const allowanceOf = (row: CarryOverRow) => amountsOf(row).allowance;
+
 /**
  * The columns that hold `amounts` in `unit`, the other unit's null: those
  * given, so an update sets only what it changes.
@@ -120,13 +137,15 @@ export function columnsOf(unit: DayUnit, amounts: Partial<Amounts>) {
  * are its newly Protected parts', its Tiers its Tier parts', its days
  * carried what its first Tier part holds, or its row's deficit,
  * and a second Tier part's days a part after the others; its parts'
- * use-by dates with any `extensions` of them.
+ * use-by dates with any `extensions` of them, and the Steps its
+ * `stepRows` hold.
  */
 export const carryOverOf = (
   row: CarryOverRow,
   parts: readonly CarryOverPart[] | undefined,
   tierParts: readonly TierPart[],
   extensions?: readonly CarryOverExtension[],
+  stepRows?: readonly StepColumns[],
 ): CarryOver & { workerId: string } => {
   const amounts = amountsOf(row);
   const tier = tierParts.find(({ tier }) => tier === 1)!;
@@ -157,6 +176,7 @@ export const carryOverOf = (
           ),
       },
       allowance: amounts.allowance,
+      ...stepsFieldOf(row, stepRows),
       ...waitingPeriodFieldOf(row),
       ...pausedByOf(row),
       ...floatingHolidaysOf(row),
@@ -207,6 +227,45 @@ export const partOf = (
 });
 
 /**
+ * The Steps a Carry-over's year closed by (ADR 0105), from its row and
+ * `rows` of its Steps: none where it holds none.
+ */
+export function closedStepsOf(
+  row: CarryOverRow,
+  rows: readonly StepColumns[] = [],
+): ClosedSteps | undefined {
+  if (row.stepsCountFrom === null) return undefined;
+  const unit = row.unit === "hours" ? "hours" : "days";
+  const steps = stepsFromRows(rows, unit, row.stepsCountFrom);
+  return (
+    steps && {
+      ownAllowance: amountFromColumns(
+        unit,
+        row.ownAllowance,
+        row.ownAllowanceMinutes,
+      )!,
+      ...steps,
+    }
+  );
+}
+
+/** A Carry-over's Steps as a field, none where it holds none. */
+const stepsFieldOf = (...of: Parameters<typeof closedStepsOf>) => {
+  const steps = closedStepsOf(...of);
+  return steps ? { steps } : {};
+};
+
+/** The columns that hold `steps` in `unit`, beside their rows, all null for none. */
+export const closedStepsColumns = (
+  unit: DayUnit,
+  steps: ClosedSteps | undefined,
+) => ({
+  stepsCountFrom: steps?.countFrom ?? null,
+  ownAllowance: inDaysColumn(unit, steps?.ownAllowance),
+  ownAllowanceMinutes: inMinutesColumn(unit, steps?.ownAllowance),
+});
+
+/**
  * A Carry-over's Waiting period as a field, from its row (ADR 0098): none
  * where it holds none, its Policy had none or it was made before they
  * were stored.
@@ -234,8 +293,9 @@ const floatingHolidaysOf = ({
   floatingHolidays === null ? {} : { floatingHolidays };
 
 /**
- * A Carry-over's fields as its History holds them, its Waiting period
- * and Paused by list only where it has them, with its `parts`
+ * A Carry-over's fields as its History holds them, its Steps, with the
+ * Type's own Allowance as `ownAllowance`, its Waiting period and its
+ * Paused by list only where it has them, with its `parts`
  * beyond its Tiers only where it has some (as `protectedDays`, the name
  * Changes from before use), and its second Tier's part only where its
  * rule has one (`tierParts`), so Changes from before keep their shape.
@@ -244,12 +304,14 @@ export const changeFieldsOf = (
   row: CarryOverRow & { version: number },
   parts: readonly CarryOverPart[],
   tierParts: readonly TierPart[],
+  stepRows?: readonly StepColumns[],
 ) => {
   // Its first Tier's cap, expiry and days as its own, as before there were
   // Tiers (ADR 0088), its days the deficit where one carried.
   const first = tierParts.find(({ tier }) => tier === 1)!;
   const second = tierParts.find(({ tier }) => tier === 2);
   const amounts = amountsOf(row);
+  const steps = closedStepsOf(row, stepRows);
   return {
     id: row.id,
     version: row.version,
@@ -263,6 +325,10 @@ export const changeFieldsOf = (
     expiryMonths: first.expiryMonths,
     deficitCarries: row.deficitCarries,
     allowance: amounts.allowance,
+    ...(steps && {
+      ownAllowance: steps.ownAllowance,
+      steps: { countFrom: steps.countFrom, list: steps.list },
+    }),
     // Only with one, so Changes from before keep their shape.
     ...waitingPeriodFieldOf(row),
     ...pausedByOf(row),

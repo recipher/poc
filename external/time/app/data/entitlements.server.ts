@@ -513,7 +513,7 @@ export function createEntitlementsData(
           .execute(),
         db
           .selectFrom("history")
-          .select(["recordId", "at", "reason", "before"])
+          .select(["recordId", "at", "reason", "before", "after"])
           .where("recordKind", "=", carryOverRecord)
           .where("kind", "=", "edited")
           // System's fixings again, not an Administrator's extensions.
@@ -527,12 +527,15 @@ export function createEntitlementsData(
         madeAt: madeAt.toISOString(),
         fixings: fixings
           .filter(({ recordId }) => recordId === id)
-          .map(({ at, reason, before }) => {
+          .map(({ at, reason, before, after }) => {
             const was = (before ?? {}) as {
               leftOver?: unknown;
               days?: unknown;
               unit?: unknown;
+              allowance?: unknown;
             };
+            // In a Change only where its Steps gave another (ADR 0105).
+            const { allowance } = after as { allowance?: unknown };
             return {
               at: at.toISOString(),
               cause: reason ?? "",
@@ -543,6 +546,13 @@ export function createEntitlementsData(
                 ...(was.days != null ? { days: Number(was.days) } : {}),
                 ...(was.unit === "hours" ? { unit: "hours" as const } : {}),
               },
+              ...(was.allowance != null &&
+                allowance != null && {
+                  allowance: {
+                    before: Number(was.allowance),
+                    after: Number(allowance),
+                  },
+                }),
             };
           }),
       }));

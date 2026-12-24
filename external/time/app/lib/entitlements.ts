@@ -201,6 +201,7 @@ export function workerEntitlements({
       };
       const entitlement = entitlementOf({
         allowance: counting.allowance,
+        steps: counting.steps,
         ...accrual,
         waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
         bounds: current,
@@ -230,6 +231,7 @@ export function workerEntitlements({
           current: entitlement,
           next: entitlementOf({
             allowance: counting.allowance,
+            steps: counting.steps,
             ...accrual,
             waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
             bounds: next,

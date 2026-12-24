@@ -24,6 +24,7 @@ import {
   rollingSpanText,
 } from "./rolling-setting.ts";
 import type { SchedulingRule } from "./scheduling.ts";
+import type { Steps } from "./steps.ts";
 
 /** The longest a Standard day may be, in minutes: 24h. */
 export const mostStandardDay = 24 * 60;
@@ -402,6 +403,12 @@ export type Counting =
       per: "leaveYear";
       unit?: DayUnit;
       allowance: number;
+      /**
+       * Its Steps (ADR 0105), each a Length of service and the Allowance
+       * from then on: none where missing. Set whole with the rest, so an
+       * entry with none overrides the layer above's.
+       */
+      steps?: Steps;
       carryOver: CarryOverRule;
       proRate?: boolean | null;
       /** Missing or null inherits the layer above, upfront where none says. */

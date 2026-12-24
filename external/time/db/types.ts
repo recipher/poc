@@ -30,6 +30,7 @@ import type {
   SchedulingRuleKind,
   SchedulingRuleUnit,
 } from "../app/lib/scheduling.ts";
+import type { StepsCountFrom } from "../app/lib/steps.ts";
 import type { TimeOffState } from "../app/lib/time-off.ts";
 import type { Stretch } from "../app/lib/timesheet.ts";
 import type { Author } from "@poc/db";
@@ -173,9 +174,12 @@ export interface CarryOvers {
   leftOver: Numeric | null;
   leftOverMinutes: number | null;
   madeAt: Generated<Timestamp>;
+  ownAllowance: Numeric | null;
+  ownAllowanceMinutes: number | null;
   pausedBy: Generated<string[]>;
   protectedDays: Generated<Numeric | null>;
   protectedMinutes: number | null;
+  stepsCountFrom: StepsCountFrom | null;
   typeId: string;
   unit: Generated<string>;
   version: Generated<number>;
@@ -185,6 +189,13 @@ export interface CarryOvers {
   workerId: string;
   yearFirstDay: string;
   yearLastDay: string;
+}
+
+export interface CarryOverSteps {
+  allowance: Numeric | null;
+  allowanceMinutes: number | null;
+  carryOverId: string;
+  months: number;
 }
 
 export interface CarryOverTierParts {
@@ -370,6 +381,7 @@ export interface PolicyTypes {
   rollingLength: number | null;
   rollingLengthUnit: RollingLengthUnit | null;
   rollingRuns: RollingRuns | null;
+  stepsCountFrom: StepsCountFrom | null;
   typeId: string;
   unit: Unit | null;
   waitingPeriodLength: number | null;
@@ -393,6 +405,14 @@ export interface PolicyTypeSchedulingRules {
   seasonToDay: number | null;
   seasonToMonth: number | null;
   tiedTo: string | null;
+  typeId: string;
+}
+
+export interface PolicyTypeSteps {
+  allowance: Numeric | null;
+  allowanceMinutes: number | null;
+  months: number;
+  policyId: string;
   typeId: string;
 }
 
@@ -556,6 +576,7 @@ export interface DB {
   carryOverGoLive: CarryOverGoLive;
   carryOverProtectedDays: CarryOverProtectedDays;
   carryOvers: CarryOvers;
+  carryOverSteps: CarryOverSteps;
   carryOverTierParts: CarryOverTierParts;
   history: History;
   holidayCountryYears: HolidayCountryYears;
@@ -571,6 +592,7 @@ export interface DB {
   policyTypeProtectors: PolicyTypeProtectors;
   policyTypes: PolicyTypes;
   policyTypeSchedulingRules: PolicyTypeSchedulingRules;
+  policyTypeSteps: PolicyTypeSteps;
   policyTypeTiers: PolicyTypeTiers;
   requirementReminders: RequirementReminders;
   rollingAdjustments: RollingAdjustments;
