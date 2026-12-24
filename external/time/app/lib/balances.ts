@@ -58,6 +58,7 @@ import {
   ratioOver,
 } from "./pro-rating.ts";
 import { standardDayMinutes } from "./working-days.ts";
+import { countsAsItsType } from "./time-off.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
 import {
   byCounting,
@@ -1736,12 +1737,15 @@ export interface StandingPiece {
   firstDay: string;
   /** Its last day, or `null` while it has no end date. */
   lastDay: string | null;
+  arrivalId?: string | null;
+  occasionId?: string | null;
 }
 
 /**
  * Each of `timeOff` of `balance`'s Type whose Standing Time off up to its
  * last day in the Leave year is more than will have been earned by then,
- * with how much more (`more`), in date order: none without Accrual. An
+ * with how much more (`more`), in date order: none without Accrual, nor
+ * for an Arrival's or an Occasion's, which the Balance doesn't count. An
  * open piece's last day is `today`.
  */
 export function beyondEarnedOf<T extends StandingPiece>(
@@ -1753,7 +1757,9 @@ export function beyondEarnedOf<T extends StandingPiece>(
   if (!standing) return [];
   const { start, end } = balance.bounds;
   return timeOff
-    .filter(({ typeId }) => typeId === balance.type.id)
+    .filter(
+      (piece) => piece.typeId === balance.type.id && countsAsItsType(piece),
+    )
     .flatMap((piece) => {
       const last = piece.lastDay ?? today;
       if (last < start || piece.firstDay > end) return [];

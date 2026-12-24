@@ -247,13 +247,15 @@ async function makeWorkerCarryOvers(
   await lockWorker(trx, worker.id);
   const bounds = leaveYearBounds(policy.leaveYear, year);
   const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
-  const [days, adjustments, carryOvers, held, patterns] = await Promise.all([
-    reads.standingDays(worker.id, bounds.start, bounds.end, today),
-    readAdjustments(trx, [worker.id]),
-    readCarryOvers(trx, [worker.id]),
-    readHeldHolidays(trx, [worker.id]),
-    readPatterns(trx, [worker.id]),
-  ]);
+  const [days, occasionDays, adjustments, carryOvers, held, patterns] =
+    await Promise.all([
+      reads.standingDays(worker.id, bounds.start, bounds.end, today),
+      reads.occasionDays(worker.id, bounds.start, bounds.end, today),
+      readAdjustments(trx, [worker.id]),
+      readCarryOvers(trx, [worker.id]),
+      readHeldHolidays(trx, [worker.id]),
+      readPatterns(trx, [worker.id]),
+    ]);
   // What pauses a Type's Accrual in the year (ADR 0097).
   const pausing = await pausingTimeOff(policy, year, year, (from, to) =>
     reads.standingTimeOff(worker.id, from, to),
@@ -296,6 +298,7 @@ async function makeWorkerCarryOvers(
     bounds,
     typeIds: protectorIds,
     days,
+    occasionDays,
   });
   const nameOf = (typeId: string) =>
     types.find(({ id }) => id === typeId)?.name ?? typeId;
@@ -474,33 +477,30 @@ export async function fixCarryOversAgain(
     row.yearFirstDay <= to && reachOf(row) >= from;
   if (!rows.some(touched)) return 0;
   const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
-  const [days, adjustments, held, found, { standardDay, averageOn }] =
-    await Promise.all([
-      reads.standingDays(
-        workerId,
-        rows.map(({ yearFirstDay }) => yearFirstDay).sort()[0]!,
-        rows
-          .map(({ yearLastDay }) => yearLastDay)
-          .sort()
-          .at(-1)!,
-        today,
-      ),
-      readAdjustments(trx, [workerId]),
-      readHeldHolidays(trx, [workerId]),
-      reads.workerPolicy(workerId),
-      averageDaysOf(trx, workerId, today),
-    ]);
+  const first = rows.map(({ yearFirstDay }) => yearFirstDay).sort()[0]!;
+  const last = rows
+    .map(({ yearLastDay }) => yearLastDay)
+    .sort()
+    .at(-1)!;
+  const [
+    days,
+    occasionDays,
+    adjustments,
+    held,
+    found,
+    { standardDay, averageOn },
+  ] = await Promise.all([
+    reads.standingDays(workerId, first, last, today),
+    reads.occasionDays(workerId, first, last, today),
+    readAdjustments(trx, [workerId]),
+    readHeldHolidays(trx, [workerId]),
+    reads.workerPolicy(workerId),
+    averageDaysOf(trx, workerId, today),
+  ]);
   // What pauses a closed year's Accrual, read only where one stored a
   // Paused by list (ADR 0097, ADR 0098).
   const pausing = rows.some(({ pausedBy }) => pausedBy.length > 0)
-    ? await reads.standingTimeOff(
-        workerId,
-        rows.map(({ yearFirstDay }) => yearFirstDay).sort()[0]!,
-        rows
-          .map(({ yearLastDay }) => yearLastDay)
-          .sort()
-          .at(-1)!,
-      )
+    ? await reads.standingTimeOff(workerId, first, last)
     : [];
   const ids = rows.map(({ id }) => id);
   const [stored, storedTiers, extensions] = await Promise.all([
@@ -607,6 +607,7 @@ export async function fixCarryOversAgain(
       bounds,
       typeIds: protectors.map(({ typeId }) => typeId),
       days,
+      occasionDays,
     });
     // Cut as when it was made: one made before ADR 0088 by its pattern
     // ratio alone.

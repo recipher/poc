@@ -416,46 +416,13 @@ describe("the server a deploy behind", () => {
 });
 
 describe("Time off of a Type counted per Occasion", () => {
-  const [worker, reporter, earlier] = seededWorkers.filter(
-    ({ country }) => country === "GB",
-  ) as [
-    (typeof seededWorkers)[number],
-    (typeof seededWorkers)[number],
-    (typeof seededWorkers)[number],
-  ];
+  const earlier = seededWorkers.find(({ country }) => country === "GB")!;
   const span = {
     firstDay: "2026-09-07",
     lastDay: "2026-09-08",
     startsAfternoon: false,
     endsMorning: false,
   };
-
-  it("is refused, asked for or recorded by an Approver, with a last day or without", async () => {
-    const type = await added("Unasked leave", perOccasion());
-    const refused = { ok: false, failure: "typeNotOffered" };
-
-    for (const recording of [false, true]) {
-      expect(
-        await timeOff.addTimeOff(
-          { workerId: worker.id, typeId: type.id, ...span },
-          today,
-          { recording },
-        ),
-      ).toEqual(refused);
-      expect(
-        await timeOff.addOpenAbsence(
-          {
-            workerId: reporter.id,
-            typeId: type.id,
-            firstDay: today,
-            startsAfternoon: false,
-          },
-          today,
-          { recording },
-        ),
-      ).toEqual(refused);
-    }
-  });
 
   it("entered before its Type counted so, keeps its Working days when that's in weeks", async () => {
     const type = await added("Earlier leave", annual);

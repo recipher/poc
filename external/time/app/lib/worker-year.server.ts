@@ -22,14 +22,15 @@ import { leaveYearBounds, leaveYearOn, yearOf } from "./leave-year";
 import { type Unit, unitOf, workingUnitOf } from "./policies";
 import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
-import { type NamedDay, outsideNotes } from "./time-off";
+import { occasionHistoryLines } from "./occasion-history";
+import { countsAsItsType, type NamedDay, outsideNotes } from "./time-off";
 import { historyLines } from "./time-off-history";
 import { brokenLimitsIn } from "./limits";
 import { piecesOfType, type RuleEmployment } from "./scheduling";
 import { cardRequirementsOf, type TypeRequirement } from "./requirements";
 import { todayContext } from "./today.server";
 import { colourIndexes } from "./type-colours";
-import { workingDaysOf } from "./units";
+import { dayInUnit, workingDaysOf } from "./units";
 import { workingCalendarOf } from "./working-days";
 
 /** What a Worker's Leave year is read from: Time's data, as a User reads it. */
@@ -110,6 +111,8 @@ export async function workerYearOf(
   );
   if (!read) throw data(null, { status: 404 });
   const { view, colours } = read;
+  const occasionId = opened?.timeOff.occasionId ?? null;
+  const occasion = view.occasions.find(({ id }) => id === occasionId);
   const arrivalOf = (arrivalId: string | null) => {
     const arrival = view.arrivals.find(({ id }) => id === arrivalId);
     return arrival ? { arrival: arrivalText(arrival) } : {};
@@ -129,13 +132,21 @@ export async function workerYearOf(
       },
       opened: opened && {
         ...opened.timeOff,
-        // Leave not for an Arrival counts in its Type's unit today.
-        unit:
-          opened.timeOff.arrivalId === null
-            ? typeUnitOf(policy, opened.timeOff.typeId)
-            : opened.timeOff.unit,
+        // Time off for neither an Arrival nor an Occasion counts in its
+        // Type's unit today.
+        unit: countsAsItsType(opened.timeOff)
+          ? typeUnitOf(policy, opened.timeOff.typeId)
+          : opened.timeOff.unit,
         counted: opened.counted,
         ...arrivalOf(opened.timeOff.arrivalId),
+        ...(occasion && {
+          occasion: {
+            date: occasion.date,
+            history: occasionHistoryLines(
+              (await timeOffData.occasionHistory(workerId, occasion.id)) ?? [],
+            ),
+          },
+        }),
         ...(opened.open ? { open: opened.open } : {}),
         colour: colours[opened.timeOff.typeId] ?? 0,
         history: historyLines(opened.history),
@@ -206,7 +217,8 @@ export async function withDaysGiven<T extends { id: string }>(
  * for the form's "Which arrival?", the cards of each Type and Arrival the
  * Leave year shows beside the Balances (`arrivalCards`), and what of their
  * Standing Time off falls outside its Arrival's Window, in words
- * (`arrivalOutside`). None when the Copy doesn't hold the Worker.
+ * (`arrivalOutside`). Their Occasions, for the form's "Is it for something
+ * already here?". None when the Copy doesn't hold the Worker.
  */
 export async function readWorkerYear(
   { time, timeOff: timeOffData, policies }: WorkerYearReads,
@@ -227,17 +239,19 @@ export async function readWorkerYear(
     start: leaveYearBounds(policy.leaveYear, year - 1).start,
     end: leaveYearBounds(policy.leaveYear, year + 1).end,
   };
-  const arrivals = await timeOffData.arrivals(workerId, today);
+  const [arrivals, occasions] = await Promise.all([
+    timeOffData.arrivals(workerId, today),
+    timeOffData.occasions(workerId, today),
+  ]);
   // The year after too, so the form counts days picked past the Leave year,
-  // and every year an Arrival's Standing Time off spans, to join its Blocks.
-  const spanned = arrivals.flatMap(({ types }) =>
-    types.flatMap(({ standing }) =>
-      standing.flatMap(({ firstDay, lastDay }) => [
-        partsOf(firstDay).year,
-        partsOf(lastDay).year,
-      ]),
-    ),
-  );
+  // and every year an Arrival's Standing Time off spans, to join its Blocks,
+  // or an Occasion's, for the Working days inside its weeks.
+  const spanned = [...arrivals.flatMap(({ types }) => types), ...occasions]
+    .flatMap(({ standing }) => standing)
+    .flatMap(({ firstDay, lastDay }) => [
+      partsOf(firstDay).year,
+      partsOf(lastDay).year,
+    ]);
   const years = [];
   for (
     let calendarYear = Math.min(
@@ -264,6 +278,7 @@ export async function readWorkerYear(
     after,
     arrivalBefore,
     arrivalAfter,
+    occasionDays,
     held,
     ruledTimeOff,
   ] = await Promise.all([
@@ -308,6 +323,8 @@ export async function readWorkerYear(
           addDays(leavingDate, 1),
           "9999-12-31",
         ),
+    // As an Arrival's, for an Occasion, over every year at once.
+    timeOffData.occasionDays(workerId, "0001-01-01", "9999-12-31", today),
     timeOffData.heldHolidays(workerId),
     ruled.length === 0
       ? []
@@ -332,14 +349,13 @@ export async function readWorkerYear(
     pieces: readonly (StandingDay & Pick<NamedDay, "unit">)[],
   ): NamedDay[] =>
     pieces.map(({ typeId, ...day }) => ({
-      ...day,
+      // In hours, its minutes.
+      ...dayInUnit(day.unit ?? "days")(day),
       typeName: typeNames.get(typeId) ?? "Time off",
     }));
   const employed = { startDate, leavingDate };
   const offered = policy.types.flatMap(
     ({ type, settings: { counting, ...settings } }): OfferedType[] => {
-      // Not one counted per Occasion, which `addTimeOff` refuses.
-      if (counting.per === "occasion") return [];
       const rules = ruled.find(({ typeId }) => typeId === type.id)?.rules;
       return [
         {
@@ -358,6 +374,15 @@ export async function readWorkerYear(
                   allowanceForSeveral: counting.allowanceForSeveral,
                   window: counting.window,
                   mostBlocks: counting.mostBlocks,
+                },
+              }
+            : {}),
+          ...(counting.per === "occasion"
+            ? {
+                occasion: {
+                  unit: counting.unit,
+                  proRate: counting.proRate,
+                  gives: counting.gives,
                 },
               }
             : {}),
@@ -381,7 +406,15 @@ export async function readWorkerYear(
     ...standing.map(({ typeId }) => typeId),
   ]);
   const calendar = workingCalendarOf(input);
-  const protectingDays = workingDaysOf(arrivalDays, calendar);
+  const protectingDays = workingDaysOf(
+    [
+      ...arrivalDays,
+      ...occasionDays.filter(
+        ({ date }) => date >= around.start && date <= around.end,
+      ),
+    ],
+    calendar,
+  );
   const balances = [year - 1, year, year + 1].flatMap((leaveYear) =>
     balancesOf({
       leaveYear: policy.leaveYear,
@@ -448,8 +481,20 @@ export async function readWorkerYear(
     outside: outsideNotes(
       employed,
       {
-        before: [...named(before), ...named(arrivalBefore)],
-        after: [...named(after), ...named(arrivalAfter)],
+        before: [
+          ...named(before),
+          ...named(arrivalBefore),
+          ...named(occasionDays.filter(({ date }) => date < startDate)),
+        ],
+        after: [
+          ...named(after),
+          ...named(arrivalAfter),
+          ...named(
+            occasionDays.filter(
+              ({ date }) => leavingDate !== null && date > leavingDate,
+            ),
+          ),
+        ],
       },
       today,
     ),
@@ -482,6 +527,8 @@ export async function readWorkerYear(
         types,
       }),
     ),
+    // As the Arrivals: for the Worker and their Approvers alone.
+    occasions,
     timeOff: standing.map((piece) => ({
       ...piece,
       colour: colours[piece.typeId] ?? 0,
@@ -508,8 +555,8 @@ export async function readWorkerYear(
 }
 
 /**
- * The unit `policy` counts Time off for no Arrival of the Type with
- * `typeId` in: days where it doesn't offer it.
+ * The unit `policy` counts Time off for no Arrival or Occasion of the Type
+ * with `typeId` in: days where it doesn't offer it.
  */
 const typeUnitOf = (policy: EffectivePolicy, typeId: string): Unit => {
   const offered = policy.types.find(({ type }) => type.id === typeId);

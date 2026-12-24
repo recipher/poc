@@ -20,7 +20,7 @@ import { mondayToFriday } from "../lib/days.ts";
 import type { LeaveYearBounds } from "../lib/leave-year.ts";
 import type { CoveringProtector, PassingPart } from "../lib/protected-days.ts";
 import { countTimeOff } from "../lib/time-off.ts";
-import type { DayUnit } from "../lib/policies.ts";
+import type { DayUnit, Unit } from "../lib/policies.ts";
 import { type WorkingCalendar } from "../lib/working-days.ts";
 import { groupedBy } from "../lib/grouped.ts";
 import { calendarFor } from "./time-off-core.server.ts";
@@ -205,10 +205,11 @@ export interface Covered {
  * The Working days the Worker's Standing Time off of each of `typeIds`
  * covered in the Leave year `bounds`, Half days as halves, and the
  * minutes they stored, by Type: from
- * their Standing `days` (which leave for an Arrival isn't in) plus leave
- * for an Arrival in Working days, from its counted days (`inDays`); and
- * leave for an Arrival in weeks, counted now by the Worker's Working days,
- * Monday to Friday where Time holds none (`inWeeks`, ADR 0084).
+ * their Standing `days` (which Time off for an Arrival or an Occasion
+ * isn't in) plus that in Working days, from its counted days (`inDays`);
+ * and that in weeks, counted now by the Worker's Working days, Monday to
+ * Friday where Time holds none (`inWeeks`, ADR 0084). An Occasion's comes
+ * in `occasionDays`, Open Absence's days so far among them.
  */
 export async function coveredBy(
   trx: Transaction<DB>,
@@ -217,11 +218,13 @@ export async function coveredBy(
     bounds,
     typeIds,
     days,
+    occasionDays,
   }: {
     workerId: string;
     bounds: LeaveYearBounds;
     typeIds: readonly string[];
     days: readonly StandingDay[];
+    occasionDays: readonly (StandingDay & { unit: Unit })[];
   },
 ): Promise<Map<string, Covered>> {
   const covered = new Map(
@@ -231,8 +234,16 @@ export async function coveredBy(
     ]),
   );
   if (typeIds.length === 0) return covered;
-  for (const day of days) {
-    if (day.date < bounds.start || day.date > bounds.end) continue;
+  const inBounds = ({ date }: StandingDay) =>
+    date >= bounds.start && date <= bounds.end;
+  const itsInWeeks = occasionDays.filter(
+    (day) => day.unit === "weeks" && covered.has(day.typeId) && inBounds(day),
+  );
+  for (const day of [
+    ...days,
+    ...occasionDays.filter(({ unit }) => unit !== "weeks"),
+  ]) {
+    if (!inBounds(day)) continue;
     const entry = covered.get(day.typeId);
     if (!entry) continue;
     entry.inDays += day.amount;
@@ -279,17 +290,28 @@ export async function coveredBy(
     }
   }
   const inWeeks = arrivalLeave.filter(({ unit }) => unit === "weeks");
-  if (inWeeks.length > 0) {
+  if (inWeeks.length > 0 || itsInWeeks.length > 0) {
     const calendar =
       (await calendarFor(trx, workerId, bounds.start, bounds.end)) ?? plainWeek;
-    for (const leave of inWeeks) {
+    const spans = [
+      ...inWeeks.map(({ typeId, firstDay, lastDay }) => ({
+        typeId,
+        firstDay: firstDay > bounds.start ? firstDay : bounds.start,
+        lastDay: lastDay! < bounds.end ? lastDay! : bounds.end,
+      })),
+      ...itsInWeeks.map(({ typeId, date }) => ({
+        typeId,
+        firstDay: date,
+        lastDay: date,
+      })),
+    ];
+    for (const { typeId, ...span } of spans) {
       const { total, days: countedDays } = countTimeOff(calendar, {
-        firstDay: leave.firstDay > bounds.start ? leave.firstDay : bounds.start,
-        lastDay: leave.lastDay! < bounds.end ? leave.lastDay! : bounds.end,
+        ...span,
         startsAfternoon: false,
         endsMorning: false,
       });
-      const entry = covered.get(leave.typeId)!;
+      const entry = covered.get(typeId)!;
       entry.inWeeks += total;
       entry.minutes.inWeeks += countedDays.reduce(
         (sum, { minutes }) => sum + minutes,

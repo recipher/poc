@@ -1,0 +1,300 @@
+/**
+ * A Worker's Occasions (ADR 0103): made in the same write as their first
+ * Time off, each with its whole setting fixed, and read with what they
+ * count. No Event ever names one, nor does its Time off's History.
+ */
+import { newId, type Author } from "@poc/db";
+import { addChange, readHistory } from "@poc/history";
+import type { Kysely, Transaction } from "kysely";
+
+import type { DB } from "../../db/types.ts";
+import type { OccasionChange } from "../lib/occasion-history.ts";
+import type { FixedOccasionSetting, OccasionShown } from "../lib/occasions.ts";
+import type { Counting, OccasionSetting } from "../lib/policies.ts";
+import type { EffectivePolicy } from "../lib/effective-policy.ts";
+import type { IsoWeekday } from "../lib/days.ts";
+import { fullTimeWeekOf } from "../lib/pro-rating.ts";
+import { type CountedDay, standingStates } from "../lib/time-off.ts";
+
+/** The record kind of an Occasion's History. */
+export const occasionRecord = "occasion";
+
+/**
+ * What new Time off of a Type counted per Occasion is for: one of its
+ * Worker's Occasions of that Type, or a new one, made with it.
+ */
+export interface OccasionChoice {
+  occasionId?: string;
+  newOccasion?: { date: string };
+}
+
+/**
+ * Why Time off is refused by what it's for: its Type counts per Occasion
+ * and none is given (`occasionNeeded`), or doesn't and one is
+ * (`notPerOccasion`), as an Occasion takes no more once its Type counts
+ * another way; or the Worker has no such Occasion of that Type
+ * (`occasionNotFound`).
+ */
+export type OccasionFailure =
+  "occasionNeeded" | "notPerOccasion" | "occasionNotFound";
+
+/** Why `choice` doesn't fit a Type counted as `counting`, or nothing. */
+export function occasionProblem(
+  counting: Counting,
+  { occasionId, newOccasion }: OccasionChoice,
+): Exclude<OccasionFailure, "occasionNotFound"> | undefined {
+  const given = occasionId !== undefined || newOccasion !== undefined;
+  if (counting.per === "occasion") return given ? undefined : "occasionNeeded";
+  return given ? "notPerOccasion" : undefined;
+}
+
+const occasionColumns = [
+  "id",
+  "typeId",
+  "date",
+  "unit",
+  "allowance",
+  "allowanceMinutes",
+  "proRate",
+  "fullTimeWeekDays",
+  "fullTimeWeekMinutes",
+] as const;
+
+/** The setting an Occasion fixed, its Allowance in hours in minutes. */
+const settingOf = (row: {
+  unit: FixedOccasionSetting["unit"];
+  allowance: string | null;
+  allowanceMinutes: number | null;
+  proRate: boolean;
+  fullTimeWeekDays: number;
+  fullTimeWeekMinutes: number;
+}): FixedOccasionSetting => ({
+  unit: row.unit,
+  proRate: row.proRate,
+  gives: {
+    allowance:
+      row.unit === "hours"
+        ? row.allowanceMinutes
+        : row.allowance === null
+          ? null
+          : Number(row.allowance),
+  },
+  fullTimeWeek: {
+    days: row.fullTimeWeekDays,
+    minutes: row.fullTimeWeekMinutes,
+  },
+});
+
+/**
+ * The setting a new Occasion fixes: its Type's `counting`, as `policy`, the
+ * Worker's Effective Policy, has it today, never pro-rated in weeks, and
+ * the Policy's Full-time week, or where it sets none the Worker's
+ * `workingWeek` at its Standard day.
+ */
+export const settingToFix = (
+  { unit, proRate, gives }: OccasionSetting,
+  { fullTimeWeek, standardDay }: EffectivePolicy,
+  workingWeek: readonly IsoWeekday[],
+): FixedOccasionSetting => ({
+  unit,
+  proRate: proRate && unit !== "weeks",
+  gives,
+  fullTimeWeek: fullTimeWeekOf(
+    fullTimeWeek.fullTimeWeek,
+    workingWeek,
+    standardDay.minutes,
+  ),
+});
+
+/**
+ * The setting of the Occasion Time off of the Worker with `workerId` and
+ * the Type with `typeId` is for, in `trx`: the one it fixed, locked, for
+ * `occasionId`; `fresh`, today's, for a new one; none when they have no
+ * such Occasion of that Type.
+ */
+export async function settingFor(
+  trx: Transaction<DB>,
+  { workerId, typeId }: { workerId: string; typeId: string },
+  { occasionId }: OccasionChoice,
+  fresh: FixedOccasionSetting,
+): Promise<FixedOccasionSetting | undefined> {
+  if (occasionId === undefined) return fresh;
+  const row = await trx
+    .selectFrom("occasions")
+    .select(occasionColumns)
+    .where("id", "=", occasionId)
+    .where("workerId", "=", workerId)
+    .where("typeId", "=", typeId)
+    .forUpdate()
+    .executeTakeFirst();
+  return row && settingOf(row);
+}
+
+/**
+ * The id of the Occasion the Worker with `workerId`'s new Time off is for:
+ * the one it gives, or a new one made by `author` with `setting` as its
+ * own and its Added Change. Call it in the write that adds the Time off,
+ * once nothing refuses it, so none is ever made alone.
+ */
+export async function occasionFor(
+  trx: Transaction<DB>,
+  author: Author,
+  workerId: string,
+  { typeId, occasionId, newOccasion }: OccasionChoice & { typeId: string },
+  setting: FixedOccasionSetting,
+): Promise<string> {
+  if (occasionId !== undefined) return occasionId;
+  const { date } = newOccasion!;
+  const { unit, proRate, gives, fullTimeWeek } = setting;
+  const row = await trx
+    .insertInto("occasions")
+    .values({
+      id: newId(),
+      workerId,
+      typeId,
+      date,
+      unit,
+      ...(unit === "hours"
+        ? { allowanceMinutes: gives.allowance }
+        : {
+            allowance:
+              gives.allowance === null ? null : String(gives.allowance),
+          }),
+      proRate,
+      fullTimeWeekDays: fullTimeWeek.days,
+      fullTimeWeekMinutes: fullTimeWeek.minutes,
+      createdBy: author,
+      updatedBy: author,
+    })
+    .returning(["id", "version", "date"])
+    .executeTakeFirstOrThrow();
+  await addChange(trx, {
+    record: occasionRecord,
+    kind: "added",
+    by: author,
+    before: null,
+    after: { ...row, workerId, typeId, setting },
+  });
+  return row.id;
+}
+
+/**
+ * The days of a Worker's Open Absence since its last write, which no row
+ * holds yet (`openSince`), and the Time off they're of.
+ */
+export interface OpenDays {
+  open: { id: string; occasionId: string | null };
+  days: readonly CountedDay[];
+}
+
+/**
+ * The Worker with `workerId`'s Occasions, by date, each with the setting it
+ * fixed and what its Standing Time off counts, in its own unit, split by
+ * `today` (ISO) into taken, booked and awaiting a decision: `since`, their
+ * Open Absence's days no row holds yet, among them. Those whose Time off
+ * is all Declined or Cancelled too, for the form.
+ */
+export async function readOccasions(
+  on: Kysely<DB>,
+  workerId: string,
+  today: string,
+  since: OpenDays | undefined,
+): Promise<OccasionShown[]> {
+  const rows = await on
+    .selectFrom("occasions")
+    .select(occasionColumns)
+    .where("workerId", "=", workerId)
+    .orderBy("date")
+    .orderBy("id")
+    .execute();
+  if (rows.length === 0) return [];
+  const ids = rows.map(({ id }) => id);
+  const [standing, days] = await Promise.all([
+    on
+      .selectFrom("timeOff")
+      .select([
+        "id",
+        "occasionId",
+        "state",
+        "firstDay",
+        "lastDay",
+        "startsAfternoon",
+        "endsMorning",
+      ])
+      .where("occasionId", "in", ids)
+      .where("state", "in", standingStates)
+      .orderBy("firstDay")
+      .orderBy("id")
+      .execute(),
+    on
+      .selectFrom("timeOffDays")
+      .innerJoin("timeOff", "timeOff.id", "timeOffDays.timeOffId")
+      .select([
+        "timeOff.id",
+        "timeOffDays.date",
+        "timeOffDays.amount",
+        "timeOffDays.minutes",
+      ])
+      .where("timeOff.occasionId", "in", ids)
+      .where("timeOff.state", "in", standingStates)
+      .execute(),
+  ]);
+  return rows.map((row) => {
+    const setting = settingOf(row);
+    const its = standing.filter(({ occasionId }) => occasionId === row.id);
+    const totals = { taken: 0, booked: 0, awaiting: 0 };
+    for (const piece of its) {
+      const counted = [
+        ...days
+          .filter(({ id }) => id === piece.id)
+          .map((day) => ({ ...day, amount: Number(day.amount) })),
+        ...(since?.open.id === piece.id ? since.days : []),
+      ];
+      for (const { date, amount, minutes } of counted) {
+        const as =
+          piece.state === "requested"
+            ? "awaiting"
+            : // Open Absence counts only days it has reached.
+              date < today || piece.lastDay === null
+              ? "taken"
+              : "booked";
+        totals[as] += setting.unit === "hours" ? minutes : amount;
+      }
+    }
+    return {
+      id: row.id,
+      typeId: row.typeId,
+      date: row.date,
+      setting,
+      ...totals,
+      standing: its.map(
+        ({ firstDay, lastDay, startsAfternoon, endsMorning }) => ({
+          firstDay,
+          lastDay: lastDay ?? (today > firstDay ? today : firstDay),
+          startsAfternoon,
+          endsMorning,
+        }),
+      ),
+    };
+  });
+}
+
+/** The History of the Occasion with `id`, newest first. */
+export async function occasionHistory(
+  on: Kysely<DB>,
+  id: string,
+): Promise<OccasionChange[]> {
+  const { changes } = await readHistory(on, {
+    record: occasionRecord,
+    id,
+    size: 100,
+  });
+  return changes.map((change) => ({
+    id: change.id,
+    kind: change.kind,
+    by: change.by,
+    at: change.at.toISOString(),
+    before: change.before,
+    after: change.after,
+  }));
+}

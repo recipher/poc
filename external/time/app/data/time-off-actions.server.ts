@@ -21,6 +21,7 @@ import {
 import {
   mostReasonCharacters,
   newArrivalChoice,
+  newOccasionChoice,
   oneDayHalves,
   rangeEnds,
   rangeStarts,
@@ -31,6 +32,7 @@ import {
 import { todayContext } from "../lib/today.server";
 import { formValues } from "./policy-actions.server";
 import type { CorrectTimeOffResult } from "./approver-time-off.server";
+import type { OccasionChoice } from "./occasions.server";
 import type {
   AddOpenAbsenceResult,
   CorrectOpenAbsenceResult,
@@ -81,7 +83,8 @@ export function spanInput(
  * The Time off the form's `values` give for the Worker with `workerId`,
  * or each wrong field's error, its days as `spanInput` reads them. Sent
  * with `arrival`, it's for that Arrival of theirs, or, `new`, for a new
- * one of the `kind`, `expectedDate` and `children` sent.
+ * one of the `kind`, `expectedDate` and `children` sent; with `occasion`,
+ * as `occasionInput` reads it.
  */
 export function timeOffInput(
   workerId: string,
@@ -90,16 +93,47 @@ export function timeOffInput(
   const { typeId = "" } = values;
   const span = spanInput(values);
   const arrival = arrivalInput(values);
+  const occasion = occasionInput(values);
   const errors: Errors = {
     ...(typeId ? {} : { typeId: timeOffMessages.typeId }),
     ...(span.ok ? {} : span.errors),
     ...(arrival.ok ? {} : arrival.errors),
+    ...(occasion.ok ? {} : occasion.errors),
   };
-  if (!span.ok || !arrival.ok || !typeId) return { ok: false, errors };
+  if (!span.ok || !arrival.ok || !occasion.ok || !typeId) {
+    return { ok: false, errors };
+  }
   return {
     ok: true,
-    value: { workerId, typeId, ...span.value, ...arrival.value },
+    value: {
+      workerId,
+      typeId,
+      ...span.value,
+      ...arrival.value,
+      ...occasion.value,
+    },
   };
+}
+
+/**
+ * The Occasion the form's `values` give, if any: one of the Worker's by its
+ * id, sent as `occasion`, or, `new`, a new one, whose `occasionDate` must
+ * be given. Or that field's error.
+ */
+function occasionInput(
+  values: Record<string, string>,
+): { ok: true; value: OccasionChoice } | { ok: false; errors: Errors } {
+  const { occasion = "", occasionDate = "" } = values;
+  if (occasion === "") return { ok: true, value: {} };
+  if (occasion !== newOccasionChoice) {
+    return { ok: true, value: { occasionId: occasion } };
+  }
+  return isIsoDate(occasionDate)
+    ? { ok: true, value: { newOccasion: { date: occasionDate } } }
+    : {
+        ok: false,
+        errors: { occasionDate: timeOffMessages.occasionDate },
+      };
 }
 
 /**
@@ -167,18 +201,21 @@ export function arrivalFactsInput(
 /**
  * The Open Absence the form's `values` give for the Worker with
  * `workerId`, sent with `open` checked: a Type and a first day, starting
- * in the afternoon when `from` says so, and no last day. Or each wrong
- * field's error.
+ * in the afternoon when `from` says so, no last day, and what it's for, as
+ * `occasionInput` reads it. Or each wrong field's error.
  */
 export function openAbsenceInput(
   workerId: string,
   values: Record<string, string>,
 ): { ok: true; value: NewOpenAbsence } | { ok: false; errors: Errors } {
   const { typeId = "", firstDay = "" } = values;
-  const errors: Errors = {};
+  const occasion = occasionInput(values);
+  const errors: Errors = occasion.ok ? {} : { ...occasion.errors };
   if (!typeId) errors.typeId = timeOffMessages.typeId;
   if (!isIsoDate(firstDay)) errors.firstDay = timeOffMessages.firstDay;
-  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  if (!occasion.ok || Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
   return {
     ok: true,
     value: {
@@ -187,6 +224,7 @@ export function openAbsenceInput(
       firstDay,
       startsAfternoon:
         oneOf(rangeStarts, values.from, "morning") === "afternoon",
+      ...occasion.value,
     },
   };
 }
@@ -347,6 +385,16 @@ export function refusalText(
       return {
         form: `${typeName ?? "It"} counts in weeks, so it has no Half days`,
       };
+    case "occasionNeeded":
+      return { occasion: timeOffMessages.occasion };
+    case "occasionNotFound":
+      return {
+        occasion: `That isn’t one of ${own ? "yours" : "theirs"}: choose another`,
+      };
+    case "notPerOccasion":
+      return {
+        typeId: `No more ${typeName ?? "of that Type"} can be taken for something already here`,
+      };
     case "arrivalNotEditable":
       return {
         arrival:
@@ -386,6 +434,8 @@ export function endRefusalText(
       return {
         form: "It would have no Working days: every day of it is a weekend day, a Holiday or a Closure",
       };
+    case "noHalfDays":
+      return { form: "It counts in weeks, so it has no Half days" };
     case "notAllowed":
       return { form: "This has a last day already" };
     case "afterLeavingDate":
