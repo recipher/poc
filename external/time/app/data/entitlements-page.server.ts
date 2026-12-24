@@ -440,8 +440,20 @@ export async function entitlementsPageData(
   };
 }
 
+/** What a Policy's page lists of a Worker, of what `workerEntitlements` gives. */
+const underPolicyOf = (input: Parameters<typeof workerEntitlements>[0]) => {
+  const { current: leaveYear, entitlements } = workerEntitlements(input);
+  return {
+    leaveYear,
+    entitlements: entitlements.map(({ type, current }) => ({
+      type,
+      entitlement: current,
+    })),
+  };
+};
+
 /**
- * The Entitlements, in the Leave year `today` falls in, of each of
+ * The Leave year `today` falls in, and the Entitlements in it, of each of
  * `workers` under a Policy, from the Policies in use and their
  * `adjustments` and `carryOvers`, and Floating Holidays counted from what
  * `held` holds of them, with their Working patterns.
@@ -477,7 +489,7 @@ export async function entitlementsOfWorkers(
   return new Map(
     workers.map((worker) => [
       worker.id,
-      workerEntitlements({
+      underPolicyOf({
         policies: inUse,
         types,
         worker,
@@ -489,10 +501,7 @@ export async function entitlementsOfWorkers(
         // Amounts in the other unit convert at their average working day.
         patterns: held.get(worker.id)?.patterns,
         today,
-      }).entitlements.map(({ type, current }) => ({
-        type,
-        entitlement: current,
-      })),
+      }),
     ]),
   );
 }
