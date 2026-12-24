@@ -9,6 +9,8 @@ import type {
   DecisionCard,
   RequestToDecideView,
 } from "../lib/requests-to-decide.server";
+import { shortDayText } from "../lib/days";
+import { occasionLineText } from "../lib/occasion-figures";
 import { spanText } from "../lib/time-off";
 import { DayColumns } from "./day-columns";
 import {
@@ -29,12 +31,26 @@ function NotYours({ decider }: { decider: Exclude<Decider, "decide"> }) {
   );
 }
 
-/** What a request asks for: its Type, how much of it, its dates and days. */
+/**
+ * What a request asks for: what it's for by its day, where its Type gives a
+ * fresh amount each time, then its Type, how much of it, its dates and days.
+ */
 function Asked({ request }: { request: RequestToDecideView }) {
+  const { itsFor } = request;
   return (
     <>
       <div className="flex flex-col gap-1">
-        <p className="flex items-center gap-2 text-base font-medium">
+        {itsFor && (
+          <p className="text-base font-medium">
+            For what happens or began on {shortDayText(itsFor.date)}
+          </p>
+        )}
+        <p
+          className={cn(
+            "flex items-center gap-2",
+            itsFor ? "text-muted-foreground" : "text-base font-medium",
+          )}
+        >
           <span
             aria-hidden
             className={cn(
@@ -60,12 +76,11 @@ function Asked({ request }: { request: RequestToDecideView }) {
 
 /**
  * Everything approving a request agrees to, counted and listed in one amber
- * box, or that it's within what the Worker has, where that's been weighed;
- * then what's left before and after, and its notes.
+ * box, or that it's within what the Worker has; then what's left before and after, and its notes.
  */
 function AgreesTo({ approving }: { approving: Approving }) {
   const id = useId();
-  const { agrees, left, notes, unweighed } = approving;
+  const { agrees, left, notes } = approving;
   const some = agrees.length > 0;
   return (
     <div
@@ -85,9 +100,7 @@ function AgreesTo({ approving }: { approving: Approving }) {
       >
         {some
           ? `${agrees.length} ${agrees.length === 1 ? "thing" : "things"} approving it agrees to`
-          : unweighed
-            ? "What it’s for"
-            : "Within what they have"}
+          : "Within what they have"}
       </p>
       {some && (
         <ul className="list-disc pl-4">
@@ -105,6 +118,50 @@ function AgreesTo({ approving }: { approving: Approving }) {
         </p>
       ))}
     </div>
+  );
+}
+
+/**
+ * The Worker's others of the Type, for a request of one that gives a fresh
+ * amount each time: whether it's more of any with the same day, and the rest
+ * folded, each by its day.
+ */
+function Beside({
+  itsFor,
+}: {
+  itsFor: NonNullable<RequestToDecideView["itsFor"]>;
+}) {
+  const { same, others } = itsFor;
+  return (
+    <>
+      {same.length > 0 && (
+        <p>
+          Is this new, or more of{" "}
+          {same
+            .map(
+              (row) =>
+                `the one from ${shortDayText(row.date)} (${occasionLineText(row)})`,
+            )
+            .join(" or ")}
+          ? If it’s the same, decline it and ask them to choose that one.
+        </p>
+      )}
+      {others.length > 0 && (
+        <details className="text-muted-foreground">
+          <summary className="cursor-pointer">
+            {others.length} {others.length === 1 ? "other" : "others"} of this
+            Type
+          </summary>
+          <ul className="pl-4 text-xs">
+            {others.map((row) => (
+              <li key={row.occasionId}>
+                {shortDayText(row.date)}: {occasionLineText(row)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
   );
 }
 
@@ -142,6 +199,7 @@ function RequestBody({ request }: { request: RequestToDecideView }) {
     <>
       <Asked request={request} />
       <AgreesTo approving={request.approving} />
+      {request.itsFor && <Beside itsFor={request.itsFor} />}
       <WhoElse clash={request.clash} />
     </>
   );

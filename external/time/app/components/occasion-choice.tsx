@@ -3,20 +3,28 @@ import { cn } from "@poc/ui/lib/utils";
 import { useId } from "react";
 
 import { shortDayText } from "../lib/days";
-import { type OccasionShown, occasionTotalsText } from "../lib/occasions";
+import {
+  occasionFiguresOf,
+  occasionLineText,
+  type OccasionWorker,
+  sameDateText,
+} from "../lib/occasion-figures";
+import type { OccasionShown } from "../lib/occasions";
 import { newOccasionChoice, type TimeOffField } from "../lib/time-off-forms";
 import { Field } from "./time-off-form";
 
 /**
  * What Time off of a Type counted per Occasion is for (ADR 0103), never
  * said in that word: with `occasions` of the Type here already, "Is it for
- * something already here?", each by its date and what it counts, or
+ * something already here?", each by its date, what it counts and
+ * what's left for the `worker`, or
  * something new, with nothing chosen until the User does. Something new
  * takes its day, blank to begin with, says who will see it, and points out
  * one here with the same date. Sent as `occasion` and `occasionDate`.
  */
 export function WhatItsFor({
   occasions,
+  worker,
   which,
   onWhich,
   date,
@@ -25,6 +33,8 @@ export function WhatItsFor({
   recordingFor,
 }: {
   occasions: readonly OccasionShown[];
+  /** What of the Worker each one's amount follows. */
+  worker: OccasionWorker;
   /** The one chosen, `newOccasionChoice`, or "" for none yet. */
   which: string;
   onWhich: (which: string) => void;
@@ -48,7 +58,7 @@ export function WhatItsFor({
             ...occasions.map((occasion) => ({
               value: occasion.id,
               label: shortDayText(occasion.date),
-              note: occasionTotalsText(occasion),
+              note: occasionLineText(occasionFiguresOf(occasion, worker)),
             })),
             {
               value: newOccasionChoice,
@@ -108,7 +118,7 @@ export function WhatItsFor({
               role="status"
               className="text-sm font-medium text-amber-700 dark:text-amber-400"
             >
-              There’s already one with the same date. Is this another?
+              {sameDateText}
             </p>
           )}
           <p className="rounded-md bg-muted/60 p-2 text-xs">

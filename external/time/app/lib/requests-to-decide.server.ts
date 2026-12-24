@@ -33,6 +33,7 @@ import { brokenLimitsOf } from "./limits";
 import { piecesOfType } from "./scheduling";
 import { outsideNotes, type TimeOffSpan } from "./time-off";
 import type { OfferedType } from "./time-off-forms";
+import { occasionsBeside } from "./occasion-figures";
 import type { OccasionShown } from "./occasions";
 import { countedText, dayInUnit } from "./units";
 import { columnDaysOf, spanDaysOf } from "./day-lengths";
@@ -47,7 +48,8 @@ import type { WorkingCalendar } from "./working-days";
  * clash it makes with the rest of the Worker's Account: none for an
  * Unallocated Worker. A request for an Arrival counts in its own unit,
  * against the Arrival's Allowance, never a Balance, as one for an Occasion
- * does against that alone. A Limit the Block it's
+ * does against that alone, with its date and the Worker's others of its Type
+ * (`itsFor`). A Limit the Block it's
  * part of breaks is among what approving agrees to, however far from the
  * Leave year shown it is. `colours` are each Type's place in the palette,
  * `adjustments` and `carryOvers` the Worker's Adjustments and Carry-overs,
@@ -245,15 +247,29 @@ export async function requestsToDecideOf(
             ],
           }),
           clash,
+          itsFor: undefined,
         };
       }
       if (occasion) {
+        const asking = counted
+          .map(dayInUnit(occasion.setting.unit))
+          .reduce((sum, { amount }) => sum + amount, 0);
+        const by = { startDate, patterns: calendar.patterns ?? [] };
+        const beside = occasionsBeside(occasion, occasions, by);
         return {
           ...request,
           colour: colours[request.typeId] ?? 0,
           daysText: inWords(request.unit),
           columns: columnsOf(request.unit),
-          approving: approvingForOccasion({ date: occasion.date, outside }),
+          approving: approvingForOccasion({
+            // Its own days are among those awaiting a decision already.
+            occasion: { ...occasion, awaiting: occasion.awaiting - asking },
+            asking,
+            worker: by,
+            sameDate: beside.same.length > 0,
+            outside,
+          }),
+          itsFor: { date: occasion.date, ...beside },
           clash,
         };
       }
@@ -316,6 +332,7 @@ export async function requestsToDecideOf(
               ),
             }),
         clash,
+        itsFor: undefined,
       };
     }),
   );

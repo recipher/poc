@@ -1,0 +1,221 @@
+/**
+ * An Occasion's figures (ADR 0103): one module that works out what it gives,
+ * what's left of that and what leave asked for would leave, when read, from
+ * the setting it fixed and the Worker's own facts, so the card, the form and
+ * a request's card can't disagree; and each in words, which never say
+ * "Occasion" or "Case". Pure and client-safe.
+ */
+import type { FixedOccasionSetting, OccasionShown } from "./occasions.ts";
+import { occasionTotalsText } from "./occasions.ts";
+import { allowanceOn } from "./pro-rating.ts";
+import { countedText } from "./units.ts";
+import type { WorkingPattern } from "./working-patterns.ts";
+
+/**
+ * What of the Worker an Occasion's figures follow, never stored with it:
+ * their Start date, and their Working patterns, the whole dated series.
+ */
+export interface OccasionWorker {
+  startDate: string;
+  patterns: readonly WorkingPattern[];
+}
+
+/** What of an Occasion its figures are worked out from. */
+export type OccasionCounted = Pick<
+  OccasionShown,
+  "date" | "setting" | "taken" | "booked" | "awaiting"
+>;
+
+/** One not made yet, on `date` by `setting`, which nothing counts against. */
+export const freshOccasion = (
+  date: string,
+  setting: FixedOccasionSetting,
+): OccasionCounted => ({ date, setting, taken: 0, booked: 0, awaiting: 0 });
+
+/**
+ * What an Occasion on `date` gives, in its unit, or `null` for no fixed
+ * amount: the Allowance it fixed, where pro-rated scaled up as well as down
+ * by the pattern in force on that date, or on the Worker's Start date if
+ * later. Whole for a joiner or leaver, and never scaled in weeks.
+ */
+export function occasionEntitlementOf(
+  { date, setting }: Pick<OccasionCounted, "date" | "setting">,
+  { startDate, patterns }: OccasionWorker,
+): number | null {
+  const {
+    unit,
+    proRate,
+    gives: { allowance },
+    fullTimeWeek,
+  } = setting;
+  if (allowance === null || !proRate || unit === "weeks") return allowance;
+  return allowanceOn(
+    date < startDate ? startDate : date,
+    allowance,
+    { patterns, fullTimeWeek },
+    unit,
+  );
+}
+
+/**
+ * An Occasion's figures, in its `unit`: what it gives and what's left of it,
+ * below nothing when over, both `null` with no fixed amount; and what's
+ * taken, booked and awaiting a decision.
+ */
+export interface OccasionFigures {
+  unit: FixedOccasionSetting["unit"];
+  entitlement: number | null;
+  taken: number;
+  booked: number;
+  awaiting: number;
+  left: number | null;
+}
+
+/** The figures of `occasion` for the Worker `by` describes. */
+export function occasionFiguresOf(
+  occasion: OccasionCounted,
+  by: OccasionWorker,
+): OccasionFigures {
+  const { setting, taken, booked, awaiting } = occasion;
+  const entitlement = occasionEntitlementOf(occasion, by);
+  return {
+    unit: setting.unit,
+    entitlement,
+    taken,
+    booked,
+    awaiting,
+    left: entitlement === null ? null : entitlement - taken - booked - awaiting,
+  };
+}
+
+/** What's left, in words: "1 day left", "2 days over", "All used". */
+export function occasionLeftText({
+  unit,
+  entitlement,
+  left,
+}: Pick<OccasionFigures, "unit" | "entitlement" | "left">) {
+  if (left === null) return "No fixed amount";
+  if (left === 0 && entitlement !== 0) return "All used";
+  return `${countedText(left, unit)} ${left < 0 ? "over" : "left"}`;
+}
+
+/** An Occasion in a line: "2 days taken · 1 day left". */
+export const occasionLineText = (figures: OccasionFigures) =>
+  `${occasionTotalsText(figures)} · ${occasionLeftText(figures)}`;
+
+/**
+ * What asking for `asking` more, in its unit, does to `occasion`, which
+ * doesn't count it yet: its figures before and after, what that leaves in
+ * words (`leaves`), and what's only warned of (`warnings`), going over.
+ * Never a refusal.
+ */
+export function occasionLeavesOf(
+  occasion: OccasionCounted,
+  asking: number,
+  by: OccasionWorker,
+): {
+  before: OccasionFigures;
+  after: OccasionFigures;
+  leaves: string[];
+  warnings: string[];
+} {
+  const before = occasionFiguresOf(occasion, by);
+  const after = occasionFiguresOf(
+    { ...occasion, awaiting: occasion.awaiting + asking },
+    by,
+  );
+  const { unit, entitlement } = after;
+  if (entitlement === null) {
+    return {
+      before,
+      after,
+      leaves: ["No fixed amount, so nothing to go over."],
+      warnings: [],
+    };
+  }
+  const left = after.left!;
+  const given = countedText(entitlement, unit);
+  if (left >= 0) {
+    return {
+      before,
+      after,
+      leaves: [`Leaves ${countedText(left, unit)} of ${given}.`],
+      warnings: [],
+    };
+  }
+  return {
+    before,
+    after,
+    leaves: before.left! > 0 ? [`Uses all ${given}.`] : [],
+    warnings: [
+      `${countedText(left, unit)} more than the ${given} given for this.`,
+    ],
+  };
+}
+
+/** What's said where another of the Type has the same date. */
+export const sameDateText =
+  "There’s already one with the same date. Is this another?";
+
+/** One Occasion as a card's row or a request's card lists it. */
+export interface OccasionRow extends OccasionFigures {
+  occasionId: string;
+  date: string;
+}
+
+const rowOf = (occasion: OccasionShown, by: OccasionWorker): OccasionRow => ({
+  occasionId: occasion.id,
+  date: occasion.date,
+  ...occasionFiguresOf(occasion, by),
+});
+
+/** A Type's card: a row for each of its Occasions, by date, with no total. */
+export interface OccasionCard {
+  typeId: string;
+  rows: OccasionRow[];
+}
+
+/**
+ * The cards of `occasions`, given by date, the Leave year from
+ * `bounds.start` to `bounds.end` shows: one for each Type, with those dated
+ * in it, whatever year their Time off is in, that have any Standing.
+ */
+export function occasionCardsIn(
+  occasions: readonly OccasionShown[],
+  bounds: { start: string; end: string },
+  by: OccasionWorker,
+): OccasionCard[] {
+  const cards = new Map<string, OccasionCard>();
+  for (const occasion of occasions) {
+    const { typeId, date, standing } = occasion;
+    if (standing.length === 0) continue;
+    if (date < bounds.start || date > bounds.end) continue;
+    const card = cards.get(typeId) ?? { typeId, rows: [] };
+    card.rows.push(rowOf(occasion, by));
+    cards.set(typeId, card);
+  }
+  return [...cards.values()];
+}
+
+/**
+ * The Worker's others of `occasion`'s Type with Standing Time off, among
+ * `occasions`: those that may be the same thing (`same`), having its date,
+ * apart from the rest (`others`).
+ */
+export function occasionsBeside(
+  occasion: OccasionShown,
+  occasions: readonly OccasionShown[],
+  by: OccasionWorker,
+): { same: OccasionRow[]; others: OccasionRow[] } {
+  const beside = occasions.filter(
+    ({ id, typeId, standing }) =>
+      id !== occasion.id && typeId === occasion.typeId && standing.length > 0,
+  );
+  const isSame = ({ date }: OccasionShown) => date === occasion.date;
+  const rows = (of: readonly OccasionShown[]) =>
+    of.map((one) => rowOf(one, by));
+  return {
+    same: rows(beside.filter(isSame)),
+    others: rows(beside.filter((one) => !isSame(one))),
+  };
+}

@@ -106,6 +106,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
     brokenLimits,
     requirements,
     rollingCards,
+    occasionCards,
     arrivalCards,
     today,
     calendar,
@@ -237,6 +238,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
         <BalancesStrip
           balances={balances.filter((balance) => balance.year === year)}
           rolling={rollingCards}
+          occasions={occasionCards}
           arrivals={arrivalCards}
           timeOff={timeOff}
           brokenLimits={brokenLimits}
