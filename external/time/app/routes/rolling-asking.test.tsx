@@ -1,7 +1,7 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { sql } from "kysely";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -118,7 +118,7 @@ async function asking(
   last: string,
   { url = "/my-time-off/2027", as = asOliver } = {},
 ) {
-  document.body.innerHTML = "";
+  cleanup();
   renderAt(url, data, as);
   for (const day of [first, last]) {
     fireEvent.click(await screen.findByLabelText(new RegExp(`^${day}:`)));
@@ -199,7 +199,7 @@ describe("the form for such a Type", () => {
 describe("a request of such a Type in Team", () => {
   /** What approving each request agrees to. */
   const agreeing = async () => {
-    document.body.innerHTML = "";
+    cleanup();
     renderAt(`/team/${oliver.id}`, data, asApprover);
     return screen.findAllByRole("group", {
       name: /approving it agrees to$|^Within what they have$/,
