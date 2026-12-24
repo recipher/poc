@@ -11,7 +11,7 @@ import type { OccasionAdjustment, WhatFor } from "../lib/occasions.ts";
 import type { OccasionUnit } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
-  lockedOccasionSetting,
+  lockedOccasion,
   occasionAdjustmentColumns,
   occasionAdjustmentOf,
 } from "./occasions.server.ts";
@@ -69,11 +69,12 @@ export async function addOccasionAdjustment(
       .where("archived", "=", false)
       .executeTakeFirst();
     if (!worker) return { ok: false, failure: "workerNotFound" };
-    const setting = await lockedOccasionSetting(trx, {
+    const occasion = await lockedOccasion(trx, {
       id: occasionId,
       workerId,
     });
-    if (!setting) return { ok: false, failure: "occasionNotFound" };
+    if (!occasion) return { ok: false, failure: "occasionNotFound" };
+    const { setting } = occasion;
     const { unit, gives } = setting;
     if (gives.allowance === null) {
       return { ok: false, failure: "noFixedAmount" };

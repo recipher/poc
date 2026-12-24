@@ -14,6 +14,10 @@ import {
   createApproverTimeOffWrites,
 } from "./approver-time-off.server.ts";
 import {
+  createOccasionEdits,
+  type OccasionEdits,
+} from "./occasion-edits.server.ts";
+import {
   type OpenAbsenceWrites,
   createOpenAbsenceWrites,
 } from "./open-absence.server.ts";
@@ -31,7 +35,8 @@ export type TimeOffData = TimeOffReads &
   OwnTimeOffWrites &
   ApproverTimeOffWrites &
   OpenAbsenceWrites &
-  ArrivalEdits;
+  ArrivalEdits &
+  OccasionEdits;
 
 /** Each route's `TimeOffData`, which the root middleware sets for the request. */
 export const timeOffDataContext = createContext<TimeOffData>();
@@ -54,5 +59,6 @@ export function createTimeOffData(
     ...createApproverTimeOffWrites(db, author, publisher, reads),
     ...createOpenAbsenceWrites(db, author, publisher, reads),
     ...createArrivalEdits(db, author, reads),
+    ...createOccasionEdits(db, author, publisher),
   };
 }

@@ -242,10 +242,19 @@ export async function toolFixtures() {
         .execute();
     },
 
-    /** Approves the request `id` of `worker`, as their Approver. */
+    /** Approves the request `id` of `worker`, as their Approver sees it now. */
     async approved(worker: Worker, id: string, on: string) {
+      const found = await approver.ownTimeOff(worker.id, id, on);
+      const occasion = (await approver.occasions(worker.id, on)).find(
+        ({ id }) => id === found?.timeOff.occasionId,
+      );
       const decided = await approver.decideTimeOff(
-        { id, workerId: worker.id, decision: "approved" },
+        {
+          id,
+          workerId: worker.id,
+          decision: "approved",
+          ...(occasion && { occasionVersion: occasion.version }),
+        },
         on,
       );
       if (!decided.ok) throw new Error(`Refused: ${JSON.stringify(decided)}`);

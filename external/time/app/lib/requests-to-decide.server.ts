@@ -294,6 +294,7 @@ export async function requestsToDecideOf(
           }),
           itsFor: {
             ...whatForOf(occasion),
+            version: occasion.version,
             same: beside.same,
             others: beside.others,
           },

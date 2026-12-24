@@ -27,7 +27,6 @@ import {
   type TimeOffField,
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
-import { type WhatFor, whatForHeading } from "../lib/occasions";
 import { countsAgainstNothingText } from "../lib/uncounted";
 import { typeColour } from "../lib/type-colours";
 import type { WorkingCalendar } from "../lib/working-days";
@@ -36,6 +35,7 @@ import { type RuleEmployment } from "../lib/scheduling";
 import { requirementChangesOf } from "../lib/requirements";
 import { BrokenLimits } from "./broken-limits";
 import { StateBadge } from "./state-badge";
+import { type OpenedWhatFor, WhatForDetail } from "./what-for-detail";
 import { Choice, Field } from "./time-off-form";
 
 /** Time off opened, with its History and what may be done. */
@@ -61,7 +61,7 @@ export interface OpenedTimeOff {
    * What it's for, if its Type counted per Occasion: its Case, if it
    * has one, the day it happens or began, and its History, newest first.
    */
-  occasion?: WhatFor & { history: HistoryLine[] };
+  occasion?: OpenedWhatFor;
   /**
    * Whether it counts against nothing, as its Type now counts only what's
    * for something that happened, and it isn't.
@@ -156,7 +156,8 @@ const datesText = (timeOff: OpenedTimeOff) =>
  * Approver may do (correct its dates, or Open Absence's first day, cancel
  * it with a reason, end Open Absence), and `children` follow it; the Time off Open Absence runs into
  * opens with `approver.onOpen`. Leave for an Arrival opens it with
- * `arrival.onOpen`. Standing Time off whose Block breaks a Limit of its
+ * `arrival.onOpen`, and `onChangeWhatFor`, where the User may, what any
+ * other is for, to change it. Standing Time off whose Block breaks a Limit of its
  * Type's Scheduling rules says so, as its Balance card does, and to an
  * Approver deciding it, that approving it agrees to it.
  */
@@ -167,6 +168,7 @@ export function TimeOffDetail({
   onClose,
   approver,
   arrival,
+  onChangeWhatFor,
   children,
 }: {
   timeOff: OpenedTimeOff;
@@ -182,6 +184,8 @@ export function TimeOffDetail({
   };
   /** For leave for a shown Arrival: opening it, and what that's called. */
   arrival?: { label: string; onOpen: () => void };
+  /** Opens what it's for, to change that: none where the User may not. */
+  onChangeWhatFor?: (() => void) | undefined;
   children?: React.ReactNode;
 }) {
   const [changing, setChanging] = useState(false);
@@ -263,14 +267,7 @@ export function TimeOffDetail({
         </p>
       )}
       {timeOff.occasion && (
-        <section aria-label="What it’s for" className="flex flex-col gap-1">
-          <p>{whatForHeading(timeOff.occasion)}</p>
-          <ol className="flex flex-col gap-1 border-l pl-3 text-xs text-muted-foreground">
-            {timeOff.occasion.history.map((line) => (
-              <li key={line.id}>{line.words}</li>
-            ))}
-          </ol>
-        </section>
+        <WhatForDetail occasion={timeOff.occasion} onChange={onChangeWhatFor} />
       )}
       {timeOff.open?.runsInto.map((other) => {
         const what = `${other.typeName}, ${

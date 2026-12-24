@@ -5,7 +5,7 @@
  */
 import { newId, type Author } from "@poc/db";
 import { addChange, readHistory } from "@poc/history";
-import type { Kysely, Transaction } from "kysely";
+import { type Kysely, sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { OccasionChange } from "../lib/occasion-history.ts";
@@ -75,6 +75,7 @@ export function occasionProblem(
 
 const occasionColumns = [
   "id",
+  "version",
   "typeId",
   "date",
   "unit",
@@ -153,14 +154,34 @@ export function settingsToFix(
     : [{ ...shared, gives }];
 }
 
+/** An Occasion as it's locked to be written: its facts and `version`. */
+export interface LockedOccasion {
+  id: string;
+  version: number;
+  typeId: string;
+  date: string;
+  setting: FixedOccasionSetting;
+}
+
+/** A row of `occasionColumns` as `LockedOccasion`. */
+const lockedOf = (
+  row: Parameters<typeof settingOf>[0] & Omit<LockedOccasion, "setting">,
+): LockedOccasion => ({
+  id: row.id,
+  version: row.version,
+  typeId: row.typeId,
+  date: row.date,
+  setting: settingOf(row),
+});
+
 /**
- * The setting the Worker with `workerId`'s Occasion with `id` fixed, locked
- * in `trx`; none when they have no such Occasion.
+ * The Worker with `workerId`'s Occasion with `id`, locked in `trx`; none
+ * when they have no such Occasion.
  */
-export async function lockedOccasionSetting(
+export async function lockedOccasion(
   trx: Transaction<DB>,
   { id, workerId }: { id: string; workerId: string },
-): Promise<FixedOccasionSetting | undefined> {
+): Promise<LockedOccasion | undefined> {
   const row = await trx
     .selectFrom("occasions")
     .select(occasionColumns)
@@ -168,7 +189,7 @@ export async function lockedOccasionSetting(
     .where("workerId", "=", workerId)
     .forUpdate()
     .executeTakeFirst();
-  return row && settingOf(row);
+  return row && lockedOf(row);
 }
 
 /** What `occasionAdjustmentOf` reads. */
@@ -224,6 +245,30 @@ export async function settingFor(
   return row && settingOf(row);
 }
 
+/** The columns that hold a `setting` an Occasion fixes. */
+const settingColumns = ({
+  unit,
+  proRate,
+  gives,
+  fullTimeWeek,
+  caseName,
+}: FixedOccasionSetting) => ({
+  unit,
+  allowance:
+    unit === "hours" || gives.allowance === null
+      ? null
+      : String(gives.allowance),
+  allowanceMinutes: unit === "hours" ? gives.allowance : null,
+  proRate,
+  fullTimeWeekDays: fullTimeWeek.days,
+  fullTimeWeekMinutes: fullTimeWeek.minutes,
+  deadlineBy: gives.deadline?.by ?? null,
+  deadlineCount: gives.deadline?.count ?? null,
+  deadlineUnit: gives.deadline?.unit ?? null,
+  mostBlocks: gives.mostBlocks,
+  caseName: caseName ?? null,
+});
+
 /**
  * The id of the Occasion the Worker with `workerId`'s new Time off is for:
  * the one it gives, or a new one made by `author` with `setting` as its
@@ -239,7 +284,6 @@ export async function occasionFor(
 ): Promise<string> {
   if (occasionId !== undefined) return occasionId;
   const { date } = newOccasion!;
-  const { unit, proRate, gives, fullTimeWeek, caseName = null } = setting;
   const row = await trx
     .insertInto("occasions")
     .values({
@@ -247,21 +291,7 @@ export async function occasionFor(
       workerId,
       typeId,
       date,
-      unit,
-      ...(unit === "hours"
-        ? { allowanceMinutes: gives.allowance }
-        : {
-            allowance:
-              gives.allowance === null ? null : String(gives.allowance),
-          }),
-      proRate,
-      fullTimeWeekDays: fullTimeWeek.days,
-      fullTimeWeekMinutes: fullTimeWeek.minutes,
-      deadlineBy: gives.deadline?.by ?? null,
-      deadlineCount: gives.deadline?.count ?? null,
-      deadlineUnit: gives.deadline?.unit ?? null,
-      mostBlocks: gives.mostBlocks,
-      caseName,
+      ...settingColumns(setting),
       createdBy: author,
       updatedBy: author,
     })
@@ -275,6 +305,43 @@ export async function occasionFor(
     after: { ...row, workerId, typeId, setting },
   });
   return row.id;
+}
+
+/**
+ * Makes the Worker with `workerId`'s Occasion `current`, locked in `trx`,
+ * be on `date` and, where its Case changes, keep `setting` instead of its
+ * own, by `author`: one Edited Change on its History, holding both settings
+ * where that changed. Its Time off stays as it is. Announces nothing (ADR
+ * 0103). Who may, and to which Case, is the caller's to ask.
+ */
+export async function writeOccasionEdit(
+  trx: Transaction<DB>,
+  author: Author,
+  workerId: string,
+  current: LockedOccasion,
+  { date, setting }: { date: string; setting?: FixedOccasionSetting },
+): Promise<LockedOccasion> {
+  const row = await trx
+    .updateTable("occasions")
+    .set({
+      date,
+      ...(setting && settingColumns(setting)),
+      version: current.version + 1,
+      updatedAt: sql<Date>`now()`,
+      updatedBy: author,
+    })
+    .where("id", "=", current.id)
+    .returning(occasionColumns)
+    .executeTakeFirstOrThrow();
+  const after = lockedOf(row);
+  await addChange(trx, {
+    record: occasionRecord,
+    kind: "edited",
+    by: author,
+    before: { ...current, workerId },
+    after: { ...after, workerId },
+  });
+  return after;
 }
 
 /**
@@ -375,6 +442,7 @@ export async function readOccasions(
     }
     return {
       id: row.id,
+      version: row.version,
       typeId: row.typeId,
       date: row.date,
       setting,
@@ -382,6 +450,7 @@ export async function readOccasions(
         .filter(({ occasionId }) => occasionId === row.id)
         .map(occasionAdjustmentOf),
       ...totals,
+      approved: its.some(({ state }) => state === "approved"),
       standing: its.map(
         ({ firstDay, lastDay, startsAfternoon, endsMorning }) => ({
           firstDay,

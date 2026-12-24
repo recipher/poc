@@ -60,14 +60,16 @@ interface WorkerYearReads {
  * Leave year `year`, a page's `:year`, starts in, or without it the one
  * today falls in; what `readWorkerYear` reads of it, with the Time off
  * `?timeoff=<id>` opens, with its History, and the Arrival `?arrival=<id>`
- * opens, with its History, while it's shown. `path` is the page's address
+ * opens, with its History, while it's shown, and, as `?for=<id>`, the
+ * Occasion with its History. `path` is the page's address
  * without its year.
  *
  * Not found for a Worker Time doesn't hold or a `:year` that isn't a year.
  * An opened id the Worker has no Time off with drops the parameter
  * quietly; one in another Leave year, or with no `:year`, goes to that
  * Leave year's address, keeping the query. An Arrival's id that isn't
- * shown drops the parameter quietly too.
+ * shown, or an Occasion's that isn't the Worker's, drops the parameter
+ * quietly too.
  */
 export async function workerYearOf(
   context: Readonly<RouterContextProvider>,
@@ -114,6 +116,15 @@ export async function workerYearOf(
     url.searchParams.delete("arrival");
     throw redirect(`${url.pathname}${url.search}`);
   }
+  const itsForId = url.searchParams.get("for");
+  const itsForHistory =
+    itsForId === null
+      ? undefined
+      : await timeOffData.occasionHistory(workerId, itsForId);
+  if (itsForId !== null && !itsForHistory) {
+    url.searchParams.delete("for");
+    throw redirect(`${url.pathname}${url.search}`);
+  }
   const read = await readWorkerYear(
     {
       time: context.get(timeDataContext),
@@ -145,6 +156,10 @@ export async function workerYearOf(
         id: openedArrival.arrival.id,
         history: arrivalHistoryLines(openedArrival.history),
       },
+      openedOccasion:
+        itsForId !== null && itsForHistory
+          ? { id: itsForId, history: occasionHistoryLines(itsForHistory) }
+          : undefined,
       opened: opened && {
         ...opened.timeOff,
         // Time off for neither an Arrival nor an Occasion counts in its
@@ -159,6 +174,8 @@ export async function workerYearOf(
         ...arrivalOf(opened.timeOff.arrivalId),
         ...(occasion && {
           occasion: {
+            id: occasion.id,
+            version: occasion.version,
             ...whatForOf(occasion),
             history: occasionHistoryLines(
               (await timeOffData.occasionHistory(workerId, occasion.id)) ?? [],
