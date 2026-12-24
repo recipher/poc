@@ -167,8 +167,8 @@ describe("the days over", () => {
     const leave = leaveOf(days("2026-03-09", 7));
 
     expect(leave.days.filter(({ over }) => over > 0)).toEqual([
-      { date: "2026-03-14", amount: 1, over: 1 },
-      { date: "2026-03-15", amount: 1, over: 1 },
+      { date: "2026-03-14", amount: 1, entitlement: 5, over: 1 },
+      { date: "2026-03-15", amount: 1, entitlement: 5, over: 1 },
     ]);
   });
 
@@ -181,8 +181,8 @@ describe("the days over", () => {
         ({ over }) => over > 0,
       ),
     ).toEqual([
-      { date: "2027-06-15", amount: 1, over: 1 },
-      { date: "2027-06-16", amount: 1, over: 1 },
+      { date: "2027-06-15", amount: 1, entitlement: 5, over: 1 },
+      { date: "2027-06-16", amount: 1, entitlement: 5, over: 1 },
     ]);
   });
 
@@ -199,11 +199,13 @@ describe("the days over", () => {
     expect(leave.days.at(-2)).toEqual({
       date: "2026-03-14",
       amount: 1,
+      entitlement: 5,
       over: 0,
     });
     expect(leave.days.at(-1)).toEqual({
       date: "2026-03-16",
       amount: 0.5,
+      entitlement: 5,
       over: 0.5,
     });
   });

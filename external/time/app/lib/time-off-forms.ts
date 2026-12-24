@@ -16,6 +16,7 @@ import type {
   LeaveYear,
   Unit,
 } from "./policies.ts";
+import type { RollingOffered } from "./rolling-asking.ts";
 import type {
   RuleEmployment,
   SchedulingPiece,
@@ -140,6 +141,11 @@ export interface OfferedType {
    * one would fix it.
    */
   occasion?: FixedOccasionSetting;
+  /**
+   * What new Time off of it is judged with, when its Effective Policy
+   * counts it per Rolling period.
+   */
+  rolling?: RollingOffered;
   /**
    * Its Scheduling rules, when it has any, with the Worker's Standing
    * Time off of it around the Leave year, that new Time off is judged with.

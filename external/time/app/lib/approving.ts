@@ -12,8 +12,12 @@ import {
   type OccasionWorker,
   sameDateText,
 } from "./occasion-figures";
-import { rollingLengthText, type RollingSetting } from "./policies";
-import type { RollingLeave } from "./rolling-periods";
+import type { Family } from "./policies";
+import {
+  leftInRollingText,
+  overRollingText,
+  type RollingAsking,
+} from "./rolling-asking";
 import { countedText, fromToAmounts } from "./units";
 
 /** One thing approving a request agrees to. */
@@ -79,38 +83,24 @@ export function approvingOf({
 }
 
 /**
- * Approving a request of a Type counted per Rolling period, `leave` what
- * it comes to with the request's days, on `dates`, counted already: more
- * than one of those days' periods gives, its own days over or leave booked
- * after them, and its days `outside` the Worker's employment.
+ * Approving a request of a Type counted per Rolling period, `asking` what
+ * it does to them (`askingInRolling`): its own days over, other leave it
+ * would put over, named as its Type's `family` is, and its days `outside`
+ * the Worker's employment.
  */
-export function approvingInRolling({
-  leave,
-  length,
-  dates,
+export const approvingInRolling = ({
+  asking,
+  family,
   outside,
 }: {
-  leave: RollingLeave;
-  length: RollingSetting["length"];
-  dates: readonly string[];
+  asking: RollingAsking;
+  family: Family;
   outside: readonly string[];
-}): Approving {
-  const least = dates
-    .map((date) => leave.balanceOn(date))
-    .sort((a, b) => a.left - b.left)[0];
-  return {
-    agrees: linesOf([
-      ...(least && least.left < 0
-        ? [
-            `${countedText(least.left, leave.unit)} more than the ${countedText(least.entitlement, leave.unit)} given in any ${rollingLengthText(length)}.`,
-          ]
-        : []),
-      ...outside,
-    ]),
-    left: [],
-    notes: [],
-  };
-}
+}): Approving => ({
+  agrees: linesOf([...overRollingText(asking, family), ...outside]),
+  left: [leftInRollingText(asking)],
+  notes: [],
+});
 
 /**
  * Approving a request for an Arrival: more than its Allowance or Blocks, and
