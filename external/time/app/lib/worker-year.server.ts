@@ -31,6 +31,7 @@ import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
 import { occasionCardsIn, whatForOf } from "./occasion-figures";
 import { occasionHistoryLines } from "./occasion-history";
+import { takingMoreBy } from "./occasions";
 import {
   countsAsItsType,
   type NamedDay,
@@ -281,17 +282,7 @@ export async function readWorkerYear(
     timeOffData.arrivals(workerId, today),
     timeOffData.occasions(workerId, today),
   ]);
-  const perOccasion = new Set(
-    policy.types
-      .filter(({ settings }) => settings.counting.per === "occasion")
-      .map(({ type }) => type.id),
-  );
-  // One takes more only while its Type counts per Occasion.
-  const occasions = everyOccasion.map((occasion) =>
-    perOccasion.has(occasion.typeId)
-      ? occasion
-      : { ...occasion, takesNoMore: true },
-  );
+  const occasions = takingMoreBy(everyOccasion, policy.types);
   // The year after too, so the form counts days picked past the Leave year,
   // and every year an Arrival's Standing Time off spans, to join its Blocks,
   // or an Occasion's, for the Working days inside its weeks.
@@ -387,7 +378,7 @@ export async function readWorkerYear(
       : [],
     countsRolling(policy) ? timeOffData.rollingAdjustments(workerId) : [],
     // What the form points out as counting against nothing.
-    perOccasion.size > 0
+    policy.types.some(({ settings }) => settings.counting.per === "occasion")
       ? timeOffData.standingDays(
           workerId,
           uncountedSince(today),
@@ -430,9 +421,10 @@ export async function readWorkerYear(
   const offered = policy.types.flatMap(
     ({ type, settings: { counting, ...settings } }): OfferedType[] => {
       const rules = ruled.find(({ typeId }) => typeId === type.id)?.rules;
-      const uncounted = perOccasion.has(type.id)
-        ? uncountedOf(recentDays, type.id, workingUnitOf({ counting }), today)
-        : undefined;
+      const uncounted =
+        counting.per === "occasion"
+          ? uncountedOf(recentDays, type.id, workingUnitOf({ counting }), today)
+          : undefined;
       return [
         {
           id: type.id,

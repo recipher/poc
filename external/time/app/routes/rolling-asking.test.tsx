@@ -179,6 +179,17 @@ describe("the form for such a Type", () => {
     expect(counts).not.toHaveTextContent("given in any");
   });
 
+  it("records leave that needs no approval, never calling it absence", async () => {
+    await setTo((await policies.defaultPolicy()).id, {
+      ...settings(),
+      approval: false,
+    });
+
+    const form = await asking("Monday 5 July 2027", "Monday 5 July 2027");
+
+    expect(form.getByRole("button", { name: "Record leave" })).toBeEnabled();
+  });
+
   it("warns an Approver recording it the same", async () => {
     await leave("2027-08-02", "2027-08-04");
 

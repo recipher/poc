@@ -720,7 +720,7 @@ export function TimeOffForm({
               ? "Record absence"
               : "Record leave"
             : type?.approval === false
-              ? type.occasion && type.family === "leave"
+              ? type.family === "leave"
                 ? "Record leave"
                 : "Report absence"
               : "Request leave"}

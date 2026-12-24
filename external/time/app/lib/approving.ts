@@ -140,9 +140,10 @@ export function approvingForArrival({
  * Approving a request for an Occasion that asks for `asked`, `occasion`
  * counting everything but that: more than is given for it, days past its
  * Deadline, more Blocks than usual, that there's another of its Type with
- * the same date, and Case (`sameAgain`), what they have of the Type that counts against
- * nothing (`uncounted`, in words), and days `outside` the Worker's
- * employment. One that takes no more says so in place of what's left.
+ * the same date, and Case (`sameAgain`), and days `outside` the Worker's
+ * employment. One that takes no more says so in place of what's left. What
+ * they have of the Type that counts against nothing (`uncounted`, in words)
+ * is a note, as approving this changes nothing of it.
  */
 export function approvingForOccasion({
   occasion,
@@ -167,17 +168,20 @@ export function approvingForOccasion({
   const agrees = linesOf([
     ...warnings,
     ...(sameAgain ? [sameDateText] : []),
-    ...uncounted,
     ...outside,
   ]);
   if (occasion.takesNoMore) {
-    return { agrees, left: [], notes: ["No more can be taken after this."] };
+    return {
+      agrees,
+      left: [],
+      notes: ["No more can be taken after this.", ...uncounted],
+    };
   }
   return before.left === null || after.left === null
-    ? { agrees, left: [], notes: leaves }
+    ? { agrees, left: [], notes: [...leaves, ...uncounted] }
     : {
         agrees,
         left: [`Left: ${fromToAmounts(before.left, after.left, after.unit)}`],
-        notes: [],
+        notes: [...uncounted],
       };
 }

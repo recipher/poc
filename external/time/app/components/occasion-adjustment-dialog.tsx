@@ -114,7 +114,7 @@ function MadeUp({
             )}
           </Entry>
         ))}
-        <Entry label="For this Occasion" days={amount(entitlement)} strong />
+        <Entry label="Given for this" days={amount(entitlement)} strong />
       </ul>
     </div>
   );
@@ -149,7 +149,7 @@ function OccasionAdjustmentForm({
       <div className="flex flex-col gap-4">
         <MadeUp occasion={occasion} counter={undefined} />
         <p className="text-sm text-muted-foreground">
-          This Occasion has no fixed amount, so it takes no Adjustments.
+          There’s no fixed amount for this, so it takes no Adjustments.
         </p>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={close}>
@@ -235,7 +235,7 @@ function OccasionAdjustmentForm({
         )}
       </FormField>
       <p className="text-sm text-muted-foreground">
-        {occasion.typeName} for this Occasion:{" "}
+        {occasion.typeName}, {whatForText(occasion)}:{" "}
         {signedCountedText(entitlement, unit)}
         {amount !== undefined && amount !== 0 && (
           <>

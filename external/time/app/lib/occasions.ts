@@ -14,6 +14,7 @@ import {
   type FullTimeWeek,
   type OccasionAmount,
   type OccasionUnit,
+  type TypeSettings,
 } from "./policies.ts";
 import { oneDayProRateExample } from "./pro-rating.ts";
 import type { CountedDay, TimeOffSpan } from "./time-off.ts";
@@ -101,6 +102,30 @@ export interface OccasionShown {
   counted: CountedDay[];
   /** Whether it takes no more, its Type no longer counting per Occasion. */
   takesNoMore?: boolean;
+}
+
+/**
+ * `occasions`, each saying whether it takes no more: one takes more only
+ * while its Type counts per Occasion, by its Worker's Effective Policy's
+ * `types`.
+ */
+export function takingMoreBy<T extends Pick<OccasionShown, "typeId">>(
+  occasions: readonly T[],
+  types: readonly {
+    type: { id: string };
+    settings: Pick<TypeSettings, "counting">;
+  }[],
+): (T & Pick<OccasionShown, "takesNoMore">)[] {
+  const perOccasion = new Set(
+    types
+      .filter(({ settings }) => settings.counting.per === "occasion")
+      .map(({ type }) => type.id),
+  );
+  return occasions.map((occasion) =>
+    perOccasion.has(occasion.typeId)
+      ? occasion
+      : { ...occasion, takesNoMore: true },
+  );
 }
 
 /**

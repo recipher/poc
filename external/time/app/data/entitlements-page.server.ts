@@ -18,6 +18,7 @@ import {
   occasionEntitlementsOf,
   type OccasionEntitlement,
 } from "../lib/occasion-figures.ts";
+import { takingMoreBy } from "../lib/occasions.ts";
 import {
   workingCalendarOf,
   type WorkingCalendarInput,
@@ -213,9 +214,16 @@ async function arrivalRowsOf(
   );
 }
 
-/** The Occasions of `workers` to adjust, by Worker, on `today`. */
+/**
+ * The Occasions of `workers` to adjust, by Worker, on `today`, each saying
+ * so where its Type no longer counts per Occasion.
+ */
 async function occasionRowsOf(
   entitlements: EntitlementsData,
+  {
+    policies,
+    types,
+  }: { policies: readonly PolicyLayer[]; types: readonly Type[] },
   workers: readonly EntitlementsWorker[],
   today: string,
 ) {
@@ -225,14 +233,26 @@ async function occasionRowsOf(
     entitlements.patternsOf(workerIds),
   ]);
   return new Map(
-    workers.map(({ id, startDate }) => [
-      id,
-      occasionEntitlementsOf(occasions.get(id) ?? [], {
-        startDate,
-        patterns: patterns.filter(({ workerId }) => workerId === id),
-        today,
-      }),
-    ]),
+    workers.map((worker) => {
+      const { id, startDate, accountArchived } = worker;
+      const policy = effectivePolicy({
+        policies,
+        types,
+        worker,
+        accountArchived,
+      });
+      return [
+        id,
+        occasionEntitlementsOf(
+          takingMoreBy(occasions.get(id) ?? [], policy.types),
+          {
+            startDate,
+            patterns: patterns.filter(({ workerId }) => workerId === id),
+            today,
+          },
+        ),
+      ];
+    }),
   );
 }
 
@@ -377,7 +397,12 @@ export async function entitlementsPageData(
       rows.map(({ id }) => id),
       today,
     ),
-    occasionRowsOf(entitlements, found.workers, today),
+    occasionRowsOf(
+      entitlements,
+      { policies: inUse, types },
+      found.workers,
+      today,
+    ),
     rollingRowsOf(
       entitlements,
       { policies: inUse, types },
