@@ -64,6 +64,23 @@ export function FormDialog({
   );
 }
 
+/**
+ * Where a Policy gives less than the layer above, `name`, how, in phrases:
+ * a note, never a refusal. Nothing where it doesn't.
+ */
+export const LessThanNote = ({
+  name,
+  less,
+}: {
+  name: string;
+  less: readonly string[];
+}) =>
+  less.length > 0 && (
+    <p className="text-xs font-medium text-amber-700">
+      Less than {name} gives: {less.join("; ")}. Allowed, but is it meant?
+    </p>
+  );
+
 /** Save and Cancel, at the foot of a dialog's form. */
 export function Buttons({
   saving,

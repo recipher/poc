@@ -1,7 +1,7 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -14,6 +14,7 @@ import {
   type OccasionUnit,
   type TypeSettings,
 } from "../lib/policies";
+import { seededAccount } from "../../db/seeded-accounts.ts";
 import { renderAt } from "../test/render";
 
 // A Type's Cases on a Policy's page (ADR 0103): their row, their dialog, and
@@ -24,6 +25,8 @@ const data = createTimeData(db);
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const entitlements = createEntitlementsData(db, alice, memoryPublisher());
+
+const acme = seededAccount("Acme Construction");
 
 const annual: TypeSettings = {
   approval: true,
@@ -68,8 +71,8 @@ async function offered(name: string, settings: TypeSettings = annual) {
   await policies.setPolicyType(id, added.value.id, settings);
   return added.value;
 }
-async function addedPolicy(country: Country) {
-  const added = await policies.addPolicy(country, null);
+async function addedPolicy(country: Country, accountId: string | null = null) {
+  const added = await policies.addPolicy(country, accountId);
   if (!added.ok) throw new Error(`${country} was refused`);
   return added.value;
 }
@@ -311,6 +314,158 @@ describe("a Type's Cases", () => {
         name: /^Kept list leave’s Cases/,
       }),
     ).toBeNull();
+  });
+
+  /** An Account Policy setting `own` where its Country sets `above`. */
+  async function overridden(
+    name: string,
+    country: Country,
+    above: TypeSettings,
+    own: TypeSettings,
+  ) {
+    const added = await offered(name);
+    const over = await addedPolicy(country);
+    await policies.setPolicyType(over.id, added.id, above);
+    const { id } = await addedPolicy(country, acme);
+    await policies.setPolicyType(id, added.id, own);
+    open(`/policies/${country}/${acme}`);
+    return { id, typeId: added.id };
+  }
+
+  it("say in the grid how they differ from the layer above's, however long the list", async () => {
+    const reasons = Array.from({ length: 14 }, (_, at) =>
+      aCase(`Reason ${at + 1}`),
+    );
+    await overridden(
+      "Marked leave",
+      "PT",
+      byCase([...reasons, aCase("Moving home", { allowance: 2 })]),
+      byCase([
+        aCase("Reason 1", { allowance: 5 }),
+        ...reasons.slice(1, 12),
+        aCase("Reason 13", { mostBlocks: 1 }),
+        reasons[13]!,
+        aCase("Pet’s death", { allowance: 1 }),
+      ]),
+    );
+
+    const own = await cell("Acme Construction in Portugal", /^Marked leave’s/);
+    expect(own).toHaveAccessibleName(
+      `Marked leave’s Cases: Reason 1, 5 days (Portugal: 3 days); ${reasons
+        .slice(1, 10)
+        .map(({ name }) => `${name}, 3 days; `)
+        .join(
+          "",
+        )}Reason 13, 3 days, up to 1 Block (Portugal: any number of Blocks); Pet’s death, 1 day, added; and 3 more; Moving home, left out`,
+    );
+    expect(within(own).getByText("Portugal: 3 days")).toBeVisible();
+    expect(within(own).getByText("Moving home").tagName).toBe("S");
+    // The Country's own list has none above it to differ from.
+    expect(
+      within(await table("Acme Construction in Portugal")).getAllByText(
+        "added",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("are marked in the dialog, those left out to add back, and what's less said but never refused", async () => {
+    const { id, typeId } = await overridden(
+      "Undone leave",
+      "IT",
+      byCase(),
+      byCase([aCase("Wedding"), aCase("Death of a parent", { allowance: 4 })]),
+    );
+    const policy = "Acme Construction in Italy";
+    fireEvent.click(await cell(policy, /^Undone leave’s Cases: /));
+    const form = await dialog();
+    expect(form.getByRole("button", { name: /^Wedding added/ })).toBeVisible();
+    expect(
+      form.getByRole("button", { name: /^Death of a parent/ }),
+    ).toHaveTextContent("Italy: 3 days");
+    expect(
+      form.getByRole("list", { name: "2 Cases of Italy’s not here" }),
+    ).toBeVisible();
+    // More, or added, is only marked.
+    expect(form.getByText(/^Less than/)).toHaveTextContent(
+      "Less than Italy gives: 2 of its Cases left out. Allowed, but is it meant?",
+    );
+
+    click(form, "Add it back: Marriage");
+    click(form, /^Death of a parent/);
+    type(form, "Allowance", "2");
+    expect(form.getByText(/^Less than/)).toHaveTextContent(
+      "Less than Italy gives: Death of a parent: 2 days, not 3 days; 1 of its Cases left out. Allowed, but is it meant?",
+    );
+    click(form, "Save");
+    await saved();
+    expect(await entryOf(id, typeId)).toEqual(
+      byCase([
+        aCase("Wedding"),
+        aCase("Death of a parent", { allowance: 2 }),
+        family[0]!,
+      ]),
+    );
+
+    fireEvent.click(await cell(policy, /^Undone leave’s Cases: /));
+    const again = await dialog();
+    click(again, "Start again from Italy’s");
+    expect(again.queryByText(/^Less than|^Italy: |not here$/)).toBeNull();
+    click(again, "Save");
+    await saved();
+    expect(await entryOf(id, typeId)).toEqual(byCase());
+  });
+
+  it("say their amounts afresh when added back, or started again, in another unit", async () => {
+    await overridden(
+      "Other unit leave",
+      "GR",
+      byCase(),
+      byCase([aCase("Marriage", { allowance: 1 })], "weeks"),
+    );
+    fireEvent.click(
+      await cell("Acme Construction in Greece", /^Other unit leave’s Cases: /),
+    );
+    const form = await dialog();
+    click(form, "Add it back: Death of a parent");
+    expect(form.getByLabelText("Allowance")).toHaveValue(null);
+    expect(form.getByText(/each amount is said afresh/)).toBeVisible();
+    click(form, "Start again from Greece’s");
+    expect(lines(form)).toEqual(family.map(({ name }) => name));
+    expect(form.getAllByText("No amount yet")).toHaveLength(2);
+  });
+
+  it("are held against one amount, where only one of the two layers lists any", async () => {
+    const one: TypeSettings = {
+      ...byCase(),
+      counting: {
+        per: "occasion",
+        unit: "days",
+        proRate: false,
+        gives: { allowance: 5, deadline: null, mostBlocks: null },
+      },
+    };
+    await overridden("One amount leave", "FR", byCase(), one);
+    fireEvent.click(
+      await cell("Acme Construction in France", /^One amount leave: /),
+    );
+    const form = await dialog();
+    expect(form.getByText(/^Less than/)).toHaveTextContent(
+      "Less than France gives: Marriage: 5 days, not 10 days; Illness of a child: 5 days, where it sets no fixed amount. Allowed, but is it meant?",
+    );
+    cleanup();
+
+    await overridden("Listed instead leave", "AT", one, byCase());
+    const own = await cell(
+      "Acme Construction in Austria",
+      /^Listed instead leave’s Cases: /,
+    );
+    expect(within(own).queryByText("added")).toBeNull();
+    fireEvent.click(own);
+    const list = await dialog();
+    expect(list.getByText(/^Less than/)).toHaveTextContent(
+      "Less than Austria gives: Marriage: start within 4 weeks, where it has no Deadline, and up to 1 Block, not any number of Blocks; Death of a parent: 3 days, not 5 days. Allowed, but is it meant?",
+    );
+    expect(list.queryByRole("button", { name: /^Start again/ })).toBeNull();
   });
 
   it("are said in full in the Changes", async () => {
