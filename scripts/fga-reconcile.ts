@@ -1,7 +1,7 @@
 // The root's `npm run fga:reconcile -- --stage <stage> --worker-port <port>
 // --account-port <port>`: puts a stage's FGA store back in line with
-// Worker's and Account's databases (ADR 0034). See "A stage's FGA" in
-// docs/development.md. Nothing schedules it.
+// Worker's and Account's databases (ADR 0034). See "Repairing drift" in
+// docs/development/fga.md. Nothing schedules it.
 
 import { accountTuples } from "@poc/account/tuples";
 import { reconcile } from "@poc/fga/reconcile";

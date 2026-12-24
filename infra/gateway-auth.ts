@@ -6,7 +6,7 @@
 // import of Claude. Other teams' systems share that tenant, so nothing here
 // may take over what's theirs. One step is by hand, opening the database
 // connection to third-party clients, since `infra/` doesn't own it
-// (`docs/development.md`, A stage's External agents).
+// (`docs/development/external-agents.md`, A stage's External agents).
 
 import { emailClaim } from "@poc/auth/core/email-claim";
 import { readScope } from "@poc/gateway/contract";

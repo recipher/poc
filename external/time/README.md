@@ -266,7 +266,7 @@ All three give Leave only (`isTeamLeave`): a Worker's Absence and their [Leave f
 
 **A long name is cut short.** A Worker's name has no limit and a Type's may be 80 characters of several bytes each, so a page of 25 rows that each carried both could pass the size a result may be, which `find_leave_requests` gives the model no way to narrow. Every Tool that gives a Worker's or a Type's name gives at most `nameBytes` of it (`shortName` in `app/tools/lists.ts`), counted as the bytes it takes in the result, with "…" where it's cut: the whole name is on the page the link opens. The size tests fill every list with names at that length, in characters of three bytes.
 
-Run one by hand with `npm run tool` ([Running a Tool by hand](../../docs/development.md#running-a-tool-by-hand)), with `TIME_TODAY` as today when it's set.
+Run one by hand with `npm run tool` ([Running a Tool by hand](../../docs/development/local.md#running-a-tool-by-hand)), with `TIME_TODAY` as today when it's set.
 
 ## Running it
 
@@ -381,7 +381,7 @@ Every step is by hand: nothing deploys or announces for you, and each announce i
 On `qa` and production, the hand-made clients first, since the deploys read their secrets:
 
 1. **Time's own**: `poc-time-deploy` in the stage's Auth0 tenant ([The deploy client](../../docs/external-apps.md#the-deploy-client)) and the `time` client in the stage's Auth0 FGA store ([FGA](../../docs/external-apps.md#fga)), their five secrets set for the stage ([`qa`](#qa)).
-2. **The Inbox's**, for its Notifications of Time off: the `inbox` client in the stage's Auth0 FGA store (Settings → Authorized Clients), with only the "Read and query" permission, for `InboxSubscriber`'s ListUsers ([ADR 0072](../../docs/adr/0072-the-inbox-finds-an-apps-recipients-by-asking-fgas-listusers.md)). Put its id and secret in the platform's `.env.<stage>` as `FGA_INBOX_CLIENT_ID` and `FGA_INBOX_CLIENT_SECRET`, and set them from the repo root with `npm run secrets:set -- --stage <stage>`, which sets them as `FgaInboxClientId` and `FgaInboxClientSecret` ([docs/development.md](../../docs/development.md), "A stage's FGA" and "Secrets"). The platform's deploy links them to `InboxSubscriber` as `InboxFga`, so set them before it.
+2. **The Inbox's**, for its Notifications of Time off: the `inbox` client in the stage's Auth0 FGA store (Settings → Authorized Clients), with only the "Read and query" permission, for `InboxSubscriber`'s ListUsers ([ADR 0072](../../docs/adr/0072-the-inbox-finds-an-apps-recipients-by-asking-fgas-listusers.md)). Put its id and secret in the platform's `.env.<stage>` as `FGA_INBOX_CLIENT_ID` and `FGA_INBOX_CLIENT_SECRET`, and set them from the repo root with `npm run secrets:set -- --stage <stage>`, which sets them as `FgaInboxClientId` and `FgaInboxClientSecret` ([A stage's FGA](../../docs/development/fga.md#a-stages-fga) and [Secrets](../../docs/development/secrets-and-infra.md#secrets)). The platform's deploy links them to `InboxSubscriber` as `InboxFga`, so set them before it.
 
 Personal stages need none of these: they use the dev tenant's fallback secrets and the local OpenFGA.
 

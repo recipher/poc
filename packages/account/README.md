@@ -34,7 +34,7 @@ FGA decides, asked live as the request's User ([ADR 0036](../../docs/adr/0036-th
 
 ## Tools
 
-Account offers the Assistant its Tools from `/tools` and `/tools/<name>`, to the Shell's server with the credential alone ([`@poc/tools`' README](../tools/README.md), [ADR 0091](../../docs/adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)), as Worker does. They sit in `app/tools/`, one file each, and are handed the request's `AccountData` and asker, as a loader is. `npm run tool -w @poc/account` runs one by hand ([docs/development.md](../../docs/development.md#running-a-tool-by-hand)). `tools.json` and `examples.json` beside them are what the Assistant's live checks give the models, held true by `committed.test.ts` ([`@poc/tools`' README](../tools/README.md#what-an-app-commits-for-the-live-checks)).
+Account offers the Assistant its Tools from `/tools` and `/tools/<name>`, to the Shell's server with the credential alone ([`@poc/tools`' README](../tools/README.md), [ADR 0091](../../docs/adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)), as Worker does. They sit in `app/tools/`, one file each, and are handed the request's `AccountData` and asker, as a loader is. `npm run tool -w @poc/account` runs one by hand ([docs/development/local.md](../../docs/development/local.md#running-a-tool-by-hand)). `tools.json` and `examples.json` beside them are what the Assistant's live checks give the models, held true by `committed.test.ts` ([`@poc/tools`' README](../tools/README.md#what-an-app-commits-for-the-live-checks)).
 
 - **`find_accounts`** searches and counts the Accounts the User may see by name or Owner's email, by the list's own `viewableAccounts` and `searchAccounts`: at most `listSize` a page (`@poc/tools`) with the exact total, each with its id and its Shell path as a link. Its filters are ones `searchAccounts` gained for it, and `archived` lists only the Archived, as Show archived does. It returns what a row of the list shows, the Owner's email included. It's where an Account's name becomes the id every other Tool and filter takes, Worker's `find_workers` included. Names and emails have no length limit, so a page of very long ones could pass the most the Shell takes, `@poc/tools`' `resultLimitBytes`: its test holds 80-character names and long emails to under it.
 - **`get_account`** returns one Account by id to a User who may view it, through `findAccountAs`, which asks `can_view` on it as its page does: what its page's profile shows, its Owner's email included, its Account members with their Account roles as the page names them, and the Closures and Worked Holidays of one year of its Holidays tab, with its Shell path as a link.
@@ -52,7 +52,7 @@ Account writes each Account's tuples to FGA, its Account members' roles on it, a
 - **Each member's roles** are written as relations of the same name on the Account (`account:<id>#payroll_manager`, `#workforce_manager`), from the Account's members as they are now; a role taken away, or a removed member's, is deleted.
 - **Membership lasts while the email owns any Account**, Archived included, so handing one Account on keeps an Owner's membership until their last goes. Likewise `app:account#account_member` lasts while the email is a member of any Account, `app:entities#payroll_manager` and `app:payroll#payroll_manager` while it's a Payroll manager of any Account, and `app:worker#workforce_manager` while it's a Workforce manager of any Account, Archived included. All are written under the same lock per email (`TupleSource`'s `grants`, in `@poc/fga/server`).
 - **A save drains after its commit and before publishing its Event**, so Worker, which clears its cached lists when it hears an Owner change, asks FGA once FGA has it. A failed drain is logged and the save still succeeds; `AccountOutboxSweep` (`db/sweep.ts`) and the migrator also drain. The drain clears the cached lists of every email it touches, so an Owner change shows at once for both Owners.
-- **Repairing drift** is the root's `npm run fga:reconcile` (docs/development.md "Repairing drift"), over the same source, exported as `@poc/account/tuples`.
+- **Repairing drift** is the root's `npm run fga:reconcile` (docs/development/fga.md, "Repairing drift"), over the same source, exported as `@poc/account/tuples`.
 
 ## Account members
 
@@ -128,9 +128,9 @@ It runs under `sst shell`, which gives it the stage's `AccountDatabase` and `Bus
    npx sst shell --stage <stage> -- npm run announce -w @poc/account
    ```
 
-2. **On `qa` and production**, through Session Manager, since the cluster is private ([Reaching a deployed cluster](../../docs/development.md#reaching-a-deployed-cluster)):
+2. **On `qa` and production**, through Session Manager, since the cluster is private ([Reaching a deployed cluster](../../docs/development/databases.md#reaching-a-deployed-cluster)):
    1. Read Account's connection: `npx sst shell --stage <stage> -- printenv SST_RESOURCE_AccountDatabase` (its `host`; it connects as `account_app`, which may read Accounts).
-   2. Forward a local port to that host through the stage's NAT instance, as `docs/development.md` shows, and leave it running.
+   2. Forward a local port to that host through the stage's NAT instance, as `docs/development/databases.md` shows, and leave it running.
    3. Announce through it. `PGHOST` and `PGPORT` point it at the forward, keeping the link's user and password; the certificate names the cluster's host, not `localhost`, so TLS isn't verified:
 
       ```sh
