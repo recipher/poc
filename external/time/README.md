@@ -663,19 +663,19 @@ On any other day they're dated from the day it runs, Oliver's and Sanne's up to 
 
 **Steps** (`db/seed-steps.ts`) go last. The Policies are **examples and not legal advice**, all of Annual leave, by System, on the Default Policy's Leave year from 1 January, with nothing carried over:
 
-| Policy                                    | Allowance | Steps                                                    | Count                              |
-| ----------------------------------------- | --------- | -------------------------------------------------------- | ---------------------------------- |
-| Dominican Republic                        | 14 days   | none                                                     |                                    |
-| Evergreen Maintenance, Dominican Republic | 25 days   | a contract's: 26 at 1 year, then 1 more a year, to 30    | from the next Leave year           |
-| South Korea                               | 15 days   | 16 at 3 years, then 1 more every 2 years, to 25 at 21    | for the Leave year they're reached in |
+| Policy                                    | Allowance | Steps                                                 | Count                                 |
+| ----------------------------------------- | --------- | ----------------------------------------------------- | ------------------------------------- |
+| Dominican Republic                        | 14 days   | none                                                  |                                       |
+| Evergreen Maintenance, Dominican Republic | 25 days   | a contract's: 26 at 1 year, then 1 more a year, to 30 | from the next Leave year              |
+| South Korea                               | 15 days   | 16 at 3 years, then 1 more every 2 years, to 25 at 21 | for the Leave year they're reached in |
 
 South Korea's law runs each Worker's Leave year from their Start date, so only its amounts are followed. All four Workers are Evergreen Maintenance's, so Impersonating its Owner, Mei Tanaka, shows them in one Team. On 15 June 2026 (`db/seed-steps.test.ts` asserts each):
 
-| Worker         | What it shows                                                                                                                                  |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rafael Almonte | 25 days before 1 year's service, **the first Step to come**: 26 from 1 January 2027                                                             |
-| Carolina Peña  | 29 days at 4 years, **the last Step to come**: 30 from 1 January 2027                                                                          |
-| Kim Min-jun    | 16 days at 3 years, **a Step just reached**, on 8 May 2026; 17 from 1 January 2028                                                              |
+| Worker         | What it shows                                                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Rafael Almonte | 25 days before 1 year's service, **the first Step to come**: 26 from 1 January 2027                                                        |
+| Carolina Peña  | 29 days at 4 years, **the last Step to come**: 30 from 1 January 2027                                                                      |
+| Kim Min-jun    | 16 days at 3 years, **a Step just reached**, on 8 May 2026; 17 from 1 January 2028                                                         |
 | Park Seo-yeon  | 25 days at 21 years, **none left**, by a **Service date** of 1 November 2004; from the Start date, 5 April 2021, it would be 17 at 5 years |
 
 Their dates are fixed, so on a later day each has moved on with its service. The Leave year before the one the seed runs in closed without Steps, as its Carry-overs are made first.

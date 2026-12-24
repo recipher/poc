@@ -128,12 +128,7 @@ const parentalLeaveWorkers = [
 /** The two Workers Steps are seen with, by their Start and Service dates. */
 const steppedWorkers = [
   ["01M564XR00D781R8C5K2YGSVFP", "Kim Min-jun", "2023-05-08", null],
-  [
-    "01M5ZWWY000Z37ZN059GPKQTMT",
-    "Park Seo-yeon",
-    "2021-04-05",
-    "2004-11-01",
-  ],
+  ["01M5ZWWY000Z37ZN059GPKQTMT", "Park Seo-yeon", "2021-04-05", "2004-11-01"],
 ];
 
 const workers = () =>
