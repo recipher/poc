@@ -1003,6 +1003,62 @@
           }
         ]
       }
+    },
+    "allowance-by-steps": {
+      "note": "The Allowance of a Type with `service` grows by Steps, and only the next one can be seen. Asked about one after it, or how much there will be further on than it, say you can only see the next: give no figure for later, and never say there are none.",
+      "leaveYear": {
+        "year": 2026,
+        "firstDay": "2026-01-01",
+        "lastDay": "2026-12-31"
+      },
+      "link": "/time/my-time-off/2026",
+      "types": {
+        "total": 1,
+        "items": [
+          {
+            "id": "01MA5ERJFJFZRABB3SGCD5ST01",
+            "name": "Annual leave",
+            "family": "leave",
+            "offered": true,
+            "needsApproval": true
+          }
+        ]
+      },
+      "balances": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5ST01",
+            "unit": "working days",
+            "entitlement": 26,
+            "taken": 14,
+            "booked": 3,
+            "awaiting": 0,
+            "left": 9,
+            "service": {
+              "allowance": 26,
+              "why": "Your Allowance is 26 days because you reached 2 years’ service on 8 Apr 2026, and it counts for the whole of this Leave year.",
+              "next": {
+                "allowance": 27,
+                "from": "2027-01-01"
+              }
+            }
+          }
+        ]
+      },
+      "timeOff": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5ST01",
+            "state": "approved",
+            "firstDay": "2026-12-29",
+            "lastDay": "2026-12-31",
+            "days": 3,
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCR8ST02"
+          }
+        ]
+      }
     }
   },
   "get_my_working_days": {
@@ -1257,6 +1313,56 @@
             "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2027?timeoff=01MA5HZCFJ87XBQAD6JBP6EJBN"
           }
         ]
+      }
+    },
+    "allowance-by-steps": {
+      "note": "This covers Leave only, not Absence or parental leave. Team shows everyone who's off. The Allowance of a Type with `service` grows by Steps, and only the next one can be seen. Asked about one after it, or how much there will be further on than it, say you can only see the next: give no figure for later, and never say there are none.",
+      "worker": {
+        "id": "01KEN5MG00JT6C9RPDZ898H13J",
+        "name": "Lotte Peeters",
+        "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J"
+      },
+      "leaveYear": {
+        "year": 2026,
+        "firstDay": "2026-01-01",
+        "lastDay": "2026-12-31"
+      },
+      "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2026",
+      "types": {
+        "total": 1,
+        "items": [
+          {
+            "id": "01MA5ERJFJFZRABB3SGCD5ST01",
+            "name": "Annual leave",
+            "needsApproval": true
+          }
+        ]
+      },
+      "balances": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5ST01",
+            "unit": "working days",
+            "entitlement": 26,
+            "taken": 14,
+            "booked": 3,
+            "awaiting": 0,
+            "left": 9,
+            "service": {
+              "allowance": 26,
+              "why": "Their Allowance is 26 days because they reached 2 years’ service on 8 Apr 2026, and it counts for the whole of this Leave year.",
+              "next": {
+                "allowance": 27,
+                "from": "2027-01-01"
+              }
+            }
+          }
+        ]
+      },
+      "leave": {
+        "total": 0,
+        "items": []
       }
     }
   },

@@ -653,7 +653,11 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
           </section>
         </>
       )}
-      <AdjustmentDialog cell={cell} onClose={() => setCell(undefined)} />
+      <AdjustmentDialog
+        cell={cell}
+        today={today}
+        onClose={() => setCell(undefined)}
+      />
       <ArrivalAdjustmentDialog
         adjusted={arrivalCell}
         onClose={() => setArrivalCell(undefined)}

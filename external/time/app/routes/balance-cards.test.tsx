@@ -14,6 +14,7 @@ import { createTimeData } from "../data/workers.server";
 import { createWorkingPatternsData } from "../data/working-patterns.server";
 import { noCarryOver } from "../lib/policies";
 import { renderAt } from "../test/render";
+import { chooseOption } from "../test/select";
 
 // Each Balance a card that explains itself, with its Allowance drawn
 // across the Leave year. The Default Policy has a 7h 30m Standard day, so a
@@ -391,5 +392,56 @@ describe("a Balance card", () => {
     expect(await screen.findByText(/^Left: /)).toHaveTextContent(
       "Left: 30 days → 29 days",
     );
+  });
+});
+
+describe("the Time off form, of a Type with Steps", () => {
+  /** The form, asking for Long service leave from `first` to `last`. */
+  async function asking(
+    who: typeof oliver,
+    year: number,
+    [first, last]: [string, string],
+  ) {
+    renderAt(`/my-time-off/${year}`, data, ownerOf(who));
+    fireEvent.click(await screen.findByLabelText(new RegExp(`^${first}:`)));
+    fireEvent.click(screen.getByLabelText(new RegExp(`^${last}:`)));
+    const form = within(await screen.findByRole("form", { name: "Time off" }));
+    await chooseOption(form, "Type", /^Long service leave/);
+    return within(form.getByRole("region", { name: "What it counts" }));
+  }
+
+  it("says what the Leave year has throughout before a Step still to come, and nothing once it's reached", async () => {
+    const next = await asking(hannah, 2027, [
+      "Monday 1 February 2027",
+      "Tuesday 2 February 2027",
+    ]);
+    expect(
+      next.getByText(
+        "That Leave year has 31 days throughout, for the 6 years’ service reached on 1 Jun 2027.",
+      ),
+    ).toBeVisible();
+    cleanup();
+
+    const reached = await asking(hannah, 2026, [
+      "Monday 6 July 2026",
+      "Tuesday 7 July 2026",
+    ]);
+    expect(
+      reached.getByText("Leaves 28 days of Long service leave."),
+    ).toBeVisible();
+    expect(reached.queryByText(/throughout/)).toBeNull();
+  });
+
+  it("says it's before pro-rating where the Leave year has only a part of it", async () => {
+    const pattern = await asking(oliver, 2026, [
+      "Monday 6 July 2026",
+      "Tuesday 7 July 2026",
+    ]);
+
+    expect(
+      pattern.getByText(
+        "That Leave year has 31 days throughout, before pro-rating, for the 6 years’ service reached on 7 Sep 2026.",
+      ),
+    ).toBeVisible();
   });
 });

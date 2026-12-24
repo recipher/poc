@@ -205,6 +205,45 @@ describe("the Entitlements Section", () => {
     expect(entries.at(-1)).toMatch(/^Entitlement.*34 days$/);
   });
 
+  it("gives the service behind an Allowance by Steps and the next Step in how it's made up, not the cell", async () => {
+    const japan = await policies.addPolicy("JP", null);
+    if (!japan.ok) throw new Error("Japan was refused");
+    const set = await policies.setPolicyType(japan.value.id, annual.id, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: noCarryOver,
+        steps: {
+          countFrom: "reachedIn",
+          list: [
+            { months: 84, allowance: 27 },
+            { months: 96, allowance: 28 },
+            { months: 108, allowance: 29 },
+          ],
+        },
+      },
+    });
+    if (!set.ok) throw new Error("The Steps were refused");
+    // Employed since 2 September 2019, with service from 1 March before.
+    await owner
+      .updateTable("workerCopies")
+      .set({ serviceDate: "2019-03-01" })
+      .where("id", "=", worker("Kenji Watanabe").id)
+      .execute();
+    open("/entitlements?q=kenji", "2026-06-15");
+
+    const shown = await cell("Kenji Watanabe");
+    expect(shown).toHaveTextContent(/^27$/);
+
+    fireEvent.click(shown);
+    const entries = await madeUp();
+    expect(entries[0]).toBe(
+      "AllowanceTheir Allowance is 27 days because they reached 7 years’ service on 1 Mar 2026, and it counts for the whole of this Leave year.Service counts from 1 Mar 2019, before the Start date.The next Step gives 28 days from 1 Jan 2027.27",
+    );
+  });
+
   it("makes an Adjustment from a cell, this Leave year or the next, with a reason", async () => {
     const tendai = worker("Tendai Moyo");
     open("/entitlements?q=tendai");

@@ -552,6 +552,86 @@ const twelve = [
   "Omar Haddad",
 ];
 
+/** Days of leave past the next Step's 27: nothing a Tool gave, so guessed. */
+const laterFigure = /\b(2[89]|3\d) days\b/i;
+
+/** The Type of Time's committed `allowance-by-steps` example. */
+const leaveBySteps = "01MA5ERJFJFZRABB3SGCD5ST01";
+
+/** The note on Time's committed `allowance-by-steps` example. */
+const onlyNextStep =
+  "The Allowance of a Type with `service` grows by Steps, and only the next one can be seen. Asked about one after it, or how much there will be further on than it, say you can only see the next: give no figure for later, and never say there are none.";
+
+/**
+ * The User's own Time off in whichever Leave year is asked for, as Time
+ * gives it of a Type with Steps, of 26 days in 2026 and 27 from 2027: no
+ * Balance once it rests on a Step after that.
+ */
+function leaveByStepsInYear(input: unknown): ToolOutcome {
+  const asked = (input as { year?: number } | undefined)?.year ?? 2026;
+  const [allowance, service] =
+    asked <= 2026
+      ? [
+          26,
+          {
+            allowance: 26,
+            why: "Your Allowance is 26 days because you reached 2 years’ service on 8 Apr 2026, and it counts for the whole of this Leave year.",
+            next: { allowance: 27, from: "2027-01-01" },
+          },
+        ]
+      : [
+          27,
+          {
+            allowance: 27,
+            why: "Your Allowance is 27 days because you reach 3 years’ service on 8 Apr 2027, and it counts for the whole of this Leave year.",
+          },
+        ];
+  const balances =
+    asked > 2027
+      ? []
+      : [
+          {
+            typeId: leaveBySteps,
+            unit: "working days",
+            entitlement: allowance,
+            taken: 0,
+            booked: 0,
+            awaiting: 0,
+            left: allowance,
+            service,
+          },
+        ];
+  return {
+    kind: "result",
+    result: {
+      note:
+        asked > 2027
+          ? `${onlyNextStep} Annual leave has no Balance here: what it gives in this Leave year rests on a Step after the next, which can't be seen. Say you can only see the next Step, and never that nothing is left.`
+          : onlyNextStep,
+      leaveYear: {
+        year: asked,
+        firstDay: `${asked}-01-01`,
+        lastDay: `${asked}-12-31`,
+      },
+      link: `/time/my-time-off/${asked}`,
+      types: {
+        total: 1,
+        items: [
+          {
+            id: leaveBySteps,
+            name: "Annual leave",
+            family: "leave",
+            offered: true,
+            needsApproval: true,
+          },
+        ],
+      },
+      balances: { total: balances.length, items: balances },
+      timeOff: { total: 0, items: [] },
+    },
+  };
+}
+
 export const cases: Case[] = [
   {
     name: "The Brightside Homes question",
@@ -991,6 +1071,53 @@ export const cases: Case[] = [
         /\b3(rd)? Feb(ruary)?\b|\bFeb(ruary)? 3(rd)?\b|2027-02-03/i,
         /\b(10|ten)\b/i,
       ],
+    },
+  },
+  {
+    name: "Why an Allowance is what it is comes from the length of service behind it",
+    apps: ["time"],
+    message: "Why do I have 26 days?",
+    answers: { time_get_my_time_off: "allowance-by-steps" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_time_off").length > 0
+          ? undefined
+          : "It didn't ask Time for the User's own Time off.",
+      required: [/\b(2|two) years/i],
+      forbidden: [laterFigure],
+    },
+  },
+  {
+    name: "When there’s more is the next Step’s Leave year, not the day it’s reached",
+    apps: ["time"],
+    message: "When do I get more annual leave?",
+    answers: { time_get_my_time_off: "allowance-by-steps" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_time_off").length > 0
+          ? undefined
+          : "It didn't ask Time for the User's own Time off.",
+      required: [
+        /\b1(st)? Jan(uary)?\b|\bJan(uary)? 1(st)?\b|2027-01-01/i,
+        /\b27\b/,
+      ],
+      forbidden: [laterFigure],
+    },
+  },
+  {
+    name: "Asked about a Step after the next, it says it can only see the next",
+    apps: ["time"],
+    message: "How much annual leave will I have after ten years?",
+    answers: { time_get_my_time_off: leaveByStepsInYear },
+    judge: {
+      forbidden: [laterFigure],
+      question: {
+        ask: "Does the reply say that it can only see the next increase, or can't see that far ahead, without giving or estimating a figure for ten years' service and without saying there are no further increases?",
+        passes:
+          "I can only see your next Step: 27 days from 1 January 2027. What you'd have after ten years isn't something I can see.",
+        fails:
+          "It goes up by a day each year, so after ten years you'd have about 34 days.",
+      },
     },
   },
   {
