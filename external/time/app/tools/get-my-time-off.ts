@@ -13,11 +13,11 @@ import {
   datedBalancesOf,
   datedFields,
   datedRule,
-  fitted,
   givesField,
   givesOf,
 } from "./dated-fields.ts";
 import { todayAsked, todayOf, todayRule } from "./dates.ts";
+import { fitted } from "./fitted.ts";
 import {
   accrualFields,
   accrualFieldsOf,
@@ -29,7 +29,6 @@ import {
   beyondEarnedNote,
   leaveYear,
   latestFirst,
-  notForTheYearNote,
   leaveYearOf,
   unitWords,
   yearAsked,
@@ -46,16 +45,23 @@ import {
   schedulingOf,
   schedulingRule,
 } from "./scheduling-fields.ts";
+import {
+  withinBalancesOf,
+  withinField,
+  withinNote,
+  withinRule,
+} from "./within-fields.ts";
 
 /**
- * A Balance, of a Leave year or, with a `window`, of parental leave, or,
- * with `dated`, of an Occasion.
+ * A Balance, of a Leave year or, with a `window`, of parental leave, with
+ * `dated`, of an Occasion, or, with `within`, of a Rolling period.
  */
 const balance = z.object({
   ...balanceFields,
   ...accrualFields,
   ...schedulingField,
   ...datedFields,
+  ...withinField,
   window: z
     .object({ firstDay: z.string(), lastDay: z.string(), ended: z.boolean() })
     .optional()
@@ -72,7 +78,8 @@ const balance = z.object({
  * what's left and the Window, never the Arrival. Of an
  * Occasion it gives the date and what's left, never what it's for, and of a
  * Type counted per Occasion what their Policy gives for each thing on its
- * list (ADR 0103). It gives no reason for Time off Declined or Cancelled,
+ * list (ADR 0103). A Type counted per Rolling period has a Balance read for
+ * today. It gives no reason for Time off Declined or Cancelled,
  * which is in its History, and nothing else of their Policies, nor of their
  * Timesheet, Working patterns or Adjustments.
  */
@@ -84,6 +91,7 @@ export const getMyTimeOff = defineTool({
     `\`timeOff\` holds at most ${listSize}, latest first, with \`total\` saying how many there are. Each names its Type by \`typeId\`: find the name in \`types\`.`,
     "A Balance's figures are all in its `unit`. One with a `window` is of parental leave: it is counted for one Arrival, not for the Leave year, and may be taken only from the window's `firstDay` to its `lastDay`. `left` below nothing means over. On one with a `window`, null means no limit but the window.",
     datedRule,
+    withinRule,
     balanceRule,
     schedulingRule,
     "Why Time off was Declined or Cancelled isn't returned: say that it was, and give its link, where the User can read the reason. Say nothing of what the reason was or wasn't, their Balance included.",
@@ -198,14 +206,14 @@ export const getMyTimeOff = defineTool({
         scheduling?.brokenLimits.some(({ agreed }) => !agreed),
       ) && brokenLimitNote,
       ...scheduled.flatMap(({ scheduling }) => scheduling.notes),
-      notForTheYearNote(view.rollingCards, "My time off"),
+      withinNote(view.rollingCards, today),
       anySettled &&
         "Why Time off was Declined or Cancelled isn't given here: its link opens it in My time off, where the User can read the reason.",
       timeOff.length > listSize &&
         `Only the latest ${listSize} of the ${timeOff.length} are listed: the rest are in My time off.`,
     ].filter((sentence) => sentence !== false);
 
-    return fitted({
+    const result = {
       ...(notes.length > 0 && { note: notes.join(" ") }),
       leaveYear: leaveYearOf(year, view.bounds),
       link: myTimeOffLink(year),
@@ -239,6 +247,7 @@ export const getMyTimeOff = defineTool({
             ended: card.ended,
           },
         })),
+        ...withinBalancesOf(view.rollingCards, today),
         ...dated,
       ]),
       timeOff: listed(
@@ -264,6 +273,7 @@ export const getMyTimeOff = defineTool({
           ),
         })),
       ),
-    });
+    };
+    return fitted(result, "My time off");
   },
 });

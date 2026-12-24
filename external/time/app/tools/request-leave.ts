@@ -22,8 +22,16 @@ import {
 import { ownsWorker } from "../lib/decider.ts";
 import { leaveYearOn } from "../lib/leave-year.ts";
 import { proposedLimitsOf } from "../lib/limits.ts";
+import type { Family } from "../lib/policies.ts";
 import { requirementChangesOf } from "../lib/requirements.ts";
 import {
+  askingInRolling,
+  fallsInText,
+  overRollingText,
+  startsNewText,
+} from "../lib/rolling-asking.ts";
+import {
+  type CountedDay,
   countedTotal,
   passedOverText,
   spanProblem,
@@ -73,8 +81,7 @@ const addedNote =
 
 /**
  * The refusal of Time off for an Arrival, or of a Type counted per
- * Occasion or per Rolling period, or of Absence, which isn't asked for
- * here: it says where the User does it instead, with the `link`, and,
+ * Occasion, or of Absence, which isn't asked for here: it says where the User does it instead, with the `link`, and,
  * where given, what the form there does for them (`why`).
  */
 const refuseToMyTimeOff = (what: string, link: string, why = "") =>
@@ -138,8 +145,7 @@ const newTimeOff = (workerId: string, asked: Input): NewTimeOff => ({
  * The User's own Worker, to ask for Leave for, with the Type asked for if
  * their Effective Policy offers it; or the refusal. FGA is asked afresh
  * whether they own the Worker, by the form's own rule (`ownsWorker`).
- * Absence, leave for an Arrival and leave counted per Occasion or per
- * Rolling period are refused: only Leave of the Leave year is asked for here.
+ * Absence, leave for an Arrival and leave counted per Occasion are refused.
  */
 async function ownLeaveOf(asked: Input, context: TimeToolContext) {
   const own = await ownWorkerOf(context);
@@ -158,9 +164,6 @@ async function ownLeaveOf(asked: Input, context: TimeToolContext) {
       link,
       ", where the form tells them who will see what it’s for",
     );
-  }
-  if (offered?.settings.counting.per === "rolling") {
-    return refuseToMyTimeOff(offered.type.name, link);
   }
   if (offered?.settings.counting.per === "arrival") {
     return refuseToMyTimeOff(
@@ -202,6 +205,36 @@ function scheduledOf(
   };
 }
 
+/**
+ * What the form says of new Time off's `counted` days, `from` its first, of
+ * a Type counted per Rolling period (ADR 0103), in `view`: what could be
+ * taken that day, or how much falls in each and where it starts a new one,
+ * and a warning of what goes over. Nothing for a Type counted another way.
+ */
+function rollingOf(
+  view: NonNullable<Awaited<ReturnType<typeof readWorkerYear>>>["view"],
+  { id, family }: { id: string; family: Family },
+  {
+    counted,
+    from,
+    today,
+  }: { counted: readonly CountedDay[]; from: string; today: string },
+) {
+  const rolling = view.offered.find((type) => type.id === id)?.rolling;
+  if (!rolling) return { leaves: [], warnings: [] };
+  const asking = askingInRolling({
+    rolling,
+    asked: counted,
+    from,
+    patterns: view.calendar.patterns ?? [],
+    today,
+  });
+  return {
+    leaves: [...fallsInText(asking), ...startsNewText(asking)],
+    warnings: overRollingText(asking, family),
+  };
+}
+
 /** What a card says a request would do, and what that was worked out from. */
 interface Said {
   summary: string;
@@ -214,8 +247,9 @@ interface Said {
 /**
  * What adding `timeOff` does, in Time's words, as its form says before
  * it's sent: the Type, the days and what they count, what they pass over,
- * who decides, what it leaves of the Balance, and a warning where that's
- * more than is left. All from what the write is `adding`, in its own
+ * who decides, what it leaves of the Balance, or of a Rolling period what
+ * could be taken that day or how much falls in each, and a warning where
+ * that's more than is left. All from what the write is `adding`, in its own
  * transaction, so the card can't say one thing and the write do another.
  * Nothing where Time no longer holds the Worker.
  */
@@ -243,13 +277,20 @@ async function saidOf(
     span: timeOff,
     today,
   });
+  const inRolling = rollingOf(read.view, offered.type, {
+    counted: counted.days,
+    from: timeOff.firstDay,
+    today,
+  });
   const summary = [
     `${typeName}, ${datesText(timeOff, today)}, ${countedText(countedTotal(unit, counted), unit)}.`,
     ...(passedOver ? [`${notCountedText(passedOver)}.`] : []),
     enteredText(offered.settings.approval),
+    ...inRolling.leaves,
     ...leaves,
     ...meets,
     ...warnings,
+    ...inRolling.warnings,
     ...brokenLimits,
   ].join(" ");
   const fingerprinted = {
