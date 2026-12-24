@@ -12,6 +12,13 @@ describe("an amount counted for an Arrival", () => {
     expect(countedText(-9, "weeks")).toBe("1 week 2 days");
   });
 
+  it("says calendar days are calendar days, never as weeks", () => {
+    expect(countedText(15, "calendarDays")).toBe("15 calendar days");
+    expect(countedText(1, "calendarDays")).toBe("1 calendar day");
+    expect(countedText(-2, "calendarDays")).toBe("2 calendar days");
+    expect(countedText(0, "calendarDays")).toBe("0 calendar days");
+  });
+
   it("reads nothing in weeks as weeks", () => {
     expect(countedText(0, "weeks")).toBe("0 weeks");
     expect(countedText(0, "days")).toBe("0 days");

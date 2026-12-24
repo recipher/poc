@@ -194,6 +194,27 @@ describe("what an Occasion gives", () => {
     ).toBe(3);
   });
 
+  it("never scales calendar days, saying what they are", () => {
+    const fifteen = occasion({
+      setting: setting({
+        unit: "calendarDays",
+        proRate: true,
+        gives: { allowance: 15 },
+      }),
+      taken: 10,
+    });
+    const figures = occasionFiguresOf(fifteen, {
+      ...worker,
+      patterns: [pattern("2026-01-05", 1)],
+    });
+    expect(occasionLineText(figures)).toBe(
+      "10 calendar days taken · 5 calendar days left",
+    );
+    expect(occasionLeavesOf(fifteen, 7, worker).warnings).toEqual([
+      "2 calendar days more than the 15 calendar days given for this.",
+    ]);
+  });
+
   it("never scales weeks, nor where the setting doesn't pro-rate", () => {
     const by = { ...worker, patterns: [pattern("2026-01-05", 1)] };
     expect(

@@ -12,6 +12,15 @@ import type {
   Unit,
 } from "./policies.ts";
 
+/** Every way a Type may count. */
+export const countingPers = [
+  "none",
+  "leaveYear",
+  "rolling",
+  "occasion",
+  "arrival",
+] as const satisfies readonly CountingPer[];
+
 /** How a Type counts, as far as what's already there depends on it. */
 export interface CountingWay {
   per: CountingPer;
@@ -45,6 +54,7 @@ const keptUnitNames = {
   days: "Working days",
   hours: "hours",
   weeks: "weeks",
+  calendarDays: "calendar days",
 } as const satisfies Record<OccasionUnit, string>;
 
 /** "1 Worker has", "8 Workers have". */

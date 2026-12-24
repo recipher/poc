@@ -2,7 +2,7 @@ import { defineTool, listSize, note, ToolRefusal } from "@poc/tools";
 import { z } from "zod";
 
 import { leaveYearOn } from "../lib/leave-year.ts";
-import { families } from "../lib/policies.ts";
+import { countsEveryDay, families } from "../lib/policies.ts";
 import { timeOffStates } from "../lib/time-off.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
 import type { TimeToolContext } from "./context.server.ts";
@@ -215,7 +215,7 @@ export const getMyTimeOff = defineTool({
           lastDay: piece.lastDay,
           ...halvesOf(piece),
           days: piece.days,
-          ...(piece.unit === "weeks" && { inCalendarDays: true as const }),
+          ...(countsEveryDay(piece.unit) && { inCalendarDays: true as const }),
           ...(piece.arrivalId !== null && { forArrival: true as const }),
           // Opened in the Leave year it starts in, as the page opens it.
           link: myTimeOffLink(

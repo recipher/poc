@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 
 import {
   amountText,
+  countsEveryDay,
   protectorValues,
   schedulingRulesValues,
   type Protector,
@@ -93,7 +94,7 @@ export function Buttons({
 /**
  * An amount typed in `unit`, named `name`: in hours, whole hours in it and
  * the minutes in `<name>Minutes`, each its own box; else one box, whole
- * weeks or days in halves.
+ * weeks or calendar days, or days in halves.
  */
 export function AmountInput({
   control,
@@ -118,7 +119,7 @@ export function AmountInput({
         type="number"
         {...(!control?.id && { "aria-label": label })}
         min={0}
-        step={unit === "weeks" ? 1 : 0.5}
+        step={countsEveryDay(unit) ? 1 : 0.5}
         className="w-24"
         value={typed.value}
         onChange={(event) => onChange({ ...typed, value: event.target.value })}

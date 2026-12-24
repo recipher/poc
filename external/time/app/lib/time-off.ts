@@ -11,7 +11,12 @@ import {
   isoOf,
   shortDayText,
 } from "./days.ts";
-import type { ArrivalUnit, Backdating, Family, Unit } from "./policies.ts";
+import {
+  type Backdating,
+  countsEveryDay,
+  type Family,
+  type Unit,
+} from "./policies.ts";
 import { countedText, isOne } from "./units.ts";
 import { dayLengthOf, dayOf, type WorkingCalendar } from "./working-days.ts";
 
@@ -239,8 +244,8 @@ export function countTimeOff(calendar: WorkingCalendar, span: TimeOffSpan) {
 }
 
 /**
- * What `span` counts in `unit` (ADR 0084): in weeks, a row of 1 for every
- * calendar day, passing over nothing, as leave in weeks has no Half days,
+ * What `span` counts in `unit` (ADR 0084): in weeks or calendar days, a row of
+ * 1 for every day, passing over nothing, as such leave has no Half days,
  * its minutes the day's length (none on a day that isn't a Working day);
  * in Working days, as `countTimeOff` counts.
  */
@@ -249,7 +254,7 @@ export function countTimeOffIn(
   calendar: WorkingCalendar,
   span: TimeOffSpan,
 ) {
-  if (unit !== "weeks") return countTimeOff(calendar, span);
+  if (!countsEveryDay(unit)) return countTimeOff(calendar, span);
   const days: CountedDay[] = [];
   for (
     let day = dayNumber(span.firstDay);
@@ -376,8 +381,8 @@ export interface NamedDay {
   date: string;
   /** 0.5 or 1. */
   amount: number;
-  /** Leave for an Arrival's unit; Working days without it. */
-  unit?: ArrivalUnit;
+  /** The unit an Arrival's or Occasion's leave counts in; Working days without it. */
+  unit?: Unit;
 }
 
 /**
@@ -399,16 +404,21 @@ export function outsideNotes(
   today: string,
 ): string[] {
   const summed = (days: readonly NamedDay[]) => {
-    const groups = new Map<string, { unit: ArrivalUnit; total: number }>();
+    const groups = new Map<
+      string,
+      { key: string; unit: Unit; total: number }
+    >();
     for (const day of [...days].sort((a, b) => a.date.localeCompare(b.date))) {
       const unit = day.unit ?? "days";
+      // A Type's older Time off may be in another unit, never added to it.
       const key = `${stateNames[day.state]} ${day.typeName}`;
-      const group = groups.get(key) ?? { unit, total: 0 };
+      const inUnit = `${key} ${unit}`;
+      const group = groups.get(inUnit) ?? { key, unit, total: 0 };
       group.total += day.amount;
-      groups.set(key, group);
+      groups.set(inUnit, group);
     }
-    const parts = [...groups].map(
-      ([group, { unit, total }]) => `${countedText(total, unit)} of ${group}`,
+    const parts = [...groups.values()].map(
+      ({ key, unit, total }) => `${countedText(total, unit)} of ${key}`,
     );
     const [only] = groups.values();
     const several = parts.length > 1 || !isOne(only!.total, only!.unit);
@@ -481,14 +491,15 @@ export function spanText(span: TimeOffSpan) {
  * counted `counted`, to `after` (ADR 0066): a day still covered, with the
  * same halves, keeps its row (or its lack of one) as it was; a day newly
  * covered, or whose halves change, is counted by `calendar` now; the rest
- * are gone. Leave counted in weeks (`unit`) counts every newly covered day.
+ * are gone. Leave counted in weeks or
+ * calendar days (`unit`) counts every newly covered day.
  */
 export function correctedDays(
   before: TimeOffSpan,
   counted: readonly CountedDay[],
   after: TimeOffSpan,
   calendar: WorkingCalendar,
-  unit: ArrivalUnit = "days",
+  unit: Unit = "days",
 ) {
   const kept = new Map(counted.map((day) => [day.date, day]));
   const fresh = new Map(
@@ -526,7 +537,7 @@ export interface OpenStart {
  * What Open Absence starting at `open` counts by `calendar` from its first
  * day through `through` (ADRs 0066, 0067): each Working day's halves, less
  * those `others`, the Worker's other Standing Time off, hold, as Leave it
- * runs into keeps its days. In weeks (`unit`), every calendar day none of
+ * runs into keeps its days. In weeks or calendar days (`unit`), every day none of
  * `others` holds any of, as those have no Half days.
  */
 export function countOpenAbsence(
@@ -543,7 +554,7 @@ export function countOpenAbsence(
       const { date } = day;
       const { morning, afternoon } = halvesOn(span, date);
       const held = others.map((other) => halvesOn(other, date));
-      if (unit === "weeks") {
+      if (countsEveryDay(unit)) {
         if (!held.some((halves) => halves.morning || halves.afternoon)) {
           days.push(day);
         }

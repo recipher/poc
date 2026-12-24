@@ -72,7 +72,7 @@ async function typeIn(country: Country, counting: Counting) {
     withdrawn: () => policies.withdrawPolicyType(id, typeId),
     effects: (
       per: Counting["per"],
-      unit: "days" | "hours" | "weeks" = "days",
+      unit: OccasionSetting["unit"] = "days",
       accountId: string | null = null,
     ) =>
       policies.countingEffects(
@@ -223,6 +223,10 @@ describe("what changing how a Type counts would do", () => {
     });
 
     expect((await effects("occasion", "hours")).set).toEqual({
+      ...none,
+      keptUnits: ["days", "weeks"],
+    });
+    expect((await effects("occasion", "calendarDays")).set).toEqual({
       ...none,
       keptUnits: ["days", "weeks"],
     });

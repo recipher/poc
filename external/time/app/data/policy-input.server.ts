@@ -1,14 +1,15 @@
 import { newId } from "@poc/db";
 import { z } from "zod";
 
+import { countingPers } from "../lib/counting-change.ts";
 import {
   accrualChoices,
+  countsEveryDay,
   waitingPeriodLengthMessage,
   waitingPeriodUnits,
   waitingPeriodVariants,
   mostWaitingPeriod,
   arrivalUnits,
-  countingPers,
   occasionUnits,
   mostRollingLength,
   rollingLengthUnits,
@@ -16,7 +17,6 @@ import {
   carryOverExpiryMonths,
   doesNotCount,
   families,
-  mostAllowance,
   mostBackdatingDays,
   mostBlocksLimit,
   mostProtectedMonths,
@@ -51,6 +51,14 @@ import {
   type TypeSettings,
   type WindowCloseUnit,
 } from "../lib/policies";
+import {
+  amountMessage,
+  inHalves,
+  inMinutes,
+  isAmount,
+  minutesTyped,
+  wholeIn,
+} from "./policy-amounts.server.ts";
 import { isIsoDate } from "../lib/days";
 import {
   isRuleKind,
@@ -231,53 +239,11 @@ function schedulingRulesSent(values: unknown): SchedulingRule[] | undefined {
   return withoutOrphanedNotice(rules);
 }
 
-/** Whether `value` is a whole or half number from 0 to `most`. */
-const inHalves = (value: number | undefined, most = mostAllowance) =>
-  value !== undefined &&
-  Number.isInteger(value * 2) &&
-  value >= 0 &&
-  value <= most;
-
-/**
- * Hours and minutes typed as whole minutes: whole hours and 0 to 59
- * minutes, either blank as none; nothing when both are blank; `NaN` when
- * either isn't whole or in range.
- */
-function minutesTyped(hours: number | undefined, minutes: number | undefined) {
-  if (hours === undefined && minutes === undefined) return undefined;
-  const h = hours ?? 0;
-  const m = minutes ?? 0;
-  return Number.isInteger(h) &&
-    Number.isInteger(m) &&
-    h >= 0 &&
-    m >= 0 &&
-    m < 60
-    ? h * 60 + m
-    : Number.NaN;
-}
-
-/** The most minutes an amount in hours may be: the largest Allowance's days of 24h. */
-const mostMinutes = mostAllowance * 24 * 60;
-
-/** Whether `value` is whole minutes from `least` to the most an amount may be. */
-const inMinutes = (value: number | undefined, least = 0) =>
-  value !== undefined &&
-  Number.isInteger(value) &&
-  value >= least &&
-  value <= mostMinutes;
-
-/** Whether `value` is a whole number from `least` to `most`. */
-const wholeIn = (value: number | undefined, least: number, most: number) =>
-  value !== undefined &&
-  Number.isInteger(value) &&
-  value >= least &&
-  value <= most;
-
 /**
  * What an Administrator submits to set all of a Type's settings in a
  * Policy: `counts`, `none`, `leaveYear`, `rolling`, `occasion` or `arrival`, and the
  * `unit` it's counted in, `days` or `hours`, or `weeks` per Occasion or
- * per Arrival (`arrivalUnit` where it sends none); per Leave year, days
+ * per Arrival, or `calendarDays` per Occasion (`arrivalUnit` where it sends none); per Leave year, days
  * without one. Counted neither per Occasion nor per Arrival, `inherit` leaves it to the layers above, which come to `inheritedUnit`.
  * Every amount is typed in the unit, or the one inherited: whole and half days, whole weeks, or in hours whole
  * hours in its field and the minutes left in `<field>Minutes`. For any but
@@ -295,7 +261,7 @@ const wholeIn = (value: number | undefined, least: number, most: number) =>
  * length, `rollingLength` of `rollingLengthUnit`, which way it runs
  * (`rollingRuns`) and whether it's pro-rated (`proRate` ticked); per
  * Occasion, its `occasionAllowance` (unless
- * `noFixedAmount`) and, but in weeks, whether it's pro-rated (`proRate`
+ * `noFixedAmount`) and, but in weeks or calendar days, whether it's pro-rated (`proRate`
  * ticked), and per either none of a Leave year's Accrual, Waiting period, carry-over
  * rule, protecting Types or Scheduling rules; per Arrival, its
  * Allowance (unless `noLimit`), another for two or more children (when
@@ -419,7 +385,7 @@ export const typeSettingsInput = z
     }
     const { backdating, backdatingDays, counts, allowance, unit } = input;
     if (backdating === undefined) issue("backdating", messages.backdating);
-    if (unit === "weeks" && counts !== "occasion") {
+    if (countsEveryDay(unit) && counts !== "occasion") {
       issue("unit", messages.unit);
     }
     const hours = unit === "hours";
@@ -530,8 +496,8 @@ export const typeSettingsInput = z
         counting: {
           per: "occasion",
           unit,
-          // Never in weeks, where every calendar day counts.
-          proRate: input.proRate && unit !== "weeks",
+          // Never in weeks or calendar days, where every day counts.
+          proRate: input.proRate && !countsEveryDay(unit),
           gives: {
             allowance: input.noFixedAmount ? null : input.occasionAllowance!,
           },
@@ -703,22 +669,6 @@ function occasionIssues(
   if (sendsYearly(input)) issue("counts", messages.notPerOccasion);
 }
 
-/** Whether `value` is an Allowance in `unit`: whole weeks or minutes, or half days. */
-const isAmount = (value: number | undefined, unit: Unit | undefined) =>
-  unit === "weeks"
-    ? wholeIn(value, 0, mostAllowance)
-    : unit === "hours"
-      ? inMinutes(value)
-      : inHalves(value);
-
-/** What an Allowance in `unit` that isn't one says. */
-const amountMessage = (unit: Unit | undefined) =>
-  unit === "weeks"
-    ? messages.wholeWeeks
-    : unit === "hours"
-      ? messages.allowanceHours
-      : messages.allowance;
-
 /**
  * What's wrong with a per-Arrival setting, each said to `issue`: its unit,
  * its Allowances, in whole weeks or whole and half days, its Window's
@@ -742,6 +692,7 @@ function arrivalIssues(
 ) {
   const unit = input.unit;
   if (unit === undefined) issue("arrivalUnit", messages.arrivalUnit);
+  if (unit === "calendarDays") issue("unit", messages.arrivalUnit);
   if (!input.noLimit) {
     if (!isAmount(input.arrivalAllowance, unit)) {
       issue("arrivalAllowance", amountMessage(unit));

@@ -20,10 +20,13 @@ export function convertedAmount(
       ? amount
       : from === "days"
         ? amount * standardDay
-        : amount * 5 * standardDay;
+        : from === "weeks"
+          ? amount * 5 * standardDay
+          : (amount * 5 * standardDay) / 7;
   if (to === "hours") return Math.ceil(minutes);
   if (to === "days") return Math.ceil((minutes / standardDay) * 2) / 2;
-  return Math.ceil(minutes / (5 * standardDay));
+  if (to === "weeks") return Math.ceil(minutes / (5 * standardDay));
+  return Math.ceil((minutes * 7) / (5 * standardDay));
 }
 
 /**
@@ -41,6 +44,13 @@ export function conversionText(
   }
   if (from === "hours" && to === "days") {
     return `${hoursText(amount)} ÷ ${hoursText(standardDay)}, rounded up to a half day`;
+  }
+  if (from === "calendarDays" || to === "calendarDays") {
+    if (from === "weeks" || to === "weeks") {
+      return "seven calendar days to a week";
+    }
+    const inHours = from === "hours" || to === "hours";
+    return `at five Working days in seven${inHours ? `, ${hoursText(standardDay)} a day` : ""}`;
   }
   return `at ${hoursText(standardDay)} a day`;
 }

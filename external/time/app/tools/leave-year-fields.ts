@@ -16,6 +16,7 @@ export const unitWords = {
   days: "working days",
   hours: "minutes",
   weeks: "calendar days",
+  calendarDays: "calendar days",
 } as const;
 
 /** The Leave year a Tool is asked for. */

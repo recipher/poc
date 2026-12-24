@@ -20,7 +20,7 @@ import { mondayToFriday } from "../lib/days.ts";
 import type { LeaveYearBounds } from "../lib/leave-year.ts";
 import type { CoveringProtector, PassingPart } from "../lib/protected-days.ts";
 import { countTimeOff } from "../lib/time-off.ts";
-import type { DayUnit, Unit } from "../lib/policies.ts";
+import { countsEveryDay, type DayUnit, type Unit } from "../lib/policies.ts";
 import { type WorkingCalendar } from "../lib/working-days.ts";
 import { groupedBy } from "../lib/grouped.ts";
 import { calendarFor } from "./time-off-core.server.ts";
@@ -207,7 +207,7 @@ export interface Covered {
  * minutes they stored, by Type: from
  * their Standing `days` (which Time off for an Arrival or an Occasion
  * isn't in) plus that in Working days, from its counted days (`inDays`);
- * and that in weeks, counted now by the Worker's Working days, Monday to
+ * and that in weeks or calendar days, counted now by the Worker's Working days, Monday to
  * Friday where Time holds none (`inWeeks`, ADR 0084). An Occasion's comes
  * in `occasionDays`, Open Absence's days so far among them.
  */
@@ -237,11 +237,12 @@ export async function coveredBy(
   const inBounds = ({ date }: StandingDay) =>
     date >= bounds.start && date <= bounds.end;
   const itsInWeeks = occasionDays.filter(
-    (day) => day.unit === "weeks" && covered.has(day.typeId) && inBounds(day),
+    (day) =>
+      countsEveryDay(day.unit) && covered.has(day.typeId) && inBounds(day),
   );
   for (const day of [
     ...days,
-    ...occasionDays.filter(({ unit }) => unit !== "weeks"),
+    ...occasionDays.filter(({ unit }) => !countsEveryDay(unit)),
   ]) {
     if (!inBounds(day)) continue;
     const entry = covered.get(day.typeId);
@@ -269,7 +270,7 @@ export async function coveredBy(
     .where("timeOff.firstDay", "<=", bounds.end)
     .where("timeOff.lastDay", ">=", bounds.start)
     .execute();
-  const inDays = arrivalLeave.filter(({ unit }) => unit !== "weeks");
+  const inDays = arrivalLeave.filter(({ unit }) => !countsEveryDay(unit));
   if (inDays.length > 0) {
     const counted = await trx
       .selectFrom("timeOffDays")
@@ -289,7 +290,7 @@ export async function coveredBy(
       entry.minutes.inDays += minutes;
     }
   }
-  const inWeeks = arrivalLeave.filter(({ unit }) => unit === "weeks");
+  const inWeeks = arrivalLeave.filter(({ unit }) => countsEveryDay(unit));
   if (inWeeks.length > 0 || itsInWeeks.length > 0) {
     const calendar =
       (await calendarFor(trx, workerId, bounds.start, bounds.end)) ?? plainWeek;
@@ -326,7 +327,7 @@ export async function coveredBy(
  * The protecting Types of a rule, each with what it covered in `unit`:
  * `covered`'s count, or in hours its minutes, where given, else, for a
  * Carry-over fixed again for another cause, what its `stored` parts
- * counted inside leave in weeks.
+ * counted inside leave in weeks or calendar days.
  */
 export function coveringOf(
   protectors: readonly { typeId: string; expiryMonths: number | null }[],

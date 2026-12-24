@@ -14,8 +14,10 @@ import { conversionText, convertedAmount } from "../../lib/conversions";
 import type { Resolved } from "../../lib/effective-policy";
 import { standardDayMinutes } from "../../lib/working-days";
 import {
+  type ArrivalUnit,
   byCounting,
   pauserField,
+  countsEveryDay,
   entrySummary,
   familyDefaults,
   familyNames,
@@ -34,6 +36,7 @@ import {
   type Type,
   amountText,
   type FullTimeWeek,
+  unitNames,
   unitOf,
   countsInHours,
   inheritUnit,
@@ -261,6 +264,7 @@ function TypeSettingsForm({
       : ((values?.unit as Unit | undefined) ?? ownUnit),
   );
   const dayUnit: DayUnit = unit === "hours" ? "hours" : "days";
+  const arrivalUnit: ArrivalUnit = unit === "calendarDays" ? "days" : unit;
   const abovePerYear = above && perYearOf(above.settings);
   const aboveRolling = above && perRollingOf(above.settings);
   const aboveOccasion = above && perOccasionOf(above.settings);
@@ -278,7 +282,7 @@ function TypeSettingsForm({
         : undefined;
   /** As `perYearIn`, for a Type counted per Arrival, and whether it's blank. */
   const arrivalIn = (
-    inUnit: Unit,
+    inUnit: ArrivalUnit,
   ): { setting: ArrivalSetting; blank: boolean } => {
     const from =
       perArrival?.unit === inUnit
@@ -362,7 +366,7 @@ function TypeSettingsForm({
       setInherits(false);
       setUnit((perOccasion ?? aboveOccasion ?? freshOccasion).unit);
     } else if (setsOwnUnit(counts)) {
-      changeUnit(unit === "weeks" ? "days" : unit);
+      changeUnit(countsEveryDay(unit) ? "days" : unit);
     }
   };
   // Where the layers above count it the same way in another unit, or with
@@ -551,7 +555,7 @@ function TypeSettingsForm({
                       : referenceArrival!.allowance === null
                         ? "no limit but the Window"
                         : `${amountText(referenceArrival!.allowance, aboveUnit)} an Arrival`}
-                . Counted in {unit},{" "}
+                . Counted in {unitNames[unit].toLowerCase()},{" "}
                 {above ? "this Policy says its own " : "it says its "}
                 {counts === "leaveYear"
                   ? "Allowance and Carry-over cap"
@@ -735,10 +739,10 @@ function TypeSettingsForm({
             )}
             {counts === "arrival" && (
               <ArrivalFields
-                key={unit}
-                unit={unit}
-                initial={arrivalIn(unit).setting}
-                blank={arrivalIn(unit).blank}
+                key={arrivalUnit}
+                unit={arrivalUnit}
+                initial={arrivalIn(arrivalUnit).setting}
+                blank={arrivalIn(arrivalUnit).blank}
                 values={values}
                 errors={errors}
                 suggestion={allowanceSuggestion}

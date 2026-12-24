@@ -83,6 +83,10 @@ describe("setting a Type per Occasion", () => {
     ["days", perOccasion({ gives: { allowance: 2.5 } })],
     ["hours, pro-rated", perOccasion({ unit: "hours", proRate: true })],
     ["weeks", perOccasion({ unit: "weeks" })],
+    [
+      "calendar days",
+      perOccasion({ unit: "calendarDays", gives: { allowance: 366 } }),
+    ],
     ["none at all", perOccasion({ gives: { allowance: 0 } })],
     [
       "no fixed amount, in hours",
@@ -107,6 +111,7 @@ describe("setting a Type per Occasion", () => {
       perOccasion({ proRate: true }),
       { ...annual, counting: doesNotCount },
       perOccasion({ unit: "weeks" }),
+      perOccasion({ unit: "calendarDays" }),
       annual,
     ]) {
       await set(type.id, settings);
@@ -178,6 +183,37 @@ describe("setting a Type per Occasion", () => {
     await refused({ occasionGives: null });
     await refused({ unit: "hours" });
   });
+
+  it("alone may be in calendar days, whole and not pro-rated, by the check", async () => {
+    const type = await added("Checked annual leave");
+    const { id } = await data.defaultPolicy();
+
+    const perOccasion = {
+      counts: false,
+      occasionGives: "amount",
+      proRate: false,
+    } as const;
+    for (const values of [
+      { counts: true, allowance: "15" },
+      { counts: false },
+      { ...perOccasion, occasionAllowance: "15", proRate: true },
+      { ...perOccasion, occasionAllowance: "1.5" },
+    ]) {
+      await expect(
+        owner
+          .insertInto("policyTypes")
+          .values({
+            policyId: id,
+            typeId: type.id,
+            approval: true,
+            backdating: "none",
+            unit: "calendarDays",
+            ...values,
+          })
+          .execute(),
+      ).rejects.toThrow(/policy_types_calendar_days_check/);
+    }
+  });
 });
 
 describe("what the form may send of a Type counted per Occasion", () => {
@@ -192,6 +228,7 @@ describe("what the form may send of a Type counted per Occasion", () => {
       perOccasion({ proRate: true }),
       perOccasion({ unit: "hours", gives: { allowance: 450 } }),
       perOccasion({ unit: "weeks", gives: { allowance: null } }),
+      perOccasion({ unit: "calendarDays", gives: { allowance: 15 } }),
     ]) {
       expect(typeSettingsInput.parse(settingsValues(settings))).toEqual(
         settings,
@@ -223,22 +260,77 @@ describe("what the form may send of a Type counted per Occasion", () => {
   it("is refused with no unit of its own, or an amount its unit can't hold", () => {
     const unitless = Object.entries(sent).filter(([field]) => field !== "unit");
     expect(errorsOf(Object.fromEntries(unitless))).toEqual([
-      ["unit", "Choose days, hours or weeks"],
+      ["unit", "Choose days, hours, weeks or calendar days"],
     ]);
     expect(
       errorsOf({ ...sent, unit: "inherit", inheritedUnit: "days" }),
-    ).toEqual([["unit", "Choose days, hours or weeks"]]);
+    ).toEqual([["unit", "Choose days, hours, weeks or calendar days"]]);
     expect(
       errorsOf({ ...sent, unit: "weeks", occasionAllowance: "1.5" }),
     ).toEqual([
       ["occasionAllowance", "Give an Allowance in whole weeks, from 0 to 366"],
     ]);
+    for (const occasionAllowance of ["1.5", "367"]) {
+      expect(
+        errorsOf({ ...sent, unit: "calendarDays", occasionAllowance }),
+      ).toEqual([
+        [
+          "occasionAllowance",
+          "Give an Allowance in whole calendar days, from 0 to 366",
+        ],
+      ]);
+    }
     expect(errorsOf({ ...sent, occasionAllowance: "" })).toEqual([
       [
         "occasionAllowance",
         "Give an Allowance in whole or half days, from 0 to 366",
       ],
     ]);
+  });
+});
+
+describe("calendar days", () => {
+  it("are refused for a Type counted any other way", () => {
+    for (const counting of [
+      annual.counting,
+      doesNotCount,
+      {
+        per: "rolling",
+        unit: "days",
+        allowance: 5,
+        length: { count: 12, unit: "months" },
+        runs: "backward",
+        proRate: false,
+      },
+    ] satisfies TypeSettings["counting"][]) {
+      const values = settingsValues({ ...annual, counting });
+      expect(
+        typeSettingsInput
+          .safeParse({ ...values, unit: "calendarDays" })
+          .error?.issues.map(({ path }) => path[0]),
+      ).toContain("unit");
+    }
+    expect(
+      typeSettingsInput
+        .safeParse({
+          counts: "arrival",
+          unit: "calendarDays",
+          noLimit: "on",
+          windowCloses: "1",
+          windowClosesUnit: "years",
+        })
+        .error?.issues.map(({ path }) => path[0]),
+    ).toEqual(["unit"]);
+  });
+
+  it("are never pro-rated, even where a form says so", () => {
+    const sent = settingsValues(
+      perOccasion({ unit: "calendarDays", proRate: true }),
+    );
+    expect(typeSettingsInput.parse(sent).counting).toMatchObject({
+      unit: "calendarDays",
+      proRate: false,
+    });
   });
 });
 
@@ -350,6 +442,22 @@ describe("the server a deploy behind", () => {
     });
   });
 
+  it("is left Types in weeks when only calendar days are undone", async () => {
+    const type = await added(
+      "Undone marriage leave",
+      perOccasion({ unit: "calendarDays", gives: { allowance: 15 } }),
+    );
+    const migration =
+      migrations["2026123420_count_occasions_in_calendar_days"]!;
+
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    expect(await entryOf(type.id)).toEqual(
+      perOccasion({ unit: "weeks", gives: { allowance: 3 } }),
+    );
+  });
+
   it("is left Types that don't count when the migration is undone", async () => {
     const type = await added("Undone leave", perOccasion({ unit: "weeks" }));
     const migration = migrations["2026123380_add_policy_types_per_occasion"]!;
@@ -404,7 +512,7 @@ describe("the server a deploy behind", () => {
         "withdrawn",
       ],
     ] as const) {
-      for (const unit of ["weeks", "days"] as const) {
+      for (const unit of ["weeks", "calendarDays", "days"] as const) {
         await set(type.id, perOccasion({ unit }));
 
         await older(type.id, values);
@@ -417,37 +525,44 @@ describe("the server a deploy behind", () => {
 
 describe("Time off of a Type counted per Occasion", () => {
   const earlier = seededWorkers.find(({ country }) => country === "GB")!;
-  const span = {
-    firstDay: "2026-09-07",
-    lastDay: "2026-09-08",
-    startsAfternoon: false,
-    endsMorning: false,
-  };
+  const whole = { startsAfternoon: false, endsMorning: false };
 
-  it("entered before its Type counted so, keeps its Working days when that's in weeks", async () => {
-    const type = await added("Earlier leave", annual);
-    const asked = await timeOff.addTimeOff(
-      { workerId: earlier.id, typeId: type.id, ...span },
-      today,
-    );
-    if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
-    await set(type.id, perOccasion({ unit: "weeks" }));
+  it.each([
+    ["weeks", "2026-09"],
+    ["calendarDays", "2027-06"],
+  ] as const)(
+    "entered before its Type counted so, keeps its Working days when that's in %s",
+    async (unit, month) => {
+      const type = await added(`Earlier leave in ${unit}`, annual);
+      const asked = await timeOff.addTimeOff(
+        {
+          workerId: earlier.id,
+          typeId: type.id,
+          firstDay: `${month}-21`,
+          lastDay: `${month}-22`,
+          ...whole,
+        },
+        today,
+      );
+      if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+      await set(type.id, perOccasion({ unit }));
 
-    // Thursday 10 to Monday 14 September, over a weekend.
-    const changed = await timeOff.changeOwnTimeOff(
-      {
-        ...span,
-        id: asked.value.id,
-        workerId: earlier.id,
-        firstDay: "2026-09-10",
-        lastDay: "2026-09-14",
-      },
-      today,
-    );
+      // Thursday to Monday, over a weekend.
+      const changed = await timeOff.changeOwnTimeOff(
+        {
+          ...whole,
+          id: asked.value.id,
+          workerId: earlier.id,
+          firstDay: `${month}-24`,
+          lastDay: `${month}-28`,
+        },
+        today,
+      );
 
-    expect(changed).toMatchObject({ ok: true, value: { days: 3 } });
-    expect(publisher.published.at(-1)).toMatchObject({
-      detail: { timeOff: { days: 3 }, unit: "days" },
-    });
-  });
+      expect(changed).toMatchObject({ ok: true, value: { days: 3 } });
+      expect(publisher.published.at(-1)).toMatchObject({
+        detail: { timeOff: { days: 3 }, unit: "days" },
+      });
+    },
+  );
 });

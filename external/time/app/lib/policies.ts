@@ -173,14 +173,25 @@ export const noCarryOver = {
 /**
  * The units a Type counts in (ADR 0086): days, each Working day costing 1
  * and a Half day 0.5; hours, each Working day costing its length and a
- * Half day half of it, amounts held in whole minutes; or, only for a Type
- * counted per Arrival, weeks, where every calendar day counts and seven
- * make a week (ADR 0084).
+ * Half day half of it, amounts held in whole minutes; only for a Type
+ * counted per Arrival or per Occasion, weeks, where every calendar day
+ * counts and seven make a week (ADR 0084); or, only per Occasion, calendar
+ * days, where every day counts one (ADR 0103).
  */
-export const units = ["days", "hours", "weeks"] as const;
+export const units = ["days", "hours", "weeks", "calendarDays"] as const;
 
 /** The unit a Type counts in. */
 export type Unit = (typeof units)[number];
+
+/**
+ * Whether every calendar day counts in `unit`, Working day or not: so it
+ * has no Half days, is never pro-rated, no Recount touches it, and it's
+ * never added to Working days.
+ */
+export const countsEveryDay = (
+  unit: Unit | null | undefined,
+): unit is "weeks" | "calendarDays" =>
+  unit === "weeks" || unit === "calendarDays";
 
 /** The units a Type that doesn't count per Arrival may count in. */
 export const dayUnits = ["days", "hours"] as const;
@@ -201,7 +212,12 @@ export const arrivalUnits = ["weeks", "days", "hours"] as const;
 export type ArrivalUnit = (typeof arrivalUnits)[number];
 
 /** The units a Type counted per Occasion may count in. */
-export const occasionUnits = ["days", "hours", "weeks"] as const;
+export const occasionUnits = [
+  "days",
+  "hours",
+  "weeks",
+  "calendarDays",
+] as const;
 
 /** The unit a Type counted per Occasion counts in, always its own. */
 export type OccasionUnit = (typeof occasionUnits)[number];
@@ -253,8 +269,9 @@ export interface ArrivalSetting {
 
 /**
  * What a Type counted per Occasion gives for one (ADR 0103): its
- * Allowance, in whole and half Working days, whole weeks or whole minutes,
- * 0 allowed, or `null` for no fixed amount, so no Balance.
+ * Allowance, in whole and half Working days, whole weeks, whole calendar
+ * days or whole minutes, 0 allowed, or `null` for no fixed amount, so no
+ * Balance.
  */
 export interface OccasionAmount {
   allowance: number | null;
@@ -262,8 +279,8 @@ export interface OccasionAmount {
 
 /**
  * A Type's per-Occasion setting (ADR 0103): its unit, whether the
- * Allowance is pro-rated by a Working pattern, never in weeks, where every
- * calendar day counts, and what it gives for each Occasion.
+ * Allowance is pro-rated by a Working pattern, never in weeks or calendar
+ * days, where every day counts, and what it gives for each Occasion.
  */
 export interface OccasionSetting {
   unit: OccasionUnit;
@@ -420,15 +437,6 @@ export type Counting =
 /** The ways a Type may count, as `Counting`'s `per` names them. */
 export type CountingPer = Counting["per"];
 
-/** Every way a Type may count. */
-export const countingPers = [
-  "none",
-  "leaveYear",
-  "rolling",
-  "occasion",
-  "arrival",
-] as const satisfies readonly CountingPer[];
-
 /**
  * Whether a Type that counts `per` always sets its own unit, never leaving
  * it to the layers above.
@@ -475,7 +483,7 @@ export const unitOf = ({ counting }: Pick<TypeSettings, "counting">): Unit =>
 /**
  * What Time off for no Arrival or Occasion counts in, where its Type has
  * resolved `settings`: hours or Working days. Entered before its Type came
- * to count in weeks, it keeps the Working days it was counted in.
+ * to count in weeks or calendar days, it keeps the Working days it was counted in.
  */
 export const workingUnitOf = (
   settings: Pick<TypeSettings, "counting">,
@@ -493,6 +501,7 @@ export const unitNames = {
   days: "Days",
   hours: "Hours",
   weeks: "Weeks",
+  calendarDays: "Calendar days",
 } as const satisfies Record<Unit, string>;
 
 /** What each unit makes a day cost, as the Type dialog says it. */
@@ -500,6 +509,7 @@ export const unitHints = {
   days: "Every Working day costs 1, a Half day 0.5",
   hours: "A Working day costs its length that date, a Half day half",
   weeks: "Whole weeks from the Arrival, every calendar day counting",
+  calendarDays: "Every day costs 1, Working day or not",
 } as const satisfies Record<Unit, string>;
 
 /** As `unitHints`, for a Type counted per Occasion. */
@@ -681,14 +691,16 @@ export function hoursText(minutes: number) {
 
 /**
  * An amount in `unit` as the pages say it: "2.5 days", "187h 30m", "52
- * weeks".
+ * weeks", "15 calendar days".
  */
 export const amountText = (amount: number, unit: Unit) =>
   unit === "hours"
     ? hoursText(amount)
     : unit === "weeks"
       ? weeksText(amount)
-      : daysText(amount);
+      : unit === "calendarDays"
+        ? calendarDaysText(amount)
+        : daysText(amount);
 
 /** Whether a Type needs approval, as a cell says it. */
 export const approvalText = ({ approval }: TypeSettings) =>
@@ -705,6 +717,10 @@ export const backdatingText = ({ backdating }: TypeSettings) =>
 /** Weeks as the pages say them: "1 week", "52 weeks". */
 export const weeksText = (weeks: number) =>
   `${weeks} ${weeks === 1 ? "week" : "weeks"}`;
+
+/** Calendar days as the pages say them: "1 calendar day", "15 calendar days". */
+export const calendarDaysText = (days: number) =>
+  `${days} calendar ${days === 1 ? "day" : "days"}`;
 
 /** An amount in a per-Arrival unit: "52 weeks", "10 days", "75h". */
 export const arrivalAmountText = (amount: number, unit: ArrivalUnit) =>
@@ -1251,8 +1267,9 @@ export const policyMessages = {
   waitingPeriodVariant: "Choose what happens during the Waiting period",
   arrivalUnit: "Choose weeks, Working days or hours",
   unit: "Choose days or hours",
-  occasionUnit: "Choose days, hours or weeks",
+  occasionUnit: "Choose days, hours, weeks or calendar days",
   wholeWeeks: `Give an Allowance in whole weeks, from 0 to ${mostAllowance}`,
+  wholeCalendarDays: `Give an Allowance in whole calendar days, from 0 to ${mostAllowance}`,
   windowOpensWeeks: `Give whole weeks from 0 to ${mostWindowOpensWeeks}`,
   windowCloses: "Give the Window’s close, at most 18 years after",
   windowClosesUnit: "Choose weeks, months or years",

@@ -32,6 +32,7 @@ const perOccasion = (
 
 let bereavement: { id: string };
 let caring: { id: string };
+let marriage: { id: string };
 
 beforeAll(async () => {
   bereavement = await team.offered("Bereavement leave", "leave", perOccasion());
@@ -39,6 +40,11 @@ beforeAll(async () => {
     "Caring leave",
     "leave",
     perOccasion({ unit: "weeks" }),
+  );
+  marriage = await team.offered(
+    "Marriage leave",
+    "leave",
+    perOccasion({ unit: "calendarDays", gives: { allowance: 15 } }),
   );
   await team.offered("Injury", "absence", perOccasion({}, false));
 });
@@ -244,6 +250,47 @@ describe("the form", () => {
     ).toHaveTextContent("Counts 1 week, weekends and Holidays included");
   });
 
+  it("counts every calendar day in calendar days, saying so, offering no Half days", async () => {
+    const worker = await team.aWorker();
+    renderAt("/my-time-off/2026", time, asOwner(worker));
+
+    const form = await picked(
+      "Monday 6 July 2026",
+      "Wednesday 22 July 2026",
+      "Marriage leave",
+    );
+    await dated(form);
+
+    expect(form.queryByLabelText("Weeks")).toBeNull();
+    expect(form.queryByLabelText("From the afternoon")).toBeNull();
+    const counts = form.getByRole("region", { name: "What it counts" });
+    expect(counts).toHaveTextContent(
+      "Counts 17 calendar days, weekends and Holidays included",
+    );
+    expect(counts).toHaveTextContent(
+      "2 calendar days more than the 15 calendar days given for this.",
+    );
+  });
+
+  it("allows leave in calendar days over only a weekend", async () => {
+    const worker = await team.aWorker();
+    renderAt("/my-time-off/2026", time, asOwner(worker));
+
+    const form = await picked(
+      "Saturday 11 July 2026",
+      "Sunday 12 July 2026",
+      "Marriage leave",
+    );
+    await dated(form);
+    fireEvent.click(form.getByRole("button", { name: /^(Request|Ask)/ }));
+
+    await waitFor(async () =>
+      expect(await approver.occasions(worker.id, today)).toMatchObject([
+        { awaiting: 2 },
+      ]),
+    );
+  });
+
   it("says who'll see it to an Approver recording it", async () => {
     const worker = await team.aWorker();
     renderAt(`/team/${worker.id}/2026`, time, asApprover(worker));
@@ -289,6 +336,32 @@ describe("what's asked for", () => {
       saysNeither();
     },
   );
+
+  it("says calendar days in what's opened, its History and what new dates would count", async () => {
+    const worker = await team.aWorker();
+    const { id } = await team.added(
+      worker,
+      {
+        typeId: marriage.id,
+        firstDay: "2026-07-06",
+        lastDay: "2026-07-20",
+        newOccasion: { date: "2026-07-04" },
+      },
+      today,
+    );
+    renderAt(`/my-time-off/2026?timeoff=${id}`, time, asOwner(worker));
+
+    expect(
+      (await screen.findAllByText(/15 calendar days/)).length,
+    ).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toMatch(/15 days/);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Change dates" }),
+    );
+    expect(screen.queryByText("Half days")).toBeNull();
+    expect(document.body.textContent).toMatch(/Counts 15 calendar days/);
+    saysNeither();
+  });
 
   it("is a card that leads with the day", async () => {
     const worker = await team.aWorker();

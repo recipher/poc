@@ -9,7 +9,7 @@ import type { ApproverMay } from "../lib/approver-time-off";
 import { isIsoDate, shortDayText } from "../lib/days";
 import type { WorkerMay } from "../lib/own-time-off";
 import { countedText } from "../lib/units";
-import { type ArrivalUnit, daysText } from "../lib/policies";
+import { countsEveryDay, daysText, type Unit } from "../lib/policies";
 import { daysSentence, spanDaysOf } from "../lib/day-lengths";
 import {
   type CountedDay,
@@ -48,10 +48,10 @@ export interface OpenedTimeOff {
   endsMorning: boolean;
   days: number | null;
   /**
-   * What its days count: calendar days for leave in weeks (ADR 0084), or
+   * What its days count: calendar days for leave in weeks or calendar days (ADR 0084), or
    * in hours their minutes.
    */
-  unit: ArrivalUnit;
+  unit: Unit;
   /** Its counted days, each with its minutes: none while it's Open. */
   counted?: CountedDay[];
   /** The Arrival it's for, in words, if it's for one. */
@@ -570,11 +570,11 @@ function ChangeDates({
   const [to, setTo] = useState(timeOff.endsMorning ? "midday" : "end");
 
   const datesGiven = isIsoDate(firstDay) && isIsoDate(lastDay);
-  // Leave counted in weeks has no Half days (ADR 0084).
-  const inWeeks = timeOff.unit === "weeks";
+  // Leave counted in weeks or calendar days has no Half days (ADR 0084).
+  const everyDay = countsEveryDay(timeOff.unit);
   const span: TimeOffSpan | undefined = !datesGiven
     ? undefined
-    : inWeeks
+    : everyDay
       ? { firstDay, lastDay, startsAfternoon: false, endsMorning: false }
       : {
           firstDay,
@@ -639,7 +639,7 @@ function ChangeDates({
           />
         </Field>
       </div>
-      {inWeeks ? null : oneDay ? (
+      {everyDay ? null : oneDay ? (
         <Choice
           name="half"
           legend="Half days"
@@ -762,7 +762,7 @@ function CorrectOpenStart({
           required
         />
       </Field>
-      {timeOff.unit !== "weeks" && (
+      {!countsEveryDay(timeOff.unit) && (
         <Choice
           name="from"
           legend="Starts"
@@ -852,7 +852,7 @@ function EndAbsence({
           required
         />
       </Field>
-      {timeOff.unit !== "weeks" && (
+      {!countsEveryDay(timeOff.unit) && (
         <Choice
           name="to"
           legend="Ends"
@@ -871,8 +871,8 @@ function EndAbsence({
           <>
             Counts{" "}
             <strong>
-              {timeOff.unit === "weeks"
-                ? countedText(counted.total, "weeks")
+              {countsEveryDay(timeOff.unit)
+                ? countedText(counted.total, timeOff.unit)
                 : daysText(counted.total)}
             </strong>
             .

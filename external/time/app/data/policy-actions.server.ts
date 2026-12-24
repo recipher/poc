@@ -4,7 +4,6 @@ import { z } from "zod";
 
 import {
   byCounting,
-  countingPers,
   holidaysFields,
   policyMessages,
   timesheetFields,
@@ -17,7 +16,7 @@ import {
   units,
   type TypeSettings,
 } from "../lib/policies";
-import type { CountingEffects } from "../lib/counting-change";
+import { type CountingEffects, countingPers } from "../lib/counting-change";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";

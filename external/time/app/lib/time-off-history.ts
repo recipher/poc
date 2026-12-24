@@ -3,13 +3,15 @@
  * Change worded from the state it changed, as Time off's Changes are only
  * `added` and `edited`. Pure and client-safe.
  */
+import type { ChangeKind } from "@poc/history";
+
 import { shortDayText } from "./days.ts";
 import { daysText } from "./policies.ts";
 import { spanText } from "./time-off.ts";
 
 /** A Time off Change, as the page gets it, `at` an ISO timestamp. */
 export interface TimeOffChange {
-  kind: "added" | "edited" | "archived" | "restored" | "started";
+  kind: ChangeKind;
   by: { id: string; name: string };
   at: string;
   before: Record<string, unknown> | null;
