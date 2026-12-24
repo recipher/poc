@@ -293,7 +293,8 @@ function IconAction({
 /**
  * A Type's row heading: its name, then Rename, and Archive or Restore, as
  * icons named by their tooltips, shown while the heading is hovered or
- * focused, with why an Archive was refused.
+ * focused, with why an Archive was refused. The icons lie over the end of a
+ * long name, so that hidden they take no room and leave the row no taller.
  */
 function TypeHeading({ type, onRename }: { type: Type; onRename: () => void }) {
   const fetcher = useFetcher<PolicyFormResult>();
@@ -307,13 +308,13 @@ function TypeHeading({ type, onRename }: { type: Type; onRename: () => void }) {
       scope="row"
       className="group sticky left-0 z-10 border-b bg-background py-2 pr-3 text-left align-top font-medium"
     >
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="relative flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className={cn(type.archived && "text-muted-foreground")}>
           {type.name}
         </span>
         {type.archived && <ArchivedBadge />}
         <TooltipProvider>
-          <span className="ml-auto flex gap-0.5 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+          <span className="absolute -top-0.5 right-0 flex gap-0.5 bg-background opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
             <IconAction
               type="button"
               label={`Rename ${type.name}`}

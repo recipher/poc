@@ -14,7 +14,7 @@ import type {
   OccasionAdjustment,
   OccasionShown,
 } from "../lib/occasions.ts";
-import { casesOf } from "../lib/cases.ts";
+import { casesOf, listsCases } from "../lib/cases.ts";
 import { type DeadlineKind, deadlineFrom } from "../lib/deadlines.ts";
 import {
   type Counting,
@@ -145,7 +145,7 @@ export function settingsToFix(
       standardDay.minutes,
     ),
   };
-  return "cases" in gives
+  return listsCases(gives)
     ? gives.cases.map(({ name, ...amount }) => ({
         caseName: name,
         ...shared,

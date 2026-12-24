@@ -26,11 +26,18 @@ export interface OccasionCases {
 /** How many Cases a Policy's cell shows before "and 40 more". */
 export const casesShown = 10;
 
+/**
+ * Whether `gives` lists Cases, rather than giving one amount: a setting's,
+ * or one still being typed.
+ */
+export const listsCases = <A extends object, C>(
+  gives: A | { cases: readonly C[] },
+): gives is { cases: readonly C[] } => "cases" in gives;
+
 /** The Cases `gives` lists, or nothing where it gives one amount. */
-export const casesOf = (
-  gives: OccasionAmount | OccasionCases,
-): readonly OccasionCase[] | undefined =>
-  "cases" in gives ? gives.cases : undefined;
+export const casesOf = <A extends object, C>(
+  gives: A | { cases: readonly C[] },
+): readonly C[] | undefined => (listsCases(gives) ? gives.cases : undefined);
 
 /** A Type's per-Occasion setting with one amount and no Cases. */
 export interface OneAmountSetting extends OccasionSetting {
