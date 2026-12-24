@@ -14,6 +14,7 @@ import {
 } from "../lib/carry-overs.ts";
 import type { TierNumber } from "../lib/policies.ts";
 import { groupedBy } from "../lib/grouped.ts";
+import { lockWorker } from "./time-off-core.server.ts";
 
 /**
  * What an extension is of, as its row names it: a Tier's part, or another
@@ -160,6 +161,8 @@ export async function extendCarryOver(
   }
   if (reason === "") return { ok: false, failure: "noReason" };
   return db.transaction().execute(async (trx) => {
+    // A corrected Start date may be moving it, or removing it (ADR 0104).
+    await lockWorker(trx, input.workerId);
     const carryOver = await trx
       .selectFrom("carryOvers")
       .innerJoin("workerCopies", "workerCopies.id", "carryOvers.workerId")

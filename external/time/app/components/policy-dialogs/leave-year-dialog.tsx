@@ -64,6 +64,13 @@ export function LeaveYearDialog({
   );
 }
 
+/**
+ * The day and month the form shows for `leaveYear`, all it can set: 1
+ * January for one by the Start date.
+ */
+const dayAndMonthOf = (leaveYear: LeaveYear) =>
+  leaveYear.from === "startDate" ? { day: 1, month: 1 } : leaveYear;
+
 /** The form inside `LeaveYearDialog`, or, with `check`, checking its fields. */
 function LeaveYearForm({
   leaveYear,
@@ -83,8 +90,9 @@ function LeaveYearForm({
 }) {
   const id = useId();
   const { fetcher, saving, errors } = useDialogForm(close, check);
-  const [day, setDay] = useState(String(leaveYear.day));
-  const [month, setMonth] = useState(String(leaveYear.month));
+  const start = dayAndMonthOf(leaveYear);
+  const [day, setDay] = useState(String(start.day));
+  const [month, setMonth] = useState(String(start.month));
   // Choosing either field sets the Policy's own again.
   const [handingBack, setHandingBack] = useState(false);
   return (
@@ -180,8 +188,9 @@ function LeaveYearForm({
             variant="outline"
             disabled={saving}
             onClick={() => {
-              setDay(String(handBack.leaveYear.day));
-              setMonth(String(handBack.leaveYear.month));
+              const above = dayAndMonthOf(handBack.leaveYear);
+              setDay(String(above.day));
+              setMonth(String(above.month));
               setHandingBack(true);
             }}
           >

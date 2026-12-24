@@ -19,6 +19,7 @@ import {
   type Counting,
   type Holidays,
   type HolidaysKind,
+  type LeaveYear,
   type OccasionGives,
   type PolicyEntry,
   type Protector,
@@ -357,6 +358,7 @@ export const policyColumns = [
   "accountId",
   "leaveYearMonth",
   "leaveYearDay",
+  "leaveYearMonthsAfterStart",
   "holidays",
   "holidaysTypeId",
   "timesheet",
@@ -374,6 +376,7 @@ export type PolicyRow = {
   accountId: string | null;
   leaveYearMonth: number | null;
   leaveYearDay: number | null;
+  leaveYearMonthsAfterStart: number | null;
   holidays: HolidaysKind | null;
   holidaysTypeId: string | null;
   timesheet: TimesheetState | null;
@@ -383,6 +386,23 @@ export type PolicyRow = {
   fullTimeWeekMinutes: number | null;
   removed: boolean;
 };
+
+/**
+ * When a Policy starts a Leave year, from its row: `null` when it leaves it
+ * unset. Months after the Start date win over the day and month the Default
+ * Policy keeps beside them (ADR 0104).
+ */
+export function leaveYearIn({
+  leaveYearMonthsAfterStart: months,
+  leaveYearDay: day,
+  leaveYearMonth: month,
+}: Pick<
+  PolicyRow,
+  "leaveYearMonthsAfterStart" | "leaveYearDay" | "leaveYearMonth"
+>): LeaveYear | null {
+  if (months !== null) return { from: "startDate", months };
+  return day === null || month === null ? null : { day, month };
+}
 
 /** A Policy's Full-time week, from its row: `null` when it leaves it blank. */
 export const fullTimeWeekOf = ({
@@ -435,10 +455,7 @@ export function policyOf(
     version: row.version,
     country: row.country as Country | null,
     accountId: row.accountId,
-    leaveYear:
-      row.leaveYearMonth === null || row.leaveYearDay === null
-        ? null
-        : { day: row.leaveYearDay, month: row.leaveYearMonth },
+    leaveYear: leaveYearIn(row),
     entries: Object.fromEntries(
       types.map((type) => [
         type.typeId,

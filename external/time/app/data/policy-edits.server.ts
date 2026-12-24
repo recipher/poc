@@ -85,6 +85,7 @@ export function createPolicyEdits(author: Author) {
     set: {
       leaveYearMonth?: number | null;
       leaveYearDay?: number | null;
+      leaveYearMonthsAfterStart?: number | null;
       holidays?: HolidaysKind | null;
       holidaysTypeId?: string | null;
       timesheet?: TimesheetState | null;
@@ -320,11 +321,24 @@ export function createPolicyEdits(author: Author) {
     if (leaveYear === null && current.country === null) {
       return { ok: false, failure: "leaveYearRequired" };
     }
-    const set = {
-      leaveYearMonth: leaveYear?.month ?? null,
-      leaveYearDay: leaveYear?.day ?? null,
-    };
+    const set =
+      leaveYear?.from === "startDate"
+        ? {
+            // The Default Policy's day and month stay beside it, unread, so
+            // that the server a deploy behind still reads some.
+            leaveYearMonth:
+              current.country === null ? current.leaveYearMonth : null,
+            leaveYearDay:
+              current.country === null ? current.leaveYearDay : null,
+            leaveYearMonthsAfterStart: leaveYear.months,
+          }
+        : {
+            leaveYearMonth: leaveYear?.month ?? null,
+            leaveYearDay: leaveYear?.day ?? null,
+            leaveYearMonthsAfterStart: null,
+          };
     if (
+      set.leaveYearMonthsAfterStart !== current.leaveYearMonthsAfterStart ||
       set.leaveYearMonth !== current.leaveYearMonth ||
       set.leaveYearDay !== current.leaveYearDay
     ) {

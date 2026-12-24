@@ -318,6 +318,84 @@ describe("`:year`", () => {
   });
 });
 
+describe("A Leave year by the Start date", () => {
+  /** The first days of the Leave years after the one holding the Start date. */
+  const starts = (startDate: string, months: number, count: number) => {
+    const years = leaveYearsOf({
+      leaveYear: { from: "startDate", months },
+      startDate,
+      carryOvers: [],
+    });
+    const found = [leaveYearHolding(years, startDate)];
+    while (found.length <= count) {
+      found.push(leaveYearAfter(years, found.at(-1)!.bounds));
+    }
+    return found.map(({ bounds }) => bounds.start);
+  };
+
+  it("is twelve months, the one holding the Start date included", () => {
+    expect(starts("2026-04-01", 6, 1)).toEqual(["2025-10-01", "2026-10-01"]);
+    const years = leaveYearsOf({
+      leaveYear: { from: "startDate", months: 6 },
+      startDate: "2026-04-01",
+      carryOvers: [],
+    });
+    expect(leaveYearHolding(years, "2026-04-01")).toEqual({
+      year: 2025,
+      bounds: { start: "2025-10-01", end: "2026-09-30" },
+      monthsAfterStart: 6,
+    });
+    expect(leaveYearsNamed(years, 2026)).toMatchObject([
+      { bounds: { start: "2026-10-01", end: "2027-09-30" } },
+    ]);
+  });
+
+  it("starts on the month's last day where it has no such date, always by the Start date", () => {
+    expect(starts("2028-02-29", 0, 4)).toEqual([
+      "2028-02-29",
+      "2029-02-28",
+      "2030-02-28",
+      "2031-02-28",
+      "2032-02-29",
+    ]);
+    expect(starts("2026-08-31", 6, 2)).toEqual([
+      "2026-02-28",
+      "2027-02-28",
+      "2028-02-29",
+    ]);
+  });
+
+  it("may run a day over twelve months from its first day", () => {
+    const years = leaveYearsOf({
+      leaveYear: { from: "startDate", months: 0 },
+      startDate: "2028-02-29",
+      carryOvers: [],
+    });
+    expect(leaveYearHolding(years, "2032-02-28").bounds).toEqual({
+      start: "2031-02-28",
+      end: "2032-02-28",
+    });
+  });
+});
+
+describe("A Leave year between two closed ones that don't meet", () => {
+  it("ends the day before the later", () => {
+    const years = leaveYearsOf({
+      leaveYear: { day: 1, month: 1 },
+      startDate: "2020-03-02",
+      carryOvers: [
+        { yearFirstDay: "2025-01-01", yearLastDay: "2025-12-31" },
+        { yearFirstDay: "2026-07-01", yearLastDay: "2027-06-30" },
+      ],
+    });
+    expect(leaveYearHolding(years, "2026-03-01")).toEqual({
+      year: 2026,
+      bounds: { start: "2026-01-01", end: "2026-06-30" },
+      cutFrom: { start: "2026-01-01", end: "2026-12-31" },
+    });
+  });
+});
+
 describe("Whether a Worker's Leave years move", () => {
   const closed2026 = [
     { yearFirstDay: "2026-01-01", yearLastDay: "2026-12-31" },

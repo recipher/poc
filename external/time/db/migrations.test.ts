@@ -2526,3 +2526,77 @@ describe("What a cut-down Leave year was cut from, on its Carry-over", () => {
     await owner.deleteFrom("carryOvers").execute();
   });
 });
+
+describe("Leave years by the Start date, stored", () => {
+  const fromStartDate =
+    migrations["2026123550_add_leave_years_from_start_date"]!;
+  const redrawn = migrations["2026123560_let_closed_years_be_redrawn"]!;
+
+  it("leave the Default Policy the day and month the server a deploy behind reads", async () => {
+    const set = (months: number) =>
+      sql`update policies set leave_year_months_after_start = ${months}
+        where country is null`.execute(app);
+    await expect(set(12)).rejects.toThrow(/check constraint/);
+    await set(6);
+    await expect(
+      sql`update policies set leave_year_day = null, leave_year_month = null
+        where country is null`.execute(app),
+    ).rejects.toThrow(/check constraint/);
+    await fromStartDate.down!(owner);
+    await fromStartDate.up(owner);
+    const { rows } = await sql`
+      select leave_year_day as day, leave_year_month as month,
+        leave_year_months_after_start as months
+      from policies where country is null
+    `.execute(owner);
+    expect(rows).toEqual([{ day: 1, month: 1, months: null }]);
+  });
+
+  it("let an Adjustment's Leave year alone change, once it may be redrawn", async () => {
+    const id = "01KH00000000000000000000AR";
+    const typeId = "01KH00000000000000000000RT";
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Leave for a redrawn year",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    await app
+      .insertInto("adjustments")
+      .values({
+        id,
+        workerId: "a-corrected-worker",
+        typeId,
+        days: 1,
+        reason: "Agreed",
+        leaveYearStart: "2026-03-15",
+        madeBy: SYSTEM,
+      })
+      .execute();
+    const moves = () =>
+      app
+        .updateTable("adjustments")
+        .set({ leaveYearStart: "2026-03-01" })
+        .where("id", "=", id)
+        .execute();
+    await redrawn.down!(owner);
+    await expect(moves()).rejects.toThrow(/never changed or removed/);
+    await redrawn.up(owner);
+    await moves();
+    for (const set of [
+      { days: 2 },
+      { leaveYearStart: "2026-04-01", reason: "Another" },
+    ]) {
+      await expect(
+        app.updateTable("adjustments").set(set).where("id", "=", id).execute(),
+      ).rejects.toThrow(/never changed or removed/);
+    }
+    await expect(
+      owner.deleteFrom("adjustments").where("id", "=", id).execute(),
+    ).rejects.toThrow(/never changed or removed/);
+  });
+});

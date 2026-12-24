@@ -417,6 +417,7 @@ export async function writeParts(
     const there = left.get(partKeyOf(part));
     left.delete(partKeyOf(part));
     const remindedAt = there?.remindedAt ?? part.remindedAt;
+    const id = there?.id ?? newId();
     const values = {
       expiryMonths: part.expiryMonths,
       unit,
@@ -440,7 +441,7 @@ export async function writeParts(
       await trx
         .insertInto("carryOverProtectedDays")
         .values({
-          id: newId(),
+          id,
           carryOverId,
           protectorTypeId: part.protectorTypeId,
           passing: part.passing,
@@ -452,6 +453,7 @@ export async function writeParts(
     }
     written.push({
       ...part,
+      partId: id,
       carriedFrom: part.carriedFrom ?? yearFirstDay,
       remindedAt,
     });
@@ -465,6 +467,7 @@ export async function writeParts(
         .execute();
     }
     written.push({
+      partId: part.id,
       protectorTypeId: part.protectorTypeId,
       protectorName: part.protectorName,
       carriedFrom: part.carriedFrom,

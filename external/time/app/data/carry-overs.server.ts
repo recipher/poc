@@ -52,6 +52,7 @@ import {
   writeParts,
 } from "./protected-days.server.ts";
 import { readCarryOverSteps, stepColumns } from "./step-columns.server.ts";
+import type { RedrawnCarryOvers } from "./redrawn-carry-overs.server.ts";
 import { readTierParts, writeTierParts } from "./tier-parts.server.ts";
 import { readExtensions } from "./carry-over-extensions.server.ts";
 import {
@@ -64,6 +65,7 @@ import {
   closedStepsOf,
   columnsOf,
   cutFromOf,
+  monthsAfterStartOf,
   partOf,
 } from "./carry-over-rows.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
@@ -155,6 +157,7 @@ interface ClosedYear {
   yearFirstDay: string;
   yearLastDay: string;
   cutFrom?: LeaveYearBounds;
+  monthsAfterStart?: number;
 }
 
 /**
@@ -176,6 +179,7 @@ export async function readClosedYears(
       "yearLastDay",
       "cutFromFirstDay",
       "cutFromLastDay",
+      "monthsAfterStart",
     ])
     .where("workerId", "=", sql<string>`any(${[...workerIds]}::text[])`)
     .orderBy("anchor")
@@ -185,7 +189,13 @@ export async function readClosedYears(
     const { workerId, typeId, yearFirstDay, yearLastDay } = row;
     closed.set(workerId, [
       ...(closed.get(workerId) ?? []),
-      { typeId, yearFirstDay, yearLastDay, ...cutFromOf(row) },
+      {
+        typeId,
+        yearFirstDay,
+        yearLastDay,
+        ...cutFromOf(row),
+        ...monthsAfterStartOf(row),
+      },
     ]);
   }
   return closed;
@@ -273,22 +283,33 @@ export async function makeCarryOvers(
     db,
     workers.map(({ id }) => id),
   );
-  const due = workers.flatMap(({ policy, ...worker }) => {
-    const years = yearsToClose({
-      worker,
-      policy,
-      closed: closedYears.get(worker.id) ?? [],
-      goLive,
-      countingSinceOf,
-      today,
-    });
-    return years.length > 0 ? [{ worker, policy, years }] : [];
-  });
+  const yearsOf = (
+    worker: ClosingWorker,
+    policy: EffectivePolicy,
+    closed: readonly ClosedYear[] = [],
+  ) => yearsToClose({ worker, policy, closed, goLive, countingSinceOf, today });
+  const due = workers.flatMap(({ policy, ...worker }) =>
+    yearsOf(worker, policy, closedYears.get(worker.id)).length > 0
+      ? [{ worker, policy }]
+      : [],
+  );
   return eachApart(
     db,
     due,
-    async (trx, { worker, policy, years }) => {
-      await lockWorker(trx, worker.id);
+    async (trx, { worker: found, policy }) => {
+      await lockWorker(trx, found.id);
+      // Again, now it's locked: a corrected Start date may have redrawn
+      // their Leave years since, and one closed by the old would overlap.
+      const worker = {
+        ...found,
+        ...(await trx
+          .selectFrom("workerCopies")
+          .select(["startDate", "serviceDate", "leavingDate"])
+          .where("id", "=", found.id)
+          .executeTakeFirstOrThrow()),
+      };
+      const closed = await readClosedYears(trx, [worker.id]);
+      const years = yearsOf(worker, policy, closed.get(worker.id));
       let made = 0;
       // In turn: each reads the Carry-over the one before it made.
       for (const year of years) {
@@ -484,6 +505,9 @@ async function makeWorkerCarryOvers(
         anchor,
         cutFromFirstDay: cutFrom?.start ?? null,
         cutFromLastDay: cutFrom?.end ?? null,
+        monthsAfterStart: leaveYear.monthsAfterStart ?? null,
+        // What it goes back to, if it's ever redrawn whole (ADR 0104).
+        wholeRule: cutFrom ? JSON.stringify(counting.carryOver) : null,
         deficitCarries: rule.deficitCarries,
         capsProRatedPartYear: true,
         // Its Policy's, whether or not it reached into the year (ADR 0098).
@@ -590,6 +614,10 @@ export type CarryOverCause =
  * employed on its anchor day. One whose
  * figures change sets `fixed_at` and adds an Edited Change by System, with
  * the cause as its reason; one that comes out the same is left alone.
+ * Given what a corrected Start date has `redrawn` (`redrawCarryOvers`),
+ * every one from the first it touched is fixed again too, one it wrote
+ * always with its Change, from its dates and days before the redraw, an
+ * Added one where the redraw added it (ADR 0104).
  * Nothing is announced. Call it in the write's transaction, under the
  * Worker's lock (`lockWorker`). Resolves to how many it changed.
  */
@@ -601,9 +629,11 @@ export async function fixCarryOversAgain(
     to,
     cause,
     today,
+    redrawn,
   }: {
     workerId: string;
     today: string;
+    redrawn?: RedrawnCarryOvers | undefined;
   } & (
     | {
         from: string;
@@ -666,7 +696,7 @@ export async function fixCarryOversAgain(
   };
   const touched = (row: CarryOverRow) =>
     overlapping(row) || allowanceAgain(row) !== undefined;
-  if (!rows.some(touched)) return 0;
+  if (!redrawn && !rows.some(touched)) return 0;
   const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
   const first = rows.map(({ yearFirstDay }) => yearFirstDay).sort()[0]!;
   const last = rows
@@ -734,16 +764,20 @@ export async function fixCarryOversAgain(
         other.anchor >= bounds.start &&
         other.anchor <= bounds.end,
     );
-    const why = touched(row)
-      ? cause
-      : carriedIn
-        ? carryOverCauses.carryOverChanged
-        : undefined;
+    const isRedrawn = redrawn?.before.has(row.id) ?? false;
+    const why =
+      touched(row) || isRedrawn
+        ? cause
+        : carriedIn || (redrawn && row.yearFirstDay >= redrawn.from)
+          ? carryOverCauses.carryOverChanged
+          : undefined;
     if (why === undefined) continue;
     // Counted again only for the dates that bound them, and only where
     // they were stored Floating.
     const floatingHolidays =
-      overlapping(row) && recounting && was.floatingHolidays !== undefined
+      (overlapping(row) || isRedrawn) &&
+      recounting &&
+      was.floatingHolidays !== undefined
         ? holidays
           ? floatingHolidaysCount(holidays, bounds, employment)
           : 0
@@ -824,7 +858,7 @@ export async function fixCarryOversAgain(
             ?.protectorName ?? typeId,
         covered,
         unit,
-        why === carryOverCauses.timeOffChanged
+        why === carryOverCauses.timeOffChanged || isRedrawn
           ? undefined
           : (typeId) =>
               storedParts.find(
@@ -838,6 +872,7 @@ export async function fixCarryOversAgain(
     const secondWas = storedTier.find(({ tier }) => tier === 2)?.days ?? 0;
     const partsChanged = !sameParts(filledParts, storedParts);
     if (
+      !isRedrawn &&
       allowance === was.allowance &&
       leftOver === was.leftOver &&
       carried === was.days &&
@@ -864,6 +899,8 @@ export async function fixCarryOversAgain(
       }
       continue;
     }
+    const before = redrawn?.before.get(was.id);
+    const added = before === null;
     const after = await trx
       .updateTable("carryOvers")
       .set({
@@ -874,8 +911,10 @@ export async function fixCarryOversAgain(
           deficit: Math.min(carried, 0),
           protectedDays: partsTotalOf(filledParts),
         }),
-        fixedAt: sql<Date>`now()`,
-        version: sql<number>`version + 1`,
+        ...(!added && {
+          fixedAt: sql<Date>`now()`,
+          version: sql<number>`version + 1`,
+        }),
       })
       .where("id", "=", was.id)
       .returning([...carryOverColumns, "version"])
@@ -894,20 +933,24 @@ export async function fixCarryOversAgain(
     const stepRows = steps.get(was.id);
     await addChange(trx, {
       record: carryOverRecord,
-      kind: "edited",
+      kind: added ? "added" : "edited",
       by: SYSTEM,
       reason: why,
-      before: changeFieldsOf(row, storedParts, storedTier, stepRows),
+      before:
+        before === undefined
+          ? changeFieldsOf(row, storedParts, storedTier, stepRows)
+          : before,
       after: changeFieldsOf(after, parts, tierParts, stepRows),
     });
     carryOvers[index] = carryOverOf(
       after,
       parts,
       tierParts,
-      undefined,
+      extensions.get(was.id),
       stepRows,
     );
     if (
+      isRedrawn ||
       carried !== was.days ||
       partsTotalOfCarryOver(was) !== partsTotalOf(parts) + second
     ) {

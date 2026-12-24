@@ -665,7 +665,7 @@ describe("time_app", () => {
     expect(rows).toEqual([{ inserts: true, deletes: false }]);
   });
 
-  it("can add to and change Carry-overs and the go-live date but never delete them", async () => {
+  it("can add to and change Carry-overs and the go-live date, and delete a Carry-over alone, with what it holds", async () => {
     await grantAppRole(owner, "time", "time_app");
 
     const { rows } = await sql<{
@@ -678,10 +678,16 @@ describe("time_app", () => {
         has_table_privilege('time_app', t, 'insert') as inserts,
         has_table_privilege('time_app', t, 'update') as updates,
         has_table_privilege('time_app', t, 'delete') as deletes
-      from unnest(array['carry_over_go_live', 'carry_over_protected_days', 'carry_overs']) as t
+      from unnest(array['carry_over_extensions', 'carry_over_go_live', 'carry_over_protected_days', 'carry_over_tier_parts', 'carry_overs']) as t
       order by t
     `.execute(owner);
     expect(rows).toEqual([
+      {
+        table: "carry_over_extensions",
+        inserts: true,
+        updates: true,
+        deletes: false,
+      },
       {
         table: "carry_over_go_live",
         inserts: true,
@@ -694,7 +700,15 @@ describe("time_app", () => {
         updates: true,
         deletes: false,
       },
-      { table: "carry_overs", inserts: true, updates: true, deletes: false },
+      // One whose Leave year is open again, once a Start date is corrected
+      // (ADR 0104): what it holds goes by cascade.
+      { table: "carry_overs", inserts: true, updates: true, deletes: true },
+      {
+        table: "carry_over_tier_parts",
+        inserts: true,
+        updates: true,
+        deletes: false,
+      },
     ]);
   });
 

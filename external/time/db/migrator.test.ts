@@ -36,7 +36,7 @@ beforeAll(async () => {
 describe("Time's migrator", { timeout: 30_000 }, () => {
   it("migrates Time's database, returning the latest migration's name", async () => {
     expect(await handler()).toEqual({
-      migration: "2026123540_add_carry_overs_cut_from",
+      migration: "2026123570_let_history_hold_removed_changes",
     });
   });
 

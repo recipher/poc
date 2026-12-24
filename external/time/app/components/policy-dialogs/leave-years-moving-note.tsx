@@ -23,7 +23,10 @@ export function LeaveYearsMovingNote({
   action?: string | undefined;
 }) {
   const { submit, state, data } = useFetcher<PolicyFormResult>();
-  const asked = Number(day) !== now.day || Number(month) !== now.month;
+  const asked =
+    now.from === "startDate" ||
+    Number(day) !== now.day ||
+    Number(month) !== now.month;
   useEffect(() => {
     if (!asked) return;
     void submit(
