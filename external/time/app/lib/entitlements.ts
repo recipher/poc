@@ -207,6 +207,8 @@ export function workerEntitlements({
             paused: { by: counting.pausedBy, pieces: pausing },
           }),
       };
+      const yearHolding = (day: string) =>
+        leaveYearHolding(leaveYears, day).bounds;
       const entitlement = entitlementOf({
         allowance: counting.allowance,
         steps: counting.steps,
@@ -218,6 +220,7 @@ export function workerEntitlements({
         carryOvers: carried,
         use,
         held,
+        yearHolding,
         ...proRating,
       });
       const closedAt = ({ start }: LeaveYearBounds) =>

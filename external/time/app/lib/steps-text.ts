@@ -150,6 +150,14 @@ export function serviceReasonText({
   }.`;
 }
 
+/** The next Step, if one is to come: "The next Step gives 14 days from 15 Jul 2027." */
+export const nextStepText = (
+  { next }: ServiceBehind,
+  unit: DayUnit,
+): string | undefined =>
+  next &&
+  `The next Step gives ${amountText(next.allowance, unit)} from ${shortDayText(next.countsFrom)}.`;
+
 /**
  * Where the Length of service in `serviceReasonText` counts from, for a
  * Worker with a Service date: nothing for one whose counts from their Start

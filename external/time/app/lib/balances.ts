@@ -66,9 +66,12 @@ import {
 import {
   allowanceBySteps,
   type ServiceBehind,
+  lastStepTold,
+  type ReachedStep,
   serviceBehind,
   type Steps,
 } from "./steps.ts";
+import { serviceOfText } from "./steps-text.ts";
 import { standardDayMinutes } from "./working-days.ts";
 import { countsAsItsType } from "./time-off.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
@@ -632,6 +635,17 @@ export interface Balance {
    * the year's last three months, a forecast as the Policy stands today.
    */
   yearEnd?: YearEnd;
+  /**
+   * The Step behind its Allowance (`entitlement.service`), while today is
+   * before the day it's reached, and it's the next one.
+   */
+  stepToCome?: ReachedStep;
+  /**
+   * In a later Leave year, what of its `entitlement.service` rests on a Step
+   * after the next as of today: only the `next` it gives, or its `allowance`
+   * too. Only the next is ever told, as a Policy may change the rest.
+   */
+  beyondNextStep?: "next" | "allowance";
 }
 
 /** What's earned by `day`, including a share landing that day. */
@@ -784,6 +798,30 @@ export function balancesOf({
       }),
       ...(proRateBy && counting.proRate !== false ? { proRateBy } : {}),
     });
+    const { service } = entitlement;
+    const { steps } = counting;
+    const told =
+      service && steps && leaveYears && bounds.start > today
+        ? lastStepTold({
+            allowance: counting.allowance,
+            steps,
+            employment: { startDate, leavingDate, serviceDate },
+            yearHolding: (day) => leaveYearHolding(leaveYears, day).bounds,
+            today,
+          })
+        : Infinity;
+    const beyondNextStep =
+      (service?.step?.months ?? 0) > told
+        ? ("allowance" as const)
+        : (service?.next?.months ?? 0) > told
+          ? ("next" as const)
+          : undefined;
+    const stepToCome =
+      service?.step &&
+      service.step.reachedOn > today &&
+      beyondNextStep !== "allowance"
+        ? service.step
+        : undefined;
     let taken = 0;
     let booked = 0;
     let awaiting = 0;
@@ -840,6 +878,8 @@ export function balancesOf({
         awaiting,
         left,
         ...(yearEnd && yearEnd.left !== 0 ? { yearEnd } : {}),
+        ...(stepToCome && { stepToCome }),
+        ...(beyondNextStep && { beyondNextStep }),
       },
     ];
   });
@@ -956,6 +996,11 @@ export interface Leaves {
    * each pot goes from and to: carried days first, then this year's.
    */
   pots?: Pots;
+  /**
+   * Where its Allowance rests on a Step still to come: that Step, and
+   * whether the year has only a part of what it gives.
+   */
+  stepToCome?: ReachedStep & { proRated: boolean };
 }
 
 /** What a request takes of one pot of a Balance, and what it goes from and to. */
@@ -1058,6 +1103,12 @@ export function leavesOf(
       more: Math.min(days, Math.max(0, -left)),
       ...(beforeEarned && { beforeEarned }),
       ...(pots ? { pots } : {}),
+      ...(balance.stepToCome && {
+        stepToCome: {
+          ...balance.stepToCome,
+          proRated: balance.entitlement.proRated !== undefined,
+        },
+      }),
     });
   }
   return leaves.sort((a, b) => a.bounds.start.localeCompare(b.bounds.start));
@@ -2103,6 +2154,8 @@ export function proRatedText(
  * What a request leaves of a Type's Balances (`leavesOf`), in sentences,
  * and a warning for each Leave year it takes more of than is left, naming
  * the Leave year only when it crosses one. A warning, never a refusal.
+ * After each Leave year whose Allowance rests on a Step still to come, a
+ * sentence says so (`stepToComeText`).
  */
 export function leavesText(typeName: string, leaves: readonly Leaves[]) {
   const inYear = (entry: Leaves) => inYearText(entry, leaves);
@@ -2119,12 +2172,14 @@ export function leavesText(typeName: string, leaves: readonly Leaves[]) {
             ? `In the Leave year to ${shortDayText(entry.bounds.end)}: ${first}`
             : first!,
           ...rest,
+          ...stepToComeText(entry, leaves),
         ];
       }
       return [
         entry.left < 0
           ? `Leaves ${typeName} ${amountText(-entry.left, entry.unit ?? "days")} over${inYear(entry)}.`
           : `Leaves ${amountText(entry.left, entry.unit ?? "days")} of ${typeName}${inYear(entry)}.`,
+        ...stepToComeText(entry, leaves),
       ];
     }),
     warnings: [
@@ -2135,6 +2190,27 @@ export function leavesText(typeName: string, leaves: readonly Leaves[]) {
       ...moreThanLeftText(typeName, leaves),
     ],
   };
+}
+
+/**
+ * What `entry`'s Leave year has throughout, where that rests on a Step
+ * still to come (ADR 0105), naming the year when `leaves` cross one: "That
+ * Leave year has 30 days throughout, for the 5 years’ service reached on 1
+ * Jul 2027." Of a year with only a part of it, that it's before pro-rating.
+ */
+function stepToComeText(
+  { stepToCome, bounds, unit = "days" }: Leaves,
+  leaves: readonly Leaves[],
+) {
+  if (!stepToCome) return [];
+  const { allowance, months, reachedOn, proRated } = stepToCome;
+  const year =
+    leaves.length > 1
+      ? `The Leave year to ${shortDayText(bounds.end)}`
+      : "That Leave year";
+  return [
+    `${year} has ${amountText(allowance, unit)} throughout${proRated ? ", before pro-rating" : ""}, for the ${serviceOfText(months)} reached on ${shortDayText(reachedOn)}.`,
+  ];
 }
 
 /** Names `entry`'s Leave year when `leaves` cross one; nothing otherwise. */

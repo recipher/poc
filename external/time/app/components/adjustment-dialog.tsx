@@ -24,6 +24,11 @@ import { shortDayText } from "../lib/days";
 import type { TypeEntitlement } from "../lib/entitlements";
 import type { LeaveYearBounds } from "../lib/leave-year";
 import { amountText, hoursText } from "../lib/policies";
+import {
+  nextStepText,
+  serviceDateText,
+  serviceReasonText,
+} from "../lib/steps-text";
 import { hoursAndMinutesOf } from "../lib/units";
 import { ExtensionForm } from "./extension-form";
 import { HoursAndMinutes } from "./hours-and-minutes";
@@ -59,9 +64,11 @@ const yearText = ({ start, end }: LeaveYearBounds) =>
  */
 export function AdjustmentDialog({
   cell,
+  today,
   onClose,
 }: {
   cell: AdjustedCell | undefined;
+  today: string;
   onClose: () => void;
 }) {
   return (
@@ -77,7 +84,7 @@ export function AdjustmentDialog({
       }
       description="An Adjustment is never changed or removed: counter it with another."
     >
-      {cell && <AdjustmentForm cell={cell} close={onClose} />}
+      {cell && <AdjustmentForm cell={cell} today={today} close={onClose} />}
       {cell && <Extension cell={cell} close={onClose} />}
     </FormDialog>
   );
@@ -126,13 +133,15 @@ export function Entry({
 }
 
 /**
- * How `cell`'s Entitlement this Leave year is made up: the Allowance and
- * its pro-rating, its Floating Holidays where they float into its Type,
+ * How `cell`'s Entitlement this Leave year is made up: the Allowance, with
+ * the Length of service behind it on `today` and the next Step where its
+ * Type has Steps (ADR 0105), and its pro-rating, its Floating Holidays
+ * where they float into its Type,
  * each Carry-over into it and its Lapse, or why there's
  * none, each Adjustment, and the total. A badge tells the System's
  * Carry-over from an Administrator's Adjustment.
  */
-function MadeUp({ cell }: { cell: AdjustedCell }) {
+function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
   const { entitlement, current, histories = [] } = cell;
   const { current: made, rule, none } = entitlement;
   const { carryOvers = [], uses, partUses, adjustments = [] } = made;
@@ -140,6 +149,26 @@ function MadeUp({ cell }: { cell: AdjustedCell }) {
   const base = proRatedDaysOf(made);
   const { unit } = entitlement;
   const signed = (amount: number) => signedText(amount, unit);
+  const { service } = made;
+  const why = [
+    ...(service
+      ? [
+          serviceReasonText({
+            service,
+            allowance: made.allowance,
+            unit,
+            yearStart: current.start,
+            today,
+            forApprover: true,
+          }),
+          serviceDateText(service),
+          nextStepText(service, unit),
+        ]
+      : []),
+    made.proRated && made.allowance > 0
+      ? `${unit === "hours" ? hoursText(made.allowance) : made.allowance} a Leave year. ${proRatedText(made.proRated, base)}`
+      : undefined,
+  ].filter((sentence) => sentence !== undefined);
   return (
     <div className="rounded-md border px-3 py-1 text-sm">
       <div className="py-1.5 text-xs text-muted-foreground">
@@ -150,8 +179,12 @@ function MadeUp({ cell }: { cell: AdjustedCell }) {
           label="Allowance"
           days={unit === "hours" ? hoursText(base) : String(base)}
         >
-          {made.proRated && made.allowance > 0
-            ? `${unit === "hours" ? hoursText(made.allowance) : made.allowance} a Leave year. ${proRatedText(made.proRated, base)}`
+          {why.length > 0
+            ? why.map((sentence) => (
+                <span key={sentence} className="block">
+                  {sentence}
+                </span>
+              ))
             : undefined}
         </Entry>
         {made.floatingHolidays !== undefined && (
@@ -272,9 +305,11 @@ function nextYearText({ entitlement, current }: AdjustedCell) {
 
 function AdjustmentForm({
   cell,
+  today,
   close,
 }: {
   cell: AdjustedCell;
+  today: string;
   close: () => void;
 }) {
   const id = useId();
@@ -330,7 +365,7 @@ function AdjustmentForm({
       aria-label="Adjustment"
       className="flex flex-col gap-4"
     >
-      <MadeUp cell={cell} />
+      <MadeUp cell={cell} today={today} />
       <input type="hidden" name="intent" value="add-adjustment" />
       <input type="hidden" name="workerId" value={worker.id} />
       <input type="hidden" name="typeId" value={entitlement.type.id} />
