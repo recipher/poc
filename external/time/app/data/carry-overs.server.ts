@@ -25,8 +25,8 @@ import { addDays } from "../lib/days.ts";
 import { type EffectivePolicy, proRateByOf } from "../lib/effective-policy.ts";
 import { floatingHolidaysCount, floatingOf } from "../lib/floating-holidays.ts";
 import {
-  leaveYearBefore,
-  leaveYearHolding,
+  type LeaveYearBounds,
+  leaveYearsEnded,
   leaveYearsOf,
   type WorkerLeaveYear,
 } from "../lib/leave-year.ts";
@@ -147,25 +147,30 @@ export async function readCarryOvers(
   );
 }
 
+/** A Leave year a Type closed, as its Carry-over holds it. */
+interface ClosedYear {
+  typeId: string;
+  yearFirstDay: string;
+  yearLastDay: string;
+}
+
 /**
  * The closed Leave years of the Workers with `workerIds` on `db`, by
- * Worker, one a Type closed each: what `leaveYearsOf` takes, where their
- * Carry-overs aren't read whole.
+ * Worker, one a Type closed each, oldest first: what `leaveYearsOf` takes,
+ * where their Carry-overs aren't read whole.
  */
 export async function readClosedYears(
   db: Kysely<DB>,
   workerIds: readonly string[],
-): Promise<Map<string, { yearFirstDay: string; yearLastDay: string }[]>> {
+): Promise<Map<string, ClosedYear[]>> {
   if (workerIds.length === 0) return new Map();
   const rows = await db
     .selectFrom("carryOvers")
-    .select(["workerId", "yearFirstDay", "yearLastDay"])
+    .select(["workerId", "typeId", "yearFirstDay", "yearLastDay"])
     .where("workerId", "=", sql<string>`any(${[...workerIds]}::text[])`)
+    .orderBy("anchor")
     .execute();
-  const closed = new Map<
-    string,
-    { yearFirstDay: string; yearLastDay: string }[]
-  >();
+  const closed = new Map<string, ClosedYear[]>();
   for (const { workerId, ...year } of rows) {
     closed.set(workerId, [...(closed.get(workerId) ?? []), year]);
   }
@@ -206,14 +211,24 @@ interface ClosingWorker {
   leavingDate: string | null;
 }
 
+/** One of a Worker's Leave years to close, and the Types to close it for. */
+interface YearToClose {
+  leaveYear: WorkerLeaveYear;
+  typeIds: Set<string>;
+}
+
 /**
  * Makes the missing Carry-overs on `today`: for each Worker in use, of
- * their most recently ended Leave year by their Effective Policy today,
- * provided it ended on or after go-live and on or after the day the Type
- * began counting per Leave year for that Worker (ADR 0073, amended), and
- * they're employed on its anchor, the first day of the next, one for every
- * Type that counts in that Policy, even when nothing carries. Each holds the year's bounds,
- * its anchor, the rule and Waiting period of the Policy, the Allowance it
+ * every Leave year that has ended since their last Carry-over, oldest
+ * first, so that each brings forward what the one before carried
+ * (ADR 0106), by their Effective Policy today. Each Type goes by its own
+ * last Carry-over, or the Worker's last of any Type where it has none; a
+ * Worker with none at all has only their last ended Leave year closed.
+ * A year is closed only where it ended on or after go-live and on or after
+ * the day the Type began counting per Leave year for that Worker
+ * (ADR 0073, amended), and they're employed on its anchor, the first day
+ * of the next. There's one for every Type that counts in that Policy, even
+ * when nothing carries. Each holds the year's bounds, its anchor, the rule and Waiting period of the Policy, the Allowance it
  * gives the year, with the Type's own and its Steps where it has any, the
  * Types pausing its Accrual where it's on monthly Accrual, the year's Floating
  * Holidays where the Policy floats them into its Type, what was left (the
@@ -221,8 +236,8 @@ interface ClosingWorker {
  * taken off and rounded up, as a closed year's are) and the days carried
  * (`carriedOf`). It only ever adds one that's missing, never changing
  * one there is, so running it again changes nothing. Each Worker's are
- * made in their own transaction under their lock (ADR 0067), each with
- * its "added" Change by System; none is announced. Resolves to how many
+ * made in one transaction of their own under their lock (ADR 0067), all
+ * their years or none, each with its "added" Change by System; none is announced. Resolves to how many
  * it made. A Worker's failure is logged and the rest carry on; then it
  * rejects, saying how many Workers' failed, so that the run shows.
  */
@@ -235,72 +250,40 @@ export async function makeCarryOvers(
     workersWithPolicies(db, today, { includingLeft: true }),
     readCountingSince(db),
   ]);
-  const due: {
-    worker: ClosingWorker;
-    policy: EffectivePolicy;
-    leaveYear: WorkerLeaveYear;
-    eligibleTypeIds: Set<string>;
-  }[] = [];
   const closedYears = await readClosedYears(
     db,
     workers.map(({ id }) => id),
   );
-  for (const { policy, ...worker } of workers) {
-    const leaveYears = leaveYearsOf({
-      leaveYear: policy.leaveYear,
-      startDate: worker.startDate,
-      carryOvers: closedYears.get(worker.id) ?? [],
-    });
-    const leaveYear = leaveYearBefore(
-      leaveYears,
-      leaveYearHolding(leaveYears, today).bounds,
-    );
-    const { bounds } = leaveYear;
-    const anchor = addDays(bounds.end, 1);
-    if (bounds.end < goLive) continue;
-    if (worker.startDate > anchor) continue;
-    if (worker.leavingDate !== null && worker.leavingDate < anchor) continue;
-    const carrying = policy.types.filter(({ type, settings, from }) =>
-      byCounting(settings.counting, {
-        none: () => false,
-        leaveYear: () => {
-          const since = countingSinceOf(worker, type.id, from);
-          return since === null || bounds.end >= since;
-        },
-        rolling: () => false,
-        occasion: () => false,
-        arrival: () => false,
-      }),
-    );
-    if (carrying.length === 0) continue;
-    const there = await db
-      .selectFrom("carryOvers")
-      .select("typeId")
-      .where("workerId", "=", worker.id)
-      .where("anchor", "=", anchor)
-      .execute();
-    const has = new Set(there.map(({ typeId }) => typeId));
-    if (carrying.every(({ type }) => has.has(type.id))) continue;
-    due.push({
+  const due = workers.flatMap(({ policy, ...worker }) => {
+    const years = yearsToClose({
       worker,
       policy,
-      leaveYear,
-      eligibleTypeIds: new Set(carrying.map(({ type }) => type.id)),
+      closed: closedYears.get(worker.id) ?? [],
+      goLive,
+      countingSinceOf,
+      today,
     });
-  }
+    return years.length > 0 ? [{ worker, policy, years }] : [];
+  });
   return eachApart(
     db,
     due,
-    (trx, { worker, policy, leaveYear, eligibleTypeIds }) =>
-      makeWorkerCarryOvers(
-        trx,
-        worker,
-        policy,
-        leaveYear,
-        today,
-        types,
-        eligibleTypeIds,
-      ),
+    async (trx, { worker, policy, years }) => {
+      await lockWorker(trx, worker.id);
+      let made = 0;
+      // In turn: each reads the Carry-over the one before it made.
+      for (const year of years) {
+        made += await makeWorkerCarryOvers(
+          trx,
+          worker,
+          policy,
+          year,
+          today,
+          types,
+        );
+      }
+      return made;
+    },
     {
       failure: ({ worker }) =>
         `Couldn't make the Carry-overs of Worker ${worker.id}`,
@@ -311,19 +294,74 @@ export async function makeCarryOvers(
 }
 
 /**
+ * The Leave years of `worker` to close on `today`, oldest first, each with
+ * the Types to close it for, as `makeCarryOvers` says, given the years
+ * each Type has `closed`.
+ */
+function yearsToClose({
+  worker,
+  policy,
+  closed,
+  goLive,
+  countingSinceOf,
+  today,
+}: {
+  worker: ClosingWorker;
+  policy: EffectivePolicy;
+  closed: readonly ClosedYear[];
+  goLive: string;
+  countingSinceOf: Awaited<ReturnType<typeof readCountingSince>>;
+  today: string;
+}): YearToClose[] {
+  const leaveYears = leaveYearsOf({
+    leaveYear: policy.leaveYear,
+    startDate: worker.startDate,
+    carryOvers: closed,
+  });
+  const lastOf = new Map<string, LeaveYearBounds>(
+    closed.map(({ typeId, yearFirstDay: start, yearLastDay: end }) => [
+      typeId,
+      { start, end },
+    ]),
+  );
+  const employedOn = (day: string) =>
+    worker.startDate <= day &&
+    (worker.leavingDate === null || worker.leavingDate >= day);
+  const toClose = new Map<string, YearToClose>();
+  for (const { type, settings, from } of policy.types) {
+    if (settings.counting.per !== "leaveYear") continue;
+    const since = countingSinceOf(worker, type.id, from);
+    for (const leaveYear of leaveYearsEnded(
+      leaveYears,
+      today,
+      lastOf.get(type.id),
+    )) {
+      const { start, end } = leaveYear.bounds;
+      if (end < goLive || (since !== null && end < since)) continue;
+      if (!employedOn(addDays(end, 1))) continue;
+      const year = toClose.get(start) ?? { leaveYear, typeIds: new Set() };
+      year.typeIds.add(type.id);
+      toClose.set(start, year);
+    }
+  }
+  return [...toClose.values()].sort((a, b) =>
+    a.leaveYear.bounds.start < b.leaveYear.bounds.start ? -1 : 1,
+  );
+}
+
+/**
  * Makes the Worker's missing Carry-overs out of `leaveYear`, one of their
- * Leave years, by `policy`, in `trx` under their lock: resolves to how many.
+ * Leave years, of the Types with `typeIds`, by `policy`, in `trx`, already
+ * under their lock: resolves to how many.
  */
 async function makeWorkerCarryOvers(
   trx: Transaction<DB>,
   worker: ClosingWorker,
   policy: EffectivePolicy,
-  leaveYear: WorkerLeaveYear,
+  { leaveYear, typeIds }: YearToClose,
   today: string,
   types: readonly Pick<Type, "id" | "name">[],
-  eligibleTypeIds: ReadonlySet<string>,
 ): Promise<number> {
-  await lockWorker(trx, worker.id);
   const { bounds } = leaveYear;
   const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
   const [days, occasionDays, adjustments, carryOvers, held, patterns] =
@@ -383,7 +421,7 @@ async function makeWorkerCarryOvers(
     types.find(({ id }) => id === typeId)?.name ?? typeId;
   let made = 0;
   for (const { type, settings } of policy.types) {
-    if (!eligibleTypeIds.has(type.id)) continue;
+    if (!typeIds.has(type.id)) continue;
     const balance = balances.find((balance) => balance.type.id === type.id);
     const counting = byCounting(settings.counting, {
       none: () => undefined,
