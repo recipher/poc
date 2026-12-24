@@ -1,7 +1,7 @@
 /**
  * Time off counted per Rolling period (ADR 0103): one module that works out
- * every figure of it when read, from the Type's Standing days and today's
- * Policy, so the card, the form, a request's card and the Tools can't
+ * every figure of it when read, from the Type's Standing days, the dated
+ * Adjustments and today's Policy, so the card, the form, a request's card and the Tools can't
  * disagree; and the setting in words. Nothing is stored. Pure and
  * client-safe.
  */
@@ -9,6 +9,11 @@ import type { StandingDay } from "./balances.ts";
 import { addDays, addMonths, dayNumber, shortDayText } from "./days.ts";
 import { type EffectivePolicy, proRateByOf } from "./effective-policy.ts";
 import { amountText, type DayUnit, type Family } from "./policies.ts";
+import {
+  type RollingAdjustment,
+  rollingAdjustmentsIn,
+  rollingAdjustmentText,
+} from "./rolling-adjustments.ts";
 import {
   rollingLengthText,
   type RollingRuns,
@@ -20,7 +25,7 @@ import {
   oneDayProRateExample,
   type ProRateBy,
 } from "./pro-rating.ts";
-import { countedText, dayInUnit } from "./units.ts";
+import { countedText, dayInUnit, isOne } from "./units.ts";
 
 /** A Rolling period by dates: its first and last days, inclusive, ISO. */
 export interface RollingPeriod {
@@ -98,9 +103,20 @@ export interface RollingChange {
   by: number;
   /**
    * Whether leave drops out or comes into reach, or a forward period opens
-   * or ends; or the Working pattern changes.
+   * or ends; the Working pattern changes; or neither, and only Adjustments
+   * start or stop counting.
    */
-  because: "leave" | "pattern";
+  because: "leave" | "pattern" | "adjustment";
+  /** What the Adjustments that start counting that day come to, unless 0. */
+  starts?: number;
+  /** What those that stop counting come to, unless 0. */
+  stops?: number;
+}
+
+/** An Adjustment as periods count it: its date, and its amount in the Type's unit. */
+export interface DatedAmount {
+  date: string;
+  amount: number;
 }
 
 /** Everything a Rolling period's Type comes to for a Worker. */
@@ -119,14 +135,27 @@ export interface RollingLeave {
    * none is open.
    */
   balanceOn(day: string): RollingBalance;
+  /**
+   * The days an Adjustment dated `dated` counts for: backward, each whose
+   * period holds the date; forward, those of the period that holds it, or
+   * else of the next to open, or none where no leave has opened one yet.
+   */
+  countsFor(dated: string): RollingPeriod | undefined;
+  /** Whether an Adjustment dated `dated` counts in what `day` could take. */
+  countsOn(dated: string, day: string): boolean;
   /** Every day after `day` the Balance changes, in date order. */
   changesAfter(day: string): RollingChange[];
 }
 
 /** What reading a setting one way or the other gives, `changesAfter` aside. */
-interface Read extends Pick<RollingLeave, "days" | "periods" | "balanceOn"> {
+interface Read extends Pick<
+  RollingLeave,
+  "days" | "periods" | "balanceOn" | "countsFor" | "countsOn"
+> {
   /** The only days the Balance can change, leave alone considered. */
   changeDays: string[];
+  /** The only days an Adjustment dated `dated` can start or stop counting. */
+  adjustmentDays(dated: string): string[];
   /** Whether a change on `day` is by a new Working pattern. */
   byPattern(day: string): boolean;
 }
@@ -137,7 +166,9 @@ interface Reading {
   /** What's counted each day, all of it together, in date order. */
   amounts: ReadonlyMap<string, number>;
   /** What the pattern in force on a day gives. */
-  entitlementOn(day: string): number;
+  allowanceOn(day: string): number;
+  /** What the Adjustments whose dates `counts` accepts come to. */
+  adjustedBy(counts: (dated: string) => boolean): number;
   /** What `period` leaves of `entitlement`, and what it uses. */
   balanceIn(period: RollingPeriod, entitlement: number): RollingBalance;
 }
@@ -146,9 +177,14 @@ interface Reading {
 function readBackward({
   length,
   amounts,
-  entitlementOn,
+  allowanceOn,
+  adjustedBy,
   balanceIn,
 }: Reading): Read {
+  const countsOn = (dated: string, day: string) =>
+    dated <= day && backwardPeriodOf(day, length).start <= dated;
+  const entitlementOn = (day: string) =>
+    allowanceOn(day) + adjustedBy((dated) => countsOn(dated, day));
   const periodEnding = (end: string) =>
     balanceIn(backwardPeriodOf(end, length), entitlementOn(end));
   /** Each counted day's own period, and what it leaves. */
@@ -190,7 +226,13 @@ function readBackward({
       addDays(date, 1),
       dropsOutOn(date),
     ]),
-    byPattern: (day) => entitlementOn(day) !== entitlementOn(addDays(day, -1)),
+    byPattern: (day) => allowanceOn(day) !== allowanceOn(addDays(day, -1)),
+    countsOn,
+    countsFor: (dated) => ({
+      start: dated,
+      end: addDays(dropsOutOn(dated), -1),
+    }),
+    adjustmentDays: (dated) => [dated, dropsOutOn(dated)],
   };
 }
 
@@ -201,20 +243,50 @@ function readBackward({
 function readForward({
   length,
   amounts,
-  entitlementOn,
+  allowanceOn,
+  adjustedBy,
   balanceIn,
 }: Reading): Read {
-  const periods: OpenedPeriod[] = [];
+  const opened: RollingPeriod[] = [];
+  for (const date of amounts.keys()) {
+    const last = opened.at(-1);
+    if (!last || date > last.end) opened.push(forwardPeriodOf(date, length));
+  }
+  // The first to end on or after a date holds it, or is the next to open.
+  const countsFor = (dated: string) => opened.find(({ end }) => dated <= end);
+  const periods = opened.map((dates): OpenedPeriod => {
+    const adjusted = adjustedBy((dated) => countsFor(dated) === dates);
+    return {
+      ...dates,
+      ...balanceIn(dates, allowanceOn(dates.start) + adjusted),
+    };
+  });
+  const holding = (day: string) => periodHolding(periods, day);
+  const countsOn = (dated: string, day: string) => {
+    const its = countsFor(dated);
+    const open = holding(day);
+    if (open) return its?.start === open.start;
+    // With none open, one opening that day would be the next.
+    return (
+      (!its || its.start > day) && dated <= forwardPeriodOf(day, length).end
+    );
+  };
+  /** The first day a period could open and still reach `dated`. */
+  const reachedFrom = (dated: string) => {
+    let day = backwardPeriodOf(dated, length).start;
+    while (forwardPeriodOf(day, length).end < dated) day = addDays(day, 1);
+    while (forwardPeriodOf(addDays(day, -1), length).end >= dated) {
+      day = addDays(day, -1);
+    }
+    return day;
+  };
   const days: RollingDay[] = [];
   let used = 0;
+  let current: OpenedPeriod | undefined;
   for (const [date, amount] of amounts) {
-    let period = periods.at(-1);
-    if (!period || date > period.end) {
-      const dates = forwardPeriodOf(date, length);
-      period = { ...dates, ...balanceIn(dates, entitlementOn(date)) };
-      periods.push(period);
-      used = 0;
-    }
+    const period = holding(date)!;
+    if (period !== current) used = 0;
+    current = period;
     used += amount;
     const { entitlement } = period;
     days.push({
@@ -224,19 +296,33 @@ function readForward({
       over: Math.min(amount, Math.max(0, used - entitlement)),
     });
   }
-  const holding = (day: string) => periodHolding(periods, day);
   return {
     days,
     periods,
     balanceOn(day) {
       const open = holding(day);
-      if (!open) return balanceIn({ start: day, end: day }, entitlementOn(day));
+      if (!open) {
+        return balanceIn(
+          { start: day, end: day },
+          allowanceOn(day) + adjustedBy((dated) => countsOn(dated, day)),
+        );
+      }
       const { entitlement, taken, booked, awaiting, left } = open;
       return { entitlement, taken, booked, awaiting, left };
     },
     changeDays: periods.flatMap(({ start, end }) => [start, addDays(end, 1)]),
     // One open keeps the amount it opened with.
-    byPattern: (day) => !holding(day) && !holding(addDays(day, -1)),
+    byPattern(day) {
+      const before = addDays(day, -1);
+      return (
+        !holding(day) &&
+        !holding(before) &&
+        allowanceOn(day) !== allowanceOn(before)
+      );
+    },
+    countsOn,
+    countsFor,
+    adjustmentDays: (dated) => [reachedFrom(dated)],
   };
 }
 
@@ -245,6 +331,10 @@ export const periodHolding = <Period extends RollingPeriod>(
   periods: readonly Period[],
   day: string,
 ) => periods.find(({ start, end }) => start <= day && day <= end);
+
+/** What `amounts` come to together. */
+const sumOf = (amounts: readonly Pick<DatedAmount, "amount">[]) =>
+  amounts.reduce((sum, { amount }) => sum + amount, 0);
 
 /** How each way a Rolling period may run is read. */
 const readers = {
@@ -256,7 +346,8 @@ const readers = {
  * What the Type with resolved `setting` comes to for a Worker, from `days`,
  * all its Standing days with neither an Occasion nor an Arrival, Requested
  * included, whatever Leave year they're in, and their Working patterns and
- * Full-time week (`proRateByOf`): backward, each day's own pattern
+ * Full-time week (`proRateByOf`), with its `adjustments`, never pro-rated
+ * and never opening a period: backward, each day's own pattern
  * pro-rates its amount, and forward, the one on the day its period opens.
  * A day over counts as used, like any other, and over is judged in date
  * order. To see what leave asked for would do, add its days and read both.
@@ -264,10 +355,12 @@ const readers = {
 export function rollingLeaveOf({
   setting,
   days,
+  adjustments,
   today,
   ...proRateBy
 }: {
   setting: RollingSetting;
+  adjustments: readonly DatedAmount[];
   days: readonly Pick<StandingDay, "state" | "date" | "amount" | "minutes">[];
   today: string;
 } & ProRateBy): RollingLeave {
@@ -282,8 +375,9 @@ export function rollingLeaveOf({
   const read = readers[runs]({
     length,
     amounts,
-    entitlementOn: (day) =>
+    allowanceOn: (day) =>
       proRate ? allowanceOn(day, allowance, proRateBy, unit) : allowance,
+    adjustedBy: (counts) => sumOf(adjustments.filter((a) => counts(a.date))),
     balanceIn({ start, end }, entitlement) {
       const used = { taken: 0, booked: 0, awaiting: 0 };
       for (const { date, state, amount } of counted) {
@@ -300,16 +394,20 @@ export function rollingLeaveOf({
       };
     },
   });
-  const { balanceOn } = read;
+  const { balanceOn, countsOn, countsFor } = read;
+  const leaveDays = new Set(read.changeDays);
 
   return {
     unit,
     days: read.days,
     periods: read.periods,
     balanceOn,
+    countsOn,
+    countsFor,
     changesAfter(day) {
       const candidates = new Set([
-        ...read.changeDays,
+        ...leaveDays,
+        ...adjustments.flatMap(({ date }) => read.adjustmentDays(date)),
         ...(proRate ? proRateBy.patterns.map(({ from }) => from) : []),
       ]);
       const changes: RollingChange[] = [];
@@ -318,11 +416,28 @@ export function rollingLeaveOf({
         if (on <= day) continue;
         const { left } = balanceOn(on);
         if (left === was) continue;
+        const before = addDays(on, -1);
+        const starts = sumOf(
+          adjustments.filter(
+            ({ date }) => countsOn(date, on) && !countsOn(date, before),
+          ),
+        );
+        const stops = sumOf(
+          adjustments.filter(
+            ({ date }) => countsOn(date, before) && !countsOn(date, on),
+          ),
+        );
         changes.push({
           on,
           left,
           by: left - was,
-          because: read.byPattern(on) ? "pattern" : "leave",
+          because: read.byPattern(on)
+            ? "pattern"
+            : leaveDays.has(on)
+              ? "leave"
+              : "adjustment",
+          ...(starts !== 0 && { starts }),
+          ...(stops !== 0 && { stops }),
         });
         was = left;
       }
@@ -337,37 +452,47 @@ type PatternsHeld = Parameters<typeof proRateByOf>[1];
 /**
  * What each Type `policy` offers counted per Rolling period comes to for
  * its Worker, in its order: by `days`, their Standing days in every Leave
- * year with neither an Occasion nor an Arrival (`standingDays`), of any
- * Type, and the Working patterns of their `calendar`.
+ * year with neither an Occasion nor an Arrival (`standingDays`), and
+ * `adjustments`, those to their Rolling periods, each of any Type, and the
+ * Working patterns of their `calendar`.
  */
 export const rollingTypesOf = (
   policy: Pick<EffectivePolicy, "types" | "fullTimeWeek" | "standardDay">,
   {
     days,
+    adjustments,
     calendar,
     today,
   }: {
     days: readonly StandingDay[];
+    adjustments: readonly RollingAdjustment[];
     calendar: PatternsHeld;
     today: string;
   },
 ) =>
-  policy.types.flatMap(({ type, settings: { counting } }) =>
-    counting.per === "rolling"
-      ? [
-          {
-            type,
-            setting: counting,
-            leave: rollingLeaveOf({
-              setting: counting,
-              days: days.filter(({ typeId }) => typeId === type.id),
-              today,
-              ...proRateByOf(policy, calendar),
-            }),
-          },
-        ]
-      : [],
-  );
+  policy.types.flatMap(({ type, settings: { counting } }) => {
+    if (counting.per !== "rolling") return [];
+    const adjusted = rollingAdjustmentsIn(
+      adjustments,
+      type.id,
+      counting.unit ?? "days",
+      { policy, patterns: calendar.patterns },
+    );
+    return [
+      {
+        type,
+        setting: counting,
+        adjustments: adjusted,
+        leave: rollingLeaveOf({
+          setting: counting,
+          days: days.filter(({ typeId }) => typeId === type.id),
+          adjustments: adjusted,
+          today,
+          ...proRateByOf(policy, calendar),
+        }),
+      },
+    ];
+  });
 
 /** Whether `policy` counts any Type per Rolling period, so its days are read. */
 export const countsRolling = ({ types }: Pick<EffectivePolicy, "types">) =>
@@ -376,7 +501,8 @@ export const countsRolling = ({ types }: Pick<EffectivePolicy, "types">) =>
 /**
  * A Rolling period's Type as its card shows it, read for today: its
  * Balance; and backward, every date that changes, or forward, the period
- * open today, if one is, and any that booked leave opens later.
+ * open today, if one is, and any that booked leave opens later; and each
+ * Adjustment that counts today or may yet, with its reason (`adjusted`).
  */
 export type RollingCard = RollingBalance & {
   typeId: string;
@@ -384,6 +510,7 @@ export type RollingCard = RollingBalance & {
   family: Family;
   length: RollingSetting["length"];
   unit: DayUnit;
+  adjusted: string[];
 } & (
     | { runs: "backward"; changes: RollingChange[] }
     | {
@@ -398,13 +525,19 @@ export const rollingCardsOf = (
   types: ReturnType<typeof rollingTypesOf>,
   today: string,
 ): RollingCard[] =>
-  types.map(({ type, setting, leave }) => ({
+  types.map(({ type, setting, adjustments, leave }) => ({
     typeId: type.id,
     typeName: type.name,
     family: type.family,
     length: setting.length,
     unit: leave.unit,
     ...leave.balanceOn(today),
+    adjusted: adjustments
+      .filter(({ date }) => {
+        const counts = leave.countsFor(date);
+        return !counts || counts.end >= today;
+      })
+      .map(rollingAdjustmentText),
     ...(setting.runs === "forward"
       ? {
           runs: "forward",
@@ -414,14 +547,35 @@ export const rollingCardsOf = (
       : { runs: "backward", changes: leave.changesAfter(today) }),
   }));
 
-/** Why a Balance changes, as its card says it: "1 day back", "4h fewer". */
-export const rollingChangeText = (
-  { by, because }: Pick<RollingChange, "by" | "because">,
+/** "1 day added stops counting", "2 days taken away start counting". */
+const adjustmentPhrase = (amount: number, does: string, unit: DayUnit) =>
+  `${countedText(amount, unit)} ${amount < 0 ? "taken away" : "added"} ${does}${isOne(Math.abs(amount), unit) ? "s" : ""} counting`;
+
+/**
+ * Why a Balance changes, as its card says it: "1 day back", "4h fewer", "1
+ * day added stops counting", or more than one of them.
+ */
+export function rollingChangeText(
+  {
+    by,
+    because,
+    starts = 0,
+    stops = 0,
+  }: Pick<RollingChange, "by" | "because" | "starts" | "stops">,
   unit: DayUnit,
-) =>
-  because === "pattern"
-    ? `${countedText(by, unit)} ${by < 0 ? "fewer" : "more"}, by a new Working pattern`
-    : `${countedText(by, unit)} ${by < 0 ? "fewer" : "back"}`;
+) {
+  const rest = because === "adjustment" ? 0 : by - starts + stops;
+  const amount = countedText(rest, unit);
+  return [
+    ...(rest === 0
+      ? []
+      : because === "pattern"
+        ? [`${amount} ${rest < 0 ? "fewer" : "more"}, by a new Working pattern`]
+        : [`${amount} ${rest < 0 ? "fewer" : "back"}`]),
+    ...(starts === 0 ? [] : [adjustmentPhrase(starts, "start", unit)]),
+    ...(stops === 0 ? [] : [adjustmentPhrase(stops, "stop", unit)]),
+  ].join(", ");
+}
 
 /** What's left, or how far over, in `unit`: "2 days left", "1 day over". */
 export const rollingLeftText = (left: number, unit: DayUnit) =>

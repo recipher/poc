@@ -157,3 +157,20 @@ export function datesText(firstDay: string, lastDay: string) {
   }
   return `${first.day}–${dayMonthText(lastDay)}`;
 }
+
+/** `dates`, in order, days in a row joined: "15–16 Jun 2027, 2 Aug 2027". */
+export function datesNamed(dates: readonly string[]) {
+  const runs: { first: string; last: string }[] = [];
+  for (const date of dates) {
+    const run = runs.at(-1);
+    if (run && dayNumber(date) === dayNumber(run.last) + 1) run.last = date;
+    else runs.push({ first: date, last: date });
+  }
+  return runs
+    .map(({ first, last }) =>
+      partsOf(first).year === partsOf(last).year
+        ? `${datesText(first, last)} ${partsOf(last).year}`
+        : datesText(first, last),
+    )
+    .join(", ");
+}

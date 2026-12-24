@@ -82,6 +82,11 @@ export function RollingCard({ card }: { card: ShownRollingCard }) {
         {countedText(card.taken, unit)} taken · {countedText(card.booked, unit)}{" "}
         booked · {countedText(card.awaiting, unit)} awaiting a decision
       </span>
+      {card.adjusted.map((text, index) => (
+        <span key={index} className="text-xs text-muted-foreground">
+          {text}
+        </span>
+      ))}
       {dates.length > 0 && (
         <Dates
           caption={caption}

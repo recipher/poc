@@ -35,6 +35,7 @@ import type {
   OccasionShown,
   WhatFor,
 } from "../lib/occasions.ts";
+import type { RollingAdjustment } from "../lib/rolling-adjustments.ts";
 import type { ArrivalUnit, OccasionUnit } from "../lib/policies.ts";
 import {
   type Arrival,
@@ -57,6 +58,14 @@ import {
   type NewOccasionAdjustment,
 } from "./occasion-adjustments.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
+import {
+  addRollingAdjustment,
+  type AddRollingAdjustmentResult,
+  type MadeRollingAdjustment,
+  madeRollingAdjustments,
+  type NewRollingAdjustment,
+  readRollingAdjustments,
+} from "./rolling-adjustments.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 
 /** An Adjustment to make: whose, of which Type, and for which Leave year. */
@@ -151,7 +160,8 @@ export interface EntitlementsWorker {
  * An Adjustment as the list beneath the Entitlements Section shows it: to an
  * Entitlement in a Leave year, or to one Type of an Arrival (`arrival`,
  * the Arrival in words, with the `unit` its amount counts in), or to an
- * `occasion`, in the `unit` it fixed.
+ * `occasion`, in the `unit` it fixed, or to a Rolling period, by its
+ * `date`, in the `unit` it was made in.
  */
 export type MadeAdjustment = { workerName: string; typeName: string } & (
   | (Adjustment & {
@@ -169,6 +179,7 @@ export type MadeAdjustment = { workerName: string; typeName: string } & (
       occasion: WhatFor;
       unit: OccasionUnit;
     })
+  | MadeRollingAdjustment
 );
 
 /** What the Entitlements Section reads, and the Adjustments it makes. */
@@ -279,6 +290,20 @@ export interface EntitlementsData {
   addOccasionAdjustment(
     input: NewOccasionAdjustment,
   ): Promise<AddOccasionAdjustmentResult>;
+  /**
+   * Every Adjustment to the Rolling periods of the Workers with
+   * `workerIds`, by date, each in the unit it was made in.
+   */
+  rollingAdjustmentsOf(
+    workerIds: readonly string[],
+  ): Promise<(RollingAdjustment & { workerId: string })[]>;
+  /**
+   * Makes an Adjustment to a Worker's Rolling periods of a Type, by the
+   * User, as `addRollingAdjustment` does. Insert-only: no Change, no Event.
+   */
+  addRollingAdjustment(
+    input: NewRollingAdjustment,
+  ): Promise<AddRollingAdjustmentResult>;
   /**
    * Extends a part of a Worker's Carry-over's use-by date, by the User
    * (ADR 0088), as `extendCarryOver` does, with a Change and no Event.
@@ -562,7 +587,8 @@ export function createEntitlementsData(
         workerId !== undefined
           ? read.where("adjustments.workerId", "=", workerId)
           : matching(read, query);
-      // And those to an Arrival or an Occasion, of the same Workers.
+      // And those to an Arrival, an Occasion or a Rolling period, of the
+      // same Workers.
       const workers = matching(
         db
           .selectFrom("workerCopies")
@@ -574,8 +600,8 @@ export function createEntitlementsData(
           .select("workerCopies.id"),
         query,
       );
-      const [inUse, rows, arrivalRows, toOccasions] = await Promise.all([
-        policies.policiesInUse(),
+      const inUse = await policies.policiesInUse();
+      const [rows, arrivalRows, toOccasions, toRolling] = await Promise.all([
         read
           .orderBy("adjustments.madeAt", "desc")
           .orderBy("adjustments.id", "desc")
@@ -621,6 +647,12 @@ export function createEntitlementsData(
           workerId === undefined ? workers : [workerId],
           limit + 1,
         ),
+        madeRollingAdjustments(
+          db,
+          inUse,
+          workerId === undefined ? workers : [workerId],
+          limit + 1,
+        ),
       ]);
       const made: MadeAdjustment[] = [
         ...rows.map((row) => ({
@@ -643,6 +675,7 @@ export function createEntitlementsData(
           unit: row.unit as ArrivalUnit,
         })),
         ...toOccasions,
+        ...toRolling,
       ].sort((a, b) =>
         a.madeAt === b.madeAt
           ? b.id.localeCompare(a.id)
@@ -838,6 +871,14 @@ export function createEntitlementsData(
 
     addOccasionAdjustment(input) {
       return addOccasionAdjustment(db, author, input);
+    },
+
+    rollingAdjustmentsOf(workerIds) {
+      return readRollingAdjustments(db, workerIds);
+    },
+
+    addRollingAdjustment(input) {
+      return addRollingAdjustment(db, author, policies, input);
     },
 
     extendCarryOver(input) {

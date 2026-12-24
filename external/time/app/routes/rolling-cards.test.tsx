@@ -252,6 +252,37 @@ describe("a Rolling period's card", () => {
       }
     });
 
+    it("opens on an Open Absence's first day, counting it to today", async () => {
+      const sickness = await policies.addType({
+        name: "Self-certified illness",
+        family: "absence",
+      });
+      if (!sickness.ok) throw new Error("The Type was refused");
+      const { id } = await policies.defaultPolicy();
+      await policies.setPolicyType(id, sickness.value.id, {
+        ...forward(),
+        approval: false,
+      });
+      const open = await own.addOpenAbsence(
+        {
+          workerId: oliver.id,
+          typeId: sickness.value.id,
+          // Thursday, so three Working days to Monday, today.
+          firstDay: "2027-06-10",
+          startsAfternoon: false,
+        },
+        today,
+      );
+      expect(open.ok).toBe(true);
+
+      await cardAt("/my-time-off/2027");
+      const card = screen.getByRole("listitem", {
+        name: "Self-certified illness",
+      });
+      expect(card).toHaveTextContent("2 days left of 5 days");
+      expect(card).toHaveTextContent("10 Jun 2027 – 9 Jun 2028");
+    });
+
     it("gives the full amount with none open, and says what starts one", async () => {
       // Ended on 1 June.
       await leave("2026-06-02");

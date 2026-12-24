@@ -122,6 +122,19 @@ const adjusts = async (worker: Worker, typeId: string, days: number) => {
   if (!made.ok) throw new Error(`Refused: ${made.failure}`);
 };
 
+/** Adds a day to the Worker's Rolling periods of the Type on `date`. */
+const dates = async (workerId: string, typeId: string, date: string) => {
+  const made = await entitlements.addRollingAdjustment({
+    workerId,
+    typeId,
+    date,
+    unit: "days",
+    amount: 1,
+    reason: "Kept",
+  });
+  if (!made.ok) throw new Error(`Refused: ${made.failure}`);
+};
+
 /** The figures of the Worker's Type, however it counts. */
 async function figuresOf(worker: Worker, typeId: string) {
   const { view } = (await readWorkerYear(
@@ -231,6 +244,37 @@ describe("what changing how a Type counts would do", () => {
     await counts(doesNotCount);
     expect((await effects("occasion")).set).toEqual(none);
     expect((await effects("rolling")).set).toEqual({ ...none, rolled: 1 });
+  });
+
+  it("counts the dated Adjustments that stop when Rolling periods do, however they stop", async () => {
+    const { typeId, effects, counts } = await typeIn("CV", rolling);
+    const [worker, archived] = [await workerIn("CV"), await workerIn("CV")];
+    for (const { id } of [worker, archived]) {
+      for (const on of ["2026-03-02", "2026-06-05"])
+        await dates(id, typeId, on);
+    }
+    await team.archived(archived);
+
+    const stops = { ...none, adjustments: 2 };
+    for (const per of ["leaveYear", "none", "occasion", "arrival"] as const) {
+      expect((await effects(per)).set).toEqual(stops);
+    }
+    // Nothing above offers it, so handing it back takes it off too.
+    expect(await effects("rolling")).toEqual({
+      set: none,
+      clear: stops,
+      withdraw: stops,
+    });
+    // Run the other way, or in hours, they still count.
+    expect((await effects("rolling", "hours", null, "forward")).set).toEqual(
+      none,
+    );
+    // A Leave year's stop on the way in, and these on the way out.
+    await counts(leaveYear);
+    await adjusts(worker, typeId, 1);
+    expect((await effects("rolling")).set.adjustments).toBe(1);
+    await counts(rolling);
+    expect((await effects("leaveYear")).set).toEqual(stops);
   });
 
   it("names the units kept when a Type stays per Occasion in another", async () => {
@@ -345,6 +389,7 @@ describe("changing how a Type counts, and back", () => {
       const worker = await workerIn(country);
       await takes(worker, typeId, ["2026-06-08", "2026-06-09"]);
       if (counting.per === "leaveYear") await adjusts(worker, typeId, 2);
+      if (counting.per === "rolling") await dates(worker.id, typeId, date);
       const before = await figuresOf(worker, typeId);
 
       await counts(occasion());

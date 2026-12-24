@@ -42,6 +42,15 @@ export const startsRolling = (
   (before.per !== "rolling" || before.runs !== after.runs);
 
 /**
+ * Whether going from `before` to `after` stops Rolling periods, and so
+ * their Adjustments, counting.
+ */
+export const stopsRolling = (
+  before: Pick<CountingWay, "per">,
+  after: Pick<CountingWay, "per"> | undefined,
+) => before.per === "rolling" && after?.per !== "rolling";
+
+/**
  * What one change does, in numbers, among the Workers in use the Policy
  * reaches.
  */
@@ -52,7 +61,7 @@ export interface CountingEffect {
   uncounted: number;
   /** Workers whose leave with no Occasion Rolling periods start to count. */
   rolled: number;
-  /** Adjustments that stop counting. */
+  /** Adjustments that stop counting, to a Leave year or a Rolling period. */
   adjustments: number;
   /** The units Occasions keep, where the Type's own is now another. */
   keptUnits: OccasionUnit[];
@@ -106,7 +115,7 @@ export function countingEffectLines(
 /**
  * Whether a change of `type` from `now` (none where it isn't offered) to
  * any of `next` could do anything worth saying: one of them counts it per
- * Occasion, or starts Rolling periods, and it's in use.
+ * Occasion, or starts or stops Rolling periods, and it's in use.
  */
 export const countingMayAffect = (
   type: Pick<Type, "archived">,
@@ -116,4 +125,4 @@ export const countingMayAffect = (
   !type.archived &&
   now !== undefined &&
   ([now, ...next].some((way) => way?.per === "occasion") ||
-    next.some((way) => startsRolling(now, way)));
+    next.some((way) => startsRolling(now, way) || stopsRolling(now, way)));
