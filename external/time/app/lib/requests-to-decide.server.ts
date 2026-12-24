@@ -11,6 +11,7 @@ import {
 import { pausingTimeOff } from "./accrual";
 import {
   approvingForArrival,
+  approvingForOccasion,
   approvingInRolling,
   approvingOf,
 } from "./approving";
@@ -32,7 +33,8 @@ import { brokenLimitsOf } from "./limits";
 import { piecesOfType } from "./scheduling";
 import { outsideNotes, type TimeOffSpan } from "./time-off";
 import type { OfferedType } from "./time-off-forms";
-import { countedText } from "./units";
+import type { OccasionShown } from "./occasions";
+import { countedText, dayInUnit } from "./units";
 import { columnDaysOf, spanDaysOf } from "./day-lengths";
 import { type Unit, workingUnitOf } from "./policies";
 import { todayContext } from "./today.server";
@@ -44,7 +46,8 @@ import type { WorkingCalendar } from "./working-days";
  * `approving` it agrees to, with what's left before and after, and the
  * clash it makes with the rest of the Worker's Account: none for an
  * Unallocated Worker. A request for an Arrival counts in its own unit,
- * against the Arrival's Allowance, never a Balance. A Limit the Block it's
+ * against the Arrival's Allowance, never a Balance, as one for an Occasion
+ * does against that alone. A Limit the Block it's
  * part of breaks is among what approving agrees to, however far from the
  * Leave year shown it is. `colours` are each Type's place in the palette,
  * `adjustments` and `carryOvers` the Worker's Adjustments and Carry-overs,
@@ -60,7 +63,7 @@ export async function requestsToDecideOf(
     adjustments,
     carryOvers,
     floatingInto,
-    view: { arrivals, calendar, offered: offeredTypes },
+    view: { arrivals, occasions, calendar, offered: offeredTypes },
   }: {
     worker: TimeOffWorker;
     policy: EffectivePolicy;
@@ -69,11 +72,12 @@ export async function requestsToDecideOf(
     carryOvers: readonly CarryOver[];
     floatingInto?: FloatingInto | undefined;
     /**
-     * Their Arrivals, their Working days, which join Blocks, and the Types
-     * they may ask for, with their Scheduling rules.
+     * Their Arrivals and Occasions, their Working days, which join Blocks,
+     * and the Types they may ask for, with their Scheduling rules.
      */
     view: {
       arrivals: readonly ArrivalShown[];
+      occasions: readonly OccasionShown[];
       calendar: WorkingCalendar;
       offered: readonly OfferedType[];
     };
@@ -175,14 +179,23 @@ export async function requestsToDecideOf(
       const fixed = arrival?.types.find(
         ({ typeId }) => typeId === request.typeId,
       );
+      const occasion = occasions.find(({ id }) => id === request.occasionId);
+      const fixedUnit = fixed?.setting.unit ?? occasion?.setting.unit;
       const amount = countedText(request.days ?? 0, request.unit);
+      const inWords = (unit: Unit) =>
+        unit === "hours"
+          ? countedText(
+              counted.reduce((sum, { minutes }) => sum + minutes, 0),
+              unit,
+            )
+          : amount;
       const { startDate, leavingDate } = worker;
-      const named = counted.map(({ date, amount }) => ({
+      const named = counted.map((day) => ({
         typeName: request.typeName,
         state: "requested" as const,
-        date,
-        amount,
-        ...(fixed ? { unit: fixed.setting.unit } : {}),
+        date: day.date,
+        amount: dayInUnit(fixedUnit ?? "days")(day).amount,
+        ...(fixedUnit ? { unit: fixedUnit } : {}),
       }));
       const outside = outsideNotes(
         worker,
@@ -246,8 +259,19 @@ export async function requestsToDecideOf(
           clash,
         };
       }
+      if (occasion) {
+        return {
+          ...request,
+          colour: colours[request.typeId] ?? 0,
+          daysText: inWords(request.unit),
+          columns: columnsOf(request.unit),
+          approving: approvingForOccasion({ date: occasion.date, outside }),
+          clash,
+        };
+      }
       const counts = balances.some(({ type }) => type.id === request.typeId);
-      // Leave not for an Arrival counts in its Type's unit today.
+      // Time off for neither an Arrival nor an Occasion counts in its Type's
+      // unit today.
       const offered = policy.types.find(
         ({ type }) => type.id === request.typeId,
       );
@@ -261,13 +285,7 @@ export async function requestsToDecideOf(
         ...request,
         unit,
         colour: colours[request.typeId] ?? 0,
-        daysText:
-          unit === "hours"
-            ? countedText(
-                counted.reduce((sum, { minutes }) => sum + minutes, 0),
-                unit,
-              )
-            : amount,
+        daysText: inWords(unit),
         columns: columnsOf(unit),
         approving: inRolling
           ? approvingInRolling({

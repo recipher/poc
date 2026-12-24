@@ -53,12 +53,17 @@ export interface TimeOff {
   /** The days it counts, in `unit`, or `null` while it has no end date. */
   days: number | null;
   /**
-   * What its days count (ADR 0084): calendar days, for leave for an
-   * Arrival counted in weeks, else Working days.
+   * What its days count (ADR 0084): calendar days, for Time off for an
+   * Arrival or an Occasion counted in weeks, else Working days.
    */
   unit: Unit;
   /** The Arrival it's for, which never changes, or `null` for none. */
   arrivalId: string | null;
+  /**
+   * The Occasion it's for, which never changes, or `null` for none. For the
+   * Worker and their Approvers alone (ADR 0103).
+   */
+  occasionId: string | null;
 }
 
 /** The other Time off new Time off would share a half day with. */
@@ -115,6 +120,7 @@ export const writtenColumns = [
   "updatedAt",
   "updatedBy",
   "arrivalId",
+  "occasionId",
 ] as const;
 
 /** A `time_off` row as a write gives it back. */
@@ -131,22 +137,37 @@ export interface WrittenTimeOff {
   updatedAt: Date;
   updatedBy: Author;
   arrivalId: string | null;
+  occasionId: string | null;
 }
 
 /**
- * What the days of the Worker with `workerId`'s Time off with `arrivalId`
- * and `typeId` count in, read on `on`: the unit its Arrival fixed for the
- * Type, else the unit their Effective Policy counts the Type in today
- * (days where it doesn't offer it).
+ * What the days of the Worker with `workerId`'s Time off with `arrivalId`,
+ * `occasionId` and `typeId` count in, read on `on`: the unit its Arrival
+ * fixed for the Type, or its Occasion fixed, else the unit their Effective
+ * Policy counts the Type in today (days where it doesn't offer it).
  */
 export async function unitOf(
   on: Kysely<DB>,
   {
     workerId,
     arrivalId,
+    occasionId,
     typeId,
-  }: { workerId: string; arrivalId: string | null; typeId: string },
+  }: {
+    workerId: string;
+    arrivalId: string | null;
+    occasionId: string | null;
+    typeId: string;
+  },
 ): Promise<Unit> {
+  if (occasionId !== null) {
+    const { unit } = await on
+      .selectFrom("occasions")
+      .select("unit")
+      .where("id", "=", occasionId)
+      .executeTakeFirstOrThrow();
+    return unit;
+  }
   if (arrivalId === null) return policyUnitOf(on, workerId, typeId);
   const row = await on
     .selectFrom("arrivalTypes")
@@ -159,8 +180,8 @@ export async function unitOf(
 
 /**
  * The unit the Worker with `workerId`'s Effective Policy counts Time off
- * for no Arrival of the Type with `typeId` in, read on `on`: days where it doesn't offer it, or Time
- * holds no Copy of the Worker.
+ * for no Arrival or Occasion of the Type with `typeId` in, read on `on`:
+ * days where it doesn't offer it, or Time holds no Copy of the Worker.
  */
 export async function policyUnitOf(
   on: Kysely<DB>,
@@ -214,7 +235,8 @@ export function timeOffRecordOf(
 /**
  * The fields Time off's Changes hold: Type, state, dates, Half days and
  * days, and, for leave for an Arrival, the Arrival and the unit its days
- * are in.
+ * are in. For an Occasion, the unit alone: neither Time off's History nor
+ * its Event, whose `before` comes from these, says which it's for.
  */
 export const changeFields = (
   row: WrittenTimeOff,
@@ -231,6 +253,7 @@ export const changeFields = (
   endsMorning: row.endsMorning,
   days,
   ...(row.arrivalId === null ? {} : { arrivalId: row.arrivalId, unit }),
+  ...(row.occasionId === null ? {} : { unit }),
 });
 
 /** A written row's span, its dates and Half days. */
@@ -438,6 +461,18 @@ export const overlapping = (
     .executeTakeFirst();
 };
 
+/**
+ * The unit a `time_off` row's Arrival or Occasion fixed, in a query on
+ * `time_off`: null for Time off for neither.
+ */
+export const fixedUnit = sql<Unit | null>`coalesce(
+  (select arrival_types.unit from arrival_types
+    where arrival_types.arrival_id = time_off.arrival_id
+      and arrival_types.type_id = time_off.type_id),
+  (select occasions.unit from occasions
+    where occasions.id = time_off.occasion_id)
+)`;
+
 /** Time off as the pages show it, with its Type and counted days. */
 export const timeOffQuery = (on: Kysely<DB>) =>
   on
@@ -455,12 +490,8 @@ export const timeOffQuery = (on: Kysely<DB>) =>
       "timeOff.startsAfternoon",
       "timeOff.endsMorning",
       "timeOff.arrivalId",
-      eb
-        .selectFrom("arrivalTypes")
-        .select("arrivalTypes.unit")
-        .whereRef("arrivalTypes.arrivalId", "=", "timeOff.arrivalId")
-        .whereRef("arrivalTypes.typeId", "=", "timeOff.typeId")
-        .as("unit"),
+      "timeOff.occasionId",
+      fixedUnit.as("unit"),
       eb
         .selectFrom("timeOffDays")
         .select((days) => days.fn.sum<string>("amount").as("days"))
@@ -502,7 +533,7 @@ export const lockedRow = (
  * Adds the Edited Change `by` made to Time off, from `before` to `after`,
  * with its `reason`, if any, and `Time off changed` in the outbox, whose
  * `before` holds what the Change's does (ADR 0019), and `unit` what its
- * days count, nothing of its Arrival.
+ * days count, nothing of its Arrival or Occasion.
  */
 export async function announceChanged(
   trx: Transaction<DB>,

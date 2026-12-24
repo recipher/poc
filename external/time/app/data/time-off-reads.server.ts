@@ -15,7 +15,9 @@ import { sql, type Kysely, type SelectQueryBuilder } from "kysely";
 import type { DB } from "../../db/types.ts";
 import type { Adjustment, StandingDay } from "../lib/balances.ts";
 import type { CarryOver } from "../lib/carry-overs.ts";
-import type { ArrivalUnit } from "../lib/policies.ts";
+import type { ArrivalUnit, OccasionUnit } from "../lib/policies.ts";
+import type { OccasionShown } from "../lib/occasions.ts";
+import type { OccasionChange } from "../lib/occasion-history.ts";
 import type { ClashingTimeOff } from "../lib/clash.ts";
 import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import {
@@ -37,6 +39,7 @@ import { type Arrival, readArrivals } from "./arrivals.server.ts";
 import { readCarryOvers } from "./carry-overs.server.ts";
 import { readAdjustments } from "./entitlements.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
+import { occasionHistory, readOccasions } from "./occasions.server.ts";
 import { openSince } from "./open-absence.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { type DaysGiven, readDaysGiven } from "./days-given.server.ts";
@@ -134,9 +137,10 @@ export interface ApprovedFor {
 
 /**
  * One Worker's Leave, as the Team Tools list it: Standing, always with a
- * last day.
+ * last day. What it's for stays in Time, so it has no `occasionId` to give
+ * (ADR 0103).
  */
-export interface TeamLeave extends TimeOff {
+export interface TeamLeave extends Omit<TimeOff, "occasionId"> {
   workerName: string;
   /** Whether their Worker is Archived, as only a request's may be. */
   workerArchived: boolean;
@@ -187,9 +191,24 @@ export interface TimeOffReads {
    */
   arrivals(workerId: string, today: string): Promise<Arrival[]>;
   /**
+   * The Worker with `workerId`'s Occasions, by date, with the setting each
+   * fixed and what it counts by `today`, Open Absence's days through it
+   * too, and those with no Standing Time off. Only the Worker and their
+   * Approvers may read them, or `occasionHistory`: the caller's to ask.
+   */
+  occasions(workerId: string, today: string): Promise<OccasionShown[]>;
+  /**
+   * The History of the Worker with `workerId`'s Occasion with `id`, newest
+   * first, or none when they have no such Occasion.
+   */
+  occasionHistory(
+    workerId: string,
+    id: string,
+  ): Promise<OccasionChange[] | undefined>;
+  /**
    * Each counted day, from `from` to `to`, of the Worker with `workerId`'s
    * Standing Time off counted per Leave year or not at all, never for an
-   * Arrival, so always Working days (ADR 0084), by date, with its Type and
+   * Arrival or an Occasion, so always Working days (ADR 0084), by date, with its Type and
    * state: what their Balances are worked out from (ADR 0069). Open Absence's days since its
    * last write, through `today`, are worked out now (ADR 0066).
    */
@@ -210,6 +229,16 @@ export interface TimeOffReads {
     from: string,
     to: string,
   ): Promise<(StandingDay & { unit: ArrivalUnit })[]>;
+  /**
+   * As `arrivalDays`, for an Occasion, in the unit it fixed. Open Absence's
+   * days since its last write, through `today`, are worked out now.
+   */
+  occasionDays(
+    workerId: string,
+    from: string,
+    to: string,
+    today: string,
+  ): Promise<(StandingDay & { unit: OccasionUnit })[]>;
   /**
    * Each day from `from` to `to` that Standing Time off of a Worker in use
    * among `managed` (`"all"` for every Worker) counts, by date then the
@@ -587,8 +616,10 @@ export function createTimeOffReads(
           ])
           .where("timeOff.workerId", "=", workerId)
           .where("timeOff.state", "in", standingStates)
-          // Leave for an Arrival counts against it alone, in its own unit.
+          // Time off for an Arrival or an Occasion counts against it alone,
+          // in its own unit.
           .where("timeOff.arrivalId", "is", null)
+          .where("timeOff.occasionId", "is", null)
           .where("timeOffDays.date", ">=", from)
           .where("timeOffDays.date", "<=", to)
           .orderBy("timeOffDays.date")
@@ -603,7 +634,7 @@ export function createTimeOffReads(
         amount: Number(row.amount),
         minutes: row.minutes,
       }));
-      if (!since) return stored;
+      if (!since || since.open.occasionId !== null) return stored;
       const workedOut = since.days
         .filter(({ date }) => date >= from && date <= to)
         .map(({ date, amount, minutes }) => ({
@@ -650,6 +681,49 @@ export function createTimeOffReads(
         minutes: row.minutes,
         unit: row.unit as ArrivalUnit,
       }));
+    },
+
+    async occasionDays(workerId, from, to, today) {
+      const [rows, since] = await Promise.all([
+        db
+          .selectFrom("timeOffDays")
+          .innerJoin("timeOff", "timeOff.id", "timeOffDays.timeOffId")
+          .innerJoin("occasions", "occasions.id", "timeOff.occasionId")
+          .select([
+            "timeOff.typeId",
+            "timeOff.state",
+            "timeOffDays.date",
+            "timeOffDays.amount",
+            "timeOffDays.minutes",
+            "occasions.unit",
+          ])
+          .where("timeOff.workerId", "=", workerId)
+          .where("timeOff.state", "in", standingStates)
+          .where("timeOffDays.date", ">=", from)
+          .where("timeOffDays.date", "<=", to)
+          .orderBy("timeOffDays.date")
+          .orderBy("timeOff.id")
+          .execute(),
+        openSince(db, workerId, today),
+      ]);
+      const stored = rows.map(({ amount, state, ...row }) => ({
+        ...row,
+        state: standingState(state),
+        amount: Number(amount),
+      }));
+      const unit = since?.open.occasionUnit ?? null;
+      if (!since || unit === null) return stored;
+      return [
+        ...stored,
+        ...since.days
+          .filter(({ date }) => date >= from && date <= to)
+          .map((day) => ({
+            ...day,
+            typeId: since.open.typeId,
+            state: "recorded" as const,
+            unit,
+          })),
+      ].sort((a, b) => a.date.localeCompare(b.date));
     },
 
     async offAmong(managed, from, to, today) {
@@ -777,7 +851,9 @@ export function createTimeOffReads(
       return {
         leave: rows.flatMap(({ workerName, workerArchived, ...row }) => {
           // The query keeps to it, so this leaves out nothing.
-          const leave = asTeamLeave(timeOffOf(row));
+          const { occasionId, ...piece } = timeOffOf(row);
+          void occasionId;
+          const leave = asTeamLeave(piece);
           return leave
             ? [
                 {
@@ -800,6 +876,26 @@ export function createTimeOffReads(
     async arrivals(workerId, today) {
       if (!ulid.test(workerId)) return [];
       return readArrivals(db, workerId, today);
+    },
+
+    async occasions(workerId, today) {
+      if (!ulid.test(workerId)) return [];
+      return readOccasions(
+        db,
+        workerId,
+        today,
+        await openSince(db, workerId, today),
+      );
+    },
+
+    async occasionHistory(workerId, id) {
+      const its = await db
+        .selectFrom("occasions")
+        .select("id")
+        .where("id", "=", id)
+        .where("workerId", "=", workerId)
+        .executeTakeFirst();
+      return its && occasionHistory(db, id);
     },
 
     async adjustments(workerId) {

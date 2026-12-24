@@ -1,14 +1,65 @@
 /**
  * Time off counted per Occasion (ADR 0103), as the pages and the data
- * share it: where one per-Occasion setting gives less than another, and
- * what pro-rating it gives. Pure and client-safe.
+ * share it: what a Worker's Occasion holds, where one per-Occasion setting
+ * gives less than another, and what pro-rating it gives. Pure and
+ * client-safe.
  */
 import {
   amountText,
+  type FullTimeWeek,
   type OccasionAmount,
+  type OccasionSetting,
   type OccasionUnit,
 } from "./policies.ts";
 import { oneDayProRateExample } from "./pro-rating.ts";
+import type { TimeOffSpan } from "./time-off.ts";
+import { countedText } from "./units.ts";
+
+/**
+ * The setting an Occasion fixed when it was made, with the Full-time week
+ * its Allowance is pro-rated against, even where no Policy set one.
+ */
+export interface FixedOccasionSetting extends OccasionSetting {
+  fullTimeWeek: FullTimeWeek;
+}
+
+/**
+ * A Worker's Occasion as they and their Approvers see it: its date, the
+ * setting it fixed, and what its Standing Time off (`standing`, Open
+ * Absence to today) counts, in its unit, or in hours in minutes: taken,
+ * booked and awaiting a decision.
+ */
+export interface OccasionShown {
+  id: string;
+  typeId: string;
+  date: string;
+  setting: FixedOccasionSetting;
+  taken: number;
+  booked: number;
+  awaiting: number;
+  standing: TimeOffSpan[];
+}
+
+/**
+ * What an Occasion's Standing Time off counts, in words: "2 days taken · 1
+ * day awaiting a decision", or "None taken".
+ */
+export const occasionTotalsText = ({
+  setting: { unit },
+  taken,
+  booked,
+  awaiting,
+}: Pick<OccasionShown, "setting" | "taken" | "booked" | "awaiting">) =>
+  (
+    [
+      [taken, "taken"],
+      [booked, "booked"],
+      [awaiting, "awaiting a decision"],
+    ] as const
+  )
+    .filter(([count]) => count > 0)
+    .map(([count, how]) => `${countedText(count, unit)} ${how}`)
+    .join(" · ") || "None taken";
 
 /**
  * Where `gives` gives less than `above`, what the layer above gives, both

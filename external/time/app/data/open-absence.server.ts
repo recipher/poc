@@ -39,6 +39,14 @@ import { carryOverCauses, fixCarryOversAgain } from "./carry-overs.server.ts";
 import { violates } from "./constraints.server.ts";
 import { giveNewDays, moveDaysGiven } from "./days-given.server.ts";
 import {
+  type OccasionChoice,
+  type OccasionFailure,
+  occasionFor,
+  occasionProblem,
+  settingFor,
+  settingToFix,
+} from "./occasions.server.ts";
+import {
   type TimeOff,
   type OverlappingTimeOff,
   type OutsideEmploymentFailure,
@@ -66,9 +74,10 @@ import type { TimeOffReads } from "./time-off-reads.server.ts";
 
 /**
  * Open Absence a Worker reports: theirs, of a Type, from a first day,
- * perhaps its afternoon, with no last day yet.
+ * perhaps its afternoon, with no last day yet; for a Type counted per
+ * Occasion, for one of theirs or a new one, as `NewTimeOff` is.
  */
-export interface NewOpenAbsence {
+export interface NewOpenAbsence extends OccasionChoice {
   workerId: string;
   typeId: string;
   firstDay: string;
@@ -92,6 +101,8 @@ export type AddOpenAbsenceResult =
       | "typeNotOffered"
       | "notOpenable"
       | "alreadyOpen"
+      | "noHalfDays"
+      | OccasionFailure
     >
   | { ok: false; failure: "tooFarBack"; earliest: string }
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
@@ -108,13 +119,17 @@ export interface OpenAbsenceEnd {
 /**
  * What ending Open Absence did: gave it its last day, or refused, as the
  * Worker has no such Time off (`notFound`); it isn't Open Absence
- * (`notAllowed`); the last day isn't one for its first (`notASpan`); it
+ * (`notAllowed`); the last day isn't one for its first (`notASpan`); it's
+ * counted in weeks and would end at midday (`noHalfDays`); it
  * would count no Working day (`noWorkingDays`); it would end inside or
  * past `other` Standing Time off (`overlaps`); or it would end after
  * today and the Worker's Leaving date both (`afterLeavingDate`).
  */
 export type EndOpenAbsenceResult =
-  | Result<TimeOff, "notFound" | "notAllowed" | "notASpan" | "noWorkingDays">
+  | Result<
+      TimeOff,
+      "notFound" | "notAllowed" | "notASpan" | "noHalfDays" | "noWorkingDays"
+    >
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
   | OutsideEmploymentFailure;
 
@@ -130,7 +145,8 @@ export interface OpenAbsenceStart {
  * What an Approver's correction of Open Absence's first day did: moved
  * it, still with no last day, or refused it, because the Worker has no
  * such Time off (`notFound`); it isn't Open Absence (`notAllowed`); it
- * would start after today (`notOpenable`); it starts there already
+ * would start after today (`notOpenable`); it's counted in weeks and would
+ * start in an afternoon (`noHalfDays`); it starts there already
  * (`unchanged`); the Worker is Archived and it would newly cover a day
  * (`onlyCutting`); its new first half day is `other` Standing Time off's
  * (`overlaps`); or it would newly cover a day before the Start date
@@ -139,7 +155,12 @@ export interface OpenAbsenceStart {
 export type CorrectOpenAbsenceResult =
   | Result<
       TimeOff,
-      "notFound" | "notAllowed" | "notOpenable" | "unchanged" | "onlyCutting"
+      | "notFound"
+      | "notAllowed"
+      | "notOpenable"
+      | "noHalfDays"
+      | "unchanged"
+      | "onlyCutting"
     >
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
   | OutsideEmploymentFailure;
@@ -149,7 +170,8 @@ export type CorrectOpenAbsenceResult =
  * since its last write through `today`, or through their Leaving date when
  * that's earlier, as their Copy holds it: Open Absence counts nothing after
  * it. By the calendar now, less the days of the Time off it runs into (ADR
- * 0066), and what it runs into so far.
+ * 0066), and what it runs into so far. For an Occasion, in the unit it
+ * fixed (`occasionUnit`).
  */
 export const openSince = async (
   on: Kysely<DB>,
@@ -159,9 +181,12 @@ export const openSince = async (
   const open = await on
     .selectFrom("timeOff")
     .innerJoin("workerCopies", "workerCopies.id", "timeOff.workerId")
+    .leftJoin("occasions", "occasions.id", "timeOff.occasionId")
     .select([
       "timeOff.id",
       "timeOff.typeId",
+      "timeOff.occasionId",
+      "occasions.unit as occasionUnit",
       "timeOff.firstDay",
       "timeOff.startsAfternoon",
       "timeOff.countedTo",
@@ -197,6 +222,7 @@ export const openSince = async (
           open,
           through,
           spansOf(runsInto),
+          open.occasionUnit ?? undefined,
         ).days.filter(({ date }) => date >= from)
       : [];
   }
@@ -255,8 +281,10 @@ export const giveBackToOpen = async (
   const open = await trx
     .selectFrom("timeOff")
     .innerJoin("workerCopies", "workerCopies.id", "timeOff.workerId")
+    .leftJoin("occasions", "occasions.id", "timeOff.occasionId")
     .select([
       "timeOff.id",
+      "occasions.unit as occasionUnit",
       "timeOff.firstDay",
       "timeOff.startsAfternoon",
       "timeOff.countedTo",
@@ -296,6 +324,7 @@ export const giveBackToOpen = async (
     open,
     writtenTo,
     spansOf(others),
+    open.occasionUnit ?? undefined,
   ).days.filter(
     ({ date, amount }) =>
       date >= from && date <= to && (counted.get(date) ?? 0) < amount,
@@ -373,10 +402,10 @@ export function createOpenAbsenceWrites(
       const { worker, policy } = found;
       if (worker.archived) return { ok: false, failure: "workerArchived" };
       const offered = policy.types.find(({ type }) => type.id === input.typeId);
-      // Nor one counted per Occasion, as `addTimeOff` refuses it.
-      if (!offered || offered.settings.counting.per === "occasion") {
-        return { ok: false, failure: "typeNotOffered" };
-      }
+      if (!offered) return { ok: false, failure: "typeNotOffered" };
+      const { counting } = offered.settings;
+      const unfit = occasionProblem(counting, input);
+      if (unfit) return { ok: false, failure: unfit };
       if (!mayBeOpen(offered.settings.approval, input.firstDay, today)) {
         return { ok: false, failure: "notOpenable" };
       }
@@ -423,6 +452,22 @@ export function createOpenAbsenceWrites(
           .transaction()
           .execute(async (trx): Promise<AddOpenAbsenceResult> => {
             await lockWorker(trx, worker.id);
+            const its =
+              counting.per === "occasion"
+                ? await settingFor(
+                    trx,
+                    { workerId: worker.id, typeId: input.typeId },
+                    input,
+                    settingToFix(counting, policy, calendar.workingWeek),
+                  )
+                : undefined;
+            if (counting.per === "occasion" && !its) {
+              return { ok: false, failure: "occasionNotFound" };
+            }
+            const unit = its?.unit ?? unitOf(offered.settings);
+            if (unit === "weeks" && input.startsAfternoon) {
+              return { ok: false, failure: "noHalfDays" };
+            }
             const refusal = await refused(trx);
             if (refusal) return refusal;
             const runsInto = await standingWithin(
@@ -436,13 +481,18 @@ export function createOpenAbsenceWrites(
               input,
               through,
               spansOf(runsInto),
+              unit,
             );
+            const occasionId = its
+              ? await occasionFor(trx, author, worker.id, input, its)
+              : null;
             const row = await trx
               .insertInto("timeOff")
               .values({
                 id: newId(),
                 workerId: worker.id,
                 typeId: input.typeId,
+                occasionId,
                 state: "recorded",
                 firstDay: input.firstDay,
                 lastDay: null,
@@ -473,7 +523,7 @@ export function createOpenAbsenceWrites(
               kind: "added",
               by: author,
               before: null,
-              after: changeFields(row, null),
+              after: changeFields(row, null, unit),
             });
             await addToOutbox(trx, {
               source: timeSource,
@@ -483,7 +533,7 @@ export function createOpenAbsenceWrites(
                 by: author,
                 timeOff: timeOffRecordOf(row, null, null),
                 typeName: offered.type.name,
-                unit: unitOf(offered.settings),
+                unit,
               },
             } satisfies TimeOffEvent);
             announced = true;
@@ -494,8 +544,9 @@ export function createOpenAbsenceWrites(
                 workerId: row.workerId,
                 typeId: row.typeId,
                 typeName: offered.type.name,
-                unit: unitOf(offered.settings),
+                unit,
                 arrivalId: null,
+                occasionId,
                 family: offered.type.family,
                 state: row.state,
                 firstDay: row.firstDay,
@@ -530,6 +581,9 @@ export function createOpenAbsenceWrites(
         endsMorning: input.endsMorning,
       };
       if (spanProblem(after)) return { ok: false, failure: "notASpan" };
+      if (was.unit === "weeks" && input.endsMorning) {
+        return { ok: false, failure: "noHalfDays" };
+      }
       const found = await reads.workerPolicy(input.workerId);
       if (!found) return { ok: false, failure: "notFound" };
       const { leavingDate } = found.worker;
@@ -591,6 +645,7 @@ export function createOpenAbsenceWrites(
               counted,
               after,
               calendar,
+              was.unit,
             );
             // Open Absence counts nothing after the Leaving date: of the
             // days counted now, those past it go.
@@ -669,6 +724,9 @@ export function createOpenAbsenceWrites(
         row.state === "recorded" && row.lastDay === null;
       if (!isOpen(was)) return { ok: false, failure: "notAllowed" };
       if (input.firstDay > today) return { ok: false, failure: "notOpenable" };
+      if (was.unit === "weeks" && input.startsAfternoon) {
+        return { ok: false, failure: "noHalfDays" };
+      }
       const firstSlot = firstSlotOf(input.firstDay, input.startsAfternoon);
       const wasSlot = firstSlotOf(was.firstDay, was.startsAfternoon);
       if (firstSlot === wasSlot) return { ok: false, failure: "unchanged" };
@@ -734,6 +792,7 @@ export function createOpenAbsenceWrites(
                 input,
                 through,
                 spansOf(runsInto),
+                was.unit,
               ).days.map((day) => [day.date, day]),
             );
             const kept = new Map(counted.map((day) => [day.date, day]));

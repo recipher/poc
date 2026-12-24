@@ -23,6 +23,7 @@ import {
   calendarFor,
   countedOf,
   countedRows,
+  fixedUnit,
   lockWorker,
   spansOf,
   standingWithin,
@@ -111,17 +112,7 @@ export async function recount(
     )
     // Leave counted in weeks counts calendar days: no Recount touches it
     // (ADR 0084).
-    .where(({ not, exists, selectFrom }) =>
-      not(
-        exists(
-          selectFrom("arrivalTypes")
-            .select("arrivalTypes.unit")
-            .whereRef("arrivalTypes.arrivalId", "=", "timeOff.arrivalId")
-            .whereRef("arrivalTypes.typeId", "=", "timeOff.typeId")
-            .where("arrivalTypes.unit", "=", "weeks"),
-        ),
-      ),
-    )
+    .where(fixedUnit, "is distinct from", "weeks")
     .orderBy("timeOff.id")
     .forUpdate()
     .execute();
@@ -324,17 +315,7 @@ export async function recountPatternSpan(
     )
     // Leave counted in weeks counts calendar days: no Recount touches it
     // (ADR 0084).
-    .where(({ not, exists, selectFrom }) =>
-      not(
-        exists(
-          selectFrom("arrivalTypes")
-            .select("arrivalTypes.unit")
-            .whereRef("arrivalTypes.arrivalId", "=", "timeOff.arrivalId")
-            .whereRef("arrivalTypes.typeId", "=", "timeOff.typeId")
-            .where("arrivalTypes.unit", "=", "weeks"),
-        ),
-      ),
-    )
+    .where(fixedUnit, "is distinct from", "weeks")
     .orderBy("timeOff.id")
     .forUpdate()
     .execute();
