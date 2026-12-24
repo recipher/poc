@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   freshOccasion,
   occasionCardsIn,
-  occasionEntitlementOf,
+  occasionEntitlementsOf,
+  occasionAllowanceOf,
   occasionFiguresOf,
   occasionLeavesOf,
   occasionLineText,
@@ -44,6 +45,7 @@ const occasion = (given: Partial<OccasionShown> = {}): OccasionShown => ({
   typeId: "bereavement",
   date: "2026-11-02",
   setting: setting(),
+  adjustments: [],
   taken: 0,
   booked: 0,
   awaiting: 0,
@@ -53,10 +55,104 @@ const occasion = (given: Partial<OccasionShown> = {}): OccasionShown => ({
 
 const worker = { startDate: "2020-01-06", patterns: [] };
 
+/** An Adjustment of `amount`, as the page gets one. */
+const adjustment = (amount: number, reason = "A long journey") => ({
+  id: `adjustment ${amount}`,
+  amount,
+  reason,
+  madeAt: "2026-11-05T09:00:00.000Z",
+  madeBy: { id: "alice", name: "Alice", email: "alice@example.com" },
+});
+
+describe("Adjustments", () => {
+  it("add to the pro-rated amount, never pro-rated themselves, and what's left", () => {
+    expect(
+      occasionFiguresOf(
+        occasion({
+          setting: setting({ proRate: true }),
+          adjustments: [adjustment(2), adjustment(-0.5)],
+          taken: 1,
+        }),
+        { ...worker, patterns: [pattern("2026-01-05", 4)] },
+      ),
+    ).toMatchObject({ entitlement: 4, left: 3 });
+  });
+
+  it("count for nothing where there's no fixed amount", () => {
+    expect(
+      occasionFiguresOf(
+        occasion({
+          setting: setting({ gives: { allowance: null } }),
+          adjustments: [adjustment(2)],
+        }),
+        worker,
+      ),
+    ).toMatchObject({ entitlement: null, left: null });
+  });
+
+  it("change what asking for more leaves", () => {
+    const adjusted = occasion({ adjustments: [adjustment(2)], taken: 3 });
+    expect(occasionLeavesOf(adjusted, 1, worker).leaves).toEqual([
+      "Leaves 1 day of 5 days.",
+    ]);
+    expect(occasionLeavesOf(adjusted, 3, worker).warnings).toEqual([
+      "1 day more than the 5 days given for this.",
+    ]);
+    // Taking away more than there was leaves less than nothing.
+    expect(
+      occasionLeavesOf(occasion({ adjustments: [adjustment(-5)] }), 1, worker)
+        .warnings,
+    ).toEqual(["3 days more than the −2 days given for this."]);
+  });
+
+  it("are told with their reasons on the card's row", () => {
+    const [card] = occasionCardsIn(
+      [
+        occasion({
+          setting: setting({ unit: "weeks", gives: { allowance: 14 } }),
+          adjustments: [adjustment(9), adjustment(-7, "Added too much")],
+        }),
+      ],
+      { start: "2026-01-01", end: "2026-12-31" },
+      worker,
+    );
+    expect(card!.rows[0]!.adjusted).toEqual([
+      "Added 1 week 2 days: “A long journey”.",
+      "Took away 1 week: “Added too much”.",
+    ]);
+  });
+
+  it("are made to each with Standing Time off, by what its setting gave and what's been added", () => {
+    const listed = occasionEntitlementsOf(
+      [
+        occasion({
+          setting: setting({ proRate: true }),
+          adjustments: [adjustment(2)],
+          taken: 1,
+        }),
+        occasion({ id: "cancelled", standing: [] }),
+      ],
+      { ...worker, patterns: [pattern("2026-01-05", 4)] },
+    );
+    expect(listed).toMatchObject([
+      {
+        occasionId: "one",
+        typeId: "bereavement",
+        date: "2026-11-02",
+        given: 3,
+        allowance: 2.5,
+        entitlement: 4.5,
+        left: 3.5,
+        adjustments: [{ amount: 2 }],
+      },
+    ]);
+  });
+});
+
 describe("what an Occasion gives", () => {
   const proRated = setting({ proRate: true });
   const on = (date: string, days: number, from = "2026-01-05") =>
-    occasionEntitlementOf(
+    occasionAllowanceOf(
       { date, setting: proRated },
       { startDate: "2020-01-06", patterns: [pattern(from, days)] },
     );
@@ -68,7 +164,7 @@ describe("what an Occasion gives", () => {
 
   it("goes by hours in hours", () => {
     expect(
-      occasionEntitlementOf(
+      occasionAllowanceOf(
         {
           date: "2026-11-02",
           setting: setting({
@@ -91,17 +187,17 @@ describe("what an Occasion gives", () => {
     const patterns = [pattern("2026-11-09", 4), pattern("2026-12-07", 2)];
     const given = { date: "2026-11-02", setting: proRated };
     expect(
-      occasionEntitlementOf(given, { startDate: "2026-11-09", patterns }),
+      occasionAllowanceOf(given, { startDate: "2026-11-09", patterns }),
     ).toBe(2.5);
     expect(
-      occasionEntitlementOf(given, { startDate: "2026-11-02", patterns }),
+      occasionAllowanceOf(given, { startDate: "2026-11-02", patterns }),
     ).toBe(3);
   });
 
   it("never scales weeks, nor where the setting doesn't pro-rate", () => {
     const by = { ...worker, patterns: [pattern("2026-01-05", 1)] };
     expect(
-      occasionEntitlementOf(
+      occasionAllowanceOf(
         {
           date: "2026-11-02",
           setting: setting({
@@ -113,7 +209,7 @@ describe("what an Occasion gives", () => {
         by,
       ),
     ).toBe(14);
-    expect(occasionEntitlementOf(occasion(), by)).toBe(3);
+    expect(occasionAllowanceOf(occasion(), by)).toBe(3);
   });
 });
 
