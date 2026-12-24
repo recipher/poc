@@ -4,6 +4,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 import { useFetcher } from "react-router";
 
+import type { Approving } from "../lib/approving";
 import type {
   DecisionCard,
   RequestToDecideView,
@@ -28,11 +29,127 @@ function NotYours({ decider }: { decider: Exclude<Decider, "decide"> }) {
   );
 }
 
+/** What a request asks for: its Type, how much of it, its dates and days. */
+function Asked({ request }: { request: RequestToDecideView }) {
+  return (
+    <>
+      <div className="flex flex-col gap-1">
+        <p className="flex items-center gap-2 text-base font-medium">
+          <span
+            aria-hidden
+            className={cn(
+              "size-2.5 rounded-full",
+              typeColour(request.colour).solid,
+            )}
+          />
+          {request.typeName}
+        </p>
+        <p>
+          Asks for <strong className="font-semibold">{request.daysText}</strong>
+          , {spanText({ ...request, lastDay: request.lastDay! })}
+        </p>
+      </div>
+      <DayColumns
+        days={request.columns}
+        unit={request.unit}
+        colour={request.colour}
+      />
+    </>
+  );
+}
+
 /**
- * A Requested request as a card in Team: its Type, dates and days, what it
- * leaves of the Balance with any shortfall, who else of the Account is
- * off then (tinted at half the Account, never a bar), and Approve and
- * Decline, or why the User can't.
+ * Everything approving a request agrees to, counted and listed in one amber
+ * box, or that it's within what the Worker has; then what's left before and
+ * after, and its notes.
+ */
+function AgreesTo({ approving }: { approving: Approving }) {
+  const id = useId();
+  const { agrees, left, notes } = approving;
+  const some = agrees.length > 0;
+  return (
+    <div
+      role="group"
+      aria-labelledby={id}
+      className={cn(
+        "flex flex-col gap-1 rounded-md border p-3",
+        some ? "border-amber-500/50 bg-amber-500/5" : "bg-muted/40",
+      )}
+    >
+      <p
+        id={id}
+        className={cn(
+          "font-medium",
+          some && "text-amber-700 dark:text-amber-400",
+        )}
+      >
+        {some
+          ? `${agrees.length} ${agrees.length === 1 ? "thing" : "things"} approving it agrees to`
+          : "Within what they have"}
+      </p>
+      {some && (
+        <ul className="list-disc pl-4">
+          {agrees.map(({ line, means }) => (
+            <li key={line}>
+              {line}
+              {means && <strong className="font-bold"> · {means}</strong>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {[...left, ...notes].map((line) => (
+        <p key={line} className="text-muted-foreground">
+          {line}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Who else of the Account is off then, tinted at half the Account, never a
+ * bar.
+ */
+function WhoElse({ clash }: { clash: RequestToDecideView["clash"] }) {
+  if (!clash) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <p
+        className={cn(
+          clash.tinted
+            ? "font-medium text-amber-700 dark:text-amber-400"
+            : "text-muted-foreground",
+        )}
+      >
+        {clash.sentence}
+      </p>
+      {clash.others.length > 0 && (
+        <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+          {clash.others.map((line, index) => (
+            <li key={index}>{line}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** A request, on a card of its own or its Arrival's. */
+function RequestBody({ request }: { request: RequestToDecideView }) {
+  return (
+    <>
+      <Asked request={request} />
+      <AgreesTo approving={request.approving} />
+      <WhoElse clash={request.clash} />
+    </>
+  );
+}
+
+/**
+ * A Requested request as a card in Team, the same whatever its Type: what's
+ * asked, everything approving agrees to with what's left before and after,
+ * who else of the Account is off then, and Approve and Decline, or why the
+ * User can't.
  */
 export function RequestCard({
   request,
@@ -47,34 +164,9 @@ export function RequestCard({
   return (
     <article
       aria-label={`${request.typeName}, ${dates}`}
-      className="flex flex-col gap-3 rounded-lg border border-amber-500/50 bg-amber-500/5 p-4 text-sm"
+      className="flex flex-col gap-3 rounded-lg border p-4 text-sm"
     >
-      <div className="flex flex-col gap-0.5">
-        <p className="flex items-center gap-2 font-medium">
-          <span
-            aria-hidden
-            className={cn(
-              "size-2.5 rounded-full",
-              typeColour(request.colour).solid,
-            )}
-          />
-          {request.typeName}
-        </p>
-        <p>
-          {dates}
-          <span className="text-muted-foreground">
-            {" · "}
-            {request.daysText}
-          </span>
-        </p>
-        {request.arrival && <p>{request.arrival}</p>}
-      </div>
-      <DayColumns
-        days={request.columns}
-        unit={request.unit}
-        colour={request.colour}
-      />
-      <RequestLines request={request} />
+      <RequestBody request={request} />
       {decider === "decide" ? (
         <Decide ids={[request.id]} workerName={workerName} />
       ) : (
@@ -85,100 +177,8 @@ export function RequestCard({
 }
 
 /**
- * What a request leaves, with any shortfall, the carried days it uses,
- * its warnings, then the Limits its Block breaks, in bold that approving
- * it agrees to each, and who else of the Account is off then (tinted at half
- * the Account, never a bar).
- */
-function RequestLines({ request }: { request: RequestToDecideView }) {
-  return (
-    <>
-      <div className="flex flex-col gap-1">
-        {request.counts ? (
-          request.leaves.map((line) => (
-            <p
-              key={line}
-              className={cn(
-                request.warnings.length > 0
-                  ? "font-medium text-amber-700 dark:text-amber-400"
-                  : "text-muted-foreground",
-              )}
-            >
-              {line}
-            </p>
-          ))
-        ) : (
-          <p className="text-muted-foreground">
-            {request.typeName} doesn’t count against an Entitlement.
-          </p>
-        )}
-        {request.carriedUsed.map((line) => (
-          <p key={line} className="text-muted-foreground">
-            {line}
-          </p>
-        ))}
-        {request.warnings.map((warning) => (
-          <p
-            key={warning}
-            className="font-medium text-amber-700 dark:text-amber-400"
-          >
-            {warning}
-          </p>
-        ))}
-        {request.brokenLimits.map((line) => (
-          <p
-            key={line}
-            className="font-medium text-amber-700 dark:text-amber-400"
-          >
-            {line}
-            <strong className="font-bold"> · approving it agrees to it</strong>
-          </p>
-        ))}
-      </div>
-      {request.clash && (
-        <div className="flex flex-col gap-1">
-          <p
-            className={cn(
-              request.clash.tinted
-                ? "font-medium text-amber-700 dark:text-amber-400"
-                : "text-muted-foreground",
-            )}
-          >
-            {request.clash.sentence}
-          </p>
-          {request.clash.others.length > 0 && (
-            <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
-              {request.clash.others.map((line, index) => (
-                <li key={index}>{line}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </>
-  );
-}
-
-/** A request's colour dot and Type. */
-function TypeName({ request }: { request: RequestToDecideView }) {
-  return (
-    <span className="flex items-center gap-2 font-medium">
-      <span
-        aria-hidden
-        className={cn(
-          "size-2.5 rounded-full",
-          typeColour(request.colour).solid,
-        )}
-      />
-      {request.typeName}
-    </span>
-  );
-}
-
-/**
  * Everything Requested for one Arrival, of any Type, on one card: each
- * with its dates, count, what it leaves and its warnings, and, when
- * there are several, its own Approve and Decline beside "Approve all"
+ * as on a card of its own, and, when there are several, its own Approve and Decline beside "Approve all"
  * and "Decline all", which decide each as its own Time off. While none of
  * the Arrival's leave is Approved, it says approving accepts the Arrival
  * too.
@@ -196,9 +196,9 @@ export function ArrivalRequestsCard({
   return (
     <article
       aria-label={`Leave for ${card.arrival}`}
-      className="flex flex-col gap-3 rounded-lg border border-amber-500/50 bg-amber-500/5 p-4 text-sm"
+      className="flex flex-col gap-3 rounded-lg border p-4 text-sm"
     >
-      <p className="font-medium">
+      <p className="text-base font-medium">
         {workerName} asks for leave: {card.arrival}
       </p>
       <ul className="flex flex-col gap-3">
@@ -208,24 +208,9 @@ export function ArrivalRequestsCard({
             <li
               key={request.id}
               aria-label={`${request.typeName}, ${dates}`}
-              className="flex flex-col gap-2 border-t border-amber-500/30 pt-3"
+              className="flex flex-col gap-3 border-t pt-3"
             >
-              <div className="flex flex-col gap-0.5">
-                <TypeName request={request} />
-                <p>
-                  {dates}
-                  <span className="text-muted-foreground">
-                    {" · "}
-                    {request.daysText}
-                  </span>
-                </p>
-              </div>
-              <DayColumns
-                days={request.columns}
-                unit={request.unit}
-                colour={request.colour}
-              />
-              <RequestLines request={request} />
+              <RequestBody request={request} />
               {several && decider === "decide" && (
                 <Decide ids={[request.id]} workerName={workerName} />
               )}
@@ -240,7 +225,7 @@ export function ArrivalRequestsCard({
           certificate first. Time doesn’t keep it.
         </p>
       )}
-      <div className="border-t border-amber-500/30 pt-3">
+      <div className="border-t pt-3">
         {decider === "decide" ? (
           <Decide
             ids={card.requests.map(({ id }) => id)}

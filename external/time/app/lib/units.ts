@@ -31,6 +31,16 @@ export function countedText(count: number, unit: Unit) {
 export const signedCountedText = (count: number, unit: Unit) =>
   `${count < 0 ? "−" : ""}${countedText(count, unit)}`;
 
+/**
+ * What's left before and after, in `unit`: "22 days → 8 days over", below
+ * nothing said as over.
+ */
+export const fromToAmounts = (from: number, to: number, unit: Unit) => {
+  const text = (left: number) =>
+    `${countedText(left, unit)}${left < 0 ? " over" : ""}`;
+  return `${text(from)} → ${text(to)}`;
+};
+
 /** Whether `count` in `unit` reads as one: "1 day", "1 week". */
 export const isOne = (count: number, unit: Unit) =>
   unit === "hours" ? false : count === 1 || (unit === "weeks" && count === 7);

@@ -194,12 +194,11 @@ describe("deciding", () => {
     const card = within(
       await screen.findByRole("article", { name: /Annual leave/ }),
     );
-    const warning = card.getByText(line);
-    expect(warning).toHaveClass("text-amber-700");
-    expect(warning).toHaveTextContent(`${line} · approving it agrees to it`);
     expect(
-      within(warning).getByText("· approving it agrees to it"),
-    ).toHaveClass("font-bold");
+      within(
+        card.getByRole("group", { name: "1 thing approving it agrees to" }),
+      ).getByText(line),
+    ).toBeVisible();
     // And where the Approver opens it.
     cleanup();
     renderAt(`/team/${sanne.id}/2026?timeoff=${grown.id}`, data, approver);
@@ -232,9 +231,9 @@ describe("deciding", () => {
       await screen.findByRole("article", { name: /Annual leave/ }),
     );
     expect(
-      card.getByText(
-        "7 Aug – 15 Sep is 30 days in one Block, more than 24 days",
-      ),
-    ).toHaveClass("text-amber-700");
+      within(
+        card.getByRole("group", { name: / approving it agrees to$/ }),
+      ).getByText("7 Aug – 15 Sep is 30 days in one Block, more than 24 days"),
+    ).toBeVisible();
   });
 });
