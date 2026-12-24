@@ -32,7 +32,7 @@ import { requirementChangesOf } from "../lib/requirements";
 import { countedText } from "../lib/units";
 import { type Balance, leavesOf, leavesText } from "../lib/balances";
 import { addDays, dayNumber, isIsoDate, shortDayText } from "../lib/days";
-import { families, familyNames } from "../lib/policies";
+import { countsEveryDay, families, familyNames } from "../lib/policies";
 import {
   countedTotal,
   countTimeOffIn,
@@ -202,6 +202,8 @@ export function TimeOffForm({
   // What it counts in: the unit its Arrival or Occasion fixed, else its Type's.
   const unit = setting?.unit ?? occasion?.setting.unit ?? type?.unit ?? "days";
   const inWeeks = unit === "weeks";
+  // Counted so, every day counts and it has no Half days.
+  const everyDay = countsEveryDay(unit);
   // One no longer shown shows its details, for whoever may to put right.
   const hidden = arrival && !arrival.shown ? arrival : undefined;
   const mayEdit =
@@ -239,10 +241,10 @@ export function TimeOffForm({
       ? {
           firstDay,
           lastDay: today,
-          startsAfternoon: !inWeeks && from === "afternoon",
+          startsAfternoon: !everyDay && from === "afternoon",
           endsMorning: false,
         }
-      : inWeeks
+      : everyDay
         ? { firstDay, lastDay, startsAfternoon: false, endsMorning: false }
         : {
             firstDay,
@@ -311,7 +313,7 @@ export function TimeOffForm({
       ? occasionLeavesOf(countedOccasion, total, occasionWorker)
       : undefined;
   const columns =
-    counted && span && !inWeeks && !open
+    counted && span && !everyDay && !open
       ? columnDaysOf(calendar, spanDaysOf(calendar, span, counted.days))
       : undefined;
   /** The last day `n` weeks from the first day fill in. */
@@ -529,7 +531,7 @@ export function TimeOffForm({
             : "They don’t know when they’ll be back"}
         </label>
       )}
-      {inWeeks ? null : open ? (
+      {everyDay ? null : open ? (
         <Choice
           name="from"
           legend="Starts"
@@ -586,10 +588,10 @@ export function TimeOffForm({
           <>
             <p>
               Counts <strong>{countedWords(total ?? 0)}</strong>
-              {inWeeks && !open
+              {everyDay && !open
                 ? ", weekends and Holidays included"
                 : open
-                  ? ` so far, growing each ${inWeeks ? "" : "Working "}day until ${recordingFor === undefined ? "you end it" : "it’s ended"}`
+                  ? ` so far, growing each ${everyDay ? "" : "Working "}day until ${recordingFor === undefined ? "you end it" : "it’s ended"}`
                   : counted.total === 0 && ": it has no Working days"}
             </p>
             {columns && type && (

@@ -4,8 +4,10 @@ import { tickClass } from "../../lib/dialog-form";
 import {
   type CountingPer,
   type DayUnit,
+  dayUnits,
   inheritUnit,
   occasionUnitHints,
+  occasionUnits,
   setsOwnUnit,
   type Unit,
   unitHints,
@@ -31,7 +33,8 @@ const countingChoices = [
 
 /**
  * How a Type counts and what it's counted in, as the Type dialog asks
- * them: days, hours or, per Occasion or per Arrival, weeks; or, counted
+ * them: days, hours or, per Occasion or per Arrival, weeks, and per Occasion
+ * alone, calendar days; or, counted
  * neither way, below the Default, as the layers above have it.
  */
 export function CountingFields({
@@ -111,9 +114,11 @@ export function CountingFields({
         {inherits && !ownUnit && (
           <input type="hidden" name="inheritedUnit" value={inherited} />
         )}
-        {(ownUnit
-          ? (["days", "hours", "weeks"] as const)
-          : (["days", "hours"] as const)
+        {(counts === "occasion"
+          ? occasionUnits
+          : ownUnit
+            ? (["days", "hours", "weeks"] as const)
+            : dayUnits
         ).map((value) => (
           <label key={value} className="flex items-center gap-2">
             <input

@@ -383,7 +383,7 @@ export function refusalText(
       return { arrival: `${typeName ?? "That Type"} isn’t for an Arrival` };
     case "noHalfDays":
       return {
-        form: `${typeName ?? "It"} counts in weeks, so it has no Half days`,
+        form: `${typeName ?? "It"} counts every calendar day, so it has no Half days`,
       };
     case "occasionNeeded":
       return { occasion: timeOffMessages.occasion };
@@ -435,7 +435,7 @@ export function endRefusalText(
         form: "It would have no Working days: every day of it is a weekend day, a Holiday or a Closure",
       };
     case "noHalfDays":
-      return { form: "It counts in weeks, so it has no Half days" };
+      return { form: "It counts every calendar day, so it has no Half days" };
     case "notAllowed":
       return { form: "This has a last day already" };
     case "afterLeavingDate":

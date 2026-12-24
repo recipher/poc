@@ -49,7 +49,7 @@ import {
  * it would newly cover a day before the Start date or after the Leaving
  * date (`beforeStartDate`, `afterLeavingDate`); or, for leave for an
  * Arrival, newly cover a day outside its Window (`outsideWindow`) or,
- * counted in weeks, have a Half day (`noHalfDays`).
+ * counted in weeks or calendar days, have a Half day (`noHalfDays`).
  */
 export type CorrectTimeOffResult =
   | Result<

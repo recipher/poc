@@ -37,7 +37,7 @@ import { occasionsBeside } from "./occasion-figures";
 import type { OccasionShown } from "./occasions";
 import { countedText, dayInUnit } from "./units";
 import { columnDaysOf, spanDaysOf } from "./day-lengths";
-import { type Unit, workingUnitOf } from "./policies";
+import { countsEveryDay, type Unit, workingUnitOf } from "./policies";
 import { todayContext } from "./today.server";
 import { withDaysGiven } from "./worker-year.server";
 import type { WorkingCalendar } from "./working-days";
@@ -197,9 +197,9 @@ export async function requestsToDecideOf(
         },
         today,
       );
-      // Its days as columns, for any but leave in weeks.
+      // Its days as columns, for any but leave in weeks or calendar days.
       const columnsOf = (unit: Unit) =>
-        unit === "weeks" || request.lastDay === null
+        countsEveryDay(unit) || request.lastDay === null
           ? []
           : columnDaysOf(
               calendar,

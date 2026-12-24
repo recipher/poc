@@ -1,5 +1,5 @@
 // @vitest-environment node
-import type { TimeEvent } from "@poc/events";
+import { type TimeEvent, timeOffDetail } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { readHistory } from "@poc/history";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -13,6 +13,7 @@ import {
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { recount } from "./recount.server.ts";
+import { createWorkingPatternsData } from "./working-patterns.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
 
 // Time off for an Occasion (ADR 0103): the Occasion made in the same write
@@ -51,6 +52,7 @@ const annualSettings = {
 
 let bereavement: { id: string };
 let caring: { id: string };
+let marriage: { id: string };
 let hourly: { id: string };
 let injury: { id: string };
 let injuryWeeks: { id: string };
@@ -68,6 +70,11 @@ beforeAll(async () => {
     "Caring leave",
     "leave",
     perOccasion({ unit: "weeks", gives: { allowance: 26 } }),
+  );
+  marriage = await team.offered(
+    "Marriage leave",
+    "leave",
+    perOccasion({ unit: "calendarDays", gives: { allowance: 15 } }),
   );
   hourly = await team.offered(
     "Hourly leave",
@@ -393,6 +400,172 @@ describe("in weeks", () => {
       .transaction()
       .execute((trx) => recount(trx, [worker.id], today, "Holiday changed"));
     expect(await occasionsOf(worker)).toMatchObject([{ awaiting: 10 }]);
+  });
+});
+
+describe("in calendar days", () => {
+  const recounted = (worker: Worker, cause: string) =>
+    db
+      .transaction()
+      .execute((trx) => recount(trx, [worker.id], today, cause as never));
+
+  it("counts every day, a weekend alone too, has no Half days, and no Recount touches it", async () => {
+    const worker = await team.aWorker();
+    // Friday 10 to Friday 24 July.
+    const span = { firstDay: "2026-07-10", lastDay: "2026-07-24" };
+    const forMarriage = { typeId: marriage.id, newOccasion };
+    for (const half of [{ startsAfternoon: true }, { endsMorning: true }]) {
+      expect(await ask(worker, { ...forMarriage, ...span, ...half })).toEqual({
+        ok: false,
+        failure: "noHalfDays",
+      });
+    }
+    const added = await asked(worker, { ...forMarriage, ...span });
+    expect(added).toMatchObject({ unit: "calendarDays", days: 15 });
+    // Saturday 1 and Sunday 2 August.
+    expect(
+      await asked(worker, {
+        ...forMarriage,
+        firstDay: "2026-08-01",
+        lastDay: "2026-08-02",
+      }),
+    ).toMatchObject({ unit: "calendarDays", days: 2 });
+
+    const moved = {
+      ...span,
+      id: added.id,
+      workerId: worker.id,
+      startsAfternoon: false,
+      endsMorning: false,
+    };
+    const own = team.timeOffOf(worker, publisher);
+    expect(
+      await own.changeOwnTimeOff({ ...moved, endsMorning: true }, today),
+    ).toEqual({ ok: false, failure: "noHalfDays" });
+    expect(
+      await own.changeOwnTimeOff({ ...moved, lastDay: "2026-07-26" }, today),
+    ).toMatchObject({ ok: true, value: { days: 17 } });
+
+    await recounted(worker, "Holiday changed");
+    expect(await occasionsOf(worker)).toMatchObject([
+      {
+        setting: {
+          unit: "calendarDays",
+          proRate: false,
+          gives: { allowance: 15 },
+        },
+        awaiting: 17,
+      },
+      { awaiting: 2 },
+    ]);
+  });
+
+  it("isn't counted again when a Working pattern is added over days gone", async () => {
+    const worker = await team.aWorker();
+    await asked(
+      worker,
+      {
+        typeId: marriage.id,
+        newOccasion,
+        firstDay: "2026-06-01",
+        lastDay: "2026-06-07",
+      },
+      { recording: true },
+    );
+    const patterns = createWorkingPatternsData(db, alice, publisher);
+    const added = await patterns.addPattern(
+      {
+        workerId: worker.id,
+        from: "2026-05-25",
+        weeks: 1,
+        minutes: [480, 480, 0, 0, 0, 0, 0],
+      },
+      today,
+    );
+
+    expect(added.ok).toBe(true);
+    expect(await occasionsOf(worker)).toMatchObject([{ taken: 7 }]);
+  });
+
+  it("says so in its Events, their before included", async () => {
+    const worker = await team.aWorker();
+    const { id } = await asked(worker, {
+      typeId: marriage.id,
+      newOccasion,
+      firstDay: "2026-07-10",
+      lastDay: "2026-07-24",
+    });
+    await team.timeOffOf(worker, publisher).changeOwnTimeOff(
+      {
+        id,
+        workerId: worker.id,
+        firstDay: "2026-07-10",
+        lastDay: "2026-07-23",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      today,
+    );
+
+    expect(publisher.published).toMatchObject([
+      { detail: { timeOff: { days: 15 }, unit: "calendarDays" } },
+      {
+        detail: {
+          timeOff: { days: 14 },
+          unit: "calendarDays",
+          before: { days: 15 },
+        },
+      },
+    ]);
+    for (const { detailType, detail } of publisher.published) {
+      expect(
+        timeOffDetail.safeParse(detail).success,
+        `${detailType} is taken`,
+      ).toBe(true);
+    }
+  });
+
+  it("counts Open Absence each day, whatever day it is", async () => {
+    const type = await team.offered(
+      "Calendar absence",
+      "absence",
+      perOccasion(
+        { unit: "calendarDays", gives: { allowance: 15 } },
+        { approval: false },
+      ),
+    );
+    const worker = await team.aWorker();
+    const own = team.timeOffOf(worker, publisher);
+    const open = {
+      workerId: worker.id,
+      typeId: type.id,
+      firstDay: "2026-06-11",
+      newOccasion,
+    };
+    expect(
+      await own.addOpenAbsence({ ...open, startsAfternoon: true }, today),
+    ).toEqual({ ok: false, failure: "noHalfDays" });
+    const added = await own.addOpenAbsence(
+      { ...open, startsAfternoon: false },
+      today,
+    );
+    if (!added.ok) throw new Error(`Refused: ${JSON.stringify(added)}`);
+
+    // Thursday 11 to Sunday 21 June, Working days or not.
+    expect(await occasionsOf(worker, "2026-06-21")).toMatchObject([
+      { taken: 11 },
+    ]);
+    const end = {
+      id: added.value.id,
+      workerId: worker.id,
+      lastDay: "2026-06-21",
+    };
+    expect(
+      await own.endOpenAbsence({ ...end, endsMorning: true }, "2026-06-22"),
+    ).toEqual({ ok: false, failure: "noHalfDays" });
+    expect(
+      await own.endOpenAbsence({ ...end, endsMorning: false }, "2026-06-22"),
+    ).toMatchObject({ ok: true, value: { days: 11, unit: "calendarDays" } });
   });
 });
 
