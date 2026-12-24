@@ -1,7 +1,7 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
-import { screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
@@ -59,6 +59,22 @@ beforeAll(async () => {
     [
       "Volunteering",
       { per: "leaveYear", allowance: 5, carryOver: noCarryOver },
+    ],
+    [
+      "Long service leave",
+      {
+        per: "leaveYear",
+        allowance: 25,
+        steps: {
+          countFrom: "reachedIn",
+          list: [
+            { months: 60, allowance: 30 },
+            { months: 72, allowance: 31 },
+            { months: 84, allowance: 32 },
+          ],
+        },
+        carryOver: noCarryOver,
+      },
     ],
   ] as const) {
     const added = await policies.addType({ name, family: "leave" });
@@ -218,6 +234,68 @@ describe("a Balance card", () => {
     expect(
       annual.getByText(
         "187h 30m full-time, pro-rated to 163h 34m, + 4h Long service",
+      ),
+    ).toBeVisible();
+  });
+
+  it("gives the service behind an Allowance by Steps and only the next one, under the strip, and opens to say why", async () => {
+    renderAt("/my-time-off/2026", data, ownerOf(oliver));
+
+    const shown = await card("Long service leave");
+    const line = shown.getByText(/^31 days at 6 years’ service/);
+    // The next is reached on 7 September 2027, it counts for the whole of that year.
+    expect(line).toHaveTextContent(
+      /^31 days at 6 years’ service · 32 days from 1 Jan 2027$/,
+    );
+    expect(
+      shown
+        .getByRole("list", { name: "Your Allowance across the Leave year" })
+        .compareDocumentPosition(line),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    fireEvent.click(shown.getByRole("button"));
+    expect(
+      await screen.findByText(
+        "Your Allowance is 31 days because you reach 6 years’ service on 7 Sep 2026, and it counts for the whole of this Leave year.",
+      ),
+    ).toBeVisible();
+    cleanup();
+
+    // The next Leave year's own card has none after its last Step.
+    renderAt("/my-time-off/2027", data, ownerOf(oliver));
+    expect(
+      (await card("Long service leave")).getByText(/’ service/),
+    ).toHaveTextContent(/^32 days at 7 years’ service$/);
+    cleanup();
+
+    renderAt("/my-time-off/2026", data, ownerOf(oliver));
+    expect((await card("Volunteering")).queryByText(/service$/)).toBeNull();
+  });
+
+  it("says the same to an Approver on the Worker's page in Team, as theirs", async () => {
+    renderAt(`/team/${hannah.id}/2026`, data, {
+      email: "approver@example.com",
+      grants: {
+        [`worker:${hannah.id}`]: [
+          "can_view",
+          "account_approver",
+          "can_manage_time",
+          "can_decide_time",
+        ],
+      } as Grants,
+      policies,
+      timeOff,
+      today,
+    });
+
+    const shown = await card("Long service leave");
+    expect(shown.getByText(/’ service/)).toHaveTextContent(
+      "30 days at 5 years’ service · 31 days from 1 Jan 2027",
+    );
+    fireEvent.click(shown.getAllByRole("button")[0]!);
+    expect(
+      await screen.findByText(
+        "Their Allowance is 30 days because they reached 5 years’ service on 1 Jun 2026, and it counts for the whole of this Leave year.",
       ),
     ).toBeVisible();
   });

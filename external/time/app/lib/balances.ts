@@ -49,7 +49,12 @@ import {
   type FloatingInto,
   type HeldHolidays,
 } from "./floating-holidays.ts";
-import type { LeaveYearBounds, WorkerLeaveYear } from "./leave-year.ts";
+import {
+  type LeaveYearBounds,
+  leaveYearHolding,
+  type WorkerLeaveYear,
+  type WorkerLeaveYears,
+} from "./leave-year.ts";
 import {
   periodsOf,
   proRatedAmount,
@@ -57,7 +62,12 @@ import {
   type ProRatedPeriod,
   ratioOver,
 } from "./pro-rating.ts";
-import { allowanceBySteps, type Steps } from "./steps.ts";
+import {
+  allowanceBySteps,
+  type ServiceBehind,
+  serviceBehind,
+  type Steps,
+} from "./steps.ts";
 import { standardDayMinutes } from "./working-days.ts";
 import { countsAsItsType } from "./time-off.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
@@ -171,6 +181,12 @@ export function adjustmentIn<T extends Adjustment>(
 export interface Entitlement {
   allowance: number;
   days: number;
+  /**
+   * The Length of service behind `allowance`, in `days`' unit, and in an
+   * open Leave year the next Step (ADR 0105): only where asked for and its
+   * Type has Steps, or a closed year's Carry-over stored some.
+   */
+  service?: ServiceBehind;
   /** How the Allowance is earned, only for a Type on Accrual. */
   shares?: Share[];
   /** When the last share lands on the Leaving date, even at the year’s end. */
@@ -289,6 +305,7 @@ export function entitlementOf({
   standardDay = standardDayMinutes,
   proRateBy,
   averageOn = averageWorkingDays([], standardDay),
+  yearHolding,
 }: {
   /** The Type's own Allowance: what it gives before any Step. */
   allowance: number;
@@ -331,6 +348,11 @@ export function entitlementOf({
    * where not given.
    */
   averageOn?: AverageDayOn;
+  /**
+   * The Worker's Leave year holding a day, to say the Length of service
+   * behind the Allowance (`service`) and the next Step's Leave year.
+   */
+  yearHolding?: (day: string) => LeaveYearBounds;
 }): Entitlement {
   const made = adjustments
     .filter((adjustment) => anchoredIn(adjustment, bounds))
@@ -361,6 +383,16 @@ export function entitlementOf({
     unit,
     proRateBy,
   );
+  if (yearHolding) {
+    // A closed year by the Steps its Carry-over stored, with no next: that's
+    // for the year after, by whatever its own Policy says.
+    const stepped = closed
+      ? closed.steps && { allowance: yearAllowance, steps: closed.steps }
+      : steps && { allowance, steps, yearHolding };
+    if (stepped) {
+      allowed.service = serviceBehind({ ...stepped, bounds, employment });
+    }
+  }
   if (waiting) allowed.waitingPeriod = waiting;
   if (waiting?.cutShortBy) allowed.days = 0;
   const earning =
@@ -630,6 +662,7 @@ export function earnedBy({ entitlement, bounds }: Balance, day: string) {
  */
 export function balancesOf({
   leaveYear: { year, bounds },
+  leaveYears,
   types,
   startDate,
   leavingDate = null,
@@ -646,6 +679,11 @@ export function balancesOf({
   fullTimeWeek,
 }: {
   leaveYear: WorkerLeaveYear;
+  /**
+   * All their Leave years, for a card to say the Length of service behind an
+   * Allowance by Steps and the next one (`Entitlement.service`).
+   */
+  leaveYears?: WorkerLeaveYears;
   types: readonly {
     type: Pick<Type, "id" | "name" | "family">;
     settings: TypeSettings;
@@ -734,6 +772,9 @@ export function balancesOf({
       unit,
       standardDay,
       averageOn,
+      ...(leaveYears && {
+        yearHolding: (day) => leaveYearHolding(leaveYears, day).bounds,
+      }),
       ...(proRateBy && counting.proRate !== false ? { proRateBy } : {}),
     });
     let taken = 0;
