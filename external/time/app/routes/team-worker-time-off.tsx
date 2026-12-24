@@ -152,6 +152,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     balances,
     brokenLimits,
     requirements,
+    rollingCards,
     arrivalCards,
     arrivals,
     occasions,
@@ -254,6 +255,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
       </div>
       <BalancesStrip
         balances={balances.filter((balance) => balance.year === year)}
+        rolling={rollingCards}
         arrivals={arrivalCards}
         timeOff={timeOff}
         brokenLimits={brokenLimits}

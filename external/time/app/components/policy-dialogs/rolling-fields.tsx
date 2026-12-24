@@ -1,0 +1,211 @@
+import { Input } from "@poc/ui/components/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@poc/ui/components/select";
+import { useId, useState } from "react";
+
+import { tickClass } from "../../lib/dialog-form";
+import {
+  type DayUnit,
+  type FullTimeWeek,
+  mostRollingLength,
+  type RollingLengthUnit,
+  rollingLengthUnits,
+  type RollingSetting,
+} from "../../lib/policies";
+import {
+  rollingExampleText,
+  rollingLessThan,
+  rollingProRateExample,
+} from "../../lib/rolling-periods";
+import { AmountInput, Suggestion } from "./dialog-parts";
+import { amountOf, typedOf, type Typed } from "./dialog-values";
+
+/**
+ * The settings of a Type counted per Rolling period (ADR 0103), its unit
+ * chosen above them, as a sentence: its Allowance, in so many months or
+ * weeks, back from each day taken, with an example in dates; and whether
+ * it's pro-rated, up as well as down, with another. Where the layer above
+ * counts it so too, in the same unit, and this gives less, a note says
+ * how, never a refusal.
+ */
+export function RollingFields({
+  unit,
+  initial,
+  blank = false,
+  values,
+  errors,
+  above,
+  suggestion,
+  fullTimeWeek,
+  standardDay,
+}: {
+  unit: DayUnit;
+  initial: RollingSetting;
+  /** Whether its Allowance starts blank, to be said in `unit`. */
+  blank?: boolean;
+  /** What was typed, when the action refused it. */
+  values: Record<string, string> | undefined;
+  errors: Partial<Record<string, string>>;
+  /** The layer above's per-Rolling-period setting, in `unit`, and its name. */
+  above: { name: string; setting: RollingSetting } | undefined;
+  /** The Allowance converted from the layer above's, where it's in another unit. */
+  suggestion?: { amount: number; note: string };
+  /** What the pro-rating example is worked against, as in the Type dialog. */
+  fullTimeWeek: FullTimeWeek | null;
+  standardDay: number;
+}) {
+  const id = useId();
+  const [allowance, setAllowance] = useState<Typed>(
+    values
+      ? {
+          value: values.rollingAllowance ?? "",
+          minutes: values.rollingAllowanceMinutes ?? "",
+        }
+      : typedOf(blank ? null : initial.allowance, unit),
+  );
+  const [count, setCount] = useState(
+    values?.rollingLength ?? String(initial.length.count),
+  );
+  const [lengthUnit, setLengthUnit] = useState<RollingLengthUnit>(
+    (values?.rollingLengthUnit as RollingLengthUnit | undefined) ??
+      initial.length.unit,
+  );
+  const [proRate, setProRate] = useState(
+    values ? values.proRate !== undefined : initial.proRate,
+  );
+  const amount = amountOf(allowance, unit);
+  const given =
+    (allowance.value.trim() !== "" || allowance.minutes.trim() !== "") &&
+    Number.isFinite(amount)
+      ? amount
+      : undefined;
+  const length =
+    Number.isInteger(Number(count)) &&
+    Number(count) >= 1 &&
+    Number(count) <= mostRollingLength[lengthUnit]
+      ? { count: Number(count), unit: lengthUnit }
+      : undefined;
+  const less =
+    above && given !== undefined && length
+      ? rollingLessThan(
+          { unit, allowance: given, length, runs: initial.runs, proRate },
+          { ...above.setting, unit },
+        )
+      : [];
+  const wrong = [
+    errors.rollingAllowance,
+    errors.rollingLength,
+    errors.rollingLengthUnit,
+    errors.rollingRuns,
+  ].filter((message) => message !== undefined);
+
+  return (
+    <>
+      <fieldset
+        aria-labelledby={`${id}-period`}
+        aria-describedby={wrong.length > 0 ? `${id}-wrong` : undefined}
+        className="flex flex-col gap-1.5"
+      >
+        <legend id={`${id}-period`} className="mb-1.5 text-sm font-medium">
+          Allowance
+        </legend>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <AmountInput
+            control={
+              errors.rollingAllowance ? { "aria-invalid": true } : undefined
+            }
+            name="rollingAllowance"
+            label="Allowance"
+            unit={unit}
+            typed={allowance}
+            onChange={setAllowance}
+          />
+          <span>{unit === "days" ? "days in any" : "in any"}</span>
+          <Input
+            name="rollingLength"
+            type="number"
+            aria-label="Rolling period’s length"
+            aria-invalid={errors.rollingLength ? true : undefined}
+            min={1}
+            max={mostRollingLength[lengthUnit]}
+            className="w-18"
+            value={count}
+            onChange={(event) => setCount(event.target.value)}
+          />
+          <input type="hidden" name="rollingLengthUnit" value={lengthUnit} />
+          <Select
+            value={lengthUnit}
+            onValueChange={(next) => setLengthUnit(next as RollingLengthUnit)}
+          >
+            <SelectTrigger aria-label="Rolling period in" className="w-26">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {rollingLengthUnits.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {value}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {/* The one way it runs yet. */}
+          <input type="hidden" name="rollingRuns" value={initial.runs} />
+          <span>back from each day taken</span>
+        </div>
+        {wrong.length > 0 && (
+          <div
+            id={`${id}-wrong`}
+            className="text-xs font-medium text-destructive"
+          >
+            {wrong.map((message) => (
+              <p key={message}>{message}</p>
+            ))}
+          </div>
+        )}
+        {suggestion && (
+          <Suggestion
+            unit={unit}
+            suggestion={suggestion}
+            onUse={(amount) => setAllowance(typedOf(amount, unit))}
+          />
+        )}
+        <p className="text-xs text-muted-foreground">
+          {length && `${rollingExampleText({ length })} `}
+          Days beyond the Allowance are shown, never refused.
+        </p>
+      </fieldset>
+      <div className="flex flex-col gap-1">
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            name="proRate"
+            className={tickClass}
+            checked={proRate}
+            onChange={(event) => setProRate(event.target.checked)}
+          />
+          Pro-rate by Working pattern, up as well as down
+        </label>
+        <p className="pl-6 text-xs text-muted-foreground">
+          {rollingProRateExample({
+            proRate,
+            allowance: given,
+            unit,
+            fullTimeWeek,
+            standardDay,
+          })}
+        </p>
+      </div>
+      {less.length > 0 && above && (
+        <p className="text-xs font-medium text-amber-700">
+          Less than {above.name} gives: {less.join("; ")}. Allowed, but is it
+          meant?
+        </p>
+      )}
+    </>
+  );
+}

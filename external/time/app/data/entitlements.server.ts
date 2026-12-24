@@ -650,6 +650,7 @@ export function createEntitlementsData(
         byCounting(offered.settings.counting, {
           none: () => false,
           leaveYear: () => true,
+          rolling: () => false,
           occasion: () => false,
           arrival: () => false,
         });

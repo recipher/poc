@@ -291,6 +291,66 @@ describe("a Leave year's Balances", () => {
   });
 });
 
+describe("a Rolling period", () => {
+  it("holds none of it once its Type counts so, Open Absence's days included, only what's taken since", async () => {
+    const turned = await team.offered(
+      "Turned absence",
+      "absence",
+      perOccasion({}, false),
+    );
+    const worker = await team.aWorker();
+    await records(worker, turned.id, "2026-12-01", "2026-12-04", {
+      newOccasion,
+    });
+    // Written up to 8 January, so today's days are worked out when read.
+    const opened = await approver.addOpenAbsence(
+      {
+        workerId: worker.id,
+        typeId: turned.id,
+        firstDay: "2027-01-06",
+        startsAfternoon: false,
+        newOccasion,
+      },
+      "2027-01-08",
+      { recording: true },
+    );
+    expect(opened.ok).toBe(true);
+    const { id } = await policies.defaultPolicy();
+    const set = await policies.setPolicyType(id, turned.id, {
+      approval: false,
+      backdating: "unlimited",
+      counting: {
+        per: "rolling",
+        unit: "days",
+        allowance: 5,
+        length: { count: 12, unit: "months" },
+        runs: "backward",
+        proRate: false,
+      },
+    });
+    expect(set.ok).toBe(true);
+    await records(worker, turned.id, "2026-12-14", "2026-12-14");
+
+    const cardOf = async (on: string) =>
+      (await yearOf(worker, 2027, on)).rollingCards.find(
+        ({ typeId }) => typeId === turned.id,
+      )!;
+    // The 14th alone, today and a week on, as the open one grows.
+    for (const on of [today, "2027-01-18"]) {
+      expect(await cardOf(on)).toMatchObject({
+        taken: 1,
+        booked: 0,
+        awaiting: 0,
+        left: 4,
+      });
+    }
+    // Which still count for what they're for: 4 days, and 4 open so far.
+    expect(
+      (await approver.occasions(worker.id, today)).map(({ taken }) => taken),
+    ).toEqual([4, 4]);
+  });
+});
+
 describe("the preview of a Working pattern", () => {
   it("moves leave in days, not leave in weeks, no Balance of theirs, and gives nothing of what either is for", async () => {
     const worker = await team.aWorker();

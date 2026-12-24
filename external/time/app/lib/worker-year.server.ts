@@ -15,6 +15,11 @@ import {
   outsideArrivalWindowNotes,
 } from "./arrivals";
 import { balancesOf, type StandingDay } from "./balances";
+import {
+  countsRolling,
+  rollingCardsOf,
+  rollingTypesOf,
+} from "./rolling-periods";
 import { proRateByOf } from "./effective-policy";
 import { floatingOf } from "./floating-holidays";
 import { addDays, partsOf } from "./days";
@@ -218,7 +223,9 @@ export async function withDaysGiven<T extends { id: string }>(
  * Leave year shows beside the Balances (`arrivalCards`), and what of their
  * Standing Time off falls outside its Arrival's Window, in words
  * (`arrivalOutside`). Their Occasions, for the form's "Is it for something
- * already here?". None when the Copy doesn't hold the Worker.
+ * already here?". A card for each Type counted per Rolling period, read for
+ * today whatever Leave year is asked for (`rollingCards`). None when the
+ * Copy doesn't hold the Worker.
  */
 export async function readWorkerYear(
   { time, timeOff: timeOffData, policies }: WorkerYearReads,
@@ -281,6 +288,7 @@ export async function readWorkerYear(
     occasionDays,
     held,
     ruledTimeOff,
+    everyDay,
   ] = await Promise.all([
     time.workingCalendarInput(workerId, years),
     policies.listTypes(),
@@ -329,6 +337,10 @@ export async function readWorkerYear(
     ruled.length === 0
       ? []
       : timeOffData.standingTimeOff(workerId, around.start, around.end),
+    // A Rolling period runs across Leave years, so is read from them all.
+    countsRolling(policy)
+      ? timeOffData.standingDays(workerId, "0001-01-01", "9999-12-31", today)
+      : [],
   ]);
   const ruledPieces = await withDaysGiven(timeOffData, ruledTimeOff);
   // What pauses a Type's Accrual in any of the three years (ADR 0097),
@@ -468,7 +480,13 @@ export async function readWorkerYear(
         today,
       }).map((requirement) => ({ ...requirement, typeId })),
     ),
-    // Beside the Balances: a card for each Type and Arrival of theirs.
+    // Beside the Balances: a card for each Type counted per Rolling
+    // period, read for today whichever Leave year this is.
+    rollingCards: rollingCardsOf(
+      rollingTypesOf(policy, { days: everyDay, calendar, today }),
+      today,
+    ).map((card) => ({ ...card, colour: colours[card.typeId] ?? 0 })),
+    // And one for each Type and Arrival of theirs.
     arrivalCards: arrivalCardsIn(arrivals, bounds, calendar, today).map(
       (card) => ({
         ...card,

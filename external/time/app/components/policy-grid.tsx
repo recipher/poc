@@ -55,6 +55,7 @@ import {
   type Type,
   waitingPeriodLengthText,
 } from "../lib/policies";
+import { rollingDifferences } from "../lib/rolling-periods";
 import {
   isNotice,
   isRequirement,
@@ -81,8 +82,9 @@ export type GridLayer = Policy & { name: string };
 /**
  * What a cell shows: what its Type comes to once its layer has had its
  * say, its Allowance, approval and backdating, and, for a Type that
- * counts per Leave year, its carry-over rule, or per Occasion, whether
- * it's pro-rated, bold where the layer sets it and faint
+ * counts per Leave year, its carry-over rule, or per Rolling period or per
+ * Occasion, whether it's pro-rated, and per Rolling period what it changes
+ * of the layer above, bold where the layer sets it and faint
  * where it comes from the left; "Withdrawn" struck through where the layer withdraws it; a dash
  * where it isn't offered.
  */
@@ -90,10 +92,13 @@ function EntryCell({
   resolved,
   setHere,
   withdrawn,
+  changes,
 }: {
   resolved: Resolved | undefined;
   setHere: boolean;
   withdrawn: boolean;
+  /** What it changes of the layer above, a phrase each (`rollingChangesIn`). */
+  changes: readonly string[];
 }) {
   if (resolved === undefined) {
     if (withdrawn) {
@@ -133,17 +138,24 @@ function EntryCell({
             </span>
           </>
         ),
+        rolling: ({ proRate }) => (
+          <>
+            <ApprovalLine resolved={resolved} setHere={setHere} />
+            <ProRateLine proRate={proRate} setHere={setHere} />
+            {changes.map((change) => (
+              <span
+                key={change}
+                className="block text-xs text-amber-700 dark:text-amber-400"
+              >
+                {change}
+              </span>
+            ))}
+          </>
+        ),
         occasion: ({ proRate }) => (
           <>
             <ApprovalLine resolved={resolved} setHere={setHere} />
-            <span
-              className={cn(
-                "block text-xs",
-                setHere && "text-muted-foreground",
-              )}
-            >
-              {proRateText(proRate)}
-            </span>
+            <ProRateLine proRate={proRate} setHere={setHere} />
           </>
         ),
         // Approval and backdating are fixed for it, so go unsaid.
@@ -175,18 +187,49 @@ function ApprovalLine({
   );
 }
 
+/** A cell's line of whether its Type is pro-rated by Working pattern. */
+const ProRateLine = ({
+  proRate,
+  setHere,
+}: {
+  proRate: boolean;
+  setHere: boolean;
+}) => (
+  <span className={cn("block text-xs", setHere && "text-muted-foreground")}>
+    {proRateText(proRate)}
+  </span>
+);
+
 /**
- * What a cell says to a screen reader: what its Type comes to, and the
- * Policy it comes from when that isn't the cell's own.
+ * What the last of `stack` changes of what the layers above it come to for
+ * the Type with `typeId`, a phrase each, where both count it per Rolling
+ * period: nothing where it sets nothing, or either counts it otherwise.
+ */
+function rollingChangesIn(stack: readonly GridLayer[], typeId: string) {
+  if (stack.at(-1)?.entries[typeId] === undefined) return [];
+  const own = resolveType(stack, typeId)?.settings.counting;
+  const above = resolveType(stack.slice(0, -1), typeId)?.settings.counting;
+  return own?.per === "rolling" && above?.per === "rolling"
+    ? rollingDifferences(own, above)
+    : [];
+}
+
+/**
+ * What a cell says to a screen reader: what its Type comes to, what that
+ * `changes` of the layer above, and the Policy it comes from when that
+ * isn't the cell's own.
  */
 function entryLabel(
   layer: GridLayer,
   resolved: Resolved<GridLayer> | undefined,
   withdrawn: boolean,
+  changes: readonly string[],
   typeName: (typeId: string) => string | undefined,
 ) {
   if (resolved === undefined) return withdrawn ? "Withdrawn" : "Not offered";
-  const summary = entrySummary(resolved.settings, typeName);
+  const summary = [entrySummary(resolved.settings, typeName), ...changes].join(
+    "; ",
+  );
   return resolved.from.id === layer.id
     ? summary
     : `${summary}, from ${resolved.from.name}`;
@@ -317,6 +360,7 @@ const protectedByIn = (resolved: Resolved | undefined) =>
   byCounting<readonly Protector[] | undefined>(resolved.settings.counting, {
     none: () => undefined,
     leaveYear: ({ carryOver }) => carryOver.protectedBy,
+    rolling: () => undefined,
     occasion: () => undefined,
     arrival: () => undefined,
   });
@@ -411,6 +455,7 @@ const schedulingRulesIn = (resolved: Resolved | undefined) =>
     {
       none: () => undefined,
       leaveYear: ({ schedulingRules = [] }) => schedulingRules,
+      rolling: () => undefined,
       occasion: () => undefined,
       arrival: () => undefined,
     },
@@ -840,8 +885,13 @@ export function PolicyGrid({
                         stack.slice(0, index + 1),
                         type.id,
                       );
+                      const changes = rollingChangesIn(
+                        stack.slice(0, index + 1),
+                        type.id,
+                      );
                       const content = (
                         <EntryCell
+                          changes={changes}
                           resolved={resolved}
                           setHere={entry !== undefined}
                           withdrawn={entry === "withdrawn"}
@@ -851,6 +901,7 @@ export function PolicyGrid({
                         layer,
                         resolved,
                         entry === "withdrawn",
+                        changes,
                         typeName,
                       )}`;
                       return (

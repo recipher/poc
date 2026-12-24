@@ -6,6 +6,8 @@ import {
   moreThanLeftText,
 } from "./balances";
 import { shortDayText } from "./days";
+import { rollingLengthText, type RollingSetting } from "./policies";
+import type { RollingLeave } from "./rolling-periods";
 import { countedText, fromToAmounts } from "./units";
 
 /** One thing approving a request agrees to. */
@@ -69,6 +71,40 @@ export function approvingOf({
     notes: leaves
       ? [...carriedUsed]
       : [`${typeName} doesn’t count against an Entitlement.`],
+  };
+}
+
+/**
+ * Approving a request of a Type counted per Rolling period, `leave` what
+ * it comes to with the request's days, on `dates`, counted already: more
+ * than one of those days' periods gives, its own days over or leave booked
+ * after them, and its days `outside` the Worker's employment.
+ */
+export function approvingInRolling({
+  leave,
+  length,
+  dates,
+  outside,
+}: {
+  leave: RollingLeave;
+  length: RollingSetting["length"];
+  dates: readonly string[];
+  outside: readonly string[];
+}): Approving {
+  const least = dates
+    .map((date) => leave.balanceOn(date))
+    .sort((a, b) => a.left - b.left)[0];
+  return {
+    agrees: linesOf([
+      ...(least && least.left < 0
+        ? [
+            `${countedText(least.left, leave.unit)} more than the ${countedText(least.entitlement, leave.unit)} given in any ${rollingLengthText(length)}.`,
+          ]
+        : []),
+      ...outside,
+    ]),
+    left: [],
+    notes: [],
   };
 }
 
