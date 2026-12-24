@@ -5,15 +5,10 @@
  */
 import {
   amountText,
-  daysText,
-  type DayUnit,
-  type FullTimeWeek,
-  fullTimeWeekText,
-  hoursText,
   type OccasionAmount,
   type OccasionUnit,
 } from "./policies.ts";
-import { proRatedAmount } from "./pro-rating.ts";
+import { oneDayProRateExample } from "./pro-rating.ts";
 
 /**
  * Where `gives` gives less than `above`, what the layer above gives, both
@@ -37,46 +32,7 @@ export function occasionLessThan(
     : [];
 }
 
-/** The days a week worked by the two Workers a pro-rating example is for. */
-const exampleDays = [4, 6] as const;
-
-/**
- * What pro-rating gives of `allowance` in `unit`, or of an amount not
- * given, to someone on 4 days and someone on 6, as the Type dialog says
- * it, against the Policy's `fullTimeWeek`, or where none is set a Working
- * week of Monday to Friday at the Standard day `standardDay`; or that
- * nobody's is pro-rated. Never capped at the Allowance, as a Leave year's
- * is. In hours, each of their days is as long as a full-time one.
- */
-export function occasionProRateExample({
-  proRate,
-  allowance,
-  unit,
-  fullTimeWeek,
-  standardDay,
-}: {
-  proRate: boolean;
-  allowance: number | undefined;
-  unit: DayUnit;
-  fullTimeWeek: FullTimeWeek | null;
-  standardDay: number;
-}) {
-  if (!proRate) {
-    return "Every Worker gets the whole Allowance, whatever their Working pattern.";
-  }
-  const against = `By their pattern on the Occasion’s date, against the Full-time week (${fullTimeWeekText(fullTimeWeek, standardDay)}).`;
-  const uncapped = "Per Leave year, nobody gets more than the Allowance.";
-  if (allowance === undefined) return `${against} ${uncapped}`;
-  const week = fullTimeWeek ?? { days: 5, minutes: 5 * standardDay };
-  const [fewer, more] = exampleDays.map((days) => ({
-    week:
-      unit === "hours"
-        ? `${daysText(days)} (${hoursText((days * week.minutes) / week.days)})`
-        : daysText(days),
-    share: amountText(proRatedAmount(allowance, days / week.days, unit), unit),
-  }));
-  const where = fullTimeWeek
-    ? ""
-    : ", where the Working week is Monday to Friday";
-  return `${against} Of ${amountText(allowance, unit)}, a Worker on ${fewer!.week} gets ${fewer!.share}, and one on ${more!.week} ${more!.share}${where}. ${uncapped}`;
-}
+/** What pro-rating an Occasion's Allowance gives, as `oneDayProRateExample`. */
+export const occasionProRateExample = (
+  setting: Omit<Parameters<typeof oneDayProRateExample>[0], "on">,
+) => oneDayProRateExample({ on: "on the Occasion’s date", ...setting });

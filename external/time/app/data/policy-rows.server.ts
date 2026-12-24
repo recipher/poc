@@ -8,6 +8,8 @@ import {
   type Backdating,
   type DayUnit,
   type OccasionGives,
+  type RollingLengthUnit,
+  type RollingRuns,
   type PolicyEntry,
   type Protector,
   type TypeSettings,
@@ -55,6 +57,11 @@ interface StoredCounting extends WaitingPeriodColumns {
   occasionGives: OccasionGives | null;
   occasionAllowance: string | null;
   occasionAllowanceMinutes: number | null;
+  rollingAllowance: string | null;
+  rollingAllowanceMinutes: number | null;
+  rollingLength: number | null;
+  rollingLengthUnit: RollingLengthUnit | null;
+  rollingRuns: RollingRuns | null;
   proRate: boolean | null;
   accrual: Accrual | null;
   pausedBy: string[];
@@ -80,6 +87,15 @@ const noOccasion = {
   occasionGives: null,
   occasionAllowance: null,
   occasionAllowanceMinutes: null,
+} as const;
+
+/** The per-Rolling-period columns of a row that doesn't count per one. */
+const noRolling = {
+  rollingAllowance: null,
+  rollingAllowanceMinutes: null,
+  rollingLength: null,
+  rollingLengthUnit: null,
+  rollingRuns: null,
 } as const;
 
 /**
@@ -108,7 +124,8 @@ const storedAmount = (unit: Unit, value: number | null) =>
  * the layers above come to. A Type
  * counted per Arrival always needs approval and is backdated without limit
  * (its Window limits it), and its row says it doesn't count, as does one
- * counted per Occasion, which is never pro-rated in weeks.
+ * counted per Rolling period or per Occasion, which is never pro-rated in
+ * weeks.
  */
 export function storedSettings(
   { approval, backdating, counting }: TypeSettings,
@@ -131,6 +148,7 @@ export function storedSettings(
         allowanceMinutes: null,
         ...noCarryOverColumns,
         ...noOccasion,
+        ...noRolling,
         ...noArrival,
         proRate: null,
         accrual: null,
@@ -154,12 +172,34 @@ export function storedSettings(
           allowanceMinutes: allowed.minutes,
           carryOverDeficit: carryOver.deficitCarries,
           ...noOccasion,
+          ...noRolling,
           ...noArrival,
           proRate,
           accrual,
           // By id, as they're read back, so the same ones write nothing.
           pausedBy: [...pausedBy].sort(),
           ...waitingPeriodSettingColumns(waitingPeriod),
+        };
+      },
+      rolling: ({ unit, allowance, length, runs, proRate }) => {
+        const allowed = storedAmount(unit ?? inherited, allowance);
+        return {
+          counts: false,
+          unit: unit ?? null,
+          allowance: null,
+          allowanceMinutes: null,
+          ...noCarryOverColumns,
+          ...noOccasion,
+          rollingAllowance: allowed.days,
+          rollingAllowanceMinutes: allowed.minutes,
+          rollingLength: length.count,
+          rollingLengthUnit: length.unit,
+          rollingRuns: runs,
+          ...noArrival,
+          proRate,
+          accrual: null,
+          pausedBy: [],
+          ...noWaitingPeriod,
         };
       },
       occasion: ({ unit, proRate, gives }) => {
@@ -173,6 +213,7 @@ export function storedSettings(
           occasionGives: gives.allowance === null ? "noFixedAmount" : "amount",
           occasionAllowance: allowed.days,
           occasionAllowanceMinutes: allowed.minutes,
+          ...noRolling,
           ...noArrival,
           proRate: proRate && unit !== "weeks",
           accrual: null,
@@ -193,6 +234,7 @@ export function storedSettings(
           allowanceMinutes: null,
           ...noCarryOverColumns,
           ...noOccasion,
+          ...noRolling,
           arrivalAllowance: allowed.days,
           arrivalAllowanceMinutes: allowed.minutes,
           arrivalAllowanceSeveral: several.days,
@@ -223,6 +265,7 @@ export const withdrawnRow = {
   allowanceMinutes: null,
   ...noCarryOverColumns,
   ...noOccasion,
+  ...noRolling,
   ...noArrival,
   proRate: null,
   accrual: null,
@@ -244,6 +287,7 @@ export const protectorsIn = (entry: PolicyEntry): readonly Protector[] =>
     : byCounting(entry.counting, {
         none: () => [],
         leaveYear: ({ carryOver }) => carryOver.protectedBy,
+        rolling: () => [],
         occasion: () => [],
         arrival: () => [],
       });
@@ -258,6 +302,7 @@ export const pausersIn = (entry: PolicyEntry): readonly string[] =>
     : byCounting(entry.counting, {
         none: () => [],
         leaveYear: ({ pausedBy = [] }) => pausedBy,
+        rolling: () => [],
         occasion: () => [],
         arrival: () => [],
       });
@@ -276,6 +321,7 @@ export const schedulingRulesIn = (
         none: () => [],
         leaveYear: ({ schedulingRules = [] }) =>
           withoutOrphanedNotice(schedulingRules),
+        rolling: () => [],
         occasion: () => [],
         arrival: () => [],
       });
@@ -326,6 +372,7 @@ export const tiersStored = (entry: PolicyEntry, inherited: DayUnit = "days") =>
               expiryMonths,
             };
           }),
+        rolling: () => [],
         occasion: () => [],
         arrival: () => [],
       });
@@ -335,7 +382,9 @@ export const tiersStored = (entry: PolicyEntry, inherited: DayUnit = "days") =>
  * set as `policy_types` keeps it, with its protecting Types as
  * `protectedBy` and its Scheduling rules as `schedulingRules` where it has
  * any, its per-Occasion setting whole as `occasion`, its Allowance in its
- * unit, minutes in hours, or `null` when it sets nothing.
+ * unit, minutes in hours, its per-Rolling-period one as `rolling`, its
+ * Allowance in hours as `allowanceMinutes`, as its unit may be left to the
+ * layers above, or `null` when it sets nothing.
  */
 export function changeValueOf(
   entry: PolicyEntry | undefined,
@@ -400,12 +449,13 @@ export function changeValueOf(
   const perArrival = windowOpensWeeks !== null;
   const { counting } = entry;
   const occasion = counting.per === "occasion" ? counting : undefined;
+  const rolling = counting.per === "rolling" ? counting : undefined;
   return {
     approval,
     backdating,
     backdatingDays,
     counts,
-    ...(!perArrival && !occasion && unit !== null && { unit }),
+    ...(!perArrival && !occasion && !rolling && unit !== null && { unit }),
     allowance: numberOf(allowance),
     ...(inHours && counts && { allowanceMinutes }),
     carryOverCap: noLimit ? unlimited : numberOf(carryOverCap),
@@ -453,9 +503,20 @@ export function changeValueOf(
         gives: { allowance: occasion.gives.allowance },
       },
     }),
+    ...(rolling && {
+      rolling: {
+        ...(rolling.unit && { unit: rolling.unit }),
+        ...((rolling.unit ?? inherited) === "hours"
+          ? { allowanceMinutes: rolling.allowance }
+          : { allowance: rolling.allowance }),
+        length: { count: rolling.length.count, unit: rolling.length.unit },
+        runs: rolling.runs,
+        proRate: rolling.proRate,
+      },
+    }),
     // Only where it says, so a Change of one that leaves it reads as it
     // did before there was a Pro-rate setting.
-    ...(!occasion && proRate !== null && { proRate }),
+    ...(!occasion && !rolling && proRate !== null && { proRate }),
     ...(accrual !== null && { accrual }),
     // Only where it lists any, so a Change of one that lists none reads as
     // it did before there was a Paused by setting.

@@ -18,6 +18,7 @@ import {
   type Counting,
   doesNotCount,
   occasionUnits,
+  rollingLengthUnits,
   type Tier,
   tiersFrom,
   unlimited,
@@ -129,6 +130,7 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
     waitingPeriod,
     schedulingRules,
     occasion,
+    rolling,
   } = value as Record<string, unknown>;
   if (
     typeof approval !== "boolean" ||
@@ -144,10 +146,11 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
         backdating === "days"
           ? Number(backdatingDays)
           : (backdating as "none" | "unlimited"),
-      // Only a Change of a Type counted per Occasion or per Arrival has its
-      // settings.
+      // Only a Change of a Type counted per Rolling period, per Occasion or
+      // per Arrival has its settings.
       counting:
         changedOccasionOf(occasion) ??
+        changedRollingOf(rolling) ??
         (arrivalUnit !== null
           ? {
               per: "arrival",
@@ -223,6 +226,31 @@ function changedOccasionOf(value: unknown): Counting | undefined {
     unit: occasionUnits.find((known) => known === unit) ?? "days",
     proRate: proRate === true,
     gives: { allowance: numberOrNull(allowance) },
+  };
+}
+
+/**
+ * How a Change says a Type counts per Rolling period, its amount in the
+ * unit it was in when made, or nothing where it doesn't.
+ */
+function changedRollingOf(value: unknown): Counting | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { allowance, allowanceMinutes, length, proRate } = value as Record<
+    string,
+    unknown
+  >;
+  const { count, unit } = (length ?? {}) as Record<string, unknown>;
+  const inHours = typeof allowanceMinutes === "number";
+  return {
+    per: "rolling",
+    unit: inHours ? "hours" : "days",
+    allowance: Number(inHours ? allowanceMinutes : allowance),
+    length: {
+      count: Number(count),
+      unit: rollingLengthUnits.find((known) => known === unit) ?? "months",
+    },
+    runs: "backward",
+    proRate: proRate === true,
   };
 }
 

@@ -9,6 +9,9 @@ import {
   mostWaitingPeriod,
   arrivalUnits,
   occasionUnits,
+  mostRollingLength,
+  rollingLengthUnits,
+  rollingRuns,
   carryOverExpiryMonths,
   doesNotCount,
   families,
@@ -36,6 +39,8 @@ import {
   type ArrivalUnit,
   type DayUnit,
   type OccasionUnit,
+  type RollingLengthUnit,
+  type RollingRuns,
   type Unit,
   tiersFrom,
   unlimited,
@@ -269,7 +274,7 @@ const wholeIn = (value: number | undefined, least: number, most: number) =>
 
 /**
  * What an Administrator submits to set all of a Type's settings in a
- * Policy: `counts`, `none`, `leaveYear`, `occasion` or `arrival`, and the
+ * Policy: `counts`, `none`, `leaveYear`, `rolling`, `occasion` or `arrival`, and the
  * `unit` it's counted in, `days` or `hours`, or `weeks` per Occasion or
  * per Arrival (`arrivalUnit` where it sends none); per Leave year, days
  * without one. Counted neither per Occasion nor per Arrival, `inherit` leaves it to the layers above, which come to `inheritedUnit`.
@@ -285,9 +290,12 @@ const wholeIn = (value: number | undefined, least: number, most: number) =>
  * Types, a field for each by `protectorField`, its Scheduling rules as
  * JSON in `schedulingRules` (`schedulingRulesValues`), and, where `proRateShown`
  * says the form has it, whether it's pro-rated by Working pattern
- * (`proRate` ticked); per Occasion, its `occasionAllowance` (unless
+ * (`proRate` ticked); per Rolling period, its `rollingAllowance`, its
+ * length, `rollingLength` of `rollingLengthUnit`, which way it runs
+ * (`rollingRuns`) and whether it's pro-rated (`proRate` ticked); per
+ * Occasion, its `occasionAllowance` (unless
  * `noFixedAmount`) and, but in weeks, whether it's pro-rated (`proRate`
- * ticked), and none of a Leave year's Accrual, Waiting period, carry-over
+ * ticked), and per either none of a Leave year's Accrual, Waiting period, carry-over
  * rule, protecting Types or Scheduling rules; per Arrival, its
  * Allowance (unless `noLimit`), another for two or more children (when
  * `several`), Window and most Blocks (when `blocksLimited`). A Type
@@ -303,7 +311,7 @@ export const typeSettingsInput = z
       schedulingRules: schedulingRulesSent(values),
     }),
     z.object({
-      counts: z.enum(["none", "leaveYear", "occasion", "arrival"], {
+      counts: z.enum(["none", "leaveYear", "rolling", "occasion", "arrival"], {
         error: messages.counts,
       }),
       unit: z
@@ -336,6 +344,15 @@ export const typeSettingsInput = z
       deficitCarries: ticked,
       proRate: ticked,
       proRateShown: ticked,
+      rollingAllowance: typedNumber,
+      rollingAllowanceMinutes: typedNumber,
+      rollingLength: typedNumber,
+      rollingLengthUnit: z
+        .enum(rollingLengthUnits, { error: messages.rollingLengthUnit })
+        .optional(),
+      rollingRuns: z
+        .enum(rollingRuns, { error: messages.rollingRuns })
+        .optional(),
       noFixedAmount: ticked,
       occasionAllowance: typedNumber,
       occasionAllowanceMinutes: typedNumber,
@@ -375,6 +392,10 @@ export const typeSettingsInput = z
       allowance: amount(input.allowance, input.allowanceMinutes),
       carryOverCap: amount(input.carryOverCap, input.carryOverCapMinutes),
       secondTierCap: amount(input.secondTierCap, input.secondTierCapMinutes),
+      rollingAllowance: amount(
+        input.rollingAllowance,
+        input.rollingAllowanceMinutes,
+      ),
       occasionAllowance: amount(
         input.occasionAllowance,
         input.occasionAllowanceMinutes,
@@ -410,6 +431,10 @@ export const typeSettingsInput = z
       issue("backdatingDays", messages.backdatingDays);
     }
     if (counts === "none") return;
+    if (counts === "rolling") {
+      rollingIssues(input, issue);
+      return;
+    }
     if (counts === "occasion") {
       occasionIssues(input, issue);
       return;
@@ -520,6 +545,23 @@ export const typeSettingsInput = z
       ? undefined
       : ((input.unit as DayUnit | undefined) ??
         (input.counts === "leaveYear" ? "days" : undefined));
+    if (input.counts === "rolling") {
+      return {
+        approval,
+        backdating: backdating === "days" ? backdatingDays! : backdating!,
+        counting: {
+          per: "rolling",
+          ...(unit !== undefined && { unit }),
+          allowance: input.rollingAllowance!,
+          length: {
+            count: input.rollingLength!,
+            unit: input.rollingLengthUnit!,
+          },
+          runs: input.rollingRuns!,
+          proRate: input.proRate,
+        },
+      };
+    }
     return {
       approval,
       backdating: backdating === "days" ? backdatingDays! : backdating!,
@@ -585,24 +627,70 @@ export const typeSettingsInput = z
     };
   });
 
+/** A Leave year's settings, which a Type counted another way hasn't. */
+interface YearlySent {
+  accrual?: unknown;
+  waitingPeriod?: unknown;
+  carriesOver: boolean;
+  deficitCarries: boolean;
+  protectedBy: readonly unknown[];
+  pausedBy: readonly unknown[];
+  schedulingRules?: readonly unknown[];
+}
+
+/** Whether any of a Leave year's settings was sent. */
+const sendsYearly = (input: YearlySent) =>
+  input.accrual !== undefined ||
+  input.waitingPeriod !== undefined ||
+  input.carriesOver ||
+  input.deficitCarries ||
+  input.protectedBy.length > 0 ||
+  input.pausedBy.length > 0 ||
+  input.schedulingRules?.length !== 0;
+
+/**
+ * What's wrong with a per-Rolling-period setting, each said to `issue`:
+ * its unit, days or hours, its own or left to the layers above; its
+ * Allowance; its length, 1 to 12 months or 1 to 52 weeks, and which way it
+ * runs; and any of a Leave year's settings sent with it.
+ */
+function rollingIssues(
+  input: YearlySent & {
+    unit?: Unit;
+    rollingAllowance?: number;
+    rollingLength?: number;
+    rollingLengthUnit?: RollingLengthUnit;
+    rollingRuns?: RollingRuns;
+  },
+  issue: (field: (typeof settingsFields)[number], message: string) => void,
+) {
+  const { unit, rollingLengthUnit: lengthUnit } = input;
+  if (unit === undefined) issue("unit", messages.unit);
+  if (!isAmount(input.rollingAllowance, unit)) {
+    issue("rollingAllowance", amountMessage(unit));
+  }
+  if (lengthUnit === undefined) {
+    issue("rollingLengthUnit", messages.rollingLengthUnit);
+  } else if (!wholeIn(input.rollingLength, 1, mostRollingLength[lengthUnit])) {
+    issue("rollingLength", messages.rollingLength[lengthUnit]);
+  }
+  if (input.rollingRuns === undefined) {
+    issue("rollingRuns", messages.rollingRuns);
+  }
+  if (sendsYearly(input)) issue("counts", messages.notPerRolling);
+}
+
 /**
  * What's wrong with a per-Occasion setting, each said to `issue`: its unit,
  * always its own; its Allowance, in whole weeks or whole and half days;
  * and any of a Leave year's settings sent with it.
  */
 function occasionIssues(
-  input: {
+  input: YearlySent & {
     unit?: Unit;
     inherits: boolean;
     noFixedAmount: boolean;
     occasionAllowance?: number;
-    accrual?: unknown;
-    waitingPeriod?: unknown;
-    carriesOver: boolean;
-    deficitCarries: boolean;
-    protectedBy: readonly unknown[];
-    pausedBy: readonly unknown[];
-    schedulingRules?: readonly unknown[];
   },
   issue: (field: (typeof settingsFields)[number], message: string) => void,
 ) {
@@ -613,17 +701,7 @@ function occasionIssues(
   if (!input.noFixedAmount && !isAmount(input.occasionAllowance, unit)) {
     issue("occasionAllowance", amountMessage(unit));
   }
-  if (
-    input.accrual !== undefined ||
-    input.waitingPeriod !== undefined ||
-    input.carriesOver ||
-    input.deficitCarries ||
-    input.protectedBy.length > 0 ||
-    input.pausedBy.length > 0 ||
-    input.schedulingRules?.length !== 0
-  ) {
-    issue("counts", messages.notPerOccasion);
-  }
+  if (sendsYearly(input)) issue("counts", messages.notPerOccasion);
 }
 
 /** Whether `value` is an Allowance in `unit`: whole weeks or minutes, or half days. */

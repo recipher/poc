@@ -8,9 +8,11 @@ import type { IsoWeekday } from "./days.ts";
 import { addDays, dayNumber } from "./days.ts";
 import {
   amountText,
+  daysText,
   type DayUnit,
   type FullTimeWeek,
   fullTimeWeekText,
+  hoursText,
 } from "./policies.ts";
 import {
   byDate,
@@ -45,19 +47,42 @@ export interface ProRatedPeriod {
 /**
  * The ratio `pattern` pro-rates by against `fullTimeWeek`, in `unit`: its
  * days a week over the Full-time week's days, or in hours its hours a week
- * over the Full-time week's hours, averaged over the cycle and never above 1.
+ * over the Full-time week's hours, averaged over the cycle: above 1 for
+ * more than full-time.
  */
-export function ratioOf(
+const uncappedRatioOf = (
   pattern: Pick<WorkingPattern, "weeks" | "minutes">,
   fullTimeWeek: FullTimeWeek,
   unit: DayUnit,
+): number =>
+  unit === "hours"
+    ? totalOf(pattern.minutes) / (pattern.weeks * fullTimeWeek.minutes)
+    : pattern.minutes.filter((minutes) => minutes > 0).length /
+      (pattern.weeks * fullTimeWeek.days);
+
+/** As `uncappedRatioOf`, never above 1: what a Leave year pro-rates by. */
+export const ratioOf = (...of: Parameters<typeof uncappedRatioOf>): number =>
+  Math.min(1, uncappedRatioOf(...of));
+
+/**
+ * What `allowance` in `unit` comes to by the pattern in force on `day`
+ * alone, up as well as down, as one for an Occasion or a Rolling period
+ * is pro-rated (ADR 0103): the whole of it where none is in force yet.
+ */
+export function allowanceOn(
+  day: string,
+  allowance: number,
+  { patterns, fullTimeWeek }: ProRateBy,
+  unit: DayUnit,
 ): number {
-  const ratio =
-    unit === "hours"
-      ? totalOf(pattern.minutes) / (pattern.weeks * fullTimeWeek.minutes)
-      : pattern.minutes.filter((minutes) => minutes > 0).length /
-        (pattern.weeks * fullTimeWeek.days);
-  return Math.min(1, ratio);
+  const pattern = patternOn(patterns, day);
+  return pattern
+    ? proRatedAmount(
+        allowance,
+        uncappedRatioOf(pattern, fullTimeWeek, unit),
+        unit,
+      )
+    : allowance;
 }
 
 /**
@@ -170,4 +195,51 @@ export function proRateExample({
     ? ""
     : ", where the Working week is Monday to Friday";
   return `${against}: a Worker on ${partTimer.text}${where}, gets ${amountText(share, unit)} of ${amountText(allowance, unit)}.`;
+}
+
+/** The days a week worked by the two Workers a pro-rating example is for. */
+const exampleDays = [4, 6] as const;
+
+/**
+ * What pro-rating by one day's pattern, the day `on` says, gives of
+ * `allowance` in `unit`, or of an amount not given, to someone on 4 days and someone on 6, as the Type dialog says
+ * it, against the Policy's `fullTimeWeek`, or where none is set a Working
+ * week of Monday to Friday at the Standard day `standardDay`; or that
+ * nobody's is pro-rated. Never capped at the Allowance, as a Leave year's
+ * is. In hours, each of their days is as long as a full-time one.
+ */
+export function oneDayProRateExample({
+  on,
+  proRate,
+  allowance,
+  unit,
+  fullTimeWeek,
+  standardDay,
+}: {
+  /** Whose pattern counts: "on each day taken". */
+  on: string;
+  proRate: boolean;
+  allowance: number | undefined;
+  unit: DayUnit;
+  fullTimeWeek: FullTimeWeek | null;
+  standardDay: number;
+}) {
+  if (!proRate) {
+    return "Every Worker gets the whole Allowance, whatever their Working pattern.";
+  }
+  const against = `By their pattern ${on}, against the Full-time week (${fullTimeWeekText(fullTimeWeek, standardDay)}).`;
+  const uncapped = "Per Leave year, nobody gets more than the Allowance.";
+  if (allowance === undefined) return `${against} ${uncapped}`;
+  const week = fullTimeWeek ?? { days: 5, minutes: 5 * standardDay };
+  const [fewer, more] = exampleDays.map((days) => ({
+    week:
+      unit === "hours"
+        ? `${daysText(days)} (${hoursText((days * week.minutes) / week.days)})`
+        : daysText(days),
+    share: amountText(proRatedAmount(allowance, days / week.days, unit), unit),
+  }));
+  const where = fullTimeWeek
+    ? ""
+    : ", where the Working week is Monday to Friday";
+  return `${against} Of ${amountText(allowance, unit)}, a Worker on ${fewer!.week} gets ${fewer!.share}, and one on ${more!.week} ${more!.share}${where}. ${uncapped}`;
 }

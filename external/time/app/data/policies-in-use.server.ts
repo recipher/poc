@@ -16,6 +16,8 @@ import {
   type Holidays,
   type HolidaysKind,
   type OccasionGives,
+  type RollingLengthUnit,
+  type StoredRollingRuns,
   type PolicyEntry,
   type Protector,
   type Timesheet,
@@ -58,6 +60,11 @@ interface PolicyTypeRow extends WaitingPeriodColumns {
   occasionGives: OccasionGives | null;
   occasionAllowance: string | null;
   occasionAllowanceMinutes: number | null;
+  rollingAllowance: string | null;
+  rollingAllowanceMinutes: number | null;
+  rollingLength: number | null;
+  rollingLengthUnit: RollingLengthUnit | null;
+  rollingRuns: StoredRollingRuns | null;
   proRate: boolean | null;
   accrual: Accrual | null;
   pausedBy: string[];
@@ -136,7 +143,8 @@ const amountOf = (
  * How a Type counts, from its `policy_types` row, its amounts in its unit:
  * in hours from the minutes columns, else the day (or week) columns. A
  * row counting per Arrival, the one with a Window, always has a unit, as
- * does one counting per Occasion, the one that says what it gives for one. A
+ * does one counting per Occasion, the one that says what it gives for one.
+ * One counting per Rolling period is the one that says which way it runs. A
  * row with no unit leaves it to the layers above, its amounts in whichever
  * columns it set, the unit they came to when it was written (ADR 0086).
  */
@@ -182,6 +190,20 @@ function countingOf(
       },
     };
   }
+  if (row.rollingRuns === "backward") {
+    return {
+      per: "rolling",
+      ...(row.unit !== null && { unit: inHours ? "hours" : "days" }),
+      allowance: amountOf(
+        row.rollingAllowance === null,
+        row.rollingAllowance,
+        row.rollingAllowanceMinutes,
+      )!,
+      length: { count: row.rollingLength!, unit: row.rollingLengthUnit! },
+      runs: row.rollingRuns,
+      proRate: row.proRate!,
+    };
+  }
   if (!row.counts) {
     return row.unit === null || row.unit === "weeks"
       ? doesNotCount
@@ -223,8 +245,8 @@ function countingOf(
  * `policy_type_scheduling_rules` rows of its Scheduling rules, read only
  * for one that counts per Leave year too. A row with
  * per-Arrival columns counts per Arrival, and one with per-Occasion
- * columns per Occasion, though it says it doesn't count for the server a
- * deploy behind.
+ * columns per Occasion, or per-Rolling-period ones per Rolling period,
+ * though it says it doesn't count for the server a deploy behind.
  */
 export function entryOf(
   row: PolicyTypeRow,

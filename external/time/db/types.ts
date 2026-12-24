@@ -12,6 +12,8 @@ import type {
   Family,
   HolidaysKind,
   OccasionGives,
+  RollingLengthUnit,
+  StoredRollingRuns,
   TierNumber,
   TimesheetState,
   Unit,
@@ -299,6 +301,11 @@ export interface PolicyTypes {
   pausedBy: Generated<string[]>;
   policyId: string;
   proRate: boolean | null;
+  rollingAllowance: Numeric | null;
+  rollingAllowanceMinutes: number | null;
+  rollingLength: number | null;
+  rollingLengthUnit: RollingLengthUnit | null;
+  rollingRuns: StoredRollingRuns | null;
   typeId: string;
   unit: Unit | null;
   waitingPeriodLength: number | null;

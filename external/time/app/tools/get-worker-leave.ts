@@ -26,6 +26,7 @@ import {
   beyondEarnedNote,
   leaveYear,
   latestFirst,
+  notForTheYearNote,
   leaveYearOf,
   yearAsked,
   typesShown,
@@ -191,6 +192,11 @@ export const getWorkerLeave = defineTool({
         notAgreed.some(({ state }) => state === "requested") &&
           "Approving a request that breaks a Limit agrees to it, and it's decided in Time, at that request's own `link`, never by you.",
         ...scheduled.flatMap(({ scheduling }) => scheduling.notes),
+        // Of Leave alone: a Type of Absence is left out as if it weren't there.
+        notForTheYearNote(
+          view.rollingCards.filter(({ family }) => family === "leave"),
+          "their page in Team",
+        ),
       ]
         .filter((sentence) => sentence !== false)
         .join(" "),

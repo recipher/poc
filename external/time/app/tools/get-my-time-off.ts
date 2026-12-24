@@ -18,6 +18,7 @@ import {
   beyondEarnedNote,
   leaveYear,
   latestFirst,
+  notForTheYearNote,
   leaveYearOf,
   unitWords,
   yearAsked,
@@ -158,6 +159,7 @@ export const getMyTimeOff = defineTool({
         scheduling?.brokenLimits.some(({ agreed }) => !agreed),
       ) && brokenLimitNote,
       ...scheduled.flatMap(({ scheduling }) => scheduling.notes),
+      notForTheYearNote(view.rollingCards, "My time off"),
       anySettled &&
         "Why Time off was Declined or Cancelled isn't given here: its link opens it in My time off, where the User can read the reason.",
       timeOff.length > listSize &&

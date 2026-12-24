@@ -61,13 +61,13 @@ export const unitAbove = (
 };
 
 /**
- * Whether `entry` counts per Leave year with its unit left to the layers
- * above, so has amounts in the unit they come to.
+ * Whether `entry` counts per Leave year or per Rolling period with its
+ * unit left to the layers above, so has amounts in the unit they come to.
  */
 const inheritsAmountsUnit = (entry: PolicyEntry | undefined) =>
   entry !== undefined &&
   entry !== "withdrawn" &&
-  entry.counting.per === "leaveYear" &&
+  (entry.counting.per === "leaveYear" || entry.counting.per === "rolling") &&
   entry.counting.unit == null;
 
 /** Whether `policy` makes Holidays float into the Type with `typeId`. */
