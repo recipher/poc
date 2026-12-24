@@ -17,3 +17,4 @@
 - The stored setting is written once and never changed, so it has no Change of its own. The Arrival's **History** holds its kind, dates and number of children, an actual date taken away included.
 - An Arrival is never in an Event, not even by its id on a Time off's: nothing outside Time needs it, and it would show which leave is for the same child. So a change to one notifies nobody; the **Worker** sees it on its card and in its History.
 - Nobody is reminded to put in the actual date. After a stillbirth, or a placement that fell through, Time holds no outcome and would be asking about a child who didn't come; without the date, the **Window** runs from the expected one.
+- An **Occasion** fixes its setting in much the same way, except that changing its **Case** fixes it afresh ([0103](./0103-an-occasion-fixes-its-setting-when-made-and-a-rolling-period-stores-nothing.md)).
