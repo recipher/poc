@@ -3,6 +3,7 @@
  * the bounds of one and how its length and direction read. What it comes to
  * for a Worker is `rolling-periods.ts`'s. Pure and client-safe.
  */
+import { lengthText } from "./deadlines.ts";
 import type { DayUnit } from "./policies.ts";
 
 /** What a Rolling period's length is counted in, months first. */
@@ -48,8 +49,8 @@ export interface RollingSetting {
 }
 
 /** How long a Rolling period is, as the pages say it: "12 months", "1 week". */
-export const rollingLengthText = ({ count, unit }: RollingSetting["length"]) =>
-  `${count} ${count === 1 ? unit.slice(0, -1) : unit}`;
+export const rollingLengthText = (length: RollingSetting["length"]) =>
+  lengthText(length);
 
 /**
  * What a Rolling period's amount is for: "in any 12 months", "in 12 months

@@ -649,8 +649,8 @@ export function balancesOf({
   leavingDate?: string | null;
   days: readonly StandingDay[];
   /**
-   * The Working days of their Standing leave for an Arrival, which never
-   * use a Balance but may protect one (ADR 0085).
+   * The Working days of their Standing leave for an Arrival or an
+   * Occasion, which never use a Balance but may protect one (ADR 0085).
    */
   protectingDays?: readonly StandingDay[];
   /**

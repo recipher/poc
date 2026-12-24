@@ -63,7 +63,8 @@ import {
  * and the Balances of Leave Types. Their Absence, their Leave for an
  * Arrival and its Balance, and every Type of either are left out as if
  * they weren't there. Leave for an Occasion is given by its Type alone,
- * marked as having what's left on the page (ADR 0103), and Leave counted
+ * marked as having what's left on the page, or once its Type has a Balance,
+ * as not in it (ADR 0103), and Leave counted
  * per Rolling period has a Balance read for today. Why Leave was
  * Declined or Cancelled is left out too: it's in its History.
  */
@@ -123,6 +124,10 @@ export const getWorkerLeave = defineTool({
         typeId: z.string(),
         state: z.enum(timeOffStates),
         ...leaveDays,
+        notInBalance: z
+          .literal(true)
+          .optional()
+          .describe("It isn't counted in its Type's Balance here."),
         link: z.string(),
       }),
     ),
@@ -204,6 +209,10 @@ export const getWorkerLeave = defineTool({
       ],
     );
 
+    const freshEachTime = new Set(
+      view.offered.flatMap(({ id, occasion }) => (occasion ? [id] : [])),
+    );
+
     const result = {
       note: [
         leaveOnly,
@@ -239,6 +248,12 @@ export const getWorkerLeave = defineTool({
           typeId: piece.typeId,
           state: piece.state,
           ...leaveDaysOf(piece),
+          // It counts by itself for good, though its Type has a Balance by
+          // now (ADR 0103).
+          ...(piece.occasionId !== null &&
+            !freshEachTime.has(piece.typeId) && {
+              notInBalance: true as const,
+            }),
           link: linkOf(piece),
         })),
       ),

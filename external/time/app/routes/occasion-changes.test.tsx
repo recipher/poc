@@ -13,7 +13,8 @@ import { shortDayText } from "../lib/days";
 import type { OccasionSetting, TypeSettings } from "../lib/policies";
 import { contextOf, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
-import { ownerGrants, toolFixtures, type Worker } from "../test/tool-fixtures";
+import { approverGrants, pagesOf, saysNeither } from "../test/occasion-pages";
+import { toolFixtures, type Worker } from "../test/tool-fixtures";
 import { action as myTimeAction } from "./my-time";
 import { action as teamWorkerAction } from "./team-worker-time-off";
 
@@ -61,23 +62,7 @@ beforeAll(async () => {
   family = (await team.offered("Family leave", "leave", byCase())).id;
 });
 
-const asOwner = (worker: Worker) => ({
-  email: worker.email,
-  grants: ownerGrants(worker),
-  policies,
-  timeOff: team.timeOffOf(worker),
-  today,
-});
-const approverGrants = (worker: Worker): Grants => ({
-  [`worker:${worker.id}`]: ["can_view", "can_manage_time", "can_decide_time"],
-});
-const asApprover = (worker: Worker) => ({
-  email: "approver@example.com",
-  grants: approverGrants(worker),
-  policies,
-  timeOff: approver,
-  today,
-});
+const { asOwner, asApprover } = pagesOf(team, today);
 
 /** Two days of `typeId` asked for, for a Marriage on `date`. */
 const asked = (worker: Worker, typeId = family) =>
@@ -108,9 +93,6 @@ async function dialogOf(label = "Change") {
 type Opened = Awaited<ReturnType<typeof dialogOf>>;
 const does = (dialog: Opened) =>
   dialog.getByRole("region", { name: "What it does" });
-const saysNeither = () =>
-  expect(document.body.textContent).not.toMatch(/\bcases?\b|occasion/i);
-
 describe("the dialog", () => {
   it("says what another choice gives, its Deadline and what's over before it's saved, then keeps it with its History", async () => {
     const worker = await team.aWorker();
@@ -199,7 +181,7 @@ describe("the dialog", () => {
     const dialog = await dialogOf();
     expect(
       dialog.getByText(
-        "What it’s for can’t be changed now: it counts in Working days, and Moved now counts in calendar days. To correct it, cancel its time off and enter it again for something new.",
+        "What it’s for can’t be changed now: it counts in Working days, and Moved now counts in calendar days. To correct it, cancel its Time off and enter it again for something new.",
       ),
     ).toBeVisible();
     expect(dialog.queryByLabelText("What is it for?")).toBeNull();
@@ -229,7 +211,7 @@ describe("the dialog", () => {
     const dialog = await dialogOf("History");
     expect(
       dialog.getByText(
-        "Some of its time off is Approved, so only an Approver can change it.",
+        "Some of its Time off is Approved, so only an Approver can change it.",
       ),
     ).toBeVisible();
     expect(dialog.queryByRole("button", { name: "Save" })).toBeNull();
@@ -296,7 +278,7 @@ describe("who's asking", () => {
       expect(await posting(worker, own, page)).toMatchObject({
         data: {
           errors: {
-            form: "Some of its time off is Approved, so only an Approver can change it now",
+            form: "Some of its Time off is Approved, so only an Approver can change it",
           },
         },
       });
@@ -305,9 +287,11 @@ describe("who's asking", () => {
       { [`worker:${worker.id}`]: ["can_view"] },
       { [`worker:${worker.id}`]: ["can_view", "can_manage_time"] },
     ] satisfies Grants[]) {
-      await expect(posting(worker, grants)).rejects.toMatchObject({
-        init: { status: 403 },
-      });
+      for (const page of ["mine", "team"] as const) {
+        await expect(posting(worker, grants, page)).rejects.toMatchObject({
+          init: { status: 403 },
+        });
+      }
     }
     expect(await occasionOf(worker)).toMatchObject({ date });
     expect(await posting(worker, approverGrants(worker))).toMatchObject({

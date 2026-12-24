@@ -21,7 +21,7 @@ import {
 import { DeadlineFields } from "./deadline-fields";
 import { deadlineTyped, typedDeadlineOf } from "./deadline-values";
 import { AmountInput, LessThanNote, Suggestion } from "./dialog-parts";
-import { amountOf, typedOf, type Typed } from "./dialog-values";
+import { givenOf, typedOf, type Typed } from "./dialog-values";
 
 /** Where one amount starts from after a list: nothing said yet. */
 const noAmount = { allowance: null, deadline: null, mostBlocks: null };
@@ -93,12 +93,7 @@ export function OccasionFields({
   const [deadline, setDeadline] = useState(() =>
     typedDeadlineOf(values, starts),
   );
-  const amount = amountOf(allowance, unit);
-  const given =
-    (allowance.value.trim() !== "" || allowance.minutes.trim() !== "") &&
-    Number.isFinite(amount)
-      ? amount
-      : undefined;
+  const given = givenOf(allowance, unit);
   const less =
     above && !byCase
       ? givesLess(

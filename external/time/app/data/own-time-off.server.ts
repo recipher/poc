@@ -65,7 +65,6 @@ import {
   occasionFor,
   occasionProblem,
   settingFor,
-  settingsToFix,
 } from "./occasions.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import type { PoliciesData } from "./policies-data.ts";
@@ -448,18 +447,16 @@ export function createOwnTimeOffWrites(
         if (arrival && "failure" in arrival) {
           return { ok: false, failure: arrival.failure };
         }
-        const its =
-          counting.per === "occasion"
-            ? await settingFor(
-                trx,
-                { workerId: worker.id, typeId: input.typeId },
-                input,
-                settingsToFix(counting, policy, calendar.workingWeek),
-              )
-            : undefined;
-        if (counting.per === "occasion" && !its) {
-          return { ok: false, failure: "occasionNotFound" };
-        }
+        const found = await settingFor(
+          trx,
+          { workerId: worker.id, typeId: input.typeId },
+          input,
+          counting,
+          policy,
+          calendar.workingWeek,
+        );
+        if (!found.ok) return found;
+        const its = found.value;
         const unit =
           arrival?.setting.unit ?? its?.unit ?? unitOf(offered.settings);
         if (

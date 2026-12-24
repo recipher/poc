@@ -238,15 +238,15 @@ function changedOccasionOf(
       ? {
           cases: cases.map((one: { name?: unknown } | null) => ({
             name: typeof one?.name === "string" ? one.name : "",
-            ...changedAmountOf(one),
+            ...amountFromChange(one),
           })),
         }
-      : changedAmountOf(gives),
+      : amountFromChange(gives),
   };
 }
 
 /** What a Change says an Occasion, or one of its Cases, is given. */
-function changedAmountOf(value: unknown): OccasionAmount {
+function amountFromChange(value: unknown): OccasionAmount {
   const {
     allowance = null,
     deadline = null,

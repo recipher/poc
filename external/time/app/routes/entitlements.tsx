@@ -122,9 +122,7 @@ const madeToText = (made: MadeAdjustment) => {
   }
   return "arrival" in made
     ? `${made.arrival}${windowChangeText(made.extension)}`
-    : made.occasion.caseName === undefined
-      ? `Occasion on ${shortDayText(made.occasion.date)}`
-      : whatForText(made.occasion);
+    : whatForText(made.occasion);
 };
 
 /** What an Adjustment to an Arrival did to its Window, if anything. */
@@ -429,7 +427,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                       )}
                       {anyOccasions && (
                         <th className="py-2 pr-4 font-medium whitespace-nowrap">
-                          Occasions
+                          What it’s for
                         </th>
                       )}
                       {anyRolling && (

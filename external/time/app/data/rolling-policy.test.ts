@@ -6,6 +6,7 @@ import { readHistory } from "@poc/history";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 
+import { seededAccount } from "../../db/seeded-accounts.ts";
 import { migrations } from "../../db/migrations/index.ts";
 import type { DB } from "../../db/types.ts";
 import { effectivePolicy } from "../lib/effective-policy.ts";
@@ -443,5 +444,45 @@ describe("the server a deploy behind", () => {
         expect(await entryOf(type.id)).toEqual(expected);
       }
     }
+  });
+
+  it("can't change the unit above a Policy that leaves its own to it, nor stop it being one", async () => {
+    const hours = sql`false, true, 'none', false, 'hours', null::numeric, null::boolean, null`;
+    const days = sql`false, true, 'none', false, 'days', null::numeric, null::boolean, null`;
+    const type = await added("Older unit leave");
+    await older(type.id, days);
+    const country = await data.addPolicy("FJ", null);
+    if (!country.ok) throw new Error("Fiji was refused");
+    const account = await data.addPolicy(
+      "FJ",
+      seededAccount("Acme Construction"),
+    );
+    if (!account.ok) throw new Error("Its Account was refused");
+    const setIn = async (id: string, settings: TypeSettings) =>
+      expect((await data.setPolicyType(id, type.id, settings)).ok).toBe(true);
+    await setIn(country.value.id, inheriting());
+
+    await expect(older(type.id, hours)).rejects.toThrow(
+      /leaves its unit to this one/,
+    );
+    expect(await givenIn("FJ", type.id)).toEqual(inheriting());
+
+    // One that sets its own shields the layer below it.
+    await setIn(country.value.id, perRolling({ unit: "days" }));
+    await setIn(account.value.id, inheriting());
+    await older(type.id, hours);
+    await expect(
+      db
+        .deleteFrom("policyTypes")
+        .where("policyId", "=", country.value.id)
+        .where("typeId", "=", type.id)
+        .execute(),
+    ).rejects.toThrow(/leaves its unit to this one/);
+    // As one written in the unit above is no obstacle.
+    await older(type.id, days);
+    await older(
+      type.id,
+      sql`true, null::boolean, null, null::boolean, null, null::numeric, null::boolean, null`,
+    );
   });
 });

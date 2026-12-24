@@ -25,6 +25,7 @@ import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
 import { byCounting, unitOf } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
+import { workingDaysOf } from "../lib/units.ts";
 import {
   type ArrivalAdjustment,
   type ArrivalKind,
@@ -66,6 +67,7 @@ import {
   type NewRollingAdjustment,
   readRollingAdjustments,
 } from "./rolling-adjustments.server.ts";
+import { calendarFor } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 
 /** An Adjustment to make: whose, of which Type, and for which Leave year. */
@@ -222,6 +224,17 @@ export interface EntitlementsData {
    * with `workerIds` counts, as a Balance counts them on `today`.
    */
   standingDaysOf(
+    workerIds: readonly string[],
+    from: string,
+    to: string,
+    today: string,
+  ): Promise<(StandingDay & { workerId: string })[]>;
+  /**
+   * The Working days of their Standing leave for an Arrival or an
+   * Occasion, which `standingDaysOf` leaves out: they never use a Balance
+   * but may protect one (ADR 0085).
+   */
+  protectingDaysOf(
     workerIds: readonly string[],
     from: string,
     to: string,
@@ -552,6 +565,25 @@ export function createEntitlementsData(
             workerId,
           })),
         ),
+      );
+      return each.flat();
+    },
+
+    async protectingDaysOf(workerIds, from, to, today) {
+      const reads = createTimeOffReads(db, author, publisher);
+      const each = await Promise.all(
+        workerIds.map(async (workerId) => {
+          const [arrivalDays, occasionDays] = await Promise.all([
+            reads.arrivalDays(workerId, from, to),
+            reads.occasionDays(workerId, from, to, today),
+          ]);
+          const days = [...arrivalDays, ...occasionDays];
+          if (days.length === 0) return [];
+          const calendar = await calendarFor(db, workerId, from, to);
+          return calendar
+            ? workingDaysOf(days, calendar).map((day) => ({ ...day, workerId }))
+            : [];
+        }),
       );
       return each.flat();
     },

@@ -14,6 +14,7 @@ import {
   type FullTimeWeek,
   type OccasionAmount,
   type OccasionUnit,
+  type TypeSettings,
 } from "./policies.ts";
 import { oneDayProRateExample } from "./pro-rating.ts";
 import type { CountedDay, TimeOffSpan } from "./time-off.ts";
@@ -104,6 +105,30 @@ export interface OccasionShown {
 }
 
 /**
+ * `occasions`, each saying whether it takes no more: one takes more only
+ * while its Type counts per Occasion, by its Worker's Effective Policy's
+ * `types`.
+ */
+export function takingMoreBy<T extends Pick<OccasionShown, "typeId">>(
+  occasions: readonly T[],
+  types: readonly {
+    type: { id: string };
+    settings: Pick<TypeSettings, "counting">;
+  }[],
+): (T & Pick<OccasionShown, "takesNoMore">)[] {
+  const perOccasion = new Set(
+    types
+      .filter(({ settings }) => settings.counting.per === "occasion")
+      .map(({ type }) => type.id),
+  );
+  return occasions.map((occasion) =>
+    perOccasion.has(occasion.typeId)
+      ? occasion
+      : { ...occasion, takesNoMore: true },
+  );
+}
+
+/**
  * Who changes an Occasion: its Worker, an Administrator who is the Worker
  * included, or an Approver. Asked afresh on every write.
  */
@@ -130,6 +155,26 @@ export function mayEditOccasion(
   if (archived || role === undefined) return false;
   return role === "approver" || !approved || !needsApproval;
 }
+
+/**
+ * Why `role`, or anyone who is neither, may not change an Occasion
+ * (`mayEditOccasion`), in words, without a full stop.
+ */
+export const occasionKeptText = ({
+  role,
+  archived,
+}: {
+  role: OccasionRole | undefined;
+  archived: boolean;
+}) =>
+  archived
+    ? `${role === "worker" ? "You’re" : "They’re"} Archived, so nobody can change it`
+    : role === "worker"
+      ? "Some of its Time off is Approved, so only an Approver can change it"
+      : "Only an Approver who can decide their Time off can change it";
+
+/** That an Occasion's Case can't be changed, before why. */
+export const caseKeptStart = "What it’s for can’t be changed now";
 
 /**
  * Why an Occasion's Case can't be changed: its Type doesn't count per
@@ -170,21 +215,20 @@ export function caseKeptText(
   unit: OccasionUnit,
   fresh: readonly FixedOccasionSetting[] = [],
 ) {
-  const cant = "What it’s for can’t be changed now";
   switch (kept) {
     case "notPerOccasion":
-      return `${cant}: ${typeName} no longer gives a fresh amount each time.`;
+      return `${caseKeptStart}: ${typeName} no longer gives a fresh amount each time.`;
     case "noCases":
-      return `${cant}: ${typeName} no longer has a choice of what it’s for.`;
+      return `${caseKeptStart}: ${typeName} no longer has a choice of what it’s for.`;
     case "unitDiffers": {
       const today = fresh[0]?.unit;
-      return `${cant}: it counts in ${countedIn[unit]}, and ${typeName} now counts in ${today ? countedIn[today] : "something else"}. To correct it, cancel its time off and enter it again for something new.`;
+      return `${caseKeptStart}: it counts in ${countedIn[unit]}, and ${typeName} now counts in ${today ? countedIn[today] : "something else"}. To correct it, cancel its Time off and enter it again for something new.`;
     }
   }
 }
 
 /** Each unit, as a sentence says what leave counts in. */
-const countedIn = {
+export const countedIn = {
   days: "Working days",
   hours: "hours",
   weeks: "weeks",

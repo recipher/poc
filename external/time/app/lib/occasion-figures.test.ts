@@ -5,7 +5,7 @@ import { addDays, mondayToFriday } from "./days.ts";
 import {
   deadlineOf,
   deadlineRowText,
-  freshOccasion,
+  occasionYetToMake,
   occasionCardsIn,
   occasionEntitlementsOf,
   occasionAllowanceOf,
@@ -422,7 +422,7 @@ describe("what leave asked for leaves", () => {
   it("reads the same for something new", () => {
     expect(
       occasionLeavesOf(
-        freshOccasion("2026-11-02", setting()),
+        occasionYetToMake("2026-11-02", setting()),
         leave("2026-11-03", "2026-11-04"),
         worker,
       ).leaves,

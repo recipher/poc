@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { deadlineKinds, lengthText } from "../lib/deadlines.ts";
 import {
-  freshOccasion,
+  occasionYetToMake,
   occasionAllowanceOf,
   occasionFiguresOf,
   type OccasionWorkerToday,
@@ -159,7 +159,7 @@ export function givesOf(
       const { caseName, gives } = setting;
       return {
         ...(caseName !== undefined && { for: shortName(caseName) }),
-        amount: occasionAllowanceOf(freshOccasion(by.today, setting), by),
+        amount: occasionAllowanceOf(occasionYetToMake(by.today, setting), by),
         ...(gives.deadline && {
           deadline: {
             by: gives.deadline.by,

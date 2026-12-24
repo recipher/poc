@@ -12,7 +12,8 @@ import { createEntitlementsData } from "../data/entitlements.server";
 import { type Counting, noCarryOver, type TypeSettings } from "../lib/policies";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
-import { ownerGrants, toolFixtures, type Worker } from "../test/tool-fixtures";
+import { pagesOf, saysNeither } from "../test/occasion-pages";
+import { toolFixtures, type Worker } from "../test/tool-fixtures";
 
 // A Type that changes how it counts, per Occasion on either side (ADR
 // 0103), as the Policy's dialog says it before it's saved, and as its
@@ -45,22 +46,7 @@ const perYear = settings({
   carryOver: noCarryOver,
 });
 
-const asOwner = (worker: Worker) => ({
-  email: worker.email,
-  grants: ownerGrants(worker),
-  policies,
-  timeOff: team.timeOffOf(worker),
-  today,
-});
-const asApprover = (worker: Worker) => ({
-  email: "approver@example.com",
-  grants: {
-    [`worker:${worker.id}`]: ["can_view", "can_manage_time", "can_decide_time"],
-  } as ReturnType<typeof ownerGrants>,
-  policies,
-  timeOff: approver,
-  today,
-});
+const { asOwner, asApprover } = pagesOf(team, today);
 const asAdministrator = {
   email: team.alice.email,
   policies,
@@ -100,9 +86,6 @@ beforeEach(async () => {
   typeId = (await team.offered(name, "leave", perOccasion)).id;
   worker = await team.aWorker();
 });
-
-const saysNeither = () =>
-  expect(document.body.textContent).not.toMatch(/\bcase\b|occasion/i);
 
 describe("the Type's dialog", () => {
   const dialogOf = async () => {
@@ -343,13 +326,16 @@ describe("what the Worker and their Approver read", () => {
     const decide = within(
       await screen.findByRole("region", { name: "To decide" }),
     );
-    const box = (article: RegExp) =>
+    const box = (article: RegExp, name: string) =>
       within(decide.getByRole("article", { name: article })).getByRole(
         "group",
-        { name: "1 thing approving it agrees to" },
+        { name },
       );
-    expect(box(/13 Jul/)).toHaveTextContent(pointed);
-    expect(box(/7 Jul/)).toHaveTextContent("Doesn’t count against anything");
+    // Said beside it, but nothing that approving it agrees to.
+    expect(box(/13 Jul/, "Within what they have")).toHaveTextContent(pointed);
+    expect(box(/7 Jul/, "1 thing approving it agrees to")).toHaveTextContent(
+      "Doesn’t count against anything",
+    );
     expect(await cardRows()).toEqual([
       "5 Jun 20262 days left1 day awaiting a decision",
     ]);
@@ -361,6 +347,31 @@ describe("what the Worker and their Approver read", () => {
       form.getByRole("region", { name: "What it counts" }),
     ).toHaveTextContent(pointed);
     saysNeither();
+  });
+});
+
+describe("Entitlements", () => {
+  it("says no more can be taken of one in place of what's left, and still takes an Adjustment to it", async () => {
+    await asked("2026-07-06", "2026-06-05");
+    const cell = async () => {
+      opened(`/entitlements?q=${worker.name}`, asAdministrator);
+      return screen.findByRole("button", {
+        name: new RegExp(`^Adjust ${worker.name}’s ${name}, 5 Jun 2026`),
+      });
+    };
+    expect(await cell()).toHaveTextContent("2 days left");
+
+    await counts(perYear);
+
+    const button = await cell();
+    expect(button).toHaveTextContent("No more can be taken");
+    expect(button).not.toHaveTextContent("left");
+    fireEvent.click(button);
+    expect(
+      within(await screen.findByRole("dialog")).getByRole("form", {
+        name: "Adjustment",
+      }),
+    ).toBeVisible();
   });
 });
 

@@ -20,7 +20,7 @@ import {
   type WindowSetting,
 } from "../../lib/policies";
 import { tickClass } from "../../lib/dialog-form";
-import { AmountInput, Suggestion } from "./dialog-parts";
+import { AmountInput, LessThanNote, Suggestion } from "./dialog-parts";
 import { amountOf, typedOf, type Typed } from "./dialog-values";
 
 /** The names a Window's close is counted in, as the dialog offers them. */
@@ -322,12 +322,7 @@ export function ArrivalFields({
           </div>
         )}
       </div>
-      {less.length > 0 && above && (
-        <p className="text-xs font-medium text-amber-700">
-          Less than {above.name} gives: {less.join("; ")}. Allowed, but is it
-          meant?
-        </p>
-      )}
+      {above && <LessThanNote name={above.name} less={less} />}
     </>
   );
 }

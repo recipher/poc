@@ -74,6 +74,28 @@ export async function writeOnSeededPolicies(
   return written;
 }
 
+/**
+ * Writes each of `stories`, a Worker's leave by their name, whose Policy, by
+ * its key in `givenBy`, is among those `written` (`writeOnSeededPolicies`),
+ * with a warning that any other goes without `what`.
+ */
+export async function writeStories<Name extends string>(
+  stories: Readonly<Record<Name, () => Promise<void>>>,
+  givenBy: Readonly<Record<Name, string>>,
+  written: ReadonlyMap<string, string>,
+  what: string,
+) {
+  for (const name of Object.keys(givenBy) as Name[]) {
+    if (written.has(givenBy[name])) await stories[name]();
+    else {
+      skipped(
+        `${name}'s ${what}`,
+        "the Policy that would give it wasn't written",
+      );
+    }
+  }
+}
+
 /** The ids of the Leave Types with `names`, each reused by name, ignoring case, or added. */
 export async function leaveTypesNamed<Key extends string>(
   policies: PoliciesData,

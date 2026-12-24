@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { memoryPublisher } from "@poc/events/server";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -8,9 +9,12 @@ import {
   type OccasionSetting,
   type TypeSettings,
 } from "../lib/policies.ts";
+import { entitlementsSearchOf } from "../lib/search.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
 import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
+import { entitlementsPageData } from "./entitlements-page.server.ts";
+import { createEntitlementsData } from "./entitlements.server.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { previewPatternChange } from "./working-pattern-preview.server.ts";
 
@@ -47,6 +51,7 @@ let caring: { id: string };
 let marriage: { id: string };
 let injury: { id: string };
 let hourly: { id: string };
+let parental: { id: string };
 
 /** Records Time off for `worker`, failing the case if refused. */
 async function records(
@@ -120,6 +125,18 @@ beforeAll(async () => {
     "leave",
     perOccasion({ unit: "hours" }),
   );
+  parental = await team.offered("Parental leave", "leave", {
+    approval: true,
+    backdating: "unlimited",
+    counting: {
+      per: "arrival",
+      unit: "weeks",
+      allowance: 52,
+      allowanceForSeveral: null,
+      window: { opensWeeksBefore: 11, closes: { count: 1, unit: "years" } },
+      mostBlocks: null,
+    },
+  });
   annual = await team.offered("Annual leave", "leave", {
     approval: true,
     backdating: "unlimited",
@@ -129,10 +146,12 @@ beforeAll(async () => {
       carryOver: {
         tiers: [{ cap: 5, expiryMonths: 3 }],
         deficitCarries: false,
-        protectedBy: [caring, marriage, injury, hourly].map(({ id }) => ({
-          typeId: id,
-          expiryMonths: 12,
-        })),
+        protectedBy: [caring, marriage, injury, hourly, parental].map(
+          ({ id }) => ({
+            typeId: id,
+            expiryMonths: 12,
+          }),
+        ),
       },
     },
   });
@@ -262,6 +281,48 @@ describe("Protected days", () => {
     });
 
     expect(await coveredFor(made.later)).toMatchObject({ "Caring leave": 5 });
+  });
+});
+
+describe("the year's end, as Entitlements forecasts it", () => {
+  const november = "2027-11-15";
+  const forecastFor = async (worker: Worker) => {
+    const page = await entitlementsPageData(
+      createEntitlementsData(db, team.alice, memoryPublisher()),
+      policies,
+      entitlementsSearchOf(`?q=${worker.name}`),
+      november,
+      (id, years) => time.workingCalendarInput(id, years),
+    );
+    return page.rows[0]!.entitlements.find(({ type }) => type.id === annual.id)!
+      .forecast;
+  };
+
+  it("protects the Working days inside leave for an Occasion and for an Arrival, as the Worker's own page does", async () => {
+    const worker = await team.aWorker();
+    expect(await forecastFor(worker)).toMatchObject({ carried: 5, lapse: 20 });
+    // 14 calendar days, 10 Working days.
+    await records(worker, caring.id, "2027-02-01", "2027-02-14", {
+      newOccasion,
+    });
+    // Half a day more, in days.
+    await records(worker, injury.id, "2027-03-01", "2027-03-01", {
+      newOccasion,
+      endsMorning: true,
+    });
+    // 7 calendar days, 5 Working days.
+    await records(worker, parental.id, "2027-04-05", "2027-04-11", {
+      newArrival: { kind: "birth", expectedDate: "2027-04-05", children: 1 },
+    });
+
+    const forecast = await forecastFor(worker);
+
+    expect(forecast).toMatchObject({ carried: 5, protected: 15.5, lapse: 4.5 });
+    const { balances } = await yearOf(worker, 2027, november);
+    expect(
+      balances.find(({ type, year }) => type.id === annual.id && year === 2027)!
+        .yearEnd,
+    ).toEqual(forecast);
   });
 });
 
@@ -420,8 +481,14 @@ describe("a Rolling period", () => {
     }
     // Which still count for what they're for: 4 days, and 4 open so far.
     expect(
-      (await approver.occasions(worker.id, today)).map(({ taken }) => taken),
-    ).toEqual([4, 4]);
+      (await approver.occasions(worker.id, today)).map(({ taken, booked }) => [
+        taken,
+        booked,
+      ]),
+    ).toEqual([
+      [4, 0],
+      [3, 1],
+    ]);
   });
 });
 

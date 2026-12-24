@@ -7,6 +7,7 @@ import { createWorkingPatternsData } from "../data/working-patterns.server.ts";
 import type { OccasionCase } from "../lib/cases.ts";
 import {
   doesNotCount,
+  noCarryOver,
   type OccasionSetting,
   type TypeSettings,
 } from "../lib/policies.ts";
@@ -126,6 +127,87 @@ describe("leave for an Occasion", () => {
         team.toolsForOwner(married, today).run("get_my_time_off", {}),
       ),
     ).toMatchObject({ timeOff: { items } });
+  });
+
+  it("is marked as outside the Balance get_worker_leave gives once its Type counts another way, the same whatever it's for", async () => {
+    const lists = ["Moving house", "Death of a parent-in-law"].map((name) => ({
+      name,
+      allowance: 5,
+      deadline: null,
+      mostBlocks: null,
+    }));
+    const given = async (caseName: string) => {
+      const turned = await team.offered(
+        `Turned leave ${caseName[0]}`,
+        "leave",
+        {
+          approval: true,
+          backdating: "unlimited",
+          counting: {
+            per: "occasion",
+            unit: "days",
+            proRate: false,
+            gives: { cases: lists },
+          },
+        },
+      );
+      const asker = await team.aWorker();
+      await team.added(
+        asker,
+        {
+          typeId: turned.id,
+          firstDay: "2026-07-06",
+          lastDay: "2026-07-07",
+          newOccasion: { date: secret, caseName },
+        },
+        today,
+      );
+      const read = async () =>
+        resultOf<{
+          balances: { items: { typeId: string }[] };
+          leave: { items: { days: number; notInBalance?: true }[] };
+        }>(
+          team
+            .toolsFor([asker], today)
+            .run("get_worker_leave", { worker: asker.id }),
+        );
+      // While its Type is `leftInTeam`, there's no Balance to be outside.
+      expect((await read()).leave.items[0]).not.toHaveProperty("notInBalance");
+      const { id } = await team.policies.defaultPolicy();
+      await team.policies.setPolicyType(id, turned.id, {
+        approval: true,
+        backdating: "unlimited",
+        counting: { per: "leaveYear", allowance: 10, carryOver: noCarryOver },
+      });
+      await team.added(
+        asker,
+        { typeId: turned.id, firstDay: "2026-07-13", lastDay: "2026-07-13" },
+        today,
+      );
+      const result = await read();
+      saysNothing(result);
+      expect(JSON.stringify(result)).not.toContain(caseName);
+      expect(
+        result.balances.items.find(({ typeId }) => typeId === turned.id),
+      ).toMatchObject({ entitlement: 10, awaiting: 1, left: 9 });
+      const cleared = await team.policies.clearPolicyType(id, turned.id);
+      expect(cleared.ok).toBe(true);
+      return result.leave.items.map(({ days, notInBalance }) => ({
+        days,
+        notInBalance,
+      }));
+    };
+
+    const [moving, death] = [
+      await given(lists[0]!.name),
+      await given(lists[1]!.name),
+    ];
+    // Latest first.
+    expect(moving).toEqual([
+      { days: 1, notInBalance: undefined },
+      { days: 2, notInBalance: true },
+    ]);
+    expect(death).toEqual(moving);
   });
 
   it("isn't named as one in any Tool's description", () => {

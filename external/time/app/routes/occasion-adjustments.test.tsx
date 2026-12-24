@@ -143,8 +143,9 @@ describe("Adjustments to an Occasion", () => {
       "Bereavement leave2 Jun 20262 days left",
     );
     expect(
-      screen.getByRole("columnheader", { name: "Occasions" }),
+      screen.getByRole("columnheader", { name: "What it’s for" }),
     ).toBeVisible();
+    expect(document.body).not.toHaveTextContent(/occasion/i);
     expect(screen.queryByRole("button", { name: /Caring leave/ })).toBeNull();
   });
 
@@ -155,9 +156,10 @@ describe("Adjustments to an Occasion", () => {
 
     const first = await dialogFor(worker, "Bereavement leave");
     type(first, "Days", "1.5");
-    expect(
-      first.getByText(/Bereavement leave for this Occasion/),
-    ).toHaveTextContent("3 days → 4.5 days");
+    expect(first.getByText(/→/)).toHaveTextContent(
+      "Bereavement leave, 2 Jun 2026: 3 days → 4.5 days",
+    );
+    expect(document.body).not.toHaveTextContent(/occasion/i);
     await sends(first, "A long journey");
     expect(await cell(worker, "Bereavement leave")).toHaveTextContent(
       "3.5 days left",
@@ -177,7 +179,7 @@ describe("Adjustments to an Occasion", () => {
         .map((item) => item.textContent),
     ).toEqual([
       expect.stringContaining(
-        `−1.5 days${worker.name}, Bereavement leave, Occasion on 2 Jun 2026“It was next door”, Alice`,
+        `−1.5 days${worker.name}, Bereavement leave, 2 Jun 2026“It was next door”, Alice`,
       ),
       expect.stringContaining("+1.5 days"),
     ]);
@@ -207,7 +209,7 @@ describe("Adjustments to an Occasion", () => {
     const weeks = await dialogFor(worker, "Caring leave");
     const madeUp = weeks.getByRole("list", { name: "How it’s made up" });
     expect(madeUp).toHaveTextContent(/^Allowance2 weeks/);
-    expect(madeUp).toHaveTextContent(/For this Occasion3 weeks 2 days$/);
+    expect(madeUp).toHaveTextContent(/Given for this3 weeks 2 days$/);
     expect(madeUp).not.toHaveTextContent("pro-rated");
     fireEvent.click(weeks.getByRole("button", { name: /^Counter this/ }));
     expect(field(weeks, "Weeks")).toHaveValue(-1);
@@ -277,7 +279,7 @@ describe("Adjustments to an Occasion", () => {
     const dialog = await dialogFor(worker, "Emergency leave");
     expect(
       dialog.getByText(
-        "This Occasion has no fixed amount, so it takes no Adjustments.",
+        "There’s no fixed amount for this, so it takes no Adjustments.",
       ),
     ).toBeVisible();
     expect(dialog.queryByRole("form")).toBeNull();

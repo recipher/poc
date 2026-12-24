@@ -1,7 +1,11 @@
 import { data, type RouterContextProvider } from "react-router";
 
 import { isIsoDate } from "../lib/days";
-import type { OccasionRole } from "../lib/occasions";
+import {
+  caseKeptStart,
+  occasionKeptText,
+  type OccasionRole,
+} from "../lib/occasions";
 import { timeOffMessages, type TimeOffFormResult } from "../lib/time-off-forms";
 import { timeOffDataContext } from "./time-off.server";
 
@@ -44,12 +48,12 @@ export async function editOccasionAction(
     case "notFound":
       throw data(null, { status: 404 });
     case "workerArchived":
-      return refused({
-        form: `${role === "worker" ? "You’re" : "They’re"} Archived, so nobody can change this`,
-      });
     case "notAllowed":
       return refused({
-        form: "Some of its time off is Approved, so only an Approver can change it now",
+        form: occasionKeptText({
+          role,
+          archived: result.failure === "workerArchived",
+        }),
       });
     case "caseNotFound":
     case "noCases":
@@ -59,7 +63,7 @@ export async function editOccasionAction(
     case "notPerOccasion":
     case "unitDiffers":
       return refused({
-        form: "What it’s for can’t be changed now, as its Type counts differently: only its date can",
+        form: `${caseKeptStart}, as its Type counts differently: only its date can`,
       });
   }
 }

@@ -3,7 +3,7 @@
  * Time off, each with its whole setting fixed, and read with what they
  * count. No Event ever names one, nor does its Time off's History.
  */
-import { newId, type Author } from "@poc/db";
+import { newId, type Author, type Result } from "@poc/db";
 import { addChange, readHistory } from "@poc/history";
 import { type Kysely, sql, type Transaction } from "kysely";
 
@@ -221,28 +221,33 @@ export const occasionAdjustmentOf = (row: {
 
 /**
  * The setting of the Occasion Time off of the Worker with `workerId` and
- * the Type with `typeId` is for, in `trx`: the one it fixed, locked, for
- * `occasionId`; for a new one, that of `fresh`, today's, its Case is; none
- * when they have no such Occasion of that Type.
+ * the Type with `typeId` is for, in `trx`, where the Type counts per
+ * Occasion (`counting`): the one it fixed, locked, for `occasionId`; for a
+ * new one, that of its Case, or its Type's one amount, in `policy` today
+ * (`settingsToFix`). Refused when they have no such Occasion of that Type,
+ * or it has no such Case.
  */
 export async function settingFor(
   trx: Transaction<DB>,
   { workerId, typeId }: { workerId: string; typeId: string },
   { occasionId, newOccasion }: OccasionChoice,
-  fresh: readonly FixedOccasionSetting[],
-): Promise<FixedOccasionSetting | undefined> {
+  counting: Counting,
+  policy: EffectivePolicy,
+  workingWeek: readonly IsoWeekday[],
+): Promise<Result<FixedOccasionSetting | undefined, "occasionNotFound">> {
+  if (counting.per !== "occasion") return { ok: true, value: undefined };
+  let setting: FixedOccasionSetting | undefined;
   if (occasionId === undefined) {
-    return fresh.find(({ caseName }) => caseName === newOccasion?.caseName);
+    setting = settingsToFix(counting, policy, workingWeek).find(
+      ({ caseName }) => caseName === newOccasion?.caseName,
+    );
+  } else {
+    const its = await lockedOccasion(trx, { id: occasionId, workerId });
+    setting = its?.typeId === typeId ? its.setting : undefined;
   }
-  const row = await trx
-    .selectFrom("occasions")
-    .select(occasionColumns)
-    .where("id", "=", occasionId)
-    .where("workerId", "=", workerId)
-    .where("typeId", "=", typeId)
-    .forUpdate()
-    .executeTakeFirst();
-  return row && settingOf(row);
+  return setting
+    ? { ok: true, value: setting }
+    : { ok: false, failure: "occasionNotFound" };
 }
 
 /** The columns that hold a `setting` an Occasion fixes. */
@@ -433,8 +438,7 @@ export async function readOccasions(
         const as =
           piece.state === "requested"
             ? "awaiting"
-            : // Open Absence counts only days it has reached.
-              date < today || piece.lastDay === null
+            : date < today
               ? "taken"
               : "booked";
         totals[as] += setting.unit === "hours" ? minutes : amount;

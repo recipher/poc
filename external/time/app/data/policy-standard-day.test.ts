@@ -353,6 +353,74 @@ describe("counting by the Standard day", () => {
     ]);
   });
 
+  it("Recounts leave for an Occasion or an Arrival by the hours it fixed, though its Type no longer counts in them, and leaves what fixed days alone", async () => {
+    const policy = await addedPolicy("CM");
+    const brice = worker("Brice Ngono");
+    const { id: defaultId } = await data.defaultPolicy();
+    const perOccasion = (unit: "hours" | "days"): TypeSettings => ({
+      approval: false,
+      backdating: "unlimited",
+      counting: {
+        per: "occasion",
+        unit,
+        proRate: false,
+        gives: { allowance: null, deadline: null, mostBlocks: null },
+      },
+    });
+    const perArrival = (unit: "hours" | "days"): TypeSettings => ({
+      approval: false,
+      backdating: "unlimited",
+      counting: {
+        per: "arrival",
+        unit,
+        allowance: unit === "hours" ? 40 * 60 : 5,
+        allowanceForSeveral: null,
+        window: { opensWeeksBefore: 11, closes: { count: 1, unit: "years" } },
+        mostBlocks: null,
+      },
+    });
+    const inHours = await offered("Hourly caring", perOccasion("hours"));
+    const inDays = await offered("Daily caring", perOccasion("days"));
+    const hourlyArrival = await offered("Hourly birth", perArrival("hours"));
+    const oneDay = async (
+      typeId: string,
+      day: string,
+      what: Partial<NewTimeOff>,
+    ) => {
+      const result = await timeOffData.addTimeOff(
+        {
+          workerId: brice.id,
+          typeId,
+          firstDay: day,
+          lastDay: day,
+          startsAfternoon: false,
+          endsMorning: false,
+          ...what,
+        },
+        today,
+      );
+      if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
+      return result.value.id;
+    };
+    const newOccasion = { date: "2026-07-01" };
+    const hours = await oneDay(inHours.id, "2026-07-06", { newOccasion });
+    const days = await oneDay(inDays.id, "2026-07-07", { newOccasion });
+    const birth = await oneDay(hourlyArrival.id, "2026-07-08", {
+      newArrival: { kind: "birth", children: 1, expectedDate: "2026-07-08" },
+    });
+    // Each Type's unit changes; what was fixed doesn't.
+    await data.setPolicyType(defaultId, inHours.id, perOccasion("days"));
+    await data.setPolicyType(defaultId, inDays.id, perOccasion("hours"));
+    await data.setPolicyType(defaultId, hourlyArrival.id, perArrival("days"));
+
+    await data.setStandardDay(policy.id, 450, today);
+
+    const minutesOf = async (id: string) => (await figuresOf(id))[0]!.minutes;
+    expect(await minutesOf(hours)).toBe(450);
+    expect(await minutesOf(birth)).toBe(450);
+    expect(await minutesOf(days)).toBe(480);
+  });
+
   it("Recounts nothing counted in days: Time off to come keeps its count and minutes, and nothing is announced", async () => {
     const policy = await addedPolicy("UG");
     const grace = worker("Grace Nakato");

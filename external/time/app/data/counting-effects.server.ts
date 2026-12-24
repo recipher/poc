@@ -1,6 +1,5 @@
 // What a change to how a Policy counts a Type would do to what's already
 // there (ADR 0103), worked out before it's saved and writing nothing.
-import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -15,23 +14,23 @@ import {
   type PolicyLayer,
   resolveType,
   stackOf,
-  type StackWorker,
 } from "../lib/effective-policy.ts";
 import { occasionFiguresOf } from "../lib/occasion-figures.ts";
 import { occasionUnits, unitOf } from "../lib/policies.ts";
 import { standingStates } from "../lib/time-off.ts";
+import {
+  type WorkerUnderPolicy,
+  workersUnder,
+} from "./affected-workers.server.ts";
 import { readPatterns } from "./held-patterns.server.ts";
 import { readOccasions } from "./occasions.server.ts";
 import { openSince } from "./open-absence.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import type { Policy } from "./policies-data.ts";
 
-/** A Worker in use a Policy is a layer of. */
-type WorkerUnderLayer = StackWorker & { id: string; startDate: string };
-
 /** How a Type counts for a Worker before a change and after it. */
 interface Turned {
-  worker: WorkerUnderLayer;
+  worker: WorkerUnderPolicy;
   before: CountingWay;
   /** None where the Type is no longer offered. */
   after: CountingWay | undefined;
@@ -88,34 +87,6 @@ const keepsUnits = ({ before, after }: Turned) =>
   after?.per === "occasion" &&
   before.unit !== after.unit;
 
-/** The Workers in use, Archived ones aside, `layer` is a layer of. */
-const workersUnder = (
-  db: Kysely<DB>,
-  { country, accountId }: Pick<Policy, "country" | "accountId">,
-): Promise<WorkerUnderLayer[]> =>
-  db
-    .selectFrom("workerCopies")
-    .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
-    .select((eb) => [
-      "workerCopies.id",
-      "workerCopies.country",
-      "workerCopies.accountId",
-      "workerCopies.startDate",
-      eb.fn
-        .coalesce("accountCopies.archived", eb.val(false))
-        .as("accountArchived"),
-    ])
-    .where("workerCopies.archived", "=", false)
-    .$if(country !== null, (qb) =>
-      qb.where("workerCopies.country", "=", country as Country),
-    )
-    .$if(accountId !== null, (qb) =>
-      qb
-        .where("workerCopies.accountId", "=", accountId)
-        .where("accountCopies.archived", "=", false),
-    )
-    .execute();
-
 /**
  * What each of `workers` has for an Occasion of the Type with `typeId`
  * with Standing Time off, on `today`: whether it has some left, no fixed
@@ -123,7 +94,7 @@ const workersUnder = (
  */
 async function occasionsHeld(
   db: Kysely<DB>,
-  workers: readonly WorkerUnderLayer[],
+  workers: readonly WorkerUnderPolicy[],
   typeId: string,
   today: string,
 ) {
@@ -167,13 +138,13 @@ async function occasionsHeld(
 }
 
 /** The ids of `workers`, as a query's `any(…)`. */
-const anyOf = (workers: readonly WorkerUnderLayer[]) =>
+const anyOf = (workers: readonly WorkerUnderPolicy[]) =>
   sql<string>`any(${workers.map(({ id }) => id)}::text[])`;
 
 /** The ids of `workers` with Standing Time off of a Type and no Occasion or Arrival. */
 async function withoutOccasion(
   db: Kysely<DB>,
-  workers: readonly WorkerUnderLayer[],
+  workers: readonly WorkerUnderPolicy[],
   typeId: string,
 ) {
   const rows = await db
@@ -196,7 +167,7 @@ async function withoutOccasion(
 async function adjustmentsHeld(
   db: Kysely<DB>,
   table: "adjustments" | "rollingAdjustments",
-  workers: readonly WorkerUnderLayer[],
+  workers: readonly WorkerUnderPolicy[],
   typeId: string,
 ) {
   const rows = await db
@@ -225,7 +196,7 @@ export async function countingEffects(
 ): Promise<CountingEffects> {
   const [policies, workers] = await Promise.all([
     readPoliciesInUse(db, layer.country ?? undefined),
-    workersUnder(db, layer),
+    workersUnder(db, layer, { inUse: true }),
   ]);
   const depth = depthOf(layer);
   const reached = workers.flatMap((worker) => {
@@ -255,7 +226,7 @@ export async function countingEffects(
   ];
   const read = async <T>(
     how: (turned: Turned) => boolean,
-    from: (workers: WorkerUnderLayer[]) => Promise<T[]>,
+    from: (workers: WorkerUnderPolicy[]) => Promise<T[]>,
   ) => {
     const workers = touched(how);
     return workers.length === 0 ? [] : from(workers);

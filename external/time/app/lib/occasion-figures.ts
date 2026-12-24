@@ -55,7 +55,7 @@ export type OccasionCounted = Pick<
 >;
 
 /** One not made yet, on `date` by `setting`, which nothing counts against. */
-export const freshOccasion = (
+export const occasionYetToMake = (
   date: string,
   setting: FixedOccasionSetting,
 ): OccasionCounted => ({

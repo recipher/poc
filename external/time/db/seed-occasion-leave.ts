@@ -20,6 +20,7 @@ import {
   leaveTypesNamed,
   type SeededPolicy,
   writeOnSeededPolicies,
+  writeStories,
 } from "./seed-policies.ts";
 import {
   seededUser,
@@ -244,17 +245,12 @@ async function writeOccasionLeave(
     "leave for an Occasion",
   );
 
-  const stories = occasionWriting(db, publisher, types, today);
-  for (const [name, key] of Object.entries(givenBy)) {
-    if (written.has(key)) {
-      await stories[name as keyof typeof givenBy]();
-    } else {
-      skipped(
-        `${name}'s leave for an Occasion`,
-        "the Policy that would give it wasn't written",
-      );
-    }
-  }
+  await writeStories(
+    occasionWriting(db, publisher, types, today),
+    givenBy,
+    written,
+    "leave for an Occasion",
+  );
 
   // Once Daniel has had some: it's given no fresh amount any more, so his
   // takes no more.

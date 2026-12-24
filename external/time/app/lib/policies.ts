@@ -356,7 +356,7 @@ export const waitingPeriodIn = (
 
 /** How long a Waiting period lasts: "6 months", "1 week". */
 export const waitingPeriodLengthText = ({ length, unit }: WaitingPeriod) =>
-  `${length} ${length === 1 ? unit.slice(0, -1) : unit}`;
+  lengthText({ count: length, unit });
 
 /**
  * A Waiting period as a Policy's cell and Changes say it: "a Waiting
@@ -1038,6 +1038,7 @@ export function settingsValues(
         unit = inherited,
         allowance,
         carryOver,
+        proRate,
         accrual,
         pausedBy = [],
         waitingPeriod,
@@ -1050,6 +1051,11 @@ export function settingsValues(
             inheritedUnit: inherited,
           }),
           ...amountValues("allowance", allowance, unit),
+          // Sent as unticked, or not at all where it's left to the layer above.
+          ...(proRate != null && {
+            proRateShown: "on",
+            ...(proRate && { proRate: "on" }),
+          }),
           ...(accrual && { accrual }),
           ...(waitingPeriod &&
             (waitingPeriod === "none"

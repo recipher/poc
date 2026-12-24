@@ -46,7 +46,7 @@ export const occasionAdjustmentMessages = {
   hours: adjustmentMessages.hours,
   reason: adjustmentMessages.reason,
   workerNotFound: "That Worker is Archived or isn’t there any more",
-  occasionNotFound: "That Occasion isn’t there any more",
+  occasionNotFound: "That isn’t there any more",
   noFixedAmount: "It has no fixed amount, so it takes no Adjustments",
 } as const;
 

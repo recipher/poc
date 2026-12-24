@@ -11,6 +11,7 @@ import type {
   Type,
   Unit,
 } from "./policies.ts";
+import { countedIn } from "./occasions.ts";
 import type { RollingRuns } from "./rolling-setting.ts";
 
 /** Every way a Type may count. */
@@ -74,14 +75,6 @@ export interface CountingEffects {
   withdraw: CountingEffect;
 }
 
-/** A unit as what keeps counting in it is said. */
-const keptUnitNames = {
-  days: "Working days",
-  hours: "hours",
-  weeks: "weeks",
-  calendarDays: "calendar days",
-} as const satisfies Record<OccasionUnit, string>;
-
 /** "1 Worker has", "8 Workers have". */
 const counted = (count: number, one: string, more: string) =>
   `${count} ${count === 1 ? one : more}`;
@@ -105,7 +98,7 @@ export function countingEffectLines(
     adjustments > 0 &&
       `${counted(adjustments, "Adjustment stops", "Adjustments stop")} counting.`,
     keptUnits.length > 0 &&
-      `Anything already here keeps counting in ${keptUnits.map((unit) => keptUnitNames[unit]).join(" or ")}.`,
+      `Anything already here keeps counting in ${keptUnits.map((unit) => countedIn[unit]).join(" or ")}.`,
   ].filter((line) => line !== false);
   return lines.length === 0
     ? []
