@@ -180,6 +180,10 @@ _Avoid_: Recalculation, adjustment, rebalance
 The twelve months a **Worker**'s **Entitlements** run for, starting on the day and month their **Effective Policy** sets, the same for every **Type** they may take, **Absence** included. Each day of time off counts in the Leave year it falls in.
 _Avoid_: Holiday year, plan year, cycle, balance period
 
+**Rolling period**:
+The months or weeks, twelve months at most, that a **Policy** may count a **Type**'s **Allowance** over in place of the **Leave year**, running forward or backward as the **Policy** chooses. Forward, one opens on the first counted day of a **Worker**'s **Standing** Time off of that **Type**, and the next on the first such day after it ends, so there may be days in none. Backward, every counted day has its own, ending on that day. Each day of Time off counts in the period it falls in, and a change to any of it may move the periods after it. Days beyond the **Entitlement** are shown to the **Worker** and their **Approvers**, never refused, and what's left unused is neither a **Lapse** nor a **Carry-over**.
+_Avoid_: Rolling year, rolling limit (a **Limit** is a **Scheduling rule**), reference period, relevant period, cycle, Window
+
 **Allowance**:
 What a **Policy** gives of a **Type** for a full **Leave year**, in its **Unit**: whole and half **Working days**, or hours and minutes; or for one **Arrival**, in those or in weeks, where every day counts, **Working day** or not, and seven make a week. Only a **Type** that counts against an **Entitlement** has one, and it may be none at all, leaving the **Entitlement** to **Adjustments**. For an **Arrival** it may be more when two or more children come, or have no limit but the **Window**. It never includes the **Worker**'s **Holidays**: they aren't **Working days**, so a **Policy** giving 28 days a year with the UK's 8 bank holidays among them sets an Allowance of 20. Where they are **Floating**, they are added to an **Entitlement** beside it, not to it.
 _Avoid_: Quota, allocation, parental allowance (in some **Countries** a payment)
