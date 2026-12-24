@@ -1413,9 +1413,7 @@ describe("removing a Policy", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "Remove Zimbabwe’s Policy" }),
     );
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Add" }, { timeout: 3000 }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
     await grid("Zimbabwe");
     expect((await policies.policyAt("ZW", null))?.id).toBe(policy.id);
 
