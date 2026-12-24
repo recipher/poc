@@ -136,7 +136,7 @@ export interface UnmigratedApplication<Slug extends string = UnmigratedSlug> {
 /**
  * The Unmigrated Applications, each after the App its `after` names. Who
  * sees a gated one is `@poc/fga`'s to say. Adding one: "Adding an
- * Unmigrated Application" in `docs/development.md`.
+ * Unmigrated Application" in `docs/development/apps.md`.
  */
 export const unmigratedApplications = [
   {

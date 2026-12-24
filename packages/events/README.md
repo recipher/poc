@@ -160,7 +160,7 @@ Each receiving App has one subscriber filtered on `source` (Settings' on `detail
 - **Unknown vs invalid.** An unknown `detail-type` is logged and acknowledged, so a publisher a deploy ahead doesn't fill the failure queue. A known one whose `detail` doesn't validate, or from the wrong `source`, throws, so it's retried and never silently dropped.
 - **Ordering with migrations.** A subscriber takes `<APP>_DATABASE_MIGRATION`, so it updates only after the App's migrations. An Event that arrives before the Copy tables exist throws and is retried.
 - **Failed Events** go to `<App>FailedEvents` (`infra/subscriber.ts`), for inspection only: an Event that fails for good leaves that Copy stale until the next write to the same record. Service has none, since losing a Page view is acceptable.
-- **Under `sst dev`** the rule is real in the personal stage and forwards each Event to the laptop. With `sst dev` off, Events are dropped as successes, so local Copies drift. An Isolated App receives nothing ([docs/development.md](../../docs/development.md)).
+- **Under `sst dev`** the rule is real in the personal stage and forwards each Event to the laptop. With `sst dev` off, Events are dropped as successes, so local Copies drift. An Isolated App receives nothing ([docs/development/events-and-nudges.md](../../docs/development/events-and-nudges.md#events)).
 
 ## Infra
 

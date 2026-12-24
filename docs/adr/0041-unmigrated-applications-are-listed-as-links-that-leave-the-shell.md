@@ -22,6 +22,6 @@ Some of the product's applications haven't moved into the **Shell** yet, startin
 
 ## Consequences
 
-- Adding another Unmigrated Application touches chrome, infra, the Shell, the e2e and, if it's gated, `@poc/fga`: [Adding an Unmigrated Application](../development.md#adding-an-unmigrated-application) lists each step.
+- Adding another Unmigrated Application touches chrome, infra, the Shell, the e2e and, if it's gated, `@poc/fga`: [Adding an Unmigrated Application](../development/apps.md#adding-an-unmigrated-application) lists each step.
 - `VisibleApps`, `isVisible` and `visibleApps()` cover a gated Unmigrated Application's slug as well as the Apps'.
 - The fixed tuple incidentally grants `can_create` on `app:payroll`. Nothing asks it.

@@ -2,7 +2,7 @@
 
 Access, where an Administrator manages Users: a Next.js App (App Router) with a server, whose pages are client components ([ADR 0008](../../docs/adr/0008-access-is-a-nextjs-app-with-a-server-and-pages-rendered-in-the-browser.md)), running the same contract as every App through `@poc/frame`'s and `@poc/auth`'s Next adapters ([ADR 0009](../../docs/adr/0009-the-shell-app-contract-has-a-framework-neutral-core.md)). Access keeps no state and no database: Users live in Auth0, Administrators in FGA, and nothing about Workers or Accounts is copied in ([ADR 0017](../../docs/adr/0017-access-makes-owners-users-from-events.md)).
 
-**On a personal stage, Access manages the shared dev tenant's Users**: blocking one blocks them for every developer ([docs/development.md](../../docs/development.md)).
+**On a personal stage, Access manages the shared dev tenant's Users**: blocking one blocks them for every developer ([docs/development/auth0.md](../../docs/development/auth0.md#the-dev-tenant-is-shared)).
 
 ## Wiring
 
@@ -28,7 +28,7 @@ Access makes each Worker's and Account's **Owner** a User, from Worker's and Acc
 - **An existing User is never touched**: on `added` or `changed`, the Owner's email is looked up by email (`users-by-email`, always current, unlike search); if any User has it, nothing happens. Otherwise a User is created, named for a Worker, unnamed for an Account's Owner. One person owning several Accounts, and perhaps a Worker, is one User. `archived`, `restored` and an Account Event with no `ownerEmail` (from Account a deploy behind) do nothing for the Owner.
 - **An Account's members** are upserted the same way, one at a time after its Owner, unnamed: every member in the Event's `account.members`, as the write left them. Someone only in its `before` (a removed member) is left alone, and an Event from before Accounts had members upserts nobody but the Owner.
 - **A 409 on create** (a duplicate Event got there first) is success; **a 429 or any other refusal throws**, so the Event is retried.
-- **On the dev tenant** (every stage but `qa`), a new Owner is created verified with the `OwnerDefaultPassword` secret, so a developer can sign in as them at once ([docs/development.md](../../docs/development.md#owners-on-the-dev-tenant)).
+- **On the dev tenant** (every stage but `qa`), a new Owner is created verified with the `OwnerDefaultPassword` secret, so a developer can sign in as them at once ([docs/development/auth0.md](../../docs/development/auth0.md#owners-on-the-dev-tenant)).
 - **On `qa`**, a new Owner is created unverified with a random password and marked `owner_password_email_pending` in `app_metadata`, sent Auth0's Change Password email (requested as Access's sign-in client, `OWNER_EMAIL_CLIENT_ID`), then unmarked. Only a marked User is emailed, so a failed email request throws and the retry sends it; a failure between sending and unmarking sends it twice. The email's wording is `qa`'s `reset_email` template, set in the Auth0 dashboard.
 
 ## Administrators

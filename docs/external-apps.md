@@ -1,6 +1,6 @@
 # Working in an External App
 
-What every **External App** in `external/<slug>/` (Holidays, Entities, Time, Track) shares: its SST app, setup, running it, its database, its Events, its checks and its vendored `@poc/*`. Each App's own `README.md` holds what it does and whatever is its own: its links beyond these, its extra secrets and scripts, its deploy order and its seed. The platform's side (Admission, the platform's stage first, the Contract floor, packing) is in [docs/development.md](development.md#external-apps).
+What every **External App** in `external/<slug>/` (Holidays, Entities, Time, Track) shares: its SST app, setup, running it, its database, its Events, its checks and its vendored `@poc/*`. Each App's own `README.md` holds what it does and whatever is its own: its links beyond these, its extra secrets and scripts, its deploy order and its seed. The platform's side (Admission, the platform's stage first, the Contract floor, packing) is in [docs/development/apps.md](development/apps.md#external-apps).
 
 Below, `<slug>` is the App's slug (`holidays`) and `<App>` its name in resource names (`Holidays`). Run every command from `external/<slug>/` unless it says otherwise.
 
@@ -61,7 +61,7 @@ Each App asks FGA itself, with its own `<slug>` client, read-only on the platfor
 - **Under `sst dev`** (Shell mode and Isolation), it asks the local OpenFGA's `dev` store, the one the platform's servers ask, with no credentials, reading the store's ids from the platform's `.fga-keys.json` at the repo root, which the platform's `npm run dev` writes (through `npm run fga:dev`). Without that file, `npm run dev` stops and says so.
 - **On `qa` and production**, it asks the stage's Auth0 FGA store, reading the API URL, token issuer, store id and model id the platform publishes under `/poc/<stage>/platform/fga/…`, as the `<slug>` client, from two secrets, `Fga<App>ClientId` and `Fga<App>ClientSecret`.
 
-On each stage with FGA, make the `<slug>` client by hand in Auth0 FGA's dashboard (Settings → Authorized Clients), with only the "Read and query" permission ([A stage's FGA](development.md#a-stages-fga)), and set its secrets for that stage alone:
+On each stage with FGA, make the `<slug>` client by hand in Auth0 FGA's dashboard (Settings → Authorized Clients), with only the "Read and query" permission ([A stage's FGA](development/fga.md#a-stages-fga)), and set its secrets for that stage alone:
 
 ```sh
 npx sst secret set Fga<App>ClientId <client id> --stage qa
@@ -72,7 +72,7 @@ Personal stages need neither.
 
 **The gate.** The root's last middleware, the vendored `@poc/fga/react-router.server`'s `appGate("<slug>", rootData)`, is a live Check of `can_view` on `app:<slug>`, asked before any loader or action runs, so a page's data (`.data`, `?_routes=` included) and its actions are refused too. `/auth/*` goes through without asking. A User FGA says no to sees `NotPermitted` in place of any page, a missing one included, since a framed page can be opened by its own address. When FGA doesn't answer (it times out twice or throttles), the gate answers 503 and every page offers Try again: never Not permitted. Its refusal carries the root's data, which `Layout` and the error boundary read with the vendored `@poc/frame`'s `useRootData`. In Isolation the sidebar too shows the Apps FGA says the User sees (`appsVisibleTo`, handed to the vendored chrome's `isolationData`).
 
-**The tool gate.** An App that offers the Assistant Tools serves the two tool endpoints from the vendored `@poc/tools`, whose [README](../packages/tools/README.md) says what they accept and what they ask FGA. An External App checks the credential against the platform's `Credential` link, which `platformLinks()` rebuilds from SSM, and asks FGA through the same `<App>Fga` client as the gate above. `npm run tool` runs one Tool as a given User without the Shell ([Running a Tool by hand](development.md#running-a-tool-by-hand)), through `tsx`, on the App's local database and the local OpenFGA's `dev` store, from the platform's keys file.
+**The tool gate.** An App that offers the Assistant Tools serves the two tool endpoints from the vendored `@poc/tools`, whose [README](../packages/tools/README.md) says what they accept and what they ask FGA. An External App checks the credential against the platform's `Credential` link, which `platformLinks()` rebuilds from SSM, and asks FGA through the same `<App>Fga` client as the gate above. `npm run tool` runs one Tool as a given User without the Shell ([Running a Tool by hand](development/local.md#running-a-tool-by-hand)), through `tsx`, on the App's local database and the local OpenFGA's `dev` store, from the platform's keys file.
 
 Who is an Administrator, and so may start an Impersonation in Isolation, FGA says too: `app/lib/auth.server.ts` passes `@poc/auth` an `isAdministrator` that asks `administrator` on `platform:poc` through `<App>Fga` (`<slug>AdministratorCheck` in `app/lib/fga.server.ts`).
 
@@ -117,7 +117,7 @@ On `qa`, the App runs at `https://<slug>.poc.qa.testglobal.net`, framed by the S
 
 1. **The secrets**: create `poc-<slug>-deploy` on the `qa` tenant, with the scopes [above](#the-deploy-client), and the `<slug>` FGA client on `qa`'s store ([FGA](#fga)), then set their five secrets, and any the App's README adds, for `qa` alone, by hand with `--stage qa` or from `.env.qa` with `npm run secrets:set -- --stage qa`.
 2. **The platform first**: deploy the platform to `qa` (`npm run deploy:qa` in its checkout), from a commit with the App's Admission. That publishes the values the App rebuilds its links from, under `/poc/qa/platform/…`, its FGA store's and network's included, and gives the Shell the App's URL, for its navigation and `frame-ancestors`.
-3. **Then the App**: `npm run deploy:qa`. It publishes its vendored Contract level at `/poc/qa/apps/<slug>/contract`, which the platform's next `qa` deploy checks a raised floor against ([Raising the Contract floor](development.md#raising-the-contract-floor)).
+3. **Then the App**: `npm run deploy:qa`. It publishes its vendored Contract level at `/poc/qa/apps/<slug>/contract`, which the platform's next `qa` deploy checks a raised floor against ([Raising the Contract floor](development/apps.md#raising-the-contract-floor)).
 
 Each App's README gives its full order where other Apps' announces come into it.
 
@@ -131,7 +131,7 @@ Each App owns a Postgres database, as each Platform App does ([ADR 0010](adr/001
 
 The App's database is `<slug>` in the platform's one local Postgres, the `poc` Docker container, started from the vendored `@poc/db/local`, so it needs no container of its own. Its owner role is `<slug>` (password `<slug>`), which migrates and seeds, and the App connects as `<slug>_app` (password `<slug>_app`), which reads, inserts and updates, but never creates a table, and deletes only what its README says.
 
-The `db:*` scripts are the platform's ([Scripts](development.md#scripts)), acting on this App's database alone: `db:dev` (what `npm run dev`'s `Database` runs), `db:up`, `db:down` (which stops the shared container, every App's), `db:migrate`, `db:migrate:down`, `db:seed`, `db:reset` and `db:types`. They run `db/scripts.ts` through `tsx`, since Node doesn't strip types under `node_modules`, where the vendored `@poc/db` is.
+The `db:*` scripts are the platform's ([Scripts](development/databases.md#scripts)), acting on this App's database alone: `db:dev` (what `npm run dev`'s `Database` runs), `db:up`, `db:down` (which stops the shared container, every App's), `db:migrate`, `db:migrate:down`, `db:seed`, `db:reset` and `db:types`. They run `db/scripts.ts` through `tsx`, since Node doesn't strip types under `node_modules`, where the vendored `@poc/db` is.
 
 To add a migration, add a timestamp-prefixed file to `db/migrations/`, list it in `index.ts`, run `npm run db:migrate`, then `npm run db:types`, and commit `db/types.ts`: `npm run typecheck` fails until you do. Each migration stays backwards-compatible with the code one deploy behind, and an applied one is never edited ([ADR 0012](adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)).
 
@@ -146,7 +146,7 @@ Tests get their own copies: `vitest.global-setup.ts` builds a migrated, seeded `
 - **`<App>Database`**, the link the site reads, as `<slug>_app` with a `RandomPassword` (bump its `rotation` keeper to rotate it), over verified TLS: the site's server gets the RDS certificates through `withRdsCertificates`.
 - **`<App>Migrator`**, run on every deploy by `<App>Migration`, before the site updates. As the cluster's master user, it runs the role step, setting `<slug>_app`'s password, then the migrations, then, off production, the seed, then drains the outbox. A failed migration fails the deploy. It returns the latest migration's name, which the site gets as `<APP>_DATABASE_MIGRATION` (`none` until there's one), so the site updates only when the schema changes.
 
-Under `sst dev` there's no cluster: `<App>Database` points at the local container. To reach a deployed cluster by hand, forward a port through the platform's NAT instance with Session Manager ([Reaching a deployed cluster](development.md#reaching-a-deployed-cluster)), reading the connection from `SST_RESOURCE_<App>Database` (as `<slug>_app`) or `SST_RESOURCE_<App>Cluster` (the master user).
+Under `sst dev` there's no cluster: `<App>Database` points at the local container. To reach a deployed cluster by hand, forward a port through the platform's NAT instance with Session Manager ([Reaching a deployed cluster](development/databases.md#reaching-a-deployed-cluster)), reading the connection from `SST_RESOURCE_<App>Database` (as `<slug>_app`) or `SST_RESOURCE_<App>Cluster` (the master user).
 
 ## Announcing through an outbox
 
@@ -177,7 +177,7 @@ The handler is the vendored `subscriberHandler`, which checks each Event against
    npx sst shell -- npm run announce
    ```
 
-2. **On `qa` and production**, through Session Manager, since the cluster is private: read the App's connection with `npx sst shell --stage <stage> -- printenv SST_RESOURCE_<App>Database` (its `host`), forward a local port to that host through the platform's NAT instance ([Reaching a deployed cluster](development.md#reaching-a-deployed-cluster)), leave it running, and run the script through it. `PGHOST` and `PGPORT` point it at the forward, keeping the link's user and password; the certificate names the cluster's host, not `localhost`, so TLS isn't verified:
+2. **On `qa` and production**, through Session Manager, since the cluster is private: read the App's connection with `npx sst shell --stage <stage> -- printenv SST_RESOURCE_<App>Database` (its `host`), forward a local port to that host through the platform's NAT instance ([Reaching a deployed cluster](development/databases.md#reaching-a-deployed-cluster)), leave it running, and run the script through it. `PGHOST` and `PGPORT` point it at the forward, keeping the link's user and password; the certificate names the cluster's host, not `localhost`, so TLS isn't verified:
 
    ```sh
    npx sst shell --stage <stage> -- env PGHOST=localhost PGPORT=15432 npm run announce
@@ -203,7 +203,7 @@ An External App offers the Assistant Tools as a Platform App does ([`@poc/tools`
 - **The platform goes first on every stage**, under `sst dev` as on `qa`: the App's deploy reads the credential's public keys from the platform's `/poc/<stage>/platform/credential/public-keys`, and fails with "no platform stage" until the platform has published them there. An App the Shell can't reach is left out of a reply. After the platform rotates the key, the App deploys again to read the new one. Without the link, as in Isolation and e2e, the endpoints answer 503 to every credential, and the Shell says the App didn't answer.
 - **External agents need no more code** ([ADR 0101](adr/0101-external-agents-reach-every-apps-tools-through-one-mcp-gateway-that-swaps-their-token-at-auth0.md)). Re-vendored, the same check takes the MCP gateway's credential too, by the `GatewayCredential` link that `platformLinks()` returns ([`@poc/auth`'s README](../packages/auth/README.md#the-gateways-credential)): type it in `sst-resource.d.ts`, and add the route test. The vendored `@poc/tools` refuses that credential any Tool that acts. The App deploys whether or not the platform's stage has published it, but reads it only then, so once the platform first publishes it, deploy the App again.
 - **The switch is the platform's**: the App's `tools: true` in `packages/chrome/src/apps.ts`. An App flagged before it serves its endpoints counts as offering no Tools, so the flag may deploy before the App does.
-- **Its tool script** is `npm run tool`, run from its own directory ([Running a Tool by hand](development.md#running-a-tool-by-hand)): it reads the App's local database and asks the local OpenFGA's `dev` store, from the platform's `.fga-keys.json`.
+- **Its tool script** is `npm run tool`, run from its own directory ([Running a Tool by hand](development/local.md#running-a-tool-by-hand)): it reads the App's local database and asks the local OpenFGA's `dev` store, from the platform's `.fga-keys.json`.
 - **A Tool that acts** needs the keys table ([The keys table](../packages/tools/README.md#the-keys-table)): the App adds `@poc/tools/keys`' `toolKeysMigration` to its own migrations under a name of its own, and the vendored `@poc/db`'s role step does the rest. Time's `request_leave` is the one to copy ([Time's README](../external/time/README.md#tools)).
 - **For the live checks** it commits `app/tools/tools.json` and `app/tools/examples.json`, held true by its own test, and has one line in the platform's `packages/assistant/src/checks/apps.ts` ([What an App commits for the live checks](../packages/tools/README.md#what-an-app-commits-for-the-live-checks)).
 - **The App's own e2e suite** gains nothing: it runs in Isolation, where the Assistant is disabled and the endpoints are never called.
@@ -252,7 +252,7 @@ npm run e2e
 
 ## The vendored `@poc/*` packages
 
-Each App depends on the `@poc/*` packages it needs (`@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`, `@poc/history`, `@poc/events`, `@poc/fga`, for Time `@poc/nudge`, and `@poc/tools` once it offers the Assistant Tools), and, as a dev dependency, `@poc/stub`, as `npm pack` tarballs in `vendor/`, referenced as `file:vendor/poc-<name>-0.1.0-<sha>.tgz`, all from one platform commit (`PACKAGES` in the platform's `scripts/pack-poc.ts` lists them), whose full sha is in their names ([Packing](development.md#packing)). They hold raw `.ts` and `.tsx` source with no build step: Vite inlines them, and the lockfile's integrity hashes pin them.
+Each App depends on the `@poc/*` packages it needs (`@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`, `@poc/history`, `@poc/events`, `@poc/fga`, for Time `@poc/nudge`, and `@poc/tools` once it offers the Assistant Tools), and, as a dev dependency, `@poc/stub`, as `npm pack` tarballs in `vendor/`, referenced as `file:vendor/poc-<name>-0.1.0-<sha>.tgz`, all from one platform commit (`PACKAGES` in the platform's `scripts/pack-poc.ts` lists them), whose full sha is in their names ([Packing](development/apps.md#packing)). They hold raw `.ts` and `.tsx` source with no build step: Vite inlines them, and the lockfile's integrity hashes pin them.
 
 - **`vendor/` changes only by re-vendoring**, and a `@poc/*` package is installed no other way.
 - **Styles:** the root imports `@poc/ui/globals.css`. Its `@source` lines are relative, so Tailwind finds the classes in the vendored `@poc/ui` and `@poc/chrome` under `node_modules/@poc/`, as well as the App's own.

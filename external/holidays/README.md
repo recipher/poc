@@ -49,7 +49,7 @@ Every User may ask the Assistant, or an **External agent** such as Claude, about
 
 `app/tools/tools.json` and `examples.json` are what Holidays commits for the Assistant's live checks, held true by `app/tools/committed.test.ts` ([What an App commits for the live checks](../../packages/tools/README.md#what-an-app-commits-for-the-live-checks)): after changing the Tool, run `npx vitest run app/tools/committed.test.ts -u`.
 
-`npm run tool` runs the Tool as a given User without the Shell, as the platform's Apps' does ([Running a Tool by hand](../../docs/development.md#running-a-tool-by-hand)), on the local `holidays` database and the local OpenFGA's `dev` store:
+`npm run tool` runs the Tool as a given User without the Shell, as the platform's Apps' does ([Running a Tool by hand](../../docs/development/local.md#running-a-tool-by-hand)), on the local `holidays` database and the local OpenFGA's `dev` store:
 
 ```sh
 npm run tool -- find_holidays '{"country":"CO","from":"2026-12-18"}' --as alice@example.com
@@ -153,7 +153,7 @@ It runs as the database's owner, never `holidays_app`, which may never delete Hi
 
 1. **On `qa` and production**, through Session Manager, as each cluster's master user, which owns the database there ([On deployed stages](../../docs/external-apps.md#on-deployed-stages)):
    1. Read the master user's connection: `npx sst shell --stage <stage> -- printenv SST_RESOURCE_HolidaysCluster` (its `host`, `username` and `password`). Not `HolidaysDatabase`, which is `holidays_app`.
-   2. Forward a port to that host through the platform's NAT instance, as [docs/development.md](../../docs/development.md) shows, and leave it running.
+   2. Forward a port to that host through the platform's NAT instance, as [docs/development/databases.md](../../docs/development/databases.md#reaching-a-deployed-cluster) shows, and leave it running.
    3. Purge through it, under `sst shell`, so the script publishes the snapshots to the stage's Bus. The certificate names the cluster's host, not `localhost`, so TLS isn't verified:
 
       ```sh
