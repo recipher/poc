@@ -24,4 +24,4 @@ The AWS account's policy denies `ec2:CreateVpc`, so a stage can't create a VPC o
 
 - **Each stage's subnet ranges are listed by hand.** `infra/vpc.ts` maps each deployed stage to two CIDRs inside the default VPC, above its default subnets and clear of every other stage's. Deploying a stage that isn't in the map fails until it's added.
 - **One NAT instance per stage**, in one AZ, as above.
-- **No `sst tunnel`**, which needs SST's `Vpc` and its bastion. The NAT instance runs the SSM agent, and the stage's security group lets it reach Postgres, so Session Manager forwards a port to a cluster ([docs/development.md](../development.md#reaching-a-deployed-cluster)).
+- **No `sst tunnel`**, which needs SST's `Vpc` and its bastion. The NAT instance runs the SSM agent, and the stage's security group lets it reach Postgres, so Session Manager forwards a port to a cluster ([docs/development/databases.md](../development/databases.md#reaching-a-deployed-cluster)).

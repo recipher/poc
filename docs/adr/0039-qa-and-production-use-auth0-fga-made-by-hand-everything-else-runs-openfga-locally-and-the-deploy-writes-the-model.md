@@ -24,7 +24,7 @@ FGA answers what every **User** may see and do ([0033](./0033-fga-knows-a-user-b
 
 Whoever sets the stage up makes the store and the clients in the dashboard.
 
-**Settings arrive as SST secrets and an `Fga` link.** The store id and each platform client's id and secret are `sst.Secret`s: `FgaStoreId`, `FgaDeployClientId`, `FgaDeployClientSecret`, `FgaWriterClientId`, `FgaWriterClientSecret`, `FgaReaderClientId` and `FgaReaderClientSecret`. They're set on `qa` and production only, through `npm run secrets:set -- --stage <stage>`. `scripts/set-secrets.sh`, `.env.example` and the secrets table in `docs/development.md` list them alongside Novu's. The API URL and issuer are constants in `infra/fga.ts`. That file builds the `Fga` link (API URL, issuer, store id, model id and credentials) and gives the writer's credentials to Worker, Account and Access and the reader's to everyone else. The platform publishes the store id, API URL, issuer and model id under `/poc/<stage>/platform/fga/…` for Holidays. Holidays' client id and secret are secrets in its own SST app, set by its own `npm run secrets:set`.
+**Settings arrive as SST secrets and an `Fga` link.** The store id and each platform client's id and secret are `sst.Secret`s: `FgaStoreId`, `FgaDeployClientId`, `FgaDeployClientSecret`, `FgaWriterClientId`, `FgaWriterClientSecret`, `FgaReaderClientId` and `FgaReaderClientSecret`. They're set on `qa` and production only, through `npm run secrets:set -- --stage <stage>`. `scripts/set-secrets.sh`, `.env.example` and the secrets table in `docs/development/secrets-and-infra.md` list them alongside Novu's. The API URL and issuer are constants in `infra/fga.ts`. That file builds the `Fga` link (API URL, issuer, store id, model id and credentials) and gives the writer's credentials to Worker, Account and Access and the reader's to everyone else. The platform publishes the store id, API URL, issuer and model id under `/poc/<stage>/platform/fga/…` for Holidays. Holidays' client id and secret are secrets in its own SST app, set by its own `npm run secrets:set`.
 
 **Under `sst dev` no FGA secret is read.** The `Fga` link points at the local OpenFGA, with settings read from a gitignored file written before `sst dev` starts, as Novu's keys are.
 
@@ -48,7 +48,7 @@ Models are immutable versions, so each deploy's servers are pinned to the model 
 
 ## Consequences
 
-- Setting up `qa` or production gains a manual step: one store and four clients in the dashboard, then their values in `.env.<stage>`. The runbook is in `docs/development.md`, "A stage's FGA".
+- Setting up `qa` or production gains a manual step: one store and four clients in the dashboard, then their values in `.env.<stage>`. The runbook is in `docs/development/fga.md`, "A stage's FGA".
 - A deploy needs FGA up, as it needs Novu up.
 - Auth0's caches (reads up to about 20 s stale) are only on `qa` and production. Locally, OpenFGA's own check cache stands in for them ([0038](./0038-local-openfga-keeps-its-tuples-in-the-local-postgres-in-fixed-stores-with-its-check-cache-on.md)).
 - Production's FGA waits on buying Enterprise.

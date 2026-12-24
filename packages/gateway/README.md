@@ -9,7 +9,7 @@ The MCP gateway: the one address a **User** gives an **External agent**, such as
 - **The address has a path**, `/mcp`, and is the same string everywhere: what a User enters, the resource in the metadata, and the audience Auth0 puts in the token. A difference of one slash makes every token another audience's.
 - **Discovery.** Without a good token, the answer is a 401 whose `WWW-Authenticate` names the protected-resource metadata and the permission, `read:tools`. The metadata names Auth0, and the External agent finds the rest from there. It never says why a token was refused: the log does.
 - **The token** must be signed by Auth0, from this stage's issuer, meant for the gateway, unexpired, and have `read:tools`. When Auth0's keys can't be read the answer is a 503, not a 401, so nobody is asked to sign in again over an outage.
-- **Who may call a Tool** is asked of FGA on every call, as the User whose email the token carries (`src/call-gate.ts`): `can_use_external_agents` on `platform:poc` ([ADR 0102](../../docs/adr/0102-a-connection-outlives-the-session-only-reads-and-is-kept-by-auth0.md)). Only [the suite's Maintenance](#maintenance) comes before it, so every Tool is behind it. A User not on the list still connects and lists Tools, but each call is refused. FGA not answering, or a token with no email, refuses it too. Each is a tool error in plain words, never a protocol error, so the External agent can say why. Nothing is remembered between calls. [Who may use External agents](../../docs/development.md#who-may-use-external-agents) has who is on the list, and how soon taking someone off it stops them.
+- **Who may call a Tool** is asked of FGA on every call, as the User whose email the token carries (`src/call-gate.ts`): `can_use_external_agents` on `platform:poc` ([ADR 0102](../../docs/adr/0102-a-connection-outlives-the-session-only-reads-and-is-kept-by-auth0.md)). Only [the suite's Maintenance](#maintenance) comes before it, so every Tool is behind it. A User not on the list still connects and lists Tools, but each call is refused. FGA not answering, or a token with no email, refuses it too. Each is a tool error in plain words, never a protocol error, so the External agent can say why. Nothing is remembered between calls. [Who may use External agents](../../docs/development/external-agents.md#who-may-use-external-agents) has who is on the list, and how soon taking someone off it stops them.
 - **Both protocol versions**, 2026-07-28 and the ones before it, each request alone, through the MCP TypeScript SDK's `createMcpHandler`. It offers no subscriptions, which would hold a Lambda open to say that nothing had changed.
 - **The log never holds a token**, a Tool's input or its result, or an error's message, which might quote one: only what `LogLine` (`src/log.ts`) allows. Each call is one line, refused or not, and each swap one, with its duration and what failed.
 
@@ -59,7 +59,7 @@ A User's **Connections** are Auth0's grants to External agents for the gateway (
 
 ## Running it locally
 
-It needs no Auth0 tenant, no AWS and no `sst dev`: the stub ([`@poc/stub`](../stub/README.md)) signs you in, and the local OpenFGA's `dev` store says who may call a Tool. Calls are counted in DynamoDB Local, and `POC_MAINTENANCE` puts it under [Maintenance](../../docs/development.md#maintenance-locally).
+It needs no Auth0 tenant, no AWS and no `sst dev`: the stub ([`@poc/stub`](../stub/README.md)) signs you in, and the local OpenFGA's `dev` store says who may call a Tool. Calls are counted in DynamoDB Local, and `POC_MAINTENANCE` puts it under [Maintenance](../../docs/development/maintenance.md#maintenance-locally).
 
 ```sh
 npm run fga:dev
@@ -80,7 +80,7 @@ Then run `/mcp`, choose `poc-local` and sign in. Your browser warns about the ce
 
 Claude Code can connect only here: on `qa` it isn't an approved External agent ([ADR 0102](../../docs/adr/0102-a-connection-outlives-the-session-only-reads-and-is-kept-by-auth0.md)).
 
-`qa`'s setup, and connecting Claude to it, are in [`docs/development.md`](../../docs/development.md#a-stages-external-agents). No personal stage has a gateway.
+`qa`'s setup, and connecting Claude to it, are in [`docs/development/external-agents.md`](../../docs/development/external-agents.md#a-stages-external-agents). No personal stage has a gateway.
 
 ## Tests
 

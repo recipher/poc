@@ -24,7 +24,7 @@ const cloudUrls = {
 const cloudStages = ["qa", "production"];
 
 /**
- * The stages with Novu Cloud that send email, and how (docs/development.md,
+ * The stages with Novu Cloud that send email, and how (docs/development/notifications.md,
  * "A stage's Novu"):
  *
  * - `"ses"` (ADR 0032): a stage's first deploy with it creates its SES
@@ -65,7 +65,7 @@ function senderDomain() {
  * domain as an SES sending identity, its DKIM and DMARC records in the
  * stage's zone, and an IAM user whose access key Novu's SES integration
  * sends with, allowed to send from that identity only. The account's SES
- * has production access, so it sends to any address (docs/development.md).
+ * has production access, so it sends to any address (docs/development/notifications.md).
  */
 function declareSesEmail(): $util.Output<EmailIntegration> {
   if ($app.stage === "qa") {
@@ -115,7 +115,7 @@ function declareSesEmail(): $util.Output<EmailIntegration> {
 /**
  * Novu's email, by an SES identity and IAM user that already exist (ADR
  * 0047): the user's access key, and an address on the identity's domain to
- * send from, as SST secrets set per stage (docs/development.md, "A stage's
+ * send from, as SST secrets set per stage (docs/development/notifications.md, "A stage's
  * Novu"). Nothing is made in AWS. The identity must be in `eu-west-2`.
  */
 function existingSesEmail(): $util.Output<EmailIntegration> {
@@ -173,7 +173,7 @@ function declare() {
   }
   if (!shellUrl() || !cloudStages.includes($app.stage)) return undefined;
   // Set per stage, from the environment's API Keys page in Novu's dashboard
-  // (docs/development.md).
+  // (docs/development/notifications.md).
   const secretKey = new sst.Secret("NovuSecretKey");
   const applicationIdentifier = new sst.Secret("NovuApplicationIdentifier");
   const email = declareEmail();

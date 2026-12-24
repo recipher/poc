@@ -86,7 +86,7 @@ function declare() {
   }
   if (!shellUrl() || !cloudStages.includes($app.stage)) return undefined;
   // Set per stage, from the store and its clients in Auth0 FGA's dashboard
-  // (docs/development.md, "A stage's FGA").
+  // (docs/development/fga.md, "A stage's FGA").
   const storeId = new sst.Secret("FgaStoreId").value;
   const deploy = $util
     .all([storeId, credentials("Deploy")])

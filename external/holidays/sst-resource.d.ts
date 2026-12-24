@@ -1,7 +1,7 @@
 // The links SST's `Resource` holds, typed for every stage. SST's generated
 // sst-env.d.ts types only the stage it last ran on, so it is gitignored and
 // left out of the typecheck, and this file is kept by hand: add a link here
-// when infra/ adds one (docs/development.md).
+// when infra/ adds one (docs/development/secrets-and-infra.md#link-types).
 
 declare module "sst" {
   export interface Resource {

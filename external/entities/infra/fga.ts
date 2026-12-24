@@ -15,7 +15,7 @@ import { deployedFgaLink, localFgaLink } from "./fga-link";
  * the store id, API URL, issuer and model id the platform publishes under
  * `/poc/<stage>/platform/fga/…`, with the `FgaEntitiesClientId` and
  * `FgaEntitiesClientSecret` secrets: the `entities` client made by hand on
- * the stage's store (docs/development.md, "A stage's FGA"). The deploy
+ * the stage's store (docs/development/fga.md, "A stage's FGA"). The deploy
  * fails when the platform hasn't published its FGA.
  */
 export function entitiesFga() {

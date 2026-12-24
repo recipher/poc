@@ -207,7 +207,7 @@ Entities offers the Assistant and **External agents** ([ADR 0101](../../docs/adr
 - **What none returns**: anything of Entities' setup, so no Payroll provider, Operations team, Milestone set, Working week, Draft or Generation, and nothing of who last changed a record. A reason a Pay date moved names only its one Party, the Legal Entity, by its role.
 - **Links**: a Legal Entity's page, its Account's Legal Entities tab in Account, as its page links it, a Pay group's page under Schedules, and a Worker's page in Worker (`app/lib/pages.ts`).
 - **Committed for the platform's live checks**: `app/tools/tools.json` and `examples.json`, held true by `committed.test.ts`. After changing a Tool, run `npx vitest run app/tools/committed.test.ts -u` and add or correct its examples.
-- **By hand**: `npm run tool`, from this directory ([Running a Tool by hand](../../docs/development.md#running-a-tool-by-hand)).
+- **By hand**: `npm run tool`, from this directory ([Running a Tool by hand](../../docs/development/local.md#running-a-tool-by-hand)).
 
 ## Setup
 

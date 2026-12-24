@@ -1,6 +1,6 @@
 # @poc/db
 
-Each App's own Postgres database ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md)), reached through Kysely and the `pg` driver: the connection, the migrate and seed runners, the deployed migrator, the local container and its scripts, and the test harness. Running it locally is in [docs/development.md](../../docs/development.md#databases).
+Each App's own Postgres database ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md)), reached through Kysely and the `pg` driver: the connection, the migrate and seed runners, the deployed migrator, the local container and its scripts, and the test harness. Running it locally is in [docs/development/databases.md](../../docs/development/databases.md).
 
 ## Entry points
 

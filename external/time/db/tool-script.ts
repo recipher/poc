@@ -1,5 +1,5 @@
 // `npm run tool`: runs one of Time's Tools as a given User, without the
-// Shell (the platform's `docs/development.md`, "Running a Tool by hand",
+// Shell (the platform's `docs/development/local.md`, "Running a Tool by hand",
 // has the command). It reads the local `time` database as `time_app` and
 // asks the local OpenFGA's `dev` store, so it needs `npm run db:dev` here
 // and the platform's `npm run fga:dev` to have run. Today is `TIME_TODAY`

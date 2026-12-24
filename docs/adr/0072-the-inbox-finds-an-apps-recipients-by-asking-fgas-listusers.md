@@ -21,5 +21,5 @@ Time tells **Approvers** of a request for **Leave**, and a **Worker** of what ot
 - Who is told follows FGA at the moment the Event is handled, not at the write: a Worker who moved Account in between has their request told to the new Account's Approvers.
 - Each Time off Event costs up to three ListUsers calls; System's cost none. Auth0 FGA's rate limits count them with every other query on the store.
 - An Approver's Notification stays after someone else decides the request: Time's page shows who did.
-- Setting up `qa` or production gains a seventh client, `inbox`, and its two secrets, `FgaInboxClientId` and `FgaInboxClientSecret` (`docs/development.md`, "A stage's FGA").
+- Setting up `qa` or production gains a seventh client, `inbox`, and its two secrets, `FgaInboxClientId` and `FgaInboxClientSecret` (`docs/development/fga.md`, "A stage's FGA").
 - Time must send `typeName` on its Time off Events for the wording to name the Type.
