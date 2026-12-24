@@ -172,6 +172,7 @@ export function TypeSettingsDialog({
             key={listing.unit}
             type={type}
             {...listing}
+            above={above}
             close={close}
             check={check}
             onBack={() => setListing({ ...listing, shown: false })}
@@ -323,7 +324,6 @@ function TypeSettingsForm({
   const abovePerYear = above && perYearOf(above.settings);
   const aboveRolling = above && perRollingOf(above.settings);
   const aboveOccasion = above && perOccasionOf(above.settings);
-  const aboveOneAmount = oneAmountOf(aboveOccasion);
   const aboveArrival = above && perArrivalOf(above.settings);
   /**
    * What a Leave year's amounts start as in `inUnit`: what the Policy
@@ -768,8 +768,8 @@ function TypeSettingsForm({
                 errors={errors}
                 suggestion={allowanceSuggestion}
                 above={
-                  aboveOneAmount && above
-                    ? { name: above.from.name, setting: aboveOneAmount }
+                  aboveOccasion && above
+                    ? { name: above.from.name, setting: aboveOccasion }
                     : undefined
                 }
                 fullTimeWeek={fullTimeWeek}
