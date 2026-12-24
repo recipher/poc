@@ -49,6 +49,8 @@ export const carryOverColumns = [
   "stepsCountFrom",
   "ownAllowance",
   "ownAllowanceMinutes",
+  "cutFromFirstDay",
+  "cutFromLastDay",
 ] as const;
 
 /** A Carry-over's row, as `carryOverColumns` reads it. */
@@ -74,6 +76,8 @@ export interface CarryOverRow extends WaitingPeriodColumns {
   stepsCountFrom: StepsCountFrom | null;
   ownAllowance: string | null;
   ownAllowanceMinutes: number | null;
+  cutFromFirstDay: string | null;
+  cutFromLastDay: string | null;
 }
 
 /**
@@ -158,6 +162,7 @@ export const carryOverOf = (
       yearFirstDay: row.yearFirstDay,
       yearLastDay: row.yearLastDay,
       anchor: row.anchor,
+      ...cutFromOf(row),
       ...(amounts.unit === "hours" ? { unit: amounts.unit } : {}),
       rule: {
         tiers: tiersFrom(
@@ -249,6 +254,16 @@ export function closedStepsOf(
   );
 }
 
+/**
+ * The twelve months a cut-down Leave year was cut from (ADR 0106), as a
+ * field, from its Carry-over's row: none for a whole one.
+ */
+export const cutFromOf = ({
+  cutFromFirstDay: start,
+  cutFromLastDay: end,
+}: Pick<CarryOverRow, "cutFromFirstDay" | "cutFromLastDay">) =>
+  start !== null && end !== null ? { cutFrom: { start, end } } : {};
+
 /** A Carry-over's Steps as a field, none where it holds none. */
 const stepsFieldOf = (...of: Parameters<typeof closedStepsOf>) => {
   const steps = closedStepsOf(...of);
@@ -293,7 +308,8 @@ const floatingHolidaysOf = ({
   floatingHolidays === null ? {} : { floatingHolidays };
 
 /**
- * A Carry-over's fields as its History holds them, its Steps, with the
+ * A Carry-over's fields as its History holds them, the twelve months its
+ * Leave year was cut from, its Steps, with the
  * Type's own Allowance as `ownAllowance`, its Waiting period and its
  * Paused by list only where it has them, with its `parts`
  * beyond its Tiers only where it has some (as `protectedDays`, the name
@@ -320,6 +336,7 @@ export const changeFieldsOf = (
     yearFirstDay: row.yearFirstDay,
     yearLastDay: row.yearLastDay,
     anchor: row.anchor,
+    ...cutFromOf(row),
     ...(amounts.unit === "hours" ? { unit: amounts.unit } : {}),
     cap: first.cap,
     expiryMonths: first.expiryMonths,

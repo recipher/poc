@@ -2456,3 +2456,73 @@ describe("Steps, in Policies and Carry-overs", () => {
     ).toEqual([]);
   });
 });
+
+describe("What a cut-down Leave year was cut from, on its Carry-over", () => {
+  const cutFrom = migrations["2026123540_add_carry_overs_cut_from"]!;
+  const carryOver = {
+    id: "01KH00000000000000000000CD",
+    workerId: "a-moved-worker",
+    typeId: "01KH00000000000000000000CT",
+    yearFirstDay: "2027-01-01",
+    yearLastDay: "2027-02-28",
+    anchor: "2027-03-01",
+    deficitCarries: true,
+    allowance: 25,
+    leftOver: 4.5,
+    deficit: 0,
+  };
+  const inserts = (row: {
+    cutFromFirstDay?: string;
+    cutFromLastDay?: string;
+  }) =>
+    app
+      .insertInto("carryOvers")
+      .values({ ...carryOver, ...row })
+      .execute();
+
+  beforeEach(async () => {
+    await sql`truncate carry_overs cascade`.execute(owner);
+    await owner
+      .insertInto("types")
+      .values({
+        id: carryOver.typeId,
+        name: "Leave for a cut-down year",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+  });
+
+  it("is null in one the server a deploy behind writes, before and after it", async () => {
+    await cutFrom.down!(owner);
+    await inserts({});
+    await cutFrom.up(owner);
+    expect(
+      await owner
+        .selectFrom("carryOvers")
+        .select(["cutFromFirstDay", "cutFromLastDay"])
+        .execute(),
+    ).toEqual([{ cutFromFirstDay: null, cutFromLastDay: null }]);
+    await owner.deleteFrom("carryOvers").execute();
+    await inserts({});
+    await owner.deleteFrom("carryOvers").execute();
+  });
+
+  it("is twelve months that hold the year and start before it, or nothing", async () => {
+    for (const row of [
+      { cutFromFirstDay: "2026-03-01" },
+      { cutFromLastDay: "2027-02-28" },
+      { cutFromFirstDay: "2027-01-01", cutFromLastDay: "2027-12-31" },
+      { cutFromFirstDay: "2026-03-01", cutFromLastDay: "2027-02-27" },
+    ]) {
+      await expect(inserts(row)).rejects.toThrow(/carry_overs_cut_from_check/);
+    }
+    await inserts({
+      cutFromFirstDay: "2026-03-01",
+      cutFromLastDay: "2027-02-28",
+    });
+    await owner.deleteFrom("carryOvers").execute();
+  });
+});

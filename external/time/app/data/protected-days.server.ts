@@ -13,11 +13,11 @@ import type { Entitlement, StandingDay } from "../lib/balances.ts";
 import {
   type CarryOver,
   ordinaryUseByOf,
-  isTierPart,
+  isKeptForGood,
   type CarryOverPart,
 } from "../lib/carry-overs.ts";
 import { mondayToFriday } from "../lib/days.ts";
-import type { LeaveYearBounds } from "../lib/leave-year.ts";
+import type { LeaveYearBounds, WorkerLeaveYear } from "../lib/leave-year.ts";
 import type { CoveringProtector, PassingPart } from "../lib/protected-days.ts";
 import { countTimeOff } from "../lib/time-off.ts";
 import { countsEveryDay, type DayUnit, type Unit } from "../lib/policies.ts";
@@ -137,17 +137,20 @@ const fillOrder = (a: StoredCarryOverPart, b: StoredCarryOverPart) =>
  * out of the year. Each Carry-over's days carried by the ordinary rule
  * that outlast the year pass as a part with no protecting Type (ADR
  * 0088), as does a second Tier's part; those kept for good stay in
- * what's left, carried by the rule.
+ * what's left, carried by the rule, but out of a cut-down year
+ * (`cutFrom`), whose rule would end them with the next, they pass too, so
+ * that they're still kept for good (ADR 0106).
  */
 export function passingOf(
   carryOvers: readonly CarryOver[],
   { uses, partUses }: Pick<Entitlement, "uses" | "partUses">,
-  bounds: LeaveYearBounds,
+  { bounds, cutFrom }: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
 ): PassingPart[] {
   return carryOvers.flatMap((carryOver, index) => {
     const useBy = ordinaryUseByOf(carryOver);
     const ordinary: PassingPart[] =
-      carryOver.days > 0 && useBy !== null && useBy > bounds.end
+      carryOver.days > 0 &&
+      (useBy === null ? cutFrom !== undefined : useBy > bounds.end)
         ? [
             {
               protectorTypeId: null,
@@ -166,7 +169,7 @@ export function passingOf(
         if (part.useBy !== null && part.useBy <= bounds.end) return [];
         // A second Tier's kept for good stay in what's left, as the
         // first's do.
-        if (part.useBy === null && isTierPart(part)) return [];
+        if (isKeptForGood(part) && !cutFrom) return [];
         const unused = partUses?.[index]?.[partIndex]?.unused ?? part.days;
         return [
           {

@@ -86,13 +86,16 @@ export const isSeason = (season: Season) =>
 /**
  * The Season `season` of the Leave year `bounds`: the one that opens in
  * it, so it may run past the Leave year's end, and across 31 December.
+ * None where none opens in it, as in a cut-down one's few days (ADR 0106).
  */
-export function seasonIn(season: Season, bounds: LeaveYearBounds) {
+export function seasonIn(
+  season: Season,
+  bounds: LeaveYearBounds,
+): DaySpan | undefined {
   const { year } = partsOf(bounds.start);
-  const opening = seasonFrom(season, year);
-  return opening.firstDay >= bounds.start
-    ? opening
-    : seasonFrom(season, year + 1);
+  return [year, year + 1]
+    .map((opens) => seasonFrom(season, opens))
+    .find(({ firstDay }) => firstDay >= bounds.start && firstDay <= bounds.end);
 }
 
 /**
@@ -119,5 +122,5 @@ export function seasonExampleText(
     leaveYearsOf({ leaveYear, startDate: today, carryOvers: [] }),
     today,
   );
-  return `For the Leave year from ${shortDayText(bounds.start)}: ${seasonDatesText(seasonIn(season, bounds))}`;
+  return `For the Leave year from ${shortDayText(bounds.start)}: ${seasonDatesText(seasonIn(season, bounds)!)}`;
 }

@@ -241,7 +241,9 @@ const were = (days: number) => (days === 1 ? "was" : "were");
  * when (`use`); the rule and Allowance it was fixed by and when
  * (`fixedBy`); each fixing again, why and what it was before, from its
  * `history`; and, where today's `rule` differs from the stored one, what
- * the Policy now says and that it applies from the next Carry-over.
+ * the Policy now says and that it applies from the next Carry-over, or
+ * where its Leave year was cut down (ADR 0106), that that's why it all
+ * carried.
  */
 export function carryOverEntryText(
   carryOver: CarryOver,
@@ -359,7 +361,11 @@ export function carryOverEntryText(
       `Fixed again on ${shortDayText(fixing.at.slice(0, 10))}: ${fixing.cause}.${changed}${was.length > 0 ? ` Before, ${was.join(" and ")}.` : ""}`,
     );
   }
-  if (!sameRule(carryOver.rule, rule)) {
+  if (carryOver.cutFrom) {
+    sentences.push(
+      "That Leave year was cut down, so all that was left carried over, whatever the Policy says.",
+    );
+  } else if (!sameRule(carryOver.rule, rule)) {
     const protectors = sameProtectors(carryOver.rule, rule)
       ? ""
       : rule.protectedBy.length === 0

@@ -102,8 +102,10 @@ async function entitledRowsOf(
   today: string,
 ): Promise<Omit<EntitlementsRow, "arrivals" | "occasions" | "rolling">[]> {
   const workerIds = workers.map(({ id }) => id);
-  // The Leave year today falls in, whenever it starts, is within a year of it.
-  const [from, to] = [addDays(today, -366), addDays(today, 366)];
+  // The Leave year today falls in, whenever it starts, is within a year of
+  // it, and the next, whose Entitlement pauses and carries days too, ends
+  // within two.
+  const [from, to] = [addDays(today, -366), addDays(today, 2 * 366)];
   const [
     adjustments,
     carryOvers,

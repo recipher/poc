@@ -165,6 +165,8 @@ export interface CarryOvers {
   allowanceMinutes: number | null;
   anchor: string;
   capsProRatedPartYear: Generated<boolean>;
+  cutFromFirstDay: string | null;
+  cutFromLastDay: string | null;
   deficit: Numeric | null;
   deficitCarries: boolean;
   deficitMinutes: number | null;

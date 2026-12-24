@@ -554,7 +554,7 @@ describe("a Requirement on the card", () => {
       pieces: [piece("2026-09-07", "2026-09-25")],
       calendar,
       leaveYears: yearsFrom({ day: 1, month: 9 }),
-      bounds,
+      leaveYear: { year: Number(bounds.start.slice(0, 4)), bounds },
       employed,
       today,
     }).map(({ line, forLeaveYearEnding, showsTwice }) => ({

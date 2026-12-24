@@ -173,18 +173,131 @@ describe("What a Worker's Leave years are worked out from", () => {
       ],
     });
   });
+});
 
-  it("changes no Leave year yet", () => {
-    const years = leaveYearsOf({
-      leaveYear: { day: 1, month: 4 },
-      startDate: "2027-02-03",
-      carryOvers: [{ yearFirstDay: "2026-01-01", yearLastDay: "2026-12-31" }],
+describe("A Leave year that moved", () => {
+  /** From `day`/`month` now, with each of `closed` closed. */
+  const moved = (
+    [day, month]: [number, number],
+    ...closed: [start: string, end: string, cutFrom?: [string, string]][]
+  ) =>
+    leaveYearsOf({
+      leaveYear: { day, month },
+      startDate: "2025-03-01",
+      carryOvers: closed.map(([yearFirstDay, yearLastDay, cutFrom]) => ({
+        yearFirstDay,
+        yearLastDay,
+        ...(cutFrom && { cutFrom: { start: cutFrom[0], end: cutFrom[1] } }),
+      })),
     });
-    expect(leaveYearHolding(years, "2026-12-31").bounds).toEqual({
-      start: "2026-04-01",
-      end: "2027-03-31",
+  // ADR 0106's own: 2026 closed from 1 January, now from 1 March.
+  const march = moved([1, 3], ["2026-01-01", "2026-12-31"]);
+  const closed2026 = {
+    year: 2026,
+    bounds: { start: "2026-01-01", end: "2026-12-31" },
+  };
+  const cutDown = {
+    year: 2026,
+    bounds: { start: "2027-01-01", end: "2027-02-28" },
+    cutFrom: { start: "2026-03-01", end: "2027-02-28" },
+  };
+  const next = {
+    year: 2027,
+    bounds: { start: "2027-03-01", end: "2028-02-29" },
+  };
+
+  it("leaves a closed one as it closed, and cuts the one after down to the day after it", () => {
+    expect(leaveYearHolding(march, "2026-06-01")).toEqual(closed2026);
+    expect(leaveYearHolding(march, "2026-12-31")).toEqual(closed2026);
+    expect(leaveYearHolding(march, "2027-01-01")).toEqual(cutDown);
+    expect(leaveYearHolding(march, "2027-02-28")).toEqual(cutDown);
+    expect(leaveYearHolding(march, "2027-03-01")).toEqual(next);
+  });
+
+  it("puts the cut-down one between its neighbours", () => {
+    expect(leaveYearAfter(march, closed2026.bounds)).toEqual(cutDown);
+    expect(leaveYearAfter(march, cutDown.bounds)).toEqual(next);
+    expect(leaveYearBefore(march, next.bounds)).toEqual(cutDown);
+    expect(leaveYearBefore(march, cutDown.bounds)).toEqual(closed2026);
+    expect(leaveYearsBetween(march, "2026-06-01", "2027-06-01")).toEqual([
+      closed2026,
+      cutDown,
+      next,
+    ]);
+  });
+
+  it("names the closed one and the cut-down one by the same `:year`, in date order", () => {
+    expect(leaveYearsNamed(march, 2026)).toEqual([closed2026, cutDown]);
+    expect(leaveYearsNamed(march, 2027)).toEqual([next]);
+    expect(yearOf(undefined, march, "2027-02-01")).toBe(2026);
+  });
+
+  it("is still to close until it's closed, though it's short", () => {
+    expect(leaveYearsEnded(march, "2027-06-01")).toEqual([cutDown]);
+    expect(leaveYearsEnded(march, "2027-02-28")).toEqual([]);
+  });
+
+  it("is cut down to ten months when it moves back that far", () => {
+    expect(
+      leaveYearHolding(
+        moved([1, 1], ["2025-03-01", "2026-02-28"]),
+        "2026-03-01",
+      ),
+    ).toEqual({
+      year: 2026,
+      bounds: { start: "2026-03-01", end: "2026-12-31" },
+      cutFrom: { start: "2026-01-01", end: "2026-12-31" },
     });
-    expect(leaveYearsNamed(years, 2026)).toHaveLength(1);
+  });
+
+  it("keeps a cut-down one's name and twelve months once it's closed, and cuts the next down in its turn", () => {
+    // Moved to 1 March, closed, then back to 1 January.
+    const back = moved(
+      [1, 1],
+      ["2026-01-01", "2026-12-31"],
+      ["2027-01-01", "2027-02-28", ["2026-03-01", "2027-02-28"]],
+    );
+    const nextDown = {
+      year: 2027,
+      bounds: { start: "2027-03-01", end: "2027-12-31" },
+      cutFrom: { start: "2027-01-01", end: "2027-12-31" },
+    };
+    expect(leaveYearsNamed(back, 2026)).toEqual([closed2026, cutDown]);
+    expect(leaveYearsNamed(back, 2027)).toEqual([nextDown]);
+    // And on to 1 April: three named 2026.
+    const april = moved(
+      [1, 4],
+      ["2026-01-01", "2026-12-31"],
+      ["2027-01-01", "2027-02-28", ["2026-03-01", "2027-02-28"]],
+    );
+    expect(leaveYearsNamed(april, 2026).map(({ bounds }) => bounds)).toEqual([
+      { start: "2026-01-01", end: "2026-12-31" },
+      { start: "2027-01-01", end: "2027-02-28" },
+      { start: "2027-03-01", end: "2027-03-31" },
+    ]);
+  });
+
+  it("cuts nothing down where the redrawn one starts the day after, or none has closed", () => {
+    expect(
+      leaveYearHolding(
+        moved([1, 1], ["2026-01-01", "2026-12-31"]),
+        "2027-05-01",
+      ),
+    ).toEqual({
+      year: 2027,
+      bounds: { start: "2027-01-01", end: "2027-12-31" },
+    });
+    expect(leaveYearHolding(moved([1, 3]), "2027-01-01")).toEqual({
+      year: 2026,
+      bounds: { start: "2026-03-01", end: "2027-02-28" },
+    });
+  });
+
+  it("draws the ones before the first closed by today's Policy, though they overlap it", () => {
+    expect(leaveYearBefore(march, closed2026.bounds)).toEqual({
+      year: 2025,
+      bounds: { start: "2025-03-01", end: "2026-02-28" },
+    });
   });
 });
 
