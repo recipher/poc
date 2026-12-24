@@ -256,7 +256,12 @@ export async function requestsToDecideOf(
         const asking = counted
           .map(dayInUnit(occasion.setting.unit))
           .reduce((sum, { amount }) => sum + amount, 0);
-        const by = { startDate, patterns: calendar.patterns ?? [] };
+        const by = {
+          startDate,
+          patterns: calendar.patterns ?? [],
+          calendar,
+          today,
+        };
         const beside = occasionsBeside(occasion, occasions, by);
         return {
           ...request,
@@ -265,8 +270,21 @@ export async function requestsToDecideOf(
           columns: columnsOf(request.unit),
           approving: approvingForOccasion({
             // Its own days are among those awaiting a decision already.
-            occasion: { ...occasion, awaiting: occasion.awaiting - asking },
-            asking,
+            occasion: {
+              ...occasion,
+              awaiting: occasion.awaiting - asking,
+              standing: occasion.standing.filter(
+                (span) => !isSpanOf(span, request),
+              ),
+            },
+            asked: {
+              // Only Open Absence has no last day, and it's never Requested.
+              span: {
+                ...request,
+                lastDay: request.lastDay ?? request.firstDay,
+              },
+              days: counted,
+            },
             worker: by,
             sameDate: beside.same.length > 0,
             uncounted: asked?.uncounted
@@ -344,7 +362,7 @@ export async function requestsToDecideOf(
 }
 
 /**
- * Whether `span`, of an Arrival's Standing Time off of a Type, is
+ * Whether `span`, of an Arrival's or an Occasion's Standing Time off, is
  * `request`'s: no two of a Worker's overlap, so its ends tell.
  */
 const isSpanOf = (span: TimeOffSpan, request: TimeOff) =>

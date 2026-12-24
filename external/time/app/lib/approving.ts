@@ -7,9 +7,10 @@ import {
 } from "./balances";
 import { shortDayText } from "./days";
 import {
+  type OccasionAsked,
   type OccasionCounted,
   occasionLeavesOf,
-  type OccasionWorker,
+  type OccasionReader,
   sameDateText,
 } from "./occasion-figures";
 import type { Family } from "./policies";
@@ -135,31 +136,31 @@ export function approvingForArrival({
 }
 
 /**
- * Approving a request for an Occasion that asks for `asking`, in its unit,
- * `occasion` counting everything but that: more than is given for it, that
- * there's another of its Type with the same date (`sameDate`), what they
- * have of the Type that counts against nothing (`uncounted`, in words), and
- * days `outside` the Worker's employment. One that takes no more says so in
- * place of what's left.
+ * Approving a request for an Occasion that asks for `asked`, `occasion`
+ * counting everything but that: more than is given for it, days past its
+ * Deadline, more Blocks than usual, that there's another of its Type with
+ * the same date (`sameDate`), what they have of the Type that counts against
+ * nothing (`uncounted`, in words), and days `outside` the Worker's
+ * employment. One that takes no more says so in place of what's left.
  */
 export function approvingForOccasion({
   occasion,
-  asking,
+  asked,
   worker,
   sameDate,
   uncounted = [],
   outside,
 }: {
   occasion: OccasionCounted;
-  asking: number;
-  worker: OccasionWorker;
+  asked: OccasionAsked;
+  worker: OccasionReader;
   sameDate: boolean;
   uncounted?: readonly string[];
   outside: readonly string[];
 }): Approving {
   const { before, after, leaves, warnings } = occasionLeavesOf(
     occasion,
-    asking,
+    asked,
     worker,
   );
   const agrees = linesOf([

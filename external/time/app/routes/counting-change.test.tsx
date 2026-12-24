@@ -37,7 +37,7 @@ const perOccasion = settings({
   per: "occasion",
   unit: "days",
   proRate: false,
-  gives: { allowance: 3 },
+  gives: { allowance: 3, deadline: null, mostBlocks: null },
 });
 const perYear = settings({
   per: "leaveYear",

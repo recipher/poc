@@ -15,6 +15,7 @@ import {
   type TypeSettings,
 } from "../lib/policies";
 import { renderAt } from "../test/render";
+import { chooseOption } from "../test/select";
 
 // A Type counted per Occasion on a Policy's page (ADR 0103). Each case uses
 // its own Countries and Types, so none clashes with another's.
@@ -38,7 +39,7 @@ const perOccasion = (setting: Partial<OccasionSetting> = {}): TypeSettings => ({
     per: "occasion",
     unit: "days",
     proRate: false,
-    gives: { allowance: 5 },
+    gives: { allowance: 5, deadline: null, mostBlocks: null },
     ...setting,
   },
 });
@@ -321,6 +322,102 @@ describe("a Type counted per Occasion", () => {
         name: /^Lesser occasion leave: 3 days an Occasion/,
       }),
     ).toBeInTheDocument();
+  });
+
+  it("takes a Deadline and most Blocks, which its cell and the Changes say", async () => {
+    await offered("Parental bereavement leave");
+    await addedPolicy("CM");
+    open("/policies/CM");
+
+    const form = await chosenPerOccasion(
+      "Cameroon",
+      "Parental bereavement leave",
+    );
+    fireEvent.click(form.getByRole("radio", { name: /^Weeks/ }));
+    type(form, "Allowance", "2");
+    expect(form.getByRole("combobox", { name: "Deadline" })).toHaveTextContent(
+      "No Deadline",
+    );
+    expect(
+      form.queryByRole("spinbutton", { name: "Deadline’s length" }),
+    ).toBeNull();
+    await chooseOption(form, "Deadline", "Finish within");
+    type(form, "Deadline’s length", "940");
+    fireEvent.click(
+      form.getByRole("checkbox", { name: "Warn past a number of Blocks" }),
+    );
+    type(form, "Most Blocks", "2");
+    save(form);
+
+    // Refused past 18 years, keeping the rest.
+    expect(
+      await form.findByText(
+        "Give a whole number for the Deadline, at most 18 years",
+      ),
+    ).toBeVisible();
+    expect(form.getByRole("spinbutton", { name: "Most Blocks" })).toHaveValue(
+      2,
+    );
+    type(form, "Deadline’s length", "56");
+    save(form);
+
+    const summary =
+      "2 weeks an Occasion, finish within 56 weeks, up to 2 Blocks, approval in advance, no backdating, not pro-rated";
+    expect(
+      await cell("Cameroon", `Parental bereavement leave: ${summary}`),
+    ).toHaveTextContent(
+      "2 weeks an OccasionFinish within 56 weeks · up to 2 BlocksApproval in advance",
+    );
+
+    open("/policies/CM?view=changes");
+    expect(
+      within(await screen.findByRole("list", { name: "Changes" })).getAllByRole(
+        "listitem",
+      )[0],
+    ).toHaveTextContent(`Not set here → ${summary}`);
+  });
+
+  it("notes a sooner Deadline and fewer Blocks than the layer above gives, whatever the unit", async () => {
+    const dated = await offered("Dated occasion leave");
+    const country = await addedPolicy("GA");
+    await policies.setPolicyType(
+      country.id,
+      dated.id,
+      perOccasion({
+        gives: {
+          allowance: 5,
+          deadline: { by: "start", count: 8, unit: "weeks" },
+          mostBlocks: null,
+        },
+      }),
+    );
+    await addedPolicy("GA", acme);
+    open(`/policies/GA/${acme}`);
+    fireEvent.click(
+      within(
+        await screen.findByRole("table", {
+          name: /^Acme Construction in Gabon/,
+        }),
+      ).getByRole("button", { name: /^Dated occasion leave: / }),
+    );
+    const form = within(await screen.findByRole("dialog"));
+    expect(form.queryByText(/^Less than/)).toBeNull();
+
+    type(form, "Deadline’s length", "4");
+    fireEvent.click(
+      form.getByRole("checkbox", { name: "Warn past a number of Blocks" }),
+    );
+    expect(
+      form.getByText(
+        /^Less than .* gives: start within 4 weeks, not start within 8 weeks; up to 1 Block, not any number of Blocks\. Allowed, but is it meant\?$/,
+      ),
+    ).toBeVisible();
+
+    fireEvent.click(form.getByRole("radio", { name: /^Weeks/ }));
+    await chooseOption(form, "Deadline", "Finish within");
+    expect(
+      form.getByText(/finish within 8 weeks, not start within 8 weeks/),
+    ).toBeVisible();
   });
 
   it("has the page warn when Holidays float into it", async () => {

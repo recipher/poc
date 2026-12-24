@@ -25,7 +25,7 @@ const perOccasion = (
     per: "occasion",
     unit: "days",
     proRate: false,
-    gives: { allowance: 3 },
+    gives: { allowance: 3, deadline: null, mostBlocks: null },
     ...setting,
   },
 });
@@ -44,7 +44,10 @@ beforeAll(async () => {
   marriage = await team.offered(
     "Marriage leave",
     "leave",
-    perOccasion({ unit: "calendarDays", gives: { allowance: 15 } }),
+    perOccasion({
+      unit: "calendarDays",
+      gives: { allowance: 15, deadline: null, mostBlocks: null },
+    }),
   );
   await team.offered("Injury", "absence", perOccasion({}, false));
 });

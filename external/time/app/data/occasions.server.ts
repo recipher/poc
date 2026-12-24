@@ -14,10 +14,12 @@ import type {
   OccasionAdjustment,
   OccasionShown,
 } from "../lib/occasions.ts";
+import { type DeadlineKind, deadlineFrom } from "../lib/deadlines.ts";
 import {
   type Counting,
   countsEveryDay,
   type OccasionSetting,
+  type WindowCloseUnit,
 } from "../lib/policies.ts";
 import type { EffectivePolicy } from "../lib/effective-policy.ts";
 import type { IsoWeekday } from "../lib/days.ts";
@@ -66,6 +68,10 @@ const occasionColumns = [
   "proRate",
   "fullTimeWeekDays",
   "fullTimeWeekMinutes",
+  "deadlineBy",
+  "deadlineCount",
+  "deadlineUnit",
+  "mostBlocks",
 ] as const;
 
 /** The setting an Occasion fixed, its Allowance in hours in minutes. */
@@ -76,6 +82,10 @@ const settingOf = (row: {
   proRate: boolean;
   fullTimeWeekDays: number;
   fullTimeWeekMinutes: number;
+  deadlineBy: DeadlineKind | null;
+  deadlineCount: number | null;
+  deadlineUnit: WindowCloseUnit | null;
+  mostBlocks: number | null;
 }): FixedOccasionSetting => ({
   unit: row.unit,
   proRate: row.proRate,
@@ -86,6 +96,8 @@ const settingOf = (row: {
         : row.allowance === null
           ? null
           : Number(row.allowance),
+    deadline: deadlineFrom(row.deadlineBy, row.deadlineCount, row.deadlineUnit),
+    mostBlocks: row.mostBlocks,
   },
   fullTimeWeek: {
     days: row.fullTimeWeekDays,
@@ -216,6 +228,10 @@ export async function occasionFor(
       proRate,
       fullTimeWeekDays: fullTimeWeek.days,
       fullTimeWeekMinutes: fullTimeWeek.minutes,
+      deadlineBy: gives.deadline?.by ?? null,
+      deadlineCount: gives.deadline?.count ?? null,
+      deadlineUnit: gives.deadline?.unit ?? null,
+      mostBlocks: gives.mostBlocks,
       createdBy: author,
       updatedBy: author,
     })
@@ -303,14 +319,20 @@ export async function readOccasions(
     const setting = settingOf(row);
     const its = standing.filter(({ occasionId }) => occasionId === row.id);
     const totals = { taken: 0, booked: 0, awaiting: 0 };
+    const counted: CountedDay[] = [];
     for (const piece of its) {
-      const counted = [
+      const pieceDays: CountedDay[] = [
         ...days
           .filter(({ id }) => id === piece.id)
-          .map((day) => ({ ...day, amount: Number(day.amount) })),
+          .map(({ date, amount, minutes }) => ({
+            date,
+            amount: Number(amount),
+            minutes,
+          })),
         ...(since?.open.id === piece.id ? since.days : []),
       ];
-      for (const { date, amount, minutes } of counted) {
+      counted.push(...pieceDays);
+      for (const { date, amount, minutes } of pieceDays) {
         const as =
           piece.state === "requested"
             ? "awaiting"
@@ -338,6 +360,7 @@ export async function readOccasions(
           endsMorning,
         }),
       ),
+      counted: counted.sort((a, b) => (a.date < b.date ? -1 : 1)),
     };
   });
 }

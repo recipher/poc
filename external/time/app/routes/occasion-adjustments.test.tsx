@@ -38,7 +38,7 @@ const perOccasion = (setting: Partial<OccasionSetting> = {}): TypeSettings => ({
     per: "occasion",
     unit: "days",
     proRate: false,
-    gives: { allowance: 3 },
+    gives: { allowance: 3, deadline: null, mostBlocks: null },
     ...setting,
   },
 });
@@ -55,17 +55,19 @@ beforeAll(async () => {
   bereavement = await offered("Bereavement leave");
   caring = await offered("Caring leave", {
     unit: "weeks",
-    gives: { allowance: 2 },
+    gives: { allowance: 2, deadline: null, mostBlocks: null },
   });
   marriage = await offered("Marriage leave", {
     unit: "calendarDays",
-    gives: { allowance: 15 },
+    gives: { allowance: 15, deadline: null, mostBlocks: null },
   });
   hourly = await offered("Hourly leave", {
     unit: "hours",
-    gives: { allowance: 960 },
+    gives: { allowance: 960, deadline: null, mostBlocks: null },
   });
-  unlimited = await offered("Emergency leave", { gives: { allowance: null } });
+  unlimited = await offered("Emergency leave", {
+    gives: { allowance: null, deadline: null, mostBlocks: null },
+  });
 });
 
 /** A day of leave of `typeId` for something on 2 June 2026. */

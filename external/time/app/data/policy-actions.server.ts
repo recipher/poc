@@ -30,15 +30,17 @@ import type {
 import {
   addTypeInput,
   fieldErrors,
-  holidaysInput,
-  timesheetInput,
-  leaveYearInput,
   policySetupInput,
-  standardDayInput,
-  fullTimeWeekInput,
   renameTypeInput,
   typeSettingsInput,
 } from "./policy-input.server";
+import {
+  holidaysInput,
+  timesheetInput,
+  leaveYearInput,
+  standardDayInput,
+  fullTimeWeekInput,
+} from "./policy-own-input.server";
 
 /** How a Type would count, as its dialog asks what changing it would do. */
 const countingWayInput = z.object({

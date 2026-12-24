@@ -5,12 +5,12 @@
  * column of a stack with it, and later pages resolve a Worker's with it on
  * every read, as nothing stores it.
  */
+import type { FloatingHolidaysTrouble } from "./floating-holidays.ts";
 import {
   byCounting,
   type Counting,
   countsInHours,
   fixedHolidays,
-  type FloatingHolidaysTrouble,
   type FullTimeWeek,
   type Holidays,
   type LeaveYear,

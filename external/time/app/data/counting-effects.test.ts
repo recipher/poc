@@ -34,7 +34,7 @@ const occasion = (given: Partial<OccasionSetting> = {}): Counting => ({
   per: "occasion",
   unit: "days",
   proRate: false,
-  gives: { allowance: 3 },
+  gives: { allowance: 3, deadline: null, mostBlocks: null },
   ...given,
 });
 const leaveYear: Counting = {
@@ -154,7 +154,11 @@ describe("what changing how a Type counts would do", () => {
       { id, workerId: cancelled.id, decision: "declined", reason: "" },
       today,
     );
-    await counts(occasion({ gives: { allowance: null } }));
+    await counts(
+      occasion({
+        gives: { allowance: null, deadline: null, mostBlocks: null },
+      }),
+    );
     await takes(unlimited, typeId, ["2026-07-06"], { date });
 
     const noMore = { ...none, noMore: 2 };
@@ -217,7 +221,12 @@ describe("what changing how a Type counts would do", () => {
     expect((await effects("occasion", "hours")).set).toEqual(none);
     const worker = await workerIn("BJ");
     await takes(worker, typeId, ["2026-07-06"], { date });
-    await counts(occasion({ unit: "weeks", gives: { allowance: 1 } }));
+    await counts(
+      occasion({
+        unit: "weeks",
+        gives: { allowance: 1, deadline: null, mostBlocks: null },
+      }),
+    );
     await takes(worker, typeId, ["2026-07-13", "2026-07-19"], {
       date: "2026-06-06",
     });

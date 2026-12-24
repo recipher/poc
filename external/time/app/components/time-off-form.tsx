@@ -302,6 +302,8 @@ export function TimeOffForm({
   const occasionWorker = {
     startDate: employed.startDate,
     patterns: calendar.patterns ?? [],
+    calendar,
+    today,
   };
   const isNewOccasion =
     ofThisType.length === 0 || whichOccasion === newOccasionChoice;
@@ -311,8 +313,12 @@ export function TimeOffForm({
       ? freshOccasion(occasionDate, type.occasion)
       : undefined);
   const occasionLeaves =
-    countedOccasion && total !== undefined
-      ? occasionLeavesOf(countedOccasion, total, occasionWorker)
+    countedOccasion && counted && span
+      ? occasionLeavesOf(
+          countedOccasion,
+          { span, days: counted.days },
+          occasionWorker,
+        )
       : undefined;
   const columns =
     counted && span && !everyDay && !open

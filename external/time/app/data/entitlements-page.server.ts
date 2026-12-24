@@ -212,6 +212,7 @@ async function occasionRowsOf(
       occasionEntitlementsOf(occasions.get(id) ?? [], {
         startDate,
         patterns: patterns.filter(({ workerId }) => workerId === id),
+        today,
       }),
     ]),
   );

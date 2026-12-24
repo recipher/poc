@@ -5,6 +5,7 @@
 
 import type { ArrivalKind } from "../app/lib/arrivals.ts";
 import type { IsoWeekday } from "../app/lib/days.ts";
+import type { DeadlineKind } from "../app/lib/deadlines.ts";
 import type {
   Accrual,
   ArrivalUnit,
@@ -255,9 +256,13 @@ export interface Occasions {
   createdAt: Generated<Timestamp>;
   createdBy: Author;
   date: string;
+  deadlineBy: DeadlineKind | null;
+  deadlineCount: number | null;
+  deadlineUnit: WindowCloseUnit | null;
   fullTimeWeekDays: number;
   fullTimeWeekMinutes: number;
   id: string;
+  mostBlocks: number | null;
   proRate: boolean;
   typeId: string;
   unit: OccasionUnit;
@@ -327,7 +332,11 @@ export interface PolicyTypes {
   mostBlocks: number | null;
   occasionAllowance: Numeric | null;
   occasionAllowanceMinutes: number | null;
+  occasionDeadlineBy: DeadlineKind | null;
+  occasionDeadlineCount: number | null;
+  occasionDeadlineUnit: WindowCloseUnit | null;
   occasionGives: OccasionGives | null;
+  occasionMostBlocks: number | null;
   pausedBy: Generated<string[]>;
   policyId: string;
   proRate: boolean | null;

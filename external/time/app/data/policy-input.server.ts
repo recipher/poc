@@ -28,11 +28,7 @@ import {
   policyMessages as messages,
   settingsFields,
   settingsValues,
-  timesheetStates,
-  isFullTimeWeek,
   lastsLonger,
-  isStandardDay,
-  type FullTimeWeek,
   units,
   dayUnits,
   inheritUnit,
@@ -51,6 +47,7 @@ import {
   type TypeSettings,
   type WindowCloseUnit,
 } from "../lib/policies";
+import { type DeadlineKind, deadlineKinds } from "../lib/deadlines";
 import {
   amountMessage,
   inHalves,
@@ -59,7 +56,6 @@ import {
   minutesTyped,
   wholeIn,
 } from "./policy-amounts.server.ts";
-import { isIsoDate } from "../lib/days";
 import {
   isRuleKind,
   rulesProblem,
@@ -69,6 +65,11 @@ import {
   withoutOrphanedNotice,
 } from "../lib/scheduling";
 import type { Season } from "../lib/seasons";
+import {
+  leaveYearInput,
+  holidaysInput,
+  timesheetInput,
+} from "./policy-own-input.server";
 
 /** Each wrong field's first error, by field, of `fields`. */
 export type FieldErrors<F extends string> = Partial<Record<F, string>>;
@@ -261,7 +262,9 @@ function schedulingRulesSent(values: unknown): SchedulingRule[] | undefined {
  * length, `rollingLength` of `rollingLengthUnit`, which way it runs
  * (`rollingRuns`) and whether it's pro-rated (`proRate` ticked); per
  * Occasion, its `occasionAllowance` (unless
- * `noFixedAmount`) and, but in weeks or calendar days, whether it's pro-rated (`proRate`
+ * `noFixedAmount`), its Deadline (`deadlineCount` of `deadlineUnit` where
+ * `deadlineBy` is `start` or `finish`), its most Blocks (when
+ * `blocksLimited`) and, but in weeks or calendar days, whether it's pro-rated (`proRate`
  * ticked), and per either none of a Leave year's Accrual, Waiting period, carry-over
  * rule, protecting Types or Scheduling rules; per Arrival, its
  * Allowance (unless `noLimit`), another for two or more children (when
@@ -321,6 +324,13 @@ export const typeSettingsInput = z
       noFixedAmount: ticked,
       occasionAllowance: typedNumber,
       occasionAllowanceMinutes: typedNumber,
+      deadlineBy: z
+        .enum(["none", ...deadlineKinds], { error: messages.deadlineBy })
+        .optional(),
+      deadlineCount: typedNumber,
+      deadlineUnit: z
+        .enum(windowCloseUnits, { error: messages.deadlineUnit })
+        .optional(),
       arrivalUnit: z.enum(arrivalUnits).optional(),
       noLimit: ticked,
       arrivalAllowance: typedNumber,
@@ -500,6 +510,14 @@ export const typeSettingsInput = z
           proRate: input.proRate && !countsEveryDay(unit),
           gives: {
             allowance: input.noFixedAmount ? null : input.occasionAllowance!,
+            deadline: hasDeadline(input)
+              ? {
+                  by: input.deadlineBy,
+                  count: input.deadlineCount!,
+                  unit: input.deadlineUnit!,
+                }
+              : null,
+            mostBlocks: input.blocksLimited ? input.mostBlocks! : null,
           },
         },
       };
@@ -648,7 +666,7 @@ function rollingIssues(
 /**
  * What's wrong with a per-Occasion setting, each said to `issue`: its unit,
  * always its own; its Allowance, in whole weeks or whole and half days;
- * and any of a Leave year's settings sent with it.
+ * its Deadline, at most 18 years, and most Blocks, where it has them; and any of a Leave year's settings sent with it.
  */
 function occasionIssues(
   input: YearlySent & {
@@ -656,6 +674,11 @@ function occasionIssues(
     inherits: boolean;
     noFixedAmount: boolean;
     occasionAllowance?: number;
+    deadlineBy?: DeadlineKind | "none";
+    deadlineCount?: number;
+    deadlineUnit?: WindowCloseUnit;
+    blocksLimited: boolean;
+    mostBlocks?: number;
   },
   issue: (field: (typeof settingsFields)[number], message: string) => void,
 ) {
@@ -666,7 +689,34 @@ function occasionIssues(
   if (!input.noFixedAmount && !isAmount(input.occasionAllowance, unit)) {
     issue("occasionAllowance", amountMessage(unit));
   }
+  if (hasDeadline(input)) {
+    const { deadlineUnit } = input;
+    if (deadlineUnit === undefined) {
+      issue("deadlineUnit", messages.deadlineUnit);
+    } else if (
+      !wholeIn(input.deadlineCount, 1, mostWindowClose[deadlineUnit])
+    ) {
+      issue("deadlineCount", messages.deadlineCount);
+    }
+  }
+  blocksIssue(input, issue);
   if (sendsYearly(input)) issue("counts", messages.notPerOccasion);
+}
+
+/** Whether the form gives a Deadline: none sent is none. */
+const hasDeadline = <Sent extends { deadlineBy?: DeadlineKind | "none" }>(
+  input: Sent,
+): input is Sent & { deadlineBy: DeadlineKind } =>
+  input.deadlineBy !== undefined && input.deadlineBy !== "none";
+
+/** Most Blocks that aren't a whole number of them, said to `issue`. */
+function blocksIssue(
+  input: { blocksLimited: boolean; mostBlocks?: number },
+  issue: (field: (typeof settingsFields)[number], message: string) => void,
+) {
+  if (input.blocksLimited && !wholeIn(input.mostBlocks, 1, mostBlocksLimit)) {
+    issue("mostBlocks", messages.mostBlocks);
+  }
 }
 
 /**
@@ -713,9 +763,7 @@ function arrivalIssues(
   } else if (!wholeIn(input.windowCloses, 1, mostWindowClose[closesUnit])) {
     issue("windowCloses", messages.windowCloses);
   }
-  if (input.blocksLimited && !wholeIn(input.mostBlocks, 1, mostBlocksLimit)) {
-    issue("mostBlocks", messages.mostBlocks);
-  }
+  blocksIssue(input, issue);
 }
 
 /**
@@ -730,131 +778,6 @@ function expiryMonthsOf(value: string | undefined) {
     ? months
     : undefined;
 }
-
-/** What an Administrator submits to set a Policy's Leave year. */
-export const leaveYearInput = z.object({
-  day: z.coerce
-    .number({ error: messages.day })
-    .int(messages.day)
-    .min(1, messages.day)
-    .max(28, messages.day),
-  month: z.coerce
-    .number({ error: messages.month })
-    .int(messages.month)
-    .min(1, messages.month)
-    .max(12, messages.month),
-});
-
-/**
- * What an Administrator submits to set a Policy's Holidays: `fixed`, or
- * `floating` with the id of the Type they're added to.
- */
-export const holidaysInput = z
-  .object({
-    holidays: z.enum(["fixed", "floating"], { error: messages.holidays }),
-    holidaysTypeId: z.string().optional(),
-  })
-  .superRefine(({ holidays, holidaysTypeId }, ctx) => {
-    if (holidays === "floating" && !holidaysTypeId) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["holidaysTypeId"],
-        message: messages.holidaysTypeId,
-      });
-    }
-  })
-  .transform(({ holidays, holidaysTypeId }): Holidays =>
-    holidays === "fixed"
-      ? { kind: "fixed" }
-      : { kind: "floating", typeId: holidaysTypeId! },
-  );
-
-/**
- * What an Administrator submits to set a Policy's Timesheet: `off`,
- * `optional`, or `required` with the date it applies from, which may be in
- * the future.
- */
-export const timesheetInput = z
-  .object({
-    timesheet: z.enum(timesheetStates, { error: messages.timesheet }),
-    timesheetFrom: z.string().optional(),
-  })
-  .superRefine(({ timesheet, timesheetFrom }, ctx) => {
-    if (timesheet === "required" && !isIsoDate(timesheetFrom ?? "")) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["timesheetFrom"],
-        message: messages.timesheetFrom,
-      });
-    }
-  })
-  .transform(({ timesheet, timesheetFrom }): Timesheet =>
-    timesheet === "required"
-      ? { state: "required", from: timesheetFrom! }
-      : { state: timesheet },
-  );
-
-/**
- * What an Administrator submits to set a Policy's Standard day, as
- * minutes: whole hours and whole minutes up to 59, coming to more than 0
- * and at most 24h, or both blank, `null`, to leave it to the layer above.
- */
-export const standardDayInput = z
-  .object({
-    hours: z.string().optional(),
-    minutes: z.string().optional(),
-  })
-  .transform(({ hours = "", minutes = "" }, ctx): number | null => {
-    if (hours.trim() === "" && minutes.trim() === "") return null;
-    // Blank as none; anything but a whole number as no number at all.
-    const whole = (text: string) =>
-      text.trim() === "" ? 0 : /^\d+$/.test(text.trim()) ? Number(text) : NaN;
-    const m = whole(minutes);
-    const total = whole(hours) * 60 + m;
-    if (!(m <= 59) || !isStandardDay(total)) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["standardDay"],
-        message: messages.standardDay,
-      });
-      return z.NEVER;
-    }
-    return total;
-  });
-
-/**
- * What an Administrator submits to set a Policy's Full-time week: days a
- * week, whole from 1 to 7, and hours a week as whole hours and minutes up
- * to 59, more than 0 and at most 24h for each day; or all blank, `null`,
- * to leave both to the layer above.
- */
-export const fullTimeWeekInput = z
-  .object({
-    days: z.string().optional(),
-    hours: z.string().optional(),
-    minutes: z.string().optional(),
-  })
-  .transform(
-    ({ days = "", hours = "", minutes = "" }, ctx): FullTimeWeek | null => {
-      if ([days, hours, minutes].every((text) => text.trim() === "")) {
-        return null;
-      }
-      // Blank as none; anything but a whole number as no number at all.
-      const whole = (text: string) =>
-        text.trim() === "" ? 0 : /^\d+$/.test(text.trim()) ? Number(text) : NaN;
-      const m = whole(minutes);
-      const week = { days: whole(days), minutes: whole(hours) * 60 + m };
-      if (!(m <= 59) || !isFullTimeWeek(week)) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["fullTimeWeek"],
-          message: messages.fullTimeWeek,
-        });
-        return z.NEVER;
-      }
-      return week;
-    },
-  );
 
 /** `text` parsed as JSON, or `undefined` when it isn't. */
 function json(text: unknown) {

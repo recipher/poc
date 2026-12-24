@@ -148,7 +148,7 @@ beforeAll(async () => {
       per: "occasion",
       unit: "days",
       proRate: false,
-      gives: { allowance: 5 },
+      gives: { allowance: 5, deadline: null, mostBlocks: null },
     },
   });
   annual = await offered("Annual leave", "leave", {

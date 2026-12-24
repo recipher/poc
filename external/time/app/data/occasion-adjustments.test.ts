@@ -30,7 +30,7 @@ const perOccasion = (setting: Partial<OccasionSetting> = {}): TypeSettings => ({
     per: "occasion",
     unit: "days",
     proRate: false,
-    gives: { allowance: 3 },
+    gives: { allowance: 3, deadline: null, mostBlocks: null },
     ...setting,
   },
 });
@@ -46,13 +46,15 @@ beforeAll(async () => {
   bereavement = await offered("Bereavement leave");
   caring = await offered("Caring leave", {
     unit: "weeks",
-    gives: { allowance: 1 },
+    gives: { allowance: 1, deadline: null, mostBlocks: null },
   });
   hourly = await offered("Hourly leave", {
     unit: "hours",
-    gives: { allowance: 960 },
+    gives: { allowance: 960, deadline: null, mostBlocks: null },
   });
-  unlimited = await offered("Emergency leave", { gives: { allowance: null } });
+  unlimited = await offered("Emergency leave", {
+    gives: { allowance: null, deadline: null, mostBlocks: null },
+  });
 });
 
 /** A Worker with one day of leave of `typeId`, for a new Occasion. */
@@ -90,6 +92,7 @@ async function figuresOf(worker: Worker) {
   const { entitlement, left } = occasionFiguresOf(occasion!, {
     startDate: "2020-01-06",
     patterns: [],
+    today,
   });
   return { entitlement, left };
 }

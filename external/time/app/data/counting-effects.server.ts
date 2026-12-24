@@ -138,6 +138,7 @@ async function occasionsHeld(
       const by = {
         startDate,
         patterns: patterns.filter(({ workerId }) => workerId === id),
+        today,
       };
       return occasions
         .filter((one) => one.typeId === typeId && one.standing.length > 0)

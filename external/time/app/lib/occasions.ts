@@ -6,6 +6,8 @@
  */
 import type { Author } from "@poc/db";
 
+import { lastDayWithin } from "./days.ts";
+import { blocksText, type Deadline, deadlineText } from "./deadlines.ts";
 import {
   amountText,
   type FullTimeWeek,
@@ -14,7 +16,7 @@ import {
   type OccasionUnit,
 } from "./policies.ts";
 import { oneDayProRateExample } from "./pro-rating.ts";
-import type { TimeOffSpan } from "./time-off.ts";
+import type { CountedDay, TimeOffSpan } from "./time-off.ts";
 import { countedText } from "./units.ts";
 
 /**
@@ -44,7 +46,7 @@ export interface OccasionAdjustment {
  * setting it fixed, the Adjustments made to it, oldest first, and what its
  * Standing Time off (`standing`, Open
  * Absence to today) counts, in its unit, or in hours in minutes: taken,
- * booked and awaiting a decision.
+ * booked and awaiting a decision; and those days themselves (`counted`).
  */
 export interface OccasionShown {
   id: string;
@@ -56,6 +58,8 @@ export interface OccasionShown {
   booked: number;
   awaiting: number;
   standing: TimeOffSpan[];
+  /** Each day `standing` counts, by date. */
+  counted: CountedDay[];
   /** Whether it takes no more, its Type no longer counting per Occasion. */
   takesNoMore?: boolean;
 }
@@ -90,17 +94,56 @@ export const occasionTotalsText = ({
     .map(([count, how]) => `${countedText(count, unit)} ${how}`)
     .join(" · ") || "None taken";
 
+/** A date two Deadlines are compared from. */
+const exampleDate = "2027-03-10";
+
+/**
+ * Whether `deadline` leaves less time than `above`: it ends sooner, or on
+ * the same day but to finish by where `above` is to start by.
+ */
+function isSooner(deadline: Deadline, above: Deadline) {
+  const last = lastDayWithin(exampleDate, deadline);
+  const lastAbove = lastDayWithin(exampleDate, above);
+  return (
+    last < lastAbove ||
+    (last === lastAbove && deadline.by === "finish" && above.by === "start")
+  );
+}
+
 /**
  * Where `gives` gives less than `above`, what the layer above gives, both
- * in `unit`, a phrase for each. No fixed amount is the most a Type gives.
- * Nothing when it gives as much or more. A note, never a refusal.
+ * in `unit`, a phrase for each: its Allowance, no fixed amount being the
+ * most a Type gives; a Deadline where `above` has none, or one that leaves
+ * less time; and fewer Blocks. Nothing when it gives as much or more. A
+ * note, never a refusal.
  */
-export function occasionLessThan(
+export const occasionLessThan = (
   gives: OccasionAmount,
   above: OccasionAmount,
   unit: OccasionUnit,
+): string[] => [
+  ...allowanceLessThan(gives, above, unit),
+  ...(gives.deadline === null
+    ? []
+    : above.deadline === null
+      ? [`${deadlineText(gives.deadline)}, where it has no Deadline`]
+      : isSooner(gives.deadline, above.deadline)
+        ? [
+            `${deadlineText(gives.deadline)}, not ${deadlineText(above.deadline)}`,
+          ]
+        : []),
+  ...(gives.mostBlocks !== null &&
+  (above.mostBlocks === null || gives.mostBlocks < above.mostBlocks)
+    ? [`${blocksText(gives)}, not ${blocksText(above)}`]
+    : []),
+];
+
+/** As `occasionLessThan`, of the Allowance alone. */
+function allowanceLessThan(
+  { allowance }: OccasionAmount,
+  above: OccasionAmount,
+  unit: OccasionUnit,
 ): string[] {
-  const { allowance } = gives;
   if (allowance === null) return [];
   if (above.allowance === null) {
     return [`${amountText(allowance, unit)}, where it sets no fixed amount`];

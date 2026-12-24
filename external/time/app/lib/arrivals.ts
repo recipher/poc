@@ -4,12 +4,17 @@
  * less than another. Pure and client-safe.
  */
 import { blocksOf } from "./blocks.ts";
-import { expiryDateOf } from "./carry-overs.ts";
-import { addDays, dayNumber, type DaySpan, shortDayText } from "./days.ts";
+import {
+  addDays,
+  dayNumber,
+  type DaySpan,
+  lastDayWithin,
+  shortDayText,
+} from "./days.ts";
+import { blocksText } from "./deadlines.ts";
 import {
   arrivalAmountText,
   type ArrivalUnit,
-  blocksText,
   windowClosesText,
   windowOpensText,
   type ArrivalSetting,
@@ -36,13 +41,9 @@ export interface WindowDates {
  * the shorter month's last day before the day comes off.
  */
 export function windowOf(date: string, window: WindowSetting): WindowDates {
-  const { count, unit } = window.closes;
   return {
     first: addDays(date, -7 * window.opensWeeksBefore),
-    last:
-      unit === "weeks"
-        ? addDays(date, 7 * count - 1)
-        : expiryDateOf(date, unit === "years" ? 12 * count : count)!,
+    last: lastDayWithin(date, window.closes),
   };
 }
 

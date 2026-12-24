@@ -18,12 +18,12 @@ export const freshRolling: RollingSetting = {
 /**
  * Where a per-Occasion setting starts when a Type first counts per
  * Occasion: in Working days, its Allowance still to be given, not
- * pro-rated.
+ * pro-rated, with no Deadline and any number of Blocks.
  */
 export const freshOccasion: OccasionSetting = {
   unit: "days",
   proRate: false,
-  gives: { allowance: null },
+  gives: { allowance: null, deadline: null, mostBlocks: null },
 };
 
 /**
