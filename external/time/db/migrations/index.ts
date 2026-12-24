@@ -63,6 +63,7 @@ import * as addSchedulingRulesRequirements from "./2026123340_add_scheduling_rul
 import * as addSchedulingRulesSeasons from "./2026123350_add_scheduling_rules_seasons.ts";
 import * as addSchedulingRulesTiedNotice from "./2026123360_add_scheduling_rules_tied_notice.ts";
 import * as createRequirementReminders from "./2026123370_create_requirement_reminders.ts";
+import * as addPolicyTypesPerOccasion from "./2026123380_add_policy_types_per_occasion.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -137,4 +138,5 @@ export const migrations: Migrations = {
   "2026123350_add_scheduling_rules_seasons": addSchedulingRulesSeasons,
   "2026123360_add_scheduling_rules_tied_notice": addSchedulingRulesTiedNotice,
   "2026123370_create_requirement_reminders": createRequirementReminders,
+  "2026123380_add_policy_types_per_occasion": addPolicyTypesPerOccasion,
 };

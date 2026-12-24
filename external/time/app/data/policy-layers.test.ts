@@ -362,6 +362,7 @@ describe("a carry-over rule with two Tiers", () => {
       return byCounting(settings.counting, {
         none: () => undefined,
         leaveYear: ({ carryOver }) => carryOver,
+        occasion: () => undefined,
         arrival: () => undefined,
       });
     };

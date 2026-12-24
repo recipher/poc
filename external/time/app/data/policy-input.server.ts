@@ -8,6 +8,7 @@ import {
   waitingPeriodVariants,
   mostWaitingPeriod,
   arrivalUnits,
+  occasionUnits,
   carryOverExpiryMonths,
   doesNotCount,
   families,
@@ -34,6 +35,7 @@ import {
   windowCloseUnits,
   type ArrivalUnit,
   type DayUnit,
+  type OccasionUnit,
   type Unit,
   tiersFrom,
   unlimited,
@@ -267,10 +269,10 @@ const wholeIn = (value: number | undefined, least: number, most: number) =>
 
 /**
  * What an Administrator submits to set all of a Type's settings in a
- * Policy: `counts`, `none`, `leaveYear` or `arrival`, and the `unit` it's
- * counted in, `days` or `hours`, or `weeks` per Arrival (`arrivalUnit`
- * where it sends none); per Leave year, days without one. Not per Arrival,
- * `inherit` leaves it to the layers above, which come to `inheritedUnit`.
+ * Policy: `counts`, `none`, `leaveYear`, `occasion` or `arrival`, and the
+ * `unit` it's counted in, `days` or `hours`, or `weeks` per Occasion or
+ * per Arrival (`arrivalUnit` where it sends none); per Leave year, days
+ * without one. Counted neither per Occasion nor per Arrival, `inherit` leaves it to the layers above, which come to `inheritedUnit`.
  * Every amount is typed in the unit, or the one inherited: whole and half days, whole weeks, or in hours whole
  * hours in its field and the minutes left in `<field>Minutes`. For any but
  * a Type counted per Arrival, `approval` ticked or not and `backdating`
@@ -283,7 +285,10 @@ const wholeIn = (value: number | undefined, least: number, most: number) =>
  * Types, a field for each by `protectorField`, its Scheduling rules as
  * JSON in `schedulingRules` (`schedulingRulesValues`), and, where `proRateShown`
  * says the form has it, whether it's pro-rated by Working pattern
- * (`proRate` ticked); per Arrival, its
+ * (`proRate` ticked); per Occasion, its `occasionAllowance` (unless
+ * `noFixedAmount`) and, but in weeks, whether it's pro-rated (`proRate`
+ * ticked), and none of a Leave year's Accrual, Waiting period, carry-over
+ * rule, protecting Types or Scheduling rules; per Arrival, its
  * Allowance (unless `noLimit`), another for two or more children (when
  * `several`), Window and most Blocks (when `blocksLimited`). A Type
  * counted per Arrival always needs approval and is backdated without
@@ -298,7 +303,7 @@ export const typeSettingsInput = z
       schedulingRules: schedulingRulesSent(values),
     }),
     z.object({
-      counts: z.enum(["none", "leaveYear", "arrival"], {
+      counts: z.enum(["none", "leaveYear", "occasion", "arrival"], {
         error: messages.counts,
       }),
       unit: z
@@ -331,6 +336,9 @@ export const typeSettingsInput = z
       deficitCarries: ticked,
       proRate: ticked,
       proRateShown: ticked,
+      noFixedAmount: ticked,
+      occasionAllowance: typedNumber,
+      occasionAllowanceMinutes: typedNumber,
       arrivalUnit: z.enum(arrivalUnits).optional(),
       noLimit: ticked,
       arrivalAllowance: typedNumber,
@@ -367,6 +375,10 @@ export const typeSettingsInput = z
       allowance: amount(input.allowance, input.allowanceMinutes),
       carryOverCap: amount(input.carryOverCap, input.carryOverCapMinutes),
       secondTierCap: amount(input.secondTierCap, input.secondTierCapMinutes),
+      occasionAllowance: amount(
+        input.occasionAllowance,
+        input.occasionAllowanceMinutes,
+      ),
       arrivalAllowance: amount(
         input.arrivalAllowance,
         input.arrivalAllowanceMinutes,
@@ -387,7 +399,9 @@ export const typeSettingsInput = z
     }
     const { backdating, backdatingDays, counts, allowance, unit } = input;
     if (backdating === undefined) issue("backdating", messages.backdating);
-    if (unit === "weeks") issue("unit", messages.unit);
+    if (unit === "weeks" && counts !== "occasion") {
+      issue("unit", messages.unit);
+    }
     const hours = unit === "hours";
     if (
       backdating === "days" &&
@@ -396,6 +410,10 @@ export const typeSettingsInput = z
       issue("backdatingDays", messages.backdatingDays);
     }
     if (counts === "none") return;
+    if (counts === "occasion") {
+      occasionIssues(input, issue);
+      return;
+    }
     const { waitingPeriod } = input;
     if (waitingPeriod !== undefined && waitingPeriod !== "none") {
       if (
@@ -480,6 +498,22 @@ export const typeSettingsInput = z
       };
     }
     const { approval, backdating, backdatingDays, allowance } = input;
+    if (input.counts === "occasion") {
+      const unit = input.unit as OccasionUnit;
+      return {
+        approval,
+        backdating: backdating === "days" ? backdatingDays! : backdating!,
+        counting: {
+          per: "occasion",
+          unit,
+          // Never in weeks, where every calendar day counts.
+          proRate: input.proRate && unit !== "weeks",
+          gives: {
+            allowance: input.noFixedAmount ? null : input.occasionAllowance!,
+          },
+        },
+      };
+    }
     // Left to the layers above, it has none of its own; per Leave year,
     // one sending none is in days.
     const unit = input.inherits
@@ -552,6 +586,63 @@ export const typeSettingsInput = z
   });
 
 /**
+ * What's wrong with a per-Occasion setting, each said to `issue`: its unit,
+ * always its own; its Allowance, in whole weeks or whole and half days;
+ * and any of a Leave year's settings sent with it.
+ */
+function occasionIssues(
+  input: {
+    unit?: Unit;
+    inherits: boolean;
+    noFixedAmount: boolean;
+    occasionAllowance?: number;
+    accrual?: unknown;
+    waitingPeriod?: unknown;
+    carriesOver: boolean;
+    deficitCarries: boolean;
+    protectedBy: readonly unknown[];
+    pausedBy: readonly unknown[];
+    schedulingRules?: readonly unknown[];
+  },
+  issue: (field: (typeof settingsFields)[number], message: string) => void,
+) {
+  const { unit } = input;
+  if (input.inherits || !(occasionUnits as readonly unknown[]).includes(unit)) {
+    issue("unit", messages.occasionUnit);
+  }
+  if (!input.noFixedAmount && !isAmount(input.occasionAllowance, unit)) {
+    issue("occasionAllowance", amountMessage(unit));
+  }
+  if (
+    input.accrual !== undefined ||
+    input.waitingPeriod !== undefined ||
+    input.carriesOver ||
+    input.deficitCarries ||
+    input.protectedBy.length > 0 ||
+    input.pausedBy.length > 0 ||
+    input.schedulingRules?.length !== 0
+  ) {
+    issue("counts", messages.notPerOccasion);
+  }
+}
+
+/** Whether `value` is an Allowance in `unit`: whole weeks or minutes, or half days. */
+const isAmount = (value: number | undefined, unit: Unit | undefined) =>
+  unit === "weeks"
+    ? wholeIn(value, 0, mostAllowance)
+    : unit === "hours"
+      ? inMinutes(value)
+      : inHalves(value);
+
+/** What an Allowance in `unit` that isn't one says. */
+const amountMessage = (unit: Unit | undefined) =>
+  unit === "weeks"
+    ? messages.wholeWeeks
+    : unit === "hours"
+      ? messages.allowanceHours
+      : messages.allowance;
+
+/**
  * What's wrong with a per-Arrival setting, each said to `issue`: its unit,
  * its Allowances, in whole weeks or whole and half days, its Window's
  * opening, from 0 to 52 weeks, and close, required and at most 18 years
@@ -574,24 +665,12 @@ function arrivalIssues(
 ) {
   const unit = input.unit;
   if (unit === undefined) issue("arrivalUnit", messages.arrivalUnit);
-  const amount = (value: number | undefined) =>
-    unit === "weeks"
-      ? wholeIn(value, 0, mostAllowance)
-      : unit === "hours"
-        ? inMinutes(value)
-        : inHalves(value);
-  const amountMessage =
-    unit === "weeks"
-      ? messages.arrivalWeeks
-      : unit === "hours"
-        ? messages.allowanceHours
-        : messages.allowance;
   if (!input.noLimit) {
-    if (!amount(input.arrivalAllowance)) {
-      issue("arrivalAllowance", amountMessage);
+    if (!isAmount(input.arrivalAllowance, unit)) {
+      issue("arrivalAllowance", amountMessage(unit));
     }
-    if (input.several && !amount(input.arrivalAllowanceForSeveral)) {
-      issue("arrivalAllowanceForSeveral", amountMessage);
+    if (input.several && !isAmount(input.arrivalAllowanceForSeveral, unit)) {
+      issue("arrivalAllowanceForSeveral", amountMessage(unit));
     }
   }
   if (

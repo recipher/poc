@@ -19,7 +19,7 @@ import { proRateByOf } from "./effective-policy";
 import { floatingOf } from "./floating-holidays";
 import { addDays, partsOf } from "./days";
 import { leaveYearBounds, leaveYearOn, yearOf } from "./leave-year";
-import { type Unit, unitOf } from "./policies";
+import { type Unit, unitOf, workingUnitOf } from "./policies";
 import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
 import { type NamedDay, outsideNotes } from "./time-off";
@@ -336,40 +336,44 @@ export async function readWorkerYear(
       typeName: typeNames.get(typeId) ?? "Time off",
     }));
   const employed = { startDate, leavingDate };
-  const offered = policy.types.map(
-    ({ type, settings: { counting, ...settings } }): OfferedType => {
+  const offered = policy.types.flatMap(
+    ({ type, settings: { counting, ...settings } }): OfferedType[] => {
+      // Not one counted per Occasion, which `addTimeOff` refuses.
+      if (counting.per === "occasion") return [];
       const rules = ruled.find(({ typeId }) => typeId === type.id)?.rules;
-      return {
-        id: type.id,
-        name: type.name,
-        family: type.family,
-        approval: settings.approval,
-        backdating: settings.backdating,
-        unit: unitOf({ counting }),
-        colour: colours[type.id] ?? 0,
-        ...(counting.per === "arrival"
-          ? {
-              arrival: {
-                unit: counting.unit,
-                allowance: counting.allowance,
-                allowanceForSeveral: counting.allowanceForSeveral,
-                window: counting.window,
-                mostBlocks: counting.mostBlocks,
-              },
-            }
-          : {}),
-        // What new Time off of it is judged with (ADR 0099).
-        ...(rules
-          ? {
-              scheduling: {
-                rules,
-                pieces: piecesOfType(ruledPieces, type.id, today),
-                leaveYear: policy.leaveYear,
-                employed,
-              },
-            }
-          : {}),
-      };
+      return [
+        {
+          id: type.id,
+          name: type.name,
+          family: type.family,
+          approval: settings.approval,
+          backdating: settings.backdating,
+          unit: unitOf({ counting }),
+          colour: colours[type.id] ?? 0,
+          ...(counting.per === "arrival"
+            ? {
+                arrival: {
+                  unit: counting.unit,
+                  allowance: counting.allowance,
+                  allowanceForSeveral: counting.allowanceForSeveral,
+                  window: counting.window,
+                  mostBlocks: counting.mostBlocks,
+                },
+              }
+            : {}),
+          // What new Time off of it is judged with (ADR 0099).
+          ...(rules
+            ? {
+                scheduling: {
+                  rules,
+                  pieces: piecesOfType(ruledPieces, type.id, today),
+                  leaveYear: policy.leaveYear,
+                  employed,
+                },
+              }
+            : {}),
+        },
+      ];
     },
   );
   const shownTypes = new Set([
@@ -504,10 +508,10 @@ export async function readWorkerYear(
 }
 
 /**
- * The unit `policy` counts the Type with `typeId` in: days where it
- * doesn't offer it.
+ * The unit `policy` counts Time off for no Arrival of the Type with
+ * `typeId` in: days where it doesn't offer it.
  */
 const typeUnitOf = (policy: EffectivePolicy, typeId: string): Unit => {
   const offered = policy.types.find(({ type }) => type.id === typeId);
-  return offered ? unitOf(offered.settings) : "days";
+  return offered ? workingUnitOf(offered.settings) : "days";
 };

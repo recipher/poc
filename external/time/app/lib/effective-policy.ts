@@ -15,6 +15,7 @@ import {
   type Holidays,
   type LeaveYear,
   type PolicyEntry,
+  setsOwnUnit,
   timesheetLower,
   timesheetOff,
   type Timesheet,
@@ -65,7 +66,7 @@ export interface Resolved<L extends PolicyLayer = PolicyLayer> {
  * when no layer offers it, or the last that lists it withdraws it. A Type
  * that sets no unit, counting per Leave year or not at all, inherits the
  * unit of what the layers above come to, hours or days, days where nothing
- * is above; one counted per Arrival has its own. One that
+ * is above; one counted per Occasion or per Arrival has its own. One that
  * counts per Leave year and leaves `proRate` to the layer above takes what
  * the layers above come to, pro-rating where none says. Accrual inherits
  * the same way, upfront where none says, and the Waiting period, none
@@ -88,7 +89,7 @@ export function resolveType<L extends PolicyLayer>(
     // (`setPolicyType` refuses to leave one in another).
     const { counting } = entry;
     const inheritsHours =
-      counting.per !== "arrival" &&
+      !setsOwnUnit(counting.per) &&
       counting.unit == null &&
       resolved !== undefined &&
       countsInHours(resolved.settings);
@@ -256,7 +257,7 @@ export function resolveTimesheet<L extends PolicyLayer>(
 /**
  * Why Floating Holidays add nothing in `stack`: the Type they float into
  * is withdrawn by a layer, doesn't count against an Entitlement, counts
- * per Arrival, or is offered by no layer. Nothing when they're Fixed, or float into a Type
+ * per Occasion or per Arrival, or is offered by no layer. Nothing when they're Fixed, or float into a Type
  * that counts. A Type they float into is never Archived: Archiving it is
  * refused.
  */
@@ -275,6 +276,7 @@ export function floatingHolidaysTrouble(
     {
       none: () => "notCounting",
       leaveYear: () => undefined,
+      occasion: () => "countsPerOccasion",
       arrival: () => "countsPerArrival",
     },
   );
@@ -294,6 +296,7 @@ export function countsPerLeaveYearIn(
     ? byCounting(resolved.settings.counting, {
         none: () => false,
         leaveYear: () => true,
+        occasion: () => false,
         arrival: () => false,
       })
     : false;

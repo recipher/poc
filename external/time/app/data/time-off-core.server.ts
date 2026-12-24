@@ -22,11 +22,7 @@ import {
   stackOf,
   type EffectivePolicy,
 } from "../lib/effective-policy.ts";
-import {
-  unitOf as unitOfSettings,
-  type Family,
-  type Unit,
-} from "../lib/policies.ts";
+import { workingUnitOf, type Family, type Unit } from "../lib/policies.ts";
 import {
   type CountedDay,
   type OutsideEmployment,
@@ -162,8 +158,8 @@ export async function unitOf(
 }
 
 /**
- * The unit the Worker with `workerId`'s Effective Policy counts the Type
- * with `typeId` in, read on `on`: days where it doesn't offer it, or Time
+ * The unit the Worker with `workerId`'s Effective Policy counts Time off
+ * for no Arrival of the Type with `typeId` in, read on `on`: days where it doesn't offer it, or Time
  * holds no Copy of the Worker.
  */
 export async function policyUnitOf(
@@ -186,7 +182,7 @@ export async function policyUnitOf(
   if (!worker) return "days";
   const policies = await readPoliciesInUse(on, worker.country);
   const resolved = resolveType(stackOf(policies, worker), typeId);
-  return resolved ? unitOfSettings(resolved.settings) : "days";
+  return resolved ? workingUnitOf(resolved.settings) : "days";
 }
 
 /**

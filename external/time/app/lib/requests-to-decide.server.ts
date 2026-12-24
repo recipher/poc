@@ -29,7 +29,7 @@ import { outsideNotes, type TimeOffSpan } from "./time-off";
 import type { OfferedType } from "./time-off-forms";
 import { countedText } from "./units";
 import { columnDaysOf, spanDaysOf } from "./day-lengths";
-import { type Unit, unitOf } from "./policies";
+import { type Unit, workingUnitOf } from "./policies";
 import { todayContext } from "./today.server";
 import { withDaysGiven } from "./worker-year.server";
 import type { WorkingCalendar } from "./working-days";
@@ -233,7 +233,7 @@ export async function requestsToDecideOf(
       const offered = policy.types.find(
         ({ type }) => type.id === request.typeId,
       );
-      const unit = offered ? unitOf(offered.settings) : request.unit;
+      const unit = offered ? workingUnitOf(offered.settings) : request.unit;
       const scheduling = await schedulingAround(
         offeredTypes.find(({ id }) => id === request.typeId)?.scheduling,
         request,

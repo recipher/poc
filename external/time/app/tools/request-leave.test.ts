@@ -138,8 +138,19 @@ let study: { id: string };
 let sickness: { id: string };
 let maternity: { id: string };
 let accrued: { id: string };
+let bereavement: { id: string };
 
 beforeAll(async () => {
+  bereavement = await offered("Bereavement leave", "leave", {
+    approval: true,
+    backdating: "unlimited",
+    counting: {
+      per: "occasion",
+      unit: "days",
+      proRate: false,
+      gives: { allowance: 5 },
+    },
+  });
   annual = await offered("Annual leave", "leave", {
     approval: true,
     backdating: "none",
@@ -401,6 +412,20 @@ describe("request_leave, proposing", () => {
       message:
         "Maternity leave is for an Arrival, which can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off: give them the link to it.",
     });
+  });
+
+  it("refuses leave counted per Occasion, sending the User to My time off without saying how it counts", async () => {
+    const worker = await aWorker();
+    const before = await written();
+
+    expect(
+      await refusalOf(proposed(worker, { typeId: bereavement.id, ...twoDays })),
+    ).toEqual({
+      reason: "refused",
+      message:
+        "Bereavement leave can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off: give them the link to it.",
+    });
+    expect(await written()).toEqual(before);
   });
 
   it("refuses a User who owns no Worker, and takes no dates but real ones", async () => {

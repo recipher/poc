@@ -118,7 +118,8 @@ export interface OutsideWindowFailure {
 /**
  * What adding Time off did: gave it, or refused it, because Time holds no
  * such Worker (`workerNotFound`) or they're Archived (`workerArchived`);
- * their Effective Policy doesn’t offer the Type (`typeNotOffered`); it
+ * their Effective Policy doesn’t offer the Type, or counts it per Occasion
+ * (`typeNotOffered`); it
  * counts the Type per Arrival and none is given (`arrivalNeeded`), or
  * doesn't and one is (`notPerArrival`); the Arrival isn't the Worker's
  * (`arrivalNotFound`); its Arrival's details are edited by someone who
@@ -306,7 +307,11 @@ export function createOwnTimeOffWrites(
       const { worker, policy } = found;
       if (worker.archived) return { ok: false, failure: "workerArchived" };
       const offered = policy.types.find(({ type }) => type.id === input.typeId);
-      if (!offered) return { ok: false, failure: "typeNotOffered" };
+      // One counted per Occasion can't be asked for: there's no Occasion to
+      // count it against.
+      if (!offered || offered.settings.counting.per === "occasion") {
+        return { ok: false, failure: "typeNotOffered" };
+      }
       const { counting } = offered.settings;
       const forArrival =
         input.arrivalId !== undefined || input.newArrival !== undefined;

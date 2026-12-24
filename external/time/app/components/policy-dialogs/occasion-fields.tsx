@@ -1,0 +1,163 @@
+import { FormField } from "@poc/ui/components/form-field";
+import { useId, useState } from "react";
+
+import { tickClass } from "../../lib/dialog-form";
+import { occasionLessThan, occasionProRateExample } from "../../lib/occasions";
+import type {
+  FullTimeWeek,
+  OccasionSetting,
+  OccasionUnit,
+} from "../../lib/policies";
+import { AmountInput, Suggestion } from "./dialog-parts";
+import { amountOf, typedOf, type Typed } from "./dialog-values";
+
+/**
+ * The settings of a Type counted per Occasion (ADR 0103), its unit chosen
+ * above them: its Allowance or no fixed amount, and, but in weeks, whether
+ * it's pro-rated, with an example. Where the layer above counts it per
+ * Occasion too and this gives less, a note says how, never a refusal.
+ */
+export function OccasionFields({
+  unit,
+  initial,
+  blank = false,
+  values,
+  errors,
+  above,
+  suggestion,
+  fullTimeWeek,
+  standardDay,
+}: {
+  unit: OccasionUnit;
+  initial: OccasionSetting;
+  /** Whether its Allowance starts blank, to be said in `unit`. */
+  blank?: boolean;
+  /** What was typed, when the action refused it. */
+  values: Record<string, string> | undefined;
+  errors: Partial<Record<string, string>>;
+  /** The layer above's per-Occasion setting, and its name, if it has one. */
+  above: { name: string; setting: OccasionSetting } | undefined;
+  /** The Allowance converted from the layer above's, where it's in another unit. */
+  suggestion?: { amount: number; note: string };
+  /** What the pro-rating example is worked against, as in the Type dialog. */
+  fullTimeWeek: FullTimeWeek | null;
+  standardDay: number;
+}) {
+  const id = useId();
+  const [noFixedAmount, setNoFixedAmount] = useState(
+    values
+      ? values.noFixedAmount !== undefined
+      : !blank && initial.gives.allowance === null,
+  );
+  const [allowance, setAllowance] = useState<Typed>(
+    values
+      ? {
+          value: values.occasionAllowance ?? "",
+          minutes: values.occasionAllowanceMinutes ?? "",
+        }
+      : typedOf(blank ? null : initial.gives.allowance, unit),
+  );
+  const [proRate, setProRate] = useState(
+    values ? values.proRate !== undefined : initial.proRate,
+  );
+  const amount = amountOf(allowance, unit);
+  const given =
+    (allowance.value.trim() !== "" || allowance.minutes.trim() !== "") &&
+    Number.isFinite(amount)
+      ? amount
+      : undefined;
+  const less =
+    above &&
+    above.setting.unit === unit &&
+    (noFixedAmount || given !== undefined)
+      ? occasionLessThan(
+          { allowance: noFixedAmount ? null : given! },
+          above.setting.gives,
+          unit,
+        )
+      : [];
+
+  return (
+    <>
+      {!noFixedAmount && (
+        <div className="flex flex-col gap-1">
+          <FormField
+            name="occasionAllowance"
+            id={`${id}-allowance`}
+            label="Allowance"
+            hint={
+              unit === "weeks"
+                ? "Whole weeks an Occasion; 0 for none"
+                : unit === "hours"
+                  ? "Hours and minutes an Occasion; 0 for none"
+                  : "Days an Occasion, in half days; 0 for none"
+            }
+            error={errors.occasionAllowance}
+          >
+            {(control) => (
+              <AmountInput
+                control={control}
+                name="occasionAllowance"
+                label="Allowance"
+                unit={unit}
+                typed={allowance}
+                onChange={setAllowance}
+              />
+            )}
+          </FormField>
+          {suggestion && (
+            <Suggestion
+              unit={unit}
+              suggestion={suggestion}
+              onUse={(amount) => setAllowance(typedOf(amount, unit))}
+            />
+          )}
+        </div>
+      )}
+      <label className="-mt-2 flex h-7 items-center gap-2">
+        <input
+          type="checkbox"
+          name="noFixedAmount"
+          className={tickClass}
+          checked={noFixedAmount}
+          onChange={(event) => setNoFixedAmount(event.target.checked)}
+        />
+        No fixed amount
+      </label>
+      {unit === "weeks" ? (
+        <p className="text-xs text-muted-foreground">
+          Never pro-rated: every calendar day counts, so a part-timer’s days off
+          are in it already.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              name="proRate"
+              className={tickClass}
+              checked={proRate}
+              onChange={(event) => setProRate(event.target.checked)}
+            />
+            Pro-rate by Working pattern, up as well as down
+          </label>
+          <p className="pl-6 text-xs text-muted-foreground">
+            {occasionProRateExample({
+              proRate,
+              allowance: noFixedAmount ? undefined : given,
+              unit,
+              fullTimeWeek,
+              standardDay,
+            })}
+          </p>
+        </div>
+      )}
+      {less.length > 0 && above && (
+        <p className="text-xs font-medium text-amber-700">
+          Less than {above.name} gives: {less.join("; ")}. Allowed, but is it
+          meant?
+        </p>
+      )}
+    </>
+  );
+}
