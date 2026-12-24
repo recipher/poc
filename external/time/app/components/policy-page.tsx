@@ -19,7 +19,6 @@ import {
   type Counting,
   doesNotCount,
   occasionUnits,
-  rollingLengthUnits,
   type Tier,
   tiersFrom,
   unlimited,
@@ -39,6 +38,7 @@ import {
   type WindowCloseUnit,
   type Protector,
 } from "../lib/policies";
+import { rollingLengthUnits, rollingRuns } from "../lib/rolling-setting";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import type { SchedulingRule } from "../lib/scheduling";
 import { sectionPaths } from "../lib/sections";
@@ -254,10 +254,8 @@ function changedDeadlineOf(value: unknown): Deadline | null {
  */
 function changedRollingOf(value: unknown): Counting | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  const { allowance, allowanceMinutes, length, proRate } = value as Record<
-    string,
-    unknown
-  >;
+  const { allowance, allowanceMinutes, length, runs, proRate } =
+    value as Record<string, unknown>;
   const { count, unit } = (length ?? {}) as Record<string, unknown>;
   const inHours = typeof allowanceMinutes === "number";
   return {
@@ -268,7 +266,7 @@ function changedRollingOf(value: unknown): Counting | undefined {
       count: Number(count),
       unit: rollingLengthUnits.find((known) => known === unit) ?? "months",
     },
-    runs: "backward",
+    runs: rollingRuns.find((known) => known === runs) ?? "backward",
     proRate: proRate === true,
   };
 }

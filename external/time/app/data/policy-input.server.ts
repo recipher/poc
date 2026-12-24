@@ -11,9 +11,6 @@ import {
   mostWaitingPeriod,
   arrivalUnits,
   occasionUnits,
-  mostRollingLength,
-  rollingLengthUnits,
-  rollingRuns,
   carryOverExpiryMonths,
   doesNotCount,
   families,
@@ -35,8 +32,6 @@ import {
   type ArrivalUnit,
   type DayUnit,
   type OccasionUnit,
-  type RollingLengthUnit,
-  type RollingRuns,
   type Unit,
   tiersFrom,
   unlimited,
@@ -46,6 +41,13 @@ import {
   type TypeSettings,
   type WindowCloseUnit,
 } from "../lib/policies";
+import {
+  mostRollingLength,
+  rollingLengthUnits,
+  rollingRuns,
+  type RollingLengthUnit,
+  type RollingRuns,
+} from "../lib/rolling-setting";
 import {
   amountMessage,
   inHalves,

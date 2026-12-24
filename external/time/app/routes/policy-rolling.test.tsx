@@ -9,12 +9,10 @@ import type { DB } from "../../db/types.ts";
 import { createEntitlementsData } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeData } from "../data/workers.server";
-import {
-  noCarryOver,
-  type RollingSetting,
-  type TypeSettings,
-} from "../lib/policies";
+import { noCarryOver, type TypeSettings } from "../lib/policies";
+import type { RollingSetting } from "../lib/rolling-setting";
 import { renderAt } from "../test/render";
+import { chooseOption } from "../test/select";
 
 // A Type counted per Rolling period on a Policy's page (ADR 0103). Each
 // case uses its own Countries and Types, so none clashes with another's.
@@ -88,6 +86,7 @@ const save = (form: ReturnType<typeof within>) =>
 
 const proRateLabel = "Pro-rate by Working pattern, up as well as down";
 const lengthLabel = "Rolling period’s length";
+const runsLabel = "Rolling period runs";
 
 describe("a Type counted per Rolling period", () => {
   it("is set as a sentence with its example in dates, pro-rated to begin with, as its cell and the Changes say", async () => {
@@ -106,7 +105,9 @@ describe("a Type counted per Rolling period", () => {
     expect(
       form.getByRole("combobox", { name: "Rolling period in" }),
     ).toHaveTextContent("months");
-    expect(form.getByText("back from each day taken")).toBeVisible();
+    expect(form.getByRole("combobox", { name: runsLabel })).toHaveTextContent(
+      "back from each day taken",
+    );
     expect(
       form.getByText(
         "A day taken on 10 Mar 2027 is counted with everything taken since 11 Mar 2026. Days beyond the Allowance are shown, never refused.",
@@ -159,6 +160,43 @@ describe("a Type counted per Rolling period", () => {
         "listitem",
       )[0],
     ).toHaveTextContent(/→ 40h in any 6 months/);
+  });
+
+  it("runs from the first day taken where chosen, as its example, its cell and the Changes say, and keeps it across units", async () => {
+    await offered("Care leave");
+    await addedPolicy("BB");
+    open("/policies/BB");
+
+    const form = await chosenPerRolling("Barbados", "Care leave");
+    await chooseOption(form, runsLabel, "from the first day taken");
+    expect(
+      form.getByText(
+        "First taken on 10 Mar 2027: that period runs to 9 Mar 2028. The next starts with the first day taken after that. Days beyond the Allowance are shown, never refused.",
+      ),
+    ).toBeVisible();
+    expect(form.queryByText(/in any/)).toBeNull();
+    expect(
+      form.getByText(/^By their pattern on the day the period starts, against/),
+    ).toBeVisible();
+    fireEvent.click(form.getByRole("radio", { name: /^Hours/ }));
+    expect(form.getByRole("combobox", { name: runsLabel })).toHaveTextContent(
+      "from the first day taken",
+    );
+    type(form, "Allowance, hours", "80");
+    save(form);
+
+    expect(
+      await cell(
+        "Barbados",
+        /^Care leave: 80h in 12 months from the first day taken, /,
+      ),
+    ).toBeInTheDocument();
+    open("/policies/BB?view=changes");
+    expect(
+      within(await screen.findByRole("list", { name: "Changes" })).getAllByRole(
+        "listitem",
+      )[0],
+    ).toHaveTextContent(/→ 80h in 12 months from the first day taken/);
   });
 
   it("asks for an Allowance and a length in bounds, saving nothing, and keeps what was typed", async () => {

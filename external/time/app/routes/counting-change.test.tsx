@@ -171,6 +171,34 @@ describe("the Type's dialog", () => {
     expect(form.queryByRole("note")).toBeNull();
   });
 
+  it("says leave already taken counts at once when Rolling periods start, or run the other way", async () => {
+    const once =
+      "Leave already taken counts at once, and may show some Workers as over.Changing it back restores all of this.";
+    await counts(perYear);
+    await asked("2026-07-06");
+    let form = await dialogOf();
+    chooses(form, /^Per Rolling period/);
+    expect(await savingNote(form)).toHaveTextContent(once);
+
+    await counts({
+      ...perYear,
+      counting: {
+        per: "rolling",
+        allowance: 5,
+        length: { count: 12, unit: "months" },
+        runs: "backward",
+        proRate: true,
+      },
+    });
+    form = await dialogOf();
+    expect(form.queryByRole("note", { name: "If you save" })).toBeNull();
+    const runs = "Rolling period runs";
+    await chooseOption(form, runs, "from the first day taken");
+    expect(await savingNote(form)).toHaveTextContent(once);
+    await chooseOption(form, runs, "back from each day taken");
+    expect(form.queryByRole("note", { name: "If you save" })).toBeNull();
+  });
+
   it("says the unit what's here keeps, and nothing where the Type isn't in use", async () => {
     const unused = await dialogOf();
     chooses(unused, /^Hours/);

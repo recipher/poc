@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import type { StandingDay } from "./balances.ts";
 import { addDays } from "./days.ts";
-import type { RollingSetting } from "./policies.ts";
+import type { RollingSetting } from "./rolling-setting.ts";
 import {
   backwardPeriodOf,
+  forwardPeriodOf,
   rollingLeaveOf,
   rollingLessThan,
   rollingDifferences,
@@ -256,6 +257,131 @@ describe("when the Balance changes", () => {
   });
 });
 
+describe("the forward period opened on a day", () => {
+  it.each([
+    ["2027-06-01", 12, "months", "2028-05-31"],
+    // A month without the date uses its last day, as a Window's close does.
+    ["2027-01-31", 1, "months", "2027-02-27"],
+    ["2028-02-29", 12, "months", "2029-02-27"],
+    ["2027-02-28", 12, "months", "2028-02-27"],
+    ["2027-06-01", 52, "weeks", "2028-05-29"],
+    ["2027-06-01", 1, "weeks", "2027-06-07"],
+  ] as const)("%s, %i %s long, ends on %s", (start, count, unit, end) => {
+    expect(forwardPeriodOf(start, { count, unit })).toEqual({ start, end });
+  });
+});
+
+describe("forward Rolling periods", () => {
+  const forward = { setting: { runs: "forward" } } as const;
+  /** Each period's dates and what it leaves. */
+  const periodsOf = (leave: ReturnType<typeof leaveOf>) =>
+    leave.periods.map(({ start, end, left }) => [start, end, left]);
+
+  it("open on the first counted day, Requested included, and next on the first after one ends, with a gap between", () => {
+    const leave = leaveOf(
+      [
+        ...days("2026-06-08", 2),
+        ...days("2027-01-11", 1, "requested"),
+        // The first ended on 7 June.
+        ...days("2027-08-02", 1, "requested"),
+      ],
+      forward,
+    );
+
+    expect(leave.periods).toEqual([
+      {
+        start: "2026-06-08",
+        end: "2027-06-07",
+        entitlement: 5,
+        taken: 2,
+        booked: 0,
+        awaiting: 1,
+        left: 2,
+      },
+      {
+        start: "2027-08-02",
+        end: "2028-08-01",
+        entitlement: 5,
+        taken: 0,
+        booked: 0,
+        awaiting: 1,
+        left: 4,
+      },
+    ]);
+    expect(leave.balanceOn(today)).toMatchObject({ taken: 2, left: 2 });
+    // In the gap none is open, so all of it could be taken.
+    expect(leave.balanceOn("2027-07-01")).toEqual({
+      entitlement: 5,
+      taken: 0,
+      booked: 0,
+      awaiting: 0,
+      left: 5,
+    });
+  });
+
+  it("split leave across an end by day, the first after it opening a new one", () => {
+    const leave = leaveOf(
+      [...days("2026-06-08", 3), ...days("2027-06-05", 7)],
+      forward,
+    );
+
+    expect(periodsOf(leave)).toEqual([
+      ["2026-06-08", "2027-06-07", -1],
+      ["2027-06-08", "2028-06-07", 1],
+    ]);
+    // Three before the end, of the two left, and four after it.
+    expect(leave.days.filter(({ over }) => over > 0)).toEqual([
+      { date: "2027-06-07", amount: 1, entitlement: 5, over: 1 },
+    ]);
+  });
+
+  it("go by the pattern on the opening day throughout", () => {
+    const patterns = [pattern("2026-01-01", 5), pattern("2026-12-01", 3)];
+    const leave = leaveOf(
+      [...days("2026-09-07", 4), ...days("2027-10-04", 1)],
+      { ...forward, patterns },
+    );
+
+    expect(leave.periods.map(({ entitlement }) => entitlement)).toEqual([5, 3]);
+    expect(leave.balanceOn(today).left).toBe(1);
+    // With none open, by the pattern that day.
+    expect(leaveOf([], { ...forward, patterns }).balanceOn(today).left).toBe(3);
+  });
+
+  it("all shift when earlier leave is recorded late", () => {
+    const held = [...days("2026-06-08", 1), ...days("2027-06-08", 1)];
+
+    expect(periodsOf(leaveOf(held, forward))).toEqual([
+      ["2026-06-08", "2027-06-07", 4],
+      ["2027-06-08", "2028-06-07", 4],
+    ]);
+    // The first now holds June 2026, and ends before the next June.
+    expect(
+      periodsOf(leaveOf([...days("2026-03-02", 1), ...held], forward)),
+    ).toEqual([
+      ["2026-03-02", "2027-03-01", 3],
+      ["2027-06-08", "2028-06-07", 4],
+    ]);
+  });
+
+  it("change what's left as one opens and ends, and by the pattern where none is open", () => {
+    const leave = leaveOf(
+      [...days("2026-06-08", 2), ...days("2027-08-02", 1)],
+      {
+        ...forward,
+        patterns: [pattern("2026-01-01", 5), pattern("2027-07-01", 4)],
+      },
+    );
+
+    expect(leave.changesAfter(today)).toEqual([
+      { on: "2027-06-08", left: 5, by: 2, because: "leave" },
+      { on: "2027-07-01", left: 4, by: -1, because: "pattern" },
+      { on: "2027-08-02", left: 3, by: -1, because: "leave" },
+      { on: "2028-08-02", left: 4, by: 1, because: "leave" },
+    ]);
+  });
+});
+
 describe("a per-Rolling-period setting in words", () => {
   it("is an example in dates", () => {
     expect(rollingExampleText(fiveInTwelve)).toBe(
@@ -268,6 +394,9 @@ describe("a per-Rolling-period setting in words", () => {
       }),
     ).toBe(
       "A day taken on 10 Mar 2027 is counted with everything taken since 25 Feb 2027.",
+    );
+    expect(rollingExampleText({ ...fiveInTwelve, runs: "forward" })).toBe(
+      "First taken on 10 Mar 2027: that period runs to 9 Mar 2028. The next starts with the first day taken after that.",
     );
   });
 
@@ -288,6 +417,16 @@ describe("a per-Rolling-period setting in words", () => {
       "in any 26 weeks, not 12 months",
       "not pro-rated",
     ]);
+    const forward: RollingSetting = { ...fiveInTwelve, runs: "forward" };
+    expect(rollingDifferences(forward, fiveInTwelve)).toEqual([
+      "from the first day taken, not back from each day taken",
+    ]);
+    expect(
+      rollingDifferences(
+        { ...forward, length: { count: 6, unit: "months" } },
+        forward,
+      ),
+    ).toEqual(["in 6 months, not 12 months"]);
   });
 
   it("gives less with a smaller amount, or the same in a longer period", () => {
@@ -311,5 +450,11 @@ describe("a per-Rolling-period setting in words", () => {
         length: { count: 52, unit: "weeks" },
       }),
     ).toEqual(["in any 12 months, not 52 weeks"]);
+    // Back from each day, no 12 months may hold more than the amount.
+    const forward: RollingSetting = { ...fiveInTwelve, runs: "forward" };
+    expect(rollingLessThan(forward, fiveInTwelve)).toEqual([]);
+    expect(rollingLessThan(fiveInTwelve, forward)).toEqual([
+      "back from each day taken, not from the first day taken",
+    ]);
   });
 });

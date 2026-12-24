@@ -10,7 +10,8 @@ import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
-import type { RollingSetting, TypeSettings } from "../lib/policies";
+import type { TypeSettings } from "../lib/policies";
+import type { RollingSetting } from "../lib/rolling-setting";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 
@@ -193,6 +194,58 @@ describe("the form for such a Type", () => {
       "Puts leave already Approved over too: 4 Aug 2027.",
     );
     expect(form.getByRole("button", { name: "Record leave" })).toBeEnabled();
+  });
+});
+
+describe("the form for a Type counted from the first day taken", () => {
+  beforeEach(async () => {
+    await setTo(
+      (await policies.defaultPolicy()).id,
+      settings({ runs: "forward" }),
+    );
+  });
+
+  it("says how much falls in each period, and when it starts a new one", async () => {
+    // To 5 July 2027.
+    await leave("2026-07-06", "2026-07-08");
+
+    const form = await asking("Friday 2 July 2027", "Wednesday 7 July 2027");
+
+    const counts = countsIn(form);
+    expect(counts).toHaveTextContent(
+      "2 days in the 12 months 6 Jul 2026 – 5 Jul 2027, leaving 0 days.",
+    );
+    expect(counts).toHaveTextContent(
+      "2 days in the 12 months 6 Jul 2027 – 5 Jul 2028, leaving 3 days.",
+    );
+    expect(counts).toHaveTextContent("Starts a new 12 months on 6 Jul 2027.");
+    expect(counts).not.toHaveTextContent(/could be taken|\bover\b|rolling/i);
+  });
+
+  it("names the leave already there that starting one sooner puts over, on the request's card too", async () => {
+    await leave("2028-01-10", "2028-01-13");
+    const said = [
+      "Starts a new 12 months on 6 Sep 2027, not 10 Jan 2028.",
+      "Puts leave already Approved over too: 13 Jan 2028.",
+    ];
+
+    const form = await asking(
+      "Monday 6 September 2027",
+      "Tuesday 7 September 2027",
+    );
+    for (const line of said) expect(countsIn(form)).toHaveTextContent(line);
+    expect(form.getByRole("button", { name: "Request leave" })).toBeEnabled();
+
+    await leave("2027-09-06", "2027-09-07", true);
+    cleanup();
+    renderAt(`/team/${oliver.id}`, data, asApprover);
+    const agreed = await screen.findByRole("group", {
+      name: "1 thing approving it agrees to",
+    });
+    for (const line of said) expect(agreed).toHaveTextContent(line);
+    expect(agreed).toHaveTextContent(
+      "2 days in the 12 months 6 Sep 2027 – 5 Sep 2028, left: 1 day → 1 day over",
+    );
   });
 });
 

@@ -12,8 +12,6 @@ import {
   type DayUnit,
   type OccasionAmount,
   type OccasionGives,
-  type RollingLengthUnit,
-  type RollingRuns,
   type PolicyEntry,
   type Protector,
   type TypeSettings,
@@ -22,6 +20,7 @@ import {
   type Unit,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
+import type { RollingLengthUnit, RollingRuns } from "../lib/rolling-setting.ts";
 import {
   isNotice,
   isRequirement,

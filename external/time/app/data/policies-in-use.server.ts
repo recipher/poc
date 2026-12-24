@@ -20,8 +20,6 @@ import {
   type Holidays,
   type HolidaysKind,
   type OccasionGives,
-  type RollingLengthUnit,
-  type StoredRollingRuns,
   type PolicyEntry,
   type Protector,
   type Timesheet,
@@ -29,6 +27,7 @@ import {
   type Unit,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
+import type { RollingLengthUnit, RollingRuns } from "../lib/rolling-setting.ts";
 import {
   type SchedulingRuleUnit,
   type SchedulingRule,
@@ -73,7 +72,7 @@ interface PolicyTypeRow extends WaitingPeriodColumns {
   rollingAllowanceMinutes: number | null;
   rollingLength: number | null;
   rollingLengthUnit: RollingLengthUnit | null;
-  rollingRuns: StoredRollingRuns | null;
+  rollingRuns: RollingRuns | null;
   proRate: boolean | null;
   accrual: Accrual | null;
   pausedBy: string[];
@@ -248,7 +247,7 @@ function countingOf(
       },
     };
   }
-  if (row.rollingRuns === "backward") {
+  if (row.rollingRuns !== null) {
     return {
       per: "rolling",
       ...(row.unit !== null && { unit: inHours ? "hours" : "days" }),

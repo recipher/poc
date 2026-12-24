@@ -14,8 +14,6 @@ import type {
   HolidaysKind,
   OccasionGives,
   OccasionUnit,
-  RollingLengthUnit,
-  StoredRollingRuns,
   TierNumber,
   TimesheetState,
   Unit,
@@ -23,6 +21,10 @@ import type {
   WaitingPeriodVariant,
   WindowCloseUnit,
 } from "../app/lib/policies.ts";
+import type {
+  RollingLengthUnit,
+  RollingRuns,
+} from "../app/lib/rolling-setting.ts";
 import type {
   SchedulingRuleKind,
   SchedulingRuleUnit,
@@ -360,7 +362,7 @@ export interface PolicyTypes {
   rollingAllowanceMinutes: number | null;
   rollingLength: number | null;
   rollingLengthUnit: RollingLengthUnit | null;
-  rollingRuns: StoredRollingRuns | null;
+  rollingRuns: RollingRuns | null;
   typeId: string;
   unit: Unit | null;
   waitingPeriodLength: number | null;
