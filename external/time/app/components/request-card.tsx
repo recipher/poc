@@ -227,7 +227,11 @@ export function RequestCard({
     >
       <RequestBody request={request} />
       {decider === "decide" ? (
-        <Decide ids={[request.id]} workerName={workerName} />
+        <Decide
+          ids={[request.id]}
+          occasionVersion={request.itsFor?.version}
+          workerName={workerName}
+        />
       ) : (
         <NotYours decider={decider} />
       )}
@@ -326,13 +330,17 @@ export function UndecidedNotice() {
 /**
  * Approve, in one click, carrying no reason; or Decline, with an optional
  * reason the Worker reads and the History keeps: for one request, or, as
- * "Approve all" and "Decline all", for each of `ids`.
+ * "Approve all" and "Decline all", for each of `ids`. One for an Occasion
+ * sends the version of it shown (`occasionVersion`), so approving is stopped
+ * where that has changed.
  */
 export function Decide({
   ids,
+  occasionVersion,
   workerName,
 }: {
   ids: readonly string[];
+  occasionVersion?: number | undefined;
   workerName: string;
 }) {
   const fieldId = useId();
@@ -355,6 +363,13 @@ export function Decide({
         <>
           <input type="hidden" name="intent" value="decide-time-off" />
           <input type="hidden" name="id" value={ids[0]} />
+          {occasionVersion !== undefined && (
+            <input
+              type="hidden"
+              name="occasionVersion"
+              value={occasionVersion}
+            />
+          )}
         </>
       )}
       {declining ? (

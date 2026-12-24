@@ -21,9 +21,15 @@ export type ShownOccasionCard = OccasionCardFigures & {
  * One Type counted per Occasion, beside the Balance cards (ADR 0103), never
  * said in that word: "A fresh amount each time", then a row for each thing
  * the leave is for, by its Case and date, and no total across them. The first isn't
- * said once none of them takes any more.
+ * said once none of them takes any more. `actions` go under each row.
  */
-export function OccasionCard({ card }: { card: ShownOccasionCard }) {
+export function OccasionCard({
+  card,
+  actions,
+}: {
+  card: ShownOccasionCard;
+  actions?: ((occasionId: string) => React.ReactNode) | undefined;
+}) {
   return (
     <li
       aria-label={card.typeName}
@@ -46,7 +52,9 @@ export function OccasionCard({ card }: { card: ShownOccasionCard }) {
       )}
       <ul className="flex flex-col gap-3">
         {card.rows.map((row) => (
-          <Row key={row.occasionId} row={row} colour={card.colour} />
+          <Row key={row.occasionId} row={row} colour={card.colour}>
+            {actions?.(row.occasionId)}
+          </Row>
         ))}
       </ul>
     </li>
@@ -60,7 +68,15 @@ export function OccasionCard({ card }: { card: ShownOccasionCard }) {
  * its Deadline while something is left to take, what of its leave is late or
  * in more Blocks than usual, and each Adjustment with its reason.
  */
-function Row({ row, colour }: { row: OccasionRow; colour: number }) {
+function Row({
+  row,
+  colour,
+  children,
+}: {
+  row: OccasionRow;
+  colour: number;
+  children?: React.ReactNode;
+}) {
   const { caseName } = row;
   const { left, takesNoMore } = row;
   const over = left !== null && left < 0;
@@ -102,6 +118,7 @@ function Row({ row, colour }: { row: OccasionRow; colour: number }) {
           {sentence}
         </span>
       ))}
+      {children}
     </li>
   );
 }
