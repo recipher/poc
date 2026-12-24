@@ -71,6 +71,7 @@ import * as countOccasionsInCalendarDays from "./2026123420_count_occasions_in_c
 import * as createOccasionAdjustments from "./2026123430_create_occasion_adjustments.ts";
 import * as createPolicyTypeCases from "./2026123450_create_policy_type_cases.ts";
 import * as createRollingAdjustments from "./2026123480_create_rolling_adjustments.ts";
+import * as keepRollingPeriodsUnit from "./2026123490_keep_rolling_periods_unit.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -155,4 +156,5 @@ export const migrations: Migrations = {
   "2026123430_create_occasion_adjustments": createOccasionAdjustments,
   "2026123450_create_policy_type_cases": createPolicyTypeCases,
   "2026123480_create_rolling_adjustments": createRollingAdjustments,
+  "2026123490_keep_rolling_periods_unit": keepRollingPeriodsUnit,
 };
