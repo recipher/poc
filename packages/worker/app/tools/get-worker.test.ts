@@ -3,7 +3,7 @@ import { accounts } from "@poc/account/seed";
 import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { resultLimitBytes } from "@poc/tools";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
 
 import { workers as seeded } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
@@ -97,6 +97,7 @@ describe("get_worker", () => {
       region: "JP-27",
       email: "kenjiwatanabe@recipher.co.uk",
       startDate: "2019-09-02",
+      serviceDate: null,
       leavingDate: "2027-03-31",
       account: {
         id: brightside.id,
@@ -109,6 +110,23 @@ describe("get_worker", () => {
       link: `/worker/workers/${kenji.id}`,
     });
     expect(bytes).toBeLessThan(resultLimitBytes);
+  });
+
+  it("returns the Service date of a Worker who has one", async () => {
+    await owner
+      .updateTable("workers")
+      .set({ serviceDate: "2016-09-02" })
+      .where("id", "=", kenji.id)
+      .execute();
+    onTestFinished(async () => {
+      await owner
+        .updateTable("workers")
+        .set({ serviceDate: null })
+        .where("id", "=", kenji.id)
+        .execute();
+    });
+
+    expect(await get(kenji.id)).toHaveProperty("serviceDate", "2016-09-02");
   });
 
   it("returns no Leaving date for a Worker who isn't leaving, and no Account for an Unallocated one", async () => {
@@ -240,6 +258,7 @@ describe("get_worker", () => {
         "payGroup",
         "region",
         "role",
+        "serviceDate",
         "startDate",
         "status",
       ].sort(),

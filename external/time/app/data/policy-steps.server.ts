@@ -4,10 +4,12 @@ import { z } from "zod";
 import {
   amountText,
   type DayUnit,
+  inheritUnit,
   policyMessages as messages,
+  type TypeSettings,
 } from "../lib/policies.ts";
 import { inOrderOfService, type Step, stepsProblem } from "../lib/steps.ts";
-import { stepField } from "../lib/steps-form.ts";
+import { stepField, stepsValues } from "../lib/steps-form.ts";
 import { serviceText } from "../lib/steps-text.ts";
 import {
   amountMessage,
@@ -28,7 +30,7 @@ export type StepSent = z.infer<typeof stepInput>;
 
 /**
  * The Steps a form sends, as JSON in `steps` (`stepsValues`): none when it
- * sends none, or `undefined` when they aren't a list of Steps, whatever's
+ * sends none (`withStandingSteps` first gives it those that stand), or `undefined` when they aren't a list of Steps, whatever's
  * typed in each, which `stepsIssues` judges.
  */
 export function stepsSent(values: unknown): StepSent[] | undefined {
@@ -40,6 +42,29 @@ export function stepsSent(values: unknown): StepSent[] | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * A Type's form's `values`, with the Steps that stand where it sends no
+ * `steps` at all, as a page opened before there were Steps doesn't, so
+ * saving it can't take them away: those `standing`, what the Policy or else
+ * the layers above it say of the Type, has in the unit sent. A form that
+ * sends an empty list has none.
+ */
+export function withStandingSteps(
+  values: Record<string, string>,
+  standing: TypeSettings | undefined,
+): Record<string, string> {
+  if (values.steps !== undefined || values.counts !== "leaveYear") {
+    return values;
+  }
+  const counting = standing?.counting;
+  if (counting?.per !== "leaveYear") return values;
+  const { steps, unit = "days" } = counting;
+  const sent =
+    (values.unit === inheritUnit ? values.inheritedUnit : values.unit) ??
+    "days";
+  return sent === unit ? { ...values, ...stepsValues(steps, unit) } : values;
 }
 
 /** Whole months of service typed as years and months, `NaN` for anything else. */

@@ -207,11 +207,12 @@ describe("a Worker's Changes tab", () => {
     expect(within(header).getByText("2 Feb 2026")).toBeInTheDocument();
   });
 
-  it("shows the Leaving date beside the Start date in the header, when there is one", async () => {
+  it("shows the Service date and Leaving date beside the Start date in the header, when there are any", async () => {
     const id = await add({
       ...ines,
       name: "Efua Asante",
       email: "efua.asante@example.com",
+      serviceDate: "2021-02-02",
       leavingDate: "2027-03-31",
     });
     renderAt(`/workers/${id}/changes`);
@@ -230,6 +231,7 @@ describe("a Worker's Changes tab", () => {
     ).toEqual(
       expect.arrayContaining([
         ["Started", "2 Feb 2026"],
+        ["Service date", "2 Feb 2021"],
         ["Leaving", "31 Mar 2027"],
       ]),
     );
@@ -242,6 +244,7 @@ describe("a Worker's Changes tab", () => {
       "Country",
       "Email",
       "Started",
+      "Service date",
       "Leaving",
       "Pay group",
     ]);
@@ -278,6 +281,7 @@ describe("a Worker's Changes tab", () => {
       ["Region", "—"],
       ["Email", "ines.brandt@example.com"],
       ["Start date", "2 Feb 2026"],
+      ["Service date", "—"],
       ["Leaving date", "—"],
       ["Archived", "No"],
     ]);
@@ -452,6 +456,26 @@ describe("how a Worker's Change shows its fields", () => {
       ["Leaving date", "31 Mar 2027 → 30 Jun 2027"],
     ]);
     expect(fields(cleared)).toEqual([["Leaving date", "30 Jun 2027 → —"]]);
+  });
+
+  it("shows setting, changing and clearing a Service date as dates", async () => {
+    const adwoa = {
+      ...ines,
+      name: "Adwoa Boateng",
+      email: "adwoa.boateng@example.com",
+    };
+    const id = await add(adwoa);
+    for (const serviceDate of ["2021-02-02", "2020-02-02", null]) {
+      await data.editWorker(id, { ...adwoa, serviceDate });
+    }
+    renderAt(`/workers/${id}/changes`);
+
+    const [cleared, changed, set] = await changes();
+    expect(fields(set)).toEqual([["Service date", "— → 2 Feb 2021"]]);
+    expect(fields(changed)).toEqual([
+      ["Service date", "2 Feb 2021 → 2 Feb 2020"],
+    ]);
+    expect(fields(cleared)).toEqual([["Service date", "2 Feb 2020 → —"]]);
   });
 
   it("shows a change of Account by each Account's current name, linked to it in Account through the Shell", async () => {

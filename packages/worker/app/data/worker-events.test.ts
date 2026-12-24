@@ -38,6 +38,7 @@ const mia: WorkerInput = {
   region: null,
   email: "mia.novak@example.com",
   startDate: "2026-02-02",
+  serviceDate: null,
   leavingDate: null,
   accountId: accountId("Dunmore Estates"),
   payGroupId: null,
@@ -139,6 +140,34 @@ describe("Worker's writes announce Events", () => {
             version: 2,
           },
           { leavingDate: "2027-03-31" },
+        ),
+      },
+    ]);
+  });
+
+  it("announces a changed Service date as an ordinary change, with what it was, and Archiving with it still there", async () => {
+    const { data, publisher } = writer();
+    const { id, input } = byName("Esther Maetala");
+
+    await data.editWorker(id, { ...input, serviceDate: "2001-03-01" });
+    await data.archiveWorker(id);
+
+    const worker = { id, ...input, serviceDate: "2001-03-01" };
+    expect(publisher.published).toEqual([
+      {
+        source: "poc.worker",
+        detailType: "Worker changed",
+        detail: announced(
+          { ...worker, archived: false, version: 2 },
+          { serviceDate: null },
+        ),
+      },
+      {
+        source: "poc.worker",
+        detailType: "Worker archived",
+        detail: announced(
+          { ...worker, archived: true, version: 3 },
+          { archived: false },
         ),
       },
     ]);
