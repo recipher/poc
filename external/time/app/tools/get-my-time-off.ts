@@ -54,7 +54,9 @@ const balance = z.object({
  * function (`readWorkerYear`) for the Worker the page would show them
  * (`ownWorkerOf`): the Types they may take, their Balances, and their Time
  * off, Absence included. Of their parental leave it gives the Time off,
- * what's left and the Window, never the Arrival. It gives no reason for
+ * what's left and the Window, never the Arrival. Of a Type counted per
+ * Occasion it gives the Time off, and that what's left is on the page,
+ * never the Occasion (ADR 0103). It gives no reason for
  * Time off Declined or Cancelled, which is in its History, and nothing of
  * their Timesheet, Working patterns, Policies or Adjustments.
  */
@@ -67,6 +69,7 @@ export const getMyTimeOff = defineTool({
     "A Balance's figures are all in its `unit`. One with a `window` is of parental leave: it is counted for one Arrival, not for the Leave year, and may be taken only from the window's `firstDay` to its `lastDay`. `left` below nothing means over; null means no limit but the window.",
     balanceRule,
     schedulingRule,
+    "A Type with `leftInMyTimeOff` has no Balance here: never say it has nothing left, or no limit. Say that what's left of it is in My time off, and give the `link`.",
     "Why Time off was Declined or Cancelled isn't returned: say that it was, and give its link, where the User can read the reason. Say nothing of what the reason was or wasn't, their Balance included.",
     todayRule,
     "It refuses a User who has no Worker of their own.",
@@ -91,6 +94,10 @@ export const getMyTimeOff = defineTool({
             "Whether they may ask for it now. false for a Type they only have Time off of.",
           ),
         needsApproval: z.boolean().optional(),
+        leftInMyTimeOff: z
+          .literal(true)
+          .optional()
+          .describe("What's left of it isn't given here, only in My time off."),
       }),
     ),
     balances: listOf(balance),
@@ -180,6 +187,7 @@ export const getMyTimeOff = defineTool({
           family,
           offered: offered !== undefined,
           needsApproval: offered?.approval,
+          ...(offered?.occasion && { leftInMyTimeOff: true as const }),
         })),
       ),
       balances: listed([

@@ -13,6 +13,7 @@ import type {
   Backdating,
   Family,
   LeaveYear,
+  OccasionSetting,
   Unit,
 } from "./policies.ts";
 import type {
@@ -34,6 +35,8 @@ export const timeOffFields = [
   "expectedDate",
   "actualDate",
   "children",
+  "occasion",
+  "occasionDate",
 ] as const;
 
 /** A field of the form, or `form` for an error of the whole. */
@@ -58,6 +61,8 @@ export const timeOffMessages = {
   expectedDate: "Give the expected date",
   actualDate: "Give the date it happened, or none",
   children: "Give how many children, from 1 to 9",
+  occasion: "Say which of these it’s for, or that it’s something new",
+  occasionDate: "Give the day it happens or began",
 } as const;
 
 /** A new Arrival as the form holds it while it's filled in. */
@@ -111,6 +116,9 @@ export function arrivalFactsOf(draft: ArrivalDraft): ArrivalFacts | undefined {
 /** "Which Arrival?"'s choice of a new one, as the form sends it. */
 export const newArrivalChoice = "new";
 
+/** "Is it for something already here?"'s choice of something new, as sent. */
+export const newOccasionChoice = "new";
+
 /** The most an Approver's reason for a decision may say. */
 export const mostReasonCharacters = 500;
 
@@ -127,6 +135,8 @@ export interface OfferedType {
   colour?: number;
   /** How its Effective Policy counts it per Arrival, when it does. */
   arrival?: ArrivalSetting;
+  /** How its Effective Policy counts it per Occasion, when it does. */
+  occasion?: OccasionSetting;
   /**
    * Its Scheduling rules, when it has any, with the Worker's Standing
    * Time off of it around the Leave year, that new Time off is judged with.

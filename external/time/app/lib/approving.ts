@@ -22,12 +22,14 @@ export interface Agreement {
  * What a request's card says in its one box, whatever way its Type counts:
  * everything approving agrees to, none being within what the Worker has;
  * what's `left` before and after; and `notes` nothing hangs on. Each way of
- * counting gives its own.
+ * counting gives its own. `unweighed`, it hasn't been held against what the
+ * Worker has, so having nothing to agree to doesn't say it's within that.
  */
 export interface Approving {
   agrees: Agreement[];
   left: string[];
   notes: string[];
+  unweighed?: true;
 }
 
 const linesOf = (lines: readonly string[]): Agreement[] =>
@@ -129,3 +131,23 @@ export function approvingForArrival({
     notes: [],
   };
 }
+
+/**
+ * Approving a request for an Occasion, on `date`: it counts against what
+ * that gives alone, never a Balance. Its days `outside` the Worker's
+ * employment are agreed to.
+ */
+export const approvingForOccasion = ({
+  date,
+  outside,
+}: {
+  date: string;
+  outside: readonly string[];
+}): Approving => ({
+  agrees: linesOf(outside),
+  left: [],
+  notes: [
+    `For what happens or began on ${shortDayText(date)}, and counted against that alone.`,
+  ],
+  unweighed: true,
+});

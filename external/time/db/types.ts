@@ -12,6 +12,7 @@ import type {
   Family,
   HolidaysKind,
   OccasionGives,
+  OccasionUnit,
   RollingLengthUnit,
   StoredRollingRuns,
   TierNumber,
@@ -237,6 +238,24 @@ export interface ListCache {
   type: string;
 }
 
+export interface Occasions {
+  allowance: Numeric | null;
+  allowanceMinutes: number | null;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  date: string;
+  fullTimeWeekDays: number;
+  fullTimeWeekMinutes: number;
+  id: string;
+  proRate: boolean;
+  typeId: string;
+  unit: OccasionUnit;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
+  workerId: string;
+}
+
 export interface Outbox {
   createdAt: Generated<Timestamp>;
   detail: Json;
@@ -359,6 +378,7 @@ export interface TimeOff {
   firstDay: string;
   id: string;
   lastDay: string | null;
+  occasionId: string | null;
   slots: Generated<string | null>;
   startsAfternoon: Generated<boolean>;
   state: TimeOffState;
@@ -476,6 +496,7 @@ export interface DB {
   holidayCountryYears: HolidayCountryYears;
   legalEntityCopies: LegalEntityCopies;
   listCache: ListCache;
+  occasions: Occasions;
   outbox: Outbox;
   payGroupCopies: PayGroupCopies;
   policies: Policies;

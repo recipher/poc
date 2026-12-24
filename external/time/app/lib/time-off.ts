@@ -81,6 +81,19 @@ export function asTeamLeave<
     : undefined;
 }
 
+/**
+ * Whether Time off counts however its Type does today: it's for neither an
+ * Arrival nor an Occasion, which it would count against alone, for good
+ * (ADRs 0083, 0103).
+ */
+export const countsAsItsType = ({
+  arrivalId = null,
+  occasionId = null,
+}: {
+  arrivalId?: string | null;
+  occasionId?: string | null;
+}) => arrivalId === null && occasionId === null;
+
 /** Each state's name, as the pages say it. */
 export const stateNames = {
   requested: "Requested",
@@ -513,20 +526,29 @@ export interface OpenStart {
  * What Open Absence starting at `open` counts by `calendar` from its first
  * day through `through` (ADRs 0066, 0067): each Working day's halves, less
  * those `others`, the Worker's other Standing Time off, hold, as Leave it
- * runs into keeps its days.
+ * runs into keeps its days. In weeks (`unit`), every calendar day none of
+ * `others` holds any of, as those have no Half days.
  */
 export function countOpenAbsence(
   calendar: WorkingCalendar,
   open: OpenStart,
   through: string,
   others: readonly TimeOffSpan[],
+  unit: Unit = "days",
 ) {
   const days: CountedDay[] = [];
   if (through >= open.firstDay) {
     const span = { ...open, lastDay: through, endsMorning: false };
-    for (const { date } of countTimeOff(calendar, span).days) {
+    for (const day of countTimeOffIn(unit, calendar, span).days) {
+      const { date } = day;
       const { morning, afternoon } = halvesOn(span, date);
       const held = others.map((other) => halvesOn(other, date));
+      if (unit === "weeks") {
+        if (!held.some((halves) => halves.morning || halves.afternoon)) {
+          days.push(day);
+        }
+        continue;
+      }
       const free = (half: "morning" | "afternoon") =>
         !held.some((halves) => halves[half]);
       const row = countedHalves(

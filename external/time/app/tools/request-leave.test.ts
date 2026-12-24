@@ -397,7 +397,7 @@ describe("request_leave, proposing", () => {
     ).toEqual({
       reason: "refused",
       message:
-        "Absence can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off: give them the link to it.",
+        "Absence can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off: give them the link to it, /time/my-time-off/2026",
     });
     expect(
       await refusalOf(
@@ -410,7 +410,7 @@ describe("request_leave, proposing", () => {
     ).toEqual({
       reason: "refused",
       message:
-        "Maternity leave is for an Arrival, which can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off: give them the link to it.",
+        "Maternity leave is for an Arrival, which can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off: give them the link to it, /time/my-time-off/2026",
     });
   });
 
@@ -435,7 +435,7 @@ describe("request_leave, proposing", () => {
     ).toEqual({
       reason: "refused",
       message:
-        "Carer’s leave can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off: give them the link to it.",
+        "Carer’s leave can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off: give them the link to it, /time/my-time-off/2026",
     });
     expect(await written()).toEqual(before);
   });
@@ -449,7 +449,7 @@ describe("request_leave, proposing", () => {
     ).toEqual({
       reason: "refused",
       message:
-        "Bereavement leave can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off: give them the link to it.",
+        "Bereavement leave can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off: give them the link to it, /time/my-time-off/2026",
     });
     expect(await written()).toEqual(before);
   });

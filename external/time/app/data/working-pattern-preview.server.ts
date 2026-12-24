@@ -265,6 +265,7 @@ async function totalsOf(trx: Transaction<DB>, workerId: string) {
       "timeOff.id",
       "timeOff.typeId",
       "timeOff.arrivalId",
+      "timeOff.occasionId",
       "types.name as typeName",
       "timeOff.firstDay",
       "timeOff.lastDay",
@@ -280,10 +281,23 @@ async function totalsOf(trx: Transaction<DB>, workerId: string) {
     .execute();
   return Promise.all(
     rows.map(
-      async ({ days, minutes, state, typeId, arrivalId, ...timeOff }) => ({
+      async ({
+        days,
+        minutes,
+        state,
+        typeId,
+        arrivalId,
+        occasionId,
+        ...timeOff
+      }) => ({
         ...timeOff,
         state: standingState(state),
-        unit: await unitOf(trx, { workerId, arrivalId, typeId }),
+        unit: await unitOf(trx, {
+          workerId,
+          arrivalId,
+          occasionId,
+          typeId,
+        }),
         total: { days: Number(days), minutes: Number(minutes) },
       }),
     ),

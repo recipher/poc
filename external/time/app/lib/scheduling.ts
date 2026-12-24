@@ -7,7 +7,11 @@
  * today is always an argument.
  */
 import { daysText, weeksText } from "./policies.ts";
-import type { StandingState, TimeOffSpan } from "./time-off.ts";
+import {
+  countsAsItsType,
+  type StandingState,
+  type TimeOffSpan,
+} from "./time-off.ts";
 import type { WorkingCalendar } from "./working-days.ts";
 import { dayMonthName, isSeason, type Season, seasonDays } from "./seasons.ts";
 import { patternOn } from "./working-patterns.ts";
@@ -403,11 +407,15 @@ export interface DaysGivenRun {
 export type StandingPieceOfType = Omit<SchedulingPiece, "lastDay"> & {
   typeId: string;
   lastDay: string | null;
+  arrivalId?: string | null;
+  occasionId?: string | null;
 };
 
 /**
  * The pieces of `pieces` of the Type `typeId`, as the rules judge them:
- * an open piece runs to `today`, or its first day if later.
+ * an open piece runs to `today`, or its first day if later. Time off for an
+ * Arrival or an Occasion is never judged by them, as it doesn't count per
+ * Leave year whatever its Type does now.
  */
 export const piecesOfType = (
   pieces: readonly StandingPieceOfType[],
@@ -415,7 +423,7 @@ export const piecesOfType = (
   today: string,
 ): SchedulingPiece[] =>
   pieces
-    .filter((piece) => piece.typeId === typeId)
+    .filter((piece) => piece.typeId === typeId && countsAsItsType(piece))
     .map(
       ({
         id,

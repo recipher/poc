@@ -299,6 +299,109 @@ describe("time_app", () => {
     ).rejects.toThrow(/time_off_arrival_worker_fkey/);
   });
 
+  it("can add to and change Occasions but never delete one, nor change whose or what Type one is, nor any Time off's Occasion", async () => {
+    await grantAppRole(owner, "time", "time_app");
+
+    const { rows } = await sql<Record<string, boolean>>`
+      select has_table_privilege('time_app', 'occasions', 'select') as selects,
+        has_table_privilege('time_app', 'occasions', 'insert') as inserts,
+        has_table_privilege('time_app', 'occasions', 'update') as updates,
+        has_table_privilege('time_app', 'occasions', 'delete') as deletes,
+        has_table_privilege('time_app', 'occasions', 'truncate') as truncates
+    `.execute(owner);
+    expect(rows).toEqual([
+      {
+        selects: true,
+        inserts: true,
+        updates: true,
+        deletes: false,
+        truncates: false,
+      },
+    ]);
+
+    const by = { id: "system", name: "System", email: "" };
+    const workerId = "01KH00000000000000000000CW";
+    const occasionId = "01KH00000000000000000000CC";
+    const [typeId, otherType] = [
+      "01KH00000000000000000000CT",
+      "01KH00000000000000000000CS",
+    ];
+    for (const id of [typeId, otherType]) {
+      await sql`insert into types (id, name, family, created_by, updated_by) values (${id}, ${`Roles ${id}`}, 'leave', ${JSON.stringify(by)}, ${JSON.stringify(by)})`.execute(
+        owner,
+      );
+    }
+    await app
+      .insertInto("occasions")
+      .values({
+        id: occasionId,
+        workerId,
+        typeId,
+        date: "2027-02-10",
+        unit: "days",
+        allowance: "3",
+        proRate: false,
+        fullTimeWeekDays: 5,
+        fullTimeWeekMinutes: 2400,
+        createdBy: by,
+        updatedBy: by,
+      })
+      .execute();
+    for (const change of [
+      { workerId: "01KH00000000000000000000CX" },
+      { typeId: otherType },
+    ]) {
+      await expect(
+        app
+          .updateTable("occasions")
+          .set(change)
+          .where("id", "=", occasionId)
+          .execute(),
+      ).rejects.toThrow(/never change/);
+    }
+
+    const timeOff = {
+      workerId,
+      typeId,
+      occasionId,
+      state: "requested" as const,
+      firstDay: "2027-03-01",
+      lastDay: "2027-03-02",
+      createdBy: by,
+      updatedBy: by,
+    };
+    const id = "01KH00000000000000000000C1";
+    await app
+      .insertInto("timeOff")
+      .values({ ...timeOff, id })
+      .execute();
+    await expect(
+      app
+        .updateTable("timeOff")
+        .set({ occasionId: null })
+        .where("id", "=", id)
+        .execute(),
+    ).rejects.toThrow(/never changes/);
+    // Another Worker's, or another Type's, is no Time off's.
+    for (const other of [
+      { workerId: "01KH00000000000000000000CX" },
+      { typeId: otherType },
+    ]) {
+      await expect(
+        app
+          .insertInto("timeOff")
+          .values({
+            ...timeOff,
+            id: "01KH00000000000000000000C2",
+            firstDay: "2027-03-08",
+            lastDay: "2027-03-09",
+            ...other,
+          })
+          .execute(),
+      ).rejects.toThrow(/time_off_occasion_fkey/);
+    }
+  });
+
   it("can add Adjustments to an Arrival's Type, never change or delete one, and only to a setting it fixed", async () => {
     await grantAppRole(owner, "time", "time_app");
 
