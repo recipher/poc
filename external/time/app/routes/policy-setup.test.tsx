@@ -188,6 +188,50 @@ describe("setting a Policy up in one go", () => {
     });
   });
 
+  it("marks how a Type's Cases differ from the layer above's as they're listed, and notes what's less", async () => {
+    const aCase = (name: string, allowance: number) => ({
+      name,
+      allowance,
+      deadline: null,
+      mostBlocks: null,
+    });
+    const leave = await offered("Wizard listed leave", {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "occasion",
+        unit: "days",
+        proRate: false,
+        gives: { cases: [aCase("Marriage", 5), aCase("Moving home", 1)] },
+      },
+    });
+    const wizard = await setUp("Uganda");
+    await next(wizard);
+    await next(wizard);
+    fireEvent.click(
+      row(wizard, leave.name).getByRole("button", { name: "Change" }),
+    );
+    fireEvent.click(
+      (await editor(`${leave.name} in Uganda`)).getByRole("button", {
+        name: "Next: list the Cases",
+      }),
+    );
+    const list = await editor(`${leave.name}’s Cases in Uganda`);
+    expect(list.queryByText(/^Less than/)).toBeNull();
+
+    fireEvent.click(list.getByRole("button", { name: /^Marriage/ }));
+    fireEvent.change(list.getByLabelText("Allowance"), {
+      target: { value: "4" },
+    });
+
+    expect(list.getByRole("button", { name: /^Marriage/ })).toHaveTextContent(
+      "Default: 5 days",
+    );
+    expect(list.getByText(/^Less than/)).toHaveTextContent(
+      "Less than Default gives: Marriage: 4 days, not 5 days. Allowed, but is it meant?",
+    );
+  });
+
   it("takes a Type's second Tier in the same dialog, refusing one that lasts no longer than the first", async () => {
     const leave = await offered("Wizard tiered leave");
     const wizard = await setUp("Netherlands");

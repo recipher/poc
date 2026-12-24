@@ -287,9 +287,11 @@ describe("who's asking", () => {
       { [`worker:${worker.id}`]: ["can_view"] },
       { [`worker:${worker.id}`]: ["can_view", "can_manage_time"] },
     ] satisfies Grants[]) {
-      await expect(posting(worker, grants)).rejects.toMatchObject({
-        init: { status: 403 },
-      });
+      for (const page of ["mine", "team"] as const) {
+        await expect(posting(worker, grants, page)).rejects.toMatchObject({
+          init: { status: 403 },
+        });
+      }
     }
     expect(await occasionOf(worker)).toMatchObject({ date });
     expect(await posting(worker, approverGrants(worker))).toMatchObject({

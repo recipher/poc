@@ -4,12 +4,7 @@
  * gives less than the layer above's, either by Case. Notes, never
  * refusals. Pure and client-safe.
  */
-import {
-  caseAmountText,
-  casesOf,
-  isSameCase,
-  type OccasionCase,
-} from "./cases.ts";
+import { caseAmountText, isSameCase, type OccasionCase } from "./cases.ts";
 import { blocksText, deadlineText } from "./deadlines.ts";
 import { occasionLessThan } from "./occasions.ts";
 import type { OccasionAmount, OccasionUnit } from "./policies.ts";
@@ -125,8 +120,8 @@ export function givesLess(
       than,
       own.unit,
     );
-  const ownCases = casesOf(own.gives);
-  const aboveCases = casesOf(above.gives);
+  const ownCases = "cases" in own.gives ? own.gives.cases : undefined;
+  const aboveCases = "cases" in above.gives ? above.gives.cases : undefined;
   if (!ownCases && !aboveCases) {
     return less(own.gives as TypedAmount, above.gives as OccasionAmount);
   }
