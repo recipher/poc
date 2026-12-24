@@ -19,11 +19,14 @@ export interface EmployedPeriod {
 
 /**
  * The `month`th month of the Leave year `bounds`, from 1: its first and
- * last day and its length in calendar days.
+ * last day and its length in calendar days. The twelfth runs to the year's
+ * last day, which may come a day after twelve months from its first (ADR
+ * 0104).
  */
 const monthOf = (bounds: LeaveYearBounds, month: number) => {
   const first = addMonths(bounds.start, month - 1);
-  const last = addDays(addMonths(bounds.start, month), -1);
+  const last =
+    month === 12 ? bounds.end : addDays(addMonths(bounds.start, month), -1);
   return { first, last, days: dayNumber(last) - dayNumber(first) + 1 };
 };
 

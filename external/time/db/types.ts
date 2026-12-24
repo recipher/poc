@@ -10,6 +10,7 @@ import type {
   Accrual,
   ArrivalUnit,
   BackdatingKind,
+  CarryOverRule,
   DayUnit,
   Family,
   HolidaysKind,
@@ -176,6 +177,7 @@ export interface CarryOvers {
   leftOver: Numeric | null;
   leftOverMinutes: number | null;
   madeAt: Generated<Timestamp>;
+  monthsAfterStart: number | null;
   ownAllowance: Numeric | null;
   ownAllowanceMinutes: number | null;
   pausedBy: Generated<string[]>;
@@ -188,6 +190,7 @@ export interface CarryOvers {
   waitingPeriodLength: number | null;
   waitingPeriodUnit: WaitingPeriodUnit | null;
   waitingPeriodVariant: WaitingPeriodVariant | null;
+  wholeRule: ColumnType<CarryOverRule | null, string | null, string | null>;
   workerId: string;
   yearFirstDay: string;
   yearLastDay: string;
@@ -317,6 +320,7 @@ export interface Policies {
   id: string;
   leaveYearDay: number | null;
   leaveYearMonth: number | null;
+  leaveYearMonthsAfterStart: number | null;
   removed: Generated<boolean>;
   standardDayMinutes: number | null;
   timesheet: TimesheetState | null;

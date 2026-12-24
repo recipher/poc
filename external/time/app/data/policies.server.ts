@@ -14,6 +14,7 @@ import type {
   SetupPart,
   SetupRefusal,
 } from "./policies-data.ts";
+import { leaveYearIn } from "./policies-in-use.server.ts";
 import { lockedPolicy, readPolicy } from "./policy-rows.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { createTypesData } from "./types-data.server.ts";
@@ -168,7 +169,7 @@ export function createPoliciesData(
               : undefined;
           if (
             current.country === null ||
-            current.leaveYearMonth !== null ||
+            leaveYearIn(current) !== null ||
             current.holidays !== null ||
             current.timesheet !== null ||
             current.standardDayMinutes !== null ||

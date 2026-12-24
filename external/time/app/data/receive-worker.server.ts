@@ -24,6 +24,7 @@ import {
   recount,
   systemCauses,
 } from "./recount.server.ts";
+import { redrawCarryOvers } from "./redrawn-carry-overs.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 
 /** What a Worker's Working days rest on, of their own. */
@@ -78,7 +79,9 @@ function causeOf(was: Placed, is: Placed): RecountCause | undefined {
  * each one changed with its Change by System, "Start date changed" or
  * "Leaving date changed". One that changes the Service date fixes again only
  * those whose stored Steps now give another Allowance, as "Service date
- * changed". It recounts nothing and announces nothing:
+ * changed". A changed Start date first redraws the Leave years worked out
+ * from it, the closed ones too (`redrawCarryOvers`, ADR 0104), so that each
+ * one's Change holds its dates and days before and after. It recounts nothing and announces nothing:
  * Entitlements and Balances of open Leave years follow when read.
  */
 export async function receiveWorker(
@@ -218,7 +221,8 @@ const never = "9999-12-31";
  * stored Steps now give another Allowance, then on
  * down the chain (`fixCarryOversAgain`), the Start date's first. Before
  * either, for a changed Service date, those whose Steps alone now give
- * another, so that it's named for them whatever changed with it.
+ * another, so that it's named for them whatever changed with it. A changed
+ * Start date redraws the Leave years worked out from it before its fix.
  */
 async function fixForEmployment(
   trx: Transaction<DB>,
@@ -253,6 +257,14 @@ async function fixForEmployment(
       today,
     });
   }
+  const redrawn =
+    wasStart === isStart
+      ? undefined
+      : await redrawCarryOvers(trx, {
+          workerId,
+          startDateWas: wasStart,
+          today,
+        });
   for (const { was, is, cause } of fixes) {
     await fixCarryOversAgain(trx, {
       workerId,
@@ -260,6 +272,7 @@ async function fixForEmployment(
       to: was < is ? is : was,
       cause,
       today,
+      ...(cause === carryOverCauses.startDateChanged && { redrawn }),
     });
   }
 }

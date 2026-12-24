@@ -81,7 +81,10 @@ function LeaveYearForm({
 }) {
   const id = useId();
   const { fetcher, saving, errors, values } = useDialogForm(close, check);
-  const [month, setMonth] = useState(String(values?.month ?? leaveYear.month));
+  // It sets a day and month alone, 1 January where there's none to start from.
+  const start =
+    leaveYear.from === "startDate" ? { day: 1, month: 1 } : leaveYear;
+  const [month, setMonth] = useState(String(values?.month ?? start.month));
   return (
     <fetcher.Form
       method="post"
@@ -112,7 +115,7 @@ function LeaveYearForm({
               min={1}
               max={28}
               className="w-20"
-              defaultValue={values?.day ?? leaveYear.day}
+              defaultValue={values?.day ?? start.day}
             />
           )}
         </FormField>

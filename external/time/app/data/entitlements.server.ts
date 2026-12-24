@@ -71,7 +71,7 @@ import {
   type NewRollingAdjustment,
   readRollingAdjustments,
 } from "./rolling-adjustments.server.ts";
-import { calendarFor } from "./time-off-core.server.ts";
+import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 
 /** An Adjustment to make: whose, of which Type, and for which Leave year. */
@@ -759,83 +759,94 @@ export function createEntitlementsData(
       if (!ulid.test(input.workerId)) {
         return { ok: false, failure: "workerNotFound" };
       }
-      const worker = await db
-        .selectFrom("workerCopies")
-        .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
-        .select((eb) => [
-          "workerCopies.country",
-          "workerCopies.accountId",
-          "workerCopies.startDate",
-          accountArchived(eb),
-        ])
-        .where("workerCopies.id", "=", input.workerId)
-        .where("workerCopies.archived", "=", false)
-        .executeTakeFirst();
-      if (!worker) return { ok: false, failure: "workerNotFound" };
       const [inUse, types] = await Promise.all([
         policies.policiesInUse(),
         policies.listTypes(),
       ]);
-      const policy = effectivePolicy({
-        policies: inUse,
-        types,
-        worker,
-        accountArchived: worker.accountArchived,
-      });
-      const offered = policy.types.find(({ type }) => type.id === input.typeId);
-      const counted =
-        offered &&
-        byCounting(offered.settings.counting, {
-          none: () => false,
-          leaveYear: () => true,
-          rolling: () => false,
-          occasion: () => false,
-          arrival: () => false,
+      return db.transaction().execute(async (trx) => {
+        // So that a corrected Start date can't be moving the Leave year
+        // it's for, which would leave it behind (ADR 0104).
+        await lockWorker(trx, input.workerId);
+        const worker = await trx
+          .selectFrom("workerCopies")
+          .leftJoin(
+            "accountCopies",
+            "accountCopies.id",
+            "workerCopies.accountId",
+          )
+          .select((eb) => [
+            "workerCopies.country",
+            "workerCopies.accountId",
+            "workerCopies.startDate",
+            accountArchived(eb),
+          ])
+          .where("workerCopies.id", "=", input.workerId)
+          .where("workerCopies.archived", "=", false)
+          .executeTakeFirst();
+        if (!worker) return { ok: false, failure: "workerNotFound" };
+        const policy = effectivePolicy({
+          policies: inUse,
+          types,
+          worker,
+          accountArchived: worker.accountArchived,
         });
-      if (!counted) {
-        return { ok: false, failure: "typeNotCounted" };
-      }
-      const inHours = unitOf(offered.settings) === "hours";
-      if (inHours !== (minutes !== undefined)) {
-        return { ok: false, failure: "wrongUnit" };
-      }
-      const closedYears = await readClosedYears(db, [input.workerId]);
-      const leaveYears = leaveYearsOf({
-        leaveYear: policy.leaveYear,
-        startDate: worker.startDate,
-        carryOvers: closedYears.get(input.workerId) ?? [],
+        const offered = policy.types.find(
+          ({ type }) => type.id === input.typeId,
+        );
+        const counted =
+          offered &&
+          byCounting(offered.settings.counting, {
+            none: () => false,
+            leaveYear: () => true,
+            rolling: () => false,
+            occasion: () => false,
+            arrival: () => false,
+          });
+        if (!counted) {
+          return { ok: false, failure: "typeNotCounted" };
+        }
+        const inHours = unitOf(offered.settings) === "hours";
+        if (inHours !== (minutes !== undefined)) {
+          return { ok: false, failure: "wrongUnit" };
+        }
+        const closedYears = await readClosedYears(trx, [input.workerId]);
+        const leaveYears = leaveYearsOf({
+          leaveYear: policy.leaveYear,
+          startDate: worker.startDate,
+          carryOvers: closedYears.get(input.workerId) ?? [],
+        });
+        const current = leaveYearHolding(leaveYears, today);
+        const { start: leaveYearStart } = (
+          input.leaveYear === "next"
+            ? leaveYearAfter(leaveYears, current.bounds)
+            : current
+        ).bounds;
+        const closed = await trx
+          .selectFrom("carryOvers")
+          .select("id")
+          .where("workerId", "=", input.workerId)
+          .where("typeId", "=", input.typeId)
+          .where("yearFirstDay", "<=", leaveYearStart)
+          .where("yearLastDay", ">=", leaveYearStart)
+          .executeTakeFirst();
+        if (closed) return { ok: false, failure: "yearClosed" };
+        const row = await trx
+          .insertInto("adjustments")
+          .values({
+            id: newId(),
+            workerId: input.workerId,
+            typeId: input.typeId,
+            ...(minutes !== undefined
+              ? { unit: "hours", days: null, minutes }
+              : { days: days! }),
+            reason,
+            leaveYearStart,
+            madeBy: author,
+          })
+          .returning(adjustmentColumns)
+          .executeTakeFirstOrThrow();
+        return { ok: true, value: adjustmentOf(row) };
       });
-      const current = leaveYearHolding(leaveYears, today);
-      const { start: leaveYearStart } = (
-        input.leaveYear === "next"
-          ? leaveYearAfter(leaveYears, current.bounds)
-          : current
-      ).bounds;
-      const closed = await db
-        .selectFrom("carryOvers")
-        .select("id")
-        .where("workerId", "=", input.workerId)
-        .where("typeId", "=", input.typeId)
-        .where("yearFirstDay", "<=", leaveYearStart)
-        .where("yearLastDay", ">=", leaveYearStart)
-        .executeTakeFirst();
-      if (closed) return { ok: false, failure: "yearClosed" };
-      const row = await db
-        .insertInto("adjustments")
-        .values({
-          id: newId(),
-          workerId: input.workerId,
-          typeId: input.typeId,
-          ...(minutes !== undefined
-            ? { unit: "hours", days: null, minutes }
-            : { days: days! }),
-          reason,
-          leaveYearStart,
-          madeBy: author,
-        })
-        .returning(adjustmentColumns)
-        .executeTakeFirstOrThrow();
-      return { ok: true, value: adjustmentOf(row) };
     },
 
     async arrivalsOf(workerIds, today) {

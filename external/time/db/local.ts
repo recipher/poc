@@ -49,6 +49,8 @@ export const time: LocalApp = {
       "carry_overs.waiting_period_variant": "WaitingPeriodVariant | null",
       "policy_types.steps_count_from": "StepsCountFrom | null",
       "carry_overs.steps_count_from": "StepsCountFrom | null",
+      "carry_overs.whole_rule":
+        "ColumnType<CarryOverRule | null, string | null, string | null>",
       "policy_types.unit": "Unit | null",
       "policy_types.occasion_gives": "OccasionGives | null",
       "policy_types.occasion_deadline_by": "DeadlineKind | null",
@@ -115,6 +117,7 @@ export const time: LocalApp = {
       HolidaysKind: "../app/lib/policies.ts#HolidaysKind",
       TimesheetState: "../app/lib/policies.ts#TimesheetState",
       TierNumber: "../app/lib/policies.ts#TierNumber",
+      CarryOverRule: "../app/lib/policies.ts#CarryOverRule",
       StepsCountFrom: "../app/lib/steps.ts#StepsCountFrom",
       IsoWeekday: "../app/lib/days.ts#IsoWeekday",
       Closure: "@poc/events#Closure",

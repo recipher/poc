@@ -367,6 +367,8 @@ async function remindCarryOver(
       carriedFrom,
     )
     .execute();
+  // None where a corrected Start date has moved its dates since (ADR 0104).
+  if (chain.length === 0) return false;
   if (chain.some(({ remindedAt }) => remindedAt !== null)) return false;
   const { unit, unused } = await unusedOf(trx, candidate, today);
   if (unused <= 0) return false;

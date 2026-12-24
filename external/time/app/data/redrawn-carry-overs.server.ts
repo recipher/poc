@@ -1,0 +1,576 @@
+// Redrawing a Worker's closed Leave years when their Start date is
+// corrected (ADR 0104): their Carry-overs' dates, anchors and use-by dates
+// move, one no longer closed is removed, days left between two are closed
+// too, and Adjustments made for a Leave year move with it. Its figures are
+// then fixed again by `fixCarryOversAgain`, which writes each one's Change.
+import { newId, SYSTEM } from "@poc/db";
+import { addChange, type ChangeFields } from "@poc/history";
+import type { Transaction } from "kysely";
+
+import type { DB } from "../../db/types.ts";
+import {
+  type CarryOver,
+  carryOverRecord,
+  expiryDateOf,
+  ruleEnding,
+} from "../lib/carry-overs.ts";
+import { addDays } from "../lib/days.ts";
+import type { ClosedLeaveYear } from "../lib/leave-year.ts";
+import type { CarryOverRule } from "../lib/policies.ts";
+import {
+  type RedrawnYears,
+  redrawnYearsOf,
+  sameLeaveYear,
+} from "../lib/redrawn-years.ts";
+import { readExtensions } from "./carry-over-extensions.server.ts";
+import {
+  allowanceOf,
+  carryOverColumns,
+  carryOverOf,
+  changeFieldsOf,
+  columnsOf,
+} from "./carry-over-rows.server.ts";
+import { announcesNothing, carryOverCauses } from "./carry-overs.server.ts";
+import {
+  readParts,
+  type StoredCarryOverPart,
+  writeParts,
+} from "./protected-days.server.ts";
+import { readCarryOverSteps, type StepColumns } from "./step-columns.server.ts";
+import {
+  readTierParts,
+  type TierPart,
+  writeTierParts,
+} from "./tier-parts.server.ts";
+import { createTimeOffReads } from "./time-off-reads.server.ts";
+
+/** What a redraw wrote, for `fixCarryOversAgain` to fix again. */
+export interface RedrawnCarryOvers {
+  /** The first day of the earliest Leave year it touched, before or after. */
+  from: string;
+  /**
+   * Each Carry-over whose dates it wrote, by id, with its History's fields
+   * as they were: `null` for one it added.
+   */
+  before: Map<string, ChangeFields | null>;
+}
+
+/** A Carry-over with all it holds, as it was before the redraw. */
+interface Held {
+  row: Awaited<ReturnType<typeof readRows>>[number];
+  carryOver: CarryOver;
+  parts: readonly StoredCarryOverPart[];
+  tierParts: readonly TierPart[];
+  steps: readonly StepColumns[];
+  before: ChangeFields;
+}
+
+const readRows = (trx: Transaction<DB>, workerId: string) =>
+  trx
+    .selectFrom("carryOvers")
+    .select([...carryOverColumns, "version"])
+    .where("workerId", "=", workerId)
+    .orderBy("anchor")
+    .orderBy("typeId")
+    .execute();
+
+async function readHeld(
+  trx: Transaction<DB>,
+  workerId: string,
+): Promise<Held[]> {
+  const rows = await readRows(trx, workerId);
+  const ids = rows.map(({ id }) => id);
+  const [parts, tierParts, extensions, steps] = await Promise.all([
+    readParts(trx, ids),
+    readTierParts(trx, ids),
+    readExtensions(trx, ids),
+    readCarryOverSteps(trx, ids),
+  ]);
+  return rows.map((row) => {
+    const held = {
+      parts: parts.get(row.id) ?? [],
+      tierParts: tierParts.get(row.id)!,
+      steps: steps.get(row.id) ?? [],
+    };
+    return {
+      row,
+      ...held,
+      carryOver: carryOverOf(
+        row,
+        held.parts,
+        held.tierParts,
+        extensions.get(row.id),
+        held.steps,
+      ),
+      before: changeFieldsOf(row, held.parts, held.tierParts, held.steps),
+    };
+  });
+}
+
+/** The rule a Carry-over's Leave year ends by where it's whole. */
+const wholeRuleOf = ({ row, carryOver }: Held): CarryOverRule =>
+  row.wholeRule ?? carryOver.rule;
+
+/** The columns that say which days `year` counts, and what it goes by. */
+const yearColumns = (year: ClosedLeaveYear, wholeRule: CarryOverRule) => ({
+  yearFirstDay: year.start,
+  yearLastDay: year.end,
+  anchor: addDays(year.end, 1),
+  cutFromFirstDay: year.cutFrom?.start ?? null,
+  cutFromLastDay: year.cutFrom?.end ?? null,
+  wholeRule: year.cutFrom ? JSON.stringify(wholeRule) : null,
+  deficitCarries: ruleEnding(wholeRule, year.cutFrom).deficitCarries,
+});
+
+/**
+ * `moves` in an order each can be written in without meeting another still
+ * to move, as an anchor is one Carry-over's alone: those going later from
+ * the last, then those going earlier from the first.
+ */
+function inMovingOrder<T>(
+  moves: readonly T[],
+  datesOf: (move: T) => { was: string; is: string },
+): T[] {
+  const ascending = (a: T, b: T) => (datesOf(a).was < datesOf(b).was ? -1 : 1);
+  const later = (move: T) => datesOf(move).is > datesOf(move).was;
+  return [
+    ...moves.filter(later).sort(ascending).reverse(),
+    ...moves.filter((move) => !later(move)).sort(ascending),
+  ];
+}
+
+/**
+ * Whether days to be used by `is`, not `was`, are to be reminded of again:
+ * only where that's still to come on `today`, as when one is extended.
+ */
+const remindsAgain = (was: string | null, is: string | null, today: string) =>
+  is !== was && (is === null || is >= today);
+
+/**
+ * Redraws, in `trx` on `today`, the closed Leave years of the Worker with
+ * `workerId` whose Start date was `startDateWas` and is now as their Copy
+ * holds it, as `redrawnYearsOf` has them. Each Carry-over out of one that
+ * moves takes its new dates and anchor, and its parts' use-by dates follow,
+ * each with its extensions, in it and wherever they've passed on, to be
+ * reminded of again where that's still to come. One no longer closed is
+ * removed, with a Removed Change by System. The days a redrawn year left
+ * between two are closed, for each Type both closed, by what the later
+ * stored. Adjustments made for a Leave year move with it, open or closed.
+ * Its figures are left at nothing: call `fixCarryOversAgain` next with what
+ * this resolves to, `undefined` where no Carry-over moved. Nothing is
+ * announced, and no Time off changes. Under the Worker's lock (ADR 0067).
+ */
+export async function redrawCarryOvers(
+  trx: Transaction<DB>,
+  {
+    workerId,
+    startDateWas,
+    today,
+  }: { workerId: string; startDateWas: string; today: string },
+): Promise<RedrawnCarryOvers | undefined> {
+  const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
+  const found = await reads.workerPolicy(workerId);
+  if (!found) return undefined;
+  const { leaveYears } = found;
+  if (
+    leaveYears.leaveYear.from !== "startDate" &&
+    leaveYears.closed.every(
+      ({ monthsAfterStart }) => monthsAfterStart === undefined,
+    )
+  ) {
+    return undefined;
+  }
+  const redrawn = redrawnYearsOf(
+    { ...leaveYears, startDate: startDateWas },
+    leaveYears.startDate,
+    today,
+  );
+  await moveAdjustments(trx, workerId, redrawn);
+  const touched = [
+    ...redrawn.closed.flatMap(({ was, is }) =>
+      !is ? [was.start] : sameLeaveYear(was, is) ? [] : [was.start, is.start],
+    ),
+    ...redrawn.filled.map(({ is }) => is.start),
+  ].sort();
+  if (touched.length === 0) return undefined;
+
+  const held = await readHeld(trx, workerId);
+  const yearOf = ({ row }: Held) =>
+    redrawn.closed.find(
+      ({ was }) =>
+        was.start === row.yearFirstDay && was.end === row.yearLastDay,
+    )!;
+  await removeCarryOvers(
+    trx,
+    held.filter((each) => !yearOf(each).is),
+  );
+  const staying = held.flatMap((each) => {
+    const { was, is } = yearOf(each);
+    return is ? [{ each, is, moves: !sameLeaveYear(was, is) }] : [];
+  });
+  for (const { each, is } of inMovingOrder(
+    staying.filter(({ moves }) => moves),
+    ({ each, is }) => ({ was: each.row.anchor, is: addDays(is.end, 1) }),
+  )) {
+    await trx
+      .updateTable("carryOvers")
+      .set({
+        ...yearColumns(is, wholeRuleOf(each)),
+        // Its figures are worked out again once every year has moved.
+        ...columnsOf(each.carryOver.unit ?? "days", {
+          deficit: 0,
+          protectedDays: 0,
+        }),
+      })
+      .where("id", "=", each.row.id)
+      .execute();
+  }
+  const before: RedrawnCarryOvers["before"] = new Map();
+  const passedOn = new PassedOn();
+  // Oldest first, so that days passing through find where they came from.
+  for (const { each, is, moves } of staying) {
+    const passingMoved = await movePassing(trx, each, passedOn, today);
+    if (moves) await moveOwnParts(trx, each, is, passedOn, today);
+    if (moves || passingMoved) before.set(each.row.id, each.before);
+  }
+  for (const id of await fillBetween(trx, held, redrawn)) before.set(id, null);
+  return { from: touched[0]!, before };
+}
+
+/** Moves the Worker's Adjustments with the Leave years they were made for. */
+async function moveAdjustments(
+  trx: Transaction<DB>,
+  workerId: string,
+  { adjustmentDay }: RedrawnYears,
+) {
+  const adjustments = await trx
+    .selectFrom("adjustments")
+    .select(["id", "leaveYearStart"])
+    .where("workerId", "=", workerId)
+    .execute();
+  for (const { id, leaveYearStart: was } of adjustments) {
+    const leaveYearStart = adjustmentDay(was);
+    if (leaveYearStart === was) continue;
+    await trx
+      .updateTable("adjustments")
+      .set({ leaveYearStart })
+      .where("id", "=", id)
+      .execute();
+  }
+}
+
+/**
+ * Removes the Carry-overs `held` hold, with their parts, Steps and
+ * extensions, each with its Removed Change by System, every field it had
+ * before and none after.
+ */
+async function removeCarryOvers(trx: Transaction<DB>, held: readonly Held[]) {
+  for (const { row, before } of held) {
+    await addChange(trx, {
+      record: carryOverRecord,
+      kind: "removed",
+      by: SYSTEM,
+      reason: carryOverCauses.startDateChanged,
+      before,
+      after: {
+        ...Object.fromEntries(
+          Object.keys(before).map((field) => [field, null]),
+        ),
+        id: row.id,
+        version: row.version + 1,
+      },
+    });
+    await trx.deleteFrom("carryOvers").where("id", "=", row.id).execute();
+  }
+}
+
+/** Where days carried came from, and their use-by date with its extensions. */
+interface CarriedDays {
+  carriedFrom: string;
+  useBy: string | null;
+}
+
+/**
+ * The days Carry-overs hold, by what they were before the redraw, with what
+ * they are after: how a part that passed through a later one is found.
+ */
+class PassedOn {
+  readonly #moved = new Map<string, CarriedDays>();
+  readonly #keyOf = (
+    typeId: string,
+    protectorTypeId: string | null,
+    { carriedFrom, useBy }: CarriedDays,
+  ) => [typeId, protectorTypeId, carriedFrom, useBy].join(" ");
+
+  add(
+    typeId: string,
+    protectorTypeId: string | null,
+    was: CarriedDays,
+    is: CarriedDays,
+  ) {
+    this.#moved.set(this.#keyOf(typeId, protectorTypeId, was), is);
+  }
+
+  of(typeId: string, protectorTypeId: string | null, was: CarriedDays) {
+    return this.#moved.get(this.#keyOf(typeId, protectorTypeId, was));
+  }
+}
+
+/** The days `each`'s Tier, or the part with `partId`, was extended by. */
+const extendedBy = (
+  { carryOver }: Held,
+  of: { tier: number } | { partId: string },
+) =>
+  (carryOver.extensions ?? [])
+    .filter((extension) =>
+      "tier" in of
+        ? extension.tier === of.tier
+        : extension.partId === of.partId,
+    )
+    .reduce((total, { extensionDays }) => total + extensionDays, 0);
+
+const extended = (useBy: string | null, days: number) =>
+  useBy === null ? null : addDays(useBy, days);
+
+/**
+ * Moves the parts passing through `each` with the days they came from,
+ * resolving to whether any did.
+ */
+async function movePassing(
+  trx: Transaction<DB>,
+  each: Held,
+  passedOn: PassedOn,
+  today: string,
+): Promise<boolean> {
+  const { typeId } = each.row;
+  const moves = each.parts.flatMap((part) => {
+    if (!part.passing) return [];
+    const { protectorTypeId, useBy } = part;
+    const was = { carriedFrom: part.carriedFrom!, useBy };
+    const is = passedOn.of(typeId, protectorTypeId, was);
+    if (!is) return [];
+    const by = extendedBy(each, { partId: part.id });
+    const wasUseBy = extended(was.useBy, by);
+    const isUseBy = extended(is.useBy, by);
+    passedOn.add(
+      typeId,
+      protectorTypeId,
+      { ...was, useBy: wasUseBy },
+      { ...is, useBy: isUseBy },
+    );
+    return is.useBy === was.useBy && is.carriedFrom === was.carriedFrom
+      ? []
+      : [
+          {
+            id: part.id,
+            was,
+            is,
+            remind: remindsAgain(wasUseBy, isUseBy, today),
+          },
+        ];
+  });
+  for (const { id, is, remind } of inMovingOrder(moves, ({ was, is }) => ({
+    was: was.carriedFrom,
+    is: is.carriedFrom,
+  }))) {
+    await trx
+      .updateTable("carryOverProtectedDays")
+      .set({
+        carriedFrom: is.carriedFrom,
+        useBy: is.useBy,
+        ...(remind && { remindedAt: null }),
+      })
+      .where("id", "=", id)
+      .execute();
+  }
+  return moves.length > 0;
+}
+
+/**
+ * Moves the days `each` itself carries out of the Leave year now `is`: its
+ * Tiers' and the newly Protected, their use-by dates from its new anchor,
+ * by the rule such a year ends by, none kept until it's fixed again.
+ */
+async function moveOwnParts(
+  trx: Transaction<DB>,
+  each: Held,
+  is: ClosedLeaveYear,
+  passedOn: PassedOn,
+  today: string,
+) {
+  const { row, parts, tierParts, carryOver } = each;
+  const unit = carryOver.unit ?? "days";
+  const rule = ruleEnding(wholeRuleOf(each), is.cutFrom);
+  const anchor = addDays(is.end, 1);
+  await trx
+    .updateTable("carryOverTierParts")
+    .set(unit === "hours" ? { minutes: 0 } : { days: "0" })
+    .where("carryOverId", "=", row.id)
+    .execute();
+  const written = await writeTierParts(trx, row.id, {
+    unit,
+    rule,
+    proRated: rule,
+    anchor,
+    days: 0,
+  });
+  for (const { tier, useBy } of written) {
+    const was = tierParts.find((part) => part.tier === tier);
+    if (!was) continue;
+    const by = extendedBy(each, { tier });
+    const wasUseBy = extended(was.useBy, by);
+    const isUseBy = extended(useBy, by);
+    passedOn.add(
+      row.typeId,
+      null,
+      { carriedFrom: row.yearFirstDay, useBy: wasUseBy },
+      { carriedFrom: is.start, useBy: isUseBy },
+    );
+    if (!remindsAgain(wasUseBy, isUseBy, today)) continue;
+    await trx
+      .updateTable("carryOverTierParts")
+      .set({ remindedAt: null })
+      .where("carryOverId", "=", row.id)
+      .where("tier", "=", tier)
+      .execute();
+  }
+  const own = parts.filter(({ passing }) => !passing);
+  for (const part of own) {
+    const by = extendedBy(each, { partId: part.id });
+    const useBy = expiryDateOf(anchor, part.expiryMonths);
+    const wasUseBy = extended(part.useBy, by);
+    const isUseBy = extended(useBy, by);
+    passedOn.add(
+      row.typeId,
+      part.protectorTypeId,
+      { carriedFrom: row.yearFirstDay, useBy: wasUseBy },
+      { carriedFrom: is.start, useBy: isUseBy },
+    );
+    await trx
+      .updateTable("carryOverProtectedDays")
+      .set({
+        carriedFrom: is.start,
+        useBy,
+        ...(remindsAgain(wasUseBy, isUseBy, today) && { remindedAt: null }),
+      })
+      .where("id", "=", part.id)
+      .execute();
+  }
+  // A year cut down stores only those protecting Types that count in one.
+  await addProtected(
+    trx,
+    { id: row.id, yearFirstDay: is.start, anchor, unit },
+    rule.protectedBy.filter(
+      ({ typeId }) =>
+        !own.some(({ protectorTypeId }) => protectorTypeId === typeId),
+    ),
+  );
+}
+
+/** Adds a part for each of `protectors` to a Carry-over, keeping nothing. */
+const addProtected = (
+  trx: Transaction<DB>,
+  {
+    anchor,
+    unit,
+    ...carryOver
+  }: {
+    id: string;
+    yearFirstDay: string;
+    anchor: string;
+    unit: NonNullable<CarryOver["unit"]>;
+  },
+  protectors: CarryOverRule["protectedBy"],
+) =>
+  writeParts(
+    trx,
+    carryOver,
+    unit,
+    protectors.map(({ typeId, expiryMonths }) => ({
+      protectorTypeId: typeId,
+      protectorName: null,
+      passing: false,
+      expiryMonths,
+      useBy: expiryDateOf(anchor, expiryMonths),
+      covered: 0,
+      coveredInWeeks: 0,
+      days: 0,
+      remindedAt: null,
+    })),
+  );
+
+/**
+ * Closes each Leave year that fills days between two, for each Type that
+ * closed both, by what `held`'s Carry-over out of the later stored: adds
+ * its Carry-over, of nothing until it's fixed again. Resolves to their ids.
+ */
+async function fillBetween(
+  trx: Transaction<DB>,
+  held: readonly Held[],
+  { filled }: RedrawnYears,
+): Promise<string[]> {
+  const added: string[] = [];
+  for (const { is, before, after } of filled) {
+    const outOf = (year: ClosedLeaveYear) =>
+      held.filter(
+        ({ row }) =>
+          row.yearFirstDay === year.start && row.yearLastDay === year.end,
+      );
+    const closedBefore = new Set(outOf(before).map(({ row }) => row.typeId));
+    for (const like of outOf(after)) {
+      if (!closedBefore.has(like.row.typeId)) continue;
+      const { row, steps } = like;
+      const id = newId();
+      const unit = like.carryOver.unit ?? "days";
+      const wholeRule = wholeRuleOf(like);
+      const rule = ruleEnding(wholeRule, is.cutFrom);
+      const year = yearColumns(is, wholeRule);
+      await trx
+        .insertInto("carryOvers")
+        .values({
+          id,
+          workerId: row.workerId,
+          typeId: row.typeId,
+          ...year,
+          monthsAfterStart: row.monthsAfterStart,
+          capsProRatedPartYear: true,
+          waitingPeriodLength: row.waitingPeriodLength,
+          waitingPeriodUnit: row.waitingPeriodUnit,
+          waitingPeriodVariant: row.waitingPeriodVariant,
+          pausedBy: row.pausedBy,
+          floatingHolidays: row.floatingHolidays === null ? null : 0,
+          unit,
+          stepsCountFrom: row.stepsCountFrom,
+          ownAllowance: row.ownAllowance,
+          ownAllowanceMinutes: row.ownAllowanceMinutes,
+          ...columnsOf(unit, {
+            allowance: allowanceOf(row),
+            leftOver: 0,
+            deficit: 0,
+            protectedDays: 0,
+          }),
+        })
+        .execute();
+      if (steps.length > 0) {
+        await trx
+          .insertInto("carryOverSteps")
+          .values(steps.map((step) => ({ ...step, carryOverId: id })))
+          .execute();
+      }
+      await writeTierParts(trx, id, {
+        unit,
+        rule,
+        proRated: rule,
+        anchor: year.anchor,
+        days: 0,
+      });
+      await addProtected(
+        trx,
+        { id, yearFirstDay: is.start, anchor: year.anchor, unit },
+        rule.protectedBy,
+      );
+      added.push(id);
+    }
+  }
+  return added;
+}

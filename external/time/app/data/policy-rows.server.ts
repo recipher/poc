@@ -675,6 +675,7 @@ export const policyChangeFields = ({
   accountId,
   leaveYearMonth,
   leaveYearDay,
+  leaveYearMonthsAfterStart,
   holidays,
   holidaysTypeId,
   timesheet,
@@ -690,6 +691,8 @@ export const policyChangeFields = ({
   accountId,
   leaveYearMonth,
   leaveYearDay,
+  // Only where it's set, as a Full-time week.
+  ...(leaveYearMonthsAfterStart !== null && { leaveYearMonthsAfterStart }),
   holidays: holidaysOf({ holidays, holidaysTypeId }),
   timesheet: timesheetOf({ timesheet, timesheetFrom }),
   standardDay: standardDayMinutes,

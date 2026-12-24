@@ -5,6 +5,7 @@
  * argument.
  */
 import {
+  addDays,
   dayMonthText,
   dayNumber,
   type DaySpan,
@@ -87,6 +88,9 @@ export const isSeason = (season: Season) =>
  * The Season `season` of the Leave year `bounds`: the one that opens in
  * it, so it may run past the Leave year's end, and across 31 December.
  * None where none opens in it, as in a cut-down one's few days (ADR 0106).
+ * One from 28 February opens on the 29th where the Leave year does, and not
+ * in one that ends on that 28th: years that start on the last day of
+ * February would otherwise hold two of its openings, then none (ADR 0104).
  */
 export function seasonIn(
   season: Season,
@@ -94,7 +98,16 @@ export function seasonIn(
 ): DaySpan | undefined {
   const { year } = partsOf(bounds.start);
   return [year, year + 1]
-    .map((opens) => seasonFrom(season, opens))
+    .map((opens) => {
+      const its = seasonFrom(season, opens);
+      const lastOfFebruary = isoFrom(opens, 3, 0);
+      const startsThen =
+        lastOfFebruary === bounds.start ||
+        lastOfFebruary === addDays(bounds.end, 1);
+      return startsThen && addDays(its.firstDay, 1) === lastOfFebruary
+        ? { ...its, firstDay: lastOfFebruary }
+        : its;
+    })
     .find(({ firstDay }) => firstDay >= bounds.start && firstDay <= bounds.end);
 }
 

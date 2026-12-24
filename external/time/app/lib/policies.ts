@@ -27,6 +27,12 @@ import type { SchedulingRule } from "./scheduling.ts";
 import type { Steps } from "./steps.ts";
 import { stepsValues } from "./steps-form.ts";
 
+export {
+  type LeaveYear,
+  leaveYearText,
+  monthNames,
+} from "./leave-year-setting.ts";
+
 /** The longest a Standard day may be, in minutes: 24h. */
 export const mostStandardDay = 24 * 60;
 
@@ -541,12 +547,6 @@ export const mostAllowance = 366;
 /** The most characters in a Type's name. */
 export const mostTypeNameCharacters = 80;
 
-/** When a Leave year starts: a day from 1 to 28, and a month from 1 to 12. */
-export interface LeaveYear {
-  day: number;
-  month: number;
-}
-
 /**
  * What a Policy makes a Worker's Holidays (ADR 0078): Fixed, days off on
  * their dates, or Floating, Working days, as many days as the Worker has
@@ -607,26 +607,6 @@ export const timesheetText = (timesheet: Timesheet) =>
   timesheet.state === "required"
     ? `Required from ${shortDayText(timesheet.from)}`
     : { off: "Off", optional: "Optional" }[timesheet.state];
-
-/** The months, January first, as a Leave year's start names them. */
-export const monthNames = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-] as const;
-
-/** A Leave year's start as the pages say it: "1 January", "6 April". */
-export const leaveYearText = ({ day, month }: LeaveYear) =>
-  `${day} ${monthNames[month - 1]}`;
 
 /** Days as the pages say them: "1 day", "2.5 days", "0 days". */
 export const daysText = (days: number) => {

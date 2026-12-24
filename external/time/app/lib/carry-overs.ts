@@ -80,6 +80,12 @@ export interface CarryOver {
    */
   cutFrom?: LeaveYearBounds;
   /**
+   * The whole months after the Start date its Leave year started on (ADR
+   * 0104), by which a corrected Start date redraws it: none where it went
+   * by a fixed day and month.
+   */
+  monthsAfterStart?: number;
+  /**
    * The unit it was fixed in, days where absent: in hours, its cap,
    * Allowance, what was left, the days carried and its Protected days'
    * are all minutes.

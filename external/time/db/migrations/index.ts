@@ -77,6 +77,9 @@ import * as createPolicyTypeSteps from "./2026123510_create_policy_type_steps.ts
 import * as createCarryOverSteps from "./2026123520_create_carry_over_steps.ts";
 import * as addWorkerCopiesServiceDate from "./2026123530_add_worker_copies_service_date.ts";
 import * as addCarryOversCutFrom from "./2026123540_add_carry_overs_cut_from.ts";
+import * as addLeaveYearsFromStartDate from "./2026123550_add_leave_years_from_start_date.ts";
+import * as letClosedYearsBeRedrawn from "./2026123560_let_closed_years_be_redrawn.ts";
+import * as letHistoryHoldRemovedChanges from "./2026123570_let_history_hold_removed_changes.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -167,4 +170,7 @@ export const migrations: Migrations = {
   "2026123520_create_carry_over_steps": createCarryOverSteps,
   "2026123530_add_worker_copies_service_date": addWorkerCopiesServiceDate,
   "2026123540_add_carry_overs_cut_from": addCarryOversCutFrom,
+  "2026123550_add_leave_years_from_start_date": addLeaveYearsFromStartDate,
+  "2026123560_let_closed_years_be_redrawn": letClosedYearsBeRedrawn,
+  "2026123570_let_history_hold_removed_changes": letHistoryHoldRemovedChanges,
 };

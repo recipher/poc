@@ -7,9 +7,14 @@ import {
   type CarryOverExtension,
   type CarryOverPart,
   type ClosedSteps,
+  ruleEnding,
   withExtensions,
 } from "../lib/carry-overs.ts";
-import { type DayUnit, tiersFrom } from "../lib/policies.ts";
+import {
+  type CarryOverRule,
+  type DayUnit,
+  tiersFrom,
+} from "../lib/policies.ts";
 import type { StepsCountFrom } from "../lib/steps.ts";
 import { type StepColumns, stepsFromRows } from "./step-columns.server.ts";
 import type { TierPart } from "./tier-parts.server.ts";
@@ -51,6 +56,8 @@ export const carryOverColumns = [
   "ownAllowanceMinutes",
   "cutFromFirstDay",
   "cutFromLastDay",
+  "monthsAfterStart",
+  "wholeRule",
 ] as const;
 
 /** A Carry-over's row, as `carryOverColumns` reads it. */
@@ -78,6 +85,9 @@ export interface CarryOverRow extends WaitingPeriodColumns {
   ownAllowanceMinutes: number | null;
   cutFromFirstDay: string | null;
   cutFromLastDay: string | null;
+  monthsAfterStart: number | null;
+  /** For a year cut down, the rule it would end by were it whole. */
+  wholeRule: CarryOverRule | null;
 }
 
 /**
@@ -142,7 +152,8 @@ export function columnsOf(unit: DayUnit, amounts: Partial<Amounts>) {
  * carried what its first Tier part holds, or its row's deficit,
  * and a second Tier part's days a part after the others; its parts'
  * use-by dates with any `extensions` of them, and the Steps its
- * `stepRows` hold.
+ * `stepRows` hold. One of a year cut down goes by the rule such a year ends
+ * by (`ruleEnding`), whatever its parts still hold of the one it had whole.
  */
 export const carryOverOf = (
   row: CarryOverRow,
@@ -153,7 +164,30 @@ export const carryOverOf = (
 ): CarryOver & { workerId: string } => {
   const amounts = amountsOf(row);
   const tier = tierParts.find(({ tier }) => tier === 1)!;
-  const second = tierParts.find(({ tier }) => tier === 2);
+  const { cutFrom } = cutFromOf(row);
+  const second = cutFrom ? undefined : tierParts.find(({ tier }) => tier === 2);
+  const protectedBy = (parts ?? []).flatMap(
+    ({ passing, protectorTypeId, expiryMonths }) =>
+      passing || protectorTypeId === null
+        ? []
+        : [{ typeId: protectorTypeId, expiryMonths }],
+  );
+  const rule = ruleEnding(
+    {
+      tiers: tiersFrom(
+        { cap: tier.cap, expiryMonths: tier.expiryMonths },
+        second && { cap: second.cap, expiryMonths: second.expiryMonths },
+      ),
+      deficitCarries: row.deficitCarries,
+      protectedBy: protectedBy.sort((a, b) =>
+        a.typeId < b.typeId ? -1 : a.typeId > b.typeId ? 1 : 0,
+      ),
+    },
+    cutFrom,
+  );
+  const holds = (part: CarryOverPart) =>
+    part.passing ||
+    rule.protectedBy.some(({ typeId }) => typeId === part.protectorTypeId);
   return withExtensions(
     {
       id: row.id,
@@ -163,23 +197,9 @@ export const carryOverOf = (
       yearLastDay: row.yearLastDay,
       anchor: row.anchor,
       ...cutFromOf(row),
+      ...monthsAfterStartOf(row),
       ...(amounts.unit === "hours" ? { unit: amounts.unit } : {}),
-      rule: {
-        tiers: tiersFrom(
-          { cap: tier.cap, expiryMonths: tier.expiryMonths },
-          second && { cap: second.cap, expiryMonths: second.expiryMonths },
-        ),
-        deficitCarries: row.deficitCarries,
-        protectedBy: (parts ?? [])
-          .flatMap(({ passing, protectorTypeId, expiryMonths }) =>
-            passing || protectorTypeId === null
-              ? []
-              : [{ typeId: protectorTypeId, expiryMonths }],
-          )
-          .sort((a, b) =>
-            a.typeId < b.typeId ? -1 : a.typeId > b.typeId ? 1 : 0,
-          ),
-      },
+      rule,
       allowance: amounts.allowance,
       ...stepsFieldOf(row, stepRows),
       ...waitingPeriodFieldOf(row),
@@ -189,7 +209,7 @@ export const carryOverOf = (
       days: amounts.deficit < 0 ? amounts.deficit : tier.days,
       ...(tier.remindedAt === null ? {} : { remindedAt: tier.remindedAt }),
       ...partsOf([
-        ...(parts ?? []).map(partOf),
+        ...(parts ?? []).filter(holds).map(partOf),
         ...(second ? [secondPartOf(second)] : []),
       ]),
     },
@@ -214,10 +234,11 @@ const secondPartOf = (part: TierPart): CarryOverPart => ({
 });
 
 /** A part as a Carry-over holds it, without where it's stored. */
-export const partOf = (
-  part: CarryOverPart & { id?: string },
-): CarryOverPart => ({
-  ...(part.id === undefined ? {} : { partId: part.id }),
+export const partOf = ({
+  id,
+  ...part
+}: CarryOverPart & { id?: string }): CarryOverPart => ({
+  ...((id ?? part.partId) === undefined ? {} : { partId: id ?? part.partId! }),
   protectorTypeId: part.protectorTypeId,
   protectorName: part.protectorName,
   ...(part.carriedFrom === undefined ? {} : { carriedFrom: part.carriedFrom }),
@@ -264,6 +285,15 @@ export const cutFromOf = ({
 }: Pick<CarryOverRow, "cutFromFirstDay" | "cutFromLastDay">) =>
   start !== null && end !== null ? { cutFrom: { start, end } } : {};
 
+/**
+ * The months after the Start date a Leave year started on (ADR 0104), as a
+ * field, from its Carry-over's row: none for a fixed day and month.
+ */
+export const monthsAfterStartOf = ({
+  monthsAfterStart,
+}: Pick<CarryOverRow, "monthsAfterStart">) =>
+  monthsAfterStart === null ? {} : { monthsAfterStart };
+
 /** A Carry-over's Steps as a field, none where it holds none. */
 const stepsFieldOf = (...of: Parameters<typeof closedStepsOf>) => {
   const steps = closedStepsOf(...of);
@@ -309,7 +339,8 @@ const floatingHolidaysOf = ({
 
 /**
  * A Carry-over's fields as its History holds them, the twelve months its
- * Leave year was cut from, its Steps, with the
+ * Leave year was cut from, the months after the Start date it started on,
+ * its Steps, with the
  * Type's own Allowance as `ownAllowance`, its Waiting period and its
  * Paused by list only where it has them, with its `parts`
  * beyond its Tiers only where it has some (as `protectedDays`, the name
@@ -325,7 +356,10 @@ export const changeFieldsOf = (
   // Its first Tier's cap, expiry and days as its own, as before there were
   // Tiers (ADR 0088), its days the deficit where one carried.
   const first = tierParts.find(({ tier }) => tier === 1)!;
-  const second = tierParts.find(({ tier }) => tier === 2);
+  const cutDown = cutFromOf(row);
+  const second = cutDown.cutFrom
+    ? undefined
+    : tierParts.find(({ tier }) => tier === 2);
   const amounts = amountsOf(row);
   const steps = closedStepsOf(row, stepRows);
   return {
@@ -336,7 +370,8 @@ export const changeFieldsOf = (
     yearFirstDay: row.yearFirstDay,
     yearLastDay: row.yearLastDay,
     anchor: row.anchor,
-    ...cutFromOf(row),
+    ...cutDown,
+    ...monthsAfterStartOf(row),
     ...(amounts.unit === "hours" ? { unit: amounts.unit } : {}),
     cap: first.cap,
     expiryMonths: first.expiryMonths,
