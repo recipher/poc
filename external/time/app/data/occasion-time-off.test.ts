@@ -165,6 +165,8 @@ describe("asking for leave for something new", () => {
     expect(await occasionsOf(worker)).toEqual([
       {
         id: added.occasionId,
+        version: 1,
+        approved: false,
         adjustments: [],
         typeId: bereavement.id,
         date: secret,

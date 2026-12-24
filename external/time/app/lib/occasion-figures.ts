@@ -274,6 +274,64 @@ function moreBlocksText(
     : [];
 }
 
+/**
+ * How far `figures` are over what's given, in words, or nothing: "1 day
+ * more than the 3 days given for this."
+ */
+const overText = ({ unit, entitlement, left }: OccasionFigures) =>
+  entitlement !== null && left !== null && left < 0
+    ? [
+        `${countedText(left, unit)} more than the ${signedCountedText(entitlement, unit)} given for this.`,
+      ]
+    : [];
+
+/** What `occasion`'s Standing Time off is late for, or in more Blocks than usual. */
+const standingWarnings = (
+  occasion: OccasionCounted & Pick<OccasionShown, "counted">,
+  { unit, deadline }: Pick<OccasionFigures, "unit" | "deadline">,
+  calendar: WorkingCalendar,
+) => [
+  ...lateText(unit, deadline, occasion.standing, occasion.counted),
+  ...moreBlocksText(occasion, calendar),
+];
+
+/**
+ * What changing `occasion` to be on `date`, keeping `setting` where its Case
+ * changes, does, said before it's saved: what it then gives, beside what it
+ * gave where that differs, and its Deadline (`gives`); and which of its
+ * Standing Time off would be over, late or in more Blocks than usual
+ * (`warnings`), which it never refuses.
+ */
+export function occasionEditedOf(
+  occasion: OccasionCounted & Pick<OccasionShown, "counted">,
+  {
+    date,
+    setting = occasion.setting,
+  }: { date: string; setting?: FixedOccasionSetting | undefined },
+  by: OccasionReader,
+): { gives: string[]; warnings: string[] } {
+  const edited = { ...occasion, date, setting };
+  const before = occasionFiguresOf(occasion, by);
+  const after = occasionFiguresOf(edited, by);
+  const given = ({ entitlement, unit }: OccasionFigures) =>
+    entitlement === null
+      ? "no fixed amount"
+      : signedCountedText(entitlement, unit);
+  const now = given(after);
+  const was = given(before);
+  return {
+    gives: [
+      now === was ? `Gives ${now}.` : `Gives ${now}, not ${was}.`,
+      // Said whatever's left, as it's what the change moves.
+      `${deadlineRowText({ left: null, deadline: after.deadline }) ?? "No last day to take it by"}.`,
+    ],
+    warnings: [
+      ...overText(after),
+      ...standingWarnings(edited, after, by.calendar),
+    ],
+  };
+}
+
 /** An Occasion in a line: "2 days taken · 1 day left". */
 export const occasionLineText = (figures: OccasionFigures) =>
   `${occasionTotalsText(figures)} · ${occasionLeftText(figures)}`;
@@ -334,10 +392,7 @@ export function occasionLeavesOf(
     before,
     after,
     leaves: before.left! > 0 ? [`Uses all ${given}.`] : [],
-    warnings: [
-      `${countedText(left, unit)} more than the ${given} given for this.`,
-      ...beyond,
-    ],
+    warnings: [...overText(after), ...beyond],
   };
 }
 
@@ -370,15 +425,12 @@ export const whatForOf = ({
 
 const rowOf = (occasion: OccasionShown, by: OccasionReader): OccasionRow => {
   const figures = occasionFiguresOf(occasion, by);
-  const { unit, deadline } = figures;
+  const { unit } = figures;
   return {
     occasionId: occasion.id,
     ...whatForOf(occasion),
     ...figures,
-    warnings: [
-      ...lateText(unit, deadline, occasion.standing, occasion.counted),
-      ...moreBlocksText(occasion, by.calendar),
-    ],
+    warnings: standingWarnings(occasion, figures, by.calendar),
     adjusted: occasion.adjustments.map((adjustment) =>
       occasionAdjustmentText(adjustment, unit),
     ),
