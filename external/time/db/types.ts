@@ -534,6 +534,7 @@ export interface WorkerCopies {
   payGroupId: string | null;
   region: string | null;
   role: string;
+  serviceDate: string | null;
   startDate: string;
   status: string;
   version: number;

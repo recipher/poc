@@ -205,6 +205,7 @@ describe("The Entitlements Section", () => {
       accountName: "Acme Construction",
       accountArchived: false,
       startDate: "2021-03-15",
+      serviceDate: null,
       leavingDate: null,
     });
 

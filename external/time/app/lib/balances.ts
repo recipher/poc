@@ -100,6 +100,11 @@ import { dayInUnit, fromToAmounts } from "./units.ts";
 export interface Employment {
   startDate: string;
   leavingDate?: string | null;
+  /**
+   * The day their Length of service counts from, where that's before the
+   * Start date: only Steps read it (ADR 0105).
+   */
+  serviceDate?: string | null;
 }
 
 /**
@@ -665,6 +670,7 @@ export function balancesOf({
   types,
   startDate,
   leavingDate = null,
+  serviceDate = null,
   days,
   protectingDays = [],
   pausing = [],
@@ -690,6 +696,8 @@ export function balancesOf({
   startDate: string;
   /** Their last day employed, if one is set. */
   leavingDate?: string | null;
+  /** The day their Length of service counts from, if before the Start date. */
+  serviceDate?: string | null;
   days: readonly StandingDay[];
   /**
    * The Working days of their Standing leave for an Arrival or an
@@ -763,7 +771,7 @@ export function balancesOf({
       closes,
       waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
       bounds,
-      employment: { startDate, leavingDate },
+      employment: { startDate, leavingDate, serviceDate },
       adjustments: adjustments.filter(({ typeId }) => typeId === type.id),
       carryOvers: carried,
       use: { days: own, today },

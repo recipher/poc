@@ -330,6 +330,33 @@ describe("An Entitlement by Steps", () => {
     ).toMatchObject({ allowance: 30, floatingHolidays: 1, days: 31 });
   });
 
+  it("takes the Step of a Service date, which changes neither the days employed nor a Waiting period", () => {
+    const employment = { startDate: "2031-03-01" };
+    const joining = {
+      allowance: 25,
+      steps,
+      waitingPeriod: {
+        length: 6,
+        unit: "months",
+        variant: "nothingUntilEnd",
+      },
+      bounds: year2031,
+    } as const;
+    const without = entitlementOf({ ...joining, employment });
+    const credited = entitlementOf({
+      ...joining,
+      employment: { ...employment, serviceDate: "2026-07-01" },
+    });
+    // 122 of 365 days, from 1 September: of 25, 8.36; of 30, 10.03.
+    expect(without).toMatchObject({ allowance: 25, days: 8.5 });
+    expect(credited).toMatchObject({ allowance: 30, days: 10.5 });
+    expect(credited.proRated).toEqual(without.proRated);
+    expect(credited.waitingPeriod).toEqual({
+      yoursFrom: "2031-09-01",
+      variant: "nothingUntilEnd",
+    });
+  });
+
   it("reads a closed Leave year's Allowance from its Carry-over, never from today's Steps", () => {
     const closed: CarryOver = {
       id: "closed",

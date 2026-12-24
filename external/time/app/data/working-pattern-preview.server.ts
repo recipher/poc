@@ -228,6 +228,7 @@ async function figuresOf(
       leaveYear,
       types: policy.types,
       startDate: worker.startDate,
+      serviceDate: worker.serviceDate,
       leavingDate: worker.leavingDate,
       days,
       pausing,

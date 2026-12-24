@@ -8,6 +8,7 @@ import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createEntitlementsData } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
+import { receive } from "../data/receive.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { createWorkingPatternsData } from "../data/working-patterns.server";
@@ -33,6 +34,7 @@ const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
 const oliver = worker("Oliver Bennett");
 const hannah = worker("Hannah Price");
+const lotte = worker("Lotte Peeters");
 const today = "2026-06-15";
 
 /** `worker`'s own User. */
@@ -98,6 +100,38 @@ beforeAll(async () => {
       if (!adjusted.ok) throw new Error("The Adjustment was refused");
     }
   }
+  // Credited with more than four years before she started.
+  await receive(
+    db,
+    {
+      source: "poc.worker",
+      detailType: "Worker changed",
+      detail: {
+        id: "01KH0000000000000000000E01",
+        by: alice,
+        worker: {
+          id: lotte.id,
+          name: lotte.name,
+          role: lotte.role,
+          location: lotte.location,
+          status: lotte.status,
+          email: lotte.email,
+          country: lotte.country,
+          region: null,
+          startDate: "2025-09-01",
+          serviceDate: "2021-03-01",
+          leavingDate: null,
+          accountId: lotte.accountId ?? null,
+          payGroupId: null,
+          archived: false,
+          version: 2,
+          updatedAt: `${today}T10:00:00.000Z`,
+          updatedBy: alice,
+        },
+      },
+    },
+    today,
+  );
   const set = await policies.setStandardDay(defaultId, 450, today);
   if (!set.ok) throw new Error("The Standard day was refused");
   const pattern = await patterns.addPattern(
@@ -298,5 +332,64 @@ describe("a Balance card", () => {
         "Their Allowance is 30 days because they reached 5 years’ service on 1 Jun 2026, and it counts for the whole of this Leave year.",
       ),
     ).toBeVisible();
+  });
+  it("counts from a Service date, the opened card saying so, and leaves the Leave year alone", async () => {
+    renderAt("/my-time-off/2026", data, ownerOf(lotte));
+
+    const shown = await card("Long service leave");
+    expect(shown.getByText(/’ service/)).toHaveTextContent(
+      "30 days at 5 years’ service · 31 days from 1 Jan 2027",
+    );
+    expect(shown.getByText("1 Jan 2026 – 31 Dec 2026")).toBeVisible();
+    fireEvent.click(shown.getByRole("button"));
+    const reason = await screen.findByText(
+      "Your Allowance is 30 days because you reached 5 years’ service on 1 Mar 2026, and it counts for the whole of this Leave year.",
+    );
+    expect(reason.nextElementSibling).toHaveTextContent(
+      "Service counts from 1 Mar 2021, before the Start date.",
+    );
+    cleanup();
+
+    renderAt("/my-time-off/2026", data, ownerOf(oliver));
+    fireEvent.click((await card("Long service leave")).getByRole("button"));
+    await screen.findByText(/^Your Allowance is 31 days because/);
+    expect(screen.queryByText(/^Service counts from/)).toBeNull();
+  });
+  it("judges a request by the Step a Service date gives", async () => {
+    const types = await policies.listTypes();
+    const asked = await createTimeOffData(
+      db,
+      { id: "auth0|lotte", name: lotte.name, email: lotte.email },
+      memoryPublisher(),
+    ).addTimeOff(
+      {
+        workerId: lotte.id,
+        typeId: types.find(({ name }) => name === "Long service leave")!.id,
+        firstDay: "2026-06-22",
+        lastDay: "2026-06-22",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      today,
+    );
+    if (!asked.ok) throw new Error(`Refused: ${asked.failure}`);
+    renderAt(`/team/${lotte.id}/2026`, data, {
+      email: "approver@example.com",
+      grants: {
+        [`worker:${lotte.id}`]: [
+          "can_view",
+          "account_approver",
+          "can_manage_time",
+          "can_decide_time",
+        ],
+      } as Grants,
+      policies,
+      timeOff,
+      today,
+    });
+
+    expect(await screen.findByText(/^Left: /)).toHaveTextContent(
+      "Left: 30 days → 29 days",
+    );
   });
 });

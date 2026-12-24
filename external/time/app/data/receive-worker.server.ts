@@ -76,7 +76,9 @@ function causeOf(was: Placed, is: Placed): RecountCause | undefined {
  * stored Allowance, picked again by its Steps, pro-rated to the new dates, carrying nothing where the
  * Worker is no longer employed on the anchor day, then on down the chain,
  * each one changed with its Change by System, "Start date changed" or
- * "Leaving date changed". It recounts nothing and announces nothing:
+ * "Leaving date changed". One that changes the Service date fixes again only
+ * those whose stored Steps now give another Allowance, as "Service date
+ * changed". It recounts nothing and announces nothing:
  * Entitlements and Balances of open Leave years follow when read.
  */
 export async function receiveWorker(
@@ -86,6 +88,8 @@ export async function receiveWorker(
 ): Promise<void> {
   const { worker, before } = event.detail;
   const leavingDate = worker.leavingDate ?? null;
+  // None from a publisher before Workers had one.
+  const serviceDate = worker.serviceDate ?? null;
   await db.transaction().execute(async (trx) => {
     const held = await trx
       .selectFrom("workerCopies")
@@ -96,6 +100,7 @@ export async function receiveWorker(
         "payGroupId",
         "archived",
         "startDate",
+        "serviceDate",
         "leavingDate",
         "version",
       ])
@@ -128,6 +133,7 @@ export async function receiveWorker(
       // None from a publisher before Workers had a Region or Pay group.
       region: worker.region ?? null,
       startDate: worker.startDate,
+      serviceDate,
       // None from a publisher before Workers had a Leaving date.
       leavingDate,
       accountId: worker.accountId,
@@ -185,6 +191,7 @@ export async function receiveWorker(
     if (applied && newer) {
       await fixForEmployment(trx, worker.id, today, {
         startDate: [held.startDate, worker.startDate],
+        serviceDate: [held.serviceDate, serviceDate],
         leavingDate: [held.leavingDate, leavingDate],
       });
     }
@@ -209,7 +216,9 @@ const never = "9999-12-31";
  * Start date or Leaving date that changed from the first of each pair to
  * the second: those whose closed Leave year lies between the two, or whose
  * stored Steps now give another Allowance, then on
- * down the chain (`fixCarryOversAgain`), the Start date's first.
+ * down the chain (`fixCarryOversAgain`), the Start date's first. Before
+ * either, for a changed Service date, those whose Steps alone now give
+ * another, so that it's named for them whatever changed with it.
  */
 async function fixForEmployment(
   trx: Transaction<DB>,
@@ -217,6 +226,7 @@ async function fixForEmployment(
   today: string,
   changed: {
     startDate: [string, string];
+    serviceDate: [string | null, string | null];
     leavingDate: [string | null, string | null];
   },
 ): Promise<void> {
@@ -232,8 +242,17 @@ async function fixForEmployment(
       cause: carryOverCauses.leavingDateChanged,
     },
   ].filter(({ was, is }) => was !== is);
-  if (fixes.length === 0) return;
+  const [wasService, isService] = changed.serviceDate;
+  const serviceChanged = wasService !== isService;
+  if (fixes.length === 0 && !serviceChanged) return;
   await lockWorker(trx, workerId);
+  if (serviceChanged) {
+    await fixCarryOversAgain(trx, {
+      workerId,
+      cause: carryOverCauses.serviceDateChanged,
+      today,
+    });
+  }
   for (const { was, is, cause } of fixes) {
     await fixCarryOversAgain(trx, {
       workerId,

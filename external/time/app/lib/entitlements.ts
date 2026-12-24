@@ -122,6 +122,8 @@ export function workerEntitlements({
     accountArchived: boolean;
     startDate: string;
     leavingDate?: string | null;
+    /** The day their Length of service counts from, if before it. */
+    serviceDate?: string | null;
   };
   adjustments: readonly Adjustment[];
   carryOvers?: readonly CarryOver[];
@@ -177,6 +179,7 @@ export function workerEntitlements({
       const employment = {
         startDate: worker.startDate,
         leavingDate: worker.leavingDate ?? null,
+        serviceDate: worker.serviceDate ?? null,
       };
       const unit = counting.unit ?? "days";
       const inUnit = dayInUnit(unit);

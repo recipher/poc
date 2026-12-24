@@ -158,6 +158,8 @@ export interface EntitlementsWorker {
   accountArchived: boolean;
   /** Their first day employed, from which their Entitlements run. */
   startDate: string;
+  /** The day their Length of service counts from, if before the Start date. */
+  serviceDate: string | null;
   /** Their last day employed, if one is set: their Entitlements run to it. */
   leavingDate: string | null;
 }
@@ -466,6 +468,7 @@ export function createEntitlementsData(
           "workerCopies.country",
           "workerCopies.accountId",
           "workerCopies.startDate",
+          "workerCopies.serviceDate",
           "workerCopies.leavingDate",
           "accountCopies.name as accountName",
           accountArchived(eb),
@@ -484,6 +487,7 @@ export function createEntitlementsData(
           accountName: worker.accountName,
           accountArchived: worker.accountArchived,
           startDate: worker.startDate,
+          serviceDate: worker.serviceDate,
           leavingDate: worker.leavingDate,
         })),
         page: shown,

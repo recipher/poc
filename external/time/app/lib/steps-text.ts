@@ -138,3 +138,12 @@ export function serviceReasonText({
       : ""
   }.`;
 }
+
+/**
+ * Where the Length of service in `serviceReasonText` counts from, for a
+ * Worker with a Service date: nothing for one whose counts from their Start
+ * date.
+ */
+export const serviceDateText = ({ serviceDate }: ServiceBehind) =>
+  serviceDate &&
+  `Service counts from ${shortDayText(serviceDate)}, before the Start date.`;

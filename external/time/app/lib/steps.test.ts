@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { yearFrom, yearsFrom } from "../test/leave-years.ts";
+import type { Employment } from "./balances.ts";
 import { leaveYearHolding } from "./leave-year.ts";
 import type { LeaveYear } from "./policies.ts";
 import { allowanceBySteps, type Steps, stepsProblem } from "./steps.ts";
@@ -21,7 +22,7 @@ const years = (count: number, months = 0) => count * 12 + months;
 const inYear = (
   year: number,
   { allowance, ...steps }: Steps & { allowance: number },
-  employment: { startDate: string; leavingDate?: string | null },
+  employment: Employment,
   start = january,
 ) =>
   allowanceBySteps({
@@ -51,6 +52,13 @@ const atFiveYears = (countFrom: Steps["countFrom"]) => ({
   countFrom,
   list: [{ months: years(5), allowance: 30 }],
 });
+
+/** Austria's: 30, 36 at 25 years. */
+const austria = {
+  allowance: 30,
+  countFrom: "reachedIn",
+  list: [{ months: years(25), allowance: 36 }],
+} as const;
 
 describe("the Allowance by Steps", () => {
   it("is the Type's own without any, with no next", () => {
@@ -218,11 +226,6 @@ describe("the Allowance by Steps", () => {
         ),
       ).toEqual([10, 11, 12, 14, 16, 18, 20, 20]);
     }
-    const austria = {
-      allowance: 30,
-      countFrom: "reachedIn",
-      list: [{ months: years(25), allowance: 36 }],
-    } as const;
     expect(
       [2050, 2051].map(
         (year) => inYear(year, austria, { startDate: "2026-09-01" }).allowance,
@@ -241,6 +244,52 @@ describe("the Allowance by Steps", () => {
         (year) => inYear(year, korea, { startDate: "2026-03-01" }).allowance,
       ),
     ).toEqual([15, 16, 16, 17, 24, 25]);
+  });
+
+  it("counts service from the Service date where there is one", () => {
+    // Credited 24 years 6 months on joining.
+    const credited = { startDate: "2026-09-01", serviceDate: "2002-03-01" };
+    expect(inYear(2026, austria, credited)).toEqual({
+      allowance: 30,
+      next: {
+        months: 300,
+        allowance: 36,
+        reachedOn: "2027-03-01",
+        countsFrom: "2027-01-01",
+      },
+    });
+    expect(inYear(2027, austria, credited)).toEqual({
+      allowance: 36,
+      step: { months: 300, allowance: 36, reachedOn: "2027-03-01" },
+    });
+    expect(
+      inYear(2027, austria, { ...credited, serviceDate: null }).allowance,
+    ).toBe(30);
+  });
+
+  it("gives a Worker who joins with enough service its Step from their Start date, under both", () => {
+    const enough = { startDate: "2026-09-01", serviceDate: "2001-03-01" };
+    for (const countFrom of ["reachedIn", "next"] as const) {
+      const steps = { ...austria, countFrom };
+      expect(inYear(2026, steps, enough)).toEqual({
+        allowance: 36,
+        step: { months: 300, allowance: 36, reachedOn: "2026-03-01" },
+      });
+    }
+  });
+
+  it("never has the next Step count from before the Start date", () => {
+    const next = (startDate: string) =>
+      inYear(2025, austria, { startDate, serviceDate: "2001-03-01" }).next;
+    expect(next("2026-09-01")).toMatchObject({
+      reachedOn: "2026-03-01",
+      countsFrom: "2026-09-01",
+    });
+    // Reached years before they start.
+    expect(next("2028-09-01")).toMatchObject({
+      reachedOn: "2026-03-01",
+      countsFrom: "2028-09-01",
+    });
   });
 });
 

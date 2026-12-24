@@ -75,6 +75,7 @@ import * as keepRollingPeriodsUnit from "./2026123490_keep_rolling_periods_unit.
 import * as createCountingSince from "./2026123500_create_counting_since.ts";
 import * as createPolicyTypeSteps from "./2026123510_create_policy_type_steps.ts";
 import * as createCarryOverSteps from "./2026123520_create_carry_over_steps.ts";
+import * as addWorkerCopiesServiceDate from "./2026123530_add_worker_copies_service_date.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -163,4 +164,5 @@ export const migrations: Migrations = {
   "2026123500_create_counting_since": createCountingSince,
   "2026123510_create_policy_type_steps": createPolicyTypeSteps,
   "2026123520_create_carry_over_steps": createCarryOverSteps,
+  "2026123530_add_worker_copies_service_date": addWorkerCopiesServiceDate,
 };
