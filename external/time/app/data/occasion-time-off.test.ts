@@ -147,6 +147,7 @@ describe("asking for leave for something new", () => {
     expect(await occasionsOf(worker)).toEqual([
       {
         id: added.occasionId,
+        adjustments: [],
         typeId: bereavement.id,
         date: secret,
         setting,
@@ -775,7 +776,9 @@ describe("what leaves Time", () => {
 // Last, as it drops every case's Occasions.
 describe("the migration", () => {
   it("is undone and made again, leaving Time off in place", async () => {
+    // With the Adjustments made to them, which point at them.
     const migration = migrations["2026123390_create_occasions"]!;
+    const adjustments = migrations["2026123430_create_occasion_adjustments"]!;
     const count = () =>
       db
         .selectFrom("timeOff")
@@ -783,9 +786,11 @@ describe("the migration", () => {
         .executeTakeFirstOrThrow();
     const before = await count();
 
+    await adjustments.down!(team.owner);
     await migration.down!(team.owner);
     expect(await count()).toEqual(before);
     await migration.up(team.owner);
+    await adjustments.up(team.owner);
 
     expect(await count()).toEqual(before);
     expect(await db.selectFrom("occasions").select("id").execute()).toEqual([]);

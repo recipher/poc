@@ -59,6 +59,8 @@ export const time: LocalApp = {
       "occasions.unit": "OccasionUnit",
       "occasions.created_by": "Author",
       "occasions.updated_by": "Author",
+      "occasion_adjustments.unit": "OccasionUnit",
+      "occasion_adjustments.made_by": "Author",
       "arrival_types.window_closes_unit": "WindowCloseUnit",
       "arrival_adjustments.made_by": "Author",
       "carry_over_extensions.made_by": "Author",

@@ -67,6 +67,7 @@ import * as addPolicyTypesPerOccasion from "./2026123380_add_policy_types_per_oc
 import * as createOccasions from "./2026123390_create_occasions.ts";
 import * as addPolicyTypesPerRollingPeriod from "./2026123400_add_policy_types_per_rolling_period.ts";
 import * as countOccasionsInCalendarDays from "./2026123420_count_occasions_in_calendar_days.ts";
+import * as createOccasionAdjustments from "./2026123430_create_occasion_adjustments.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -146,4 +147,5 @@ export const migrations: Migrations = {
   "2026123400_add_policy_types_per_rolling_period":
     addPolicyTypesPerRollingPeriod,
   "2026123420_count_occasions_in_calendar_days": countOccasionsInCalendarDays,
+  "2026123430_create_occasion_adjustments": createOccasionAdjustments,
 };

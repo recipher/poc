@@ -1,5 +1,6 @@
 import { data, type RouterContextProvider } from "react-router";
 
+import { type OccasionUnit, occasionUnits } from "../lib/policies";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
@@ -34,6 +35,18 @@ export const arrivalAdjustmentMessages = {
   workerNotFound: "That Worker is Archived or isn’t there any more",
   arrivalNotFound: "That Arrival has fixed no such setting",
   beforePolicyClose: "That would close the Window before the Policy does",
+} as const;
+
+/** What the Adjustment dialog for an Occasion says of each field it refuses. */
+export const occasionAdjustmentMessages = {
+  weeks: "Whole weeks and days, both added or both taken away, never 0",
+  calendarDays: "Whole calendar days, added or taken away, never 0",
+  days: adjustmentMessages.days,
+  hours: adjustmentMessages.hours,
+  reason: adjustmentMessages.reason,
+  workerNotFound: "That Worker is Archived or isn’t there any more",
+  occasionNotFound: "That Occasion isn’t there any more",
+  noFixedAmount: "It has no fixed amount, so it takes no Adjustments",
 } as const;
 
 /** What the Adjustment dialog's extension says of each field it refuses. */
@@ -164,6 +177,55 @@ async function arrivalAdjustmentAction(
   }
 }
 
+/** Whether `unit`, as a form sends it, is one an Occasion counts in. */
+const isOccasionUnit = (unit: string | undefined): unit is OccasionUnit =>
+  occasionUnits.some((known) => known === unit);
+
+/**
+ * Makes the Adjustment to an Occasion the Entitlements Section's dialog
+ * sends, for an Administrator alone, asked afresh, answered as the other
+ * Adjustment is.
+ */
+async function occasionAdjustmentAction(
+  context: Readonly<RouterContextProvider>,
+  values: Record<string, string>,
+) {
+  const { intent = "", workerId, occasionId, unit, reason = "" } = values;
+  if (!workerId || !occasionId || !isOccasionUnit(unit)) {
+    throw data(null, { status: 400 });
+  }
+  const refused = (errors: Partial<Record<string, string>>) =>
+    data({ intent, errors, values } satisfies PolicyFormResult, {
+      status: 400,
+    });
+  const amount =
+    unit === "hours"
+      ? hoursAndMinutesOf(values.amountHours, values.amountMinutes)
+      : weeksAndDaysOf(values.amountWeeks, values.amountDays, unit !== "days");
+  const errors: Partial<Record<string, string>> = {};
+  if (!amount) errors.amount = occasionAdjustmentMessages[unit];
+  if (reason.trim() === "") errors.reason = occasionAdjustmentMessages.reason;
+  if (!amount || errors.reason) return refused(errors);
+
+  const made = await context
+    .get(entitlementsDataContext)
+    .addOccasionAdjustment({
+      workerId,
+      occasionId,
+      amount,
+      reason,
+    });
+  if (made.ok) return { intent, ok: true } satisfies PolicyFormResult;
+  switch (made.failure) {
+    case "notWhole":
+      return refused({ amount: occasionAdjustmentMessages[unit] });
+    case "noReason":
+      return refused({ reason: occasionAdjustmentMessages.reason });
+    default:
+      return refused({ form: occasionAdjustmentMessages[made.failure] });
+  }
+}
+
 /** Signed days in halves, never 0, as typed, or nothing. */
 function daysOf(value: string | undefined) {
   if (value === undefined || value.trim() === "") return undefined;
@@ -184,7 +246,7 @@ function minutesOf(hours: string | undefined, minutes: string | undefined) {
 
 /**
  * Makes the Adjustment the Entitlements Section's dialog sends, to a Leave
- * year or, by its intent, to an Arrival, for an
+ * year or, by its intent, to an Arrival or an Occasion, for an
  * Administrator alone, asked afresh: answered as the Policy pages' forms
  * are, with each wrong field's error, keeping the dialog open.
  */
@@ -196,6 +258,9 @@ export async function adjustmentAction(
   const values = await formValues(request);
   if (values.intent === "add-arrival-adjustment") {
     return arrivalAdjustmentAction(context, values);
+  }
+  if (values.intent === "add-occasion-adjustment") {
+    return occasionAdjustmentAction(context, values);
   }
   if (values.intent === "extend-carry-over") {
     return extensionAction(context, values);
