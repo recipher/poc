@@ -434,15 +434,13 @@ describe("setting the Leave year", () => {
 
     fireEvent.click(await cell("Leave year starts"));
     const form = await dialog();
-    expect(
-      form.getByText(
-        "Leave years that have ended stay as they are. The time between the last of those and the new start gives a share of the Allowance, and anything left of it carries over.",
-      ),
-    ).toBeInTheDocument();
     fireEvent.change(form.getByRole("spinbutton", { name: "Day" }), {
       target: { value: "6" },
     });
     await chooseOption(form, "Month", "April");
+    expect(await form.findByRole("note")).toHaveTextContent(
+      /^This moves the Leave years of \d+ Workers\. /,
+    );
     await save();
 
     expect(

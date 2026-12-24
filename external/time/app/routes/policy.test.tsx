@@ -355,34 +355,82 @@ describe("a Policy's grid", () => {
     expect(form.queryByRole("button", { name: /^Withdraw/ })).toBeNull();
   });
 
-  it("sets its Leave year, or leaves it to the layer above", async () => {
-    await addedPolicy("NP");
-    open("/policies/NP");
+  it("sets its Leave year, saying first how many Workers' it moves, or leaves it to the layer above", async () => {
+    // Catalina Muñoz is the one Worker in Chile.
+    await addedPolicy("CL");
+    open("/policies/CL");
+    const own = async () => (await policies.policyAt("CL", null))?.leaveYear;
+    const moves =
+      "This moves the Leave years of 1 Worker. Leave years that have ended stay as they are. The time between the last of those and the new start gives a share of the Allowance, and anything left of it carries over.";
 
     fireEvent.click(
       await (
-        await grid("Nepal")
+        await grid("Chile")
       ).findByRole("button", {
         name: /^Leave year starts/,
       }),
     );
     let form = await dialog();
+    expect(form.getByText("Default starts it on 1 January.")).toBeVisible();
+    expect(form.queryByRole("note")).toBeNull();
+    await chooseOption(form, "Month", "April");
+    expect(await form.findByRole("note")).toHaveTextContent(moves);
+    await chooseOption(form, "Month", "January");
+    await waitFor(() => expect(form.queryByRole("note")).toBeNull());
     await chooseOption(form, "Month", "April");
     fireEvent.click(form.getByRole("button", { name: "Save" }));
     const set = await (
-      await grid("Nepal")
+      await grid("Chile")
     ).findByRole("button", { name: "Leave year starts: 1 April" });
 
     fireEvent.click(set);
     form = await dialog();
     fireEvent.click(form.getByRole("button", { name: "Use Default" }));
+    expect(form.getByRole("combobox", { name: "Month" })).toHaveTextContent(
+      "January",
+    );
+    expect(form.getByText("Saving leaves it to Default.")).toBeVisible();
+    expect(await form.findByRole("note")).toHaveTextContent(moves);
+    expect(await own()).toEqual({ day: 1, month: 4 });
 
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
     expect(
       await (
-        await grid("Nepal")
+        await grid("Chile")
       ).findByRole("button", {
         name: "Leave year starts: 1 January, from Default",
       }),
+    ).toBeInTheDocument();
+    expect(await own()).toBeNull();
+  });
+
+  it("sets the Leave year typed after handing it back, and says nothing where it moves nobody", async () => {
+    // Nobody works in Bhutan.
+    const bhutan = await addedPolicy("BT");
+    await policies.setLeaveYear(bhutan.id, { day: 1, month: 4 });
+    open("/policies/BT");
+
+    fireEvent.click(
+      await (
+        await grid("Bhutan")
+      ).findByRole("button", { name: "Leave year starts: 1 April" }),
+    );
+    const form = await dialog();
+    fireEvent.click(form.getByRole("button", { name: "Use Default" }));
+    fireEvent.change(form.getByRole("spinbutton", { name: "Day" }), {
+      target: { value: "6" },
+    });
+    expect(form.queryByText("Saving leaves it to Default.")).toBeNull();
+    await waitFor(() =>
+      expect(form.queryByText(/^Counting the Workers/)).toBeNull(),
+    );
+    expect(form.queryByRole("note")).toBeNull();
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    expect(
+      await (
+        await grid("Bhutan")
+      ).findByRole("button", { name: "Leave year starts: 6 January" }),
     ).toBeInTheDocument();
   });
 
