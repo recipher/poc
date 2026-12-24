@@ -55,12 +55,18 @@ export type ArchiveTypeResult = Result<Type, "notFound"> | HolidaysFloatInto;
  * Policy in use whose Holidays float into it (`holidaysFloatInto`), named,
  * or change the unit of a Policy below that inherits it
  * (`unitInherited`), named, or its Scheduling rules hold a second Limit
- * of a kind or a malformed length (`schedulingRulesRefused`).
+ * of a kind or a malformed length (`schedulingRulesRefused`), or its
+ * Steps aren't each more than the one before (`stepsRefused`, as
+ * `stepsProblem` says).
  */
 export type SetPolicyTypeResult =
   | Result<
       Policy,
-      "notFound" | "typeNotFound" | "typeArchived" | "schedulingRulesRefused"
+      | "notFound"
+      | "typeNotFound"
+      | "typeArchived"
+      | "schedulingRulesRefused"
+      | "stepsRefused"
     >
   | HolidaysFloatInto
   | UnitInherited;

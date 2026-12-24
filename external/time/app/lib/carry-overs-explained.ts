@@ -40,6 +40,11 @@ export interface CarryOverFixing {
   cause: string;
   /** Its figures before, in their own unit, days where it names none. */
   before: { leftOver?: number; days?: number; unit?: DayUnit };
+  /**
+   * The Allowance before and after, in the Carry-over's unit, where its
+   * Steps gave its year another (ADR 0105).
+   */
+  allowance?: { before: number; after: number };
 }
 
 /** When a Carry-over was made, and each fixing again, newest first. */
@@ -347,8 +352,11 @@ export function carryOverEntryText(
         ? [`${amountText(carriedBefore, unit)} carried over`]
         : []),
     ];
+    const changed = fixing.allowance
+      ? ` The Allowance went from ${daysText(fixing.allowance.before)} to ${daysText(fixing.allowance.after)}.`
+      : "";
     sentences.push(
-      `Fixed again on ${shortDayText(fixing.at.slice(0, 10))}: ${fixing.cause}.${was.length > 0 ? ` Before, ${was.join(" and ")}.` : ""}`,
+      `Fixed again on ${shortDayText(fixing.at.slice(0, 10))}: ${fixing.cause}.${changed}${was.length > 0 ? ` Before, ${was.join(" and ")}.` : ""}`,
     );
   }
   if (!sameRule(carryOver.rule, rule)) {

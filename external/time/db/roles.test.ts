@@ -154,7 +154,7 @@ describe("time_app", () => {
     }
   });
 
-  it("can add to and change Types and Policies but never delete them, and delete only a Policy's say on a Type, its protecting Types, its Scheduling rules and its Cases", async () => {
+  it("can add to and change Types and Policies but never delete them, and delete only a Policy's say on a Type, its protecting Types, its Scheduling rules, its Cases and its Steps", async () => {
     await grantAppRole(owner, "time", "time_app");
 
     const { rows } = await sql<{
@@ -165,7 +165,7 @@ describe("time_app", () => {
       select t as table,
         has_table_privilege('time_app', t, 'delete') as deletes,
         has_table_privilege('time_app', t, 'update') as updates
-      from unnest(array['types', 'policies', 'policy_types', 'policy_type_protectors', 'policy_type_scheduling_rules', 'policy_type_cases', 'history']) as t
+      from unnest(array['types', 'policies', 'policy_types', 'policy_type_protectors', 'policy_type_scheduling_rules', 'policy_type_cases', 'policy_type_steps', 'history']) as t
       order by t
     `.execute(owner);
     expect(rows).toEqual([
@@ -175,6 +175,7 @@ describe("time_app", () => {
       { table: "policy_type_protectors", deletes: true, updates: true },
       { table: "policy_types", deletes: true, updates: true },
       { table: "policy_type_scheduling_rules", deletes: true, updates: true },
+      { table: "policy_type_steps", deletes: true, updates: true },
       { table: "types", deletes: false, updates: true },
     ]);
   });
@@ -740,5 +741,19 @@ describe("time_app", () => {
     await expect(
       app.schema.createTable("others").addColumn("id", "text").execute(),
     ).rejects.toThrow(/permission denied/);
+  });
+
+  it("can read a Carry-over's Steps and add them, but never delete them", async () => {
+    await grantAppRole(owner, "time", "time_app");
+
+    const { rows } = await sql<Record<string, boolean>>`
+      select has_table_privilege('time_app', 'carry_over_steps', 'select') as selects,
+        has_table_privilege('time_app', 'carry_over_steps', 'insert') as inserts,
+        has_table_privilege('time_app', 'carry_over_steps', 'delete') as deletes,
+        has_table_privilege('time_app', 'carry_over_steps', 'truncate') as truncates
+    `.execute(owner);
+    expect(rows).toEqual([
+      { selects: true, inserts: true, deletes: false, truncates: false },
+    ]);
   });
 });

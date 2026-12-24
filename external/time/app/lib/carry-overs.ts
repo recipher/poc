@@ -5,6 +5,7 @@
  */
 import { addDays, addMonths } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
+import type { Steps } from "./steps.ts";
 import { amountIn, type AverageDayOn } from "./average-working-day.ts";
 import {
   amountText,
@@ -43,8 +44,17 @@ export interface CarryOver {
   unit?: DayUnit;
   /** The rule it was fixed by. */
   rule: CarryOverRule;
-  /** The Allowance it was fixed by, a Leave year, not pro-rated. */
+  /**
+   * The Allowance it was fixed by, a Leave year, not pro-rated: the one
+   * its `steps` gave the year, where it has any.
+   */
   allowance: number;
+  /**
+   * The Steps its year closed by (ADR 0105), which a corrected date picks
+   * its Allowance from again: none where its Type had none, or it was made
+   * before they were stored.
+   */
+  steps?: ClosedSteps;
   /**
    * The Waiting period from the Start date it was fixed by (ADR 0098):
    * none where its Policy had none, or it was made before they were stored.
@@ -89,6 +99,12 @@ export interface CarryOver {
   extendedBy?: number;
   /** Each extension of a part's use-by date, oldest first, where there are any. */
   extensions?: readonly CarryOverExtension[];
+}
+
+/** The Steps a Leave year closed by, over its Type's own Allowance then. */
+export interface ClosedSteps extends Steps {
+  /** What the Type gave before the first Step. */
+  ownAllowance: number;
 }
 
 /**
@@ -262,6 +278,16 @@ export function carryOverIn<T extends CarryOver>(
       ),
     },
     allowance: converted(carryOver.allowance),
+    ...(carryOver.steps && {
+      steps: {
+        ...carryOver.steps,
+        ownAllowance: converted(carryOver.steps.ownAllowance),
+        list: carryOver.steps.list.map((step) => ({
+          ...step,
+          allowance: converted(step.allowance),
+        })),
+      },
+    }),
     leftOver: converted(carryOver.leftOver),
     days: converted(carryOver.days),
     ...(carryOver.parts

@@ -86,6 +86,25 @@ describe("A Carry-over in hours, in words", () => {
     );
   });
 
+  it("says the Allowance before and after where its Steps gave the year another", () => {
+    expect(
+      carryOverEntryText(inHours, use, inHours.rule, {
+        carryOverId: "carried",
+        madeAt: "2027-01-01T00:05:00.000Z",
+        fixings: [
+          {
+            at: "2027-02-03T10:00:00.000Z",
+            cause: "Start date changed",
+            before: { leftOver: 420, unit: "hours" },
+            allowance: { before: 5970, after: 6000 },
+          },
+        ],
+      }),
+    ).toContain(
+      "Fixed again on 3 Feb 2027: Start date changed. The Allowance went from 99h 30m to 100h. Before, 7h were left.",
+    );
+  });
+
   it("offers to give back what lapsed, in minutes", () => {
     expect(carryOverFixesOf(inHours, use)).toEqual(
       expect.arrayContaining([

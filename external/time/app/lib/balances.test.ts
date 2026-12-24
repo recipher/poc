@@ -223,6 +223,126 @@ const adjustment = (
   madeBy: { name: "Alice" },
 });
 
+describe("An Entitlement by Steps", () => {
+  /** 25 days, then 26 at 1 year's service and 30 at 5. */
+  const steps = {
+    countFrom: "reachedIn",
+    list: [
+      { months: 12, allowance: 26 },
+      { months: 60, allowance: 30 },
+    ],
+  } as const;
+  const year2031 = leaveYearBounds({ day: 1, month: 1 }, 2031);
+
+  it("takes the Step's Allowance for the whole Leave year, upfront", () => {
+    expect(
+      entitlementOf({
+        allowance: 25,
+        steps,
+        bounds: year2031,
+        employment: { startDate: "2026-07-01" },
+      }),
+    ).toEqual({ allowance: 30, days: 30 });
+  });
+
+  it("cuts the figure without the Step down for a Worker who leaves before reaching it", () => {
+    // 90 of 365 days of 26: 6.41, rounded up.
+    expect(
+      entitlementOf({
+        allowance: 25,
+        steps,
+        bounds: year2031,
+        employment: { startDate: "2026-07-01", leavingDate: "2031-03-31" },
+      }),
+    ).toEqual({
+      allowance: 26,
+      days: 6.5,
+      proRated: { to: "2031-03-31", days: 90, of: 365 },
+    });
+  });
+
+  it("is pro-rated by Working pattern as any Allowance is", () => {
+    const { days, allowance } = entitlementOf({
+      allowance: 25,
+      steps,
+      bounds: year2031,
+      employment: { startDate: "2026-07-01" },
+      proRateBy: {
+        patterns: [
+          {
+            id: "three-days",
+            from: "2026-07-01",
+            weeks: 1,
+            minutes: [480, 480, 480, 0, 0, 0, 0],
+          },
+        ],
+        fullTimeWeek: { days: 5, minutes: 2400 },
+      },
+    });
+    expect({ days, allowance }).toEqual({ days: 18, allowance: 30 });
+  });
+
+  it("earns a twelfth of it every month on Accrual, those before the Step included", () => {
+    const { shares, days } = entitlementOf({
+      allowance: 25,
+      steps,
+      accrual: "monthly",
+      bounds: year2031,
+      employment: { startDate: "2026-07-01" },
+    });
+    expect(days).toBe(30);
+    expect(shares).toHaveLength(12);
+    expect(shares!.every(({ amount }) => amount === 2.5)).toBe(true);
+  });
+
+  it("has Floating Holidays beside it", () => {
+    expect(
+      entitlementOf({
+        allowance: 25,
+        steps,
+        bounds: year2031,
+        employment: { startDate: "2026-07-01" },
+        held: {
+          worker: { country: "FR", region: null },
+          countryYears: [
+            {
+              country: "FR",
+              year: 2031,
+              holidays: [
+                { name: "Labour Day", date: "2031-05-01", regions: [] },
+              ],
+            },
+          ],
+          workingWeek: [1, 2, 3, 4, 5],
+        },
+      }),
+    ).toMatchObject({ allowance: 30, floatingHolidays: 1, days: 31 });
+  });
+
+  it("reads a closed Leave year's Allowance from its Carry-over, never from today's Steps", () => {
+    const closed: CarryOver = {
+      id: "closed",
+      typeId: "annual",
+      yearFirstDay: "2031-01-01",
+      yearLastDay: "2031-12-31",
+      anchor: "2032-01-01",
+      rule: noCarryOver,
+      allowance: 28,
+      leftOver: 28,
+      days: 0,
+    };
+    expect(
+      entitlementOf({
+        allowance: 25,
+        steps,
+        bounds: year2031,
+        employment: { startDate: "2026-07-01" },
+        carryOvers: [closed],
+      }),
+    ).toEqual({ allowance: 28, days: 28 });
+  });
+});
+
 describe("An Entitlement with Adjustments", () => {
   it("adds each Adjustment anchored in the Leave year, of either sign", () => {
     const plus = adjustment(3, "2026-01-01");

@@ -463,6 +463,7 @@ async function unusedOf(
   const floatingInto = holidays && floatingOf(policy, holidays);
   const entitlement = entitlementOf({
     allowance,
+    steps: counting?.steps,
     waitingPeriod: waitingPeriodIn(counting?.waitingPeriod),
     bounds,
     employment: {

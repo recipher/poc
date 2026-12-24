@@ -31,6 +31,7 @@ import {
 } from "../lib/average-working-day.ts";
 import { byCounting, type Type, waitingPeriodIn } from "../lib/policies.ts";
 import { fillCarryOver } from "../lib/protected-days.ts";
+import { allowanceBySteps } from "../lib/steps.ts";
 import { standardDayMinutes } from "../lib/working-days.ts";
 import { readAdjustments } from "./entitlements.server.ts";
 import { readCountingSince } from "./counting-since.server.ts";
@@ -44,13 +45,17 @@ import {
   sameParts,
   writeParts,
 } from "./protected-days.server.ts";
+import { readCarryOverSteps, stepColumns } from "./step-columns.server.ts";
 import { readTierParts, writeTierParts } from "./tier-parts.server.ts";
 import { readExtensions } from "./carry-over-extensions.server.ts";
 import {
+  allowanceOf,
   carryOverColumns,
   carryOverOf,
   type CarryOverRow,
   changeFieldsOf,
+  closedStepsColumns,
+  closedStepsOf,
   columnsOf,
   partOf,
 } from "./carry-over-rows.server.ts";
@@ -120,10 +125,11 @@ export async function readCarryOvers(
     .orderBy("typeId")
     .execute();
   const ids = rows.map(({ id }) => id);
-  const [parts, tierParts, extensions] = await Promise.all([
+  const [parts, tierParts, extensions, steps] = await Promise.all([
     readParts(db, ids),
     readTierParts(db, ids),
     readExtensions(db, ids),
+    readCarryOverSteps(db, idsWithSteps(rows)),
   ]);
   return rows.map((row) =>
     carryOverOf(
@@ -131,9 +137,16 @@ export async function readCarryOvers(
       parts.get(row.id),
       tierParts.get(row.id)!,
       extensions.get(row.id),
+      steps.get(row.id),
     ),
   );
 }
+
+/** The ids of the Carry-overs in `rows` that closed by Steps, to read them for. */
+const idsWithSteps = (rows: readonly CarryOverRow[]) =>
+  rows.flatMap(({ id, stepsCountFrom }) =>
+    stepsCountFrom === null ? [] : [id],
+  );
 
 /**
  * The Standard day of the Worker with `workerId`, as their Effective
@@ -170,7 +183,8 @@ interface ClosingWorker {
  * began counting per Leave year for that Worker (ADR 0073, amended), and
  * they're employed on its anchor, the first day of the next, one for every
  * Type that counts in that Policy, even when nothing carries. Each holds the year's bounds,
- * its anchor, the rule, Allowance and Waiting period of the Policy, the
+ * its anchor, the rule and Waiting period of the Policy, the Allowance it
+ * gives the year, with the Type's own and its Steps where it has any, the
  * Types pausing its Accrual where it's on monthly Accrual, the year's Floating
  * Holidays where the Policy floats them into its Type, what was left (the
  * year's Balance, Requested Leave counted as used, the days they paused
@@ -356,6 +370,10 @@ async function makeWorkerCarryOvers(
       protectors: coveringOf(rule.protectedBy, nameOf, covered, balance.unit),
     });
     const { parts: filledParts, second } = tiersApart(filled.parts);
+    const closedSteps = counting.steps && {
+      ownAllowance: counting.allowance,
+      ...counting.steps,
+    };
     const row = await trx
       .insertInto("carryOvers")
       .values({
@@ -378,8 +396,10 @@ async function makeWorkerCarryOvers(
             ? floatingHolidaysCount(floatingInto.held, bounds, worker)
             : (balance.entitlement.floatingHolidays ?? null),
         unit: balance.unit,
+        ...closedStepsColumns(balance.unit, closedSteps),
         ...columnsOf(balance.unit, {
-          allowance: counting.allowance,
+          // The one its Steps gave the year, where it has any (ADR 0105).
+          allowance: balance.entitlement.allowance,
           leftOver: balance.left,
           deficit: Math.min(filled.days, 0),
           protectedDays: partsTotalOf(filledParts),
@@ -391,6 +411,13 @@ async function makeWorkerCarryOvers(
       .returning([...carryOverColumns, "version"])
       .executeTakeFirst();
     if (!row) continue;
+    const stepRows = stepColumns(closedSteps?.list ?? [], balance.unit);
+    if (stepRows.length > 0) {
+      await trx
+        .insertInto("carryOverSteps")
+        .values(stepRows.map((step) => ({ carryOverId: row.id, ...step })))
+        .execute();
+    }
     const parts = await writeParts(trx, row, balance.unit, filledParts);
     const tierParts = await writeTierParts(trx, row.id, {
       unit: balance.unit,
@@ -405,7 +432,7 @@ async function makeWorkerCarryOvers(
       kind: "added",
       by: SYSTEM,
       before: null,
-      after: changeFieldsOf(row, parts, tierParts),
+      after: changeFieldsOf(row, parts, tierParts, stepRows),
     });
     made += 1;
   }
@@ -441,7 +468,9 @@ export type CarryOverCause =
  * Fixes again, in `trx`, the Carry-overs of the Worker with `workerId`
  * whose closed Leave year overlaps `from` to `to`, inclusive, or, where
  * its stored Waiting period ends after the year, the days to its end,
- * because of `cause`, then on down the chain: a later one whose Leave year the days
+ * because of `cause`; for a changed Start date or Leaving date, also each
+ * whose stored Steps now give its year another Allowance, whenever it was
+ * (ADR 0105), which it's then fixed by; then on down the chain: a later one whose Leave year the days
  * carried of a fixed one count in, for "Carry-over into the year changed",
  * until nothing changes. Each is fixed by its stored bounds, Allowance,
  * Waiting period, Paused by list, Floating Holidays and rule, never
@@ -499,8 +528,27 @@ export async function fixCarryOversAgain(
       addDays(waitingPeriodYoursFrom(employment.startDate, waitingPeriod), -1);
     return waitedTo && waitedTo > row.yearLastDay ? waitedTo : row.yearLastDay;
   };
-  const touched = (row: CarryOverRow) =>
+  const overlapping = (row: CarryOverRow) =>
     row.yearFirstDay <= to && reachOf(row) >= from;
+  const recounting =
+    cause === carryOverCauses.startDateChanged ||
+    cause === carryOverCauses.leavingDateChanged;
+  const steps = await readCarryOverSteps(trx, idsWithSteps(rows));
+  // The Allowance its stored Steps give the year by the dates as they are
+  // now, where they give it another.
+  const allowanceAgain = (row: CarryOverRow) => {
+    const closed = recounting && closedStepsOf(row, steps.get(row.id));
+    if (!closed) return undefined;
+    const { allowance } = allowanceBySteps({
+      allowance: closed.ownAllowance,
+      steps: closed,
+      bounds: { start: row.yearFirstDay, end: row.yearLastDay },
+      employment,
+    });
+    return allowance === allowanceOf(row) ? undefined : allowance;
+  };
+  const touched = (row: CarryOverRow) =>
+    overlapping(row) || allowanceAgain(row) !== undefined;
   if (!rows.some(touched)) return 0;
   const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
   const first = rows.map(({ yearFirstDay }) => yearFirstDay).sort()[0]!;
@@ -541,11 +589,9 @@ export async function fixCarryOversAgain(
       stored.get(row.id),
       storedTiers.get(row.id)!,
       extensions.get(row.id),
+      steps.get(row.id),
     ),
   );
-  const recounting =
-    cause === carryOverCauses.startDateChanged ||
-    cause === carryOverCauses.leavingDateChanged;
   const holidays = held.get(workerId);
   // What each Type's Allowance is pro-rated by, as today's Policy says
   // (ADR 0069): its Working patterns and Full-time week, where it pro-rates.
@@ -580,13 +626,15 @@ export async function fixCarryOversAgain(
     // Counted again only for the dates that bound them, and only where
     // they were stored Floating.
     const floatingHolidays =
-      why === cause && recounting && was.floatingHolidays !== undefined
+      overlapping(row) && recounting && was.floatingHolidays !== undefined
         ? holidays
           ? floatingHolidaysCount(holidays, bounds, employment)
           : 0
         : was.floatingHolidays;
+    const allowance = allowanceAgain(row) ?? was.allowance;
     const fixing = {
       ...was,
+      allowance,
       ...(floatingHolidays === undefined ? {} : { floatingHolidays }),
     };
     // Fixed again in the unit it was fixed in, each day as that counts it.
@@ -603,7 +651,7 @@ export async function fixCarryOversAgain(
     // it when the Carry-over is first made.
     const proRateBy = proRateByFor(was.typeId);
     const entitlement = entitlementOf({
-      allowance: was.allowance,
+      allowance,
       // By the list it stored, as its closed year reads it.
       ...(was.pausedBy && { paused: { by: was.pausedBy, pieces: pausing } }),
       bounds,
@@ -673,6 +721,7 @@ export async function fixCarryOversAgain(
     const secondWas = storedTier.find(({ tier }) => tier === 2)?.days ?? 0;
     const partsChanged = !sameParts(filledParts, storedParts);
     if (
+      allowance === was.allowance &&
       leftOver === was.leftOver &&
       carried === was.days &&
       second === secondWas &&
@@ -703,6 +752,7 @@ export async function fixCarryOversAgain(
       .set({
         floatingHolidays: floatingHolidays ?? null,
         ...columnsOf(unit, {
+          allowance,
           leftOver,
           deficit: Math.min(carried, 0),
           protectedDays: partsTotalOf(filledParts),
@@ -724,15 +774,22 @@ export async function fixCarryOversAgain(
       days: carried,
       second,
     });
+    const stepRows = steps.get(was.id);
     await addChange(trx, {
       record: carryOverRecord,
       kind: "edited",
       by: SYSTEM,
       reason: why,
-      before: changeFieldsOf(row, storedParts, storedTier),
-      after: changeFieldsOf(after, parts, tierParts),
+      before: changeFieldsOf(row, storedParts, storedTier, stepRows),
+      after: changeFieldsOf(after, parts, tierParts, stepRows),
     });
-    carryOvers[index] = carryOverOf(after, parts, tierParts);
+    carryOvers[index] = carryOverOf(
+      after,
+      parts,
+      tierParts,
+      undefined,
+      stepRows,
+    );
     if (
       carried !== was.days ||
       partsTotalOfCarryOver(was) !== partsTotalOf(parts) + second
