@@ -369,7 +369,7 @@ describe("the request form", () => {
 });
 
 describe("Team's request card", () => {
-  it("draws the same columns, and says just what it leaves, in hours", async () => {
+  it("draws the same columns, and says what's left before and after, in hours", async () => {
     await add(annual, "2026-11-02", "2026-11-06");
     renderAt(`/team/${oliver.id}/2026`, data, asApprover);
 
@@ -378,7 +378,7 @@ describe("Team's request card", () => {
         name: /^Annual leave, 2 Nov 2026 – 6 Nov 2026$/,
       }),
     );
-    expect(card.getByText(/· 28h$/)).toBeVisible();
+    expect(card.getByText("28h")).toBeVisible();
     expect(
       card
         .getAllByRole("listitem")
@@ -390,8 +390,6 @@ describe("Team's request card", () => {
       "Thu 5 Nov: 8h of 8h",
       "Fri 6 Nov: not counted, not a Working day",
     ]);
-    expect(
-      card.getByText(/^Leaves \d+h( \d+m)? of Annual leave\.$/),
-    ).toBeVisible();
+    expect(card.getByText(/^Left: \d+h( \d+m)? → \d+h( \d+m)?$/)).toBeVisible();
   });
 });

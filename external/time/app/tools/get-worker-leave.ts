@@ -15,6 +15,7 @@ import { asTeamLeave, timeOffStates } from "../lib/time-off.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
 import type { TimeToolContext } from "./context.server.ts";
 import { todayAsked, todayOf, todayRule } from "./dates.ts";
+import { fitted } from "./fitted.ts";
 import {
   accrualFields,
   accrualFieldsOf,
@@ -47,6 +48,12 @@ import {
   teamWorker,
   teamWorkerOf,
 } from "./team.ts";
+import {
+  withinBalancesOf,
+  withinField,
+  withinNote,
+  withinRule,
+} from "./within-fields.ts";
 
 /**
  * One Worker's Leave year for their Approver, read by the page's own
@@ -55,8 +62,11 @@ import {
  * the tab asks it): of what the tab shows, only their Leave (`asTeamLeave`)
  * and the Balances of Leave Types. Their Absence, their Leave for an
  * Arrival and its Balance, and every Type of either are left out as if
- * they weren't there; so is why Leave was Declined or Cancelled, which is
- * in its History.
+ * they weren't there. Leave for an Occasion is given by its Type alone,
+ * marked as having what's left on the page, or once its Type has a Balance,
+ * as not in it (ADR 0103), and Leave counted
+ * per Rolling period has a Balance read for today. Why Leave was
+ * Declined or Cancelled is left out too: it's in its History.
  */
 export const getWorkerLeave = defineTool({
   name: "get_worker_leave",
@@ -68,6 +78,8 @@ export const getWorkerLeave = defineTool({
     `\`leave\` holds at most ${listSize}, latest first, with \`total\` saying how many there are. Each names its Type by \`typeId\`: find the name in \`types\`.`,
     "A Balance's figures are all in its `unit`. `left` below nothing means over.",
     balanceRule,
+    withinRule,
+    "A Type with `leftInTeam` has no Balance here: never say it has nothing left, or no limit. Say that what's left of it is on the Worker's page in Team, and give the result's `link`. Never ask what such leave is for, or guess it.",
     schedulingRule,
     "Why Leave was Declined or Cancelled isn't returned: say that it was, and give its link. A request is decided in Time, at its link, never by you.",
     todayRule,
@@ -93,16 +105,29 @@ export const getWorkerLeave = defineTool({
           .boolean()
           .optional()
           .describe("Left out for a Type they may no longer ask for."),
+        leftInTeam: z
+          .literal(true)
+          .optional()
+          .describe("What's left of it isn't given here, only at `link`."),
       }),
     ),
     balances: listOf(
-      z.object({ ...balanceFields, ...accrualFields, ...schedulingField }),
+      z.object({
+        ...balanceFields,
+        ...accrualFields,
+        ...schedulingField,
+        ...withinField,
+      }),
     ),
     leave: listOf(
       z.object({
         typeId: z.string(),
         state: z.enum(timeOffStates),
         ...leaveDays,
+        notInBalance: z
+          .literal(true)
+          .optional()
+          .describe("It isn't counted in its Type's Balance here."),
         link: z.string(),
       }),
     ),
@@ -167,6 +192,10 @@ export const getWorkerLeave = defineTool({
     const beyond = shownBalances.flatMap(
       ({ beyondEarned }) => beyondEarned ?? [],
     );
+    // Of Leave alone: a Type of Absence is left out as if it weren't there.
+    const rollingLeave = view.rollingCards.filter(
+      ({ family }) => family === "leave",
+    );
     // The Leave Types they may ask for that aren't for an Arrival, and any
     // their Leave or Balances name.
     const types = typesShown(
@@ -180,7 +209,11 @@ export const getWorkerLeave = defineTool({
       ],
     );
 
-    return {
+    const freshEachTime = new Set(
+      view.offered.flatMap(({ id, occasion }) => (occasion ? [id] : [])),
+    );
+
+    const result = {
       note: [
         leaveOnly,
         accruing(shownBalances) && accruingNote,
@@ -191,6 +224,7 @@ export const getWorkerLeave = defineTool({
         notAgreed.some(({ state }) => state === "requested") &&
           "Approving a request that breaks a Limit agrees to it, and it's decided in Time, at that request's own `link`, never by you.",
         ...scheduled.flatMap(({ scheduling }) => scheduling.notes),
+        withinNote(rollingLeave, today),
       ]
         .filter((sentence) => sentence !== false)
         .join(" "),
@@ -202,17 +236,28 @@ export const getWorkerLeave = defineTool({
           id,
           name: shortName(name),
           needsApproval: offered?.approval,
+          ...(offered?.occasion && { leftInTeam: true as const }),
         })),
       ),
-      balances: listed(shownBalances),
+      balances: listed([
+        ...shownBalances,
+        ...withinBalancesOf(rollingLeave, today),
+      ]),
       leave: listed(
         leave.map((piece) => ({
           typeId: piece.typeId,
           state: piece.state,
           ...leaveDaysOf(piece),
+          // It counts by itself for good, though its Type has a Balance by
+          // now (ADR 0103).
+          ...(piece.occasionId !== null &&
+            !freshEachTime.has(piece.typeId) && {
+              notInBalance: true as const,
+            }),
           link: linkOf(piece),
         })),
       ),
     };
+    return fitted(result, "on their page in Team");
   },
 });

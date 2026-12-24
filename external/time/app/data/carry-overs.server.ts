@@ -33,6 +33,7 @@ import { byCounting, type Type, waitingPeriodIn } from "../lib/policies.ts";
 import { fillCarryOver } from "../lib/protected-days.ts";
 import { standardDayMinutes } from "../lib/working-days.ts";
 import { readAdjustments } from "./entitlements.server.ts";
+import { readCountingSince } from "./counting-since.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
 import { readPatterns } from "./held-patterns.server.ts";
 import {
@@ -165,9 +166,10 @@ interface ClosingWorker {
 /**
  * Makes the missing Carry-overs on `today`: for each Worker in use, of
  * their most recently ended Leave year by their Effective Policy today,
- * provided it ended on or after go-live and they're employed on its
- * anchor, the first day of the next, one for every Type that counts in
- * that Policy, even when nothing carries. Each holds the year's bounds,
+ * provided it ended on or after go-live and on or after the day the Type
+ * began counting per Leave year for that Worker (ADR 0073, amended), and
+ * they're employed on its anchor, the first day of the next, one for every
+ * Type that counts in that Policy, even when nothing carries. Each holds the year's bounds,
  * its anchor, the rule, Allowance and Waiting period of the Policy, the
  * Types pausing its Accrual where it's on monthly Accrual, the year's Floating
  * Holidays where the Policy floats them into its Type, what was left (the
@@ -184,14 +186,16 @@ export async function makeCarryOvers(
   db: Kysely<DB>,
   today: string,
 ): Promise<number> {
-  const [{ goLive }, { workers, types }] = await Promise.all([
+  const [{ goLive }, { workers, types }, countingSinceOf] = await Promise.all([
     db.selectFrom("carryOverGoLive").select("goLive").executeTakeFirstOrThrow(),
     workersWithPolicies(db, today, { includingLeft: true }),
+    readCountingSince(db),
   ]);
   const due: {
     worker: ClosingWorker;
     policy: EffectivePolicy;
     year: number;
+    eligibleTypeIds: Set<string>;
   }[] = [];
   for (const { policy, ...worker } of workers) {
     const year = leaveYearOn(policy.leaveYear, today) - 1;
@@ -200,13 +204,19 @@ export async function makeCarryOvers(
     if (bounds.end < goLive) continue;
     if (worker.startDate > anchor) continue;
     if (worker.leavingDate !== null && worker.leavingDate < anchor) continue;
-    const carrying = policy.types.filter(({ settings }) =>
+    const carrying = policy.types.filter(({ type, settings, from }) =>
       byCounting(settings.counting, {
         none: () => false,
-        leaveYear: () => true,
+        leaveYear: () => {
+          const since = countingSinceOf(worker, type.id, from);
+          return since === null || bounds.end >= since;
+        },
+        rolling: () => false,
+        occasion: () => false,
         arrival: () => false,
       }),
     );
+    if (carrying.length === 0) continue;
     const there = await db
       .selectFrom("carryOvers")
       .select("typeId")
@@ -215,13 +225,26 @@ export async function makeCarryOvers(
       .execute();
     const has = new Set(there.map(({ typeId }) => typeId));
     if (carrying.every(({ type }) => has.has(type.id))) continue;
-    due.push({ worker, policy, year });
+    due.push({
+      worker,
+      policy,
+      year,
+      eligibleTypeIds: new Set(carrying.map(({ type }) => type.id)),
+    });
   }
   return eachApart(
     db,
     due,
-    (trx, { worker, policy, year }) =>
-      makeWorkerCarryOvers(trx, worker, policy, year, today, types),
+    (trx, { worker, policy, year, eligibleTypeIds }) =>
+      makeWorkerCarryOvers(
+        trx,
+        worker,
+        policy,
+        year,
+        today,
+        types,
+        eligibleTypeIds,
+      ),
     {
       failure: ({ worker }) =>
         `Couldn't make the Carry-overs of Worker ${worker.id}`,
@@ -242,17 +265,20 @@ async function makeWorkerCarryOvers(
   year: number,
   today: string,
   types: readonly Pick<Type, "id" | "name">[],
+  eligibleTypeIds: ReadonlySet<string>,
 ): Promise<number> {
   await lockWorker(trx, worker.id);
   const bounds = leaveYearBounds(policy.leaveYear, year);
   const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
-  const [days, adjustments, carryOvers, held, patterns] = await Promise.all([
-    reads.standingDays(worker.id, bounds.start, bounds.end, today),
-    readAdjustments(trx, [worker.id]),
-    readCarryOvers(trx, [worker.id]),
-    readHeldHolidays(trx, [worker.id]),
-    readPatterns(trx, [worker.id]),
-  ]);
+  const [days, occasionDays, adjustments, carryOvers, held, patterns] =
+    await Promise.all([
+      reads.standingDays(worker.id, bounds.start, bounds.end, today),
+      reads.occasionDays(worker.id, bounds.start, bounds.end, today),
+      readAdjustments(trx, [worker.id]),
+      readCarryOvers(trx, [worker.id]),
+      readHeldHolidays(trx, [worker.id]),
+      readPatterns(trx, [worker.id]),
+    ]);
   // What pauses a Type's Accrual in the year (ADR 0097).
   const pausing = await pausingTimeOff(policy, year, year, (from, to) =>
     reads.standingTimeOff(worker.id, from, to),
@@ -284,6 +310,8 @@ async function makeWorkerCarryOvers(
           none: () => [],
           leaveYear: ({ carryOver }) =>
             carryOver.protectedBy.map(({ typeId }) => typeId),
+          rolling: () => [],
+          occasion: () => [],
           arrival: () => [],
         }),
       ),
@@ -294,15 +322,19 @@ async function makeWorkerCarryOvers(
     bounds,
     typeIds: protectorIds,
     days,
+    occasionDays,
   });
   const nameOf = (typeId: string) =>
     types.find(({ id }) => id === typeId)?.name ?? typeId;
   let made = 0;
   for (const { type, settings } of policy.types) {
+    if (!eligibleTypeIds.has(type.id)) continue;
     const balance = balances.find((balance) => balance.type.id === type.id);
     const counting = byCounting(settings.counting, {
       none: () => undefined,
       leaveYear: (perYear) => perYear,
+      rolling: () => undefined,
+      occasion: () => undefined,
       arrival: () => undefined,
     });
     if (!balance || !counting) continue;
@@ -471,33 +503,30 @@ export async function fixCarryOversAgain(
     row.yearFirstDay <= to && reachOf(row) >= from;
   if (!rows.some(touched)) return 0;
   const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
-  const [days, adjustments, held, found, { standardDay, averageOn }] =
-    await Promise.all([
-      reads.standingDays(
-        workerId,
-        rows.map(({ yearFirstDay }) => yearFirstDay).sort()[0]!,
-        rows
-          .map(({ yearLastDay }) => yearLastDay)
-          .sort()
-          .at(-1)!,
-        today,
-      ),
-      readAdjustments(trx, [workerId]),
-      readHeldHolidays(trx, [workerId]),
-      reads.workerPolicy(workerId),
-      averageDaysOf(trx, workerId, today),
-    ]);
+  const first = rows.map(({ yearFirstDay }) => yearFirstDay).sort()[0]!;
+  const last = rows
+    .map(({ yearLastDay }) => yearLastDay)
+    .sort()
+    .at(-1)!;
+  const [
+    days,
+    occasionDays,
+    adjustments,
+    held,
+    found,
+    { standardDay, averageOn },
+  ] = await Promise.all([
+    reads.standingDays(workerId, first, last, today),
+    reads.occasionDays(workerId, first, last, today),
+    readAdjustments(trx, [workerId]),
+    readHeldHolidays(trx, [workerId]),
+    reads.workerPolicy(workerId),
+    averageDaysOf(trx, workerId, today),
+  ]);
   // What pauses a closed year's Accrual, read only where one stored a
   // Paused by list (ADR 0097, ADR 0098).
   const pausing = rows.some(({ pausedBy }) => pausedBy.length > 0)
-    ? await reads.standingTimeOff(
-        workerId,
-        rows.map(({ yearFirstDay }) => yearFirstDay).sort()[0]!,
-        rows
-          .map(({ yearLastDay }) => yearLastDay)
-          .sort()
-          .at(-1)!,
-      )
+    ? await reads.standingTimeOff(workerId, first, last)
     : [];
   const ids = rows.map(({ id }) => id);
   const [stored, storedTiers, extensions] = await Promise.all([
@@ -604,6 +633,7 @@ export async function fixCarryOversAgain(
       bounds,
       typeIds: protectors.map(({ typeId }) => typeId),
       days,
+      occasionDays,
     });
     // Cut as when it was made: one made before ADR 0088 by its pattern
     // ratio alone.

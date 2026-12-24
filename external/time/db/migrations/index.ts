@@ -63,6 +63,16 @@ import * as addSchedulingRulesRequirements from "./2026123340_add_scheduling_rul
 import * as addSchedulingRulesSeasons from "./2026123350_add_scheduling_rules_seasons.ts";
 import * as addSchedulingRulesTiedNotice from "./2026123360_add_scheduling_rules_tied_notice.ts";
 import * as createRequirementReminders from "./2026123370_create_requirement_reminders.ts";
+import * as addPolicyTypesPerOccasion from "./2026123380_add_policy_types_per_occasion.ts";
+import * as createOccasions from "./2026123390_create_occasions.ts";
+import * as addPolicyTypesPerRollingPeriod from "./2026123400_add_policy_types_per_rolling_period.ts";
+import * as addOccasionDeadlinesAndMostBlocks from "./2026123410_add_occasion_deadlines_and_most_blocks.ts";
+import * as countOccasionsInCalendarDays from "./2026123420_count_occasions_in_calendar_days.ts";
+import * as createOccasionAdjustments from "./2026123430_create_occasion_adjustments.ts";
+import * as createPolicyTypeCases from "./2026123450_create_policy_type_cases.ts";
+import * as createRollingAdjustments from "./2026123480_create_rolling_adjustments.ts";
+import * as keepRollingPeriodsUnit from "./2026123490_keep_rolling_periods_unit.ts";
+import * as createCountingSince from "./2026123500_create_counting_since.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -137,4 +147,16 @@ export const migrations: Migrations = {
   "2026123350_add_scheduling_rules_seasons": addSchedulingRulesSeasons,
   "2026123360_add_scheduling_rules_tied_notice": addSchedulingRulesTiedNotice,
   "2026123370_create_requirement_reminders": createRequirementReminders,
+  "2026123380_add_policy_types_per_occasion": addPolicyTypesPerOccasion,
+  "2026123390_create_occasions": createOccasions,
+  "2026123400_add_policy_types_per_rolling_period":
+    addPolicyTypesPerRollingPeriod,
+  "2026123410_add_occasion_deadlines_and_most_blocks":
+    addOccasionDeadlinesAndMostBlocks,
+  "2026123420_count_occasions_in_calendar_days": countOccasionsInCalendarDays,
+  "2026123430_create_occasion_adjustments": createOccasionAdjustments,
+  "2026123450_create_policy_type_cases": createPolicyTypeCases,
+  "2026123480_create_rolling_adjustments": createRollingAdjustments,
+  "2026123490_keep_rolling_periods_unit": keepRollingPeriodsUnit,
+  "2026123500_create_counting_since": createCountingSince,
 };

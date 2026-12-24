@@ -1,8 +1,8 @@
 // Makes the suite's database afresh, migrated and seeded with Time's Copies
 // of the platform's seeded Workers and Accounts and its own records, then
 // Archives one seeded Worker's Copy and adds alice's own, lucia's and
-// diego's in Spain, rhys's on Cobalt Facilities and freja's in Denmark,
-// through `receive`, and gives Kenji Watanabe a Timesheet with a day
+// diego's in Spain, rhys's and lea's on Cobalt Facilities, freja's in Denmark
+// and aino's in Finland, through `receive`, and gives Kenji Watanabe a Timesheet with a day
 // recorded and Denmark a Policy:
 // run by the global setup, under `tsx`, since it imports the vendored
 // `@poc/db`.
@@ -27,12 +27,14 @@ import {
   administratorsWorker,
   askingWorker,
   archivedWorker,
+  bereavedWorker,
   correctingWorker,
   e2eConnection,
   expectingWorker,
   e2eDatabase,
   kenjisRecordedDay,
   recordingWorker,
+  rollingWorker,
   schedulingWorker,
   today,
   users,
@@ -58,8 +60,10 @@ await recreateDatabase({ ...time, seed: localSeedOn(today) }, e2eDatabase);
 // seed's Spanish Policy makes Required, for `my-timesheet.spec.ts`; and
 // rhys's, on Cobalt Facilities in the United Kingdom, whose Policy there
 // offers Paternity leave, for `parental-leave.spec.ts`; and freja's, in
-// Denmark, for `scheduling-rules.spec.ts`. Time's Events go
-// no further here: they wait in the outbox until a write's drain publishes
+// Denmark, for `scheduling-rules.spec.ts`; and lea's, on Cobalt Facilities
+// in France, whose Policy offers Family-event leave, for
+// `occasion-leave.spec.ts`; and aino's, in Finland, for
+// `rolling-leave.spec.ts`. Time's Events go no further here: they wait in the outbox until a write's drain publishes
 // them to the stub.
 const by = { id: "alice", name: users.alice.name, email: users.alice.email };
 const worker = (fields: {
@@ -156,6 +160,31 @@ try {
     },
     today,
   );
+  await receive(
+    db,
+    {
+      source: workerSource,
+      detailType: workerDetailTypes.added,
+      detail: {
+        id: "01KH00000000000000001193E1",
+        by,
+        worker: worker({
+          id: rollingWorker.id,
+          name: rollingWorker.name,
+          role: "Surveyor",
+          location: "Tampere",
+          country: "FI",
+          region: "FI-11",
+          email: users.aino.email,
+          startDate: "2024-01-08",
+          accountId: null,
+          archived: false,
+          version: 1,
+        }),
+      },
+    },
+    today,
+  );
   for (const [i, { id, name, email }] of [
     { ...recordingWorker, email: users.lucia.email },
     { ...correctingWorker, email: users.diego.email },
@@ -202,6 +231,31 @@ try {
           region: "GB-WLS",
           email: users.rhys.email,
           startDate: "2023-02-06",
+          accountId: seededAccount("Cobalt Facilities"),
+          archived: false,
+          version: 1,
+        }),
+      },
+    },
+    today,
+  );
+  await receive(
+    db,
+    {
+      source: workerSource,
+      detailType: workerDetailTypes.added,
+      detail: {
+        id: "01KH00000000000000001187E1",
+        by,
+        worker: worker({
+          id: bereavedWorker.id,
+          name: bereavedWorker.name,
+          role: "Surveyor",
+          location: "Nantes",
+          country: "FR",
+          region: "FR-PDL",
+          email: users.lea.email,
+          startDate: "2024-01-08",
           accountId: seededAccount("Cobalt Facilities"),
           archived: false,
           version: 1,

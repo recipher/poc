@@ -138,8 +138,19 @@ let study: { id: string };
 let sickness: { id: string };
 let maternity: { id: string };
 let accrued: { id: string };
+let bereavement: { id: string };
 
 beforeAll(async () => {
+  bereavement = await offered("Bereavement leave", "leave", {
+    approval: true,
+    backdating: "unlimited",
+    counting: {
+      per: "occasion",
+      unit: "days",
+      proRate: false,
+      gives: { allowance: 5, deadline: null, mostBlocks: null },
+    },
+  });
   annual = await offered("Annual leave", "leave", {
     approval: true,
     backdating: "none",
@@ -386,7 +397,7 @@ describe("request_leave, proposing", () => {
     ).toEqual({
       reason: "refused",
       message:
-        "Absence can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off: give them the link to it.",
+        "Absence can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off: give them the link to it, /time/my-time-off/2026",
     });
     expect(
       await refusalOf(
@@ -399,8 +410,22 @@ describe("request_leave, proposing", () => {
     ).toEqual({
       reason: "refused",
       message:
-        "Maternity leave is for an Arrival, which can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off: give them the link to it.",
+        "Maternity leave is for an Arrival, which can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off: give them the link to it, /time/my-time-off/2026",
     });
+  });
+
+  it("refuses leave counted per Occasion, sending the User to My time off, where the form says who will see what it's for", async () => {
+    const worker = await aWorker();
+    const before = await written();
+
+    expect(
+      await refusalOf(proposed(worker, { typeId: bereavement.id, ...twoDays })),
+    ).toEqual({
+      reason: "refused",
+      message:
+        "Bereavement leave can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off, where the form tells them who will see what it’s for: give them the link to it, /time/my-time-off/2026",
+    });
+    expect(await written()).toEqual(before);
   });
 
   it("refuses a User who owns no Worker, and takes no dates but real ones", async () => {

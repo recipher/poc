@@ -13,7 +13,11 @@ export interface TypeColour {
   pale: string;
 }
 
-/** The colours, taken in turn and round again past the last. */
+/**
+ * The colours, taken in turn and round again past the last: only ever added
+ * to at the end, so the Types already coloured keep theirs. None is so dark
+ * that a date drawn over it can't be read.
+ */
 const palette: readonly TypeColour[] = [
   { solid: "bg-emerald-500", pale: "bg-emerald-500/25 border-emerald-600" },
   { solid: "bg-sky-500", pale: "bg-sky-500/25 border-sky-600" },
@@ -23,6 +27,18 @@ const palette: readonly TypeColour[] = [
   { solid: "bg-teal-500", pale: "bg-teal-500/25 border-teal-600" },
   { solid: "bg-fuchsia-500", pale: "bg-fuchsia-500/25 border-fuchsia-600" },
   { solid: "bg-lime-500", pale: "bg-lime-500/25 border-lime-600" },
+  { solid: "bg-blue-600", pale: "bg-blue-600/25 border-blue-700" },
+  { solid: "bg-amber-700", pale: "bg-amber-700/25 border-amber-800" },
+  { solid: "bg-cyan-300", pale: "bg-cyan-300/25 border-cyan-400" },
+  { solid: "bg-yellow-400", pale: "bg-yellow-400/25 border-yellow-500" },
+  { solid: "bg-pink-300", pale: "bg-pink-300/25 border-pink-400" },
+  { solid: "bg-stone-400", pale: "bg-stone-400/25 border-stone-500" },
+  { solid: "bg-emerald-700", pale: "bg-emerald-700/25 border-emerald-800" },
+  { solid: "bg-orange-300", pale: "bg-orange-300/25 border-orange-400" },
+  { solid: "bg-violet-300", pale: "bg-violet-300/25 border-violet-400" },
+  { solid: "bg-lime-700", pale: "bg-lime-700/25 border-lime-800" },
+  { solid: "bg-green-300", pale: "bg-green-300/25 border-green-400" },
+  { solid: "bg-fuchsia-700", pale: "bg-fuchsia-700/25 border-fuchsia-800" },
 ];
 
 /** Each Type's place in the palette, by its id, from every Type's id. */

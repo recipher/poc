@@ -118,17 +118,19 @@ describe("useShellTheme", () => {
     renderInRoot(<Themed onTheme={onTheme} />, "https://shell.example");
     await screen.findByText("ready");
 
-    act(() => {
-      window.dispatchEvent(
-        new MessageEvent("message", {
-          data: { type: "poc:theme", theme: "dark" },
-          origin: "https://shell.example",
-          source: parent,
-        }),
-      );
+    // Sent until it's heard: the App can show before its effect listens.
+    await waitFor(() => {
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            data: { type: "poc:theme", theme: "dark" },
+            origin: "https://shell.example",
+            source: parent,
+          }),
+        );
+      });
+      expect(onTheme).toHaveBeenCalledWith("dark");
     });
-
-    expect(onTheme).toHaveBeenCalledWith("dark");
   });
 });
 

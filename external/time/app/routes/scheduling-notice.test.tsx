@@ -218,16 +218,18 @@ describe("notice in the warnings", () => {
     ]);
   });
 
-  it("lists it for the Approver deciding, approving it agreeing to it", async () => {
+  it("counts it among what approving agrees to", async () => {
     await asked("2026-07-06", "2026-07-17", "requested");
     renderAt(`/team/${sanne.id}/2026`, data, approver);
 
     const card = within(
       await screen.findByRole("article", { name: /Annual leave/ }),
     );
-    expect(card.getByText(short)).toHaveTextContent(
-      `${short} · approving it agrees to it`,
-    );
+    expect(
+      within(
+        card.getByRole("group", { name: "1 thing approving it agrees to" }),
+      ).getByText(short),
+    ).toBeVisible();
   });
 
   it("names only the days a change adds, and nothing for giving days back", async () => {

@@ -19,9 +19,9 @@ import {
 import { addDays, shortDayText } from "../lib/days";
 import { useDialogForm } from "../lib/dialog-form";
 import { Entry } from "./adjustment-dialog";
+import { AdjustmentEntry } from "./adjustment-entry";
 import { HoursAndMinutes } from "./hours-and-minutes";
 import { Buttons, FormDialog, FormError } from "./policy-dialogs/dialog-parts";
-import { RecordBadge } from "./record-badge";
 
 /** One Type of one Arrival of a Worker's, as an Adjustment is made to it. */
 export interface AdjustedArrival {
@@ -78,25 +78,12 @@ function MadeUp({ arrival }: { arrival: ArrivalEntitlement }) {
           {`The Policy closes the Window on ${shortDayText(arrival.policyLast)}.`}
         </Entry>
         {arrival.adjustments.map((adjustment) => (
-          <Entry
+          <AdjustmentEntry
             key={adjustment.id}
-            label={
-              <>
-                <RecordBadge kind="adjustment" />
-                <span className="text-xs text-muted-foreground">
-                  {adjustment.madeBy.name},{" "}
-                  {shortDayText(adjustment.madeAt.slice(0, 10))}
-                </span>
-              </>
-            }
-            days={
-              adjustment.amount === null
-                ? "–"
-                : `${adjustment.amount < 0 ? "−" : "+"}${countedText(adjustment.amount, unit)}`
-            }
-          >
-            {arrivalAdjustmentText(adjustment, unit)}
-          </Entry>
+            adjustment={adjustment}
+            unit={unit}
+            text={arrivalAdjustmentText(adjustment, unit)}
+          />
         ))}
         <Entry
           label="For this Arrival"

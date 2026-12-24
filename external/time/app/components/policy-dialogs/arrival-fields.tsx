@@ -11,16 +11,16 @@ import { useId, useState } from "react";
 
 import { arrivalLessThan, windowExampleText } from "../../lib/arrivals";
 import {
+  type ArrivalUnit,
   mostBlocksLimit,
   mostWindowOpensWeeks,
   windowCloseUnits,
   type ArrivalSetting,
   type WindowCloseUnit,
   type WindowSetting,
-  type Unit,
 } from "../../lib/policies";
 import { tickClass } from "../../lib/dialog-form";
-import { AmountInput, Suggestion } from "./dialog-parts";
+import { AmountInput, LessThanNote, Suggestion } from "./dialog-parts";
 import { amountOf, typedOf, type Typed } from "./dialog-values";
 
 /** The names a Window's close is counted in, as the dialog offers them. */
@@ -51,7 +51,7 @@ export function ArrivalFields({
   blank = false,
 }: {
   /** The unit it's counted in, chosen above it. */
-  unit: Unit;
+  unit: ArrivalUnit;
   /** Whether its Allowances start blank, to be said in `unit`. */
   blank?: boolean;
   initial: ArrivalSetting;
@@ -322,12 +322,7 @@ export function ArrivalFields({
           </div>
         )}
       </div>
-      {less.length > 0 && above && (
-        <p className="text-xs font-medium text-amber-700">
-          Less than {above.name} gives: {less.join("; ")}. Allowed, but is it
-          meant?
-        </p>
-      )}
+      {above && <LessThanNote name={above.name} less={less} />}
     </>
   );
 }

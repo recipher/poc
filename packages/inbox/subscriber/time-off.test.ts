@@ -1,6 +1,7 @@
 // @vitest-environment node
 import {
   type Author,
+  type TimeOffDetail,
   type TimeOffEvent,
   type TimeOffRecord,
   timeOffDetailTypes,
@@ -81,7 +82,7 @@ function event(
     before?: Record<string, unknown>;
     reason?: string;
     typeName?: string | null;
-    unit?: "weeks" | "days" | "hours";
+    unit?: TimeOffDetail["unit"];
   } = {},
 ): TimeOffEvent {
   return {
@@ -423,7 +424,7 @@ describe("the wording", () => {
     timeOff: Partial<TimeOffRecord>,
     options: {
       typeName?: string | null;
-      unit?: "weeks" | "days" | "hours";
+      unit?: TimeOffDetail["unit"];
     } = {},
   ) => {
     const { users } = fga(team);
@@ -530,6 +531,60 @@ describe("the wording", () => {
       "Priya Shah recorded Paternity leave for you, 3–7 March (2 weeks).",
     ]);
   });
+
+  it.each([
+    [15, "(15 calendar days)"],
+    [1, "(1 calendar day)"],
+  ])("counts %d of leave in calendar days as %s", async (days, count) => {
+    expect(
+      await worded(
+        { days, minutes: 2400 },
+        { typeName: "Marriage leave", unit: "calendarDays" },
+      ),
+    ).toBe(`Sam Ortiz asks for Marriage leave, 3–7 March ${count}.`);
+  });
+
+  it.each([
+    ["approved", 15, "(15 calendar days)"],
+    ["declined", 1, "(1 calendar day)"],
+  ])(
+    "counts calendar days in a decision, too: %s, %d",
+    async (state, days, count) => {
+      const { users } = fga(team);
+      const told = await timeOffNotifications(
+        event("changed", {
+          by: priya,
+          timeOff: { state, days },
+          before: { state: "requested" },
+          typeName: "Marriage leave",
+          unit: "calendarDays",
+        }),
+        users,
+      );
+      expect(told.map(({ body }) => body)).toEqual([
+        `Priya Shah ${state} your Marriage leave, 3–7 March ${count}.`,
+      ]);
+    },
+  );
+
+  it.each(["weeks", "days", "hours", undefined] as const)(
+    "gives no count in a decision on leave in any other unit: %s",
+    async (unit) => {
+      const { users } = fga(team);
+      const told = await timeOffNotifications(
+        event("changed", {
+          by: priya,
+          timeOff: { state: "approved", days: 14, minutes: 2250 },
+          before: { state: "requested" },
+          unit,
+        }),
+        users,
+      );
+      expect(told.map(({ body }) => body)).toEqual([
+        "Priya Shah approved your Annual leave, 3–7 March.",
+      ]);
+    },
+  );
 
   it.each([
     [2250, "(37h 30m)"],

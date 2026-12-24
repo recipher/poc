@@ -17,7 +17,7 @@ import {
   stateNames,
   type TimeOffState,
 } from "../lib/time-off";
-import type { Unit } from "../lib/policies";
+import { countsEveryDay, type Unit } from "../lib/policies";
 import { typeColour } from "../lib/type-colours";
 import {
   dayLengthOf,
@@ -39,7 +39,7 @@ export interface CalendarTimeOff {
   /** Its Type's place in the palette (`colourIndexes`). */
   colour: number;
   /**
-   * What its days count: in weeks every day counts, so it fills a day
+   * What its days count: in weeks or calendar days every day counts, so it fills a day
    * that isn't a Working day too. Working days where not given.
    */
   unit?: Unit;
@@ -303,9 +303,11 @@ function Month({
           const current = date === today ? ("date" as const) : undefined;
           const fill = dayLengthOf(calendar, date) / longest;
           // Time off fills only the days it counts: a Working day to its
-          // length, and, in weeks, any other day whole.
+          // length, and, where every day counts, any other day whole.
           const drawn = (piece: CalendarTimeOff | undefined) =>
-            piece && (fill > 0 || piece.unit === "weeks") ? piece : undefined;
+            piece && (fill > 0 || countsEveryDay(piece.unit))
+              ? piece
+              : undefined;
           const morning = drawn(held.morning);
           const afternoon = drawn(held.afternoon);
           const height = fill > 0 ? fill : 1;

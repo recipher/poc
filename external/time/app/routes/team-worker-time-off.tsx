@@ -17,6 +17,10 @@ import {
 import { BalancesStrip } from "../components/balances-strip";
 import { DeclinedAndCancelled } from "../components/declined-and-cancelled";
 import { LeaveYears } from "../components/leave-years";
+import {
+  OccasionDialog,
+  OccasionRowActions,
+} from "../components/occasion-dialog";
 import { OutsideNotes } from "../components/outside-notes";
 import { TimeOffDetail } from "../components/time-off-detail";
 import { TimeOffForm, type TimeOffDraft } from "../components/time-off-form";
@@ -33,14 +37,16 @@ import { approverMay } from "../lib/approver-time-off";
 import {
   type ArrivalEditing,
   openingArrival,
-  useOpenArrival,
+  useOpening,
 } from "../lib/arrival-opening";
 import { shortDayText } from "../lib/days";
+import { mayChange, type OccasionEditing } from "../lib/occasion-opening";
 import { keepTeamSearch } from "../lib/search";
 import { deciderOf, timeAccessOf } from "../lib/decider";
 import { sectionPaths } from "../lib/sections";
 import { sectionsOf } from "../lib/sections.server";
 import {
+  arrivalOutsideBeside,
   decisionCardsOf,
   requestsToDecideOf,
 } from "../lib/requests-to-decide.server";
@@ -96,6 +102,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     decider,
     requests: decisionCardsOf(requests, year.view.arrivals),
     ...year.view,
+    // The cards say what of each request falls outside its Window.
+    arrivalOutside: arrivalOutsideBeside(requests, year.view),
     // What the User may record for them: Leave, and anything needing
     // approval, only when they decide the Worker's time.
     recordable:
@@ -149,8 +157,11 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     balances,
     brokenLimits,
     requirements,
+    rollingCards,
+    occasionCards,
     arrivalCards,
     arrivals,
+    occasions,
     today,
     calendar,
     timeOff,
@@ -163,6 +174,8 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     archived,
     typeNames,
     openedArrival,
+    openedOccasion,
+    offered,
     recordable,
     approverMay: may,
   } = loaderData;
@@ -175,7 +188,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     setDraft(noDays);
     setAwaitingLast(false);
   }, []);
-  const openArrival = useOpenArrival();
+  const openArrival = useOpening("arrival");
   // An Approver edits their Arrivals; on their own page, the Worker.
   const editing: ArrivalEditing = {
     role: decider === "decide" ? "approver" : own ? "worker" : undefined,
@@ -184,6 +197,20 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     calendar,
     today,
   };
+  const openOccasion = useOpening("for");
+  const editingOccasion: OccasionEditing = {
+    role: editing.role,
+    archived,
+    offered,
+    typeNames,
+    worker: {
+      startDate: employed.startDate,
+      patterns: calendar.patterns ?? [],
+      calendar,
+      today,
+    },
+  };
+  const itsFor = occasions.find(({ id }) => id === opened?.occasion?.id);
   const search = keepTeamSearch(useLocation().search);
   const [, setSearchParams] = useSearchParams();
   const open = useCallback(
@@ -250,12 +277,21 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
       </div>
       <BalancesStrip
         balances={balances.filter((balance) => balance.year === year)}
+        rolling={rollingCards}
+        occasions={occasionCards}
         arrivals={arrivalCards}
         timeOff={timeOff}
         brokenLimits={brokenLimits}
         requirements={requirements}
         today={today}
         forApprover
+        occasionActions={(id) => (
+          <OccasionRowActions
+            occasion={occasions.find((one) => one.id === id)}
+            editing={editingOccasion}
+            onOpen={openOccasion}
+          />
+        )}
         arrivalActions={(card) => (
           <ArrivalCardActions
             arrival={arrivals.find(({ id }) => id === card.arrivalId)}
@@ -354,6 +390,11 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
                 editing,
                 openArrival,
               )}
+              onChangeWhatFor={
+                itsFor && mayChange(itsFor, editingOccasion)
+                  ? () => openOccasion(itsFor.id)
+                  : undefined
+              }
               onClose={() => open(undefined)}
               {...(may
                 ? {
@@ -375,6 +416,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
                   <Decide
                     key={opened.id}
                     ids={[opened.id]}
+                    occasionVersion={opened.occasion?.version}
                     workerName={worker.name}
                   />
                 )
@@ -388,6 +430,12 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
         history={openedArrival?.history ?? []}
         editing={editing}
         onClose={() => openArrival(undefined)}
+      />
+      <OccasionDialog
+        occasion={occasions.find(({ id }) => id === openedOccasion?.id)}
+        history={openedOccasion?.history ?? []}
+        editing={editingOccasion}
+        onClose={() => openOccasion(undefined)}
       />
       <Dialog
         open={recording}
@@ -410,6 +458,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
               today={today}
               balances={balances}
               arrivals={arrivals}
+              occasions={occasions}
               employed={employed}
               draft={draft}
               onDraftChange={setDraft}

@@ -20,6 +20,7 @@ import {
   accountOwnerOf,
   administratorsWorker,
   askingWorker,
+  bereavedWorker,
   correctingWorker,
   expectingWorker,
   fgaFile,
@@ -29,6 +30,7 @@ import {
   patternedWorker,
   payrollManagerOf,
   recordingWorker,
+  rollingWorker,
   schedulingWorker,
   unheldWorker,
   users,
@@ -50,6 +52,8 @@ const diego = `user:${users.diego.email}`;
 const sara = `user:${users.sara.email}`;
 const rhys = `user:${users.rhys.email}`;
 const freja = `user:${users.freja.email}`;
+const lea = `user:${users.lea.email}`;
+const aino = `user:${users.aino.email}`;
 const tuples = [
   // alice, the Administrator, owns her own Worker too, on no Account.
   {
@@ -93,8 +97,11 @@ const tuples = [
   // freja owns her own Worker, on no Account, so may view herself alone.
   { user: freja, relation: "owner", object: `worker:${schedulingWorker.id}` },
   { user: freja, relation: "member", object: "app:worker" },
+  // aino owns her own Worker, on no Account, as freja does hers.
+  { user: aino, relation: "owner", object: `worker:${rollingWorker.id}` },
+  { user: aino, relation: "member", object: "app:worker" },
   // sara owns Cobalt Facilities, and so may use Account, and Worker's drain
-  // puts each of its Workers on it, rhys's among them.
+  // puts each of its Workers on it, rhys's and lea's among them.
   {
     user: sara,
     relation: "owner",
@@ -106,6 +113,7 @@ const tuples = [
       .filter((worker) => worker.accountId === parentalLeaveAccount.id)
       .map((worker) => worker.id),
     expectingWorker.id,
+    bereavedWorker.id,
   ].map((id) => ({
     user: `account:${parentalLeaveAccount.id}`,
     relation: "account",
@@ -115,6 +123,9 @@ const tuples = [
   // himself alone, and sara may decide his requests.
   { user: rhys, relation: "owner", object: `worker:${expectingWorker.id}` },
   { user: rhys, relation: "member", object: "app:worker" },
+  // lea owns her own Worker, on sara's Account above, as rhys does his.
+  { user: lea, relation: "owner", object: `worker:${bereavedWorker.id}` },
+  { user: lea, relation: "member", object: "app:worker" },
   // wendy manages Acme's Workers, of whom FGA knows only one Time's Copy
   // doesn't hold.
   {
@@ -161,5 +172,5 @@ if (!written.ok) {
 
 writeFileSync(fgaFile, `${JSON.stringify(link, null, 2)}\n`);
 console.log(
-  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's, kenji's, lucia's, diego's, sara's, rhys's and freja's tuples and Aoife Byrne's and Sione Taufa's platform`,
+  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's, kenji's, lucia's, diego's, sara's, rhys's, freja's, lea's and aino's tuples and Aoife Byrne's and Sione Taufa's platform`,
 );

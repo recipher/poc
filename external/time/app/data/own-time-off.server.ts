@@ -30,7 +30,12 @@ import {
 } from "../lib/arrivals.ts";
 import { partsOf } from "../lib/days.ts";
 import type { EffectivePolicy } from "../lib/effective-policy.ts";
-import { unitOf, type ArrivalSetting, type Unit } from "../lib/policies.ts";
+import {
+  countsEveryDay,
+  unitOf,
+  type ArrivalSetting,
+  type Unit,
+} from "../lib/policies.ts";
 import { ownChangeProblem, workerMay } from "../lib/own-time-off.ts";
 import {
   countTimeOffIn,
@@ -54,6 +59,13 @@ import {
 } from "./arrivals.server.ts";
 import { violates } from "./constraints.server.ts";
 import { giveNewDays } from "./days-given.server.ts";
+import {
+  type OccasionChoice,
+  type OccasionFailure,
+  occasionFor,
+  occasionProblem,
+  settingFor,
+} from "./occasions.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import type { PoliciesData } from "./policies-data.ts";
 import {
@@ -88,9 +100,10 @@ import { createTimeData, type TimeData } from "./workers.server.ts";
 /**
  * Time off a Worker asks for: theirs, of a Type, over a span; for a Type
  * counted per Arrival, against one of their Arrivals (`arrivalId`) or a
- * new one, made with it (`newArrival`).
+ * new one, made with it (`newArrival`), and per Occasion likewise
+ * (`occasionId`, `newOccasion`).
  */
-export interface NewTimeOff extends TimeOffSpan {
+export interface NewTimeOff extends TimeOffSpan, OccasionChoice {
   workerId: string;
   typeId: string;
   arrivalId?: string;
@@ -118,13 +131,14 @@ export interface OutsideWindowFailure {
 /**
  * What adding Time off did: gave it, or refused it, because Time holds no
  * such Worker (`workerNotFound`) or they're Archived (`workerArchived`);
- * their Effective Policy doesn’t offer the Type (`typeNotOffered`); it
+ * their Effective Policy doesn’t offer the Type (`typeNotOffered`); what
+ * it's for doesn't fit how the Type counts (`OccasionFailure`); it
  * counts the Type per Arrival and none is given (`arrivalNeeded`), or
  * doesn't and one is (`notPerArrival`); the Arrival isn't the Worker's
  * (`arrivalNotFound`); its Arrival's details are edited by someone who
  * may not (`arrivalNotEditable`), or to an actual date in the future
  * (`actualInFuture`);
- * it's counted in weeks and has a Half day
+ * it's counted in weeks or calendar days and has a Half day
  * (`noHalfDays`); a day of it falls outside the Arrival's Window
  * (`outsideWindow`); the dates aren't a span (`notASpan`); it starts
  * before the `earliest` day
@@ -147,6 +161,7 @@ export type AddTimeOffResult =
       | "noHalfDays"
       | "notASpan"
       | "noWorkingDays"
+      | OccasionFailure
     >
   | { ok: false; failure: "tooFarBack"; earliest: string }
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
@@ -165,7 +180,7 @@ export type AddTimeOffResult =
  * would newly cover a day before the Start date or after the Leaving
  * date (`beforeStartDate`, `afterLeavingDate`); or, for leave for an
  * Arrival, it would newly cover a day outside its Window (`outsideWindow`)
- * or, counted in weeks, have a Half day (`noHalfDays`).
+ * or, counted in weeks or calendar days, have a Half day (`noHalfDays`).
  */
 export type ChangeTimeOffResult =
   | Result<
@@ -316,6 +331,8 @@ export function createOwnTimeOffWrites(
       if (counting.per !== "arrival" && forArrival) {
         return { ok: false, failure: "notPerArrival" };
       }
+      const unfit = occasionProblem(counting, input);
+      if (unfit) return { ok: false, failure: unfit };
       const outside = outsideEmployment(input, worker);
       if (outside) return outsideFailure(outside);
       const earliest = earliestFirstDay(offered.settings.backdating, today);
@@ -430,8 +447,22 @@ export function createOwnTimeOffWrites(
         if (arrival && "failure" in arrival) {
           return { ok: false, failure: arrival.failure };
         }
-        const unit = arrival?.setting.unit ?? unitOf(offered.settings);
-        if (unit === "weeks" && (input.startsAfternoon || input.endsMorning)) {
+        const found = await settingFor(
+          trx,
+          { workerId: worker.id, typeId: input.typeId },
+          input,
+          counting,
+          policy,
+          calendar.workingWeek,
+        );
+        if (!found.ok) return found;
+        const its = found.value;
+        const unit =
+          arrival?.setting.unit ?? its?.unit ?? unitOf(offered.settings);
+        if (
+          countsEveryDay(unit) &&
+          (input.startsAfternoon || input.endsMorning)
+        ) {
           return { ok: false, failure: "noHalfDays" };
         }
         if (arrival) {
@@ -489,6 +520,9 @@ export function createOwnTimeOffWrites(
             await fixSetting(trx, arrivalId, input.typeId, arrival.setting);
           }
         }
+        const occasionId = its
+          ? await occasionFor(trx, author, worker.id, input, its)
+          : null;
         const row = await trx
           .insertInto("timeOff")
           .values({
@@ -496,6 +530,7 @@ export function createOwnTimeOffWrites(
             workerId: worker.id,
             typeId: input.typeId,
             arrivalId,
+            occasionId,
             state,
             firstDay: input.firstDay,
             lastDay: input.lastDay,
@@ -564,6 +599,7 @@ export function createOwnTimeOffWrites(
             days: counted.total,
             unit,
             arrivalId,
+            occasionId,
           },
         };
       };

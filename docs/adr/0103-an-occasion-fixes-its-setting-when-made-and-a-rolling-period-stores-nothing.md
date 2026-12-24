@@ -1,7 +1,5 @@
 # An Occasion fixes its setting when it's made, and a Rolling period stores nothing
 
-Status: Proposed
-
 [0069](./0069-entitlements-and-balances-are-worked-out-from-todays-policy-and-nothing-is-versioned.md) works every **Entitlement** out when read, from today's **Policy**, and is safe only because nothing crosses a **Leave year**'s end. [0083](./0083-an-arrival-fixes-each-types-per-arrival-setting-on-its-first-time-off.md) has an **Arrival** store its setting because parental leave does cross it. An **Occasion** and a **Rolling period** cross it too, and take opposite sides. **An Occasion stores its whole setting from the Worker's Effective Policy when it's made, which is always with its first Time off. A Rolling period, forward or backward, stores nothing: today's Policy judges every one, past ones included.** An Occasion can outlast its **Case**, which an **Administrator** may remove, or a move of **Country** or **Account** leave behind, with leave still to take and nothing in today's Policy to say how much. A Rolling period always has today's Policy to read, and no steady moment to fix anything at.
 
 ## How it works
@@ -56,7 +54,7 @@ Status: Proposed
 - A higher Allowance reaches Rolling periods at once, but only Occasions made after it. For one already made, an Administrator adds an Adjustment.
 - A lower Allowance can show leave taken in a past Rolling period as over. The Policy's **History** says what changed and when.
 - An Occasion made while its Case was wrongly set to no fixed amount takes no Adjustment: changing its Case, or entering its Time off again, is the only remedy.
-- Changing an Occasion's Case to another and back picks up today's setting. Nothing prevents it: once any of its Time off is **Approved**, only an Approver may.
+- Changing an Occasion's Case to another and back picks up today's setting. Nothing prevents it: once any of its Time off is **Approved**, only an Approver may, except where its Type needs no approval, when the Worker still may.
 - An Occasion's Adjustments are always in its stored Unit, so they never convert. A Rolling period's convert as [0086](./0086-a-policy-counts-each-type-in-days-or-hours-and-every-counted-day-stores-both.md) has it.
 - A change to an Occasion notifies nobody, as one to an Arrival doesn't. An Approver who changes the Case of Approved Time off can leave the Worker with less, or over, and the Worker learns of it only from the card and the History.
 - A Case picked by mistake stays in the Occasion's History for good, as History is insert-only.

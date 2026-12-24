@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 
 import {
   amountText,
+  countsEveryDay,
   protectorValues,
   schedulingRulesValues,
   type Protector,
@@ -63,6 +64,23 @@ export function FormDialog({
   );
 }
 
+/**
+ * Where a Policy gives less than the layer above, `name`, how, in phrases:
+ * a note, never a refusal. Nothing where it doesn't.
+ */
+export const LessThanNote = ({
+  name,
+  less,
+}: {
+  name: string;
+  less: readonly string[];
+}) =>
+  less.length > 0 && (
+    <p className="text-xs font-medium text-amber-700">
+      Less than {name} gives: {less.join("; ")}. Allowed, but is it meant?
+    </p>
+  );
+
 /** Save and Cancel, at the foot of a dialog's form. */
 export function Buttons({
   saving,
@@ -93,7 +111,7 @@ export function Buttons({
 /**
  * An amount typed in `unit`, named `name`: in hours, whole hours in it and
  * the minutes in `<name>Minutes`, each its own box; else one box, whole
- * weeks or days in halves.
+ * weeks or calendar days, or days in halves.
  */
 export function AmountInput({
   control,
@@ -118,7 +136,7 @@ export function AmountInput({
         type="number"
         {...(!control?.id && { "aria-label": label })}
         min={0}
-        step={unit === "weeks" ? 1 : 0.5}
+        step={countsEveryDay(unit) ? 1 : 0.5}
         className="w-24"
         value={typed.value}
         onChange={(event) => onChange({ ...typed, value: event.target.value })}

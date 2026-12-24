@@ -7,8 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@poc/ui/components/dialog";
-import { useEffect, useId, useRef, useState } from "react";
-import { useFetcher } from "react-router";
+import { useId, useState } from "react";
 
 import {
   type ArrivalFacts,
@@ -21,12 +20,8 @@ import {
 } from "../lib/arrivals";
 import { isIsoDate } from "../lib/days";
 import type { HistoryLine } from "../lib/time-off-history";
-import {
-  arrivalDraftOf,
-  arrivalFactsOf,
-  type TimeOffField,
-  type TimeOffFormResult,
-} from "../lib/time-off-forms";
+import { arrivalDraftOf, arrivalFactsOf } from "../lib/time-off-forms";
+import { useSavingFetcher } from "../lib/use-saving-fetcher";
 import { NewArrivalFields } from "./arrival-fields";
 import { Field } from "./time-off-form";
 import type { ArrivalEditing } from "../lib/arrival-opening";
@@ -77,27 +72,6 @@ export function ArrivalEditNotes({
 }
 
 /**
- * An Arrival form's fetcher and its errors, from what the action
- * answered, calling `onDone` once each time it saves.
- */
-function useArrivalFetcher(onDone: () => void) {
-  const fetcher = useFetcher<TimeOffFormResult>();
-  const result = fetcher.state === "idle" ? fetcher.data : undefined;
-  const saved = result !== undefined && "ok" in result ? result : undefined;
-  // Once for each save, however often the page renders after it.
-  const handled = useRef<TimeOffFormResult>(undefined);
-  useEffect(() => {
-    if (saved && handled.current !== saved) {
-      handled.current = saved;
-      onDone();
-    }
-  }, [saved, onDone]);
-  const errors: Partial<Record<TimeOffField, string>> =
-    result && "errors" in result ? result.errors : {};
-  return { fetcher, errors };
-}
-
-/**
  * "Edit Arrival": its kind, both dates and number of children, saying
  * what the edit does before it's saved. Posts `edit-arrival` to the
  * page's action, and `onDone` once saved.
@@ -112,7 +86,7 @@ function EditArrivalForm({
   onDone: () => void;
 }) {
   const id = useId();
-  const { fetcher, errors } = useArrivalFetcher(onDone);
+  const { fetcher, errors } = useSavingFetcher(onDone);
   const [draft, setDraft] = useState(() => arrivalDraftOf(arrival));
   return (
     <fetcher.Form
@@ -224,7 +198,7 @@ function ActualDateDialog({
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState("");
   const close = () => setOpen(false);
-  const { fetcher, errors } = useArrivalFetcher(close);
+  const { fetcher, errors } = useSavingFetcher(close);
   const title =
     arrival.kind === "birth" ? "Add date of birth" : "Add placement date";
   return (

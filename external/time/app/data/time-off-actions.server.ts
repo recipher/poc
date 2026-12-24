@@ -21,6 +21,7 @@ import {
 import {
   mostReasonCharacters,
   newArrivalChoice,
+  newOccasionChoice,
   oneDayHalves,
   rangeEnds,
   rangeStarts,
@@ -31,6 +32,7 @@ import {
 import { todayContext } from "../lib/today.server";
 import { formValues } from "./policy-actions.server";
 import type { CorrectTimeOffResult } from "./approver-time-off.server";
+import type { OccasionChoice } from "./occasions.server";
 import type {
   AddOpenAbsenceResult,
   CorrectOpenAbsenceResult,
@@ -46,6 +48,7 @@ import type {
   OutsideEmploymentFailure,
   OverlappingTimeOff,
 } from "./time-off-core.server";
+import { editOccasionAction } from "./occasion-edit-action.server";
 import { timeOffDataContext } from "./time-off.server";
 
 type Errors = Partial<Record<TimeOffField, string>>;
@@ -81,7 +84,8 @@ export function spanInput(
  * The Time off the form's `values` give for the Worker with `workerId`,
  * or each wrong field's error, its days as `spanInput` reads them. Sent
  * with `arrival`, it's for that Arrival of theirs, or, `new`, for a new
- * one of the `kind`, `expectedDate` and `children` sent.
+ * one of the `kind`, `expectedDate` and `children` sent; with `occasion`,
+ * as `occasionInput` reads it.
  */
 export function timeOffInput(
   workerId: string,
@@ -90,16 +94,59 @@ export function timeOffInput(
   const { typeId = "" } = values;
   const span = spanInput(values);
   const arrival = arrivalInput(values);
+  const occasion = occasionInput(values);
   const errors: Errors = {
     ...(typeId ? {} : { typeId: timeOffMessages.typeId }),
     ...(span.ok ? {} : span.errors),
     ...(arrival.ok ? {} : arrival.errors),
+    ...(occasion.ok ? {} : occasion.errors),
   };
-  if (!span.ok || !arrival.ok || !typeId) return { ok: false, errors };
+  if (!span.ok || !arrival.ok || !occasion.ok || !typeId) {
+    return { ok: false, errors };
+  }
   return {
     ok: true,
-    value: { workerId, typeId, ...span.value, ...arrival.value },
+    value: {
+      workerId,
+      typeId,
+      ...span.value,
+      ...arrival.value,
+      ...occasion.value,
+    },
   };
+}
+
+/**
+ * The Occasion the form's `values` give, if any: one of the Worker's by its
+ * id, sent as `occasion`, or, `new`, a new one, whose `occasionDate` must
+ * be given, with the Case chosen in `occasionCase`, which is sent, blank
+ * until it's chosen, only where there are Cases. Or each wrong field's error.
+ */
+function occasionInput(
+  values: Record<string, string>,
+): { ok: true; value: OccasionChoice } | { ok: false; errors: Errors } {
+  const { occasion = "", occasionDate = "", occasionCase } = values;
+  if (occasion === "") return { ok: true, value: {} };
+  if (occasion !== newOccasionChoice) {
+    return { ok: true, value: { occasionId: occasion } };
+  }
+  const errors: Errors = {
+    ...(occasionCase === "" && { occasionCase: timeOffMessages.occasionCase }),
+    ...(!isIsoDate(occasionDate) && {
+      occasionDate: timeOffMessages.occasionDate,
+    }),
+  };
+  return Object.keys(errors).length > 0
+    ? { ok: false, errors }
+    : {
+        ok: true,
+        value: {
+          newOccasion: {
+            date: occasionDate,
+            ...(occasionCase !== undefined && { caseName: occasionCase }),
+          },
+        },
+      };
 }
 
 /**
@@ -167,18 +214,21 @@ export function arrivalFactsInput(
 /**
  * The Open Absence the form's `values` give for the Worker with
  * `workerId`, sent with `open` checked: a Type and a first day, starting
- * in the afternoon when `from` says so, and no last day. Or each wrong
- * field's error.
+ * in the afternoon when `from` says so, no last day, and what it's for, as
+ * `occasionInput` reads it. Or each wrong field's error.
  */
 export function openAbsenceInput(
   workerId: string,
   values: Record<string, string>,
 ): { ok: true; value: NewOpenAbsence } | { ok: false; errors: Errors } {
   const { typeId = "", firstDay = "" } = values;
-  const errors: Errors = {};
+  const occasion = occasionInput(values);
+  const errors: Errors = occasion.ok ? {} : { ...occasion.errors };
   if (!typeId) errors.typeId = timeOffMessages.typeId;
   if (!isIsoDate(firstDay)) errors.firstDay = timeOffMessages.firstDay;
-  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  if (!occasion.ok || Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
   return {
     ok: true,
     value: {
@@ -187,6 +237,7 @@ export function openAbsenceInput(
       firstDay,
       startsAfternoon:
         oneOf(rangeStarts, values.from, "morning") === "afternoon",
+      ...occasion.value,
     },
   };
 }
@@ -345,7 +396,23 @@ export function refusalText(
       return { arrival: `${typeName ?? "That Type"} isn’t for an Arrival` };
     case "noHalfDays":
       return {
-        form: `${typeName ?? "It"} counts in weeks, so it has no Half days`,
+        form: `${typeName ?? "It"} counts every calendar day, so it has no Half days`,
+      };
+    case "occasionNeeded":
+      return { occasion: timeOffMessages.occasion };
+    case "occasionNotFound":
+      return {
+        occasion: `That isn’t one of ${own ? "yours" : "theirs"}: choose another`,
+      };
+    case "caseNeeded":
+      return { occasionCase: timeOffMessages.occasionCase };
+    case "caseNotFound":
+      return {
+        occasionCase: "That isn’t one of the choices any more: choose another",
+      };
+    case "notPerOccasion":
+      return {
+        typeId: `No more ${typeName ?? "of that Type"} can be taken for something already here`,
       };
     case "arrivalNotEditable":
       return {
@@ -386,6 +453,8 @@ export function endRefusalText(
       return {
         form: "It would have no Working days: every day of it is a weekend day, a Holiday or a Closure",
       };
+    case "noHalfDays":
+      return { form: "It counts every calendar day, so it has no Half days" };
     case "notAllowed":
       return { form: "This has a last day already" };
     case "afterLeavingDate":
@@ -518,6 +587,8 @@ export async function ownTimeOffAction(
     }
     case "edit-arrival":
       return editArrivalAction(context, workerId, values, "worker");
+    case "edit-occasion":
+      return editOccasionAction(context, workerId, values, "worker");
     case "cancel-time-off": {
       const result = await timeOff.cancelOwnTimeOff({ id, workerId }, today);
       if (result.ok) return saved;
@@ -641,12 +712,29 @@ export async function approverTimeOffAction(
       if (long) return long;
       const result = await timeOff.decideTimeOff(
         decision === "approve"
-          ? { id, workerId, decision: "approved" }
+          ? {
+              id,
+              workerId,
+              decision: "approved",
+              // What it's for as the Approver saw it (ADR 0103).
+              ...(values.occasionVersion && {
+                occasionVersion: Number(values.occasionVersion),
+              }),
+            }
           : { id, workerId, decision: "declined", reason },
         today,
       );
       if (result.ok) return saved;
       if (result.failure === "notFound") throw data(null, { status: 404 });
+      if (result.failure === "occasionChanged") {
+        // Not a 400, which would leave the page as it was: it's read again,
+        // to show what they're to check.
+        return {
+          intent,
+          errors: { form: timeOffMessages.occasionChanged },
+          values,
+        } satisfies TimeOffFormResult;
+      }
       return refused({ form: "It’s been decided already" });
     }
     case "decide-time-offs": {
@@ -713,7 +801,8 @@ export async function approverTimeOffAction(
         form: "Only Approved or Recorded Time off can be cancelled: decline a request",
       });
     }
-    case "edit-arrival": {
+    case "edit-arrival":
+    case "edit-occasion": {
       // An Approver, or the Worker on their own page, an Administrator
       // who is the Worker counting as the Worker.
       const [decides, owns] = await askFga(context, (asker) =>
@@ -725,12 +814,9 @@ export async function approverTimeOffAction(
         ]),
       );
       if (!decides && !owns) notPermitted();
-      return editArrivalAction(
-        context,
-        workerId,
-        values,
-        decides ? "approver" : "worker",
-      );
+      const edit =
+        intent === "edit-arrival" ? editArrivalAction : editOccasionAction;
+      return edit(context, workerId, values, decides ? "approver" : "worker");
     }
     case "end-time-off": {
       await may("can_manage_time");

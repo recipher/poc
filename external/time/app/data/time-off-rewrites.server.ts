@@ -14,6 +14,7 @@ import {
   outsideWindowOf,
   type WindowDates,
 } from "../lib/arrivals.ts";
+import { countsEveryDay } from "../lib/policies.ts";
 import { correctedDays, slotsOf, type TimeOffSpan } from "../lib/time-off.ts";
 import type { WorkingCalendar } from "../lib/working-days.ts";
 import { carryOverCauses, fixCarryOversAgain } from "./carry-overs.server.ts";
@@ -124,7 +125,7 @@ export function createTimeOffRewrites(
           }
           const unit = was.unit;
           if (
-            unit === "weeks" &&
+            countsEveryDay(unit) &&
             (input.startsAfternoon || input.endsMorning)
           ) {
             return { ok: false, failure: "noHalfDays" };

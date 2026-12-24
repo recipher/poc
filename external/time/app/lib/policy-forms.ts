@@ -1,3 +1,5 @@
+import type { CountingEffects } from "./counting-change.ts";
+
 /**
  * What the Policy page's action answers each of its forms: saved, or
  * refused, with each wrong field's error (`form` for one that belongs to
@@ -12,6 +14,8 @@ export type PolicyFormResult =
        * fields come to, as the setter they check would take it.
        */
       checked?: unknown;
+      /** For `preview-type`, which writes nothing, what the change would do. */
+      effects?: CountingEffects;
     }
   | {
       intent: string;

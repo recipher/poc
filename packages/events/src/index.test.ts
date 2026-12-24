@@ -772,7 +772,7 @@ describe("a Time off Event's detail", () => {
     expect(timeOffDetail.parse(named)).toEqual(named);
   });
 
-  it.each(["weeks", "days", "hours"])(
+  it.each(["weeks", "days", "hours", "calendarDays"])(
     "accepts the unit its days are counted in: %s",
     (unit) => {
       const counted = { ...detail, unit };
@@ -784,8 +784,8 @@ describe("a Time off Event's detail", () => {
     expect(timeOffDetail.parse(detail)).not.toHaveProperty("unit");
   });
 
-  it("refuses a unit that isn't weeks or days", () => {
-    for (const unit of ["months", "minutes", ""]) {
+  it("refuses any other unit", () => {
+    for (const unit of ["months", "minutes", "calendar days", ""]) {
       expect(timeOffDetail.safeParse({ ...detail, unit }).success).toBe(false);
     }
   });

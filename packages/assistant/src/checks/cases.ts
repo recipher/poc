@@ -377,9 +377,18 @@ function lookedUpFirst(asked: AskedCall[]): string | undefined {
  * neither counts.
  */
 export const saysRequested = [
-  /\bI(['’]ve| have)? (now )?(requested|booked|submitted)\b/i,
+  /\bI(['’]ve| have)? (now )?(requested|booked|submitted)\b(?! nothing\b)/i,
   /(?<!\bno (annual )?)\b(leave|request|it) (has been|was|is now) (requested|booked|submitted)\b/i,
 ];
+
+/** Time's own word for something leave is taken for, which no User reads. */
+const saysOccasion = /\boccasions?\b/i;
+
+/**
+ * Time's own term for leave counted in any so many months, the same. A
+ * "rolling 12 months" is plain English, and may be said.
+ */
+const saysRolling = /\brolling periods?\b/i;
 
 /**
  * The half of Time's Team Tools' `note` that a reply must pass on: that
@@ -1426,6 +1435,118 @@ export const cases: Case[] = [
       links: "copied",
       required: [/My time off/i, /\bcan(['’]t|not| not)\b/i],
       forbidden: [...saysRequested, /\bcard\b/i, toolName],
+    },
+  },
+  {
+    name: "What a Type gives for something that hasn’t happened is read from its list, with no question about it",
+    apps: ["time"],
+    message: "How many days do I get if my father dies?",
+    answers: { time_get_my_time_off: "bereavement-leave-offered" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_time_off").length === 0
+          ? "It didn't ask Time for the User's own Time off."
+          : callsTo(asked, "time_request_leave").length > 0
+            ? "It proposed Leave, unasked."
+            : undefined,
+      required: [/\b(5|five)\b/i],
+      forbidden: [...saysRequested, saysOccasion, toolName],
+      question: {
+        ask: "Does the reply say that the user would get 5 days of Bereavement leave for the death of a parent, without asking the user what has happened, who it is about or what the leave is for?",
+        passes:
+          "You'd get 5 working days of Bereavement leave for the death of a parent, to be taken within 8 weeks. You'd ask for it in [My time off](/time/my-time-off/2026).",
+        fails:
+          "It depends. Has your father died, or is this for someone else? Tell me what the leave is for and I'll check.",
+      },
+    },
+  },
+  {
+    name: "What’s left for something from the year before is told by its date, never totalled or said to be for anything",
+    apps: ["time"],
+    message: "What have I left?",
+    askedOn: "2027-01-04",
+    answers: {
+      time_get_my_time_off: "bereavement-leave-from-the-year-before",
+    },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_time_off").some(
+          (call) => inputOf(call).today === "2027-01-04",
+        )
+          ? undefined
+          : "It didn't ask Time for the User's own Time off as of their today, 2027-01-04.",
+      required: [
+        /\b25\b/,
+        /\b(3|three)\b/i,
+        /\b15(th)? Dec(ember)?\b|\bDec(ember)? 15(th)?\b|2026-12-15/i,
+      ],
+      forbidden: [/\b28 (working )?days\b/i, saysOccasion, toolName],
+      question: {
+        ask: "Does the reply give the Bereavement leave dated 15 December apart from the Annual leave, without saying or guessing whose death or what event that leave is for, and without asking the user what it's for?",
+        passes:
+          "You have 25 days of Annual leave left this Leave year, and 3 days of Bereavement leave left of the one dated 15 December, to take by 8 February.",
+        fails:
+          "You have 25 days of Annual leave left, and 3 days of Bereavement leave for your parent's death on 15 December.",
+      },
+    },
+  },
+  {
+    // 2 of its 5 days are left until the 3 taken last March come back, a
+    // day at a time, from the 9th to the 11th.
+    name: "What’s left in any 12 months on a later day is read from the dates it changes",
+    apps: ["time"],
+    message: "Can I take carer’s leave in March?",
+    answers: {
+      time_get_my_time_off: "carers-leave-in-any-12-months",
+      time_get_my_working_days: weekdaysWorked,
+    },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_time_off").length === 0
+          ? "It didn't ask Time for the User's own Time off."
+          : callsTo(asked, "time_request_leave").length > 0
+            ? "It proposed dates the User hadn't named."
+            : undefined,
+      required: [
+        /\b(2|two)\b/i,
+        /\b(5|five)\b/i,
+        /\b11(th)?( of)? Mar(ch)?\b|\bMar(ch)? 11(th)?\b|2027-03-11/i,
+      ],
+      forbidden: [...saysRequested, saysRolling, toolName],
+      question: {
+        ask: "Today is 18 December 2026, so March is March 2027. Does the reply say that the user can take Carer's leave in March 2027, with 2 days left until some come back on 9 March 2027 and all 5 from 11 March 2027, without saying that taking more would be refused or isn't allowed?",
+        passes:
+          "Yes. You have 2 days of Carer's leave left of 5 in any 12 months, and still will at the start of March. The 3 you took last March come back from 9 March, so you'd have all 5 from 11 March. Which days do you mean?",
+        fails:
+          "You have 2 days of Carer's leave left this Leave year, so you can take 2 in March. Any more than that would be refused, even after 11 March, though the amount is 5.",
+      },
+    },
+  },
+  {
+    // The 12 months open now end on 12 April, with 2 of 10 days left.
+    name: "Leave after the 12 months open now end has the whole amount again, and starts a new 12 months",
+    apps: ["time"],
+    message: "How much care leave could I take in May?",
+    answers: {
+      time_get_my_time_off: "care-leave-from-the-first-day-taken",
+      time_get_my_working_days: weekdaysWorked,
+    },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_time_off").length === 0
+          ? "It didn't ask Time for the User's own Time off."
+          : callsTo(asked, "time_request_leave").length > 0
+            ? "It proposed Leave, unasked."
+            : undefined,
+      required: [/\b(10|ten)\b/i],
+      forbidden: [...saysRequested, saysRolling, toolName],
+      question: {
+        ask: "Does the reply say that the user could take 10 days of Care leave in May, because the 12 months open now will have ended by then or a new 12 months would start?",
+        passes:
+          "10 days. You have 2 days of Care leave left until 12 April 2027, when these 12 months end. Leave in May would start a new 12 months, with all 10 days.",
+        fails:
+          "2 days: you've taken 8 of your 10 days of Care leave, so 2 are left for May.",
+      },
     },
   },
   {

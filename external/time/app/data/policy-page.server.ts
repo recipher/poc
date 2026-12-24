@@ -175,6 +175,7 @@ export async function policyPageData(
     policy.holidays === null &&
     policy.timesheet === null &&
     policy.standardDay === null &&
+    policy.fullTimeWeek === null &&
     Object.keys(policy.entries).length === 0 &&
     accounts.length === 0;
 

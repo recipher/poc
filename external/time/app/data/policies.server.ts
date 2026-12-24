@@ -114,7 +114,7 @@ export function createPoliciesData(
               });
             };
             for (const [typeId, entry] of Object.entries(setup.entries)) {
-              const set = await writeEntryIn(trx, id, typeId, entry);
+              const set = await writeEntryIn(trx, id, typeId, entry, today);
               if (!set.ok) refuse(typeId, set);
             }
             if (setup.leaveYear) {

@@ -14,8 +14,13 @@ import { Form, Link, useFetcher, useLocation } from "react-router";
 
 import type { PolicyPageData } from "../data/policy-page.server";
 import { sumText } from "../lib/balances";
+import { casesOf, casesText } from "../lib/cases";
+import { type Deadline, deadlineKinds } from "../lib/deadlines";
 import {
+  type Counting,
   doesNotCount,
+  type OccasionAmount,
+  occasionUnits,
   type Tier,
   tiersFrom,
   unlimited,
@@ -35,6 +40,7 @@ import {
   type WindowCloseUnit,
   type Protector,
 } from "../lib/policies";
+import { rollingLengthUnits, rollingRuns } from "../lib/rolling-setting";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import type { SchedulingRule } from "../lib/scheduling";
 import { sectionPaths } from "../lib/sections";
@@ -126,6 +132,8 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
     pausedBy,
     waitingPeriod,
     schedulingRules,
+    occasion,
+    rolling,
   } = value as Record<string, unknown>;
   if (
     typeof approval !== "boolean" ||
@@ -134,16 +142,21 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
   ) {
     return rawValue(value);
   }
-  return entrySummary(
+  const perOccasion = changedOccasionOf(occasion);
+  const cases = perOccasion && casesOf(perOccasion.gives);
+  const summary = entrySummary(
     {
       approval,
       backdating:
         backdating === "days"
           ? Number(backdatingDays)
           : (backdating as "none" | "unlimited"),
-      // Only a Change of a Type counted per Arrival has its settings.
+      // Only a Change of a Type counted per Rolling period, per Occasion or
+      // per Arrival has its settings.
       counting:
-        arrivalUnit !== null
+        perOccasion ??
+        changedRollingOf(rolling) ??
+        (arrivalUnit !== null
           ? {
               per: "arrival",
               unit: arrivalUnit === "days" ? "days" : "weeks",
@@ -202,10 +215,81 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
                     schedulingRules: schedulingRules as SchedulingRule[],
                   }),
               }
-            : doesNotCount,
+            : doesNotCount),
     },
     (id) => typeNames[id],
   );
+  // Each Case in full, in order, as a change to one, or their order, is.
+  return cases ? `${summary}: ${casesText(cases, perOccasion.unit)}` : summary;
+}
+
+/** How a Change says a Type counts per Occasion, or nothing where it doesn't. */
+function changedOccasionOf(
+  value: unknown,
+): Extract<Counting, { per: "occasion" }> | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { unit, proRate, gives } = value as Record<string, unknown>;
+  const { cases } = (gives ?? {}) as Record<string, unknown>;
+  return {
+    per: "occasion",
+    unit: occasionUnits.find((known) => known === unit) ?? "days",
+    proRate: proRate === true,
+    gives: Array.isArray(cases)
+      ? {
+          cases: cases.map((one: { name?: unknown } | null) => ({
+            name: typeof one?.name === "string" ? one.name : "",
+            ...amountFromChange(one),
+          })),
+        }
+      : amountFromChange(gives),
+  };
+}
+
+/** What a Change says an Occasion, or one of its Cases, is given. */
+function amountFromChange(value: unknown): OccasionAmount {
+  const {
+    allowance = null,
+    deadline = null,
+    mostBlocks = null,
+  } = (value ?? {}) as Record<string, unknown>;
+  return {
+    allowance: numberOrNull(allowance),
+    deadline: changedDeadlineOf(deadline),
+    mostBlocks: numberOrNull(mostBlocks),
+  };
+}
+
+/** A Deadline as a Change holds it, or `null` for none. */
+function changedDeadlineOf(value: unknown): Deadline | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { by, count, unit } = value as Record<string, unknown>;
+  const kind = deadlineKinds.find((known) => known === by);
+  return kind && isWindowCloseUnit(unit)
+    ? { by: kind, count: Number(count), unit }
+    : null;
+}
+
+/**
+ * How a Change says a Type counts per Rolling period, its amount in the
+ * unit it was in when made, or nothing where it doesn't.
+ */
+function changedRollingOf(value: unknown): Counting | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { allowance, allowanceMinutes, length, runs, proRate } =
+    value as Record<string, unknown>;
+  const { count, unit } = (length ?? {}) as Record<string, unknown>;
+  const inHours = typeof allowanceMinutes === "number";
+  return {
+    per: "rolling",
+    unit: inHours ? "hours" : "days",
+    allowance: Number(inHours ? allowanceMinutes : allowance),
+    length: {
+      count: Number(count),
+      unit: rollingLengthUnits.find((known) => known === unit) ?? "months",
+    },
+    runs: rollingRuns.find((known) => known === runs) ?? "backward",
+    proRate: proRate === true,
+  };
 }
 
 /** A Waiting period as a Change holds it, or nothing for anything else. */

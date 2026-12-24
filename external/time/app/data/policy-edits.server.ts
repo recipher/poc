@@ -36,6 +36,7 @@ import type {
 } from "./policies-data.ts";
 import {
   allTypes,
+  casesStored,
   changeValueOf,
   entryIn,
   lockedPolicy,
@@ -59,6 +60,7 @@ import {
   workersSwitched,
   workersWhoseStandardDayChanges,
 } from "./affected-workers.server.ts";
+import { recordPolicyStartedCounting } from "./counting-since.server.ts";
 
 /**
  * The writes, inside a transaction, that edit a Policy as `author`, each
@@ -155,6 +157,7 @@ export function createPolicyEdits(author: Author) {
     policyId: string,
     typeId: string,
     entry: PolicyEntry,
+    today?: string,
   ): Promise<WithdrawPolicyTypeResult> {
     const current = await lockedPolicy(trx, policyId);
     if (!current) return { ok: false, failure: "notFound" };
@@ -249,12 +252,34 @@ export function createPolicyEdits(author: Author) {
           .values(rules.map((rule) => ({ policyId, typeId, ...rule })))
           .execute();
       }
+      // Its Cases, replaced whole, as its Scheduling rules are.
+      await trx
+        .deleteFrom("policyTypeCases")
+        .where("policyId", "=", policyId)
+        .where("typeId", "=", typeId)
+        .execute();
+      const cases = casesStored(entry);
+      if (cases.length > 0) {
+        await trx
+          .insertInto("policyTypeCases")
+          .values(cases.map((one) => ({ policyId, typeId, ...one })))
+          .execute();
+      }
       await recordPolicyEdit(
         trx,
         current,
         { [typeId]: was },
         { [typeId]: now },
       );
+      if (today) {
+        await recordPolicyStartedCounting(trx, {
+          before,
+          after: await readPoliciesInUse(trx),
+          policy: current,
+          typeId,
+          today,
+        });
+      }
     }
     return { ok: true, value: await readPolicy(trx, policyId) };
   }
@@ -389,14 +414,13 @@ export function createPolicyEdits(author: Author) {
       { standardDayMinutes: minutes },
     );
     let recounted = 0;
-    for (const { id, typeIds } of changed) {
-      if (typeIds.length === 0) continue;
+    for (const { id, hourlyTypeIds } of changed) {
       recounted += await recount(
         trx,
         [id],
         today,
         systemCauses.standardDayChanged,
-        typeIds,
+        hourlyTypeIds,
       );
     }
     return [{ ok: true, value: await readPolicy(trx, policyId) }, recounted];

@@ -5,12 +5,16 @@
 
 import type { ArrivalKind } from "../app/lib/arrivals.ts";
 import type { IsoWeekday } from "../app/lib/days.ts";
+import type { DeadlineKind } from "../app/lib/deadlines.ts";
 import type {
   Accrual,
   ArrivalUnit,
   BackdatingKind,
+  DayUnit,
   Family,
   HolidaysKind,
+  OccasionGives,
+  OccasionUnit,
   TierNumber,
   TimesheetState,
   Unit,
@@ -18,6 +22,10 @@ import type {
   WaitingPeriodVariant,
   WindowCloseUnit,
 } from "../app/lib/policies.ts";
+import type {
+  RollingLengthUnit,
+  RollingRuns,
+} from "../app/lib/rolling-setting.ts";
 import type {
   SchedulingRuleKind,
   SchedulingRuleUnit,
@@ -234,6 +242,40 @@ export interface ListCache {
   type: string;
 }
 
+export interface OccasionAdjustments {
+  amount: Numeric | null;
+  amountMinutes: number | null;
+  id: string;
+  madeAt: Generated<Timestamp>;
+  madeBy: Author;
+  occasionId: string;
+  reason: string;
+  unit: OccasionUnit;
+}
+
+export interface Occasions {
+  allowance: Numeric | null;
+  allowanceMinutes: number | null;
+  caseName: string | null;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  date: string;
+  deadlineBy: DeadlineKind | null;
+  deadlineCount: number | null;
+  deadlineUnit: WindowCloseUnit | null;
+  fullTimeWeekDays: number;
+  fullTimeWeekMinutes: number;
+  id: string;
+  mostBlocks: number | null;
+  proRate: boolean;
+  typeId: string;
+  unit: OccasionUnit;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
+  workerId: string;
+}
+
 export interface Outbox {
   createdAt: Generated<Timestamp>;
   detail: Json;
@@ -271,6 +313,26 @@ export interface Policies {
   version: Generated<number>;
 }
 
+export interface PolicyTypeCases {
+  allowance: Numeric | null;
+  allowanceMinutes: number | null;
+  deadlineBy: DeadlineKind | null;
+  deadlineCount: number | null;
+  deadlineUnit: WindowCloseUnit | null;
+  mostBlocks: number | null;
+  name: string;
+  policyId: string;
+  position: number;
+  typeId: string;
+  unit: OccasionUnit;
+}
+
+export interface PolicyTypeCountingSince {
+  policyId: string;
+  since: string;
+  typeId: string;
+}
+
 export interface PolicyTypeProtectors {
   expiryMonths: number | null;
   policyId: string;
@@ -292,9 +354,22 @@ export interface PolicyTypes {
   carryOverDeficit: Generated<boolean>;
   counts: boolean | null;
   mostBlocks: number | null;
+  occasionAllowance: Numeric | null;
+  occasionAllowanceMinutes: number | null;
+  occasionByCase: Generated<boolean>;
+  occasionDeadlineBy: DeadlineKind | null;
+  occasionDeadlineCount: number | null;
+  occasionDeadlineUnit: WindowCloseUnit | null;
+  occasionGives: OccasionGives | null;
+  occasionMostBlocks: number | null;
   pausedBy: Generated<string[]>;
   policyId: string;
   proRate: boolean | null;
+  rollingAllowance: Numeric | null;
+  rollingAllowanceMinutes: number | null;
+  rollingLength: number | null;
+  rollingLengthUnit: RollingLengthUnit | null;
+  rollingRuns: RollingRuns | null;
   typeId: string;
   unit: Unit | null;
   waitingPeriodLength: number | null;
@@ -339,6 +414,19 @@ export interface RequirementReminders {
   workerId: string;
 }
 
+export interface RollingAdjustments {
+  amount: Numeric | null;
+  amountMinutes: number | null;
+  date: string;
+  id: string;
+  madeAt: Generated<Timestamp>;
+  madeBy: Author;
+  reason: string;
+  typeId: string;
+  unit: DayUnit;
+  workerId: string;
+}
+
 export interface TimeOff {
   arrivalId: string | null;
   countedTo: string | null;
@@ -348,6 +436,7 @@ export interface TimeOff {
   firstDay: string;
   id: string;
   lastDay: string | null;
+  occasionId: string | null;
   slots: Generated<string | null>;
   startsAfternoon: Generated<boolean>;
   state: TimeOffState;
@@ -407,6 +496,7 @@ export interface Types {
   family: Family;
   id: string;
   name: string;
+  restoredOn: string | null;
   updatedAt: Generated<Timestamp>;
   updatedBy: Author;
   version: Generated<number>;
@@ -427,6 +517,12 @@ export interface WorkerCopies {
   startDate: string;
   status: string;
   version: number;
+}
+
+export interface WorkerTypeCountingSince {
+  since: string;
+  typeId: string;
+  workerId: string;
 }
 
 export interface WorkingPatterns {
@@ -465,14 +561,19 @@ export interface DB {
   holidayCountryYears: HolidayCountryYears;
   legalEntityCopies: LegalEntityCopies;
   listCache: ListCache;
+  occasionAdjustments: OccasionAdjustments;
+  occasions: Occasions;
   outbox: Outbox;
   payGroupCopies: PayGroupCopies;
   policies: Policies;
+  policyTypeCases: PolicyTypeCases;
+  policyTypeCountingSince: PolicyTypeCountingSince;
   policyTypeProtectors: PolicyTypeProtectors;
   policyTypes: PolicyTypes;
   policyTypeSchedulingRules: PolicyTypeSchedulingRules;
   policyTypeTiers: PolicyTypeTiers;
   requirementReminders: RequirementReminders;
+  rollingAdjustments: RollingAdjustments;
   timeOff: TimeOff;
   timeOffDays: TimeOffDays;
   timeOffGiven: TimeOffGiven;
@@ -481,6 +582,7 @@ export interface DB {
   toolKeys: ToolKeys;
   types: Types;
   workerCopies: WorkerCopies;
+  workerTypeCountingSince: WorkerTypeCountingSince;
   workingPatterns: WorkingPatterns;
   workingWeekCopies: WorkingWeekCopies;
 }

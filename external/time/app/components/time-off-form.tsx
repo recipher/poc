@@ -32,7 +32,7 @@ import { requirementChangesOf } from "../lib/requirements";
 import { countedText } from "../lib/units";
 import { type Balance, leavesOf, leavesText } from "../lib/balances";
 import { addDays, dayNumber, isIsoDate, shortDayText } from "../lib/days";
-import { families, familyNames } from "../lib/policies";
+import { countsEveryDay, families, familyNames } from "../lib/policies";
 import {
   countedTotal,
   countTimeOffIn,
@@ -51,22 +51,36 @@ import {
   emptyArrival,
   enteredText,
   newArrivalChoice,
+  newOccasionChoice,
   notCountedText,
   offeredTypeText,
   type OfferedType,
   type TimeOffField,
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
+import { occasionYetToMake, occasionLeavesOf } from "../lib/occasion-figures";
+import type { OccasionShown } from "../lib/occasions";
+import { uncountedText } from "../lib/uncounted";
 import type { WorkingCalendar } from "../lib/working-days";
 import { columnDaysOf, spanDaysOf } from "../lib/day-lengths";
 import { NewArrivalFields, WhichArrival, WhoSees } from "./arrival-fields";
+import {
+  askingInRolling,
+  fallsInText,
+  overRollingText,
+  startsNewText,
+} from "../lib/rolling-asking";
 import { DayColumns } from "./day-columns";
+import { WhatItsFor } from "./occasion-choice";
 
 /** The days a form is for, as the calendar or its pickers give them. */
 export interface TimeOffDraft {
   firstDay: string;
   lastDay: string;
 }
+
+/** What Time off is for, before anything of it is chosen. */
+const nothingChosen = { typeId: "", which: "", caseName: "", date: "" };
 
 /**
  * The one form for Time off, Leave and Absence alike: its days, given by
@@ -82,13 +96,18 @@ export interface TimeOffDraft {
  * recorded straight away; its button follows the Type. Absence needing no
  * approval that has begun may be left with no last day ("I don't know
  * when I'll be back"), counted so far to today.
- * Given the Worker's Start date and Leaving date (`employed`), its
- * pickers offer no day outside them.
+ * Its pickers offer no day outside the Worker's Start date and Leaving
+ * date (`employed`).
  * Time's own, for My time off and Team's recording dialog alike: it posts
  * `intent` `add-time-off` to the page's action, and `onDone` once saved.
  * Recording for the Worker `recordingFor` names, as an Approver, Leave is
  * Approved as recorded, and it warns where the Worker couldn't have
  * entered it themself, further back than the Type's backdating limit.
+ *
+ * Of a Type counted per Rolling period (ADR 0103) it says what could be
+ * taken on the first day, or, one running forward, how much falls in each
+ * period and when it starts a new one, warning (never refusing) of its days over and of
+ * leave already there it would put over.
  *
  * A Type counted per Arrival (ADRs 0083, 0084) asks "Which Arrival?",
  * offering the Worker's `arrivals` or a new one, whose kind, expected date
@@ -102,6 +121,14 @@ export interface TimeOffDraft {
  * longer shown, once chosen, shows its details, for the Worker to put
  * right until its actual date is in and an Approver recording at any
  * time, saved with the request (`arrivalEdit`).
+ *
+ * A Type counted per Occasion (ADR 0103) asks what it's for (`WhatItsFor`),
+ * among the Worker's `occasions` of that Type or something new, and counts
+ * in the unit the one chosen fixed, or the Policy's: in weeks, as an
+ * Arrival's. Once that's said, with its day for something new, it says what
+ * the days leave of what's given for it, warning (never refusing) when
+ * they're more, and points out Time off of the Type that counts against
+ * nothing.
  */
 export function TimeOffForm({
   types,
@@ -109,6 +136,7 @@ export function TimeOffForm({
   today,
   balances = [],
   arrivals = [],
+  occasions = [],
   employed,
   draft,
   onDraftChange,
@@ -124,8 +152,10 @@ export function TimeOffForm({
   balances?: readonly Balance[];
   /** The Worker's Arrivals, for a Type counted per Arrival. */
   arrivals?: readonly ArrivalShown[];
+  /** The Worker's Occasions, for a Type counted per Occasion. */
+  occasions?: readonly OccasionShown[];
   /** The Worker's Start date and Leaving date, between which days are picked. */
-  employed?: EmployedDays;
+  employed: EmployedDays;
   draft: TimeOffDraft;
   onDraftChange: (draft: TimeOffDraft) => void;
   onDone: () => void;
@@ -160,6 +190,8 @@ export function TimeOffForm({
   // Arrivals no longer shown, put right while they're chosen.
   const [edits, setEdits] = useState<Record<string, ArrivalDraft>>({});
   const [weeks, setWeeks] = useState("");
+  // What it's for, for the Type it was said of: never carried to another.
+  const [itsFor, setItsFor] = useState(nothingChosen);
 
   const { firstDay, lastDay } = draft;
   const perArrival = type?.arrival;
@@ -169,7 +201,31 @@ export function TimeOffForm({
       : undefined;
   const fixed = arrival?.types.find(({ typeId }) => typeId === type?.id);
   const setting = fixed?.setting ?? perArrival;
-  const inWeeks = setting?.unit === "weeks";
+  const ofThisType = occasions.filter(({ typeId }) => typeId === type?.id);
+  const {
+    which: whichOccasion,
+    caseName,
+    date: occasionDate,
+  } = itsFor.typeId === type?.id ? itsFor : nothingChosen;
+  const chooseItsFor = (to: Partial<typeof nothingChosen>) =>
+    setItsFor({
+      which: whichOccasion,
+      caseName,
+      date: occasionDate,
+      ...to,
+      typeId: type?.id ?? "",
+    });
+  // What a new one would fix: with Cases, only once one is chosen.
+  const freshSetting = type?.occasion?.find(
+    (one) => (one.caseName ?? "") === caseName,
+  );
+  const occasion =
+    type?.occasion && ofThisType.find(({ id }) => id === whichOccasion);
+  // What it counts in: the unit its Arrival or Occasion fixed, else its Type's.
+  const unit = setting?.unit ?? occasion?.setting.unit ?? type?.unit ?? "days";
+  const inWeeks = unit === "weeks";
+  // Counted so, every day counts and it has no Half days.
+  const everyDay = countsEveryDay(unit);
   // One no longer shown shows its details, for whoever may to put right.
   const hidden = arrival && !arrival.shown ? arrival : undefined;
   const mayEdit =
@@ -207,10 +263,10 @@ export function TimeOffForm({
       ? {
           firstDay,
           lastDay: today,
-          startsAfternoon: from === "afternoon",
+          startsAfternoon: !everyDay && from === "afternoon",
           endsMorning: false,
         }
-      : inWeeks
+      : everyDay
         ? { firstDay, lastDay, startsAfternoon: false, endsMorning: false }
         : {
             firstDay,
@@ -222,9 +278,7 @@ export function TimeOffForm({
           };
   const problem = span && spanProblem(span);
   const counted =
-    span && !problem
-      ? countTimeOffIn(setting?.unit ?? "days", calendar, span)
-      : undefined;
+    span && !problem ? countTimeOffIn(unit, calendar, span) : undefined;
   const passedOver = counted && passedOverText(counted.passedOver);
   const leaves =
     counted && type && !perArrival
@@ -251,12 +305,43 @@ export function TimeOffForm({
           window,
         })
       : undefined;
-  // What it counts in: an Arrival's fixed unit, else its Type's.
-  const unit = setting?.unit ?? type?.unit ?? "days";
+  // What it does to its Type's Rolling periods, leave already there included.
+  const inRolling =
+    counted && type?.rolling
+      ? askingInRolling({
+          rolling: type.rolling,
+          asked: counted.days,
+          from: firstDay,
+          patterns: calendar.patterns ?? [],
+          today,
+        })
+      : undefined;
   const countedWords = (total: number) => countedText(total, unit);
   const total = counted && countedTotal(unit, counted);
+  // What an amount for something that happened follows of the Worker.
+  const occasionWorker = {
+    startDate: employed.startDate,
+    patterns: calendar.patterns ?? [],
+    calendar,
+    today,
+  };
+  const isNewOccasion =
+    ofThisType.length === 0 || whichOccasion === newOccasionChoice;
+  const countedOccasion =
+    occasion ??
+    (freshSetting && isNewOccasion && isIsoDate(occasionDate)
+      ? occasionYetToMake(occasionDate, freshSetting)
+      : undefined);
+  const occasionLeaves =
+    countedOccasion && counted && span
+      ? occasionLeavesOf(
+          countedOccasion,
+          { span, days: counted.days },
+          occasionWorker,
+        )
+      : undefined;
   const columns =
-    counted && span && !inWeeks && !open
+    counted && span && !everyDay && !open
       ? columnDaysOf(calendar, spanDaysOf(calendar, span, counted.days))
       : undefined;
   /** The last day `n` weeks from the first day fill in. */
@@ -318,7 +403,7 @@ export function TimeOffForm({
       <div
         className={cn(
           "grid gap-3",
-          inWeeks ? "grid-cols-[1fr_5rem_1fr]" : "grid-cols-2",
+          inWeeks && !open ? "grid-cols-[1fr_5rem_1fr]" : "grid-cols-2",
         )}
       >
         <Field id={`${id}-first`} label="First day" error={errors.firstDay}>
@@ -326,8 +411,8 @@ export function TimeOffForm({
             id={`${id}-first`}
             name="firstDay"
             value={firstDay}
-            min={employed?.startDate}
-            max={employed?.leavingDate ?? undefined}
+            min={employed.startDate}
+            max={employed.leavingDate ?? undefined}
             onValueChange={(value) =>
               onDraftChange({
                 firstDay: value,
@@ -345,7 +430,7 @@ export function TimeOffForm({
             aria-invalid={errors.firstDay ? true : undefined}
           />
         </Field>
-        {inWeeks && (
+        {inWeeks && !open && (
           <Field id={`${id}-weeks`} label="Weeks">
             <Input
               id={`${id}-weeks`}
@@ -367,8 +452,8 @@ export function TimeOffForm({
               id={`${id}-last`}
               name="lastDay"
               value={lastDay}
-              min={firstDay || employed?.startDate}
-              max={employed?.leavingDate ?? undefined}
+              min={firstDay || employed.startDate}
+              max={employed.leavingDate ?? undefined}
               onValueChange={(value) =>
                 onDraftChange({ firstDay, lastDay: value })
               }
@@ -445,6 +530,21 @@ export function TimeOffForm({
           )}
         </>
       )}
+      {type?.occasion && (
+        <WhatItsFor
+          occasions={ofThisType}
+          worker={occasionWorker}
+          which={whichOccasion}
+          onWhich={(which) => chooseItsFor({ which })}
+          fresh={type.occasion}
+          caseName={caseName}
+          onCaseName={(caseName) => chooseItsFor({ caseName })}
+          date={occasionDate}
+          onDate={(date) => chooseItsFor({ date })}
+          errors={errors}
+          recordingFor={recordingFor}
+        />
+      )}
       {openOffered && (
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -458,7 +558,7 @@ export function TimeOffForm({
             : "They don’t know when they’ll be back"}
         </label>
       )}
-      {inWeeks ? null : open ? (
+      {everyDay ? null : open ? (
         <Choice
           name="from"
           legend="Starts"
@@ -515,10 +615,10 @@ export function TimeOffForm({
           <>
             <p>
               Counts <strong>{countedWords(total ?? 0)}</strong>
-              {inWeeks
+              {everyDay && !open
                 ? ", weekends and Holidays included"
                 : open
-                  ? ` so far, growing each Working day until ${recordingFor === undefined ? "you end it" : "it’s ended"}`
+                  ? ` so far, growing each ${everyDay ? "" : "Working "}day until ${recordingFor === undefined ? "you end it" : "it’s ended"}`
                   : counted.total === 0 && ": it has no Working days"}
             </p>
             {columns && type && (
@@ -543,6 +643,19 @@ export function TimeOffForm({
                 {sentence}
               </p>
             ))}
+            {occasionLeaves?.leaves.map((sentence) => (
+              <p key={sentence} className="text-muted-foreground">
+                {sentence}
+              </p>
+            ))}
+            {inRolling &&
+              [...fallsInText(inRolling), ...startsNewText(inRolling)].map(
+                (sentence) => (
+                  <p key={sentence} className="text-muted-foreground">
+                    {sentence}
+                  </p>
+                ),
+              )}
             {leaves?.leaves.map((sentence) => (
               <p key={sentence} className="text-muted-foreground">
                 {sentence}
@@ -557,6 +670,13 @@ export function TimeOffForm({
               ...(backdated ? [backdated] : []),
               ...(leaves?.warnings ?? []),
               ...(arrivalLeaves?.warnings ?? []),
+              ...(occasionLeaves?.warnings ?? []),
+              ...(type?.uncounted
+                ? [uncountedText(type.name, type.uncounted)]
+                : []),
+              ...(inRolling && type
+                ? overRollingText(inRolling, type.family)
+                : []),
               ...brokenLimits,
             ].map((warning) => (
               <p
@@ -600,7 +720,9 @@ export function TimeOffForm({
               ? "Record absence"
               : "Record leave"
             : type?.approval === false
-              ? "Report absence"
+              ? type.family === "leave"
+                ? "Record leave"
+                : "Report absence"
               : "Request leave"}
         </Button>
       </div>

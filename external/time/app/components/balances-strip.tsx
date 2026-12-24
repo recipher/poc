@@ -29,6 +29,9 @@ import type { TypeRequirement } from "../lib/requirements";
 import { typeColour } from "../lib/type-colours";
 import { ArrivalCard, type ShownArrivalCard } from "./arrival-card";
 import { BrokenLimits } from "./broken-limits";
+import { FiguresBar } from "./figures-bar";
+import { OccasionCard, type ShownOccasionCard } from "./occasion-card";
+import { RollingCard, type ShownRollingCard } from "./rolling-card";
 
 /**
  * A Balance as the strip draws it, with its Type's colour and its
@@ -60,20 +63,30 @@ export type ShownBalance = Balance & { colour: number; strip: StripPart[] };
  * amber where unmet, one cut down saying why in how the Entitlement is
  * made up. Under it too, a line for each Limit of its
  * Scheduling rules a Block of theirs breaks (`brokenLimits`), amber, or
- * muted once agreed. After them, a card for each Type and Arrival the
- * Leave year shows (`arrivals`).
+ * muted once agreed. After them, a card for each Type counted per
+ * Rolling period (`rolling`), always read for today, a card for each Type
+ * counted per Occasion with a row for each the Leave year shows
+ * (`occasions`), then a card for each Type and Arrival it shows
+ * (`arrivals`).
  */
 export function BalancesStrip({
   balances,
+  rolling = [],
+  occasions = [],
   arrivals = [],
   timeOff = [],
   brokenLimits = [],
   requirements = [],
   today,
   forApprover = false,
+  occasionActions,
   arrivalActions,
 }: {
   balances: readonly ShownBalance[];
+  /** Their Types counted per Rolling period, read for today. */
+  rolling?: readonly ShownRollingCard[];
+  /** Their Types counted per Occasion, with those the Leave year shows. */
+  occasions?: readonly ShownOccasionCard[];
   arrivals?: readonly ShownArrivalCard[];
   /** Their Standing Time off in the Leave year. */
   timeOff?: readonly StandingPiece[];
@@ -86,10 +99,17 @@ export function BalancesStrip({
   >[];
   today: string;
   forApprover?: boolean;
+  /** What may be done from the row of the Occasion with an id, under it. */
+  occasionActions?: (occasionId: string) => React.ReactNode;
   /** What may be done from an Arrival's card, under it. */
   arrivalActions?: (card: ShownArrivalCard) => React.ReactNode;
 }) {
-  if (balances.length === 0 && arrivals.length === 0) return null;
+  if (
+    balances.length + rolling.length + occasions.length + arrivals.length ===
+    0
+  ) {
+    return null;
+  }
   return (
     <section aria-label="Balances">
       <ul className="flex flex-wrap gap-x-10 gap-y-4">
@@ -111,6 +131,16 @@ export function BalancesStrip({
               )}
             />
           </li>
+        ))}
+        {rolling.map((card) => (
+          <RollingCard key={card.typeId} card={card} />
+        ))}
+        {occasions.map((card) => (
+          <OccasionCard
+            key={card.typeId}
+            card={card}
+            actions={occasionActions}
+          />
         ))}
         {arrivals.map((card) => (
           <ArrivalCard key={`${card.arrivalId} ${card.typeId}`} card={card}>
@@ -190,7 +220,11 @@ function BalanceCard({
               <SplitRows balance={balance} rows={rows} />
             ) : (
               <EarnedTick tick={rows.accrual?.tick}>
-                <BalanceBar balance={balance} />
+                <FiguresBar
+                  figures={balance}
+                  of={entitlement.days}
+                  colour={balance.colour}
+                />
               </EarnedTick>
             )}
             <span className="text-xs text-muted-foreground">
@@ -336,35 +370,6 @@ function EarnedTick({
         data-part="earned"
         className="absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 bg-foreground"
         style={{ left: `${tick * 100}%` }}
-      />
-    </span>
-  );
-}
-
-/**
- * One bar for a Balance: taken solid, booked paler, awaiting a decision
- * striped, each a share of the Entitlement, or of all three when they come
- * to more.
- */
-function BalanceBar({ balance }: { balance: ShownBalance }) {
-  const { taken, booked, awaiting, entitlement } = balance;
-  const whole = Math.max(entitlement.days, taken + booked + awaiting);
-  const width = (days: number) =>
-    whole === 0 ? "0%" : `${(days / whole) * 100}%`;
-  const colour = typeColour(balance.colour);
-  return (
-    <span
-      aria-hidden
-      className="flex h-2 overflow-hidden rounded-full bg-muted"
-    >
-      <span className={colour.solid} style={{ width: width(taken) }} />
-      <span
-        className={cn(colour.solid, "opacity-60")}
-        style={{ width: width(booked) }}
-      />
-      <span
-        className="bg-[repeating-linear-gradient(135deg,var(--color-amber-500)_0_3px,transparent_3px_6px)]"
-        style={{ width: width(awaiting) }}
       />
     </span>
   );

@@ -1,6 +1,5 @@
 import { Button } from "@poc/ui/components/button";
 import { FormField } from "@poc/ui/components/form-field";
-import { Input } from "@poc/ui/components/input";
 import {
   Select,
   SelectContent,
@@ -10,28 +9,36 @@ import {
 } from "@poc/ui/components/select";
 import { useId, useState } from "react";
 
+import { conversionText, convertedAmount } from "../../lib/conversions";
+import {
+  casesOf,
+  type OccasionCase,
+  oneAmountOf,
+  saysAnAmount,
+} from "../../lib/cases";
 import type { Resolved } from "../../lib/effective-policy";
 import { standardDayMinutes } from "../../lib/working-days";
 import {
+  type ArrivalUnit,
   byCounting,
+  pauserField,
+  countsEveryDay,
   entrySummary,
   familyDefaults,
   familyNames,
-  mostBackdatingDays,
   noCarryOver,
   type ArrivalSetting,
-  pauserField,
-  pauserValues,
+  occasionAmountText,
+  type OccasionSetting,
+  rollingAmountText,
+  type OccasionUnit,
+  setsOwnUnit,
   type CountingPer,
   type PolicyEntry,
   type TypeSettings,
   type Type,
   amountText,
-  conversionText,
-  convertedAmount,
-  proRateExample,
   type FullTimeWeek,
-  unitHints,
   unitNames,
   unitOf,
   countsInHours,
@@ -42,6 +49,8 @@ import {
   unlimited,
   withCaps,
 } from "../../lib/policies";
+import type { RollingRuns, RollingSetting } from "../../lib/rolling-setting";
+import { proRateExample } from "../../lib/pro-rating";
 import { cn } from "@poc/ui/lib/utils";
 import {
   tickClass,
@@ -58,13 +67,23 @@ import {
 } from "./dialog-parts";
 import {
   amountOf,
+  handBackLabel,
   titleName,
   typedOf,
   type NamedPolicy,
   type Typed,
 } from "./dialog-values";
 import { ArrivalFields } from "./arrival-fields";
+import { BackdatingFields } from "./backdating-fields";
 import { CarryOverFields } from "./carry-over-fields";
+import { CountingEffectsNote } from "./counting-effects-note";
+import { casesDescription, casesTitle } from "./case-values";
+import { CasesForm } from "./cases-dialog";
+import { CountingFields } from "./counting-fields";
+import { freshArrival, freshOccasion, freshRolling } from "./fresh-settings";
+import { OccasionFields } from "./occasion-fields";
+import { PausedByFields } from "./paused-by-fields";
+import { RollingFields } from "./rolling-fields";
 import { WaitingPeriodFields } from "./waiting-period-fields";
 
 /**
@@ -114,7 +133,13 @@ export function TypeSettingsDialog({
    */
   fullTimeWeek?: FullTimeWeek | null;
 }) {
-  const close = () => onOpenChange(false);
+  const close = () => {
+    setListing(undefined);
+    onOpenChange(false);
+  };
+  // Its Cases, listed for the first time, with what's typed of the rest.
+  const [listing, setListing] = useState<Listing & { shown: boolean }>();
+  const lists = listing?.shown === true;
   const isDefault = policy.country === null;
   const gives = above && entrySummary(above.settings, typeName);
   const description = isDefault
@@ -123,31 +148,65 @@ export function TypeSettingsDialog({
       : "Setting it replaces all of its settings."
     : `${
         above
-          ? `${above.from.name} gives: ${gives!.charAt(0).toLowerCase()}${gives!.slice(1)}.`
+          ? `${above.from.name} gives: ${lowerFirst(gives!)}.`
           : "Not offered by the layers above: setting it here adds it."
       } Setting it here replaces all of its settings.`;
   return (
     <FormDialog
       open={open}
-      onOpenChange={onOpenChange}
-      title={`${type.name} in ${titleName(policy)}`}
-      description={description}
+      onOpenChange={(next) => (next ? onOpenChange(true) : close())}
+      title={
+        lists
+          ? casesTitle(type, policy)
+          : `${type.name} in ${titleName(policy)}`
+      }
+      description={
+        lists
+          ? `${casesDescription} Nothing is saved until this is.`
+          : description
+      }
     >
+      {open && listing && (
+        <div hidden={!lists}>
+          <CasesForm
+            key={listing.unit}
+            type={type}
+            {...listing}
+            above={above}
+            close={close}
+            check={check}
+            onBack={() => setListing({ ...listing, shown: false })}
+          />
+        </div>
+      )}
       {open && (
-        <TypeSettingsForm
-          type={type}
-          policy={policy}
-          entry={entry}
-          above={above}
-          types={types}
-          close={close}
-          check={check}
-          standardDay={standardDay}
-          fullTimeWeek={fullTimeWeek}
-        />
+        // Kept while its Cases are listed, to come back to as it was.
+        <div hidden={lists}>
+          <TypeSettingsForm
+            type={type}
+            policy={policy}
+            entry={entry}
+            above={above}
+            types={types}
+            close={close}
+            check={check}
+            standardDay={standardDay}
+            fullTimeWeek={fullTimeWeek}
+            onList={(next) => setListing({ ...next, shown: true })}
+          />
+        </div>
       )}
     </FormDialog>
   );
+}
+
+/** What the Cases dialog starts from, handed on from the Type's own. */
+interface Listing {
+  /** The fields of the Type's other settings, as typed. */
+  rest: Record<string, string>;
+  unit: OccasionUnit;
+  cases: readonly OccasionCase[];
+  blank: boolean;
 }
 
 /** Whether `entry` sets its Type counting per Leave year. */
@@ -156,26 +215,26 @@ const countsPerYear = (entry: PolicyEntry) =>
   byCounting(entry.counting, {
     none: () => false,
     leaveYear: () => true,
+    rolling: () => false,
+    occasion: () => false,
     arrival: () => false,
   });
 
-/** What the button that hands a Type back to the layer above says. */
-function handBackLabel(
-  policy: NamedPolicy,
-  entry: PolicyEntry,
-  above: Resolved<NamedPolicy> | undefined,
-) {
-  if (policy.country === null) return "Stop offering";
-  if (above) return `Use ${above.from.name}`;
-  return entry === "withdrawn" ? "Stop withdrawing" : "Stop offering here";
-}
+/** How `settings` count their Type per Leave year, where they do. */
+const perYearOf = ({ counting }: Pick<TypeSettings, "counting">) =>
+  counting.per === "leaveYear" ? counting : undefined;
 
-/** The ways a Type may count, as the dialog offers them, with a hint each. */
-const countingChoices = [
-  ["none", "Doesn’t count", "No limit, nothing to keep count of"],
-  ["leaveYear", "Per Leave year", "An Allowance that starts again each year"],
-  ["arrival", "Per Arrival", "An Allowance for each birth or placement"],
-] as const satisfies readonly (readonly [CountingPer, string, string])[];
+/** As `perYearOf`, per Rolling period. */
+const perRollingOf = ({ counting }: Pick<TypeSettings, "counting">) =>
+  counting.per === "rolling" ? counting : undefined;
+
+/** As `perYearOf`, per Occasion. */
+const perOccasionOf = ({ counting }: Pick<TypeSettings, "counting">) =>
+  counting.per === "occasion" ? counting : undefined;
+
+/** As `perYearOf`, per Arrival. */
+const perArrivalOf = ({ counting }: Pick<TypeSettings, "counting">) =>
+  counting.per === "arrival" ? counting : undefined;
 
 /**
  * The form inside `TypeSettingsDialog`, or, with `check`, checking its
@@ -192,12 +251,15 @@ function TypeSettingsForm({
   check,
   standardDay,
   fullTimeWeek,
+  onList,
 }: {
   type: Type;
   policy: NamedPolicy;
   entry: PolicyEntry | undefined;
   above: Resolved<NamedPolicy> | undefined;
   types: readonly Type[];
+  /** Goes on to list its Cases, saving nothing yet. */
+  onList: (listing: Listing) => void;
   close: () => void;
   check?: FormCheck<TypeSettings>;
   standardDay: number;
@@ -218,16 +280,16 @@ function TypeSettingsForm({
     values?.backdating ??
       (typeof initial.backdating === "number" ? "days" : initial.backdating),
   );
-  const perYear = byCounting(initial.counting, {
-    none: () => undefined,
-    leaveYear: (counting) => counting,
-    arrival: () => undefined,
-  });
-  const perArrival = byCounting(initial.counting, {
-    none: () => undefined,
-    leaveYear: () => undefined,
-    arrival: (counting) => counting,
-  });
+  const perYear = perYearOf(initial);
+  const perRolling = perRollingOf(initial);
+  const perOccasion = perOccasionOf(initial);
+  const perArrival = perArrivalOf(initial);
+  // Kept across units, and said of the change before it's saved.
+  const [runs, setRuns] = useState<RollingRuns>(
+    (values?.rollingRuns as RollingRuns | undefined) ??
+      (perRolling ?? (above && perRollingOf(above.settings)) ?? freshRolling)
+        .runs,
+  );
   const [counts, setCounts] = useState<CountingPer>(
     (values?.counts as CountingPer | undefined) ?? initial.counting.per,
   );
@@ -242,17 +304,14 @@ function TypeSettingsForm({
   const inherited: DayUnit =
     above && countsInHours(above.settings) ? "hours" : "days";
   const ownInherits =
-    entry !== undefined &&
-    entry !== "withdrawn" &&
-    entry.counting.per !== "arrival" &&
-    entry.counting.unit == null;
+    entry !== undefined && entry !== "withdrawn" && entry.counting.unit == null;
   /** The unit the Policy's own amounts, or the layer above's, are in. */
   const ownUnit = ownInherits ? inherited : unitOf(initial);
   const [inherits, setInherits] = useState(
     values
       ? values.unit === inheritUnit
       : inheritable &&
-          initial.counting.per !== "arrival" &&
+          !setsOwnUnit(initial.counting.per) &&
           (ownInherits || entry === undefined || entry === "withdrawn"),
   );
   const [unit, setUnit] = useState<Unit>(
@@ -260,20 +319,12 @@ function TypeSettingsForm({
       ? ((values.inheritedUnit as DayUnit | undefined) ?? inherited)
       : ((values?.unit as Unit | undefined) ?? ownUnit),
   );
-  const abovePerYear =
-    above &&
-    byCounting(above.settings.counting, {
-      none: () => undefined,
-      leaveYear: (counting) => counting,
-      arrival: () => undefined,
-    });
-  const aboveArrival =
-    above &&
-    byCounting(above.settings.counting, {
-      none: () => undefined,
-      leaveYear: () => undefined,
-      arrival: (counting) => counting,
-    });
+  const dayUnit: DayUnit = unit === "hours" ? "hours" : "days";
+  const arrivalUnit: ArrivalUnit = unit === "calendarDays" ? "days" : unit;
+  const abovePerYear = above && perYearOf(above.settings);
+  const aboveRolling = above && perRollingOf(above.settings);
+  const aboveOccasion = above && perOccasionOf(above.settings);
+  const aboveArrival = above && perArrivalOf(above.settings);
   /**
    * What a Leave year's amounts start as in `inUnit`: what the Policy
    * sets, or the layer above's, where either is in it; blank otherwise, as
@@ -287,7 +338,7 @@ function TypeSettingsForm({
         : undefined;
   /** As `perYearIn`, for a Type counted per Arrival, and whether it's blank. */
   const arrivalIn = (
-    inUnit: Unit,
+    inUnit: ArrivalUnit,
   ): { setting: ArrivalSetting; blank: boolean } => {
     const from =
       perArrival?.unit === inUnit
@@ -309,6 +360,53 @@ function TypeSettingsForm({
           blank: true,
         };
   };
+  /**
+   * As `arrivalIn`, for a Type counted per Rolling period, whose length
+   * carries across units.
+   */
+  const rollingIn = (
+    inUnit: DayUnit,
+  ): { setting: RollingSetting; blank: boolean } => {
+    const from =
+      perRolling && ownUnit === inUnit
+        ? perRolling
+        : aboveRolling && unitOf(above!.settings) === inUnit
+          ? aboveRolling
+          : undefined;
+    return {
+      setting: from ?? perRolling ?? aboveRolling ?? freshRolling,
+      blank: from === undefined,
+    };
+  };
+  /** As `arrivalIn`, for a Type counted per Occasion. */
+  const occasionIn = (
+    inUnit: OccasionUnit,
+  ): { setting: OccasionSetting; blank: boolean } => {
+    const from = [perOccasion, aboveOccasion].find(
+      (setting) => setting?.unit === inUnit,
+    );
+    if (from) return { setting: from, blank: false };
+    const other = perOccasion ?? aboveOccasion ?? freshOccasion;
+    return {
+      setting: { ...other, unit: inUnit },
+      // No fixed amount is the same in any unit.
+      blank: other === freshOccasion || saysAnAmount(other.gives),
+    };
+  };
+  const occasion = occasionIn(unit);
+  const [byCase, setByCase] = useState(
+    values
+      ? values.occasionGives === "cases"
+      : casesOf((perOccasion ?? aboveOccasion ?? freshOccasion).gives) !==
+          undefined,
+  );
+  const cases = casesOf(occasion.setting.gives);
+  // Listed next, where there's no list yet, or not in this unit; and for a
+  // Policy set up in one go, which has no Cases row, always.
+  const listsNext =
+    counts === "occasion" &&
+    byCase &&
+    (check !== undefined || !cases || occasion.blank);
   /** The Tiers a rule in another unit starts from, each cap stated afresh. */
   const tiersAfresh = (perYear ?? abovePerYear)?.carryOver.tiers;
   const [allowance, setAllowance] = useState<Typed>(
@@ -330,11 +428,15 @@ function TypeSettingsForm({
   };
   const changeCounts = (next: CountingPer) => {
     setCounts(next);
-    if (next === "arrival" && counts !== "arrival") {
+    if (next === counts) return;
+    if (next === "arrival") {
       setInherits(false);
       setUnit((perArrival ?? aboveArrival ?? freshArrival).unit);
-    } else if (next !== "arrival" && unit === "weeks") {
-      changeUnit("days");
+    } else if (next === "occasion") {
+      setInherits(false);
+      setUnit((perOccasion ?? aboveOccasion ?? freshOccasion).unit);
+    } else if (setsOwnUnit(counts)) {
+      changeUnit(countsEveryDay(unit) ? "days" : unit);
     }
   };
   // Where the layers above count it the same way in another unit, or with
@@ -345,29 +447,22 @@ function TypeSettingsForm({
     : entry !== undefined && entry !== "withdrawn"
       ? { settings: entry, unit: ownUnit }
       : undefined;
-  const referencePerYear =
-    reference &&
-    byCounting(reference.settings.counting, {
-      none: () => undefined,
-      leaveYear: (counting) => counting,
-      arrival: () => undefined,
-    });
-  const referenceArrival =
-    reference &&
-    byCounting(reference.settings.counting, {
-      none: () => undefined,
-      leaveYear: () => undefined,
-      arrival: (counting) => counting,
-    });
-  const aboveAmounts =
-    counts === "leaveYear"
-      ? referencePerYear
-      : counts === "arrival"
-        ? referenceArrival
-        : undefined;
+  const referencePerYear = reference && perYearOf(reference.settings);
+  const referenceArrival = reference && perArrivalOf(reference.settings);
+  const referenceRolling = reference && perRollingOf(reference.settings);
+  const referenceOccasion = reference && perOccasionOf(reference.settings);
+  const aboveAllowance = {
+    none: undefined,
+    leaveYear: referencePerYear?.allowance,
+    rolling: referenceRolling?.allowance,
+    occasion: oneAmountOf(referenceOccasion)?.gives.allowance,
+    arrival: referenceArrival?.allowance,
+  }[counts];
   const aboveUnit = reference?.unit;
   const restating =
-    aboveAmounts !== undefined && aboveUnit !== undefined && aboveUnit !== unit;
+    aboveAllowance !== undefined &&
+    aboveUnit !== undefined &&
+    aboveUnit !== unit;
   const suggest = (amount: number | null | undefined) =>
     restating && amount !== null && amount !== undefined
       ? {
@@ -375,7 +470,7 @@ function TypeSettingsForm({
           note: conversionText(amount, aboveUnit, unit, standardDay),
         }
       : undefined;
-  const allowanceSuggestion = suggest(aboveAmounts?.allowance);
+  const allowanceSuggestion = suggest(aboveAllowance);
   /** What the Policy itself sets per Leave year, if it sets the Type. */
   const ownPerYear = entry && entry !== "withdrawn" ? perYear : undefined;
   const [accrual, setAccrual] = useState(
@@ -399,17 +494,11 @@ function TypeSettingsForm({
         )
       : (perYear?.pausedBy ?? []),
   );
-  const pausing = types.filter(
-    (other) =>
-      other.id !== type.id && (!other.archived || pausers.includes(other.id)),
-  );
   const [proRate, setProRate] = useState(
     values
       ? values.proRate !== undefined
       : (perYear ?? abovePerYear)?.proRate !== false,
   );
-  const legend = `${id}-counts`;
-  const unitLegend = `${id}-unit`;
 
   return (
     <fetcher.Form
@@ -417,6 +506,21 @@ function TypeSettingsForm({
       action={check?.action}
       // The action is the authority, its errors shown by each field.
       noValidate
+      onSubmit={(event) => {
+        if (!listsNext) return;
+        event.preventDefault();
+        const rest = Object.fromEntries(
+          [...new FormData(event.currentTarget)].filter(
+            (field): field is [string, string] => typeof field[1] === "string",
+          ),
+        );
+        onList({
+          rest,
+          unit,
+          cases: cases ?? [],
+          blank: occasion.blank && cases !== undefined,
+        });
+      }}
       aria-label={`${type.name}’s settings`}
       className="flex flex-col gap-4"
     >
@@ -438,134 +542,22 @@ function TypeSettingsForm({
             Needs approval in advance
           </label>
         )}
-        <fieldset aria-labelledby={legend} className="flex flex-col gap-1.5">
-          <legend id={legend} className="mb-1.5 text-sm font-medium">
-            Counts
-          </legend>
-          {countingChoices.map(([value, label, hint]) => (
-            <label key={value} className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="counts"
-                value={value}
-                className={tickClass}
-                checked={counts === value}
-                onChange={() => changeCounts(value)}
-              />
-              {label}
-              <span className="text-xs text-muted-foreground">{hint}</span>
-            </label>
-          ))}
-        </fieldset>
-        <fieldset
-          aria-labelledby={unitLegend}
-          className="flex flex-col gap-1.5"
-        >
-          <legend id={unitLegend} className="mb-1.5 text-sm font-medium">
-            Counted in
-          </legend>
-          {inheritable && counts !== "arrival" && (
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="unit"
-                value={inheritUnit}
-                className={tickClass}
-                checked={inherits}
-                onChange={() => changeUnit(inherited, true)}
-              />
-              As the layers above: {unitNames[inherited]}
-              <span className="text-xs text-muted-foreground">
-                Left to them, days where they say none
-              </span>
-            </label>
-          )}
-          {inherits && counts !== "arrival" && (
-            <input type="hidden" name="inheritedUnit" value={inherited} />
-          )}
-          {(counts === "arrival"
-            ? (["days", "hours", "weeks"] as const)
-            : (["days", "hours"] as const)
-          ).map((value) => (
-            <label key={value} className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="unit"
-                value={value}
-                className={tickClass}
-                checked={unit === value && !(inherits && counts !== "arrival")}
-                onChange={() => changeUnit(value)}
-              />
-              {unitNames[value]}
-              <span className="text-xs text-muted-foreground">
-                {unitHints[value]}
-              </span>
-            </label>
-          ))}
-          {errors.unit && (
-            <p className="text-xs font-medium text-destructive">
-              {errors.unit}
-            </p>
-          )}
-        </fieldset>
-        {/* Backdating and its days share a line, each a
-            FormField, so their labels, controls and hints line up. */}
+        <CountingFields
+          counts={counts}
+          onCounts={changeCounts}
+          unit={unit}
+          onUnit={changeUnit}
+          inherits={inherits}
+          inherited={inheritable ? inherited : undefined}
+          errors={errors}
+        />
         {counts !== "arrival" && (
-          <div className="flex flex-wrap items-start gap-3">
-            <FormField
-              name="backdating"
-              id={`${id}-backdating`}
-              label="Backdating"
-              error={errors.backdating}
-            >
-              {(control) => (
-                <>
-                  <input type="hidden" name="backdating" value={backdating} />
-                  <Select value={backdating} onValueChange={setBackdating}>
-                    <SelectTrigger
-                      id={control.id}
-                      aria-describedby={control["aria-describedby"]}
-                      aria-invalid={control["aria-invalid"]}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">Not allowed</SelectItem>
-                      <SelectItem value="days">
-                        Allowed up to some days
-                      </SelectItem>
-                      <SelectItem value="unlimited">
-                        Allowed, with no limit
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                </>
-              )}
-            </FormField>
-            {backdating === "days" && (
-              <div className="w-24">
-                <FormField
-                  name="backdatingDays"
-                  id={`${id}-days`}
-                  label="Days back"
-                  hint={`1 to ${mostBackdatingDays}`}
-                  error={errors.backdatingDays}
-                >
-                  {(control) => (
-                    <Input
-                      {...control}
-                      name="backdatingDays"
-                      type="number"
-                      min={1}
-                      max={mostBackdatingDays}
-                      className="w-24"
-                      defaultValue={days}
-                    />
-                  )}
-                </FormField>
-              </div>
-            )}
-          </div>
+          <BackdatingFields
+            backdating={backdating}
+            onBackdating={setBackdating}
+            days={days}
+            errors={errors}
+          />
         )}
         {counts !== "none" && (
           <div
@@ -576,7 +568,7 @@ function TypeSettingsForm({
                 "rounded-md border border-amber-300 bg-amber-50 p-3 dark:bg-amber-950/30",
             )}
           >
-            {restating && aboveAmounts && (
+            {restating && (
               <p className="text-sm">
                 {above ? `${above.from.name} gives` : "Now it gives"}{" "}
                 {referencePerYear && counts === "leaveYear"
@@ -587,10 +579,17 @@ function TypeSettingsForm({
                           ? "carrying over all that’s left"
                           : `carrying over up to ${amountText(referencePerYear.carryOver.tiers[0].cap, aboveUnit)}`
                     }`
-                  : referenceArrival!.allowance === null
-                    ? "no limit but the Window"
-                    : `${amountText(referenceArrival!.allowance, aboveUnit)} an Arrival`}
-                . Counted in {unit},{" "}
+                  : referenceRolling && counts === "rolling"
+                    ? rollingAmountText({
+                        ...referenceRolling,
+                        unit: aboveUnit === "hours" ? "hours" : "days",
+                      })
+                    : referenceOccasion && counts === "occasion"
+                      ? lowerFirst(occasionAmountText(referenceOccasion))
+                      : referenceArrival!.allowance === null
+                        ? "no limit but the Window"
+                        : `${amountText(referenceArrival!.allowance, aboveUnit)} an Arrival`}
+                . Counted in {unitNames[unit].toLowerCase()},{" "}
                 {above ? "this Policy says its own " : "it says its "}
                 {counts === "leaveYear"
                   ? "Allowance and Carry-over cap"
@@ -664,53 +663,13 @@ function TypeSettingsForm({
                     </>
                   )}
                 </FormField>
-                {monthly ? (
-                  <fieldset
-                    aria-labelledby={`${id}-paused-by`}
-                    className="flex flex-col gap-1.5"
-                  >
-                    <legend
-                      id={`${id}-paused-by`}
-                      className="mb-1 text-sm font-medium"
-                    >
-                      Paused by
-                    </legend>
-                    <p className="text-xs text-muted-foreground">
-                      Each whole day of Approved or Recorded Time off of a Type
-                      ticked earns nothing and cuts the Leave year’s
-                      Entitlement.
-                    </p>
-                    {pausing.map((other) => (
-                      <label key={other.id} className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          name={pauserField(other.id)}
-                          className={tickClass}
-                          checked={pausers.includes(other.id)}
-                          onChange={(event) =>
-                            setPausers(
-                              event.target.checked
-                                ? [...pausers, other.id]
-                                : pausers.filter((id) => id !== other.id),
-                            )
-                          }
-                        />
-                        {other.name}
-                      </label>
-                    ))}
-                  </fieldset>
-                ) : (
-                  Object.entries(pauserValues(pausers)).map(
-                    ([field, value]) => (
-                      <input
-                        key={field}
-                        type="hidden"
-                        name={field}
-                        value={value}
-                      />
-                    ),
-                  )
-                )}
+                <PausedByFields
+                  type={type}
+                  types={types}
+                  monthly={monthly}
+                  pausers={pausers}
+                  onPausers={setPausers}
+                />
                 <WaitingPeriodFields
                   isDefault={policy.country === null}
                   own={ownPerYear?.waitingPeriod}
@@ -736,7 +695,7 @@ function TypeSettingsForm({
                       allowance: Number.isFinite(amountOf(allowance, unit))
                         ? amountOf(allowance, unit)
                         : undefined,
-                      unit: unit === "hours" ? "hours" : "days",
+                      unit: dayUnit,
                       fullTimeWeek,
                       standardDay,
                     })}
@@ -767,7 +726,7 @@ function TypeSettingsForm({
                   values={values}
                   errors={errors}
                   allowance={amountOf(allowance, unit)}
-                  unit={unit === "hours" ? "hours" : "days"}
+                  unit={dayUnit}
                   suggestion={suggest(
                     typeof referencePerYear?.carryOver.tiers[0].cap === "number"
                       ? referencePerYear.carryOver.tiers[0].cap
@@ -776,12 +735,53 @@ function TypeSettingsForm({
                 />
               </>
             )}
-            {counts === "arrival" && (
-              <ArrivalFields
+            {counts === "rolling" && (
+              <RollingFields
+                key={unit}
+                unit={dayUnit}
+                initial={rollingIn(dayUnit).setting}
+                blank={rollingIn(dayUnit).blank}
+                runs={runs}
+                onRuns={setRuns}
+                values={values}
+                errors={errors}
+                suggestion={allowanceSuggestion}
+                above={
+                  aboveRolling && above && !restating
+                    ? { name: above.from.name, setting: aboveRolling }
+                    : undefined
+                }
+                fullTimeWeek={fullTimeWeek}
+                standardDay={standardDay}
+              />
+            )}
+            {counts === "occasion" && (
+              <OccasionFields
                 key={unit}
                 unit={unit}
-                initial={arrivalIn(unit).setting}
-                blank={arrivalIn(unit).blank}
+                byCase={byCase}
+                onByCase={setByCase}
+                listed={listsNext ? undefined : cases}
+                initial={occasion.setting}
+                blank={occasion.blank}
+                values={values}
+                errors={errors}
+                suggestion={allowanceSuggestion}
+                above={
+                  aboveOccasion && above
+                    ? { name: above.from.name, setting: aboveOccasion }
+                    : undefined
+                }
+                fullTimeWeek={fullTimeWeek}
+                standardDay={standardDay}
+              />
+            )}
+            {counts === "arrival" && (
+              <ArrivalFields
+                key={arrivalUnit}
+                unit={arrivalUnit}
+                initial={arrivalIn(arrivalUnit).setting}
+                blank={arrivalIn(arrivalUnit).blank}
                 values={values}
                 errors={errors}
                 suggestion={allowanceSuggestion}
@@ -800,7 +800,11 @@ function TypeSettingsForm({
           </p>
         )}
       </div>
-      <KeptFields values={values} perYear={perYear} />
+      {/* Refused for a Type counted per Rolling period or per Occasion,
+          which has none. */}
+      {counts !== "rolling" && counts !== "occasion" && (
+        <KeptFields values={values} perYear={perYear} />
+      )}
       {counts !== "leaveYear" &&
         (perYear?.schedulingRules ?? []).length > 0 && (
           <p className="text-xs font-medium text-amber-700">
@@ -814,8 +818,23 @@ function TypeSettingsForm({
           settings here, its Protected days and Scheduling rules too.
         </p>
       )}
+      <CountingEffectsNote
+        type={type}
+        policy={policy}
+        entry={entry}
+        above={above}
+        counts={counts}
+        unit={unit}
+        runs={runs}
+        withdraws={withdraws}
+        action={check?.action}
+      />
       <FormError>{errors.form}</FormError>
-      <Buttons saving={saving} label={check ? "Done" : "Save"} onCancel={close}>
+      <Buttons
+        saving={saving}
+        label={listsNext ? "Next: list the Cases" : check ? "Done" : "Save"}
+        onCancel={close}
+      >
         {!check && entry !== undefined && (
           <Button
             type="button"
@@ -851,14 +870,6 @@ function TypeSettingsForm({
   );
 }
 
-/**
- * Where a per-Arrival setting starts when a Type first counts per Arrival:
- * 12 weeks, from the day to a year after, any number of Blocks.
- */
-const freshArrival: ArrivalSetting = {
-  unit: "weeks",
-  allowance: 12,
-  allowanceForSeveral: null,
-  window: { opensWeeksBefore: 0, closes: { count: 1, unit: "years" } },
-  mostBlocks: null,
-};
+/** `text` with its first letter in lower case. */
+const lowerFirst = (text: string) =>
+  `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
