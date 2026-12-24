@@ -62,7 +62,7 @@ export const withinRule = [
 /** The `note` sentence of a result with a Balance `within` such a time. */
 export const withinNote = (cards: readonly unknown[], today: string) =>
   cards.length > 0 &&
-  `Each Balance with \`within\` is as of today, ${today}, not for the Leave year: for a later day, go by its \`changes\`. Going over is allowed, with a warning, and never refused.`;
+  `Each Balance with \`within\` is as of today, ${today}, not for the Leave year: what's left stays as it is until the first of its \`changes\`, then goes by them. Asked about a later time, say what's left before that first date too. Going over is allowed, with a warning, and never refused.`;
 
 /** Each of `cards`, read for `today`, as a Balance with {@link withinField}. */
 export const withinBalancesOf = (

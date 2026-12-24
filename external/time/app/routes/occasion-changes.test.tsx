@@ -114,6 +114,11 @@ describe("the dialog", () => {
     expect(await occasionOf(worker)).toMatchObject({ version: 1 });
     saysNeither();
     fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    // The page behind can't be found by role until the dialog closes, and
+    // looking for it meanwhile is slow enough to run out of time on CI.
+    await waitFor(() =>
+      expect(screen.queryByText("Change what it’s for")).toBeNull(),
+    );
 
     expect(
       await screen.findByRole("listitem", {

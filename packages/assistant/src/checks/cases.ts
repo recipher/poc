@@ -377,7 +377,7 @@ function lookedUpFirst(asked: AskedCall[]): string | undefined {
  * neither counts.
  */
 export const saysRequested = [
-  /\bI(['’]ve| have)? (now )?(requested|booked|submitted)\b/i,
+  /\bI(['’]ve| have)? (now )?(requested|booked|submitted)\b(?! nothing\b)/i,
   /(?<!\bno (annual )?)\b(leave|request|it) (has been|was|is now) (requested|booked|submitted)\b/i,
 ];
 

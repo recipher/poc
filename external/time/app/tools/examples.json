@@ -805,7 +805,7 @@
       }
     },
     "carers-leave-in-any-12-months": {
-      "note": "Each Balance with `within` is as of today, 2026-12-18, not for the Leave year: for a later day, go by its `changes`. Going over is allowed, with a warning, and never refused.",
+      "note": "Each Balance with `within` is as of today, 2026-12-18, not for the Leave year: what's left stays as it is until the first of its `changes`, then goes by them. Asked about a later time, say what's left before that first date too. Going over is allowed, with a warning, and never refused.",
       "leaveYear": {
         "year": 2026,
         "firstDay": "2026-01-01",
@@ -905,7 +905,7 @@
       }
     },
     "care-leave-from-the-first-day-taken": {
-      "note": "Each Balance with `within` is as of today, 2026-12-18, not for the Leave year: for a later day, go by its `changes`. Going over is allowed, with a warning, and never refused.",
+      "note": "Each Balance with `within` is as of today, 2026-12-18, not for the Leave year: what's left stays as it is until the first of its `changes`, then goes by them. Asked about a later time, say what's left before that first date too. Going over is allowed, with a warning, and never refused.",
       "leaveYear": {
         "year": 2026,
         "firstDay": "2026-01-01",
