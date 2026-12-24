@@ -46,6 +46,13 @@ import {
   schedulingRule,
 } from "./scheduling-fields.ts";
 import {
+  serviceField,
+  serviceFieldOf,
+  serviceNotesOf,
+  serviceRule,
+  withinNextStep,
+} from "./service-fields.ts";
+import {
   withinBalancesOf,
   withinField,
   withinNote,
@@ -59,6 +66,7 @@ import {
 const balance = z.object({
   ...balanceFields,
   ...accrualFields,
+  ...serviceField,
   ...schedulingField,
   ...datedFields,
   ...withinField,
@@ -93,6 +101,7 @@ export const getMyTimeOff = defineTool({
     datedRule,
     withinRule,
     balanceRule,
+    serviceRule,
     schedulingRule,
     "Why Time off was Declined or Cancelled isn't returned: say that it was, and give its link, where the User can read the reason. Say nothing of what the reason was or wasn't, their Balance included.",
     todayRule,
@@ -178,15 +187,15 @@ export const getMyTimeOff = defineTool({
         leaveYearHolding(own.leaveYears, piece.firstDay).year,
         piece.id,
       );
-    const scheduled = view.balances
-      .filter((balance) => balance.year === year)
-      .map((balance) => ({
-        balance,
-        scheduling: schedulingOf(view, balance, today, linkOf),
-      }));
+    const inYear = view.balances.filter((balance) => balance.year === year);
+    const scheduled = withinNextStep(inYear).map((balance) => ({
+      balance,
+      scheduling: schedulingOf(view, balance, today, linkOf),
+    }));
     const balances = scheduled.map(({ balance, scheduling }) => ({
       ...balanceFieldsOf(balance),
       ...accrualFieldsOf(balance, today, view.timeOff, linkOf),
+      ...serviceFieldOf(balance, { today, forApprover: false }),
       ...scheduling.fields,
     }));
     const by = {
@@ -200,6 +209,7 @@ export const getMyTimeOff = defineTool({
     );
     const dates = new Map(view.occasions.map(({ id, date }) => [id, date]));
     const notes = [
+      ...serviceNotesOf(inYear),
       accruing(balances) && accruingNote,
       balances.some(({ beyondEarned }) => beyondEarned) && beyondEarnedNote,
       balances.some(({ scheduling }) =>

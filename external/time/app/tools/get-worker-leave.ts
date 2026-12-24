@@ -39,6 +39,13 @@ import {
   schedulingRule,
 } from "./scheduling-fields.ts";
 import {
+  serviceField,
+  serviceFieldOf,
+  serviceNotesOf,
+  serviceRule,
+  withinNextStep,
+} from "./service-fields.ts";
+import {
   approvedForOf,
   leaveDays,
   leaveDaysOf,
@@ -78,6 +85,7 @@ export const getWorkerLeave = defineTool({
     `\`leave\` holds at most ${listSize}, latest first, with \`total\` saying how many there are. Each names its Type by \`typeId\`: find the name in \`types\`.`,
     "A Balance's figures are all in its `unit`. `left` below nothing means over.",
     balanceRule,
+    serviceRule,
     withinRule,
     "A Type with `leftInTeam` has no Balance here: never say it has nothing left, or no limit. Say that what's left of it is on the Worker's page in Team, and give the result's `link`. Never ask what such leave is for, or guess it.",
     schedulingRule,
@@ -115,6 +123,7 @@ export const getWorkerLeave = defineTool({
       z.object({
         ...balanceFields,
         ...accrualFields,
+        ...serviceField,
         ...schedulingField,
         ...withinField,
       }),
@@ -176,13 +185,14 @@ export const getWorkerLeave = defineTool({
     const standingLeave = view.timeOff.flatMap(
       (piece) => asTeamLeave(piece) ?? [],
     );
-    const scheduled = balances.map((balance) => ({
+    const scheduled = withinNextStep(balances).map((balance) => ({
       balance,
       scheduling: schedulingOf(view, balance, today, linkOf),
     }));
     const shownBalances = scheduled.map(({ balance, scheduling }) => ({
       ...balanceFieldsOf(balance),
       ...accrualFieldsOf(balance, today, standingLeave, linkOf),
+      ...serviceFieldOf(balance, { today, forApprover: true }),
       ...scheduling.fields,
     }));
     const notAgreed = shownBalances.flatMap(
@@ -216,6 +226,7 @@ export const getWorkerLeave = defineTool({
     const result = {
       note: [
         leaveOnly,
+        ...serviceNotesOf(balances),
         accruing(shownBalances) && accruingNote,
         beyond.length > 0 && beyondEarnedNote,
         beyond.some(({ state }) => state === "requested") &&

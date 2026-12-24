@@ -174,6 +174,32 @@ export function serviceBehind(
   };
 }
 
+/**
+ * The service, in months, of the last of a Type's `steps` a Worker is told
+ * of on `today`, 0 for none: the next one after the Leave year today falls
+ * in, or the one behind that year's Allowance where none is to come. Before
+ * they start, by their first Leave year.
+ */
+export function lastStepTold({
+  today,
+  yearHolding,
+  ...of
+}: {
+  allowance: number;
+  steps: Steps;
+  employment: Employment;
+  yearHolding: (day: string) => LeaveYearBounds;
+  today: string;
+}): number {
+  const { startDate } = of.employment;
+  const { step, next } = allowanceBySteps({
+    ...of,
+    yearHolding,
+    bounds: yearHolding(today > startDate ? today : startDate),
+  });
+  return (next ?? step)?.months ?? 0;
+}
+
 /** A rule Steps can be filled in from: "1 more every 2 years, from 3 years, up to 25 days". */
 export interface StepsRule {
   /** What each Step adds, in the Type's unit, as `upTo` is. */
