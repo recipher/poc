@@ -752,4 +752,34 @@ describe("a Season", () => {
       ),
     ).toBe("For the Leave year from 1 Jan 2026: 1 Nov 2026 – 31 Mar 2027");
   });
+
+  it("is the one open now, or the next, where Leave years go by the Start date", () => {
+    const byStart = { from: "startDate", months: 0 } as const;
+    const summer = { from: { day: 1, month: 5 }, to: { day: 31, month: 10 } };
+    const winter = { from: { day: 1, month: 11 }, to: { day: 31, month: 3 } };
+    for (const [season, today, text] of [
+      [
+        summer,
+        "2026-12-21",
+        "Next: 1 May–31 Oct 2027, for the Leave year each Worker is in on 1 May 2027.",
+      ],
+      [
+        summer,
+        "2026-10-31",
+        "Now: 1 May–31 Oct 2026, for the Leave year each Worker was in on 1 May 2026.",
+      ],
+      [
+        summer,
+        "2026-04-30",
+        "Next: 1 May–31 Oct 2026, for the Leave year each Worker is in on 1 May 2026.",
+      ],
+      [
+        winter,
+        "2027-02-01",
+        "Now: 1 Nov 2026 – 31 Mar 2027, for the Leave year each Worker was in on 1 Nov 2026.",
+      ],
+    ] as const) {
+      expect(seasonExampleText(season, byStart, today)).toBe(text);
+    }
+  });
 });

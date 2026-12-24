@@ -383,6 +383,33 @@ describe("A Start date corrected by a few days", () => {
     expect(await makeCarryOvers(db, "2026-06-02")).toBe(0);
   });
 
+  it("gives its History the Leave year's dates before and after each correction, whatever else the Change holds", async () => {
+    const { annual, ada } = await adrExample();
+    const { id } = (await carryOversOf(ada, annual))[0]!;
+    await corrected(ada, "2025-03-01", june);
+    await corrected(ada, "2025-03-10", june);
+
+    const [history] = await entitlements.carryOverHistories([id]);
+    expect(
+      history!.fixings.map(({ cause, leaveYear }) => [cause, leaveYear]),
+    ).toEqual([
+      [
+        "Start date changed",
+        {
+          before: { start: "2025-03-01", end: "2026-02-28" },
+          after: { start: "2025-03-10", end: "2026-03-09" },
+        },
+      ],
+      [
+        "Start date changed",
+        {
+          before: { start: "2025-03-15", end: "2026-03-14" },
+          after: { start: "2025-03-01", end: "2026-02-28" },
+        },
+      ],
+    ]);
+  });
+
   it("moves it the other way too, however many are closed, each from the one before", async () => {
     const { annual, ada } = await adrExample();
     await asks(ada, annual, "2026-04-01", "2026-04-02");

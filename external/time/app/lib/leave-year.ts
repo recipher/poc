@@ -204,6 +204,18 @@ export function leaveYearsNamed(
   ]).filter((each) => each.year === year);
 }
 
+/**
+ * Whether the Leave years `shown` go by the Worker's Start date (ADR 0104):
+ * their Policy starts `years` by it, and one shown started on it, as one that
+ * closed on a fixed day before the Policy changed didn't.
+ */
+export const goByStartDate = (
+  { leaveYear }: WorkerLeaveYears,
+  shown: readonly WorkerLeaveYear[],
+) =>
+  leaveYear.from === "startDate" &&
+  shown.some(({ monthsAfterStart }) => monthsAfterStart !== undefined);
+
 /** The Leave year before the one with `bounds`. */
 export const leaveYearBefore = (
   years: WorkerLeaveYears,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  byStartDateText,
   carriedYearOf,
   carriedYearText,
   leaveYearDatesText,
@@ -29,6 +30,15 @@ describe("naming a Leave year", () => {
       "15 Jul 2026 – 14 Jul 2027",
       "1 Jan 2027 – 28 Feb 2027",
       "1 Apr 2026 – 31 Dec 2026",
+    ]);
+  });
+
+  it("says whose Start date one goes by, to the Worker or their Approver", () => {
+    expect(
+      [false, true].map((to) => byStartDateText("2024-01-15", to)),
+    ).toEqual([
+      "Your Leave year goes by your Start date, 15 Jan 2024",
+      "Their Leave year goes by their Start date, 15 Jan 2024",
     ]);
   });
 

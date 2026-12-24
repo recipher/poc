@@ -17,7 +17,7 @@ import {
 import { BalancesStrip } from "../components/balances-strip";
 import { DeclinedAndCancelled } from "../components/declined-and-cancelled";
 import { LeaveYears } from "../components/leave-years";
-import { leaveYearsText } from "../lib/leave-year-names";
+import { byStartDateText, leaveYearsText } from "../lib/leave-year-names";
 import {
   OccasionDialog,
   OccasionRowActions,
@@ -110,6 +110,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
     yearAfter,
     bounds,
     shown,
+    byStartDate,
     balances,
     brokenLimits,
     requirements,
@@ -301,6 +302,11 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
                 before={yearBefore}
                 after={yearAfter}
                 pathOf={(to) => `${sectionPaths.myTime}/${to}`}
+                goesBy={
+                  byStartDate
+                    ? byStartDateText(employed.startDate, false)
+                    : undefined
+                }
               />
             </div>
             <YearCalendar

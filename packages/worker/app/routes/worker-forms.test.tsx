@@ -412,6 +412,9 @@ describe("a Worker's Leaving date on the form", () => {
     await screen.findByRole("heading", { name: "New worker" });
 
     expect(field("Leaving date")).toHaveTextContent("Pick a date");
+    expect(field("Start date")).toHaveAccessibleDescription(
+      "Their first working day",
+    );
     expect(field("Leaving date")).toHaveAccessibleDescription(
       "Optional: their last working day",
     );
@@ -451,6 +454,9 @@ describe("a Worker's Leaving date on the form", () => {
     await screen.findByRole("heading", { name: "Edit Kenji Watanabe" });
 
     expect(field("Leaving date")).toHaveTextContent("31 Mar 2027");
+    expect(field("Start date")).toHaveAccessibleDescription(
+      "Their first working day. Changing it may also change their Leave years and Balances in Time.",
+    );
     await pickDate(field("Start date"), "2027-04-01");
     save();
 

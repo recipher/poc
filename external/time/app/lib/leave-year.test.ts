@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  goByStartDate,
   leaveYearAfter,
   leaveYearBefore,
   leaveYearHolding,
@@ -13,6 +14,7 @@ import {
   leaveYearsOf,
   yearOf,
 } from "./leave-year.ts";
+import type { LeaveYear } from "./policies.ts";
 
 // A Worker's Leave years: which one holds a day, which ones a page's
 // `:year` names, and which come before and after. `:year` is the calendar
@@ -431,5 +433,31 @@ describe("Whether a Worker's Leave years move", () => {
       leaveYearHolding(from(1, 3), "2025-06-01"),
     );
     expect(leaveYearsMove(from(29, 2), from(1, 3), "2025-06-01")).toBe(true);
+  });
+});
+
+describe("Whether Leave years go by the Start date", () => {
+  /** Of the ones `year` names, 2024 and 2025 closed on a fixed day. */
+  const goes = (leaveYear: LeaveYear, year: number) => {
+    const years = leaveYearsOf({
+      leaveYear,
+      startDate: "2020-03-02",
+      carryOvers: [
+        { yearFirstDay: "2024-01-01", yearLastDay: "2024-12-31" },
+        { yearFirstDay: "2025-01-01", yearLastDay: "2025-12-31" },
+      ],
+    });
+    return goByStartDate(years, leaveYearsNamed(years, year));
+  };
+  const byStart = { from: "startDate", months: 0 } as const;
+
+  it("is yes where their Policy starts them on it, and beside the last closed one, for the one cut down after it", () => {
+    expect(goes(byStart, 2026)).toBe(true);
+    expect(goes(byStart, 2025)).toBe(true);
+  });
+
+  it("is no on a fixed day, and for one that closed on a fixed day before the Policy changed", () => {
+    expect(goes({ day: 1, month: 1 }, 2026)).toBe(false);
+    expect(goes(byStart, 2024)).toBe(false);
   });
 });

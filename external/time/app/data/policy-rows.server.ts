@@ -40,6 +40,7 @@ import {
   policyOf,
   timesheetOf,
   type PolicyRow,
+  leaveYearIn,
 } from "./policies-in-use.server.ts";
 import type { Policy } from "./policies-data.ts";
 import { stepColumns } from "./step-columns.server.ts";
@@ -689,10 +690,13 @@ export const policyChangeFields = ({
   version,
   country,
   accountId,
-  leaveYearMonth,
-  leaveYearDay,
-  // Only where it's set, as a Full-time week.
-  ...(leaveYearMonthsAfterStart !== null && { leaveYearMonthsAfterStart }),
+  // Whole, whichever kind it is. One from before there were two kinds holds
+  // a `leaveYearDay` and a `leaveYearMonth`.
+  leaveYear: leaveYearIn({
+    leaveYearMonth,
+    leaveYearDay,
+    leaveYearMonthsAfterStart,
+  }),
   holidays: holidaysOf({ holidays, holidaysTypeId }),
   timesheet: timesheetOf({ timesheet, timesheetFrom }),
   standardDay: standardDayMinutes,

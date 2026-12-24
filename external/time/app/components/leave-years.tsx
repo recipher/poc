@@ -8,20 +8,23 @@ import { leaveYearDatesText } from "../lib/leave-year-names";
  * The dates of the Leave year `shown`, or those they span where its `:year`
  * names more than one (ADR 0106), between links to the ones `before` and
  * `after`, at `pathOf` their years. Time's own, for My time off and a
- * Worker's page in Team.
+ * Worker's page in Team, with what they go by beside them, if it's said.
  */
 export function LeaveYears({
   shown,
   before,
   after,
   pathOf,
+  goesBy,
 }: {
   shown: readonly LeaveYearBounds[];
   before: number;
   after: number;
   pathOf: (year: number) => To;
+  /** That they go by the Worker's Start date, where they do (`byStartDateText`). */
+  goesBy?: string | undefined;
 }) {
-  return (
+  const years = (
     <nav aria-label="Leave years" className="flex items-center gap-1">
       <YearLink to={pathOf(before)} label="Previous Leave year">
         <ChevronLeftIcon aria-hidden className="size-4" />
@@ -33,6 +36,12 @@ export function LeaveYears({
         <ChevronRightIcon aria-hidden className="size-4" />
       </YearLink>
     </nav>
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      {years}
+      {goesBy && <p className="text-sm text-muted-foreground">{goesBy}</p>}
+    </div>
   );
 }
 

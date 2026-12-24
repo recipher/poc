@@ -9,6 +9,7 @@ import {
 } from "@poc/ui/components/dialog";
 import type { FieldControl } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
+import { cn } from "@poc/ui/lib/utils";
 import type { ReactNode } from "react";
 
 import {
@@ -39,19 +40,27 @@ export function FormDialog({
   onOpenChange,
   title,
   description,
+  wide = false,
   children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: ReactNode;
+  /** Whether it has two columns, where the screen has room for them. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Scrolls when taller than the screen, as an Adjustment's is with a
           line for each Protected part of a Carry-over. */}
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent
+        className={cn(
+          "max-h-[90vh] overflow-y-auto sm:max-w-lg",
+          wide && "md:max-w-3xl",
+        )}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && (

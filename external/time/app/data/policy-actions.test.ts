@@ -16,6 +16,7 @@ import type { Steps } from "../lib/steps.ts";
 import { todayContext } from "../lib/today.server.ts";
 import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
 import { createPoliciesData, policiesDataContext } from "./policies.server.ts";
+import { policySetupInput } from "./policy-input.server.ts";
 import { policyAction } from "./policy-actions.server.ts";
 
 const db = await testDb<DB>();
@@ -158,6 +159,70 @@ describe("policyAction passes today when a Type begins counting per Leave year",
     ]);
     // Sanne (NL): none of the three counted in 2026.
     expect(await readCarryOvers(db, [sanne.id])).toEqual([]);
+  });
+});
+
+describe("policyAction on a Leave year", () => {
+  const day = "2027-06-01";
+  const set = async (fields: Record<string, string>, id: string) =>
+    submit({ intent: "set-leave-year", ...fields }, id, day, {
+      country: "JP",
+      accountId: null,
+    });
+  const japan = async () => {
+    const added = await policies.addPolicy("JP", null);
+    if (!added.ok) throw new Error("JP was refused");
+    return added.value.id;
+  };
+  const its = async () => (await policies.policyAt("JP", null))!.leaveYear;
+
+  it("starts it on the Start date, or on a day and month, from a form open since before there was a choice too", async () => {
+    const id = await japan();
+    expect(await set({ from: "startDate", months: "0" }, id)).toMatchObject({
+      ok: true,
+    });
+    expect(await its()).toEqual({ from: "startDate", months: 0 });
+    await set({ day: "6", month: "4" }, id);
+    expect(await its()).toEqual({ day: 6, month: 4 });
+    await set({ from: "date", day: "1", month: "5" }, id);
+    expect(await its()).toEqual({ day: 1, month: 5 });
+  });
+
+  it("refuses any other offset, or none given, wherever it's sent", async () => {
+    const id = await japan();
+    const refused = {
+      data: { errors: { months: "Choose the Start date itself" } },
+      init: { status: 400 },
+    };
+    for (const more of [
+      { months: "6" },
+      { months: "12" },
+      { months: "-1" },
+      { months: "0.5" },
+      { months: "" },
+      {},
+    ] as Record<string, string>[]) {
+      const fields = { from: "startDate", ...more };
+      expect(await set(fields, id)).toMatchObject(refused);
+      for (const intent of ["check-leave-year", "preview-leave-year"]) {
+        expect(await submit({ intent, ...fields }, id, day)).toMatchObject(
+          refused,
+        );
+      }
+    }
+    expect(await set({ from: "hire" }, id)).toMatchObject({
+      data: { errors: { from: expect.any(String) as string } },
+    });
+    expect(await its()).toBeNull();
+    const setup = policySetupInput.safeParse(
+      JSON.stringify({
+        leaveYear: { from: "startDate", months: 6 },
+        holidays: null,
+        timesheet: null,
+        entries: {},
+      }),
+    );
+    expect(setup.success).toBe(false);
   });
 });
 

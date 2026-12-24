@@ -123,13 +123,25 @@ export const seasonDatesText = ({ firstDay, lastDay }: DaySpan) =>
 /**
  * `season` in dates, for the Leave year starting on `leaveYear` that's
  * open on `today`: "For the Leave year from 1 Sep 2026: 1 May–30 Sep
- * 2027", or across 31 December "… 1 Nov 2026 – 31 Mar 2027".
+ * 2027", or across 31 December "… 1 Nov 2026 – 31 Mar 2027". Where each
+ * Worker's goes by their Start date there's no one Leave year to name, so
+ * it's the Season open `today`, or the next: "Next: 1 May–31 Oct 2027, for
+ * the Leave year each Worker is in on 1 May 2027."
  */
 export function seasonExampleText(
   season: Season,
   leaveYear: LeaveYear,
   today: string,
 ) {
+  if (leaveYear.from === "startDate") {
+    const { year } = partsOf(today);
+    // One across 31 December may have opened last year.
+    const its = [year - 1, year, year + 1]
+      .map((opens) => seasonFrom(season, opens))
+      .find(({ lastDay }) => lastDay >= today)!;
+    const [when, is] = its.firstDay <= today ? ["Now", "was"] : ["Next", "is"];
+    return `${when}: ${seasonDatesText(its)}, for the Leave year each Worker ${is} in on ${shortDayText(its.firstDay)}.`;
+  }
   // No one Worker's: as for one who starts today, with none closed.
   const { bounds } = leaveYearHolding(
     leaveYearsOf({ leaveYear, startDate: today, carryOvers: [] }),

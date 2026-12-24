@@ -434,6 +434,153 @@ describe("a Policy's grid", () => {
     ).toBeInTheDocument();
   });
 
+  it("starts the Leave year on each Worker's Start date, checked against a preview of the first Type on their Balance cards", async () => {
+    const uruguay = await addedPolicy("UY");
+    const aardvark = await offered("Aardvark leave", perYear(3));
+    await policies.setPolicyType(uruguay.id, aardvark.id, {
+      ...annual,
+      counting: {
+        per: "leaveYear",
+        allowance: 15,
+        steps: {
+          countFrom: "reachedIn",
+          list: [{ months: 36, allowance: 16 }],
+        },
+        carryOver: noCarryOver,
+      },
+    });
+    await offered("Aardwolf leave", perYear(7));
+    open("/policies/UY");
+
+    fireEvent.click(
+      await (
+        await grid("Uruguay")
+      ).findByRole("button", {
+        name: "Leave year starts: 1 January, from Default",
+      }),
+    );
+    const form = await dialog();
+    expect(
+      form.getByRole("radio", { name: "On the same day for everyone" }),
+    ).toBeChecked();
+    fireEvent.click(
+      form.getByRole("radio", { name: "By each Worker’s Start date" }),
+    );
+    expect(form.queryByRole("spinbutton", { name: "Day" })).toBeNull();
+
+    const preview = within(form.getByRole("region", { name: "Preview" }));
+    const years = () =>
+      within(preview.getByRole("list", { name: "Their first Leave years" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent);
+    // Today's, until it's changed.
+    expect(years()[0]).toBe("15 Jun 2026 – 14 Jun 202715 days");
+    fireEvent.change(preview.getByLabelText("Someone who starts on"), {
+      target: { value: "2024-01-15" },
+    });
+    expect(years()).toEqual([
+      "15 Jan 2024 – 14 Jan 202515 days",
+      "15 Jan 2025 – 14 Jan 202615 days",
+      "15 Jan 2026 – 14 Jan 202715 days",
+      "15 Jan 2027 – 14 Jan 202816 days3 years on 15 Jan 2027",
+    ]);
+    expect(
+      preview.getByRole("combobox", { name: "would have, of" }),
+    ).toHaveTextContent("Aardvark leave");
+    await chooseOption(preview, "would have, of", "Aardwolf leave");
+    expect(years()[3]).toBe("15 Jan 2027 – 14 Jan 20287 days");
+    fireEvent.change(preview.getByLabelText("Someone who starts on"), {
+      target: { value: "" },
+    });
+    expect(preview.queryByRole("list")).toBeNull();
+
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    fireEvent.click(
+      await (
+        await grid("Uruguay")
+      ).findByRole("button", {
+        name: "Leave year starts: On each Worker’s Start date",
+      }),
+    );
+    expect((await policies.policyAt("UY", null))?.leaveYear).toEqual({
+      from: "startDate",
+      months: 0,
+    });
+  });
+
+  it("lets an Account's Policy have either kind of Leave year under its Country's other", async () => {
+    const country = await addedPolicy("PY");
+    await addedPolicy("PY", acme);
+    await policies.setLeaveYear(country.id, { from: "startDate", months: 0 });
+    open(`/policies/PY/${acme}`);
+    const own = async () => (await policies.policyAt("PY", acme))?.leaveYear;
+    const name = "Acme Construction in Paraguay";
+
+    fireEvent.click(
+      await (
+        await grid(name)
+      ).findByRole("button", {
+        name: "Leave year starts: On each Worker’s Start date, from Paraguay",
+      }),
+    );
+    let form = await dialog();
+    expect(
+      form.getByText("Paraguay starts it on each Worker’s Start date."),
+    ).toBeVisible();
+    fireEvent.click(
+      form.getByRole("radio", { name: "On the same day for everyone" }),
+    );
+    await chooseOption(form, "Month", "April");
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    const fixed = await (
+      await grid(name)
+    ).findByRole("button", { name: "Leave year starts: 1 April" });
+    expect(await own()).toMatchObject({ day: 1, month: 4 });
+
+    fireEvent.click(fixed);
+    form = await dialog();
+    fireEvent.click(form.getByRole("button", { name: "Use Paraguay" }));
+    expect(
+      form.getByRole("radio", { name: "By each Worker’s Start date" }),
+    ).toBeChecked();
+    fireEvent.click(form.getByRole("button", { name: "Cancel" }));
+
+    await policies.setLeaveYear(country.id, { day: 1, month: 7 });
+    const account = (await policies.policyAt("PY", acme))!;
+    await policies.setLeaveYear(account.id, { from: "startDate", months: 0 });
+    expect(await own()).toEqual({ from: "startDate", months: 0 });
+  });
+
+  it("has one line in its History for the Leave year, where older Changes keep their two", async () => {
+    const policy = await addedPolicy("SR");
+    await policies.setLeaveYear(policy.id, { day: 1, month: 4 });
+    await policies.setLeaveYear(policy.id, { from: "startDate", months: 0 });
+    await policies.setLeaveYear(policy.id, null);
+    const owner = await testDb<DB>({ owner: true });
+    await owner
+      .updateTable("history")
+      .set({
+        before: JSON.stringify({ leaveYearDay: null, leaveYearMonth: null }),
+        after: JSON.stringify({ leaveYearDay: 1, leaveYearMonth: 4 }),
+      })
+      .where("recordId", "=", policy.id)
+      .where("version", "=", 2)
+      .execute();
+    open("/policies/SR?view=changes");
+
+    const changes = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(changes[0]).toHaveTextContent(
+      "Leave year startsOn each Worker’s Start date → From the layer above",
+    );
+    expect(changes[1]).toHaveTextContent(
+      "Leave year starts1 April → On each Worker’s Start date",
+    );
+    expect(changes[2]).toHaveTextContent(/Leave year starts on day.* → 1/);
+    expect(changes[2]).toHaveTextContent(/Leave year starts in.* → April/);
+  });
+
   it("lists a Country's Account Policies under its grid", async () => {
     await addedPolicy("SN", acme);
     open("/policies/SN");

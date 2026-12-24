@@ -516,7 +516,7 @@ export function createEntitlementsData(
       const [made, fixings] = await Promise.all([
         db
           .selectFrom("carryOvers")
-          .select(["id", "madeAt"])
+          .select(["id", "madeAt", "yearFirstDay", "yearLastDay"])
           .where("id", "=", sql<string>`any(${[...ids]}::text[])`)
           .execute(),
         db
@@ -530,40 +530,54 @@ export function createEntitlementsData(
           .orderBy("version", "desc")
           .execute(),
       ]);
-      return made.map(({ id, madeAt }) => ({
-        carryOverId: id,
-        madeAt: madeAt.toISOString(),
-        fixings: fixings
-          .filter(({ recordId }) => recordId === id)
-          .map(({ at, reason, before, after }) => {
-            const was = (before ?? {}) as {
-              leftOver?: unknown;
-              days?: unknown;
-              unit?: unknown;
-              allowance?: unknown;
-            };
-            // In a Change only where its Steps gave another (ADR 0105).
-            const { allowance } = after as { allowance?: unknown };
-            return {
-              at: at.toISOString(),
-              cause: reason ?? "",
-              before: {
-                ...(was.leftOver != null
-                  ? { leftOver: Number(was.leftOver) }
-                  : {}),
-                ...(was.days != null ? { days: Number(was.days) } : {}),
-                ...(was.unit === "hours" ? { unit: "hours" as const } : {}),
-              },
-              ...(was.allowance != null &&
-                allowance != null && {
-                  allowance: {
-                    before: Number(was.allowance),
-                    after: Number(allowance),
-                  },
-                }),
-            };
-          }),
-      }));
+      return made.map(({ id, madeAt, yearFirstDay, yearLastDay }) => {
+        // A Change holds only what it changed, so its Leave year's dates are
+        // read back from those it has now, newest first.
+        let bounds = { start: yearFirstDay, end: yearLastDay };
+        return {
+          carryOverId: id,
+          madeAt: madeAt.toISOString(),
+          fixings: fixings
+            .filter(({ recordId }) => recordId === id)
+            .map(({ at, reason, before, after }) => {
+              const was = (before ?? {}) as {
+                leftOver?: unknown;
+                days?: unknown;
+                unit?: unknown;
+                allowance?: unknown;
+                yearFirstDay?: string;
+                yearLastDay?: string;
+              };
+              // In a Change only where its Steps gave another (ADR 0105).
+              const { allowance } = after as { allowance?: unknown };
+              const is = bounds;
+              bounds = {
+                start: was.yearFirstDay ?? is.start,
+                end: was.yearLastDay ?? is.end,
+              };
+              const moved = bounds.start !== is.start || bounds.end !== is.end;
+              return {
+                at: at.toISOString(),
+                cause: reason ?? "",
+                before: {
+                  ...(was.leftOver != null
+                    ? { leftOver: Number(was.leftOver) }
+                    : {}),
+                  ...(was.days != null ? { days: Number(was.days) } : {}),
+                  ...(was.unit === "hours" ? { unit: "hours" as const } : {}),
+                },
+                ...(was.allowance != null &&
+                  allowance != null && {
+                    allowance: {
+                      before: Number(was.allowance),
+                      after: Number(allowance),
+                    },
+                  }),
+                ...(moved && { leaveYear: { before: bounds, after: is } }),
+              };
+            }),
+        };
+      });
     },
 
     async carryOverGoLive() {

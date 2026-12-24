@@ -177,6 +177,53 @@ describe("/my-time-off", () => {
     ).toBeVisible();
   });
 
+  it("says beside the Leave year that it goes by their Start date, only where their Policy does, and Team that theirs does", async () => {
+    const vietnam = await policies.addPolicy("VN", null);
+    if (!vietnam.ok) throw new Error("Vietnam's Policy wasn't added");
+    await policies.setLeaveYear(vietnam.value.id, {
+      from: "startDate",
+      months: 0,
+    });
+    const worker = seededWorkers.find(({ country }) => country === "VN")!;
+    await owner
+      .updateTable("workerCopies")
+      .set({ startDate: "2024-01-15" })
+      .where("id", "=", worker.id)
+      .execute();
+    const shown = () =>
+      within(screen.getByRole("main")).getByRole("navigation", {
+        name: "Leave years",
+      });
+
+    renderAt("/my-time-off", data, {
+      ...ownerOf(worker),
+      today: "2026-06-15",
+    });
+    await months();
+    expect(shown()).toHaveTextContent("15 Jan 2026 – 14 Jan 2027");
+    expect(
+      screen.getByText("Your Leave year goes by your Start date, 15 Jan 2024"),
+    ).toBeVisible();
+    cleanup();
+
+    renderAt(`/team/${worker.id}`, data, {
+      email: "alice@example.com",
+      policies,
+      timeOff: ownerOf(worker).timeOff,
+      today: "2026-06-15",
+    });
+    expect(
+      await screen.findByText(
+        "Their Leave year goes by their Start date, 15 Jan 2024",
+      ),
+    ).toBeVisible();
+    cleanup();
+
+    renderAt("/my-time-off", data, { ...ownerOf(sanne), today: "2026-06-15" });
+    await months();
+    expect(screen.queryByText(/goes by your Start date/)).toBeNull();
+  });
+
   it("opens with Time's App header, Request time off its action", async () => {
     renderAt("/my-time-off", data, { ...ownerOf(sanne), today: "2026-06-15" });
     await months();
