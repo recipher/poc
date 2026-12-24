@@ -80,6 +80,10 @@ export const shellClientId = "poc-e2e-shell";
  *   suite's database setup adds (`expectingWorker`), the Owner of his own
  *   alone, so has only My time off: he asks for Paternity leave for a new
  *   Arrival in `parental-leave.spec.ts`.
+ * - lea is a Worker on Cobalt Facilities in France the suite's database
+ *   setup adds (`bereavedWorker`), the Owner of her own alone, so has only
+ *   My time off: she asks for leave after a death in
+ *   `occasion-leave.spec.ts`.
  *
  * tom's, sanne's, wendy's, kenji's and sara's emails are those Account's and
  * Worker's seeds give them.
@@ -97,6 +101,7 @@ export const users = {
   sara: { name: "Sara Nilsson", email: "saranilsson@recipher.co.uk" },
   rhys: { name: "Rhys Morgan", email: "rhysmorgan@example.com" },
   freja: { name: "Freja Hansen", email: "frejahansen@example.com" },
+  lea: { name: "Léa Moreau", email: "leamoreau@example.com" },
 } as const;
 
 export type UserName = keyof typeof users;
@@ -151,7 +156,7 @@ export const kenjisRecordedDay = {
  * The seeded Account sara owns, whose nine seeded Workers in the United
  * Kingdom, Germany, Sweden and the United States the seed gives parental
  * leave, each of whom the suite's FGA store puts on it as Worker's drain
- * would, with rhys's own (`expectingWorker`).
+ * would, with rhys's and lea's own (`expectingWorker`, `bereavedWorker`).
  */
 export const parentalLeaveAccount = {
   id: "01KHHVYC00NXFW6B26SM9D5VRJ",
@@ -170,6 +175,19 @@ export const parentalLeaveAccount = {
 export const expectingWorker = {
   id: "01KH00000000000000000828R1",
   name: users.rhys.name,
+};
+
+/**
+ * lea's own Worker, on Cobalt Facilities in France, which no seed holds:
+ * the suite's database setup adds its Copy by a hand-made `Worker added`
+ * through `receive` (`database.ts`), and `fga.ts` makes lea its Owner and
+ * puts it on sara's Account. France's seeded Policy, which Cobalt has none
+ * over, offers Family-event leave by Case: `occasion-leave.spec.ts` asks
+ * for it. No other spec touches her.
+ */
+export const bereavedWorker = {
+  id: "01KH00000000000000001187R1",
+  name: users.lea.name,
 };
 
 /**

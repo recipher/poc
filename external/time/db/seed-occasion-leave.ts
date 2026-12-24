@@ -19,7 +19,6 @@ import type { TimeOffSpan } from "../app/lib/time-off.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import {
   seededUser,
-  seededWorker,
   seedingInOne,
   skipped,
   timeOffWriting,
