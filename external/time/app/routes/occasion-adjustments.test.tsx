@@ -45,6 +45,7 @@ const perOccasion = (setting: Partial<OccasionSetting> = {}): TypeSettings => ({
 
 let bereavement: string;
 let caring: string;
+let marriage: string;
 let hourly: string;
 let unlimited: string;
 
@@ -55,6 +56,10 @@ beforeAll(async () => {
   caring = await offered("Caring leave", {
     unit: "weeks",
     gives: { allowance: 7, deadline: null, mostBlocks: null },
+  });
+  marriage = await offered("Marriage leave", {
+    unit: "calendarDays",
+    gives: { allowance: 15, deadline: null, mostBlocks: null },
   });
   hourly = await offered("Hourly leave", {
     unit: "hours",
@@ -213,6 +218,29 @@ describe("Adjustments to an Occasion", () => {
       expect(adjustments).toHaveLength(2);
       expect(adjustments[0]!.amount + adjustments[1]!.amount).toBe(0);
     }
+  });
+
+  it("is made in whole calendar days, saying so", async () => {
+    const worker = await team.aWorker();
+    await asked(worker, marriage);
+    opened(worker);
+
+    const dialog = await dialogFor(worker, "Marriage leave");
+    type(dialog, "Days", "1.5");
+    fireEvent.click(dialog.getByRole("button", { name: "Adjust" }));
+    expect(
+      await dialog.findByText(
+        "Whole calendar days, added or taken away, never 0",
+      ),
+    ).toBeVisible();
+    type(dialog, "Days", "2");
+    expect(dialog.getByText("17 calendar days")).toBeVisible();
+    await sends(dialog, "Married abroad");
+
+    expect(await cell(worker, "Marriage leave")).toHaveTextContent(
+      "16 calendar days",
+    );
+    expect(await screen.findByText("+2 calendar days")).toBeVisible();
   });
 
   it("refuses no amount and no reason, keeping the dialog open", async () => {

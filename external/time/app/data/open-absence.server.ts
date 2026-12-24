@@ -20,7 +20,7 @@ import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { addDays, dayNumber, isoOf } from "../lib/days.ts";
-import { unitOf } from "../lib/policies.ts";
+import { countsEveryDay, unitOf } from "../lib/policies.ts";
 import {
   correctedDays,
   countOpenAbsence,
@@ -120,7 +120,7 @@ export interface OpenAbsenceEnd {
  * What ending Open Absence did: gave it its last day, or refused, as the
  * Worker has no such Time off (`notFound`); it isn't Open Absence
  * (`notAllowed`); the last day isn't one for its first (`notASpan`); it's
- * counted in weeks and would end at midday (`noHalfDays`); it
+ * counted in weeks or calendar days and would end at midday (`noHalfDays`); it
  * would count no Working day (`noWorkingDays`); it would end inside or
  * past `other` Standing Time off (`overlaps`); or it would end after
  * today and the Worker's Leaving date both (`afterLeavingDate`).
@@ -145,7 +145,7 @@ export interface OpenAbsenceStart {
  * What an Approver's correction of Open Absence's first day did: moved
  * it, still with no last day, or refused it, because the Worker has no
  * such Time off (`notFound`); it isn't Open Absence (`notAllowed`); it
- * would start after today (`notOpenable`); it's counted in weeks and would
+ * would start after today (`notOpenable`); it's counted in weeks or calendar days and would
  * start in an afternoon (`noHalfDays`); it starts there already
  * (`unchanged`); the Worker is Archived and it would newly cover a day
  * (`onlyCutting`); its new first half day is `other` Standing Time off's
@@ -465,7 +465,7 @@ export function createOpenAbsenceWrites(
               return { ok: false, failure: "occasionNotFound" };
             }
             const unit = its?.unit ?? unitOf(offered.settings);
-            if (unit === "weeks" && input.startsAfternoon) {
+            if (countsEveryDay(unit) && input.startsAfternoon) {
               return { ok: false, failure: "noHalfDays" };
             }
             const refusal = await refused(trx);
@@ -581,7 +581,7 @@ export function createOpenAbsenceWrites(
         endsMorning: input.endsMorning,
       };
       if (spanProblem(after)) return { ok: false, failure: "notASpan" };
-      if (was.unit === "weeks" && input.endsMorning) {
+      if (countsEveryDay(was.unit) && input.endsMorning) {
         return { ok: false, failure: "noHalfDays" };
       }
       const found = await reads.workerPolicy(input.workerId);
@@ -724,7 +724,7 @@ export function createOpenAbsenceWrites(
         row.state === "recorded" && row.lastDay === null;
       if (!isOpen(was)) return { ok: false, failure: "notAllowed" };
       if (input.firstDay > today) return { ok: false, failure: "notOpenable" };
-      if (was.unit === "weeks" && input.startsAfternoon) {
+      if (countsEveryDay(was.unit) && input.startsAfternoon) {
         return { ok: false, failure: "noHalfDays" };
       }
       const firstSlot = firstSlotOf(input.firstDay, input.startsAfternoon);

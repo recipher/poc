@@ -17,6 +17,7 @@ import type {
 import { type DeadlineKind, deadlineFrom } from "../lib/deadlines.ts";
 import {
   type Counting,
+  countsEveryDay,
   type OccasionSetting,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
@@ -106,7 +107,7 @@ const settingOf = (row: {
 
 /**
  * The setting a new Occasion fixes: its Type's `counting`, as `policy`, the
- * Worker's Effective Policy, has it today, never pro-rated in weeks, and
+ * Worker's Effective Policy, has it today, never pro-rated in weeks or calendar days, and
  * the Policy's Full-time week, or where it sets none the Worker's
  * `workingWeek` at its Standard day.
  */
@@ -116,7 +117,7 @@ export const settingToFix = (
   workingWeek: readonly IsoWeekday[],
 ): FixedOccasionSetting => ({
   unit,
-  proRate: proRate && unit !== "weeks",
+  proRate: proRate && !countsEveryDay(unit),
   gives,
   fullTimeWeek: fullTimeWeekOf(
     fullTimeWeek.fullTimeWeek,

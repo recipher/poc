@@ -164,6 +164,60 @@ describe("a Type counted per Occasion", () => {
     ).toHaveTextContent(/^No fixed amount, per Occasion.*Not pro-rated$/);
   });
 
+  it("counts in calendar days, offered for no other way of counting, and never pro-rated", async () => {
+    await offered("Marriage leave");
+    await addedPolicy("ES");
+    open("/policies/ES");
+
+    const form = await chosenPerOccasion("Spain", "Marriage leave");
+    fireEvent.click(form.getByRole("radio", { name: /^Calendar days/ }));
+    expect(
+      form.getByText("Every day costs 1, Working day or not"),
+    ).toBeVisible();
+    expect(
+      form.getByText("Whole calendar days an Occasion; 0 for none"),
+    ).toBeVisible();
+    expect(form.queryByRole("checkbox", { name: proRateLabel })).toBeNull();
+    expect(
+      form.getByText(
+        "Never pro-rated: every calendar day counts, so a part-timer’s days off are in it already.",
+      ),
+    ).toBeVisible();
+    // Any other way goes back to a unit it may count in.
+    for (const name of [
+      /^Per Leave year/,
+      /^Per Arrival/,
+      /^Per Rolling period/,
+      /^Doesn’t count/,
+    ]) {
+      fireEvent.click(form.getByRole("radio", { name: /^Per Occasion/ }));
+      fireEvent.click(form.getByRole("radio", { name: /^Calendar days/ }));
+      fireEvent.click(form.getByRole("radio", { name }));
+      expect(form.queryByRole("radio", { name: /^Calendar days/ })).toBeNull();
+      const units = form.getByRole("group", { name: "Counted in" });
+      expect(
+        within(units).getAllByRole("radio", { checked: true }),
+      ).toHaveLength(1);
+    }
+    fireEvent.click(form.getByRole("radio", { name: /^Per Occasion/ }));
+    fireEvent.click(form.getByRole("radio", { name: /^Calendar days/ }));
+    type(form, "Allowance", "15");
+    save(form);
+
+    expect(
+      await cell(
+        "Spain",
+        "Marriage leave: 15 calendar days an Occasion, approval in advance, no backdating, not pro-rated",
+      ),
+    ).toHaveTextContent(/^15 calendar days an Occasion/);
+
+    open("/policies/ES?view=changes");
+    const changes = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(changes[0]).toHaveTextContent("→ 15 calendar days an Occasion");
+  });
+
   it("asks for an Allowance, saving nothing without one, and keeps what was typed", async () => {
     await offered("Blank leave");
     await addedPolicy("BJ");

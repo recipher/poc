@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import type { ApprovedFor, TeamLeave } from "../data/time-off-reads.server.ts";
 import { ownedAmong } from "../lib/decider.ts";
-import type { Unit } from "../lib/policies.ts";
+import { countsEveryDay, type Unit } from "../lib/policies.ts";
 import { sectionPaths } from "../lib/sections.ts";
 import { slug } from "../lib/slug.ts";
 import { standingStates } from "../lib/time-off.ts";
@@ -152,7 +152,7 @@ export const leaveDaysOf = (leave: {
   lastDay: leave.lastDay,
   ...halvesOf(leave),
   days: leave.days,
-  ...(leave.unit === "weeks" && { inCalendarDays: true as const }),
+  ...(countsEveryDay(leave.unit) && { inCalendarDays: true as const }),
 });
 
 /** One Worker's Standing Leave, as a Team Tool lists it. */

@@ -93,6 +93,44 @@ describe("leave for an Occasion", () => {
     saysNothing(result);
   });
 
+  it("is in calendar days where its Type counts in them", async () => {
+    const marriage = await team.offered("Marriage leave", "leave", {
+      approval: true,
+      backdating: "unlimited",
+      counting: {
+        per: "occasion",
+        unit: "calendarDays",
+        proRate: false,
+        gives: { allowance: 15, deadline: null, mostBlocks: null },
+      },
+    });
+    const married = await team.aWorker();
+    await team.added(
+      married,
+      {
+        typeId: marriage.id,
+        firstDay: "2026-07-10",
+        lastDay: "2026-07-24",
+        newOccasion: { date: secret },
+      },
+      today,
+    );
+    const items = [{ days: 15, inCalendarDays: true }];
+
+    expect(
+      await resultOf(
+        team
+          .toolsFor([married], today)
+          .run("get_worker_leave", { worker: married.id }),
+      ),
+    ).toMatchObject({ leave: { items } });
+    expect(
+      await resultOf(
+        team.toolsForOwner(married, today).run("get_my_time_off", {}),
+      ),
+    ).toMatchObject({ timeOff: { items } });
+  });
+
   it("isn't named as one in any Tool's description", () => {
     saysNothing(tools);
   });

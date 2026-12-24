@@ -1,5 +1,6 @@
 import { data, type RouterContextProvider } from "react-router";
 
+import { type OccasionUnit, occasionUnits } from "../lib/policies";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
@@ -39,6 +40,7 @@ export const arrivalAdjustmentMessages = {
 /** What the Adjustment dialog for an Occasion says of each field it refuses. */
 export const occasionAdjustmentMessages = {
   weeks: "Whole weeks and days, both added or both taken away, never 0",
+  calendarDays: "Whole calendar days, added or taken away, never 0",
   days: adjustmentMessages.days,
   hours: adjustmentMessages.hours,
   reason: adjustmentMessages.reason,
@@ -175,6 +177,10 @@ async function arrivalAdjustmentAction(
   }
 }
 
+/** Whether `unit`, as a form sends it, is one an Occasion counts in. */
+const isOccasionUnit = (unit: string | undefined): unit is OccasionUnit =>
+  occasionUnits.some((known) => known === unit);
+
 /**
  * Makes the Adjustment to an Occasion the Entitlements Section's dialog
  * sends, for an Administrator alone, asked afresh, answered as the other
@@ -185,11 +191,7 @@ async function occasionAdjustmentAction(
   values: Record<string, string>,
 ) {
   const { intent = "", workerId, occasionId, unit, reason = "" } = values;
-  if (
-    !workerId ||
-    !occasionId ||
-    (unit !== "days" && unit !== "hours" && unit !== "weeks")
-  ) {
+  if (!workerId || !occasionId || !isOccasionUnit(unit)) {
     throw data(null, { status: 400 });
   }
   const refused = (errors: Partial<Record<string, string>>) =>

@@ -41,8 +41,10 @@ const perOccasion = (
 });
 
 let annual: { id: string };
+let annualHours: { id: string };
 let accrued: { id: string };
 let caring: { id: string };
+let marriage: { id: string };
 let injury: { id: string };
 let hourly: { id: string };
 
@@ -104,6 +106,14 @@ beforeAll(async () => {
     "leave",
     perOccasion({ unit: "weeks" }),
   );
+  marriage = await team.offered(
+    "Marriage leave",
+    "leave",
+    perOccasion({
+      unit: "calendarDays",
+      gives: { allowance: 15, deadline: null, mostBlocks: null },
+    }),
+  );
   injury = await team.offered("Injury", "absence", perOccasion({}, false));
   hourly = await team.offered(
     "Hourly leave",
@@ -119,10 +129,24 @@ beforeAll(async () => {
       carryOver: {
         tiers: [{ cap: 5, expiryMonths: 3 }],
         deficitCarries: false,
-        protectedBy: [caring, injury, hourly].map(({ id }) => ({
+        protectedBy: [caring, marriage, injury, hourly].map(({ id }) => ({
           typeId: id,
           expiryMonths: 12,
         })),
+      },
+    },
+  });
+  annualHours = await team.offered("Annual hours", "leave", {
+    approval: true,
+    backdating: "unlimited",
+    counting: {
+      per: "leaveYear",
+      unit: "hours",
+      allowance: 200 * 60,
+      carryOver: {
+        tiers: noCarryOver.tiers,
+        deficitCarries: false,
+        protectedBy: [{ typeId: marriage.id, expiryMonths: 12 }],
       },
     },
   });
@@ -138,7 +162,7 @@ beforeAll(async () => {
         protectedBy: [],
       },
       accrual: "monthly",
-      pausedBy: [caring.id],
+      pausedBy: [caring.id, marriage.id],
     },
   });
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
@@ -183,6 +207,42 @@ describe("Protected days", () => {
     expect(await coveredFor(made.weeks)).toMatchObject({ "Caring leave": 20 });
   });
 
+  it("are covered by the Working days inside leave in calendar days, or their hours, and fixed again when it changes after the year ended", async () => {
+    const worker = await team.aWorker();
+    // Friday 9 to Friday 23 October: 15 calendar days, 11 Working days.
+    const { id } = await records(
+      worker,
+      marriage.id,
+      "2026-10-09",
+      "2026-10-23",
+      { newOccasion },
+    );
+    await makeCarryOvers(db, "2027-01-05");
+    const inHours = async () =>
+      ((await carryOverOf(worker, annualHours.id)).parts ?? []).map(
+        ({ covered }) => covered,
+      );
+
+    expect(await coveredFor(worker)).toMatchObject({ "Marriage leave": 11 });
+    expect(await inHours()).toEqual([11 * 8 * 60]);
+
+    // To Sunday 18 October: 10 calendar days, 6 Working days.
+    const changed = await approver.correctTimeOff(
+      {
+        id,
+        workerId: worker.id,
+        firstDay: "2026-10-09",
+        lastDay: "2026-10-18",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      today,
+    );
+    expect(changed.ok).toBe(true);
+    expect(await coveredFor(worker)).toMatchObject({ "Marriage leave": 6 });
+    expect(await inHours()).toEqual([6 * 8 * 60]);
+  });
+
   it("are covered by leave in days and in hours, Half days as halves", async () => {
     expect(await coveredFor(made.days)).toMatchObject({
       Injury: 2.5,
@@ -206,6 +266,20 @@ describe("Protected days", () => {
 });
 
 describe("Accrual", () => {
+  it("is paused by every one of the calendar days", async () => {
+    const worker = await team.aWorker();
+    await records(worker, marriage.id, "2027-06-04", "2027-06-18", {
+      newOccasion,
+    });
+
+    const { balances } = await yearOf(worker, 2027);
+
+    const { entitlement } = balances.find(
+      ({ type, year }) => type.id === accrued.id && year === 2027,
+    )!;
+    expect(entitlement).toMatchObject({ paused: { days: 15 } });
+  });
+
   it("is paused by leave for an Occasion", async () => {
     // 25 − 25/12 = 22.92, rounded up to 23.
     expect(await carryOverOf(made.paused, accrued.id)).toMatchObject({
@@ -230,7 +304,7 @@ describe("a Leave year's Balances", () => {
     ];
     expect(its.balances).toEqual(plain.balances);
     expect(new Set(its.balances.map(({ type }) => type.name))).toEqual(
-      new Set(["Annual leave", "Accrued leave"]),
+      new Set(["Annual leave", "Annual hours", "Accrued leave"]),
     );
     expect(its.occasions).toHaveLength(2);
   });
@@ -392,6 +466,36 @@ describe("the preview of a Working pattern", () => {
 });
 
 describe("days outside employment", () => {
+  it("never add a Type's calendar days to the Working days it counted before", async () => {
+    const before = await team.offered("Changed leave", "leave", {
+      approval: true,
+      backdating: "unlimited",
+      counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
+    });
+    const worker = await team.aWorker();
+    await records(worker, before.id, "2027-02-08", "2027-02-09");
+    const { id } = await policies.defaultPolicy();
+    await policies.setPolicyType(
+      id,
+      before.id,
+      perOccasion({ unit: "calendarDays" }),
+    );
+    await records(worker, before.id, "2027-02-12", "2027-02-14", {
+      newOccasion,
+    });
+    await owner
+      .updateTable("workerCopies")
+      .set({ leavingDate: "2027-02-05" })
+      .where("id", "=", worker.id)
+      .execute();
+
+    const { outside } = await yearOf(worker, 2027);
+
+    expect(JSON.stringify(outside)).toMatch(
+      /2 days of .*Changed leave and 3 calendar days of .*Changed leave/,
+    );
+  });
+
   it("name leave for an Occasion, in its unit", async () => {
     const worker = await team.aWorker();
     await records(worker, caring.id, "2027-02-08", "2027-02-14", {

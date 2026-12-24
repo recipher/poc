@@ -7,6 +7,7 @@ import {
   byCounting,
   type Accrual,
   type Backdating,
+  countsEveryDay,
   type DayUnit,
   type OccasionGives,
   type RollingLengthUnit,
@@ -134,7 +135,7 @@ const storedAmount = (unit: Unit, value: number | null) =>
  * counted per Arrival always needs approval and is backdated without limit
  * (its Window limits it), and its row says it doesn't count, as does one
  * counted per Rolling period or per Occasion, which is never pro-rated in
- * weeks.
+ * weeks or calendar days.
  */
 export function storedSettings(
   { approval, backdating, counting }: TypeSettings,
@@ -228,7 +229,7 @@ export function storedSettings(
           occasionMostBlocks: gives.mostBlocks,
           ...noRolling,
           ...noArrival,
-          proRate: proRate && unit !== "weeks",
+          proRate: proRate && !countsEveryDay(unit),
           accrual: null,
           pausedBy: [],
           ...noWaitingPeriod,

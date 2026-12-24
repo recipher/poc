@@ -11,13 +11,13 @@ import { useId, useState } from "react";
 
 import { arrivalLessThan, windowExampleText } from "../../lib/arrivals";
 import {
+  type ArrivalUnit,
   mostBlocksLimit,
   mostWindowOpensWeeks,
   windowCloseUnits,
   type ArrivalSetting,
   type WindowCloseUnit,
   type WindowSetting,
-  type Unit,
 } from "../../lib/policies";
 import { tickClass } from "../../lib/dialog-form";
 import { AmountInput, Suggestion } from "./dialog-parts";
@@ -51,7 +51,7 @@ export function ArrivalFields({
   blank = false,
 }: {
   /** The unit it's counted in, chosen above it. */
-  unit: Unit;
+  unit: ArrivalUnit;
   /** Whether its Allowances start blank, to be said in `unit`. */
   blank?: boolean;
   initial: ArrivalSetting;

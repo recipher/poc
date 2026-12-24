@@ -188,7 +188,7 @@ export interface CarryOverPart {
   /**
    * Newly Protected only: the Working days the protecting Type's Standing
    * Time off covered in the closed year, Half days as halves, and of them
-   * those counted inside leave in weeks when it was made (ADR 0084).
+   * those counted inside leave in weeks or calendar days when it was made (ADR 0084).
    */
   covered?: number;
   coveredInWeeks?: number;

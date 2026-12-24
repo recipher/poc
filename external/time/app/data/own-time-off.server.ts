@@ -30,7 +30,12 @@ import {
 } from "../lib/arrivals.ts";
 import { partsOf } from "../lib/days.ts";
 import type { EffectivePolicy } from "../lib/effective-policy.ts";
-import { unitOf, type ArrivalSetting, type Unit } from "../lib/policies.ts";
+import {
+  countsEveryDay,
+  unitOf,
+  type ArrivalSetting,
+  type Unit,
+} from "../lib/policies.ts";
 import { ownChangeProblem, workerMay } from "../lib/own-time-off.ts";
 import {
   countTimeOffIn,
@@ -134,7 +139,7 @@ export interface OutsideWindowFailure {
  * (`arrivalNotFound`); its Arrival's details are edited by someone who
  * may not (`arrivalNotEditable`), or to an actual date in the future
  * (`actualInFuture`);
- * it's counted in weeks and has a Half day
+ * it's counted in weeks or calendar days and has a Half day
  * (`noHalfDays`); a day of it falls outside the Arrival's Window
  * (`outsideWindow`); the dates aren't a span (`notASpan`); it starts
  * before the `earliest` day
@@ -176,7 +181,7 @@ export type AddTimeOffResult =
  * would newly cover a day before the Start date or after the Leaving
  * date (`beforeStartDate`, `afterLeavingDate`); or, for leave for an
  * Arrival, it would newly cover a day outside its Window (`outsideWindow`)
- * or, counted in weeks, have a Half day (`noHalfDays`).
+ * or, counted in weeks or calendar days, have a Half day (`noHalfDays`).
  */
 export type ChangeTimeOffResult =
   | Result<
@@ -457,7 +462,10 @@ export function createOwnTimeOffWrites(
         }
         const unit =
           arrival?.setting.unit ?? its?.unit ?? unitOf(offered.settings);
-        if (unit === "weeks" && (input.startsAfternoon || input.endsMorning)) {
+        if (
+          countsEveryDay(unit) &&
+          (input.startsAfternoon || input.endsMorning)
+        ) {
           return { ok: false, failure: "noHalfDays" };
         }
         if (arrival) {

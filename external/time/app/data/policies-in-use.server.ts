@@ -7,6 +7,8 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { type DeadlineKind, deadlineFrom } from "../lib/deadlines.ts";
 import {
+  type ArrivalUnit,
+  countsEveryDay,
   doesNotCount,
   type Accrual,
   type Tier,
@@ -163,7 +165,7 @@ function countingOf(
   if (row.windowOpensWeeks !== null) {
     return {
       per: "arrival",
-      unit: row.unit!,
+      unit: row.unit as ArrivalUnit,
       allowance: amountOf(
         inHours,
         row.arrivalAllowance,
@@ -216,7 +218,7 @@ function countingOf(
     };
   }
   if (!row.counts) {
-    return row.unit === null || row.unit === "weeks"
+    return row.unit === null || countsEveryDay(row.unit)
       ? doesNotCount
       : { ...doesNotCount, unit: row.unit };
   }

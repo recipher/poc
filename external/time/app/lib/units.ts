@@ -1,24 +1,32 @@
 /**
  * Counted days in their unit (ADR 0084, 0086): leave counted in weeks
- * counts calendar days, every other Time off Working days, or in hours
- * their minutes, never added together. How an amount in any reads, and how
+ * or calendar days counts calendar days, every other Time off Working
+ * days, or in hours their minutes, never added together. How an amount in any reads, and how
  * weeks and days typed are read. Pure and client-safe.
  */
 import type { StandingDay } from "./balances.ts";
-import { daysText, hoursText, type Unit, weeksText } from "./policies.ts";
+import {
+  calendarDaysText,
+  countsEveryDay,
+  daysText,
+  hoursText,
+  type Unit,
+  weeksText,
+} from "./policies.ts";
 import { dayOf, type WorkingCalendar } from "./working-days.ts";
 
 /**
  * What leave counted in `unit` comes to, in words: in weeks and days for
  * leave counted in weeks, whose `count` is calendar days ("1 week 5
- * days", never rounded, and none as "0 weeks"); in days for leave
- * counted in Working days; in hours for leave counted in hours, whose
+ * days", never rounded, and none as "0 weeks"); "15 calendar days" for
+ * leave counted in them; in days for leave counted in Working days; in hours for leave counted in hours, whose
  * `count` is minutes. The amount's size: a deficit reads as its days over.
  */
 export function countedText(count: number, unit: Unit) {
   const amount = Math.abs(count);
   if (unit === "days") return daysText(amount);
   if (unit === "hours") return hoursText(amount);
+  if (unit === "calendarDays") return calendarDaysText(amount);
   const weeks = Math.floor(amount / 7);
   const days = amount % 7;
   if (weeks === 0) return days === 0 ? weeksText(0) : daysText(days);
@@ -87,7 +95,7 @@ export function hoursAndMinutesOf(
 /**
  * The Working days of counted `days` in their units, by `calendar`, which
  * must hold their years: a day counted in Working days as it is, and one
- * of leave in weeks only where it's a Working day.
+ * of leave in weeks or calendar days only where it's a Working day.
  */
 export const workingDaysOf = (
   days: readonly (StandingDay & { unit: Unit })[],
@@ -96,7 +104,7 @@ export const workingDaysOf = (
   days
     .filter(
       ({ unit, date }) =>
-        unit !== "weeks" || dayOf(calendar, date).kind === "working",
+        !countsEveryDay(unit) || dayOf(calendar, date).kind === "working",
     )
     .map(({ typeId, state, date, amount, minutes }) => ({
       typeId,

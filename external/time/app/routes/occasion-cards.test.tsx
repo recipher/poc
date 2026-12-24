@@ -35,6 +35,7 @@ const perOccasion = (setting: Partial<OccasionSetting> = {}): TypeSettings => ({
 
 let bereavement: string;
 let caring: string;
+let marriage: string;
 let scaled: string;
 let unlimited: string;
 
@@ -45,6 +46,10 @@ beforeAll(async () => {
   caring = await offered("Caring leave", {
     unit: "weeks",
     gives: { allowance: 7, deadline: null, mostBlocks: null },
+  });
+  marriage = await offered("Marriage leave", {
+    unit: "calendarDays",
+    gives: { allowance: 15, deadline: null, mostBlocks: null },
   });
   scaled = await offered("Scaled leave", { proRate: true });
   unlimited = await offered("Emergency leave", {
@@ -185,6 +190,19 @@ describe("a Type's card", () => {
     ]);
   });
 
+  it("says calendar days", async () => {
+    const worker = await team.aWorker();
+    await works(worker, 3, "2026-01-05");
+    await asked(worker, marriage, ["2026-07-06", "2026-07-15"], {
+      date: "2026-07-04",
+    });
+    opened("/my-time-off/2026", asOwner(worker));
+
+    const [row] = await rowsOf("Marriage leave");
+    expect(row).toContain("5 calendar days left");
+    expect(row).toContain("10 calendar days awaiting");
+  });
+
   it("follows the Working pattern on the date, corrected or not, and never a later one", async () => {
     const worker = await team.aWorker();
     await asked(worker, scaled, ["2026-06-08"], { date: "2026-06-05" });
@@ -298,6 +316,26 @@ describe("a request's card", () => {
       "2 days more than the 1 week given for this.",
     );
     expect(box).toHaveTextContent("Left: 1 week → 2 days over");
+  });
+
+  it("says calendar days, in its box too", async () => {
+    const worker = await team.aWorker();
+    await asked(worker, marriage, ["2026-07-06", "2026-07-21"], {
+      date: "2026-07-04",
+    });
+    opened(`/team/${worker.id}/2026`, asApprover(worker));
+
+    const card = await cardOf(/^Marriage leave/);
+    expect(card).toHaveTextContent("16 calendar days");
+    const box = within(card).getByRole("group", {
+      name: "1 thing approving it agrees to",
+    });
+    expect(box).toHaveTextContent(
+      "1 calendar day more than the 15 calendar days given for this.",
+    );
+    expect(box).toHaveTextContent(
+      "Left: 15 calendar days → 1 calendar day over",
+    );
   });
 
   it("asks whether one with the same date is the same", async () => {
