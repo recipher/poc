@@ -914,7 +914,8 @@ describe("a Type's Protected days", () => {
   ])("keep the Type %s", async (says, proRate) => {
     const illness = await addedType(`Illness, ${says}`, "absence");
     const base = perYear(25);
-    if (base.counting.per !== "leaveYear") throw new Error("Not per Leave year");
+    if (base.counting.per !== "leaveYear")
+      throw new Error("Not per Leave year");
     const type = await offered(`Settled leave, ${says}`, {
       ...base,
       counting: { ...base.counting, ...proRate },
