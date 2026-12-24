@@ -1,5 +1,5 @@
 import type { Country } from "@poc/ui/lib/countries";
-import type { Transaction } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
@@ -53,27 +53,39 @@ export async function workersWhoseStandardDayChanges(
   });
 }
 
+/** A Worker a Policy is a layer of, as a stack is resolved for them. */
+export type WorkerUnderPolicy = StackWorker & { id: string; startDate: string };
+
 /**
- * The Workers, Archived or not, under `policy`, by Country (every one under
- * the Default), each as a stack is resolved for them, read in `trx`.
+ * The Workers `policy` is a layer of, read on `db`: every one under the
+ * Default, a Country's, or those of an Account in use there; Archived ones
+ * too, unless only those `inUse` are asked for.
  */
-const workersUnder = (
-  trx: Transaction<DB>,
-  policy: PolicyRow,
-): Promise<(StackWorker & { id: string })[]> =>
-  trx
+export const workersUnder = (
+  db: Kysely<DB>,
+  { country, accountId }: Pick<PolicyRow, "country" | "accountId">,
+  { inUse = false } = {},
+): Promise<WorkerUnderPolicy[]> =>
+  db
     .selectFrom("workerCopies")
     .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
     .select((eb) => [
       "workerCopies.id",
       "workerCopies.country",
       "workerCopies.accountId",
+      "workerCopies.startDate",
       eb.fn
         .coalesce("accountCopies.archived", eb.val(false))
         .as("accountArchived"),
     ])
-    .$if(policy.country !== null, (qb) =>
-      qb.where("workerCopies.country", "=", policy.country as Country),
+    .$if(inUse, (qb) => qb.where("workerCopies.archived", "=", false))
+    .$if(country !== null, (qb) =>
+      qb.where("workerCopies.country", "=", country as Country),
+    )
+    .$if(accountId !== null, (qb) =>
+      qb
+        .where("workerCopies.accountId", "=", accountId)
+        .where("accountCopies.archived", "=", false),
     )
     .execute();
 

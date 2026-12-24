@@ -44,7 +44,6 @@ import {
   occasionFor,
   occasionProblem,
   settingFor,
-  settingsToFix,
 } from "./occasions.server.ts";
 import {
   type TimeOff,
@@ -452,18 +451,16 @@ export function createOpenAbsenceWrites(
           .transaction()
           .execute(async (trx): Promise<AddOpenAbsenceResult> => {
             await lockWorker(trx, worker.id);
-            const its =
-              counting.per === "occasion"
-                ? await settingFor(
-                    trx,
-                    { workerId: worker.id, typeId: input.typeId },
-                    input,
-                    settingsToFix(counting, policy, calendar.workingWeek),
-                  )
-                : undefined;
-            if (counting.per === "occasion" && !its) {
-              return { ok: false, failure: "occasionNotFound" };
-            }
+            const found = await settingFor(
+              trx,
+              { workerId: worker.id, typeId: input.typeId },
+              input,
+              counting,
+              policy,
+              calendar.workingWeek,
+            );
+            if (!found.ok) return found;
+            const its = found.value;
             const unit = its?.unit ?? unitOf(offered.settings);
             if (countsEveryDay(unit) && input.startsAfternoon) {
               return { ok: false, failure: "noHalfDays" };
