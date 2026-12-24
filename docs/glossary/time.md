@@ -33,8 +33,12 @@ One child or several coming to one **Worker** at once, by birth or by placement,
 _Avoid_: Child, birth record, family event, life event, Event (a **Records** term)
 
 **Occasion**:
-One thing that happened, or will, to one **Worker** that **Time off** of one **Type** is taken for, such as a death, a wedding or a parent's stay in hospital, and that gives them a fresh amount of that **Type**: its case, where their **Policy** names any, and its date, the day it happens or began, which is not the day the **Time off** starts. A second death is another Occasion. It is made with the first **Time off** asked for or recorded for it, and nobody decides it on its own: an **Approver** deciding that **Time off** judges it too. The **Worker** and their **Approvers** may put it right until any of its **Time off** is **Approved**; while any is, only an **Approver** may. Nobody may while the **Worker** is **Archived**. It never ends, though its **Policy** may set a deadline from its date; **Time off** past that is shown to the **Worker** and their **Approvers**, never refused. Only they see it, and once all its **Time off** is **Declined** or **Cancelled** it is shown only as a choice when **Time off** of its **Type** is entered. A child coming by birth or placement is an **Arrival**, however short the **Leave** for it.
+One thing that happened, or will, to one **Worker** that **Time off** of one **Type** is taken for, such as a death, a wedding or a parent's stay in hospital, and that gives them a fresh amount of that **Type**: its **Case**, where their **Policy** names any, and its date, the day it happens or began, which is not the day the **Time off** starts. A second death is another Occasion. It is made with the first **Time off** asked for or recorded for it, and nobody decides it on its own: an **Approver** deciding that **Time off** judges it too. The **Worker** and their **Approvers** may put it right until any of its **Time off** is **Approved**; while any is, only an **Approver** may. Nobody may while the **Worker** is **Archived**. It never ends, though its **Policy** may set a **Deadline** from its date; **Time off** past that is shown to the **Worker** and their **Approvers**, never refused. Only they see it, and once all its **Time off** is **Declined** or **Cancelled** it is shown only as a choice when **Time off** of its **Type** is entered. A child coming by birth or placement is an **Arrival**, however short the **Leave** for it.
 _Avoid_: Event (a **Records** term), life event, family event, incident, instance, reason
+
+**Case**:
+One of the things a **Policy** says a **Type** counted per **Occasion** is given for, such as the death of a parent, by a name an **Administrator** writes, with its own **Allowance**, or no fixed amount, its own **Deadline**, if any, and the most **Blocks** it's usually taken in, all in the **Type**'s one **Unit**. A **Type** has a list of them or a single amount without any, and the **Policy** that sets the **Type** sets the whole list. Where there is a list, every new **Occasion** has one, picked by whoever enters its first **Time off** and never picked for them. The **Occasion** keeps the name its Case had when picked, whatever becomes of the list. Extra days for a circumstance, such as Spain's for travel, make a Case of their own.
+_Avoid_: Reason, category, sub-type, option, condition
 
 ### Sections
 
@@ -163,15 +167,15 @@ _Avoid_: Ongoing, indefinite, unending
 ### Counting
 
 **Half day**:
-The morning or the afternoon of a **Working day**, as **Leave** or **Absence** may start or end on one. It counts as half a **Working day**, or in hours half that day's length, the morning taking any odd minute, and belongs to the time off, never to the day: a **Working day** itself has no halves. Time off counted in weeks has none: it's whole days.
+The morning or the afternoon of a **Working day**, as **Leave** or **Absence** may start or end on one. It counts as half a **Working day**, or in hours half that day's length, the morning taking any odd minute, and belongs to the time off, never to the day: a **Working day** itself has no halves. Time off counted in weeks or calendar days has none: it's whole days.
 _Avoid_: Part day, AM/PM, half holiday
 
 **Unit**:
-What a **Policy** counts a **Type** in: days, where every **Working day** counts one however long it is; hours, where each counts its length; or, for a **Type** counted per **Arrival**, weeks. Every counted day holds both its days and its hours, so a **Balance** reads in its **Type**'s Unit.
+What a **Policy** counts a **Type** in: days, where every **Working day** counts one however long it is; hours, where each counts its length; or, for a **Type** counted per **Arrival** or per **Occasion**, weeks; or, per **Occasion** alone, calendar days, where every day counts one, **Working day** or not. Every counted day holds both its days and its hours, so a **Balance** reads in its **Type**'s Unit.
 _Avoid_: Measure, basis, counting method
 
 **Recount**:
-Counting again the **Working days** still to come in a **Worker**'s **Leave** or **Absence**, when a **Holiday**, a **Closure**, a **Worked Holiday**, the **Working week**, their **Standard day**, or the **Worker**'s own **Country**, **Region** or **Legal Entity** changes, or whether their **Holidays** are **Floating**; and every counted day from the earliest date it affects, days gone included, when one of their **Working patterns** is added, changed or removed. Otherwise days already past keep the count they had, and Time off counted in weeks is never recounted, as every day of it counts.
+Counting again the **Working days** still to come in a **Worker**'s **Leave** or **Absence**, when a **Holiday**, a **Closure**, a **Worked Holiday**, the **Working week**, their **Standard day**, or the **Worker**'s own **Country**, **Region** or **Legal Entity** changes, or whether their **Holidays** are **Floating**; and every counted day from the earliest date it affects, days gone included, when one of their **Working patterns** is added, changed or removed. Otherwise days already past keep the count they had, and Time off counted in weeks or calendar days is never recounted, as every day of it counts.
 _Avoid_: Recalculation, adjustment, rebalance
 
 ### Entitlements
@@ -190,10 +194,14 @@ _Avoid_: Quota, allocation, parental allowance (in some **Countries** a payment)
 
 **Window**:
 When **Leave** for an **Arrival** may be taken, for one **Type**: from some weeks before the **Arrival**'s date, or that date itself, to the last day of some weeks, months or years after it. The date is the actual one, or the expected one until there is one. An **Adjustment** may make it close later for one **Arrival**, even once it has ended. Days outside it are refused, though Time off already **Standing** there when it moves stays.
-_Avoid_: Period, deadline, expiry (a **Carry-over**'s)
+_Avoid_: Period, **Deadline** (an **Occasion**'s), expiry (a **Carry-over**'s)
+
+**Deadline**:
+The last day a **Policy** expects **Time off** for an **Occasion** to start by, or to finish by, some weeks, months or years from the **Occasion**'s date, that date being the first day of them. Each **Case** may have one, of either kind, or none. To start by, each piece of Time off is judged by its first day, so one that starts in time may run past it; to finish by, every day after it is late. Unlike a **Window** it refuses nothing: what's late is shown to the **Worker** and their **Approvers**, and Time off before the **Occasion**'s date is never late or early. What's left once it has passed is a **Lapse**.
+_Avoid_: Window (a **Window** is for an **Arrival**, and refuses), expiry, cut-off, time limit
 
 **Block**:
-One unbroken run of **Standing** Time off of one **Type**, for one **Arrival** or, for a **Type** counted per **Leave year**, of the **Worker**'s, with no **Working day**, or half of one, left working between its parts, however many pieces of Time off it is made of. Days inside it that aren't **Working days**, **Holidays** and **Closures** among them, keep it unbroken; Time off of another **Type** on a **Working day** breaks it, and so does a **Half day** left working, so Time off ending on a Friday morning and more from Monday make two. It runs on across the end of a **Leave year**. A **Policy** may set the most an **Arrival**'s **Leave** is taken in; going over is shown to the **Worker** and their **Approvers**, never refused. For a **Type** counted per **Leave year**, its **Limits** and **Requirements** judge its Blocks.
+One unbroken run of **Standing** Time off of one **Type**, for one **Arrival** or one **Occasion** or, for a **Type** counted per **Leave year**, of the **Worker**'s, with no **Working day**, or half of one, left working between its parts, however many pieces of Time off it is made of. Days inside it that aren't **Working days**, **Holidays** and **Closures** among them, keep it unbroken; Time off of another **Type** on a **Working day** breaks it, and so does a **Half day** left working, so Time off ending on a Friday morning and more from Monday make two. It runs on across the end of a **Leave year**. A **Policy** may set the most an **Arrival**'s **Leave**, or an **Occasion**'s Time off, is taken in; going over is shown to the **Worker** and their **Approvers**, never refused. For a **Type** counted per **Leave year**, its **Limits** and **Requirements** judge its Blocks.
 _Avoid_: Period, instalment, split, spell
 
 **Fixed Holidays**:
@@ -233,7 +241,7 @@ Days of a **Carry-over** kept beyond its **Tiers**' caps, because Time off of a 
 _Avoid_: Protected leave (the leave that protects them), statutory carry-over, frozen days, exempt days
 
 **Lapse**:
-Days a **Worker** loses unused: what's left of an **Entitlement** when its **Leave year** ends and doesn't carry over, or what's left of a part of a **Carry-over**, a **Tier**'s or its **Protected days**', when it expires, or what's left of an **Arrival**'s **Entitlement** when its **Window** ends, counting every day of **Standing** Time off up to and including the day it expires as use of it. Each part of a **Carry-over** expires on a date; its unused days are the Lapse, from the day after.
+Days a **Worker** loses unused: what's left of an **Entitlement** when its **Leave year** ends and doesn't carry over, or what's left of a part of a **Carry-over**, a **Tier**'s or its **Protected days**', when it expires, or what's left of an **Arrival**'s **Entitlement** when its **Window** ends, or of an **Occasion**'s when its **Deadline** passes, counting every day of **Standing** Time off up to and including the day it expires as use of it. Each part of a **Carry-over** expires on a date; its unused days are the Lapse, from the day after.
 _Avoid_: Forfeit, lost days, expired days, write-off (what happens to a deficit that doesn't carry)
 
 **Balance**:
