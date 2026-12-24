@@ -5,7 +5,7 @@ import type { Within } from "./within-fields.ts";
 
 /** The `note` sentence of a result that lists `listed` of `total` Balances. */
 const balancesCutNote = (listed: number, total: number, where: string) =>
-  `Only ${listed} of the ${total} Balances are listed: the rest are in ${where}.`;
+  `Only ${listed} of the ${total} Balances are listed: the rest are ${where}.`;
 
 /** A Balance as `fitted` cuts it. */
 interface FittingBalance {
@@ -42,7 +42,7 @@ function emptied<Item>(
  * number of dates, and a Policy may give for any number of things. First the
  * last Balances go, the oldest dated, until the rest fits without the lists
  * inside them and the Types, its `note` saying how many are listed, the rest
- * being in `where`. Then those lists get as many of their first items as
+ * being `where`. Then those lists get as many of their first items as
  * there's room for, shared out one of each at a time, so a long one leaves
  * room for the others: a Balance's every date where they fit, and at most
  * `listSize` of what a Type gives. Each list's `total` stays whole.

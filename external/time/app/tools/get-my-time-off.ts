@@ -274,6 +274,6 @@ export const getMyTimeOff = defineTool({
         })),
       ),
     };
-    return fitted(result, "My time off");
+    return fitted(result, "in My time off");
   },
 });

@@ -243,6 +243,6 @@ export const getWorkerLeave = defineTool({
         })),
       ),
     };
-    return fitted(result, "their page in Team");
+    return fitted(result, "on their page in Team");
   },
 });
