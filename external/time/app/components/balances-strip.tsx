@@ -79,6 +79,7 @@ export function BalancesStrip({
   requirements = [],
   today,
   forApprover = false,
+  occasionActions,
   arrivalActions,
 }: {
   balances: readonly ShownBalance[];
@@ -98,6 +99,8 @@ export function BalancesStrip({
   >[];
   today: string;
   forApprover?: boolean;
+  /** What may be done from the row of the Occasion with an id, under it. */
+  occasionActions?: (occasionId: string) => React.ReactNode;
   /** What may be done from an Arrival's card, under it. */
   arrivalActions?: (card: ShownArrivalCard) => React.ReactNode;
 }) {
@@ -133,7 +136,11 @@ export function BalancesStrip({
           <RollingCard key={card.typeId} card={card} />
         ))}
         {occasions.map((card) => (
-          <OccasionCard key={card.typeId} card={card} />
+          <OccasionCard
+            key={card.typeId}
+            card={card}
+            actions={occasionActions}
+          />
         ))}
         {arrivals.map((card) => (
           <ArrivalCard key={`${card.arrivalId} ${card.typeId}`} card={card}>

@@ -9,6 +9,7 @@ import {
   occasionCardsIn,
   occasionEntitlementsOf,
   occasionAllowanceOf,
+  occasionEditedOf,
   occasionFiguresOf,
   occasionLeavesOf,
   occasionLineText,
@@ -46,6 +47,8 @@ const standing = [
 
 const occasion = (given: Partial<OccasionShown> = {}): OccasionShown => ({
   id: "one",
+  version: 1,
+  approved: false,
   typeId: "bereavement",
   date: "2026-11-02",
   setting: setting(),
@@ -90,6 +93,71 @@ const adjustment = (amount: number, reason = "A long journey") => ({
   reason,
   madeAt: "2026-11-05T09:00:00.000Z",
   madeBy: { id: "alice", name: "Alice", email: "alice@example.com" },
+});
+
+describe("what a change does", () => {
+  const tenDays = setting({
+    gives: {
+      allowance: 10,
+      deadline: { by: "start", count: 4, unit: "weeks" },
+      mostBlocks: null,
+    },
+  });
+  const twoDays = leave("2026-12-15", "2026-12-16");
+  const booked = occasion({
+    setting: tenDays,
+    booked: 2,
+    standing: [twoDays.span],
+    counted: twoDays.days,
+  });
+
+  it("to the date, is the amount as it was, the new Deadline and what's late by it", () => {
+    expect(occasionEditedOf(booked, { date: "2026-12-15" }, worker)).toEqual({
+      gives: ["Gives 10 days.", "Start it by 11 Jan 2027."],
+      warnings: [],
+    });
+    expect(occasionEditedOf(booked, { date: "2026-11-02" }, worker)).toEqual({
+      gives: ["Gives 10 days.", "Start it by 29 Nov 2026."],
+      warnings: ["Starts after 29 Nov 2026, the last day to start it."],
+    });
+  });
+
+  it("to the Case, is the new amount beside the old, its Deadline or that it has none, and what's over", () => {
+    const one = setting({
+      gives: { allowance: 1, deadline: null, mostBlocks: null },
+    });
+    expect(
+      occasionEditedOf(booked, { date: "2026-12-15", setting: one }, worker),
+    ).toEqual({
+      gives: ["Gives 1 day, not 10 days.", "No last day to take it by."],
+      warnings: ["1 day more than the 1 day given for this."],
+    });
+    const unlimited = setting({
+      gives: { allowance: null, deadline: null, mostBlocks: null },
+    });
+    expect(
+      occasionEditedOf(
+        booked,
+        { date: "2026-12-15", setting: unlimited },
+        worker,
+      ).gives[0],
+    ).toBe("Gives no fixed amount, not 10 days.");
+  });
+
+  it("follows the pattern on the new date, and says the Deadline of one that takes no more", () => {
+    const by = {
+      ...worker,
+      patterns: [pattern("2026-01-05", 5), pattern("2026-12-07", 3)],
+    };
+    const scaled = occasion({
+      setting: { ...tenDays, proRate: true },
+      takesNoMore: true,
+    });
+    expect(occasionEditedOf(scaled, { date: "2026-12-15" }, by).gives).toEqual([
+      "Gives 6 days, not 10 days.",
+      "Start it by 11 Jan 2027.",
+    ]);
+  });
 });
 
 describe("Adjustments", () => {

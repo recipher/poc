@@ -85,6 +85,8 @@ export interface OccasionAdjustment {
  */
 export interface OccasionShown {
   id: string;
+  /** Goes up with each change of its date or Case, which approving checks. */
+  version: number;
   typeId: string;
   date: string;
   setting: FixedOccasionSetting;
@@ -93,11 +95,101 @@ export interface OccasionShown {
   booked: number;
   awaiting: number;
   standing: TimeOffSpan[];
+  /** Whether any of its Time off is Approved, when only an Approver changes it. */
+  approved: boolean;
   /** Each day `standing` counts, by date. */
   counted: CountedDay[];
   /** Whether it takes no more, its Type no longer counting per Occasion. */
   takesNoMore?: boolean;
 }
+
+/**
+ * Who changes an Occasion: its Worker, an Administrator who is the Worker
+ * included, or an Approver. Asked afresh on every write.
+ */
+export type OccasionRole = "worker" | "approver";
+
+/**
+ * Whether `role` may change an Occasion's date or Case: an Approver at any
+ * time; the Worker until any of its Time off is Approved, or always where
+ * its Type needs no approval today; nobody while the Worker is `archived`,
+ * nor anyone neither.
+ */
+export function mayEditOccasion(
+  { approved }: Pick<OccasionShown, "approved">,
+  {
+    role,
+    archived,
+    needsApproval,
+  }: {
+    role: OccasionRole | undefined;
+    archived: boolean;
+    needsApproval: boolean;
+  },
+) {
+  if (archived || role === undefined) return false;
+  return role === "approver" || !approved || !needsApproval;
+}
+
+/**
+ * Why an Occasion's Case can't be changed: its Type doesn't count per
+ * Occasion today (`notPerOccasion`), or lists no Cases (`noCases`), or
+ * counts in another unit than the one it fixed (`unitDiffers`).
+ */
+export type CaseKept = "notPerOccasion" | "noCases" | "unitDiffers";
+
+/**
+ * The settings an Occasion that fixed `setting` may change its Case to, of
+ * `fresh`, what a new one of its Type would fix today (`settingsToFix`),
+ * none where the Type doesn't count per Occasion: every other Case, in the
+ * Policy's order, or why there are none.
+ */
+export function casesToChangeTo(
+  { unit, caseName }: FixedOccasionSetting,
+  fresh: readonly FixedOccasionSetting[] | undefined,
+): { others: FixedOccasionSetting[] } | { kept: CaseKept } {
+  if (fresh === undefined) return { kept: "notPerOccasion" };
+  const listed = fresh.filter((one) => one.caseName !== undefined);
+  if (listed.length === 0) return { kept: "noCases" };
+  if (listed.some((one) => one.unit !== unit)) return { kept: "unitDiffers" };
+  return {
+    others: listed.filter(
+      (one) => caseName === undefined || !isSameCase(one.caseName!, caseName),
+    ),
+  };
+}
+
+/**
+ * Why an Occasion's Case can't be changed, in words, where someone may look
+ * for how: `unit` is what it fixed, `fresh` what its Type, `typeName`, would
+ * fix today.
+ */
+export function caseKeptText(
+  kept: CaseKept,
+  typeName: string,
+  unit: OccasionUnit,
+  fresh: readonly FixedOccasionSetting[] = [],
+) {
+  const cant = "What it’s for can’t be changed now";
+  switch (kept) {
+    case "notPerOccasion":
+      return `${cant}: ${typeName} no longer gives a fresh amount each time.`;
+    case "noCases":
+      return `${cant}: ${typeName} no longer has a choice of what it’s for.`;
+    case "unitDiffers": {
+      const today = fresh[0]?.unit;
+      return `${cant}: it counts in ${countedIn[unit]}, and ${typeName} now counts in ${today ? countedIn[today] : "something else"}. To correct it, cancel its time off and enter it again for something new.`;
+    }
+  }
+}
+
+/** Each unit, as a sentence says what leave counts in. */
+const countedIn = {
+  days: "Working days",
+  hours: "hours",
+  weeks: "weeks",
+  calendarDays: "calendar days",
+} as const satisfies Record<OccasionUnit, string>;
 
 /** An Adjustment in words: "Added 2 days: “A long journey”." */
 export const occasionAdjustmentText = (

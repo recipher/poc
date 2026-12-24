@@ -254,7 +254,11 @@ describe("what the Worker and their Approver read", () => {
     return cards.flatMap((card) =>
       within(card)
         .queryAllByRole("listitem")
-        .map((row) => row.textContent),
+        .map((row) =>
+          [...row.querySelectorAll(":scope > :not(button)")]
+            .map((part) => part.textContent)
+            .join(""),
+        ),
     );
   };
 

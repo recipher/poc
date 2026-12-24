@@ -125,7 +125,11 @@ async function rowsOf(name: string) {
   ).getByRole("listitem", { name });
   return within(card)
     .getAllByRole("listitem")
-    .map((row) => [...row.children].map((part) => part.textContent).join("|"));
+    .map((row) =>
+      [...row.querySelectorAll(":scope > :not(button)")]
+        .map((part) => part.textContent)
+        .join("|"),
+    );
 }
 
 /** The form, once its days are clicked and `type` chosen. */

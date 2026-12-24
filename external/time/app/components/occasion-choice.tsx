@@ -128,29 +128,13 @@ export function WhatItsFor({
       {isNew && (
         <>
           {names.length > 0 && (
-            <Field
+            <CaseField
               id={`${id}-case`}
-              label="What is it for?"
+              names={names}
+              picked={picked}
+              onPick={onCaseName}
               error={errors.occasionCase}
-            >
-              <input type="hidden" name="occasionCase" value={picked} />
-              <Select value={picked} onValueChange={onCaseName}>
-                <SelectTrigger
-                  id={`${id}-case`}
-                  className="w-full"
-                  aria-invalid={errors.occasionCase ? true : undefined}
-                >
-                  <SelectValue placeholder="Choose" />
-                </SelectTrigger>
-                <SelectContent>
-                  {names.map((name) => (
-                    <SelectItem key={name} value={name}>
-                      {name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
+            />
           )}
           <Field
             id={`${id}-date`}
@@ -183,5 +167,47 @@ export function WhatItsFor({
         </>
       )}
     </>
+  );
+}
+
+/**
+ * "What is it for?": the Cases in `names`, in their order, sent as
+ * `occasionCase`, and with none `picked`, "Choose", or `unpicked`.
+ */
+export function CaseField({
+  id,
+  names,
+  picked,
+  onPick,
+  unpicked = "Choose",
+  error,
+}: {
+  id: string;
+  names: readonly string[];
+  picked: string;
+  onPick: (caseName: string) => void;
+  unpicked?: string | undefined;
+  error: string | undefined;
+}) {
+  return (
+    <Field id={id} label="What is it for?" error={error}>
+      <input type="hidden" name="occasionCase" value={picked} />
+      <Select value={picked} onValueChange={onPick}>
+        <SelectTrigger
+          id={id}
+          className="w-full"
+          aria-invalid={error ? true : undefined}
+        >
+          <SelectValue placeholder={unpicked} />
+        </SelectTrigger>
+        <SelectContent>
+          {names.map((name) => (
+            <SelectItem key={name} value={name}>
+              {name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
   );
 }

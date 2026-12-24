@@ -48,6 +48,7 @@ import type {
   OutsideEmploymentFailure,
   OverlappingTimeOff,
 } from "./time-off-core.server";
+import { editOccasionAction } from "./occasion-edit-action.server";
 import { timeOffDataContext } from "./time-off.server";
 
 type Errors = Partial<Record<TimeOffField, string>>;
@@ -586,6 +587,8 @@ export async function ownTimeOffAction(
     }
     case "edit-arrival":
       return editArrivalAction(context, workerId, values, "worker");
+    case "edit-occasion":
+      return editOccasionAction(context, workerId, values, "worker");
     case "cancel-time-off": {
       const result = await timeOff.cancelOwnTimeOff({ id, workerId }, today);
       if (result.ok) return saved;
@@ -709,12 +712,29 @@ export async function approverTimeOffAction(
       if (long) return long;
       const result = await timeOff.decideTimeOff(
         decision === "approve"
-          ? { id, workerId, decision: "approved" }
+          ? {
+              id,
+              workerId,
+              decision: "approved",
+              // What it's for as the Approver saw it (ADR 0103).
+              ...(values.occasionVersion && {
+                occasionVersion: Number(values.occasionVersion),
+              }),
+            }
           : { id, workerId, decision: "declined", reason },
         today,
       );
       if (result.ok) return saved;
       if (result.failure === "notFound") throw data(null, { status: 404 });
+      if (result.failure === "occasionChanged") {
+        // Not a 400, which would leave the page as it was: it's read again,
+        // to show what they're to check.
+        return {
+          intent,
+          errors: { form: timeOffMessages.occasionChanged },
+          values,
+        } satisfies TimeOffFormResult;
+      }
       return refused({ form: "It’s been decided already" });
     }
     case "decide-time-offs": {
@@ -781,7 +801,8 @@ export async function approverTimeOffAction(
         form: "Only Approved or Recorded Time off can be cancelled: decline a request",
       });
     }
-    case "edit-arrival": {
+    case "edit-arrival":
+    case "edit-occasion": {
       // An Approver, or the Worker on their own page, an Administrator
       // who is the Worker counting as the Worker.
       const [decides, owns] = await askFga(context, (asker) =>
@@ -793,12 +814,9 @@ export async function approverTimeOffAction(
         ]),
       );
       if (!decides && !owns) notPermitted();
-      return editArrivalAction(
-        context,
-        workerId,
-        values,
-        decides ? "approver" : "worker",
-      );
+      const edit =
+        intent === "edit-arrival" ? editArrivalAction : editOccasionAction;
+      return edit(context, workerId, values, decides ? "approver" : "worker");
     }
     case "end-time-off": {
       await may("can_manage_time");

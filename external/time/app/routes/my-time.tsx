@@ -17,6 +17,10 @@ import {
 import { BalancesStrip } from "../components/balances-strip";
 import { DeclinedAndCancelled } from "../components/declined-and-cancelled";
 import { LeaveYears } from "../components/leave-years";
+import {
+  OccasionDialog,
+  OccasionRowActions,
+} from "../components/occasion-dialog";
 import { OutsideNotes } from "../components/outside-notes";
 import { TimeHeader } from "../components/time-header";
 import { TimeOffDetail } from "../components/time-off-detail";
@@ -26,9 +30,10 @@ import { ownTimeOffAction } from "../data/time-off-actions.server";
 import {
   type ArrivalEditing,
   openingArrival,
-  useOpenArrival,
+  useOpening,
 } from "../lib/arrival-opening";
 import { shortDayText } from "../lib/days";
+import { mayChange, type OccasionEditing } from "../lib/occasion-opening";
 import { workerMay } from "../lib/own-time-off";
 import { sectionPaths } from "../lib/sections";
 import { notPermitted, sectionsOf } from "../lib/sections.server";
@@ -123,6 +128,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
     archived,
     typeNames,
     openedArrival,
+    openedOccasion,
   } = loaderData;
   useNudges({ kinds: ["worker"], id: workerId });
   const isWide = useMatches(wide);
@@ -144,7 +150,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       ),
     [setSearchParams],
   );
-  const openArrival = useOpenArrival();
+  const openArrival = useOpening("arrival");
   const editing: ArrivalEditing = {
     role: "worker",
     archived,
@@ -152,6 +158,20 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
     calendar,
     today,
   };
+  const openOccasion = useOpening("for");
+  const editingOccasion: OccasionEditing = {
+    role: editing.role,
+    archived,
+    offered,
+    typeNames,
+    worker: {
+      startDate: employed.startDate,
+      patterns: calendar.patterns ?? [],
+      calendar,
+      today,
+    },
+  };
+  const itsFor = occasions.find(({ id }) => id === opened?.occasion?.id);
   const close = useCallback(() => {
     setComposing(false);
     setDraft(noDays);
@@ -210,6 +230,11 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       calendar={calendar}
       today={today}
       arrival={openingArrival(arrivals, opened.arrivalId, editing, openArrival)}
+      onChangeWhatFor={
+        itsFor && mayChange(itsFor, editingOccasion)
+          ? () => openOccasion(itsFor.id)
+          : undefined
+      }
       onClose={() => open(undefined)}
     />
   );
@@ -244,6 +269,13 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
           brokenLimits={brokenLimits}
           requirements={requirements}
           today={today}
+          occasionActions={(id) => (
+            <OccasionRowActions
+              occasion={occasions.find((one) => one.id === id)}
+              editing={editingOccasion}
+              onOpen={openOccasion}
+            />
+          )}
           arrivalActions={(card) => (
             <ArrivalCardActions
               arrival={arrivals.find(({ id }) => id === card.arrivalId)}
@@ -318,6 +350,12 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
           history={openedArrival?.history ?? []}
           editing={editing}
           onClose={() => openArrival(undefined)}
+        />
+        <OccasionDialog
+          occasion={occasions.find(({ id }) => id === openedOccasion?.id)}
+          history={openedOccasion?.history ?? []}
+          editing={editingOccasion}
+          onClose={() => openOccasion(undefined)}
         />
         <Dialog
           // Opened once the last day is clicked, so the calendar can be.
