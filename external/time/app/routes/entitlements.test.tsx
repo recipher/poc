@@ -492,7 +492,7 @@ describe("Carry-overs in the Entitlements Section", () => {
   const ines = worker("Inês Carvalho");
   // 3 carried of 3, all booked before the expiry date.
   const joao = worker("João Ferreira");
-  // A Leave year to 30 June 2026 with a Carry-over, closing this one.
+  // A Leave year to 30 June 2026 with a Carry-over.
   const rosa = worker("Rosa Tzul");
 
   beforeAll(async () => {
@@ -758,13 +758,13 @@ describe("Carry-overs in the Entitlements Section", () => {
   });
 
   it("offers no form for a Leave year that has a Carry-over", async () => {
-    open("/entitlements?q=rosa", "2026-07-10");
+    open("/entitlements?q=rosa", "2026-06-20");
     fireEvent.click(await cell("Rosa Tzul"));
     const shown = await dialog();
 
     expect(
       shown.getByText(
-        "The Leave year 1 Jan 2026 – 31 Dec 2026 has a Carry-over, so it takes no Adjustments.",
+        "The Leave year 1 Jul 2025 – 30 Jun 2026 has a Carry-over, so it takes no Adjustments.",
       ),
     ).toBeVisible();
     expect(shown.queryByRole("spinbutton", { name: "Days" })).toBeNull();
@@ -1536,7 +1536,7 @@ describe("Adjustments to an Arrival", () => {
 });
 
 describe("a Policy's Workers", () => {
-  it("lists each with their Entitlements, a name opening them in Entitlements", async () => {
+  it("lists each with their Leave year and Entitlements, a name opening them in Entitlements", async () => {
     const aminata = worker("Aminata Diop");
     await adjusted(aminata.id, 1.5, "Worked a weekend");
     renderAt("/policies/default", data, {
@@ -1551,6 +1551,9 @@ describe("a Policy's Workers", () => {
     const link = list.getByRole("link", { name: "Aminata Diop" });
     expect(link).toHaveAttribute("href", `/entitlements?worker=${aminata.id}`);
     expect(link.closest("li")).toHaveTextContent("Annual leave 26.5 (25 +1.5)");
+    expect(link.closest("li")).toHaveTextContent(
+      "Leave year 1 Jan 2026 – 31 Dec 2026",
+    );
   });
 });
 

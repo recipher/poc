@@ -16,6 +16,7 @@ import type { PolicyPageData } from "../data/policy-page.server";
 import { sumText } from "../lib/balances";
 import { casesOf, casesText } from "../lib/cases";
 import { type Deadline, deadlineKinds } from "../lib/deadlines";
+import { leaveYearsText } from "../lib/leave-year";
 import {
   type Counting,
   doesNotCount,
@@ -467,8 +468,8 @@ function RemovePolicy({ name }: { name: string }) {
  * A Policy's page, at whichever layer: its heading, how many Workers it's
  * a layer of, then its grid, or its Changes, and under the grid a Country
  * Policy's Account Policies and the Workers under it, a page at a time, with
- * their Entitlements, each opening that Worker in Entitlements. An empty one can be
- * removed.
+ * the Leave year each is in and their Entitlements, each opening that Worker
+ * in Entitlements. An empty one can be removed.
  */
 export function PolicyPage({ data }: { data: PolicyPageData }) {
   const {
@@ -581,7 +582,8 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
                       ·{" "}
                       {isCountry(worker.country)
                         ? countryName(worker.country)
-                        : worker.country}
+                        : worker.country}{" "}
+                      · {leaveYearsText([worker.leaveYear])}
                     </span>
                     {worker.entitlements.length > 0 && (
                       <span className="flex flex-wrap gap-x-3 text-xs">

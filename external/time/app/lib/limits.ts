@@ -138,12 +138,13 @@ function noticeHolding(
   if (tied.length === 0 || !requirements) return () => untied;
   const { leaveYears, employed, today } = requirements;
   const years = judgedLeaveYears(leaveYears, pieces);
-  const meeting = years.flatMap(({ bounds }) =>
+  const meeting = years.flatMap(({ bounds, cutFrom }) =>
     requirementsOf({
       rules,
       pieces,
       calendar,
       bounds,
+      cutFrom,
       employed,
       today,
     }).flatMap(({ rule, block }) => (block ? [{ id: rule.id, block }] : [])),

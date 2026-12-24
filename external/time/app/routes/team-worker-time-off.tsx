@@ -17,6 +17,7 @@ import {
 import { BalancesStrip } from "../components/balances-strip";
 import { DeclinedAndCancelled } from "../components/declined-and-cancelled";
 import { LeaveYears } from "../components/leave-years";
+import { leaveYearsText } from "../lib/leave-year";
 import {
   OccasionDialog,
   OccasionRowActions,
@@ -156,6 +157,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     yearBefore,
     yearAfter,
     bounds,
+    shown,
     balances,
     brokenLimits,
     requirements,
@@ -261,9 +263,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
         </p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="text-sm text-muted-foreground">
-          Leave year {shortDayText(bounds.start)} – {shortDayText(bounds.end)}
-        </p>
+        <p className="text-sm text-muted-foreground">{leaveYearsText(shown)}</p>
         {recordable.length > 0 && (
           <Button
             className="ml-auto"
@@ -344,6 +344,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
       <div className="-mb-3 flex">
         <LeaveYears
           year={year}
+          shown={shown}
           before={yearBefore}
           after={yearAfter}
           pathOf={(to) => ({

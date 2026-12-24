@@ -354,10 +354,7 @@ describe("A Leave year with a Carry-over", () => {
   });
 
   it("refuses a new Adjustment", async () => {
-    // The Netherlands' Leave year moves to 1 April, so the one 5 January
-    // 2027 falls in starts on 1 April 2026, inside the one that ended.
-    await policies.setLeaveYear(netherlands, { day: 1, month: 4 });
-    const adjust = (leaveYear: "this" | "next") =>
+    const adjust = (leaveYear: "this" | "next", today = fixedOn) =>
       entitlements.addAdjustment(
         {
           workerId: sanne.id,
@@ -366,10 +363,20 @@ describe("A Leave year with a Carry-over", () => {
           reason: "Worked a Holiday",
           leaveYear,
         },
-        fixedOn,
+        today,
       );
 
-    expect(await adjust("this")).toEqual({ ok: false, failure: "yearClosed" });
+    expect(await adjust("this", "2026-12-31")).toEqual({
+      ok: false,
+      failure: "yearClosed",
+    });
+    // The Netherlands' Leave year moves to 1 April, so the one 5 January
+    // 2027 falls in is cut down to start the day after the one that ended.
+    await policies.setLeaveYear(netherlands, { day: 1, month: 4 });
+    expect(await adjust("this")).toMatchObject({
+      ok: true,
+      value: { leaveYearStart: "2027-01-01" },
+    });
     expect(await adjust("next")).toMatchObject({
       ok: true,
       value: { leaveYearStart: "2027-04-01" },

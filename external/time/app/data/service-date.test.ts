@@ -115,9 +115,10 @@ describe("A Worker with a Service date", () => {
       held: new Map(),
       today,
     });
-    expect(theirs.get(lotte.id)).toMatchObject([
-      { entitlement: { allowance: 36 } },
-    ]);
+    expect(theirs.get(lotte.id)).toMatchObject({
+      leaveYear: { start: "2027-01-01", end: "2027-12-31" },
+      entitlements: [{ entitlement: { allowance: 36 } }],
+    });
   });
 
   it("has it in what a Working pattern would change", async () => {

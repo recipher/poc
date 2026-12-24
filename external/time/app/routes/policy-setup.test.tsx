@@ -588,3 +588,29 @@ describe("setting a Policy up in one go", () => {
     expect(form.getByRole("button", { name: "Open" })).toBeEnabled();
   });
 });
+
+describe("the Leave year of a Policy being set up", () => {
+  it("says how many Workers' it will move, each time its dialog opens", async () => {
+    // Catalina Muñoz is the one Worker in Chile.
+    const wizard = await setUp("Chile");
+    await next(wizard);
+    const change = () =>
+      fireEvent.click(
+        row(wizard, "Leave year starts").getByRole("button", {
+          name: /^(Change|Edit)$/,
+        }),
+      );
+    change();
+    const leaveYear = await editor("Leave year in Chile");
+    await chooseOption(leaveYear, "Month", "April");
+    expect(await leaveYear.findByRole("note")).toHaveTextContent(
+      /^This moves the Leave years of 1 Worker\. /,
+    );
+    await done("Leave year in Chile");
+
+    change();
+    expect(
+      await (await editor("Leave year in Chile")).findByRole("note"),
+    ).toHaveTextContent(/^This moves the Leave years of 1 Worker\. /);
+  });
+});

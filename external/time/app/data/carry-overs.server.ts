@@ -16,6 +16,7 @@ import {
   type CarryOver,
   carryOverRecord,
   isTierPart,
+  ruleEnding,
   type CarryOverPart,
   partsTotalOf,
   partsTotalOfCarryOver,
@@ -62,6 +63,7 @@ import {
   closedStepsColumns,
   closedStepsOf,
   columnsOf,
+  cutFromOf,
   partOf,
 } from "./carry-over-rows.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
@@ -152,6 +154,7 @@ interface ClosedYear {
   typeId: string;
   yearFirstDay: string;
   yearLastDay: string;
+  cutFrom?: LeaveYearBounds;
 }
 
 /**
@@ -166,13 +169,24 @@ export async function readClosedYears(
   if (workerIds.length === 0) return new Map();
   const rows = await db
     .selectFrom("carryOvers")
-    .select(["workerId", "typeId", "yearFirstDay", "yearLastDay"])
+    .select([
+      "workerId",
+      "typeId",
+      "yearFirstDay",
+      "yearLastDay",
+      "cutFromFirstDay",
+      "cutFromLastDay",
+    ])
     .where("workerId", "=", sql<string>`any(${[...workerIds]}::text[])`)
     .orderBy("anchor")
     .execute();
   const closed = new Map<string, ClosedYear[]>();
-  for (const { workerId, ...year } of rows) {
-    closed.set(workerId, [...(closed.get(workerId) ?? []), year]);
+  for (const row of rows) {
+    const { workerId, typeId, yearFirstDay, yearLastDay } = row;
+    closed.set(workerId, [
+      ...(closed.get(workerId) ?? []),
+      { typeId, yearFirstDay, yearLastDay, ...cutFromOf(row) },
+    ]);
   }
   return closed;
 }
@@ -226,6 +240,9 @@ interface YearToClose {
  * (ADR 0106), by their Effective Policy today. Each Type goes by its own
  * last Carry-over, or the Worker's last of any Type where it has none; a
  * Worker with none at all has only their last ended Leave year closed.
+ * One cut down to start the day after the last closed one also holds the
+ * twelve months it was cut from, and carries all that's left, or any
+ * deficit, whatever the Policy's Tiers say (`ruleEnding`).
  * A year is closed only where it ended on or after go-live and on or after
  * the day the Type began counting per Leave year for that Worker
  * (ADR 0073, amended), and they're employed on its anchor, the first day
@@ -364,7 +381,7 @@ async function makeWorkerCarryOvers(
   today: string,
   types: readonly Pick<Type, "id" | "name">[],
 ): Promise<number> {
-  const { bounds } = leaveYear;
+  const { bounds, cutFrom } = leaveYear;
   const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
   const [days, occasionDays, adjustments, carryOvers, held, patterns] =
     await Promise.all([
@@ -434,7 +451,7 @@ async function makeWorkerCarryOvers(
       arrival: () => undefined,
     });
     if (!balance || !counting) continue;
-    const rule = counting.carryOver;
+    const rule = ruleEnding(counting.carryOver, cutFrom);
     const anchor = addDays(bounds.end, 1);
     // Its caps pro-rated by the year's whole pro-rating figure, as its
     // Allowance was (ADR 0088); the rule stored whole beside them.
@@ -447,7 +464,7 @@ async function makeWorkerCarryOvers(
       passing: passingOf(
         balance.entitlement.carryOvers ?? [],
         balance.entitlement,
-        bounds,
+        leaveYear,
       ),
       protectors: coveringOf(rule.protectedBy, nameOf, covered, balance.unit),
     });
@@ -465,6 +482,8 @@ async function makeWorkerCarryOvers(
         yearFirstDay: bounds.start,
         yearLastDay: bounds.end,
         anchor,
+        cutFromFirstDay: cutFrom?.start ?? null,
+        cutFromLastDay: cutFrom?.end ?? null,
         deficitCarries: rule.deficitCarries,
         capsProRatedPartYear: true,
         // Its Policy's, whether or not it reached into the year (ADR 0098).
@@ -556,7 +575,8 @@ export type CarryOverCause =
  * (ADR 0105), which it's then fixed by, and for a changed Service date,
  * only those; then on down the chain: a later one whose Leave year the days
  * carried of a fixed one count in, for "Carry-over into the year changed",
- * until nothing changes. Each is fixed by its stored bounds, Allowance,
+ * until nothing changes. Each is fixed by its stored bounds, the twelve
+ * months they were cut from where they were, Allowance,
  * Waiting period, Paused by list, Floating Holidays and rule, never
  * today's Policy, its year cut by the days its year's Standing Time off of
  * a Type on that list pauses now, the Allowance pro-rated
@@ -794,8 +814,8 @@ export async function fixCarryOversAgain(
       anchor: was.anchor,
       employed: employedOnAnchor,
       passing: passingOf(entitlement.carryOvers ?? [], entitlement, {
-        start: bounds.start,
-        end: bounds.end,
+        bounds,
+        ...(was.cutFrom && { cutFrom: was.cutFrom }),
       }).filter(({ unused }) => unused > 0),
       protectors: coveringOf(
         protectors,

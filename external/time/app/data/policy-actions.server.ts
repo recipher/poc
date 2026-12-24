@@ -76,7 +76,12 @@ const refusals = {
 
 /** A form's answer, without its `intent`. */
 type Answer =
-  | { ok: true; checked?: unknown; effects?: CountingEffects }
+  | {
+      ok: true;
+      checked?: unknown;
+      effects?: CountingEffects;
+      moving?: number;
+    }
   | { errors: Partial<Record<string, string>> };
 
 /**
@@ -282,6 +287,18 @@ const writes: Record<string, Write> = {
     if (!policyId) return policyGone;
     return answerOf(await policies.setLeaveYear(policyId, parsed.data));
   },
+  // Counts the Workers whose Leave years the start chosen would move,
+  // writing nothing, for a Policy in use or one being set up.
+  async "preview-leave-year"(policies, values, _id, today, layer) {
+    const parsed = leaveYearInput.safeParse(values);
+    if (!parsed.success) {
+      return { errors: fieldErrors(parsed.error, leaveYearFields) };
+    }
+    return {
+      ok: true,
+      moving: await policies.leaveYearsMoving(layer, parsed.data, today),
+    };
+  },
   async "clear-leave-year"(policies, _values, policyId) {
     if (!policyId) return policyGone;
     return answerOf(await policies.setLeaveYear(policyId, null));
@@ -367,6 +384,7 @@ export async function policyAction(
       ok: true,
       ...(answer.checked !== undefined && { checked: answer.checked }),
       ...(answer.effects && { effects: answer.effects }),
+      ...(answer.moving !== undefined && { moving: answer.moving }),
     } satisfies PolicyFormResult;
   }
   return data(

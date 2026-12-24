@@ -9,6 +9,7 @@ import { allowanceLineOf, type StripPart } from "../lib/allowance-strip";
 import {
   type Balance,
   balanceRowsOf,
+  cutDownYearText,
   type BalanceRows,
   leftText,
   madeUpText,
@@ -45,7 +46,8 @@ import { RollingCard, type ShownRollingCard } from "./rolling-card";
 export type ShownBalance = Balance & { colour: number; strip: StripPart[] };
 
 /**
- * A Worker's Balances for one Leave year, a card each, wrapping on narrow
+ * A Worker's Balances for the Leave year (or years) a page shows, a card
+ * each, those of a Type side by side, wrapping on narrow
  * screens: the Type, the Leave year's dates, the days left ("N days over"
  * below nothing), one bar split into taken, booked and awaiting a
  * decision, and the same three as numbers. With days carried over into
@@ -98,11 +100,14 @@ export function BalancesStrip({
   /** Their Standing Time off in the Leave year. */
   timeOff?: readonly StandingPiece[];
   /** The Limits of their Types' Scheduling rules their Blocks break. */
-  brokenLimits?: readonly Pick<TypeBrokenLimit, "typeId" | "line" | "agreed">[];
+  brokenLimits?: readonly Pick<
+    TypeBrokenLimit,
+    "typeId" | "line" | "agreed" | "firstDay" | "lastDay"
+  >[];
   /** The Requirements of their Types' Scheduling rules that apply. */
   requirements?: readonly Pick<
     TypeRequirement,
-    "typeId" | "line" | "state" | "madeUp"
+    "typeId" | "onCardFrom" | "line" | "state" | "madeUp"
   >[];
   today: string;
   forApprover?: boolean;
@@ -120,21 +125,29 @@ export function BalancesStrip({
   return (
     <section aria-label="Balances">
       <ul className="flex flex-wrap gap-x-10 gap-y-4">
-        {balances.map((balance) => (
-          <li key={balance.type.id} className="w-80">
+        {besideTheirType(balances).map((balance) => (
+          <li
+            key={`${balance.type.id} ${balance.bounds.start}`}
+            className="w-80"
+          >
             <BalanceCard
               balance={balance}
               timeOff={timeOff}
               today={today}
               forApprover={forApprover}
               requirements={requirements.filter(
-                ({ typeId }) => typeId === balance.type.id,
+                ({ typeId, onCardFrom }) =>
+                  typeId === balance.type.id &&
+                  onCardFrom === balance.bounds.start,
               )}
             />
             <BrokenLimits
               label={`${balance.type.name}’s Limits`}
               limits={brokenLimits.filter(
-                ({ typeId }) => typeId === balance.type.id,
+                ({ typeId, firstDay, lastDay }) =>
+                  typeId === balance.type.id &&
+                  firstDay <= balance.bounds.end &&
+                  lastDay >= balance.bounds.start,
               )}
             />
           </li>
@@ -159,6 +172,17 @@ export function BalancesStrip({
   );
 }
 
+/**
+ * `balances` with those of a Type side by side, in date order, where two
+ * Leave years share a page (ADR 0106).
+ */
+const besideTheirType = (balances: readonly ShownBalance[]) => {
+  const order = [...new Set(balances.map(({ type }) => type.id))];
+  return [...balances].sort(
+    (a, b) => order.indexOf(a.type.id) - order.indexOf(b.type.id),
+  );
+};
+
 /** One Balance, opening to how its Entitlement is made up. */
 function BalanceCard({
   balance,
@@ -182,7 +206,7 @@ function BalanceCard({
   const { allowance, service } = entitlement;
   const line = service && serviceLineOf(service, allowance, unit);
   const countsFrom = service && serviceDateText(service);
-  const [gives, ...rest] = madeUpText(type.name, entitlement, unit);
+  const [gives, ...rest] = madeUpText(type.name, entitlement, unit, balance);
   const rows = balanceRowsOf(balance, today, timeOff);
   const split =
     rows.carried.length > 0 ||
@@ -279,6 +303,11 @@ function BalanceCard({
           </p>
         </PopoverContent>
       </Popover>
+      {balance.cutFrom && (
+        <p className="mb-1 px-1 text-xs text-muted-foreground">
+          {cutDownYearText(bounds.start)}
+        </p>
+      )}
       <div className="flex flex-col gap-1 px-1">
         {balance.strip.length > 0 && <AllowanceStrip parts={balance.strip} />}
         <p className="text-xs text-muted-foreground">

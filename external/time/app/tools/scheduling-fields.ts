@@ -1,8 +1,8 @@
 import { z } from "zod";
 
+import type { Balance } from "../lib/balances.ts";
 import { reminderLead } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
-import type { LeaveYearBounds } from "../lib/leave-year.ts";
 import type { TypeBrokenLimit } from "../lib/limits.ts";
 import { lastStartOf } from "../lib/requirement-reminders.ts";
 import { ruleLengthText, ruleText } from "../lib/scheduling.ts";
@@ -80,7 +80,6 @@ export const brokenLimitNote =
 
 /** What the Worker Leave year a Balance's {@link schedulingField} is read from gives. */
 interface Scheduled {
-  bounds: LeaveYearBounds;
   calendar: WorkingCalendar;
   offered: readonly OfferedType[];
   requirements: readonly TypeRequirement[];
@@ -88,14 +87,14 @@ interface Scheduled {
 }
 
 /**
- * The {@link schedulingField} of the Balance of `typeId` in `view`, a
- * Worker's Leave year, each piece linked by `linkOf`, and the `note`
+ * The {@link schedulingField} of `balance` in `view`, a Worker's Leave
+ * year (or the two that share its name, each its own), each piece linked by `linkOf`, and the `note`
  * sentences of its Requirements still to book within `reminderLead` days
  * of their last start on `today`: nothing for a Type without rules.
  */
 export function schedulingOf(
   view: Scheduled,
-  typeId: string,
+  { type: { id: typeId }, bounds }: Pick<Balance, "type" | "bounds">,
   today: string,
   linkOf: (piece: { id: string; firstDay: string }) => string,
 ) {
@@ -103,7 +102,8 @@ export function schedulingOf(
   if (!scheduling) return { fields: {}, notes: [] };
   const { rules, pieces } = scheduling;
   const requirements = view.requirements.filter(
-    (requirement) => requirement.typeId === typeId,
+    (requirement) =>
+      requirement.typeId === typeId && requirement.onCardFrom === bounds.start,
   );
   const notes = requirements.flatMap((requirement) => {
     if (requirement.state !== "notYetBooked") return [];
@@ -111,7 +111,7 @@ export function schedulingOf(
     const lastStart = lastStartOf({
       requirement,
       calendar: view.calendar,
-      bounds: view.bounds,
+      bounds,
     });
     if (
       lastStart === undefined ||
@@ -130,7 +130,12 @@ export function schedulingOf(
     ];
   });
   const brokenLimits = view.brokenLimits
-    .filter((limit) => limit.typeId === typeId)
+    .filter(
+      (limit) =>
+        limit.typeId === typeId &&
+        limit.firstDay <= bounds.end &&
+        limit.lastDay >= bounds.start,
+    )
     .map((limit) => {
       const inBlock = pieces.filter(({ id }) => limit.timeOffIds.includes(id));
       const first = inBlock[0]!;

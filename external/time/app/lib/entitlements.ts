@@ -19,6 +19,7 @@ import {
   type CarryOver,
   forecastOf,
   forecastsFrom,
+  ruleEnding,
   type YearEnd,
 } from "./carry-overs.ts";
 import { noCarryOverText } from "./carry-overs-explained.ts";
@@ -156,8 +157,10 @@ export function workerEntitlements({
     startDate: worker.startDate,
     carryOvers,
   });
-  const { year, bounds: current } = leaveYearHolding(leaveYears, today);
-  const { bounds: next } = leaveYearAfter(leaveYears, current);
+  const thisYear = leaveYearHolding(leaveYears, today);
+  const nextYear = leaveYearAfter(leaveYears, thisYear.bounds);
+  const { year, bounds: current } = thisYear;
+  const { bounds: next } = nextYear;
   const floatingInto = holidays && floatingOf(policy, holidays);
   const standardDay = policy.standardDay.minutes;
   const averageOn = averageWorkingDays(patterns, standardDay);
@@ -215,6 +218,7 @@ export function workerEntitlements({
         ...accrual,
         waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
         bounds: current,
+        cutFrom: thisYear.cutFrom,
         employment,
         adjustments: own,
         carryOvers: carried,
@@ -235,6 +239,7 @@ export function workerEntitlements({
       const used = (use?.days ?? [])
         .filter(({ date }) => date >= current.start && date <= current.end)
         .reduce((total, { amount }) => total + amount, 0);
+      const rule = ruleEnding(counting.carryOver, thisYear.cutFrom);
       return [
         {
           type: { id: type.id, name: type.name },
@@ -246,6 +251,7 @@ export function workerEntitlements({
             ...accrual,
             waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
             bounds: next,
+            cutFrom: nextYear.cutFrom,
             employment,
             adjustments: own,
             carryOvers: carried,
@@ -272,13 +278,13 @@ export function workerEntitlements({
             ? {
                 forecast: forecastOf(
                   entitlement.days - used,
-                  proRatedRule(counting.carryOver, entitlement, unit),
-                  current,
+                  proRatedRule(rule, entitlement, unit),
+                  thisYear,
                   protectedAtEndOf(
                     entitlement,
-                    current,
+                    thisYear,
                     coveredOf(
-                      counting.carryOver,
+                      rule,
                       current,
                       [...(days ?? []), ...protectingDays].map(inUnit),
                     ),
