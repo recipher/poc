@@ -125,6 +125,17 @@ const parentalLeaveWorkers = [
   version: 1,
 }));
 
+/** The two Workers Steps are seen with, by their Start and Service dates. */
+const steppedWorkers = [
+  ["01M564XR00D781R8C5K2YGSVFP", "Kim Min-jun", "2023-05-08", null],
+  [
+    "01M5ZWWY000Z37ZN059GPKQTMT",
+    "Park Seo-yeon",
+    "2021-04-05",
+    "2004-11-01",
+  ],
+];
+
 const workers = () =>
   owner.selectFrom("workerCopies").selectAll().orderBy("id").execute();
 const accounts = () =>
@@ -148,14 +159,14 @@ const countryYears = () =>
     .execute();
 
 describe("Time's seed", () => {
-  it("holds a Copy of the platform's 63 seeded Workers, 54 of them on its 8 seeded Accounts, at version 1, none Archived", async () => {
+  it("holds a Copy of the platform's 65 seeded Workers, 56 of them on its 8 seeded Accounts, at version 1, none Archived", async () => {
     const held = await workers();
     const accountIds = new Set((await accounts()).map(({ id }) => id));
 
-    expect(held).toHaveLength(63);
+    expect(held).toHaveLength(65);
     expect(
       held.filter(({ accountId }) => accountId && accountIds.has(accountId)),
-    ).toHaveLength(54);
+    ).toHaveLength(56);
     expect(held.filter(({ accountId }) => accountId === null)).toHaveLength(9);
     for (const worker of held) {
       expect(worker).toMatchObject({ archived: false, version: 1 });
@@ -192,6 +203,19 @@ describe("Time's seed", () => {
     expect((await workers()).filter(({ id }) => ids.has(id))).toEqual(
       parentalLeaveWorkers,
     );
+  });
+
+  it("holds the two Workers on Evergreen Maintenance in South Korea that Steps are seen with, one with a Service date, as Worker seeds them", async () => {
+    const held = (await workers()).filter(({ country }) => country === "KR");
+
+    expect(
+      held.map(({ id, name, startDate, serviceDate }) => [
+        id,
+        name,
+        startDate,
+        serviceDate,
+      ]),
+    ).toEqual(steppedWorkers);
   });
 
   it("holds a Copy of the platform's 8 seeded Accounts, with their Owners, Regions and members, and no Closures or Worked Holidays", async () => {

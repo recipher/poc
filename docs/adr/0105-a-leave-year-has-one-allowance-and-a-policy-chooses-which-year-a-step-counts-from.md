@@ -1,7 +1,5 @@
 # A Leave year has one Allowance, and a Policy chooses which year a Step counts from
 
-Status: Proposed
-
 An **Allowance** may grow with a **Worker**'s **Length of service**, as in Japan, Austria, South Korea and many contracts. A length of service can be reached partway through a **Leave year**: on a fixed year usually, and on a Worker's own year where they have a **Service date**. **So a Policy lists Steps, each a length of service and the whole Allowance from then on, and a Leave year still has one Allowance throughout, never a blend of two. A Policy chooses whether a Step counts for the whole of the Leave year it's reached in, the default, or from the next.** The research is in `docs/research/length-of-service-and-anniversary-years.md` and `docs/research/length-of-service-in-leave-products.md`, on the branches `research/length-of-service-statutes` and `research/length-of-service-in-leave-products`.
 
 ## How it works

@@ -271,7 +271,7 @@ function StepsForm({
       ) : (
         <ol
           aria-label="Steps"
-          className="-mx-1 flex max-h-[55vh] flex-col gap-2 overflow-y-auto px-1"
+          className="-m-1 flex max-h-[55vh] flex-col gap-2 overflow-y-auto p-1"
         >
           {edited.map((one, index) => {
             const name = `Step ${index + 1}`;
@@ -290,7 +290,7 @@ function StepsForm({
                     aria-label={`${name}, years`}
                     min={0}
                     max={50}
-                    className="w-16"
+                    className="w-14"
                     value={one.years}
                     onChange={(event) =>
                       change(one.key, { years: event.target.value })
@@ -303,13 +303,13 @@ function StepsForm({
                     aria-label={`${name}, months`}
                     min={0}
                     max={11}
-                    className="w-16"
+                    className="w-14"
                     value={one.months}
                     onChange={(event) =>
                       change(one.key, { months: event.target.value })
                     }
                   />
-                  <span className="mr-2 text-muted-foreground">months</span>
+                  <span className="mr-1 text-muted-foreground">months</span>
                   <AmountInput
                     control={invalid}
                     name="allowance"
