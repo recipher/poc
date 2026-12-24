@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 import { yearFrom, yearsFrom } from "../test/leave-years.ts";
 import { leaveYearHolding } from "./leave-year.ts";
 import type { LeaveYear } from "./policies.ts";
-import { allowanceBySteps, type Steps, stepsProblem } from "./steps.ts";
+import {
+  allowanceBySteps,
+  type Steps,
+  stepsFromRule,
+  stepsProblem,
+} from "./steps.ts";
 
 // Steps (ADR 0105): the Allowance a Leave year has by a Worker's Length of
 // service, and the next one to come. The schemes are the four the ADR was
@@ -274,5 +279,56 @@ describe("what's wrong with a list of Steps", () => {
       index: 0,
       reason: "notMore",
     });
+  });
+});
+
+describe("Steps filled in from a rule", () => {
+  const korea = { more: 1, everyYears: 2, fromYears: 3, upTo: 25 };
+
+  it("are South Korea's ten, from 1 more every 2 years, from 3 years, up to 25 days", () => {
+    expect(stepsFromRule(15, korea)).toEqual([
+      { months: 36, allowance: 16 },
+      { months: 60, allowance: 17 },
+      { months: 84, allowance: 18 },
+      { months: 108, allowance: 19 },
+      { months: 132, allowance: 20 },
+      { months: 156, allowance: 21 },
+      { months: 180, allowance: 22 },
+      { months: 204, allowance: 23 },
+      { months: 228, allowance: 24 },
+      { months: 252, allowance: 25 },
+    ]);
+  });
+
+  it("stop at the last whole one before the most it gives, and at 50 years", () => {
+    expect(
+      stepsFromRule(25, { more: 2, everyYears: 1, fromYears: 1, upTo: 30 }),
+    ).toEqual([
+      { months: 12, allowance: 27 },
+      { months: 24, allowance: 29 },
+    ]);
+    expect(
+      stepsFromRule(20, { more: 0.5, everyYears: 20, fromYears: 10, upTo: 99 }),
+    ).toEqual([
+      { months: 120, allowance: 20.5 },
+      { months: 360, allowance: 21 },
+      { months: 600, allowance: 21.5 },
+    ]);
+  });
+
+  it("are none where it isn't a rule, or gives no more than the Allowance", () => {
+    for (const wrong of [
+      { more: 0 },
+      { more: -1 },
+      { more: Number.NaN },
+      { everyYears: 0 },
+      { everyYears: 1.5 },
+      { fromYears: 0 },
+      { fromYears: 51 },
+      { upTo: 15 },
+      { upTo: Number.NaN },
+    ]) {
+      expect(stepsFromRule(15, { ...korea, ...wrong })).toEqual([]);
+    }
   });
 });

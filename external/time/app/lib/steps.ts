@@ -163,6 +163,41 @@ export function serviceBehind(
   };
 }
 
+/** A rule Steps can be filled in from: "1 more every 2 years, from 3 years, up to 25 days". */
+export interface StepsRule {
+  /** What each Step adds, in the Type's unit, as `upTo` is. */
+  more: number;
+  everyYears: number;
+  fromYears: number;
+  /** The most any Step gives. */
+  upTo: number;
+}
+
+/**
+ * The Steps a rule writes over a Type's own `allowance`: one every so many
+ * years from its first, each more than the last by as much, while they give
+ * no more than its most, to 50 years. None where it isn't a rule: years
+ * that aren't whole or are less than 1, or nothing more.
+ */
+export function stepsFromRule(
+  allowance: number,
+  { more, everyYears, fromYears, upTo }: StepsRule,
+): Step[] {
+  const areYears = [everyYears, fromYears].every(
+    (years) => Number.isInteger(years) && years >= 1,
+  );
+  if (!areYears || !(more > 0)) return [];
+  const steps: Step[] = [];
+  for (
+    let years = fromYears, gives = allowance + more;
+    years * 12 <= mostStepMonths && gives <= upTo;
+    years += everyYears, gives += more
+  ) {
+    steps.push({ months: years * 12, allowance: gives });
+  }
+  return steps;
+}
+
 /** What may be wrong with one of a Type's Steps. */
 export interface StepsProblem {
   /** Its place in the list given. */

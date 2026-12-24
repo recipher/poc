@@ -110,10 +110,10 @@ describe("a Type's Steps", () => {
     );
     const row = await cell(
       "Default",
-      "Rowed leave’s Steps: 1 year 6 months · 11 days; 2 years 6 months · 12 days",
+      "Rowed leave’s Steps: 1 year 6 months · 11 days; 2 years 6 months · 12 days. Counts from the next Leave year",
     );
     expect(row).toHaveTextContent(
-      "1 year 6 months · 11 days2 years 6 months · 12 days",
+      "1 year 6 months · 11 days2 years 6 months · 12 daysCounts from the next Leave year",
     );
     expect(await cell("Default", /^Stepless leave: /)).toHaveTextContent(
       /^25 days a year/,
@@ -152,7 +152,7 @@ describe("a Type's Steps", () => {
 
     await cell(
       "Japan",
-      "Edited leave’s Steps: 6 months · 10.5 days; 2 years 6 months · 12 days",
+      "Edited leave’s Steps: 6 months · 10.5 days, added; 1 year 6 months · 11 days, left out; 2 years 6 months · 12 days. Counts from the next Leave year",
     );
     // Which Leave year they count from stays as it was.
     expect(await countingOf("JP", id)).toMatchObject({
@@ -255,8 +255,252 @@ describe("a Type's Steps", () => {
     click(form, "Remove Step 1");
     click(form, "Save");
     await saved();
-    await cell("Germany", "Emptied leave’s Steps: None");
+    await cell(
+      "Germany",
+      "Emptied leave’s Steps: None; 1 year 6 months · 11 days, left out; 2 years 6 months · 12 days, left out",
+    );
     expect(await countingOf("DE", id)).not.toHaveProperty("steps");
+  });
+});
+
+describe("a Type's Steps against the layer above's", () => {
+  /** A Type the Default gives by `steps`, `own` in `country`. */
+  async function against(country: Country, name: string, own: TypeSettings) {
+    const type = await offered(name, stepped());
+    const { id } = await addedPolicy(country);
+    await policies.setPolicyType(id, type.id, own);
+    return type;
+  }
+  /** 10 days, `list` under "reachedIn". */
+  const by = (...list: Steps["list"]) =>
+    stepped({ steps: { countFrom: "reachedIn", list } });
+
+  it("are marked in the row where they differ, added, or left out, only where the Policy sets the Type", async () => {
+    await against(
+      "BE",
+      "Marked leave",
+      by(
+        { months: 18, allowance: 11 },
+        { months: 24, allowance: 13 },
+        { months: 36, allowance: 14 },
+      ),
+    );
+    await offered("Unmarked leave", stepped());
+    open("/policies/BE");
+    const row = await cell(
+      "Belgium",
+      "Marked leave’s Steps: 1 year 6 months · 11 days; 2 years · 13 days, added; 2 years 6 months · 12 days, left out; 3 years · 14 days, added. Counts for the Leave year it’s reached in",
+    );
+    expect(within(row).getAllByText("added")).toHaveLength(2);
+    expect(
+      within(row).getByText("2 years 6 months · 12 days").closest("s"),
+    ).not.toBeNull();
+    const inherited = await cell("Belgium", /^Unmarked leave’s Steps: /);
+    expect(within(inherited).queryByText("added")).toBeNull();
+    cleanup();
+
+    await against("FI", "Bettered leave", by({ months: 18, allowance: 12 }));
+    open("/policies/FI");
+    const bettered = await cell(
+      "Finland",
+      /^Bettered leave’s Steps: 1 year 6 months · 12 days \(Default: 11 days\); /,
+    );
+    expect(within(bettered).getByText("Default: 11 days")).toBeVisible();
+  });
+
+  it("are marked in the dialog as they're typed, with a note where they give less, saved all the same", async () => {
+    const { id } = await against("DK", "Lesser leave", stepped());
+    open("/policies/DK");
+    fireEvent.click(await cell("Denmark", /^Lesser leave’s Steps: /));
+    const form = await dialog();
+    const line = (index: number) =>
+      within(
+        within(form.getByRole("list", { name: "Steps" })).getAllByRole(
+          "listitem",
+        )[index]!,
+      );
+    expect(form.queryByText(/^Less than/)).toBeNull();
+    expect(form.queryByText("added")).toBeNull();
+
+    type(form, "Step 1, Allowance", "10.5");
+    expect(line(0).getByText("Default: 11 days")).toBeVisible();
+    expect(
+      form.getByText(
+        "Less than Default gives: at 1 year 6 months’ service, 10.5 days here and 11 days there. Allowed, but is it meant?",
+      ),
+    ).toBeVisible();
+    type(form, "Step 2, years", "4");
+    expect(line(1).getByText("added")).toBeVisible();
+    const leftOut = within(
+      form.getByRole("list", { name: "Default’s Steps left out" }),
+    );
+    expect(
+      leftOut.getByText("2 years 6 months · 12 days").closest("s"),
+    ).not.toBeNull();
+    click(form, "Save");
+    await saved();
+    expect(await countingOf("DK", id)).toMatchObject({
+      steps: {
+        list: [
+          { months: 18, allowance: 10.5 },
+          { months: 54, allowance: 12 },
+        ],
+      },
+    });
+  });
+
+  it("can start again from the layer above's, and which Leave year they count from", async () => {
+    const { id } = await against(
+      "LU",
+      "Restored leave",
+      by({ months: 6, allowance: 20 }),
+    );
+    open("/policies/LU");
+    fireEvent.click(await cell("Luxembourg", /^Restored leave’s Steps: /));
+    const form = await dialog();
+    click(form, "Start again from Default’s");
+    expect(form.queryByText("added")).toBeNull();
+    expect(
+      form.getByRole("radio", { name: "From the next Leave year" }),
+    ).toBeChecked();
+    click(form, "Save");
+    await saved();
+    expect(await countingOf("LU", id)).toMatchObject({ steps });
+  });
+
+  it("start again with each amount said afresh, where the layer above's are in another unit", async () => {
+    await against("CZ", "Afresh leave", plain(80 * 60, "hours"));
+    open("/policies/CZ");
+    fireEvent.click(await cell("Czechia", /^Afresh leave’s Steps: /));
+    const form = await dialog();
+    click(form, "Start again from Default’s");
+    expect(
+      form.getByRole("spinbutton", { name: "Step 1, months" }),
+    ).toHaveValue(6);
+    expect(
+      form.getByRole("spinbutton", { name: "Step 1, Allowance, hours" }),
+    ).toHaveValue(null);
+    expect(
+      form.getByText("Counted in hours here, each amount is said afresh."),
+    ).toBeVisible();
+    expect(form.queryByText(/^Less than/)).toBeNull();
+  });
+
+  it("offer nothing to start again from where the layer above has none", async () => {
+    await offered("Unstepped leave", plain(10));
+    await addedPolicy("SK");
+    open("/policies/SK");
+    fireEvent.click(await cell("Slovakia", "Unstepped leave’s Steps: None"));
+    const form = await dialog();
+    expect(form.queryByRole("button", { name: /^Start again/ })).toBeNull();
+    // Nor a choice of Leave year, with no Step to count.
+    expect(form.queryByRole("radio")).toBeNull();
+  });
+});
+
+describe("which Leave year a Type's Steps count for", () => {
+  it("is chosen in their dialog, with a note where that's later than the layer above", async () => {
+    const reachedIn: Steps = { ...steps, countFrom: "reachedIn" };
+    const { id } = await offered("Later leave", stepped({ steps: reachedIn }));
+    await addedPolicy("HU");
+    open("/policies/HU");
+    fireEvent.click(await cell("Hungary", /^Later leave’s Steps: /));
+    const form = await dialog();
+    const choice = within(
+      form.getByRole("group", {
+        name: "A Step reached partway through a Leave year counts",
+      }),
+    );
+    expect(
+      choice.getByRole("radio", { name: "For the whole of that Leave year" }),
+    ).toBeChecked();
+    const later =
+      "Later than Default, where a Step counts for the whole of the Leave year it’s reached in. Allowed, but is it meant?";
+    expect(form.queryByText(later)).toBeNull();
+    fireEvent.click(
+      choice.getByRole("radio", { name: "From the next Leave year" }),
+    );
+    expect(form.getByText(later)).toBeVisible();
+    click(form, "Save");
+    await saved();
+    await cell(
+      "Hungary",
+      /^Later leave’s Steps: .*\. Counts from the next Leave year$/,
+    );
+    expect(await countingOf("HU", id)).toMatchObject({ steps });
+  });
+});
+
+describe("a Type's Steps filled in from a rule", () => {
+  it("are South Korea's ten, in place of any there, and only they are kept", async () => {
+    const { id } = await offered("Ruled leave", plain(15));
+    await addedPolicy("NZ");
+    open("/policies/NZ");
+    fireEvent.click(await cell("New Zealand", "Ruled leave’s Steps: None"));
+    const form = await dialog();
+    click(form, "Add a Step");
+    click(form, "Fill in from a rule, such as 1 more every 2 years");
+    const rule = within(form.getByRole("group", { name: "Rule" }));
+    type(rule, "How much more", "1");
+    type(rule, "Every how many years", "2");
+    type(rule, "From how many years", "3");
+    type(rule, "Up to", "15");
+    click(rule, "Replace the Steps");
+    // It gives none, so the one there stays.
+    expect(rule.getByRole("alert")).toHaveTextContent(
+      "That gives no Steps. Give more than 0, in whole years from 1 to 50, up to more than the 15 days before them.",
+    );
+    expect(
+      form.getByRole("spinbutton", { name: "Step 1, years" }),
+    ).toBeVisible();
+    type(rule, "Up to", "25");
+    click(rule, "Replace the Steps");
+    expect(form.queryByRole("group", { name: "Rule" })).toBeNull();
+    expect(
+      within(form.getByRole("list", { name: "Steps" })).getAllByRole(
+        "listitem",
+      ),
+    ).toHaveLength(10);
+    click(form, "Save");
+    await saved();
+    expect((await countingOf("NZ", id)) as PerYear).toMatchObject({
+      allowance: 15,
+      steps: {
+        countFrom: "reachedIn",
+        list: [16, 17, 18, 19, 20, 21, 22, 23, 24, 25].map(
+          (allowance, index) => ({ months: 36 + index * 24, allowance }),
+        ),
+      },
+    });
+  });
+
+  it("are filled in by Enter, not saved, in hours and minutes", async () => {
+    await offered("Hourly ruled leave", plain(195 * 60, "hours"));
+    await addedPolicy("SG");
+    open("/policies/SG");
+    fireEvent.click(await cell("Singapore", /^Hourly ruled leave’s Steps: /));
+    const form = await dialog();
+    click(form, "Fill in from a rule, such as 1 more every 2 years");
+    type(form, "How much more, hours", "7");
+    type(form, "How much more, minutes", "30");
+    type(form, "Up to, hours", "210");
+    fireEvent.keyDown(form.getByRole("spinbutton", { name: "Up to, hours" }), {
+      key: "Enter",
+    });
+    expect(
+      ["hours", "minutes"].map(
+        (part) =>
+          (
+            form.getByRole("spinbutton", {
+              name: `Step 1, Allowance, ${part}`,
+            }) as HTMLInputElement
+          ).value,
+      ),
+    ).toEqual(["202", "30"]);
+    expect(
+      form.getByRole("spinbutton", { name: "Step 2, Allowance, hours" }),
+    ).toHaveValue(210);
+    expect(form.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 });
 
@@ -351,6 +595,53 @@ describe("a Type's Steps, when something else of it is saved", () => {
       allowance: 80 * 60,
     });
     expect(await countingOf("PT", id)).not.toHaveProperty("steps");
+  });
+
+  it("are swapped for the layer above's in a unit that uses, its own dialog saying so first", async () => {
+    const hourly: Steps = {
+      countFrom: "reachedIn",
+      list: [{ months: 12, allowance: 90 * 60 }],
+    };
+    const { id } = await offered(
+      "Swapped leave",
+      stepped({ unit: "hours", allowance: 80 * 60, steps: hourly }),
+    );
+    await addedPolicy("SE");
+    await addedPolicy("NO");
+    const ids = {
+      SE: (await policies.policyAt("SE", null))!.id,
+      NO: (await policies.policyAt("NO", null))!.id,
+    };
+    await policies.setPolicyType(ids.SE, id, stepped({ unit: "days" }));
+    await policies.setPolicyType(ids.NO, id, plain(10));
+
+    open("/policies/SE");
+    fireEvent.click(await cell("Sweden", /^Swapped leave: /));
+    let form = await dialog();
+    fireEvent.click(form.getByRole("radio", { name: /^Hours/ }));
+    expect(
+      form.getByText(
+        "Counted in hours now, Swapped leave drops its Steps here and takes Default’s: change them in their own row.",
+      ),
+    ).toBeVisible();
+    fireEvent.click(form.getByRole("radio", { name: /^Days/ }));
+    expect(form.queryByText(/takes Default’s/)).toBeNull();
+    fireEvent.click(form.getByRole("radio", { name: /^Hours/ }));
+    click(form, "Save");
+    await saved();
+    expect(await countingOf("SE", id)).toMatchObject({ steps: hourly });
+    cleanup();
+
+    // With none of its own, it gains them.
+    open("/policies/NO");
+    fireEvent.click(await cell("Norway", /^Swapped leave: /));
+    form = await dialog();
+    fireEvent.click(form.getByRole("radio", { name: /^Hours/ }));
+    expect(
+      form.getByText(
+        "Counted in hours now, Swapped leave takes Default’s Steps here: change them in their own row.",
+      ),
+    ).toBeVisible();
   });
 });
 

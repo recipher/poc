@@ -431,7 +431,9 @@ describe("setting a Policy up in one go", () => {
           name: `${leave.name}’s Steps`,
         }),
       );
-    expect(line().getByText("1 year · 26 days")).toBeInTheDocument();
+    expect(
+      line().getByText("1 year · 26 days. Counts from the next Leave year"),
+    ).toBeInTheDocument();
 
     fireEvent.click(line().getByRole("button", { name: /^Change/ }));
     const steps = await editor(`${leave.name}’s Steps in Mongolia`);
@@ -445,7 +447,9 @@ describe("setting a Policy up in one go", () => {
     );
     await done(`${leave.name}’s Steps in Mongolia`);
     expect(
-      await line().findByText("1 year · 26 days; 2 years · 28 days"),
+      await line().findByText(
+        "1 year · 26 days; 2 years · 28 days. Counts from the next Leave year",
+      ),
     ).toBeInTheDocument();
     // Part of the Type's settings, so handing it back hands both back.
     expect(
