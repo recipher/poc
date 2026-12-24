@@ -41,22 +41,30 @@ export const freshOccasion = (
 });
 
 /**
- * What an Occasion on `date` gives before its Adjustments, in its unit, or
- * `null` for no fixed amount: the Allowance it fixed, where pro-rated scaled up as well as down
- * by the pattern in force on that date, or on the Worker's Start date if
- * later. Whole for a joiner or leaver, and never scaled in weeks or
- * calendar days.
+ * The Allowance `setting` fixed, unscaled, as its leave counts: calendar
+ * days for weeks, seven to a week. `null` for no fixed amount.
+ */
+function countedAllowanceOf({
+  unit,
+  gives: { allowance },
+}: FixedOccasionSetting): number | null {
+  if (allowance === null) return null;
+  return unit === "weeks" ? allowance * 7 : allowance;
+}
+
+/**
+ * What an Occasion on `date` gives before its Adjustments, as its leave
+ * counts (`countedAllowanceOf`), or `null` for no fixed amount: the
+ * Allowance it fixed, where pro-rated scaled up as well as down by the
+ * pattern in force on that date, or on the Worker's Start date if later.
+ * Whole for a joiner or leaver, and never scaled in weeks or calendar days.
  */
 export function occasionAllowanceOf(
   { date, setting }: Pick<OccasionCounted, "date" | "setting">,
   { startDate, patterns }: OccasionWorker,
 ): number | null {
-  const {
-    unit,
-    proRate,
-    gives: { allowance },
-    fullTimeWeek,
-  } = setting;
+  const { unit, proRate, fullTimeWeek } = setting;
+  const allowance = countedAllowanceOf(setting);
   if (allowance === null || !proRate || countsEveryDay(unit)) return allowance;
   return allowanceOn(
     date < startDate ? startDate : date,
@@ -278,7 +286,7 @@ export const occasionEntitlementsOf = (
     .map((occasion) => ({
       ...rowOf(occasion, by),
       typeId: occasion.typeId,
-      given: occasion.setting.gives.allowance,
+      given: countedAllowanceOf(occasion.setting),
       allowance: occasionAllowanceOf(occasion, by),
       adjustments: occasion.adjustments,
     }));

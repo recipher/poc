@@ -55,7 +55,7 @@ beforeAll(async () => {
   bereavement = await offered("Bereavement leave");
   caring = await offered("Caring leave", {
     unit: "weeks",
-    gives: { allowance: 7 },
+    gives: { allowance: 2 },
   });
   marriage = await offered("Marriage leave", {
     unit: "calendarDays",
@@ -198,7 +198,15 @@ describe("Adjustments to an Occasion", () => {
     }
     opened(worker);
 
+    // 2 weeks and 9 days, less the day asked for.
+    expect(await cell(worker, "Caring leave")).toHaveTextContent(
+      "3 weeks 1 day left",
+    );
     const weeks = await dialogFor(worker, "Caring leave");
+    const madeUp = weeks.getByRole("list", { name: "How it’s made up" });
+    expect(madeUp).toHaveTextContent(/^Allowance2 weeks/);
+    expect(madeUp).toHaveTextContent(/For this Occasion3 weeks 2 days$/);
+    expect(madeUp).not.toHaveTextContent("pro-rated");
     fireEvent.click(weeks.getByRole("button", { name: /^Counter this/ }));
     expect(field(weeks, "Weeks")).toHaveValue(-1);
     expect(field(weeks, "Days")).toHaveValue(-2);
