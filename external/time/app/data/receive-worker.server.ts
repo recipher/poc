@@ -16,6 +16,7 @@ import type { Kysely, Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { accountEmailKeys, emailKeys } from "./account-email-keys.server.ts";
 import { carryOverCauses, fixCarryOversAgain } from "./carry-overs.server.ts";
+import { recordWorkersStartedCounting } from "./counting-since.server.ts";
 import {
   beforeCalendarChange,
   cancelRequested,
@@ -137,6 +138,49 @@ export async function receiveWorker(
       await cancelRequested(trx, worker.id, today);
     }
     if (applied && cause) await recount(trx, [worker.id], today, cause);
+    if (
+      applied &&
+      newer &&
+      (held.country !== worker.country || held.accountId !== worker.accountId)
+    ) {
+      const accountIds = [held.accountId, worker.accountId].filter(
+        (id): id is string => id !== null,
+      );
+      const archivedByAccount = new Map(
+        accountIds.length === 0
+          ? []
+          : (
+              await trx
+                .selectFrom("accountCopies")
+                .select(["id", "archived"])
+                .where("id", "in", accountIds)
+                .execute()
+            ).map(({ id, archived }) => [id, archived]),
+      );
+      await recordWorkersStartedCounting(
+        trx,
+        [
+          {
+            workerId: worker.id,
+            before: {
+              country: held.country,
+              accountId: held.accountId,
+              accountArchived:
+                held.accountId !== null &&
+                (archivedByAccount.get(held.accountId) ?? false),
+            },
+            after: {
+              country: worker.country,
+              accountId: worker.accountId,
+              accountArchived:
+                worker.accountId !== null &&
+                (archivedByAccount.get(worker.accountId) ?? false),
+            },
+          },
+        ],
+        today,
+      );
+    }
     if (applied && newer) {
       await fixForEmployment(trx, worker.id, today, {
         startDate: [held.startDate, worker.startDate],

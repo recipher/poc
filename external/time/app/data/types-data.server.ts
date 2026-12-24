@@ -233,7 +233,7 @@ export function createTypesData(
       );
     },
 
-    async setTypeArchived(id, archived) {
+    async setTypeArchived(id, archived, today) {
       if (!ulid.test(id)) return { ok: false, failure: "notFound" };
       return announcingType(async (trx, record): Promise<ArchiveTypeResult> => {
         const current = await lockedType(trx, id);
@@ -252,7 +252,11 @@ export function createTypesData(
         if (refusal) return refusal;
         const row = await trx
           .updateTable("types")
-          .set({ archived, ...updatedBy })
+          .set({
+            archived,
+            ...(!archived && today ? { restoredOn: today } : {}),
+            ...updatedBy,
+          })
           .where("id", "=", id)
           .returning(writtenTypeColumns)
           .executeTakeFirstOrThrow();

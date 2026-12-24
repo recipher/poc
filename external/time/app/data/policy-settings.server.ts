@@ -20,6 +20,7 @@ import {
 } from "./policy-rows.server.ts";
 import { entryRefusal, unitAbove } from "./policy-layers.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
+import { recordPolicyStartedCounting } from "./counting-since.server.ts";
 
 /**
  * The writes of a Policy's settings, as `author`: its Types', its Leave
@@ -59,19 +60,21 @@ export function createPolicySettingsData(
     policyId: string,
     typeId: string,
     entry: PolicyEntry,
+    today?: string,
   ): Promise<WithdrawPolicyTypeResult> {
     return db
       .transaction()
-      .execute((trx) => writeEntryIn(trx, policyId, typeId, entry));
+      .execute((trx) => writeEntryIn(trx, policyId, typeId, entry, today));
   }
 
   return {
-    setPolicyType(policyId, typeId, settings) {
+    setPolicyType(policyId, typeId, settings, today) {
       // Settings are never a withdrawal, so never refused as one.
       return writeEntry(
         policyId,
         typeId,
         settings,
+        today,
       ) as Promise<SetPolicyTypeResult>;
     },
 
@@ -79,7 +82,7 @@ export function createPolicySettingsData(
       return writeEntry(policyId, typeId, "withdrawn");
     },
 
-    clearPolicyType(policyId, typeId) {
+    clearPolicyType(policyId, typeId, today) {
       return db
         .transaction()
         .execute(async (trx): Promise<SetPolicyTypeResult> => {
@@ -96,9 +99,10 @@ export function createPolicySettingsData(
               .where("id", "=", typeId)
               .forShare()
               .execute();
+            const before = await readPoliciesInUse(trx);
             const refusal = await entryRefusal(
               trx,
-              await readPoliciesInUse(trx),
+              before,
               current,
               typeId,
               undefined,
@@ -109,17 +113,24 @@ export function createPolicySettingsData(
               .where("policyId", "=", policyId)
               .where("typeId", "=", typeId)
               .execute();
+            const after = await readPoliciesInUse(trx);
             await recordPolicyEdit(
               trx,
               current,
               {
-                [typeId]: changeValueOf(
-                  was,
-                  unitAbove(await readPoliciesInUse(trx), current, typeId),
-                ),
+                [typeId]: changeValueOf(was, unitAbove(after, current, typeId)),
               },
               { [typeId]: null },
             );
+            if (today) {
+              await recordPolicyStartedCounting(trx, {
+                before,
+                after,
+                policy: current,
+                typeId,
+                today,
+              });
+            }
           }
           return { ok: true, value: await readPolicy(trx, policyId) };
         });

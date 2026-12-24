@@ -60,6 +60,7 @@ import {
   workersSwitched,
   workersWhoseStandardDayChanges,
 } from "./affected-workers.server.ts";
+import { recordPolicyStartedCounting } from "./counting-since.server.ts";
 
 /**
  * The writes, inside a transaction, that edit a Policy as `author`, each
@@ -156,6 +157,7 @@ export function createPolicyEdits(author: Author) {
     policyId: string,
     typeId: string,
     entry: PolicyEntry,
+    today?: string,
   ): Promise<WithdrawPolicyTypeResult> {
     const current = await lockedPolicy(trx, policyId);
     if (!current) return { ok: false, failure: "notFound" };
@@ -269,6 +271,15 @@ export function createPolicyEdits(author: Author) {
         { [typeId]: was },
         { [typeId]: now },
       );
+      if (today) {
+        await recordPolicyStartedCounting(trx, {
+          before,
+          after: await readPoliciesInUse(trx),
+          policy: current,
+          typeId,
+          today,
+        });
+      }
     }
     return { ok: true, value: await readPolicy(trx, policyId) };
   }

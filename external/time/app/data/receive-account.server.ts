@@ -18,6 +18,7 @@ import type { Kysely, Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { holidaysFloatBy } from "../lib/effective-policy.ts";
 import { accountEmailKeys, emailKeys } from "./account-email-keys.server.ts";
+import { recordWorkersStartedCounting } from "./counting-since.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import { recountAround, systemCauses } from "./recount.server.ts";
 import { workersIn } from "./workers-in.server.ts";
@@ -127,6 +128,26 @@ export async function receiveAccount(
         version: account.version,
       }),
     );
+    if (applied && switches) {
+      const workers = await workersIn(trx, { accountId: account.id });
+      await recordWorkersStartedCounting(
+        trx,
+        workers.map((worker) => ({
+          workerId: worker.id,
+          before: {
+            country: worker.country,
+            accountId: account.id,
+            accountArchived: held.archived,
+          },
+          after: {
+            country: worker.country,
+            accountId: account.id,
+            accountArchived: account.archived,
+          },
+        })),
+        today,
+      );
+    }
     if (!applied || event.detailType === accountAnnouncedDetailType) return;
     await listCache<DB>(trx).clear([
       ...new Set([
