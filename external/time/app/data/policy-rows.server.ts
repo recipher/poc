@@ -2,7 +2,7 @@ import type { Author } from "@poc/db";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { casesOf } from "../lib/cases.ts";
+import { casesOf, listsCases } from "../lib/cases.ts";
 import type { DeadlineKind } from "../lib/deadlines.ts";
 import {
   byCounting,
@@ -217,7 +217,7 @@ export function storedSettings(
       },
       occasion: ({ unit, proRate, gives }) => {
         // Its Cases, where it lists any, are in `policy_type_cases`.
-        const one = "cases" in gives ? undefined : gives;
+        const one = listsCases(gives) ? undefined : gives;
         const allowed = storedAmount(unit, one?.allowance ?? null);
         return {
           counts: false,
@@ -567,15 +567,14 @@ export function changeValueOf(
       occasion: {
         unit: occasion.unit,
         proRate,
-        gives:
-          "cases" in occasion.gives
-            ? {
-                cases: occasion.gives.cases.map((one) => ({
-                  name: one.name,
-                  ...changedAmountOf(one),
-                })),
-              }
-            : changedAmountOf(occasion.gives),
+        gives: listsCases(occasion.gives)
+          ? {
+              cases: occasion.gives.cases.map((one) => ({
+                name: one.name,
+                ...changedAmountOf(one),
+              })),
+            }
+          : changedAmountOf(occasion.gives),
       },
     }),
     ...(rolling && {

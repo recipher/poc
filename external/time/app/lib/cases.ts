@@ -48,7 +48,7 @@ export interface OneAmountSetting extends OccasionSetting {
 export const oneAmountOf = (
   setting: OccasionSetting | undefined,
 ): OneAmountSetting | undefined =>
-  setting && !("cases" in setting.gives)
+  setting && !listsCases(setting.gives)
     ? { ...setting, gives: setting.gives }
     : undefined;
 

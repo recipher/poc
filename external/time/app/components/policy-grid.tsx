@@ -30,7 +30,7 @@ import {
   resolveType,
   type Resolved,
 } from "../lib/effective-policy";
-import { casesIn } from "../lib/cases";
+import { casesIn, listsCases } from "../lib/cases";
 import { blocksText, deadlineAndBlocksText } from "../lib/deadlines";
 import { floatingHolidaysWarning } from "../lib/floating-holidays";
 import {
@@ -162,7 +162,7 @@ function EntryCell({
         occasion: ({ proRate, gives }) => (
           <>
             {/* With a list, each Case's are in the row below. */}
-            {!("cases" in gives) && (
+            {!listsCases(gives) && (
               <DeadlineLine gives={gives} setHere={setHere} />
             )}
             <ApprovalLine resolved={resolved} setHere={setHere} />
