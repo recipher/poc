@@ -24,6 +24,13 @@
 - **Adjustments** made for a Leave year count only while the Type counts per Leave year, and ones made for a Rolling period only while it counts per Rolling period.
 - **A changed Unit**: each Occasion keeps its own, so one Type's Occasions may differ, and more Time off for an older one counts in that one's Unit.
 
+**What is said of an Occasion**
+
+- **It is never in an Event**, not even by its id on a Time off's, as an Arrival isn't. Nothing outside Time needs it, and it would show which leave is for the same death. A Time off's Event names only the Type and the unit its days are in, calendar days included, so the Inbox can't word a **Notification** with a Case or date.
+- **Its History is its own**, and its Time off's never mentions its Case or date. It holds the Case and date it was made with and each change to them. As a changed Case fixes the setting afresh, that Change also holds the setting before and after, and is worded with both amounts. The **Worker** and whoever are their **Approvers** today read all of it.
+- **Approving is stopped once** if the Case or date has changed since the Approver opened the request, and they're asked to look again. Declining isn't.
+- **Going over and being late are never announced**, for an Occasion or a Rolling period, and there's no reminder that a Deadline is near. They're worked out when read, on the form, the cards and the request.
+
 **A closed Leave year** has no bearing on either. The System makes no **Carry-over** for a Type counted either way, so [0073](./0073-a-leave-year-is-fixed-when-it-ends-its-carry-over-stores-the-allowance-and-rule-it-was-made-by.md) stands as written: Time off dated in a closed Leave year may be added, changed or Cancelled as usual, and reworks only the Occasion or the Rolling periods.
 
 ## Considered Options
@@ -34,6 +41,8 @@
 - **A way to refresh an Occasion from today's Policy**: an **Adjustment** already puts a wrong amount right, and a wrong Deadline or most Blocks refuses nothing.
 - **Letting an Occasion take more once its Type counts another way**, by its stored setting: one Type would count two ways in one form. An employer who wants old Occasions to run out leaves the Type as it is and adds another.
 - **Giving Time off already there an Occasion** when its Type changes to per Occasion: an action needed only around a change, and days counted as Working days would have to be counted again in weeks or calendar days.
+- **Naming the Case in an Approver's Notification**: they could tell a death from a wedding without opening it, but it would put "Death of a child" in emails and on lock screens, and in Events that other Apps can hear.
+- **Reminding a Worker before a Deadline**, as [0074](./0074-a-reminder-is-an-event-the-owning-apps-job-announces-once-marking-the-record-it-reminded.md) does for a Carry-over: Time can't tell a death from a wedding, as an Administrator writes the Case names, and a prompt to use up bereavement leave would land badly.
 
 ## Consequences
 
@@ -43,3 +52,5 @@
 - An Occasion made while its Case was wrongly set to no fixed amount takes no Adjustment: changing its Case, or entering its Time off again, is the only remedy.
 - Changing an Occasion's Case to another and back picks up today's setting. Nothing prevents it: once any of its Time off is **Approved**, only an Approver may.
 - An Occasion's Adjustments are always in its stored Unit, so they never convert. A Rolling period's convert as [0086](./0086-a-policy-counts-each-type-in-days-or-hours-and-every-counted-day-stores-both.md) has it.
+- A change to an Occasion notifies nobody, as one to an Arrival doesn't. An Approver who changes the Case of Approved Time off can leave the Worker with less, or over, and the Worker learns of it only from the card and the History.
+- A Case picked by mistake stays in the Occasion's History for good, as History is insert-only.
