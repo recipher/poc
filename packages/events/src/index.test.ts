@@ -913,6 +913,32 @@ describe("a Carry-over expiring Event's detail (ADR 0074)", () => {
     }
   });
 
+  it("accepts the first and last days of the Leave year the days were left in, beside its year", () => {
+    const dated = {
+      ...detail,
+      carriedFromYear: 2026,
+      carriedFrom: { firstDay: "2026-07-15", lastDay: "2027-07-14" },
+    };
+    expect(carryOverExpiringDetail.parse(dated)).toEqual(dated);
+  });
+
+  it("parses an Event from before the Leave year's days were given, as it was", () => {
+    const dayless = { ...detail, carriedFromYear: 2026 };
+    expect(carryOverExpiringDetail.parse(dayless)).toEqual(dayless);
+  });
+
+  it("refuses a Leave year without both its days, or with one that isn't a date", () => {
+    for (const carriedFrom of [
+      { lastDay: "2027-07-14" },
+      { firstDay: "2026-07-15" },
+      { firstDay: "2026-07-15", lastDay: "14 Jul 2027" },
+    ]) {
+      expect(
+        carryOverExpiringDetail.safeParse({ ...detail, carriedFrom }).success,
+      ).toBe(false);
+    }
+  });
+
   /** The detail with no `unusedDays`, as an hours Type's Event has. */
   const withoutDays = (): Record<string, unknown> => {
     const copy: Record<string, unknown> = { ...detail };
@@ -1374,6 +1400,27 @@ describe("a Worker's Leaving date", () => {
   it("must be a date", () => {
     expect(
       workerRecord.safeParse({ ...worker, leavingDate: "soon" }).success,
+    ).toBe(false);
+  });
+});
+
+describe("a Worker's Service date", () => {
+  it("is carried as an ISO date, or null for none", () => {
+    for (const serviceDate of ["2019-03-01", null]) {
+      expect(workerRecord.parse({ ...worker, serviceDate })).toEqual({
+        ...worker,
+        serviceDate,
+      });
+    }
+  });
+
+  it("may be missing, from a publisher before Workers had one", () => {
+    expect(workerRecord.parse(worker)).toEqual(worker);
+  });
+
+  it("must be a date", () => {
+    expect(
+      workerRecord.safeParse({ ...worker, serviceDate: "5 years" }).success,
     ).toBe(false);
   });
 });
@@ -2103,6 +2150,7 @@ describe("the field labels", () => {
       ["region", "Region"],
       ["email", "Email"],
       ["startDate", "Start date"],
+      ["serviceDate", "Service date"],
       ["leavingDate", "Leaving date"],
     ]);
   });
