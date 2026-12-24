@@ -2,16 +2,16 @@ import { FormField } from "@poc/ui/components/form-field";
 import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 
+import { givesLess } from "../../lib/case-differences";
 import {
   caseCountText,
   casesValues,
   occasionAmountValues,
   type OccasionCase,
   oneAmountOf,
-  type OneAmountSetting,
 } from "../../lib/cases";
 import { tickClass } from "../../lib/dialog-form";
-import { occasionLessThan, occasionProRateExample } from "../../lib/occasions";
+import { occasionProRateExample } from "../../lib/occasions";
 import {
   countsEveryDay,
   type FullTimeWeek,
@@ -20,7 +20,7 @@ import {
 } from "../../lib/policies";
 import { DeadlineFields } from "./deadline-fields";
 import { deadlineTyped, typedDeadlineOf } from "./deadline-values";
-import { AmountInput, Suggestion } from "./dialog-parts";
+import { AmountInput, LessThanNote, Suggestion } from "./dialog-parts";
 import { amountOf, typedOf, type Typed } from "./dialog-values";
 
 /** Where one amount starts from after a list: nothing said yet. */
@@ -33,7 +33,8 @@ const noAmount = { allowance: null, deadline: null, mostBlocks: null };
  * (`DeadlineFields`); and, but in weeks or calendar
  * days, whether it's pro-rated, with an
  * example. Where the layer above counts it per
- * Occasion too and this gives less, a note says how, never a refusal.
+ * Occasion too and one amount here gives less, a note says how, never a
+ * refusal; the Cases dialog says it of a list.
  */
 export function OccasionFields({
   unit,
@@ -62,7 +63,7 @@ export function OccasionFields({
   values: Record<string, string> | undefined;
   errors: Partial<Record<string, string>>;
   /** The layer above's per-Occasion setting, and its name, if it has one. */
-  above: { name: string; setting: OneAmountSetting } | undefined;
+  above: { name: string; setting: OccasionSetting } | undefined;
   /** The Allowance converted from the layer above's, where it's in another unit. */
   suggestion?: { amount: number; note: string };
   /** What the pro-rating example is worked against, as in the Type dialog. */
@@ -98,17 +99,17 @@ export function OccasionFields({
     Number.isFinite(amount)
       ? amount
       : undefined;
-  // An Allowance still to be given, or in another unit, isn't compared.
-  const compared = !noFixedAmount && above?.setting.unit === unit;
   const less =
     above && !byCase
-      ? occasionLessThan(
+      ? givesLess(
           {
-            allowance: compared ? (given ?? null) : null,
-            ...deadlineTyped(deadline),
+            unit,
+            gives: {
+              allowance: noFixedAmount ? null : given,
+              ...deadlineTyped(deadline),
+            },
           },
-          above.setting.gives,
-          unit,
+          above.setting,
         )
       : [];
 
@@ -254,12 +255,7 @@ export function OccasionFields({
           </p>
         </div>
       )}
-      {less.length > 0 && above && (
-        <p className="text-xs font-medium text-amber-700">
-          Less than {above.name} gives: {less.join("; ")}. Allowed, but is it
-          meant?
-        </p>
-      )}
+      {above && <LessThanNote name={above.name} less={less} />}
     </>
   );
 }

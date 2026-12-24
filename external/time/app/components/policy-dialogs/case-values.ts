@@ -1,3 +1,4 @@
+import type { TypedCase } from "../../lib/case-differences";
 import {
   caseAmountText,
   type CaseValues,
@@ -81,18 +82,27 @@ export const caseValuesOf = ({
   }),
 });
 
-/** What `edited` gives, as its line says it: "10 days · up to 1 Block". */
-export function caseLineText(
-  { noFixedAmount, allowance, deadline }: EditedCase,
+/** `edited` as a Case, its Allowance missing until one is typed. */
+export function typedCaseOf(
+  { name, noFixedAmount, allowance, deadline }: EditedCase,
   unit: OccasionUnit,
-) {
+): TypedCase {
   const typed = `${allowance.value}${allowance.minutes}`.trim() !== "";
-  if (!noFixedAmount && !typed) return "No amount yet";
-  return caseAmountText(
-    {
-      allowance: noFixedAmount ? null : amountOf(allowance, unit),
-      ...deadlineTyped(deadline),
-    },
-    unit,
-  );
+  return {
+    name,
+    allowance: noFixedAmount
+      ? null
+      : typed
+        ? amountOf(allowance, unit)
+        : undefined,
+    ...deadlineTyped(deadline),
+  };
+}
+
+/** What `edited` gives, as its line says it: "10 days · up to 1 Block". */
+export function caseLineText(edited: EditedCase, unit: OccasionUnit) {
+  const { allowance, ...rest } = typedCaseOf(edited, unit);
+  return allowance === undefined
+    ? "No amount yet"
+    : caseAmountText({ allowance, ...rest }, unit);
 }
