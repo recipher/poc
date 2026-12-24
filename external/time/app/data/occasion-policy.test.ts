@@ -7,6 +7,7 @@ import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
+import { migrations } from "../../db/migrations/index.ts";
 import type { DB } from "../../db/types.ts";
 import { effectivePolicy } from "../lib/effective-policy.ts";
 import {
@@ -220,8 +221,8 @@ describe("what the form may send of a Type counted per Occasion", () => {
   });
 
   it("is refused with no unit of its own, or an amount its unit can't hold", () => {
-    const { unit: _, ...unitless } = sent;
-    expect(errorsOf(unitless)).toEqual([
+    const unitless = Object.entries(sent).filter(([field]) => field !== "unit");
+    expect(errorsOf(Object.fromEntries(unitless))).toEqual([
       ["unit", "Choose days, hours or weeks"],
     ]);
     expect(
@@ -346,6 +347,19 @@ describe("the server a deploy behind", () => {
       windowOpensWeeks: null,
       backdating: "days",
       backdatingDays: 7,
+    });
+  });
+
+  it("is left Types that don't count when the migration is undone", async () => {
+    const type = await added("Undone leave", perOccasion({ unit: "weeks" }));
+    const migration = migrations["2026123380_add_policy_types_per_occasion"]!;
+
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    expect(await entryOf(type.id)).toEqual({
+      ...perOccasion(),
+      counting: doesNotCount,
     });
   });
 
