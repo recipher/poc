@@ -16,6 +16,14 @@
 
 - Its Allowance, length, direction, pro-rating and Full-time week are today's Policy's, and the Working pattern is read as it's recorded now. An edit or a move applies at once, and Time off of the Type taken before a move still counts.
 
+**A Type that changes how it counts**, or is no longer offered, by a Policy edit or a move of Country or Account
+
+- **Nothing is rewritten.** Time off with an Occasion counts against that Occasion alone, for good. Time off with neither an Occasion nor an **Arrival** counts however today's Policy counts its Type, whenever it was taken, and against nothing while that is per Occasion. Changing the Policy back restores every figure.
+- **To per Occasion**: Time off already there is never given an Occasion. To count it, it's Cancelled and entered again. The form and the request point out any from the last 12 months.
+- **From per Occasion**: the stored setting outlives its Case, but an Occasion takes new Time off only while its Type counts per Occasion, as an Arrival does. What's **Requested** may still be Approved. Its date may be changed and an Adjustment made to it; its Case may not be changed, as today's Policy has none to pick.
+- **Adjustments** made for a Leave year count only while the Type counts per Leave year, and ones made for a Rolling period only while it counts per Rolling period.
+- **A changed Unit**: each Occasion keeps its own, so one Type's Occasions may differ, and more Time off for an older one counts in that one's Unit.
+
 **A closed Leave year** has no bearing on either. The System makes no **Carry-over** for a Type counted either way, so [0073](./0073-a-leave-year-is-fixed-when-it-ends-its-carry-over-stores-the-allowance-and-rule-it-was-made-by.md) stands as written: Time off dated in a closed Leave year may be added, changed or Cancelled as usual, and reworks only the Occasion or the Rolling periods.
 
 ## Considered Options
@@ -24,9 +32,12 @@
 - **Storing an Occasion's finished amount**, such as 3 days: it would stay wrong when an **Approver** corrected a Working pattern entered late.
 - **Fixing a forward Rolling period on the day it opens**: that day moves whenever earlier Time off is Cancelled or recorded late, so a stored setting would have to be moved, dropped or remade each time, and backward periods would still need the other rule.
 - **A way to refresh an Occasion from today's Policy**: an **Adjustment** already puts a wrong amount right, and a wrong Deadline or most Blocks refuses nothing.
+- **Letting an Occasion take more once its Type counts another way**, by its stored setting: one Type would count two ways in one form. An employer who wants old Occasions to run out leaves the Type as it is and adds another.
+- **Giving Time off already there an Occasion** when its Type changes to per Occasion: an action needed only around a change, and days counted as Working days would have to be counted again in weeks or calendar days.
 
 ## Consequences
 
+- A Worker part way through an Occasion loses the use of what's left if the Type stops counting per Occasion, and one part way through leave entered before it started gets a fresh amount. The Policy's dialog says so before it's saved, and refuses nothing.
 - A higher Allowance reaches Rolling periods at once, but only Occasions made after it. For one already made, an Administrator adds an Adjustment.
 - A lower Allowance can show leave taken in a past Rolling period as over. The Policy's **History** says what changed and when.
 - An Occasion made while its Case was wrongly set to no fixed amount takes no Adjustment: changing its Case, or entering its Time off again, is the only remedy.
