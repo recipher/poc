@@ -10,6 +10,7 @@ import type {
   Accrual,
   ArrivalUnit,
   BackdatingKind,
+  DayUnit,
   Family,
   HolidaysKind,
   OccasionGives,
@@ -407,6 +408,19 @@ export interface RequirementReminders {
   workerId: string;
 }
 
+export interface RollingAdjustments {
+  amount: Numeric | null;
+  amountMinutes: number | null;
+  date: string;
+  id: string;
+  madeAt: Generated<Timestamp>;
+  madeBy: Author;
+  reason: string;
+  typeId: string;
+  unit: DayUnit;
+  workerId: string;
+}
+
 export interface TimeOff {
   arrivalId: string | null;
   countedTo: string | null;
@@ -545,6 +559,7 @@ export interface DB {
   policyTypeSchedulingRules: PolicyTypeSchedulingRules;
   policyTypeTiers: PolicyTypeTiers;
   requirementReminders: RequirementReminders;
+  rollingAdjustments: RollingAdjustments;
   timeOff: TimeOff;
   timeOffDays: TimeOffDays;
   timeOffGiven: TimeOffGiven;

@@ -6,6 +6,7 @@ import type { RollingSetting } from "./rolling-setting.ts";
 import {
   backwardPeriodOf,
   forwardPeriodOf,
+  rollingChangeText,
   rollingLeaveOf,
   rollingLessThan,
   rollingDifferences,
@@ -49,14 +50,17 @@ const leaveOf = (
   {
     setting = {},
     patterns = [],
+    adjustments = [],
   }: {
     setting?: Partial<RollingSetting>;
     patterns?: ReturnType<typeof pattern>[];
+    adjustments?: { date: string; amount: number }[];
   } = {},
 ) =>
   rollingLeaveOf({
     setting: { ...fiveInTwelve, ...setting },
     days: counted,
+    adjustments,
     patterns,
     fullTimeWeek: { days: 5, minutes: 2400 },
     today,
@@ -379,6 +383,178 @@ describe("forward Rolling periods", () => {
       { on: "2027-08-02", left: 3, by: -1, because: "leave" },
       { on: "2028-08-02", left: 4, by: 1, because: "leave" },
     ]);
+  });
+});
+
+describe("an Adjustment in backward Rolling periods", () => {
+  const added = (date: string, amount: number) => ({
+    adjustments: [{ date, amount }],
+  });
+
+  it("counts for each day whose period holds its date: 1 March 2027 until 29 February 2028", () => {
+    const leave = leaveOf([], added("2027-03-01", 2));
+
+    expect(leave.countsFor("2027-03-01")).toEqual({
+      start: "2027-03-01",
+      end: "2028-02-29",
+    });
+    expect(
+      ["2027-02-28", "2027-03-01", "2028-02-29", "2028-03-01"].map(
+        (day) => leave.balanceOn(day).left,
+      ),
+    ).toEqual([5, 7, 7, 5]);
+  });
+
+  it.each([
+    ["2027-02-28", 1, "months", "2027-03-27"],
+    ["2028-02-29", 12, "months", "2029-02-28"],
+    ["2027-03-01", 1, "weeks", "2027-03-07"],
+  ] as const)("on %s, in %i %s, counts until %s", (date, count, unit, end) => {
+    expect(
+      leaveOf([], { setting: { length: { count, unit } } }).countsFor(date),
+    ).toEqual({ start: date, end });
+  });
+
+  it("clears days already over only when dated on or before them", () => {
+    const over = (date: string) =>
+      leaveOf(days("2026-03-09", 7), added(date, 2)).days.filter(
+        ({ over }) => over > 0,
+      ).length;
+
+    expect(over("2026-03-14")).toBe(0);
+    expect(over("2026-03-15")).toBe(1);
+    expect(over("2026-03-16")).toBe(2);
+  });
+
+  it("isn't pro-rated, and one taking away may leave less than nothing", () => {
+    const part = { patterns: [pattern("2026-01-01", 3)] };
+
+    expect(
+      leaveOf([], { ...part, ...added("2026-12-01", 1) }).balanceOn(today),
+    ).toMatchObject({ entitlement: 4, left: 4 });
+    expect(
+      leaveOf([], { ...part, ...added("2026-12-01", -4) }).balanceOn(today)
+        .left,
+    ).toBe(-1);
+  });
+
+  it("is among the dates the Balance changes, starting and stopping", () => {
+    const leave = leaveOf([], added("2027-03-01", 1));
+    const changes = leave.changesAfter(today);
+
+    expect(changes).toEqual([
+      { on: "2027-03-01", left: 6, by: 1, because: "adjustment", starts: 1 },
+      { on: "2028-03-01", left: 5, by: -1, because: "adjustment", stops: 1 },
+    ]);
+    expect(changes.map((change) => rollingChangeText(change, "days"))).toEqual([
+      "1 day added starts counting",
+      "1 day added stops counting",
+    ]);
+  });
+
+  it("stops counting beside leave that drops out the same day, each said", () => {
+    // Two days back, less one added.
+    const both = leaveOf(
+      [{ ...days("2026-03-09", 1)[0]!, amount: 2 }],
+      added("2026-03-09", 1),
+    ).changesAfter(today);
+    expect(both).toEqual([
+      { on: "2027-03-09", left: 5, by: 1, because: "leave", stops: 1 },
+    ]);
+    expect(rollingChangeText(both[0]!, "days")).toBe(
+      "2 days back, 1 day added stops counting",
+    );
+
+    const [away] = leaveOf([], added("2026-03-09", -1.5)).changesAfter(today);
+    expect(rollingChangeText(away!, "days")).toBe(
+      "1.5 days taken away stop counting",
+    );
+  });
+
+  it("countered on the same date, changes nothing", () => {
+    const leave = leaveOf([], {
+      adjustments: [
+        { date: "2026-12-01", amount: 2 },
+        { date: "2026-12-01", amount: -2 },
+      ],
+    });
+
+    expect(leave.balanceOn(today).left).toBe(5);
+    expect(leave.changesAfter(today)).toEqual([]);
+  });
+});
+
+describe("an Adjustment in forward Rolling periods", () => {
+  const forward = (...dates: string[]) => ({
+    setting: { runs: "forward" as const },
+    adjustments: dates.map((date) => ({ date, amount: 1 })),
+  });
+  const entitled = (leave: ReturnType<typeof leaveOf>) =>
+    leave.periods.map(({ start, entitlement }) => [start, entitlement]);
+  // To 7 June 2027, then none until 2 August.
+  const held = [...days("2026-06-08", 1), ...days("2027-08-02", 1)];
+
+  it("counts in the period holding its date, or else in the next to open", () => {
+    const within = leaveOf(held, forward("2027-06-07"));
+    expect(entitled(within)).toEqual([
+      ["2026-06-08", 6],
+      ["2027-08-02", 5],
+    ]);
+    expect(within.countsFor("2027-06-07")).toEqual({
+      start: "2026-06-08",
+      end: "2027-06-07",
+    });
+
+    expect(entitled(leaveOf(held, forward("2027-06-08")))).toEqual([
+      ["2026-06-08", 5],
+      ["2027-08-02", 6],
+    ]);
+    // One before them all is for the first.
+    expect(entitled(leaveOf(held, forward("2026-01-05")))).toEqual([
+      ["2026-06-08", 6],
+      ["2027-08-02", 5],
+    ]);
+  });
+
+  it("opens none, waiting for the next, and adds to what a new one would give", () => {
+    const leave = leaveOf(days("2026-06-08", 1), forward("2027-07-01"));
+
+    expect(leave.periods).toHaveLength(1);
+    expect(leave.countsFor("2027-07-01")).toBeUndefined();
+    expect(leave.balanceOn(today).left).toBe(4);
+    expect(leave.balanceOn("2027-06-20").left).toBe(6);
+    // Years on, it still waits.
+    expect(leave.balanceOn("2030-01-01").left).toBe(6);
+    // One opened too early to reach its date wouldn't hold it.
+    const later = leaveOf([], forward("2028-03-01"));
+    expect(later.balanceOn(today).left).toBe(5);
+    expect(later.changesAfter(today)).toEqual([
+      { on: "2027-03-02", left: 6, by: 1, because: "adjustment", starts: 1 },
+    ]);
+  });
+
+  it("is placed again by its date when periods move", () => {
+    const adjusted = forward("2027-06-05");
+
+    expect(entitled(leaveOf(held, adjusted))[0]).toEqual(["2026-06-08", 6]);
+    // The first now ends on 1 March 2027.
+    expect(
+      entitled(leaveOf([...days("2026-03-02", 1), ...held], adjusted)),
+    ).toEqual([
+      ["2026-03-02", 5],
+      ["2027-08-02", 6],
+    ]);
+  });
+
+  it("clears days over from anywhere in their period", () => {
+    const over = (...dates: string[]) =>
+      leaveOf(days("2026-06-08", 6), forward(...dates)).days.filter(
+        ({ over }) => over > 0,
+      ).length;
+
+    expect(over()).toBe(1);
+    expect(over("2027-06-07")).toBe(0);
+    expect(over("2027-06-08")).toBe(1);
   });
 });
 

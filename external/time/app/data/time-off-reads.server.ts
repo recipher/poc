@@ -17,6 +17,7 @@ import type { Adjustment, StandingDay } from "../lib/balances.ts";
 import type { CarryOver } from "../lib/carry-overs.ts";
 import type { ArrivalUnit, OccasionUnit } from "../lib/policies.ts";
 import type { OccasionShown } from "../lib/occasions.ts";
+import type { RollingAdjustment } from "../lib/rolling-adjustments.ts";
 import type { OccasionChange } from "../lib/occasion-history.ts";
 import type { ClashingTimeOff } from "../lib/clash.ts";
 import type { HeldHolidays } from "../lib/floating-holidays.ts";
@@ -42,6 +43,7 @@ import { readHeldHolidays } from "./held-holidays.server.ts";
 import { occasionHistory, readOccasions } from "./occasions.server.ts";
 import { openSince } from "./open-absence.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
+import { readRollingAdjustments } from "./rolling-adjustments.server.ts";
 import { type DaysGiven, readDaysGiven } from "./days-given.server.ts";
 import {
   countedOf,
@@ -271,6 +273,11 @@ export interface TimeOffReads {
    * Type and Leave year, oldest first: what their Balances add up.
    */
   adjustments(workerId: string): Promise<Adjustment[]>;
+  /**
+   * Every Adjustment to the Worker with `workerId`'s Rolling periods, of
+   * every Type, by date, each in the unit it was made in.
+   */
+  rollingAdjustments(workerId: string): Promise<RollingAdjustment[]>;
   /**
    * Every Carry-over of the Worker with `workerId`, of every Type and
    * Leave year, oldest first: what their Balances add, and what a closed
@@ -900,6 +907,10 @@ export function createTimeOffReads(
 
     async adjustments(workerId) {
       return readAdjustments(db, [workerId]);
+    },
+
+    async rollingAdjustments(workerId) {
+      return readRollingAdjustments(db, [workerId]);
     },
 
     async carryOvers(workerId) {

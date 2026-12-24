@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { countingEffectLines } from "./counting-change.ts";
+import { countingEffectLines, countingMayAffect } from "./counting-change.ts";
 
 const nothing = {
   noMore: 0,
@@ -50,5 +50,19 @@ describe("what a change to how a Type counts does, in words", () => {
 
   it("says nothing where nothing applies", () => {
     expect(countingEffectLines(nothing, "leave")).toEqual([]);
+  });
+});
+
+describe("whether a change is worth asking about", () => {
+  const type = { archived: false };
+  it.each([
+    ["rolling", "leaveYear", true],
+    ["rolling", "none", true],
+    ["leaveYear", "rolling", true],
+    ["none", "occasion", true],
+    ["leaveYear", "none", false],
+    ["rolling", "rolling", false],
+  ] as const)("from %s to %s: %s", (now, next, asks) => {
+    expect(countingMayAffect(type, { per: now }, [{ per: next }])).toBe(asks);
   });
 });

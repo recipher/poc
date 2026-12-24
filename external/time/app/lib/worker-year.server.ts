@@ -314,6 +314,7 @@ export async function readWorkerYear(
     held,
     ruledTimeOff,
     everyDay,
+    rollingAdjustments,
     recentDays,
   ] = await Promise.all([
     time.workingCalendarInput(workerId, years),
@@ -367,6 +368,7 @@ export async function readWorkerYear(
     countsRolling(policy)
       ? timeOffData.standingDays(workerId, "0001-01-01", "9999-12-31", today)
       : [],
+    countsRolling(policy) ? timeOffData.rollingAdjustments(workerId) : [],
     // What the form points out as counting against nothing.
     perOccasion.size > 0
       ? timeOffData.standingDays(
@@ -402,7 +404,12 @@ export async function readWorkerYear(
     }));
   const employed = { startDate, leavingDate };
   const calendar = workingCalendarOf(input);
-  const rolling = rollingOfferedOf(policy, everyDay, calendar);
+  const rolling = rollingOfferedOf(
+    policy,
+    everyDay,
+    rollingAdjustments,
+    calendar,
+  );
   const offered = policy.types.flatMap(
     ({ type, settings: { counting, ...settings } }): OfferedType[] => {
       const rules = ruled.find(({ typeId }) => typeId === type.id)?.rules;
@@ -522,7 +529,12 @@ export async function readWorkerYear(
     // Beside the Balances: a card for each Type counted per Rolling
     // period, read for today whichever Leave year this is.
     rollingCards: rollingCardsOf(
-      rollingTypesOf(policy, { days: everyDay, calendar, today }),
+      rollingTypesOf(policy, {
+        days: everyDay,
+        adjustments: rollingAdjustments,
+        calendar,
+        today,
+      }),
       today,
     ).map((card) => ({ ...card, colour: colours[card.typeId] ?? 0 })),
     // One for each Type with something of theirs dated in the Leave year.

@@ -558,6 +558,71 @@ describe("time_app", () => {
     ).rejects.toThrow(/never changed/);
   });
 
+  it("can add Adjustments to a Rolling period, never change or delete one, each in one unit", async () => {
+    await grantAppRole(owner, "time", "time_app");
+
+    const { rows } = await sql<{ inserts: boolean; deletes: boolean }>`
+      select has_table_privilege('time_app', 'rolling_adjustments', 'insert') as inserts,
+        has_table_privilege('time_app', 'rolling_adjustments', 'delete') as deletes
+    `.execute(owner);
+    expect(rows).toEqual([{ inserts: true, deletes: false }]);
+
+    const by = { id: "system", name: "System", email: "" };
+    const typeId = "01KH00000000000000000000RT";
+    await sql`insert into types (id, name, family, created_by, updated_by) values (${typeId}, 'Rolling adjustments leave', 'leave', ${JSON.stringify(by)}, ${JSON.stringify(by)})`.execute(
+      owner,
+    );
+    const id = "01KH00000000000000000000RA";
+    const add = (more: {
+      unit?: "days" | "hours";
+      amount?: string;
+      amountMinutes?: number;
+      reason?: string;
+    }) =>
+      app
+        .insertInto("rollingAdjustments")
+        .values({
+          id,
+          workerId: "01KH00000000000000000000RW",
+          typeId,
+          date: "2027-03-01",
+          unit: "days",
+          reason: "Long journey",
+          madeBy: by,
+          ...more,
+        })
+        .execute();
+
+    for (const wrong of [
+      {},
+      { amountMinutes: 60 },
+      { unit: "hours", amount: "1" },
+      { amount: "1", amountMinutes: 60 },
+      { unit: "weeks" as "days", amount: "1" },
+    ] as const) {
+      await expect(add(wrong)).rejects.toThrow(/unit_amount_check/);
+    }
+    for (const wrong of [
+      { amount: "0" },
+      { amount: "0.3" },
+      { amount: "1", reason: " " },
+    ]) {
+      await expect(add(wrong)).rejects.toThrow(/check/);
+    }
+
+    await add({ amount: "-1.5" });
+    // Insert-only: not even the owner changes one.
+    for (const as of [app, owner]) {
+      await expect(
+        as
+          .updateTable("rollingAdjustments")
+          .set({ reason: "Changed" })
+          .where("id", "=", id)
+          .execute(),
+      ).rejects.toThrow(/never changed/);
+    }
+  });
+
   it("can add to and change Timesheet days but never delete them", async () => {
     await grantAppRole(owner, "time", "time_app");
 

@@ -37,7 +37,7 @@ const wayOf = (counting: Counting) => ({
  * and only the lines that apply. A note, never a refusal. The Policy page's
  * action works it out afresh for each way chosen (`preview-type`), and it's
  * asked only where per Occasion is on either side, or Rolling periods
- * start or turn the other way.
+ * start, stop or turn the other way.
  */
 export function CountingEffectsNote({
   type,
