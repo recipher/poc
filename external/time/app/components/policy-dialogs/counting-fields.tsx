@@ -21,7 +21,7 @@ const countingChoices = [
   [
     "rolling",
     "Per Rolling period",
-    "An Allowance in any 12 months, say, whatever the Leave year",
+    "An Allowance in 12 months, say, whatever the Leave year",
   ],
   [
     "occasion",

@@ -9,14 +9,16 @@ import {
 import { useId, useState } from "react";
 
 import { tickClass } from "../../lib/dialog-form";
+import type { DayUnit, FullTimeWeek } from "../../lib/policies";
 import {
-  type DayUnit,
-  type FullTimeWeek,
   mostRollingLength,
   type RollingLengthUnit,
   rollingLengthUnits,
+  type RollingRuns,
+  rollingRuns,
+  rollingRunsTexts,
   type RollingSetting,
-} from "../../lib/policies";
+} from "../../lib/rolling-setting";
 import {
   rollingExampleText,
   rollingLessThan,
@@ -28,7 +30,7 @@ import { amountOf, typedOf, type Typed } from "./dialog-values";
 /**
  * The settings of a Type counted per Rolling period (ADR 0103), its unit
  * chosen above them, as a sentence: its Allowance, in so many months or
- * weeks, back from each day taken, with an example in dates; and whether
+ * weeks, from the first day taken or back from each day taken, with an example in dates; and whether
  * it's pro-rated, up as well as down, with another. Where the layer above
  * counts it so too, in the same unit, and this gives less, a note says
  * how, never a refusal.
@@ -37,6 +39,8 @@ export function RollingFields({
   unit,
   initial,
   blank = false,
+  runs,
+  onRuns,
   values,
   errors,
   above,
@@ -48,6 +52,9 @@ export function RollingFields({
   initial: RollingSetting;
   /** Whether its Allowance starts blank, to be said in `unit`. */
   blank?: boolean;
+  /** Which way it runs. */
+  runs: RollingRuns;
+  onRuns: (runs: RollingRuns) => void;
   /** What was typed, when the action refused it. */
   values: Record<string, string> | undefined;
   errors: Partial<Record<string, string>>;
@@ -93,7 +100,7 @@ export function RollingFields({
   const less =
     above && given !== undefined && length
       ? rollingLessThan(
-          { unit, allowance: given, length, runs: initial.runs, proRate },
+          { unit, allowance: given, length, runs, proRate },
           { ...above.setting, unit },
         )
       : [];
@@ -125,7 +132,10 @@ export function RollingFields({
             typed={allowance}
             onChange={setAllowance}
           />
-          <span>{unit === "days" ? "days in any" : "in any"}</span>
+          <span>
+            {unit === "days" ? "days " : ""}
+            {runs === "forward" ? "in" : "in any"}
+          </span>
           <Input
             name="rollingLength"
             type="number"
@@ -153,9 +163,22 @@ export function RollingFields({
               ))}
             </SelectContent>
           </Select>
-          {/* The one way it runs yet. */}
-          <input type="hidden" name="rollingRuns" value={initial.runs} />
-          <span>back from each day taken</span>
+          <input type="hidden" name="rollingRuns" value={runs} />
+          <Select
+            value={runs}
+            onValueChange={(next) => onRuns(next as RollingRuns)}
+          >
+            <SelectTrigger aria-label="Rolling period runs" className="w-56">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {rollingRuns.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {rollingRunsTexts[value]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         {wrong.length > 0 && (
           <div
@@ -175,7 +198,7 @@ export function RollingFields({
           />
         )}
         <p className="text-xs text-muted-foreground">
-          {length && `${rollingExampleText({ length })} `}
+          {length && `${rollingExampleText({ length, runs })} `}
           Days beyond the Allowance are shown, never refused.
         </p>
       </fieldset>
@@ -192,6 +215,7 @@ export function RollingFields({
         </label>
         <p className="pl-6 text-xs text-muted-foreground">
           {rollingProRateExample({
+            runs,
             proRate,
             allowance: given,
             unit,

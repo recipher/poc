@@ -10,7 +10,8 @@ import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
-import type { RollingSetting, TypeSettings } from "../lib/policies";
+import type { TypeSettings } from "../lib/policies";
+import type { RollingSetting } from "../lib/rolling-setting";
 import { renderAt } from "../test/render";
 
 // A Type counted per Rolling period on My time off and in Team (ADR 0103):
@@ -217,6 +218,105 @@ describe("a Rolling period's card", () => {
     await move("TO");
     expect(await left()).toBe("18 days left");
     await move("GB");
+  });
+
+  describe("running forward", () => {
+    const forward = (setting: Partial<RollingSetting> = {}) =>
+      settings({ runs: "forward", ...setting });
+    beforeEach(async () => {
+      await setTo((await policies.defaultPolicy()).id, forward());
+    });
+
+    it("gives the open period's dates and what's left, then any later one booked leave opens, whichever Leave year is on screen, in Team too", async () => {
+      await leave("2026-09-07", "2026-09-08");
+      await leave("2027-08-02", "2027-08-02", true);
+      // After it ends, on 6 Sep 2027.
+      await leave("2027-10-04", "2027-10-06");
+
+      for (const [url, as] of [
+        ["/my-time-off/2027", asOliver],
+        ["/my-time-off/2026", asOliver],
+        [`/team/${oliver.id}/time-off/2026`, asApprover],
+      ] as const) {
+        const card = await cardAt(url, as);
+        expect(card).toHaveTextContent("2 days left of 5 days");
+        expect(card).toHaveTextContent("7 Sep 2026 – 6 Sep 2027");
+        expect(card).toHaveTextContent(
+          "2 days taken · 0 days booked · 1 day awaiting a decision",
+        );
+        expect(within(card).getByText("After that")).toBeVisible();
+        expect(changesOn(card)).toEqual([
+          "4 Oct 2027 | 2 days left | a new 12 months",
+        ]);
+        expect(card).not.toHaveTextContent(/rolling|in any|when that changes/i);
+      }
+    });
+
+    it("gives the full amount with none open, and says what starts one", async () => {
+      // Ended on 1 June.
+      await leave("2026-06-02");
+
+      const card = await cardAt("/my-time-off/2027");
+
+      expect(card).toHaveTextContent("5 days left of 5 days");
+      expect(card).toHaveTextContent(
+        "12 months start with the first day taken",
+      );
+      expect(card).not.toHaveTextContent("After that");
+    });
+
+    it("is reworked, every later period with it, by leave recorded late, moved, Declined and Cancelled", async () => {
+      const said = async () => {
+        const card = await cardAt("/my-time-off/2027");
+        return [
+          within(card).getByText(/ – \d|start with/).textContent,
+          within(card).getByText(/ (left|over)$/, { selector: "strong" })
+            .textContent,
+          ...changesOn(card).map((row) => row.replace(/ \| a new.*/, "")),
+        ];
+      };
+      await leave("2026-09-07");
+      const autumn = await leave("2027-09-07", "2027-09-07", true);
+      const first = ["7 Sep 2026 – 6 Sep 2027", "4 days left"];
+      expect(await said()).toEqual([...first, "7 Sep 2027 | 4 days left"]);
+
+      // Recorded late, it holds September 2026 and ends sooner.
+      const late = await leave("2026-08-03", "2026-08-03", true);
+      await leave("2027-08-09");
+      expect(await said()).toEqual([
+        "3 Aug 2026 – 2 Aug 2027",
+        "3 days left",
+        "9 Aug 2027 | 3 days left",
+      ]);
+      const decided = await approver.decideTimeOff(
+        { id: late, workerId: oliver.id, decision: "declined" },
+        today,
+      );
+      expect(decided.ok).toBe(true);
+      const restored = ["7 Sep 2026 – 6 Sep 2027", "3 days left"];
+      expect(await said()).toEqual([...restored, "7 Sep 2027 | 4 days left"]);
+
+      const moved = await own.changeOwnTimeOff(
+        {
+          id: autumn,
+          workerId: oliver.id,
+          firstDay: "2027-09-06",
+          lastDay: "2027-09-06",
+          startsAfternoon: false,
+          endsMorning: false,
+        },
+        today,
+      );
+      expect(moved.ok).toBe(true);
+      expect(await said()).toEqual(["7 Sep 2026 – 6 Sep 2027", "2 days left"]);
+
+      const cancelled = await own.cancelOwnTimeOff(
+        { id: autumn, workerId: oliver.id },
+        today,
+      );
+      expect(cancelled.ok).toBe(true);
+      expect(await said()).toEqual(restored);
+    });
   });
 
   it("counts no leave for an Arrival, and an Open Absence to today", async () => {

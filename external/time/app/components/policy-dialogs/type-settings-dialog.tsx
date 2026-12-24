@@ -27,7 +27,6 @@ import {
   occasionAmountText,
   type OccasionSetting,
   rollingAmountText,
-  type RollingSetting,
   type OccasionUnit,
   setsOwnUnit,
   type CountingPer,
@@ -46,6 +45,7 @@ import {
   unlimited,
   withCaps,
 } from "../../lib/policies";
+import type { RollingRuns, RollingSetting } from "../../lib/rolling-setting";
 import { proRateExample } from "../../lib/pro-rating";
 import { cn } from "@poc/ui/lib/utils";
 import {
@@ -234,6 +234,12 @@ function TypeSettingsForm({
   const perRolling = perRollingOf(initial);
   const perOccasion = perOccasionOf(initial);
   const perArrival = perArrivalOf(initial);
+  // Kept across units, and said of the change before it's saved.
+  const [runs, setRuns] = useState<RollingRuns>(
+    (values?.rollingRuns as RollingRuns | undefined) ??
+      (perRolling ?? (above && perRollingOf(above.settings)) ?? freshRolling)
+        .runs,
+  );
   const [counts, setCounts] = useState<CountingPer>(
     (values?.counts as CountingPer | undefined) ?? initial.counting.per,
   );
@@ -306,7 +312,7 @@ function TypeSettingsForm({
   };
   /**
    * As `arrivalIn`, for a Type counted per Rolling period, whose length
-   * and direction carry across units.
+   * carries across units.
    */
   const rollingIn = (
     inUnit: DayUnit,
@@ -707,6 +713,8 @@ function TypeSettingsForm({
                 unit={dayUnit}
                 initial={rollingIn(dayUnit).setting}
                 blank={rollingIn(dayUnit).blank}
+                runs={runs}
+                onRuns={setRuns}
                 values={values}
                 errors={errors}
                 suggestion={allowanceSuggestion}
@@ -786,6 +794,7 @@ function TypeSettingsForm({
         above={above}
         counts={counts}
         unit={unit}
+        runs={runs}
         withdraws={withdraws}
         action={check?.action}
       />

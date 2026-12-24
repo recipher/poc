@@ -16,6 +16,7 @@ import {
   units,
   type TypeSettings,
 } from "../lib/policies";
+import { rollingRuns } from "../lib/rolling-setting";
 import { type CountingEffects, countingPers } from "../lib/counting-change";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
@@ -46,6 +47,7 @@ import {
 const countingWayInput = z.object({
   counts: z.enum(countingPers),
   unit: z.enum(units),
+  runs: z.enum(rollingRuns).optional(),
 });
 
 /** Why a write that names a Type or the Policy is refused, for its form. */
@@ -203,12 +205,12 @@ const writes: Record<string, Write> = {
   async "preview-type"(policies, { typeId, ...values }, _id, today, layer) {
     const parsed = countingWayInput.safeParse(values);
     if (!typeId || !parsed.success) return undefined;
-    const { counts: per, unit } = parsed.data;
+    const { counts: per, unit, runs } = parsed.data;
     return {
       ok: true,
       effects: await policies.countingEffects(
         layer,
-        { typeId, per, unit },
+        { typeId, per, unit, runs },
         today,
       ),
     };

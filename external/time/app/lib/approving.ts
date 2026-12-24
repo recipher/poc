@@ -17,6 +17,7 @@ import type { Family } from "./policies";
 import {
   leftInRollingText,
   overRollingText,
+  startsNewText,
   type RollingAsking,
 } from "./rolling-asking";
 import { countsAgainstNothingText } from "./uncounted";
@@ -95,7 +96,7 @@ export function approvingOf({
  * Approving a request of a Type counted per Rolling period, `asking` what
  * it does to them (`askingInRolling`): its own days over, other leave it
  * would put over, named as its Type's `family` is, and its days `outside`
- * the Worker's employment.
+ * the Worker's employment. A forward one it starts is a note.
  */
 export const approvingInRolling = ({
   asking,
@@ -107,8 +108,8 @@ export const approvingInRolling = ({
   outside: readonly string[];
 }): Approving => ({
   agrees: linesOf([...overRollingText(asking, family), ...outside]),
-  left: [leftInRollingText(asking)],
-  notes: [],
+  left: leftInRollingText(asking),
+  notes: startsNewText(asking),
 });
 
 /**

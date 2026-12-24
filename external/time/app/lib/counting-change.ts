@@ -11,6 +11,7 @@ import type {
   Type,
   Unit,
 } from "./policies.ts";
+import type { RollingRuns } from "./rolling-setting.ts";
 
 /** Every way a Type may count. */
 export const countingPers = [
@@ -25,7 +26,20 @@ export const countingPers = [
 export interface CountingWay {
   per: CountingPer;
   unit: Unit;
+  /** Which way it runs, per Rolling period alone. */
+  runs?: RollingRuns | undefined;
 }
+
+/**
+ * Whether going from `before` to `after` starts Rolling periods over leave
+ * already there: counted so for the first time, or run the other way.
+ */
+export const startsRolling = (
+  before: Pick<CountingWay, "per" | "runs">,
+  after: Pick<CountingWay, "per" | "runs"> | undefined,
+) =>
+  after?.per === "rolling" &&
+  (before.per !== "rolling" || before.runs !== after.runs);
 
 /**
  * What one change does, in numbers, among the Workers in use the Policy
@@ -36,6 +50,8 @@ export interface CountingEffect {
   noMore: number;
   /** Workers whose Time off, with no Occasion, stops counting. */
   uncounted: number;
+  /** Workers whose leave with no Occasion Rolling periods start to count. */
+  rolled: number;
   /** Adjustments that stop counting. */
   adjustments: number;
   /** The units Occasions keep, where the Type's own is now another. */
@@ -66,14 +82,17 @@ const counted = (count: number, one: string, more: string) =>
  * that apply, ending with how to undo it; nothing where nothing applies.
  */
 export function countingEffectLines(
-  { noMore, uncounted, adjustments, keptUnits }: CountingEffect,
+  { noMore, uncounted, rolled, adjustments, keptUnits }: CountingEffect,
   family: Family,
 ): string[] {
+  const leave = family === "absence" ? "Absence" : "Leave";
   const lines = [
     noMore > 0 &&
       `${counted(noMore, "Worker has", "Workers have")} some left for something already here. They can’t take any more of it.`,
     uncounted > 0 &&
-      `${family === "absence" ? "Absence" : "Leave"} already entered, for ${counted(uncounted, "Worker", "Workers")}, will count against nothing.`,
+      `${leave} already entered, for ${counted(uncounted, "Worker", "Workers")}, will count against nothing.`,
+    rolled > 0 &&
+      `${leave} already taken counts at once, and may show some Workers as over.`,
     adjustments > 0 &&
       `${counted(adjustments, "Adjustment stops", "Adjustments stop")} counting.`,
     keptUnits.length > 0 &&
@@ -87,10 +106,14 @@ export function countingEffectLines(
 /**
  * Whether a change of `type` from `now` (none where it isn't offered) to
  * any of `next` could do anything worth saying: one of them counts it per
- * Occasion, and it's in use.
+ * Occasion, or starts Rolling periods, and it's in use.
  */
 export const countingMayAffect = (
   type: Pick<Type, "archived">,
-  now: CountingPer | undefined,
-  next: readonly (CountingPer | undefined)[],
-) => !type.archived && now !== undefined && [now, ...next].includes("occasion");
+  now: Pick<CountingWay, "per" | "runs"> | undefined,
+  next: readonly (Pick<CountingWay, "per" | "runs"> | undefined)[],
+) =>
+  !type.archived &&
+  now !== undefined &&
+  ([now, ...next].some((way) => way?.per === "occasion") ||
+    next.some((way) => startsRolling(now, way)));

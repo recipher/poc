@@ -2,12 +2,15 @@ import { cn } from "@poc/ui/lib/utils";
 
 import { shortDayText } from "../lib/days";
 import {
+  noneOpenText,
+  onePeriodText,
+  periodDatesText,
   type RollingCard as RollingCardFigures,
-  type RollingChange,
   rollingChangeText,
   rollingLeftText,
 } from "../lib/rolling-periods";
 import type { DayUnit } from "../lib/policies";
+import { rollingLengthText } from "../lib/rolling-setting";
 import { typeColour } from "../lib/type-colours";
 import { countedText } from "../lib/units";
 import { FiguresBar } from "./figures-bar";
@@ -15,7 +18,7 @@ import { FiguresBar } from "./figures-bar";
 /** A Rolling period's card as the strip draws it, with its Type's colour. */
 export type ShownRollingCard = RollingCardFigures & { colour: number };
 
-/** The changes shown before the rest are folded. */
+/** The dates shown before the rest are folded. */
 const mostShown = 3;
 
 /**
@@ -24,12 +27,16 @@ const mostShown = 3;
  * is on screen: what's left ("N over" below nothing) in any so many months
  * or weeks, one bar split into taken, booked and awaiting a decision, the
  * same three in words, and when that changes: the first three dates with
- * what's left from each and why, the rest folded.
+ * what's left from each and why, the rest folded. One running forward
+ * gives the open period's dates, or says that one starts with the first
+ * day taken, then any later period booked leave opens, each with its own
+ * figure.
  */
 export function RollingCard({ card }: { card: ShownRollingCard }) {
-  const { unit, left, changes } = card;
+  const { unit, left } = card;
   const colour = typeColour(card.colour);
-  const rest = changes.slice(mostShown);
+  const { caption, dates } = datesOf(card);
+  const rest = dates.slice(mostShown);
   return (
     <li
       aria-label={card.typeName}
@@ -64,17 +71,21 @@ export function RollingCard({ card }: { card: ShownRollingCard }) {
         )}
       </span>
       <span className="text-xs text-muted-foreground">
-        Today, in any {card.length}
+        {card.runs === "backward"
+          ? `Today, in any ${rollingLengthText(card.length)}`
+          : card.period
+            ? periodDatesText(card.period)
+            : noneOpenText(card.length)}
       </span>
       <FiguresBar figures={card} of={card.entitlement} colour={card.colour} />
       <span className="text-xs text-muted-foreground">
         {countedText(card.taken, unit)} taken · {countedText(card.booked, unit)}{" "}
         booked · {countedText(card.awaiting, unit)} awaiting a decision
       </span>
-      {changes.length > 0 && (
-        <Changes
-          caption="When that changes"
-          changes={changes.slice(0, mostShown)}
+      {dates.length > 0 && (
+        <Dates
+          caption={caption}
+          dates={dates.slice(0, mostShown)}
           unit={unit}
         />
       )}
@@ -83,21 +94,49 @@ export function RollingCard({ card }: { card: ShownRollingCard }) {
           <summary className="cursor-pointer text-muted-foreground">
             and {rest.length} more
           </summary>
-          <Changes changes={rest} unit={unit} />
+          <Dates dates={rest} unit={unit} />
         </details>
       )}
     </li>
   );
 }
 
-/** Dates the figure changes, each with what's left from it and why. */
-function Changes({
+/** A date the card lists: what's left from it, and why. */
+interface CardDate {
+  on: string;
+  left: number;
+  why: string;
+}
+
+/** The dates `card` lists under its figures, and what they are. */
+const datesOf = (
+  card: ShownRollingCard,
+): { caption: string; dates: CardDate[] } =>
+  card.runs === "backward"
+    ? {
+        caption: "When that changes",
+        dates: card.changes.map((change) => ({
+          ...change,
+          why: rollingChangeText(change, card.unit),
+        })),
+      }
+    : {
+        caption: "After that",
+        dates: card.later.map(({ start, left }) => ({
+          on: start,
+          left,
+          why: `a new ${onePeriodText(card.length)}`,
+        })),
+      };
+
+/** `dates`, each with what's left from it and why. */
+function Dates({
   caption,
-  changes,
+  dates,
   unit,
 }: {
   caption?: string;
-  changes: readonly RollingChange[];
+  dates: readonly CardDate[];
   unit: DayUnit;
 }) {
   return (
@@ -108,25 +147,18 @@ function Changes({
           caption === undefined && "sr-only",
         )}
       >
-        {caption ?? "Later changes"}
+        {caption ?? "Later dates"}
       </caption>
       <tbody>
-        {changes.map((change) => (
-          <tr key={change.on}>
+        {dates.map(({ on, left, why }) => (
+          <tr key={on}>
             <th scope="row" className="py-0.5 pr-3 text-left font-normal">
-              {shortDayText(change.on)}
+              {shortDayText(on)}
             </th>
-            <td
-              className={cn(
-                "text-right",
-                change.left < 0 && "text-destructive",
-              )}
-            >
-              {rollingLeftText(change.left, unit)}
+            <td className={cn("text-right", left < 0 && "text-destructive")}>
+              {rollingLeftText(left, unit)}
             </td>
-            <td className="pl-3 text-muted-foreground">
-              {rollingChangeText(change, unit)}
-            </td>
+            <td className="pl-3 text-muted-foreground">{why}</td>
           </tr>
         ))}
       </tbody>
