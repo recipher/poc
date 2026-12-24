@@ -81,7 +81,8 @@ export type GridLayer = Policy & { name: string };
 /**
  * What a cell shows: what its Type comes to once its layer has had its
  * say, its Allowance, approval and backdating, and, for a Type that
- * counts, its carry-over rule, bold where the layer sets it and faint
+ * counts per Leave year, its carry-over rule, or per Occasion, whether
+ * it's pro-rated, bold where the layer sets it and faint
  * where it comes from the left; "Withdrawn" struck through where the layer withdraws it; a dash
  * where it isn't offered.
  */
@@ -129,6 +130,19 @@ function EntryCell({
               )}
             >
               {carryOverText(carryOver, " · ", unit)}
+            </span>
+          </>
+        ),
+        occasion: ({ proRate }) => (
+          <>
+            <ApprovalLine resolved={resolved} setHere={setHere} />
+            <span
+              className={cn(
+                "block text-xs",
+                setHere && "text-muted-foreground",
+              )}
+            >
+              {proRateText(proRate)}
             </span>
           </>
         ),
@@ -303,6 +317,7 @@ const protectedByIn = (resolved: Resolved | undefined) =>
   byCounting<readonly Protector[] | undefined>(resolved.settings.counting, {
     none: () => undefined,
     leaveYear: ({ carryOver }) => carryOver.protectedBy,
+    occasion: () => undefined,
     arrival: () => undefined,
   });
 
@@ -396,6 +411,7 @@ const schedulingRulesIn = (resolved: Resolved | undefined) =>
     {
       none: () => undefined,
       leaveYear: ({ schedulingRules = [] }) => schedulingRules,
+      occasion: () => undefined,
       arrival: () => undefined,
     },
   );

@@ -373,7 +373,10 @@ export function createOpenAbsenceWrites(
       const { worker, policy } = found;
       if (worker.archived) return { ok: false, failure: "workerArchived" };
       const offered = policy.types.find(({ type }) => type.id === input.typeId);
-      if (!offered) return { ok: false, failure: "typeNotOffered" };
+      // Nor one counted per Occasion, as `addTimeOff` refuses it.
+      if (!offered || offered.settings.counting.per === "occasion") {
+        return { ok: false, failure: "typeNotOffered" };
+      }
       if (!mayBeOpen(offered.settings.approval, input.firstDay, today)) {
         return { ok: false, failure: "notOpenable" };
       }

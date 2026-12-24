@@ -10,7 +10,6 @@ import {
 import { useId, useState } from "react";
 
 import {
-  carryOverExample,
   carryOverExpiryMonths,
   monthsText,
   mostCarriedMonths,
@@ -20,6 +19,7 @@ import {
   type Tier,
   unlimited,
 } from "../../lib/policies";
+import { carryOverExample } from "../../lib/carry-over-example";
 import { tickClass } from "../../lib/dialog-form";
 import { AmountInput, Suggestion } from "./dialog-parts";
 import { amountOf, typedOf, type Typed } from "./dialog-values";

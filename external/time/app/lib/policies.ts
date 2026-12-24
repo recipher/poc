@@ -200,6 +200,12 @@ export const arrivalUnits = ["weeks", "days", "hours"] as const;
 /** The unit a Type counted per Arrival counts in. */
 export type ArrivalUnit = (typeof arrivalUnits)[number];
 
+/** The units a Type counted per Occasion may count in. */
+export const occasionUnits = ["days", "hours", "weeks"] as const;
+
+/** The unit a Type counted per Occasion counts in, always its own. */
+export type OccasionUnit = (typeof occasionUnits)[number];
+
 /** What a Window's close after an Arrival's date is counted in. */
 export const windowCloseUnits = ["weeks", "months", "years"] as const;
 
@@ -244,6 +250,29 @@ export interface ArrivalSetting {
   window: WindowSetting;
   mostBlocks: number | null;
 }
+
+/**
+ * What a Type counted per Occasion gives for one (ADR 0103): its
+ * Allowance, in whole and half Working days, whole weeks or whole minutes,
+ * 0 allowed, or `null` for no fixed amount, so no Balance.
+ */
+export interface OccasionAmount {
+  allowance: number | null;
+}
+
+/**
+ * A Type's per-Occasion setting (ADR 0103): its unit, whether the
+ * Allowance is pro-rated by a Working pattern, never in weeks, where every
+ * calendar day counts, and what it gives for each Occasion.
+ */
+export interface OccasionSetting {
+  unit: OccasionUnit;
+  proRate: boolean;
+  gives: OccasionAmount;
+}
+
+/** What `policy_types.occasion_gives` says a Type gives for an Occasion. */
+export type OccasionGives = "amount" | "noFixedAmount";
 
 /** When the Allowance is earned in a Leave year (ADR 0097). */
 export const accrualChoices = ["upfront", "monthly"] as const;
@@ -310,11 +339,11 @@ export const waitingPeriodLengthMessage = (unit: WaitingPeriodUnit) =>
 /**
  * How a Type counts against an Entitlement, as a Policy sets it: not at
  * all; per Leave year, with an Allowance a Leave year, 0 allowed, and a
- * carry-over rule; or per Arrival, by its per-Arrival setting. Only a Type
- * that counts per Leave year has a carry-over rule. A Type that doesn't
- * count per Arrival has a `unit`, or leaves it to the layers above, days
- * where they set none (`resolveType`): missing, or for one that doesn't
- * count `null`. The Allowance and cap are in whole and half days, or whole
+ * carry-over rule; per Occasion, by its per-Occasion setting; or per
+ * Arrival, by its per-Arrival setting. Only a Type that counts per Leave
+ * year has a carry-over rule. A Type counted neither per Occasion nor per
+ * Arrival has a `unit`, or leaves it to the layers above, days where they
+ * set none (`resolveType`): missing, or for one that doesn't count `null`. The Allowance and cap are in whole and half days, or whole
  * minutes in hours.
  * One that counts per Leave year is pro-rated by a Worker's Working
  * patterns (`proRate`) unless it says `false`; `null` or missing leaves it
@@ -344,10 +373,18 @@ export type Counting =
        */
       schedulingRules?: readonly SchedulingRule[];
     }
+  | ({ per: "occasion" } & OccasionSetting)
   | ({ per: "arrival" } & ArrivalSetting);
 
 /** The ways a Type may count, as `Counting`'s `per` names them. */
 export type CountingPer = Counting["per"];
+
+/**
+ * Whether a Type that counts `per` always sets its own unit, never leaving
+ * it to the layers above.
+ */
+export const setsOwnUnit = (per: CountingPer) =>
+  per === "arrival" || per === "occasion";
 
 /** A Type that doesn't count. */
 export const doesNotCount = { per: "none" } as const satisfies Counting;
@@ -379,10 +416,20 @@ export type PolicyEntry = TypeSettings | "withdrawn";
 
 /**
  * The unit a Type with resolved `settings` (`resolveType`) counts in: its
- * per-Arrival setting's, or the unit it sets, days where it sets none.
+ * per-Arrival or per-Occasion setting's, or the unit it sets, days where
+ * it sets none.
  */
 export const unitOf = ({ counting }: Pick<TypeSettings, "counting">): Unit =>
   counting.unit ?? "days";
+
+/**
+ * What Time off for no Arrival or Occasion counts in, where its Type has
+ * resolved `settings`: hours or Working days. Entered before its Type came
+ * to count in weeks, it keeps the Working days it was counted in.
+ */
+export const workingUnitOf = (
+  settings: Pick<TypeSettings, "counting">,
+): DayUnit => (unitOf(settings) === "hours" ? "hours" : "days");
 
 /**
  * Whether a Type with `settings` counts in hours, each Working day costing
@@ -404,6 +451,12 @@ export const unitHints = {
   hours: "A Working day costs its length that date, a Half day half",
   weeks: "Whole weeks from the Arrival, every calendar day counting",
 } as const satisfies Record<Unit, string>;
+
+/** As `unitHints`, for a Type counted per Occasion. */
+export const occasionUnitHints = {
+  ...unitHints,
+  weeks: "Every calendar day counting, seven to a week",
+} as const satisfies Record<OccasionUnit, string>;
 
 /**
  * A new Type's first settings, by its Family: Leave needs approval, can't
@@ -463,7 +516,11 @@ export const holidaysText = (
 
 /** Why Floating Holidays add nothing, as `floatingHolidaysTrouble` says it. */
 export type FloatingHolidaysTrouble =
-  "withdrawn" | "notCounting" | "countsPerArrival" | "notOffered";
+  | "withdrawn"
+  | "notCounting"
+  | "countsPerOccasion"
+  | "countsPerArrival"
+  | "notOffered";
 
 /** The warning a Policy's page gives when its Floating Holidays add nothing. */
 export const floatingHolidaysWarning = (
@@ -474,6 +531,7 @@ export const floatingHolidaysWarning = (
     {
       withdrawn: "is withdrawn here",
       notCounting: "doesn’t count against an Entitlement here",
+      countsPerOccasion: "counts per Occasion here",
       countsPerArrival: "counts per Arrival here",
       notOffered: "isn’t offered here",
     }[trouble]
@@ -695,8 +753,21 @@ export const blocksText = ({
     : `up to ${mostBlocks} ${mostBlocks === 1 ? "Block" : "Blocks"}`;
 
 /**
+ * A per-Occasion amount as a cell says it: "3 days an Occasion", or "No
+ * fixed amount, per Occasion".
+ */
+export const occasionAmountText = ({
+  unit,
+  gives: { allowance },
+}: OccasionSetting) =>
+  allowance === null
+    ? "No fixed amount, per Occasion"
+    : `${amountText(allowance, unit)} an Occasion`;
+
+/**
  * Whether a Type counts, and its Allowance in its unit, as a cell says it:
- * "25 days a year", "187h 30m a year", "Doesn’t count, in hours".
+ * "25 days a year", "187h 30m a year", "3 days an Occasion", "Doesn’t
+ * count, in hours".
  */
 export const allowanceText = ({ counting }: TypeSettings) =>
   byCounting(counting, {
@@ -708,6 +779,7 @@ export const allowanceText = ({ counting }: TypeSettings) =>
           ? "Counts in hours, no Allowance"
           : "Counts, no Allowance"
         : `${amountText(allowance, unit)} a year`,
+    occasion: occasionAmountText,
     arrival: arrivalAllowanceText,
   });
 
@@ -749,45 +821,6 @@ export function carryOverText(
 /** `text` with its first letter in upper case. */
 const sentenceCase = (text: string) =>
   `${text[0]!.toUpperCase()}${text.slice(1)}`;
-
-/**
- * What a carry-over rule does to a Worker with 7 days (7h in hours) left
- * when their Leave year ends, and to one who is 2 days (2h) over, as the
- * dialog says it, its caps in `unit`: with two Tiers, what each takes,
- * the longest-lasting first.
- */
-export function carryOverExample(rule: CarryOverRule, unit: DayUnit = "days") {
-  const { deficitCarries } = rule;
-  const [{ cap }] = rule.tiers;
-  const hours = unit === "hours";
-  const left = hours ? 7 * 60 : 7;
-  const over = hours ? 2 * 60 : 2;
-  const amount = (value: number) => (hours ? hoursText(value) : String(value));
-  const lasting = (months: number | null) =>
-    months === null ? "" : `to use in its first ${monthsText(months)}`;
-  let remaining = left;
-  const takes = fillingOrderOf(rule)
-    .map(({ cap: tierCap, expiryMonths }) => {
-      const carried = Math.min(remaining, capAmount(tierCap));
-      remaining -= carried;
-      return { carried, expiryMonths };
-    })
-    .filter(({ carried }, index) => index === 0 || carried > 0);
-  const [first, second] = takes;
-  const firstTaken = `${amount(first!.carried)} into the next`;
-  const taken = second
-    ? `${firstTaken} ${lasting(first!.expiryMonths) || "for good"}, and ${amount(second.carried)} ${lasting(second.expiryMonths) || "for good"}`
-    : `${firstTaken}${first!.expiryMonths === null ? "" : `, ${lasting(first!.expiryMonths)}`}`;
-  const unused =
-    cap === null
-      ? `A Worker with ${amountText(left, unit)} left when the Leave year ends loses them all.`
-      : `A Worker with ${amountText(left, unit)} left when the Leave year ends takes ${taken}${
-          remaining > 0 ? `; ${amountText(remaining, unit)} lapse` : ""
-        }.`;
-  return `${unused} One who is ${amountText(over, unit)} over starts the next ${
-    deficitCarries ? `${amount(over)}${hours ? "" : " days"} down` : "afresh"
-  }.`;
-}
 
 /** How long days last, as the pages say it: "for 12 months", "for good". */
 export const forMonthsText = (months: number | null) =>
@@ -854,6 +887,8 @@ export function entrySummary(
           ? ""
           : `, ${schedulingRules.length} ${schedulingRules.length === 1 ? "Scheduling rule" : "Scheduling rules"}`
       }`,
+    occasion: ({ proRate }) =>
+      `${settings}, ${proRate ? "pro-rated by Working pattern" : "not pro-rated"}`,
     // Approval and backdating are fixed for it, so go unsaid.
     arrival: (setting) =>
       `${allowanceText(entry)}, ${windowText(setting.window).toLowerCase()}, ${blocksText(setting)}`,
@@ -924,6 +959,9 @@ export const settingsFields = [
   "deficitCarries",
   "protectedBy",
   "schedulingRules",
+  "noFixedAmount",
+  "occasionAllowance",
+  "occasionAllowanceMinutes",
   "arrivalUnit",
   "noLimit",
   "arrivalAllowance",
@@ -1035,6 +1073,12 @@ export function settingsValues(
           ...schedulingRulesValues(schedulingRules),
         };
       },
+      occasion: ({ unit, proRate, gives: { allowance } }) => ({
+        ...(allowance === null
+          ? { noFixedAmount: "on" }
+          : amountValues("occasionAllowance", allowance, unit)),
+        ...(proRate && { proRate: "on" }),
+      }),
       arrival: ({
         unit,
         allowance,
@@ -1123,51 +1167,9 @@ export const fullTimeWeekText = (
     ? `${daysText(fullTimeWeek.days)}, ${hoursText(fullTimeWeek.minutes)}`
     : `Working week × ${hoursText(standardDay)}`;
 
-/** Whether a Type that counts per Leave year is pro-rated, as its cell says it. */
+/** Whether a Type's Allowance is pro-rated, as its cell says it. */
 export const proRateText = (proRate: boolean | null | undefined) =>
   proRate === false ? "Not pro-rated" : "Pro-rated by Working pattern";
-
-/** The part-time Worker the Type dialog works its pro-rating example for. */
-const partTimer = { text: "Mon–Thu, 7h 30m a day", days: 4, minutes: 1800 };
-
-/**
- * What pro-rating gives a part-time Worker (Mon to Thu, 7h 30m a day) of
- * `allowance` in `unit`, as the Type dialog says it, against the Policy's
- * `fullTimeWeek`, or where none is set a Working week of Monday to Friday
- * at the Standard day `standardDay`; or that nobody's is pro-rated.
- */
-export function proRateExample({
-  proRate,
-  allowance,
-  unit,
-  fullTimeWeek,
-  standardDay,
-}: {
-  proRate: boolean;
-  allowance: number | undefined;
-  unit: DayUnit;
-  fullTimeWeek: FullTimeWeek | null;
-  standardDay: number;
-}) {
-  if (!proRate) {
-    return "Every Worker gets the whole Allowance, whatever their Working pattern.";
-  }
-  const against = `Against the Full-time week (${fullTimeWeekText(fullTimeWeek, standardDay)})`;
-  if (allowance === undefined) return `${against}.`;
-  const week = fullTimeWeek ?? { days: 5, minutes: 5 * standardDay };
-  const ratio = Math.min(
-    1,
-    unit === "hours"
-      ? partTimer.minutes / week.minutes
-      : partTimer.days / week.days,
-  );
-  const parts = unit === "hours" ? 1 : 2;
-  const share = Math.ceil(allowance * parts * ratio - 1e-9) / parts;
-  const where = fullTimeWeek
-    ? ""
-    : ", where the Working week is Monday to Friday";
-  return `${against}: a Worker on ${partTimer.text}${where}, gets ${amountText(share, unit)} of ${amountText(allowance, unit)}.`;
-}
 
 /** The fields of the form that sets a Policy's Timesheet. */
 export const timesheetFields = ["timesheet", "timesheetFrom"] as const;
@@ -1187,12 +1189,15 @@ export const policyMessages = {
   secondTierLonger:
     "Make the second Tier last longer than the first: its days are filled first",
   counts: "Choose how it counts",
+  notPerOccasion:
+    "A Type counted per Occasion has no Accrual, Waiting period, Carry-over, Protected days or Scheduling rules of its own",
   accrual: "Choose upfront or monthly",
   waitingPeriod: "Choose none, months, weeks or days",
   waitingPeriodVariant: "Choose what happens during the Waiting period",
   arrivalUnit: "Choose weeks, Working days or hours",
   unit: "Choose days or hours",
-  arrivalWeeks: `Give an Allowance in whole weeks, from 0 to ${mostAllowance}`,
+  occasionUnit: "Choose days, hours or weeks",
+  wholeWeeks: `Give an Allowance in whole weeks, from 0 to ${mostAllowance}`,
   windowOpensWeeks: `Give whole weeks from 0 to ${mostWindowOpensWeeks}`,
   windowCloses: "Give the Window’s close, at most 18 years after",
   windowClosesUnit: "Choose weeks, months or years",

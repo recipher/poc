@@ -15,6 +15,7 @@ import {
   type Counting,
   type Holidays,
   type HolidaysKind,
+  type OccasionGives,
   type PolicyEntry,
   type Protector,
   type Timesheet,
@@ -54,6 +55,9 @@ interface PolicyTypeRow extends WaitingPeriodColumns {
   windowCloses: number | null;
   windowClosesUnit: WindowCloseUnit | null;
   mostBlocks: number | null;
+  occasionGives: OccasionGives | null;
+  occasionAllowance: string | null;
+  occasionAllowanceMinutes: number | null;
   proRate: boolean | null;
   accrual: Accrual | null;
   pausedBy: string[];
@@ -131,7 +135,8 @@ const amountOf = (
 /**
  * How a Type counts, from its `policy_types` row, its amounts in its unit:
  * in hours from the minutes columns, else the day (or week) columns. A
- * row counting per Arrival, the one with a Window, always has a unit. A
+ * row counting per Arrival, the one with a Window, always has a unit, as
+ * does one counting per Occasion, the one that says what it gives for one. A
  * row with no unit leaves it to the layers above, its amounts in whichever
  * columns it set, the unit they came to when it was written (ADR 0086).
  */
@@ -161,6 +166,20 @@ function countingOf(
         closes: { count: row.windowCloses!, unit: row.windowClosesUnit! },
       },
       mostBlocks: row.mostBlocks,
+    };
+  }
+  if (row.occasionGives !== null) {
+    return {
+      per: "occasion",
+      unit: row.unit!,
+      proRate: row.proRate!,
+      gives: {
+        allowance: amountOf(
+          inHours,
+          row.occasionAllowance,
+          row.occasionAllowanceMinutes,
+        ),
+      },
     };
   }
   if (!row.counts) {
@@ -203,8 +222,9 @@ function countingOf(
  * counts per Leave year, by the protecting Type's id, and the
  * `policy_type_scheduling_rules` rows of its Scheduling rules, read only
  * for one that counts per Leave year too. A row with
- * per-Arrival columns counts per Arrival, though it says it doesn't count
- * for the server a deploy behind.
+ * per-Arrival columns counts per Arrival, and one with per-Occasion
+ * columns per Occasion, though it says it doesn't count for the server a
+ * deploy behind.
  */
 export function entryOf(
   row: PolicyTypeRow,

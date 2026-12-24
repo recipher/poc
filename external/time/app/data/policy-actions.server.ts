@@ -131,6 +131,7 @@ const protectsItself = ({ counting }: TypeSettings, typeId: string) =>
     leaveYear: ({ carryOver, pausedBy = [] }) =>
       carryOver.protectedBy.some((protector) => protector.typeId === typeId) ||
       pausedBy.includes(typeId),
+    occasion: () => false,
     arrival: () => false,
   });
 

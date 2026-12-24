@@ -1,0 +1,339 @@
+import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
+import type { Grants } from "@poc/fga/testing";
+import type { Country } from "@poc/ui/lib/countries";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { seededAccount } from "../../db/seeded-accounts.ts";
+import { seededWorkers } from "../../db/seeded-workers.ts";
+import type { DB } from "../../db/types.ts";
+import { createEntitlementsData } from "../data/entitlements.server";
+import { createPoliciesData } from "../data/policies.server";
+import { createTimeOffData } from "../data/time-off.server";
+import { createTimeData } from "../data/workers.server";
+import {
+  noCarryOver,
+  type OccasionSetting,
+  type TypeSettings,
+} from "../lib/policies";
+import { renderAt } from "../test/render";
+
+// A Type counted per Occasion on a Policy's page (ADR 0103). Each case uses
+// its own Countries and Types, so none clashes with another's.
+
+const db = await testDb<DB>();
+const data = createTimeData(db);
+const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
+const policies = createPoliciesData(db, alice, memoryPublisher());
+const entitlements = createEntitlementsData(db, alice, memoryPublisher());
+const timeOff = createTimeOffData(db, alice, memoryPublisher());
+const acme = seededAccount("Acme Construction");
+
+const annual: TypeSettings = {
+  approval: true,
+  backdating: "none",
+  counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
+};
+const perOccasion = (setting: Partial<OccasionSetting> = {}): TypeSettings => ({
+  approval: true,
+  backdating: "none",
+  counting: {
+    per: "occasion",
+    unit: "days",
+    proRate: false,
+    gives: { allowance: 5 },
+    ...setting,
+  },
+});
+
+function open(url: string) {
+  renderAt(url, data, { email: alice.email, policies, entitlements });
+}
+
+/** Adds a Type offered in the Default as `settings`. */
+async function offered(name: string, settings: TypeSettings = annual) {
+  const added = await policies.addType({ name, family: "leave" });
+  if (!added.ok) throw new Error(`${name} was refused`);
+  const { id } = await policies.defaultPolicy();
+  await policies.setPolicyType(id, added.value.id, settings);
+  return added.value;
+}
+
+/** Adds the Policy at a layer. */
+async function addedPolicy(country: Country, accountId: string | null = null) {
+  const added = await policies.addPolicy(country, accountId);
+  if (!added.ok) throw new Error(`${country} was refused`);
+  return added.value;
+}
+
+/** The button of the Type named `name` in the Policy named `policy`'s own column. */
+const cell = async (policy: string, name: string | RegExp) =>
+  within(
+    await screen.findByRole("table", { name: `${policy} Policy` }),
+  ).findByRole("button", { name });
+
+/** The Type's dialog, opened from its cell and set per Occasion. */
+async function chosenPerOccasion(policy: string, name: string) {
+  fireEvent.click(await cell(policy, new RegExp(`^${name}: `)));
+  const form = within(await screen.findByRole("dialog"));
+  fireEvent.click(form.getByRole("radio", { name: /^Per Occasion/ }));
+  return form;
+}
+
+const type = (form: ReturnType<typeof within>, name: string, value: string) =>
+  fireEvent.change(form.getByRole("spinbutton", { name }), {
+    target: { value },
+  });
+const save = (form: ReturnType<typeof within>) =>
+  fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+const proRateLabel = "Pro-rate by Working pattern, up as well as down";
+
+describe("a Type counted per Occasion", () => {
+  it("is set with its Allowance, approval and backdating, pro-rating off to begin with, as its cell and the Changes say", async () => {
+    await offered("Bereavement leave");
+    const { id } = await addedPolicy("AO");
+    await policies.setFullTimeWeek(id, { days: 5, minutes: 2400 });
+    open("/policies/AO");
+
+    const form = await chosenPerOccasion("Angola", "Bereavement leave");
+    expect(
+      form.getByRole("checkbox", { name: "Needs approval in advance" }),
+    ).toBeChecked();
+    expect(form.getByRole("combobox", { name: "Backdating" })).toBeVisible();
+    expect(form.getByRole("radio", { name: /^Days/ })).toBeChecked();
+    expect(
+      form.queryByRole("radio", { name: /^As the layers above/ }),
+    ).toBeNull();
+    for (const name of ["Accrual", "Waiting period"]) {
+      expect(form.queryByRole("combobox", { name })).toBeNull();
+    }
+    expect(form.queryByRole("group", { name: "Carry-over" })).toBeNull();
+    type(form, "Allowance", "3");
+    const proRate = form.getByRole("checkbox", { name: proRateLabel });
+    expect(proRate).not.toBeChecked();
+    fireEvent.click(proRate);
+    expect(
+      form.getByText(
+        "By their pattern on the Occasion’s date, against the Full-time week (5 days, 40h). Of 3 days, a Worker on 4 days gets 2.5 days, and one on 6 days 4 days. Per Leave year, nobody gets more than the Allowance.",
+      ),
+    ).toBeVisible();
+    save(form);
+
+    expect(
+      await cell(
+        "Angola",
+        "Bereavement leave: 3 days an Occasion, approval in advance, no backdating, pro-rated by Working pattern",
+      ),
+    ).toHaveTextContent(
+      "3 days an OccasionApproval in advance · no backdatingPro-rated by Working pattern",
+    );
+
+    open("/policies/AO?view=changes");
+    const changes = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(changes[0]).toHaveTextContent(
+      "Bereavement leaveNot set here → 3 days an Occasion, approval in advance, no backdating, pro-rated by Working pattern",
+    );
+  });
+
+  it("has no fixed amount, or counts in weeks, which are never pro-rated", async () => {
+    await offered("Dependants leave");
+    await addedPolicy("BI");
+    open("/policies/BI");
+
+    const form = await chosenPerOccasion("Burundi", "Dependants leave");
+    fireEvent.click(form.getByRole("radio", { name: /^Weeks/ }));
+    expect(
+      form.getByText("Every calendar day counting, seven to a week"),
+    ).toBeVisible();
+    expect(form.queryByRole("checkbox", { name: proRateLabel })).toBeNull();
+    expect(
+      form.getByText(
+        "Never pro-rated: every calendar day counts, so a part-timer’s days off are in it already.",
+      ),
+    ).toBeVisible();
+    fireEvent.click(form.getByRole("checkbox", { name: "No fixed amount" }));
+    expect(form.queryByRole("spinbutton", { name: "Allowance" })).toBeNull();
+    save(form);
+
+    expect(
+      await cell(
+        "Burundi",
+        "Dependants leave: No fixed amount, per Occasion, approval in advance, no backdating, not pro-rated",
+      ),
+    ).toHaveTextContent(/^No fixed amount, per Occasion.*Not pro-rated$/);
+  });
+
+  it("asks for an Allowance, saving nothing without one, and keeps what was typed", async () => {
+    await offered("Blank leave");
+    await addedPolicy("BJ");
+    open("/policies/BJ");
+
+    const form = await chosenPerOccasion("Benin", "Blank leave");
+    fireEvent.click(form.getByRole("radio", { name: /^Hours/ }));
+    fireEvent.click(form.getByRole("checkbox", { name: proRateLabel }));
+    save(form);
+
+    expect(
+      await form.findByText(/^Give an Allowance in whole hours and minutes/),
+    ).toBeVisible();
+    expect(form.getByRole("checkbox", { name: proRateLabel })).toBeChecked();
+    expect((await policies.policyAt("BJ", null))?.entries).toEqual({});
+  });
+
+  it("goes back to the Leave year's own amounts when that's chosen again", async () => {
+    await offered("Undecided leave");
+    await addedPolicy("BW");
+    open("/policies/BW");
+
+    const form = await chosenPerOccasion("Botswana", "Undecided leave");
+    fireEvent.click(form.getByRole("radio", { name: /^Weeks/ }));
+    fireEvent.click(form.getByRole("radio", { name: /^Per Leave year/ }));
+
+    expect(form.getByRole("radio", { name: /^Days/ })).toBeChecked();
+    expect(form.getByRole("spinbutton", { name: "Allowance" })).toHaveValue(25);
+  });
+
+  it("drops the Scheduling rules and Protected days it had per Leave year, saying so", async () => {
+    const protecting = await offered("Ruling sickness");
+    await offered("Ruled leave", {
+      ...annual,
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: {
+          ...noCarryOver,
+          protectedBy: [{ typeId: protecting.id, expiryMonths: null }],
+        },
+        schedulingRules: [
+          { kind: "mostInOneBlock", length: { amount: 5, unit: "days" } },
+        ],
+      },
+    });
+    open("/policies/default");
+
+    const form = await chosenPerOccasion("Default", "Ruled leave");
+    expect(
+      form.getByText(
+        "Not counted per Leave year, Ruled leave drops its Scheduling rules here.",
+      ),
+    ).toBeVisible();
+    type(form, "Allowance", "2");
+    save(form);
+
+    expect(
+      await cell("Default", /^Ruled leave: 2 days an Occasion/),
+    ).toBeInTheDocument();
+  });
+
+  it("notes where an Account Policy gives less than its Country's, restates another unit, and saves it all the same", async () => {
+    const lesser = await offered("Lesser occasion leave");
+    const country = await addedPolicy("CG");
+    await policies.setPolicyType(country.id, lesser.id, perOccasion());
+    await addedPolicy("CG", acme);
+    open(`/policies/CG/${acme}`);
+    const table = await screen.findByRole("table", {
+      name: /^Acme Construction in Congo/,
+    });
+    fireEvent.click(
+      within(table).getByRole("button", { name: /^Lesser occasion leave: / }),
+    );
+    const form = within(await screen.findByRole("dialog"));
+    expect(form.getByRole("spinbutton", { name: "Allowance" })).toHaveValue(5);
+    expect(form.queryByText(/^Less than/)).toBeNull();
+
+    fireEvent.click(form.getByRole("radio", { name: /^Hours/ }));
+    const restating = within(form.getByTestId("restating"));
+    expect(
+      restating.getByText(
+        /gives 5 days an Occasion\. Counted in hours, this Policy says its own Allowance\.$/,
+      ),
+    ).toBeVisible();
+    fireEvent.click(restating.getByRole("button", { name: /^Use 40h/ }));
+    expect(
+      form.getByRole("spinbutton", { name: "Allowance, hours" }),
+    ).toHaveValue(40);
+
+    fireEvent.click(form.getByRole("radio", { name: /^Days/ }));
+    type(form, "Allowance", "3");
+    expect(
+      form.getByText(
+        /^Less than .* gives: 3 days, not 5 days\. Allowed, but is it meant\?$/,
+      ),
+    ).toBeVisible();
+    save(form);
+
+    expect(
+      await screen.findByRole("button", {
+        name: /^Lesser occasion leave: 3 days an Occasion/,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("has the page warn when Holidays float into it", async () => {
+    const floated = await offered("Floated occasion leave");
+    const country = await addedPolicy("CV");
+    await policies.setHolidays(
+      country.id,
+      { kind: "floating", typeId: floated.id },
+      "2026-06-15",
+    );
+    const account = await addedPolicy("CV", acme);
+    // The Account's Policy, which leaves its Holidays to the Country's.
+    await policies.setPolicyType(account.id, floated.id, perOccasion());
+    open(`/policies/CV/${acme}`);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Holidays float into Floated occasion leave, which counts per Occasion here, so they add nothing.",
+    );
+  });
+
+  it("may be picked as giving another Type Protected days", async () => {
+    await offered("Giving occasion leave", perOccasion());
+    await offered("Given annual leave");
+    open("/policies/default");
+
+    fireEvent.click(
+      await cell("Default", /^Given annual leave’s Protected days/),
+    );
+
+    expect(
+      within(await screen.findByRole("dialog")).getByRole("checkbox", {
+        name: "Giving occasion leave",
+      }),
+    ).toBeEnabled();
+  });
+});
+
+describe("the Time off form", () => {
+  it("doesn't offer a Type counted per Occasion", async () => {
+    await offered("Askable leave");
+    await offered("Unaskable leave", perOccasion());
+    const worker = seededWorkers.find(({ country }) => country === "GB")!;
+    renderAt("/my-time-off/2026", data, {
+      email: worker.email,
+      grants: { [`worker:${worker.id}`]: ["can_view", "owner"] } as Grants,
+      policies,
+      timeOff,
+    });
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Request time off" }),
+    );
+    const picker = within(await screen.findByRole("dialog")).getByRole(
+      "combobox",
+      { name: "Type" },
+    );
+    fireEvent.click(picker);
+    fireEvent.keyDown(picker, { key: "Enter" });
+
+    const list = within(await screen.findByRole("listbox"));
+    expect(
+      list.getByRole("option", { name: /^Askable leave/ }),
+    ).toBeInTheDocument();
+    expect(list.queryByRole("option", { name: /^Unaskable leave/ })).toBeNull();
+  });
+});

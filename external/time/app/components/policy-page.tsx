@@ -15,7 +15,9 @@ import { Form, Link, useFetcher, useLocation } from "react-router";
 import type { PolicyPageData } from "../data/policy-page.server";
 import { sumText } from "../lib/balances";
 import {
+  type Counting,
   doesNotCount,
+  occasionUnits,
   type Tier,
   tiersFrom,
   unlimited,
@@ -126,6 +128,7 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
     pausedBy,
     waitingPeriod,
     schedulingRules,
+    occasion,
   } = value as Record<string, unknown>;
   if (
     typeof approval !== "boolean" ||
@@ -141,9 +144,11 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
         backdating === "days"
           ? Number(backdatingDays)
           : (backdating as "none" | "unlimited"),
-      // Only a Change of a Type counted per Arrival has its settings.
+      // Only a Change of a Type counted per Occasion or per Arrival has its
+      // settings.
       counting:
-        arrivalUnit !== null
+        changedOccasionOf(occasion) ??
+        (arrivalUnit !== null
           ? {
               per: "arrival",
               unit: arrivalUnit === "days" ? "days" : "weeks",
@@ -202,10 +207,23 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
                     schedulingRules: schedulingRules as SchedulingRule[],
                   }),
               }
-            : doesNotCount,
+            : doesNotCount),
     },
     (id) => typeNames[id],
   );
+}
+
+/** How a Change says a Type counts per Occasion, or nothing where it doesn't. */
+function changedOccasionOf(value: unknown): Counting | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { unit, proRate, gives } = value as Record<string, unknown>;
+  const { allowance = null } = (gives ?? {}) as Record<string, unknown>;
+  return {
+    per: "occasion",
+    unit: occasionUnits.find((known) => known === unit) ?? "days",
+    proRate: proRate === true,
+    gives: { allowance: numberOrNull(allowance) },
+  };
 }
 
 /** A Waiting period as a Change holds it, or nothing for anything else. */

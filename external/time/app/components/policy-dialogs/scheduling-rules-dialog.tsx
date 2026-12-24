@@ -167,6 +167,7 @@ export function SchedulingRulesDialog({
     byCounting(settings.counting, {
       none: () => undefined,
       leaveYear: (counting) => counting,
+      occasion: () => undefined,
       arrival: () => undefined,
     });
   const note =

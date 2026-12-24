@@ -204,6 +204,7 @@ export async function makeCarryOvers(
       byCounting(settings.counting, {
         none: () => false,
         leaveYear: () => true,
+        occasion: () => false,
         arrival: () => false,
       }),
     );
@@ -284,6 +285,7 @@ async function makeWorkerCarryOvers(
           none: () => [],
           leaveYear: ({ carryOver }) =>
             carryOver.protectedBy.map(({ typeId }) => typeId),
+          occasion: () => [],
           arrival: () => [],
         }),
       ),
@@ -303,6 +305,7 @@ async function makeWorkerCarryOvers(
     const counting = byCounting(settings.counting, {
       none: () => undefined,
       leaveYear: (perYear) => perYear,
+      occasion: () => undefined,
       arrival: () => undefined,
     });
     if (!balance || !counting) continue;

@@ -6,7 +6,12 @@
  */
 import type { IsoWeekday } from "./days.ts";
 import { addDays, dayNumber } from "./days.ts";
-import type { DayUnit, FullTimeWeek } from "./policies.ts";
+import {
+  amountText,
+  type DayUnit,
+  type FullTimeWeek,
+  fullTimeWeekText,
+} from "./policies.ts";
 import {
   byDate,
   patternOn,
@@ -124,3 +129,45 @@ export const fullTimeWeekOf = (
     days: workingWeek.length,
     minutes: workingWeek.length * standardDay,
   };
+
+/** The part-time Worker the Type dialog works its pro-rating example for. */
+const partTimer = { text: "Mon–Thu, 7h 30m a day", days: 4, minutes: 1800 };
+
+/**
+ * What pro-rating gives a part-time Worker (Mon to Thu, 7h 30m a day) of
+ * `allowance` in `unit`, as the Type dialog says it, against the Policy's
+ * `fullTimeWeek`, or where none is set a Working week of Monday to Friday
+ * at the Standard day `standardDay`; or that nobody's is pro-rated.
+ */
+export function proRateExample({
+  proRate,
+  allowance,
+  unit,
+  fullTimeWeek,
+  standardDay,
+}: {
+  proRate: boolean;
+  allowance: number | undefined;
+  unit: DayUnit;
+  fullTimeWeek: FullTimeWeek | null;
+  standardDay: number;
+}) {
+  if (!proRate) {
+    return "Every Worker gets the whole Allowance, whatever their Working pattern.";
+  }
+  const against = `Against the Full-time week (${fullTimeWeekText(fullTimeWeek, standardDay)})`;
+  if (allowance === undefined) return `${against}.`;
+  const week = fullTimeWeek ?? { days: 5, minutes: 5 * standardDay };
+  const ratio = Math.min(
+    1,
+    unit === "hours"
+      ? partTimer.minutes / week.minutes
+      : partTimer.days / week.days,
+  );
+  const parts = unit === "hours" ? 1 : 2;
+  const share = Math.ceil(allowance * parts * ratio - 1e-9) / parts;
+  const where = fullTimeWeek
+    ? ""
+    : ", where the Working week is Monday to Friday";
+  return `${against}: a Worker on ${partTimer.text}${where}, gets ${amountText(share, unit)} of ${amountText(allowance, unit)}.`;
+}

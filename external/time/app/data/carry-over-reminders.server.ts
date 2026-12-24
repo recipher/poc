@@ -183,6 +183,7 @@ export async function remindCarryOvers(
         byCounting(settings.counting, {
           none: () => false,
           leaveYear: () => true,
+          occasion: () => false,
           arrival: () => false,
         }),
     );
@@ -424,6 +425,7 @@ async function unusedOf(
       ? byCounting(settings.counting, {
           none: () => [],
           leaveYear: (perYear) => [perYear],
+          occasion: () => [],
           arrival: () => [],
         })
       : [],
