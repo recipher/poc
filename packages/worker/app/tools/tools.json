@@ -69,7 +69,7 @@
     },
     {
       "name": "get_worker",
-      "description": "One Worker by id: their role, status, location, Country, email, Start date, Leaving date, Account, Pay group with its Legal Entity, and Employer of record, with a link to their page, and to each of those the User can open. `id` is a Worker's id from find_workers, never a name. `employerOfRecord` is the Legal Entity that employs an EOR worker in place of their Account, and null for anyone else. `leavingDate` is null for a Worker who isn't leaving. A Worker's `status` is set by hand: never use it to say who is off or on leave. Their Notes and History aren't here: they're on the Worker's page, at `link`.",
+      "description": "One Worker by id: their role, status, location, Country, email, Start date, Service date, Leaving date, Account, Pay group with its Legal Entity, and Employer of record, with a link to their page, and to each of those the User can open. `id` is a Worker's id from find_workers, never a name. `employerOfRecord` is the Legal Entity that employs an EOR worker in place of their Account, and null for anyone else. `serviceDate` is the day their length of service counts from, where that's before `startDate`, and null for a Worker without one, whose service counts from `startDate`. `leavingDate` is null for a Worker who isn't leaving. A Worker's `status` is set by hand: never use it to say who is off or on leave. Their Notes and History aren't here: they're on the Worker's page, at `link`.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

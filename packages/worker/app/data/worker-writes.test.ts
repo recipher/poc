@@ -37,6 +37,7 @@ const mia: WorkerInput = {
   region: null,
   email: "mia.novak@example.com",
   startDate: "2026-02-02",
+  serviceDate: null,
   leavingDate: null,
   accountId: null,
   payGroupId: null,
@@ -313,6 +314,84 @@ describe("a Worker's Leaving date", () => {
       startDate: "2026-02-02",
       leavingDate: "2026-06-30",
     });
+  });
+});
+
+describe("a Worker's Service date", () => {
+  /** A new Worker, started on 2026-02-02, added with `changes`, by id. */
+  const added = async (email: string, changes: Partial<WorkerInput> = {}) => {
+    const result = await data.addWorker({ ...mia, email, ...changes });
+    return (result as { value: { id: string } }).value.id;
+  };
+  /** What a form from before Service dates sends. */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { serviceDate, ...withoutIt } = mia;
+  const serviceDateOf = async (id: string) =>
+    (await data.findWorker(id))!.serviceDate;
+
+  it("starts a new Worker with one, or none", async () => {
+    const served = await added("served.1@example.com", {
+      serviceDate: "2021-02-02",
+    });
+    const unserved = await data.addWorker({
+      ...withoutIt,
+      email: "unserved.1@example.com",
+    });
+
+    expect(await serviceDateOf(served)).toBe("2021-02-02");
+    expect(unserved).toMatchObject({ ok: true, value: { serviceDate: null } });
+  });
+
+  it("refuses a new Worker's on their Start date, adding nothing", async () => {
+    expect(
+      await data.addWorker({
+        ...mia,
+        email: "late.service@example.com",
+        serviceDate: "2026-02-02",
+      }),
+    ).toEqual({ ok: false, failure: "serviceNotBeforeStart" });
+    expect(await listed("mia novak")).not.toContainEqual(
+      expect.objectContaining({ email: "late.service@example.com" }),
+    );
+  });
+
+  it("is set, changed and cleared by an edit, and kept by one that doesn't send it", async () => {
+    const email = "served.2@example.com";
+    const id = await added(email);
+
+    for (const serviceDate of ["2021-02-02", "2026-02-01"]) {
+      expect(
+        await data.editWorker(id, { ...mia, email, serviceDate }),
+      ).toMatchObject({ ok: true, value: { serviceDate } });
+      expect(await serviceDateOf(id)).toBe(serviceDate);
+    }
+    await data.editWorker(id, { ...withoutIt, email, role: "Decorator" });
+    expect(await serviceDateOf(id)).toBe("2026-02-01");
+    await data.editWorker(id, { ...mia, email, serviceDate: null });
+    expect(await serviceDateOf(id)).toBeNull();
+  });
+
+  it("refuses moving it to the Start date, changing nothing", async () => {
+    const email = "served.3@example.com";
+    const id = await added(email, { serviceDate: "2021-02-02" });
+    const was = await audit(id);
+
+    expect(
+      await data.editWorker(id, { ...mia, email, serviceDate: "2026-02-02" }),
+    ).toEqual({ ok: false, failure: "serviceNotBeforeStart" });
+    expect(await audit(id)).toEqual(was);
+  });
+
+  it("refuses moving the Start date to it, as `startNotAfterService`, even from a form that doesn't send it", async () => {
+    const email = "served.4@example.com";
+    const id = await added(email, { serviceDate: "2021-02-02" });
+    const was = await audit(id);
+
+    for (const sent of [{ ...mia, serviceDate: "2021-02-02" }, withoutIt])
+      expect(
+        await data.editWorker(id, { ...sent, email, startDate: "2021-02-02" }),
+      ).toEqual({ ok: false, failure: "startNotAfterService" });
+    expect(await audit(id)).toEqual(was);
   });
 });
 

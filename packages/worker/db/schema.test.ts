@@ -194,6 +194,36 @@ describe("a Worker's Leaving date", () => {
   });
 });
 
+describe("a Worker's Service date", () => {
+  const serviceDate = async (id: string) =>
+    (
+      await owner
+        .selectFrom("workers")
+        .select("serviceDate")
+        .where("id", "=", id)
+        .executeTakeFirstOrThrow()
+    ).serviceDate;
+
+  it("starts a Worker with none, as the old server's inserts leave it", async () => {
+    await insert({ id: "01KH00000000000000000000VC", email: "vc@example.com" });
+
+    expect(await serviceDate("01KH00000000000000000000VC")).toBeNull();
+  });
+
+  it("holds a date, read back as written, and lets the old server move the Start date before it", async () => {
+    const id = "01KH00000000000000000000VD";
+    await insert({ id, email: "vd@example.com", serviceDate: "2021-03-01" });
+    // The server one deploy behind knows no Service date to check against.
+    await owner
+      .updateTable("workers")
+      .set({ startDate: "2020-01-06" })
+      .where("id", "=", id)
+      .execute();
+
+    expect(await serviceDate(id)).toBe("2021-03-01");
+  });
+});
+
 describe("account_copies", () => {
   const copy = {
     id: "01KH00000000000000000000CA",

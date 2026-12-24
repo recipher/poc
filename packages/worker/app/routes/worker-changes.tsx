@@ -87,6 +87,7 @@ function fieldsOf(
     country: { label: workerFields.country, format: countryValue },
     region: { label: workerFields.region, format: regionValue },
     startDate: { label: workerFields.startDate, format: dateValue },
+    serviceDate: { label: workerFields.serviceDate, format: dateValue },
     leavingDate: { label: workerFields.leavingDate, format: dateValue },
     archived: { label: "Archived", format: yesNo },
   } satisfies Record<Exclude<keyof Worker, "id">, ChangeField>;

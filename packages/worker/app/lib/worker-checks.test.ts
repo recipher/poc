@@ -22,6 +22,7 @@ const valid = {
   region: "",
   email: "mia.novak@example.org",
   startDate: "2026-02-02",
+  serviceDate: "",
   leavingDate: "",
   accountId: "",
 };
@@ -76,6 +77,13 @@ const cases: [string, Partial<typeof valid>][] = [
     "02/02/2026",
     "20260202",
   ]),
+  ...each("serviceDate", [
+    "2021-03-01",
+    " 2021-03-01 ",
+    "2021-02-30",
+    "01/03/2021",
+    "  ",
+  ]),
   ...each("leavingDate", [
     "2027-03-31",
     " 2027-03-31 ",
@@ -129,7 +137,11 @@ describe("the browser's checks on a Worker's dates", () => {
   });
 
   it("refuse moving the Start date past the saved Leaving date, on the Start date", () => {
-    const saved = { startDate: "2026-02-02", leavingDate: "2026-06-30" };
+    const saved = {
+      startDate: "2026-02-02",
+      serviceDate: null,
+      leavingDate: "2026-06-30",
+    };
 
     expect(checkWorker(dated("2026-07-01", "2026-06-30"), { saved })).toEqual(
       startTooLate,
@@ -137,7 +149,11 @@ describe("the browser's checks on a Worker's dates", () => {
   });
 
   it("refuse moving the Leaving date before the saved Start date, on the Leaving date", () => {
-    const saved = { startDate: "2026-02-02", leavingDate: null };
+    const saved = {
+      startDate: "2026-02-02",
+      serviceDate: null,
+      leavingDate: null,
+    };
 
     expect(checkWorker(dated("2026-02-02", "2026-02-01"), { saved })).toEqual(
       leavingTooSoon,
@@ -145,7 +161,11 @@ describe("the browser's checks on a Worker's dates", () => {
   });
 
   it("refuse, on the Leaving date, when both change out of order", () => {
-    const saved = { startDate: "2026-02-02", leavingDate: "2026-06-30" };
+    const saved = {
+      startDate: "2026-02-02",
+      serviceDate: null,
+      leavingDate: "2026-06-30",
+    };
 
     expect(checkWorker(dated("2026-08-01", "2026-07-31"), { saved })).toEqual(
       leavingTooSoon,
@@ -153,7 +173,11 @@ describe("the browser's checks on a Worker's dates", () => {
   });
 
   it("say nothing of dates the User didn't change, though they're out of order", () => {
-    const saved = { startDate: "2026-07-01", leavingDate: "2026-06-30" };
+    const saved = {
+      startDate: "2026-07-01",
+      serviceDate: null,
+      leavingDate: "2026-06-30",
+    };
 
     expect(checkWorker(dated("2026-07-01", "2026-06-30"), { saved })).toEqual(
       {},
@@ -163,6 +187,79 @@ describe("the browser's checks on a Worker's dates", () => {
   it("say nothing of the order while either date isn't one", () => {
     expect(checkWorker(dated("2026-02-30", "2026-01-01"))).toEqual({
       startDate: "Choose a date",
+    });
+  });
+
+  describe("with a Service date", () => {
+    const served = (startDate: string, serviceDate: string) => ({
+      ...valid,
+      startDate,
+      serviceDate,
+    });
+    const serviceTooLate = {
+      serviceDate: "Choose a date before their start date",
+    };
+    const startTooSoon = {
+      startDate: "Choose a date after their service date",
+    };
+
+    it("allow one before the Start date", () => {
+      expect(checkWorker(served("2026-03-01", "2026-02-28"))).toEqual({});
+      expect(checkWorker(served("2026-03-01", "2002-03-01"))).toEqual({});
+    });
+
+    it("refuse a new Worker's on or after their Start date, on the Service date", () => {
+      for (const serviceDate of ["2026-03-01", "2026-03-02"])
+        expect(checkWorker(served("2026-03-01", serviceDate))).toEqual(
+          serviceTooLate,
+        );
+    });
+
+    it("refuse moving the Start date to or before the saved one, on the Start date", () => {
+      const saved = {
+        startDate: "2026-03-01",
+        serviceDate: "2021-03-01",
+        leavingDate: null,
+      };
+
+      for (const startDate of ["2021-03-01", "2021-02-28"])
+        expect(checkWorker(served(startDate, "2021-03-01"), { saved })).toEqual(
+          startTooSoon,
+        );
+    });
+
+    it("refuse, on the Service date, when it changes, alone or with the Start date", () => {
+      const saved = {
+        startDate: "2026-03-01",
+        serviceDate: "2021-03-01",
+        leavingDate: null,
+      };
+
+      for (const startDate of ["2026-03-01", "2026-02-01"])
+        expect(checkWorker(served(startDate, "2026-03-01"), { saved })).toEqual(
+          serviceTooLate,
+        );
+    });
+
+    it("say nothing of one the User didn't change, though it's out of order", () => {
+      const saved = {
+        startDate: "2021-02-01",
+        serviceDate: "2021-03-01",
+        leavingDate: null,
+      };
+
+      expect(
+        checkWorker(served("2021-02-01", "2021-03-01"), { saved }),
+      ).toEqual({});
+    });
+
+    it("refuse it and the Leaving date at once, each on its own field", () => {
+      expect(
+        checkWorker({
+          ...served("2026-03-01", "2026-03-01"),
+          leavingDate: "2026-02-01",
+        }),
+      ).toEqual({ ...serviceTooLate, ...leavingTooSoon });
     });
   });
 });

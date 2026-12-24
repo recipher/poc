@@ -65,6 +65,9 @@ export function workerIdentity(
         ),
       },
       { label: "Started", value: formatDate(worker.startDate) },
+      ...(worker.serviceDate
+        ? [{ label: "Service date", value: formatDate(worker.serviceDate) }]
+        : []),
       ...(worker.leavingDate
         ? [{ label: "Leaving", value: formatDate(worker.leavingDate) }]
         : []),

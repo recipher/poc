@@ -59,6 +59,7 @@ describe("Worker's data", () => {
       region: "NL-UT",
       email: "sannevisser@recipher.co.uk",
       startDate: "2021-03-15",
+      serviceDate: null,
       leavingDate: null,
       accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
       payGroupId: null,
