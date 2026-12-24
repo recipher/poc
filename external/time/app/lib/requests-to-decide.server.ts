@@ -7,16 +7,15 @@ import {
   balancesOf,
   carriedUsedText,
   leavesOf,
-  leavesText,
 } from "./balances";
 import { pausingTimeOff } from "./accrual";
+import { approvingForArrival, approvingOf } from "./approving";
 import type { CarryOver } from "./carry-overs";
 import { clashOf, type Clash } from "./clash";
 import { type EffectivePolicy, proRateByOf } from "./effective-policy";
 import type { FloatingInto } from "./floating-holidays";
 import { leaveYearBounds, leaveYearOn } from "./leave-year";
 import {
-  arrivalLeavesOf,
   type ArrivalShown,
   arrivalText,
   fixedAllowanceOf,
@@ -25,6 +24,7 @@ import {
 import { blocksOf } from "./blocks";
 import { brokenLimitsOf } from "./limits";
 import { piecesOfType } from "./scheduling";
+import { outsideNotes } from "./time-off";
 import type { OfferedType } from "./time-off-forms";
 import { countedText } from "./units";
 import { columnDaysOf, spanDaysOf } from "./day-lengths";
@@ -35,16 +35,15 @@ import type { WorkingCalendar } from "./working-days";
 
 /**
  * A Worker's Requested requests as Team's cards show them, each with what
- * it leaves of its Type's Balances, a shortfall warned of, the carried
- * days it uses that would otherwise lapse, and the clash it makes with
- * the rest of the Worker's Account: none for an Unallocated Worker. A
- * request for an Arrival says which, what it counts in its own unit and
- * what it leaves of the Arrival's Allowance, never of a Balance, warning of a deficit or Blocks past the most. `colours` are each Type's place in the palette, `adjustments`
- * and `carryOvers` the Worker's Adjustments and Carry-overs, and
- * `floatingInto` the Type their Holidays float into, which their Entitlements include.
- * After its warnings, each Limit of its Type's Scheduling rules the Block
- * it's part of breaks (`brokenLimits`), which approving it agrees to,
- * however far from the Leave year shown it is.
+ * `approving` it agrees to, with what's left before and after, and the
+ * clash it makes with the rest of the Worker's Account: none for an
+ * Unallocated Worker. A request for an Arrival counts in its own unit,
+ * against the Arrival's Allowance, never a Balance. A Limit the Block it's
+ * part of breaks is among what approving agrees to, however far from the
+ * Leave year shown it is. `colours` are each Type's place in the palette,
+ * `adjustments` and `carryOvers` the Worker's Adjustments and Carry-overs,
+ * and `floatingInto` the Type their Holidays float into, which their
+ * Entitlements include.
  */
 export async function requestsToDecideOf(
   context: Readonly<RouterContextProvider>,
@@ -158,6 +157,24 @@ export async function requestsToDecideOf(
         ({ typeId }) => typeId === request.typeId,
       );
       const amount = countedText(request.days ?? 0, request.unit);
+      const { startDate, leavingDate } = worker;
+      const named = counted.map(({ date, amount }) => ({
+        typeName: request.typeName,
+        state: "requested" as const,
+        date,
+        amount,
+        ...(fixed ? { unit: fixed.setting.unit } : {}),
+      }));
+      const outside = outsideNotes(
+        worker,
+        {
+          before: named.filter(({ date }) => date < startDate),
+          after: named.filter(
+            ({ date }) => leavingDate !== null && date > leavingDate,
+          ),
+        },
+        today,
+      );
       // Its days as columns, for any but leave in weeks.
       const columnsOf = (unit: Unit) =>
         unit === "weeks" || request.lastDay === null
@@ -177,10 +194,8 @@ export async function requestsToDecideOf(
           colour: colours[request.typeId] ?? 0,
           daysText: amount,
           columns: columnsOf(fixed.setting.unit),
-          arrival: arrivalText(arrival),
-          counts: true,
           // Its own days are among the Arrival's Standing Time off already.
-          ...arrivalLeavesOf({
+          approving: approvingForArrival({
             typeName: request.typeName,
             unit: fixed.setting.unit,
             allowance: fixedAllowanceOf(fixed, arrival.children),
@@ -189,9 +204,8 @@ export async function requestsToDecideOf(
             asking,
             blocks: blocksOf(fixed.standing, calendar).length,
             window: fixedWindowOf(arrival, fixed),
+            outside,
           }),
-          carriedUsed: [] as string[],
-          brokenLimits: [] as string[],
           clash,
         };
       }
@@ -217,30 +231,31 @@ export async function requestsToDecideOf(
               )
             : amount,
         columns: columnsOf(unit),
-        arrival: undefined as string | undefined,
-        counts,
-        ...leavesText(
-          request.typeName,
-          leavesOf(balances, request.typeId, counted, { awaiting: true }),
-        ),
-        carriedUsed: carriedUsedText(
-          balances,
-          request.typeId,
-          counted,
-          days,
-          today,
-        ),
-        // The Limits the Block it's part of breaks, never agreed while
-        // it's Requested (ADR 0099).
-        brokenLimits: scheduling
-          ? brokenLimitsOf({
-              ...scheduling,
-              calendar,
-              requirements: { ...scheduling, today },
-            })
-              .filter(({ timeOffIds }) => timeOffIds.includes(request.id))
-              .map(({ line }) => line)
-          : [],
+        approving: approvingOf({
+          typeName: request.typeName,
+          leaves: counts
+            ? leavesOf(balances, request.typeId, counted, { awaiting: true })
+            : undefined,
+          // The Limits the Block it's part of breaks, never agreed while
+          // it's Requested (ADR 0099).
+          brokenLimits: scheduling
+            ? brokenLimitsOf({
+                ...scheduling,
+                calendar,
+                requirements: { ...scheduling, today },
+              })
+                .filter(({ timeOffIds }) => timeOffIds.includes(request.id))
+                .map(({ line }) => line)
+            : [],
+          outside,
+          carriedUsed: carriedUsedText(
+            balances,
+            request.typeId,
+            counted,
+            days,
+            today,
+          ),
+        }),
         clash,
       };
     }),

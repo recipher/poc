@@ -196,6 +196,12 @@ const groups = async () => {
 const row = async (name: string) =>
   (await shown()).findByRole("link", { name: new RegExp(name) });
 
+/** What approving agrees to, on the `card` of a request, or its row. */
+const agreesTo = (card: HTMLElement) =>
+  within(card).getByRole("group", {
+    name: /approving it agrees to$|^Within what they have$/,
+  });
+
 describe("Team's list", () => {
   it("lists an Approver's Workers under their Account, by name", async () => {
     renderAt("/team", data, tom);
@@ -1242,19 +1248,84 @@ describe("deciding requests", () => {
     ).toBeChecked();
   });
 
-  it("shows each Requested request as a card saying what it leaves of the Balance, a shortfall included", async () => {
+  it("shows each Requested request as a card leading with what's asked, then what approving agrees to and what's left before and after", async () => {
     renderAt(`/team/${lotte.id}/2026`, data, cobaltApprover);
 
     const [first, short] = await cards();
-    expect(within(first!).getByText("24 Aug 2026 – 26 Aug 2026")).toBeVisible();
-    // 25 less her 3 days and 30 days awaiting a decision.
-    expect(
-      within(first!).getByText("Leaves Annual leave 8 days over."),
-    ).toBeVisible();
-    expect(within(short!).getByText(/30 days/)).toBeVisible();
-    expect(
-      within(short!).getByText("That’s 8 days more Annual leave than is left."),
-    ).toBeVisible();
+    expect(first).toHaveTextContent(
+      /^Annual leaveAsks for 3 days, 24 Aug 2026 – 26 Aug 2026/,
+    );
+    // 25 less her 30 other days awaiting a decision, then her 3 too.
+    expect(agreesTo(first!)).toHaveTextContent(
+      /^1 thing approving it agrees toThat’s 3 days more Annual leave than is left\.Left: 5 days over → 8 days over$/,
+    );
+    expect(short).toHaveTextContent("Asks for 30 days,");
+    expect(agreesTo(short!)).toHaveTextContent(
+      /^1 thing approving it agrees toThat’s 8 days more Annual leave than is left\.Left: 22 days → 8 days over$/,
+    );
+  });
+
+  it("asks an Approver to agree to days outside the Worker's employment", async () => {
+    const leaving = worker("Ashley Nguyen");
+    await held(leaving, annual, "2026-11-02", "2026-11-03");
+    await owner
+      .updateTable("workerCopies")
+      .set({ leavingDate: "2026-11-02" })
+      .where("id", "=", leaving.id)
+      .execute();
+    renderAt(`/team/${leaving.id}/2026`, data, approverOf(leaving.id));
+
+    const [card] = await cards();
+    expect(agreesTo(card!)).toHaveTextContent(
+      /^1 thing approving it agrees toLeaving 2 Nov 2026: 1 day of Requested Annual leave falls after it\./,
+    );
+  });
+
+  it("still says approving days beyond what's earned is the agreement to take them early", async () => {
+    const earned = await policies.addType({
+      name: "Earned leave",
+      family: "leave",
+    });
+    if (!earned.ok) throw new Error("Earned leave was refused");
+    const { id: defaultId } = await policies.defaultPolicy();
+    // One a month: 6 earned by the end of June, and 10 asked for in July.
+    await policies.setPolicyType(defaultId, earned.value.id, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 12,
+        carryOver: noCarryOver,
+        accrual: "monthly",
+      },
+    });
+    const early = worker("Marcus Johnson");
+    await held(early, earned.value, "2026-07-06", "2026-07-17");
+    renderAt(`/team/${early.id}/2026`, data, approverOf(early.id));
+
+    const [card] = await cards();
+    expect(agreesTo(card!)).toHaveTextContent(
+      /^1 thing approving it agrees toThat’s 4 days more Earned leave than will have been earned by 17 Jul\. · approving it is the agreement to take it earlyLeft: 12 days → 2 days$/,
+    );
+  });
+
+  it("says a request of a Type that doesn't count is within what they have", async () => {
+    const jury = await policies.addType({ name: "Jury duty", family: "leave" });
+    if (!jury.ok) throw new Error("Jury duty was refused");
+    const { id: defaultId } = await policies.defaultPolicy();
+    await policies.setPolicyType(defaultId, jury.value.id, {
+      approval: true,
+      backdating: "none",
+      counting: doesNotCount,
+    });
+    const sworn = worker("Marcus Johnson");
+    await held(sworn, jury.value, "2026-09-08", "2026-09-08");
+    renderAt(`/team/${sworn.id}/2026`, data, approverOf(sworn.id));
+
+    const card = (await cards()).at(-1);
+    expect(agreesTo(card!)).toHaveTextContent(
+      /^Within what they haveJury duty doesn’t count against an Entitlement\.$/,
+    );
   });
 
   it("says what a leaving Worker's request leaves of their pro-rated Balance", async () => {
@@ -1264,9 +1335,9 @@ describe("deciding requests", () => {
     renderAt(`/team/${kenji.id}/2027`, data, approverOf(kenji.id));
 
     const [card] = await cards();
-    expect(
-      within(card!).getByText("Leaves 4.5 days of Annual leave."),
-    ).toBeVisible();
+    expect(agreesTo(card!)).toHaveTextContent(
+      /^Within what they haveLeft: 6.5 days → 4.5 days$/,
+    );
   });
 
   it("says who else of the Account is off then, Requested included, tinted at half the Account", async () => {
@@ -2166,10 +2237,12 @@ describe("deciding a request for an Arrival", () => {
       await (await page()).findByRole("region", { name: "To decide" }),
     ).getByRole("article");
     expect(card).toHaveTextContent("Paternity leave");
-    expect(card).toHaveTextContent("7 Sep 2026 – 18 Sep 2026 · 1 week 5 days");
-    expect(card).toHaveTextContent("Birth, due 7 Sep 2026");
     expect(card).toHaveTextContent(
-      "Leaves 2 days of 2 weeks, to take by 1 Nov 2026.",
+      "Asks for 1 week 5 days, 7 Sep 2026 – 18 Sep 2026",
+    );
+    expect(card).toHaveTextContent("Birth, due 7 Sep 2026");
+    expect(agreesTo(card)).toHaveTextContent(
+      /^Within what they haveLeft of 2 weeks, to take by 1 Nov 2026: 2 weeks → 2 days$/,
     );
     expect(card).not.toHaveTextContent("doesn’t count");
     expect(card).toHaveAccessibleName("Leave for Birth, due 7 Sep 2026");
@@ -2242,18 +2315,25 @@ describe("deciding a request for an Arrival", () => {
     );
     // Some of it's Approved already.
     expect(cards[0]).not.toHaveTextContent("accepts the Arrival");
-    const rows = arrivalCard.getAllByRole("listitem");
+    const rows = arrivalCard.getAllByRole("listitem", {
+      name: /^Paternity leave, /,
+    });
     expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
       "Paternity leave, 28 Sep 2026 – 29 Sep 2026",
       "Paternity leave, 12 Oct 2026 – 13 Oct 2026",
     ]);
     for (const row of rows) {
-      expect(row).toHaveTextContent("2 days");
-      expect(row).toHaveTextContent(
+      expect(row).toHaveTextContent("Asks for 2 days");
+      expect(
+        within(agreesTo(row))
+          .getAllByRole("listitem")
+          .map((line) => line.textContent),
+      ).toEqual([
         "That’s 2 days more than the 2 weeks for this Arrival, to take by 1 Nov 2026.",
-      );
-      expect(row).toHaveTextContent(
         "That makes 3 Blocks of Paternity leave, and the Policy expects at most 2.",
+      ]);
+      expect(agreesTo(row)).toHaveTextContent(
+        /^2 things approving it agrees to.*Left of 2 weeks, to take by 1 Nov 2026: 0 weeks → 2 days over$/,
       );
       expect(
         within(row).getByRole("button", { name: "Approve" }),
