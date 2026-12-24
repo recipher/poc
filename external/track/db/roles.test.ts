@@ -125,13 +125,20 @@ describe("track_app", () => {
         .executeTakeFirst(),
     ).toEqual({ text: "Hello.", author: SYSTEM });
 
-    // Not even the owner, whose role may do anything else.
+    // Not even the owner, whose role may do anything else, nor a 0-row update.
     for (const db of [app, owner]) {
       await expect(
         db
           .updateTable("payRunNotes")
           .set({ text: "Changed." })
           .where("id", "=", noteId)
+          .execute(),
+      ).rejects.toThrow(/never be changed or removed/);
+      await expect(
+        db
+          .updateTable("payRunNotes")
+          .set({ text: "Changed." })
+          .where("id", "=", "01KH00000000000000000000ZZ")
           .execute(),
       ).rejects.toThrow(/never be changed or removed/);
     }

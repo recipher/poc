@@ -16,7 +16,9 @@ export async function up(db: Kysely<any>): Promise<void> {
   await sql`
     create trigger pay_run_notes_add_only
     before update or delete on pay_run_notes
-    for each row execute function refuse_pay_run_note_change()`.execute(db);
+    for each statement execute function refuse_pay_run_note_change()`.execute(
+    db,
+  );
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
