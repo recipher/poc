@@ -12,7 +12,7 @@ import { toolCallCap } from "./tool-calls.ts";
 const descriptions: Partial<Record<string, string>> = {
   home: "where a User lands after signing in. It holds no records.",
   worker:
-    "the Workers, each with its Account, Country, status, Start date and Leaving date, its Notes and its History.",
+    "the Workers, each with its Account, Country, status, Start date, Service date and Leaving date, its Notes and its History.",
   time: "each Worker's Time off (their Leave and Absence), their Leave Balances and Timesheets, and, for an Approver, their Team's Leave and the requests waiting to be decided.",
   account:
     "the Accounts, each with its Owner, Account members, Closures and Worked Holidays, its Notes and its History.",

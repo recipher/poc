@@ -68,7 +68,7 @@ import {
   type PayGroupChoice,
   type WorkerPlace,
 } from "../lib/pay-groups.ts";
-import { datesOutOfOrder } from "../lib/worker-checks.ts";
+import { datesOutOfOrder, type DatesOutOfOrder } from "../lib/worker-checks.ts";
 import { payGroupViewableBy } from "./legal-entities-viewable.server.ts";
 import { workerTuples } from "./worker-tuples.server.ts";
 
@@ -84,6 +84,7 @@ export type Worker = Pick<
   | "region"
   | "email"
   | "startDate"
+  | "serviceDate"
   | "leavingDate"
   | "accountId"
   | "payGroupId"
@@ -409,9 +410,9 @@ export interface WorkerData {
    * has its email, ignoring case. `accountUnavailable` if its Account isn't
    * in the Copy or is Archived. Only an `administrator` gives it a Pay
    * group: anyone else's starts with none. `payGroupUnavailable` if it may
-   * not be paid in it (`mayBePaidIn`). It starts with no Leaving date
-   * unless `input` has one, `leavingBeforeStart` if it's before the Start
-   * date.
+   * not be paid in it (`mayBePaidIn`). It starts with no Service
+   * date or Leaving date unless `input` has one: `serviceNotBeforeStart` or
+   * `leavingBeforeStart` if it's out of order with the Start date.
    */
   addWorker(
     input: WorkerInput,
@@ -439,11 +440,13 @@ export interface WorkerData {
    * Pay group but changes Country or Account is refused as
    * `payGroupMismatch` if it no longer fits them there.
    *
-   * An `input` without a `leavingDate` keeps the Worker's (`null` clears
-   * it). Dates that put the Leaving date before the Start date are refused
-   * by the one being changed (`datesOutOfOrder`): `startAfterLeaving` for a
-   * Start date moved past the Leaving date, else `leavingBeforeStart`.
-   * Whether the User may change either date is the action's to say.
+   * An `input` without a `serviceDate` or `leavingDate` keeps the Worker's
+   * (`null` clears it). Dates that put the Leaving date before the Start
+   * date, or the Service date on or after it, are refused by the one being
+   * changed (`datesOutOfOrder`): `startAfterLeaving` or
+   * `startNotAfterService` for a Start date moved, else
+   * `leavingBeforeStart` or `serviceNotBeforeStart`. Whether the User may
+   * change any of them is the action's to say.
    *
    * With `samePerson` (ADR 0042), the email stays as it was, and if
    * `input`'s, trimmed and lowercased, differs, the same transaction adds
@@ -520,6 +523,7 @@ const columns = [
   "region",
   "email",
   "startDate",
+  "serviceDate",
   "leavingDate",
   "accountId",
   "payGroupId",
@@ -858,11 +862,12 @@ export function createWorkerData(
     async addWorker(submitted, { administrator = false } = {}) {
       const input = {
         ...submitted,
+        serviceDate: submitted.serviceDate ?? null,
         leavingDate: submitted.leavingDate ?? null,
         payGroupId: (administrator && submitted.payGroupId) || null,
       };
-      const outOfOrder = datesOutOfOrder(input);
-      if (outOfOrder) return { ok: false, failure: refusal[outOfOrder] };
+      const [outOfOrder] = datesOutOfOrder(input);
+      if (outOfOrder) return { ok: false, failure: outOfOrder };
       return emailUnique(() =>
         announcingTuples(
           async (
@@ -943,6 +948,10 @@ export function createWorkerData(
             const input = {
               ...submitted,
               email,
+              serviceDate:
+                submitted.serviceDate === undefined
+                  ? current.serviceDate
+                  : submitted.serviceDate,
               leavingDate:
                 submitted.leavingDate === undefined
                   ? current.leavingDate
@@ -955,9 +964,9 @@ export function createWorkerData(
             if (sameFields(current, input)) {
               return { result: { ok: true, value: current }, alsoAnnounce };
             }
-            const outOfOrder = datesOutOfOrder(input, current);
+            const [outOfOrder] = datesOutOfOrder(input, current);
             if (outOfOrder) {
-              return { result: { ok: false, failure: refusal[outOfOrder] } };
+              return { result: { ok: false, failure: outOfOrder } };
             }
             if (!(await mayWorkFor(trx, input.accountId, current))) {
               return { result: { ok: false, failure: "accountUnavailable" } };
@@ -1208,18 +1217,6 @@ export async function moveWorkerEmail(
     );
   }
 }
-
-/**
- * Why a Worker's dates are refused: the Start date moved past the Leaving
- * date, or the Leaving date set before the Start date.
- */
-export type DatesOutOfOrder = "startAfterLeaving" | "leavingBeforeStart";
-
-/** The refusal for dates out of order, by the field being changed. */
-const refusal = {
-  startDate: "startAfterLeaving",
-  leavingDate: "leavingBeforeStart",
-} as const satisfies Record<string, DatesOutOfOrder>;
 
 /** The columns a Note is read with. */
 const noteColumns = ["id", "text", "author", "at"] as const;

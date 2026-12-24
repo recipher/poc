@@ -15,6 +15,7 @@ export const workerMessages = {
   region: "Choose one of the country’s regions",
   email: "Enter a valid email",
   startDate: "Choose a date",
+  serviceDate: "Choose a date, or leave it blank",
   leavingDate: "Choose a date, or leave it blank",
   accountId: "Choose an account",
 } as const;
@@ -31,6 +32,7 @@ export const workerFields = [
   "accountId",
   "payGroupId",
   "startDate",
+  "serviceDate",
   "leavingDate",
 ] as const;
 export type WorkerField = (typeof workerFields)[number];
@@ -43,35 +45,68 @@ const emailPattern =
 const among = (list: readonly string[], value: string | undefined) =>
   list.includes(value ?? "");
 
-/** What the Worker form says when its dates are out of order, by the field changed. */
-export const datesMessages = {
-  startDate: "Choose a date on or before their leaving date",
-  leavingDate: "Choose a date on or after their start date",
-} as const;
+/**
+ * Why a Worker's dates are refused: the Start date moved past the Leaving
+ * date or not after the Service date, the Leaving date set before the Start
+ * date, or the Service date set on or after it.
+ */
+export type DatesOutOfOrder =
+  | "startAfterLeaving"
+  | "leavingBeforeStart"
+  | "startNotAfterService"
+  | "serviceNotBeforeStart";
 
-/** A Worker's Start date and Leaving date, if any, as ISO dates. */
+/** What the Worker form says of dates out of order, by why, on the field changed. */
+export const datesMessages = {
+  startAfterLeaving: {
+    startDate: "Choose a date on or before their leaving date",
+  },
+  leavingBeforeStart: {
+    leavingDate: "Choose a date on or after their start date",
+  },
+  startNotAfterService: {
+    startDate: "Choose a date after their service date",
+  },
+  serviceNotBeforeStart: {
+    serviceDate: "Choose a date before their start date",
+  },
+} as const satisfies Record<DatesOutOfOrder, FieldErrors<WorkerField>>;
+
+/** A Worker's Start date, and Service date and Leaving date, if any, as ISO dates. */
 export interface WorkerDates {
   startDate: string;
+  serviceDate: string | null;
   leavingDate: string | null;
 }
 
 /**
- * Which field to refuse, if any, when `dates` put the Leaving date before
- * the Start date: the field being changed from `saved`, the Worker's dates
- * as they are, or the Leaving date for a new Worker, or when both change.
- * Dates out of order that the User didn't change aren't refused, so an
- * edit of other fields still saves. Both must be dates, and the Leaving
- * date set, for them to be out of order. The data says the same as it
- * saves (`editWorker`, `addWorker`), the authority.
+ * Why to refuse `dates`, if they put the Leaving date before the Start date
+ * or the Service date on or after it: one reason for each pair out of order,
+ * naming the field being changed from `saved`, the Worker's dates as they
+ * are, or the optional date for a new Worker, or when both change. Dates out
+ * of order that the User didn't change aren't refused, so an edit of other
+ * fields still saves. Both must be dates, and the optional one set, for them
+ * to be out of order. The data says the same as it saves (`editWorker`,
+ * `addWorker`), the authority.
  */
 export function datesOutOfOrder(
-  { startDate, leavingDate }: WorkerDates,
+  { startDate, serviceDate, leavingDate }: WorkerDates,
   saved?: WorkerDates,
-): keyof WorkerDates | undefined {
-  if (!leavingDate || !isDate(startDate) || !isDate(leavingDate)) return;
-  if (leavingDate >= startDate) return;
-  if (!saved || leavingDate !== saved.leavingDate) return "leavingDate";
-  if (startDate !== saved.startDate) return "startDate";
+): DatesOutOfOrder[] {
+  if (!isDate(startDate)) return [];
+  const reasons: DatesOutOfOrder[] = [];
+  const startChanged = saved && startDate !== saved.startDate;
+  if (leavingDate && isDate(leavingDate) && leavingDate < startDate) {
+    if (!saved || leavingDate !== saved.leavingDate)
+      reasons.push("leavingBeforeStart");
+    else if (startChanged) reasons.push("startAfterLeaving");
+  }
+  if (serviceDate && isDate(serviceDate) && serviceDate >= startDate) {
+    if (!saved || serviceDate !== saved.serviceDate)
+      reasons.push("serviceNotBeforeStart");
+    else if (startChanged) reasons.push("startNotAfterService");
+  }
+  return reasons;
 }
 
 /**
@@ -105,14 +140,17 @@ export function checkWorker(
   if (!emailPattern.test(values.email?.trim() ?? ""))
     errors.email = messages.email;
   if (!isDate(values.startDate ?? "")) errors.startDate = messages.startDate;
+  const serviceDate = values.serviceDate?.trim() || null;
+  if (serviceDate && !isDate(serviceDate))
+    errors.serviceDate = messages.serviceDate;
   const leavingDate = values.leavingDate?.trim() || null;
   if (leavingDate && !isDate(leavingDate))
     errors.leavingDate = messages.leavingDate;
-  const outOfOrder = datesOutOfOrder(
-    { startDate: values.startDate ?? "", leavingDate },
+  for (const reason of datesOutOfOrder(
+    { startDate: values.startDate ?? "", serviceDate, leavingDate },
     saved,
-  );
-  if (outOfOrder) errors[outOfOrder] = datesMessages[outOfOrder];
+  ))
+    Object.assign(errors, datesMessages[reason]);
   if (accountRequired && !values.accountId?.trim())
     errors.accountId = messages.accountId;
   return errors;

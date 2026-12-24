@@ -801,8 +801,9 @@ export const workers = (
     },
   ] satisfies Omit<Insertable<Workers>, Audit>[]
 ).map((worker) => ({
-  // Every column, so a reseed puts back a Leaving date set since on a
-  // seeded Worker who has none.
+  // Every column, so a reseed puts back a Service date or Leaving date set
+  // since on a seeded Worker who has none.
+  serviceDate: null as string | null,
   leavingDate: null as string | null,
   ...worker,
 }));

@@ -407,7 +407,7 @@ describe("the form's inline errors", () => {
 });
 
 describe("a Worker's Leaving date on the form", () => {
-  it("is offered, optional, straight after the Start date, with its hint", async () => {
+  it("is offered, optional, last of the dates, with its hint", async () => {
     renderAt("/workers/new");
     await screen.findByRole("heading", { name: "New worker" });
 
@@ -418,9 +418,11 @@ describe("a Worker's Leaving date on the form", () => {
     const labels = [...pane().querySelectorAll("label")].map(
       (label) => label.textContent,
     );
-    expect(labels.indexOf("Leaving date")).toBe(
-      labels.indexOf("Start date") + 1,
-    );
+    expect(labels.slice(labels.indexOf("Start date"))).toEqual([
+      "Start date",
+      "Service date",
+      "Leaving date",
+    ]);
   });
 
   it("is saved with a new Worker, and shown beside the Start date", async () => {
@@ -457,6 +459,53 @@ describe("a Worker's Leaving date on the form", () => {
     );
     expect(field("Leaving date")).toHaveAccessibleDescription(
       "Optional: their last working day",
+    );
+  });
+});
+
+describe("a Worker's Service date on the form", () => {
+  it("is offered, optional, with how to work it out from credited years", async () => {
+    renderAt("/workers/new");
+    await screen.findByRole("heading", { name: "New worker" });
+
+    expect(field("Service date")).toHaveTextContent("Pick a date");
+    expect(field("Service date")).toHaveAccessibleDescription(
+      "Optional: the day their service counts from, if it’s before their start date. For credited years, count back from the start date: 1 Mar 2026 with 5 years credited is 1 Mar 2021. Work it out again if the start date is corrected.",
+    );
+  });
+
+  it("is set on a Worker, shown on their page, then cleared, and shown no more", async () => {
+    const { id } = byName("Kenji Watanabe");
+    renderAt(`/workers/${id}/edit`);
+    await screen.findByRole("heading", { name: "Edit Kenji Watanabe" });
+
+    await pickDate(field("Service date"), "2016-09-02");
+    save();
+    const edit = await within(pane()).findByRole("link", { name: "Edit" });
+    expect(
+      within(pane()).getByText("Service date").nextElementSibling,
+    ).toHaveTextContent("2 Sept 2016");
+
+    fireEvent.click(edit);
+    await screen.findByRole("heading", { name: "Edit Kenji Watanabe" });
+    expect(field("Service date")).toHaveTextContent("2 Sept 2016");
+    fireEvent.click(field("Service date"));
+    fireEvent.click(await screen.findByRole("button", { name: "Clear" }));
+    save();
+    await within(pane()).findByRole("link", { name: "Edit" });
+    expect(within(pane()).queryByText("Service date")).toBeNull();
+  });
+
+  it("refuses, before it's sent, one on the Start date, on the Service date", async () => {
+    const { id } = byName("Kenji Watanabe");
+    renderAt(`/workers/${id}/edit`);
+    await screen.findByRole("heading", { name: "Edit Kenji Watanabe" });
+
+    await pickDate(field("Service date"), "2019-09-02");
+    save();
+
+    expect(field("Service date")).toHaveAccessibleDescription(
+      "Choose a date before their start date",
     );
   });
 });
@@ -748,6 +797,33 @@ describe("the new and edit actions", () => {
         values: fields,
       },
     });
+  });
+
+  it("refuses a Service date on or after the Start date, on the field changed", async () => {
+    const fields = {
+      ...valid,
+      email: "long.service@example.org",
+      serviceDate: valid.startDate,
+    };
+    expect(await add(fields)).toMatchObject({
+      init: { status: 400 },
+      data: {
+        errors: { serviceDate: "Choose a date before their start date" },
+        values: fields,
+      },
+    });
+
+    const saved = { ...fields, serviceDate: "2021-02-02" };
+    const response = (await add(saved)) as Response;
+    const id = response.headers.get("Location")!.split(/[/?]/)[2]!;
+    expect(await edit(id, { ...saved, startDate: "2021-02-02" })).toMatchObject(
+      {
+        init: { status: 400 },
+        data: {
+          errors: { startDate: "Choose a date after their service date" },
+        },
+      },
+    );
   });
 
   it("responds 404 for an unknown Worker", async () => {

@@ -120,6 +120,7 @@ export interface Workers {
   payGroupId: string | null;
   region: string | null;
   role: string;
+  serviceDate: string | null;
   startDate: string;
   status: WorkerStatus;
   updatedAt: Generated<Timestamp>;

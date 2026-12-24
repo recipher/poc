@@ -752,6 +752,7 @@
       "region": "JP-27",
       "email": "kenjiwatanabe@recipher.co.uk",
       "startDate": "2019-09-02",
+      "serviceDate": null,
       "leavingDate": "2027-03-31",
       "account": {
         "id": "01KHA4R700G65WGGBC6TEJW7C0",
@@ -773,6 +774,7 @@
       "region": null,
       "email": "andresparedes@recipher.co.uk",
       "startDate": "2021-08-02",
+      "serviceDate": null,
       "leavingDate": null,
       "account": {
         "id": "01KJRFX500SHZX7MWT5JRFK92V",
