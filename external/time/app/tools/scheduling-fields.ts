@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import { reminderLead } from "../lib/carry-overs.ts";
-import { addDays, addMonths } from "../lib/days.ts";
-import type { LeaveYearBounds } from "../lib/leave-year.ts";
+import { addDays } from "../lib/days.ts";
+import { type LeaveYearBounds, leaveYearHolding } from "../lib/leave-year.ts";
 import type { TypeBrokenLimit } from "../lib/limits.ts";
 import { lastStartOf } from "../lib/requirement-reminders.ts";
 import { ruleLengthText, ruleText } from "../lib/scheduling.ts";
@@ -95,17 +95,14 @@ export function schedulingOf(
 ) {
   const scheduling = view.offered.find(({ id }) => id === typeId)?.scheduling;
   if (!scheduling) return { fields: {}, notes: [] };
-  const { rules, pieces } = scheduling;
+  const { rules, pieces, leaveYears } = scheduling;
   const requirements = view.requirements.filter(
     (requirement) => requirement.typeId === typeId,
   );
   const notes = requirements.flatMap((requirement) => {
     if (requirement.state !== "notYetBooked") return [];
     const bounds = requirement.forLeaveYearEnding
-      ? {
-          start: addMonths(view.bounds.start, -12),
-          end: requirement.forLeaveYearEnding,
-        }
+      ? leaveYearHolding(leaveYears, requirement.forLeaveYearEnding).bounds
       : view.bounds;
     const lastStart = lastStartOf({
       requirement,

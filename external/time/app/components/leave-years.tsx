@@ -2,24 +2,28 @@ import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/16/solid";
 import { Link, type To } from "react-router";
 
 /**
- * The Leave year shown, starting in `year`, between links to the one
- * before and after, at `pathOf` their years. Time's own, for My time off and a
+ * The Leave year shown, starting in `year`, between links to the ones
+ * `before` and `after`, at `pathOf` their years. Time's own, for My time off and a
  * Worker's page in Team.
  */
 export function LeaveYears({
   year,
+  before,
+  after,
   pathOf,
 }: {
   year: number;
+  before: number;
+  after: number;
   pathOf: (year: number) => To;
 }) {
   return (
     <nav aria-label="Leave years" className="flex items-center gap-1">
-      <YearLink to={pathOf(year - 1)} label="Previous Leave year">
+      <YearLink to={pathOf(before)} label="Previous Leave year">
         <ChevronLeftIcon aria-hidden className="size-4" />
       </YearLink>
       <span className="w-12 text-center font-medium tabular-nums">{year}</span>
-      <YearLink to={pathOf(year + 1)} label="Next Leave year">
+      <YearLink to={pathOf(after)} label="Next Leave year">
         <ChevronRightIcon aria-hidden className="size-4" />
       </YearLink>
     </nav>

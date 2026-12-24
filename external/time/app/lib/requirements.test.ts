@@ -8,6 +8,7 @@ import {
 } from "./requirements.ts";
 import type { SchedulingPiece, SchedulingRule } from "./scheduling.ts";
 import type { WorkingCalendar } from "./working-days.ts";
+import { yearsFrom } from "../test/leave-years.ts";
 
 // A Worker in France on Monday to Friday, with Assumption Day on Saturday
 // 15 August 2026 and Armistice Day on Wednesday 11 November 2026.
@@ -277,7 +278,7 @@ describe("new Time off or a change, against the Requirements", () => {
       rules: [aWeekInOneGo, fourWeeksAtMost],
       pieces,
       calendar,
-      leaveYear: { day: 1, month: 1 },
+      leaveYears: yearsFrom({ day: 1, month: 1 }),
       employed: allYear,
       today: "2026-06-01",
       ...change,
@@ -461,6 +462,7 @@ describe("a Requirement on the card", () => {
       rules: [danishSummer],
       pieces: [piece("2026-09-07", "2026-09-25")],
       calendar,
+      leaveYears: yearsFrom({ day: 1, month: 9 }),
       bounds,
       employed: allYear,
       today,
@@ -508,7 +510,7 @@ describe("new Time off, against a Requirement with a Season", () => {
         rules: [danishSummer],
         pieces: [],
         calendar,
-        leaveYear: { day: 1, month: 9 },
+        leaveYears: yearsFrom({ day: 1, month: 9 }),
         employed: allYear,
         today: "2026-06-01",
         adding: {

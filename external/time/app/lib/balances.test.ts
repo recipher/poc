@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   balanceRowsOf,
-  balancesOf,
+  balancesOf as balancesIn,
   earnedBy,
   carriedUsedText,
   entitlementOf,
@@ -18,13 +18,24 @@ import {
 } from "./balances.ts";
 import type { CarryOver, YearEnd } from "./carry-overs.ts";
 import type { HeldHolidays } from "./floating-holidays.ts";
-import { leaveYearBounds } from "./leave-year.ts";
-import { doesNotCount, noCarryOver } from "./policies.ts";
+import { leaveYearsOf } from "./leave-year.ts";
+import { doesNotCount, type LeaveYear, noCarryOver } from "./policies.ts";
+import { yearFrom } from "../test/leave-years.ts";
 
 // Entitlements and Balances (ADR 0069): worked out from today's
 // Policy, nothing stored.
 
-const year2026 = leaveYearBounds({ day: 1, month: 1 }, 2026);
+/** The Balances in the Leave year from `leaveYear` that starts in `year`. */
+const balancesOf = ({
+  leaveYear,
+  year,
+  ...given
+}: Omit<Parameters<typeof balancesIn>[0], "leaveYear"> & {
+  leaveYear: LeaveYear;
+  year: number;
+}) => balancesIn({ ...given, leaveYear: yearFrom(leaveYear, year) });
+
+const year2026 = yearFrom({ day: 1, month: 1 }, 2026).bounds;
 
 describe("An Entitlement", () => {
   it("is the whole Allowance for a Worker who started before the Leave year", () => {
@@ -68,7 +79,7 @@ describe("An Entitlement", () => {
     expect(
       entitlementOf({
         allowance: 366,
-        bounds: leaveYearBounds({ day: 1, month: 1 }, 2028),
+        bounds: yearFrom({ day: 1, month: 1 }, 2028).bounds,
         employment: {
           startDate: "2028-07-01",
         },
@@ -109,7 +120,7 @@ describe("An Entitlement", () => {
     expect(
       entitlementOf({
         allowance: 10,
-        bounds: leaveYearBounds({ day: 1, month: 4 }, 2026),
+        bounds: yearFrom({ day: 1, month: 4 }, 2026).bounds,
         employment: {
           startDate: "2026-10-01",
         },
@@ -232,7 +243,7 @@ describe("An Entitlement by Steps", () => {
       { months: 60, allowance: 30 },
     ],
   } as const;
-  const year2031 = leaveYearBounds({ day: 1, month: 1 }, 2031);
+  const year2031 = yearFrom({ day: 1, month: 1 }, 2031).bounds;
 
   it("takes the Step's Allowance for the whole Leave year, upfront", () => {
     expect(
@@ -355,6 +366,11 @@ describe("A Balance by Steps", () => {
   /** The one Balance of a Worker from 1 July 2026 in the Leave year from 6 April `year`. */
   const inYear = (year: number, carryOvers: CarryOver[] = []) =>
     balancesOf({
+      leaveYears: leaveYearsOf({
+        leaveYear: { day: 6, month: 4 },
+        startDate: "2026-07-01",
+        carryOvers,
+      }),
       leaveYear: { day: 6, month: 4 },
       types: [
         {
@@ -476,7 +492,7 @@ describe("An Entitlement with Adjustments", () => {
   it("counts an Adjustment in whichever Leave year contains its anchor when the start moves", () => {
     // Made for the Leave year from 1 January 2026; the start moves to 1 April.
     const made = adjustment(3, "2026-01-01");
-    const april = (year: number) => leaveYearBounds({ day: 1, month: 4 }, year);
+    const april = (year: number) => yearFrom({ day: 1, month: 4 }, year).bounds;
     expect(
       entitlementOf({
         allowance: 25,
@@ -2605,8 +2621,8 @@ describe("How an Entitlement is made up", () => {
 });
 
 describe("What a request leaves, in words", () => {
-  const bounds2026 = leaveYearBounds({ day: 1, month: 1 }, 2026);
-  const bounds2027 = leaveYearBounds({ day: 1, month: 1 }, 2027);
+  const bounds2026 = yearFrom({ day: 1, month: 1 }, 2026).bounds;
+  const bounds2027 = yearFrom({ day: 1, month: 1 }, 2027).bounds;
 
   it("says what it leaves of one Leave year", () => {
     expect(

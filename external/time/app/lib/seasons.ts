@@ -12,8 +12,8 @@ import {
   shortDayText,
 } from "./days.ts";
 import {
-  leaveYearBounds,
-  leaveYearOn,
+  leaveYearHolding,
+  leaveYearsOf,
   type LeaveYearBounds,
 } from "./leave-year.ts";
 import type { LeaveYear } from "./policies.ts";
@@ -104,7 +104,11 @@ export function seasonExampleText(
   leaveYear: LeaveYear,
   today: string,
 ) {
-  const bounds = leaveYearBounds(leaveYear, leaveYearOn(leaveYear, today));
+  // No one Worker's: as for one who starts today, with none closed.
+  const { bounds } = leaveYearHolding(
+    leaveYearsOf({ leaveYear, startDate: today, carryOvers: [] }),
+    today,
+  );
   const { firstDay, lastDay } = seasonIn(season, bounds);
   const dates =
     partsOf(firstDay).year === partsOf(lastDay).year

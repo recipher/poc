@@ -14,8 +14,8 @@ import {
   dayNumber,
   overlaps,
 } from "./days.ts";
-import { leaveYearBounds, leaveYearOn } from "./leave-year.ts";
-import { daysText, type LeaveYear, shownDays, weeksText } from "./policies.ts";
+import type { WorkerLeaveYears } from "./leave-year.ts";
+import { daysText, shownDays, weeksText } from "./policies.ts";
 import {
   type BlockLimit,
   daysAWeekOn,
@@ -37,7 +37,7 @@ import {
   type SchedulingRule,
   type StandingPieceOfType,
 } from "./scheduling.ts";
-import { requirementsOf } from "./requirements.ts";
+import { judgedLeaveYears, requirementsOf } from "./requirements.ts";
 import type { TimeOffSpan } from "./time-off.ts";
 import { type WorkingCalendar, workingDaysBetween } from "./working-days.ts";
 /**
@@ -78,11 +78,10 @@ export const agreedText = "agreed when it was approved";
 
 /**
  * What a notice tied to a Requirement needs to find the Block that meets
- * it: where the Worker's Effective Policy starts a Leave year, their
- * employment, and today.
+ * it: the Worker's Leave years, their employment, and today.
  */
 export interface RequirementJudging {
-  leaveYear: LeaveYear;
+  leaveYears: WorkerLeaveYears;
   employed: RuleEmployment;
   today: string;
 }
@@ -137,21 +136,14 @@ function noticeHolding(
   const untied = notices.filter(({ tiedTo }) => tiedTo === undefined);
   const tied = notices.filter(({ tiedTo }) => tiedTo !== undefined);
   if (tied.length === 0 || !requirements) return () => untied;
-  const { leaveYear, employed, today } = requirements;
-  const years = new Set(
-    pieces.flatMap(({ firstDay, lastDay }) =>
-      [
-        leaveYearOn(leaveYear, firstDay),
-        leaveYearOn(leaveYear, lastDay),
-      ].flatMap((year) => [year - 1, year]),
-    ),
-  );
-  const meeting = [...years].flatMap((year) =>
+  const { leaveYears, employed, today } = requirements;
+  const years = judgedLeaveYears(leaveYears, pieces);
+  const meeting = years.flatMap(({ bounds }) =>
     requirementsOf({
       rules,
       pieces,
       calendar,
-      bounds: leaveYearBounds(leaveYear, year),
+      bounds,
       employed,
       today,
     }).flatMap(({ rule, block }) => (block ? [{ id: rule.id, block }] : [])),
@@ -390,7 +382,7 @@ export function brokenLimitsIn({
   calendar,
   from,
   to,
-  leaveYear,
+  leaveYears,
   employed,
   today,
 }: {
@@ -399,7 +391,7 @@ export function brokenLimitsIn({
   calendar: WorkingCalendar;
   from: string;
   to: string;
-  leaveYear: LeaveYear;
+  leaveYears: WorkerLeaveYears;
   employed: RuleEmployment;
   today: string;
 }): TypeBrokenLimit[] {
@@ -408,7 +400,7 @@ export function brokenLimitsIn({
       rules,
       pieces: piecesOfType(pieces, typeId, today),
       calendar,
-      requirements: { leaveYear, employed, today },
+      requirements: { leaveYears, employed, today },
     })
       .filter((limit) => overlaps(limit, { firstDay: from, lastDay: to }))
       .map((limit) => ({ ...limit, typeId })),
@@ -432,7 +424,7 @@ export function proposedLimitsOf({
   proposed,
   replacing,
   calendar,
-  leaveYear,
+  leaveYears,
   employed,
   today,
 }: {
@@ -443,7 +435,7 @@ export function proposedLimitsOf({
   replacing?: string;
   calendar: WorkingCalendar;
   /** What a notice tied to a Requirement is judged by: without them, none holds. */
-  leaveYear?: LeaveYear;
+  leaveYears?: WorkerLeaveYears;
   employed?: RuleEmployment;
   today: string;
 }): string[] {
@@ -465,7 +457,7 @@ export function proposedLimitsOf({
     rules,
     after,
     calendar,
-    leaveYear && employed && { leaveYear, employed, today },
+    leaveYears && employed && { leaveYears, employed, today },
   )(proposed);
   if (notices.length === 0) return blocks;
   // The days it gives today: a change's beyond the dates it had.

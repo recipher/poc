@@ -22,7 +22,11 @@ import {
   stackOf,
 } from "../lib/effective-policy.ts";
 import type { HeldHolidays } from "../lib/floating-holidays.ts";
-import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
+import {
+  leaveYearAfter,
+  leaveYearHolding,
+  leaveYearsOf,
+} from "../lib/leave-year.ts";
 import { byCounting, unitOf } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
 import { workingDaysOf } from "../lib/units.ts";
@@ -49,7 +53,7 @@ import {
   extendCarryOver,
   type NewExtension,
 } from "./carry-over-extensions.server.ts";
-import { readCarryOvers } from "./carry-overs.server.ts";
+import { readCarryOvers, readClosedYears } from "./carry-overs.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
 import { type HeldPattern, readPatterns } from "./held-patterns.server.ts";
 import {
@@ -757,6 +761,7 @@ export function createEntitlementsData(
         .select((eb) => [
           "workerCopies.country",
           "workerCopies.accountId",
+          "workerCopies.startDate",
           accountArchived(eb),
         ])
         .where("workerCopies.id", "=", input.workerId)
@@ -790,10 +795,18 @@ export function createEntitlementsData(
       if (inHours !== (minutes !== undefined)) {
         return { ok: false, failure: "wrongUnit" };
       }
-      const year =
-        leaveYearOn(policy.leaveYear, today) +
-        (input.leaveYear === "next" ? 1 : 0);
-      const leaveYearStart = leaveYearBounds(policy.leaveYear, year).start;
+      const closedYears = await readClosedYears(db, [input.workerId]);
+      const leaveYears = leaveYearsOf({
+        leaveYear: policy.leaveYear,
+        startDate: worker.startDate,
+        carryOvers: closedYears.get(input.workerId) ?? [],
+      });
+      const current = leaveYearHolding(leaveYears, today);
+      const { start: leaveYearStart } = (
+        input.leaveYear === "next"
+          ? leaveYearAfter(leaveYears, current.bounds)
+          : current
+      ).bounds;
       const closed = await db
         .selectFrom("carryOvers")
         .select("id")

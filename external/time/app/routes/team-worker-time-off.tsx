@@ -153,6 +153,8 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     decider,
     requests,
     year,
+    yearBefore,
+    yearAfter,
     bounds,
     balances,
     brokenLimits,
@@ -342,6 +344,8 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
       <div className="-mb-3 flex">
         <LeaveYears
           year={year}
+          before={yearBefore}
+          after={yearAfter}
           pathOf={(to) => ({
             pathname: `${path}/${to}`,
             search,

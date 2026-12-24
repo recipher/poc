@@ -19,6 +19,7 @@ import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
+import { leaveYearsNamed } from "../lib/leave-year.ts";
 
 // A Carry-over fixed again (ADR 0073): when Standing Time off in its closed
 // Leave year is added, changed, cancelled or declined, in the same write,
@@ -480,9 +481,8 @@ describe("What doesn't fix a Carry-over again", () => {
     const into2027 = async () => {
       const found = await reads.workerPolicy(luka.id);
       const balances = balancesOf({
-        leaveYear: found!.policy.leaveYear,
+        leaveYear: leaveYearsNamed(found!.leaveYears, 2027)[0]!,
         types: found!.policy.types,
-        year: 2027,
         startDate: luka.startDate,
         days: [],
         today,

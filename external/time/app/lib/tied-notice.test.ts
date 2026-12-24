@@ -9,6 +9,7 @@ import {
   withoutOrphanedNotice,
 } from "./scheduling.ts";
 import type { WorkingCalendar } from "./working-days.ts";
+import { yearsFrom } from "../test/leave-years.ts";
 
 // Denmark complete: 3 weeks in one go between 1 May and 30 September,
 // at least 1 week in one Block, 3 months' notice for the 3 weeks and 1
@@ -110,7 +111,7 @@ const calendar: WorkingCalendar = {
   floatingHolidays: {},
 };
 const judging = {
-  leaveYear: { day: 1, month: 9 },
+  leaveYears: yearsFrom({ day: 1, month: 9 }),
   employed: { startDate: "2020-01-06", leavingDate: null },
   today: "2026-01-15",
 };
@@ -242,7 +243,7 @@ describe("proposed new Time off or a change, against tied notice", () => {
       proposed,
       ...(replacing && { replacing }),
       calendar,
-      leaveYear: judging.leaveYear,
+      leaveYears: judging.leaveYears,
       employed: judging.employed,
       today,
     });

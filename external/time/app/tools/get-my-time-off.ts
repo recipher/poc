@@ -1,7 +1,7 @@
 import { defineTool, listSize, note, ToolRefusal } from "@poc/tools";
 import { z } from "zod";
 
-import { leaveYearOn } from "../lib/leave-year.ts";
+import { leaveYearHolding } from "../lib/leave-year.ts";
 import { countsEveryDay, families } from "../lib/policies.ts";
 import { timeOffStates } from "../lib/time-off.ts";
 import {
@@ -161,7 +161,7 @@ export const getMyTimeOff = defineTool({
     if (today instanceof ToolRefusal) return today;
     const own = await ownWorkerOf(context);
     if (own instanceof ToolRefusal) return own;
-    const year = asked ?? leaveYearOn(own.policy.leaveYear, today);
+    const year = asked ?? leaveYearHolding(own.leaveYears, today).year;
     const read = await readWorkerYear(context, own, year, today);
     if (!read) return noWorkerOfTheirOwn();
     const { view } = read;
@@ -175,7 +175,7 @@ export const getMyTimeOff = defineTool({
     const linkOf = (piece: { id: string; firstDay: string }) =>
       // Opened in the Leave year it starts in, as the page opens it.
       myTimeOffLink(
-        leaveYearOn(own.policy.leaveYear, piece.firstDay),
+        leaveYearHolding(own.leaveYears, piece.firstDay).year,
         piece.id,
       );
     const scheduled = view.balances
@@ -196,7 +196,7 @@ export const getMyTimeOff = defineTool({
     };
     const dated = datedBalancesOf(view.occasions, view.bounds, by, (date) =>
       // The Leave year whose page has it.
-      myTimeOffLink(leaveYearOn(own.policy.leaveYear, date)),
+      myTimeOffLink(leaveYearHolding(own.leaveYears, date).year),
     );
     const dates = new Map(view.occasions.map(({ id, date }) => [id, date]));
     const notes = [
@@ -268,7 +268,7 @@ export const getMyTimeOff = defineTool({
           }),
           // Opened in the Leave year it starts in, as the page opens it.
           link: myTimeOffLink(
-            leaveYearOn(own.policy.leaveYear, piece.firstDay),
+            leaveYearHolding(own.leaveYears, piece.firstDay).year,
             piece.id,
           ),
         })),

@@ -19,6 +19,7 @@ import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
+import { yearFrom } from "../test/leave-years.ts";
 
 // Fixing a Leave year when it ends (ADR 0073): making the missing
 // Carry-overs, the carry sum as stored, go-live, who gets one, running it
@@ -328,14 +329,13 @@ describe("A Leave year with a Carry-over", () => {
     const carryOvers = await readCarryOvers(db, [luka.id]);
     const balances = (year: number) =>
       balancesOf({
-        leaveYear: { day: 1, month: 1 },
+        leaveYear: yearFrom({ day: 1, month: 1 }, year),
         types: [
           {
             type: { id: annual.id, name: "Annual leave", family: "leave" },
             settings: settings(30, fiveForThreeMonths),
           },
         ],
-        year,
         startDate: luka.startDate,
         days: [],
         today: fixedOn,

@@ -10,7 +10,7 @@ import {
 import { z } from "zod";
 
 import { deciderOf, timeAccessOf } from "../lib/decider.ts";
-import { leaveYearOn } from "../lib/leave-year.ts";
+import { leaveYearHolding } from "../lib/leave-year.ts";
 import { asTeamLeave, timeOffStates } from "../lib/time-off.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
 import type { TimeToolContext } from "./context.server.ts";
@@ -155,7 +155,7 @@ export const getWorkerLeave = defineTool({
       context.timeOff.workerPolicy(workerId),
     ]);
     if (!worker || !found) return notFound("Worker");
-    const year = asked ?? leaveYearOn(found.policy.leaveYear, today);
+    const year = asked ?? leaveYearHolding(found.leaveYears, today).year;
     const read = await readWorkerYear(context, found, year, today);
     if (!read) return notFound("Worker");
     const { view } = read;
@@ -169,7 +169,7 @@ export const getWorkerLeave = defineTool({
     const linkOf = (piece: { id: string; firstDay: string }) =>
       // Opened in the Leave year it starts in, as the page opens it.
       teamTimeOffLink(workerId, {
-        year: leaveYearOn(found.policy.leaveYear, piece.firstDay),
+        year: leaveYearHolding(found.leaveYears, piece.firstDay).year,
         timeOffId: piece.id,
       });
     // Beyond what's earned, of their Standing Leave alone.

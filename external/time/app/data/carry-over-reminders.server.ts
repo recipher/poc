@@ -26,7 +26,11 @@ import { type CarryOver, reminderLead } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
 import { type EffectivePolicy, proRateByOf } from "../lib/effective-policy.ts";
 import { floatingOf } from "../lib/floating-holidays.ts";
-import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
+import {
+  leaveYearAfter,
+  leaveYearHolding,
+  leaveYearsOf,
+} from "../lib/leave-year.ts";
 import {
   byCounting,
   type DayUnit,
@@ -435,14 +439,19 @@ async function unusedOf(
   const unit = counting?.unit ?? "days";
   const none = { unit, unused: 0 };
   const allowance = counting?.allowance;
-  const carryOvers = (await readCarryOvers(trx, [workerId])).filter(
+  const everyCarryOver = await readCarryOvers(trx, [workerId]);
+  const carryOvers = everyCarryOver.filter(
     (carryOver) => carryOver.typeId === typeId,
   );
   const carryOver = carryOvers.find(({ id }) => id === candidate.carryOverId);
   if (allowance === undefined || !carryOver) return none;
-  const year = leaveYearOn(policy.leaveYear, carryOver.anchor);
-  const bounds = leaveYearBounds(policy.leaveYear, year);
-  const next = leaveYearBounds(policy.leaveYear, year + 1);
+  const leaveYears = leaveYearsOf({
+    leaveYear: policy.leaveYear,
+    startDate: candidate.startDate,
+    carryOvers: everyCarryOver,
+  });
+  const { bounds } = leaveYearHolding(leaveYears, carryOver.anchor);
+  const { bounds: next } = leaveYearAfter(leaveYears, bounds);
   const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
   const [days, adjustments, held, { standardDay, averageOn }] =
     await Promise.all([
