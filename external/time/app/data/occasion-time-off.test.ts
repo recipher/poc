@@ -665,7 +665,7 @@ describe("in calendar days", () => {
 
     // Thursday 11 to Sunday 21 June, Working days or not.
     expect(await occasionsOf(worker, "2026-06-21")).toMatchObject([
-      { taken: 11 },
+      { taken: 10, booked: 1 },
     ]);
     const end = {
       id: added.value.id,
@@ -700,9 +700,12 @@ describe("Open Absence for an Occasion", () => {
     const added = await open(worker, injury.id);
     expect(added).toMatchObject({ ok: true, value: { occasionId: ulid } });
 
-    // Thursday 11 June to Monday 22 June, 8 Working days.
+    // Thursday 11 June to Monday 22 June, 8 Working days, today's still to
+    // come until it's gone, as any Balance counts it.
     const later = "2026-06-22";
-    expect(await occasionsOf(worker, later)).toMatchObject([{ taken: 8 }]);
+    expect(await occasionsOf(worker, later)).toMatchObject([
+      { taken: 7, booked: 1 },
+    ]);
     const days = await approver.occasionDays(
       worker.id,
       "2026-01-01",
@@ -726,11 +729,15 @@ describe("Open Absence for an Occasion", () => {
     if (!added.ok) throw new Error(`Refused: ${JSON.stringify(added)}`);
 
     const later = "2026-06-22";
-    expect(await occasionsOf(worker, later)).toMatchObject([{ taken: 12 }]);
+    expect(await occasionsOf(worker, later)).toMatchObject([
+      { taken: 11, booked: 1 },
+    ]);
     await db
       .transaction()
       .execute((trx) => recount(trx, [worker.id], later, "Holiday changed"));
-    expect(await occasionsOf(worker, later)).toMatchObject([{ taken: 12 }]);
+    expect(await occasionsOf(worker, later)).toMatchObject([
+      { taken: 11, booked: 1 },
+    ]);
 
     const own = team.timeOffOf(worker, publisher);
     const end = { id: added.value.id, workerId: worker.id };
@@ -773,7 +780,7 @@ describe("Open Absence for an Occasion", () => {
       ).ok,
     ).toBe(true);
     // Saturday 13 to Monday 15 June.
-    expect(await occasionsOf(worker)).toMatchObject([{ taken: 3 }]);
+    expect(await occasionsOf(worker)).toMatchObject([{ taken: 2, booked: 1 }]);
   });
 });
 

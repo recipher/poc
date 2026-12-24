@@ -481,8 +481,14 @@ describe("a Rolling period", () => {
     }
     // Which still count for what they're for: 4 days, and 4 open so far.
     expect(
-      (await approver.occasions(worker.id, today)).map(({ taken }) => taken),
-    ).toEqual([4, 4]);
+      (await approver.occasions(worker.id, today)).map(({ taken, booked }) => [
+        taken,
+        booked,
+      ]),
+    ).toEqual([
+      [4, 0],
+      [3, 1],
+    ]);
   });
 });
 

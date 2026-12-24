@@ -328,13 +328,13 @@ describe("Open Absence", () => {
 
     opened("/my-time-off/2026", asOwner(worker));
     expect(await rowOf("Injury")).toHaveTextContent(
-      "1 day left2 days taken · Take it by 21 Dec 2026",
+      "1 day left1 day taken · 1 day booked · Take it by 21 Dec 2026",
     );
 
     // Tuesday 15 to Wednesday 23 December, 7 Working days, 2 past the 21st.
     opened("/my-time-off/2026", asOwner(worker, "2026-12-23"));
     const row = await rowOf("Injury");
-    expect(row).toHaveTextContent("4 days over7 days taken");
+    expect(row).toHaveTextContent("4 days over6 days taken · 1 day booked");
     expect(row).toHaveTextContent(
       "2 days after 21 Dec 2026, the last day to take it.",
     );

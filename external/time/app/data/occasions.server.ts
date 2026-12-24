@@ -433,8 +433,7 @@ export async function readOccasions(
         const as =
           piece.state === "requested"
             ? "awaiting"
-            : // Open Absence counts only days it has reached.
-              date < today || piece.lastDay === null
+            : date < today
               ? "taken"
               : "booked";
         totals[as] += setting.unit === "hours" ? minutes : amount;
