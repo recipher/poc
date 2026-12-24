@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { grantAppRole } from "@poc/db";
+import { grantAppRole, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
@@ -41,7 +41,7 @@ describe("track_app", () => {
     ).rejects.toThrow(/permission denied/);
   });
 
-  it("can add to and change its Copies, Pay runs, Milestones and Notes but never delete them, and only add to its History", async () => {
+  it("can add to and change its Copies, Pay runs and Milestones but never delete them, and only add to its History", async () => {
     await grantAppRole(owner, "track", "track_app");
 
     const { rows } = await sql<{
@@ -54,7 +54,7 @@ describe("track_app", () => {
         has_table_privilege('track_app', t, 'delete') as deletes,
         has_table_privilege('track_app', t, 'insert') as inserts,
         has_table_privilege('track_app', t, 'update') as updates
-      from unnest(array['account_copies', 'legal_entity_copies', 'pay_group_copies', 'pay_runs', 'pay_run_milestones', 'pay_run_notes', 'supplementary_cycle_copies', 'off_cycle_copies', 'history']) as t
+      from unnest(array['account_copies', 'legal_entity_copies', 'pay_group_copies', 'pay_runs', 'pay_run_milestones', 'supplementary_cycle_copies', 'off_cycle_copies', 'history']) as t
       order by t
     `.execute(owner);
     expect(rows).toEqual([
@@ -84,12 +84,6 @@ describe("track_app", () => {
         inserts: true,
         updates: true,
       },
-      {
-        table: "pay_run_notes",
-        deletes: false,
-        inserts: true,
-        updates: true,
-      },
       { table: "pay_runs", deletes: false, inserts: true, updates: true },
       {
         table: "supplementary_cycle_copies",
@@ -98,6 +92,62 @@ describe("track_app", () => {
         updates: true,
       },
     ]);
+  });
+
+  it("can add Notes and read them, but never change or remove one, after the role step runs again", async () => {
+    await grantAppRole(owner, "track", "track_app");
+    const payRunId = "01KH00000000000000000000PR";
+    const noteId = "01KH00000000000000000000NT";
+
+    await app
+      .insertInto("payRuns")
+      .values({
+        id: payRunId,
+        cycleKind: "regular",
+        payGroupId: "01KH00000000000000000000PG",
+        periodFirstDay: "2026-01-01",
+        periodLastDay: "2026-01-31",
+        payDate: "2026-01-31",
+        scheduleId: "01KH00000000000000000000SC",
+        scheduleNumber: 1,
+      })
+      .execute();
+
+    await app
+      .insertInto("payRunNotes")
+      .values({ id: noteId, payRunId, text: "Hello.", author: SYSTEM })
+      .execute();
+    expect(
+      await app
+        .selectFrom("payRunNotes")
+        .select(["text", "author"])
+        .where("id", "=", noteId)
+        .executeTakeFirst(),
+    ).toEqual({ text: "Hello.", author: SYSTEM });
+
+    // Not even the owner, whose role may do anything else, nor a 0-row update.
+    for (const db of [app, owner]) {
+      await expect(
+        db
+          .updateTable("payRunNotes")
+          .set({ text: "Changed." })
+          .where("id", "=", noteId)
+          .execute(),
+      ).rejects.toThrow(/never be changed or removed/);
+      await expect(
+        db
+          .updateTable("payRunNotes")
+          .set({ text: "Changed." })
+          .where("id", "=", "01KH00000000000000000000ZZ")
+          .execute(),
+      ).rejects.toThrow(/never be changed or removed/);
+    }
+    await expect(
+      app.deleteFrom("payRunNotes").where("id", "=", noteId).execute(),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      owner.deleteFrom("payRunNotes").where("id", "=", noteId).execute(),
+    ).rejects.toThrow(/never be changed or removed/);
   });
 
   it("can add to the outbox and delete from it, once published, after the role step runs again", async () => {
