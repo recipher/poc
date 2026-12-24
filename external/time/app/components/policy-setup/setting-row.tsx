@@ -1,11 +1,13 @@
 import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
+import type { ReactNode } from "react";
 
 /**
  * One setting in a step: what the new Policy inherits, or what it's
  * changed to with what it inherits struck through; Change, or Edit once
  * it's set, which opens its dialog in front of the wizard; Withdraw,
  * where it may be withdrawn and isn't; and once changed, Use the parent.
+ * What's set in a dialog of its own shows under it, as `children`.
  */
 export function SettingRow({
   label,
@@ -17,6 +19,7 @@ export function SettingRow({
   withdrawn = false,
   onWithdraw,
   withdrawRefusal,
+  children,
 }: {
   label: string;
   inherited: string;
@@ -33,6 +36,7 @@ export function SettingRow({
    */
   onWithdraw?: () => void;
   withdrawRefusal?: string;
+  children?: ReactNode;
 }) {
   return (
     <li
@@ -83,6 +87,7 @@ export function SettingRow({
           {parentName}: {inherited}
         </span>
       </div>
+      {children}
     </li>
   );
 }

@@ -1,7 +1,6 @@
 import { Input } from "@poc/ui/components/input";
 import { useId } from "react";
 
-import { standardDayEffect } from "../../lib/policies";
 import { useDialogForm } from "../../lib/dialog-form";
 import { durationText } from "../../lib/timesheet";
 import { Buttons, FormDialog, FormError } from "./dialog-parts";
@@ -128,4 +127,20 @@ function StandardDayForm({
       <Buttons saving={saving} onCancel={close} />
     </fetcher.Form>
   );
+}
+
+/**
+ * What saving a Standard day Recounts, in words: the Time off still to
+ * come, in `typesInHours`, of the Policy's Workers with no Working
+ * pattern, or nothing where no Type counts in hours.
+ */
+function standardDayEffect(typesInHours: readonly string[]) {
+  if (typesInHours.length === 0) {
+    return "No Type counts in hours here, so saving Recounts nothing.";
+  }
+  const names =
+    typesInHours.length === 1
+      ? typesInHours[0]
+      : `${typesInHours.slice(0, -1).join(", ")} and ${typesInHours.at(-1)}`;
+  return `Saving Recounts the Time off still to come in ${names} of this Policy’s Workers with no Working pattern. Days gone keep their count.`;
 }

@@ -343,6 +343,96 @@ describe("An Entitlement by Steps", () => {
   });
 });
 
+describe("A Balance by Steps", () => {
+  const steps = {
+    countFrom: "reachedIn",
+    list: [
+      { months: 12, allowance: 26 },
+      { months: 24, allowance: 27 },
+      { months: 60, allowance: 30 },
+    ],
+  } as const;
+  /** The one Balance of a Worker from 1 July 2026 in the Leave year from 6 April `year`. */
+  const inYear = (year: number, carryOvers: CarryOver[] = []) =>
+    balancesOf({
+      leaveYear: { day: 6, month: 4 },
+      types: [
+        {
+          type: { id: "annual", name: "Annual leave", family: "leave" },
+          settings: {
+            approval: true,
+            backdating: "none",
+            counting: {
+              per: "leaveYear",
+              allowance: 25,
+              steps,
+              carryOver: noCarryOver,
+            },
+          },
+        },
+      ],
+      year,
+      startDate: "2026-07-01",
+      days: [],
+      today: "2029-06-15",
+      carryOvers,
+    })[0]!.entitlement;
+
+  it("says the service behind its Allowance and only the next Step, by the Leave year it counts for", () => {
+    expect(inYear(2026).service).toEqual({
+      firstStep: 12,
+      measuredOn: "2027-04-05",
+      next: {
+        months: 12,
+        allowance: 26,
+        reachedOn: "2027-07-01",
+        countsFrom: "2027-04-06",
+      },
+    });
+    expect(inYear(2029).service).toEqual({
+      step: { months: 24, allowance: 27, reachedOn: "2028-07-01" },
+      next: {
+        months: 60,
+        allowance: 30,
+        reachedOn: "2031-07-01",
+        countsFrom: "2031-04-06",
+      },
+    });
+    expect(inYear(2031).service).toEqual({
+      step: { months: 60, allowance: 30, reachedOn: "2031-07-01" },
+    });
+  });
+
+  it("reads a closed Leave year's from the Steps its Carry-over stored, with no next, and none where it stored none", () => {
+    const closed: CarryOver = {
+      id: "closed",
+      typeId: "annual",
+      yearFirstDay: "2028-04-06",
+      yearLastDay: "2029-04-05",
+      anchor: "2029-04-06",
+      rule: noCarryOver,
+      allowance: 22,
+      steps: {
+        ownAllowance: 20,
+        countFrom: "reachedIn",
+        list: [
+          { months: 18, allowance: 22 },
+          { months: 48, allowance: 24 },
+        ],
+      },
+      leftOver: 22,
+      days: 0,
+    };
+    expect(inYear(2028, [closed])).toMatchObject({ allowance: 22 });
+    expect(inYear(2028, [closed]).service).toEqual({
+      step: { months: 18, allowance: 22, reachedOn: "2028-01-01" },
+    });
+    const stepless = { ...closed };
+    delete stepless.steps;
+    expect(inYear(2028, [stepless])).not.toHaveProperty("service");
+  });
+});
+
 describe("An Entitlement with Adjustments", () => {
   it("adds each Adjustment anchored in the Leave year, of either sign", () => {
     const plus = adjustment(3, "2026-01-01");

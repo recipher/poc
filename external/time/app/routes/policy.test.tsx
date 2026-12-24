@@ -830,11 +830,12 @@ describe("a Type's Protected days", () => {
       .getAllByRole("rowheader")
       .map((header) => header.textContent);
     expect(rows.indexOf("Protected days", rows.indexOf("Shielded leave"))).toBe(
-      rows.indexOf("Shielded leave") + 1,
+      rows.indexOf("Shielded leave") + 2,
     );
+    // Its Steps come first.
     const shielded = table
       .getByRole("rowheader", { name: "Shielded leave" })
-      .closest("tr")!.nextElementSibling as HTMLElement;
+      .closest("tr")!.nextElementSibling!.nextElementSibling as HTMLElement;
     const [byDefault, inCountry] = within(shielded).getAllByRole("cell");
     expect(byDefault).toHaveTextContent("None");
     expect(inCountry).toHaveTextContent(
@@ -844,7 +845,8 @@ describe("a Type's Protected days", () => {
       "Shielded leave’s Protected days: Shielding maternity leave, for 12 months; Shielding sickness, for good",
     );
     // Sickness doesn't count, so has no Protected days of its own.
-    expect(rows[rows.indexOf("Shielding sickness") + 1]).not.toBe(
+    expect(rows[rows.indexOf("Shielding sickness") + 1]).not.toBe("Steps");
+    expect(rows[rows.indexOf("Shielding sickness") + 2]).not.toBe(
       "Protected days",
     );
   });
