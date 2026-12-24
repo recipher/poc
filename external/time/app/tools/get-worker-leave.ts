@@ -56,8 +56,9 @@ import {
  * the tab asks it): of what the tab shows, only their Leave (`asTeamLeave`)
  * and the Balances of Leave Types. Their Absence, their Leave for an
  * Arrival and its Balance, and every Type of either are left out as if
- * they weren't there; so is why Leave was Declined or Cancelled, which is
- * in its History.
+ * they weren't there. Leave for an Occasion is given by its Type alone,
+ * marked as having what's left on the page (ADR 0103). Why Leave was
+ * Declined or Cancelled is left out too: it's in its History.
  */
 export const getWorkerLeave = defineTool({
   name: "get_worker_leave",
@@ -69,6 +70,7 @@ export const getWorkerLeave = defineTool({
     `\`leave\` holds at most ${listSize}, latest first, with \`total\` saying how many there are. Each names its Type by \`typeId\`: find the name in \`types\`.`,
     "A Balance's figures are all in its `unit`. `left` below nothing means over.",
     balanceRule,
+    "A Type with `leftInTeam` has no Balance here: never say it has nothing left, or no limit. Say that what's left of it is on the Worker's page in Team, and give the result's `link`. Never ask what such leave is for, or guess it.",
     schedulingRule,
     "Why Leave was Declined or Cancelled isn't returned: say that it was, and give its link. A request is decided in Time, at its link, never by you.",
     todayRule,
@@ -94,6 +96,10 @@ export const getWorkerLeave = defineTool({
           .boolean()
           .optional()
           .describe("Left out for a Type they may no longer ask for."),
+        leftInTeam: z
+          .literal(true)
+          .optional()
+          .describe("What's left of it isn't given here, only at `link`."),
       }),
     ),
     balances: listOf(
@@ -208,6 +214,7 @@ export const getWorkerLeave = defineTool({
           id,
           name: shortName(name),
           needsApproval: offered?.approval,
+          ...(offered?.occasion && { leftInTeam: true as const }),
         })),
       ),
       balances: listed(shownBalances),

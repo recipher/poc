@@ -614,6 +614,195 @@
         "total": 0,
         "items": []
       }
+    },
+    "bereavement-leave-offered": {
+      "leaveYear": {
+        "year": 2026,
+        "firstDay": "2026-01-01",
+        "lastDay": "2026-12-31"
+      },
+      "link": "/time/my-time-off/2026",
+      "types": {
+        "total": 3,
+        "items": [
+          {
+            "id": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "name": "Annual leave",
+            "family": "leave",
+            "offered": true,
+            "needsApproval": true
+          },
+          {
+            "id": "01MA5ERJGXB3R3AV3M3NT7Q2K8",
+            "name": "Bereavement leave",
+            "family": "leave",
+            "offered": true,
+            "needsApproval": true,
+            "gives": {
+              "unit": "working days",
+              "total": 3,
+              "items": [
+                {
+                  "for": "Death of a partner or child",
+                  "amount": 10,
+                  "deadline": {
+                    "by": "finish",
+                    "within": "56 weeks"
+                  }
+                },
+                {
+                  "for": "Death of a parent",
+                  "amount": 5,
+                  "deadline": {
+                    "by": "finish",
+                    "within": "8 weeks"
+                  }
+                },
+                {
+                  "for": "Death of a grandparent or sibling",
+                  "amount": 3,
+                  "deadline": {
+                    "by": "finish",
+                    "within": "4 weeks"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "01MA5ERJG7469J7FBMKMNZCT41",
+            "name": "Sickness",
+            "family": "absence",
+            "offered": true,
+            "needsApproval": false
+          }
+        ]
+      },
+      "balances": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "unit": "working days",
+            "entitlement": 25,
+            "taken": 10,
+            "booked": 0,
+            "awaiting": 0,
+            "left": 15
+          }
+        ]
+      },
+      "timeOff": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "state": "approved",
+            "firstDay": "2026-08-03",
+            "lastDay": "2026-08-14",
+            "days": 10,
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJJB4QWD5RE8K8AV70ZH"
+          }
+        ]
+      }
+    },
+    "bereavement-leave-from-the-year-before": {
+      "leaveYear": {
+        "year": 2027,
+        "firstDay": "2027-01-01",
+        "lastDay": "2027-12-31"
+      },
+      "link": "/time/my-time-off/2027",
+      "types": {
+        "total": 3,
+        "items": [
+          {
+            "id": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "name": "Annual leave",
+            "family": "leave",
+            "offered": true,
+            "needsApproval": true
+          },
+          {
+            "id": "01MA5ERJGXB3R3AV3M3NT7Q2K8",
+            "name": "Bereavement leave",
+            "family": "leave",
+            "offered": true,
+            "needsApproval": true,
+            "gives": {
+              "unit": "working days",
+              "total": 3,
+              "items": [
+                {
+                  "for": "Death of a partner or child",
+                  "amount": 10,
+                  "deadline": {
+                    "by": "finish",
+                    "within": "56 weeks"
+                  }
+                },
+                {
+                  "for": "Death of a parent",
+                  "amount": 5,
+                  "deadline": {
+                    "by": "finish",
+                    "within": "8 weeks"
+                  }
+                },
+                {
+                  "for": "Death of a grandparent or sibling",
+                  "amount": 3,
+                  "deadline": {
+                    "by": "finish",
+                    "within": "4 weeks"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "01MA5ERJG7469J7FBMKMNZCT41",
+            "name": "Sickness",
+            "family": "absence",
+            "offered": true,
+            "needsApproval": false
+          }
+        ]
+      },
+      "balances": {
+        "total": 2,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "unit": "working days",
+            "entitlement": 25,
+            "taken": 0,
+            "booked": 0,
+            "awaiting": 0,
+            "left": 25
+          },
+          {
+            "typeId": "01MA5ERJGXB3R3AV3M3NT7Q2K8",
+            "unit": "working days",
+            "entitlement": 5,
+            "taken": 2,
+            "booked": 0,
+            "awaiting": 0,
+            "left": 3,
+            "dated": "2026-12-15",
+            "deadline": {
+              "by": "finish",
+              "lastDay": "2027-02-08",
+              "passed": false
+            },
+            "link": "/time/my-time-off/2026"
+          }
+        ]
+      },
+      "timeOff": {
+        "total": 0,
+        "items": []
+      }
     }
   },
   "get_my_working_days": {

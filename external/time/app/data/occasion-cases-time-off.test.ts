@@ -190,7 +190,7 @@ describe("an Occasion already made", () => {
 });
 
 describe("a Case's name", () => {
-  it("is in no Event, Notification, who's off, clash, Team read, export or Tool", async () => {
+  it("is in no Event, Notification, who's off, clash, Team read, export or Tool, but for the Worker's own Policy's list", async () => {
     const [account] = await db
       .selectFrom("accountCopies")
       .select("id")
@@ -278,7 +278,11 @@ describe("a Case's name", () => {
     expect(reads.team.leave).toHaveLength(1);
     expect(JSON.stringify([reads.found, reads.requests])).toContain(waiting.id);
     expect(JSON.stringify([reads.workers, reads.mine])).toContain(family.id);
-    const said = JSON.stringify(reads);
+    // What their Policy lists is their own to hear, on the Type alone: it
+    // says nothing of what has happened to them.
+    const { types, ...rest } = reads.mine;
+    expect(JSON.stringify(types)).toContain(secret);
+    const said = JSON.stringify({ ...reads, mine: rest });
     expect(said).not.toContain(secret);
     expect(said).not.toContain("in-law");
     expect(said).not.toMatch(/occasion|case_?name|\bcase\b/i);

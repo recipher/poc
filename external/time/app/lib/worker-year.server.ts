@@ -664,7 +664,7 @@ const typeUnitOf = (policy: EffectivePolicy, typeId: string): Unit => {
  * Whether `timeOff`, Standing, counts against nothing by `policy`: it's for
  * neither an Arrival nor an Occasion, and its Type counts per Occasion.
  */
-const countsAgainstNothing = (
+export const countsAgainstNothing = (
   policy: EffectivePolicy,
   timeOff: {
     typeId: string;

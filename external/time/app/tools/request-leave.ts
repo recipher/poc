@@ -74,11 +74,12 @@ const addedNote =
 /**
  * The refusal of Time off for an Arrival, or of a Type counted per
  * Occasion or per Rolling period, or of Absence, which isn't asked for
- * here: it says where the User does it instead, with the `link`.
+ * here: it says where the User does it instead, with the `link`, and,
+ * where given, what the form there does for them (`why`).
  */
-const refuseToMyTimeOff = (what: string, link: string) =>
+const refuseToMyTimeOff = (what: string, link: string, why = "") =>
   refuse(
-    `${what} can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off: give them the link to it, ${link}`,
+    `${what} can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off${why}: give them the link to it, ${link}`,
   );
 
 /**
@@ -151,10 +152,14 @@ async function ownLeaveOf(asked: Input, context: TimeToolContext) {
   if (offered?.type.family === "absence") {
     return refuseToMyTimeOff("Absence", link);
   }
-  if (
-    offered?.settings.counting.per === "occasion" ||
-    offered?.settings.counting.per === "rolling"
-  ) {
+  if (offered?.settings.counting.per === "occasion") {
+    return refuseToMyTimeOff(
+      offered.type.name,
+      link,
+      ", where the form tells them who will see what it’s for",
+    );
+  }
+  if (offered?.settings.counting.per === "rolling") {
     return refuseToMyTimeOff(offered.type.name, link);
   }
   if (offered?.settings.counting.per === "arrival") {
@@ -327,7 +332,7 @@ export const requestLeave = defineTool({
     "Asks for Leave for the User themself: one piece of Leave of one Type, from a first day to a last day. It is only ever for the User's own Leave.",
     "Calling it requests nothing. It shows the User exactly what would be asked for, under your reply, and the Leave is asked for only if they confirm it there. After calling it, say that it's waiting for them to confirm and that nothing has been requested yet, and that once it is, they can change or withdraw it in My time off. Don't restate the dates or the days: they're shown there.",
     "Before calling it, look up the User's own Time off, for the Type's id and what is left, and their Working days over the dates, for which days are free. If more than one set of days or more than one Type fits what they asked, ask them which they mean first.",
-    "`typeId` is a Leave Type they are offered. Absence, such as sickness, and parental leave, which is for an Arrival (its Balance has a `window`), and a Type with `leftInMyTimeOff`, can't be asked for here: say so, and give the link to My time off.",
+    "`typeId` is a Leave Type they are offered. Absence, such as sickness, and parental leave, which is for an Arrival (its Balance has a `window`), and a Type with `gives`, can't be asked for here: say so, and give the link to My time off. Never ask what a Type with `gives` is wanted for: the form there asks, and says who will see it.",
     "It warns them there when the Leave is more than they have left or breaks a Limit, and still asks for it. It refuses Leave that overlaps their other Time off, that has no Working day in it, or that falls outside their employment: explain the refusal in its own words, and propose nothing.",
     "It never approves, declines, changes or cancels anything.",
     "It refuses a User who has no Worker of their own.",
