@@ -440,7 +440,7 @@ describe("request_leave, proposing", () => {
     expect(await written()).toEqual(before);
   });
 
-  it("refuses leave counted per Occasion, sending the User to My time off without saying how it counts", async () => {
+  it("refuses leave counted per Occasion, sending the User to My time off, where the form says who will see what it's for", async () => {
     const worker = await aWorker();
     const before = await written();
 
@@ -449,7 +449,7 @@ describe("request_leave, proposing", () => {
     ).toEqual({
       reason: "refused",
       message:
-        "Bereavement leave can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off: give them the link to it, /time/my-time-off/2026",
+        "Bereavement leave can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off, where the form tells them who will see what it’s for: give them the link to it, /time/my-time-off/2026",
     });
     expect(await written()).toEqual(before);
   });
