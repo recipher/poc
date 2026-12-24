@@ -94,9 +94,10 @@ describe("Time's migrator", { timeout: 30_000 }, () => {
       expect.anything(),
     );
     logged.mockRestore();
-    // The seed's own records, whose Events it never sends.
+    // The seed's own records, whose Events it never sends: nine Types, and
+    // six for leave for an Occasion.
     expect(await owner.selectFrom("types").select("id").execute()).toHaveLength(
-      9,
+      15,
     );
     expect(
       await owner.selectFrom("outbox").select("detailType").execute(),
