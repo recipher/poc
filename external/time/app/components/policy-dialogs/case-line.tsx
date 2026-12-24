@@ -19,7 +19,8 @@ import { AmountInput } from "./dialog-parts";
  * One Case in the Cases dialog: a line with its name and what it gives,
  * which opens, one line at a time, to its name, its amount or none fixed,
  * its Deadline and most Blocks, its place in the order, and "Remove this
- * Case". `marks` go beside its name, for what's said of it.
+ * Case". `marks` go beside its name, and `was`, what the layer above gives
+ * where that differs, under what it gives.
  */
 export function CaseLine({
   one,
@@ -29,6 +30,7 @@ export function CaseLine({
   isLast,
   errors,
   marks,
+  was,
   onToggle,
   onChange,
   onMove,
@@ -42,6 +44,7 @@ export function CaseLine({
   /** What the action refused of it, by the fields of a single amount. */
   errors: Partial<Record<string, string>>;
   marks?: ReactNode;
+  was?: ReactNode;
   onToggle: () => void;
   onChange: (to: Partial<EditedCase>) => void;
   onMove: (by: -1 | 1) => void;
@@ -72,6 +75,7 @@ export function CaseLine({
           <span className="block text-xs text-muted-foreground">
             {caseLineText(one, unit)}
           </span>
+          {was}
           {wrong && !open && (
             <span className="block text-xs font-medium text-destructive">
               Something here needs putting right
