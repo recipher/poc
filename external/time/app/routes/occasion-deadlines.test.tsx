@@ -1,7 +1,11 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import type { OccasionAmount, OccasionSetting } from "../lib/policies";
+import type {
+  OccasionAmount,
+  OccasionSetting,
+  TypeSettings,
+} from "../lib/policies";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { ownerGrants, toolFixtures, type Worker } from "../test/tool-fixtures";
@@ -163,6 +167,72 @@ describe("a card's row", () => {
     );
     expect(await rowOf("Blocks leave")).toHaveTextContent(
       "Taken in 2 Blocks: usually up to 1.",
+    );
+  });
+});
+
+describe("a card's row that takes no more", () => {
+  it("gives no Deadline, nor says anything lapsed", async () => {
+    const setting = (counting: TypeSettings["counting"]) => ({
+      approval: true,
+      backdating: "unlimited" as const,
+      counting,
+    });
+    const type = await team.offered(
+      "Changed leave",
+      "leave",
+      setting({
+        per: "occasion",
+        unit: "days",
+        proRate: false,
+        gives: {
+          allowance: 10,
+          deadline: { by: "finish", ...four },
+          mostBlocks: null,
+        },
+      }),
+    );
+    const worker = await team.aWorker();
+    await asked(worker, type.id, ["2026-12-17"]);
+    const { id } = await policies.defaultPolicy();
+    await policies.setPolicyType(id, type.id, setting({ per: "none" }));
+
+    for (const on of [today, "2027-01-12"]) {
+      opened("/my-time-off/2026", asOwner(worker, on));
+      const row = await rowOf("Changed leave");
+      expect(row).toHaveTextContent("No more can be taken");
+      expect(row).not.toHaveTextContent(/lapsed|last day|take it by/i);
+    }
+  });
+});
+
+describe("parental bereavement leave, 2 weeks to finish within 56 weeks", () => {
+  it("counts its weeks, then has what's left lapse after the 56th", async () => {
+    const type = await team.offered("Parental bereavement leave", "leave", {
+      approval: true,
+      backdating: "unlimited",
+      counting: {
+        per: "occasion",
+        unit: "weeks",
+        proRate: false,
+        gives: {
+          allowance: 2,
+          deadline: { by: "finish", count: 56, unit: "weeks" },
+          mostBlocks: 2,
+        },
+      },
+    });
+    const worker = await team.aWorker();
+    await asked(worker, type.id, ["2026-12-21", "2026-12-27"]);
+
+    // 392 days from 15 December 2026, that day the first.
+    opened("/my-time-off/2026", asOwner(worker));
+    expect(await rowOf("Parental bereavement leave")).toHaveTextContent(
+      /1 week left.*Take it by 10 Jan 2028/,
+    );
+    opened("/my-time-off/2026", asOwner(worker, "2028-01-11"));
+    expect(await rowOf("Parental bereavement leave")).toHaveTextContent(
+      /1 week lapsed.*Last day to take it was 10 Jan 2028/,
     );
   });
 });

@@ -110,6 +110,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   return policyAction(
     request,
     context,
+    layer,
     async (data) => (await data.policyAt(layer.country, layer.accountId))?.id,
   );
 }

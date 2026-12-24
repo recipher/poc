@@ -60,6 +60,8 @@ export interface OccasionShown {
   standing: TimeOffSpan[];
   /** Each day `standing` counts, by date. */
   counted: CountedDay[];
+  /** Whether it takes no more, its Type no longer counting per Occasion. */
+  takesNoMore?: boolean;
 }
 
 /** An Adjustment in words: "Added 2 days: “A long journey”." */

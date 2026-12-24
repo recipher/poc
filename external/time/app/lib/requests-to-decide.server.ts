@@ -35,6 +35,7 @@ import { outsideNotes, type TimeOffSpan } from "./time-off";
 import type { OfferedType } from "./time-off-forms";
 import { occasionsBeside } from "./occasion-figures";
 import type { OccasionShown } from "./occasions";
+import { uncountedText } from "./uncounted";
 import { countedText, dayInUnit } from "./units";
 import { columnDaysOf, spanDaysOf } from "./day-lengths";
 import { countsEveryDay, type Unit, workingUnitOf } from "./policies";
@@ -169,6 +170,7 @@ export async function requestsToDecideOf(
       const fixed = arrival?.types.find(
         ({ typeId }) => typeId === request.typeId,
       );
+      const asked = offeredTypes.find(({ id }) => id === request.typeId);
       const occasion = occasions.find(({ id }) => id === request.occasionId);
       const fixedUnit = fixed?.setting.unit ?? occasion?.setting.unit;
       const amount = countedText(request.days ?? 0, request.unit);
@@ -285,6 +287,9 @@ export async function requestsToDecideOf(
             },
             worker: by,
             sameDate: beside.same.length > 0,
+            uncounted: asked?.uncounted
+              ? [uncountedText(request.typeName, asked.uncounted)]
+              : [],
             outside,
           }),
           itsFor: { date: occasion.date, ...beside },
@@ -298,7 +303,6 @@ export async function requestsToDecideOf(
         ({ type }) => type.id === request.typeId,
       );
       const unit = offered ? workingUnitOf(offered.settings) : request.unit;
-      const asked = offeredTypes.find(({ id }) => id === request.typeId);
       const scheduling = await schedulingAround(asked?.scheduling, request);
       return {
         ...request,
@@ -341,6 +345,7 @@ export async function requestsToDecideOf(
                     .map(({ line }) => line)
                 : [],
               outside,
+              uncounted: asked?.occasion !== undefined,
               carriedUsed: carriedUsedText(
                 balances,
                 request.typeId,

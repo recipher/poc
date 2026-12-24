@@ -19,6 +19,7 @@ import {
   overRollingText,
   type RollingAsking,
 } from "./rolling-asking";
+import { countsAgainstNothingText } from "./uncounted";
 import { countedText, fromToAmounts } from "./units";
 
 /** One thing approving a request agrees to. */
@@ -48,7 +49,8 @@ const linesOf = (lines: readonly string[]): Agreement[] =>
  * Approving a request that counts per Leave year, or of a Type that
  * doesn't count (`leaves` undefined): days before they're earned, more than
  * is left, the Limits its Block breaks and its days `outside` the Worker's
- * employment, with the carried days it uses as notes.
+ * employment, with the carried days it uses as notes. One left `uncounted`,
+ * its Type now counting per Occasion, agrees to that.
  */
 export function approvingOf({
   typeName,
@@ -56,6 +58,7 @@ export function approvingOf({
   brokenLimits,
   outside,
   carriedUsed,
+  uncounted = false,
 }: {
   typeName: string;
   /** What it leaves of each Balance, the request counted already. */
@@ -63,6 +66,8 @@ export function approvingOf({
   brokenLimits: readonly string[];
   outside: readonly string[];
   carriedUsed: readonly string[];
+  /** Whether its Type counts per Occasion, and it's for none. */
+  uncounted?: boolean;
 }): Approving {
   return {
     agrees: [
@@ -73,13 +78,16 @@ export function approvingOf({
       ...linesOf([
         ...moreThanLeftText(typeName, leaves ?? []),
         ...brokenLimits,
+        ...(uncounted ? [countsAgainstNothingText] : []),
         ...outside,
       ]),
     ],
     left: beforeAndAfterText(leaves ?? []),
     notes: leaves
       ? [...carriedUsed]
-      : [`${typeName} doesn’t count against an Entitlement.`],
+      : uncounted
+        ? []
+        : [`${typeName} doesn’t count against an Entitlement.`],
   };
 }
 
@@ -130,20 +138,24 @@ export function approvingForArrival({
 /**
  * Approving a request for an Occasion that asks for `asked`, `occasion`
  * counting everything but that: more than is given for it, days past its
- * Deadline, more Blocks than usual, that there's another of its Type with the same date (`sameDate`), and days
- * `outside` the Worker's employment.
+ * Deadline, more Blocks than usual, that there's another of its Type with
+ * the same date (`sameDate`), what they have of the Type that counts against
+ * nothing (`uncounted`, in words), and days `outside` the Worker's
+ * employment. One that takes no more says so in place of what's left.
  */
 export function approvingForOccasion({
   occasion,
   asked,
   worker,
   sameDate,
+  uncounted = [],
   outside,
 }: {
   occasion: OccasionCounted;
   asked: OccasionAsked;
   worker: OccasionReader;
   sameDate: boolean;
+  uncounted?: readonly string[];
   outside: readonly string[];
 }): Approving {
   const { before, after, leaves, warnings } = occasionLeavesOf(
@@ -154,8 +166,12 @@ export function approvingForOccasion({
   const agrees = linesOf([
     ...warnings,
     ...(sameDate ? [sameDateText] : []),
+    ...uncounted,
     ...outside,
   ]);
+  if (occasion.takesNoMore) {
+    return { agrees, left: [], notes: ["No more can be taken after this."] };
+  }
   return before.left === null || after.left === null
     ? { agrees, left: [], notes: leaves }
     : {

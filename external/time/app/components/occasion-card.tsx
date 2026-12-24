@@ -20,7 +20,8 @@ export type ShownOccasionCard = OccasionCardFigures & {
 /**
  * One Type counted per Occasion, beside the Balance cards (ADR 0103), never
  * said in that word: "A fresh amount each time", then a row for each thing
- * the leave is for, by its date, and no total across them.
+ * the leave is for, by its date, and no total across them. The first isn't
+ * said once none of them takes any more.
  */
 export function OccasionCard({ card }: { card: ShownOccasionCard }) {
   return (
@@ -38,9 +39,11 @@ export function OccasionCard({ card }: { card: ShownOccasionCard }) {
         />
         <span>{card.typeName}</span>
       </span>
-      <span className="text-xs text-muted-foreground">
-        A fresh amount each time
-      </span>
+      {!card.rows.every(({ takesNoMore }) => takesNoMore) && (
+        <span className="text-xs text-muted-foreground">
+          A fresh amount each time
+        </span>
+      )}
       <ul className="flex flex-col gap-3">
         {card.rows.map((row) => (
           <Row key={row.occasionId} row={row} colour={card.colour} />
@@ -52,14 +55,15 @@ export function OccasionCard({ card }: { card: ShownOccasionCard }) {
 
 /**
  * One of them: its date, what's left ("N over" below nothing, "N lapsed"
- * once its Deadline has passed, or that there's no fixed amount), its bar,
- * what's taken, booked and awaiting a decision, with its Deadline while
- * something is left, what of its leave is late or in more Blocks than
- * usual, and each Adjustment with its reason.
+ * once its Deadline has passed, or that there's no fixed amount, or no more
+ * can be taken), its bar, what's taken, booked and awaiting a decision, with
+ * its Deadline while something is left to take, what of its leave is late or
+ * in more Blocks than usual, and each Adjustment with its reason.
  */
 function Row({ row, colour }: { row: OccasionRow; colour: number }) {
   const date = shortDayText(row.date);
-  const { left } = row;
+  const { left, takesNoMore } = row;
+  const over = left !== null && left < 0;
   return (
     <li aria-label={date} className="flex flex-col gap-1">
       <span className="flex items-baseline justify-between gap-3">
@@ -67,8 +71,9 @@ function Row({ row, colour }: { row: OccasionRow; colour: number }) {
         <strong
           className={cn(
             "shrink-0 font-semibold tabular-nums",
-            left !== null && left < 0 && "text-destructive",
-            !left && "font-normal text-muted-foreground",
+            over && "text-destructive",
+            (!left || (takesNoMore && !over)) &&
+              "font-normal text-muted-foreground",
           )}
         >
           {occasionLeftText(row)}

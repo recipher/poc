@@ -27,6 +27,7 @@ import {
   type TimeOffField,
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
+import { countsAgainstNothingText } from "../lib/uncounted";
 import { typeColour } from "../lib/type-colours";
 import type { WorkingCalendar } from "../lib/working-days";
 import { proposedLimitsOf } from "../lib/limits";
@@ -60,6 +61,11 @@ export interface OpenedTimeOff {
    * began, and its History, newest first.
    */
   occasion?: { date: string; history: HistoryLine[] };
+  /**
+   * Whether it counts against nothing, as its Type now counts only what's
+   * for something that happened, and it isn't.
+   */
+  countsAgainstNothing?: boolean;
   /** Its Type's place in the palette (`colourIndexes`). */
   colour: number;
   /** Its History, newest first. */
@@ -235,6 +241,7 @@ export function TimeOffDetail({
         </span>
       </p>
       {sentence && <p className="text-xs text-muted-foreground">{sentence}</p>}
+      {timeOff.countsAgainstNothing && <p>{countsAgainstNothingText}</p>}
       {standing && (
         <BrokenLimits
           label="Limits"

@@ -4,6 +4,7 @@ import { byCountryName, type Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { countingEffects } from "./counting-effects.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import type { ListedPolicy, PoliciesData } from "./policies-data.ts";
 import { readPolicy } from "./policy-rows.server.ts";
@@ -18,6 +19,7 @@ export function createPolicyReads(
   | "policyAt"
   | "listPolicies"
   | "workersUnder"
+  | "countingEffects"
   | "listAccounts"
   | "policyChanges"
 > {
@@ -156,6 +158,10 @@ export function createPolicyReads(
         .offset(offsetOf(shown, size))
         .execute();
       return { workers, page: shown, pages, total };
+    },
+
+    countingEffects(layer, change, today) {
+      return countingEffects(db, layer, change, today);
     },
 
     async listAccounts() {

@@ -60,6 +60,7 @@ import {
 } from "../lib/time-off-forms";
 import { freshOccasion, occasionLeavesOf } from "../lib/occasion-figures";
 import type { OccasionShown } from "../lib/occasions";
+import { uncountedText } from "../lib/uncounted";
 import type { WorkingCalendar } from "../lib/working-days";
 import { columnDaysOf, spanDaysOf } from "../lib/day-lengths";
 import { NewArrivalFields, WhichArrival, WhoSees } from "./arrival-fields";
@@ -121,7 +122,8 @@ export interface TimeOffDraft {
  * in the unit the one chosen fixed, or the Policy's: in weeks, as an
  * Arrival's. Once that's said, with its day for something new, it says what
  * the days leave of what's given for it, warning (never refusing) when
- * they're more.
+ * they're more, and points out Time off of the Type that counts against
+ * nothing.
  */
 export function TimeOffForm({
   types,
@@ -647,6 +649,9 @@ export function TimeOffForm({
               ...(leaves?.warnings ?? []),
               ...(arrivalLeaves?.warnings ?? []),
               ...(occasionLeaves?.warnings ?? []),
+              ...(type?.uncounted
+                ? [uncountedText(type.name, type.uncounted)]
+                : []),
               ...(inRolling && type
                 ? overRollingText(inRolling, type.family)
                 : []),

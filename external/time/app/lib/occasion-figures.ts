@@ -46,6 +46,7 @@ export type OccasionCounted = Pick<
   | "booked"
   | "awaiting"
   | "standing"
+  | "takesNoMore"
 >;
 
 /** One not made yet, on `date` by `setting`, which nothing counts against. */
@@ -63,22 +64,30 @@ export const freshOccasion = (
 });
 
 /**
- * What an Occasion on `date` gives before its Adjustments, in its unit, or
- * `null` for no fixed amount: the Allowance it fixed, where pro-rated scaled up as well as down
- * by the pattern in force on that date, or on the Worker's Start date if
- * later. Whole for a joiner or leaver, and never scaled in weeks or
- * calendar days.
+ * The Allowance `setting` fixed, unscaled, as its leave counts: calendar
+ * days for weeks, seven to a week. `null` for no fixed amount.
+ */
+function countedAllowanceOf({
+  unit,
+  gives: { allowance },
+}: FixedOccasionSetting): number | null {
+  if (allowance === null) return null;
+  return unit === "weeks" ? allowance * 7 : allowance;
+}
+
+/**
+ * What an Occasion on `date` gives before its Adjustments, as its leave
+ * counts (`countedAllowanceOf`), or `null` for no fixed amount: the
+ * Allowance it fixed, where pro-rated scaled up as well as down by the
+ * pattern in force on that date, or on the Worker's Start date if later.
+ * Whole for a joiner or leaver, and never scaled in weeks or calendar days.
  */
 export function occasionAllowanceOf(
   { date, setting }: Pick<OccasionCounted, "date" | "setting">,
   { startDate, patterns }: OccasionWorker,
 ): number | null {
-  const {
-    unit,
-    proRate,
-    gives: { allowance },
-    fullTimeWeek,
-  } = setting;
+  const { unit, proRate, fullTimeWeek } = setting;
+  const allowance = countedAllowanceOf(setting);
   if (allowance === null || !proRate || countsEveryDay(unit)) return allowance;
   return allowanceOn(
     date < startDate ? startDate : date,
@@ -142,6 +151,8 @@ export interface OccasionFigures {
   awaiting: number;
   left: number | null;
   deadline: DeadlineDates | undefined;
+  /** Whether no more can be taken, whatever's left (`OccasionShown`). */
+  takesNoMore?: boolean;
 }
 
 /** The figures of `occasion` for the Worker `by` describes. */
@@ -159,19 +170,28 @@ export function occasionFiguresOf(
     awaiting,
     left: entitlement === null ? null : entitlement - taken - booked - awaiting,
     deadline: deadlineOf(occasion, by.today),
+    ...(occasion.takesNoMore && { takesNoMore: true }),
   };
 }
 
 /**
  * What's left, in words: "1 day left", or "1 day lapsed" once its Deadline
- * has passed, "2 days over", "All used".
+ * has passed, "2 days over", "All used", or, over aside, "No more can be
+ * taken" of one that takes no more.
  */
 export function occasionLeftText({
   unit,
   entitlement,
   left,
   deadline,
-}: Pick<OccasionFigures, "unit" | "entitlement" | "left" | "deadline">) {
+  takesNoMore,
+}: Pick<
+  OccasionFigures,
+  "unit" | "entitlement" | "left" | "deadline" | "takesNoMore"
+>) {
+  if (takesNoMore && (left === null || left >= 0)) {
+    return "No more can be taken";
+  }
   if (left === null) return "No fixed amount";
   if (left === 0 && entitlement !== 0) return "All used";
   const how =
@@ -185,13 +205,16 @@ const deadlineVerb = { start: "start it", finish: "take it" } as const;
 /**
  * A Deadline while something is left, or there's no fixed amount: "Take it
  * by 11 Jan 2027", or once it's passed "Last day to take it was 11 Jan
- * 2027". Nothing otherwise.
+ * 2027". Nothing otherwise, nor where no more can be taken.
  */
 export function deadlineRowText({
   left,
   deadline,
-}: Pick<OccasionFigures, "left" | "deadline">) {
-  if (!deadline || (left !== null && left <= 0)) return undefined;
+  takesNoMore,
+}: Pick<OccasionFigures, "left" | "deadline" | "takesNoMore">) {
+  if (!deadline || takesNoMore || (left !== null && left <= 0)) {
+    return undefined;
+  }
   const { by, lastDay, passed } = deadline;
   const verb = deadlineVerb[by];
   const day = shortDayText(lastDay);
@@ -426,7 +449,7 @@ export const occasionEntitlementsOf = (
       occasionId: occasion.id,
       date: occasion.date,
       typeId: occasion.typeId,
-      given: occasion.setting.gives.allowance,
+      given: countedAllowanceOf(occasion.setting),
       allowance: occasionAllowanceOf(occasion, by),
       adjustments: occasion.adjustments,
     }));
