@@ -7,6 +7,7 @@
  * an argument.
  */
 import {
+  employedFrom,
   monthlyAccrualOf,
   type Paused,
   type PausingTimeOff,
@@ -340,11 +341,8 @@ export function entitlementOf({
   );
   const carried = inUnit.filter((carryOver) => carriedInto(carryOver, bounds));
   const closed = closing(inUnit, bounds);
-  const waiting = waitingIn(
-    closed ? closed.waitingPeriod : waitingPeriod,
-    employment,
-    bounds,
-  );
+  const waitedBy = closed ? closed.waitingPeriod : waitingPeriod;
+  const waiting = waitingIn(waitedBy, employment, bounds);
   // The year's one Allowance, which pro-rating and Accrual take (ADR 0105).
   const yearAllowance =
     closed?.allowance ??
@@ -352,11 +350,12 @@ export function entitlementOf({
   const allowed = proRatedOf(
     yearAllowance,
     bounds,
-    // Under the first variant, earning starts the day it ends, as if
-    // employed from then.
-    waiting?.variant === "nothingUntilEnd" &&
-      waiting.yoursFrom > employment.startDate
-      ? { ...employment, startDate: waiting.yoursFrom }
+    // By the days employed, a Waiting period that earns nothing left out.
+    waiting
+      ? {
+          ...employment,
+          startDate: employedFrom(employment.startDate, waitedBy).day,
+        }
       : employment,
     unit,
     proRateBy,

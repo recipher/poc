@@ -6,7 +6,7 @@
  * in `requirements.ts`. None ever refuses Time off. Pure and client-safe:
  * today is always an argument.
  */
-import { daysText, weeksText } from "./policies.ts";
+import { daysText, type WaitingPeriod, weeksText } from "./policies.ts";
 import {
   countsAsItsType,
   type StandingState,
@@ -444,8 +444,12 @@ export const piecesOfType = (
       }),
     );
 
-/** A Worker's Start date and Leaving date, as the rules judge them. */
+/**
+ * A Worker's Start date and Leaving date, as a Type's rules judge them,
+ * with that Type's Waiting period, if it has one.
+ */
 export interface RuleEmployment {
   startDate: string;
   leavingDate: string | null;
+  waitingPeriod?: WaitingPeriod | null;
 }
