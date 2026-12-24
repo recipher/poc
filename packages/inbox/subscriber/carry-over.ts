@@ -54,6 +54,25 @@ function unusedText({
 }
 
 /**
+ * The Leave year the days were left in, as Time names it: "2026" for one
+ * from 1 January to 31 December, otherwise by its last day, "the year to
+ * 14 Jul 2027". An Event with only the year it begins in gives that, and one
+ * with neither gives none.
+ */
+function leaveYearText({
+  carriedFrom,
+  carriedFromYear,
+}: CarryOverExpiringEvent["detail"]) {
+  if (!carriedFrom) return carriedFromYear?.toString();
+  const { firstDay, lastDay } = carriedFrom;
+  const { year, month, day } = parts(lastDay);
+  if (firstDay === `${year}-01-01` && lastDay === `${year}-12-31`) {
+    return `${year}`;
+  }
+  return `the year to ${day} ${month.slice(0, 3)} ${year}`;
+}
+
+/**
  * The Notifications a `Carry-over expiring` makes: one to each `owner` of
  * the Worker, "3 days of Annual leave carried over lapse after 31 March",
  * "37h 30m …" in a Type counted in hours, or, for Protected days (ADR
@@ -61,24 +80,18 @@ function unusedText({
  * after 31 December". Where the Event names the Leave year the days came
  * from (ADR 0088), "3 days of Annual leave carried from 2026 must be used
  * by 31 December", or "… carried from 2026 and protected by Maternity
- * leave must be used by …". Subject "Your Annual leave carried over", "…
- * carried from 2026" or "… protected by Maternity leave", on the
- * `time-off` workflow, opening My time off. The last day's year is never
- * given: a reminder comes at most 28 days before. Throws whatever FGA
- * throws, so the Event is retried.
+ * leave must be used by …", the year named by {@link leaveYearText}.
+ * Subject "Your Annual leave carried over", "… carried from 2026" or "…
+ * protected by Maternity leave", on the `time-off` workflow, opening My
+ * time off. The last day's year is never given: a reminder comes at most 28
+ * days before. Throws whatever FGA throws, so the Event is retried.
  */
 export async function carryOverNotifications(
   event: CarryOverExpiringEvent,
   users: UserLister,
 ): Promise<CarryOverNotification[]> {
-  const {
-    carryOverId,
-    workerId,
-    typeName,
-    lastDay,
-    protectedBy,
-    carriedFromYear,
-  } = event.detail;
+  const { carryOverId, workerId, typeName, lastDay, protectedBy } =
+    event.detail;
   const owners = await users.usersOf(`worker:${workerId}`, "owner");
   const to = [...new Set(owners.map(subscriberId).filter(Boolean))];
   const type = typeName.trim() || "time off";
@@ -87,16 +100,15 @@ export async function carryOverNotifications(
   const protector = protectedBy?.trim()
     ? `protected by ${protectedBy.trim()}`
     : undefined;
+  const leaveYear = leaveYearText(event.detail);
   const subject = `Your ${type} ${
     protector ??
-    (carriedFromYear === undefined
-      ? "carried over"
-      : `carried from ${carriedFromYear}`)
+    (leaveYear === undefined ? "carried over" : `carried from ${leaveYear}`)
   }`;
   const body =
-    carriedFromYear === undefined
+    leaveYear === undefined
       ? `${text} of ${type} ${protector ?? "carried over"} ${plural ? "lapse" : "lapses"} after ${day} ${month}.`
-      : `${text} of ${type} carried from ${carriedFromYear}${protector ? ` and ${protector}` : ""} must be used by ${day} ${month}.`;
+      : `${text} of ${type} carried from ${leaveYear}${protector ? ` and ${protector}` : ""} must be used by ${day} ${month}.`;
   return to.map((each) => ({
     to: each,
     subject,
