@@ -117,7 +117,8 @@ export function hoursText(minutes: number) {
 /**
  * Its count, in brackets, or nothing while it's Open. In `hours` (ADR
  * 0086) it's its minutes: "(37h 30m)". In `weeks` (ADR 0084) its days are
- * calendar days, seven to a week: "(52 weeks)", "(1 week 5 days)";
+ * calendar days, seven to a week: "(52 weeks)", "(1 week 5 days)". In
+ * `calendarDays` (ADR 0103) it says so: "(15 calendar days)";
  * otherwise Working days, as when the Event has no unit, or is in hours
  * but carries no minutes, as one from a publisher a deploy behind.
  */
@@ -127,6 +128,7 @@ function counted(
 ) {
   if (unit === "hours" && minutes != null) return ` (${hoursText(minutes)})`;
   if (days === null) return "";
+  if (unit === "calendarDays") return ` (${many(days, "calendar day")})`;
   if (days === 0.5) return " (half a day)";
   if (unit !== "weeks" || days < 7) return ` (${many(days, "day")})`;
   const weeks = Math.floor(days / 7);
@@ -162,7 +164,9 @@ function toWorker(event: TimeOffEvent, type: string): string {
         declined: "declined",
         cancelled: "cancelled",
       }[timeOff.state] ?? "changed";
-    return `${by.name} ${did} your ${type}, ${when}.`;
+    // Only calendar days are counted here, so they aren't read as Working days.
+    const count = unit === "calendarDays" ? counted(timeOff, unit) : "";
+    return `${by.name} ${did} your ${type}, ${when}${count}.`;
   }
   if (before && Object.hasOwn(before, "lastDay") && before.lastDay === null) {
     return `${by.name} ended your ${type}, ${when}${counted(timeOff, unit)}.`;
