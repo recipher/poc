@@ -6,9 +6,9 @@
  * "Occasion" or "Case". Pure and client-safe.
  */
 import type { FixedOccasionSetting, OccasionShown } from "./occasions.ts";
-import { occasionTotalsText } from "./occasions.ts";
+import { occasionAdjustmentText, occasionTotalsText } from "./occasions.ts";
 import { allowanceOn } from "./pro-rating.ts";
-import { countedText } from "./units.ts";
+import { countedText, signedCountedText } from "./units.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
 
 /**
@@ -23,22 +23,29 @@ export interface OccasionWorker {
 /** What of an Occasion its figures are worked out from. */
 export type OccasionCounted = Pick<
   OccasionShown,
-  "date" | "setting" | "taken" | "booked" | "awaiting"
+  "date" | "setting" | "adjustments" | "taken" | "booked" | "awaiting"
 >;
 
 /** One not made yet, on `date` by `setting`, which nothing counts against. */
 export const freshOccasion = (
   date: string,
   setting: FixedOccasionSetting,
-): OccasionCounted => ({ date, setting, taken: 0, booked: 0, awaiting: 0 });
+): OccasionCounted => ({
+  date,
+  setting,
+  adjustments: [],
+  taken: 0,
+  booked: 0,
+  awaiting: 0,
+});
 
 /**
- * What an Occasion on `date` gives, in its unit, or `null` for no fixed
- * amount: the Allowance it fixed, where pro-rated scaled up as well as down
+ * What an Occasion on `date` gives before its Adjustments, in its unit, or
+ * `null` for no fixed amount: the Allowance it fixed, where pro-rated scaled up as well as down
  * by the pattern in force on that date, or on the Worker's Start date if
  * later. Whole for a joiner or leaver, and never scaled in weeks.
  */
-export function occasionEntitlementOf(
+export function occasionAllowanceOf(
   { date, setting }: Pick<OccasionCounted, "date" | "setting">,
   { startDate, patterns }: OccasionWorker,
 ): number | null {
@@ -54,6 +61,23 @@ export function occasionEntitlementOf(
     allowance,
     { patterns, fullTimeWeek },
     unit,
+  );
+}
+
+/**
+ * What an Occasion gives, in its unit: its Allowance, as
+ * `occasionAllowanceOf`, and its Adjustments, never pro-rated. `null` for no
+ * fixed amount, whatever was added before.
+ */
+export function occasionEntitlementOf(
+  occasion: Pick<OccasionCounted, "date" | "setting" | "adjustments">,
+  by: OccasionWorker,
+): number | null {
+  const allowance = occasionAllowanceOf(occasion, by);
+  if (allowance === null) return null;
+  return occasion.adjustments.reduce(
+    (total, { amount }) => total + amount,
+    allowance,
   );
 }
 
@@ -134,7 +158,7 @@ export function occasionLeavesOf(
     };
   }
   const left = after.left!;
-  const given = countedText(entitlement, unit);
+  const given = signedCountedText(entitlement, unit);
   if (left >= 0) {
     return {
       before,
@@ -157,16 +181,23 @@ export function occasionLeavesOf(
 export const sameDateText =
   "There’s already one with the same date. Is this another?";
 
-/** One Occasion as a card's row or a request's card lists it. */
+/**
+ * One Occasion as a card's row or a request's card lists it, with each
+ * Adjustment to it in words (`adjusted`), oldest first.
+ */
 export interface OccasionRow extends OccasionFigures {
   occasionId: string;
   date: string;
+  adjusted: string[];
 }
 
 const rowOf = (occasion: OccasionShown, by: OccasionWorker): OccasionRow => ({
   occasionId: occasion.id,
   date: occasion.date,
   ...occasionFiguresOf(occasion, by),
+  adjusted: occasion.adjustments.map((adjustment) =>
+    occasionAdjustmentText(adjustment, occasion.setting.unit),
+  ),
 });
 
 /** A Type's card: a row for each of its Occasions, by date, with no total. */
@@ -219,3 +250,33 @@ export function occasionsBeside(
     others: rows(beside.filter((one) => !isSame(one))),
   };
 }
+
+/**
+ * One Occasion as the Entitlements Section lists it, to adjust: its row,
+ * with what its setting gives in full (`given`) and once pro-rated
+ * (`allowance`), both `null` for no fixed amount, and each Adjustment.
+ */
+export interface OccasionEntitlement extends OccasionRow {
+  typeId: string;
+  given: number | null;
+  allowance: number | null;
+  adjustments: OccasionShown["adjustments"];
+}
+
+/**
+ * Those of a Worker's `occasions` with Standing Time off, as the
+ * Entitlements Section lists them, whatever their Types count by now.
+ */
+export const occasionEntitlementsOf = (
+  occasions: readonly OccasionShown[],
+  by: OccasionWorker,
+): OccasionEntitlement[] =>
+  occasions
+    .filter(({ standing }) => standing.length > 0)
+    .map((occasion) => ({
+      ...rowOf(occasion, by),
+      typeId: occasion.typeId,
+      given: occasion.setting.gives.allowance,
+      allowance: occasionAllowanceOf(occasion, by),
+      adjustments: occasion.adjustments,
+    }));

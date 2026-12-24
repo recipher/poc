@@ -15,6 +15,10 @@ import {
 } from "../lib/arrivals.ts";
 import { addDays, partsOf } from "../lib/days.ts";
 import {
+  occasionEntitlementsOf,
+  type OccasionEntitlement,
+} from "../lib/occasion-figures.ts";
+import {
   workingCalendarOf,
   type WorkingCalendarInput,
 } from "../lib/working-days.ts";
@@ -44,6 +48,8 @@ export interface EntitlementsRow extends WorkerEntitlements {
   histories: CarryOverHistory[];
   /** Each Type of each of their Arrivals still shown, to adjust. */
   arrivals: (ArrivalEntitlement & { typeName: string })[];
+  /** Each of their Occasions with Standing Time off, by date, to adjust. */
+  occasions: (OccasionEntitlement & { typeName: string })[];
 }
 
 /** What a Worker's Working days are made from, in the calendar `years`. */
@@ -59,6 +65,8 @@ export interface EntitlementsPageData {
   rows: EntitlementsRow[];
   /** Whether any Worker shown has an Arrival to adjust. */
   anyArrivals: boolean;
+  /** Whether any Worker shown has an Occasion to adjust. */
+  anyOccasions: boolean;
   page: number;
   pages: number;
   /** The Adjustments listed beneath, newest first, and whether there are more. */
@@ -79,7 +87,7 @@ async function entitledRowsOf(
   }: { policies: readonly PolicyLayer[]; types: readonly Type[] },
   workers: readonly EntitlementsWorker[],
   today: string,
-): Promise<Omit<EntitlementsRow, "arrivals">[]> {
+): Promise<Omit<EntitlementsRow, "arrivals" | "occasions">[]> {
   const workerIds = workers.map(({ id }) => id);
   // The Leave year today falls in, whenever it starts, is within a year of it.
   const [adjustments, carryOvers, days, pausing, goLive, held, patterns] =
@@ -187,6 +195,28 @@ async function arrivalRowsOf(
   );
 }
 
+/** The Occasions of `workers` to adjust, by Worker, on `today`. */
+async function occasionRowsOf(
+  entitlements: EntitlementsData,
+  workers: readonly EntitlementsWorker[],
+  today: string,
+) {
+  const workerIds = workers.map(({ id }) => id);
+  const [occasions, patterns] = await Promise.all([
+    entitlements.occasionsOf(workerIds, today),
+    entitlements.patternsOf(workerIds),
+  ]);
+  return new Map(
+    workers.map(({ id, startDate }) => [
+      id,
+      occasionEntitlementsOf(occasions.get(id) ?? [], {
+        startDate,
+        patterns: patterns.filter(({ workerId }) => workerId === id),
+      }),
+    ]),
+  );
+}
+
 /** The most Workers the Carry-overs view looks across. */
 const carryOverWorkersMost = 1000;
 
@@ -271,26 +301,35 @@ export async function entitlementsPageData(
   const counting = new Set(
     rows.flatMap((row) => row.entitlements.map(({ type }) => type.id)),
   );
-  const arrivals = await arrivalRowsOf(
-    entitlements,
-    calendarInputOf,
-    rows.map(({ id }) => id),
-    today,
-  );
+  const [arrivals, occasions] = await Promise.all([
+    arrivalRowsOf(
+      entitlements,
+      calendarInputOf,
+      rows.map(({ id }) => id),
+      today,
+    ),
+    occasionRowsOf(entitlements, found.workers, today),
+  ]);
   const typeNames = new Map(types.map(({ id, name }) => [id, name]));
-  const withArrivals = rows.map((row) => ({
+  const nameOf = (typeId: string) => typeNames.get(typeId) ?? "Time off";
+  const listed = rows.map((row) => ({
     ...row,
     arrivals: (arrivals.get(row.id) ?? []).map((arrival) => ({
       ...arrival,
-      typeName: typeNames.get(arrival.typeId) ?? "Time off",
+      typeName: nameOf(arrival.typeId),
+    })),
+    occasions: (occasions.get(row.id) ?? []).map((occasion) => ({
+      ...occasion,
+      typeName: nameOf(occasion.typeId),
     })),
   }));
   return {
     types: types
       .filter(({ id }) => counting.has(id))
       .map(({ id, name }) => ({ id, name })),
-    rows: withArrivals,
-    anyArrivals: withArrivals.some((row) => row.arrivals.length > 0),
+    rows: listed,
+    anyArrivals: listed.some((row) => row.arrivals.length > 0),
+    anyOccasions: listed.some((row) => row.occasions.length > 0),
     page: found.page,
     pages: found.pages,
     made,
