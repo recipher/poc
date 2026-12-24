@@ -298,7 +298,7 @@ describe("Team's list, for an Administrator", () => {
     renderAt("/team?page=7", data, { email: "alice@example.com" });
 
     const all = await groups();
-    expect(all.at(-1)).toEqual(["Unallocated", namesOf(null).slice(-4)]);
+    expect(all.at(-1)).toEqual(["Unallocated", namesOf(null).slice(-6)]);
   });
 });
 

@@ -120,7 +120,7 @@ describe("Worker's data", () => {
 
   it("lists every Worker by name, 10 to a page, for a blank query", async () => {
     for (const query of ["", "  "]) {
-      // 63 Workers in use: 7 pages, the last holding 3.
+      // 65 Workers in use: 7 pages, the last holding 5.
       const first = await searchAll(query);
       expect(first.pages).toBe(7);
       expect(names(first.workers).slice(0, 4)).toEqual([
@@ -130,7 +130,7 @@ describe("Worker's data", () => {
         "Anna Molisa",
       ]);
       const last = names(await listed(query, { page: 7 }));
-      expect(last).toHaveLength(3);
+      expect(last).toHaveLength(5);
       expect(last.slice(-3)).toEqual([
         "Thomas Dubois",
         "Valentina Rodríguez",
@@ -199,14 +199,14 @@ describe("paging Worker's list", () => {
       "Valentina Rodríguez",
       "Youssef Mansour",
     ]);
-    expect(last.workers).toHaveLength(3);
+    expect(last.workers).toHaveLength(5);
   });
 
   it("starts at page 1, and shows the last page for one past the end", async () => {
     expect((await searchAll("")).page).toBe(1);
     const past = await searchAll("", { page: 9 });
     expect(past.page).toBe(7);
-    expect(past.workers).toHaveLength(3);
+    expect(past.workers).toHaveLength(5);
   });
 
   it("has one page, and a total of none, when nothing matches", async () => {

@@ -318,7 +318,10 @@ function BalanceCard({
           <p className="text-xs">
             {line.now}
             {line.next && (
-              <span className="text-muted-foreground"> · {line.next}</span>
+              <span className="text-muted-foreground">
+                {" "}
+                · <span className="whitespace-nowrap">{line.next}</span>
+              </span>
             )}
           </p>
         )}
