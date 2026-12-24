@@ -8,6 +8,7 @@ import {
   waitingPeriodVariants,
   mostWaitingPeriod,
   arrivalUnits,
+  countingPers,
   occasionUnits,
   mostRollingLength,
   rollingLengthUnits,
@@ -311,9 +312,7 @@ export const typeSettingsInput = z
       schedulingRules: schedulingRulesSent(values),
     }),
     z.object({
-      counts: z.enum(["none", "leaveYear", "rolling", "occasion", "arrival"], {
-        error: messages.counts,
-      }),
+      counts: z.enum(countingPers, { error: messages.counts }),
       unit: z
         .enum([...units, inheritUnit], { error: messages.unit })
         .optional(),

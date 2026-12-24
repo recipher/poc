@@ -420,6 +420,15 @@ export type Counting =
 /** The ways a Type may count, as `Counting`'s `per` names them. */
 export type CountingPer = Counting["per"];
 
+/** Every way a Type may count. */
+export const countingPers = [
+  "none",
+  "leaveYear",
+  "rolling",
+  "occasion",
+  "arrival",
+] as const satisfies readonly CountingPer[];
+
 /**
  * Whether a Type that counts `per` always sets its own unit, never leaving
  * it to the layers above.

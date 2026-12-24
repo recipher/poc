@@ -2,6 +2,7 @@ import type { Result } from "@poc/db";
 import type { RecordChangesPage } from "@poc/history";
 import type { Country } from "@poc/ui/lib/countries";
 
+import type { CountingEffects, CountingWay } from "../lib/counting-change.ts";
 import type {
   Family,
   FullTimeWeek,
@@ -298,6 +299,17 @@ export interface PoliciesData {
     policy: Pick<Policy, "country" | "accountId">,
     paging?: { page?: number; size?: number },
   ): Promise<WorkersUnderPage>;
+  /**
+   * What it would do on `today` to have the Policy at `layer`, in use or
+   * not yet added, count a Type another way, hand it back to the layers
+   * above, or withdraw it, in numbers of the Workers it reaches, as
+   * `countingEffects` has it. Writes nothing.
+   */
+  countingEffects(
+    layer: Pick<Policy, "country" | "accountId">,
+    change: CountingWay & { typeId: string },
+    today: string,
+  ): Promise<CountingEffects>;
   /** Every Account Time holds a Copy of, by name, for adding a Policy. */
   listAccounts(): Promise<PolicyAccount[]>;
   /**

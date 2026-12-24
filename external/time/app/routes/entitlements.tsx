@@ -467,7 +467,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                       {adjustment.workerName}, {adjustment.typeName},{" "}
                       {"arrival" in adjustment
                         ? `${adjustment.arrival}${windowChangeText(adjustment.extension)}`
-                        : `Leave year from ${shortDayText(adjustment.leaveYearStart)}`}
+                        : `Leave year from ${shortDayText(adjustment.leaveYearStart)}${adjustment.counts ? "" : ", made when it counted per Leave year"}`}
                       <span className="block text-xs text-muted-foreground">
                         “{adjustment.reason}”, {adjustment.madeBy.name},{" "}
                         {shortDayText(adjustment.madeAt.slice(0, 10))}
