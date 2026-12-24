@@ -276,6 +276,7 @@ export function floatingHolidaysTrouble(
     {
       none: () => "notCounting",
       leaveYear: () => undefined,
+      rolling: () => "countsPerRollingPeriod",
       occasion: () => "countsPerOccasion",
       arrival: () => "countsPerArrival",
     },
@@ -296,6 +297,7 @@ export function countsPerLeaveYearIn(
     ? byCounting(resolved.settings.counting, {
         none: () => false,
         leaveYear: () => true,
+        rolling: () => false,
         occasion: () => false,
         arrival: () => false,
       })

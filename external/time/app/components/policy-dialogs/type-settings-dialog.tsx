@@ -10,6 +10,7 @@ import {
 } from "@poc/ui/components/select";
 import { useId, useState } from "react";
 
+import { conversionText, convertedAmount } from "../../lib/conversions";
 import type { Resolved } from "../../lib/effective-policy";
 import { standardDayMinutes } from "../../lib/working-days";
 import {
@@ -22,6 +23,8 @@ import {
   type ArrivalSetting,
   occasionAmountText,
   type OccasionSetting,
+  rollingAmountText,
+  type RollingSetting,
   type OccasionUnit,
   setsOwnUnit,
   pauserField,
@@ -31,8 +34,6 @@ import {
   type TypeSettings,
   type Type,
   amountText,
-  conversionText,
-  convertedAmount,
   type FullTimeWeek,
   unitOf,
   countsInHours,
@@ -68,7 +69,9 @@ import {
 import { ArrivalFields } from "./arrival-fields";
 import { CarryOverFields } from "./carry-over-fields";
 import { CountingFields } from "./counting-fields";
+import { freshArrival, freshOccasion, freshRolling } from "./fresh-settings";
 import { OccasionFields } from "./occasion-fields";
+import { RollingFields } from "./rolling-fields";
 import { WaitingPeriodFields } from "./waiting-period-fields";
 
 /**
@@ -160,6 +163,7 @@ const countsPerYear = (entry: PolicyEntry) =>
   byCounting(entry.counting, {
     none: () => false,
     leaveYear: () => true,
+    rolling: () => false,
     occasion: () => false,
     arrival: () => false,
   });
@@ -167,6 +171,10 @@ const countsPerYear = (entry: PolicyEntry) =>
 /** How `settings` count their Type per Leave year, where they do. */
 const perYearOf = ({ counting }: Pick<TypeSettings, "counting">) =>
   counting.per === "leaveYear" ? counting : undefined;
+
+/** As `perYearOf`, per Rolling period. */
+const perRollingOf = ({ counting }: Pick<TypeSettings, "counting">) =>
+  counting.per === "rolling" ? counting : undefined;
 
 /** As `perYearOf`, per Occasion. */
 const perOccasionOf = ({ counting }: Pick<TypeSettings, "counting">) =>
@@ -229,6 +237,7 @@ function TypeSettingsForm({
       (typeof initial.backdating === "number" ? "days" : initial.backdating),
   );
   const perYear = perYearOf(initial);
+  const perRolling = perRollingOf(initial);
   const perOccasion = perOccasionOf(initial);
   const perArrival = perArrivalOf(initial);
   const [counts, setCounts] = useState<CountingPer>(
@@ -260,7 +269,9 @@ function TypeSettingsForm({
       ? ((values.inheritedUnit as DayUnit | undefined) ?? inherited)
       : ((values?.unit as Unit | undefined) ?? ownUnit),
   );
+  const dayUnit: DayUnit = unit === "hours" ? "hours" : "days";
   const abovePerYear = above && perYearOf(above.settings);
+  const aboveRolling = above && perRollingOf(above.settings);
   const aboveOccasion = above && perOccasionOf(above.settings);
   const aboveArrival = above && perArrivalOf(above.settings);
   /**
@@ -297,6 +308,24 @@ function TypeSettingsForm({
           },
           blank: true,
         };
+  };
+  /**
+   * As `arrivalIn`, for a Type counted per Rolling period, whose length
+   * and direction carry across units.
+   */
+  const rollingIn = (
+    inUnit: DayUnit,
+  ): { setting: RollingSetting; blank: boolean } => {
+    const from =
+      perRolling && ownUnit === inUnit
+        ? perRolling
+        : aboveRolling && unitOf(above!.settings) === inUnit
+          ? aboveRolling
+          : undefined;
+    return {
+      setting: from ?? perRolling ?? aboveRolling ?? freshRolling,
+      blank: from === undefined,
+    };
   };
   /** As `arrivalIn`, for a Type counted per Occasion. */
   const occasionIn = (
@@ -355,10 +384,12 @@ function TypeSettingsForm({
       : undefined;
   const referencePerYear = reference && perYearOf(reference.settings);
   const referenceArrival = reference && perArrivalOf(reference.settings);
+  const referenceRolling = reference && perRollingOf(reference.settings);
   const referenceOccasion = reference && perOccasionOf(reference.settings);
   const aboveAllowance = {
     none: undefined,
     leaveYear: referencePerYear?.allowance,
+    rolling: referenceRolling?.allowance,
     occasion: referenceOccasion?.gives.allowance,
     arrival: referenceArrival?.allowance,
   }[counts];
@@ -523,11 +554,16 @@ function TypeSettingsForm({
                           ? "carrying over all that’s left"
                           : `carrying over up to ${amountText(referencePerYear.carryOver.tiers[0].cap, aboveUnit)}`
                     }`
-                  : referenceOccasion && counts === "occasion"
-                    ? lowerFirst(occasionAmountText(referenceOccasion))
-                    : referenceArrival!.allowance === null
-                      ? "no limit but the Window"
-                      : `${amountText(referenceArrival!.allowance, aboveUnit)} an Arrival`}
+                  : referenceRolling && counts === "rolling"
+                    ? rollingAmountText({
+                        ...referenceRolling,
+                        unit: aboveUnit === "hours" ? "hours" : "days",
+                      })
+                    : referenceOccasion && counts === "occasion"
+                      ? lowerFirst(occasionAmountText(referenceOccasion))
+                      : referenceArrival!.allowance === null
+                        ? "no limit but the Window"
+                        : `${amountText(referenceArrival!.allowance, aboveUnit)} an Arrival`}
                 . Counted in {unit},{" "}
                 {above ? "this Policy says its own " : "it says its "}
                 {counts === "leaveYear"
@@ -674,7 +710,7 @@ function TypeSettingsForm({
                       allowance: Number.isFinite(amountOf(allowance, unit))
                         ? amountOf(allowance, unit)
                         : undefined,
-                      unit: unit === "hours" ? "hours" : "days",
+                      unit: dayUnit,
                       fullTimeWeek,
                       standardDay,
                     })}
@@ -705,7 +741,7 @@ function TypeSettingsForm({
                   values={values}
                   errors={errors}
                   allowance={amountOf(allowance, unit)}
-                  unit={unit === "hours" ? "hours" : "days"}
+                  unit={dayUnit}
                   suggestion={suggest(
                     typeof referencePerYear?.carryOver.tiers[0].cap === "number"
                       ? referencePerYear.carryOver.tiers[0].cap
@@ -713,6 +749,24 @@ function TypeSettingsForm({
                   )}
                 />
               </>
+            )}
+            {counts === "rolling" && (
+              <RollingFields
+                key={unit}
+                unit={dayUnit}
+                initial={rollingIn(dayUnit).setting}
+                blank={rollingIn(dayUnit).blank}
+                values={values}
+                errors={errors}
+                suggestion={allowanceSuggestion}
+                above={
+                  aboveRolling && above && !restating
+                    ? { name: above.from.name, setting: aboveRolling }
+                    : undefined
+                }
+                fullTimeWeek={fullTimeWeek}
+                standardDay={standardDay}
+              />
             )}
             {counts === "occasion" && (
               <OccasionFields
@@ -756,8 +810,9 @@ function TypeSettingsForm({
           </p>
         )}
       </div>
-      {/* Refused for a Type counted per Occasion, which has none. */}
-      {counts !== "occasion" && (
+      {/* Refused for a Type counted per Rolling period or per Occasion,
+          which has none. */}
+      {counts !== "rolling" && counts !== "occasion" && (
         <KeptFields values={values} perYear={perYear} />
       )}
       {counts !== "leaveYear" &&
@@ -813,26 +868,3 @@ function TypeSettingsForm({
 /** `text` with its first letter in lower case. */
 const lowerFirst = (text: string) =>
   `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
-
-/**
- * Where a per-Occasion setting starts when a Type first counts per
- * Occasion: in Working days, its Allowance still to be given, not
- * pro-rated.
- */
-const freshOccasion: OccasionSetting = {
-  unit: "days",
-  proRate: false,
-  gives: { allowance: null },
-};
-
-/**
- * Where a per-Arrival setting starts when a Type first counts per Arrival:
- * 12 weeks, from the day to a year after, any number of Blocks.
- */
-const freshArrival: ArrivalSetting = {
-  unit: "weeks",
-  allowance: 12,
-  allowanceForSeveral: null,
-  window: { opensWeeksBefore: 0, closes: { count: 1, unit: "years" } },
-  mostBlocks: null,
-};

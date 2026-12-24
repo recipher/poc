@@ -73,7 +73,7 @@ const addedNote =
 
 /**
  * The refusal of Time off for an Arrival, or of a Type counted per
- * Occasion, or of Absence, which isn't asked for here: it says where the User does it instead.
+ * Occasion or per Rolling period, or of Absence, which isn't asked for here: it says where the User does it instead.
  */
 const refuseToMyTimeOff = (what: string) =>
   refuse(
@@ -136,8 +136,8 @@ const newTimeOff = (workerId: string, asked: Input): NewTimeOff => ({
  * The User's own Worker, to ask for Leave for, with the Type asked for if
  * their Effective Policy offers it; or the refusal. FGA is asked afresh
  * whether they own the Worker, by the form's own rule (`ownsWorker`).
- * Absence, leave for an Arrival and leave counted per Occasion are
- * refused: only Leave of the Leave year is asked for here.
+ * Absence, leave for an Arrival and leave counted per Occasion or per
+ * Rolling period are refused: only Leave of the Leave year is asked for here.
  */
 async function ownLeaveOf(asked: Input, context: TimeToolContext) {
   const own = await ownWorkerOf(context);
@@ -147,7 +147,10 @@ async function ownLeaveOf(asked: Input, context: TimeToolContext) {
   }
   const offered = own.policy.types.find(({ type }) => type.id === asked.typeId);
   if (offered?.type.family === "absence") return refuseToMyTimeOff("Absence");
-  if (offered?.settings.counting.per === "occasion") {
+  if (
+    offered?.settings.counting.per === "occasion" ||
+    offered?.settings.counting.per === "rolling"
+  ) {
     return refuseToMyTimeOff(offered.type.name);
   }
   if (offered?.settings.counting.per === "arrival") {

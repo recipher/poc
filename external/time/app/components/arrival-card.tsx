@@ -2,6 +2,7 @@ import { cn } from "@poc/ui/lib/utils";
 
 import type { ArrivalCard as ArrivalCardFigures } from "../lib/arrivals";
 import { typeColour } from "../lib/type-colours";
+import { FiguresBar } from "./figures-bar";
 
 /** An Arrival's card as the strip draws it, with its Type's name and colour. */
 export type ShownArrivalCard = ArrivalCardFigures & {
@@ -56,7 +57,7 @@ export function ArrivalCard({
         </span>
       </span>
       <span className="text-xs text-muted-foreground">{card.when}</span>
-      <ArrivalBar card={card} />
+      <FiguresBar figures={card} of={card.allowance} colour={card.colour} />
       <span className="text-xs text-muted-foreground">{card.split}</span>
       {card.adjusted.map((sentence, index) => (
         <span key={index} className="text-xs text-muted-foreground">
@@ -70,34 +71,5 @@ export function ArrivalCard({
       )}
       {children}
     </li>
-  );
-}
-
-/**
- * The card's bar: taken solid, booked paler, awaiting a decision striped,
- * each a share of the Allowance, or of all three when they come to more
- * or there's no limit.
- */
-function ArrivalBar({ card }: { card: ShownArrivalCard }) {
-  const { taken, booked, awaiting, allowance } = card;
-  const whole = Math.max(allowance ?? 0, taken + booked + awaiting);
-  const width = (days: number) =>
-    whole === 0 ? "0%" : `${(days / whole) * 100}%`;
-  const colour = typeColour(card.colour);
-  return (
-    <span
-      aria-hidden
-      className="flex h-2 overflow-hidden rounded-full bg-muted"
-    >
-      <span className={colour.solid} style={{ width: width(taken) }} />
-      <span
-        className={cn(colour.solid, "opacity-60")}
-        style={{ width: width(booked) }}
-      />
-      <span
-        className="bg-[repeating-linear-gradient(135deg,var(--color-amber-500)_0_3px,transparent_3px_6px)]"
-        style={{ width: width(awaiting) }}
-      />
-    </span>
   );
 }

@@ -274,6 +274,46 @@ export interface OccasionSetting {
 /** What `policy_types.occasion_gives` says a Type gives for an Occasion. */
 export type OccasionGives = "amount" | "noFixedAmount";
 
+/** What a Rolling period's length is counted in, months first. */
+export const rollingLengthUnits = ["months", "weeks"] as const;
+
+/** What a Rolling period's length is counted in: months or weeks. */
+export type RollingLengthUnit = (typeof rollingLengthUnits)[number];
+
+/** The longest a Rolling period may be, by its unit. */
+export const mostRollingLength = {
+  months: 12,
+  weeks: 52,
+} as const satisfies Record<RollingLengthUnit, number>;
+
+/** Which way a Rolling period runs: only back from each day taken yet. */
+export const rollingRuns = ["backward"] as const;
+
+/** Which way a Rolling period runs. */
+export type RollingRuns = (typeof rollingRuns)[number];
+
+/**
+ * What `policy_types.rolling_runs` may hold: `forward` too, from the first
+ * day taken, which no server writes yet and this one reads as a Type that
+ * doesn't count.
+ */
+export type StoredRollingRuns = RollingRuns | "forward";
+
+/**
+ * A Type's per-Rolling-period setting (ADR 0103): its unit, or missing to
+ * leave it to the layers above; its Allowance in any one period, in whole
+ * and half Working days or whole minutes, 0 allowed; how long a period is
+ * and which way it runs; and whether the Allowance is pro-rated by a
+ * Working pattern, up as well as down.
+ */
+export interface RollingSetting {
+  unit?: DayUnit;
+  allowance: number;
+  length: { count: number; unit: RollingLengthUnit };
+  runs: RollingRuns;
+  proRate: boolean;
+}
+
 /** When the Allowance is earned in a Leave year (ADR 0097). */
 export const accrualChoices = ["upfront", "monthly"] as const;
 export type Accrual = (typeof accrualChoices)[number];
@@ -339,8 +379,8 @@ export const waitingPeriodLengthMessage = (unit: WaitingPeriodUnit) =>
 /**
  * How a Type counts against an Entitlement, as a Policy sets it: not at
  * all; per Leave year, with an Allowance a Leave year, 0 allowed, and a
- * carry-over rule; per Occasion, by its per-Occasion setting; or per
- * Arrival, by its per-Arrival setting. Only a Type that counts per Leave
+ * carry-over rule; per Rolling period or per Occasion, by its setting for
+ * either; or per Arrival, by its per-Arrival setting. Only a Type that counts per Leave
  * year has a carry-over rule. A Type counted neither per Occasion nor per
  * Arrival has a `unit`, or leaves it to the layers above, days where they
  * set none (`resolveType`): missing, or for one that doesn't count `null`. The Allowance and cap are in whole and half days, or whole
@@ -373,6 +413,7 @@ export type Counting =
        */
       schedulingRules?: readonly SchedulingRule[];
     }
+  | ({ per: "rolling" } & RollingSetting)
   | ({ per: "occasion" } & OccasionSetting)
   | ({ per: "arrival" } & ArrivalSetting);
 
@@ -518,6 +559,7 @@ export const holidaysText = (
 export type FloatingHolidaysTrouble =
   | "withdrawn"
   | "notCounting"
+  | "countsPerRollingPeriod"
   | "countsPerOccasion"
   | "countsPerArrival"
   | "notOffered";
@@ -531,6 +573,7 @@ export const floatingHolidaysWarning = (
     {
       withdrawn: "is withdrawn here",
       notCounting: "doesn’t count against an Entitlement here",
+      countsPerRollingPeriod: "counts per Rolling period here",
       countsPerOccasion: "counts per Occasion here",
       countsPerArrival: "counts per Arrival here",
       notOffered: "isn’t offered here",
@@ -638,47 +681,6 @@ export const amountText = (amount: number, unit: Unit) =>
       ? weeksText(amount)
       : daysText(amount);
 
-/**
- * An amount in `from` restated in `to`, at a Standard day of `standardDay`
- * minutes and five Working days a week, rounded up in the Worker's
- * favour: to a whole minute in hours, a half day in days, a whole week.
- */
-export function convertedAmount(
-  amount: number,
-  from: Unit,
-  to: Unit,
-  standardDay: number,
-) {
-  const minutes =
-    from === "hours"
-      ? amount
-      : from === "days"
-        ? amount * standardDay
-        : amount * 5 * standardDay;
-  if (to === "hours") return Math.ceil(minutes);
-  if (to === "days") return Math.ceil((minutes / standardDay) * 2) / 2;
-  return Math.ceil(minutes / (5 * standardDay));
-}
-
-/**
- * How `convertedAmount` restated an amount, in words: "25 days × 7h 30m",
- * "187h 30m ÷ 7h 30m, rounded up to a half day", "at 7h 30m a day".
- */
-export function conversionText(
-  amount: number,
-  from: Unit,
-  to: Unit,
-  standardDay: number,
-) {
-  if (from === "days" && to === "hours") {
-    return `${daysText(amount)} × ${hoursText(standardDay)}`;
-  }
-  if (from === "hours" && to === "days") {
-    return `${hoursText(amount)} ÷ ${hoursText(standardDay)}, rounded up to a half day`;
-  }
-  return `at ${hoursText(standardDay)} a day`;
-}
-
 /** Whether a Type needs approval, as a cell says it. */
 export const approvalText = ({ approval }: TypeSettings) =>
   approval ? "Approval in advance" : "No approval";
@@ -764,10 +766,25 @@ export const occasionAmountText = ({
     ? "No fixed amount, per Occasion"
     : `${amountText(allowance, unit)} an Occasion`;
 
+/** How long a Rolling period is, as the pages say it: "12 months", "1 week". */
+export const rollingLengthText = ({ count, unit }: RollingSetting["length"]) =>
+  unit === "weeks" ? weeksText(count) : monthsText(count);
+
+/**
+ * A per-Rolling-period amount as a cell says it: "5 days in any 12
+ * months".
+ */
+export const rollingAmountText = ({
+  unit = "days",
+  allowance,
+  length,
+}: RollingSetting) =>
+  `${amountText(allowance, unit)} in any ${rollingLengthText(length)}`;
+
 /**
  * Whether a Type counts, and its Allowance in its unit, as a cell says it:
- * "25 days a year", "187h 30m a year", "3 days an Occasion", "Doesn’t
- * count, in hours".
+ * "25 days a year", "187h 30m a year", "5 days in any 12 months", "3 days
+ * an Occasion", "Doesn’t count, in hours".
  */
 export const allowanceText = ({ counting }: TypeSettings) =>
   byCounting(counting, {
@@ -779,6 +796,7 @@ export const allowanceText = ({ counting }: TypeSettings) =>
           ? "Counts in hours, no Allowance"
           : "Counts, no Allowance"
         : `${amountText(allowance, unit)} a year`,
+    rolling: rollingAmountText,
     occasion: occasionAmountText,
     arrival: arrivalAllowanceText,
   });
@@ -863,6 +881,8 @@ export function entrySummary(
   if (entry === undefined) return "Not offered";
   if (entry === "withdrawn") return "Withdrawn";
   const settings = `${allowanceText(entry)}, ${approvalText(entry).toLowerCase()}, ${backdatingText(entry).toLowerCase()}`;
+  const proRated = ({ proRate }: { proRate: boolean }) =>
+    `${settings}, ${proRate ? "pro-rated by Working pattern" : "not pro-rated"}`;
   return byCounting(entry.counting, {
     none: () => settings,
     leaveYear: ({
@@ -887,8 +907,8 @@ export function entrySummary(
           ? ""
           : `, ${schedulingRules.length} ${schedulingRules.length === 1 ? "Scheduling rule" : "Scheduling rules"}`
       }`,
-    occasion: ({ proRate }) =>
-      `${settings}, ${proRate ? "pro-rated by Working pattern" : "not pro-rated"}`,
+    rolling: proRated,
+    occasion: proRated,
     // Approval and backdating are fixed for it, so go unsaid.
     arrival: (setting) =>
       `${allowanceText(entry)}, ${windowText(setting.window).toLowerCase()}, ${blocksText(setting)}`,
@@ -959,6 +979,11 @@ export const settingsFields = [
   "deficitCarries",
   "protectedBy",
   "schedulingRules",
+  "rollingAllowance",
+  "rollingAllowanceMinutes",
+  "rollingLength",
+  "rollingLengthUnit",
+  "rollingRuns",
   "noFixedAmount",
   "occasionAllowance",
   "occasionAllowanceMinutes",
@@ -1007,7 +1032,7 @@ export const amountValues = (
 /**
  * The form's fields that set `settings` whole, as the settings form sends
  * them: a field ticked is present, one not ticked absent. Counting per
- * Leave year with its unit left to the layers above, its amounts are in
+ * Leave year or per Rolling period with its unit left to the layers above, its amounts are in
  * `inherited`, the unit they come to.
  */
 export function settingsValues(
@@ -1073,6 +1098,17 @@ export function settingsValues(
           ...schedulingRulesValues(schedulingRules),
         };
       },
+      rolling: ({ unit, allowance, length, runs, proRate }) => ({
+        ...(unit === undefined && {
+          unit: inheritUnit,
+          inheritedUnit: inherited,
+        }),
+        ...amountValues("rollingAllowance", allowance, unit ?? inherited),
+        rollingLength: String(length.count),
+        rollingLengthUnit: length.unit,
+        rollingRuns: runs,
+        ...(proRate && { proRate: "on" }),
+      }),
       occasion: ({ unit, proRate, gives: { allowance } }) => ({
         ...(allowance === null
           ? { noFixedAmount: "on" }
@@ -1174,6 +1210,10 @@ export const proRateText = (proRate: boolean | null | undefined) =>
 /** The fields of the form that sets a Policy's Timesheet. */
 export const timesheetFields = ["timesheet", "timesheetFrom"] as const;
 
+/** What a Type counted `how` says of a Leave year's settings sent with it. */
+const yearlySettingsRefused = (how: string) =>
+  `A Type counted ${how} has no Accrual, Waiting period, Carry-over, Protected days or Scheduling rules of its own`;
+
 /** What a form's fields say when they're wrong. */
 export const policyMessages = {
   typeName: "Give the Type a name",
@@ -1189,8 +1229,14 @@ export const policyMessages = {
   secondTierLonger:
     "Make the second Tier last longer than the first: its days are filled first",
   counts: "Choose how it counts",
-  notPerOccasion:
-    "A Type counted per Occasion has no Accrual, Waiting period, Carry-over, Protected days or Scheduling rules of its own",
+  notPerRolling: yearlySettingsRefused("per Rolling period"),
+  notPerOccasion: yearlySettingsRefused("per Occasion"),
+  rollingLength: {
+    months: `Give a whole number of months from 1 to ${mostRollingLength.months}`,
+    weeks: `Give a whole number of weeks from 1 to ${mostRollingLength.weeks}`,
+  },
+  rollingLengthUnit: "Choose months or weeks",
+  rollingRuns: "Choose back from each day taken",
   accrual: "Choose upfront or monthly",
   waitingPeriod: "Choose none, months, weeks or days",
   waitingPeriodVariant: "Choose what happens during the Waiting period",

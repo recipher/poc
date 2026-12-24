@@ -17,6 +17,11 @@ const countingChoices = [
   ["none", "Doesn’t count", "No limit, nothing to keep count of"],
   ["leaveYear", "Per Leave year", "An Allowance that starts again each year"],
   [
+    "rolling",
+    "Per Rolling period",
+    "An Allowance in any 12 months, say, whatever the Leave year",
+  ],
+  [
     "occasion",
     "Per Occasion",
     "An Allowance each time something happens, such as a death",

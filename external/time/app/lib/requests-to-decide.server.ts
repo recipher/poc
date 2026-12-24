@@ -9,7 +9,12 @@ import {
   leavesOf,
 } from "./balances";
 import { pausingTimeOff } from "./accrual";
-import { approvingForArrival, approvingOf } from "./approving";
+import {
+  approvingForArrival,
+  approvingInRolling,
+  approvingOf,
+} from "./approving";
+import { countsRolling, rollingTypesOf } from "./rolling-periods";
 import type { CarryOver } from "./carry-overs";
 import { clashOf, type Clash } from "./clash";
 import { type EffectivePolicy, proRateByOf } from "./effective-policy";
@@ -119,6 +124,19 @@ export async function requestsToDecideOf(
       ...proRateByOf(policy, calendar),
     }),
   );
+  // A Rolling period runs across Leave years, so is read from them all.
+  const rolling = countsRolling(policy)
+    ? rollingTypesOf(policy, {
+        days: await timeOffData.standingDays(
+          worker.id,
+          "0001-01-01",
+          "9999-12-31",
+          today,
+        ),
+        calendar,
+        today,
+      })
+    : [];
   /**
    * `scheduling` as a request of it is judged with: the Standing Time off
    * the Leave year shown read, or, for one outside it, the Type's around
@@ -234,6 +252,7 @@ export async function requestsToDecideOf(
         ({ type }) => type.id === request.typeId,
       );
       const unit = offered ? workingUnitOf(offered.settings) : request.unit;
+      const inRolling = rolling.find(({ type }) => type.id === request.typeId);
       const scheduling = await schedulingAround(
         offeredTypes.find(({ id }) => id === request.typeId)?.scheduling,
         request,
@@ -250,31 +269,40 @@ export async function requestsToDecideOf(
               )
             : amount,
         columns: columnsOf(unit),
-        approving: approvingOf({
-          typeName: request.typeName,
-          leaves: counts
-            ? leavesOf(balances, request.typeId, counted, { awaiting: true })
-            : undefined,
-          // The Limits the Block it's part of breaks, never agreed while
-          // it's Requested (ADR 0099).
-          brokenLimits: scheduling
-            ? brokenLimitsOf({
-                ...scheduling,
-                calendar,
-                requirements: { ...scheduling, today },
-              })
-                .filter(({ timeOffIds }) => timeOffIds.includes(request.id))
-                .map(({ line }) => line)
-            : [],
-          outside,
-          carriedUsed: carriedUsedText(
-            balances,
-            request.typeId,
-            counted,
-            days,
-            today,
-          ),
-        }),
+        approving: inRolling
+          ? approvingInRolling({
+              leave: inRolling.leave,
+              length: inRolling.setting.length,
+              dates,
+              outside,
+            })
+          : approvingOf({
+              typeName: request.typeName,
+              leaves: counts
+                ? leavesOf(balances, request.typeId, counted, {
+                    awaiting: true,
+                  })
+                : undefined,
+              // The Limits the Block it's part of breaks, never agreed while
+              // it's Requested (ADR 0099).
+              brokenLimits: scheduling
+                ? brokenLimitsOf({
+                    ...scheduling,
+                    calendar,
+                    requirements: { ...scheduling, today },
+                  })
+                    .filter(({ timeOffIds }) => timeOffIds.includes(request.id))
+                    .map(({ line }) => line)
+                : [],
+              outside,
+              carriedUsed: carriedUsedText(
+                balances,
+                request.typeId,
+                counted,
+                days,
+                today,
+              ),
+            }),
         clash,
       };
     }),

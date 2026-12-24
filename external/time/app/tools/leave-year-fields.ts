@@ -1,3 +1,4 @@
+import { listSize } from "@poc/tools";
 import { z } from "zod";
 
 import {
@@ -92,6 +93,23 @@ export const balanceFieldsOf = ({
 /** What a Balance's description says of its figures, under Accrual too. */
 export const balanceRule =
   "`entitlement` and `left` are for the whole Leave year. On a Type with `accrual`, `earned` is what's earned by today and `next` is the next share. Lead with what's left. Leave on a Type with `accrual` may go beyond what will have been earned by its last day: when asked about taking some, say so; that's allowed, with a warning on the request, and never refused.";
+
+/**
+ * The `note` sentence for Types whose Balance isn't given, as it isn't one
+ * for the Leave year: each of `cards` by its Type's id, as `types` lists
+ * it, with the page, `where`, that says what's left. Nothing with none.
+ */
+export const notForTheYearNote = (
+  cards: readonly { typeId: string; length: string }[],
+  where: string,
+) =>
+  cards.length > 0 &&
+  `Some Types are counted over a time of their own, not the Leave year, so what's left of them isn't given: ${cards
+    .slice(0, listSize)
+    .map(({ typeId, length }) => `${typeId}, in any ${length}`)
+    .join(
+      "; ",
+    )}. Asked about one, say so and give this result's \`link\`, where ${where} says what's left. Never work it out.`;
 
 /**
  * A Balance's Accrual, as its card shows it (ADR 0098): only on a Type on

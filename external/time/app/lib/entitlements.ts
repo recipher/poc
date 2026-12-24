@@ -156,6 +156,7 @@ export function workerEntitlements({
       const counting = byCounting(settings.counting, {
         none: () => undefined,
         leaveYear: (perYear) => perYear,
+        rolling: () => undefined,
         occasion: () => undefined,
         arrival: () => undefined,
       });
