@@ -37,7 +37,7 @@ export function LeaveYearDialog({
 }) {
   const close = () => onOpenChange(false);
   const moving =
-    "Moving it moves every Leave year’s ends, past ones too: each day of time off counts in the year it now falls in.";
+    "Leave years that have ended stay as they are. The time between the last of those and the new start gives a share of the Allowance, and anything left of it carries over.";
   return (
     <FormDialog
       open={open}

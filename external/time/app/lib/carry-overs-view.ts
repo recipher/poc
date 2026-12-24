@@ -126,7 +126,10 @@ export function carryOverRowsOf(
           (part) => part.lapse > 0 || unusedExpiring(part, today),
         ),
       };
-      const policyChanged = policyChangedText(carryOver.rule, entitlement.rule);
+      // A cut-down year's went by no Policy's Tiers (ADR 0106).
+      const policyChanged = carryOver.cutFrom
+        ? undefined
+        : policyChangedText(carryOver.rule, entitlement.rule);
       const history = histories.find(
         ({ carryOverId }) => carryOverId === carryOver.id,
       );

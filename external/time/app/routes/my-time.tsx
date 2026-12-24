@@ -17,6 +17,7 @@ import {
 import { BalancesStrip } from "../components/balances-strip";
 import { DeclinedAndCancelled } from "../components/declined-and-cancelled";
 import { LeaveYears } from "../components/leave-years";
+import { leaveYearsText } from "../lib/leave-year";
 import {
   OccasionDialog,
   OccasionRowActions,
@@ -32,7 +33,6 @@ import {
   openingArrival,
   useOpening,
 } from "../lib/arrival-opening";
-import { shortDayText } from "../lib/days";
 import { mayChange, type OccasionEditing } from "../lib/occasion-opening";
 import { workerMay } from "../lib/own-time-off";
 import { sectionPaths } from "../lib/sections";
@@ -109,6 +109,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
     yearBefore,
     yearAfter,
     bounds,
+    shown,
     balances,
     brokenLimits,
     requirements,
@@ -253,7 +254,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       <main className="flex flex-1 flex-col gap-6 p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <p className="text-sm text-muted-foreground">
-            Leave year {shortDayText(bounds.start)} – {shortDayText(bounds.end)}
+            {leaveYearsText(shown)}
           </p>
           <Link
             to={`${sectionPaths.myTime}/working-pattern`}
@@ -297,6 +298,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
             <div className="-mb-3 flex">
               <LeaveYears
                 year={year}
+                shown={shown}
                 before={yearBefore}
                 after={yearAfter}
                 pathOf={(to) => `${sectionPaths.myTime}/${to}`}

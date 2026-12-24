@@ -10,6 +10,8 @@ import {
   floatingText,
   proRatedDaysOf,
   proRatedText,
+  cutDownYearText,
+  cutWhileEmployed,
   signedText,
   yearEndText,
 } from "../lib/balances";
@@ -144,6 +146,9 @@ function MadeUp({ cell }: { cell: AdjustedCell }) {
     <div className="rounded-md border px-3 py-1 text-sm">
       <div className="py-1.5 text-xs text-muted-foreground">
         This Leave year, {yearText(current)}
+        {made.proRated?.cutDown && (
+          <span className="block">{cutDownYearText(current.start)}</span>
+        )}
       </div>
       <ul aria-label="How it’s made up" className="divide-y border-t">
         <Entry
@@ -158,8 +163,7 @@ function MadeUp({ cell }: { cell: AdjustedCell }) {
           <Entry label="Floating Holidays" days={signed(made.floatingHolidays)}>
             {floatingText(
               made.floatingHolidays,
-              made.proRated?.from !== undefined ||
-                made.proRated?.to !== undefined,
+              cutWhileEmployed(made.proRated),
             )}
           </Entry>
         )}

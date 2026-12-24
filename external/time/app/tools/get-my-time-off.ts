@@ -182,7 +182,7 @@ export const getMyTimeOff = defineTool({
       .filter((balance) => balance.year === year)
       .map((balance) => ({
         balance,
-        scheduling: schedulingOf(view, balance.type.id, today, linkOf),
+        scheduling: schedulingOf(view, balance, today, linkOf),
       }));
     const balances = scheduled.map(({ balance, scheduling }) => ({
       ...balanceFieldsOf(balance),

@@ -49,7 +49,11 @@ import {
 import { historyLines } from "./time-off-history";
 import { brokenLimitsIn } from "./limits";
 import { piecesOfType } from "./scheduling";
-import { cardRequirementsOf, type TypeRequirement } from "./requirements";
+import {
+  cardRequirementsOf,
+  leaveYearsReaching,
+  type TypeRequirement,
+} from "./requirements";
 import { todayContext } from "./today.server";
 import { colourIndexes } from "./type-colours";
 import { uncountedOf, uncountedSince } from "./uncounted";
@@ -292,7 +296,8 @@ export async function readWorkerYear(
   const yearBefore = leaveYearBefore(leaveYears, first.bounds);
   const yearAfter = leaveYearAfter(leaveYears, last.bounds);
   // The Types with Scheduling rules (ADR 0099): their Blocks run across a
-  // Leave year's ends, so the years either side are read too.
+  // Leave year's ends, so the years either side are read too (and before a
+  // cut-down one, the one before that).
   const ruled = policy.types.flatMap(({ type, settings: { counting } }) =>
     counting.per === "leaveYear" && (counting.schedulingRules ?? []).length > 0
       ? [
@@ -310,7 +315,7 @@ export async function readWorkerYear(
       : [],
   );
   const around = {
-    start: yearBefore.bounds.start,
+    start: leaveYearsReaching(leaveYears, first.bounds).at(-1)!.bounds.start,
     end: yearAfter.bounds.end,
   };
   const [arrivals, everyOccasion] = await Promise.all([
@@ -539,6 +544,9 @@ export async function readWorkerYear(
     yearBefore: yearBefore.year,
     yearAfter: yearAfter.year,
     bounds,
+    // Each it names, in date order: one, or where their start moved, more
+    // (ADR 0106), `bounds` spanning them.
+    shown: shown.map((leaveYear) => leaveYear.bounds),
     balances,
     // The Limits their Standing Time off breaks, by Type, in the Leave year.
     brokenLimits: brokenLimitsIn({
@@ -554,16 +562,20 @@ export async function readWorkerYear(
     // card: the year before's too while its Season runs on.
     requirements: ruled.flatMap(
       ({ typeId, rules, employed }): TypeRequirement[] =>
-        shown.flatMap(({ bounds }) =>
+        shown.flatMap((leaveYear) =>
           cardRequirementsOf({
             rules,
             pieces: piecesOfType(ruledPieces, typeId, today),
             calendar,
             leaveYears,
-            bounds,
+            leaveYear,
             employed,
             today,
-          }).map((requirement) => ({ ...requirement, typeId })),
+          }).map((requirement) => ({
+            ...requirement,
+            typeId,
+            onCardFrom: leaveYear.bounds.start,
+          })),
         ),
     ),
     // Beside the Balances: a card for each Type counted per Rolling

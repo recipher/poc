@@ -22,7 +22,6 @@ import { type EffectivePolicy, proRateByOf } from "./effective-policy";
 import type { FloatingInto } from "./floating-holidays";
 import {
   leaveYearAfter,
-  leaveYearBefore,
   leaveYearHolding,
   leaveYearsHolding,
   type WorkerLeaveYears,
@@ -36,6 +35,7 @@ import {
 } from "./arrivals";
 import { blocksOf } from "./blocks";
 import { brokenLimitsOf } from "./limits";
+import { leaveYearsReaching } from "./requirements";
 import { piecesOfType } from "./scheduling";
 import { outsideNotes, type TimeOffSpan } from "./time-off";
 import type { OfferedType } from "./time-off-forms";
@@ -148,7 +148,7 @@ export async function requestsToDecideOf(
     const { bounds } = leaveYearHolding(leaveYears, request.firstDay);
     const around = await timeOffData.standingTimeOff(
       worker.id,
-      leaveYearBefore(leaveYears, bounds).bounds.start,
+      leaveYearsReaching(leaveYears, bounds).at(-1)!.bounds.start,
       leaveYearAfter(leaveYears, bounds).bounds.end,
     );
     return {

@@ -8,7 +8,6 @@ import { reminderLead } from "./carry-overs.ts";
 import { addDays } from "./days.ts";
 import {
   leaveYearAfter,
-  leaveYearBefore,
   leaveYearHolding,
   type LeaveYearBounds,
   type WorkerLeaveYears,
@@ -20,7 +19,11 @@ import {
   type RuleEmployment,
   type SchedulingRule,
 } from "./scheduling.ts";
-import { type AppliedRequirement, requirementsOf } from "./requirements.ts";
+import {
+  type AppliedRequirement,
+  leaveYearsReaching,
+  requirementsOf,
+} from "./requirements.ts";
 import type { TimeOffSpan } from "./time-off.ts";
 import { type WorkingCalendar, workingDaysBetween } from "./working-days.ts";
 
@@ -86,15 +89,16 @@ export function requirementRemindersDue({
 }): DueRequirement[] {
   const current = leaveYearHolding(leaveYears, today);
   return [
-    leaveYearBefore(leaveYears, current.bounds),
+    ...leaveYearsReaching(leaveYears, current.bounds),
     current,
     leaveYearAfter(leaveYears, current.bounds),
-  ].flatMap(({ bounds }) =>
+  ].flatMap(({ bounds, cutFrom }) =>
     requirementsOf({
       rules,
       pieces,
       calendar,
       bounds,
+      cutFrom,
       employed,
       today,
     }).flatMap((requirement): DueRequirement[] => {

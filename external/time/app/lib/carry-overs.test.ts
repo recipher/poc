@@ -182,7 +182,7 @@ describe("The Lapse", () => {
 
 describe("The forecast", () => {
   // The Leave year to 31 December 2026, by a rule of today's Policy.
-  const year2026 = yearFrom({ day: 1, month: 1 }, 2026).bounds;
+  const year2026 = yearFrom({ day: 1, month: 1 }, 2026);
 
   it("is what would carry over of what's left on the year's last day, up to the cap, and what would lapse", () => {
     expect(forecastOf(7.5, capped(5), year2026)).toEqual({
@@ -248,7 +248,7 @@ describe("The forecast", () => {
 
   it("follows the Leave year's start", () => {
     expect(
-      forecastOf(3, capped(5), yearFrom({ day: 1, month: 4 }, 2026).bounds),
+      forecastOf(3, capped(5), yearFrom({ day: 1, month: 4 }, 2026)),
     ).toMatchObject({ lastDay: "2027-03-31", expiryDate: "2027-06-30" });
   });
 });

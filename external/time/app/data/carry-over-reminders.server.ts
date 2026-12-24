@@ -453,7 +453,8 @@ async function unusedOf(
     startDate: candidate.startDate,
     carryOvers: everyCarryOver,
   });
-  const { bounds } = leaveYearHolding(leaveYears, carryOver.anchor);
+  const leaveYear = leaveYearHolding(leaveYears, carryOver.anchor);
+  const { bounds } = leaveYear;
   const { bounds: next } = leaveYearAfter(leaveYears, bounds);
   const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
   const [days, adjustments, held, { standardDay, averageOn }] =
@@ -478,6 +479,7 @@ async function unusedOf(
     steps: counting?.steps,
     waitingPeriod: waitingPeriodIn(counting?.waitingPeriod),
     bounds,
+    cutFrom: leaveYear.cutFrom,
     employment: {
       startDate: candidate.startDate,
       serviceDate: candidate.serviceDate,
@@ -522,7 +524,11 @@ async function unusedOf(
     };
   }
   // It outlasts the year: what passes into the next, used there first.
-  const passing = passingOf(entitlement.carryOvers ?? [], entitlement, bounds);
+  const passing = passingOf(
+    entitlement.carryOvers ?? [],
+    entitlement,
+    leaveYear,
+  );
   const into: CarryOver = {
     ...inUnit,
     id: "next",

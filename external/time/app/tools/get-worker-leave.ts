@@ -178,7 +178,7 @@ export const getWorkerLeave = defineTool({
     );
     const scheduled = balances.map((balance) => ({
       balance,
-      scheduling: schedulingOf(view, balance.type.id, today, linkOf),
+      scheduling: schedulingOf(view, balance, today, linkOf),
     }));
     const shownBalances = scheduled.map(({ balance, scheduling }) => ({
       ...balanceFieldsOf(balance),

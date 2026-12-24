@@ -18,7 +18,6 @@ import type { DB } from "../../db/types.ts";
 import { addMonths } from "../lib/days.ts";
 import {
   leaveYearAfter,
-  leaveYearBefore,
   leaveYearHolding,
   leaveYearsOf,
 } from "../lib/leave-year.ts";
@@ -31,6 +30,7 @@ import {
   ruleText,
   type SchedulingRule,
 } from "../lib/scheduling.ts";
+import { leaveYearsReaching } from "../lib/requirements.ts";
 import {
   announcesNothing,
   eachApart,
@@ -131,9 +131,10 @@ async function remindWorker(
     carryOvers: (await readClosedYears(trx, [worker.id])).get(worker.id) ?? [],
   });
   const { bounds: current } = leaveYearHolding(leaveYears, today);
-  // The Leave year before to the one after, and the Season of the last,
+  // The Leave year before (and the one before that, where it's cut down)
+  // to the one after, and the Season of the last,
   // which may run on past its end.
-  const from = leaveYearBefore(leaveYears, current).bounds.start;
+  const from = leaveYearsReaching(leaveYears, current).at(-1)!.bounds.start;
   const to = addMonths(leaveYearAfter(leaveYears, current).bounds.end, 12);
   const [calendar, standing] = await Promise.all([
     calendarFor(trx, worker.id, from, to),
