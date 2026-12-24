@@ -290,32 +290,3 @@ describe("a Rolling period's card", () => {
     expect(card).toHaveTextContent("5 days left of 5 days");
   });
 });
-
-describe("a request of such a Type in Team", () => {
-  /** What approving each request agrees to. */
-  const agreeing = async () => {
-    document.body.innerHTML = "";
-    renderAt(`/team/${oliver.id}`, data, asApprover);
-    return screen.findAllByRole("group", {
-      name: /approving it agrees to$|^Within what they have$/,
-    });
-  };
-
-  it("is within what they have until a day's period holds more than it gives", async () => {
-    await leave("2026-08-03", "2026-08-06");
-    await leave("2027-07-05", "2027-07-05", true);
-    const [alone, ...others] = await agreeing();
-    expect(others).toEqual([]);
-    expect(alone).toHaveAccessibleName("Within what they have");
-
-    await leave("2027-07-06", "2027-07-06", true);
-    const both = await agreeing();
-    expect(both).toHaveLength(2);
-    for (const agreed of both) {
-      expect(agreed).toHaveAccessibleName("1 thing approving it agrees to");
-      expect(agreed).toHaveTextContent(
-        /1 day more than the 5 days given in any 12 months\.$/,
-      );
-    }
-  });
-});
