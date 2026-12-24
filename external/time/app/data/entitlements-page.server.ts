@@ -102,25 +102,26 @@ async function entitledRowsOf(
 ): Promise<Omit<EntitlementsRow, "arrivals" | "occasions" | "rolling">[]> {
   const workerIds = workers.map(({ id }) => id);
   // The Leave year today falls in, whenever it starts, is within a year of it.
-  const [adjustments, carryOvers, days, pausing, goLive, held, patterns] =
-    await Promise.all([
-      entitlements.adjustmentsOf(workerIds),
-      entitlements.carryOversOf(workerIds),
-      entitlements.standingDaysOf(
-        workerIds,
-        addDays(today, -366),
-        addDays(today, 366),
-        today,
-      ),
-      entitlements.standingTimeOffOf(
-        workerIds,
-        addDays(today, -366),
-        addDays(today, 366),
-      ),
-      entitlements.carryOverGoLive(),
-      entitlements.heldHolidaysOf(workerIds),
-      entitlements.patternsOf(workerIds),
-    ]);
+  const [from, to] = [addDays(today, -366), addDays(today, 366)];
+  const [
+    adjustments,
+    carryOvers,
+    days,
+    protecting,
+    pausing,
+    goLive,
+    held,
+    patterns,
+  ] = await Promise.all([
+    entitlements.adjustmentsOf(workerIds),
+    entitlements.carryOversOf(workerIds),
+    entitlements.standingDaysOf(workerIds, from, to, today),
+    entitlements.protectingDaysOf(workerIds, from, to, today),
+    entitlements.standingTimeOffOf(workerIds, from, to),
+    entitlements.carryOverGoLive(),
+    entitlements.heldHolidaysOf(workerIds),
+    entitlements.patternsOf(workerIds),
+  ]);
   const shown = workers.map((worker) => ({
     worker,
     ...workerEntitlements({
@@ -130,6 +131,9 @@ async function entitledRowsOf(
       adjustments: adjustments.filter(({ workerId }) => workerId === worker.id),
       carryOvers: carryOvers.filter(({ workerId }) => workerId === worker.id),
       days: days.filter(({ workerId }) => workerId === worker.id),
+      protectingDays: protecting.filter(
+        ({ workerId }) => workerId === worker.id,
+      ),
       pausing: pausing.filter(({ workerId }) => workerId === worker.id),
       goLive,
       holidays: held.get(worker.id),

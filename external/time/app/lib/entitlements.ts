@@ -106,6 +106,7 @@ export function workerEntitlements({
   adjustments,
   carryOvers = [],
   days,
+  protectingDays = [],
   pausing = [],
   goLive,
   holidays,
@@ -125,6 +126,11 @@ export function workerEntitlements({
   carryOvers?: readonly CarryOver[];
   /** The Worker's Standing days, of any Type, this Leave year at least. */
   days?: readonly StandingDay[];
+  /**
+   * The Working days of their Standing leave for an Arrival or an
+   * Occasion, which never use a Balance but may protect one (ADR 0085).
+   */
+  protectingDays?: readonly StandingDay[];
   /** Their Standing Time off this Leave year at least, which may pause Accrual. */
   pausing?: readonly PausingTimeOff[];
   goLive?: string;
@@ -261,7 +267,7 @@ export function workerEntitlements({
                     coveredOf(
                       counting.carryOver,
                       current,
-                      (days ?? []).map(inUnit),
+                      [...(days ?? []), ...protectingDays].map(inUnit),
                     ),
                   ),
                 ),
