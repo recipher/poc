@@ -7,6 +7,10 @@ import { z } from "zod";
 
 import { isIsoDate } from "../lib/days";
 import {
+  mostLeaveYearDay,
+  offeredMonthsAfterStart,
+} from "../lib/leave-year-setting";
+import {
   type FullTimeWeek,
   type Holidays,
   isFullTimeWeek,
@@ -16,19 +20,42 @@ import {
   timesheetStates,
 } from "../lib/policies";
 
-/** What an Administrator submits to set a Policy's Leave year. */
-export const leaveYearInput = z.object({
-  day: z.coerce
-    .number({ error: messages.day })
-    .int(messages.day)
-    .min(1, messages.day)
-    .max(28, messages.day),
-  month: z.coerce
-    .number({ error: messages.month })
-    .int(messages.month)
-    .min(1, messages.month)
-    .max(12, messages.month),
-});
+/**
+ * What an Administrator submits to set a Policy's Leave year (ADR 0104): on
+ * a `day` and `month`, as a form that says no kind means, or whole `months`
+ * after each Worker's Start date, of those offered.
+ */
+export const leaveYearInput = z.discriminatedUnion(
+  "from",
+  [
+    z.object({
+      from: z.literal("startDate"),
+      // Blank isn't none.
+      months: z
+        .preprocess(
+          (months) => (months === "" ? undefined : months),
+          z.coerce.number({ error: messages.monthsAfterStart }),
+        )
+        .refine((months) => offeredMonthsAfterStart.includes(months), {
+          error: messages.monthsAfterStart,
+        }),
+    }),
+    z.object({
+      from: z.literal("date").optional(),
+      day: z.coerce
+        .number({ error: messages.day })
+        .int(messages.day)
+        .min(1, messages.day)
+        .max(mostLeaveYearDay, messages.day),
+      month: z.coerce
+        .number({ error: messages.month })
+        .int(messages.month)
+        .min(1, messages.month)
+        .max(12, messages.month),
+    }),
+  ],
+  { error: messages.leaveYearFrom },
+);
 
 /**
  * What an Administrator submits to set a Policy's Holidays: `fixed`, or

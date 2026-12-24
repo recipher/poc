@@ -26,6 +26,7 @@ import { proRateByOf } from "./effective-policy";
 import { floatingOf } from "./floating-holidays";
 import { addDays, partsOf } from "./days";
 import {
+  goByStartDate,
   leaveYearAfter,
   leaveYearBefore,
   leaveYearHolding,
@@ -547,6 +548,8 @@ export async function readWorkerYear(
     // Each it names, in date order: one, or where their start moved, more
     // (ADR 0106), `bounds` spanning them.
     shown: shown.map((leaveYear) => leaveYear.bounds),
+    // Whether the page says they go by the Start date.
+    byStartDate: goByStartDate(leaveYears, shown),
     balances,
     // The Limits their Standing Time off breaks, by Type, in the Leave year.
     brokenLimits: brokenLimitsIn({

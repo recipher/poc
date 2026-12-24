@@ -30,6 +30,7 @@ import {
   familyNames,
   holidaysText,
   isFamily,
+  leaveYearText,
   monthNames,
   timesheetText,
   type WaitingPeriodSetting,
@@ -339,6 +340,22 @@ function changedWaitingPeriodOf(
 }
 
 /**
+ * What a Policy Change holds of its Leave year's start, as the Changes view
+ * says it: a day and month, by each Worker's Start date, or "From the layer
+ * above" when unset.
+ */
+function leaveYearChangeValue(value: unknown) {
+  if (value === null) return "From the layer above";
+  const { from, day, month, months } = (value ?? {}) as Record<string, unknown>;
+  if (from === "startDate" && typeof months === "number") {
+    return leaveYearText({ from, months });
+  }
+  return typeof day === "number" && typeof month === "number"
+    ? leaveYearText({ day, month })
+    : rawValue(value);
+}
+
+/**
  * What a Policy Change holds of its Holidays, as the Changes view says it:
  * Fixed, Floating into a Type, or "From the layer above" when unset.
  */
@@ -386,6 +403,9 @@ function fieldsOf({
           ? (accountNames[value] ?? value)
           : rawValue(value),
     },
+    leaveYear: { label: "Leave year starts", format: leaveYearChangeValue },
+    // Two lines in a Change from before a Leave year could go by the Start
+    // date.
     leaveYearDay: { label: "Leave year starts on day" },
     leaveYearMonth: {
       label: "Leave year starts in",

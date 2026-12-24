@@ -19,6 +19,7 @@ import {
   resolveTimesheet,
   resolveType,
 } from "../lib/effective-policy";
+import { previewedTypesIn } from "../lib/leave-year-preview";
 import { familyNames, type Family } from "../lib/policies";
 import { HolidaysDialog } from "./policy-dialogs/holidays-dialog";
 import { LeaveYearDialog } from "./policy-dialogs/leave-year-dialog";
@@ -288,6 +289,8 @@ export function PolicySetupWizard({
             <LeaveYearDialog
               policy={policy}
               above={resolveLeaveYear(parentStack)}
+              types={previewedTypesIn(stack, types)}
+              today={page.today}
               open={editing === "leaveYear"}
               onOpenChange={closing}
               check={{ action, done: (leaveYear) => set({ leaveYear }) }}

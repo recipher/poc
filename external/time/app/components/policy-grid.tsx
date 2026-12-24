@@ -57,6 +57,7 @@ import {
   type Type,
   waitingPeriodLengthText,
 } from "../lib/policies";
+import { previewedTypesIn } from "../lib/leave-year-preview";
 import { rollingDifferences } from "../lib/rolling-periods";
 import {
   isNotice,
@@ -1149,6 +1150,8 @@ export function PolicyGrid({
       <LeaveYearDialog
         policy={policy}
         above={leaveYearAbove}
+        types={previewedTypesIn(stack, types)}
+        today={today}
         open={open?.dialog === "leave-year"}
         onOpenChange={closing}
       />

@@ -311,8 +311,8 @@ describe("a Policy's settings", () => {
     const [latest] = await policyHistory(policy.id);
     expect(latest).toMatchObject({
       kind: "edited",
-      before: { leaveYearMonth: 4, leaveYearDay: 6 },
-      after: { leaveYearMonth: null, leaveYearDay: null },
+      before: { leaveYear: { day: 6, month: 4 } },
+      after: { leaveYear: null },
     });
   });
 });

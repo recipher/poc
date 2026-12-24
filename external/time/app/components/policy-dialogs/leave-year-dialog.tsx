@@ -10,21 +10,38 @@ import {
 } from "@poc/ui/components/select";
 import { useId, useState } from "react";
 
-import { monthNames, leaveYearText, type LeaveYear } from "../../lib/policies";
-import { useDialogForm, type FormCheck } from "../../lib/dialog-form";
+import {
+  tickClass,
+  useDialogForm,
+  type FormCheck,
+} from "../../lib/dialog-form";
+import type { PreviewedType } from "../../lib/leave-year-preview";
+import {
+  leaveYearTyped,
+  mostLeaveYearDay,
+  startsItText,
+  typedLeaveYearOf,
+  type TypedLeaveYear,
+} from "../../lib/leave-year-setting";
+import { monthNames, type LeaveYear } from "../../lib/policies";
 import { Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
+import { LeaveYearPreview } from "./leave-year-preview";
 import { LeaveYearsMovingNote } from "./leave-years-moving-note";
 
 /**
- * Sets when `policy`'s Leave year starts: a day and a month. Below the
- * Default, it says what the layer above gives, and one the Policy sets can
- * be left to the layer above again, once that's saved too. Before saving, it
- * says how many Workers' Leave years the change moves.
+ * Sets when `policy`'s Leave year starts (ADR 0104): on one day and month
+ * for everyone, or by each Worker's Start date, with a preview of someone's
+ * first Leave years by what's chosen. Below the Default, it says what the
+ * layer above gives, and one the Policy sets can be left to the layer above
+ * again, once that's saved too. Before saving, it says how many Workers'
+ * Leave years the change moves.
  */
 export function LeaveYearDialog({
   policy,
   above,
+  types,
+  today,
   open,
   onOpenChange,
   check,
@@ -32,6 +49,9 @@ export function LeaveYearDialog({
   policy: NamedPolicy;
   /** When the layers above start it, and which Policy says so. */
   above: { leaveYear: LeaveYear; from: NamedPolicy } | undefined;
+  /** The Types the Policy's stack counts per Leave year, for the preview. */
+  types: readonly PreviewedType[];
+  today: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Checks its fields, writing nothing, for a Policy set up in one go. */
@@ -42,10 +62,11 @@ export function LeaveYearDialog({
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
+      wide
       title={`Leave year in ${titleName(policy)}`}
       description={
         above
-          ? `${above.from.name} starts it on ${leaveYearText(above.leaveYear)}.`
+          ? `${above.from.name} starts it ${startsItText(above.leaveYear)}.`
           : undefined
       }
     >
@@ -56,6 +77,8 @@ export function LeaveYearDialog({
           // One being set up moves its Workers from what the layer above gives.
           now={(check ? undefined : policy.leaveYear) ?? above!.leaveYear}
           handBack={!check && policy.leaveYear ? above : undefined}
+          types={types}
+          today={today}
           close={close}
           check={check}
         />
@@ -64,18 +87,13 @@ export function LeaveYearDialog({
   );
 }
 
-/**
- * The day and month the form shows for `leaveYear`, all it can set: 1
- * January for one by the Start date.
- */
-const dayAndMonthOf = (leaveYear: LeaveYear) =>
-  leaveYear.from === "startDate" ? { day: 1, month: 1 } : leaveYear;
-
 /** The form inside `LeaveYearDialog`, or, with `check`, checking its fields. */
 function LeaveYearForm({
   leaveYear,
   now,
   handBack,
+  types,
+  today,
   close,
   check,
 }: {
@@ -85,16 +103,33 @@ function LeaveYearForm({
   now: LeaveYear;
   /** What the layers above give, where it can be left to them again. */
   handBack: { leaveYear: LeaveYear; from: NamedPolicy } | undefined;
+  types: readonly PreviewedType[];
+  today: string;
   close: () => void;
   check?: FormCheck<LeaveYear>;
 }) {
   const id = useId();
   const { fetcher, saving, errors } = useDialogForm(close, check);
-  const start = dayAndMonthOf(leaveYear);
-  const [day, setDay] = useState(String(start.day));
-  const [month, setMonth] = useState(String(start.month));
-  // Choosing either field sets the Policy's own again.
+  const [typed, setTyped] = useState(() => typedLeaveYearOf(leaveYear));
+  // Changing any field sets the Policy's own again.
   const [handingBack, setHandingBack] = useState(false);
+  const change = (to: Partial<TypedLeaveYear>) => {
+    setTyped((current) => ({ ...current, ...to }));
+    setHandingBack(false);
+  };
+  const kind = (from: TypedLeaveYear["from"], label: string) => (
+    <label className="flex items-center gap-2 text-sm font-medium">
+      <input
+        type="radio"
+        name="from"
+        value={from}
+        className={tickClass}
+        checked={typed.from === from}
+        onChange={() => change({ from })}
+      />
+      {label}
+    </label>
+  );
   return (
     <fetcher.Form
       method="post"
@@ -115,71 +150,92 @@ function LeaveYearForm({
               : "set-leave-year"
         }
       />
-      <div className="flex flex-wrap items-start gap-3">
-        <FormField
-          name="day"
-          id={`${id}-day`}
-          label="Day"
-          hint="1 to 28"
-          error={errors.day}
-        >
-          {(control) => (
-            <Input
-              {...control}
-              name="day"
-              type="number"
-              min={1}
-              max={28}
-              className="w-20"
-              value={day}
-              onChange={(event) => {
-                setDay(event.target.value);
-                setHandingBack(false);
-              }}
-            />
+      <div className="grid gap-4 md:grid-cols-2 md:gap-6">
+        <div className="flex min-w-0 flex-col gap-3">
+          <fieldset className="flex flex-col gap-3">
+            <legend className="sr-only">Leave year starts</legend>
+            {kind("date", "On the same day for everyone")}
+            {typed.from === "date" && (
+              <div className="flex flex-wrap items-start gap-3 pl-6">
+                <FormField
+                  name="day"
+                  id={`${id}-day`}
+                  label="Day"
+                  hint={`1 to ${mostLeaveYearDay}`}
+                  error={errors.day}
+                >
+                  {(control) => (
+                    <Input
+                      {...control}
+                      name="day"
+                      type="number"
+                      min={1}
+                      max={mostLeaveYearDay}
+                      className="w-20"
+                      value={typed.day}
+                      onChange={(event) => change({ day: event.target.value })}
+                    />
+                  )}
+                </FormField>
+                <FormField
+                  name="month"
+                  id={`${id}-month`}
+                  label="Month"
+                  error={errors.month}
+                >
+                  {(control) => (
+                    <>
+                      <input type="hidden" name="month" value={typed.month} />
+                      <Select
+                        value={typed.month}
+                        onValueChange={(month) => change({ month })}
+                      >
+                        <SelectTrigger {...control} className="w-40">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {monthNames.map((name, index) => (
+                            <SelectItem key={name} value={String(index + 1)}>
+                              {name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </>
+                  )}
+                </FormField>
+              </div>
+            )}
+            {kind("startDate", "By each Worker’s Start date")}
+            {typed.from === "startDate" && (
+              <div className="flex flex-col gap-1.5 pl-6">
+                {/* Only the Start date itself is offered, so there's
+                    nothing to choose (`offeredMonthsAfterStart`). */}
+                <input type="hidden" name="months" value={typed.months} />
+                <p className="text-xs text-muted-foreground">
+                  On it, so each Worker has a Leave year of their own.
+                </p>
+              </div>
+            )}
+          </fieldset>
+          <FormError>{errors.from ?? errors.months}</FormError>
+          {handBack && handingBack && (
+            <p className="text-xs text-muted-foreground">
+              Saving leaves it to {handBack.from.name}.
+            </p>
           )}
-        </FormField>
-        <FormField
-          name="month"
-          id={`${id}-month`}
-          label="Month"
-          error={errors.month}
-        >
-          {(control) => (
-            <>
-              <input type="hidden" name="month" value={month} />
-              <Select
-                value={month}
-                onValueChange={(chosen) => {
-                  setMonth(chosen);
-                  setHandingBack(false);
-                }}
-              >
-                <SelectTrigger {...control} className="w-40">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {monthNames.map((name, index) => (
-                    <SelectItem key={name} value={String(index + 1)}>
-                      {name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </>
-          )}
-        </FormField>
+          <LeaveYearsMovingNote
+            now={now}
+            typed={typed}
+            action={check?.action}
+          />
+        </div>
+        <LeaveYearPreview
+          leaveYear={leaveYearTyped(typed)}
+          types={types}
+          today={today}
+        />
       </div>
-      {handBack && handingBack && (
-        <p className="text-xs text-muted-foreground">
-          Saving leaves it to {handBack.from.name}.
-        </p>
-      )}
-      <LeaveYearsMovingNote
-        now={now}
-        leaveYear={{ day, month }}
-        action={check?.action}
-      />
       <FormError>{errors.form}</FormError>
       <Buttons saving={saving} label={check ? "Done" : "Save"} onCancel={close}>
         {handBack && (
@@ -188,9 +244,7 @@ function LeaveYearForm({
             variant="outline"
             disabled={saving}
             onClick={() => {
-              const above = dayAndMonthOf(handBack.leaveYear);
-              setDay(String(above.day));
-              setMonth(String(above.month));
+              setTyped(typedLeaveYearOf(handBack.leaveYear));
               setHandingBack(true);
             }}
           >

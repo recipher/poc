@@ -1,39 +1,49 @@
 import { useEffect } from "react";
 import { useFetcher } from "react-router";
 
+import {
+  leaveYearTyped,
+  sameLeaveYearStart,
+  sentLeaveYear,
+  type TypedLeaveYear,
+} from "../../lib/leave-year-setting";
 import type { LeaveYear } from "../../lib/policies";
 import type { PolicyFormResult } from "../../lib/policy-forms";
 
 /**
- * How many Workers' Leave years saving `leaveYear` would move, and what
- * happens to them (ADR 0106): a note, never a refusal, with no figures for
- * each. The Policy page's action counts them afresh for each day chosen
+ * How many Workers' Leave years saving `typed` would move, and what happens
+ * to them (ADR 0106): a note, never a refusal, with no figures for each. The
+ * Policy page's action counts them afresh for each start chosen
  * (`preview-leave-year`), writing nothing, and it's asked only where that
  * isn't `now`, when they start already.
  */
 export function LeaveYearsMovingNote({
   now,
-  leaveYear: { day, month },
+  typed,
   action,
 }: {
   now: LeaveYear;
-  /** What's chosen, the day as it's typed. */
-  leaveYear: { day: string; month: string };
+  /** What's chosen, as the form's fields hold it. */
+  typed: TypedLeaveYear;
   /** Where to ask, for a Policy set up in one go: the page's own unless given. */
   action?: string | undefined;
 }) {
   const { submit, state, data } = useFetcher<PolicyFormResult>();
-  const asked =
-    now.from === "startDate" ||
-    Number(day) !== now.day ||
-    Number(month) !== now.month;
+  // Nothing for a day that isn't one: saving says what's wrong with it.
+  const chosen = leaveYearTyped(typed);
+  const asked = chosen !== undefined && !sameLeaveYearStart(chosen, now);
+  // By what it says, as `typed` is another object each time it's drawn.
+  const fields = JSON.stringify(sentLeaveYear(typed));
   useEffect(() => {
     if (!asked) return;
     void submit(
-      { intent: "preview-leave-year", day, month },
+      {
+        intent: "preview-leave-year",
+        ...(JSON.parse(fields) as Record<string, string>),
+      },
       { method: "post", ...(action && { action }) },
     );
-  }, [asked, submit, day, month, action]);
+  }, [asked, submit, fields, action]);
   if (!asked) return null;
   if (state !== "idle") {
     return (
@@ -42,7 +52,6 @@ export function LeaveYearsMovingNote({
       </p>
     );
   }
-  // Nothing for a day that isn't one: saving says what's wrong with it.
   const moving = data && "ok" in data ? data.moving : undefined;
   if (!moving) return null;
   return (

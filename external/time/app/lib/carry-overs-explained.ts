@@ -20,6 +20,7 @@ import {
 } from "./carry-overs.ts";
 import { addDays, dayMonthText, shortDayText } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
+import { leaveYearDatesText } from "./leave-year-names.ts";
 import {
   amountText,
   carryOverText,
@@ -45,6 +46,8 @@ export interface CarryOverFixing {
    * Steps gave its year another (ADR 0105).
    */
   allowance?: { before: number; after: number };
+  /** The days its Leave year counted before and after, where they moved (ADR 0104). */
+  leaveYear?: { before: LeaveYearBounds; after: LeaveYearBounds };
 }
 
 /** When a Carry-over was made, and each fixing again, newest first. */
@@ -354,11 +357,14 @@ export function carryOverEntryText(
         ? [`${amountText(carriedBefore, unit)} carried over`]
         : []),
     ];
+    const moved = fixing.leaveYear
+      ? ` The Leave year went from ${leaveYearDatesText(fixing.leaveYear.before)} to ${leaveYearDatesText(fixing.leaveYear.after)}.`
+      : "";
     const changed = fixing.allowance
       ? ` The Allowance went from ${daysText(fixing.allowance.before)} to ${daysText(fixing.allowance.after)}.`
       : "";
     sentences.push(
-      `Fixed again on ${shortDayText(fixing.at.slice(0, 10))}: ${fixing.cause}.${changed}${was.length > 0 ? ` Before, ${was.join(" and ")}.` : ""}`,
+      `Fixed again on ${shortDayText(fixing.at.slice(0, 10))}: ${fixing.cause}.${moved}${changed}${was.length > 0 ? ` Before, ${was.join(" and ")}.` : ""}`,
     );
   }
   if (carryOver.cutFrom) {

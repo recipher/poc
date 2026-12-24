@@ -95,6 +95,9 @@ const hints: Partial<Record<Field, string>> = {
   leavingDate: "Optional: their last working day",
 };
 
+/** The Start date's hint for a Worker already here (ADR 0104). */
+const correctedStartDate = `${hints.startDate}. Changing it may also change their Leave years and Balances in Time.`;
+
 /** The hint of a field only their Account’s Owner or an Administrator may change. */
 const notYours = "Only their Account’s Owner or an Administrator can change it";
 
@@ -412,15 +415,20 @@ export function WorkerForm({
               )}
           {datesEditable ? (
             <>
-              {row("startDate", "Start date", (control) => (
-                <DatePicker
-                  {...control}
-                  name="startDate"
-                  defaultValue={value("startDate") ?? ""}
-                  required
-                  className="w-full"
-                />
-              ))}
+              {row(
+                "startDate",
+                "Start date",
+                (control) => (
+                  <DatePicker
+                    {...control}
+                    name="startDate"
+                    defaultValue={value("startDate") ?? ""}
+                    required
+                    className="w-full"
+                  />
+                ),
+                worker ? correctedStartDate : hints.startDate,
+              )}
               {row("serviceDate", "Service date", (control) => (
                 <DatePicker
                   {...control}

@@ -613,4 +613,36 @@ describe("the Leave year of a Policy being set up", () => {
       await (await editor("Leave year in Chile")).findByRole("note"),
     ).toHaveTextContent(/^This moves the Leave years of 1 Worker\. /);
   });
+
+  it("is set by each Worker's Start date in the same dialog, with its preview, and added with it", async () => {
+    await offered("Previewed leave", perYear(11));
+    const wizard = await setUp("Bolivia");
+    await next(wizard);
+    fireEvent.click(
+      row(wizard, "Leave year starts").getByRole("button", { name: "Change" }),
+    );
+    const leaveYear = await editor("Leave year in Bolivia");
+    fireEvent.click(
+      leaveYear.getByRole("radio", { name: "By each Worker’s Start date" }),
+    );
+    expect(
+      within(
+        leaveYear.getByRole("list", { name: "Their first Leave years" }),
+      ).getAllByRole("listitem"),
+    ).toHaveLength(4);
+    await done("Leave year in Bolivia");
+    expect(
+      await row(wizard, "Leave year starts").findByText(
+        "On each Worker’s Start date",
+      ),
+    ).toBeVisible();
+
+    for (let step = 1; step < 4; step++) await next(wizard);
+    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+    await waitFor(() => expect(location()).toBe("/policies/BO"));
+    expect((await policies.policyAt("BO", null))?.leaveYear).toEqual({
+      from: "startDate",
+      months: 0,
+    });
+  });
 });

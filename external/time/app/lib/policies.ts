@@ -1156,7 +1156,7 @@ const expiryValue = (months: number | null) =>
 export const typeFields = ["typeName", "family"] as const;
 
 /** The fields of the form that sets a Policy's Leave year. */
-export const leaveYearFields = ["day", "month"] as const;
+export const leaveYearFields = ["from", "day", "month", "months"] as const;
 
 /** The fields of the form that sets a Policy's Holidays. */
 export const holidaysFields = ["holidays", "holidaysTypeId"] as const;
@@ -1238,6 +1238,9 @@ export const policyMessages = {
   protectedBy: `Choose how long each Type keeps them: 1 to ${mostProtectedMonths} months, or for good`,
   day: "Give a day from 1 to 28",
   month: "Choose a month",
+  leaveYearFrom:
+    "Choose the same day for everyone, or each Worker’s Start date",
+  monthsAfterStart: "Choose the Start date itself",
   holidays: "Choose Fixed or Floating",
   holidaysTypeId: "Choose the Type they’re added to",
   timesheet: "Choose Off, Optional or Required",

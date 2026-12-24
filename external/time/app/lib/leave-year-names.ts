@@ -40,6 +40,14 @@ export function leaveYearsText(shown: readonly LeaveYearBounds[]) {
 }
 
 /**
+ * What a page says beside Leave years that go by the Worker's Start date
+ * (`goByStartDate`), to them or `forApprover`: "Your Leave year goes by your
+ * Start date, 15 Jan 2024".
+ */
+export const byStartDateText = (startDate: string, forApprover: boolean) =>
+  `${forApprover ? "Their Leave year goes by their" : "Your Leave year goes by your"} Start date, ${shortDayText(startDate)}`;
+
+/**
  * The Leave year the days of `part` of `carryOver` were left in: the one
  * `carryOver` closed, unless the part passed through from one before.
  */
