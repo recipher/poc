@@ -6,6 +6,12 @@ import {
   moreThanLeftText,
 } from "./balances";
 import { shortDayText } from "./days";
+import {
+  type OccasionCounted,
+  occasionLeavesOf,
+  type OccasionWorker,
+  sameDateText,
+} from "./occasion-figures";
 import { rollingLengthText, type RollingSetting } from "./policies";
 import type { RollingLeave } from "./rolling-periods";
 import { countedText, fromToAmounts } from "./units";
@@ -22,14 +28,12 @@ export interface Agreement {
  * What a request's card says in its one box, whatever way its Type counts:
  * everything approving agrees to, none being within what the Worker has;
  * what's `left` before and after; and `notes` nothing hangs on. Each way of
- * counting gives its own. `unweighed`, it hasn't been held against what the
- * Worker has, so having nothing to agree to doesn't say it's within that.
+ * counting gives its own.
  */
 export interface Approving {
   agrees: Agreement[];
   left: string[];
   notes: string[];
-  unweighed?: true;
 }
 
 const linesOf = (lines: readonly string[]): Agreement[] =>
@@ -133,21 +137,39 @@ export function approvingForArrival({
 }
 
 /**
- * Approving a request for an Occasion, on `date`: it counts against what
- * that gives alone, never a Balance. Its days `outside` the Worker's
- * employment are agreed to.
+ * Approving a request for an Occasion that asks for `asking`, in its unit,
+ * `occasion` counting everything but that: more than is given for it, that
+ * there's another of its Type with the same date (`sameDate`), and days
+ * `outside` the Worker's employment.
  */
-export const approvingForOccasion = ({
-  date,
+export function approvingForOccasion({
+  occasion,
+  asking,
+  worker,
+  sameDate,
   outside,
 }: {
-  date: string;
+  occasion: OccasionCounted;
+  asking: number;
+  worker: OccasionWorker;
+  sameDate: boolean;
   outside: readonly string[];
-}): Approving => ({
-  agrees: linesOf(outside),
-  left: [],
-  notes: [
-    `For what happens or began on ${shortDayText(date)}, and counted against that alone.`,
-  ],
-  unweighed: true,
-});
+}): Approving {
+  const { before, after, leaves, warnings } = occasionLeavesOf(
+    occasion,
+    asking,
+    worker,
+  );
+  const agrees = linesOf([
+    ...warnings,
+    ...(sameDate ? [sameDateText] : []),
+    ...outside,
+  ]);
+  return before.left === null || after.left === null
+    ? { agrees, left: [], notes: leaves }
+    : {
+        agrees,
+        left: [`Left: ${fromToAmounts(before.left, after.left, after.unit)}`],
+        notes: [],
+      };
+}

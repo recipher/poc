@@ -1,5 +1,6 @@
 import { data, redirect, type RouterContextProvider } from "react-router";
 
+import { settingToFix } from "../data/occasions.server";
 import { policiesDataContext } from "../data/policies.server";
 import type { PoliciesData } from "../data/policies-data";
 import type { TimeOffWorker } from "../data/time-off-core.server";
@@ -27,6 +28,7 @@ import { leaveYearBounds, leaveYearOn, yearOf } from "./leave-year";
 import { type Unit, unitOf, workingUnitOf } from "./policies";
 import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
+import { occasionCardsIn } from "./occasion-figures";
 import { occasionHistoryLines } from "./occasion-history";
 import { countsAsItsType, type NamedDay, outsideNotes } from "./time-off";
 import { historyLines } from "./time-off-history";
@@ -223,7 +225,8 @@ export async function withDaysGiven<T extends { id: string }>(
  * Leave year shows beside the Balances (`arrivalCards`), and what of their
  * Standing Time off falls outside its Arrival's Window, in words
  * (`arrivalOutside`). Their Occasions, for the form's "Is it for something
- * already here?". A card for each Type counted per Rolling period, read for
+ * already here?", and a card for each Type of theirs with those dated in the
+ * Leave year (`occasionCards`). A card for each Type counted per Rolling period, read for
  * today whatever Leave year is asked for (`rollingCards`). None when the
  * Copy doesn't hold the Worker.
  */
@@ -366,6 +369,7 @@ export async function readWorkerYear(
       typeName: typeNames.get(typeId) ?? "Time off",
     }));
   const employed = { startDate, leavingDate };
+  const calendar = workingCalendarOf(input);
   const offered = policy.types.flatMap(
     ({ type, settings: { counting, ...settings } }): OfferedType[] => {
       const rules = ruled.find(({ typeId }) => typeId === type.id)?.rules;
@@ -391,11 +395,8 @@ export async function readWorkerYear(
             : {}),
           ...(counting.per === "occasion"
             ? {
-                occasion: {
-                  unit: counting.unit,
-                  proRate: counting.proRate,
-                  gives: counting.gives,
-                },
+                // As a new one would fix it, so the form says what it gives.
+                occasion: settingToFix(counting, policy, calendar.workingWeek),
               }
             : {}),
           // What new Time off of it is judged with (ADR 0099).
@@ -417,7 +418,6 @@ export async function readWorkerYear(
     ...offered.map(({ id }) => id),
     ...standing.map(({ typeId }) => typeId),
   ]);
-  const calendar = workingCalendarOf(input);
   const protectingDays = workingDaysOf(
     [
       ...arrivalDays,
@@ -486,6 +486,15 @@ export async function readWorkerYear(
       rollingTypesOf(policy, { days: everyDay, calendar, today }),
       today,
     ).map((card) => ({ ...card, colour: colours[card.typeId] ?? 0 })),
+    // One for each Type with something of theirs dated in the Leave year.
+    occasionCards: occasionCardsIn(occasions, bounds, {
+      startDate,
+      patterns: calendar.patterns ?? [],
+    }).map((card) => ({
+      ...card,
+      typeName: typeNames.get(card.typeId) ?? "Time off",
+      colour: colours[card.typeId] ?? 0,
+    })),
     // And one for each Type and Arrival of theirs.
     arrivalCards: arrivalCardsIn(arrivals, bounds, calendar, today).map(
       (card) => ({

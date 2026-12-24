@@ -1,0 +1,80 @@
+import { cn } from "@poc/ui/lib/utils";
+
+import { shortDayText } from "../lib/days";
+import {
+  type OccasionCard as OccasionCardFigures,
+  occasionLeftText,
+  type OccasionRow,
+} from "../lib/occasion-figures";
+import { occasionTotalsText } from "../lib/occasions";
+import { typeColour } from "../lib/type-colours";
+import { FiguresBar } from "./figures-bar";
+
+/** A Type's card as the strip draws it, with its name and colour. */
+export type ShownOccasionCard = OccasionCardFigures & {
+  typeName: string;
+  colour: number;
+};
+
+/**
+ * One Type counted per Occasion, beside the Balance cards (ADR 0103), never
+ * said in that word: "A fresh amount each time", then a row for each thing
+ * the leave is for, by its date, and no total across them.
+ */
+export function OccasionCard({ card }: { card: ShownOccasionCard }) {
+  return (
+    <li
+      aria-label={card.typeName}
+      className="flex w-80 flex-col gap-1.5 p-1 text-sm"
+    >
+      <span className="flex items-center gap-2 font-medium">
+        <span
+          aria-hidden
+          className={cn(
+            "size-2.5 shrink-0 rounded-full",
+            typeColour(card.colour).solid,
+          )}
+        />
+        <span>{card.typeName}</span>
+      </span>
+      <span className="text-xs text-muted-foreground">
+        A fresh amount each time
+      </span>
+      <ul className="flex flex-col gap-3">
+        {card.rows.map((row) => (
+          <Row key={row.occasionId} row={row} colour={card.colour} />
+        ))}
+      </ul>
+    </li>
+  );
+}
+
+/**
+ * One of them: its date, what's left ("N over" below nothing, or that
+ * there's no fixed amount), its bar, and what's taken, booked and awaiting a
+ * decision.
+ */
+function Row({ row, colour }: { row: OccasionRow; colour: number }) {
+  const date = shortDayText(row.date);
+  const { left } = row;
+  return (
+    <li aria-label={date} className="flex flex-col gap-1">
+      <span className="flex items-baseline justify-between gap-3">
+        <span>{date}</span>
+        <strong
+          className={cn(
+            "shrink-0 font-semibold tabular-nums",
+            left !== null && left < 0 && "text-destructive",
+            !left && "font-normal text-muted-foreground",
+          )}
+        >
+          {occasionLeftText(row)}
+        </strong>
+      </span>
+      <FiguresBar figures={row} of={row.entitlement} colour={colour} />
+      <span className="text-xs text-muted-foreground">
+        {occasionTotalsText(row)}
+      </span>
+    </li>
+  );
+}

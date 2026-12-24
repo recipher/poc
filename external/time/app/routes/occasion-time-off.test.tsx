@@ -149,7 +149,7 @@ describe("the form", () => {
     );
   });
 
-  it("lists what's already here by date and what's taken, nothing chosen, those with nothing Standing too", async () => {
+  it("lists what's already here by date, what's taken and what's left, nothing chosen, those with nothing Standing too", async () => {
     const worker = await team.aWorker();
     const first = await asked(worker, "2026-05-02");
     await team.approved(worker, first.id, today);
@@ -178,8 +178,8 @@ describe("the form", () => {
         .getAllByRole("radio")
         .map((radio) => radio.parentElement!.textContent),
     ).toEqual([
-      "2 May 20261 day booked",
-      "3 Jun 2026None taken",
+      "2 May 20261 day booked · 2 days left",
+      "3 Jun 2026None taken · 3 days left",
       "No, something new",
     ]);
     for (const radio of which.getAllByRole("radio")) {
@@ -290,7 +290,7 @@ describe("what's asked for", () => {
     },
   );
 
-  it("is a card that says the day and never that it's within what they have", async () => {
+  it("is a card that leads with the day", async () => {
     const worker = await team.aWorker();
     await asked(worker, "2026-05-02");
     await team.added(
@@ -312,7 +312,6 @@ describe("what's asked for", () => {
       );
     }
     expect(cards).toHaveTextContent("1 week");
-    expect(cards).not.toHaveTextContent("Within what they have");
     saysNeither();
   });
 });

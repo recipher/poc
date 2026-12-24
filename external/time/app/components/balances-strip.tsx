@@ -30,6 +30,7 @@ import { typeColour } from "../lib/type-colours";
 import { ArrivalCard, type ShownArrivalCard } from "./arrival-card";
 import { BrokenLimits } from "./broken-limits";
 import { FiguresBar } from "./figures-bar";
+import { OccasionCard, type ShownOccasionCard } from "./occasion-card";
 import { RollingCard, type ShownRollingCard } from "./rolling-card";
 
 /**
@@ -63,12 +64,15 @@ export type ShownBalance = Balance & { colour: number; strip: StripPart[] };
  * made up. Under it too, a line for each Limit of its
  * Scheduling rules a Block of theirs breaks (`brokenLimits`), amber, or
  * muted once agreed. After them, a card for each Type counted per
- * Rolling period (`rolling`), always read for today, then a card for each Type and Arrival the
- * Leave year shows (`arrivals`).
+ * Rolling period (`rolling`), always read for today, a card for each Type
+ * counted per Occasion with a row for each the Leave year shows
+ * (`occasions`), then a card for each Type and Arrival it shows
+ * (`arrivals`).
  */
 export function BalancesStrip({
   balances,
   rolling = [],
+  occasions = [],
   arrivals = [],
   timeOff = [],
   brokenLimits = [],
@@ -80,6 +84,8 @@ export function BalancesStrip({
   balances: readonly ShownBalance[];
   /** Their Types counted per Rolling period, read for today. */
   rolling?: readonly ShownRollingCard[];
+  /** Their Types counted per Occasion, with those the Leave year shows. */
+  occasions?: readonly ShownOccasionCard[];
   arrivals?: readonly ShownArrivalCard[];
   /** Their Standing Time off in the Leave year. */
   timeOff?: readonly StandingPiece[];
@@ -95,7 +101,12 @@ export function BalancesStrip({
   /** What may be done from an Arrival's card, under it. */
   arrivalActions?: (card: ShownArrivalCard) => React.ReactNode;
 }) {
-  if (balances.length + rolling.length + arrivals.length === 0) return null;
+  if (
+    balances.length + rolling.length + occasions.length + arrivals.length ===
+    0
+  ) {
+    return null;
+  }
   return (
     <section aria-label="Balances">
       <ul className="flex flex-wrap gap-x-10 gap-y-4">
@@ -120,6 +131,9 @@ export function BalancesStrip({
         ))}
         {rolling.map((card) => (
           <RollingCard key={card.typeId} card={card} />
+        ))}
+        {occasions.map((card) => (
+          <OccasionCard key={card.typeId} card={card} />
         ))}
         {arrivals.map((card) => (
           <ArrivalCard key={`${card.arrivalId} ${card.typeId}`} card={card}>

@@ -45,11 +45,13 @@ export interface OccasionShown {
  * day awaiting a decision", or "None taken".
  */
 export const occasionTotalsText = ({
-  setting: { unit },
+  unit,
   taken,
   booked,
   awaiting,
-}: Pick<OccasionShown, "setting" | "taken" | "booked" | "awaiting">) =>
+}: Pick<OccasionShown, "taken" | "booked" | "awaiting"> & {
+  unit: OccasionUnit;
+}) =>
   (
     [
       [taken, "taken"],

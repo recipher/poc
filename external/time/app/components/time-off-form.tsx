@@ -51,12 +51,14 @@ import {
   emptyArrival,
   enteredText,
   newArrivalChoice,
+  newOccasionChoice,
   notCountedText,
   offeredTypeText,
   type OfferedType,
   type TimeOffField,
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
+import { freshOccasion, occasionLeavesOf } from "../lib/occasion-figures";
 import type { OccasionShown } from "../lib/occasions";
 import type { WorkingCalendar } from "../lib/working-days";
 import { columnDaysOf, spanDaysOf } from "../lib/day-lengths";
@@ -84,8 +86,8 @@ export interface TimeOffDraft {
  * recorded straight away; its button follows the Type. Absence needing no
  * approval that has begun may be left with no last day ("I don't know
  * when I'll be back"), counted so far to today.
- * Given the Worker's Start date and Leaving date (`employed`), its
- * pickers offer no day outside them.
+ * Its pickers offer no day outside the Worker's Start date and Leaving
+ * date (`employed`).
  * Time's own, for My time off and Team's recording dialog alike: it posts
  * `intent` `add-time-off` to the page's action, and `onDone` once saved.
  * Recording for the Worker `recordingFor` names, as an Approver, Leave is
@@ -108,7 +110,9 @@ export interface TimeOffDraft {
  * A Type counted per Occasion (ADR 0103) asks what it's for (`WhatItsFor`),
  * among the Worker's `occasions` of that Type or something new, and counts
  * in the unit the one chosen fixed, or the Policy's: in weeks, as an
- * Arrival's.
+ * Arrival's. Once that's said, with its day for something new, it says what
+ * the days leave of what's given for it, warning (never refusing) when
+ * they're more.
  */
 export function TimeOffForm({
   types,
@@ -135,7 +139,7 @@ export function TimeOffForm({
   /** The Worker's Occasions, for a Type counted per Occasion. */
   occasions?: readonly OccasionShown[];
   /** The Worker's Start date and Leaving date, between which days are picked. */
-  employed?: EmployedDays;
+  employed: EmployedDays;
   draft: TimeOffDraft;
   onDraftChange: (draft: TimeOffDraft) => void;
   onDone: () => void;
@@ -270,6 +274,22 @@ export function TimeOffForm({
       : undefined;
   const countedWords = (total: number) => countedText(total, unit);
   const total = counted && countedTotal(unit, counted);
+  // What an amount for something that happened follows of the Worker.
+  const occasionWorker = {
+    startDate: employed.startDate,
+    patterns: calendar.patterns ?? [],
+  };
+  const isNewOccasion =
+    ofThisType.length === 0 || whichOccasion === newOccasionChoice;
+  const countedOccasion =
+    occasion ??
+    (type?.occasion && isNewOccasion && isIsoDate(occasionDate)
+      ? freshOccasion(occasionDate, type.occasion)
+      : undefined);
+  const occasionLeaves =
+    countedOccasion && total !== undefined
+      ? occasionLeavesOf(countedOccasion, total, occasionWorker)
+      : undefined;
   const columns =
     counted && span && !inWeeks && !open
       ? columnDaysOf(calendar, spanDaysOf(calendar, span, counted.days))
@@ -341,8 +361,8 @@ export function TimeOffForm({
             id={`${id}-first`}
             name="firstDay"
             value={firstDay}
-            min={employed?.startDate}
-            max={employed?.leavingDate ?? undefined}
+            min={employed.startDate}
+            max={employed.leavingDate ?? undefined}
             onValueChange={(value) =>
               onDraftChange({
                 firstDay: value,
@@ -382,8 +402,8 @@ export function TimeOffForm({
               id={`${id}-last`}
               name="lastDay"
               value={lastDay}
-              min={firstDay || employed?.startDate}
-              max={employed?.leavingDate ?? undefined}
+              min={firstDay || employed.startDate}
+              max={employed.leavingDate ?? undefined}
               onValueChange={(value) =>
                 onDraftChange({ firstDay, lastDay: value })
               }
@@ -463,6 +483,7 @@ export function TimeOffForm({
       {type?.occasion && (
         <WhatItsFor
           occasions={ofThisType}
+          worker={occasionWorker}
           which={whichOccasion}
           onWhich={(which) =>
             setItsFor({ typeId: type.id, which, date: occasionDate })
@@ -573,6 +594,11 @@ export function TimeOffForm({
                 {sentence}
               </p>
             ))}
+            {occasionLeaves?.leaves.map((sentence) => (
+              <p key={sentence} className="text-muted-foreground">
+                {sentence}
+              </p>
+            ))}
             {leaves?.leaves.map((sentence) => (
               <p key={sentence} className="text-muted-foreground">
                 {sentence}
@@ -587,6 +613,7 @@ export function TimeOffForm({
               ...(backdated ? [backdated] : []),
               ...(leaves?.warnings ?? []),
               ...(arrivalLeaves?.warnings ?? []),
+              ...(occasionLeaves?.warnings ?? []),
               ...brokenLimits,
             ].map((warning) => (
               <p

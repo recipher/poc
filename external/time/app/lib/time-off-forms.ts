@@ -8,12 +8,12 @@ import {
   mostChildren,
 } from "./arrivals.ts";
 import { isIsoDate } from "./days.ts";
+import type { FixedOccasionSetting } from "./occasions.ts";
 import type {
   ArrivalSetting,
   Backdating,
   Family,
   LeaveYear,
-  OccasionSetting,
   Unit,
 } from "./policies.ts";
 import type {
@@ -135,8 +135,11 @@ export interface OfferedType {
   colour?: number;
   /** How its Effective Policy counts it per Arrival, when it does. */
   arrival?: ArrivalSetting;
-  /** How its Effective Policy counts it per Occasion, when it does. */
-  occasion?: OccasionSetting;
+  /**
+   * How its Effective Policy counts it per Occasion, when it does, as a new
+   * one would fix it.
+   */
+  occasion?: FixedOccasionSetting;
   /**
    * Its Scheduling rules, when it has any, with the Worker's Standing
    * Time off of it around the Leave year, that new Time off is judged with.
