@@ -256,6 +256,7 @@ export interface OccasionAdjustments {
 export interface Occasions {
   allowance: Numeric | null;
   allowanceMinutes: number | null;
+  caseName: string | null;
   createdAt: Generated<Timestamp>;
   createdBy: Author;
   date: string;
@@ -312,6 +313,20 @@ export interface Policies {
   version: Generated<number>;
 }
 
+export interface PolicyTypeCases {
+  allowance: Numeric | null;
+  allowanceMinutes: number | null;
+  deadlineBy: DeadlineKind | null;
+  deadlineCount: number | null;
+  deadlineUnit: WindowCloseUnit | null;
+  mostBlocks: number | null;
+  name: string;
+  policyId: string;
+  position: number;
+  typeId: string;
+  unit: OccasionUnit;
+}
+
 export interface PolicyTypeProtectors {
   expiryMonths: number | null;
   policyId: string;
@@ -335,6 +350,7 @@ export interface PolicyTypes {
   mostBlocks: number | null;
   occasionAllowance: Numeric | null;
   occasionAllowanceMinutes: number | null;
+  occasionByCase: Generated<boolean>;
   occasionDeadlineBy: DeadlineKind | null;
   occasionDeadlineCount: number | null;
   occasionDeadlineUnit: WindowCloseUnit | null;
@@ -537,6 +553,7 @@ export interface DB {
   outbox: Outbox;
   payGroupCopies: PayGroupCopies;
   policies: Policies;
+  policyTypeCases: PolicyTypeCases;
   policyTypeProtectors: PolicyTypeProtectors;
   policyTypes: PolicyTypes;
   policyTypeSchedulingRules: PolicyTypeSchedulingRules;

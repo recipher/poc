@@ -9,7 +9,12 @@ import { blocksOf } from "./blocks.ts";
 import { lastDayWithin, shortDayText } from "./days.ts";
 import type { DeadlineKind } from "./deadlines.ts";
 import type { FixedOccasionSetting, OccasionShown } from "./occasions.ts";
-import { occasionAdjustmentText, occasionTotalsText } from "./occasions.ts";
+import {
+  isSameAgain,
+  mayBeSame,
+  occasionAdjustmentText,
+  occasionTotalsText,
+} from "./occasions.ts";
 import { countsEveryDay } from "./policies.ts";
 import { allowanceOn } from "./pro-rating.ts";
 import type { CountedDay, TimeOffSpan } from "./time-off.ts";
@@ -336,7 +341,7 @@ export function occasionLeavesOf(
   };
 }
 
-/** What's said where another of the Type has the same date. */
+/** What's said where another of the Type has the same date, and Case. */
 export const sameDateText =
   "There’s already one with the same date. Is this another?";
 
@@ -348,16 +353,27 @@ export const sameDateText =
 export interface OccasionRow extends OccasionFigures {
   occasionId: string;
   date: string;
+  /** Its Case's name, where it has one. */
+  caseName?: string;
   warnings: string[];
   adjusted: string[];
 }
+
+/** What `occasion` is for: its date, and its Case where it has one. */
+export const whatForOf = ({
+  date,
+  setting: { caseName },
+}: Pick<OccasionShown, "date" | "setting">) => ({
+  date,
+  ...(caseName !== undefined && { caseName }),
+});
 
 const rowOf = (occasion: OccasionShown, by: OccasionReader): OccasionRow => {
   const figures = occasionFiguresOf(occasion, by);
   const { unit, deadline } = figures;
   return {
     occasionId: occasion.id,
-    date: occasion.date,
+    ...whatForOf(occasion),
     ...figures,
     warnings: [
       ...lateText(unit, deadline, occasion.standing, occasion.counted),
@@ -399,24 +415,27 @@ export function occasionCardsIn(
 
 /**
  * The Worker's others of `occasion`'s Type with Standing Time off, among
- * `occasions`: those that may be the same thing (`same`), having its date,
- * apart from the rest (`others`).
+ * `occasions`: those that may be the same thing (`same`, by `mayBeSame`),
+ * apart from the rest (`others`); and whether any has its date, and Case,
+ * too (`again`).
  */
 export function occasionsBeside(
   occasion: OccasionShown,
   occasions: readonly OccasionShown[],
   by: OccasionReader,
-): { same: OccasionRow[]; others: OccasionRow[] } {
+): { same: OccasionRow[]; others: OccasionRow[]; again: boolean } {
   const beside = occasions.filter(
     ({ id, typeId, standing }) =>
       id !== occasion.id && typeId === occasion.typeId && standing.length > 0,
   );
-  const isSame = ({ date }: OccasionShown) => date === occasion.date;
+  const what = whatForOf(occasion);
+  const isSame = (one: OccasionShown) => mayBeSame(whatForOf(one), what);
   const rows = (of: readonly OccasionShown[]) =>
     of.map((one) => rowOf(one, by));
   return {
     same: rows(beside.filter(isSame)),
     others: rows(beside.filter((one) => !isSame(one))),
+    again: beside.some((one) => isSameAgain(whatForOf(one), what)),
   };
 }
 
@@ -428,6 +447,8 @@ export function occasionsBeside(
 export interface OccasionEntitlement extends OccasionFigures {
   occasionId: string;
   date: string;
+  /** Its Case's name, where it has one. */
+  caseName?: string;
   typeId: string;
   given: number | null;
   allowance: number | null;
@@ -447,7 +468,7 @@ export const occasionEntitlementsOf = (
     .map((occasion) => ({
       ...occasionFiguresOf(occasion, by),
       occasionId: occasion.id,
-      date: occasion.date,
+      ...whatForOf(occasion),
       typeId: occasion.typeId,
       given: countedAllowanceOf(occasion.setting),
       allowance: occasionAllowanceOf(occasion, by),

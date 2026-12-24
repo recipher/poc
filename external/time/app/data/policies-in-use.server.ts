@@ -5,6 +5,7 @@ import type { Country } from "@poc/ui/lib/countries";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import type { OccasionCase } from "../lib/cases.ts";
 import { type DeadlineKind, deadlineFrom } from "../lib/deadlines.ts";
 import {
   type ArrivalUnit,
@@ -59,6 +60,7 @@ interface PolicyTypeRow extends WaitingPeriodColumns {
   windowCloses: number | null;
   windowClosesUnit: WindowCloseUnit | null;
   mostBlocks: number | null;
+  occasionByCase: boolean;
   occasionGives: OccasionGives | null;
   occasionAllowance: string | null;
   occasionAllowanceMinutes: number | null;
@@ -111,6 +113,38 @@ export interface SchedulingRuleRow {
   tiedTo: string | null;
 }
 
+/** A `policy_type_cases` row as the database gives it. */
+export interface CaseRow {
+  policyId: string;
+  typeId: string;
+  position: number;
+  name: string;
+  allowance: string | null;
+  allowanceMinutes: number | null;
+  deadlineBy: DeadlineKind | null;
+  deadlineCount: number | null;
+  deadlineUnit: WindowCloseUnit | null;
+  mostBlocks: number | null;
+}
+
+/** A Type's Cases from their rows, in their order. */
+const casesFromRows = (
+  rows: readonly CaseRow[],
+  inHours: boolean,
+): OccasionCase[] =>
+  [...rows]
+    .sort((a, b) => a.position - b.position)
+    .map((row) => ({
+      name: row.name,
+      allowance: amountOf(inHours, row.allowance, row.allowanceMinutes),
+      deadline: deadlineFrom(
+        row.deadlineBy,
+        row.deadlineCount,
+        row.deadlineUnit,
+      ),
+      mostBlocks: row.mostBlocks,
+    }));
+
 /** A Type's Scheduling rules from their rows, in their order. */
 const schedulingRulesFromRows = (
   rows: readonly SchedulingRuleRow[],
@@ -149,7 +183,9 @@ const amountOf = (
  * How a Type counts, from its `policy_types` row, its amounts in its unit:
  * in hours from the minutes columns, else the day (or week) columns. A
  * row counting per Arrival, the one with a Window, always has a unit, as
- * does one counting per Occasion, the one that says what it gives for one.
+ * does one counting per Occasion, the one that says what it gives for one,
+ * or that it's by Case, those in rows of their own: rows an older server's
+ * write left behind, the Type no longer by Case, say nothing.
  * One counting per Rolling period is the one that says which way it runs. A
  * row with no unit leaves it to the layers above, its amounts in whichever
  * columns it set, the unit they came to when it was written (ADR 0086).
@@ -159,6 +195,7 @@ function countingOf(
   protectors: readonly ProtectorRow[],
   tiers: readonly TierRow[],
   rules: readonly SchedulingRuleRow[],
+  cases: readonly CaseRow[],
 ): Counting {
   const inHours = row.unit === "hours";
   if (row.windowOpensWeeks !== null) {
@@ -180,6 +217,14 @@ function countingOf(
         closes: { count: row.windowCloses!, unit: row.windowClosesUnit! },
       },
       mostBlocks: row.mostBlocks,
+    };
+  }
+  if (row.occasionByCase) {
+    return {
+      per: "occasion",
+      unit: row.unit!,
+      proRate: row.proRate!,
+      gives: { cases: casesFromRows(cases, inHours) },
     };
   }
   if (row.occasionGives !== null) {
@@ -255,7 +300,8 @@ function countingOf(
  * `policy_type_tiers` rows of its rule's Tiers, read only for a Type that
  * counts per Leave year, by the protecting Type's id, and the
  * `policy_type_scheduling_rules` rows of its Scheduling rules, read only
- * for one that counts per Leave year too. A row with
+ * for one that counts per Leave year too, and the `policy_type_cases` rows
+ * of its Cases, for one that counts per Occasion by Case. A row with
  * per-Arrival columns counts per Arrival, and one with per-Occasion
  * columns per Occasion, or per-Rolling-period ones per Rolling period,
  * though it says it doesn't count for the server a deploy behind.
@@ -265,13 +311,14 @@ export function entryOf(
   protectors: readonly ProtectorRow[],
   tiers: readonly TierRow[],
   rules: readonly SchedulingRuleRow[] = [],
+  cases: readonly CaseRow[] = [],
 ): PolicyEntry {
   if (row.withdrawn) return "withdrawn";
   return {
     approval: row.approval!,
     backdating:
       row.backdating === "days" ? row.backdatingDays! : row.backdating!,
-    counting: countingOf(row, protectors, tiers, rules),
+    counting: countingOf(row, protectors, tiers, rules, cases),
   };
 }
 
@@ -352,8 +399,8 @@ export function timesheetOf({
 
 /**
  * A Policy as its page shows it, from its row, its `policy_types` rows and
- * their `policy_type_protectors`, `policy_type_tiers` and
- * `policy_type_scheduling_rules` rows.
+ * their `policy_type_protectors`, `policy_type_tiers`,
+ * `policy_type_scheduling_rules` and `policy_type_cases` rows.
  */
 export function policyOf(
   row: PolicyRow,
@@ -361,6 +408,7 @@ export function policyOf(
   protectors: readonly ProtectorRow[],
   tiers: readonly TierRow[],
   rules: readonly SchedulingRuleRow[],
+  cases: readonly CaseRow[],
 ): Policy {
   return {
     id: row.id,
@@ -379,6 +427,7 @@ export function policyOf(
           protectors.filter(({ typeId }) => typeId === type.typeId),
           tiers.filter(({ typeId }) => typeId === type.typeId),
           rules.filter(({ typeId }) => typeId === type.typeId),
+          cases.filter(({ typeId }) => typeId === type.typeId),
         ),
       ]),
     ),
@@ -398,7 +447,7 @@ export async function readPoliciesInUse(
   db: Kysely<DB>,
   country?: Country,
 ): Promise<Policy[]> {
-  const [rows, types, protectors, tiers, rules] = await Promise.all([
+  const [rows, types, protectors, tiers, rules, cases] = await Promise.all([
     db
       .selectFrom("policies")
       .select(policyColumns)
@@ -469,6 +518,20 @@ export async function readPoliciesInUse(
         ),
       )
       .execute(),
+    db
+      .selectFrom("policyTypeCases")
+      .innerJoin("policies", "policies.id", "policyTypeCases.policyId")
+      .selectAll("policyTypeCases")
+      .where("policies.removed", "=", false)
+      .$if(country !== undefined, (qb) =>
+        qb.where((eb) =>
+          eb.or([
+            eb("policies.country", "is", null),
+            eb("policies.country", "=", country!),
+          ]),
+        ),
+      )
+      .execute(),
   ]);
   return rows.map((row) =>
     policyOf(
@@ -477,6 +540,7 @@ export async function readPoliciesInUse(
       protectors.filter(({ policyId }) => policyId === row.id),
       tiers.filter(({ policyId }) => policyId === row.id),
       rules.filter(({ policyId }) => policyId === row.id),
+      cases.filter(({ policyId }) => policyId === row.id),
     ),
   );
 }

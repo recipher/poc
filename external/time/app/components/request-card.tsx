@@ -11,6 +11,7 @@ import type {
 } from "../lib/requests-to-decide.server";
 import { shortDayText } from "../lib/days";
 import { occasionLineText } from "../lib/occasion-figures";
+import { whatForHeading, whatForText } from "../lib/occasions";
 import { spanText } from "../lib/time-off";
 import { DayColumns } from "./day-columns";
 import {
@@ -32,8 +33,8 @@ function NotYours({ decider }: { decider: Exclude<Decider, "decide"> }) {
 }
 
 /**
- * What a request asks for: what it's for by its day, where its Type gives a
- * fresh amount each time, then its Type, how much of it, its dates and days.
+ * What a request asks for: what it's for, by its Case and day, where its
+ * Type gives a fresh amount each time, then its Type, how much of it, its dates and days.
  */
 function Asked({ request }: { request: RequestToDecideView }) {
   const { itsFor } = request;
@@ -41,9 +42,7 @@ function Asked({ request }: { request: RequestToDecideView }) {
     <>
       <div className="flex flex-col gap-1">
         {itsFor && (
-          <p className="text-base font-medium">
-            For what happens or began on {shortDayText(itsFor.date)}
-          </p>
+          <p className="text-base font-medium">{whatForHeading(itsFor)}</p>
         )}
         <p
           className={cn(
@@ -123,8 +122,8 @@ function AgreesTo({ approving }: { approving: Approving }) {
 
 /**
  * The Worker's others of the Type, for a request of one that gives a fresh
- * amount each time: whether it's more of any with the same day, and the rest
- * folded, each by its day.
+ * amount each time: whether it's more of any with the same Case, or, where
+ * either has none, the same day, and the rest folded, each by what it's for.
  */
 function Beside({
   itsFor,
@@ -155,7 +154,7 @@ function Beside({
           <ul className="pl-4 text-xs">
             {others.map((row) => (
               <li key={row.occasionId}>
-                {shortDayText(row.date)}: {occasionLineText(row)}
+                {whatForText(row)}: {occasionLineText(row)}
               </li>
             ))}
           </ul>

@@ -27,6 +27,7 @@ import {
   type TimeOffField,
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
+import { type WhatFor, whatForHeading } from "../lib/occasions";
 import { countsAgainstNothingText } from "../lib/uncounted";
 import { typeColour } from "../lib/type-colours";
 import type { WorkingCalendar } from "../lib/working-days";
@@ -57,10 +58,10 @@ export interface OpenedTimeOff {
   /** The Arrival it's for, in words, if it's for one. */
   arrival?: string;
   /**
-   * What it's for, if its Type counted per Occasion: the day that happens or
-   * began, and its History, newest first.
+   * What it's for, if its Type counted per Occasion: its Case, if it
+   * has one, the day it happens or began, and its History, newest first.
    */
-  occasion?: { date: string; history: HistoryLine[] };
+  occasion?: WhatFor & { history: HistoryLine[] };
   /**
    * Whether it counts against nothing, as its Type now counts only what's
    * for something that happened, and it isn't.
@@ -263,9 +264,7 @@ export function TimeOffDetail({
       )}
       {timeOff.occasion && (
         <section aria-label="What it’s for" className="flex flex-col gap-1">
-          <p>
-            For what happens or began on {shortDayText(timeOff.occasion.date)}
-          </p>
+          <p>{whatForHeading(timeOff.occasion)}</p>
           <ol className="flex flex-col gap-1 border-l pl-3 text-xs text-muted-foreground">
             {timeOff.occasion.history.map((line) => (
               <li key={line.id}>{line.words}</li>

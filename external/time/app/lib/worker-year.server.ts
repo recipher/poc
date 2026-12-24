@@ -1,6 +1,6 @@
 import { data, redirect, type RouterContextProvider } from "react-router";
 
-import { settingToFix } from "../data/occasions.server";
+import { settingsToFix } from "../data/occasions.server";
 import { policiesDataContext } from "../data/policies.server";
 import type { PoliciesData } from "../data/policies-data";
 import type { TimeOffWorker } from "../data/time-off-core.server";
@@ -29,7 +29,7 @@ import { leaveYearBounds, leaveYearOn, yearOf } from "./leave-year";
 import { type Unit, unitOf, workingUnitOf } from "./policies";
 import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
-import { occasionCardsIn } from "./occasion-figures";
+import { occasionCardsIn, whatForOf } from "./occasion-figures";
 import { occasionHistoryLines } from "./occasion-history";
 import {
   countsAsItsType,
@@ -159,7 +159,7 @@ export async function workerYearOf(
         ...arrivalOf(opened.timeOff.arrivalId),
         ...(occasion && {
           occasion: {
-            date: occasion.date,
+            ...whatForOf(occasion),
             history: occasionHistoryLines(
               (await timeOffData.occasionHistory(workerId, occasion.id)) ?? [],
             ),
@@ -439,7 +439,7 @@ export async function readWorkerYear(
           ...(counting.per === "occasion"
             ? {
                 // As a new one would fix it, so the form says what it gives.
-                occasion: settingToFix(counting, policy, calendar.workingWeek),
+                occasion: settingsToFix(counting, policy, calendar.workingWeek),
               }
             : {}),
           ...(uncounted ? { uncounted } : {}),

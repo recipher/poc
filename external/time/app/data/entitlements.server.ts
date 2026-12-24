@@ -30,7 +30,11 @@ import {
   type ArrivalKind,
   arrivalText,
 } from "../lib/arrivals.ts";
-import type { OccasionAdjustment, OccasionShown } from "../lib/occasions.ts";
+import type {
+  OccasionAdjustment,
+  OccasionShown,
+  WhatFor,
+} from "../lib/occasions.ts";
 import type { RollingAdjustment } from "../lib/rolling-adjustments.ts";
 import type { ArrivalUnit, OccasionUnit } from "../lib/policies.ts";
 import {
@@ -172,7 +176,7 @@ export type MadeAdjustment = { workerName: string; typeName: string } & (
     })
   | (OccasionAdjustment & {
       workerId: string;
-      occasion: { date: string };
+      occasion: WhatFor;
       unit: OccasionUnit;
     })
   | MadeRollingAdjustment

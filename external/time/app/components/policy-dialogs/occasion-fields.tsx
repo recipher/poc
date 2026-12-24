@@ -1,6 +1,15 @@
 import { FormField } from "@poc/ui/components/form-field";
+import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 
+import {
+  caseCountText,
+  casesValues,
+  occasionAmountValues,
+  type OccasionCase,
+  oneAmountOf,
+  type OneAmountSetting,
+} from "../../lib/cases";
 import { tickClass } from "../../lib/dialog-form";
 import { occasionLessThan, occasionProRateExample } from "../../lib/occasions";
 import {
@@ -14,9 +23,13 @@ import { deadlineTyped, typedDeadlineOf } from "./deadline-values";
 import { AmountInput, Suggestion } from "./dialog-parts";
 import { amountOf, typedOf, type Typed } from "./dialog-values";
 
+/** Where one amount starts from after a list: nothing said yet. */
+const noAmount = { allowance: null, deadline: null, mostBlocks: null };
+
 /**
  * The settings of a Type counted per Occasion (ADR 0103), its unit chosen
- * above them: its Allowance or no fixed amount; its Deadline and most Blocks
+ * above them: one amount, or a list of Cases, which its own dialog sets
+ * and this keeps (`listed`); one amount's Allowance or no fixed amount; its Deadline and most Blocks
  * (`DeadlineFields`); and, but in weeks or calendar
  * days, whether it's pro-rated, with an
  * example. Where the layer above counts it per
@@ -24,6 +37,9 @@ import { amountOf, typedOf, type Typed } from "./dialog-values";
  */
 export function OccasionFields({
   unit,
+  byCase,
+  onByCase,
+  listed,
   initial,
   blank = false,
   values,
@@ -34,6 +50,11 @@ export function OccasionFields({
   standardDay,
 }: {
   unit: OccasionUnit;
+  /** Whether it's given by Case, from a list, or one amount for all. */
+  byCase: boolean;
+  onByCase: (byCase: boolean) => void;
+  /** The Cases it keeps, set in their own dialog, once it has any. */
+  listed: readonly OccasionCase[] | undefined;
   initial: OccasionSetting;
   /** Whether its Allowance starts blank, to be said in `unit`. */
   blank?: boolean;
@@ -41,7 +62,7 @@ export function OccasionFields({
   values: Record<string, string> | undefined;
   errors: Partial<Record<string, string>>;
   /** The layer above's per-Occasion setting, and its name, if it has one. */
-  above: { name: string; setting: OccasionSetting } | undefined;
+  above: { name: string; setting: OneAmountSetting } | undefined;
   /** The Allowance converted from the layer above's, where it's in another unit. */
   suggestion?: { amount: number; note: string };
   /** What the pro-rating example is worked against, as in the Type dialog. */
@@ -49,10 +70,13 @@ export function OccasionFields({
   standardDay: number;
 }) {
   const id = useId();
+  const one = oneAmountOf(initial)?.gives;
+  const starts = one ?? noAmount;
+  const isBlank = blank || !one;
   const [noFixedAmount, setNoFixedAmount] = useState(
     values
       ? values.noFixedAmount !== undefined
-      : !blank && initial.gives.allowance === null,
+      : !isBlank && starts.allowance === null,
   );
   const [allowance, setAllowance] = useState<Typed>(
     values
@@ -60,13 +84,13 @@ export function OccasionFields({
           value: values.occasionAllowance ?? "",
           minutes: values.occasionAllowanceMinutes ?? "",
         }
-      : typedOf(blank ? null : initial.gives.allowance, unit),
+      : typedOf(isBlank ? null : starts.allowance, unit),
   );
   const [proRate, setProRate] = useState(
     values ? values.proRate !== undefined : initial.proRate,
   );
   const [deadline, setDeadline] = useState(() =>
-    typedDeadlineOf(values, initial.gives),
+    typedDeadlineOf(values, starts),
   );
   const amount = amountOf(allowance, unit);
   const given =
@@ -76,20 +100,77 @@ export function OccasionFields({
       : undefined;
   // An Allowance still to be given, or in another unit, isn't compared.
   const compared = !noFixedAmount && above?.setting.unit === unit;
-  const less = above
-    ? occasionLessThan(
-        {
-          allowance: compared ? (given ?? null) : null,
-          ...deadlineTyped(deadline),
-        },
-        above.setting.gives,
-        unit,
-      )
-    : [];
+  const less =
+    above && !byCase
+      ? occasionLessThan(
+          {
+            allowance: compared ? (given ?? null) : null,
+            ...deadlineTyped(deadline),
+          },
+          above.setting.gives,
+          unit,
+        )
+      : [];
 
   return (
     <>
-      {!noFixedAmount && (
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1.5 text-sm font-medium">Allowance</legend>
+        {(
+          [
+            ["one", "One amount", "The same whatever the Occasion"],
+            [
+              "cases",
+              "A list of Cases",
+              "Set in the Cases row, each with its own amount",
+            ],
+          ] as const
+        ).map(([value, label, hint]) => (
+          <label key={value} className="flex items-start gap-2 text-sm">
+            <input
+              type="radio"
+              name="occasionGives"
+              value={value}
+              className={cn(tickClass, "mt-0.5")}
+              checked={byCase === (value === "cases")}
+              aria-describedby={`${id}-${value}`}
+              onChange={() => onByCase(value === "cases")}
+            />
+            <span>
+              {label}
+              <span
+                id={`${id}-${value}`}
+                className="block text-xs text-muted-foreground"
+              >
+                {hint}
+              </span>
+            </span>
+          </label>
+        ))}
+        {byCase && listed && (
+          <p className="text-xs text-muted-foreground">
+            Keeps its {caseCountText(listed.length)}.
+          </p>
+        )}
+        {byCase && errors.cases && (
+          <p className="text-xs font-medium text-destructive">{errors.cases}</p>
+        )}
+      </fieldset>
+      {byCase && listed && (
+        <input
+          type="hidden"
+          name="cases"
+          value={
+            casesValues(
+              listed.map((kept) => ({
+                name: kept.name,
+                ...occasionAmountValues(kept, unit),
+              })),
+            ).cases
+          }
+        />
+      )}
+      {!byCase && !noFixedAmount && (
         <div className="flex flex-col gap-1">
           <FormField
             name="occasionAllowance"
@@ -126,17 +207,25 @@ export function OccasionFields({
           )}
         </div>
       )}
-      <label className="-mt-2 flex h-7 items-center gap-2">
-        <input
-          type="checkbox"
-          name="noFixedAmount"
-          className={tickClass}
-          checked={noFixedAmount}
-          onChange={(event) => setNoFixedAmount(event.target.checked)}
+      {!byCase && (
+        <label className="-mt-2 flex h-7 items-center gap-2">
+          <input
+            type="checkbox"
+            name="noFixedAmount"
+            className={tickClass}
+            checked={noFixedAmount}
+            onChange={(event) => setNoFixedAmount(event.target.checked)}
+          />
+          No fixed amount
+        </label>
+      )}
+      {!byCase && (
+        <DeadlineFields
+          typed={deadline}
+          onChange={setDeadline}
+          errors={errors}
         />
-        No fixed amount
-      </label>
-      <DeadlineFields typed={deadline} onChange={setDeadline} errors={errors} />
+      )}
       {countsEveryDay(unit) ? (
         <p className="text-xs text-muted-foreground">
           Never pro-rated: every calendar day counts, so a part-timer’s days off
@@ -157,7 +246,7 @@ export function OccasionFields({
           <p className="pl-6 text-xs text-muted-foreground">
             {occasionProRateExample({
               proRate,
-              allowance: noFixedAmount ? undefined : given,
+              allowance: byCase || noFixedAmount ? undefined : given,
               unit,
               fullTimeWeek,
               standardDay,
