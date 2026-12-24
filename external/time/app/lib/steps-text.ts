@@ -13,7 +13,7 @@ import {
   type Unit,
 } from "./policies.ts";
 import { shortDayText } from "./days.ts";
-import type { ServiceBehind, Step, Steps } from "./steps.ts";
+import type { ServiceBehind, Step, Steps, StepsCountFrom } from "./steps.ts";
 
 /** A Length of service in whole `months`: "1 year 6 months", "6 months", "5 years". */
 export function serviceText(months: number) {
@@ -28,9 +28,20 @@ export function serviceText(months: number) {
 export const stepText = ({ months, allowance }: Step, unit: DayUnit) =>
   `${serviceText(months)} · ${amountText(allowance, unit)}`;
 
-/** A Type's Steps in a line, in order of service, or "None". */
+/** Which Leave year a Type's Steps count for, as their row says it. */
+export const countsFromText: Record<StepsCountFrom, string> = {
+  reachedIn: "Counts for the Leave year it’s reached in",
+  next: "Counts from the next Leave year",
+};
+
+/**
+ * A Type's Steps in a line, in order of service, and which Leave year they
+ * count for, or "None".
+ */
 export const stepsText = (steps: Steps | undefined, unit: DayUnit) =>
-  steps ? steps.list.map((step) => stepText(step, unit)).join("; ") : "None";
+  steps
+    ? `${steps.list.map((step) => stepText(step, unit)).join("; ")}. ${countsFromText[steps.countFrom]}`
+    : "None";
 
 /**
  * A Type's Allowance as `allowanceText` says it, but with its Steps in full
@@ -73,7 +84,7 @@ export function allowanceHintText(steps: Steps | undefined, unit: Unit) {
 }
 
 /** "1 year’s service", "2 years 6 months’ service". */
-function serviceOfText(months: number) {
+export function serviceOfText(months: number) {
   const length = serviceText(months);
   return `${length}${length.endsWith("s") ? "’" : "’s"} service`;
 }

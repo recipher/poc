@@ -10,7 +10,8 @@ import {
  * What `type`'s dialog drops of the settings set in their own dialogs, as
  * chosen, before it's saved: its Steps and Scheduling rules where it stops
  * counting per Leave year, or its Steps alone in another unit, as an amount
- * is never carried across units.
+ * is never carried across units. In a unit the layer above uses, its amounts
+ * start as that layer's, so it says whose Steps it takes in their place.
  */
 export function DroppedNote({
   type,
@@ -18,6 +19,7 @@ export function DroppedNote({
   counts,
   unit,
   keepsSteps,
+  takesFrom,
 }: {
   type: Type;
   /** How it counts per Leave year now. */
@@ -25,10 +27,23 @@ export function DroppedNote({
   counts: CountingPer;
   unit: Unit;
   keepsSteps: boolean;
+  /** The Policy above whose Steps it takes in `unit`, if it does. */
+  takesFrom: string | undefined;
 }) {
   const { steps, schedulingRules = [] } = perYear;
   const className = "text-xs font-medium text-amber-700";
   if (counts === "leaveYear") {
+    if (takesFrom) {
+      return (
+        <p className={className}>
+          Counted in {unitNames[unit].toLowerCase()} now, {type.name}{" "}
+          {steps
+            ? `drops its Steps here and takes ${takesFrom}’s`
+            : `takes ${takesFrom}’s Steps here`}
+          : change them in their own row.
+        </p>
+      );
+    }
     return steps && !keepsSteps ? (
       <p className={className}>
         Counted in {unitNames[unit].toLowerCase()} now, {type.name} drops its

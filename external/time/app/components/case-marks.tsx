@@ -1,4 +1,4 @@
-/** The tag on a Case the layer above doesn't list. */
+/** The tag on a Case, or a Step, the layer above doesn't list. */
 export const AddedTag = () => (
   <>
     {" "}
@@ -8,7 +8,7 @@ export const AddedTag = () => (
   </>
 );
 
-/** What the layer above, `name`, gives a Case, where that differs: "Spain: 3 days". */
+/** What the layer above, `name`, gives a Case or a Step, where that differs: "Spain: 3 days". */
 export const AboveGives = ({
   name,
   was = [],

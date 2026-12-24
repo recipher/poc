@@ -26,7 +26,9 @@ export const stepValuesOf = (
 
 /**
  * The form's fields for a Type's Steps, their Allowances in `unit`: JSON,
- * each as typed, and which Leave year they count from; absent for none.
+ * each as typed, and which Leave year they count from; an empty list for
+ * none, as a form without the field is one from before there were Steps
+ * (`withStandingSteps`).
  */
 export const stepsValues = (
   steps: Steps | undefined,
@@ -39,7 +41,7 @@ export const stepsValues = (
         ),
         stepsCountFrom: steps.countFrom,
       }
-    : {};
+    : { steps: "[]" };
 
 /** The field an error of the Step at `index` comes back under. */
 export const stepField = (index: number) => `steps.${index}`;

@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import type { TypeSettings } from "../lib/policies.ts";
+import type { Steps } from "../lib/steps.ts";
 import { todayContext } from "../lib/today.server.ts";
 import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
 import { createPoliciesData, policiesDataContext } from "./policies.server.ts";
@@ -157,5 +158,126 @@ describe("policyAction passes today when a Type begins counting per Leave year",
     ]);
     // Sanne (NL): none of the three counted in 2026.
     expect(await readCarryOvers(db, [sanne.id])).toEqual([]);
+  });
+});
+
+describe("policyAction on a form from before there were Steps, which sends no `steps`", () => {
+  const steps: Steps = {
+    countFrom: "next",
+    list: [
+      { months: 18, allowance: 11 },
+      { months: 30, allowance: 12 },
+    ],
+  };
+  const stepped = (allowance: number): TypeSettings => {
+    const plain = perYear(allowance);
+    return {
+      ...plain,
+      counting: { ...plain.counting, steps } as TypeSettings["counting"],
+    };
+  };
+  const day = "2027-06-01";
+  const jp = { country: "JP" as Country, accountId: null };
+  /** What an earlier form sent for a Type counted per Leave year. */
+  const older = (typeId: string, rest: Record<string, string> = {}) => ({
+    intent: "set-type",
+    typeId,
+    approval: "on",
+    backdating: "none",
+    counts: "leaveYear",
+    unit: "days",
+    allowance: "9",
+    ...rest,
+  });
+  /** A Type the Default gives with Steps, and Japan's Policy. */
+  async function offered() {
+    const type = await addType("Stepped");
+    const { id: defaultId } = await policies.defaultPolicy();
+    await policies.setPolicyType(defaultId, type.id, stepped(10), day);
+    const japan = await policies.addPolicy("JP", null);
+    if (!japan.ok) throw new Error("JP was refused");
+    return { typeId: type.id, policyId: japan.value.id };
+  }
+  const countingOf = async (typeId: string) => {
+    const entry = (await policies.policyAt("JP", null))?.entries[typeId];
+    return entry === "withdrawn" ? entry : entry?.counting;
+  };
+
+  it("keeps those the Policy sets", async () => {
+    const { typeId, policyId } = await offered();
+    const own: Steps = {
+      countFrom: "reachedIn",
+      list: [{ months: 6, allowance: 14 }],
+    };
+    const settings = stepped(10);
+    await policies.setPolicyType(
+      policyId,
+      typeId,
+      {
+        ...settings,
+        counting: { ...settings.counting, steps: own } as never,
+      },
+      day,
+    );
+    expect(await submit(older(typeId), policyId, day, jp)).toMatchObject({
+      ok: true,
+    });
+    expect(await countingOf(typeId)).toMatchObject({
+      allowance: 9,
+      steps: own,
+    });
+  });
+
+  it("copies the layer above's where the Policy doesn't set the Type, or withdraws it", async () => {
+    const { typeId, policyId } = await offered();
+    await submit(older(typeId), policyId, day, jp);
+    expect(await countingOf(typeId)).toMatchObject({ allowance: 9, steps });
+
+    await policies.withdrawPolicyType(policyId, typeId);
+    await submit(older(typeId), policyId, day, jp);
+    expect(await countingOf(typeId)).toMatchObject({ allowance: 9, steps });
+
+    // As a Policy set up in one go is checked.
+    expect(
+      await submit({ ...older(typeId), intent: "check-type" }, "", day, {
+        country: "KR",
+        accountId: null,
+      }),
+    ).toMatchObject({ checked: { counting: { allowance: 9, steps } } });
+  });
+
+  it("keeps none in another unit, or counted another way", async () => {
+    const { typeId, policyId } = await offered();
+    await submit(
+      older(typeId, { unit: "hours", allowance: "80" }),
+      policyId,
+      day,
+      jp,
+    );
+    expect(await countingOf(typeId)).toMatchObject({ unit: "hours" });
+    expect(await countingOf(typeId)).not.toHaveProperty("steps");
+    expect(
+      await submit(older(typeId, { counts: "none" }), policyId, day, jp),
+    ).toMatchObject({ ok: true });
+  });
+
+  it("refuses an Allowance the first Step kept doesn't pass", async () => {
+    const { typeId, policyId } = await offered();
+    expect(
+      await submit(older(typeId, { allowance: "11" }), policyId, day, jp),
+    ).toMatchObject({
+      data: {
+        errors: {
+          allowance:
+            "Give less than its first Step, 11 days at 1 year 6 months, or change its Steps first",
+        },
+      },
+    });
+  });
+
+  it("takes them all away for a form that sends an empty list", async () => {
+    const { typeId, policyId } = await offered();
+    await submit(older(typeId, { steps: "[]" }), policyId, day, jp);
+    expect(await countingOf(typeId)).not.toHaveProperty("steps");
   });
 });
