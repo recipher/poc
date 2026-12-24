@@ -43,11 +43,11 @@ export const whatForText = ({ caseName, date }: WhatFor) =>
     ? shortDayText(date)
     : `${caseName}, ${shortDayText(date)}`;
 
-/** As `whatForText`, as a sentence where it stands alone. */
+/** As `whatForText`, where it stands alone: "Death of a parent · 2 Nov 2026". */
 export const whatForHeading = (what: WhatFor) =>
   what.caseName === undefined
     ? `For what happens or began on ${shortDayText(what.date)}`
-    : whatForText(what);
+    : `${what.caseName} · ${shortDayText(what.date)}`;
 
 /**
  * Whether two of a Type may be for one thing: they have the same Case,

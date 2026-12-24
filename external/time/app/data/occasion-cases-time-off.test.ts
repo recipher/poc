@@ -119,10 +119,7 @@ describe("a new Occasion of a Type with Cases", () => {
     expect(await occasionsOf(worker)).toMatchObject([
       { id: occasionId, date, setting: fixed, awaiting: 2 },
     ]);
-    const [, history] = [
-      undefined,
-      await approver.occasionHistory(worker.id, occasionId!),
-    ];
+    const history = await approver.occasionHistory(worker.id, occasionId!);
     expect(JSON.stringify(history)).toContain(secret);
   });
 
@@ -287,7 +284,7 @@ describe("a Case's name", () => {
     expect(said).not.toMatch(/occasion|case_?name|\bcase\b/i);
   });
 
-  it("is among nobody's else's", async () => {
+  it("is read for no other Worker", async () => {
     const [worker, other] = [await team.aWorker(), await team.aWorker()];
     const { occasionId } = await asked(worker, {
       typeId: family.id,

@@ -10,6 +10,7 @@ import {
   type OccasionAmount,
   type OccasionSetting,
   type OccasionUnit,
+  type TypeSettings,
 } from "./policies.ts";
 
 /** A Case (ADR 0103): what a Type is given for, by name, and what it gives. */
@@ -108,3 +109,19 @@ export const casesValues = (cases: readonly CaseValues[]) => ({
 /** The field an error of `field` of the Case at `index` comes back under. */
 export const caseField = (index: number, field: string) =>
   `cases.${index}.${field}`;
+
+/** Whether `gives` says any amount, which another unit would say afresh. */
+export const saysAnAmount = (gives: OccasionAmount | OccasionCases) =>
+  (casesOf(gives) ?? [gives as OccasionAmount]).some(
+    ({ allowance }) => allowance !== null,
+  );
+
+/** The Cases a Type with `settings` lists, and their unit: none unless it lists any. */
+export function casesIn(
+  settings: Pick<TypeSettings, "counting"> | undefined,
+): { cases: readonly OccasionCase[]; unit: OccasionUnit } | undefined {
+  if (settings?.counting.per !== "occasion") return undefined;
+  const { gives, unit } = settings.counting;
+  const cases = casesOf(gives);
+  return cases && { cases, unit };
+}

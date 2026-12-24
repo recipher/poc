@@ -133,6 +133,61 @@ describe("setting a Policy up in one go", () => {
     });
   });
 
+  it("lists a Type's Cases before it's added, and again when it's edited", async () => {
+    const leave = await offered("Wizard family leave");
+    const wizard = await setUp("Kenya");
+    await next(wizard);
+    await next(wizard);
+    const own = `${leave.name} in Kenya`;
+    const cases = `${leave.name}’s Cases in Kenya`;
+    fireEvent.click(
+      row(wizard, leave.name).getByRole("button", { name: "Change" }),
+    );
+    const settings = await editor(own);
+    fireEvent.click(settings.getByRole("radio", { name: /^Per Occasion/ }));
+    fireEvent.click(settings.getByRole("radio", { name: /^A list of Cases/ }));
+    const listing = { name: "Next: list the Cases" };
+    fireEvent.click(settings.getByRole("button", listing));
+    let list = await editor(cases);
+    fireEvent.change(list.getByLabelText("Case’s name"), {
+      target: { value: "Marriage" },
+    });
+    fireEvent.change(list.getByLabelText("Allowance"), {
+      target: { value: "5" },
+    });
+    await done(cases);
+    expect(
+      await row(wizard, leave.name).findByText(
+        /^Per Occasion, by Case, 1 Case/,
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      row(wizard, leave.name).getByRole("button", { name: "Edit" }),
+    );
+    fireEvent.click((await editor(own)).getByRole("button", listing));
+    list = await editor(cases);
+    fireEvent.click(list.getByRole("button", { name: /^Marriage/ }));
+    fireEvent.change(list.getByLabelText("Allowance"), {
+      target: { value: "6" },
+    });
+    await done(cases);
+    await next(wizard);
+    await next(wizard);
+    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+
+    await waitFor(() => expect(location()).toBe("/policies/KE"));
+    expect(await policies.policyAt("KE", null)).toMatchObject({
+      entries: {
+        [leave.id]: {
+          counting: {
+            gives: { cases: [{ name: "Marriage", allowance: 6 }] },
+          },
+        },
+      },
+    });
+  });
+
   it("takes a Type's second Tier in the same dialog, refusing one that lasts no longer than the first", async () => {
     const leave = await offered("Wizard tiered leave");
     const wizard = await setUp("Netherlands");

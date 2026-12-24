@@ -14,10 +14,12 @@ import { Form, Link, useFetcher, useLocation } from "react-router";
 
 import type { PolicyPageData } from "../data/policy-page.server";
 import { sumText } from "../lib/balances";
+import { casesOf, casesText } from "../lib/cases";
 import { type Deadline, deadlineKinds } from "../lib/deadlines";
 import {
   type Counting,
   doesNotCount,
+  type OccasionAmount,
   occasionUnits,
   type Tier,
   tiersFrom,
@@ -140,7 +142,9 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
   ) {
     return rawValue(value);
   }
-  return entrySummary(
+  const perOccasion = changedOccasionOf(occasion);
+  const cases = perOccasion && casesOf(perOccasion.gives);
+  const summary = entrySummary(
     {
       approval,
       backdating:
@@ -150,7 +154,7 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
       // Only a Change of a Type counted per Rolling period, per Occasion or
       // per Arrival has its settings.
       counting:
-        changedOccasionOf(occasion) ??
+        perOccasion ??
         changedRollingOf(rolling) ??
         (arrivalUnit !== null
           ? {
@@ -215,26 +219,43 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
     },
     (id) => typeNames[id],
   );
+  // Each Case in full, in order, as a change to one, or their order, is.
+  return cases ? `${summary}: ${casesText(cases, perOccasion.unit)}` : summary;
 }
 
 /** How a Change says a Type counts per Occasion, or nothing where it doesn't. */
-function changedOccasionOf(value: unknown): Counting | undefined {
+function changedOccasionOf(
+  value: unknown,
+): Extract<Counting, { per: "occasion" }> | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const { unit, proRate, gives } = value as Record<string, unknown>;
-  const {
-    allowance = null,
-    deadline = null,
-    mostBlocks = null,
-  } = (gives ?? {}) as Record<string, unknown>;
+  const { cases } = (gives ?? {}) as Record<string, unknown>;
   return {
     per: "occasion",
     unit: occasionUnits.find((known) => known === unit) ?? "days",
     proRate: proRate === true,
-    gives: {
-      allowance: numberOrNull(allowance),
-      deadline: changedDeadlineOf(deadline),
-      mostBlocks: numberOrNull(mostBlocks),
-    },
+    gives: Array.isArray(cases)
+      ? {
+          cases: cases.map((one: { name?: unknown } | null) => ({
+            name: typeof one?.name === "string" ? one.name : "",
+            ...changedAmountOf(one),
+          })),
+        }
+      : changedAmountOf(gives),
+  };
+}
+
+/** What a Change says an Occasion, or one of its Cases, is given. */
+function changedAmountOf(value: unknown): OccasionAmount {
+  const {
+    allowance = null,
+    deadline = null,
+    mostBlocks = null,
+  } = (value ?? {}) as Record<string, unknown>;
+  return {
+    allowance: numberOrNull(allowance),
+    deadline: changedDeadlineOf(deadline),
+    mostBlocks: numberOrNull(mostBlocks),
   };
 }
 

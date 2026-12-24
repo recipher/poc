@@ -7,7 +7,7 @@ import {
   occasionLeftText,
   type OccasionRow,
 } from "../lib/occasion-figures";
-import { occasionTotalsText } from "../lib/occasions";
+import { occasionTotalsText, whatForText } from "../lib/occasions";
 import { typeColour } from "../lib/type-colours";
 import { FiguresBar } from "./figures-bar";
 
@@ -20,7 +20,7 @@ export type ShownOccasionCard = OccasionCardFigures & {
 /**
  * One Type counted per Occasion, beside the Balance cards (ADR 0103), never
  * said in that word: "A fresh amount each time", then a row for each thing
- * the leave is for, by its date, and no total across them. The first isn't
+ * the leave is for, by its Case and date, and no total across them. The first isn't
  * said once none of them takes any more.
  */
 export function OccasionCard({ card }: { card: ShownOccasionCard }) {
@@ -54,20 +54,20 @@ export function OccasionCard({ card }: { card: ShownOccasionCard }) {
 }
 
 /**
- * One of them: its date, what's left ("N over" below nothing, "N lapsed"
+ * One of them: its Case and date, or its date alone, what's left ("N over" below nothing, "N lapsed"
  * once its Deadline has passed, or that there's no fixed amount, or no more
  * can be taken), its bar, what's taken, booked and awaiting a decision, with
  * its Deadline while something is left to take, what of its leave is late or
  * in more Blocks than usual, and each Adjustment with its reason.
  */
 function Row({ row, colour }: { row: OccasionRow; colour: number }) {
-  const date = shortDayText(row.date);
+  const { caseName } = row;
   const { left, takesNoMore } = row;
   const over = left !== null && left < 0;
   return (
-    <li aria-label={date} className="flex flex-col gap-1">
+    <li aria-label={whatForText(row)} className="flex flex-col gap-1">
       <span className="flex items-baseline justify-between gap-3">
-        <span>{date}</span>
+        <span>{caseName ?? shortDayText(row.date)}</span>
         <strong
           className={cn(
             "shrink-0 font-semibold tabular-nums",
@@ -81,7 +81,11 @@ function Row({ row, colour }: { row: OccasionRow; colour: number }) {
       </span>
       <FiguresBar figures={row} of={row.entitlement} colour={colour} />
       <span className="text-xs text-muted-foreground">
-        {[occasionTotalsText(row), deadlineRowText(row)]
+        {[
+          caseName !== undefined && shortDayText(row.date),
+          occasionTotalsText(row),
+          deadlineRowText(row),
+        ]
           .filter(Boolean)
           .join(" · ")}
       </span>

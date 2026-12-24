@@ -1,6 +1,5 @@
 import { Button } from "@poc/ui/components/button";
 import { FormField } from "@poc/ui/components/form-field";
-import { Input } from "@poc/ui/components/input";
 import {
   Select,
   SelectContent,
@@ -11,6 +10,12 @@ import {
 import { useId, useState } from "react";
 
 import { conversionText, convertedAmount } from "../../lib/conversions";
+import {
+  casesOf,
+  type OccasionCase,
+  oneAmountOf,
+  saysAnAmount,
+} from "../../lib/cases";
 import type { Resolved } from "../../lib/effective-policy";
 import { standardDayMinutes } from "../../lib/working-days";
 import {
@@ -21,7 +26,6 @@ import {
   entrySummary,
   familyDefaults,
   familyNames,
-  mostBackdatingDays,
   noCarryOver,
   type ArrivalSetting,
   occasionAmountText,
@@ -70,8 +74,11 @@ import {
   type Typed,
 } from "./dialog-values";
 import { ArrivalFields } from "./arrival-fields";
+import { BackdatingFields } from "./backdating-fields";
 import { CarryOverFields } from "./carry-over-fields";
 import { CountingEffectsNote } from "./counting-effects-note";
+import { casesDescription, casesTitle } from "./case-values";
+import { CasesForm } from "./cases-dialog";
 import { CountingFields } from "./counting-fields";
 import { freshArrival, freshOccasion, freshRolling } from "./fresh-settings";
 import { OccasionFields } from "./occasion-fields";
@@ -126,7 +133,13 @@ export function TypeSettingsDialog({
    */
   fullTimeWeek?: FullTimeWeek | null;
 }) {
-  const close = () => onOpenChange(false);
+  const close = () => {
+    setListing(undefined);
+    onOpenChange(false);
+  };
+  // Its Cases, listed for the first time, with what's typed of the rest.
+  const [listing, setListing] = useState<Listing & { shown: boolean }>();
+  const lists = listing?.shown === true;
   const isDefault = policy.country === null;
   const gives = above && entrySummary(above.settings, typeName);
   const description = isDefault
@@ -141,25 +154,58 @@ export function TypeSettingsDialog({
   return (
     <FormDialog
       open={open}
-      onOpenChange={onOpenChange}
-      title={`${type.name} in ${titleName(policy)}`}
-      description={description}
+      onOpenChange={(next) => (next ? onOpenChange(true) : close())}
+      title={
+        lists
+          ? casesTitle(type, policy)
+          : `${type.name} in ${titleName(policy)}`
+      }
+      description={
+        lists
+          ? `${casesDescription} Nothing is saved until this is.`
+          : description
+      }
     >
+      {open && listing && (
+        <div hidden={!lists}>
+          <CasesForm
+            key={listing.unit}
+            type={type}
+            {...listing}
+            close={close}
+            check={check}
+            onBack={() => setListing({ ...listing, shown: false })}
+          />
+        </div>
+      )}
       {open && (
-        <TypeSettingsForm
-          type={type}
-          policy={policy}
-          entry={entry}
-          above={above}
-          types={types}
-          close={close}
-          check={check}
-          standardDay={standardDay}
-          fullTimeWeek={fullTimeWeek}
-        />
+        // Kept while its Cases are listed, to come back to as it was.
+        <div hidden={lists}>
+          <TypeSettingsForm
+            type={type}
+            policy={policy}
+            entry={entry}
+            above={above}
+            types={types}
+            close={close}
+            check={check}
+            standardDay={standardDay}
+            fullTimeWeek={fullTimeWeek}
+            onList={(next) => setListing({ ...next, shown: true })}
+          />
+        </div>
       )}
     </FormDialog>
   );
+}
+
+/** What the Cases dialog starts from, handed on from the Type's own. */
+interface Listing {
+  /** The fields of the Type's other settings, as typed. */
+  rest: Record<string, string>;
+  unit: OccasionUnit;
+  cases: readonly OccasionCase[];
+  blank: boolean;
 }
 
 /** Whether `entry` sets its Type counting per Leave year. */
@@ -204,12 +250,15 @@ function TypeSettingsForm({
   check,
   standardDay,
   fullTimeWeek,
+  onList,
 }: {
   type: Type;
   policy: NamedPolicy;
   entry: PolicyEntry | undefined;
   above: Resolved<NamedPolicy> | undefined;
   types: readonly Type[];
+  /** Goes on to list its Cases, saving nothing yet. */
+  onList: (listing: Listing) => void;
   close: () => void;
   check?: FormCheck<TypeSettings>;
   standardDay: number;
@@ -274,6 +323,7 @@ function TypeSettingsForm({
   const abovePerYear = above && perYearOf(above.settings);
   const aboveRolling = above && perRollingOf(above.settings);
   const aboveOccasion = above && perOccasionOf(above.settings);
+  const aboveOneAmount = oneAmountOf(aboveOccasion);
   const aboveArrival = above && perArrivalOf(above.settings);
   /**
    * What a Leave year's amounts start as in `inUnit`: what the Policy
@@ -340,9 +390,23 @@ function TypeSettingsForm({
     return {
       setting: { ...other, unit: inUnit },
       // No fixed amount is the same in any unit.
-      blank: other === freshOccasion || other.gives.allowance !== null,
+      blank: other === freshOccasion || saysAnAmount(other.gives),
     };
   };
+  const occasion = occasionIn(unit);
+  const [byCase, setByCase] = useState(
+    values
+      ? values.occasionGives === "cases"
+      : casesOf((perOccasion ?? aboveOccasion ?? freshOccasion).gives) !==
+          undefined,
+  );
+  const cases = casesOf(occasion.setting.gives);
+  // Listed next, where there's no list yet, or not in this unit; and for a
+  // Policy set up in one go, which has no Cases row, always.
+  const listsNext =
+    counts === "occasion" &&
+    byCase &&
+    (check !== undefined || !cases || occasion.blank);
   /** The Tiers a rule in another unit starts from, each cap stated afresh. */
   const tiersAfresh = (perYear ?? abovePerYear)?.carryOver.tiers;
   const [allowance, setAllowance] = useState<Typed>(
@@ -391,7 +455,7 @@ function TypeSettingsForm({
     none: undefined,
     leaveYear: referencePerYear?.allowance,
     rolling: referenceRolling?.allowance,
-    occasion: referenceOccasion?.gives.allowance,
+    occasion: oneAmountOf(referenceOccasion)?.gives.allowance,
     arrival: referenceArrival?.allowance,
   }[counts];
   const aboveUnit = reference?.unit;
@@ -442,6 +506,21 @@ function TypeSettingsForm({
       action={check?.action}
       // The action is the authority, its errors shown by each field.
       noValidate
+      onSubmit={(event) => {
+        if (!listsNext) return;
+        event.preventDefault();
+        const rest = Object.fromEntries(
+          [...new FormData(event.currentTarget)].filter(
+            (field): field is [string, string] => typeof field[1] === "string",
+          ),
+        );
+        onList({
+          rest,
+          unit,
+          cases: cases ?? [],
+          blank: occasion.blank && cases !== undefined,
+        });
+      }}
       aria-label={`${type.name}’s settings`}
       className="flex flex-col gap-4"
     >
@@ -472,64 +551,13 @@ function TypeSettingsForm({
           inherited={inheritable ? inherited : undefined}
           errors={errors}
         />
-        {/* Backdating and its days share a line, each a
-            FormField, so their labels, controls and hints line up. */}
         {counts !== "arrival" && (
-          <div className="flex flex-wrap items-start gap-3">
-            <FormField
-              name="backdating"
-              id={`${id}-backdating`}
-              label="Backdating"
-              error={errors.backdating}
-            >
-              {(control) => (
-                <>
-                  <input type="hidden" name="backdating" value={backdating} />
-                  <Select value={backdating} onValueChange={setBackdating}>
-                    <SelectTrigger
-                      id={control.id}
-                      aria-describedby={control["aria-describedby"]}
-                      aria-invalid={control["aria-invalid"]}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">Not allowed</SelectItem>
-                      <SelectItem value="days">
-                        Allowed up to some days
-                      </SelectItem>
-                      <SelectItem value="unlimited">
-                        Allowed, with no limit
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                </>
-              )}
-            </FormField>
-            {backdating === "days" && (
-              <div className="w-24">
-                <FormField
-                  name="backdatingDays"
-                  id={`${id}-days`}
-                  label="Days back"
-                  hint={`1 to ${mostBackdatingDays}`}
-                  error={errors.backdatingDays}
-                >
-                  {(control) => (
-                    <Input
-                      {...control}
-                      name="backdatingDays"
-                      type="number"
-                      min={1}
-                      max={mostBackdatingDays}
-                      className="w-24"
-                      defaultValue={days}
-                    />
-                  )}
-                </FormField>
-              </div>
-            )}
-          </div>
+          <BackdatingFields
+            backdating={backdating}
+            onBackdating={setBackdating}
+            days={days}
+            errors={errors}
+          />
         )}
         {counts !== "none" && (
           <div
@@ -731,14 +759,17 @@ function TypeSettingsForm({
               <OccasionFields
                 key={unit}
                 unit={unit}
-                initial={occasionIn(unit).setting}
-                blank={occasionIn(unit).blank}
+                byCase={byCase}
+                onByCase={setByCase}
+                listed={listsNext ? undefined : cases}
+                initial={occasion.setting}
+                blank={occasion.blank}
                 values={values}
                 errors={errors}
                 suggestion={allowanceSuggestion}
                 above={
-                  aboveOccasion && above
-                    ? { name: above.from.name, setting: aboveOccasion }
+                  aboveOneAmount && above
+                    ? { name: above.from.name, setting: aboveOneAmount }
                     : undefined
                 }
                 fullTimeWeek={fullTimeWeek}
@@ -799,7 +830,11 @@ function TypeSettingsForm({
         action={check?.action}
       />
       <FormError>{errors.form}</FormError>
-      <Buttons saving={saving} label={check ? "Done" : "Save"} onCancel={close}>
+      <Buttons
+        saving={saving}
+        label={listsNext ? "Next: list the Cases" : check ? "Done" : "Save"}
+        onCancel={close}
+      >
         {!check && entry !== undefined && (
           <Button
             type="button"
