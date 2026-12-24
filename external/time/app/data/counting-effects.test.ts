@@ -23,7 +23,13 @@ const { db, owner, policies, approver, time } = team;
 const entitlements = createEntitlementsData(db, team.alice, memoryPublisher());
 const today = "2026-06-15";
 const date = "2026-06-05";
-const none = { noMore: 0, uncounted: 0, adjustments: 0, keptUnits: [] };
+const none = {
+  noMore: 0,
+  uncounted: 0,
+  rolled: 0,
+  adjustments: 0,
+  keptUnits: [],
+};
 
 const settings = (counting: Counting): TypeSettings => ({
   approval: true,
@@ -42,13 +48,15 @@ const leaveYear: Counting = {
   allowance: 10,
   carryOver: noCarryOver,
 };
-const rolling: Counting = {
+const rolling: Extract<Counting, { per: "rolling" }> = {
   per: "rolling",
   allowance: 5,
   length: { count: 12, unit: "months" },
   runs: "backward",
   proRate: false,
 };
+
+const forward: Counting = { ...rolling, runs: "forward" };
 
 let types = 0;
 /** A Type `country`'s Policy counts as `counting`, and how to change it. */
@@ -74,10 +82,11 @@ async function typeIn(country: Country, counting: Counting) {
       per: Counting["per"],
       unit: OccasionSetting["unit"] = "days",
       accountId: string | null = null,
+      runs = per === "rolling" ? rolling.runs : undefined,
     ) =>
       policies.countingEffects(
         { country, accountId },
-        { typeId, per, unit },
+        { typeId, per, unit, runs },
         today,
       ),
   };
@@ -203,17 +212,25 @@ describe("what changing how a Type counts would do", () => {
       uncounted: 1,
       adjustments: 2,
     });
+    // Rolling periods count it at once, but none of a Leave year's Adjustments.
     expect(await effects("rolling")).toEqual({
-      set: none,
+      set: { ...none, rolled: 1, adjustments: 2 },
       clear: none,
       withdraw: none,
     });
 
     await counts(rolling);
     expect((await effects("occasion")).set).toEqual({ ...none, uncounted: 1 });
+    // Already so, unless they're run the other way.
+    expect((await effects("rolling")).set).toEqual(none);
+    expect((await effects("rolling", "days", null, "forward")).set).toEqual({
+      ...none,
+      rolled: 1,
+    });
     // What doesn't count can't stop counting.
     await counts(doesNotCount);
     expect((await effects("occasion")).set).toEqual(none);
+    expect((await effects("rolling")).set).toEqual({ ...none, rolled: 1 });
   });
 
   it("names the units kept when a Type stays per Occasion in another", async () => {
@@ -288,8 +305,38 @@ describe("what changing how a Type counts would do", () => {
 
 describe("changing how a Type counts, and back", () => {
   it.each([
+    ["per Leave year", "GH" as const, leaveYear],
+    ["per Rolling period run the other way", "GM" as const, rolling],
+    ["not at all", "GN" as const, doesNotCount],
+  ])(
+    "from %s to a forward Rolling period counts what's there at once, then restores it",
+    async (_how, country, counting) => {
+      const { typeId, counts } = await typeIn(country, counting);
+      const worker = await workerIn(country);
+      await takes(worker, typeId, ["2026-06-08", "2026-06-09"]);
+      await takes(worker, typeId, ["2027-07-05"]);
+      if (counting.per === "leaveYear") await adjusts(worker, typeId, 2);
+      const before = await figuresOf(worker, typeId);
+
+      await counts(forward);
+      expect((await figuresOf(worker, typeId)).rolling).toMatchObject([
+        {
+          runs: "forward",
+          left: 3,
+          period: { start: "2026-06-08", end: "2027-06-07" },
+          later: [{ start: "2027-07-05", end: "2028-07-04", left: 4 }],
+        },
+      ]);
+
+      await counts(counting);
+      expect(await figuresOf(worker, typeId)).toEqual(before);
+    },
+  );
+
+  it.each([
     ["per Leave year", "CF" as const, leaveYear],
     ["per Rolling period", "CG" as const, rolling],
+    ["per forward Rolling period", "DZ" as const, forward],
     ["not at all", "CI" as const, doesNotCount],
   ])(
     "to per Occasion from %s counts what's there against nothing, then restores it",
@@ -321,6 +368,7 @@ describe("changing how a Type counts, and back", () => {
   it.each([
     ["per Leave year", "CM" as const, leaveYear],
     ["per Rolling period", "DJ" as const, rolling],
+    ["per forward Rolling period", "GA" as const, forward],
     ["not at all", "ER" as const, doesNotCount],
     ["withdrawn", "ET" as const, undefined],
   ])(

@@ -1,8 +1,5 @@
-import type {
-  ArrivalSetting,
-  OccasionSetting,
-  RollingSetting,
-} from "../../lib/policies";
+import type { ArrivalSetting, OccasionSetting } from "../../lib/policies";
+import type { RollingSetting } from "../../lib/rolling-setting";
 
 /**
  * Where a per-Rolling-period setting starts when a Type first counts so:

@@ -4,10 +4,11 @@ import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type {
-  CountingEffect,
-  CountingEffects,
-  CountingWay,
+import {
+  type CountingEffect,
+  type CountingEffects,
+  type CountingWay,
+  startsRolling,
 } from "../lib/counting-change.ts";
 import {
   type PolicyLayer,
@@ -48,7 +49,13 @@ function wayIn(
   typeId: string,
 ): CountingWay | undefined {
   const settings = resolveType(stack, typeId)?.settings;
-  return settings && { per: settings.counting.per, unit: unitOf(settings) };
+  if (!settings) return undefined;
+  const { counting } = settings;
+  return {
+    per: counting.per,
+    unit: unitOf(settings),
+    ...(counting.per === "rolling" && { runs: counting.runs }),
+  };
 }
 
 /** Whether a change stops Occasions taking any more. */
@@ -63,9 +70,13 @@ const stopsCounting = ({ before, after }: Turned) =>
   after?.per === "occasion" &&
   (before.per === "leaveYear" || before.per === "rolling");
 
+/** Whether a change has Rolling periods count leave already there. */
+const rollsLeave = ({ before, after }: Turned) => startsRolling(before, after);
+
 /** Whether a change stops a Leave year's Adjustments counting. */
 const stopsAdjustments = ({ before, after }: Turned) =>
-  after?.per === "occasion" && before.per === "leaveYear";
+  before.per === "leaveYear" &&
+  (after?.per === "occasion" || after?.per === "rolling");
 
 /** Whether a change of unit leaves Occasions in the one they fixed. */
 const keepsUnits = ({ before, after }: Turned) =>
@@ -195,7 +206,7 @@ async function adjustmentsHeld(
  * back to the layers above (`clear`), or withdraw it (`withdraw`): each in
  * numbers among the Workers in use it reaches, those whose own Account's
  * Policy says otherwise aside. Only where per Occasion is on either side
- * of the change.
+ * of the change, or it starts Rolling periods, or runs them the other way.
  */
 export async function countingEffects(
   db: Kysely<DB>,
@@ -240,12 +251,15 @@ export async function countingEffects(
     const workers = touched(how);
     return workers.length === 0 ? [] : from(workers);
   };
-  const [occasions, uncounted, adjustments] = await Promise.all([
+  const [occasions, withNone, adjustments] = await Promise.all([
     read(
       (turned) => closesOccasions(turned) || keepsUnits(turned),
       (workers) => occasionsHeld(db, workers, typeId, today),
     ),
-    read(stopsCounting, (workers) => withoutOccasion(db, workers, typeId)),
+    read(
+      (turned) => stopsCounting(turned) || rollsLeave(turned),
+      (workers) => withoutOccasion(db, workers, typeId),
+    ),
     read(stopsAdjustments, (workers) => adjustmentsHeld(db, workers, typeId)),
   ]);
 
@@ -275,7 +289,8 @@ export async function countingEffects(
           .filter(({ workerId, someLeft }) => someLeft && closed(workerId))
           .map(({ workerId }) => workerId),
       ).size,
-      uncounted: uncounted.filter(among(stopsCounting)).length,
+      uncounted: withNone.filter(among(stopsCounting)).length,
+      rolled: withNone.filter(among(rollsLeave)).length,
       adjustments: adjustments.filter(among(stopsAdjustments)).length,
       keptUnits: occasionUnits.filter((unit) => keptUnits.has(unit)),
     };

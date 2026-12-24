@@ -12,6 +12,11 @@ import {
   deadlineAndBlocksText,
   lengthText,
 } from "./deadlines.ts";
+import {
+  mostRollingLength,
+  type RollingSetting,
+  rollingSpanText,
+} from "./rolling-setting.ts";
 import type { SchedulingRule } from "./scheduling.ts";
 
 /** The longest a Standard day may be, in minutes: 24h. */
@@ -300,46 +305,6 @@ export interface OccasionSetting {
 
 /** What `policy_types.occasion_gives` says a Type gives for an Occasion. */
 export type OccasionGives = "amount" | "noFixedAmount";
-
-/** What a Rolling period's length is counted in, months first. */
-export const rollingLengthUnits = ["months", "weeks"] as const;
-
-/** What a Rolling period's length is counted in: months or weeks. */
-export type RollingLengthUnit = (typeof rollingLengthUnits)[number];
-
-/** The longest a Rolling period may be, by its unit. */
-export const mostRollingLength = {
-  months: 12,
-  weeks: 52,
-} as const satisfies Record<RollingLengthUnit, number>;
-
-/** Which way a Rolling period runs: only back from each day taken yet. */
-export const rollingRuns = ["backward"] as const;
-
-/** Which way a Rolling period runs. */
-export type RollingRuns = (typeof rollingRuns)[number];
-
-/**
- * What `policy_types.rolling_runs` may hold: `forward` too, from the first
- * day taken, which no server writes yet and this one reads as a Type that
- * doesn't count.
- */
-export type StoredRollingRuns = RollingRuns | "forward";
-
-/**
- * A Type's per-Rolling-period setting (ADR 0103): its unit, or missing to
- * leave it to the layers above; its Allowance in any one period, in whole
- * and half Working days or whole minutes, 0 allowed; how long a period is
- * and which way it runs; and whether the Allowance is pro-rated by a
- * Working pattern, up as well as down.
- */
-export interface RollingSetting {
-  unit?: DayUnit;
-  allowance: number;
-  length: { count: number; unit: RollingLengthUnit };
-  runs: RollingRuns;
-  proRate: boolean;
-}
 
 /** When the Allowance is earned in a Leave year (ADR 0097). */
 export const accrualChoices = ["upfront", "monthly"] as const;
@@ -760,20 +725,16 @@ export const occasionAmountText = ({
     ? "No fixed amount, per Occasion"
     : `${amountText(allowance, unit)} an Occasion`;
 
-/** How long a Rolling period is, as the pages say it: "12 months", "1 week". */
-export const rollingLengthText = ({ count, unit }: RollingSetting["length"]) =>
-  unit === "weeks" ? weeksText(count) : monthsText(count);
-
 /**
  * A per-Rolling-period amount as a cell says it: "5 days in any 12
- * months".
+ * months", "80h in 12 months from the first day taken".
  */
 export const rollingAmountText = ({
   unit = "days",
   allowance,
-  length,
+  ...period
 }: RollingSetting) =>
-  `${amountText(allowance, unit)} in any ${rollingLengthText(length)}`;
+  `${amountText(allowance, unit)} ${rollingSpanText(period)}`;
 
 /**
  * Whether a Type counts, and its Allowance in its unit, as a cell says it:
@@ -1254,7 +1215,7 @@ export const policyMessages = {
     weeks: `Give a whole number of weeks from 1 to ${mostRollingLength.weeks}`,
   },
   rollingLengthUnit: "Choose months or weeks",
-  rollingRuns: "Choose back from each day taken",
+  rollingRuns: "Choose from the first day taken, or back from each day taken",
   accrual: "Choose upfront or monthly",
   waitingPeriod: "Choose none, months, weeks or days",
   waitingPeriodVariant: "Choose what happens during the Waiting period",

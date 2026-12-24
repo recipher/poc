@@ -9,6 +9,8 @@ import {
 } from "../lib/balances.ts";
 import type { LeaveYearBounds } from "../lib/leave-year.ts";
 import { shownIn } from "../lib/policies.ts";
+import type { RollingCard } from "../lib/rolling-periods.ts";
+import { rollingSpanText } from "../lib/rolling-setting.ts";
 import { standingStates } from "../lib/time-off.ts";
 
 /** What a Balance's figures count, in the model's words, by the unit its Type or Arrival counts in. */
@@ -101,13 +103,13 @@ export const balanceRule =
  * it, with the page, `where`, that says what's left. Nothing with none.
  */
 export const notForTheYearNote = (
-  cards: readonly { typeId: string; length: string }[],
+  cards: readonly Pick<RollingCard, "typeId" | "length" | "runs">[],
   where: string,
 ) =>
   cards.length > 0 &&
   `Some Types are counted over a time of their own, not the Leave year, so what's left of them isn't given: ${cards
     .slice(0, listSize)
-    .map(({ typeId, length }) => `${typeId}, in any ${length}`)
+    .map(({ typeId, ...period }) => `${typeId}, ${rollingSpanText(period)}`)
     .join(
       "; ",
     )}. Asked about one, say so and give this result's \`link\`, where ${where} says what's left. Never work it out.`;

@@ -1,22 +1,25 @@
 /**
  * What asking for Time off does to a Rolling period (ADR 0103), as the form
  * says it before it's sent and a request's card says it to an Approver: what
- * could be taken on its first day, how many of its days are over, and the
- * leave already there it would put over. Every figure is
+ * could be taken on its first day, or, running forward, how much falls in
+ * each period and where it starts a new one; how many of its days are over;
+ * and the leave already there it would put over. Every figure is
  * `rollingLeaveOf`'s, the card's own, read without the days asked for and
  * with them. Pure and client-safe.
  */
 import type { StandingDay } from "./balances.ts";
 import { datesText, dayNumber, partsOf, shortDayText } from "./days.ts";
 import { type EffectivePolicy, proRateByOf } from "./effective-policy.ts";
-import {
-  type DayUnit,
-  type Family,
-  rollingLengthText,
-  type RollingSetting,
-} from "./policies.ts";
+import type { DayUnit, Family } from "./policies.ts";
+import { type RollingSetting, rollingSpanText } from "./rolling-setting.ts";
 import type { ProRateBy } from "./pro-rating.ts";
-import { countsRolling, rollingLeaveOf } from "./rolling-periods.ts";
+import {
+  countsRolling,
+  onePeriodText,
+  periodDatesText,
+  rollingLeaveOf,
+  type RollingPeriod,
+} from "./rolling-periods.ts";
 import { type CountedDay, stateNames, type StandingState } from "./time-off.ts";
 import { countedText, dayInUnit, fromToAmounts } from "./units.ts";
 
@@ -93,10 +96,25 @@ export function otherDaysOf(
   return others;
 }
 
+/** A forward period some of what's asked for falls in. */
+export interface PeriodAsked extends RollingPeriod {
+  /** How much of what's asked for falls in it. */
+  amount: number;
+  /** What it leaves, that counted. */
+  left: number;
+  /** Whether it opens only once what's asked for is counted. */
+  opened: boolean;
+  /** The day a period would otherwise open that this one now holds. */
+  insteadOf: string | undefined;
+}
+
 /** What asking for Time off does to its Type's Rolling periods. */
 export interface RollingAsking {
   unit: DayUnit;
   length: RollingSetting["length"];
+  runs: RollingSetting["runs"];
+  /** Forward, each period it falls in, in date order; none backward. */
+  periods: PeriodAsked[];
   /** Its first day, which `before` and `after` are read for. */
   from: string;
   /** What could be taken that day without it: below nothing when over. */
@@ -159,9 +177,31 @@ export function askingInRolling({
     if (amount > 0) own.push({ date, amount, entitlement });
     if (more > amount) put.add(date);
   }
+  const openedWithout = without.periods.map(({ start }) => start);
   return {
     unit,
     length: setting.length,
+    runs: setting.runs,
+    periods: having.periods.flatMap(({ start, end, left }) => {
+      let amount = 0;
+      for (const [date, on] of askedOn) {
+        if (start <= date && date <= end) amount += on;
+      }
+      if (amount === 0) return [];
+      const opened = !openedWithout.includes(start);
+      return [
+        {
+          start,
+          end,
+          amount,
+          left,
+          opened,
+          insteadOf: opened
+            ? openedWithout.find((day) => start < day && day <= end)
+            : undefined,
+        },
+      ];
+    }),
     from,
     before: without.balanceOn(from).left,
     after: having.balanceOn(from).left,
@@ -202,22 +242,63 @@ function daysNamed(dates: readonly string[]) {
     .join(", ");
 }
 
-/** What could be taken on its first day: "On 3 May 2027, 5 days could be taken." */
-export const couldBeTakenText = ({
-  from,
-  before,
-  unit,
-}: Pick<RollingAsking, "from" | "before" | "unit">) =>
-  `On ${shortDayText(from)}, ${countedText(Math.max(0, before), unit)} could be taken.`;
+/** "2 days in the 12 months 8 Jun 2026 – 7 Jun 2027". */
+const inPeriodText = (
+  { amount, ...dates }: PeriodAsked,
+  { unit, length }: Pick<RollingAsking, "unit" | "length">,
+) =>
+  `${countedText(amount, unit)} in the ${onePeriodText(length)} ${periodDatesText(dates)}`;
 
-/** What's left without it and with it: "Left on 3 May 2027: 5 days → 1 day over". */
-export const leftInRollingText = ({
-  from,
-  before,
-  after,
-  unit,
-}: Pick<RollingAsking, "from" | "before" | "after" | "unit">) =>
-  `Left on ${shortDayText(from)}: ${fromToAmounts(before, after, unit)}`;
+/**
+ * Where it falls, a sentence each. Backward, what could be taken on its
+ * first day: "On 3 May 2027, 5 days could be taken." Forward, how much
+ * falls in each period and what that leaves: "2 days in the 12 months 8 Jun
+ * 2026 – 7 Jun 2027, leaving 1 day."
+ */
+export const fallsInText = (
+  asking: Pick<
+    RollingAsking,
+    "runs" | "periods" | "from" | "before" | "unit" | "length"
+  >,
+): string[] =>
+  asking.runs === "forward"
+    ? asking.periods.map(
+        (period) =>
+          `${inPeriodText(period, asking)}, leaving ${countedText(Math.max(0, period.left), asking.unit)}.`,
+      )
+    : [
+        `On ${shortDayText(asking.from)}, ${countedText(Math.max(0, asking.before), asking.unit)} could be taken.`,
+      ];
+
+/**
+ * Each forward period it starts, and the day one would have started
+ * without it: "Starts a new 12 months on 8 Mar 2027, not 14 Jun 2027."
+ */
+export const startsNewText = ({
+  periods,
+  length,
+}: Pick<RollingAsking, "periods" | "length">): string[] =>
+  periods
+    .filter(({ opened }) => opened)
+    .map(
+      ({ start, insteadOf }) =>
+        `Starts a new ${onePeriodText(length)} on ${shortDayText(start)}${insteadOf === undefined ? "" : `, not ${shortDayText(insteadOf)}`}.`,
+    );
+
+/**
+ * What's left without it and with it. Backward, on its first day: "Left on 3
+ * May 2027: 5 days → 1 day over". Forward, in each period it falls in: "2
+ * days in the 12 months 8 Jun 2026 – 7 Jun 2027, left: 3 days → 1 day".
+ */
+export const leftInRollingText = (asking: RollingAsking): string[] =>
+  asking.runs === "forward"
+    ? asking.periods.map(
+        (period) =>
+          `${inPeriodText(period, asking)}, left: ${fromToAmounts(period.left + period.amount, period.left, asking.unit)}`,
+      )
+    : [
+        `Left on ${shortDayText(asking.from)}: ${fromToAmounts(asking.before, asking.after, asking.unit)}`,
+      ];
 
 /**
  * What it puts over, a warning each and never a refusal: its own days, then
@@ -225,7 +306,7 @@ export const leftInRollingText = ({
  * any further over, that what's left is.
  */
 export function overRollingText(
-  { unit, length, from, before, after, over, puts }: RollingAsking,
+  { unit, length, runs, from, before, after, over, puts }: RollingAsking,
   family: Family,
 ): string[] {
   const given =
@@ -235,7 +316,7 @@ export function overRollingText(
   const warnings = [
     ...(over.amount > 0
       ? [
-          `${countedText(over.amount, unit)} over ${given} in any ${rollingLengthText(length)}: ${daysNamed(over.dates)}.`,
+          `${countedText(over.amount, unit)} over ${given} ${rollingSpanText({ length, runs })}: ${daysNamed(over.dates)}.`,
         ]
       : []),
     ...puts.map(

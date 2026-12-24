@@ -66,8 +66,9 @@ import { columnDaysOf, spanDaysOf } from "../lib/day-lengths";
 import { NewArrivalFields, WhichArrival, WhoSees } from "./arrival-fields";
 import {
   askingInRolling,
-  couldBeTakenText,
+  fallsInText,
   overRollingText,
+  startsNewText,
 } from "../lib/rolling-asking";
 import { DayColumns } from "./day-columns";
 import { WhatItsFor } from "./occasion-choice";
@@ -101,7 +102,8 @@ export interface TimeOffDraft {
  * entered it themself, further back than the Type's backdating limit.
  *
  * Of a Type counted per Rolling period (ADR 0103) it says what could be
- * taken on the first day, warning (never refusing) of its days over and of
+ * taken on the first day, or, one running forward, how much falls in each
+ * period and when it starts a new one, warning (never refusing) of its days over and of
  * leave already there it would put over.
  *
  * A Type counted per Arrival (ADRs 0083, 0084) asks "Which Arrival?",
@@ -629,11 +631,14 @@ export function TimeOffForm({
                 {sentence}
               </p>
             ))}
-            {inRolling && (
-              <p className="text-muted-foreground">
-                {couldBeTakenText(inRolling)}
-              </p>
-            )}
+            {inRolling &&
+              [...fallsInText(inRolling), ...startsNewText(inRolling)].map(
+                (sentence) => (
+                  <p key={sentence} className="text-muted-foreground">
+                    {sentence}
+                  </p>
+                ),
+              )}
             {leaves?.leaves.map((sentence) => (
               <p key={sentence} className="text-muted-foreground">
                 {sentence}

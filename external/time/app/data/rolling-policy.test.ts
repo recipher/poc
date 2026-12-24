@@ -12,10 +12,10 @@ import { effectivePolicy } from "../lib/effective-policy.ts";
 import {
   doesNotCount,
   noCarryOver,
-  type RollingSetting,
   settingsValues,
   type TypeSettings,
 } from "../lib/policies.ts";
+import type { RollingSetting } from "../lib/rolling-setting.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { typeSettingsInput } from "./policy-input.server.ts";
 
@@ -98,6 +98,10 @@ describe("setting a Type per Rolling period", () => {
     ["days", perRolling({ allowance: 2.5 })],
     ["hours, not pro-rated", perRolling({ unit: "hours", proRate: false })],
     ["weeks long", perRolling({ length: { count: 52, unit: "weeks" } })],
+    [
+      "from the first day taken",
+      perRolling({ runs: "forward", unit: "hours", allowance: 4800 }),
+    ],
     ["none at all", perRolling({ allowance: 0 })],
     ["the unit left to the layers above", inheriting()],
     [
@@ -128,6 +132,7 @@ describe("setting a Type per Rolling period", () => {
       perRolling(),
       perOccasion,
       perRolling({ unit: "hours" }),
+      perRolling({ runs: "forward" }),
       { ...annual, counting: doesNotCount },
       perRolling(),
       annual,
@@ -177,7 +182,7 @@ describe("setting a Type per Rolling period", () => {
     });
   });
 
-  it("is had whole, by the check, which has room for the other direction", async () => {
+  it("is had whole, by the check", async () => {
     const type = await added("Checked leave");
     const { id } = await data.defaultPolicy();
     const row = (values: Record<string, unknown>) =>
@@ -212,13 +217,6 @@ describe("setting a Type per Rolling period", () => {
         /policy_types_(rolling|unit_amounts)_check/,
       );
     }
-
-    await row({ rollingRuns: "forward" }).execute();
-
-    // Until it's worked out, it reads as the server before reads it.
-    expect((await entryOf(type.id)) as TypeSettings).toMatchObject({
-      counting: { per: "none" },
-    });
   });
 });
 
@@ -234,6 +232,7 @@ describe("what the form may send of a Type counted per Rolling period", () => {
       perRolling(),
       perRolling({ unit: "hours", allowance: 450, proRate: false }),
       inheriting({ length: { count: 1, unit: "weeks" } }),
+      perRolling({ runs: "forward" }),
     ]) {
       expect(typeSettingsInput.parse(settingsValues(settings))).toEqual(
         settings,
@@ -269,7 +268,7 @@ describe("what the form may send of a Type counted per Rolling period", () => {
     ]);
   });
 
-  it("is refused in weeks, with a length out of bounds, or running forward", () => {
+  it("is refused in weeks, with a length out of bounds, or running neither way", () => {
     expect(errorsOf({ ...sent, unit: "weeks" })).toContainEqual([
       "unit",
       "Choose days or hours",
@@ -288,9 +287,14 @@ describe("what the form may send of a Type counted per Rolling period", () => {
     expect(
       errorsOf({ ...sent, rollingLength: "53", rollingLengthUnit: "weeks" }),
     ).toEqual([["rollingLength", "Give a whole number of weeks from 1 to 52"]]);
-    expect(errorsOf({ ...sent, rollingRuns: "forward" })).toEqual([
-      ["rollingRuns", "Choose back from each day taken"],
-    ]);
+    for (const rollingRuns of ["", "sideways"]) {
+      expect(errorsOf({ ...sent, rollingRuns })).toEqual([
+        [
+          "rollingRuns",
+          "Choose from the first day taken, or back from each day taken",
+        ],
+      ]);
+    }
   });
 });
 

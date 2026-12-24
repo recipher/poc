@@ -7,7 +7,14 @@ import {
   countingMayAffect,
 } from "../../lib/counting-change";
 import type { Resolved } from "../../lib/effective-policy";
-import type { CountingPer, PolicyEntry, Type, Unit } from "../../lib/policies";
+import type {
+  Counting,
+  CountingPer,
+  PolicyEntry,
+  Type,
+  Unit,
+} from "../../lib/policies";
+import type { RollingRuns } from "../../lib/rolling-setting";
 import type { PolicyFormResult } from "../../lib/policy-forms";
 import { handBackLabel, type NamedPolicy } from "./dialog-values";
 
@@ -18,12 +25,19 @@ interface Doing {
   when: string;
 }
 
+/** How `counting` counts, and which way it runs where it does. */
+const wayOf = (counting: Counting) => ({
+  per: counting.per,
+  runs: counting.per === "rolling" ? counting.runs : undefined,
+});
+
 /**
  * What saving, and taking the Type off the Policy, would each do to what's
  * already there of `type` (ADR 0103), with the Workers it reaches counted,
  * and only the lines that apply. A note, never a refusal. The Policy page's
  * action works it out afresh for each way chosen (`preview-type`), and it's
- * asked only where per Occasion is on either side.
+ * asked only where per Occasion is on either side, or Rolling periods
+ * start or turn the other way.
  */
 export function CountingEffectsNote({
   type,
@@ -32,6 +46,7 @@ export function CountingEffectsNote({
   above,
   counts,
   unit,
+  runs,
   withdraws,
   action,
 }: {
@@ -44,20 +59,22 @@ export function CountingEffectsNote({
   /** How the dialog would have it count, and in what. */
   counts: CountingPer;
   unit: Unit;
+  /** Which way a Rolling period would run, whatever is chosen. */
+  runs: RollingRuns;
   /** Whether the dialog offers to withdraw it. */
   withdraws: boolean;
   /** Where to ask, for a Policy set up in one go: the page's own unless given. */
   action?: string | undefined;
 }) {
   const settingUp = action !== undefined;
-  const aboveCounts = above?.settings.counting.per;
+  const aboveCounts = above && wayOf(above.settings.counting);
   // A Policy set up in one go says nothing of its Workers yet.
   const now =
     entry === undefined || settingUp
       ? aboveCounts
       : entry === "withdrawn"
         ? undefined
-        : entry.counting.per;
+        : wayOf(entry.counting);
   const doing: Doing[] = [
     {
       how: "set",
@@ -75,15 +92,18 @@ export function CountingEffectsNote({
     });
   }
   const { submit, state, data } = useFetcher<PolicyFormResult>();
-  const asked = countingMayAffect(type, now, [counts, aboveCounts]);
+  const asked = countingMayAffect(type, now, [
+    { per: counts, runs },
+    aboveCounts,
+  ]);
   const typeId = type.id;
   useEffect(() => {
     if (!asked) return;
     void submit(
-      { intent: "preview-type", typeId, counts, unit },
+      { intent: "preview-type", typeId, counts, unit, runs },
       { method: "post", ...(action && { action }) },
     );
-  }, [asked, submit, typeId, counts, unit, action]);
+  }, [asked, submit, typeId, counts, unit, runs, action]);
   if (!asked) return null;
   if (state !== "idle") {
     return (
