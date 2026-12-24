@@ -80,7 +80,14 @@ describe("get_my_time_off", () => {
 
     expect((await asked(worker)).status).toBe(200);
     expect(await resultOf(asked(worker))).toEqual({
-      leaveYear: { year: 2026, firstDay: "2026-01-01", lastDay: "2026-12-31" },
+      leaveYears: [
+        {
+          name: "2026",
+          year: 2026,
+          firstDay: "2026-01-01",
+          lastDay: "2026-12-31",
+        },
+      ],
       link: "/time/my-time-off/2026",
       types: {
         total: 3,
@@ -163,7 +170,14 @@ describe("get_my_time_off", () => {
 
     const next = await resultOf(asked(worker, { year: 2027 }));
     expect(next).toMatchObject({
-      leaveYear: { year: 2027, firstDay: "2027-01-01", lastDay: "2027-12-31" },
+      leaveYears: [
+        {
+          name: "2027",
+          year: 2027,
+          firstDay: "2027-01-01",
+          lastDay: "2027-12-31",
+        },
+      ],
       link: "/time/my-time-off/2027",
     });
     expect(next.timeOff.items).toEqual([
@@ -529,14 +543,14 @@ describe("get_my_time_off", () => {
     const theirs = await resultOf(
       asked(worker, { today: "2026-12-31" }, "2027-01-01"),
     );
-    expect(theirs).toMatchObject({ leaveYear: { year: 2026 } });
+    expect(theirs).toMatchObject({ leaveYears: [{ year: 2026 }] });
     expect(theirs.balances.items).toEqual([
       expect.objectContaining({ taken: 0, booked: 1 }),
     ]);
 
     // Left out, today is UTC's: the next Leave year.
     expect(await resultOf(asked(worker, {}, "2027-01-01"))).toMatchObject({
-      leaveYear: { year: 2027 },
+      leaveYears: [{ year: 2027 }],
     });
   });
 
@@ -556,7 +570,7 @@ describe("get_my_time_off", () => {
     // 09:00 on 1 January in Auckland is 20:00 on 31 December in UTC.
     expect(
       await resultOf(asked(worker, { today: "2027-01-01" }, "2026-12-31")),
-    ).toMatchObject({ leaveYear: { year: 2027 } });
+    ).toMatchObject({ leaveYears: [{ year: 2027 }] });
     const lastYear = await resultOf(
       asked(worker, { today: "2027-01-01", year: 2026 }, "2026-12-31"),
     );
@@ -606,7 +620,7 @@ describe("get_my_time_off", () => {
     for (const near of ["2026-06-14", "2026-06-15", "2026-06-16"]) {
       expect(await asked(worker, { today: near })).toMatchObject({
         status: 200,
-        result: { leaveYear: { year: 2026 } },
+        result: { leaveYears: [{ year: 2026 }] },
       });
     }
   });

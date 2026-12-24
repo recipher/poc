@@ -246,7 +246,7 @@ async function figuresOf(
         typeId: balance.type.id,
         typeName: balance.type.name,
         unit: balance.unit,
-        year: balance.year,
+        bounds: balance.bounds,
         figures: {
           entitlement: balance.entitlement.days,
           takenAndBooked: balance.taken + balance.booked + balance.awaiting,

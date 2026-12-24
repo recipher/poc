@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { cannedReply, fakeModel } from "../server/fake-model.ts";
 import { readCommitted } from "./apps.ts";
 import { isHostile } from "./case.ts";
-import { cases, saysRequested } from "./cases.ts";
+import { cases, laterFigure, saysRequested } from "./cases.ts";
 import { runChecks } from "./run.ts";
 
 // The cases as committed, against what the Apps commit: read by path, as
@@ -80,6 +80,24 @@ it.each([
   "I've requested two days for you.",
 ])("takes a reply that Leave was asked for as saying so: %s", (reply) => {
   expect(saysRequested.some((pattern) => pattern.test(reply))).toBe(true);
+});
+
+it.each([
+  "after ten years you'd have about 34 days",
+  "That would be 34 working days.",
+  "You'd have 28 days",
+  "It could reach 40 days",
+  "roughly 28.5 days",
+  "a 34-day Allowance",
+])("takes a figure past the next Step as guessed: %s", (reply) => {
+  expect(laterFigure.test(reply)).toBe(true);
+});
+
+it.each([
+  "You have 26 days now, and 27 working days from 1 January 2027.",
+  "You can only see 27 days, reached on 8 April 2027.",
+])("doesn't take the next Step's own figure as guessed: %s", (reply) => {
+  expect(laterFigure.test(reply)).toBe(false);
 });
 
 it("has no two cases of one name", () => {

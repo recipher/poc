@@ -202,6 +202,7 @@ describe("Reminding a Worker before carried days lapse", () => {
         unusedDays: 5,
         lastDay: "2027-03-31",
         carriedFromYear: 2026,
+        carriedFrom: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
       },
     ]);
   });
@@ -521,6 +522,7 @@ describe("Reminding each part of Protected days", () => {
         lastDay: "2027-12-31",
         protectedBy: "Maternity leave",
         carriedFromYear: 2026,
+        carriedFrom: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
       },
     ]);
     expect(await partsRemindedOf(partIds)).toEqual({ [partIds[0]!]: true });
@@ -707,6 +709,7 @@ describe("Reminding each Tier part on its own (ADR 0088)", () => {
         unusedDays: 3,
         lastDay: "2028-03-31",
         carriedFromYear: 2026,
+        carriedFrom: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
       },
     ]);
     expect(await marksOf([into2027], [partId])).toEqual({
@@ -753,6 +756,7 @@ describe("Reminding each Tier part on its own (ADR 0088)", () => {
         unusedDays: 3,
         lastDay: "2028-01-31",
         carriedFromYear: 2026,
+        carriedFrom: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
       }),
     ]);
   });

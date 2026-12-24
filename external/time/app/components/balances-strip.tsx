@@ -18,6 +18,7 @@ import {
 } from "../lib/balances";
 import type { YearEnd } from "../lib/carry-overs";
 import { shortDayText } from "../lib/days";
+import { leaveYearDatesText } from "../lib/leave-year-names";
 import {
   serviceDateText,
   serviceLineOf,
@@ -249,7 +250,7 @@ function BalanceCard({
               )}
             </span>
             <span className="text-xs text-muted-foreground">
-              {shortDayText(bounds.start)} – {shortDayText(bounds.end)}
+              {leaveYearDatesText(bounds)}
             </span>
             {split ? (
               <SplitRows balance={balance} rows={rows} />
@@ -305,7 +306,7 @@ function BalanceCard({
       </Popover>
       {balance.cutFrom && (
         <p className="mb-1 px-1 text-xs text-muted-foreground">
-          {cutDownYearText(bounds.start)}
+          {cutDownYearText(bounds.start, forApprover)}
         </p>
       )}
       <div className="flex flex-col gap-1 px-1">
