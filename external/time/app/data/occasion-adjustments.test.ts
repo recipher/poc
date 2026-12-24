@@ -46,7 +46,7 @@ beforeAll(async () => {
   bereavement = await offered("Bereavement leave");
   caring = await offered("Caring leave", {
     unit: "weeks",
-    gives: { allowance: 7 },
+    gives: { allowance: 1 },
   });
   hourly = await offered("Hourly leave", {
     unit: "hours",

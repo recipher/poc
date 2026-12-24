@@ -217,7 +217,7 @@ describe("what changing how a Type counts would do", () => {
     expect((await effects("occasion", "hours")).set).toEqual(none);
     const worker = await workerIn("BJ");
     await takes(worker, typeId, ["2026-07-06"], { date });
-    await counts(occasion({ unit: "weeks", gives: { allowance: 7 } }));
+    await counts(occasion({ unit: "weeks", gives: { allowance: 1 } }));
     await takes(worker, typeId, ["2026-07-13", "2026-07-19"], {
       date: "2026-06-06",
     });
