@@ -22,13 +22,14 @@ import { countryOf } from "./policy-layers.server.ts";
  * is made `minutes`, read in `trx` before it's applied: those under it, by
  * Country, whose Effective Policy resolves to another, each with the ids
  * of the Types it counts in hours (`countsInHours`), whose Time off to
- * come a Recount counts again.
+ * come a Recount counts again, unless an Arrival or an Occasion fixed
+ * another unit for it.
  */
 export async function workersWhoseStandardDayChanges(
   trx: Transaction<DB>,
   policy: PolicyRow,
   minutes: number | null,
-): Promise<{ id: string; typeIds: string[] }[]> {
+): Promise<{ id: string; hourlyTypeIds: string[] }[]> {
   const before = await readPoliciesInUse(trx, countryOf(policy));
   const after = before.map((row) =>
     row.id === policy.id ? { ...row, standardDay: minutes } : row,
@@ -42,13 +43,13 @@ export async function workersWhoseStandardDayChanges(
     ) {
       return [];
     }
-    const typeIds = [
+    const hourlyTypeIds = [
       ...new Set(stack.flatMap(({ entries }) => Object.keys(entries))),
     ].filter((typeId) => {
       const resolved = resolveType(stack, typeId);
       return resolved !== undefined && countsInHours(resolved.settings);
     });
-    return [{ id: worker.id, typeIds }];
+    return [{ id: worker.id, hourlyTypeIds }];
   });
 }
 

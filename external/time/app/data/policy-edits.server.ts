@@ -403,14 +403,13 @@ export function createPolicyEdits(author: Author) {
       { standardDayMinutes: minutes },
     );
     let recounted = 0;
-    for (const { id, typeIds } of changed) {
-      if (typeIds.length === 0) continue;
+    for (const { id, hourlyTypeIds } of changed) {
       recounted += await recount(
         trx,
         [id],
         today,
         systemCauses.standardDayChanged,
-        typeIds,
+        hourlyTypeIds,
       );
     }
     return [{ ok: true, value: await readPolicy(trx, policyId) }, recounted];
