@@ -87,6 +87,7 @@ describe("receiving Worker's Events into Time's Copy of Workers", () => {
       country: "GB",
       region: "GB-ENG",
       startDate: "2026-01-05",
+      serviceDate: null,
       leavingDate: null,
       accountId: acme,
       payGroupId: "01KH00000000000000000000P1",
@@ -105,6 +106,28 @@ describe("receiving Worker's Events into Time's Copy of Workers", () => {
       event("Worker changed", { id, leavingDate: undefined, version: 2 }),
     );
     expect(await copyOf(id)).toMatchObject({ leavingDate: null });
+  });
+
+  it("keeps the Service date, and none from an Event without one", async () => {
+    const id = "01KH00000000000000000000W5";
+    await receive(db, event("Worker added", { id, serviceDate: "2002-03-01" }));
+    expect(await copyOf(id)).toMatchObject({ serviceDate: "2002-03-01" });
+
+    await receive(
+      db,
+      event("Worker changed", { id, serviceDate: null, version: 2 }),
+    );
+    expect(await copyOf(id)).toMatchObject({ serviceDate: null });
+
+    await receive(
+      db,
+      event("Worker announced", { id, serviceDate: "2002-04-01", version: 3 }),
+    );
+    expect(await copyOf(id)).toMatchObject({ serviceDate: "2002-04-01" });
+
+    // From a publisher before Workers had one.
+    await receive(db, event("Worker changed", { id, version: 4 }));
+    expect(await copyOf(id)).toMatchObject({ serviceDate: null });
   });
 
   it.each([

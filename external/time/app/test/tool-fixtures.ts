@@ -87,6 +87,7 @@ export async function toolFixtures() {
       email: `worker${number}@example.com`,
       startDate: "2020-01-06",
       leavingDate: null as string | null,
+      serviceDate: null as string | null,
       accountId: null as string | null,
       payGroupId: null as string | null,
       archived: false,

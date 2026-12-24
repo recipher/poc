@@ -26,6 +26,7 @@ export const policyWorkerColumns = (
     "workerCopies.country",
     "workerCopies.accountId",
     "workerCopies.startDate",
+    "workerCopies.serviceDate",
     "workerCopies.leavingDate",
     eb.fn
       .coalesce("accountCopies.archived", eb.val(false))
@@ -74,6 +75,8 @@ export interface WorkerWithPolicy extends PolicyWorker {
   id: string;
   name: string;
   startDate: string;
+  /** The day their Length of service counts from, if before the Start date. */
+  serviceDate: string | null;
   leavingDate: string | null;
   policy: EffectivePolicy;
 }

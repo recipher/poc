@@ -255,6 +255,8 @@ export interface WorkerUnder {
   accountArchived: boolean;
   /** Their first day employed, from which their Entitlements run. */
   startDate: string;
+  /** The day their Length of service counts from, if before the Start date. */
+  serviceDate: string | null;
   /** Their last day employed, if one is set: their Entitlements run to it. */
   leavingDate: string | null;
 }

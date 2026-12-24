@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { serviceLineOf, serviceReasonText, serviceText } from "./steps-text.ts";
+import {
+  serviceDateText,
+  serviceLineOf,
+  serviceReasonText,
+  serviceText,
+} from "./steps-text.ts";
 
 // How Steps (ADR 0105) read on a Balance card.
 
@@ -92,5 +97,11 @@ describe("the reason on the opened card", () => {
     ).toBe(
       "Their Allowance is 10 days because they hadn’t reached 6 months’ service by 31 Dec 2027.",
     );
+  });
+  it("says where service counts from, only from before the Start date", () => {
+    expect(serviceDateText({ step: reached, serviceDate: "2002-03-01" })).toBe(
+      "Service counts from 1 Mar 2002, before the Start date.",
+    );
+    expect(serviceDateText({ step: reached })).toBeUndefined();
   });
 });

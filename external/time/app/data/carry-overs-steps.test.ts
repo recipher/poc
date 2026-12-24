@@ -21,7 +21,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 
 // A Carry-over keeps the Steps its Leave year closed by (ADR 0105), so a
-// corrected Start date or Leaving date picks the Step again from them, up
+// corrected Start date, Service date or Leaving date picks the Step again from them, up
 // or down, in every closed year they now give another Allowance, and no
 // Policy change reaches it. Everyone's Leave year runs from 1 January under
 // the Default Policy, and all that's left carries for good, so each year's
@@ -43,12 +43,18 @@ const starts = {
   "Tendai Moyo": "2025-07-01",
   "Mariana Quispe": "2022-07-01",
   "Íñigo Fernández": "2025-07-01",
+  "Hannah Price": "2025-07-01",
+  "Oliver Bennett": "2025-07-01",
+  "Aminata Diop": "2025-07-01",
 } as const;
 const luka = worker("Luka Kovačević");
 const lotte = worker("Lotte Peeters");
 const tendai = worker("Tendai Moyo");
 const mariana = worker("Mariana Quispe");
 const inigo = worker("Íñigo Fernández");
+const hannah = worker("Hannah Price");
+const oliver = worker("Oliver Bennett");
+const aminata = worker("Aminata Diop");
 
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const today = "2029-01-11";
@@ -99,7 +105,11 @@ const versions = new Map<string, number>();
 /** Worker announces `changed` of `who`, whose dates are otherwise `starts`'. */
 async function changes(
   who: (typeof seededWorkers)[number],
-  changed: { startDate?: string; leavingDate?: string | null },
+  changed: {
+    startDate?: string;
+    serviceDate?: string | null;
+    leavingDate?: string | null;
+  },
   on = today,
 ) {
   const version = (versions.get(who.id) ?? 1) + 1;
@@ -183,9 +193,10 @@ beforeAll(async () => {
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
     owner,
   );
-  for (const who of [luka, lotte, tendai, mariana, inigo]) {
+  for (const who of [luka, lotte, tendai, mariana, inigo, oliver, aminata]) {
     await changes(who, {}, "2026-01-05");
   }
+  await changes(hannah, { serviceDate: "2021-07-01" }, "2026-01-05");
   for (const madeOn of ["2027-01-05", "2028-01-05", "2029-01-05"]) {
     await makeCarryOvers(db, madeOn);
   }
@@ -352,6 +363,75 @@ describe("A Carry-over of a Type with Steps", () => {
       [27, 53],
       [28, 81],
     ]);
+  });
+
+  it("closes by a Service date", async () => {
+    // 5 years' service in 2026.
+    expect(
+      (await figuresOf(hannah.id)).map(([allowance]) => allowance),
+    ).toEqual([30, 30, 30]);
+  });
+
+  it("picks the Step again for a Service date given, in every closed year it changes, telling nobody, and back down when it's cleared", async () => {
+    const outboxed = () => db.selectFrom("outbox").select("id").execute();
+    const waiting = await outboxed();
+    const [stepless2026] = await carriedOf(oliver.id, stepless.id);
+
+    await changes(oliver, { serviceDate: "2022-07-01" });
+
+    // 4 years' service reached in 2026, 5 in 2027.
+    expect(await figuresOf(oliver.id)).toEqual([
+      [29, 29],
+      [30, 59],
+      [30, 89],
+    ]);
+    const [first] = await carriedOf(oliver.id);
+    const [history] = await createEntitlementsData(
+      db,
+      alice,
+      memoryPublisher(),
+    ).carryOverHistories([first!.id]);
+    expect(history!.fixings).toEqual([
+      expect.objectContaining({
+        cause: "Service date changed",
+        allowance: { before: 26, after: 29 },
+      }),
+    ]);
+
+    await changes(oliver, {});
+    expect(await figuresOf(oliver.id)).toEqual([
+      [26, 26],
+      [27, 53],
+      [28, 81],
+    ]);
+    expect((await changesOf(first!.id)).at(-1)).toMatchObject({
+      by: SYSTEM,
+      reason: "Service date changed",
+      before: { allowance: 29 },
+      after: { allowance: 26 },
+    });
+    // Its years change no Allowance, so they're left alone.
+    expect(await changesOf(stepless2026!.id)).toHaveLength(1);
+    expect(await outboxed()).toEqual(waiting);
+  });
+
+  it("names the Service date for the Step where the Start date changes with it, and the Start date for the days employed", async () => {
+    await changes(aminata, {
+      startDate: "2026-07-02",
+      serviceDate: "2021-07-01",
+    });
+
+    // 183 of 2026's 365 days: of 30, 15.04, and of the stepless 10, 5.01.
+    expect((await figuresOf(aminata.id))[0]).toEqual([30, 15.5]);
+    const [first] = await carriedOf(aminata.id);
+    expect((await changesOf(first!.id)).at(-1)!.reason).toBe(
+      "Service date changed",
+    );
+    const [without] = await carriedOf(aminata.id, stepless.id);
+    expect(without!.leftOver).toBe(5.5);
+    expect((await changesOf(without!.id)).at(-1)!.reason).toBe(
+      "Start date changed",
+    );
   });
 
   it("lets nobody change its Steps, and the server a deploy behind fix it again without them", async () => {

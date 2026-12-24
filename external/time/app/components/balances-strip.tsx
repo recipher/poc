@@ -17,7 +17,11 @@ import {
 } from "../lib/balances";
 import type { YearEnd } from "../lib/carry-overs";
 import { shortDayText } from "../lib/days";
-import { serviceLineOf, serviceReasonText } from "../lib/steps-text";
+import {
+  serviceDateText,
+  serviceLineOf,
+  serviceReasonText,
+} from "../lib/steps-text";
 import { patternToneOf } from "../lib/pattern-tones";
 import {
   amountText,
@@ -177,6 +181,7 @@ function BalanceCard({
   const colour = typeColour(balance.colour);
   const { allowance, service } = entitlement;
   const line = service && serviceLineOf(service, allowance, unit);
+  const countsFrom = service && serviceDateText(service);
   const [gives, ...rest] = madeUpText(type.name, entitlement, unit);
   const rows = balanceRowsOf(balance, today, timeOff);
   const split =
@@ -261,6 +266,7 @@ function BalanceCard({
                   }),
                 ]
               : []),
+            ...(countsFrom ? [countsFrom] : []),
             ...rest,
             ...requirements.flatMap(({ madeUp }) => (madeUp ? [madeUp] : [])),
           ].map((sentence) => (

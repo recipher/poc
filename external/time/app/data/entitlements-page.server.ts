@@ -459,6 +459,7 @@ export async function entitlementsOfWorkers(
       accountId: string | null;
       accountArchived: boolean;
       startDate: string;
+      serviceDate: string | null;
       leavingDate: string | null;
     }[];
     adjustments: readonly (Adjustment & { workerId: string })[];

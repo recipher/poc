@@ -403,6 +403,7 @@ export function createTimeOffReads(
           "workerCopies.accountId",
           "workerCopies.archived",
           "workerCopies.startDate",
+          "workerCopies.serviceDate",
           "workerCopies.leavingDate",
           "accountCopies.archived as accountArchived",
         ])

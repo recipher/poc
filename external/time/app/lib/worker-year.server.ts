@@ -503,6 +503,7 @@ export async function readWorkerYear(
       leaveYears,
       types: policy.types,
       startDate: worker.startDate,
+      serviceDate: worker.serviceDate,
       leavingDate: worker.leavingDate,
       days,
       protectingDays,

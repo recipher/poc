@@ -67,9 +67,9 @@ export interface SteppedAllowance {
   step?: ReachedStep;
   /**
    * The next Step to change it, with the first day of the Leave year it
-   * counts for: none after the last, or where they leave first. Where
-   * several count from the same Leave year, the last of them, as that's
-   * what the year will have.
+   * counts for, or the Start date if later: none after the last, or where
+   * they leave first. Where several count from the same Leave year, the
+   * last of them, as that's what the year will have.
    */
   next?: ReachedStep & { countsFrom: string };
 }
@@ -77,10 +77,11 @@ export interface SteppedAllowance {
 /**
  * The Allowance a Worker has throughout the Leave year `bounds`, of a Type
  * giving `allowance` before the first of its `steps`, if it has any. Length
- * of service counts from the Start date, a Step being reached on the same
- * date that many months on, or the month's last day. It's measured on the
- * last day they're employed in the year, or for Steps that count from the
- * next Leave year, the first; one reached on the day measured counts.
+ * of service counts from the Service date, or the Start date without one, a
+ * Step being reached on the same date that many months on, or the month's
+ * last day. It's measured on the last day they're employed in the year, or
+ * for Steps that count from the next Leave year, the first; one reached on
+ * the day measured counts.
  *
  * `next` is given only with `yearHolding`, the Worker's Leave year holding
  * a day.
@@ -99,10 +100,10 @@ export function allowanceBySteps({
   yearHolding?: (day: string) => LeaveYearBounds;
 }): SteppedAllowance {
   if (!steps) return { allowance };
-  const { startDate, leavingDate } = employment;
+  const { startDate, serviceDate, leavingDate } = employment;
   const reached = steps.list.map((step): ReachedStep => ({
     ...step,
-    reachedOn: addMonths(startDate, step.months),
+    reachedOn: addMonths(serviceDate ?? startDate, step.months),
   }));
   const measured = (year: LeaveYearBounds) =>
     measuredOn(steps.countFrom, year, employment);
@@ -116,8 +117,9 @@ export function allowanceBySteps({
   const nextYear = () => {
     if (!following || !yearHolding) return undefined;
     const { reachedOn } = following;
-    const year = yearHolding(reachedOn);
-    return steps.countFrom === "next" && reachedOn > year.start
+    // Reached before they start, by a Service date, it counts from then.
+    const year = yearHolding(reachedOn > startDate ? reachedOn : startDate);
+    return steps.countFrom === "next" && reachedOn > measured(year)
       ? yearHolding(addDays(year.end, 1))
       : year;
   };
@@ -131,13 +133,20 @@ export function allowanceBySteps({
     allowance: step?.allowance ?? allowance,
     ...(step && { step }),
     ...(year &&
-      !leavesFirst && { next: { ...stepIn(year)!, countsFrom: year.start } }),
+      !leavesFirst && {
+        next: {
+          ...stepIn(year)!,
+          countsFrom: startDate > year.start ? startDate : year.start,
+        },
+      }),
   };
 }
 
 /** The Length of service behind a Leave year's Allowance, for its card. */
-export type ServiceBehind = Pick<SteppedAllowance, "next"> &
-  (
+export type ServiceBehind = Pick<SteppedAllowance, "next"> & {
+  /** The Service date it counts from, where there is one. */
+  serviceDate?: string;
+} & (
     | { step: ReachedStep }
     /** Before the first Step: its months, not reached by the day measured. */
     | { step?: undefined; firstStep: number; measuredOn: string }
@@ -152,6 +161,7 @@ export function serviceBehind(
   of: Parameters<typeof allowanceBySteps>[0] & { steps: Steps },
 ): ServiceBehind {
   const { step, next } = allowanceBySteps(of);
+  const { serviceDate } = of.employment;
   return {
     ...(step
       ? { step }
@@ -160,6 +170,7 @@ export function serviceBehind(
           measuredOn: measuredOn(of.steps.countFrom, of.bounds, of.employment),
         }),
     ...(next && { next }),
+    ...(serviceDate && { serviceDate }),
   };
 }
 

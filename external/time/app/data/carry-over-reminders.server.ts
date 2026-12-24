@@ -59,6 +59,7 @@ import { dayInUnit } from "../lib/units.ts";
 interface RemindedWorker {
   workerId: string;
   startDate: string;
+  serviceDate: string | null;
   leavingDate: string | null;
   policy: EffectivePolicy;
 }
@@ -102,6 +103,7 @@ interface PartRow {
   country: string;
   accountId: string | null;
   startDate: string;
+  serviceDate: string | null;
   leavingDate: string | null;
   accountArchived: boolean;
 }
@@ -196,6 +198,7 @@ export async function remindCarryOvers(
       ? {
           workerId: row.workerId,
           startDate: row.startDate,
+          serviceDate: row.serviceDate,
           leavingDate: row.leavingDate,
           policy,
         }
@@ -477,6 +480,7 @@ async function unusedOf(
     bounds,
     employment: {
       startDate: candidate.startDate,
+      serviceDate: candidate.serviceDate,
       leavingDate: candidate.leavingDate,
     },
     adjustments: adjustments.filter((made) => made.typeId === typeId),

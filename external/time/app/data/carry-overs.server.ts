@@ -203,6 +203,8 @@ interface ClosingWorker {
   accountId: string | null;
   accountArchived: boolean;
   startDate: string;
+  /** The day their Length of service counts from, if before the Start date. */
+  serviceDate: string | null;
   leavingDate: string | null;
 }
 
@@ -345,6 +347,7 @@ async function makeWorkerCarryOvers(
     leaveYear,
     types: policy.types,
     startDate: worker.startDate,
+    serviceDate: worker.serviceDate,
     leavingDate: worker.leavingDate,
     days,
     pausing,
@@ -496,6 +499,7 @@ const tiersApart = (parts: readonly CarryOverPart[]) => ({
 export const carryOverCauses = {
   timeOffChanged: "Time off in the year changed",
   startDateChanged: "Start date changed",
+  serviceDateChanged: "Service date changed",
   leavingDateChanged: "Leaving date changed",
   carryOverChanged: "Carry-over into the year changed",
   workingPatternChanged: "Working pattern changed",
@@ -511,7 +515,8 @@ export type CarryOverCause =
  * its stored Waiting period ends after the year, the days to its end,
  * because of `cause`; for a changed Start date or Leaving date, also each
  * whose stored Steps now give its year another Allowance, whenever it was
- * (ADR 0105), which it's then fixed by; then on down the chain: a later one whose Leave year the days
+ * (ADR 0105), which it's then fixed by, and for a changed Service date,
+ * only those; then on down the chain: a later one whose Leave year the days
  * carried of a fixed one count in, for "Carry-over into the year changed",
  * until nothing changes. Each is fixed by its stored bounds, Allowance,
  * Waiting period, Paused by list, Floating Holidays and rule, never
@@ -540,11 +545,23 @@ export async function fixCarryOversAgain(
     today,
   }: {
     workerId: string;
-    from: string;
-    to: string;
-    cause: CarryOverCause;
     today: string;
-  },
+  } & (
+    | {
+        from: string;
+        to: string;
+        cause: Exclude<
+          CarryOverCause,
+          typeof carryOverCauses.serviceDateChanged
+        >;
+      }
+    // It changes only which Step a year has, so there are no days to give.
+    | {
+        from?: undefined;
+        to?: undefined;
+        cause: typeof carryOverCauses.serviceDateChanged;
+      }
+  ),
 ): Promise<number> {
   const rows = await trx
     .selectFrom("carryOvers")
@@ -555,7 +572,7 @@ export async function fixCarryOversAgain(
     .execute();
   const employment = await trx
     .selectFrom("workerCopies")
-    .select(["startDate", "leavingDate"])
+    .select(["startDate", "serviceDate", "leavingDate"])
     .where("id", "=", workerId)
     .executeTakeFirst();
   if (!employment) return 0;
@@ -570,9 +587,10 @@ export async function fixCarryOversAgain(
     return waitedTo && waitedTo > row.yearLastDay ? waitedTo : row.yearLastDay;
   };
   const overlapping = (row: CarryOverRow) =>
-    row.yearFirstDay <= to && reachOf(row) >= from;
+    from !== undefined && row.yearFirstDay <= to && reachOf(row) >= from;
   const recounting =
     cause === carryOverCauses.startDateChanged ||
+    cause === carryOverCauses.serviceDateChanged ||
     cause === carryOverCauses.leavingDateChanged;
   const steps = await readCarryOverSteps(trx, idsWithSteps(rows));
   // The Allowance its stored Steps give the year by the dates as they are
