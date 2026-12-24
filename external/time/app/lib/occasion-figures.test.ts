@@ -109,7 +109,7 @@ describe("Adjustments", () => {
     const [card] = occasionCardsIn(
       [
         occasion({
-          setting: setting({ unit: "weeks", gives: { allowance: 14 } }),
+          setting: setting({ unit: "weeks", gives: { allowance: 2 } }),
           adjustments: [adjustment(9), adjustment(-7, "Added too much")],
         }),
       ],
@@ -215,7 +215,7 @@ describe("what an Occasion gives", () => {
     ]);
   });
 
-  it("never scales weeks, nor where the setting doesn't pro-rate", () => {
+  it("counts weeks in calendar days, never scaled, nor scales where the setting doesn't pro-rate", () => {
     const by = { ...worker, patterns: [pattern("2026-01-05", 1)] };
     expect(
       occasionAllowanceOf(
@@ -224,7 +224,7 @@ describe("what an Occasion gives", () => {
           setting: setting({
             unit: "weeks",
             proRate: true,
-            gives: { allowance: 14 },
+            gives: { allowance: 2 },
           }),
         },
         by,

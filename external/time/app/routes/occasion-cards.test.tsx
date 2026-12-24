@@ -1,9 +1,15 @@
 import { memoryPublisher } from "@poc/events/server";
+import { administratorGrants } from "@poc/fga/testing";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { createEntitlementsData } from "../data/entitlements.server";
 import { createWorkingPatternsData } from "../data/working-patterns.server";
-import type { OccasionSetting, TypeSettings } from "../lib/policies";
+import {
+  doesNotCount,
+  type OccasionSetting,
+  type TypeSettings,
+} from "../lib/policies";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { ownerGrants, toolFixtures, type Worker } from "../test/tool-fixtures";
@@ -45,7 +51,7 @@ beforeAll(async () => {
   bereavement = await offered("Bereavement leave");
   caring = await offered("Caring leave", {
     unit: "weeks",
-    gives: { allowance: 7 },
+    gives: { allowance: 1 },
   });
   marriage = await offered("Marriage leave", {
     unit: "calendarDays",
@@ -105,7 +111,7 @@ async function works(worker: Worker, days: number, from: string) {
 }
 
 /** Opens the page at `url` afresh, in place of any before. */
-function opened(url: string, as: ReturnType<typeof asOwner>) {
+function opened(url: string, as: Parameters<typeof renderAt>[2]) {
   cleanup();
   renderAt(url, time, as);
 }
@@ -349,5 +355,64 @@ describe("a request's card", () => {
     );
     expect(card).not.toHaveTextContent("Within what they have");
     expect(card).not.toHaveTextContent("of this Type");
+  });
+});
+
+describe("a Policy's setting of 2 weeks", () => {
+  it("gives 2 weeks on the card, the form and the request's card", async () => {
+    const { id } = await team.offered("Bonding leave", "leave", {
+      approval: true,
+      backdating: "unlimited",
+      counting: doesNotCount,
+    });
+    opened("/policies/default", {
+      email: team.alice.email,
+      grants: administratorGrants(),
+      policies,
+      entitlements: createEntitlementsData(
+        team.db,
+        team.alice,
+        memoryPublisher(),
+      ),
+      today,
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /^Bonding / }));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("radio", { name: /^Per Occasion/ }));
+    fireEvent.click(dialog.getByRole("radio", { name: /^Weeks/ }));
+    fireEvent.change(dialog.getByRole("spinbutton", { name: "Allowance" }), {
+      target: { value: "2" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    await screen.findByRole("button", {
+      name: /^Bonding leave: 2 weeks an Occasion/,
+    });
+
+    const worker = await team.aWorker();
+    await asked(worker, id, ["2026-07-06", "2026-07-14"], {
+      date: "2026-06-05",
+    });
+    opened("/my-time-off/2026", asOwner(worker));
+    expect(await rowsOf("Bonding leave")).toEqual([
+      "5 Jun 20265 days left||1 week 2 days awaiting a decision",
+    ]);
+
+    const form = await picked(
+      "Monday 20 July 2026",
+      "Wednesday 22 July 2026",
+      "Bonding leave",
+    );
+    fireEvent.click(form.getByLabelText(/awaiting a decision · 5 days left$/));
+    expect(
+      form.getByRole("region", { name: "What it counts" }),
+    ).toHaveTextContent("Leaves 2 days of 2 weeks.");
+
+    opened(`/team/${worker.id}/2026`, asApprover(worker));
+    const card = within(
+      await screen.findByRole("region", { name: "To decide" }),
+    ).getByRole("article", { name: /^Bonding leave/ });
+    expect(
+      within(card).getByRole("group", { name: "Within what they have" }),
+    ).toHaveTextContent("Left: 2 weeks → 5 days");
   });
 });
