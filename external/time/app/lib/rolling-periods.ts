@@ -48,6 +48,8 @@ export const backwardPeriodOf = (
 export interface RollingDay {
   date: string;
   amount: number;
+  /** What its own period gives. */
+  entitlement: number;
   /** How much of `amount` is beyond what its period gives, or 0. */
   over: number;
 }
@@ -176,6 +178,7 @@ export function rollingLeaveOf({
     days: judged.map(({ date, amount, balance }) => ({
       date,
       amount,
+      entitlement: balance.entitlement,
       over: Math.min(amount, Math.max(0, -balance.left)),
     })),
     balanceOn,
