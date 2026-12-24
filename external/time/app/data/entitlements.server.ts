@@ -16,7 +16,11 @@ import type { PausingTimeOff } from "../lib/accrual.ts";
 import type { Adjustment, StandingDay } from "../lib/balances.ts";
 import { type CarryOver, carryOverRecord } from "../lib/carry-overs.ts";
 import type { CarryOverHistory } from "../lib/carry-overs-explained.ts";
-import { effectivePolicy } from "../lib/effective-policy.ts";
+import {
+  countsPerLeaveYearIn,
+  effectivePolicy,
+  stackOf,
+} from "../lib/effective-policy.ts";
 import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
 import { byCounting, unitOf } from "../lib/policies.ts";
@@ -146,7 +150,11 @@ export interface EntitlementsWorker {
  * `occasion`, in the `unit` it fixed.
  */
 export type MadeAdjustment = { workerName: string; typeName: string } & (
-  | (Adjustment & { workerId: string })
+  | (Adjustment & {
+      workerId: string;
+      /** Whether it counts now: only while its Type counts per Leave year. */
+      counts: boolean;
+    })
   | (ArrivalAdjustment & {
       workerId: string;
       arrival: string;
@@ -539,7 +547,13 @@ export function createEntitlementsData(
         .innerJoin("types", "types.id", "adjustments.typeId")
         .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
         .select(adjustmentColumns)
-        .select(["workerCopies.name as workerName", "types.name as typeName"]);
+        .select((eb) => [
+          "workerCopies.name as workerName",
+          "workerCopies.country",
+          "workerCopies.accountId",
+          accountArchived(eb),
+          "types.name as typeName",
+        ]);
       read =
         workerId !== undefined
           ? read.where("adjustments.workerId", "=", workerId)
@@ -556,7 +570,8 @@ export function createEntitlementsData(
           .select("workerCopies.id"),
         query,
       );
-      const [rows, arrivalRows, toOccasions] = await Promise.all([
+      const [inUse, rows, arrivalRows, toOccasions] = await Promise.all([
+        policies.policiesInUse(),
         read
           .orderBy("adjustments.madeAt", "desc")
           .orderBy("adjustments.id", "desc")
@@ -608,6 +623,7 @@ export function createEntitlementsData(
           ...adjustmentOf(row),
           workerName: row.workerName,
           typeName: row.typeName,
+          counts: countsPerLeaveYearIn(stackOf(inUse, row), row.typeId),
         })),
         ...arrivalRows.map((row) => ({
           ...arrivalAdjustmentOf(row),

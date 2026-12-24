@@ -16,6 +16,7 @@ import { standardDayMinutes } from "../../lib/working-days";
 import {
   type ArrivalUnit,
   byCounting,
+  pauserField,
   countsEveryDay,
   entrySummary,
   familyDefaults,
@@ -29,8 +30,6 @@ import {
   type RollingSetting,
   type OccasionUnit,
   setsOwnUnit,
-  pauserField,
-  pauserValues,
   type CountingPer,
   type PolicyEntry,
   type TypeSettings,
@@ -64,6 +63,7 @@ import {
 } from "./dialog-parts";
 import {
   amountOf,
+  handBackLabel,
   titleName,
   typedOf,
   type NamedPolicy,
@@ -71,9 +71,11 @@ import {
 } from "./dialog-values";
 import { ArrivalFields } from "./arrival-fields";
 import { CarryOverFields } from "./carry-over-fields";
+import { CountingEffectsNote } from "./counting-effects-note";
 import { CountingFields } from "./counting-fields";
 import { freshArrival, freshOccasion, freshRolling } from "./fresh-settings";
 import { OccasionFields } from "./occasion-fields";
+import { PausedByFields } from "./paused-by-fields";
 import { RollingFields } from "./rolling-fields";
 import { WaitingPeriodFields } from "./waiting-period-fields";
 
@@ -186,17 +188,6 @@ const perOccasionOf = ({ counting }: Pick<TypeSettings, "counting">) =>
 /** As `perYearOf`, per Arrival. */
 const perArrivalOf = ({ counting }: Pick<TypeSettings, "counting">) =>
   counting.per === "arrival" ? counting : undefined;
-
-/** What the button that hands a Type back to the layer above says. */
-function handBackLabel(
-  policy: NamedPolicy,
-  entry: PolicyEntry,
-  above: Resolved<NamedPolicy> | undefined,
-) {
-  if (policy.country === null) return "Stop offering";
-  if (above) return `Use ${above.from.name}`;
-  return entry === "withdrawn" ? "Stop withdrawing" : "Stop offering here";
-}
 
 /**
  * The form inside `TypeSettingsDialog`, or, with `check`, checking its
@@ -433,10 +424,6 @@ function TypeSettingsForm({
         )
       : (perYear?.pausedBy ?? []),
   );
-  const pausing = types.filter(
-    (other) =>
-      other.id !== type.id && (!other.archived || pausers.includes(other.id)),
-  );
   const [proRate, setProRate] = useState(
     values
       ? values.proRate !== undefined
@@ -642,53 +629,13 @@ function TypeSettingsForm({
                     </>
                   )}
                 </FormField>
-                {monthly ? (
-                  <fieldset
-                    aria-labelledby={`${id}-paused-by`}
-                    className="flex flex-col gap-1.5"
-                  >
-                    <legend
-                      id={`${id}-paused-by`}
-                      className="mb-1 text-sm font-medium"
-                    >
-                      Paused by
-                    </legend>
-                    <p className="text-xs text-muted-foreground">
-                      Each whole day of Approved or Recorded Time off of a Type
-                      ticked earns nothing and cuts the Leave year’s
-                      Entitlement.
-                    </p>
-                    {pausing.map((other) => (
-                      <label key={other.id} className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          name={pauserField(other.id)}
-                          className={tickClass}
-                          checked={pausers.includes(other.id)}
-                          onChange={(event) =>
-                            setPausers(
-                              event.target.checked
-                                ? [...pausers, other.id]
-                                : pausers.filter((id) => id !== other.id),
-                            )
-                          }
-                        />
-                        {other.name}
-                      </label>
-                    ))}
-                  </fieldset>
-                ) : (
-                  Object.entries(pauserValues(pausers)).map(
-                    ([field, value]) => (
-                      <input
-                        key={field}
-                        type="hidden"
-                        name={field}
-                        value={value}
-                      />
-                    ),
-                  )
-                )}
+                <PausedByFields
+                  type={type}
+                  types={types}
+                  monthly={monthly}
+                  pausers={pausers}
+                  onPausers={setPausers}
+                />
                 <WaitingPeriodFields
                   isDefault={policy.country === null}
                   own={ownPerYear?.waitingPeriod}
@@ -832,6 +779,16 @@ function TypeSettingsForm({
           settings here, its Protected days and Scheduling rules too.
         </p>
       )}
+      <CountingEffectsNote
+        type={type}
+        policy={policy}
+        entry={entry}
+        above={above}
+        counts={counts}
+        unit={unit}
+        withdraws={withdraws}
+        action={check?.action}
+      />
       <FormError>{errors.form}</FormError>
       <Buttons saving={saving} label={check ? "Done" : "Save"} onCancel={close}>
         {!check && entry !== undefined && (

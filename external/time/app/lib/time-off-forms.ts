@@ -22,6 +22,7 @@ import type {
   SchedulingPiece,
   SchedulingRule,
 } from "./scheduling.ts";
+import type { Uncounted } from "./uncounted.ts";
 
 /** The form's fields. */
 export const timeOffFields = [
@@ -141,6 +142,11 @@ export interface OfferedType {
    * one would fix it.
    */
   occasion?: FixedOccasionSetting;
+  /**
+   * What the Worker has of it from the last 12 months that counts against
+   * nothing, when it counts per Occasion and they have any.
+   */
+  uncounted?: Uncounted;
   /**
    * What new Time off of it is judged with, when its Effective Policy
    * counts it per Rolling period.

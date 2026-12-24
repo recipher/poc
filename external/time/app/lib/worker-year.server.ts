@@ -31,13 +31,20 @@ import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
 import { occasionCardsIn } from "./occasion-figures";
 import { occasionHistoryLines } from "./occasion-history";
-import { countsAsItsType, type NamedDay, outsideNotes } from "./time-off";
+import {
+  countsAsItsType,
+  type NamedDay,
+  outsideNotes,
+  standingStates,
+  type TimeOffState,
+} from "./time-off";
 import { historyLines } from "./time-off-history";
 import { brokenLimitsIn } from "./limits";
 import { piecesOfType, type RuleEmployment } from "./scheduling";
 import { cardRequirementsOf, type TypeRequirement } from "./requirements";
 import { todayContext } from "./today.server";
 import { colourIndexes } from "./type-colours";
+import { uncountedOf, uncountedSince } from "./uncounted";
 import { dayInUnit, workingDaysOf } from "./units";
 import { workingCalendarOf } from "./working-days";
 
@@ -146,6 +153,9 @@ export async function workerYearOf(
           ? typeUnitOf(policy, opened.timeOff.typeId)
           : opened.timeOff.unit,
         counted: opened.counted,
+        ...(countsAgainstNothing(policy, opened.timeOff) && {
+          countsAgainstNothing: true,
+        }),
         ...arrivalOf(opened.timeOff.arrivalId),
         ...(occasion && {
           occasion: {
@@ -250,10 +260,21 @@ export async function readWorkerYear(
     start: leaveYearBounds(policy.leaveYear, year - 1).start,
     end: leaveYearBounds(policy.leaveYear, year + 1).end,
   };
-  const [arrivals, occasions] = await Promise.all([
+  const [arrivals, everyOccasion] = await Promise.all([
     timeOffData.arrivals(workerId, today),
     timeOffData.occasions(workerId, today),
   ]);
+  const perOccasion = new Set(
+    policy.types
+      .filter(({ settings }) => settings.counting.per === "occasion")
+      .map(({ type }) => type.id),
+  );
+  // One takes more only while its Type counts per Occasion.
+  const occasions = everyOccasion.map((occasion) =>
+    perOccasion.has(occasion.typeId)
+      ? occasion
+      : { ...occasion, takesNoMore: true },
+  );
   // The year after too, so the form counts days picked past the Leave year,
   // and every year an Arrival's Standing Time off spans, to join its Blocks,
   // or an Occasion's, for the Working days inside its weeks.
@@ -293,6 +314,7 @@ export async function readWorkerYear(
     held,
     ruledTimeOff,
     everyDay,
+    recentDays,
   ] = await Promise.all([
     time.workingCalendarInput(workerId, years),
     policies.listTypes(),
@@ -345,6 +367,15 @@ export async function readWorkerYear(
     countsRolling(policy)
       ? timeOffData.standingDays(workerId, "0001-01-01", "9999-12-31", today)
       : [],
+    // What the form points out as counting against nothing.
+    perOccasion.size > 0
+      ? timeOffData.standingDays(
+          workerId,
+          uncountedSince(today),
+          "9999-12-31",
+          today,
+        )
+      : [],
   ]);
   const ruledPieces = await withDaysGiven(timeOffData, ruledTimeOff);
   // What pauses a Type's Accrual in any of the three years (ADR 0097),
@@ -375,6 +406,9 @@ export async function readWorkerYear(
   const offered = policy.types.flatMap(
     ({ type, settings: { counting, ...settings } }): OfferedType[] => {
       const rules = ruled.find(({ typeId }) => typeId === type.id)?.rules;
+      const uncounted = perOccasion.has(type.id)
+        ? uncountedOf(recentDays, type.id, workingUnitOf({ counting }), today)
+        : undefined;
       return [
         {
           id: type.id,
@@ -401,6 +435,7 @@ export async function readWorkerYear(
                 occasion: settingToFix(counting, policy, calendar.workingWeek),
               }
             : {}),
+          ...(uncounted ? { uncounted } : {}),
           // What new Time off of it is judged with (ADR 0103).
           ...(rolling.has(type.id) ? { rolling: rolling.get(type.id)! } : {}),
           // And under Scheduling rules (ADR 0099).
@@ -593,3 +628,23 @@ const typeUnitOf = (policy: EffectivePolicy, typeId: string): Unit => {
   const offered = policy.types.find(({ type }) => type.id === typeId);
   return offered ? workingUnitOf(offered.settings) : "days";
 };
+
+/**
+ * Whether `timeOff`, Standing, counts against nothing by `policy`: it's for
+ * neither an Arrival nor an Occasion, and its Type counts per Occasion.
+ */
+const countsAgainstNothing = (
+  policy: EffectivePolicy,
+  timeOff: {
+    typeId: string;
+    state: TimeOffState;
+    arrivalId: string | null;
+    occasionId: string | null;
+  },
+) =>
+  countsAsItsType(timeOff) &&
+  (standingStates as readonly TimeOffState[]).includes(timeOff.state) &&
+  policy.types.some(
+    ({ type, settings }) =>
+      type.id === timeOff.typeId && settings.counting.per === "occasion",
+  );

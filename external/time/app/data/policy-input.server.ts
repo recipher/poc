@@ -1,6 +1,7 @@
 import { newId } from "@poc/db";
 import { z } from "zod";
 
+import { countingPers } from "../lib/counting-change.ts";
 import {
   accrualChoices,
   countsEveryDay,
@@ -277,9 +278,7 @@ export const typeSettingsInput = z
       schedulingRules: schedulingRulesSent(values),
     }),
     z.object({
-      counts: z.enum(["none", "leaveYear", "rolling", "occasion", "arrival"], {
-        error: messages.counts,
-      }),
+      counts: z.enum(countingPers, { error: messages.counts }),
       unit: z
         .enum([...units, inheritUnit], { error: messages.unit })
         .optional(),

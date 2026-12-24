@@ -24,7 +24,13 @@ export interface OccasionWorker {
 /** What of an Occasion its figures are worked out from. */
 export type OccasionCounted = Pick<
   OccasionShown,
-  "date" | "setting" | "adjustments" | "taken" | "booked" | "awaiting"
+  | "date"
+  | "setting"
+  | "adjustments"
+  | "taken"
+  | "booked"
+  | "awaiting"
+  | "takesNoMore"
 >;
 
 /** One not made yet, on `date` by `setting`, which nothing counts against. */
@@ -103,6 +109,8 @@ export interface OccasionFigures {
   booked: number;
   awaiting: number;
   left: number | null;
+  /** Whether no more can be taken, whatever's left (`OccasionShown`). */
+  takesNoMore?: boolean;
 }
 
 /** The figures of `occasion` for the Worker `by` describes. */
@@ -119,15 +127,23 @@ export function occasionFiguresOf(
     booked,
     awaiting,
     left: entitlement === null ? null : entitlement - taken - booked - awaiting,
+    ...(occasion.takesNoMore && { takesNoMore: true }),
   };
 }
 
-/** What's left, in words: "1 day left", "2 days over", "All used". */
+/**
+ * What's left, in words: "1 day left", "2 days over", "All used", or, over
+ * aside, "No more can be taken" of one that takes no more.
+ */
 export function occasionLeftText({
   unit,
   entitlement,
   left,
-}: Pick<OccasionFigures, "unit" | "entitlement" | "left">) {
+  takesNoMore,
+}: Pick<OccasionFigures, "unit" | "entitlement" | "left" | "takesNoMore">) {
+  if (takesNoMore && (left === null || left >= 0)) {
+    return "No more can be taken";
+  }
   if (left === null) return "No fixed amount";
   if (left === 0 && entitlement !== 0) return "All used";
   return `${countedText(left, unit)} ${left < 0 ? "over" : "left"}`;

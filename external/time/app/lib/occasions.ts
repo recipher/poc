@@ -56,6 +56,8 @@ export interface OccasionShown {
   booked: number;
   awaiting: number;
   standing: TimeOffSpan[];
+  /** Whether it takes no more, its Type no longer counting per Occasion. */
+  takesNoMore?: boolean;
 }
 
 /** An Adjustment in words: "Added 2 days: “A long journey”." */

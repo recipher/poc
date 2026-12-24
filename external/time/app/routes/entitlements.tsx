@@ -107,7 +107,7 @@ const madeAmountText = (made: MadeAdjustment) => {
 /** What an Adjustment listed as made was to. */
 const madeToText = (made: MadeAdjustment) => {
   if ("leaveYearStart" in made) {
-    return `Leave year from ${shortDayText(made.leaveYearStart)}`;
+    return `Leave year from ${shortDayText(made.leaveYearStart)}${made.counts ? "" : ", made when it counted per Leave year"}`;
   }
   return "arrival" in made
     ? `${made.arrival}${windowChangeText(made.extension)}`
