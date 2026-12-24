@@ -25,6 +25,7 @@ import {
 } from "./rolling-setting.ts";
 import type { SchedulingRule } from "./scheduling.ts";
 import type { Steps } from "./steps.ts";
+import { stepsValues } from "./steps-form.ts";
 
 /** The longest a Standard day may be, in minutes: 24h. */
 export const mostStandardDay = 24 * 60;
@@ -760,18 +761,21 @@ export const rollingAmountText = ({
 /**
  * Whether a Type counts, and its Allowance in its unit, as a cell says it:
  * "25 days a year", "187h 30m a year", "5 days in any 12 months", "3 days
- * an Occasion", "Doesn’t count, in hours".
+ * an Occasion", "Doesn’t count, in hours"; with Steps (ADR 0105), "10
+ * days, then by Step".
  */
-export const allowanceText = ({ counting }: TypeSettings) =>
+export const allowanceText = ({ counting }: Pick<TypeSettings, "counting">) =>
   byCounting(counting, {
     none: ({ unit }) =>
       unit === "hours" ? "Doesn’t count, in hours" : "Doesn’t count",
-    leaveYear: ({ allowance, unit = "days" }) =>
-      allowance === 0
-        ? unit === "hours"
-          ? "Counts in hours, no Allowance"
-          : "Counts, no Allowance"
-        : `${amountText(allowance, unit)} a year`,
+    leaveYear: ({ allowance, steps, unit = "days" }) =>
+      steps
+        ? `${amountText(allowance, unit)}, then by Step`
+        : allowance === 0
+          ? unit === "hours"
+            ? "Counts in hours, no Allowance"
+            : "Counts, no Allowance"
+          : `${amountText(allowance, unit)} a year`,
     rolling: rollingAmountText,
     occasion: occasionAmountText,
     arrival: arrivalAllowanceText,
@@ -848,15 +852,17 @@ export const protectedDaysText = (
  * A Policy's settings for a Type, in a sentence: its Allowance, approval
  * and backdating, and, for a Type that counts, its carry-over rule, then
  * its protecting Types if it has any, the Types pausing its Accrual,
- * named by `typeName`, and how many Scheduling rules it has, if any.
+ * named by `typeName`, and how many Scheduling rules it has, if any. Its
+ * Allowance is said by `allowanceOf`, so its Steps may be said in full.
  */
 export function entrySummary(
   entry: PolicyEntry | undefined,
   typeName: (typeId: string) => string | undefined = () => undefined,
+  allowanceOf: (settings: TypeSettings) => string = allowanceText,
 ) {
   if (entry === undefined) return "Not offered";
   if (entry === "withdrawn") return "Withdrawn";
-  const allowance = allowanceText(entry);
+  const allowance = allowanceOf(entry);
   const ordinary = `${approvalText(entry).toLowerCase()}, ${backdatingText(entry).toLowerCase()}`;
   const settings = `${allowance}, ${ordinary}`;
   const proRatedText = (proRate: boolean) =>
@@ -965,6 +971,8 @@ export const settingsFields = [
   "deficitCarries",
   "protectedBy",
   "schedulingRules",
+  "steps",
+  "stepsCountFrom",
   "rollingAllowance",
   "rollingAllowanceMinutes",
   "rollingLength",
@@ -1044,6 +1052,7 @@ export function settingsValues(
       leaveYear: ({
         unit = inherited,
         allowance,
+        steps,
         carryOver,
         proRate,
         accrual,
@@ -1093,6 +1102,7 @@ export function settingsValues(
           ...protectorValues(carryOver.protectedBy),
           ...pauserValues(pausedBy),
           ...schedulingRulesValues(schedulingRules),
+          ...stepsValues(steps, unit),
         };
       },
       rolling: ({ unit, allowance, length, runs, proRate }) => ({
@@ -1171,22 +1181,6 @@ export const leaveYearFields = ["day", "month"] as const;
 /** The fields of the form that sets a Policy's Holidays. */
 export const holidaysFields = ["holidays", "holidaysTypeId"] as const;
 
-/**
- * What saving a Standard day Recounts, in words: the Time off still to
- * come, in `typesInHours`, of the Policy's Workers with no Working
- * pattern, or nothing where no Type counts in hours.
- */
-export function standardDayEffect(typesInHours: readonly string[]) {
-  if (typesInHours.length === 0) {
-    return "No Type counts in hours here, so saving Recounts nothing.";
-  }
-  const names =
-    typesInHours.length === 1
-      ? typesInHours[0]
-      : `${typesInHours.slice(0, -1).join(", ")} and ${typesInHours.at(-1)}`;
-  return `Saving Recounts the Time off still to come in ${names} of this Policy’s Workers with no Working pattern. Days gone keep their count.`;
-}
-
 /** The fields of the form that sets a Policy's Standard day. */
 export const standardDayFields = ["standardDay"] as const;
 
@@ -1214,7 +1208,7 @@ export const timesheetFields = ["timesheet", "timesheetFrom"] as const;
 
 /** What a Type counted `how` says of a Leave year's settings sent with it. */
 const yearlySettingsRefused = (how: string) =>
-  `A Type counted ${how} has no Accrual, Waiting period, Carry-over, Protected days or Scheduling rules of its own`;
+  `A Type counted ${how} has no Steps, Accrual, Waiting period, Carry-over, Protected days or Scheduling rules of its own`;
 
 /** What a form's fields say when they're wrong. */
 export const policyMessages = {
@@ -1239,6 +1233,9 @@ export const policyMessages = {
   },
   rollingLengthUnit: "Choose months or weeks",
   rollingRuns: "Choose from the first day taken, or back from each day taken",
+  steps: "List each Step’s length of service and Allowance",
+  stepMonths: "1 month to 50 years",
+  stepsCountFrom: "Choose which Leave year a Step counts from",
   accrual: "Choose upfront or monthly",
   waitingPeriod: "Choose none, months, weeks or days",
   waitingPeriodVariant: "Choose what happens during the Waiting period",

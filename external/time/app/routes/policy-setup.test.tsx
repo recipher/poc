@@ -413,6 +413,111 @@ describe("setting a Policy up in one go", () => {
     ).toMatchObject({ counting: { schedulingRules: rules } });
   });
 
+  it("shows a Type's Steps on a line under it, with Change, and keeps them whichever of the two is changed", async () => {
+    const stepped = perYear(25);
+    const leave = await offered("Wizard stepped leave", {
+      ...stepped,
+      counting: {
+        ...stepped.counting,
+        steps: { countFrom: "next", list: [{ months: 12, allowance: 26 }] },
+      } as TypeSettings["counting"],
+    });
+    const wizard = await setUp("Mongolia");
+    await next(wizard);
+    await next(wizard);
+    const line = () =>
+      within(
+        row(wizard, leave.name).getByRole("group", {
+          name: `${leave.name}’s Steps`,
+        }),
+      );
+    expect(line().getByText("1 year · 26 days")).toBeInTheDocument();
+
+    fireEvent.click(line().getByRole("button", { name: /^Change/ }));
+    const steps = await editor(`${leave.name}’s Steps in Mongolia`);
+    expect(
+      steps.getByText(/^Saving sets all of Wizard stepped leave’s settings/),
+    ).toBeInTheDocument();
+    fireEvent.click(steps.getByRole("button", { name: "Add a Step" }));
+    fireEvent.change(
+      steps.getByRole("spinbutton", { name: "Step 2, Allowance" }),
+      { target: { value: "28" } },
+    );
+    await done(`${leave.name}’s Steps in Mongolia`);
+    expect(
+      await line().findByText("1 year · 26 days; 2 years · 28 days"),
+    ).toBeInTheDocument();
+    // Part of the Type's settings, so handing it back hands both back.
+    expect(
+      row(wizard, leave.name).getByRole("button", { name: "Use Default" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      row(wizard, leave.name).getByRole("button", { name: "Edit" }),
+    );
+    const settings = await editor(`${leave.name} in Mongolia`);
+    fireEvent.change(
+      settings.getByRole("spinbutton", {
+        name: "Allowance before the first Step",
+      }),
+      { target: { value: "24" } },
+    );
+    await done(`${leave.name} in Mongolia`);
+    await row(wizard, leave.name).findByText(/^24 days, then by Step/);
+    await next(wizard);
+    await next(wizard);
+    expect(
+      wizard.getByText(
+        /^24 days, then 26 at 1 year, 28 at 2 years \(each counts from the next Leave year\)/,
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+
+    await waitFor(() => expect(location()).toBe("/policies/MN"));
+    expect(
+      (await policies.policyAt("MN", null))?.entries[leave.id],
+    ).toMatchObject({
+      counting: {
+        allowance: 24,
+        steps: {
+          countFrom: "next",
+          list: [
+            { months: 12, allowance: 26 },
+            { months: 24, allowance: 28 },
+          ],
+        },
+      },
+    });
+  });
+
+  it("keeps the Steps of a Type copied from another Policy", async () => {
+    const leave = await offered("Wizard copied steps leave");
+    const added = await policies.addPolicy("BT", null);
+    if (!added.ok) throw new Error("Bhutan was refused");
+    const steps = {
+      countFrom: "reachedIn",
+      list: [{ months: 60, allowance: 30 }],
+    };
+    await policies.setPolicyType(added.value.id, leave.id, {
+      ...perYear(25),
+      counting: { ...perYear(25).counting, steps } as TypeSettings["counting"],
+    });
+    const wizard = await setUp("Nepal");
+    fireEvent.click(
+      await wizard.findByRole("radio", {
+        name: "A copy of what another Policy sets itself",
+      }),
+    );
+    await chooseOption(wizard, "Policy to copy", "Bhutan");
+    await wizard.findByText(/^Copies 1 setting from Bhutan/);
+    for (let step = 0; step < 4; step++) await next(wizard);
+    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+    await waitFor(() => expect(location()).toBe("/policies/NP"));
+    expect(
+      (await policies.policyAt("NP", null))?.entries[leave.id],
+    ).toMatchObject({ counting: { steps } });
+  });
+
   it("can't Withdraw in an Account Policy, saying why, and adds its Country's too", async () => {
     const leave = await offered("Wizard account leave");
     const wizard = await setUp("Zambia", "Acme Construction");

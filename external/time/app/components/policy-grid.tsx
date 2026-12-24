@@ -75,7 +75,9 @@ import { SchedulingRulesDialog } from "./policy-dialogs/scheduling-rules-dialog"
 import { StandardDayDialog } from "./policy-dialogs/standard-day-dialog";
 import { TimesheetDialog } from "./policy-dialogs/timesheet-dialog";
 import { TypeNameDialog } from "./policy-dialogs/type-name-dialog";
+import { StepsDialog } from "./policy-dialogs/steps-dialog";
 import { TypeSettingsDialog } from "./policy-dialogs/type-settings-dialog";
+import { StepsRow } from "./steps-row";
 
 const upperFirst = (text: string) =>
   text.charAt(0).toUpperCase() + text.slice(1);
@@ -398,7 +400,12 @@ const protectedByIn = (resolved: Resolved | undefined) =>
 type Open =
   | {
       dialog:
-        "settings" | "rename" | "protected-days" | "scheduling-rules" | "cases";
+        | "settings"
+        | "rename"
+        | "steps"
+        | "protected-days"
+        | "scheduling-rules"
+        | "cases";
       type: Type;
     }
   | {
@@ -965,6 +972,12 @@ export function PolicyGrid({
                   </tr>,
                   ...(countsPerLeaveYearIn(stack, type.id)
                     ? [
+                        <StepsRow
+                          key={`${type.id}-steps`}
+                          type={type}
+                          stack={stack}
+                          onOpen={() => setOpen({ dialog: "steps", type })}
+                        />,
                         <ProtectedDaysRow
                           key={`${type.id}-protected`}
                           type={type}
@@ -1070,6 +1083,16 @@ export function PolicyGrid({
             onOpenChange={closing}
             standardDay={resolveStandardDay(stack).minutes}
             fullTimeWeek={resolveFullTimeWeek(stack).fullTimeWeek}
+          />
+          <StepsDialog
+            type={open.type}
+            policy={policy}
+            entry={policy.entries[open.type.id]}
+            above={
+              above.length > 0 ? resolveType(above, open.type.id) : undefined
+            }
+            open={open.dialog === "steps"}
+            onOpenChange={closing}
           />
           <ProtectedDaysDialog
             type={open.type}

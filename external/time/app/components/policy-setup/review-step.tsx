@@ -10,6 +10,7 @@ import {
   type Timesheet,
   type Type,
 } from "../../lib/policies";
+import { allowanceInFullText } from "../../lib/steps-text";
 import { FormError } from "../policy-dialogs/dialog-parts";
 import type { GridLayer } from "../policy-grid";
 
@@ -65,10 +66,16 @@ export function ReviewStep({
       .filter((type) => setup.entries[type.id] !== undefined)
       .map((type) => ({
         what: type.name,
-        now: entrySummary(setup.entries[type.id], typeName),
+        // With its Steps in full, as they may be all that changes.
+        now: entrySummary(
+          setup.entries[type.id],
+          typeName,
+          allowanceInFullText,
+        ),
         was: entrySummary(
           resolveType(parentStack, type.id)?.settings,
           typeName,
+          allowanceInFullText,
         ),
       })),
   ].filter((change) => !!change);
