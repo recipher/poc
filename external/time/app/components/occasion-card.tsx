@@ -54,8 +54,8 @@ export function OccasionCard({ card }: { card: ShownOccasionCard }) {
 
 /**
  * One of them: its date, what's left ("N over" below nothing, or that
- * there's no fixed amount, or no more can be taken), its bar, and what's taken, booked and awaiting a
- * decision.
+ * there's no fixed amount, or no more can be taken), its bar, what's taken, booked and awaiting a
+ * decision, and each Adjustment with its reason.
  */
 function Row({ row, colour }: { row: OccasionRow; colour: number }) {
   const date = shortDayText(row.date);
@@ -80,6 +80,11 @@ function Row({ row, colour }: { row: OccasionRow; colour: number }) {
       <span className="text-xs text-muted-foreground">
         {occasionTotalsText(row)}
       </span>
+      {row.adjusted.map((sentence, index) => (
+        <span key={index} className="text-xs text-muted-foreground">
+          {sentence}
+        </span>
+      ))}
     </li>
   );
 }

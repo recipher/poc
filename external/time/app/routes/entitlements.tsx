@@ -14,6 +14,10 @@ import {
   ArrivalAdjustmentDialog,
   type AdjustedArrival,
 } from "../components/arrival-adjustment-dialog";
+import {
+  type AdjustedOccasion,
+  OccasionAdjustmentDialog,
+} from "../components/occasion-adjustment-dialog";
 import { CarryOversView } from "../components/carry-overs-view";
 import { WorkerPlace } from "../components/worker-place";
 import {
@@ -26,6 +30,7 @@ import { timeDataContext } from "../data/workers.server";
 import { type Entitlement, signedText, sumText } from "../lib/balances";
 import { carryOverStatusOf } from "../lib/carry-overs-explained";
 import { shortDayText } from "../lib/days";
+import { occasionLeftText } from "../lib/occasion-figures";
 import {
   adjustmentsShown,
   type EntitlementsSearch,
@@ -89,6 +94,26 @@ const signedDays = (days: number, unit: DayUnit = "days") =>
     ? signedText(days, unit)
     : `${signedText(days)} ${Math.abs(days) === 1 ? "day" : "days"}`;
 
+type MadeAdjustment =
+  Route.ComponentProps["loaderData"]["made"]["adjustments"][number];
+
+/** What an Adjustment listed as made added or took away, in its unit. */
+const madeAmountText = (made: MadeAdjustment) => {
+  if ("leaveYearStart" in made) return signedDays(made.days, made.unit);
+  if (made.amount === null) return "–";
+  return `${made.amount < 0 ? "−" : "+"}${countedText(made.amount, made.unit)}`;
+};
+
+/** What an Adjustment listed as made was to. */
+const madeToText = (made: MadeAdjustment) => {
+  if ("leaveYearStart" in made) {
+    return `Leave year from ${shortDayText(made.leaveYearStart)}${made.counts ? "" : ", made when it counted per Leave year"}`;
+  }
+  return "arrival" in made
+    ? `${made.arrival}${windowChangeText(made.extension)}`
+    : `Occasion on ${shortDayText(made.occasion.date)}`;
+};
+
 /** What an Adjustment to an Arrival did to its Window, if anything. */
 const windowChangeText = (extension: number | null) =>
   extension === null
@@ -145,6 +170,49 @@ function ArrivalsCell({
   return <div className="flex flex-col">{row.arrivals.map(button)}</div>;
 }
 
+type ListedOccasion = AdjustedOccasion["occasion"];
+
+/**
+ * A Worker's Occasions beside their other Types: a button for each, by its
+ * Type and date, opening its Adjustment dialog, those whose Type counts
+ * another way by now too.
+ */
+function OccasionsCell({
+  row,
+  adjust,
+}: {
+  row: { name: string; occasions: ListedOccasion[] };
+  adjust: (occasion: ListedOccasion) => void;
+}) {
+  if (row.occasions.length === 0) {
+    return <span className="block px-2 py-1.5 text-muted-foreground">–</span>;
+  }
+  const button = (occasion: ListedOccasion) => {
+    const date = shortDayText(occasion.date);
+    const left = occasionLeftText(occasion);
+    return (
+      <button
+        key={occasion.occasionId}
+        type="button"
+        aria-label={`Adjust ${row.name}’s ${occasion.typeName}, ${date}: ${left}`}
+        className="block w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        onClick={() => adjust(occasion)}
+      >
+        <span className="block font-medium whitespace-nowrap">
+          {occasion.typeName}
+        </span>
+        <span className="block text-xs whitespace-nowrap text-muted-foreground">
+          {date}
+        </span>
+        <span className="block text-xs whitespace-nowrap tabular-nums">
+          {left}
+        </span>
+      </button>
+    );
+  };
+  return <div className="flex flex-col">{row.occasions.map(button)}</div>;
+}
+
 /**
  * The Entitlements Section: the search, the table of Workers by the Types
  * that count, which scrolls sideways with the Worker column pinned, each
@@ -164,6 +232,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
     types,
     rows,
     anyArrivals,
+    anyOccasions,
     made,
     carryOvers,
     today,
@@ -173,6 +242,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
   const navigate = useNavigate();
   const [cell, setCell] = useState<AdjustedCell>();
   const [arrivalCell, setArrivalCell] = useState<AdjustedArrival>();
+  const [occasionCell, setOccasionCell] = useState<AdjustedOccasion>();
   const search: EntitlementsSearch = {
     query,
     page,
@@ -298,6 +368,11 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                           Arrivals
                         </th>
                       )}
+                      {anyOccasions && (
+                        <th className="py-2 pr-4 font-medium whitespace-nowrap">
+                          Occasions
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -409,6 +484,19 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                             />
                           </td>
                         )}
+                        {anyOccasions && (
+                          <td className="p-0.5 pr-4 align-top">
+                            <OccasionsCell
+                              row={row}
+                              adjust={(occasion) =>
+                                setOccasionCell({
+                                  worker: { id: row.id, name: row.name },
+                                  occasion,
+                                })
+                              }
+                            />
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -457,17 +545,11 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                     className="flex items-baseline gap-3 py-2"
                   >
                     <span className="w-20 shrink-0 font-medium tabular-nums">
-                      {"arrival" in adjustment
-                        ? adjustment.amount === null
-                          ? "–"
-                          : `${adjustment.amount < 0 ? "−" : "+"}${countedText(adjustment.amount, adjustment.unit)}`
-                        : signedDays(adjustment.days, adjustment.unit)}
+                      {madeAmountText(adjustment)}
                     </span>
                     <span className="flex-1">
                       {adjustment.workerName}, {adjustment.typeName},{" "}
-                      {"arrival" in adjustment
-                        ? `${adjustment.arrival}${windowChangeText(adjustment.extension)}`
-                        : `Leave year from ${shortDayText(adjustment.leaveYearStart)}${adjustment.counts ? "" : ", made when it counted per Leave year"}`}
+                      {madeToText(adjustment)}
                       <span className="block text-xs text-muted-foreground">
                         “{adjustment.reason}”, {adjustment.madeBy.name},{" "}
                         {shortDayText(adjustment.madeAt.slice(0, 10))}
@@ -493,6 +575,10 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
       <ArrivalAdjustmentDialog
         adjusted={arrivalCell}
         onClose={() => setArrivalCell(undefined)}
+      />
+      <OccasionAdjustmentDialog
+        adjusted={occasionCell}
+        onClose={() => setOccasionCell(undefined)}
       />
     </TimePage>
   );

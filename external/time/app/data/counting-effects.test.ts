@@ -161,6 +161,17 @@ describe("what changing how a Type counts would do", () => {
     for (const per of ["leaveYear", "none", "rolling", "arrival"] as const) {
       expect((await effects(per)).set).toEqual(noMore);
     }
+    // An Adjustment to an Occasion counts among what's left.
+    const [used] = await approver.occasions(all.id, today);
+    const more = await entitlements.addOccasionAdjustment({
+      workerId: all.id,
+      occasionId: used!.id,
+      amount: 1,
+      reason: "More",
+    });
+    if (!more.ok) throw new Error(`Refused: ${more.failure}`);
+    noMore.noMore = 3;
+    expect((await effects("leaveYear")).set).toEqual(noMore);
     // Nothing above offers it, so handing it back takes it off too.
     expect(await effects("occasion")).toEqual({
       set: none,

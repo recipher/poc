@@ -476,6 +476,87 @@ describe("time_app", () => {
     ).rejects.toThrow(/never changed/);
   });
 
+  it("can add Adjustments to an Occasion, never change or delete one, and only in the unit it fixed", async () => {
+    await grantAppRole(owner, "time", "time_app");
+
+    const { rows } = await sql<{ inserts: boolean; deletes: boolean }>`
+      select has_table_privilege('time_app', 'occasion_adjustments', 'insert') as inserts,
+        has_table_privilege('time_app', 'occasion_adjustments', 'delete') as deletes
+    `.execute(owner);
+    expect(rows).toEqual([{ inserts: true, deletes: false }]);
+
+    const by = { id: "system", name: "System", email: "" };
+    const typeId = "01KH00000000000000000000DT";
+    await sql`insert into types (id, name, family, created_by, updated_by) values (${typeId}, 'Occasion adjustments leave', 'leave', ${JSON.stringify(by)}, ${JSON.stringify(by)})`.execute(
+      owner,
+    );
+    const occasions = {
+      days: "01KH00000000000000000000D1",
+      hours: "01KH00000000000000000000D2",
+      weeks: "01KH00000000000000000000D3",
+    };
+    for (const unit of ["days", "hours", "weeks"] as const) {
+      await app
+        .insertInto("occasions")
+        .values({
+          id: occasions[unit],
+          workerId: "01KH00000000000000000000DW",
+          typeId,
+          date: "2027-02-10",
+          unit,
+          proRate: false,
+          fullTimeWeekDays: 5,
+          fullTimeWeekMinutes: 2400,
+          createdBy: by,
+          updatedBy: by,
+        })
+        .execute();
+    }
+    const id = "01KH00000000000000000000DA";
+    const add = (more: {
+      id?: string;
+      occasionId: string;
+      unit: "days" | "hours" | "weeks";
+      amount?: string;
+      amountMinutes?: number;
+      reason?: string;
+    }) =>
+      app
+        .insertInto("occasionAdjustments")
+        .values({ id, reason: "Long journey", madeBy: by, ...more })
+        .execute();
+
+    for (const wrong of [
+      { occasionId: occasions.days, unit: "weeks", amount: "7" },
+      { occasionId: occasions.hours, unit: "days", amount: "1" },
+    ] as const) {
+      await expect(add(wrong)).rejects.toThrow(/occasion_unit_fkey/);
+    }
+    for (const wrong of [
+      { occasionId: occasions.hours, unit: "hours", amount: "1" },
+      { occasionId: occasions.days, unit: "days", amountMinutes: 60 },
+      { occasionId: occasions.weeks, unit: "weeks", amount: "1.5" },
+      { occasionId: occasions.days, unit: "days" },
+    ] as const) {
+      await expect(add(wrong)).rejects.toThrow(/unit_amount_check/);
+    }
+    const days = { occasionId: occasions.days, unit: "days" } as const;
+    await expect(add({ ...days, amount: "0" })).rejects.toThrow(/check/);
+    await expect(add({ ...days, amount: "1", reason: " " })).rejects.toThrow(
+      /check/,
+    );
+
+    await add({ ...days, amount: "-1.5" });
+    // Insert-only: not even the owner changes one.
+    await expect(
+      owner
+        .updateTable("occasionAdjustments")
+        .set({ reason: "Changed" })
+        .where("id", "=", id)
+        .execute(),
+    ).rejects.toThrow(/never changed/);
+  });
+
   it("can add to and change Timesheet days but never delete them", async () => {
     await grantAppRole(owner, "time", "time_app");
 

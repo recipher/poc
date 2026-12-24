@@ -9,7 +9,11 @@ import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { OccasionChange } from "../lib/occasion-history.ts";
-import type { FixedOccasionSetting, OccasionShown } from "../lib/occasions.ts";
+import type {
+  FixedOccasionSetting,
+  OccasionAdjustment,
+  OccasionShown,
+} from "../lib/occasions.ts";
 import type { Counting, OccasionSetting } from "../lib/policies.ts";
 import type { EffectivePolicy } from "../lib/effective-policy.ts";
 import type { IsoWeekday } from "../lib/days.ts";
@@ -107,6 +111,51 @@ export const settingToFix = (
 });
 
 /**
+ * The setting the Worker with `workerId`'s Occasion with `id` fixed, locked
+ * in `trx`; none when they have no such Occasion.
+ */
+export async function lockedOccasionSetting(
+  trx: Transaction<DB>,
+  { id, workerId }: { id: string; workerId: string },
+): Promise<FixedOccasionSetting | undefined> {
+  const row = await trx
+    .selectFrom("occasions")
+    .select(occasionColumns)
+    .where("id", "=", id)
+    .where("workerId", "=", workerId)
+    .forUpdate()
+    .executeTakeFirst();
+  return row && settingOf(row);
+}
+
+/** What `occasionAdjustmentOf` reads. */
+export const occasionAdjustmentColumns = [
+  "occasionAdjustments.id",
+  "occasionAdjustments.occasionId",
+  "occasionAdjustments.amount",
+  "occasionAdjustments.amountMinutes",
+  "occasionAdjustments.reason",
+  "occasionAdjustments.madeAt",
+  "occasionAdjustments.madeBy",
+] as const;
+
+/** An Adjustment to an Occasion from its row, in hours in minutes. */
+export const occasionAdjustmentOf = (row: {
+  id: string;
+  amount: string | null;
+  amountMinutes: number | null;
+  reason: string;
+  madeAt: Date;
+  madeBy: Author;
+}): OccasionAdjustment => ({
+  id: row.id,
+  amount: row.amountMinutes ?? Number(row.amount),
+  reason: row.reason,
+  madeAt: row.madeAt.toISOString(),
+  madeBy: row.madeBy,
+});
+
+/**
  * The setting of the Occasion Time off of the Worker with `workerId` and
  * the Type with `typeId` is for, in `trx`: the one it fixed, locked, for
  * `occasionId`; `fresh`, today's, for a new one; none when they have no
@@ -189,7 +238,7 @@ export interface OpenDays {
 
 /**
  * The Worker with `workerId`'s Occasions, by date, each with the setting it
- * fixed and what its Standing Time off counts, in its own unit, split by
+ * fixed, its Adjustments and what its Standing Time off counts, in its own unit, split by
  * `today` (ISO) into taken, booked and awaiting a decision: `since`, their
  * Open Absence's days no row holds yet, among them. Those whose Time off
  * is all Declined or Cancelled too, for the form.
@@ -209,7 +258,7 @@ export async function readOccasions(
     .execute();
   if (rows.length === 0) return [];
   const ids = rows.map(({ id }) => id);
-  const [standing, days] = await Promise.all([
+  const [standing, days, adjustments] = await Promise.all([
     on
       .selectFrom("timeOff")
       .select([
@@ -237,6 +286,13 @@ export async function readOccasions(
       ])
       .where("timeOff.occasionId", "in", ids)
       .where("timeOff.state", "in", standingStates)
+      .execute(),
+    on
+      .selectFrom("occasionAdjustments")
+      .select(occasionAdjustmentColumns)
+      .where("occasionId", "in", ids)
+      .orderBy("madeAt")
+      .orderBy("id")
       .execute(),
   ]);
   return rows.map((row) => {
@@ -266,6 +322,9 @@ export async function readOccasions(
       typeId: row.typeId,
       date: row.date,
       setting,
+      adjustments: adjustments
+        .filter(({ occasionId }) => occasionId === row.id)
+        .map(occasionAdjustmentOf),
       ...totals,
       standing: its.map(
         ({ firstDay, lastDay, startsAfternoon, endsMorning }) => ({

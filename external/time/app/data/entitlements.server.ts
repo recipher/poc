@@ -30,7 +30,8 @@ import {
   type ArrivalKind,
   arrivalText,
 } from "../lib/arrivals.ts";
-import type { ArrivalUnit } from "../lib/policies.ts";
+import type { OccasionAdjustment, OccasionShown } from "../lib/occasions.ts";
+import type { ArrivalUnit, OccasionUnit } from "../lib/policies.ts";
 import {
   type Arrival,
   arrivalAdjustmentColumns,
@@ -45,6 +46,12 @@ import {
 import { readCarryOvers } from "./carry-overs.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
 import { type HeldPattern, readPatterns } from "./held-patterns.server.ts";
+import {
+  addOccasionAdjustment,
+  type AddOccasionAdjustmentResult,
+  madeOccasionAdjustments,
+  type NewOccasionAdjustment,
+} from "./occasion-adjustments.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 
@@ -139,7 +146,8 @@ export interface EntitlementsWorker {
 /**
  * An Adjustment as the list beneath the Entitlements Section shows it: to an
  * Entitlement in a Leave year, or to one Type of an Arrival (`arrival`,
- * the Arrival in words, with the `unit` its amount counts in).
+ * the Arrival in words, with the `unit` its amount counts in), or to an
+ * `occasion`, in the `unit` it fixed.
  */
 export type MadeAdjustment = { workerName: string; typeName: string } & (
   | (Adjustment & {
@@ -151,6 +159,11 @@ export type MadeAdjustment = { workerName: string; typeName: string } & (
       workerId: string;
       arrival: string;
       unit: ArrivalUnit;
+    })
+  | (OccasionAdjustment & {
+      workerId: string;
+      occasion: { date: string };
+      unit: OccasionUnit;
     })
 );
 
@@ -247,6 +260,21 @@ export interface EntitlementsData {
   addArrivalAdjustment(
     input: NewArrivalAdjustment,
   ): Promise<AddArrivalAdjustmentResult>;
+  /**
+   * The Occasions of each of the Workers with `workerIds`, by Worker, as
+   * `readOccasions` gives them on `today`.
+   */
+  occasionsOf(
+    workerIds: readonly string[],
+    today: string,
+  ): Promise<Map<string, OccasionShown[]>>;
+  /**
+   * Makes an Adjustment to one of a Worker's Occasions, by the User, as
+   * `addOccasionAdjustment` does. Insert-only: no Change, no Event.
+   */
+  addOccasionAdjustment(
+    input: NewOccasionAdjustment,
+  ): Promise<AddOccasionAdjustmentResult>;
   /**
    * Extends a part of a Worker's Carry-over's use-by date, by the User
    * (ADR 0088), as `extendCarryOver` does, with a Change and no Event.
@@ -530,7 +558,7 @@ export function createEntitlementsData(
         workerId !== undefined
           ? read.where("adjustments.workerId", "=", workerId)
           : matching(read, query);
-      // And those to an Arrival, of the same Workers.
+      // And those to an Arrival or an Occasion, of the same Workers.
       const workers = matching(
         db
           .selectFrom("workerCopies")
@@ -542,7 +570,7 @@ export function createEntitlementsData(
           .select("workerCopies.id"),
         query,
       );
-      const [inUse, rows, arrivalRows] = await Promise.all([
+      const [inUse, rows, arrivalRows, toOccasions] = await Promise.all([
         policies.policiesInUse(),
         read
           .orderBy("adjustments.madeAt", "desc")
@@ -584,6 +612,11 @@ export function createEntitlementsData(
           .orderBy("arrivalAdjustments.id", "desc")
           .limit(limit + 1)
           .execute(),
+        madeOccasionAdjustments(
+          db,
+          workerId === undefined ? workers : [workerId],
+          limit + 1,
+        ),
       ]);
       const made: MadeAdjustment[] = [
         ...rows.map((row) => ({
@@ -605,6 +638,7 @@ export function createEntitlementsData(
           }),
           unit: row.unit as ArrivalUnit,
         })),
+        ...toOccasions,
       ].sort((a, b) =>
         a.madeAt === b.madeAt
           ? b.id.localeCompare(a.id)
@@ -785,6 +819,21 @@ export function createEntitlementsData(
           .executeTakeFirstOrThrow();
         return { ok: true, value: arrivalAdjustmentOf(row) };
       });
+    },
+
+    async occasionsOf(workerIds, today) {
+      const reads = createTimeOffReads(db, author, publisher);
+      const each = await Promise.all(
+        workerIds.map(
+          async (workerId) =>
+            [workerId, await reads.occasions(workerId, today)] as const,
+        ),
+      );
+      return new Map(each);
+    },
+
+    addOccasionAdjustment(input) {
+      return addOccasionAdjustment(db, author, input);
     },
 
     extendCarryOver(input) {
