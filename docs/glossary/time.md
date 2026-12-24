@@ -197,7 +197,7 @@ What a **Policy** gives of a **Type** for a full **Leave year** or one **Rolling
 _Avoid_: Quota, allocation, parental allowance (in some **Countries** a payment)
 
 **Step**:
-A **Length of service**, in years and months, and the **Allowance** a **Policy** gives of a **Type** counted per **Leave year** from then on, in place of the one before it. It gives the whole **Allowance**, not an addition, and always more than the one before; until the first, a **Worker** has the **Type**'s own **Allowance**. It is reached on the same date that many years and months on, or the last day of the month that has no such date. A **Type** may have several, one or none, and the **Policy** that sets the **Type** sets them all.
+A **Length of service**, in years and months, and the **Allowance** a **Policy** gives of a **Type** counted per **Leave year** from then on, in place of the one before it. It gives the whole **Allowance**, not an addition, and always more than the one before; until the first, a **Worker** has the **Type**'s own **Allowance**. It is reached on the same date that many years and months on, or the last day of the month that has no such date. A **Leave year** has one **Allowance** throughout: a Step reached partway through one counts for the whole of it, or from the next, as the **Policy** says. A **Type** may have several, one or none, and the **Policy** that sets the **Type** sets them all.
 _Avoid_: Service table, service band, **Tier** (a **Carry-over**'s), seniority step, increment
 
 **Window**:
