@@ -2410,6 +2410,79 @@ describe("deciding a request for an Arrival", () => {
     );
   });
 
+  it("asks an Approver to agree to days a moved Window left outside, the page saying so only of other Time off", async () => {
+    const moussa = worker("Moussa Ndiaye");
+    const ask = async (
+      firstDay: string,
+      lastDay: string,
+      arrival: { arrivalId: string } | { newArrival: object },
+    ) => {
+      const asked = await timeOff.addTimeOff(
+        {
+          workerId: moussa.id,
+          typeId: paternityId(),
+          firstDay,
+          lastDay,
+          startsAfternoon: false,
+          endsMorning: false,
+          ...arrival,
+        } as Parameters<typeof timeOff.addTimeOff>[0],
+        "2026-06-15",
+      );
+      if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+      return asked.value;
+    };
+    const facts = { kind: "birth" as const, children: 1 };
+    const first = await ask("2026-09-07", "2026-09-08", {
+      newArrival: { ...facts, expectedDate: "2026-09-07" },
+    });
+    const [arrival] = await timeOff.arrivals(moussa.id, "2026-06-15");
+    const moved = await timeOff.editArrival(
+      {
+        ...facts,
+        id: arrival!.id,
+        workerId: moussa.id,
+        expectedDate: "2026-09-14",
+        actualDate: null,
+      },
+      "approver",
+      "2026-06-15",
+    );
+    if (!moved.ok) throw new Error(`Refused: ${JSON.stringify(moved)}`);
+    const shownPage = async () => {
+      renderAt(`/team/${moussa.id}/2026`, data, approverOf(moussa.id));
+      return page();
+    };
+    const card = async (shown: Awaited<ReturnType<typeof page>>) =>
+      within(await shown.findByRole("region", { name: "To decide" })).getByRole(
+        "article",
+      );
+    const outside = { name: "Outside an Arrival’s Window" };
+
+    const alone = await shownPage();
+    expect(agreesTo(await card(alone))).toHaveTextContent(
+      /^1 thing approving it agrees to2 days of Paternity leave are before 14 Sep 2026, when it may start\. They stay and keep counting unless someone changes their dates\.Left of 2 weeks/,
+    );
+    expect(alone.queryByRole("region", outside)).not.toBeInTheDocument();
+
+    // Once Approved, no card says it, so the page does; a request inside
+    // the Window beside it has nothing to flag.
+    cleanup();
+    await owner
+      .updateTable("timeOff")
+      .set({ state: "approved" })
+      .where("id", "=", first.id)
+      .execute();
+    await ask("2026-09-14", "2026-09-15", { arrivalId: arrival!.id });
+    const beside = await shownPage();
+    expect(agreesTo(await card(beside))).toHaveTextContent(
+      /^Within what they have/,
+    );
+    expect(beside.getByRole("region", outside)).toHaveTextContent(
+      "2 days of Paternity leave are before 14 Sep 2026",
+    );
+  });
+
   it("records leave for a new Arrival, Approved as recorded, saying who will see it", async () => {
     renderAt(`/team/${aminata.id}/2026`, data, aminatasApprover);
 

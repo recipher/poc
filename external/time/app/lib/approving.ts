@@ -72,7 +72,7 @@ export function approvingOf({
 
 /**
  * Approving a request for an Arrival: more than its Allowance or Blocks, and
- * days `outside` the Worker's employment.
+ * days `outside` its Window or the Worker's employment.
  */
 export function approvingForArrival({
   outside,

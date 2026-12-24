@@ -1,6 +1,6 @@
 import type { RouterContextProvider } from "react-router";
 
-import type { TimeOffWorker } from "../data/time-off-core.server";
+import type { TimeOff, TimeOffWorker } from "../data/time-off-core.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import {
   type Adjustment,
@@ -20,11 +20,12 @@ import {
   arrivalText,
   fixedAllowanceOf,
   fixedWindowOf,
+  outsideArrivalWindowNotes,
 } from "./arrivals";
 import { blocksOf } from "./blocks";
 import { brokenLimitsOf } from "./limits";
 import { piecesOfType } from "./scheduling";
-import { outsideNotes } from "./time-off";
+import { outsideNotes, type TimeOffSpan } from "./time-off";
 import type { OfferedType } from "./time-off-forms";
 import { countedText } from "./units";
 import { columnDaysOf, spanDaysOf } from "./day-lengths";
@@ -204,7 +205,25 @@ export async function requestsToDecideOf(
             asking,
             blocks: blocksOf(fixed.standing, calendar).length,
             window: fixedWindowOf(arrival, fixed),
-            outside,
+            outside: [
+              // Its own days a moved Window left outside.
+              ...outsideArrivalWindowNotes(
+                {
+                  ...arrival,
+                  types: [
+                    {
+                      ...fixed,
+                      standing: fixed.standing.filter((span) =>
+                        isSpanOf(span, request),
+                      ),
+                    },
+                  ],
+                },
+                () => request.typeName,
+                calendar,
+              ),
+              ...outside,
+            ],
           }),
           clash,
         };
@@ -260,6 +279,52 @@ export async function requestsToDecideOf(
       };
     }),
   );
+}
+
+/**
+ * Whether `span`, of an Arrival's Standing Time off of a Type, is
+ * `request`'s: no two of a Worker's overlap, so its ends tell.
+ */
+const isSpanOf = (span: TimeOffSpan, request: TimeOff) =>
+  span.firstDay === request.firstDay &&
+  span.lastDay === request.lastDay &&
+  span.startsAfternoon === request.startsAfternoon &&
+  span.endsMorning === request.endsMorning;
+
+/**
+ * What of the Worker's Standing Time off falls outside its Arrival's
+ * Window, in words, but for `requests`, whose cards each say their own.
+ */
+export function arrivalOutsideBeside(
+  requests: readonly RequestToDecideView[],
+  {
+    arrivals,
+    typeNames,
+    calendar,
+  }: {
+    arrivals: readonly ArrivalShown[];
+    typeNames: Record<string, string>;
+    calendar: WorkingCalendar;
+  },
+) {
+  return arrivals
+    .filter(({ shown }) => shown)
+    .flatMap((arrival) =>
+      outsideArrivalWindowNotes(
+        {
+          ...arrival,
+          types: arrival.types.map((fixed) => ({
+            ...fixed,
+            standing: fixed.standing.filter(
+              (span) => !requests.some((request) => isSpanOf(span, request)),
+            ),
+          })),
+        },
+        (id) => typeNames[id] ?? "Time off",
+        calendar,
+        { named: true },
+      ),
+    );
 }
 
 /** A request as its card shows it. */

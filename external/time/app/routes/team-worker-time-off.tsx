@@ -41,6 +41,7 @@ import { deciderOf, timeAccessOf } from "../lib/decider";
 import { sectionPaths } from "../lib/sections";
 import { sectionsOf } from "../lib/sections.server";
 import {
+  arrivalOutsideBeside,
   decisionCardsOf,
   requestsToDecideOf,
 } from "../lib/requests-to-decide.server";
@@ -96,6 +97,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     decider,
     requests: decisionCardsOf(requests, year.view.arrivals),
     ...year.view,
+    // The cards say what of each request falls outside its Window.
+    arrivalOutside: arrivalOutsideBeside(requests, year.view),
     // What the User may record for them: Leave, and anything needing
     // approval, only when they decide the Worker's time.
     recordable:
