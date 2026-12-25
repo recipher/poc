@@ -152,14 +152,28 @@ async function ask(path: string, headers: Record<string, string> = {}) {
   return { status: response.status, text: await response.text() };
 }
 
-/** `GET /home` on `today`, with Home's credential for the User who owns `worker`'s Worker, if any. */
-async function homeFor(worker: Worker | undefined, today: string) {
+/**
+ * `GET /home` on `today`, with Home's credential for the User who owns
+ * `worker`'s Worker, if any, with `grants` besides, and `query`.
+ */
+async function homeFor(
+  worker: Worker | undefined,
+  today: string,
+  { grants = {}, query = "" }: { grants?: Grants; query?: string } = {},
+) {
   vi.stubEnv("TIME_TODAY", today);
   caller.user = worker
     ? { id: `auth0|${worker.id}`, name: worker.name, email: worker.email }
     : alice;
-  caller.grants = worker ? ownerGrants(worker) : {};
-  const { status, text } = await ask("/home", { [credentialHeader]: homes });
+  caller.grants = { ...grants };
+  for (const [object, held] of Object.entries(
+    worker ? ownerGrants(worker) : {},
+  )) {
+    caller.grants[object] = [...held, ...(grants[object] ?? [])];
+  }
+  const { status, text } = await ask(`/home${query}`, {
+    [credentialHeader]: homes,
+  });
   return { status, body: JSON.parse(text) as unknown };
 }
 
@@ -294,7 +308,7 @@ async function summaryOf(worker: Worker, on = today) {
 }
 
 /** The Countries whose Policies the cases set. */
-type CaseCountry = "PT" | "LA" | "BT" | "MV" | "SV";
+type CaseCountry = "PT" | "LA" | "BT" | "MV" | "SV" | "FJ";
 
 /** Moves `worker` to `country`, and `also`, in Time's Copy. */
 const moved = (
@@ -394,6 +408,19 @@ beforeAll(async () => {
           id: "01JREQUIREMENT0000000000PT",
           length: { amount: 2, unit: "weeks" },
           season: { from: { day: 1, month: 5 }, to: { day: 30, month: 9 } },
+        },
+      ],
+    },
+  });
+  // Fiji's Annual leave is a week at most in one go.
+  await policies.setPolicyType(await policyOf("FJ"), annual.id, {
+    ...leaveYearly,
+    counting: {
+      ...leaveYearly.counting,
+      schedulingRules: [
+        {
+          kind: "mostInOneBlock",
+          length: { amount: 5, unit: "days" },
         },
       ],
     },
@@ -870,5 +897,421 @@ describe("GET /home's worker: what needs their attention", () => {
 
     await leave(worker, annual.id, "2026-09-07", "2026-09-18");
     expect(await attention("2026-08-20")).toEqual(nothing);
+  });
+});
+
+// What a Workforce manager or an Account Owner is shown of the Workers of
+// the Accounts they manage, each case's Accounts and Workers its own.
+
+let accountsMade = 0;
+
+/** An Account of the case's own, in Time's Copy. */
+async function anAccount({ archived = false } = {}) {
+  accountsMade += 1;
+  const number = String(accountsMade).padStart(4, "0");
+  const account = {
+    id: `01KH0000000000000000AC${number}`,
+    name: `Account ${number}`,
+  };
+  await owner
+    .insertInto("accountCopies")
+    .values({ ...account, country: "TO", archived, version: 1 })
+    .execute();
+  return account;
+}
+
+type Account = Awaited<ReturnType<typeof anAccount>>;
+
+/** A Worker of the case's own on `account`, in `country` if given. */
+async function aWorkerOn(account: Account, country?: CaseCountry) {
+  const worker = await fixtures.aWorker();
+  await owner
+    .updateTable("workerCopies")
+    .set({ accountId: account.id, ...(country && { country }) })
+    .where("id", "=", worker.id)
+    .execute();
+  return worker;
+}
+
+/** What FGA grants a Workforce manager of `accounts`, whose Workers are `workers`. */
+function managing(accounts: Account[], workers: Worker[]): Grants {
+  return Object.fromEntries([
+    ...accounts.map(({ id }) => [
+      `account:${id}`,
+      ["can_view", "can_view_workers"],
+    ]),
+    ...workers.map(({ id }) => [
+      `worker:${id}`,
+      ["can_view", "can_manage_time"],
+    ]),
+  ]) as Grants;
+}
+
+interface Managed {
+  attention: Record<string, unknown>;
+  leaveToDecide: { items: Record<string, unknown>[]; hasMore: boolean };
+  whosOff: {
+    today: Record<string, unknown>[];
+    upcoming: { items: Record<string, unknown>[]; hasMore: boolean };
+  };
+}
+
+/** `GET /home`'s parts for a manager with `grants`, who owns `own`'s Worker if given. */
+async function managerHome(
+  grants: Grants,
+  {
+    own,
+    on = today,
+    account,
+  }: { own?: Worker; on?: string; account?: string } = {},
+) {
+  const { status, body } = await homeFor(own, on, {
+    grants,
+    query: account === undefined ? "" : `?account=${account}`,
+  });
+  expect(status).toBe(200);
+  return body as { worker?: unknown; manager?: Managed };
+}
+
+const nothingToDo = {
+  attention: {
+    requestedLeave: 0,
+    missingTimesheetDays: 0,
+    openAbsences: { count: 0, workerId: null },
+    unbookedRequirements: 0,
+  },
+  leaveToDecide: { items: [], hasMore: false },
+  whosOff: { today: [], upcoming: { items: [], hasMore: false } },
+};
+
+/** The Workers `items` are of. */
+const workersOf = (items: readonly Record<string, unknown>[]) =>
+  items.map(({ workerId }) => workerId);
+
+describe("GET /home's manager: who has one", () => {
+  it("gives a User who is both a Worker and a manager both parts", async () => {
+    const acme = await anAccount();
+    const own = await fixtures.aWorker();
+
+    const home = await managerHome(managing([acme], []), { own });
+
+    expect(Object.keys(home).sort()).toEqual(["manager", "worker"]);
+    expect(home.manager).toEqual(nothingToDo);
+  });
+
+  it("leaves it out for a Worker alone, a Payroll manager, and one whose every Account is Archived", async () => {
+    const own = await fixtures.aWorker();
+    const acme = await anAccount();
+    const gone = await anAccount({ archived: true });
+
+    expect(await managerHome({}, { own })).not.toHaveProperty("manager");
+    expect(await managerHome({ [`account:${acme.id}`]: ["can_view"] })).toEqual(
+      {},
+    );
+    expect(
+      await managerHome(managing([gone], [await aWorkerOn(gone)])),
+    ).toEqual({});
+  });
+});
+
+describe("GET /home's manager: ?account=", () => {
+  it("keeps to one Account they manage, and to every one for any other, never moving `worker`", async () => {
+    const [acme, bolt, others] = [
+      await anAccount(),
+      await anAccount(),
+      await anAccount(),
+    ];
+    const gone = await anAccount({ archived: true });
+    const ada = await aWorkerOn(acme);
+    const ben = await aWorkerOn(bolt);
+    const cat = await aWorkerOn(gone);
+    const own = await aWorkerOn(bolt);
+    for (const worker of [ada, ben, cat, own]) {
+      await leave(worker, annual.id, "2026-07-06", "2026-07-07");
+      await leave(worker, annual.id, "2026-06-22", "2026-06-23", {
+        approve: true,
+      });
+      await offSick(worker, "2026-06-12");
+    }
+    const grants = managing([acme, bolt, gone], [ada, ben, cat, own]);
+
+    const all = await managerHome(grants, { own });
+    expect(workersOf(all.manager!.leaveToDecide.items)).toEqual([
+      ada.id,
+      ben.id,
+    ]);
+    expect(all.manager!.attention).toMatchObject({
+      requestedLeave: 2,
+      openAbsences: { count: 2, workerId: null },
+    });
+    expect(workersOf(all.manager!.whosOff.today)).toEqual([
+      ada.id,
+      ben.id,
+      own.id,
+    ]);
+
+    const scoped = await managerHome(grants, { own, account: acme.id });
+    expect(workersOf(scoped.manager!.leaveToDecide.items)).toEqual([ada.id]);
+    expect(scoped.manager!.attention).toMatchObject({
+      requestedLeave: 1,
+      openAbsences: { count: 1, workerId: ada.id },
+    });
+    expect(workersOf(scoped.manager!.whosOff.today)).toEqual([ada.id]);
+    expect(workersOf(scoped.manager!.whosOff.upcoming.items)).toEqual([ada.id]);
+    expect(scoped.worker).toEqual(all.worker);
+
+    // Unknown, not theirs, Archived, and empty.
+    for (const account of ["nope", others.id, gone.id, ""]) {
+      expect(await managerHome(grants, { own, account })).toEqual(all);
+    }
+  });
+
+  it("shows nobody FGA doesn't say they manage, though the Copy has them on the Account", async () => {
+    const acme = await anAccount();
+    const moved = await aWorkerOn(acme);
+    await leave(moved, annual.id, "2026-07-06", "2026-07-07");
+    await offSick(moved, "2026-06-12");
+
+    expect((await managerHome(managing([acme], []))).manager).toEqual(
+      nothingToDo,
+    );
+  });
+});
+
+describe("GET /home's manager: what needs attention", () => {
+  it("counts Missing days over 4 weeks and Requirements to book, never the User's own", async () => {
+    const acme = await anAccount();
+    const keeper = await aWorkerOn(acme, "MV");
+    const owing = await aWorkerOn(acme, "PT");
+    const own = await aWorkerOn(acme, "MV");
+    const grants = managing([acme], [keeper, owing, own]);
+
+    // Required from Monday 8 June: Monday 22 June to Friday 17 July.
+    expect(
+      (await managerHome(grants, { own, on: "2026-07-20" })).manager!.attention,
+    ).toEqual({ ...nothingToDo.attention, missingTimesheetDays: 20 });
+    // Its last start is 17 September.
+    expect(
+      (await managerHome(grants, { own: keeper, on: "2026-08-20" })).manager!
+        .attention,
+    ).toMatchObject({ unbookedRequirements: 1 });
+    expect(
+      (await managerHome(grants, { own: owing, on: "2026-08-20" })).manager!
+        .attention,
+    ).toMatchObject({ unbookedRequirements: 0 });
+  });
+
+  it("counts nothing of the User's own Worker, whom Who's off still shows", async () => {
+    const acme = await anAccount();
+    const own = await aWorkerOn(acme, "MV");
+    await leave(own, annual.id, "2026-07-06", "2026-07-07");
+    await offSick(own, "2026-06-12");
+
+    const { manager } = await managerHome(managing([acme], [own]), { own });
+
+    expect(manager).toMatchObject({
+      attention: nothingToDo.attention,
+      leaveToDecide: nothingToDo.leaveToDecide,
+    });
+    expect(workersOf(manager!.whosOff.today)).toEqual([own.id]);
+  });
+
+  it("leaves Archived Workers out of everything", async () => {
+    const acme = await anAccount();
+    const gone = [await aWorkerOn(acme, "MV"), await aWorkerOn(acme, "PT")];
+    for (const worker of gone) {
+      await leave(worker, annual.id, "2026-08-24", "2026-08-25");
+      await leave(worker, annual.id, "2026-08-26", "2026-08-26", {
+        approve: true,
+      });
+      await offSick(worker, "2026-06-12");
+      await fixtures.archived(worker);
+    }
+
+    expect(
+      (await managerHome(managing([acme], gone), { on: "2026-08-20" })).manager,
+    ).toEqual(nothingToDo);
+  });
+});
+
+describe("GET /home's manager: Leave to decide", () => {
+  it("gives the 5 that start soonest, whoever's they are, and says there are more", async () => {
+    const acme = await anAccount();
+    const ada = await aWorkerOn(acme);
+    const ben = await aWorkerOn(acme);
+    const grants = managing([acme], [ada, ben]);
+    const hours = await leave(ben, flexi.id, "2026-07-01", "2026-07-02");
+    await leave(ada, annual.id, "2026-07-10", "2026-07-10");
+    await leave(ada, annual.id, "2026-07-03", "2026-07-06");
+    await leave(ben, annual.id, "2026-07-08", "2026-07-08");
+    await leave(ada, annual.id, "2026-07-14", "2026-07-14");
+    // Decided already, and nothing to decide.
+    await leave(ada, annual.id, "2026-06-24", "2026-06-24", { approve: true });
+    await offSick(ben, "2026-06-12");
+
+    const five = (await managerHome(grants)).manager!;
+    expect(five.leaveToDecide).toMatchObject({
+      items: [
+        { workerId: ben.id, firstDay: "2026-07-01" },
+        { workerId: ada.id, firstDay: "2026-07-03" },
+        { workerId: ben.id, firstDay: "2026-07-08" },
+        { workerId: ada.id, firstDay: "2026-07-10" },
+        { workerId: ada.id, firstDay: "2026-07-14" },
+      ],
+      hasMore: false,
+    });
+    expect(five.leaveToDecide.items[0]).toEqual({
+      id: hours,
+      workerId: ben.id,
+      workerName: ben.name,
+      account: acme,
+      typeName: "Flexi leave",
+      firstDay: "2026-07-01",
+      lastDay: "2026-07-02",
+      startsAfternoon: false,
+      endsMorning: false,
+      // 2 days of 8h, in minutes.
+      unit: "hours",
+      amount: 960,
+      warnings: [],
+    });
+    expect(five.leaveToDecide.items[1]).toMatchObject({
+      unit: "days",
+      amount: 2,
+    });
+
+    await leave(ben, annual.id, "2026-06-29", "2026-06-29");
+    const six = (await managerHome(grants)).manager!;
+    expect(six.attention.requestedLeave).toBe(6);
+    expect(six.leaveToDecide.items).toHaveLength(5);
+    expect(six.leaveToDecide.items[0]).toMatchObject({
+      firstDay: "2026-06-29",
+    });
+    expect(six.leaveToDecide.hasMore).toBe(true);
+  });
+
+  it("warns of a broken Limit and of a deficit, each on the request that makes it", async () => {
+    const acme = await anAccount();
+    const long = await aWorkerOn(acme, "FJ");
+    const over = await aWorkerOn(acme);
+    const both = await aWorkerOn(acme, "FJ");
+    const rolling = await aWorkerOn(acme);
+    // 25 days a year: 26 asked for, and over a week at once. Elsewhere, 5
+    // days of Carer's leave in any 12 months.
+    await leave(long, annual.id, "2026-07-06", "2026-07-13");
+    await leave(long, annual.id, "2026-08-03", "2026-08-04");
+    await leave(over, annual.id, "2026-07-07", "2026-08-11");
+    await leave(both, annual.id, "2026-07-08", "2026-08-12");
+    await leave(rolling, caring.id, "2026-07-09", "2026-07-16");
+
+    const { manager } = await managerHome(
+      managing([acme], [long, over, both, rolling]),
+    );
+
+    expect(
+      manager!.leaveToDecide.items.map(({ workerId, warnings }) => ({
+        workerId,
+        warnings,
+      })),
+    ).toEqual([
+      { workerId: long.id, warnings: ["limit"] },
+      { workerId: over.id, warnings: ["deficit"] },
+      { workerId: both.id, warnings: ["limit", "deficit"] },
+      { workerId: rolling.id, warnings: ["deficit"] },
+      { workerId: long.id, warnings: [] },
+    ]);
+  });
+});
+
+describe("GET /home's manager: Who's off", () => {
+  it("gives who is off today, and then over the next 14 days, what's confirmed alone", async () => {
+    const acme = await anAccount();
+    const ada = await aWorkerOn(acme);
+    const ben = await aWorkerOn(acme);
+    const cat = await aWorkerOn(acme);
+    const sick = await offSick(ben, "2026-06-12");
+    const away = await leave(ada, annual.id, "2026-06-11", "2026-06-16", {
+      approve: true,
+    });
+    const last = await leave(ada, annual.id, "2026-06-29", "2026-07-03", {
+      approve: true,
+    });
+    const next = await leave(cat, annual.id, "2026-06-18", "2026-06-18", {
+      approve: true,
+    });
+    // Past the 14th day, Monday 29 June, and not confirmed.
+    await leave(cat, annual.id, "2026-06-30", "2026-06-30", { approve: true });
+    await leave(cat, annual.id, "2026-06-15", "2026-06-16");
+    await leave(cat, annual.id, "2026-06-22", "2026-06-22");
+
+    const { manager } = await managerHome(managing([acme], [ada, ben, cat]));
+
+    const whole = { startsAfternoon: false, endsMorning: false };
+    expect(manager!.whosOff).toEqual({
+      today: [
+        {
+          id: away,
+          workerId: ada.id,
+          workerName: ada.name,
+          account: acme,
+          typeName: "Annual leave",
+          state: "approved",
+          firstDay: "2026-06-11",
+          lastDay: "2026-06-16",
+          ...whole,
+        },
+        {
+          id: sick,
+          workerId: ben.id,
+          workerName: ben.name,
+          account: acme,
+          typeName: "Sickness",
+          state: "recorded",
+          firstDay: "2026-06-12",
+          lastDay: null,
+          ...whole,
+        },
+      ],
+      upcoming: {
+        items: [
+          expect.objectContaining({ id: next, workerId: cat.id }),
+          expect.objectContaining({ id: last, workerId: ada.id }),
+        ],
+        hasMore: false,
+      },
+    });
+  });
+
+  it("has what's under way over a weekend among what's next", async () => {
+    const acme = await anAccount();
+    const ada = await aWorkerOn(acme);
+    const id = await leave(ada, annual.id, "2026-06-19", "2026-06-22", {
+      approve: true,
+    });
+
+    // Saturday.
+    expect(
+      (await managerHome(managing([acme], [ada]), { on: "2026-06-20" }))
+        .manager!.whosOff,
+    ).toMatchObject({ today: [], upcoming: { items: [{ id }] } });
+  });
+
+  it("holds the first 5 to come, and says there are more", async () => {
+    const acme = await anAccount();
+    const ada = await aWorkerOn(acme);
+    const grants = managing([acme], [ada]);
+    const days = ["17", "19", "22", "24", "26"].map((day) => `2026-06-${day}`);
+    for (const day of days) {
+      await leave(ada, annual.id, day, day, { approve: true });
+    }
+
+    expect((await managerHome(grants)).manager!.whosOff.upcoming.hasMore).toBe(
+      false,
+    );
+    await leave(ada, annual.id, "2026-06-29", "2026-06-29", { approve: true });
+    expect((await managerHome(grants)).manager!.whosOff.upcoming).toEqual({
+      items: days.map((firstDay) => expect.objectContaining({ firstDay })),
+      hasMore: true,
+    });
   });
 });
