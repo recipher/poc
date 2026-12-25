@@ -143,6 +143,12 @@ export interface GeneratableLegalEntity {
   payGroups: { id: string; name: string }[];
 }
 
+/** How many Drafts there are, and how many of them are Out of date. */
+export interface DraftReview {
+  drafts: number;
+  outOfDate: number;
+}
+
 /** What the Schedules section reads. */
 export interface SchedulesData {
   /**
@@ -263,6 +269,12 @@ export interface SchedulesData {
     draftIds: readonly string[],
   ): Promise<DiscardSchedulesResult>;
   /**
+   * How many Drafts there are, of every Pay group, Cycle and Off-cycle, and
+   * how many of them are Out of date: what awaits approval, an
+   * Administrator's read alone.
+   */
+  countAllDrafts(): Promise<DraftReview>;
+  /**
    * How many Drafts each of the Legal Entity `legalEntityId`'s Pay groups
    * has, and across how many of its Cycles, by the Pay group's id, only
    * those with any: what Archiving it, or them, would discard. None for an
@@ -302,7 +314,10 @@ async function reviewedSchedulesOf(db: Kysely<DB>, payGroupId: string) {
  * How many Drafts the Pay group `payGroupId` has, of every Cycle and
  * Off-cycle, and how many are Out of date.
  */
-async function draftCounts(db: Kysely<DB>, payGroupId: string) {
+async function draftCounts(
+  db: Kysely<DB>,
+  payGroupId: string,
+): Promise<DraftReview> {
   const drafts = [];
   for (const { key } of await cyclesOfPayGroup(db, payGroupId)) {
     const periods = await recalculateDrafts(
@@ -396,6 +411,23 @@ export function createSchedulesData(
 
     discardSchedules: (payGroupId, draftIds) =>
       discardSchedules(db, author, payGroupId, draftIds),
+
+    async countAllDrafts() {
+      // Only the Pay groups with a Draft, as each is recalculated.
+      const drafted = await db
+        .selectFrom("schedules")
+        .select("payGroupId")
+        .distinct()
+        .where("state", "=", "draft")
+        .execute();
+      const counts = await Promise.all(
+        drafted.map(({ payGroupId }) => draftCounts(db, payGroupId)),
+      );
+      return {
+        drafts: counts.reduce((sum, { drafts }) => sum + drafts, 0),
+        outOfDate: counts.reduce((sum, { outOfDate }) => sum + outOfDate, 0),
+      };
+    },
 
     async countDrafts(legalEntityId) {
       if (!ulid.test(legalEntityId)) return {};
