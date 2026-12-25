@@ -17,8 +17,8 @@ import {
 import type { DB, Stats, Week } from "./types.ts";
 
 /**
- * Today's seeded key figures, in order: the only copy. Active workers and
- * Open accounts, once positions 1 and 2, are counted from the Copies.
+ * Seeded key figures, in order, which only a Home a deploy behind reads
+ * (ADR 0012), as it does `week`.
  */
 export const stats = [
   {
@@ -35,7 +35,7 @@ export const stats = [
   },
 ] satisfies Insertable<Stats>[];
 
-/** Today's jobs each day, by ISO weekday: 1 is Monday. */
+/** Jobs each day, by ISO weekday: 1 is Monday. */
 export const week = [
   { day: 1, jobs: 58 },
   { day: 2, jobs: 64 },
@@ -71,10 +71,10 @@ const accountCopies = accounts.map(({ id, name, status, ownerEmail }) => ({
 }));
 
 /**
- * Today's dashboard and Home's Copies of Workers and Accounts, those of
- * Entities' and Track's records only locally (`localSeed`). Upserts the dashboard, so it puts a
- * changed row back and leaves other rows alone. It no longer seeds activity:
- * the `activity` table stays, unread, until a later contract migration.
+ * Home's Copies of Workers and Accounts, those of Entities' and Track's
+ * records only locally (`localSeed`), and the figures a Home a deploy behind
+ * reads, whose changed rows it puts back. It doesn't seed `activity`, which
+ * no Home reads.
  */
 export const seed: Seed<DB> = async (db) => {
   await db
