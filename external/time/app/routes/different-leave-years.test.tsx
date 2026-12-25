@@ -277,6 +277,22 @@ describe("Team's rows", () => {
   });
 });
 
+describe("A Policy's list of its Workers", () => {
+  it("says what's to come and when to one with none yet, as their card does", async () => {
+    renderAt("/policies/JP", {
+      policies,
+      timeOff,
+      email: alice.email,
+      entitlements: createEntitlementsData(db, alice, memoryPublisher()),
+    });
+    expect(
+      await screen.findByRole("list", { name: "Workers under this Policy" }),
+    ).toHaveTextContent(
+      `${kenji.name}Unallocated · Japan · Leave year 1 Nov 2025 – 31 Oct 2026Annual leave None yet (10 days from 1 Nov 2026)`,
+    );
+  });
+});
+
 describe("The Time off form", () => {
   it("gives a request across Leave years a row for each, a Step still to come under what it has, in place of the sentences", async () => {
     // Pick in the page's own Leave year, then put the last day past it.

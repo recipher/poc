@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
-import { earnedBy } from "../lib/balances.ts";
+import { balanceLineText, earnedBy } from "../lib/balances.ts";
 import type { PerLeaveYear } from "../lib/leave-year-preview.ts";
 import {
   type LeaveYear,
@@ -317,6 +317,25 @@ describe("A part year that gives nothing", () => {
       days: 12,
       earnedMonthly: true,
     });
+  });
+
+  it("is said to one yet to start, from their first day, or the end of a Waiting period from it", async () => {
+    const before = "2026-06-15";
+    const lena = await hired("AT", "2026-07-10");
+    const { balance } = await shownIn(lena, 2025, before);
+    expect(balance.bounds.end).toBe("2026-07-09");
+    expect(balance.noneYet).toEqual({ from: "2026-07-10", days: 30 });
+    expect(balanceLineText(balance)).toBe(
+      "Annual leave: None yet, 30 days from 10 Jul 2026",
+    );
+    // With a year of their own before it, their Leave year holds their start.
+    const kenji = await hired("JP", "2027-01-10");
+    expect((await shownIn(kenji, 2025, before)).balance.noneYet).toEqual({
+      from: "2027-07-10",
+      days: 10,
+    });
+    const gone = await hired("JP", "2027-01-10", { leavingDate: "2027-03-01" });
+    expect((await shownIn(gone, 2025, before)).balance.noneYet).toBeUndefined();
   });
 
   it("isn't one where an Adjustment gives them days", async () => {

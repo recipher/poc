@@ -11,6 +11,7 @@ import {
   leaveYearAfter,
   leaveYearHolding,
   leaveYearsOf,
+  yearHoldingIn,
 } from "./leave-year.ts";
 import {
   amountText,
@@ -92,7 +93,7 @@ export function previewedYearsOf({
         unit: counting.unit ?? "days",
         bounds,
         employment: { startDate },
-        yearHolding: (day) => leaveYearHolding(leaveYears, day).bounds,
+        yearHolding: yearHoldingIn(leaveYears),
       });
     const step = entitlement?.service?.step;
     years.push({

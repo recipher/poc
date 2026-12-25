@@ -233,6 +233,10 @@ export function leaveYearHolding(
       };
 }
 
+/** The first and last days of whichever of `years` holds a day. */
+export const yearHoldingIn = (years: WorkerLeaveYears) => (day: string) =>
+  leaveYearHolding(years, day).bounds;
+
 /**
  * The Leave years `year`, a page's `:year`, names, in date order: one, or
  * where their start has moved, more, each with days of its own (ADR 0106).

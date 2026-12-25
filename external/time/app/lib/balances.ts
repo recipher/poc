@@ -59,6 +59,7 @@ import {
   leaveYearHolding,
   type WorkerLeaveYear,
   type WorkerLeaveYears,
+  yearHoldingIn,
 } from "./leave-year.ts";
 import {
   carriedYearOf,
@@ -710,35 +711,59 @@ export interface NoneYet {
 /**
  * What the Worker is waiting for in the Leave year `bounds`, not over on
  * `today`, where its `entitlement` is nothing because a Waiting period runs
- * past its end, as Japan's first part year (ADR 0104): the one place that
- * says so. Nothing where the year gives anything, an Adjustment included, or
- * they leave before any is theirs. `entitlementIn` gives their Entitlement of
- * the Type in another of their `leaveYears`.
+ * past its end, as Japan's first part year (ADR 0104), or they start after
+ * it: the one place that says so. Nothing where the year gives anything, an
+ * Adjustment included, or they leave before any is theirs. `entitlementIn`
+ * gives their Entitlement of the Type, counted by `counting`, in another of
+ * their `leaveYears`, with its `service`.
  */
 export function noneYetOf({
-  entitlement: { days, waitingPeriod },
+  entitlement,
   bounds,
   leaveYears,
   entitlementIn,
-  accrual,
+  counting: { accrual, allowance, steps },
+  employment,
   today,
 }: {
   entitlement: Entitlement;
   bounds: LeaveYearBounds;
   leaveYears: WorkerLeaveYears;
   entitlementIn: (leaveYear: WorkerLeaveYear) => Entitlement;
-  accrual: Accrual | null | undefined;
+  counting: {
+    allowance: number;
+    steps?: Steps | undefined;
+    accrual?: Accrual | null | undefined;
+  };
+  employment: Employment;
   today: string;
 }): NoneYet | undefined {
-  if (days !== 0 || !waitingPeriod || waitingPeriod.cutShortBy) return;
-  const { yoursFrom: from } = waitingPeriod;
-  if (from <= bounds.end || today > bounds.end) return;
-  const toCome = entitlementIn(leaveYearHolding(leaveYears, from)).days;
-  if (toCome <= 0) return;
+  if (entitlement.days !== 0 || today > bounds.end) return;
+  const { startDate } = employment;
+  const toStart = startDate > bounds.end;
+  const { waitingPeriod } = toStart
+    ? entitlementIn(leaveYearHolding(leaveYears, startDate))
+    : entitlement;
+  if (waitingPeriod?.cutShortBy) return;
+  const from = waitingPeriod?.yoursFrom ?? (toStart ? startDate : undefined);
+  if (from === undefined || from <= bounds.end) return;
+  const { days, service } = entitlementIn(leaveYearHolding(leaveYears, from));
+  if (days <= 0) return;
+  const told =
+    service?.step && steps
+      ? lastStepTold({
+          allowance,
+          steps,
+          employment,
+          yearHolding: yearHoldingIn(leaveYears),
+          today,
+        })
+      : Infinity;
   return {
     from,
-    days: toCome,
+    days,
     ...(accrual === "monthly" && { earnedMonthly: true }),
+    ...((service?.step?.months ?? 0) > told && { beyondNextStep: true }),
   };
 }
 
@@ -940,38 +965,35 @@ export function balancesOf({
         standardDay,
         averageOn,
         ...(leaveYears && {
-          yearHolding: (day) => leaveYearHolding(leaveYears, day).bounds,
+          yearHolding: yearHoldingIn(leaveYears),
         }),
         ...(proRateBy && counting.proRate !== false ? { proRateBy } : {}),
       });
     const entitlement = entitlementIn(leaveYear);
-    const toCome =
+    const employment = { startDate, leavingDate, serviceDate };
+    const noneYet =
       leaveYears &&
       noneYetOf({
         entitlement,
         bounds,
         leaveYears,
         entitlementIn,
-        accrual: counting.accrual,
+        counting,
+        employment,
         today,
       });
     const { service } = entitlement;
     const { steps } = counting;
     const told =
-      service && steps && leaveYears && (bounds.start > today || toCome)
+      service && steps && leaveYears && (bounds.start > today || noneYet)
         ? lastStepTold({
             allowance: counting.allowance,
             steps,
-            employment: { startDate, leavingDate, serviceDate },
-            yearHolding: (day) => leaveYearHolding(leaveYears, day).bounds,
+            employment,
+            yearHolding: yearHoldingIn(leaveYears),
             today,
           })
         : Infinity;
-    const noneYet = toCome && {
-      ...toCome,
-      ...((entitlementIn(leaveYearHolding(leaveYears, toCome.from)).service
-        ?.step?.months ?? 0) > told && { beyondNextStep: true as const }),
-    };
     const beyondNextStep =
       (service?.step?.months ?? 0) > told
         ? ("allowance" as const)

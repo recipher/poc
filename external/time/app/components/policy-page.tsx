@@ -13,34 +13,35 @@ import { countryName, isCountry } from "@poc/ui/lib/countries";
 import { Form, Link, useFetcher, useLocation } from "react-router";
 
 import type { PolicyPageData } from "../data/policy-page.server";
-import { sumText } from "../lib/balances";
+import { noneYetText, sumText } from "../lib/balances";
 import { casesOf, casesText } from "../lib/cases";
 import { type Deadline, deadlineKinds } from "../lib/deadlines";
 import { leaveYearsText } from "../lib/leave-year-names";
 import {
   type Counting,
   doesNotCount,
-  type OccasionAmount,
-  occasionUnits,
-  type Tier,
-  tiersFrom,
-  unlimited,
   entrySummary,
-  fullTimeWeekText,
   familyNames,
+  fullTimeWeekText,
   holidaysText,
+  hoursText,
   isFamily,
   leaveYearText,
   monthNames,
+  type OccasionAmount,
+  occasionUnits,
+  type Protector,
+  type Tier,
+  tiersFrom,
   timesheetText,
+  unlimited,
   type WaitingPeriodSetting,
   type WaitingPeriodUnit,
   waitingPeriodUnits,
   type WaitingPeriodVariant,
   waitingPeriodVariants,
-  windowCloseUnits,
   type WindowCloseUnit,
-  type Protector,
+  windowCloseUnits,
 } from "../lib/policies";
 import { rollingLengthUnits, rollingRuns } from "../lib/rolling-setting";
 import type { PolicyFormResult } from "../lib/policy-forms";
@@ -607,13 +608,20 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
                     </span>
                     {worker.entitlements.length > 0 && (
                       <span className="flex flex-wrap gap-x-3 text-xs">
-                        {worker.entitlements.map(({ type, entitlement }) => {
-                          const sum = sumText(entitlement);
+                        {worker.entitlements.map((its) => {
+                          const { type, unit, entitlement, noneYet } = its;
+                          const sum = noneYet
+                            ? noneYetText(noneYet, unit)
+                            : sumText(entitlement, unit);
                           return (
                             <span key={type.id}>
                               {type.name}{" "}
                               <strong className="font-medium tabular-nums">
-                                {entitlement.days}
+                                {noneYet
+                                  ? "None yet"
+                                  : unit === "hours"
+                                    ? hoursText(entitlement.days)
+                                    : entitlement.days}
                               </strong>
                               {sum && (
                                 <span className="text-muted-foreground">
