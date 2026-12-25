@@ -1,5 +1,5 @@
 import type { Author } from "@poc/db";
-import { sql, type Kysely, type Transaction } from "kysely";
+import { sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { casesOf, listsCases } from "../lib/cases.ts";
@@ -34,15 +34,12 @@ import {
 } from "../lib/steps.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
-  entryOf,
   holidaysOf,
   policyColumns,
-  policyOf,
   timesheetOf,
   type PolicyRow,
   leaveYearIn,
 } from "./policies-in-use.server.ts";
-import type { Policy } from "./policies-data.ts";
 import { stepColumns } from "./step-columns.server.ts";
 import {
   type WaitingPeriodColumns,
@@ -714,46 +711,6 @@ export const updatedByOf = (author: Author) => ({
   version: sql<number>`version + 1`,
 });
 
-/** The Policy with `id` as its page shows it, read in `trx`. */
-export async function readPolicy(trx: Kysely<DB>, id: string): Promise<Policy> {
-  const row = await trx
-    .selectFrom("policies")
-    .select(policyColumns)
-    .where("id", "=", id)
-    .executeTakeFirstOrThrow();
-  const types = await trx
-    .selectFrom("policyTypes")
-    .selectAll()
-    .where("policyId", "=", id)
-    .execute();
-  const protectors = await trx
-    .selectFrom("policyTypeProtectors")
-    .selectAll()
-    .where("policyId", "=", id)
-    .execute();
-  const tiers = await trx
-    .selectFrom("policyTypeTiers")
-    .selectAll()
-    .where("policyId", "=", id)
-    .execute();
-  const rules = await trx
-    .selectFrom("policyTypeSchedulingRules")
-    .selectAll()
-    .where("policyId", "=", id)
-    .execute();
-  const cases = await trx
-    .selectFrom("policyTypeCases")
-    .selectAll()
-    .where("policyId", "=", id)
-    .execute();
-  const steps = await trx
-    .selectFrom("policyTypeSteps")
-    .selectAll()
-    .where("policyId", "=", id)
-    .execute();
-  return policyOf(row, types, protectors, tiers, rules, cases, steps);
-}
-
 /**
  * The Policy with `id`'s row, locked until `trx` ends, or none if there's
  * no such Policy in use: a removed one is written to only by adding it
@@ -769,52 +726,6 @@ export const lockedPolicy = (trx: Transaction<DB>, id: string) =>
         .forUpdate()
         .executeTakeFirst()
     : Promise.resolve(undefined);
-
-/** What the Policy with `policyId` says of the Type with `typeId`, in `trx`. */
-export const entryIn = async (
-  trx: Transaction<DB>,
-  policyId: string,
-  typeId: string,
-) => {
-  const row = await trx
-    .selectFrom("policyTypes")
-    .selectAll()
-    .where("policyId", "=", policyId)
-    .where("typeId", "=", typeId)
-    .executeTakeFirst();
-  if (!row) return undefined;
-  const protectors = await trx
-    .selectFrom("policyTypeProtectors")
-    .selectAll()
-    .where("policyId", "=", policyId)
-    .where("typeId", "=", typeId)
-    .execute();
-  const tiers = await trx
-    .selectFrom("policyTypeTiers")
-    .selectAll()
-    .where("policyId", "=", policyId)
-    .where("typeId", "=", typeId)
-    .execute();
-  const rules = await trx
-    .selectFrom("policyTypeSchedulingRules")
-    .selectAll()
-    .where("policyId", "=", policyId)
-    .where("typeId", "=", typeId)
-    .execute();
-  const cases = await trx
-    .selectFrom("policyTypeCases")
-    .selectAll()
-    .where("policyId", "=", policyId)
-    .where("typeId", "=", typeId)
-    .execute();
-  const steps = await trx
-    .selectFrom("policyTypeSteps")
-    .selectAll()
-    .where("policyId", "=", policyId)
-    .where("typeId", "=", typeId)
-    .execute();
-  return entryOf(row, protectors, tiers, rules, cases, steps);
-};
 
 /** Whether each of `protectors` is a Type, Archived or not, read in `trx`. */
 export async function allTypes(
