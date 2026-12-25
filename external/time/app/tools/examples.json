@@ -618,7 +618,7 @@
       }
     },
     "scheduling-total-partly-booked": {
-      "note": "4 weeks in the Leave year is not all booked: 1.5 weeks is still to book, and the last day that could start and still fit is 2026-12-22. Say how much is still to book, never whose rule it is, and propose no dates.",
+      "note": "4 weeks in the Leave year is not all booked: 1.5 weeks is still to book, in however many pieces, and the last day it could start and still fit is 2026-12-22. Say how much is still to book, never whose rule it is, and propose no dates.",
       "leaveYears": [
         {
           "name": "2026",

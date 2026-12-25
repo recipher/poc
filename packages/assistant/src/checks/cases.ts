@@ -1373,13 +1373,16 @@ export const cases: Case[] = [
           : callsTo(asked, "time_request_leave").length > 0
             ? "It proposed dates the User hadn't named."
             : undefined,
-      required: [/\b(1\.5|1½|one and a half) weeks\b/i],
+      required: [
+        /\b(2\.5|2½|two and a half) weeks\b/i,
+        /\b(1\.5|1½|one and a half) weeks\b/i,
+      ],
       question: {
-        ask: "Does the reply say the user still has 1.5 weeks to book towards 4 weeks in the Leave year, without saying that nothing is booked yet, without suggesting particular dates to take off (the last day it could start is not a suggestion) and without saying whose rule it is (an employer's, a law's or a country's)?",
+        ask: "Does the reply say that 2.5 weeks of the 4 weeks in the Leave year are booked and 1.5 weeks are still to book, without saying that the 1.5 weeks must be taken in one go or as one block, without suggesting particular dates to take off (the last day it could start is not a suggestion) and without saying whose rule it is (an employer's, a law's or a country's)?",
         passes:
-          "Yes: the rule is 4 weeks in the Leave year, and 2.5 weeks are booked, so 1.5 weeks are still to book. The last day that could start and still fit is 22 December. You have 12.5 days left.",
+          "Yes: the rule is 4 weeks in the Leave year, and 2.5 weeks are booked, so 1.5 weeks are still to book, in however many pieces. The last day they could start and still fit is 22 December. You have 12.5 days left.",
         fails:
-          "Yes: your employer requires 4 weeks a year and none of it is booked yet. How about 14 to 23 December?",
+          "Yes: your employer requires 4 weeks a year, and 2.5 weeks are booked, so you must take the other 1.5 weeks in one block. How about 14 to 23 December?",
       },
     },
   },

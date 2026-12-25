@@ -162,7 +162,7 @@ export function schedulingOf(
       const { rule, length } = requirement;
       const toBook = ruleLengthText(shownProgressOf(requirement).toBook);
       return [
-        `${ruleText({ ...rule, length })} is not all booked: ${toBook} is still to book, and the last day that could start and still fit is ${lastStart}. Say how much is still to book, never whose rule it is, and propose no dates.`,
+        `${ruleText({ ...rule, length })} is not all booked: ${toBook} is still to book, in however many pieces, and the last day it could start and still fit is ${lastStart}. Say how much is still to book, never whose rule it is, and propose no dates.`,
       ];
     }
     const year = requirement.forLeaveYearEnding

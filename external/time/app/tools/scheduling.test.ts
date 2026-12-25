@@ -419,7 +419,7 @@ describe("the Balance Tools' scheduling", () => {
     // Thursday 3 December.
     expect(await noteOn("2026-11-04")).toBeUndefined();
     const note =
-      "4 weeks in the Leave year is not all booked: 4 weeks is still to book, and the last day that could start and still fit is 2026-12-03. Say how much is still to book, never whose rule it is, and propose no dates.";
+      "4 weeks in the Leave year is not all booked: 4 weeks is still to book, in however many pieces, and the last day it could start and still fit is 2026-12-03. Say how much is still to book, never whose rule it is, and propose no dates.";
     expect(await noteOn("2026-11-05")).toBe(note);
     expect(await noteOn("2026-12-03")).toBe(note);
     expect(await noteOn("2026-12-04")).toBeUndefined();
@@ -444,7 +444,7 @@ describe("the Balance Tools' scheduling", () => {
 
     expect(await myTimeOff(worker, "2026-11-16")).not.toHaveProperty("note");
     const note =
-      "4 weeks in the Leave year is not all booked: 1.5 weeks is still to book, and the last day that could start and still fit is 2026-12-15. Say how much is still to book, never whose rule it is, and propose no dates.";
+      "4 weeks in the Leave year is not all booked: 1.5 weeks is still to book, in however many pieces, and the last day it could start and still fit is 2026-12-15. Say how much is still to book, never whose rule it is, and propose no dates.";
     expect((await myTimeOff(worker, "2026-11-17")).note).toBe(note);
     expect((await workerLeave(worker, "2026-11-17")).note).toBe(
       `${leaveOnly} ${note}`,
@@ -467,7 +467,7 @@ describe("the Balance Tools' scheduling", () => {
       },
     ]);
     expect(result.note).toContain(
-      "10 days is still to book, and the last day that could start and still fit is 2026-12-17",
+      "10 days is still to book, in however many pieces, and the last day it could start and still fit is 2026-12-17",
     );
   });
 
