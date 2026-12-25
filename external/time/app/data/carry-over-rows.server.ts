@@ -146,6 +146,15 @@ export function columnsOf(unit: DayUnit, amounts: Partial<Amounts>) {
   ) as { [K in keyof typeof columns]?: number | null };
 }
 
+/** What's stored beside a Carry-over's row. */
+export interface BesideCarryOver {
+  /** Its parts beyond its Tiers. */
+  parts: readonly CarryOverPart[];
+  tierParts: readonly TierPart[];
+  extensions?: readonly CarryOverExtension[];
+  steps?: readonly StepColumns[];
+}
+
 /**
  * A Carry-over, with whose it is, from its row, its stored `parts` beyond
  * its Tiers and its `tierParts` (ADR 0088): its rule's protecting Types
@@ -153,15 +162,12 @@ export function columnsOf(unit: DayUnit, amounts: Partial<Amounts>) {
  * carried what its first Tier part holds, or its row's deficit,
  * and a second Tier part's days a part after the others; its parts'
  * use-by dates with any `extensions` of them, and the Steps its
- * `stepRows` hold. One of a year cut down goes by the rule such a year ends
+ * `steps` hold. One of a year cut down goes by the rule such a year ends
  * by (`ruleEnding`), whatever its parts still hold of the one it had whole.
  */
 export const carryOverOf = (
   row: CarryOverRow,
-  parts: readonly CarryOverPart[] | undefined,
-  tierParts: readonly TierPart[],
-  extensions?: readonly CarryOverExtension[],
-  stepRows?: readonly StepColumns[],
+  { parts, tierParts, extensions, steps }: BesideCarryOver,
 ): CarryOver & { workerId: string } => {
   const amounts = amountsOf(row);
   const tier = tierParts.find(({ tier }) => tier === 1)!;
@@ -174,7 +180,7 @@ export const carryOverOf = (
       ? {}
       : { leftUsableTo: tier.useBy };
   const second = cutFrom ? undefined : tierParts.find(({ tier }) => tier === 2);
-  const protectedBy = (parts ?? []).flatMap(
+  const protectedBy = parts.flatMap(
     ({ passing, protectorTypeId, expiryMonths }) =>
       passing || protectorTypeId === null
         ? []
@@ -209,7 +215,7 @@ export const carryOverOf = (
       ...(amounts.unit === "hours" ? { unit: amounts.unit } : {}),
       rule,
       allowance: amounts.allowance,
-      ...stepsFieldOf(row, stepRows),
+      ...stepsFieldOf(row, steps),
       ...waitingPeriodFieldOf(row),
       ...pausedByOf(row),
       ...floatingHolidaysOf(row),
@@ -217,7 +223,7 @@ export const carryOverOf = (
       days: amounts.deficit < 0 ? amounts.deficit : tier.days,
       ...(tier.remindedAt === null ? {} : { remindedAt: tier.remindedAt }),
       ...partsOf([
-        ...(parts ?? []).filter(holds).map(partOf),
+        ...parts.filter(holds).map(partOf),
         ...(second ? [secondPartOf(second)] : []),
       ]),
     },
@@ -358,9 +364,7 @@ const floatingHolidaysOf = ({
  */
 export const changeFieldsOf = (
   row: CarryOverRow & { version: number },
-  parts: readonly CarryOverPart[],
-  tierParts: readonly TierPart[],
-  stepRows?: readonly StepColumns[],
+  { parts, tierParts, steps: stepRows }: Omit<BesideCarryOver, "extensions">,
 ) => {
   // Its first Tier's cap, expiry and days as its own, as before there were
   // Tiers (ADR 0088), its days the deficit where one carried.
