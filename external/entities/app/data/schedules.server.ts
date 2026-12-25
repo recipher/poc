@@ -342,11 +342,11 @@ async function awaitingApprovalCounts(
       await listOffCycleSchedulesIn(db, key),
     );
     if (!draft) continue;
-    const canBeApproved =
+    const awaitsApproval =
       (await landedPayDateOf(db, draft.id)) >= today ||
-      // Re-dated since, it can be once it's generated again.
+      // Generating it again makes it one that does, as after a re-date.
       ((await offCycleLandingOf(db, key)) ?? "") >= today;
-    if (canBeApproved) drafts.push(draft);
+    if (awaitsApproval) drafts.push(draft);
   }
   return {
     drafts: drafts.length,

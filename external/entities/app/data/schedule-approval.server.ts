@@ -63,9 +63,9 @@ export interface Approved {
  * Draft's Pay date, as moved, is before today (UTC: its Milestones past
  * don't count), or a chosen Draft isn't one of its Drafts any more
  * (replaced, discarded or approved since the page loaded). Out of date
- * Drafts are refused apart, named (`OutOfDateRefusal`). A Draft
- * that's past isn't counted as awaiting approval
- * (`awaitingApprovalCounts` in `schedules.server.ts`).
+ * Drafts are refused apart, named (`OutOfDateRefusal`). Which
+ * past Drafts still count as awaiting approval is
+ * `awaitingApprovalCounts`' to say (`schedules.server.ts`).
  */
 export type ApproveRefusal =
   | PayGroupLockRefusal

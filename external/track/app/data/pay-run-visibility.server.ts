@@ -133,6 +133,7 @@ export async function employedAccounts(
   viewer: Viewer,
   payGroupIds: readonly string[],
 ): Promise<{ id: string; name: string }[]> {
+  const accounts = viewer.administrator ? undefined : [...viewer.accounts];
   const rows = await db
     .selectFrom("workerCopies")
     .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
@@ -144,11 +145,11 @@ export async function employedAccounts(
       "=",
       sql<string>`any(${[...payGroupIds]}::text[])`,
     )
-    .$if(!viewer.administrator, (q) =>
+    .$if(accounts !== undefined, (q) =>
       q.where(
         "workerCopies.accountId",
         "=",
-        sql<string>`any(${viewer.administrator ? [] : [...viewer.accounts]}::text[])`,
+        sql<string>`any(${accounts}::text[])`,
       ),
     )
     .execute();

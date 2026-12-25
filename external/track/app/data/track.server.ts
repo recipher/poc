@@ -413,6 +413,33 @@ export function createTrackData(
     ];
   };
 
+  /**
+   * The Accounts the Account filter offers `viewer` for `rows`, by name:
+   * those their Legal Entities belong to, and, for the Internal ones', those
+   * they're the Employer of record of.
+   */
+  const accountsOf = async (
+    rows: readonly {
+      payGroupId: string;
+      legalEntityId: string | null;
+      accountId: string | null;
+      accountName: string | null;
+    }[],
+    viewer: Viewer,
+  ): Promise<Named[]> => {
+    const internal = rows.filter(
+      (row) => row.legalEntityId !== null && row.accountId === null,
+    );
+    return distinct([
+      ...rows.map((row) => namedOf(row.accountId, row.accountName)),
+      ...(await employedAccounts(
+        db,
+        viewer,
+        internal.map(({ payGroupId }) => payGroupId),
+      )),
+    ]);
+  };
+
   /** The Pay groups Track holds a Pay run of, with their Copies' names. */
   const payGroupRows = () =>
     db
@@ -528,10 +555,7 @@ export function createTrackData(
         (legalEntityId === undefined || each.legalEntity?.id === legalEntityId);
       return {
         payGroups: all.filter(matches).sort(byName),
-        accounts: distinct([
-          ...all.map(({ account }) => account),
-          ...(await employedAccounts(db, viewer, internalPayGroups(rows))),
-        ]),
+        accounts: await accountsOf(rows, viewer),
         legalEntities: distinct(all.map(({ legalEntity }) => legalEntity)),
       };
     },
@@ -577,10 +601,7 @@ export function createTrackData(
         );
       return {
         held: rows.length > 0,
-        accounts: distinct([
-          ...rows.map((row) => namedOf(row.accountId, row.accountName)),
-          ...(await employedAccounts(db, viewer, internalPayGroups(rows))),
-        ]),
+        accounts: await accountsOf(rows, viewer),
         legalEntities: each((row) =>
           namedOf(row.legalEntityId, row.legalEntityName),
         ),
@@ -725,18 +746,6 @@ export function createTrackData(
     },
   };
 }
-
-/** The Pay groups of those of `rows` whose Legal Entity is Internal. */
-const internalPayGroups = (
-  rows: readonly {
-    payGroupId: string;
-    legalEntityId: string | null;
-    accountId: string | null;
-  }[],
-) =>
-  rows
-    .filter((row) => row.legalEntityId !== null && row.accountId === null)
-    .map(({ payGroupId }) => payGroupId);
 
 /** The columns of `payRunRows` a list's visibility (`listedFor`) reads. */
 const listedColumns = {

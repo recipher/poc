@@ -337,4 +337,18 @@ describe("the Legal Entities list filtered to an Account", () => {
       expect(names).not.toContain(`Payroll ${elsewhere} Ltd`);
     },
   );
+
+  it("finds nothing by an Account that isn't the User's, whoever else their Employer of record pays", async () => {
+    const shared = await addLegalEntity();
+    const payGroupId = await addPayGroup(shared, "Monthly");
+    await addWorker("Ada Lovelace", { payGroupId });
+    await addWorker("Grace Hopper", { payGroupId, accountId: brightside });
+
+    const found = await data.searchLegalEntities("", {
+      belongsTo: brightside,
+      employersOfRecord: true,
+      viewable: [acme],
+    });
+    expect(found.legalEntities).toEqual([]);
+  });
 });

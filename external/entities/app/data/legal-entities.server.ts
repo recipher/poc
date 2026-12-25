@@ -309,11 +309,11 @@ export interface EntitiesData
    * default) to a page. Every one for a blank query. Only those belonging to
    * `belongsTo`, if given, whether or not its Account is Archived, and, with
    * `employersOfRecord`, the Internal ones employing that Account's EOR
-   * workers too, as Home counts them (ADR 0108): only for an Account that's
-   * one of `viewable`'s (`offersBelongsTo`), or it would tell the User whom
-   * else an Employer of record they share employs for. Only those in
-   * `country`, if given. Leaves Archived Legal Entities out, or, with `archived`, lists only them. Only
-   * those of the Accounts `viewable` names, if it names any (ADR 0062), and
+   * workers too, as Home counts them (ADR 0108), but for an Account that's
+   * not one of `viewable`'s, or it would tell the User whom else an Employer
+   * of record they share employs for. Only those in `country`, if given.
+   * Leaves Archived Legal Entities out, or, with `archived`, lists only
+   * them. Only those of the Accounts `viewable` names, if it names any (ADR 0062), and
    * the Internal ones employing those Accounts' EOR workers, by Entities'
    * Copy of Workers, read live (ADR 0064): `all` by default. A page past
    * the end is the last.
@@ -719,7 +719,8 @@ export function createEntitiesData(
         )
         .$if(belongsTo !== undefined && belongsTo !== "internal", (qb) =>
           qb.where(
-            employersOfRecord
+            employersOfRecord &&
+              (viewable === "all" || viewable.includes(belongsTo!))
               ? legalEntityViewable([belongsTo!])
               : (eb) => eb("legalEntities.accountId", "=", belongsTo!),
           ),

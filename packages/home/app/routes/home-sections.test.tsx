@@ -611,7 +611,7 @@ describe("a Payroll manager's panels", () => {
     ).toHaveAttribute("href", shell("/entities/schedules"));
   });
 
-  it("open whole lists for a User's only Account, whose filter would hide its Employer of record's", async () => {
+  it("open whole lists for a User's only Account, which hold nothing else", async () => {
     await renderHome(payrollManagerOf(acme));
 
     const hrefs = links(screen.getByRole("main")).map(([, href]) => href);
