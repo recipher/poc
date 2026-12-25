@@ -66,7 +66,7 @@ Every **Change** to one **Worker**, **Account**, **Holiday**, **Legal Entity**, 
 _Avoid_: Audit log, audit trail, changelog
 
 **Copy**:
-An **App**'s read-only record of another **App**'s **Worker**, **Account** or **Legal Entity**, holding only what that **App** needs and kept up to date by the owning **App**'s **Events**.
+An **App**'s read-only record of another **App**'s **Worker**, **Account**, **Legal Entity**, **Pay group** or **Pay run**, holding only what that **App** needs and kept up to date by the owning **App**'s **Events**.
 _Avoid_: Replica, cache, mirror, projection
 
 **Event**:

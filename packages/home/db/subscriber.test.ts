@@ -101,7 +101,14 @@ describe("HomeSubscriber", () => {
         .executeTakeFirst(),
     ).toEqual({
       id: "01KH00000000000000000000W1",
+      name: "Mia Novak",
       status: "Active",
+      email: "mia.novak@example.com",
+      country: "GB",
+      accountId: null,
+      payGroupId: null,
+      startDate: "2026-02-02",
+      leavingDate: null,
       archived: true,
       version: 4,
     });
@@ -137,10 +144,50 @@ describe("HomeSubscriber", () => {
         .executeTakeFirst(),
     ).toEqual({
       id: "01KH00000000000000000000B1",
+      name: "Brightside Homes",
       status: "Churned",
+      ownerEmail: "tom@x.test",
+      memberEmails: [],
       archived: false,
       version: 7,
     });
+  });
+
+  it("applies Track's Milestone changed from EventBridge to Home's Copy of Pay runs", async () => {
+    const payRun = {
+      id: "01KH00000000000000000000R1",
+      payGroupId: "01KH00000000000000000000G1",
+      cycleKind: "off-cycle",
+      payDate: "2027-01-29",
+      status: "in-progress",
+      milestones: [
+        {
+          id: "01KH00000000000000000000M1",
+          name: "Payroll approval",
+          plannedDate: "2027-01-27",
+          state: "in-progress",
+          position: 0,
+        },
+      ],
+      version: 3,
+    };
+
+    await handler(
+      envelope("poc.track", "Milestone changed", {
+        id: "01KH0000000000000000000ER1",
+        by,
+        payRunId: payRun.id,
+        payRun,
+      }),
+    );
+
+    expect(
+      await db
+        .selectFrom("payRunCopies")
+        .selectAll()
+        .where("id", "=", payRun.id)
+        .executeTakeFirst(),
+    ).toEqual(payRun);
   });
 });
 

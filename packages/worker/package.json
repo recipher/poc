@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./seed": "./db/seed.ts",
+    "./seeded-entities": "./db/seeded-entities.ts",
     "./tuples": "./app/data/worker-tuples.server.ts"
   },
   "scripts": {

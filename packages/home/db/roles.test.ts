@@ -23,10 +23,10 @@ describe("home_app", () => {
     ).toHaveLength(2);
     expect(
       await app.selectFrom("workerCopies").select("id").execute(),
-    ).toHaveLength(68);
+    ).toHaveLength(69);
     expect(
       await app.selectFrom("accountCopies").select("id").execute(),
-    ).toHaveLength(8);
+    ).toHaveLength(9);
   });
 
   it("can insert and update, but not delete or create tables", async () => {
@@ -72,6 +72,21 @@ describe("home_app", () => {
           .where("id", "=", id)
           .executeTakeFirst(),
       ).toEqual({ archived: true, version: 2 });
+      await expect(app.deleteFrom(table).execute()).rejects.toThrow(
+        /permission denied/,
+      );
+    }
+
+    for (const table of [
+      "legalEntityCopies",
+      "payGroupCopies",
+      "payRunCopies",
+    ] as const) {
+      const updated = await app
+        .updateTable(table)
+        .set({ version: 2 })
+        .executeTakeFirst();
+      expect(updated.numUpdatedRows).toBeGreaterThan(0n);
       await expect(app.deleteFrom(table).execute()).rejects.toThrow(
         /permission denied/,
       );
