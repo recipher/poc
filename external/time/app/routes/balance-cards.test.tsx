@@ -445,3 +445,86 @@ describe("the Time off form, of a Type with Steps", () => {
     ).toBeVisible();
   });
 });
+
+describe("a first part year that gives nothing", () => {
+  const kenji = worker("Kenji Watanabe");
+
+  beforeAll(async () => {
+    // Japan's scheme: 10 days from 6 months after 1 October 2026.
+    const added = await policies.addType({
+      name: "First leave",
+      family: "leave",
+    });
+    const japan = await policies.addPolicy("JP", null);
+    if (!added.ok || !japan.ok) throw new Error("Japan was refused");
+    await policies.setLeaveYear(japan.value.id, {
+      from: "startDate",
+      months: 6,
+    });
+    const set = await policies.setPolicyType(japan.value.id, added.value.id, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 10,
+        waitingPeriod: {
+          length: 6,
+          unit: "months",
+          variant: "nothingUntilEnd",
+        },
+        steps: {
+          countFrom: "reachedIn",
+          list: [{ months: 18, allowance: 11 }],
+        },
+        carryOver: noCarryOver,
+      },
+    });
+    if (!set.ok) throw new Error("First leave was refused");
+    const owner = await testDb<DB>({ owner: true });
+    await owner
+      .updateTable("workerCopies")
+      .set({ startDate: "2026-10-01", leavingDate: null })
+      .where("id", "=", kenji.id)
+      .execute();
+  });
+
+  it("says None yet and what's to come, not what's earned so far, over the whole Leave year, its days before the Start date struck out", async () => {
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(kenji),
+      today: "2026-11-02",
+    });
+
+    const first = await card("First leave");
+    expect(first.getByText("None yet")).toBeVisible();
+    expect(first.getByText("10 days from 1 Apr 2027")).toBeVisible();
+    expect(first.queryByText(/0 days left|of 0 days|Earned so far/)).toBeNull();
+    expect(first.getByText("1 Apr 2026 – 31 Mar 2027")).toBeVisible();
+
+    const day = (label: RegExp) =>
+      screen.getAllByRole("button", { name: label })[0]!;
+    expect(screen.getByRole("heading", { name: "April 2026" })).toBeVisible();
+    const before = day(/^Wednesday,? 30 September.*before the Start date/);
+    expect(before).toBeDisabled();
+    expect(before.closest("li")).toHaveClass("line-through");
+    const start = day(/^Thursday,? 1 October(?!.*before the Start date)/);
+    expect(start.closest("li")).not.toHaveClass("line-through");
+  });
+
+  it("says the same to an Approver, and has them all on the day the next begins", async () => {
+    const as = { email: alice.email, policies, timeOff };
+    renderAt(`/team/${kenji.id}/time-off`, data, {
+      ...as,
+      today: "2027-03-31",
+    });
+    expect((await card("First leave")).getByText("None yet")).toBeVisible();
+    cleanup();
+
+    renderAt(`/team/${kenji.id}/time-off`, data, {
+      ...as,
+      today: "2027-04-01",
+    });
+    const next = await card("First leave");
+    expect(next.getByText("10 days left")).toBeVisible();
+    expect(next.queryByText("None yet")).toBeNull();
+  });
+});

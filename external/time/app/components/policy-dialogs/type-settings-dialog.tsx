@@ -10,12 +10,7 @@ import {
 import { useId, useState } from "react";
 
 import { conversionText, convertedAmount } from "../../lib/conversions";
-import {
-  casesOf,
-  type OccasionCase,
-  oneAmountOf,
-  saysAnAmount,
-} from "../../lib/cases";
+import { casesOf, oneAmountOf, saysAnAmount } from "../../lib/cases";
 import type { Resolved } from "../../lib/effective-policy";
 import { standardDayMinutes } from "../../lib/working-days";
 import {
@@ -26,6 +21,7 @@ import {
   familyDefaults,
   familyNames,
   noCarryOver,
+  type LeaveYear,
   type ArrivalSetting,
   occasionAmountText,
   type OccasionSetting,
@@ -51,6 +47,7 @@ import {
 import type { RollingRuns, RollingSetting } from "../../lib/rolling-setting";
 import { allowanceHintText } from "../../lib/steps-text";
 import { proRateExample } from "../../lib/pro-rating";
+import { waitingPeriodNoteOf } from "../../lib/waiting-period-note";
 import { cn } from "@poc/ui/lib/utils";
 import {
   tickClass,
@@ -67,7 +64,14 @@ import {
 } from "./dialog-parts";
 import {
   amountOf,
+  countsPerYear,
   handBackLabel,
+  type Listing,
+  lowerFirst,
+  perArrivalOf,
+  perOccasionOf,
+  perRollingOf,
+  perYearOf,
   titleName,
   typedOf,
   type NamedPolicy,
@@ -103,6 +107,7 @@ export function TypeSettingsDialog({
   above,
   typeName,
   types = [],
+  leaveYear,
   open,
   onOpenChange,
   check,
@@ -119,6 +124,8 @@ export function TypeSettingsDialog({
   typeName: (typeId: string) => string | undefined;
   /** Every Type, which may pause its Accrual. */
   types?: readonly Type[];
+  /** When the Policy's stack starts a Leave year, to say how it waits. */
+  leaveYear: LeaveYear;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Checks its fields, writing nothing, for a Policy set up in one go. */
@@ -189,6 +196,7 @@ export function TypeSettingsDialog({
             entry={entry}
             above={above}
             types={types}
+            leaveYear={leaveYear}
             close={close}
             check={check}
             standardDay={standardDay}
@@ -201,35 +209,6 @@ export function TypeSettingsDialog({
   );
 }
 
-/** What the Cases dialog starts from, handed on from the Type's own. */
-interface Listing {
-  /** The fields of the Type's other settings, as typed. */
-  rest: Record<string, string>;
-  unit: OccasionUnit;
-  cases: readonly OccasionCase[];
-  blank: boolean;
-}
-
-/** Whether `entry` sets its Type counting per Leave year. */
-const countsPerYear = (entry: PolicyEntry) =>
-  entry !== "withdrawn" && perYearOf(entry) !== undefined;
-
-/** How `settings` count their Type per Leave year, where they do. */
-const perYearOf = ({ counting }: Pick<TypeSettings, "counting">) =>
-  counting.per === "leaveYear" ? counting : undefined;
-
-/** As `perYearOf`, per Rolling period. */
-const perRollingOf = ({ counting }: Pick<TypeSettings, "counting">) =>
-  counting.per === "rolling" ? counting : undefined;
-
-/** As `perYearOf`, per Occasion. */
-const perOccasionOf = ({ counting }: Pick<TypeSettings, "counting">) =>
-  counting.per === "occasion" ? counting : undefined;
-
-/** As `perYearOf`, per Arrival. */
-const perArrivalOf = ({ counting }: Pick<TypeSettings, "counting">) =>
-  counting.per === "arrival" ? counting : undefined;
-
 /**
  * The form inside `TypeSettingsDialog`, or, with `check`, checking its
  * fields for a Policy set up in one go, writing nothing, with no hand
@@ -241,6 +220,7 @@ function TypeSettingsForm({
   entry,
   above,
   types,
+  leaveYear,
   close,
   check,
   standardDay,
@@ -252,6 +232,7 @@ function TypeSettingsForm({
   entry: PolicyEntry | undefined;
   above: Resolved<NamedPolicy> | undefined;
   types: readonly Type[];
+  leaveYear: LeaveYear;
   /** Goes on to list its Cases, saving nothing yet. */
   onList: (listing: Listing) => void;
   close: () => void;
@@ -674,6 +655,13 @@ function TypeSettingsForm({
                   above={abovePerYear?.waitingPeriod}
                   values={values}
                   errors={errors}
+                  noteOf={(waitingPeriod) =>
+                    waitingPeriodNoteOf(type.name, leaveYear, {
+                      allowance: amountOf(allowance, unit),
+                      steps,
+                      waitingPeriod,
+                    })
+                  }
                 />
                 <div className="flex flex-col gap-1">
                   <input type="hidden" name="proRateShown" value="on" />
@@ -876,7 +864,3 @@ function TypeSettingsForm({
     </fetcher.Form>
   );
 }
-
-/** `text` with its first letter in lower case. */
-const lowerFirst = (text: string) =>
-  `${text.charAt(0).toLowerCase()}${text.slice(1)}`;

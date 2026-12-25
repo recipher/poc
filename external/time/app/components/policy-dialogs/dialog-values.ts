@@ -1,7 +1,10 @@
 import type { Resolved } from "../../lib/effective-policy";
+import type { OccasionCase } from "../../lib/cases";
 import {
+  type OccasionUnit,
   type PolicyEntry,
   protectorField,
+  type TypeSettings,
   type Unit,
 } from "../../lib/policies";
 import type { GridLayer } from "../policy-grid";
@@ -65,3 +68,36 @@ export function handBackLabel(
   if (above) return `Use ${above.from.name}`;
   return entry === "withdrawn" ? "Stop withdrawing" : "Stop offering here";
 }
+
+/** Whether `entry` sets its Type counting per Leave year. */
+export const countsPerYear = (entry: PolicyEntry) =>
+  entry !== "withdrawn" && perYearOf(entry) !== undefined;
+
+/** How `settings` count their Type per Leave year, where they do. */
+export const perYearOf = ({ counting }: Pick<TypeSettings, "counting">) =>
+  counting.per === "leaveYear" ? counting : undefined;
+
+/** As `perYearOf`, per Rolling period. */
+export const perRollingOf = ({ counting }: Pick<TypeSettings, "counting">) =>
+  counting.per === "rolling" ? counting : undefined;
+
+/** As `perYearOf`, per Occasion. */
+export const perOccasionOf = ({ counting }: Pick<TypeSettings, "counting">) =>
+  counting.per === "occasion" ? counting : undefined;
+
+/** As `perYearOf`, per Arrival. */
+export const perArrivalOf = ({ counting }: Pick<TypeSettings, "counting">) =>
+  counting.per === "arrival" ? counting : undefined;
+
+/** What the Cases dialog starts from, handed on from the Type's own. */
+export interface Listing {
+  /** The fields of the Type's other settings, as typed. */
+  rest: Record<string, string>;
+  unit: OccasionUnit;
+  cases: readonly OccasionCase[];
+  blank: boolean;
+}
+
+/** `text` with its first letter in lower case. */
+export const lowerFirst = (text: string) =>
+  `${text.charAt(0).toLowerCase()}${text.slice(1)}`;

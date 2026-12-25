@@ -125,6 +125,41 @@ describe("someone's first four Leave years", () => {
     ]);
   });
 
+  it("say what a Waiting period cuts from a whole Leave year, which is no part year", () => {
+    const waited = counted({
+      allowance: 15,
+      waitingPeriod: { length: 3, unit: "months", variant: "nothingUntilEnd" },
+    });
+    // From 15 October, 273 of 365 days: 11.22, rounded up to 11.5.
+    expect(shown(byStart, "2026-07-15", waited).slice(0, 2)).toEqual([
+      [
+        "15 Jul 2026 – 14 Jul 2027",
+        "11.5 days",
+        "of 15 days, after the Waiting period",
+      ],
+      ["15 Jul 2027 – 14 Jul 2028", "15 days", undefined],
+    ]);
+    // A part year the wait cuts too: from 1 October, 92 of 365 days.
+    expect(shown(january, "2026-07-01", waited)[0]).toEqual([
+      "1 Jan 2026 – 31 Dec 2026",
+      "4 days",
+      "of 15 days, a part year after the Waiting period",
+    ]);
+    // Six months' wait, three of them into the second.
+    const longer = counted({
+      allowance: 10,
+      waitingPeriod: { length: 6, unit: "months", variant: "nothingUntilEnd" },
+    });
+    expect(
+      shown({ from: "startDate", months: 3 }, "2026-04-01", longer)
+        .slice(0, 2)
+        .map(([, ...rest]) => rest),
+    ).toEqual([
+      ["0 days", "in the Waiting period"],
+      ["7.5 days", "of 10 days, after the Waiting period"],
+    ]);
+  });
+
   it("are in hours for a Type that counts in them, and only dates for none", () => {
     expect(
       shown(

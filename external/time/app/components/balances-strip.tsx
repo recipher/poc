@@ -13,6 +13,7 @@ import {
   type BalanceRows,
   leftText,
   madeUpText,
+  noneYetText,
   type StandingPiece,
   yearEndText,
 } from "../lib/balances";
@@ -50,7 +51,8 @@ export type ShownBalance = Balance & { colour: number; strip: StripPart[] };
  * A Worker's Balances for the Leave year (or years) a page shows, a card
  * each, those of a Type side by side, wrapping on narrow
  * screens: the Type, the Leave year's dates, the days left ("N days over"
- * below nothing), one bar split into taken, booked and awaiting a
+ * below nothing, or "None yet" and what's to come in a part year that gives
+ * nothing), one bar split into taken, booked and awaiting a
  * decision, and the same three as numbers. With days carried over into
  * the year, or a deficit, the bar splits into a Carried over row and a
  * This year's row (ADR 0073). In the year's last three months a row
@@ -200,6 +202,7 @@ function BalanceCard({
 }) {
   const { type, bounds, entitlement, taken, booked, awaiting, left, unit } =
     balance;
+  const { noneYet } = balance;
   /** A figure as the card says it: a number of days, or hours and minutes. */
   const figure = (amount: number) =>
     unit === "hours" ? hoursText(amount) : shownDays(amount);
@@ -240,9 +243,15 @@ function BalanceCard({
                   left < 0 && "text-destructive",
                 )}
               >
-                {leftText(left, unit)}
+                {noneYet && left === 0 ? "None yet" : leftText(left, unit)}
               </strong>
-              {left >= 0 && (
+              {noneYet && (
+                <span className="text-sm text-muted-foreground">
+                  {" "}
+                  <span>{noneYetText(noneYet, unit)}</span>
+                </span>
+              )}
+              {left >= 0 && !noneYet && (
                 <span className="text-sm text-muted-foreground">
                   {" "}
                   <span>of {amountText(entitlement.days, unit)}</span>

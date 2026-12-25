@@ -28,8 +28,17 @@ export const monthNames = [
 /** The last day of a month a fixed Leave year may start on, as every month has it. */
 export const mostLeaveYearDay = 28;
 
-/** The whole months after the Start date a Policy may choose: only on it. */
-export const offeredMonthsAfterStart: readonly number[] = [0];
+/** The whole months after the Start date a Policy may choose: on it, or to 11. */
+export const offeredMonthsAfterStart: readonly number[] = Array.from(
+  { length: 12 },
+  (_, months) => months,
+);
+
+/** One of `offeredMonthsAfterStart` as it's chosen: "on it", "6 months after it". */
+export const monthsAfterStartText = (months: number) =>
+  months === 0
+    ? "on it"
+    : `${months} ${months === 1 ? "month" : "months"} after it`;
 
 /**
  * When a Leave year starts, as its form's fields hold it: which of the two

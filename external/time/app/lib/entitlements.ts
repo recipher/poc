@@ -10,6 +10,8 @@ import {
   type Adjustment,
   type Entitlement,
   entitlementOf,
+  type NoneYet,
+  noneYetOf,
   coveredOf,
   protectedAtEndOf,
   proRatedRule,
@@ -34,6 +36,7 @@ import {
   leaveYearHolding,
   leaveYearsOf,
   type LeaveYearBounds,
+  type WorkerLeaveYear,
 } from "./leave-year.ts";
 import { averageWorkingDays } from "./average-working-day.ts";
 import {
@@ -56,6 +59,8 @@ export interface TypeEntitlement {
   unit: DayUnit;
   /** In the Leave year today falls in. */
   current: Entitlement;
+  /** What's to come and when, where that gives nothing (`noneYetOf`). */
+  noneYet?: NoneYet;
   /** In the Leave year after it. */
   next: Entitlement;
   /** The carry-over rule today's Effective Policy sets for the Type. */
@@ -212,20 +217,30 @@ export function workerEntitlements({
       };
       const yearHolding = (day: string) =>
         leaveYearHolding(leaveYears, day).bounds;
-      const entitlement = entitlementOf({
-        allowance: counting.allowance,
-        steps: counting.steps,
-        ...accrual,
-        waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
+      const entitlementIn = ({ bounds, cutFrom }: WorkerLeaveYear) =>
+        entitlementOf({
+          allowance: counting.allowance,
+          steps: counting.steps,
+          ...accrual,
+          waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
+          bounds,
+          cutFrom,
+          employment,
+          adjustments: own,
+          carryOvers: carried,
+          use,
+          held,
+          yearHolding,
+          ...proRating,
+        });
+      const entitlement = entitlementIn(thisYear);
+      const noneYet = noneYetOf({
+        entitlement,
         bounds: current,
-        cutFrom: thisYear.cutFrom,
-        employment,
-        adjustments: own,
-        carryOvers: carried,
-        use,
-        held,
-        yearHolding,
-        ...proRating,
+        leaveYears,
+        entitlementIn,
+        accrual: counting.accrual,
+        today,
       });
       const closedAt = ({ start }: LeaveYearBounds) =>
         carried.some(
@@ -245,20 +260,8 @@ export function workerEntitlements({
           type: { id: type.id, name: type.name },
           unit,
           current: entitlement,
-          next: entitlementOf({
-            allowance: counting.allowance,
-            steps: counting.steps,
-            ...accrual,
-            waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
-            bounds: next,
-            cutFrom: nextYear.cutFrom,
-            employment,
-            adjustments: own,
-            carryOvers: carried,
-            use,
-            held,
-            ...proRating,
-          }),
+          ...(noneYet && { noneYet }),
+          next: entitlementIn(nextYear),
           rule: counting.carryOver,
           ...(counting.carryOver.protectedBy.length > 0
             ? {

@@ -104,6 +104,7 @@ export function previewedYearsOf({
           entitlement,
           counting!.unit ?? "days",
           step?.months === stepBefore ? undefined : step,
+          startDate > bounds.start,
         ),
       }),
     });
@@ -113,19 +114,30 @@ export function previewedYearsOf({
   return years;
 }
 
-/** Why `entitlement` is what it is, with the Step it's `newly` from, if any. */
+/**
+ * Why `entitlement` is what it is, with the Step it's `newly` from, if any,
+ * in a Leave year they're employed in only from `partway` through it, or all
+ * of.
+ */
 function whyOf(
   entitlement: ReturnType<typeof entitlementOf>,
   unit: NonNullable<PerLeaveYear["unit"]>,
   newly: { months: number; reachedOn: string } | undefined,
+  partway: boolean,
 ): { why?: string } {
   const { days, allowance, waitingPeriod } = entitlement;
   if (days === 0 && allowance > 0 && waitingPeriod) {
     return { why: "in the Waiting period" };
   }
+  // A Waiting period cuts a year they're employed all of too.
+  const waited = waitingPeriod?.variant === "nothingUntilEnd";
+  const cutBy = [
+    ...(partway ? ["a part year"] : []),
+    ...(waited ? ["after the Waiting period"] : []),
+  ].join(" ");
   const reasons = [
     ...(days < allowance
-      ? [`of ${amountText(allowance, unit)}, a part year`]
+      ? [`of ${amountText(allowance, unit)}, ${cutBy}`]
       : []),
     ...(newly
       ? [`${serviceText(newly.months)} on ${shortDayText(newly.reachedOn)}`]

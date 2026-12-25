@@ -7,16 +7,24 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
-import { type LeaveYear, noCarryOver } from "../lib/policies.ts";
+import { earnedBy } from "../lib/balances.ts";
+import type { PerLeaveYear } from "../lib/leave-year-preview.ts";
+import {
+  type LeaveYear,
+  noCarryOver,
+  type WaitingPeriod,
+} from "../lib/policies.ts";
 import { type Steps, stepsFromRule } from "../lib/steps.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
+import { createEntitlementsData } from "./entitlements.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 
 // Leave years by each Worker's Start date (ADR 0104) with Steps (ADR 0105),
-// as Austria and South Korea have them, from the hire date on.
+// as Austria and South Korea have them, from the hire date on, and Japan
+// from 6 months after it, with a Waiting period as long.
 
 const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -33,18 +41,24 @@ async function policyAt(
   country: Country,
   accountId: string | null,
   leaveYear: LeaveYear,
-  annual?: { allowance: number; steps: Steps },
+  annual?: Pick<
+    PerLeaveYear,
+    "allowance" | "waitingPeriod" | "accrual" | "schedulingRules"
+  > & {
+    steps: Steps;
+  },
 ) {
   const added = await policies.addPolicy(country, accountId);
   if (!added.ok) throw new Error(`${country}'s Policy was refused`);
   const { id } = added.value;
   await policies.setLeaveYear(id, leaveYear);
   if (!annual) return;
-  await policies.setPolicyType(id, typeId, {
+  const set = await policies.setPolicyType(id, typeId, {
     approval: true,
     backdating: "none",
     counting: { per: "leaveYear", carryOver: noCarryOver, ...annual },
   });
+  if (!set.ok) throw new Error(`${country}'s Annual leave was refused`);
 }
 
 let workers = 0;
@@ -90,17 +104,22 @@ async function hired(
   return worker.id;
 }
 
-/** Their Leave year named `year`, and what they have of Annual leave in it. */
-async function inYear(workerId: string, year: number) {
+/** What their page shows on `today` of their Leave year named `year`. */
+async function shownIn(workerId: string, year: number, today = "2026-06-15") {
   const found = (await timeOff.workerPolicy(workerId))!;
   const read = await readWorkerYear(
     { time, timeOff, policies },
     found,
     year,
-    "2026-06-15",
+    today,
   );
   const [balance] = read!.view.balances.filter((one) => one.year === year);
-  const { bounds, entitlement } = balance!;
+  return { view: read!.view, balance: balance! };
+}
+
+/** Their Leave year named `year`, and what they have of Annual leave in it. */
+async function inYear(workerId: string, year: number) {
+  const { bounds, entitlement } = (await shownIn(workerId, year)).balance;
   return [bounds.start, bounds.end, entitlement.days];
 }
 
@@ -127,7 +146,40 @@ beforeAll(async () => {
       }),
     },
   });
+  await policyAt(
+    "JP",
+    null,
+    { from: "startDate", months: 6 },
+    {
+      allowance: 10,
+      waitingPeriod: { length: 6, unit: "months", variant: "nothingUntilEnd" },
+      steps: {
+        countFrom: "reachedIn",
+        list: [
+          { months: 18, allowance: 11 },
+          { months: 30, allowance: 12 },
+          { months: 42, allowance: 14 },
+          { months: 54, allowance: 16 },
+          { months: 66, allowance: 18 },
+          { months: 78, allowance: 20 },
+        ],
+      },
+      schedulingRules: [
+        {
+          id: "01KH0000000000000000000R01",
+          kind: "requirement",
+          length: { amount: 5, unit: "days" },
+        },
+      ],
+    },
+  );
 });
+
+/** A Step none of these Workers reaches. */
+const later: Steps = {
+  countFrom: "reachedIn",
+  list: [{ months: 600, allowance: 40 }],
+};
 
 describe("Austria's Leave year, from the hire date", () => {
   it("gives 30 days from the first day, and 36 from the 25th anniversary", async () => {
@@ -152,6 +204,134 @@ describe("South Korea's Leave year, from the hire date", () => {
     }
     expect(days).toEqual([15, 15, 16, 16, 17, 24, 25, 25]);
     expect(await inYear(jisoo, 2026)).toEqual(["2026-05-08", "2027-05-07", 16]);
+  });
+});
+
+describe("Japan's Leave year, 6 months after the hire date", () => {
+  it("gives nothing in the first part year, 10 days on the day the next begins, then its Steps to 20", async () => {
+    const kenji = await hired("JP", "2026-04-01");
+    const years = [];
+    for (let year = 2025; year <= 2033; year++) {
+      years.push(await inYear(kenji, year));
+    }
+    expect(years.slice(0, 3)).toEqual([
+      ["2025-10-01", "2026-09-30", 0],
+      ["2026-10-01", "2027-09-30", 10],
+      ["2027-10-01", "2028-09-30", 11],
+    ]);
+    expect(years.map(([, , days]) => days)).toEqual([
+      0, 10, 11, 12, 14, 16, 18, 20, 20,
+    ]);
+  });
+
+  it("says when the first days are theirs and how many, to the day before, and has them all that day", async () => {
+    const kenji = await hired("JP", "2026-04-01");
+    for (const today of ["2026-02-01", "2026-04-01", "2026-09-30"]) {
+      const { balance } = await shownIn(kenji, 2025, today);
+      expect(balance.noneYet).toEqual({ from: "2026-10-01", days: 10 });
+      expect(balance.left).toBe(0);
+      expect(earnedBy(balance, "2026-09-30")).toBe(0);
+    }
+    const { balance } = await shownIn(kenji, 2026, "2026-10-01");
+    expect(balance.noneYet).toBeUndefined();
+    expect(earnedBy(balance, "2026-10-01")).toBe(10);
+    expect(balance.left).toBe(10);
+    // Over, the part year isn't waiting for anything.
+    const over = await shownIn(kenji, 2025, "2026-10-01");
+    expect(over.balance.noneYet).toBeUndefined();
+  });
+
+  it("starts on the last day of February from a Start date of 31 August, the wait ending the day before", async () => {
+    const haru = await hired("JP", "2026-08-31");
+    expect(await inYear(haru, 2026)).toEqual(["2026-02-28", "2027-02-27", 0]);
+    expect(await inYear(haru, 2027)).toEqual(["2027-02-28", "2028-02-28", 10]);
+    // 1 year 6 months on 29 February 2028, 2 years 6 months on the 28th.
+    expect(await inYear(haru, 2028)).toEqual(["2028-02-29", "2029-02-27", 11]);
+    expect(await inYear(haru, 2029)).toEqual(["2029-02-28", "2030-02-27", 12]);
+    const { balance } = await shownIn(haru, 2026, "2027-02-27");
+    expect(balance.noneYet).toEqual({ from: "2027-02-28", days: 10 });
+    expect(earnedBy(balance, "2027-02-27")).toBe(0);
+    const { balance: next } = await shownIn(haru, 2027, "2027-02-28");
+    expect(earnedBy(next, "2027-02-28")).toBe(10);
+  });
+
+  it("has no Requirement in that part year, and the whole of it in the next", async () => {
+    const kenji = await hired("JP", "2026-04-01");
+    const required = async (year: number, today: string) =>
+      (await shownIn(kenji, year, today)).view.requirements.map(
+        ({ line }) => line,
+      );
+    expect(await required(2025, "2026-06-15")).toEqual([]);
+    expect(await required(2026, "2026-10-01")).toEqual([
+      "5 days in one go: not yet booked",
+    ]);
+  });
+
+  it("says nothing is to come to one leaving before it is", async () => {
+    const mei = await hired("JP", "2026-04-01", { leavingDate: "2026-08-31" });
+    const { balance } = await shownIn(mei, 2025);
+    expect(balance.entitlement.days).toBe(0);
+    expect(balance.noneYet).toBeUndefined();
+  });
+});
+
+describe("A part year that gives nothing", () => {
+  const waiting = (length: number): WaitingPeriod => ({
+    length,
+    unit: "months",
+    variant: "nothingUntilEnd",
+  });
+
+  it("waits into the next Leave year where the Waiting period does, for that year's share", async () => {
+    await policyAt(
+      "KZ",
+      null,
+      { from: "startDate", months: 3 },
+      { allowance: 10, waitingPeriod: waiting(6), steps: later },
+    );
+    const aida = await hired("KZ", "2026-04-01");
+    const { balance } = await shownIn(aida, 2025);
+    // From 1 October, 273 of 365 days: 7.48, rounded up to 7.5.
+    expect(balance.noneYet).toEqual({ from: "2026-10-01", days: 7.5 });
+    // Whose own Balance has them, waiting still, not none.
+    const { balance: next } = await shownIn(aida, 2026, "2026-08-01");
+    expect([next.entitlement.days, next.noneYet]).toEqual([7.5, undefined]);
+  });
+
+  it("is said on a fixed Leave year too, and that they're earned monthly on Accrual", async () => {
+    await policyAt(
+      "UZ",
+      null,
+      { day: 1, month: 1 },
+      {
+        allowance: 12,
+        waitingPeriod: waiting(3),
+        accrual: "monthly",
+        steps: later,
+      },
+    );
+    const lola = await hired("UZ", "2026-10-01");
+    const { balance } = await shownIn(lola, 2026, "2026-11-01");
+    expect(balance.noneYet).toEqual({
+      from: "2027-01-01",
+      days: 12,
+      earnedMonthly: true,
+    });
+  });
+
+  it("isn't one where an Adjustment gives them days", async () => {
+    const yui = await hired("JP", "2026-04-01");
+    const made = await createEntitlementsData(
+      db,
+      alice,
+      memoryPublisher(),
+    ).addAdjustment(
+      { workerId: yui, typeId, days: 2, reason: "Agreed", leaveYear: "this" },
+      "2026-06-15",
+    );
+    expect(made.ok).toBe(true);
+    const { balance } = await shownIn(yui, 2025);
+    expect([balance.left, balance.noneYet]).toEqual([2, undefined]);
   });
 });
 

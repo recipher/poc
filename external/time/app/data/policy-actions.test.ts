@@ -188,14 +188,38 @@ describe("policyAction on a Leave year", () => {
     expect(await its()).toEqual({ day: 1, month: 5 });
   });
 
+  it("starts it any whole number of months after the Start date, up to 11", async () => {
+    const id = await japan();
+    for (const months of [1, 6, 11]) {
+      await set({ from: "startDate", months: String(months) }, id);
+      expect(await its()).toEqual({ from: "startDate", months });
+    }
+    expect(
+      policySetupInput.safeParse(
+        JSON.stringify({
+          leaveYear: { from: "startDate", months: 6 },
+          holidays: null,
+          timesheet: null,
+          entries: {},
+        }),
+      ),
+    ).toMatchObject({
+      success: true,
+      data: { leaveYear: { from: "startDate", months: 6 } },
+    });
+  });
+
   it("refuses any other offset, or none given, wherever it's sent", async () => {
     const id = await japan();
     const refused = {
-      data: { errors: { months: "Choose the Start date itself" } },
+      data: {
+        errors: {
+          months: "Choose the Start date, or 1 to 11 months after it",
+        },
+      },
       init: { status: 400 },
     };
     for (const more of [
-      { months: "6" },
       { months: "12" },
       { months: "-1" },
       { months: "0.5" },
@@ -216,7 +240,7 @@ describe("policyAction on a Leave year", () => {
     expect(await its()).toBeNull();
     const setup = policySetupInput.safeParse(
       JSON.stringify({
-        leaveYear: { from: "startDate", months: 6 },
+        leaveYear: { from: "startDate", months: 12 },
         holidays: null,
         timesheet: null,
         entries: {},
