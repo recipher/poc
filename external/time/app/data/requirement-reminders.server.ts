@@ -1,10 +1,11 @@
 // The Requirement reminders (ADR 0074, ADR 0079): a Worker, and through
 // the Inbox their Approvers, is told once per Requirement and Leave year,
-// 28 days before the last day its Block could start, of a Requirement not
-// yet booked. One of a total has none yet. `TimeCarryOverJob` sends them by `remindRequirements`, after
-// the Carry-overs' own; the Inbox does the rest. A Requirement has no row
-// of its own per Worker and year to mark, so the ones reminded are kept
-// in `requirement_reminders`, never deleted.
+// 28 days before the last day its Block could start, or what's missing of
+// a total would still fit, of a Requirement not yet booked.
+// `TimeCarryOverJob` sends them by `remindRequirements`, after the
+// Carry-overs' own; the Inbox does the rest. A Requirement has no row of
+// its own per Worker and year to mark, so the ones reminded are kept in
+// `requirement_reminders`, never deleted.
 import { newId, SYSTEM } from "@poc/db";
 import {
   requirementNotYetBookedDetailType,
@@ -20,20 +21,25 @@ import { leaveYearHolding } from "../lib/leave-year.ts";
 import { type LeaveYear } from "../lib/leave-year-setting.ts";
 import { requirementRemindersDue } from "../lib/requirement-reminders.ts";
 import {
-  isBlockRequirement,
+  isRequirement,
   piecesOfType,
   type RuledType,
   ruledTypesOf,
+  ruleLengthText,
   ruleText,
 } from "../lib/scheduling.ts";
-import { spanJudgedOver } from "../lib/requirements.ts";
+import {
+  asksForBlock,
+  shownProgressOf,
+  spanJudgedOver,
+} from "../lib/requirements.ts";
 import { announcesNothing, eachApart } from "./carry-overs.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { workersWithPolicies } from "./workers-in-use.server.ts";
 import { readLeaveYears } from "./closed-years.server.ts";
 
-/** A Worker in use with Requirements of a Block in their Effective Policy today. */
+/** A Worker in use with Requirements in their Effective Policy today. */
 interface RequiredWorker {
   id: string;
   name: string;
@@ -47,7 +53,8 @@ interface RequiredWorker {
  * Archived and not left, each Requirement of a Type their Effective Policy
  * today counts per Leave year that applies to them in a Leave year and is
  * due its reminder (`requirementRemindersDue`: not yet booked, its last
- * start at most 28 days off and they're employed on it), with no row in
+ * start, or for a total the last day what's missing would fit, at most 28
+ * days off and they're employed on it), with no row in
  * `requirement_reminders`: in one transaction per Worker, under their
  * lock (ADR 0067), a row per Requirement and Leave year, and a
  * `Requirement not yet booked` by System in the outbox. One reminded is
@@ -63,7 +70,7 @@ export async function remindRequirements(
   const { workers } = await workersWithPolicies(db, today);
   const required = workers.flatMap(({ policy, ...row }): RequiredWorker[] => {
     const ruled = ruledTypesOf(policy.types, row).filter(({ rules }) =>
-      rules.some(isBlockRequirement),
+      rules.some(isRequirement),
     );
     return ruled.length === 0
       ? []
@@ -120,6 +127,7 @@ async function remindWorker(
     requirementRemindersDue({
       rules: type.rules,
       pieces: piecesOfType(standing, type.typeId, today),
+      taken: standing,
       calendar,
       leaveYears,
       employed: type.employed,
@@ -152,7 +160,11 @@ async function remindWorker(
         typeName: type.typeName,
         leaveYear: { firstDay: bounds.start, lastDay: bounds.end },
         rule: ruleText({ ...requirement.rule, length: requirement.length }),
-        ...(requirement.season && { season: requirement.season }),
+        ...(asksForBlock(requirement)
+          ? requirement.season && { season: requirement.season }
+          : {
+              stillToBook: ruleLengthText(shownProgressOf(requirement).toBook),
+            }),
         lastStart,
         paths: { worker: "/my-time-off", approvers: `/team/${worker.id}` },
       },

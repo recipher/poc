@@ -357,18 +357,33 @@ describe("a total beside a Requirement of a Block", () => {
     ).toEqual([summerNotice]);
   });
 
-  it("is due no reminder yet", () => {
-    // 3 August leaves 21 Working days: a Block of 4 weeks would be due.
-    expect(
+  it("is due its reminder by what's missing of it, the Block by its own last start", () => {
+    // 1 week of it is still missing: from Tuesday 25 August, so due from
+    // Tuesday 28 July. Nothing is due for the Block, which is booked.
+    const due = (today: string, taken = [{ ...summer, typeId: "annual" }]) =>
       requirementRemindersDue({
-        rules: [fourWeeks],
-        pieces: [],
-        calendar,
+        ...judging,
+        taken,
         leaveYears: yearsFrom({ day: 1, month: 9 }),
-        employed: allYear,
-        today: "2026-08-03",
-      }),
-    ).toEqual([]);
+        today,
+      });
+
+    expect(due("2026-07-27")).toEqual([]);
+    expect(due("2026-07-28")).toMatchObject([
+      { requirement: { rule: fourWeeks, toBook: 1 }, lastStart: "2026-08-25" },
+    ]);
+    expect(due("2026-08-25")).toHaveLength(1);
+    expect(due("2026-08-26")).toEqual([]);
+
+    // Other Time off to the year's end from 10 August: from 3 August, so
+    // already due on 6 July.
+    const parental = {
+      ...piece("2026-08-10", "2026-12-31"),
+      typeId: "parental",
+    };
+    expect(due("2026-07-06", [parental])).toMatchObject([
+      { lastStart: "2026-08-03" },
+    ]);
   });
 });
 
