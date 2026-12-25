@@ -1,6 +1,6 @@
-// What Time's `GET /home` answers, as its README has it.
+// What Time's `GET /home` answers, as its README has it: for Home's own tests,
+// and for the stand-in Time Home asks in e2e (`packages/e2e/stub/time-app.ts`).
 
-const acmeAccount = { name: "Acme Construction" };
 const span = { startsAfternoon: false, endsMorning: false };
 
 /** The User's own part, as of 10 June 2027. */
@@ -65,9 +65,9 @@ export const workerBody = {
   },
 };
 
-/** A manager's part, whose rows are all of the Account `id`. */
-export function managerBody(id: string) {
-  const account = { ...acmeAccount, id };
+/** A manager's part, whose rows are all of the Account `id`, called `name`. */
+export function managerBody(id: string, name = "Acme Construction") {
+  const account = { name, id };
   return {
     attention: {
       requestedLeave: 6,
