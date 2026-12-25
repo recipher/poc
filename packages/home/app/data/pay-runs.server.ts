@@ -50,9 +50,10 @@ const lookahead = 60;
  * Every active Pay run a Payroll manager of `accounts` sees, or an
  * Administrator for `"all"`, with its parents and its next open Milestone
  * (`next`): the open one planned first, and of those on a day, the first in
- * order. So a Pay run is Overdue exactly when `next` was planned before
- * today, by Track's own rule (`isOverdue` in its `app/lib/pay-runs.ts`).
- * Change one rule, change the other.
+ * order, as Track names it (`progressOf` in its
+ * `app/data/pay-run-listings.server.ts`). So a Pay run is Overdue exactly
+ * when `next` was planned before today, by Track's own rule (`isOverdue` in
+ * its `app/lib/pay-runs.ts`). Change one rule, change the other.
  */
 const active = (db: Kysely<DB>, accounts: Viewable) =>
   db

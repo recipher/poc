@@ -5,7 +5,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { testUser, trackDataOf } from "../test/data.ts";
-import { scheduleEvent, scheduleRecord, testId } from "../test/events.ts";
+import {
+  milestones,
+  scheduleEvent,
+  scheduleRecord,
+  testId,
+} from "../test/events.ts";
 import { receive } from "./receive.server.ts";
 
 // An Administrator moves a Pay run's Milestones through their Milestone
@@ -336,7 +341,26 @@ describe("a Pay run's status", () => {
     ]);
   });
 
-  it("names the next open Milestone, in order", async () => {
+  it("names the open Milestone planned first, whatever their order, and of those on a day the first in order", async () => {
+    const planned = ["2027-01-28", "2027-01-25", "2027-01-25"];
+    const payRun = await payRunReceived({
+      milestones: milestones.map((milestone, index) => ({
+        ...milestone,
+        plannedDate: planned[index]!,
+      })),
+    });
+
+    expect(await listed(payRun.id, "active")).toMatchObject({
+      nextMilestone: { name: "Payroll approved", plannedDate: "2027-01-25" },
+    });
+
+    await moveAll(payRun, ["pending", "completed", "completed"]);
+    expect(await listed(payRun.id, "active")).toMatchObject({
+      nextMilestone: { name: "Inputs due", plannedDate: "2027-01-28" },
+    });
+  });
+
+  it("names the next open Milestone past those Completed or Skipped", async () => {
     const payRun = await payRunReceived();
     await moveAll(payRun, ["completed", "skipped", "blocked"]);
 
