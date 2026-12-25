@@ -33,10 +33,11 @@ import {
 import { floatingOf, type HeldHolidays } from "./floating-holidays.ts";
 import {
   leaveYearAfter,
+  type LeaveYearBounds,
   leaveYearHolding,
   leaveYearsOf,
-  type LeaveYearBounds,
   type WorkerLeaveYear,
+  yearHoldingIn,
 } from "./leave-year.ts";
 import { averageWorkingDays } from "./average-working-day.ts";
 import {
@@ -215,8 +216,6 @@ export function workerEntitlements({
             paused: { by: counting.pausedBy, pieces: pausing },
           }),
       };
-      const yearHolding = (day: string) =>
-        leaveYearHolding(leaveYears, day).bounds;
       const entitlementIn = ({ bounds, cutFrom }: WorkerLeaveYear) =>
         entitlementOf({
           allowance: counting.allowance,
@@ -230,7 +229,7 @@ export function workerEntitlements({
           carryOvers: carried,
           use,
           held,
-          yearHolding,
+          yearHolding: yearHoldingIn(leaveYears),
           ...proRating,
         });
       const entitlement = entitlementIn(thisYear);
@@ -239,7 +238,8 @@ export function workerEntitlements({
         bounds: current,
         leaveYears,
         entitlementIn,
-        accrual: counting.accrual,
+        counting,
+        employment,
         today,
       });
       const closedAt = ({ start }: LeaveYearBounds) =>

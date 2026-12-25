@@ -333,8 +333,8 @@ describe("extending a Tier part's expiry", () => {
         .getAllByRole("option")
         .map((option) => option.textContent),
     ).toEqual([
-      "5 days, first Tier, use by 30 Jun 2027",
-      "10 days, second Tier, use by 31 Dec 2028",
+      "5 days carried from 2026, first Tier, use by 30 Jun 2027",
+      "10 days carried from 2026, second Tier, use by 31 Dec 2028",
     ]);
     fireEvent.change(form.getByRole("spinbutton", { name: "Weeks" }), {
       target: { value: "8" },

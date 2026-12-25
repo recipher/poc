@@ -76,7 +76,7 @@ test("makes Aoife Byrne's Carry-over as her Leave year ends, shown in Team and i
     .filter({ hasText: "Annual leave" });
   // Her new Leave year's 25, before anything's carried into it.
   await expect(annual).toContainText("20 days left of 25");
-  await expect(annual).not.toContainText("Carried over");
+  await expect(annual).not.toContainText("Carried from");
 
   // The first run makes hers and sends Sanne's reminder.
   const first = await runTheJob();
@@ -85,7 +85,9 @@ test("makes Aoife Byrne's Carry-over as her Leave year ends, shown in Team and i
 
   await open(page, `${timeUrl}/team/${id}`);
   await expect(annual).toContainText("25 days left of 30");
-  await expect(annual).toContainText("Carried over all in use0 of 5 left");
+  await expect(annual).toContainText(
+    "Carried from the year to 14 Jun 2026 all in use0 of 5 left",
+  );
   await expect(annual).toContainText("This year’s25 of 25 left");
 
   await open(page, `${timeUrl}/entitlements?q=Aoife&view=carry-overs`);

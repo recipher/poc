@@ -10,6 +10,7 @@ import { lastEndedText } from "./balances.ts";
 import { blocksOf } from "./blocks.ts";
 import { datesText, dayNumber, type DaySpan, shortDayText } from "./days.ts";
 import {
+  leaveYearAfter,
   leaveYearBefore,
   leaveYearHolding,
   leaveYearsHolding,
@@ -361,6 +362,20 @@ export function leaveYearsReaching(
     ? [before, ...leaveYearsReaching(leaveYears, before.bounds)]
     : [before];
 }
+
+/**
+ * The days whose Time off Requirements in the Leave years from `first` to
+ * `last` are judged by, their Blocks running across a Leave year's ends:
+ * from the first of `leaveYearsReaching` to the end of the Leave year after.
+ */
+export const spanJudgedOver = (
+  leaveYears: WorkerLeaveYears,
+  first: LeaveYearBounds,
+  last: LeaveYearBounds = first,
+): LeaveYearBounds => ({
+  start: leaveYearsReaching(leaveYears, first).at(-1)!.bounds.start,
+  end: leaveYearAfter(leaveYears, last).bounds.end,
+});
 
 /**
  * The Leave years the Requirements of Time off on `spans` are judged in:

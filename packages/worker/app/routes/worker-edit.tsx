@@ -38,6 +38,7 @@ import {
 } from "../lib/worker-form.server";
 
 import type { Route } from "./+types/worker-edit";
+import { isDatesOutOfOrder } from "../lib/worker-checks";
 
 /**
  * An Archived Worker is read-only, and so is one the User may not edit, so
@@ -130,10 +131,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       edited.failure === "emailTaken" ||
       edited.failure === "accountUnavailable" ||
       edited.failure === "payGroupUnavailable" ||
-      edited.failure === "startAfterLeaving" ||
-      edited.failure === "leavingBeforeStart" ||
-      edited.failure === "startNotAfterService" ||
-      edited.failure === "serviceNotBeforeStart"
+      isDatesOutOfOrder(edited.failure)
     ) {
       return invalid(failed(edited.failure), submitted.values);
     }

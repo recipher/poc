@@ -6,7 +6,14 @@
  * in `requirements.ts`. None ever refuses Time off. Pure and client-safe:
  * today is always an argument.
  */
-import { daysText, type WaitingPeriod, weeksText } from "./policies.ts";
+import {
+  daysText,
+  type Type,
+  type TypeSettings,
+  type WaitingPeriod,
+  waitingPeriodIn,
+  weeksText,
+} from "./policies.ts";
 import {
   countsAsItsType,
   type StandingState,
@@ -453,3 +460,37 @@ export interface RuleEmployment {
   leavingDate: string | null;
   waitingPeriod?: WaitingPeriod | null;
 }
+
+/** A Type with Scheduling rules, as they hold for a Worker. */
+export interface RuledType {
+  typeId: string;
+  typeName: string;
+  rules: readonly SchedulingRule[];
+  /** What the Type's Requirements are cut down by. */
+  employed: RuleEmployment;
+}
+
+/** Those of `types` with Scheduling rules (ADR 0099), for the Worker `employment` is of. */
+export const ruledTypesOf = (
+  types: readonly {
+    type: Pick<Type, "id" | "name">;
+    settings: Pick<TypeSettings, "counting">;
+  }[],
+  { startDate, leavingDate }: { startDate: string; leavingDate: string | null },
+): RuledType[] =>
+  types.flatMap(({ type, settings: { counting } }) =>
+    counting.per === "leaveYear" && (counting.schedulingRules ?? []).length > 0
+      ? [
+          {
+            typeId: type.id,
+            typeName: type.name,
+            rules: counting.schedulingRules!,
+            employed: {
+              startDate,
+              leavingDate,
+              waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
+            },
+          },
+        ]
+      : [],
+  );

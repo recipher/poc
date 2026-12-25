@@ -31,6 +31,40 @@ const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 let annual: { id: string };
 let defaultId: string;
 
+/** Lotte's Copy as Worker's Event with `version` gives it. */
+const arrives = (serviceDate: string | null, version: number) =>
+  receive(
+    db,
+    {
+      source: "poc.worker",
+      detailType: "Worker changed",
+      detail: {
+        id: `01KH0000000000000000000E0${version}`,
+        by: alice,
+        worker: {
+          id: lotte.id,
+          name: lotte.name,
+          role: lotte.role,
+          location: lotte.location,
+          status: lotte.status,
+          email: lotte.email,
+          country: lotte.country,
+          region: null,
+          startDate: "2026-09-01",
+          serviceDate,
+          leavingDate: null,
+          accountId: lotte.accountId ?? null,
+          payGroupId: null,
+          archived: false,
+          version,
+          updatedAt: `${today}T10:00:00.000Z`,
+          updatedBy: alice,
+        },
+      },
+    },
+    today,
+  );
+
 beforeAll(async () => {
   const added = await policies.addType({
     name: "Annual leave",
@@ -52,37 +86,7 @@ beforeAll(async () => {
       carryOver: noCarryOver,
     },
   });
-  await receive(
-    db,
-    {
-      source: "poc.worker",
-      detailType: "Worker changed",
-      detail: {
-        id: "01KH0000000000000000000E01",
-        by: alice,
-        worker: {
-          id: lotte.id,
-          name: lotte.name,
-          role: lotte.role,
-          location: lotte.location,
-          status: lotte.status,
-          email: lotte.email,
-          country: lotte.country,
-          region: null,
-          startDate: "2026-09-01",
-          serviceDate: "2002-03-01",
-          leavingDate: null,
-          accountId: lotte.accountId ?? null,
-          payGroupId: null,
-          archived: false,
-          version: 2,
-          updatedAt: `${today}T10:00:00.000Z`,
-          updatedBy: alice,
-        },
-      },
-    },
-    today,
-  );
+  await arrives("2002-03-01", 2);
 });
 
 describe("A Worker with a Service date", () => {
@@ -119,6 +123,27 @@ describe("A Worker with a Service date", () => {
       leaveYear: { start: "2027-01-01", end: "2027-12-31" },
       entitlements: [{ entitlement: { allowance: 36 } }],
     });
+  });
+
+  it("follows one changed, then cleared, by Worker's Events", async () => {
+    const allowance = async () => {
+      const { rows } = await entitlementsPageData(
+        entitlements,
+        policies,
+        { query: lotte.name, page: 1, adjustments: 1, view: "entitlements" },
+        today,
+        async () => undefined,
+      );
+      return rows[0]!.entitlements[0]!.current.allowance;
+    };
+    // 24 years in 2027, then none of her own.
+    await arrives("2003-03-01", 3);
+    expect(await allowance()).toBe(30);
+    await arrives("2002-03-01", 4);
+    expect(await allowance()).toBe(36);
+    await arrives(null, 5);
+    expect(await allowance()).toBe(30);
+    await arrives("2002-03-01", 6);
   });
 
   it("has it in what a Working pattern would change", async () => {

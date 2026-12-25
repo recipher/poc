@@ -9,7 +9,7 @@ import {
   leaveYearsOf,
   type WorkerLeaveYears,
 } from "./leave-year.ts";
-import type { LeaveYear } from "./policies.ts";
+import type { LeaveYear } from "./leave-year-setting.ts";
 import { redrawnYearsOf, sameLeaveYear } from "./redrawn-years.ts";
 
 // A Worker's Leave years redrawn when their Start date is corrected (ADR

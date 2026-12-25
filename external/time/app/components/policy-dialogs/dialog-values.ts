@@ -2,6 +2,7 @@ import type { Resolved } from "../../lib/effective-policy";
 import type { OccasionCase } from "../../lib/cases";
 import {
   type OccasionUnit,
+  perYearOf,
   type PolicyEntry,
   protectorField,
   type TypeSettings,
@@ -72,10 +73,6 @@ export function handBackLabel(
 /** Whether `entry` sets its Type counting per Leave year. */
 export const countsPerYear = (entry: PolicyEntry) =>
   entry !== "withdrawn" && perYearOf(entry) !== undefined;
-
-/** How `settings` count their Type per Leave year, where they do. */
-export const perYearOf = ({ counting }: Pick<TypeSettings, "counting">) =>
-  counting.per === "leaveYear" ? counting : undefined;
 
 /** As `perYearOf`, per Rolling period. */
 export const perRollingOf = ({ counting }: Pick<TypeSettings, "counting">) =>

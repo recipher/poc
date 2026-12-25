@@ -5,13 +5,13 @@ import { shownIn } from "../lib/policies.ts";
 
 /*
  * What `get_my_time_off` and `get_worker_leave` say of a Leave year that
- * gives nothing yet, such as a first part year in a Waiting period (ADR
- * 0104): from when there is any and how much, as its Balance card does.
+ * gives nothing yet, such as a first part year in a Waiting period, or one
+ * before they start (ADR 0104): from when there is any and how much, as its Balance card does.
  */
 
 /** The sentence each Balance Tool's description gains of {@link noneYetField}. */
 export const noneYetRule =
-  "A Balance with `noneYet` gives nothing in that Leave year because a Waiting period runs past its end: say there's none until `noneYet.until`, and how much from then, never that it's been used up. Leave can still be asked for, with a warning.";
+  "A Balance with `noneYet` gives nothing in that Leave year because a Waiting period runs past its end or they start after it: say there's none until `noneYet.until`, and how much from then, never that it's been used up. Leave can still be asked for, with a warning.";
 
 /** The `note` sentence of a result with some {@link noneYetField}. */
 export const noneYetNote =
@@ -47,11 +47,11 @@ export function noneYetFieldOf({
   unit,
 }: Balance): z.infer<z.ZodObject<typeof noneYetField>> {
   if (!noneYet) return {};
-  const { from, days, earnedMonthly, beyondNextStep } = noneYet;
+  const { from, days, earnedMonthly, amountUntold } = noneYet;
   return {
     noneYet: {
       until: from,
-      ...(!beyondNextStep && { amount: shownIn(unit)(days) }),
+      ...(!amountUntold && { amount: shownIn(unit)(days) }),
       ...(earnedMonthly && { earnedMonthly }),
     },
   };

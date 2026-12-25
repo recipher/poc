@@ -2,9 +2,14 @@ import { pageOf } from "@poc/db/paging";
 import type { ChangeEntry } from "@poc/ui/components/changes-tab";
 
 import type { GridLayer } from "../components/policy-grid";
-import type { Entitlement } from "../lib/balances";
+import type { Entitlement, NoneYet } from "../lib/balances";
 import type { LeaveYearBounds } from "../lib/leave-year";
-import { policyHref, policyName, type Type } from "../lib/policies";
+import {
+  type DayUnit,
+  policyHref,
+  policyName,
+  type Type,
+} from "../lib/policies";
 import { entitlementsOfWorkers } from "./entitlements-page.server";
 import type { EntitlementsData } from "./entitlements.server";
 import type {
@@ -30,7 +35,11 @@ export interface PolicyPageData {
     leaveYear: LeaveYearBounds;
     entitlements: {
       type: Pick<Type, "id" | "name">;
+      /** What it's counted in: in hours, its figures are minutes. */
+      unit: DayUnit;
       entitlement: Entitlement;
+      /** What's to come and when, where it's nothing. */
+      noneYet?: NoneYet;
     }[];
   })[];
   /** Which page of the Workers it lists, of how many, and how many in all. */
@@ -89,20 +98,20 @@ function shownChange(
   if (record === "type") {
     return { ...shown, subject: `Type ${typeNames[recordId] ?? recordId}` };
   }
-  if (kind === "edited" && "removed" in after) {
-    // The kind says it: the Policy's other fields don't change.
-    const without = (fields: Record<string, unknown>) =>
-      Object.fromEntries(
-        Object.entries(fields).filter(([key]) => key !== "removed"),
-      );
-    return {
-      ...shown,
-      kind: after.removed ? "Removed" : "Added again",
-      before: before && without(before),
-      after: without(after),
-    };
-  }
-  return shown;
+  // The kind says it, of one removed, revived or added.
+  const without = (fields: Record<string, unknown>) =>
+    Object.fromEntries(
+      Object.entries(fields).filter(([key]) => key !== "removed"),
+    );
+  return {
+    ...shown,
+    ...(kind === "edited" &&
+      "removed" in after && {
+        kind: after.removed ? "Removed" : "Added again",
+      }),
+    before: before && without(before),
+    after: without(after),
+  };
 }
 
 /**

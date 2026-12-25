@@ -22,27 +22,19 @@ import {
   redrawnYearsOf,
   sameLeaveYear,
 } from "../lib/redrawn-years.ts";
-import { readExtensions } from "./carry-over-extensions.server.ts";
 import {
   allowanceOf,
   carryOverColumns,
-  carryOverOf,
+  type CarryOverRow,
   changeFieldsOf,
   columnsOf,
 } from "./carry-over-rows.server.ts";
 import { announcesNothing, carryOverCauses } from "./carry-overs.server.ts";
-import {
-  readParts,
-  type StoredCarryOverPart,
-  writeParts,
-} from "./protected-days.server.ts";
-import { readCarryOverSteps, type StepColumns } from "./step-columns.server.ts";
-import {
-  readTierParts,
-  type TierPart,
-  writeTierParts,
-} from "./tier-parts.server.ts";
+import { writeParts } from "./protected-days.server.ts";
+import { writeTierParts } from "./tier-parts.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
+import { readHeldRows, type HeldRow } from "./held-carry-overs.server.ts";
+import { writeCarryOverSteps } from "./step-columns.server.ts";
 
 /** What a redraw wrote, for `fixCarryOversAgain` to fix again. */
 export interface RedrawnCarryOvers {
@@ -56,55 +48,25 @@ export interface RedrawnCarryOvers {
 }
 
 /** A Carry-over with all it holds, as it was before the redraw. */
-interface Held {
-  row: Awaited<ReturnType<typeof readRows>>[number];
-  carryOver: CarryOver;
-  parts: readonly StoredCarryOverPart[];
-  tierParts: readonly TierPart[];
-  steps: readonly StepColumns[];
+interface Held extends HeldRow<CarryOverRow & { version: number }> {
   before: ChangeFields;
 }
 
-const readRows = (trx: Transaction<DB>, workerId: string) =>
-  trx
+async function readHeld(
+  trx: Transaction<DB>,
+  workerId: string,
+): Promise<Held[]> {
+  const rows = await trx
     .selectFrom("carryOvers")
     .select([...carryOverColumns, "version"])
     .where("workerId", "=", workerId)
     .orderBy("anchor")
     .orderBy("typeId")
     .execute();
-
-async function readHeld(
-  trx: Transaction<DB>,
-  workerId: string,
-): Promise<Held[]> {
-  const rows = await readRows(trx, workerId);
-  const ids = rows.map(({ id }) => id);
-  const [parts, tierParts, extensions, steps] = await Promise.all([
-    readParts(trx, ids),
-    readTierParts(trx, ids),
-    readExtensions(trx, ids),
-    readCarryOverSteps(trx, ids),
-  ]);
-  return rows.map((row) => {
-    const held = {
-      parts: parts.get(row.id) ?? [],
-      tierParts: tierParts.get(row.id)!,
-      steps: steps.get(row.id) ?? [],
-    };
-    return {
-      row,
-      ...held,
-      carryOver: carryOverOf(
-        row,
-        held.parts,
-        held.tierParts,
-        extensions.get(row.id),
-        held.steps,
-      ),
-      before: changeFieldsOf(row, held.parts, held.tierParts, held.steps),
-    };
-  });
+  return (await readHeldRows(trx, rows)).map((held) => ({
+    ...held,
+    before: changeFieldsOf(held.row, held),
+  }));
 }
 
 /** The rule a Carry-over's Leave year ends by where it's whole. */
@@ -412,6 +374,7 @@ async function moveOwnParts(
     rule,
     proRated: rule,
     anchor,
+    cutFrom: is.cutFrom,
     days: 0,
   });
   for (const { tier, useBy } of written) {
@@ -551,17 +514,13 @@ async function fillBetween(
           }),
         })
         .execute();
-      if (steps.length > 0) {
-        await trx
-          .insertInto("carryOverSteps")
-          .values(steps.map((step) => ({ ...step, carryOverId: id })))
-          .execute();
-      }
+      await writeCarryOverSteps(trx, id, steps);
       await writeTierParts(trx, id, {
         unit,
         rule,
         proRated: rule,
         anchor: year.anchor,
+        cutFrom: is.cutFrom,
         days: 0,
       });
       await addProtected(

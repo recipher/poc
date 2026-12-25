@@ -48,7 +48,6 @@ import {
   familyNames,
   families,
   holidaysText,
-  leaveYearText,
   timesheetText,
   policyHref,
   protectedDaysText,
@@ -57,6 +56,7 @@ import {
   type Type,
   waitingPeriodLengthText,
 } from "../lib/policies";
+import { leaveYearText } from "../lib/leave-year-setting";
 import { previewedTypesIn } from "../lib/leave-year-preview";
 import { rollingDifferences } from "../lib/rolling-periods";
 import {

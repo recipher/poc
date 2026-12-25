@@ -10,11 +10,11 @@ import {
   timesheetLower,
   type Holidays,
   type HolidaysKind,
-  type LeaveYear,
   type PolicyEntry,
   type Timesheet,
   type TimesheetState,
 } from "../lib/policies.ts";
+import { type LeaveYear } from "../lib/leave-year-setting.ts";
 import { rulesProblem } from "../lib/scheduling.ts";
 import { stepsProblem } from "../lib/steps.ts";
 import { ulid } from "../lib/ulid.ts";

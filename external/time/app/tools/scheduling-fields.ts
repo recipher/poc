@@ -10,6 +10,7 @@ import { requirementText, type TypeRequirement } from "../lib/requirements.ts";
 import { standingStates } from "../lib/time-off.ts";
 import type { OfferedType } from "../lib/time-off-forms.ts";
 import type { WorkingCalendar } from "../lib/working-days.ts";
+import { onCardOf } from "../lib/on-card.ts";
 
 /**
  * The sentence each Balance Tool's description gains of a Balance's
@@ -94,16 +95,16 @@ interface Scheduled {
  */
 export function schedulingOf(
   view: Scheduled,
-  { type: { id: typeId }, bounds }: Pick<Balance, "type" | "bounds">,
+  { type, bounds }: Pick<Balance, "type" | "bounds">,
   today: string,
   linkOf: (piece: { id: string; firstDay: string }) => string,
 ) {
-  const scheduling = view.offered.find(({ id }) => id === typeId)?.scheduling;
+  const scheduling = view.offered.find(({ id }) => id === type.id)?.scheduling;
   if (!scheduling) return { fields: {}, notes: [] };
   const { rules, pieces } = scheduling;
-  const requirements = view.requirements.filter(
-    (requirement) =>
-      requirement.typeId === typeId && requirement.onCardFrom === bounds.start,
+  const { requirements, brokenLimits: broken } = onCardOf(
+    { type, bounds },
+    view,
   );
   const notes = requirements.flatMap((requirement) => {
     if (requirement.state !== "notYetBooked") return [];
@@ -129,27 +130,20 @@ export function schedulingOf(
       `${requirementText(requirement)}${year} is not yet booked, and the last day a Block could start and still meet it is ${lastStart}: say it's still to book, never whose rule it is, and propose no dates.`,
     ];
   });
-  const brokenLimits = view.brokenLimits
-    .filter(
-      (limit) =>
-        limit.typeId === typeId &&
-        limit.firstDay <= bounds.end &&
-        limit.lastDay >= bounds.start,
-    )
-    .map((limit) => {
-      const inBlock = pieces.filter(({ id }) => limit.timeOffIds.includes(id));
-      const first = inBlock[0]!;
-      return {
-        firstDay: limit.firstDay,
-        lastDay: limit.lastDay,
-        state: inBlock.some(({ state }) => state === "requested")
-          ? ("requested" as const)
-          : first.state,
-        rule: ruleText(limit.rule, rules),
-        agreed: limit.agreed,
-        link: linkOf(first),
-      };
-    });
+  const brokenLimits = broken.map((limit) => {
+    const inBlock = pieces.filter(({ id }) => limit.timeOffIds.includes(id));
+    const first = inBlock[0]!;
+    return {
+      firstDay: limit.firstDay,
+      lastDay: limit.lastDay,
+      state: inBlock.some(({ state }) => state === "requested")
+        ? ("requested" as const)
+        : first.state,
+      rule: ruleText(limit.rule, rules),
+      agreed: limit.agreed,
+      link: linkOf(first),
+    };
+  });
   return {
     fields: {
       scheduling: {

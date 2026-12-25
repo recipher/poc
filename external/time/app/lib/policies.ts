@@ -11,7 +11,7 @@ import {
   occasionAmountValues,
   type OccasionCases,
 } from "./cases.ts";
-import { shortDayText } from "./days.ts";
+import { monthsText, shortDayText } from "./days.ts";
 import {
   blocksText,
   type Deadline,
@@ -24,14 +24,10 @@ import {
   rollingSpanText,
 } from "./rolling-setting.ts";
 import type { SchedulingRule } from "./scheduling.ts";
-import type { Steps } from "./steps.ts";
+import { mostStepYears, type Steps } from "./steps.ts";
 import { stepsValues } from "./steps-form.ts";
-
-export {
-  type LeaveYear,
-  leaveYearText,
-  monthNames,
-} from "./leave-year-setting.ts";
+import { amountValues } from "./amount-values.ts";
+import { mostLeaveYearDay } from "./leave-year-setting.ts";
 
 /** The longest a Standard day may be, in minutes: 24h. */
 export const mostStandardDay = 24 * 60;
@@ -761,9 +757,12 @@ export const allowanceText = ({ counting }: Pick<TypeSettings, "counting">) =>
     arrival: arrivalAllowanceText,
   });
 
-/** Months as the pages say them: "1 month", "3 months". */
-export const monthsText = (months: number) =>
-  `${months} ${months === 1 ? "month" : "months"}`;
+/** How a Type counted per Leave year counts. */
+export type PerLeaveYear = Extract<Counting, { per: "leaveYear" }>;
+
+/** How `settings` count their Type per Leave year, where they do. */
+export const perYearOf = ({ counting }: Pick<TypeSettings, "counting">) =>
+  counting.per === "leaveYear" ? counting : undefined;
 
 /**
  * A carry-over rule as a cell says it: "Up to 5 days carry over, for 3
@@ -992,23 +991,6 @@ export const protectorValues = (
   );
 
 /**
- * The fields an amount in `unit` is typed into, named `field`: in hours,
- * whole hours in `field` and the minutes left in `<field>Minutes`; else
- * the number in `field`.
- */
-export const amountValues = (
-  field: string,
-  amount: number,
-  unit: Unit,
-): Record<string, string> =>
-  unit === "hours"
-    ? {
-        [field]: String(Math.floor(amount / 60)),
-        [`${field}Minutes`]: String(amount % 60),
-      }
-    : { [field]: String(amount) };
-
-/**
  * The form's fields that set `settings` whole, as the settings form sends
  * them: a field ticked is present, one not ticked absent. Counting per
  * Leave year or per Rolling period with its unit left to the layers above, its amounts are in
@@ -1213,8 +1195,8 @@ export const policyMessages = {
   },
   rollingLengthUnit: "Choose months or weeks",
   rollingRuns: "Choose from the first day taken, or back from each day taken",
-  steps: "List each Step’s length of service and Allowance",
-  stepMonths: "1 month to 50 years",
+  steps: "List each Step’s Length of service and Allowance",
+  stepMonths: `1 month to ${mostStepYears} years`,
   stepsCountFrom: "Choose which Leave year a Step counts from",
   accrual: "Choose upfront or monthly",
   waitingPeriod: "Choose none, months, weeks or days",
@@ -1236,7 +1218,7 @@ export const policyMessages = {
   windowClosesUnit: "Choose weeks, months or years",
   mostBlocks: `Give a whole number of Blocks from 1 to ${mostBlocksLimit}`,
   protectedBy: `Choose how long each Type keeps them: 1 to ${mostProtectedMonths} months, or for good`,
-  day: "Give a day from 1 to 28",
+  day: `Give a day from 1 to ${mostLeaveYearDay}`,
   month: "Choose a month",
   leaveYearFrom:
     "Choose the same day for everyone, or each Worker’s Start date",

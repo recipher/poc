@@ -40,6 +40,7 @@ import { BrokenLimits } from "./broken-limits";
 import { FiguresBar } from "./figures-bar";
 import { OccasionCard, type ShownOccasionCard } from "./occasion-card";
 import { RollingCard, type ShownRollingCard } from "./rolling-card";
+import { onCardOf } from "../lib/on-card";
 
 /**
  * A Balance as the strip draws it, with its Type's colour and its
@@ -128,33 +129,27 @@ export function BalancesStrip({
   return (
     <section aria-label="Balances">
       <ul className="flex flex-wrap gap-x-10 gap-y-4">
-        {besideTheirType(balances).map((balance) => (
-          <li
-            key={`${balance.type.id} ${balance.bounds.start}`}
-            className="w-80"
-          >
-            <BalanceCard
-              balance={balance}
-              timeOff={timeOff}
-              today={today}
-              forApprover={forApprover}
-              requirements={requirements.filter(
-                ({ typeId, onCardFrom }) =>
-                  typeId === balance.type.id &&
-                  onCardFrom === balance.bounds.start,
-              )}
-            />
-            <BrokenLimits
-              label={`${balance.type.name}’s Limits`}
-              limits={brokenLimits.filter(
-                ({ typeId, firstDay, lastDay }) =>
-                  typeId === balance.type.id &&
-                  firstDay <= balance.bounds.end &&
-                  lastDay >= balance.bounds.start,
-              )}
-            />
-          </li>
-        ))}
+        {besideTheirType(balances).map((balance) => {
+          const onCard = onCardOf(balance, { requirements, brokenLimits });
+          return (
+            <li
+              key={`${balance.type.id} ${balance.bounds.start}`}
+              className="w-80"
+            >
+              <BalanceCard
+                balance={balance}
+                timeOff={timeOff}
+                today={today}
+                forApprover={forApprover}
+                requirements={onCard.requirements}
+              />
+              <BrokenLimits
+                label={`${balance.type.name}’s Limits`}
+                limits={onCard.brokenLimits}
+              />
+            </li>
+          );
+        })}
         {rolling.map((card) => (
           <RollingCard key={card.typeId} card={card} />
         ))}

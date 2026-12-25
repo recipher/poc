@@ -13,6 +13,7 @@ import {
   totalOf,
   type WorkingPattern,
 } from "./working-patterns.ts";
+import { ordinarySourceText, sourceInSumText } from "./carry-overs.ts";
 
 /** What a Worker works, that each part's week is worded from. */
 export interface StripWeeks {
@@ -147,10 +148,13 @@ export function allowanceLineOf(entitlement: Entitlement, unit: DayUnit) {
   if (floatingHolidays > 0) {
     parts.push(signed(floatingHolidays, "Floating Holidays"));
   }
-  for (const { days, parts: carriedParts = [] } of carryOvers) {
-    if (days !== 0) parts.push(signed(days, "carried over"));
+  for (const carryOver of carryOvers) {
+    const { days, parts: carriedParts = [] } = carryOver;
+    if (days !== 0) parts.push(signed(days, ordinarySourceText(carryOver)));
     for (const part of carriedParts) {
-      if (part.days > 0) parts.push(signed(part.days, "protected"));
+      if (part.days > 0) {
+        parts.push(signed(part.days, sourceInSumText(part, carryOver)));
+      }
     }
   }
   if (lapse > 0) parts.push(signed(-lapse, "lapsed"));

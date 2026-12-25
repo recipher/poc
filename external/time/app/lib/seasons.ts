@@ -18,7 +18,7 @@ import {
   leaveYearsOf,
   type LeaveYearBounds,
 } from "./leave-year.ts";
-import type { LeaveYear } from "./policies.ts";
+import type { LeaveYear } from "./leave-year-setting.ts";
 
 /** A day and month of every year: 1 to 31, and 1 to 12. */
 export interface DayMonth {

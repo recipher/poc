@@ -1,5 +1,5 @@
 import { leaveYearsNamed, leaveYearsOf } from "../lib/leave-year.ts";
-import type { LeaveYear } from "../lib/policies.ts";
+import type { LeaveYear } from "../lib/leave-year-setting.ts";
 
 /** A long-standing Worker's Leave years from `leaveYear`, none closed. */
 export const yearsFrom = (leaveYear: LeaveYear) =>

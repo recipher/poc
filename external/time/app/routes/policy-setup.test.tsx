@@ -6,11 +6,13 @@ import { describe, expect, it } from "vitest";
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { createEntitlementsData } from "../data/entitlements.server";
+import type { PoliciesData } from "../data/policies-data";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeData } from "../data/workers.server";
 import { noCarryOver, type TypeSettings } from "../lib/policies";
 import type { SchedulingRule } from "../lib/scheduling";
 import { location, renderAt } from "../test/render";
+import { press } from "../test/press";
 import { chooseOption } from "../test/select";
 
 // Adding a Policy set up in one go, from Add a Policy's "Set it up…".
@@ -44,10 +46,14 @@ async function offered(name: string, settings: TypeSettings = perYear(20)) {
 const dialog = async () => within(await screen.findByRole("dialog"));
 
 /** Opens Add a Policy, picks `country` and maybe an Account, and Sets it up. */
-async function setUp(country: string, account?: string) {
+async function setUp(
+  country: string,
+  account?: string,
+  using: PoliciesData = policies,
+) {
   renderAt("/policies", data, {
     email: alice.email,
-    policies,
+    policies: using,
     entitlements,
   });
   fireEvent.click(await screen.findByRole("button", { name: "Add a Policy" }));
@@ -62,11 +68,8 @@ async function setUp(country: string, account?: string) {
 }
 
 /** Goes on to the next step, once its button can be pressed. */
-async function next(wizard: Awaited<ReturnType<typeof dialog>>) {
-  const button = wizard.getByRole("button", { name: "Next" });
-  await waitFor(() => expect(button).toBeEnabled());
-  fireEvent.click(button);
-}
+const next = (wizard: Awaited<ReturnType<typeof dialog>>) =>
+  press(wizard, "Next");
 
 /** The dialog named `name`, open in front of the wizard. */
 const editor = async (name: string) =>
@@ -74,7 +77,7 @@ const editor = async (name: string) =>
 
 /** Presses Done in the dialog named `name`, and waits for it to close. */
 async function done(name: string) {
-  fireEvent.click((await editor(name)).getByRole("button", { name: "Done" }));
+  await press(await editor(name), "Done");
   await waitFor(() =>
     expect(screen.queryByRole("dialog", { name })).toBeNull(),
   );
@@ -124,7 +127,7 @@ describe("setting a Policy up in one go", () => {
     await next(wizard);
     const changes = within(wizard.getByRole("list", { name: "Changes" }));
     expect(changes.getAllByRole("listitem")).toHaveLength(2);
-    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+    await press(wizard, "Add Policy");
 
     await waitFor(() => expect(location()).toBe("/policies/RW"));
     expect(await policies.policyAt("RW", null)).toMatchObject({
@@ -174,7 +177,7 @@ describe("setting a Policy up in one go", () => {
     await done(cases);
     await next(wizard);
     await next(wizard);
-    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+    await press(wizard, "Add Policy");
 
     await waitFor(() => expect(location()).toBe("/policies/KE"));
     expect(await policies.policyAt("KE", null)).toMatchObject({
@@ -276,7 +279,7 @@ describe("setting a Policy up in one go", () => {
 
     await next(wizard);
     await next(wizard);
-    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+    await press(wizard, "Add Policy");
     await waitFor(() => expect(location()).toBe("/policies/NL"));
     expect(
       (await policies.policyAt("NL", null))?.entries[leave.id],
@@ -356,7 +359,7 @@ describe("setting a Policy up in one go", () => {
     ).toBeNull();
     await next(wizard);
     await next(wizard);
-    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+    await press(wizard, "Add Policy");
 
     await waitFor(() => expect(location()).toBe("/policies/TT"));
     expect(await policies.policyAt("TT", null)).toMatchObject({
@@ -405,7 +408,7 @@ describe("setting a Policy up in one go", () => {
         /^25 days a year, .*, 2 Scheduling rules$/,
       ),
     ).toBeInTheDocument();
-    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+    await press(wizard, "Add Policy");
 
     await waitFor(() => expect(location()).toBe("/policies/GH"));
     expect(
@@ -475,7 +478,7 @@ describe("setting a Policy up in one go", () => {
         /^24 days, then 26 at 1 year, 28 at 2 years \(each counts from the next Leave year\)/,
       ),
     ).toBeInTheDocument();
-    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+    await press(wizard, "Add Policy");
 
     await waitFor(() => expect(location()).toBe("/policies/MN"));
     expect(
@@ -515,7 +518,7 @@ describe("setting a Policy up in one go", () => {
     await chooseOption(wizard, "Policy to copy", "Bhutan");
     await wizard.findByText(/^Copies 1 setting from Bhutan/);
     for (let step = 0; step < 4; step++) await next(wizard);
-    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+    await press(wizard, "Add Policy");
     await waitFor(() => expect(location()).toBe("/policies/NP"));
     expect(
       (await policies.policyAt("NP", null))?.entries[leave.id],
@@ -536,7 +539,7 @@ describe("setting a Policy up in one go", () => {
     ).toBeDisabled();
     await next(wizard);
     await next(wizard);
-    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+    await press(wizard, "Add Policy");
 
     await waitFor(() => expect(location()).toBe(`/policies/ZM/${acme}`));
     expect(await policies.policyAt("ZM", null)).toBeDefined();
@@ -565,7 +568,7 @@ describe("setting a Policy up in one go", () => {
     await row(wizard, leave.name).findByText(/^Doesn’t count/);
     await next(wizard);
     await next(wizard);
-    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+    await press(wizard, "Add Policy");
 
     expect(await wizard.findByRole("alert")).toHaveTextContent(
       /^Holidays: That Type doesn’t count per Leave year in this Policy/,
@@ -614,6 +617,40 @@ describe("the Leave year of a Policy being set up", () => {
     ).toHaveTextContent(/^This moves the Leave years of 1 Worker\. /);
   });
 
+  it("says it in the review too, where it was copied from another Policy, and isn't added before", async () => {
+    const source = await policies.addPolicy("TV", null);
+    if (!source.ok) throw new Error("The Policy was refused");
+    await policies.setLeaveYear(source.value.id, { day: 1, month: 4 });
+    let counted = () => {};
+    const counting = new Promise<void>((resolve) => (counted = resolve));
+    const wizard = await setUp("Chile", undefined, {
+      ...policies,
+      leaveYearsMoving: async (...of) => {
+        await counting;
+        return policies.leaveYearsMoving(...of);
+      },
+    });
+    fireEvent.click(
+      await wizard.findByRole("radio", {
+        name: "A copy of what another Policy sets itself",
+      }),
+    );
+    await chooseOption(wizard, "Policy to copy", "Tuvalu");
+    await wizard.findByText(/^Copies 1 setting from Tuvalu/);
+    for (let step = 0; step < 4; step++) await next(wizard);
+
+    expect(
+      await wizard.findByText("Counting the Workers this moves…"),
+    ).toBeVisible();
+    const add = wizard.getByRole("button", { name: "Add Policy" });
+    expect(add).toBeDisabled();
+    counted();
+    expect(await wizard.findByRole("note")).toHaveTextContent(
+      /^This moves the Leave years of 1 Worker\. /,
+    );
+    expect(add).toBeEnabled();
+  });
+
   it("is set by each Worker's Start date in the same dialog, with its preview, and added with it", async () => {
     await offered("Previewed leave", perYear(11));
     const wizard = await setUp("Bolivia");
@@ -638,7 +675,7 @@ describe("the Leave year of a Policy being set up", () => {
     ).toBeVisible();
 
     for (let step = 1; step < 4; step++) await next(wizard);
-    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+    await press(wizard, "Add Policy");
     await waitFor(() => expect(location()).toBe("/policies/BO"));
     expect((await policies.policyAt("BO", null))?.leaveYear).toEqual({
       from: "startDate",

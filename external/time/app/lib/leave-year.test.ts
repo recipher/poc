@@ -14,7 +14,7 @@ import {
   leaveYearsOf,
   yearOf,
 } from "./leave-year.ts";
-import type { LeaveYear } from "./policies.ts";
+import type { LeaveYear } from "./leave-year-setting.ts";
 
 // A Worker's Leave years: which one holds a day, which ones a page's
 // `:year` names, and which come before and after. `:year` is the calendar

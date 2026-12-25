@@ -95,11 +95,14 @@ export const LessThanNote = ({
 /** Save and Cancel, at the foot of a dialog's form. */
 export function Buttons({
   saving,
+  waiting = false,
   label = "Save",
   onCancel,
   children,
 }: {
   saving: boolean;
+  /** Whether it can't be saved yet, while something to be read first loads. */
+  waiting?: boolean;
   label?: string;
   onCancel: () => void;
   children?: ReactNode;
@@ -111,7 +114,7 @@ export function Buttons({
         <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={saving}>
+        <Button type="submit" disabled={saving || waiting}>
           {label}
         </Button>
       </div>
@@ -246,4 +249,28 @@ export function KeptFields({
   return Object.entries(kept).map(([field, value]) => (
     <input key={field} type="hidden" name={field} value={value} />
   ));
+}
+
+/** What a dialog warns of before it's saved, in amber: a note, named by `label` where it's one of several. */
+export function AmberNote({
+  label,
+  className,
+  children,
+}: {
+  label?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      role="note"
+      aria-label={label}
+      className={cn(
+        "rounded-md border border-amber-300 bg-amber-50 p-3 text-xs dark:bg-amber-950/30",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
 }

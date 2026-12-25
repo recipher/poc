@@ -1,7 +1,7 @@
 import { cn } from "@poc/ui/lib/utils";
 
 import { resolveType, type Resolved } from "../lib/effective-policy";
-import type { DayUnit, Type } from "../lib/policies";
+import { type DayUnit, perYearOf, type Type } from "../lib/policies";
 import { type StepDifference, stepDifferences } from "../lib/step-differences";
 import type { Step } from "../lib/steps";
 import { countsFromText, stepText } from "../lib/steps-text";
@@ -10,8 +10,8 @@ import type { GridLayer } from "./policy-grid";
 
 /** A resolved Type's Steps, with their unit: none if it isn't per Leave year. */
 const steppingIn = (resolved: Resolved | undefined) => {
-  const counting = resolved?.settings.counting;
-  return counting?.per === "leaveYear"
+  const counting = resolved && perYearOf(resolved.settings);
+  return counting
     ? { steps: counting.steps, unit: counting.unit ?? ("days" as const) }
     : undefined;
 };

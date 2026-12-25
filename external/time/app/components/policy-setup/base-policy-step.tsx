@@ -1,12 +1,11 @@
 import type { PolicySetup } from "../../data/policies-data";
 import {
   holidaysText,
-  leaveYearText,
   timesheetText,
   type Holidays,
-  type LeaveYear,
   type Timesheet,
 } from "../../lib/policies";
+import { leaveYearText, type LeaveYear } from "../../lib/leave-year-setting";
 import { SettingRow } from "./setting-row";
 
 /**

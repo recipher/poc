@@ -6,12 +6,12 @@
 import { deadlineAndBlocksText } from "./deadlines.ts";
 import {
   amountText,
-  amountValues,
   type OccasionAmount,
   type OccasionSetting,
   type OccasionUnit,
   type TypeSettings,
 } from "./policies.ts";
+import { amountValues } from "./amount-values.ts";
 
 /** A Case (ADR 0103): what a Type is given for, by name, and what it gives. */
 export interface OccasionCase extends OccasionAmount {

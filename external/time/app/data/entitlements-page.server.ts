@@ -445,9 +445,11 @@ const underPolicyOf = (input: Parameters<typeof workerEntitlements>[0]) => {
   const { current: leaveYear, entitlements } = workerEntitlements(input);
   return {
     leaveYear,
-    entitlements: entitlements.map(({ type, current }) => ({
+    entitlements: entitlements.map(({ type, unit, current, noneYet }) => ({
       type,
+      unit,
       entitlement: current,
+      ...(noneYet && { noneYet }),
     })),
   };
 };

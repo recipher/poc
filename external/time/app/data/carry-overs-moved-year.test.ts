@@ -10,10 +10,11 @@ import type { DB } from "../../db/types.ts";
 import { balanceRowsOf } from "../lib/balances.ts";
 import {
   type CarryOverRule,
-  type LeaveYear,
   noCarryOver,
+  type PerLeaveYear,
   type TypeSettings,
 } from "../lib/policies.ts";
+import { type LeaveYear } from "../lib/leave-year-setting.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
 import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
 import { remindCarryOvers } from "./carry-over-reminders.server.ts";
@@ -45,8 +46,6 @@ const fiveForThreeMonths: CarryOverRule = {
   deficitCarries: false,
   protectedBy: [],
 };
-
-type PerLeaveYear = Extract<TypeSettings["counting"], { per: "leaveYear" }>;
 
 const perYear = (counting: Partial<PerLeaveYear> = {}): TypeSettings => ({
   approval: true,

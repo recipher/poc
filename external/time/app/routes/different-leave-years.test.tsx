@@ -13,10 +13,11 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import {
   doesNotCount,
-  type LeaveYear,
   noCarryOver,
+  type PerLeaveYear,
   type TypeSettings,
 } from "../lib/policies";
+import { type LeaveYear } from "../lib/leave-year-setting";
 import { renderAt as renderPage } from "../test/render";
 
 // Workers in different Leave years (ADR 0104), as Team's rows and the Time
@@ -57,9 +58,7 @@ async function hired(country: Country, startDate: string) {
 }
 type Hired = Awaited<ReturnType<typeof hired>>;
 
-const settings = (
-  counting: Partial<Extract<TypeSettings["counting"], { per: "leaveYear" }>>,
-): TypeSettings => ({
+const settings = (counting: Partial<PerLeaveYear>): TypeSettings => ({
   approval: true,
   backdating: "none",
   counting: {
@@ -274,6 +273,22 @@ describe("Team's rows", () => {
     renderAt("/team", approverOf(mere));
 
     expect(await row(mere)).not.toHaveTextContent(/left|Annual leave/);
+  });
+});
+
+describe("A Policy's list of its Workers", () => {
+  it("says what's to come and when to one with none yet, as their card does", async () => {
+    renderAt("/policies/JP", {
+      policies,
+      timeOff,
+      email: alice.email,
+      entitlements: createEntitlementsData(db, alice, memoryPublisher()),
+    });
+    expect(
+      await screen.findByRole("list", { name: "Workers under this Policy" }),
+    ).toHaveTextContent(
+      `${kenji.name}Unallocated · Japan · Leave year 1 Nov 2025 – 31 Oct 2026Annual leave None yet (10 days from 1 Nov 2026)`,
+    );
   });
 });
 

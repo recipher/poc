@@ -7,6 +7,8 @@
 import { addDays, addMonths, dayNumber, partsOf } from "./days.ts";
 import {
   type ClosedLeaveYear,
+  type CutFrom,
+  cutDownFrom,
   type LeaveYearBounds,
   leaveYearHolding,
   leaveYearsBetween,
@@ -56,14 +58,18 @@ const wholeOf = ({
   start,
   end,
   cutFrom = { start, end },
-}: LeaveYearBounds & { cutFrom?: LeaveYearBounds }) => cutFrom;
+}: LeaveYearBounds & { cutFrom?: CutFrom }): LeaveYearBounds => cutFrom;
 
-/** Whether `a` and `b` are the same days, cut from the same twelve months. */
+/**
+ * Whether `a` and `b` are the same days, cut from the same twelve months,
+ * and what's left of them lasts as long.
+ */
 export const sameLeaveYear = (a: ClosedLeaveYear, b: ClosedLeaveYear) =>
   a.start === b.start &&
   a.end === b.end &&
   wholeOf(a).start === wholeOf(b).start &&
-  wholeOf(a).end === wholeOf(b).end;
+  wholeOf(a).end === wholeOf(b).end &&
+  a.cutFrom?.leftUsableTo === b.cutFrom?.leftUsableTo;
 
 /**
  * What `years` become, on `today`, once the Worker's Start date is
@@ -144,21 +150,37 @@ export function redrawnYearsOf(
     like: ClosedLeaveYear,
   ): ClosedLeaveYear => ({
     ...(lastEnd !== undefined && lastEnd >= whole.start
-      ? { start: addDays(lastEnd, 1), end: whole.end, cutFrom: whole }
+      ? {
+          start: addDays(lastEnd, 1),
+          end: whole.end,
+          cutFrom: cutDownFrom(whole, startDate, like.monthsAfterStart),
+        }
       : whole),
     ...(like.monthsAfterStart !== undefined && {
       monthsAfterStart: like.monthsAfterStart,
     }),
   });
   let openAgain = false;
-  for (const [index, was] of years.closed.entries()) {
+  const closedYears = years.closed.map((year) =>
+    year.cutFrom
+      ? {
+          ...year,
+          cutFrom: cutDownFrom(
+            year.cutFrom,
+            years.startDate,
+            year.monthsAfterStart,
+          ),
+        }
+      : year,
+  );
+  for (const [index, was] of closedYears.entries()) {
     const whole = redrawnWhole(was);
     openAgain ||= whole.end >= today;
     if (openAgain || (lastEnd !== undefined && whole.end <= lastEnd)) {
       closed.push({ was });
       continue;
     }
-    const before = years.closed[index - 1];
+    const before = closedYears[index - 1];
     if (
       lastEnd !== undefined &&
       before &&

@@ -1159,7 +1159,7 @@ export const cases: Case[] = [
     },
   },
   {
-    name: "Why an Allowance is what it is comes from the length of service behind it",
+    name: "Why an Allowance is what it is comes from the Length of service behind it",
     apps: ["time"],
     message: "Why do I have 26 days?",
     answers: { time_get_my_time_off: "allowance-by-steps" },

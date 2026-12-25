@@ -5,11 +5,8 @@ import type { Country } from "@poc/ui/lib/countries";
 import { describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
-import {
-  noCarryOver,
-  type LeaveYear,
-  type TypeSettings,
-} from "../lib/policies.ts";
+import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
+import { type LeaveYear } from "../lib/leave-year-setting.ts";
 import { toolFixtures } from "../test/tool-fixtures.ts";
 import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";

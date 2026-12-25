@@ -19,9 +19,9 @@ import {
   type CarryOverRule,
   type Counting,
   type Family,
-  type LeaveYear,
   type TypeSettings,
 } from "../app/lib/policies.ts";
+import { type LeaveYear } from "../app/lib/leave-year-setting.ts";
 import type { TimeOffSpan } from "../app/lib/time-off.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import { writeParentalLeave } from "./seed-parental-leave.ts";

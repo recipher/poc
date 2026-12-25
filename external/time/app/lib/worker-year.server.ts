@@ -34,7 +34,7 @@ import {
   type WorkerLeaveYears,
   yearOf,
 } from "./leave-year";
-import { type Unit, unitOf, waitingPeriodIn, workingUnitOf } from "./policies";
+import { type Unit, unitOf, workingUnitOf } from "./policies";
 import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
 import { occasionCardsIn, whatForOf } from "./occasion-figures";
@@ -49,10 +49,10 @@ import {
 } from "./time-off";
 import { historyLines } from "./time-off-history";
 import { brokenLimitsIn } from "./limits";
-import { piecesOfType } from "./scheduling";
+import { piecesOfType, ruledTypesOf } from "./scheduling";
 import {
   cardRequirementsOf,
-  leaveYearsReaching,
+  spanJudgedOver,
   type TypeRequirement,
 } from "./requirements";
 import { todayContext } from "./today.server";
@@ -299,26 +299,8 @@ export async function readWorkerYear(
   // The Types with Scheduling rules (ADR 0099): their Blocks run across a
   // Leave year's ends, so the years either side are read too (and before a
   // cut-down one, the one before that).
-  const ruled = policy.types.flatMap(({ type, settings: { counting } }) =>
-    counting.per === "leaveYear" && (counting.schedulingRules ?? []).length > 0
-      ? [
-          {
-            typeId: type.id,
-            rules: counting.schedulingRules!,
-            // What the Type's Requirements are cut down by.
-            employed: {
-              startDate: worker.startDate,
-              leavingDate: worker.leavingDate,
-              waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
-            },
-          },
-        ]
-      : [],
-  );
-  const around = {
-    start: leaveYearsReaching(leaveYears, first.bounds).at(-1)!.bounds.start,
-    end: yearAfter.bounds.end,
-  };
+  const ruled = ruledTypesOf(policy.types, worker);
+  const around = spanJudgedOver(leaveYears, first.bounds, last.bounds);
   const [arrivals, everyOccasion] = await Promise.all([
     timeOffData.arrivals(workerId, today),
     timeOffData.occasions(workerId, today),

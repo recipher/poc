@@ -13,7 +13,7 @@ import {
   type PreviewedType,
   previewedYearsOf,
 } from "../../lib/leave-year-preview";
-import type { LeaveYear } from "../../lib/policies";
+import { type LeaveYear, mostLeaveYearDay } from "../../lib/leave-year-setting";
 
 /**
  * The first Leave years of someone who starts on a day the Administrator
@@ -87,7 +87,7 @@ export function LeaveYearPreview({
         <p className="text-xs text-muted-foreground">
           {leaveYear
             ? "Give the day they start to see their first Leave years."
-            : "Give a day from 1 to 28 to see their first Leave years."}
+            : `Give a day from 1 to ${mostLeaveYearDay} to see their first Leave years.`}
         </p>
       ) : (
         <ol aria-label="Their first Leave years" className="divide-y">

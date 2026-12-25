@@ -815,7 +815,7 @@ describe("a Worker's year in Team", () => {
       await (await year()).findByRole("region", { name: "Balances" }),
     );
     expect(strip.getByText("29 days left")).toBeVisible();
-    expect(strip.getByText("Carried over")).toBeVisible();
+    expect(strip.getByText("Carried from 2025")).toBeVisible();
     expect(strip.getByText("4 of 5 left")).toBeVisible();
     expect(strip.getByText("use by 31 Mar, 8 days to go")).toHaveClass(
       "text-amber-700",
@@ -1584,7 +1584,7 @@ describe("deciding and recording with carried days", () => {
     const [march, april] = await cards();
     expect(
       within(march!).getByText(
-        "Uses 2 days carried over, which lapse after 31 Mar 2026.",
+        "Uses 2 days carried from 2025, which lapse after 31 Mar 2026.",
       ),
     ).toBeVisible();
     expect(within(march!).queryByText(/from carried over/)).toBeNull();
@@ -1615,11 +1615,11 @@ describe("deciding and recording with carried days", () => {
     await chooseOption(form, "Type", /^Annual leave \(in /);
     const counts = form.getByRole("region", { name: "What it counts" });
     expect(counts).toHaveTextContent(
-      "2 from carried over (use by 31 Mar): 3 → 1 left",
+      "2 carried from 2025 (use by 31 Mar): 3 → 1 left",
     );
     expect(counts).toHaveTextContent("0 from this year’s: 23 → 23 left");
     expect(counts).toHaveTextContent(
-      "1 day carried over will lapse after 31 Mar 2026.",
+      "1 day carried from 2025 will lapse after 31 Mar 2026.",
     );
   });
 });

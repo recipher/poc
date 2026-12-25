@@ -16,29 +16,22 @@ import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { addMonths } from "../lib/days.ts";
-import {
-  leaveYearAfter,
-  leaveYearHolding,
-  leaveYearsOf,
-} from "../lib/leave-year.ts";
-import { type LeaveYear, waitingPeriodIn } from "../lib/policies.ts";
+import { leaveYearHolding } from "../lib/leave-year.ts";
+import { type LeaveYear } from "../lib/leave-year-setting.ts";
 import { requirementRemindersDue } from "../lib/requirement-reminders.ts";
 import {
   isRequirement,
   piecesOfType,
-  type RuleEmployment,
+  type RuledType,
+  ruledTypesOf,
   ruleText,
-  type SchedulingRule,
 } from "../lib/scheduling.ts";
-import { leaveYearsReaching } from "../lib/requirements.ts";
-import {
-  announcesNothing,
-  eachApart,
-  readClosedYears,
-} from "./carry-overs.server.ts";
+import { spanJudgedOver } from "../lib/requirements.ts";
+import { announcesNothing, eachApart } from "./carry-overs.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { workersWithPolicies } from "./workers-in-use.server.ts";
+import { readLeaveYears } from "./closed-years.server.ts";
 
 /** A Worker in use with Requirements in their Effective Policy today. */
 interface RequiredWorker {
@@ -46,12 +39,7 @@ interface RequiredWorker {
   name: string;
   startDate: string;
   leaveYear: LeaveYear;
-  types: {
-    id: string;
-    name: string;
-    rules: readonly SchedulingRule[];
-    employed: RuleEmployment;
-  }[];
+  types: RuledType[];
 }
 
 /**
@@ -74,22 +62,8 @@ export async function remindRequirements(
 ): Promise<number> {
   const { workers } = await workersWithPolicies(db, today);
   const required = workers.flatMap(({ policy, ...row }): RequiredWorker[] => {
-    const ruled = policy.types.flatMap(({ type, settings: { counting } }) =>
-      counting.per === "leaveYear" &&
-      (counting.schedulingRules ?? []).some(isRequirement)
-        ? [
-            {
-              id: type.id,
-              name: type.name,
-              rules: counting.schedulingRules!,
-              employed: {
-                startDate: row.startDate,
-                leavingDate: row.leavingDate,
-                waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
-              },
-            },
-          ]
-        : [],
+    const ruled = ruledTypesOf(policy.types, row).filter(({ rules }) =>
+      rules.some(isRequirement),
     );
     return ruled.length === 0
       ? []
@@ -126,16 +100,13 @@ async function remindWorker(
 ): Promise<number> {
   // As writes of Time off take it: one booked meanwhile is read as booked.
   await lockWorker(trx, worker.id);
-  const leaveYears = leaveYearsOf({
-    ...worker,
-    carryOvers: (await readClosedYears(trx, [worker.id])).get(worker.id) ?? [],
-  });
+  const leaveYears = await readLeaveYears(trx, worker, worker.leaveYear);
   const { bounds: current } = leaveYearHolding(leaveYears, today);
   // The Leave year before (and the one before that, where it's cut down)
   // to the one after, and the Season of the last,
   // which may run on past its end.
-  const from = leaveYearsReaching(leaveYears, current).at(-1)!.bounds.start;
-  const to = addMonths(leaveYearAfter(leaveYears, current).bounds.end, 12);
+  const { start: from, end } = spanJudgedOver(leaveYears, current);
+  const to = addMonths(end, 12);
   const [calendar, standing] = await Promise.all([
     calendarFor(trx, worker.id, from, to),
     createTimeOffReads(trx, SYSTEM, announcesNothing).standingTimeOff(
@@ -148,7 +119,7 @@ async function remindWorker(
   const due = worker.types.flatMap((type) =>
     requirementRemindersDue({
       rules: type.rules,
-      pieces: piecesOfType(standing, type.id, today),
+      pieces: piecesOfType(standing, type.typeId, today),
       calendar,
       leaveYears,
       employed: type.employed,
@@ -161,7 +132,7 @@ async function remindWorker(
       .insertInto("requirementReminders")
       .values({
         workerId: worker.id,
-        typeId: type.id,
+        typeId: type.typeId,
         requirementId: requirement.rule.id,
         leaveYearFirstDay: bounds.start,
       })
@@ -177,8 +148,8 @@ async function remindWorker(
         by: SYSTEM,
         workerId: worker.id,
         workerName: worker.name,
-        typeId: type.id,
-        typeName: type.name,
+        typeId: type.typeId,
+        typeName: type.typeName,
         leaveYear: { firstDay: bounds.start, lastDay: bounds.end },
         rule: ruleText({ ...requirement.rule, length: requirement.length }),
         ...(requirement.season && { season: requirement.season }),

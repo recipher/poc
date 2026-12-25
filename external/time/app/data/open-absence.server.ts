@@ -165,24 +165,26 @@ export type CorrectOpenAbsenceResult =
   | OutsideEmploymentFailure;
 
 /**
- * The Worker's Standing Open Absence, if any, with the days it counts
+ * The Standing Open Absence of each Worker with `workerIds` who has some,
+ * by Worker, read in one go, with the days it counts
  * since its last write through `today`, or through their Leaving date when
  * that's earlier, as their Copy holds it: Open Absence counts nothing after
  * it. By the calendar now, less the days of the Time off it runs into (ADR
  * 0066), and what it runs into so far. For an Occasion, in the unit it
  * fixed (`occasionUnit`).
  */
-export const openSince = async (
+export const openSinceOf = async (
   on: Kysely<DB>,
-  workerId: string,
+  workerIds: readonly string[],
   today: string,
 ) => {
-  const open = await on
+  const absences = await on
     .selectFrom("timeOff")
     .innerJoin("workerCopies", "workerCopies.id", "timeOff.workerId")
     .leftJoin("occasions", "occasions.id", "timeOff.occasionId")
     .select([
       "timeOff.id",
+      "timeOff.workerId",
       "timeOff.typeId",
       "timeOff.occasionId",
       "occasions.unit as occasionUnit",
@@ -197,36 +199,54 @@ export const openSince = async (
           .whereRef("timeOffDays.timeOffId", "=", "timeOff.id")
           .as("lastCounted"),
     ])
-    .where("timeOff.workerId", "=", workerId)
+    .where("timeOff.workerId", "=", sql<string>`any(${[...workerIds]}::text[])`)
     .where("timeOff.state", "=", "recorded")
     .where("timeOff.lastDay", "is", null)
-    .executeTakeFirst();
-  if (!open) return undefined;
-  const runsInto = await standingWithin(
-    on,
-    workerId,
-    open.firstDay,
-    today,
-    open.id,
-  );
-  const through = countedThrough(today, open.leavingDate);
-  const since = open.countedTo ?? open.lastCounted;
-  const from = since === null ? open.firstDay : addDays(since, 1);
-  let days: CountedDay[] = [];
-  if (from <= through) {
-    const calendar = await calendarFor(on, workerId, open.firstDay, through);
-    days = calendar
-      ? countOpenAbsence(
-          calendar,
-          open,
+    .execute();
+  // Only a Worker with Open Absence, one at most each, is read further.
+  const since = await Promise.all(
+    absences.map(async (open) => {
+      const { workerId } = open;
+      const runsInto = await standingWithin(
+        on,
+        workerId,
+        open.firstDay,
+        today,
+        open.id,
+      );
+      const through = countedThrough(today, open.leavingDate);
+      const since = open.countedTo ?? open.lastCounted;
+      const from = since === null ? open.firstDay : addDays(since, 1);
+      let days: CountedDay[] = [];
+      if (from <= through) {
+        const calendar = await calendarFor(
+          on,
+          workerId,
+          open.firstDay,
           through,
-          spansOf(runsInto),
-          open.occasionUnit ?? undefined,
-        ).days.filter(({ date }) => date >= from)
-      : [];
-  }
-  return { open, runsInto, days };
+        );
+        days = calendar
+          ? countOpenAbsence(
+              calendar,
+              open,
+              through,
+              spansOf(runsInto),
+              open.occasionUnit ?? undefined,
+            ).days.filter(({ date }) => date >= from)
+          : [];
+      }
+      return [workerId, { open, runsInto, days }] as const;
+    }),
+  );
+  return new Map(since);
 };
+
+/** `openSinceOf` one Worker, or nothing where they have none. */
+export const openSince = async (
+  on: Kysely<DB>,
+  workerId: string,
+  today: string,
+) => (await openSinceOf(on, [workerId], today)).get(workerId);
 
 /**
  * The last day Open Absence counts through on `today`: today, or the

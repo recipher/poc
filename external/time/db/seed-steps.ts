@@ -19,12 +19,12 @@ import type { DB } from "./types.ts";
  * table): a contract's on Evergreen Maintenance's Policy in the Dominican
  * Republic, and South Korea's amounts on its Country Policy, both on the
  * Default Policy's fixed Leave year until `seedLeaveYears` moves South
- * Korea's. Written once, under a guard of its
- * own, only while no Policy has Steps, so a stage seeded before it gets
- * them on the deploy that adds it. Its Workers have no Time off by it, and
- * it sends nothing.
+ * Korea's. Written once, under a guard of its own, only while no Policy has
+ * Steps, so a stage seeded before it gets them on the deploy that adds it.
+ * Its Workers have no Time off by it, and it sends nothing.
  *
- * It goes by `writeOnSeededPolicies`' rule, after the Carry-overs are made, so the Leave year before the one it runs in closed without Steps.
+ * It goes by `writeOnSeededPolicies`' rule, after the Carry-overs are made,
+ * so the Leave year before the one it runs in closed without Steps.
  */
 export async function seedSteps(db: Kysely<DB>): Promise<void> {
   await seedingInOne(db, noStepsYet, async (db, publisher) => {

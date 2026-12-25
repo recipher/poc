@@ -7,13 +7,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
-import { earnedBy } from "../lib/balances.ts";
-import type { PerLeaveYear } from "../lib/leave-year-preview.ts";
+import { balanceLineText, earnedBy } from "../lib/balances.ts";
 import {
-  type LeaveYear,
   noCarryOver,
+  type PerLeaveYear,
   type WaitingPeriod,
 } from "../lib/policies.ts";
+import { type LeaveYear } from "../lib/leave-year-setting.ts";
 import { type Steps, stepsFromRule } from "../lib/steps.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
@@ -23,7 +23,7 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 
 // Leave years by each Worker's Start date (ADR 0104) with Steps (ADR 0105),
-// as Austria and South Korea have them, from the hire date on, and Japan
+// as Austria and South Korea have them, from the Start date on, and Japan
 // from 6 months after it, with a Waiting period as long.
 
 const db = await testDb<DB>();
@@ -181,7 +181,7 @@ const later: Steps = {
   list: [{ months: 600, allowance: 40 }],
 };
 
-describe("Austria's Leave year, from the hire date", () => {
+describe("Austria's Leave year, from the Start date", () => {
   it("gives 30 days from the first day, and 36 from the 25th anniversary", async () => {
     const lena = await hired("AT", "2002-01-15");
     expect(await inYear(lena, 2002)).toEqual(["2002-01-15", "2003-01-14", 30]);
@@ -189,13 +189,13 @@ describe("Austria's Leave year, from the hire date", () => {
     expect(await inYear(lena, 2027)).toEqual(["2027-01-15", "2028-01-14", 36]);
   });
 
-  it("goes by the hire date whatever service came before it, which only the Step counts", async () => {
+  it("goes by the Start date whatever service came before it, which only the Step counts", async () => {
     const paul = await hired("AT", "2026-09-01", { serviceDate: "2002-03-01" });
     expect(await inYear(paul, 2026)).toEqual(["2026-09-01", "2027-08-31", 36]);
   });
 });
 
-describe("South Korea's Leave year, from the hire date", () => {
+describe("South Korea's Leave year, from the Start date", () => {
   it("gives 15 days, 16 from the 3rd anniversary, then 1 more every 2 years up to 25", async () => {
     const jisoo = await hired("KR", "2023-05-08");
     const days = [];
@@ -207,7 +207,7 @@ describe("South Korea's Leave year, from the hire date", () => {
   });
 });
 
-describe("Japan's Leave year, 6 months after the hire date", () => {
+describe("Japan's Leave year, 6 months after the Start date", () => {
   it("gives nothing in the first part year, 10 days on the day the next begins, then its Steps to 20", async () => {
     const kenji = await hired("JP", "2026-04-01");
     const years = [];
@@ -317,6 +317,25 @@ describe("A part year that gives nothing", () => {
       days: 12,
       earnedMonthly: true,
     });
+  });
+
+  it("is said to one yet to start, from their first day, or the end of a Waiting period from it", async () => {
+    const before = "2026-06-15";
+    const lena = await hired("AT", "2026-07-10");
+    const { balance } = await shownIn(lena, 2025, before);
+    expect(balance.bounds.end).toBe("2026-07-09");
+    expect(balance.noneYet).toEqual({ from: "2026-07-10", days: 30 });
+    expect(balanceLineText(balance)).toBe(
+      "Annual leave: None yet, 30 days from 10 Jul 2026",
+    );
+    // With a year of their own before it, their Leave year holds their start.
+    const kenji = await hired("JP", "2027-01-10");
+    expect((await shownIn(kenji, 2025, before)).balance.noneYet).toEqual({
+      from: "2027-07-10",
+      days: 10,
+    });
+    const gone = await hired("JP", "2027-01-10", { leavingDate: "2027-03-01" });
+    expect((await shownIn(gone, 2025, before)).balance.noneYet).toBeUndefined();
   });
 
   it("isn't one where an Adjustment gives them days", async () => {

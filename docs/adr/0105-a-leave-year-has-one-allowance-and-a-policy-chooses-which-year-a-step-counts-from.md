@@ -1,11 +1,11 @@
 # A Leave year has one Allowance, and a Policy chooses which year a Step counts from
 
-An **Allowance** may grow with a **Worker**'s **Length of service**, as in Japan, Austria, South Korea and many contracts. A length of service can be reached partway through a **Leave year**: on a fixed year usually, and on a Worker's own year where they have a **Service date**. **So a Policy lists Steps, each a length of service and the whole Allowance from then on, and a Leave year still has one Allowance throughout, never a blend of two. A Policy chooses whether a Step counts for the whole of the Leave year it's reached in, the default, or from the next.** The research is in `docs/research/length-of-service-and-anniversary-years.md` and `docs/research/length-of-service-in-leave-products.md`, on the branches `research/length-of-service-statutes` and `research/length-of-service-in-leave-products`.
+An **Allowance** may grow with a **Worker**'s **Length of service**, as in Japan, Austria, South Korea and many contracts. A Length of service can be reached partway through a **Leave year**: on a fixed year usually, and on a Worker's own year where they have a **Service date**. **So a Policy lists Steps, each a Length of service and the whole Allowance from then on, and a Leave year still has one Allowance throughout, never a blend of two. A Policy chooses whether a Step counts for the whole of the Leave year it's reached in, the default, or from the next.** The research is in `docs/research/length-of-service-and-anniversary-years.md` and `docs/research/length-of-service-in-leave-products.md`, on the branches `research/length-of-service-statutes` and `research/length-of-service-in-leave-products`.
 
 ## How it works
 
 - **Steps** are part of a **Type**'s settings, for one counted per Leave year, and are set whole at each layer. Each has a threshold in years and whole months, and gives a total, more than the one before. The Type's own Allowance is what a Worker has before the first.
-- **One choice for all of a Type's Steps.** It decides the day length of service is measured on:
+- **One choice for all of a Type's Steps.** It decides the day Length of service is measured on:
   - **The Leave year it's reached in**: the last day the Worker is employed in the year, its end or their **Leaving date** if sooner.
   - **The next Leave year**: the first day they're employed in the year, its start or their **Start date** if later.
 - **A Step reached on the day measured counts**, so one reached on a year's first day counts for that year under both. Where every Step lands on one, as in Japan, the choice changes nothing.

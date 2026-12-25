@@ -106,6 +106,7 @@ async function asks(
   who: { id: string; name: string; email: string },
   firstDay: string,
   lastDay = firstDay,
+  typeId = annual.id,
 ) {
   const added = await createTimeOffData(
     db,
@@ -114,7 +115,7 @@ async function asks(
   ).addTimeOff(
     {
       workerId: who.id,
-      typeId: annual.id,
+      typeId,
       firstDay,
       lastDay,
       startsAfternoon: false,
@@ -758,6 +759,49 @@ describe("Reminding each Tier part on its own (ADR 0088)", () => {
         carriedFromYear: 2026,
         carriedFrom: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
       }),
+    ]);
+  });
+
+  it("counts what the year's own days take by the Step the Service date gives", async () => {
+    // 25 days, or 30 at 10 years: started in 2026, credited with service
+    // from 2010. Of 27 days off in 2027 the year's own 30 cover them all, so
+    // none of the 5 carried for 13 months is used before they lapse.
+    const daniel = worker("Daniel Okafor");
+    await owner
+      .updateTable("workerCopies")
+      .set({ startDate: "2026-01-05", serviceDate: "2010-01-04" })
+      .where("id", "=", daniel.id)
+      .execute();
+    const added = await policies.addType({
+      name: "Stepped leave",
+      family: "leave",
+    });
+    if (!added.ok) throw new Error("Stepped leave was refused");
+    const { id: defaultId } = await policies.defaultPolicy();
+    await policies.setPolicyType(defaultId, added.value.id, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        steps: {
+          countFrom: "reachedIn",
+          list: [{ months: 120, allowance: 30 }],
+        },
+        carryOver: {
+          tiers: [{ cap: 5, expiryMonths: 13 }],
+          deficitCarries: false,
+          protectedBy: [],
+        },
+      },
+    });
+    const typeId = added.value.id;
+    await carried(daniel, { expiryMonths: 13, typeId });
+    await asks(daniel, "2027-07-05", "2027-08-10", typeId);
+
+    expect(await remindCarryOvers(db, "2028-01-03")).toBe(1);
+    expect(await reminders()).toEqual([
+      expect.objectContaining({ workerId: daniel.id, unusedDays: 5 }),
     ]);
   });
 });

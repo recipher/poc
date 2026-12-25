@@ -3,7 +3,7 @@ import { Input } from "@poc/ui/components/input";
 import { type ReactNode, useId, useState } from "react";
 
 import { amountText, type DayUnit } from "../../lib/policies";
-import { type Step, stepsFromRule } from "../../lib/steps";
+import { mostStepYears, type Step, stepsFromRule } from "../../lib/steps";
 import { AmountInput, FormError } from "./dialog-parts";
 import { givenOf, typedOf } from "./dialog-values";
 
@@ -125,7 +125,7 @@ function RuleFields({
       </div>
       <FormError>
         {refused
-          ? `That gives no Steps. Give more than 0, in whole years from 1 to 50, up to more than the ${amountText(allowance, unit)} before them.`
+          ? `That gives no Steps. Give more than 0, in whole years from 1 to ${mostStepYears}, up to more than the ${amountText(allowance, unit)} before them.`
           : undefined}
       </FormError>
       <div className="flex gap-2">
@@ -143,7 +143,7 @@ function RuleFields({
   );
 }
 
-/** A whole number of years, 1 to 50. */
+/** A whole number of years, 1 to `mostStepYears`. */
 const Years = ({
   label,
   value,
@@ -157,7 +157,7 @@ const Years = ({
     type="number"
     aria-label={label}
     min={1}
-    max={50}
+    max={mostStepYears}
     className="w-16"
     value={value}
     onChange={(event) => onChange(event.target.value)}

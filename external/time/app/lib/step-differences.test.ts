@@ -59,7 +59,7 @@ describe("where Steps give less than the layer above's", () => {
     );
   });
 
-  it("is the first length of service that has less, both amounts said", () => {
+  it("is the first Length of service that has less, both amounts said", () => {
     expect(stepsGiveLess(own([{ months: 18, allowance: 11 }]), japan)).toEqual([
       "at 2 years 6 months’ service, 11 days here and 12 days there",
     ]);

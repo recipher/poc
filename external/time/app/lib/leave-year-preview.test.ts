@@ -2,18 +2,15 @@
 import { describe, expect, it } from "vitest";
 
 import type { PolicyLayer } from "./effective-policy.ts";
-import {
-  type PerLeaveYear,
-  previewedTypesIn,
-  previewedYearsOf,
-} from "./leave-year-preview.ts";
+import { previewedTypesIn, previewedYearsOf } from "./leave-year-preview.ts";
 import {
   doesNotCount,
-  type LeaveYear,
   noCarryOver,
+  type PerLeaveYear,
   type Type,
   type TypeSettings,
 } from "./policies.ts";
+import { type LeaveYear } from "./leave-year-setting.ts";
 
 // What the Leave year dialog shows of someone's first four Leave years (ADR
 // 0104), by the statutes' amounts.

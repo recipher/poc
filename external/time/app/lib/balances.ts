@@ -16,21 +16,25 @@ import {
 } from "./accrual.ts";
 import {
   amountsTextOf,
+  carriedSourceText,
   type CarriedUse,
+  carriedUseOf,
   type CarryOver,
   carryOverIn,
-  carriedUseOf,
-  forecastOf,
-  expiryDateOf,
-  forecastsFrom,
-  partSourceText,
-  type ProtectedAtEnd,
   type CarryOverPart,
+  expiryDateOf,
+  forecastOf,
+  forecastsFrom,
   isKeptForGood,
   isTierPart,
+  ordinarySourceText,
   ownDaysLastTo,
+  partLabelOf,
+  partSourceText,
   partsTotalOfCarryOver,
+  type ProtectedAtEnd,
   ruleEnding,
+  sourceInSumText,
   type YearEnd,
   yearEndedOf,
 } from "./carry-overs.ts";
@@ -42,6 +46,7 @@ import {
 } from "./average-working-day.ts";
 import {
   addDays,
+  dayBesideText,
   dayMonthText,
   dayNumber,
   fullDayText,
@@ -54,16 +59,14 @@ import {
   type HeldHolidays,
 } from "./floating-holidays.ts";
 import {
+  type CutFrom,
   type LeaveYearBounds,
   leaveYearHolding,
   type WorkerLeaveYear,
   type WorkerLeaveYears,
+  yearHoldingIn,
 } from "./leave-year.ts";
-import {
-  carriedYearOf,
-  carriedYearText,
-  leaveYearDatesText,
-} from "./leave-year-names.ts";
+import { carriedYearOf, leaveYearDatesText } from "./leave-year-names.ts";
 import {
   periodsOf,
   proRatedAmount,
@@ -354,7 +357,7 @@ export function entitlementOf({
   waitingPeriod?: WaitingPeriod | null;
   bounds: LeaveYearBounds;
   /** The twelve months a cut-down Leave year was cut from. */
-  cutFrom?: LeaveYearBounds | undefined;
+  cutFrom?: CutFrom | undefined;
   employment: Employment;
   adjustments?: readonly Adjustment[];
   carryOvers?: readonly CarryOver[];
@@ -653,7 +656,7 @@ export interface Balance {
   year: number;
   bounds: LeaveYearBounds;
   /** The twelve months its Leave year was cut down from, if it was (ADR 0106). */
-  cutFrom?: LeaveYearBounds;
+  cutFrom?: CutFrom;
   entitlement: Entitlement;
   /**
    * Standing Time off in this Leave year, in this Balance’s unit, for
@@ -703,50 +706,74 @@ export interface NoneYet {
    * Whether `days` rests on a Step after the next as of today, so is never
    * told (`Balance.beyondNextStep`).
    */
-  beyondNextStep?: true;
+  amountUntold?: true;
 }
 
 /**
  * What the Worker is waiting for in the Leave year `bounds`, not over on
  * `today`, where its `entitlement` is nothing because a Waiting period runs
- * past its end, as Japan's first part year (ADR 0104): the one place that
- * says so. Nothing where the year gives anything, an Adjustment included, or
- * they leave before any is theirs. `entitlementIn` gives their Entitlement of
- * the Type in another of their `leaveYears`.
+ * past its end, as Japan's first part year (ADR 0104), or they start after
+ * it: the one place that says so. Nothing where the year gives anything, an
+ * Adjustment included, or they leave before any is theirs. `entitlementIn`
+ * gives their Entitlement of the Type, counted by `counting`, in another of
+ * their `leaveYears`, with its `service`.
  */
 export function noneYetOf({
-  entitlement: { days, waitingPeriod },
+  entitlement,
   bounds,
   leaveYears,
   entitlementIn,
-  accrual,
+  counting: { accrual, allowance, steps },
+  employment,
   today,
 }: {
   entitlement: Entitlement;
   bounds: LeaveYearBounds;
   leaveYears: WorkerLeaveYears;
   entitlementIn: (leaveYear: WorkerLeaveYear) => Entitlement;
-  accrual: Accrual | null | undefined;
+  counting: {
+    allowance: number;
+    steps?: Steps | undefined;
+    accrual?: Accrual | null | undefined;
+  };
+  employment: Employment;
   today: string;
 }): NoneYet | undefined {
-  if (days !== 0 || !waitingPeriod || waitingPeriod.cutShortBy) return;
-  const { yoursFrom: from } = waitingPeriod;
-  if (from <= bounds.end || today > bounds.end) return;
-  const toCome = entitlementIn(leaveYearHolding(leaveYears, from)).days;
-  if (toCome <= 0) return;
+  if (entitlement.days !== 0 || today > bounds.end) return;
+  const { startDate } = employment;
+  const toStart = startDate > bounds.end;
+  const { waitingPeriod } = toStart
+    ? entitlementIn(leaveYearHolding(leaveYears, startDate))
+    : entitlement;
+  if (waitingPeriod?.cutShortBy) return;
+  const from = waitingPeriod?.yoursFrom ?? (toStart ? startDate : undefined);
+  if (from === undefined || from <= bounds.end) return;
+  const { days, service } = entitlementIn(leaveYearHolding(leaveYears, from));
+  if (days <= 0) return;
+  const told =
+    service?.step && steps
+      ? lastStepTold({
+          allowance,
+          steps,
+          employment,
+          yearHolding: yearHoldingIn(leaveYears),
+          today,
+        })
+      : Infinity;
   return {
     from,
-    days: toCome,
+    days,
     ...(accrual === "monthly" && { earnedMonthly: true }),
+    ...((service?.step?.months ?? 0) > told && { amountUntold: true }),
   };
 }
 
 /** What's to come after "None yet": "10 days from 1 Apr 2027". */
 export const noneYetText = (
-  { from, days, earnedMonthly, beyondNextStep }: NoneYet,
+  { from, days, earnedMonthly, amountUntold }: NoneYet,
   unit: DayUnit = "days",
 ) =>
-  beyondNextStep
+  amountUntold
     ? `from ${shortDayText(from)}`
     : `${amountText(days, unit)} from ${shortDayText(from)}${earnedMonthly ? ", earned monthly" : ""}`;
 
@@ -757,13 +784,13 @@ export const noneYetText = (
  */
 function noneUntilText(
   typeName: string,
-  { from, days, earnedMonthly, beyondNextStep }: NoneYet,
+  { from, days, earnedMonthly, amountUntold }: NoneYet,
   unit: DayUnit,
   forApprover: boolean,
 ) {
   const amount = amountText(days, unit);
   const are = days === 1 && unit === "days" ? "is" : "are";
-  const when = beyondNextStep
+  const when = amountUntold
     ? ""
     : earnedMonthly
       ? `, when ${amount} start to be earned month by month`
@@ -811,8 +838,8 @@ export function earnedBy({ entitlement, bounds }: Balance, day: string) {
  * A Worker's Balances in `leaveYear`, one of their Leave years, one per
  * Type of their Effective Policy (its `types`) that counts
  * against an Entitlement, in its order: each Entitlement from the Start
- * date `startDate` to the Leaving date `leavingDate`, if any, less the Standing `days` falling in that Leave year,
- * a day gone once it's before `today`. Each says what the year's end does
+ * date `startDate` to the Leaving date `leavingDate`, if any, less the
+ * Standing `days` falling in that Leave year, a day gone once it's before `today`. Each says what the year's end does
  * to it (`yearEnd`), where something is left or over: what its stored
  * Carry-over fixed once it has ended, or, in its last three months,
  * what would carry over and lapse by the rule of `types` today, for a
@@ -939,38 +966,35 @@ export function balancesOf({
         standardDay,
         averageOn,
         ...(leaveYears && {
-          yearHolding: (day) => leaveYearHolding(leaveYears, day).bounds,
+          yearHolding: yearHoldingIn(leaveYears),
         }),
         ...(proRateBy && counting.proRate !== false ? { proRateBy } : {}),
       });
     const entitlement = entitlementIn(leaveYear);
-    const toCome =
+    const employment = { startDate, leavingDate, serviceDate };
+    const noneYet =
       leaveYears &&
       noneYetOf({
         entitlement,
         bounds,
         leaveYears,
         entitlementIn,
-        accrual: counting.accrual,
+        counting,
+        employment,
         today,
       });
     const { service } = entitlement;
     const { steps } = counting;
     const told =
-      service && steps && leaveYears && (bounds.start > today || toCome)
+      service && steps && leaveYears && (bounds.start > today || noneYet)
         ? lastStepTold({
             allowance: counting.allowance,
             steps,
-            employment: { startDate, leavingDate, serviceDate },
-            yearHolding: (day) => leaveYearHolding(leaveYears, day).bounds,
+            employment,
+            yearHolding: yearHoldingIn(leaveYears),
             today,
           })
         : Infinity;
-    const noneYet = toCome && {
-      ...toCome,
-      ...((entitlementIn(leaveYearHolding(leaveYears, toCome.from)).service
-        ?.step?.months ?? 0) > told && { beyondNextStep: true as const }),
-    };
     const beyondNextStep =
       (service?.step?.months ?? 0) > told
         ? ("allowance" as const)
@@ -1111,31 +1135,19 @@ export function protectedAtEndOf(
   { bounds, cutFrom }: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
   covered = 0,
 ): ProtectedAtEnd | undefined {
-  // Days carried by the ordinary rule that outlast the year pass through
-  // (ADR 0088).
-  const carried = carryOvers.reduce((total, carryOver, index) => {
+  // Days carried by the ordinary rule: those that outlast the year pass
+  // through (ADR 0088), and out of a cut-down one the rest lapse uncapped.
+  let carried = 0;
+  let lapsing = 0;
+  carryOvers.forEach(({ days }, index) => {
     const use = uses?.[index];
-    return carryOver.days > 0 &&
-      use &&
-      !use.expired &&
-      (use.expiryDate === null
-        ? cutFrom !== undefined
-        : use.expiryDate > bounds.end)
-      ? total + use.unused
-      : total;
-  }, 0);
-  const lapsing = !cutFrom
-    ? 0
-    : carryOvers.reduce((total, { days }, index) => {
-        const use = uses?.[index];
-        return days > 0 &&
-          use &&
-          !use.expired &&
-          use.expiryDate !== null &&
-          use.expiryDate <= bounds.end
-          ? total + use.unused
-          : total;
-      }, 0);
+    if (days <= 0 || !use || use.expired) return;
+    const { expiryDate, unused } = use;
+    if (expiryDate !== null && expiryDate > bounds.end) carried += unused;
+    else if (!cutFrom) return;
+    else if (expiryDate === null) carried += unused;
+    else lapsing += unused;
+  });
   if (!partUses && covered === 0 && carried === 0 && lapsing === 0) {
     return undefined;
   }
@@ -1205,11 +1217,8 @@ export interface CarriedPot extends Pot {
   afterExpiry: boolean;
   /** For a part of a Carry-over's Protected days, the Type that protected it. */
   protectedBy?: string;
-  /**
-   * The Leave year its days were left in, where the Balance holds days
-   * carried from more than one, as its rows say (ADR 0088).
-   */
-  leftIn?: LeaveYearBounds;
+  /** The Leave year its days were left in. */
+  leftIn: LeaveYearBounds;
 }
 
 /**
@@ -1299,28 +1308,6 @@ export function leavesOf(
   return leaves.sort((a, b) => a.bounds.start.localeCompare(b.bounds.start));
 }
 
-/**
- * Whether a Balance's carried days are labelled by the Leave year they
- * were left in (ADR 0088): once its rows of them, its ordinary days
- * carried and the parts beyond them as `balanceRowsOf` counts them, come
- * from more than one.
- */
-const labelledByYear = ({
-  carryOvers = [],
-  uses = [],
-  partUses = [],
-}: Pick<Entitlement, "carryOvers" | "uses" | "partUses">) =>
-  new Set(
-    carryOvers.flatMap((carryOver, index) => [
-      ...(carryOver.days > 0 && uses[index] ? [carryOver.yearFirstDay] : []),
-      ...(carryOver.parts ?? []).flatMap((part, partIndex) =>
-        part.days > 0 && partUses[index]?.[partIndex]
-          ? [part.carriedFrom ?? carryOver.yearFirstDay]
-          : [],
-      ),
-    ]),
-  ).size > 1;
-
 /** A pot of carried days left unused, before a request takes from it. */
 interface UnusedPot {
   anchor: string;
@@ -1331,7 +1318,7 @@ interface UnusedPot {
   /** The first day of the Leave year its days were left in. */
   carriedFrom: string;
   protectedBy?: string;
-  leftIn?: LeaveYearBounds;
+  leftIn: LeaveYearBounds;
 }
 
 /**
@@ -1343,7 +1330,7 @@ interface UnusedPot {
  * same day, the oldest year's first, then a Carry-over's ordinary days
  * before its parts. In a cut-down year, "by the year's end" is by when its
  * own days lapse (`ownDaysLastTo`). None expired, used up or carried as a
- * deficit. Each says the year it came from where the Balance's rows do.
+ * deficit.
  */
 function unusedPotsOf({
   entitlement: { carryOvers = [], uses = [], partUses = [] },
@@ -1352,8 +1339,6 @@ function unusedPotsOf({
 }: Balance) {
   const ordinary: UnusedPot[] = [];
   const parts: UnusedPot[] = [];
-  const byYear = labelledByYear({ carryOvers, uses, partUses });
-  const leftIn = (year: LeaveYearBounds) => (byYear ? { leftIn: year } : {});
   carryOvers.forEach((carryOver, index) => {
     const use = uses[index];
     if (carryOver.days > 0 && use && !use.expired && use.unused > 0) {
@@ -1363,7 +1348,7 @@ function unusedPotsOf({
         expiryDate: use.expiryDate,
         part: false,
         carriedFrom: carryOver.yearFirstDay,
-        ...leftIn(carriedYearOf({}, carryOver)),
+        leftIn: carriedYearOf({}, carryOver),
       });
     }
     (carryOver.parts ?? []).forEach((part, partIndex) => {
@@ -1380,7 +1365,7 @@ function unusedPotsOf({
         ...(part.protectorName === null
           ? {}
           : { protectedBy: part.protectorName }),
-        ...leftIn(carriedYearOf(part, carryOver)),
+        leftIn: carriedYearOf(part, carryOver),
       });
     });
   });
@@ -1460,7 +1445,7 @@ function potsOf(
       ...(pot.protectedBy === undefined
         ? {}
         : { protectedBy: pot.protectedBy }),
-      ...(pot.leftIn && { leftIn: pot.leftIn }),
+      leftIn: pot.leftIn,
     });
   }
   const total = inYear.reduce((sum, { amount }) => sum + amount, 0);
@@ -1488,7 +1473,7 @@ function potsOf(
         ...(pot.protectedBy === undefined
           ? {}
           : { protectedBy: pot.protectedBy }),
-        ...(pot.leftIn && { leftIn: pot.leftIn }),
+        leftIn: pot.leftIn,
       });
     }
   }
@@ -1564,7 +1549,7 @@ export function carriedUsedText(
         const ordinary =
           lapsing(use) && use!.used - was.uses[index]!.used > 0
             ? [
-                `Uses ${daysText(use!.used - was.uses[index]!.used)} carried over, which lapse after ${shortDayText(use!.expiryDate!)}.`,
+                `Uses ${daysText(use!.used - was.uses[index]!.used)} ${ordinarySourceText(carryOver)}, which lapse after ${shortDayText(use!.expiryDate!)}.`,
               ]
             : [];
         return [
@@ -1597,12 +1582,16 @@ export function carriedUsedText(
       const saved = use.used - carriedUseOf(carryOver, without, today).used;
       return saved > 0
         ? [
-            `Uses ${daysText(saved)} carried over, which lapse after ${shortDayText(use.expiryDate)}.`,
+            `Uses ${daysText(saved)} ${ordinarySourceText(carryOver)}, which lapse after ${shortDayText(use.expiryDate)}.`,
           ]
         : [];
     });
   });
 }
+
+/** `amount`, more than 0, past nothing left: "2 days over", "1h 30m over". */
+const overText = (amount: number, unit: DayUnit) =>
+  `${amountText(amount, unit)} over`;
 
 /**
  * A Balance's days left as the pages say them: "3 days left", "2 days
@@ -1612,7 +1601,7 @@ export const leftText = (left: number, unit: DayUnit = "days") =>
   unit === "hours"
     ? `${hoursText(left)} left`
     : left < 0
-      ? `${daysText(-left)} over`
+      ? overText(-left, "days")
       : `${daysText(left)} left`;
 
 /** Signed days as a sum shows them: "+3", "−2" (a real minus sign). */
@@ -1627,7 +1616,7 @@ export const signedText = (days: number, unit: DayUnit = "days") =>
  * An Entitlement's sum, where it isn't simply the Allowance: the
  * Allowance, what pro-rating brings it to, the days carried over into it
  * and any of them lapsed, then each Adjustment, signed: "30 → 27.5
- * pro-rated +3", "28 +3 carried −2 lapsed". Nothing when it's the
+ * pro-rated +3", "28 +3 carried from 2026 −2 lapsed". Nothing when it's the
  * Allowance alone.
  */
 export function sumText(
@@ -1647,8 +1636,12 @@ export function sumText(
     lapse = 0,
   } = entitlement;
   const carried = carryOvers.filter(({ days }) => days !== 0);
-  const kept = carryOvers.flatMap(({ parts = [] }) =>
-    parts.filter(({ days }) => days > 0),
+  const kept = carryOvers.flatMap((carryOver) =>
+    (carryOver.parts ?? []).flatMap((part) =>
+      part.days > 0
+        ? [{ days: part.days, from: sourceInSumText(part, carryOver) }]
+        : [],
+    ),
   );
   if (
     !proRated &&
@@ -1670,8 +1663,13 @@ export function sumText(
   if (floatingHolidays > 0) {
     parts.push(`${signed(floatingHolidays)} Holidays`);
   }
-  parts.push(...carried.map(({ days }) => `${signed(days)} carried`));
-  parts.push(...kept.map(({ days }) => `${signed(days)} protected`));
+  parts.push(
+    ...carried.map(
+      (carryOver) =>
+        `${signed(carryOver.days)} ${ordinarySourceText(carryOver)}`,
+    ),
+    ...kept.map(({ days, from }) => `${signed(days)} ${from}`),
+  );
   if (lapse > 0) parts.push(`${signed(-lapse)} lapsed`);
   parts.push(...adjustments.map(({ days }) => signed(days)));
   return parts.join(" ");
@@ -1895,7 +1893,7 @@ function protectedText(
   const from = `the Leave year to ${shortDayText(yearLastDay)}`;
   const sentences = [
     part.passing
-      ? `${daysText(part.days)} ${partSourceText(part, carryOver)}, passed through from ${from}.`
+      ? `${daysText(part.days)} ${partSourceText(part, carryOver)}, passed through ${from}.`
       : `${daysText(part.days)} protected by ${part.protectorName} from ${from}.`,
   ];
   if (!use) return sentences;
@@ -1928,12 +1926,10 @@ function protectedText(
 }
 
 /**
- * A row of carried days: an ordinary Carry-over's ("Carried over") or a
- * part of its Protected days' ("Protected by Sickness") or of days carried
- * passing through ("Carried over"), the days carried, what's left of them,
- * its date. Where the rows come from more than one Leave year, each says
- * which ("Carried from 2027", "Protected by Sickness, from the year to 14
- * Jul 2027").
+ * A row of carried days: an ordinary Carry-over's or a part's, of days
+ * carried passing through ("Carried from 2027") or of Protected days
+ * ("Protected by Sickness, from the year to 14 Jul 2027"), the days carried,
+ * what's left of them, its date.
  */
 export interface CarriedRow {
   label: string;
@@ -1959,7 +1955,7 @@ export interface BalanceRows {
    */
   beyondEarned?: { line: string; awaiting: boolean }[];
   /**
-   * A Carried over row for each Carry-over of days into the year, and a
+   * A row for each Carry-over of days into the year, and a
    * row for each part of their Protected days that lapses by the year's
    * end: all used before This year's.
    */
@@ -2115,8 +2111,6 @@ export function balanceRowsOf(
   const { carryOvers = [], uses = [], partUses = [] } = entitlement;
   const carried: { row: CarriedRow; order: string; from: string }[] = [];
   const outlasting: typeof carried = [];
-  // Once there's more than one, each says the year it came from.
-  const byYear = labelledByYear(entitlement);
   let counted = 0;
   let used = 0;
   let deficit = 0;
@@ -2136,15 +2130,14 @@ export function balanceRowsOf(
         order: use.expiryDate ?? bounds.end,
         from: carryOver.yearFirstDay,
         row: {
-          label: byYear
-            ? `Carried from ${carriedYearText(carriedYearOf({}, carryOver))}`
-            : "Carried over",
+          label: partLabelOf(carryOver),
           days: carryOver.days,
           left: use.expired ? 0 : use.unused,
           ...carriedDateOf(
             use,
             today,
-            outlastsYear ? fullDayText : dayMonthText,
+            (day) =>
+              outlastsYear ? fullDayText(day) : dayBesideText(day, bounds),
             balance.unit,
           ),
         },
@@ -2156,14 +2149,8 @@ export function balanceRowsOf(
       counted += part.days - partUse.lapse;
       used += partUse.used;
       const from = part.carriedFrom ?? carryOver.yearFirstDay;
-      const leftIn = carriedYearText(carriedYearOf(part, carryOver));
       const row = {
-        label:
-          part.protectorName === null
-            ? byYear
-              ? `Carried from ${leftIn}`
-              : "Carried over"
-            : `Protected by ${part.protectorName}${byYear ? `, from ${leftIn}` : ""}`,
+        label: partLabelOf(carryOver, part),
         days: part.days,
         left: partUse.expired ? 0 : partUse.unused,
         ...carriedDateOf(partUse, today, fullDayText, balance.unit),
@@ -2221,8 +2208,8 @@ export function balanceRowsOf(
 function carriedDateOf(
   { expiryDate, unused, expired }: CarriedUse,
   today: string,
-  dateText: (iso: string) => string = dayMonthText,
-  unit: DayUnit = "days",
+  dateText: (iso: string) => string,
+  unit: DayUnit,
 ): Pick<CarriedRow, "date" | "warn"> {
   if (expiryDate === null) return { date: "never expire", warn: false };
   const day = dateText(expiryDate);
@@ -2266,7 +2253,7 @@ export function yearEndText(
     ? "When the year ended:"
     : `On ${dayMonthText(yearEnd.lastDay)}:`;
   if (left < 0) {
-    const over = `${inUnit(-left)} over`;
+    const over = overText(-left, unit);
     const what = ended
       ? deficitCarries
         ? `${over} carried into the next`
@@ -2419,7 +2406,7 @@ export function leavesText(
           : [
               `${
                 entry.left < 0
-                  ? `Leaves ${typeName} ${amountText(-entry.left, unit)} over`
+                  ? `Leaves ${typeName} ${overText(-entry.left, unit)}`
                   : `Leaves ${amountText(entry.left, unit)} of ${typeName}`
               }${inYearText(entry)}.`,
             ]),
@@ -2464,9 +2451,7 @@ export function leavesTableOf(
     rows: leaves.map(
       ({ bounds, days, left, stepToCome, noneYet, unit = "days" }) => {
         const amount = (figure: number) =>
-          figure < 0
-            ? `${amountText(-figure, unit)} over`
-            : amountText(figure, unit);
+          figure < 0 ? overText(-figure, unit) : amountText(figure, unit);
         const before = left + days;
         return {
           leaveYear: leaveYearDatesText(bounds),
@@ -2556,28 +2541,21 @@ const potAmountText = (amount: number, unit: DayUnit) =>
 const fromToText = ({ from, to }: Pot, unit: DayUnit) =>
   `${potAmountText(from, unit)} → ${potAmountText(Math.abs(to), unit)} ${to < 0 ? "over" : "left"}`;
 
-/**
- * Where a pot of carried days comes from: "carried over", "protected by
- * Sickness"; given its Leave year, "carried from the year to 14 Jul 2027",
- * "protected by Sickness, from 2027".
- */
+/** Where a pot of carried days comes from, as `carriedSourceText` says it. */
 const sourceText = ({ protectedBy, leftIn }: CarriedPot) =>
-  protectedBy === undefined
-    ? leftIn
-      ? `carried from ${carriedYearText(leftIn)}`
-      : "carried over"
-    : `protected by ${protectedBy}${leftIn ? `, from ${carriedYearText(leftIn)}` : ""}`;
+  carriedSourceText(leftIn, protectedBy);
 
-/** What a request takes of a pot, after how much: "from carried over", "carried from 2026". */
+/**
+ * What a request takes of a pot, after how much: "carried from 2026", "from
+ * protected by Sickness, from 2026".
+ */
 const takenFromText = (pot: CarriedPot) =>
-  pot.leftIn && pot.protectedBy === undefined
-    ? sourceText(pot)
-    : `from ${sourceText(pot)}`;
+  pot.protectedBy === undefined ? sourceText(pot) : `from ${sourceText(pot)}`;
 
 /**
  * Each pot a request takes from, a line each, in the order it takes them:
- * carried days first, the year given of a date past the Leave year `bounds`,
- * which the first line names.
+ * carried days first, their dates as `dayBesideText` says them beside the
+ * Leave year `bounds`, which the first line names.
  */
 const potsText = (
   { carried, thisYears, outlasting = [] }: Pots,
@@ -2590,7 +2568,7 @@ const potsText = (
         ? pot.protectedBy === undefined
           ? "never expire"
           : "kept for good"
-        : `use by ${pot.expiryDate > bounds.end ? shortDayText(pot.expiryDate) : dayMonthText(pot.expiryDate)}`
+        : `use by ${dayBesideText(pot.expiryDate, bounds)}`
     }): ${fromToText(pot, unit)}`;
   const [first, ...rest] = [
     ...carried.map(potText),
@@ -2606,14 +2584,14 @@ const potsText = (
 /**
  * A warning for each pot of carried days that will still lapse with the
  * request, saying where it has days after the expiry date that those
- * can't come from carried over.
+ * can't come from it.
  */
 const lapsingText = ({ carried }: Pots, unit: DayUnit) =>
   carried.flatMap((pot) => {
-    const { expiryDate, to, afterExpiry, protectedBy } = pot;
+    const { expiryDate, to, afterExpiry } = pot;
     if (expiryDate === null || to <= 0) return [];
     const source = sourceText(pot);
     return [
-      `${afterExpiry ? `Days after ${dayMonthText(expiryDate)} can’t come from ${protectedBy === undefined ? source : `those ${source}`}: ` : ""}${amountText(to, unit)} ${source} will lapse after ${shortDayText(expiryDate)}.`,
+      `${afterExpiry ? `Days after ${dayMonthText(expiryDate)} can’t come from those ${source}: ` : ""}${amountText(to, unit)} ${source}${pot.protectedBy === undefined ? "" : ","} will lapse after ${shortDayText(expiryDate)}.`,
     ];
   });

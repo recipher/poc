@@ -1,6 +1,6 @@
 import {
-  type Counting,
   type CountingPer,
+  type PerLeaveYear,
   type Type,
   type Unit,
   unitNames,
@@ -23,7 +23,7 @@ export function DroppedNote({
 }: {
   type: Type;
   /** How it counts per Leave year now. */
-  perYear: Extract<Counting, { per: "leaveYear" }>;
+  perYear: PerLeaveYear;
   counts: CountingPer;
   unit: Unit;
   keepsSteps: boolean;

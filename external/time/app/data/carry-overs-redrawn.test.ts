@@ -12,10 +12,11 @@ import type { CarryOver } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
 import {
   type CarryOverRule,
-  type LeaveYear,
   noCarryOver,
-  type TypeSettings,
+  type PerLeaveYear,
+  unlimited,
 } from "../lib/policies.ts";
+import { type LeaveYear } from "../lib/leave-year-setting.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
 import { extendCarryOver } from "./carry-over-extensions.server.ts";
 import { remindCarryOvers } from "./carry-over-reminders.server.ts";
@@ -54,8 +55,6 @@ const upTo = (cap: number, expiryMonths: number | null): CarryOverRule => ({
   deficitCarries: false,
   protectedBy: [],
 });
-
-type PerLeaveYear = Extract<TypeSettings["counting"], { per: "leaveYear" }>;
 
 let types = 0;
 /** A new Type the Default Policy counts by `counting`, since 2020. */
@@ -831,6 +830,96 @@ describe("Beside Leave years closed on a fixed day and month", () => {
     await corrected(ada, "2025-03-15", "2026-02-01");
     const [after] = await carryOversOf(ada, annual);
     expect(yearText(after!)).toBe(yearText(before!));
+  });
+});
+
+describe("Days left of a cut-down Leave year", () => {
+  // Started on 31 August, so that with 6 months their Leave years start on
+  // the last day of February, the next ending on 28 February 2028.
+  async function endingInFebruary(startDate: string) {
+    await movesTo(january);
+    await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
+      owner,
+    );
+    const annual = await counted({ carryOver: noCarryOver });
+    const ada = await starts(startDate);
+    await makeCarryOvers(db, "2027-01-05");
+    await movesTo(byStart(6));
+    return { annual, ada };
+  }
+  const usedFrom = async (ada: WorkerRecord, annual: string) =>
+    (await balancesIn(ada, annual, 2027, "2028-02-01"))[0]!;
+
+  it("may be used until the last day of the next, into a leap year too", async () => {
+    const { annual, ada } = await endingInFebruary("2020-08-31");
+    const [, open] = await balancesIn(ada, annual, 2026, "2027-02-01");
+    expect(open).toMatchObject({
+      bounds: { start: "2027-01-01", end: "2027-02-27" },
+      yearEnd: { carried: 4, expiryDate: "2028-02-28" },
+    });
+
+    await makeCarryOvers(db, "2027-03-01");
+    expect(await usedFrom(ada, annual)).toMatchObject({
+      bounds: { start: "2027-02-28", end: "2028-02-28" },
+      left: 29,
+      entitlement: { uses: [{ unused: 4, expiryDate: "2028-02-28" }] },
+    });
+    const stored = await owner
+      .selectFrom("carryOverTierParts")
+      .innerJoin("carryOvers", "carryOvers.id", "carryOverId")
+      .select("useBy")
+      .where("anchor", "=", "2027-02-28")
+      .execute();
+    expect(stored).toEqual([{ useBy: "2028-02-28" }]);
+  });
+
+  it("still may once a corrected Start date redraws it, and no longer than it", async () => {
+    const { annual, ada } = await endingInFebruary("2020-08-31");
+    await makeCarryOvers(db, "2027-03-01");
+    // Always the 28th: the next then ends on the 27th.
+    await corrected(ada, "2020-08-28", "2027-03-10");
+    expect(await usedFrom(ada, annual)).toMatchObject({
+      bounds: { start: "2027-02-28", end: "2028-02-27" },
+      entitlement: { uses: [{ expiryDate: "2028-02-27" }] },
+    });
+    await corrected(ada, "2020-08-30", "2027-03-10");
+    expect(await usedFrom(ada, annual)).toMatchObject({
+      bounds: { start: "2027-02-28", end: "2028-02-28" },
+      entitlement: { uses: [{ expiryDate: "2028-02-28" }] },
+    });
+  });
+});
+
+describe("The Leave year before a Worker started", () => {
+  it("isn't closed, so a Leave year that moves later isn't cut down after it", async () => {
+    const annual = await counted({ carryOver: noCarryOver });
+    const ada = await starts("2026-11-10");
+    await makeCarryOvers(db, "2026-11-20");
+    expect(await carryOversOf(ada, annual)).toEqual([]);
+
+    await movesTo(january);
+    const [open] = await balancesIn(ada, annual, 2026, "2026-11-20");
+    expect(open).toMatchObject({
+      bounds: { start: "2026-01-01", end: "2026-12-31" },
+      entitlement: { days: 4, proRated: { from: "2026-11-10" } },
+    });
+    expect(open!.cutFrom).toBeUndefined();
+  });
+
+  it("is closed for a Type an Administrator adjusted in it, so that its days carry", async () => {
+    const annual = await counted({
+      carryOver: {
+        tiers: [{ cap: unlimited, expiryMonths: 3 }],
+        deficitCarries: false,
+        protectedBy: [],
+      },
+    });
+    const ada = await starts("2026-11-10");
+    await adjusts(ada, annual, 2, "this", "2026-11-01");
+    await makeCarryOvers(db, "2026-11-20");
+    expect(await closedOf(ada, annual)).toEqual([
+      { year: "2025-11-10 2026-11-09", leftOver: 2, days: 2 },
+    ]);
   });
 });
 

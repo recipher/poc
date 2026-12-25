@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
-import type { TypeSettings } from "../lib/policies.ts";
+import { inheritUnit, type TypeSettings } from "../lib/policies.ts";
 import type { Steps } from "../lib/steps.ts";
 import { todayContext } from "../lib/today.server.ts";
 import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
@@ -26,10 +26,10 @@ const policies = createPoliciesData(db, alice, memoryPublisher());
 const luka = seededWorkers.find(({ name }) => name === "Luka Kovačević")!;
 const sanne = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
 
-function contextOn(today: string) {
+function contextOn(today: string, grants = administratorGrants()) {
   const context = new RouterContextProvider();
   context.set(userContext, alice);
-  context.set(fgaContext, fakeAsker(administratorGrants()));
+  context.set(fgaContext, fakeAsker(grants));
   context.set(policiesDataContext, policies);
   context.set(todayContext, today);
   return context;
@@ -43,13 +43,14 @@ function submit(
     country: null,
     accountId: null,
   },
+  grants?: Parameters<typeof fakeAsker>[0],
 ) {
   const body = new URLSearchParams(fields);
   const request = new Request("http://time.poc.localhost/policies/default", {
     method: "POST",
     body,
   });
-  return policyAction(request, contextOn(today), layer, () =>
+  return policyAction(request, contextOn(today, grants), layer, () =>
     Promise.resolve(policyId),
   );
 }
@@ -250,6 +251,23 @@ describe("policyAction on a Leave year", () => {
   });
 });
 
+describe("policyAction asked which Workers a Leave year would move", () => {
+  it("refuses anyone but an Administrator, naming nobody", async () => {
+    const { id } = await policies.defaultPolicy();
+    const asks = (grants?: Parameters<typeof fakeAsker>[0]) =>
+      submit(
+        { intent: "preview-leave-year", from: "date", day: "1", month: "7" },
+        id,
+        "2027-06-01",
+        undefined,
+        grants,
+      );
+
+    expect(await asks()).toMatchObject({ ok: true });
+    await expect(asks({})).rejects.toMatchObject({ init: { status: 403 } });
+  });
+});
+
 describe("policyAction on a form from before there were Steps, which sends no `steps`", () => {
   const steps: Steps = {
     countFrom: "next",
@@ -333,6 +351,18 @@ describe("policyAction on a form from before there were Steps, which sends no `s
         accountId: null,
       }),
     ).toMatchObject({ checked: { counting: { allowance: 9, steps } } });
+  });
+
+  it("keeps them where its unit is left to the layers above", async () => {
+    const { typeId, policyId } = await offered();
+    const inheriting = older(typeId, {
+      unit: inheritUnit,
+      inheritedUnit: "days",
+    });
+    expect(await submit(inheriting, policyId, day, jp)).toMatchObject({
+      ok: true,
+    });
+    expect(await countingOf(typeId)).toMatchObject({ allowance: 9, steps });
   });
 
   it("keeps none in another unit, or counted another way", async () => {

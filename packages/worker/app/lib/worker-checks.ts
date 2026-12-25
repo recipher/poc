@@ -72,6 +72,11 @@ export const datesMessages = {
   },
 } as const satisfies Record<DatesOutOfOrder, FieldErrors<WorkerField>>;
 
+/** Whether `failure` is one of dates out of order, which `datesMessages` words. */
+export const isDatesOutOfOrder = (
+  failure: string,
+): failure is DatesOutOfOrder => Object.hasOwn(datesMessages, failure);
+
 /** A Worker's Start date, and Service date and Leaving date, if any, as ISO dates. */
 export interface WorkerDates {
   startDate: string;

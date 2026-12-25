@@ -137,6 +137,18 @@ export const shortMonthText = formatted({ month: "short" });
 /** A day in short without its year: "31 Mar". */
 export const dayMonthText = formatted({ day: "numeric", month: "short" });
 
+/**
+ * A day in short beside a year from `start` to `end`: without its own year
+ * where that can only be one, in a year within one calendar year.
+ */
+export const dayBesideText = (
+  iso: string,
+  { start, end }: { start: string; end: string },
+) =>
+  iso > end || start.slice(0, 4) !== end.slice(0, 4)
+    ? shortDayText(iso)
+    : dayMonthText(iso);
+
 /** A day with its weekday, in short and without its year: "Wed 26 Aug". */
 export const weekdayShortText = (iso: string) =>
   `${shortWeekdayText(iso)} ${dayMonthText(iso)}`;
@@ -157,6 +169,10 @@ export function datesText(firstDay: string, lastDay: string) {
   }
   return `${first.day}–${dayMonthText(lastDay)}`;
 }
+
+/** Months as the pages say them: "1 month", "3 months". */
+export const monthsText = (months: number) =>
+  `${months} ${months === 1 ? "month" : "months"}`;
 
 /** `dates`, in order, days in a row joined: "15–16 Jun 2027, 2 Aug 2027". */
 export function datesNamed(dates: readonly string[]) {

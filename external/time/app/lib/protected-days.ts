@@ -15,7 +15,7 @@ import {
   ordinaryUseByOf,
   type CarryOverPart,
 } from "./carry-overs.ts";
-import type { LeaveYearBounds } from "./leave-year.ts";
+import type { CutFrom, LeaveYearBounds } from "./leave-year.ts";
 import { capAmount, type CarryOverRule, fillingOrderOf } from "./policies.ts";
 
 /**
@@ -195,7 +195,7 @@ export function yearUsesOf({
   own: number;
   days: readonly { typeId: string; date: string; amount: number }[];
   bounds: LeaveYearBounds;
-  cutFrom?: LeaveYearBounds | undefined;
+  cutFrom?: CutFrom | undefined;
   today: string;
 }): YearUses {
   const outlastsYear = (carryOver: CarryOver) => {

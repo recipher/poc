@@ -6,17 +6,18 @@
  * in is how one is put right. Pure and client-safe.
  */
 import {
+  amountsTextOf,
   carriedOf,
-  isTierPart,
-  partsTotalOf,
-  partsTotalOfCarryOver,
-  unusedExpiring,
   type CarriedUse,
   type CarryOver,
   type CarryOverPart,
-  amountsTextOf,
+  isTierPart,
+  ordinarySourceText,
   partLabelOf,
   partSourceText,
+  partsTotalOf,
+  partsTotalOfCarryOver,
+  unusedExpiring,
 } from "./carry-overs.ts";
 import { addDays, dayMonthText, shortDayText } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
@@ -203,19 +204,17 @@ export function carryOverFixesOf(
     fixes.push({
       label: `Give back the ${daysText(use.lapse)} that lapsed on ${dayMonthText(use.expiryDate)}`,
       days: use.lapse,
-      reason: `${daysText(use.lapse)} ${partSourceText({ protectorName: null }, carryOver)} that lapsed on ${shortDayText(use.expiryDate)}, given back.`,
+      reason: `${daysText(use.lapse)} ${ordinarySourceText(carryOver)} that lapsed on ${shortDayText(use.expiryDate)}, given back.`,
     });
   }
   (carryOver.parts ?? []).forEach((part, index) => {
     const lapsed = partUses[index];
     if (!lapsed || lapsed.lapse <= 0 || lapsed.expiryDate === null) return;
-    const protectedBy = `${daysText(lapsed.lapse)} ${partSourceText(part, carryOver)}`;
+    const its = `${daysText(lapsed.lapse)} ${partSourceText(part, carryOver)}`;
     fixes.push({
-      label: `Give back the ${protectedBy} that lapsed on ${dayMonthText(lapsed.expiryDate)}`,
+      label: `Give back the ${its}${part.protectorName === null ? "" : ","} that lapsed on ${dayMonthText(lapsed.expiryDate)}`,
       days: lapsed.lapse,
-      // A Protected part says the year it came from too, as days carried
-      // by the ordinary rule do: "carried from 2026".
-      reason: `${protectedBy}${part.protectorName === null ? "" : `, ${partSourceText({ ...part, protectorName: null }, carryOver)}`}, that lapsed on ${shortDayText(lapsed.expiryDate)}, given back.`,
+      reason: `${its}, that lapsed on ${shortDayText(lapsed.expiryDate)}, given back.`,
     });
   });
   if (writtenOff > 0) {
@@ -401,7 +400,7 @@ function partText(
     return `Second Tier: ${daysText(part.days)}, ${useBy}.`;
   }
   if (part.passing) {
-    return `${partLabelOf(part, carryOver)}, passed through: ${daysText(part.days)}, ${useBy}.`;
+    return `${partLabelOf(carryOver, part)}, passed through: ${daysText(part.days)}, ${useBy}.`;
   }
   return `Protected by ${part.protectorName}: ${daysText(part.days)} of the ${daysText(part.covered ?? 0).replace(/days?$/, (unit) => `Working ${unit}`)} it covered, ${useBy}.`;
 }

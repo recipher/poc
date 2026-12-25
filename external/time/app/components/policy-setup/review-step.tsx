@@ -3,25 +3,28 @@ import { resolveType } from "../../lib/effective-policy";
 import {
   entrySummary,
   holidaysText,
-  leaveYearText,
   timesheetText,
   type Holidays,
-  type LeaveYear,
   type Timesheet,
   type Type,
 } from "../../lib/policies";
+import { leaveYearText, type LeaveYear } from "../../lib/leave-year-setting";
 import { allowanceInFullText } from "../../lib/steps-text";
 import { FormError } from "../policy-dialogs/dialog-parts";
+import { LeaveYearsMovingNote } from "../policy-dialogs/leave-years-moving-note";
 import type { GridLayer } from "../policy-grid";
+import type { LeaveYearsMoving } from "../../lib/use-leave-years-moving";
 
 /**
  * The wizard's last step: every change `setup` makes, with what it
- * replaces, and why the action refused to add the Policy, if it did.
+ * replaces, how many Workers' Leave years it moves, which one copied from
+ * another Policy says only here, and why the action refused to add the Policy, if it did.
  */
 export function ReviewStep({
   title,
   setup,
   inherited,
+  moving,
   types,
   parentStack,
   typeName,
@@ -37,6 +40,8 @@ export function ReviewStep({
     holidays: Holidays;
     timesheet: Timesheet;
   };
+  /** How many Workers' Leave years adding it moves. */
+  moving: LeaveYearsMoving;
   /** The Types the new Policy may set. */
   types: Type[];
   parentStack: GridLayer[];
@@ -104,6 +109,7 @@ export function ReviewStep({
           ))}
         </ul>
       )}
+      <LeaveYearsMovingNote {...moving} />
       <FormError>{refusal}</FormError>
     </>
   );

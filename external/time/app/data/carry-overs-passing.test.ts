@@ -219,11 +219,11 @@ describe("A Balance with days carried from more than one year", () => {
     ]);
   });
 
-  it("labels a single part by what it is", async () => {
+  it("labels a single part by its year too", async () => {
     const today = "2027-02-01";
     const rows = balanceRowsOf(await balanceIn(2027, today), today);
 
-    expect(rows.outlasting).toMatchObject([{ label: "Carried over" }]);
+    expect(rows.outlasting).toMatchObject([{ label: "Carried from 2026" }]);
   });
 });
 

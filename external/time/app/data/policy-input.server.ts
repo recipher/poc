@@ -73,7 +73,7 @@ import {
   stepsOf,
   stepsSent,
 } from "./policy-steps.server.ts";
-import { stepsCountFrom } from "../lib/steps.ts";
+import { defaultStepsCountFrom, stepsCountFrom } from "../lib/steps.ts";
 import {
   isRuleKind,
   rulesProblem,
@@ -580,7 +580,7 @@ export const typeSettingsInput = z
               allowance: allowance!,
               ...(input.steps!.length > 0 && {
                 steps: {
-                  countFrom: input.stepsCountFrom ?? "reachedIn",
+                  countFrom: input.stepsCountFrom ?? defaultStepsCountFrom,
                   list: stepsOf(
                     input.steps!,
                     input.unit === "hours" ? "hours" : "days",

@@ -167,6 +167,27 @@ describe("notice tied to a Requirement", () => {
     );
   });
 
+  it("goes by the length a part year cuts its Requirement down to", () => {
+    // Employed from 2 March, halfway through the Leave year: 2 weeks in
+    // July meet the summer Requirement, which 3 would for a whole one.
+    const block = given("2026-07-06", "2026-07-17", "2026-06-01");
+    const linesFor = (startDate: string) =>
+      brokenLimitsOf({
+        rules: denmark,
+        pieces: [block],
+        calendar,
+        requirements: {
+          ...judging,
+          employed: { startDate, leavingDate: null },
+        },
+      }).map(({ line }) => line);
+
+    expect(linesFor("2020-01-06")).toEqual([]);
+    expect(linesFor("2026-03-02")).toEqual([
+      "6–17 Jul was asked for 1 month and 5 days ahead, less than 3 months’ notice for the 3 weeks between 1 May and 30 Sep",
+    ]);
+  });
+
   it("leaves the rest to the untied notice", () => {
     // A week in November, asked for 2 months ahead: enough otherwise.
     expect(lines([given("2026-11-02", "2026-11-06", "2026-09-01")])).toEqual(

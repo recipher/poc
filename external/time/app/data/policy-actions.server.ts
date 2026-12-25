@@ -44,6 +44,7 @@ import {
   standardDayInput,
   fullTimeWeekInput,
 } from "./policy-own-input.server";
+import { mostStepYears } from "../lib/steps";
 
 /** How a Type would count, as its dialog asks what changing it would do. */
 const countingWayInput = z.object({
@@ -61,8 +62,7 @@ const refusals = {
   typeNotCounting: "That Type doesn’t count per Leave year in this Policy",
   schedulingRulesRefused:
     "Its Scheduling rules have a second Limit of a kind, a length that isn’t whole or half days or whole weeks, or a Season that isn’t shorter than a year between real days",
-  stepsRefused:
-    "Its Steps must each give more than the one before, the first more than the Allowance, at 1 month to 50 years’ service, each used once",
+  stepsRefused: `Its Steps must each give more than the one before, the first more than the Allowance, at 1 month to ${mostStepYears} years’ service, each used once`,
   notCountryPolicy: "Only a Country Policy can withdraw a Type",
   timesheetRequired: "The Default Policy always has a Timesheet",
   belowCountry:

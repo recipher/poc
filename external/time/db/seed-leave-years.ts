@@ -5,8 +5,8 @@ import { makeCarryOvers } from "../app/data/carry-overs.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { addDays } from "../app/lib/days.ts";
 import {
-  type Counting,
   noCarryOver,
+  type PerLeaveYear,
   type TypeSettings,
 } from "../app/lib/policies.ts";
 import {
@@ -71,9 +71,7 @@ async function noneByStartDateYet(db: Kysely<DB>) {
 }
 
 /** Annual leave, counted per Leave year as `counting` says. */
-const perYear = (
-  counting: Omit<Extract<Counting, { per: "leaveYear" }>, "per">,
-): TypeSettings => ({
+const perYear = (counting: Omit<PerLeaveYear, "per">): TypeSettings => ({
   approval: true,
   backdating: "none",
   counting: { per: "leaveYear", ...counting },
