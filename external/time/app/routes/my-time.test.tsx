@@ -1217,7 +1217,7 @@ describe("Balances with a Carry-over", () => {
     ]);
   });
 
-  it("keeps the whole Balance as its headline, with a Carried over row and a This year's row", async () => {
+  it("keeps the whole Balance as its headline, with a row of days carried and a This year's row", async () => {
     renderAt("/my-time-off/2026", data, {
       ...ownerOf(valentina),
       today: "2026-02-09",
@@ -1226,7 +1226,7 @@ describe("Balances with a Carry-over", () => {
     const balance = await card();
     expect(balance.getByText("28 days left")).toBeVisible();
     expect(balance.getByText("of 30 days")).toBeVisible();
-    expect(balance.getByText("Carried over")).toBeVisible();
+    expect(balance.getByText("Carried from 2025")).toBeVisible();
     expect(balance.getByText("3 of 5 left")).toBeVisible();
     expect(balance.getByText("use by 31 Mar")).toHaveClass("text-amber-700");
     expect(balance.getByText("This year’s")).toBeVisible();
@@ -1311,7 +1311,7 @@ describe("Balances with a Carry-over", () => {
 
     const balance = await card();
     expect(balance.getByText("23 days left")).toBeVisible();
-    expect(balance.queryByText("Carried over")).not.toBeInTheDocument();
+    expect(balance.queryByText(/^Carried from/)).not.toBeInTheDocument();
     expect(balance.getByText("This year’s")).toBeVisible();
     expect(balance.getByText("25 less 2 days over last year")).toBeVisible();
     expect(balance.getByText("23 of 23 left")).toBeVisible();
@@ -1325,7 +1325,7 @@ describe("Balances with a Carry-over", () => {
 
     const balance = await card();
     expect(balance.getByText("of 25 days")).toBeVisible();
-    expect(balance.queryByText("Carried over")).not.toBeInTheDocument();
+    expect(balance.queryByText(/^Carried from/)).not.toBeInTheDocument();
     expect(balance.queryByText("This year’s")).not.toBeInTheDocument();
   });
 
@@ -1389,12 +1389,12 @@ describe("Balances with a Carry-over", () => {
         await pick("Monday 9 March 2026", "Tuesday 10 March 2026"),
       );
       expect(asking).toHaveTextContent(
-        "2 from carried over (use by 31 Mar): 3 → 1 left",
+        "2 carried from 2025 (use by 31 Mar): 3 → 1 left",
       );
       expect(asking).toHaveTextContent("0 from this year’s: 25 → 25 left");
       expect(
         within(asking).getByText(
-          "1 day carried over will lapse after 31 Mar 2026.",
+          "1 day carried from 2025 will lapse after 31 Mar 2026.",
         ),
       ).toHaveClass("text-amber-700");
       expect(asking).not.toHaveTextContent(/Leaves .* of Annual leave/);
@@ -1410,11 +1410,11 @@ describe("Balances with a Carry-over", () => {
         await pick("Monday 13 April 2026", "Tuesday 14 April 2026"),
       );
       expect(asking).toHaveTextContent(
-        "0 from carried over (use by 31 Mar): 3 → 3 left",
+        "0 carried from 2025 (use by 31 Mar): 3 → 3 left",
       );
       expect(asking).toHaveTextContent("2 from this year’s: 25 → 23 left");
       expect(asking).toHaveTextContent(
-        "Days after 31 Mar can’t come from carried over: 3 days carried over will lapse after 31 Mar 2026.",
+        "Days after 31 Mar can’t come from those carried from 2025: 3 days carried from 2025 will lapse after 31 Mar 2026.",
       );
     });
 
@@ -1428,7 +1428,7 @@ describe("Balances with a Carry-over", () => {
         await pick("Monday 9 March 2026", "Friday 13 March 2026"),
       );
       expect(asking).toHaveTextContent(
-        "3 from carried over (use by 31 Mar): 3 → 0 left",
+        "3 carried from 2025 (use by 31 Mar): 3 → 0 left",
       );
       expect(asking).toHaveTextContent("2 from this year’s: 25 → 23 left");
       expect(asking).not.toHaveTextContent(/lapse/);
@@ -2220,13 +2220,15 @@ describe("Balances with Protected days", () => {
     expect(balance.getByText("51 days left")).toBeVisible();
     expect(balance.getByText("of 53 days")).toBeVisible();
     const labels = balance
-      .getAllByText(/^(Carried over|This year’s|Protected by Sickness)$/)
+      .getAllByText(
+        /^(Carried from 2025|This year’s|Protected by Sickness, from 2025)$/,
+      )
       .map((label) => label.textContent);
     expect(labels).toEqual([
-      "Carried over",
-      "Protected by Sickness",
+      "Carried from 2025",
+      "Protected by Sickness, from 2025",
       "This year’s",
-      "Protected by Sickness",
+      "Protected by Sickness, from 2025",
     ]);
     expect(balance.getByText("3 of 5 left")).toBeVisible();
     expect(balance.getByText("use by 30 June 2026")).toBeVisible();
@@ -2280,9 +2282,9 @@ describe("Balances with days carried that outlast the year", () => {
     const balance = await card();
     expect(balance.getByText("28 days left")).toBeVisible();
     const labels = balance
-      .getAllByText(/^(Carried over|This year’s)$/)
+      .getAllByText(/^(Carried from \d{4}|This year’s)$/)
       .map((label) => label.textContent);
-    expect(labels).toEqual(["This year’s", "Carried over"]);
+    expect(labels).toEqual(["This year’s", "Carried from 2025"]);
     expect(balance.getByText("23 of 25 left")).toBeVisible();
     expect(balance.getByText("5 of 5 left")).toBeVisible();
     expect(balance.getByText("use by 30 June 2027")).toBeVisible();
@@ -2366,7 +2368,7 @@ describe("Balances with days carried from more than one year", () => {
     expect(balance.getByText("31 days left")).toBeVisible();
     expect(balance.getByText("of 33 days")).toBeVisible();
     const labels = balance
-      .getAllByText(/^(Carried over|Carried from \d{4}|This year’s)$/)
+      .getAllByText(/^(Carried from \d{4}|This year’s)$/)
       .map((label) => label.textContent);
     expect(labels).toEqual([
       "Carried from 2024",

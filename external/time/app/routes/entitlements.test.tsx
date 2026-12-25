@@ -595,7 +595,7 @@ describe("Carry-overs in the Entitlements Section", () => {
 
     const shown = await cell("Oliver Bennett");
     expect(shown).toHaveTextContent(/^30/);
-    expect(within(shown).getByText("25 +5 carried")).toBeVisible();
+    expect(within(shown).getByText("25 +5 carried from 2025")).toBeVisible();
     expect(within(shown).getByText("3 unused, use by 31 Mar")).not.toHaveClass(
       "text-amber-700",
     );
@@ -613,7 +613,9 @@ describe("Carry-overs in the Entitlements Section", () => {
 
     const shown = await cell("Oliver Bennett");
     expect(shown).toHaveTextContent(/^27/);
-    expect(within(shown).getByText("25 +5 carried −3 lapsed")).toBeVisible();
+    expect(
+      within(shown).getByText("25 +5 carried from 2025 −3 lapsed"),
+    ).toBeVisible();
     expect(within(shown).getByText("3 days lapsed 31 Mar")).toHaveClass(
       "text-amber-700",
     );
@@ -637,7 +639,7 @@ describe("Carry-overs in the Entitlements Section", () => {
     open("/entitlements?q=carvalho");
     const ines = await cell("Inês Carvalho");
     expect(ines).toHaveTextContent(/^23/);
-    expect(within(ines).getByText("25 −2 carried")).toBeVisible();
+    expect(within(ines).getByText("25 −2 carried from 2025")).toBeVisible();
     expect(within(ines).getByText("2 days over, carried")).toBeVisible();
     cleanup();
 
@@ -1665,7 +1667,9 @@ describe("Protected days in the Entitlements Section", () => {
     const shown = await cell("Robert Fugui");
     expect(shown).toHaveTextContent(/^53/);
     expect(
-      within(shown).getByText("25 +5 carried +3 protected +20 protected"),
+      within(shown).getByText(
+        "25 +5 carried from 2025 +3 carried from 2025 and protected +20 carried from 2025 and protected",
+      ),
     ).toBeVisible();
   });
 
@@ -1679,7 +1683,7 @@ describe("Protected days in the Entitlements Section", () => {
       "28 days were left in the Leave year to 31 Dec 2025: 23 days protected, and 5 days carried over.",
     );
     expect(entries[1]).toContain(
-      "Protected by Sickness, passed through: 3 days, to use by 30 Jun 2026.",
+      "Protected by Sickness, from 2025, passed through: 3 days, to use by 30 Jun 2026.",
     );
     expect(entries[1]).toContain(
       "Protected by Sickness: 20 days of the 40 Working days it covered, to use by 31 Dec 2027.",
@@ -1716,7 +1720,9 @@ describe("Protected days in the Entitlements Section", () => {
     const [type, , left, carried, didnt, useBy, fixedBy] = await robertsRow();
     expect(type).toBe("Annual leave");
     expect(left).toBe("28");
-    expect(carried).toBe("+5+3 protected by Sickness+20 protected by Sickness");
+    expect(carried).toBe(
+      "+5+3 protected by Sickness, from 2025+20 protected by Sickness, from 2025",
+    );
     expect(didnt).toBe("–");
     expect(useBy).toBe("31 Mar4 unused30 Jun3 unused31 Dec 202720 unused");
     expect(fixedBy).toBe(
@@ -1766,13 +1772,13 @@ describe("Protected days in the Entitlements Section", () => {
     );
     fireEvent.click(
       (await dialog()).getByRole("button", {
-        name: "Give back the 3 days protected by Sickness that lapsed on 30 Jun",
+        name: "Give back the 3 days protected by Sickness, from 2025, that lapsed on 30 Jun",
       }),
     );
     expect(
       (await dialog()).getByRole("textbox", { name: "Reason" }),
     ).toHaveValue(
-      "3 days protected by Sickness, carried from 2025, that lapsed on 30 Jun 2026, given back.",
+      "3 days protected by Sickness, from 2025, that lapsed on 30 Jun 2026, given back.",
     );
   });
 });

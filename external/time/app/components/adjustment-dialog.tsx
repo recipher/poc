@@ -220,7 +220,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
                 key={carryOver.id}
                 label={
                   <>
-                    Carried over <RecordBadge kind="carry-over" />
+                    {partLabelOf(carryOver)} <RecordBadge kind="carry-over" />
                   </>
                 }
                 days={carryOver.days === 0 ? "0" : signed(carryOver.days)}
@@ -252,7 +252,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
                 return [
                   <Entry
                     key={`${carryOver.id}-part-${partIndex}`}
-                    label={partLabelOf(part, carryOver)}
+                    label={partLabelOf(carryOver, part)}
                     days={signed(part.days)}
                   />,
                   ...(partUse &&
