@@ -96,14 +96,21 @@ function changedProtectorsOf(value: unknown): Protector[] {
   });
 }
 
-/** A Tier as a Policy Change holds it: its cap, a number or no limit, and expiry. */
+/**
+ * A Tier as a Policy Change holds it: its cap, a number or no limit, in
+ * minutes where it's in hours (`capMinutes`), and expiry.
+ */
 const changedTierOf = ({
-  cap = null,
+  cap: capDays = null,
+  capMinutes = null,
   expiryMonths = null,
-}: Record<string, unknown>): Tier => ({
-  cap: cap === null ? null : cap === unlimited ? unlimited : Number(cap),
-  expiryMonths: expiryMonths === null ? null : Number(expiryMonths),
-});
+}: Record<string, unknown>): Tier => {
+  const cap = capMinutes ?? capDays;
+  return {
+    cap: cap === null ? null : cap === unlimited ? unlimited : Number(cap),
+    expiryMonths: expiryMonths === null ? null : Number(expiryMonths),
+  };
+};
 
 /**
  * What a Policy Change holds of a Type, as the Changes view says it: its
@@ -123,6 +130,7 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
     allowanceMinutes,
     steps,
     carryOverCap = null,
+    carryOverCapMinutes = null,
     carryOverExpiryMonths = null,
     carryOverDeficit = false,
     carryOverSecondTier = null,
@@ -195,6 +203,7 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
                   tiers: tiersFrom(
                     changedTierOf({
                       cap: carryOverCap,
+                      capMinutes: carryOverCapMinutes,
                       expiryMonths: carryOverExpiryMonths,
                     }),
                     typeof carryOverSecondTier === "object" &&

@@ -16,9 +16,10 @@ import { createPoliciesData } from "../data/policies.server";
 import { createEntitlementsData } from "../data/entitlements.server";
 import { createTimeData } from "../data/workers.server";
 import {
+  type CarryOverRule,
+  type Counting,
   doesNotCount,
   noCarryOver,
-  type CarryOverRule,
   type TypeSettings,
 } from "../lib/policies";
 import { location, renderAt } from "../test/render";
@@ -1804,6 +1805,7 @@ describe("removing a Policy", () => {
       "RemovedAlice",
       "AddedAlice",
     ]);
+    expect(changes.queryByText("removed")).toBeNull();
   });
 
   it("offers no Remove for a Policy that sets something", async () => {
@@ -2503,6 +2505,30 @@ describe("a Type's unit", () => {
     });
     expect(set).toHaveTextContent("187h 30m a year");
     expect(set).toHaveTextContent("Up to 37h 30m carry over, for 3 months");
+  });
+
+  it("says in the Changes what carries over in hours, in both Tiers", async () => {
+    const type = await offered("Chronicled hours");
+    const policy = await addedPolicy("MZ");
+    const inHours = perYear(12_000, {
+      ...noCarryOver,
+      tiers: [
+        { cap: 2250, expiryMonths: 3 },
+        { cap: 600, expiryMonths: 60 },
+      ],
+    });
+    await policies.setPolicyType(policy.id, type.id, {
+      ...inHours,
+      counting: { ...inHours.counting, unit: "hours" } as Counting,
+    });
+    open("/policies/MZ?view=changes");
+
+    const [edited] = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(edited).toHaveTextContent(
+      "200h a year, approval in advance, no backdating, up to 37h 30m for 3 months, then up to 10h for 60 months",
+    );
   });
 
   it("has a layer counting in another unit state each of its Tiers' caps", async () => {

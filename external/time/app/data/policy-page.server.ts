@@ -98,20 +98,20 @@ function shownChange(
   if (record === "type") {
     return { ...shown, subject: `Type ${typeNames[recordId] ?? recordId}` };
   }
-  if (kind === "edited" && "removed" in after) {
-    // The kind says it: the Policy's other fields don't change.
-    const without = (fields: Record<string, unknown>) =>
-      Object.fromEntries(
-        Object.entries(fields).filter(([key]) => key !== "removed"),
-      );
-    return {
-      ...shown,
-      kind: after.removed ? "Removed" : "Added again",
-      before: before && without(before),
-      after: without(after),
-    };
-  }
-  return shown;
+  // The kind says it, of one removed, revived or added.
+  const without = (fields: Record<string, unknown>) =>
+    Object.fromEntries(
+      Object.entries(fields).filter(([key]) => key !== "removed"),
+    );
+  return {
+    ...shown,
+    ...(kind === "edited" &&
+      "removed" in after && {
+        kind: after.removed ? "Removed" : "Added again",
+      }),
+    before: before && without(before),
+    after: without(after),
+  };
 }
 
 /**

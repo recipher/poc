@@ -675,9 +675,9 @@ export interface ProtectedAtEnd {
 /**
  * The forecast of the Leave year `bounds`' end, as the Policy stands: of
  * `left`, the Balance with Requested Leave counted as used, what would
- * carry over by the `rule` it ends by (`ruleEnding`) (`carriedOf`) and what would lapse. Given
- * its Protected days (`protectedAtEnd`), those that lapse by the end are
- * left out, and those that outlast it carry over first, then those the
+ * carry over by the `rule` it ends by (`ruleEnding`, `carriedOf`) and what
+ * would lapse. Given its Protected days (`protectedAtEnd`), those that
+ * lapse by the end are left out, and those that outlast it carry over first, then those the
  * end would newly protect, then the ordinary rule's (ADR 0085).
  */
 export function forecastOf(

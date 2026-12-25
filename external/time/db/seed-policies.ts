@@ -37,8 +37,8 @@ async function isSeeds(db: Kysely<DB>, id: string) {
 
 /**
  * Adds each of `seeded`'s Types to its Policy, and its Leave year if it
- * gives one, changing nothing else it sets, for the parts of the seed that go after others have made Policies:
- * a Policy that isn't there is added, one the seed alone has written gains
+ * gives one, changing nothing else it sets, for the parts of the seed that
+ * go after others have made Policies: a Policy that isn't there is added, one the seed alone has written gains
  * them, and one anyone else added or changed is left as it is, with a
  * warning that it goes without `what`. Gives the ids of those written, by
  * key.

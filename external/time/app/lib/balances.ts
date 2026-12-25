@@ -46,6 +46,7 @@ import {
 } from "./average-working-day.ts";
 import {
   addDays,
+  dayBesideText,
   dayMonthText,
   dayNumber,
   fullDayText,
@@ -837,8 +838,8 @@ export function earnedBy({ entitlement, bounds }: Balance, day: string) {
  * A Worker's Balances in `leaveYear`, one of their Leave years, one per
  * Type of their Effective Policy (its `types`) that counts
  * against an Entitlement, in its order: each Entitlement from the Start
- * date `startDate` to the Leaving date `leavingDate`, if any, less the Standing `days` falling in that Leave year,
- * a day gone once it's before `today`. Each says what the year's end does
+ * date `startDate` to the Leaving date `leavingDate`, if any, less the
+ * Standing `days` falling in that Leave year, a day gone once it's before `today`. Each says what the year's end does
  * to it (`yearEnd`), where something is left or over: what its stored
  * Carry-over fixed once it has ended, or, in its last three months,
  * what would carry over and lapse by the rule of `types` today, for a
@@ -2143,7 +2144,8 @@ export function balanceRowsOf(
           ...carriedDateOf(
             use,
             today,
-            outlastsYear ? fullDayText : dayMonthText,
+            (day) =>
+              outlastsYear ? fullDayText(day) : dayBesideText(day, bounds),
             balance.unit,
           ),
         },
@@ -2214,8 +2216,8 @@ export function balanceRowsOf(
 function carriedDateOf(
   { expiryDate, unused, expired }: CarriedUse,
   today: string,
-  dateText: (iso: string) => string = dayMonthText,
-  unit: DayUnit = "days",
+  dateText: (iso: string) => string,
+  unit: DayUnit,
 ): Pick<CarriedRow, "date" | "warn"> {
   if (expiryDate === null) return { date: "never expire", warn: false };
   const day = dateText(expiryDate);
@@ -2562,8 +2564,8 @@ const takenFromText = (pot: CarriedPot) =>
 
 /**
  * Each pot a request takes from, a line each, in the order it takes them:
- * carried days first, the year given of a date past the Leave year `bounds`,
- * which the first line names.
+ * carried days first, their dates as `dayBesideText` says them beside the
+ * Leave year `bounds`, which the first line names.
  */
 const potsText = (
   { carried, thisYears, outlasting = [] }: Pots,
@@ -2576,7 +2578,7 @@ const potsText = (
         ? pot.protectedBy === undefined
           ? "never expire"
           : "kept for good"
-        : `use by ${pot.expiryDate > bounds.end ? shortDayText(pot.expiryDate) : dayMonthText(pot.expiryDate)}`
+        : `use by ${dayBesideText(pot.expiryDate, bounds)}`
     }): ${fromToText(pot, unit)}`;
   const [first, ...rest] = [
     ...carried.map(potText),
