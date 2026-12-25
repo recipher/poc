@@ -25,7 +25,7 @@ import {
   effectivePolicy,
   type EffectivePolicy,
 } from "../lib/effective-policy.ts";
-import { leaveYearsOf, type WorkerLeaveYears } from "../lib/leave-year.ts";
+import { type WorkerLeaveYears } from "../lib/leave-year.ts";
 import type { TimeOffChange } from "../lib/time-off-history.ts";
 import {
   asTeamLeave,
@@ -59,7 +59,7 @@ import {
   timeOffOf,
 } from "./time-off-core.server.ts";
 import { requestsOfOthers } from "./workers.server.ts";
-import { readClosedYears } from "./closed-years.server.ts";
+import { leaveYearsBy, readClosedYears } from "./closed-years.server.ts";
 import {
   readStandingDays,
   readTimeOffTouching,
@@ -428,11 +428,7 @@ export function createTimeOffReads(
       return {
         worker: rest,
         policy,
-        leaveYears: leaveYearsOf({
-          leaveYear: policy.leaveYear,
-          startDate: rest.startDate,
-          carryOvers: closedYears.get(workerId) ?? [],
-        }),
+        leaveYears: leaveYearsBy(closedYears, rest, policy.leaveYear),
       };
     },
 

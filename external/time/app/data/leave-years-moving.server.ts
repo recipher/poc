@@ -8,12 +8,12 @@ import {
   resolveLeaveYear,
   stackOf,
 } from "../lib/effective-policy.ts";
-import { leaveYearsMove, leaveYearsOf } from "../lib/leave-year.ts";
+import { leaveYearsMove } from "../lib/leave-year.ts";
 import type { LeaveYear } from "../lib/policies.ts";
 import { workersUnder } from "./affected-workers.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import type { Policy } from "./policies-data.ts";
-import { readClosedYears } from "./closed-years.server.ts";
+import { leaveYearsBy, readClosedYears } from "./closed-years.server.ts";
 
 /**
  * How many Workers in use have Leave years that move, from the one open
@@ -47,11 +47,11 @@ export async function leaveYearsMoving(
   const after = [...policies.filter((policy) => !isLayer(policy)), changed];
   return workers.filter((worker) => {
     const yearsBy = (inUse: readonly PolicyLayer[]) =>
-      leaveYearsOf({
-        leaveYear: resolveLeaveYear(stackOf(inUse, worker)).leaveYear,
-        startDate: worker.startDate,
-        carryOvers: closed.get(worker.id) ?? [],
-      });
+      leaveYearsBy(
+        closed,
+        worker,
+        resolveLeaveYear(stackOf(inUse, worker)).leaveYear,
+      );
     return leaveYearsMove(yearsBy(policies), yearsBy(after), today);
   }).length;
 }

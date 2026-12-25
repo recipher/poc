@@ -22,11 +22,7 @@ import {
   stackOf,
 } from "../lib/effective-policy.ts";
 import type { HeldHolidays } from "../lib/floating-holidays.ts";
-import {
-  leaveYearAfter,
-  leaveYearHolding,
-  leaveYearsOf,
-} from "../lib/leave-year.ts";
+import { leaveYearAfter, leaveYearHolding } from "../lib/leave-year.ts";
 import { byCounting, unitOf } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
 import { workingDaysOf } from "../lib/units.ts";
@@ -73,7 +69,7 @@ import {
 } from "./rolling-adjustments.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
-import { readClosedYears } from "./closed-years.server.ts";
+import { readLeaveYears } from "./closed-years.server.ts";
 
 /** An Adjustment to make: whose, of which Type, and for which Leave year. */
 export interface NewAdjustment {
@@ -824,12 +820,11 @@ export function createEntitlementsData(
         if (inHours !== (minutes !== undefined)) {
           return { ok: false, failure: "wrongUnit" };
         }
-        const closedYears = await readClosedYears(trx, [input.workerId]);
-        const leaveYears = leaveYearsOf({
-          leaveYear: policy.leaveYear,
-          startDate: worker.startDate,
-          carryOvers: closedYears.get(input.workerId) ?? [],
-        });
+        const leaveYears = await readLeaveYears(
+          trx,
+          { ...worker, id: input.workerId },
+          policy.leaveYear,
+        );
         const current = leaveYearHolding(leaveYears, today);
         const { start: leaveYearStart } = (
           input.leaveYear === "next"

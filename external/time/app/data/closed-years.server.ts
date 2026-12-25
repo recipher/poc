@@ -11,7 +11,9 @@ import {
   leaveYearsEnded,
   leaveYearsOf,
   type WorkerLeaveYear,
+  type WorkerLeaveYears,
 } from "../lib/leave-year.ts";
+import type { LeaveYear } from "../lib/policies.ts";
 import { cutFromOf, monthsAfterStartOf } from "./carry-over-rows.server.ts";
 import type { readCountingSince } from "./counting-since.server.ts";
 
@@ -64,6 +66,26 @@ export async function readClosedYears(
   }
   return closed;
 }
+
+/**
+ * The Leave years of `worker` by `leaveYear`, their Effective Policy's,
+ * with those `closed` holds of theirs, as `readClosedYears` read them. The
+ * way to a Worker's Leave years where their Carry-overs aren't read whole,
+ * so that none forgets the closed ones.
+ */
+export const leaveYearsBy = (
+  closed: ReadonlyMap<string, readonly ClosedYear[]>,
+  { id, startDate }: { id: string; startDate: string },
+  leaveYear: LeaveYear,
+): WorkerLeaveYears =>
+  leaveYearsOf({ leaveYear, startDate, carryOvers: closed.get(id) ?? [] });
+
+/** `leaveYearsBy`, reading `worker`'s closed Leave years on `db`. */
+export const readLeaveYears = async (
+  db: Kysely<DB>,
+  worker: { id: string; startDate: string },
+  leaveYear: LeaveYear,
+) => leaveYearsBy(await readClosedYears(db, [worker.id]), worker, leaveYear);
 
 /** A Worker in use, as making their Carry-overs reads them. */
 export interface ClosingWorker {
