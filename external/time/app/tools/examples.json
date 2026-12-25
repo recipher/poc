@@ -617,6 +617,82 @@
         ]
       }
     },
+    "scheduling-total-partly-booked": {
+      "note": "4 weeks in the Leave year is not all booked: 1.5 weeks is still to book, and the last day that could start and still fit is 2026-12-22. Say how much is still to book, never whose rule it is, and propose no dates.",
+      "leaveYears": [
+        {
+          "name": "2026",
+          "year": 2026,
+          "firstDay": "2026-01-01",
+          "lastDay": "2026-12-31"
+        }
+      ],
+      "link": "/time/my-time-off/2026",
+      "types": {
+        "total": 2,
+        "items": [
+          {
+            "id": "01MA5ERJFJFZRABB3SGCDTT001",
+            "name": "Annual leave",
+            "family": "leave",
+            "offered": true,
+            "needsApproval": true
+          },
+          {
+            "id": "01MA5ERJG7469J7FBMKMNZCT41",
+            "name": "Sickness",
+            "family": "absence",
+            "offered": true,
+            "needsApproval": false
+          }
+        ]
+      },
+      "balances": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCDTT001",
+            "leaveYear": {
+              "firstDay": "2026-01-01",
+              "lastDay": "2026-12-31"
+            },
+            "unit": "working days",
+            "entitlement": 25,
+            "taken": 12.5,
+            "booked": 0,
+            "awaiting": 0,
+            "left": 12.5,
+            "scheduling": {
+              "requirements": [
+                {
+                  "rule": "4 weeks in the Leave year",
+                  "state": "notYetBooked",
+                  "partlyBooked": {
+                    "booked": "2.5 weeks",
+                    "stillToBook": "1.5 weeks"
+                  }
+                }
+              ],
+              "brokenLimits": []
+            }
+          }
+        ]
+      },
+      "timeOff": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCDTT001",
+            "state": "approved",
+            "firstDay": "2026-06-01",
+            "lastDay": "2026-06-17",
+            "endsMorning": true,
+            "days": 12.5,
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCRDK1T1"
+          }
+        ]
+      }
+    },
     "scheduling-france": {
       "leaveYears": [
         {
