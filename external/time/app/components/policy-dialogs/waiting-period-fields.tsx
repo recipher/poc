@@ -114,30 +114,28 @@ export function WaitingPeriodFields({
         )}
       </FormField>
       {unit && (
-        <div className="flex flex-wrap items-start gap-3">
-          <div className="w-36">
-            <FormField
-              name="waitingPeriodLength"
-              id={`${id}-length`}
-              label="Waiting period length"
-              hint={`1 to ${mostWaitingPeriod[unit]} ${unit}`}
-              error={errors.waitingPeriodLength}
-            >
-              {(control) => (
-                <Input
-                  {...control}
-                  name="waitingPeriodLength"
-                  type="number"
-                  min={1}
-                  max={mostWaitingPeriod[unit]}
-                  className="w-24"
-                  value={length}
-                  onChange={(event) => setLength(event.target.value)}
-                />
-              )}
-            </FormField>
-          </div>
-          <div className="min-w-0 flex-1">
+        <div className="grid gap-4">
+          <FormField
+            name="waitingPeriodLength"
+            id={`${id}-length`}
+            label="Waiting period length"
+            hint={`1 to ${mostWaitingPeriod[unit]} ${unit}`}
+            error={errors.waitingPeriodLength}
+          >
+            {(control) => (
+              <Input
+                {...control}
+                name="waitingPeriodLength"
+                type="number"
+                min={1}
+                max={mostWaitingPeriod[unit]}
+                className="w-24"
+                value={length}
+                onChange={(event) => setLength(event.target.value)}
+              />
+            )}
+          </FormField>
+          <div className="min-w-0">
             <FormField
               name="waitingPeriodVariant"
               id={`${id}-variant`}
@@ -156,6 +154,8 @@ export function WaitingPeriodFields({
                       id={control.id}
                       aria-describedby={control["aria-describedby"]}
                       aria-invalid={control["aria-invalid"]}
+                      // Its longer choice takes two lines on a phone.
+                      className="max-w-full text-left whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-9 *:data-[slot=select-value]:line-clamp-none"
                     >
                       <SelectValue />
                     </SelectTrigger>
