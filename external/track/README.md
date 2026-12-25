@@ -56,10 +56,21 @@ Track's database is laid out as [every External App's](../../docs/external-apps.
 
 ## Nudges
 
-Open Track pages refetch when a Pay run changes ([ADR 0068](../../docs/adr/0068-an-external-apps-pages-are-nudged-by-the-platforms-forwarder-from-its-events.md)). Each write adds its Event to the outbox in its own transaction (`app/data/track-events.server.ts`), drained once it commits: `Pay run added` when a Schedule makes a Pay run, `Pay run changed` when a later version supersedes it (both by System, drained by the subscriber), `Milestone changed` on an Administrator's move or reason edit, and `Note added` (its id the Note's). A Copy update, an Off-cycle Archived or Restored, a late older version and a Schedule delivered again announce nothing. The platform's `NudgeForwarder` hears `poc.track` and publishes each as a Nudge `{ kind: "pay-run", id }`, naming the Event's `payRunId`, on Track's topic, `poc/<stage>/track`. Track only subscribes, through the vendored `@poc/nudge`: its token route is `/nudges/token` (`nudgeTokenLoader("track")`).
+Open Track pages refetch when a Pay run changes ([ADR 0068](../../docs/adr/0068-an-external-apps-pages-are-nudged-by-the-platforms-forwarder-from-its-events.md)). Each write adds its Event to the outbox in its own transaction (`app/data/track-events.server.ts`), drained once it commits: `Pay run added` when a Schedule makes a Pay run, `Pay run changed` when a later version supersedes it or its Off-cycle, Archived or Restored, Cancels or resumes it (both by System, drained by the subscriber), `Milestone changed` on an Administrator's move or reason edit, and `Note added` (its id the Note's). Any other Copy update, a late older version and a Schedule delivered again announce nothing, nor does an Off-cycle Archived over a Completed Pay run, which stays Completed. The platform's `NudgeForwarder` hears `poc.track` and publishes each as a Nudge `{ kind: "pay-run", id }`, naming the Event's `payRunId`, on Track's topic, `poc/<stage>/track`. Track only subscribes, through the vendored `@poc/nudge`: its token route is `/nudges/token` (`nudgeTokenLoader("track")`).
 
 - **Who listens**: the Pay run page, on every tab, for its own Pay run (`useNudges({ kinds: ["pay-run"], id })`); the Pay runs list, the Pay groups list and a Pay group's page for any. Bursts coalesce, and an open Blocked or Skipped reason dialog keeps what's been typed.
 - **The platform's forwarder must be deployed with `poc.track` in its rule first**, or Track's pages hear nothing.
+
+## Copies of Pay runs
+
+`Pay run added`, `Pay run changed` and `Milestone changed` also carry the Pay run whole (`payRun`, `app/data/pay-run-snapshot.server.ts`), for an App that keeps a Copy of Pay runs, such as Home: its live Milestones, never a removed one, its derived status, and its `version`. **Every write that changes any of that bumps `pay_runs.version` and announces it in the same transaction**, a Milestone's move or reason edit and an Off-cycle Archived or Restored included, so a Copy applies them in any order with `applyToCopy`. So `version` climbs without a Change to the Pay run itself. Overdue moves with the date, not a write: a Copy works it out for itself.
+
+### Refilling Copies of Pay runs
+
+A Copy fills only from Events announced after its subscriber exists. `npm run announce` ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)) reads every Pay run at one moment, as `track_app`, Completed and Cancelled ones included (`announcePayRuns`, `app/data/announce.server.ts`, run by `db/announce-script.ts`), and puts one `Pay run announced` for each on the stage's Bus, whole and at its current `version`, by System. It writes nothing and nudges no page.
+
+- **When to run it**: once on each stage, after the platform has deployed the App that keeps the Copy and then Track has deployed, and whenever such a Copy is stale (a Track Event in its App's failure queue). It's safe to run again: a Copy already holding a `version` keeps it.
+- **How**: [as every External App runs a script against a stage](../../docs/external-apps.md#running-a-script-against-a-stage), from `external/track/`. It ends by saying how many Pay runs it announced, and on which Bus.
 
 ## Maintenance
 

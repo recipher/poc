@@ -72,6 +72,29 @@ describe("Entities under Maintenance", () => {
     },
   );
 
+  it.each([
+    ["its own entry", { apps: { entities: { since, until } } }],
+    ["the suite's entry", { suite: { since, until } }],
+  ])(
+    "answers Home's server at /home with a marked 503 in place of the page under %s",
+    async (_, maintenance) => {
+      const middleware = await rootMiddleware(maintenance);
+
+      const { response, ran } = await respond(
+        middleware,
+        new Request("http://entities.poc.localhost:5182/home"),
+      );
+
+      expect(response.status).toBe(503);
+      expect(response.headers.get("Retry-After")).toMatch(/^\d+$/);
+      expect(await response.json()).toEqual({
+        error: "maintenance",
+        maintenance: true,
+      });
+      expect(ran).not.toHaveBeenCalled();
+    },
+  );
+
   it("shows the maintenance page with a 503 in Isolation", async () => {
     const middleware = await rootMiddleware(
       { apps: { entities: { since } } },
