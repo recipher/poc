@@ -7,11 +7,13 @@ import {
   within,
 } from "@testing-library/react";
 import { accounts as seededAccounts } from "@poc/account/seed";
+import { testDb } from "@poc/db/testing";
 import type { Grants } from "@poc/fga/testing";
 import { workers } from "@poc/worker/seed";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { archivedAccount, archivedWorker } from "../../db/seeded-local-copies";
+import type { DB } from "../../db/types";
 import type { AppAnswer } from "../lib/app-answer";
 import type { askApp } from "../lib/ask-app.server";
 import { auth } from "../lib/auth.server";
@@ -74,6 +76,14 @@ const acme = accountId("Acme Construction");
 const brightside = accountId("Brightside Homes");
 const sanne = workerIs(workers.find(({ name }) => name === "Sanne Visser")!.id);
 const everyHat = allOf(ownerOf(acme, brightside), sanne);
+
+/** Loads the page's data again, as a Nudge does. */
+async function nudge({
+  revalidate,
+}: Awaited<ReturnType<typeof renderSectionsHome>>["router"]) {
+  nudges.revalidatingForNudge.mockReturnValueOnce(true);
+  await act(() => revalidate());
+}
 
 const renderHome = (grants: Grants, options?: RenderOptions) =>
   renderAnsweredHome(db, grants, options);
@@ -297,6 +307,35 @@ describe("a manager's panels from Time", () => {
 
     expect(shownTimePanels()).toEqual(["Coming up", "Balances", "Timesheet"]);
     expect(strip()).not.toHaveTextContent("your Workers");
+  });
+
+  it.each<[string, string | null]>([
+    ["every Account's", null],
+    ["another's", brightside],
+  ])(
+    "aren't shown, nor counted, when Time says the answer is %s, though it has no rows",
+    async (_, account) => {
+      const manager = {
+        ...quietManagerBody,
+        account,
+        attention: managerBody(acme).attention,
+      };
+      says({ worker: workerBody, manager });
+      await renderHome(everyHat, { search: `?account=${acme}` });
+
+      expect(shownTimePanels()).toEqual(["Coming up", "Balances", "Timesheet"]);
+      expect(strip()).not.toHaveTextContent("your Workers");
+    },
+  );
+
+  it.each<[string, string, string | null]>([
+    ["the one Account chosen", `?account=${acme}`, acme],
+    ["them all, with none chosen", "", null],
+  ])("are shown when Time says it answered for %s", async (_, search, id) => {
+    says({ manager: { ...managerBody(acme), account: id } });
+    await renderHome(ownerOf(acme, brightside), { search });
+
+    expect(region("Leave to decide")).toHaveTextContent("Kenji Watanabe");
   });
 
   it("aren't shown when Time answers for other Accounts than the one asked for", async () => {
@@ -567,5 +606,113 @@ describe("when Time is asked again", () => {
 
     await act(() => router.revalidate());
     expect(time.asked).toHaveLength(3);
+  });
+
+  it.each([
+    ["chosen", `?account=${acme}`, acme],
+    ["one of them all", "", undefined],
+  ])(
+    "shows nothing of an Account that was %s under another's name once a Nudge takes it away, and asks for the other",
+    async (_, search, asked) => {
+      says({ worker: workerBody, manager: managerBody(acme) });
+      const { router } = await renderHome(everyHat, { search });
+      expect(region("Leave to decide")).toHaveTextContent("Kenji Watanabe");
+      await db
+        .updateTable("accountCopies")
+        .set({ archived: true })
+        .where("id", "=", acme)
+        .execute();
+      const next = deferred<Reply>();
+      time.reply = () => next.promise;
+
+      await nudge(router);
+
+      const accounts = await screen.findByRole("region", {
+        name: "Brightside Homes",
+      });
+      for (const name of ["Kenji Watanabe", "Lotte Peeters"]) {
+        expect(within(accounts).queryByText(name)).not.toBeInTheDocument();
+      }
+      expect(strip()).not.toHaveTextContent("your Workers");
+      expect(region("Balances")).toHaveTextContent("Annual leave");
+      await waitFor(() =>
+        expect(time.asked.map(({ account }) => account)).toEqual([
+          asked,
+          brightside,
+        ]),
+      );
+
+      next.resolve({
+        body: { worker: workerBody, manager: managerBody(brightside) },
+      });
+      await within(accounts).findByText("Kenji Watanabe");
+      expect(time.asked).toHaveLength(2);
+    },
+  );
+
+  it("shows nothing of the first Account when the Nudge comes before its answer does", async () => {
+    const first = deferred<Reply>();
+    time.reply = () => first.promise;
+    const { router } = await renderSectionsHome(db, ownerOf(acme, brightside), {
+      search: `?account=${acme}`,
+    });
+    await db
+      .updateTable("accountCopies")
+      .set({ archived: true })
+      .where("id", "=", acme)
+      .execute();
+    await nudge(router);
+    time.reply = () => ({ body: { manager: quietManagerBody } });
+
+    await act(async () =>
+      first.resolve({ body: { manager: managerBody(acme) } }),
+    );
+
+    expect(
+      await screen.findByText("No one is off over the next 14 days."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Kenji Watanabe")).not.toBeInTheDocument();
+    expect(time.asked.map(({ account }) => account)).toEqual([
+      acme,
+      brightside,
+    ]);
+  });
+
+  it.each([
+    ["account", "Accounts", "Leave to decide"],
+    ["worker", "My work", "Balances"],
+  ] as const)(
+    "is once the %s lists FGA didn't answer for come back with a Nudge",
+    async (type, name, panel) => {
+      says({ worker: workerBody, manager: managerBody(acme) });
+      const { fga, router } = await renderHome(everyHat, { silent: [type] });
+      expect(
+        within(region(name)).queryByRole("region", { name: panel }),
+      ).not.toBeInTheDocument();
+      fga.silent.clear();
+
+      await nudge(router);
+
+      expect(
+        await screen.findByRole("region", { name: panel }),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(time.asked).toHaveLength(2));
+    },
+  );
+
+  it("isn't when a Nudge finds FGA silent, nor once it answers the same again", async () => {
+    says({ manager: managerBody(acme) });
+    const { fga, router } = await renderHome(ownerOf(acme, brightside));
+    fga.silent.add("account");
+    const owner = await testDb<DB>({ owner: true });
+    await owner.deleteFrom("listCache").execute();
+
+    await nudge(router);
+    noRegion("Leave to decide");
+    fga.silent.clear();
+    await nudge(router);
+
+    expect(region("Leave to decide")).toHaveTextContent("Kenji Watanabe");
+    expect(time.asked).toHaveLength(1);
   });
 });

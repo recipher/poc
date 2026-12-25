@@ -4,6 +4,7 @@ import type { RouterContextProvider } from "react-router";
 import { dashboardDataContext } from "../data/dashboard.server.ts";
 import type { Sections } from "../data/sections.server.ts";
 import { shutApps } from "./maintenance.server.ts";
+import { todayUtc } from "./today.server.ts";
 
 /**
  * What Home shows anyone but an Administrator: their `sections`, what those
@@ -15,7 +16,7 @@ export async function loadSectionsHome(
   sections: Sections,
 ) {
   const { accounts } = sections;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayUtc();
   const [pulse, maintenance] = await Promise.all([
     accounts === null || accounts === "unavailable"
       ? null

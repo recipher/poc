@@ -1,5 +1,4 @@
-import { Button } from "@poc/ui/components/button";
-import { useRevalidator } from "react-router";
+import { TryAgain } from "./try-again";
 
 /**
  * A muted line saying what Home couldn't show, with a retry that loads the
@@ -13,18 +12,10 @@ export function RetryNote({
   children: React.ReactNode;
   waiting: boolean;
 }) {
-  const revalidator = useRevalidator();
   return (
     <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
       {children}
-      <Button
-        size="xs"
-        variant="outline"
-        disabled={waiting || revalidator.state === "loading"}
-        onClick={() => void revalidator.revalidate()}
-      >
-        Try again
-      </Button>
+      <TryAgain size="xs" waiting={waiting} />
     </p>
   );
 }

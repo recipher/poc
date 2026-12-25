@@ -7,6 +7,7 @@ import type {
   EntitiesSummary,
   ListedLegalEntity,
 } from "../data/entities.server";
+import { ofAccount } from "../lib/account-filter";
 import { counted } from "../lib/counted";
 import { BelongsToTag } from "./belongs-to-tag";
 import { BriefingPanel } from "./briefing";
@@ -34,7 +35,7 @@ export function EntitiesPanel({
       badge={<MaintenanceBadge app="entities" apps={maintenance} />}
       link={{
         app: "entities",
-        to: account === null ? "/entities" : `/entities?belongs-to=${account}`,
+        to: ofAccount("/entities", account, "belongs-to"),
         label: "View all in Entities",
       }}
     >

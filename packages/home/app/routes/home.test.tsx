@@ -336,7 +336,7 @@ describe("Home, for an Administrator", () => {
       expect(within(first).getByText(text)).toBeInTheDocument();
     }
     expect(first).toHaveTextContent(
-      "Next milestone: Payroll approval, 9 Jun 2027",
+      "Next Milestone: Payroll approval, 9 Jun 2027",
     );
     expect(within(first).getByRole("link")).toHaveAttribute(
       "href",

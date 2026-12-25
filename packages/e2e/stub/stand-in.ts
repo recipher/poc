@@ -3,14 +3,9 @@
 // root wires them, and an answer to a request from their routes. Loaded
 // through Vite (`stand-ins.ts`).
 
-import {
-  appAuth,
-  type CheckedCredential,
-  userContext,
-} from "@poc/auth/react-router.server";
+import { appAuth } from "@poc/auth/react-router.server";
 import { fgaReader, fgaReaderLink } from "@poc/fga";
 import { routerFga } from "@poc/fga/react-router.server";
-import { credentialHeader } from "@poc/tools";
 import {
   createStaticHandler,
   type MiddlewareFunction,
@@ -49,38 +44,9 @@ const reader = fgaReaderLink({ Fga: e2eFga() });
 /** The `e2e` store, asked as a request's User. */
 export const fga = routerFga(reader && fgaReader(reader));
 
-type Middleware = MiddlewareFunction<Response>;
-
 /** A stand-in has no pages: what it doesn't serve is not found. */
-export const notFound: Middleware = () => new Response(null, { status: 404 });
-
-/** Whether `request` is for `GET /home`, which Home's server reads. */
-const forHome = ({ url }: Request) => new URL(url).pathname === "/home";
-
-/**
- * Signs the User in at `/home` by Home's credential alone, refusing any
- * other as the App does; anywhere else is not found.
- */
-export const homeSignIn =
-  (check: (credential: string) => Promise<CheckedCredential>): Middleware =>
-  async (args, next) => {
-    const { request, context } = args;
-    if (!forHome(request)) return notFound(args, next);
-    const credential = request.headers.get(credentialHeader);
-    const checked = credential ? await check(credential) : undefined;
-    if (checked?.kind !== "user") {
-      console.warn(
-        `A stand-in's /home refused a credential: ${checked?.reason ?? "none"}.`,
-      );
-      return Response.json({ error: "credential" }, { status: 401 });
-    }
-    context.set(userContext, checked.user);
-    return next();
-  };
-
-/** Lets `/home` through, whose own route asks FGA; the rest is not found. */
-export const homeGate: Middleware = (args, next) =>
-  forHome(args.request) ? next() : notFound(args, next);
+export const notFound: MiddlewareFunction<Response> = () =>
+  new Response(null, { status: 404 });
 
 /** Answers a request from `routes`, whose loaders give whole Responses. */
 export function answering(routes: RouteObject[]) {

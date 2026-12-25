@@ -2,11 +2,10 @@
 // nothing to put in them.
 import { WrenchScrewdriverIcon } from "@heroicons/react/16/solid";
 import { Alert, AlertDescription } from "@poc/ui/components/alert";
-import { Button } from "@poc/ui/components/button";
 import { Skeleton } from "@poc/ui/components/skeleton";
-import { useRevalidator } from "react-router";
 
 import type { TimePart } from "../lib/time-part";
+import { TryAgain } from "./try-again";
 
 /** Why there's nothing from Time, with a retry where one may help. */
 export function TimeNotice({
@@ -14,7 +13,6 @@ export function TimeNotice({
 }: {
   part: Extract<TimePart<unknown>, { kind: "maintenance" | "failed" }>;
 }) {
-  const revalidator = useRevalidator();
   if (part.kind === "maintenance") {
     return (
       <div className="flex items-start gap-2.5 self-start text-sm">
@@ -39,14 +37,7 @@ export function TimeNotice({
         <AlertDescription>
           Couldn’t load Time summary right now.
         </AlertDescription>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={part.waiting || revalidator.state === "loading"}
-          onClick={() => void revalidator.revalidate()}
-        >
-          Try again
-        </Button>
+        <TryAgain waiting={part.waiting} />
       </Alert>
       {part.slow && <WakingUp />}
     </div>

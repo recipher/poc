@@ -284,7 +284,9 @@ describe("the Worker's header", () => {
 
     await renderHome(workerIs(sanne));
 
-    expect(within(section("My work")).getByText(sanne)).toBeInTheDocument();
+    const work = section("My work");
+    expect(within(work).getByText(sanne)).toBeInTheDocument();
+    expect(within(work).queryByText("Unallocated")).not.toBeInTheDocument();
   });
 });
 
@@ -557,7 +559,7 @@ describe("a Payroll manager's panels", () => {
     const [ireland] = within(panel).getAllByRole("listitem");
     expect(badges(ireland, "Acme Construction")).toBe(1);
     expect(badges(ireland, "Overdue")).toBe(1);
-    expect(ireland).toHaveTextContent("Next milestone: Payroll approval");
+    expect(ireland).toHaveTextContent("Next Milestone: Payroll approval");
     const wales = within(panel)
       .getByText("Acme Construction (Wales) Ltd")
       .closest("li")!;

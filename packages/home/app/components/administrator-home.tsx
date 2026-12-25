@@ -11,6 +11,7 @@ import {
   misassignedAttention,
   payRunAttention,
 } from "../lib/attention";
+import { counted, formatCount } from "../lib/counted";
 import { ActivePayRuns } from "./active-pay-runs";
 import { AttentionStrip } from "./attention-strip";
 import { Briefing, BriefingColumns } from "./briefing";
@@ -75,8 +76,6 @@ export function AdministratorHome({
   );
 }
 
-const count = new Intl.NumberFormat("en-GB");
-
 function figuresOf({
   workers,
   accounts,
@@ -85,28 +84,28 @@ function figuresOf({
   payRuns,
 }: AdministratorPulse): KeyFigure[] {
   const troubles = [
-    payRuns.overdue > 0 && `${count.format(payRuns.overdue)} Overdue`,
-    payRuns.blocked > 0 && `${count.format(payRuns.blocked)} Blocked`,
+    payRuns.overdue > 0 && `${formatCount(payRuns.overdue)} Overdue`,
+    payRuns.blocked > 0 && `${formatCount(payRuns.blocked)} Blocked`,
   ].filter((trouble) => trouble !== false);
   return [
     {
       label: "Active workers",
       value: workers.active,
-      detail: `of ${count.format(workers.total)} Workers`,
+      detail: `of ${formatCount(workers.total)} Workers`,
       app: "worker",
       to: "/",
     },
     {
       label: "Open accounts",
       value: accounts.open,
-      detail: `of ${count.format(accounts.total)} Accounts`,
+      detail: `of ${formatCount(accounts.total)} Accounts`,
       app: "account",
       to: "/",
     },
     {
       label: "Legal Entities",
       value: legalEntities,
-      detail: `${count.format(payGroups)} ${payGroups === 1 ? "Pay group" : "Pay groups"}`,
+      detail: counted(payGroups, "Pay group", "Pay groups"),
       app: "entities",
       to: "/entities",
     },

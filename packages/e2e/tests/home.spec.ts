@@ -73,7 +73,7 @@ test.describe("an Administrator's Home", () => {
     const acmes = payRuns.filter({ hasText: "Acme Construction Ltd" });
     await expect(acmes).toContainText("Overdue");
     await expect(acmes).toContainText("In progress");
-    await expect(acmes).toContainText("Next milestone: Payroll run");
+    await expect(acmes).toContainText("Next Milestone: Payroll run");
 
     const changes = partOf(home, "Workforce changes");
     await expect(

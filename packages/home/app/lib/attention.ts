@@ -1,5 +1,6 @@
 // What the Needs attention strip shows, and in what order.
-import { counted } from "./counted.ts";
+import { ofAccount } from "./account-filter.ts";
+import { counted, formatCount } from "./counted.ts";
 import type { ManagerSummary, WorkerSummary } from "./time-summary.server.ts";
 
 /**
@@ -46,14 +47,13 @@ export function payRunAttention(
   { overdue, blocked }: { overdue: number; blocked: number },
   account: string | null = null,
 ): AttentionItem[] {
-  const ofAccount = account === null ? "" : `&account=${account}`;
   const items: AttentionItem[] = [];
   if (overdue > 0) {
     items.push({
       kind: "overduePayRuns",
       severity: "critical",
       label: counted(overdue, "Overdue Pay run", "Overdue Pay runs"),
-      link: { app: "track", to: `/pay-runs?overdue=yes${ofAccount}` },
+      link: { app: "track", to: ofAccount("/pay-runs?overdue=yes", account) },
     });
   }
   if (blocked > 0) {
@@ -61,7 +61,10 @@ export function payRunAttention(
       kind: "blockedPayRuns",
       severity: "critical",
       label: counted(blocked, "Blocked Pay run", "Blocked Pay runs"),
-      link: { app: "track", to: `/pay-runs?status=blocked${ofAccount}` },
+      link: {
+        app: "track",
+        to: ofAccount("/pay-runs?status=blocked", account),
+      },
     });
   }
   return items;
@@ -80,13 +83,13 @@ export function draftSchedulesAttention({
 }: DraftSchedules): AttentionItem[] {
   if (drafts === 0) return [];
   const waiting = counted(drafts, "Draft Schedule", "Draft Schedules");
-  const stale =
-    outOfDate > 0 ? ` (${outOfDate.toLocaleString("en-GB")} Out of date)` : "";
+  const alsoOutOfDate =
+    outOfDate > 0 ? ` (${formatCount(outOfDate)} Out of date)` : "";
   return [
     {
       kind: "draftSchedules",
       severity: "warning",
-      label: `${waiting} awaiting approval${stale}`,
+      label: `${waiting} awaiting approval${alsoOutOfDate}`,
       link: { app: "entities", to: "/schedules" },
     },
   ];
@@ -132,10 +135,7 @@ export function teamAttention(
   }: ManagerSummary["attention"],
   account: string | null = null,
 ): AttentionItem[] {
-  const ofAccount = account === null ? "" : `account=${account}`;
-  const team = ofAccount && `?${ofAccount}`;
-  const filtered = (filter: string) =>
-    `/team?${filter}${ofAccount && `&${ofAccount}`}`;
+  const team = ofAccount("/team", account);
   const items: (AttentionItem & { count: number })[] = [
     {
       kind: "requestedLeave",
@@ -146,14 +146,14 @@ export function teamAttention(
         "Leave request to decide",
         "Leave requests to decide",
       ),
-      link: { app: "time", to: filtered("decide=1") },
+      link: { app: "time", to: ofAccount("/team?decide=1", account) },
     },
     {
       kind: "teamMissingDays",
       count: missingTimesheetDays,
       severity: "warning",
       label: `${counted(missingTimesheetDays, "Missing day", "Missing days")} on your Workers’ Timesheets`,
-      link: { app: "time", to: filtered("missing=1") },
+      link: { app: "time", to: ofAccount("/team?missing=1", account) },
     },
     {
       kind: "teamOpenAbsences",
@@ -164,7 +164,7 @@ export function teamAttention(
         app: "time",
         to:
           openAbsences.workerId === null
-            ? `/team${team}`
+            ? team
             : `/team/${openAbsences.workerId}/time-off`,
       },
     },
@@ -173,7 +173,7 @@ export function teamAttention(
       count: unbookedRequirements,
       severity: "warning",
       label: `${counted(unbookedRequirements, "Requirement", "Requirements")} not yet booked among your Workers`,
-      link: { app: "time", to: `/team${team}` },
+      link: { app: "time", to: team },
     },
   ];
   return some(items);

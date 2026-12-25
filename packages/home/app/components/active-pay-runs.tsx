@@ -5,6 +5,7 @@ import { Badge } from "@poc/ui/components/badge";
 import { formatDate } from "@poc/ui/lib/date";
 
 import type { ActivePayRun } from "../data/pay-runs.server";
+import { ofAccount } from "../lib/account-filter";
 import { cycleKindLabels, payRunStatusLabels } from "../lib/pay-runs";
 import { BelongsToTag } from "./belongs-to-tag";
 import { BriefingPanel } from "./briefing";
@@ -31,7 +32,7 @@ export function ActivePayRuns({
       badge={<MaintenanceBadge app="track" apps={maintenance} />}
       link={{
         app: "track",
-        to: account === null ? "/pay-runs" : `/pay-runs?account=${account}`,
+        to: ofAccount("/pay-runs", account),
         label: "View all in Track",
       }}
     >
@@ -70,7 +71,7 @@ function Row({ payRun, scoped }: { payRun: ActivePayRun; scoped: boolean }) {
     >
       <span className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="text-sm font-medium">{payRun.payGroup}</span>
+          <span className="text-sm font-medium">{payRun.payGroupName}</span>
           {payRun.legalEntity && (
             <span className="text-xs text-muted-foreground">
               {payRun.legalEntity}
@@ -88,7 +89,7 @@ function Row({ payRun, scoped }: { payRun: ActivePayRun; scoped: boolean }) {
         <span>
           {nextMilestone && (
             <>
-              Next milestone:{" "}
+              Next Milestone:{" "}
               <span className="text-foreground">{nextMilestone.name}</span>,{" "}
               {formatDate(nextMilestone.plannedDate)}
             </>

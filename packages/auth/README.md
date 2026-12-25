@@ -48,7 +48,7 @@ Home's server proves the signed-in User to an App it reads from ([ADR 0107](../.
 
 - **Home signs with the same `credentialFor(context, app)`** as the Shell, one per call, in a loader or action, framed or in Isolation. It answers `no-id-token` for a Session from before Home kept ID tokens.
 - **An App checks it with `auth.checkHomeCredential(credential)`**, which gives and refuses what `auth.checkCredential` does for the Shell's: the User, `sid` and any Impersonator, or a reason. Neither takes the other's.
-- **Call it only in an endpoint that reads for Home**, and never hand it to `@poc/tools`' `toolEndpoints`: Home's credential has a `sid`, by which a Tool that acts would run.
+- **Hand it to `@poc/tools`' [`homeEndpoint`](../tools/README.md#what-home-reads)**, and never to `toolEndpoints`: Home's credential has a `sid`, by which a Tool that acts would run.
 - **An External App types `HomeCredential`** (`publicKeys`, `clientId`) in its `sst-resource.d.ts`. `platformLinks()` returns the link.
 
 ### The gateway's credential

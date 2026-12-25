@@ -2,6 +2,7 @@ import type { AppSlug } from "@poc/chrome/apps";
 import { ShellLink } from "@poc/frame/react-router";
 import { cn } from "@poc/ui/lib/utils";
 
+import { formatCount } from "../lib/counted";
 import { MaintenanceBadge } from "./maintenance-badge";
 
 /** A figure, the App that owns what it counts, and where it lists them. */
@@ -15,8 +16,6 @@ export interface KeyFigure {
   app: AppSlug;
   to: string;
 }
-
-const count = new Intl.NumberFormat("en-GB");
 
 /** The band of figures, four abreast when wide, each a link to its list. */
 export function KeyFigures({
@@ -43,7 +42,7 @@ export function KeyFigures({
             {label} <MaintenanceBadge app={app} apps={maintenance} />
           </span>
           <span className="text-3xl font-semibold tracking-tight tabular-nums">
-            {count.format(value)}
+            {formatCount(value)}
           </span>
           <span
             className={cn(

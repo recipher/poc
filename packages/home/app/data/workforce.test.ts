@@ -39,10 +39,10 @@ describe("the Workforce changes", () => {
       id: expect.any(String),
       name: "Hannah Price",
       date: "2027-06-30",
-      account: null,
+      accountName: null,
     });
     expect(
-      leavers.map(({ name, date, account }) => [name, date, account]),
+      leavers.map(({ name, date, accountName }) => [name, date, accountName]),
     ).toEqual([
       ["Sione Taufa", "2027-06-13", null],
       ["Nguyễn Thị Lan", "2027-06-19", "Acme Construction"],

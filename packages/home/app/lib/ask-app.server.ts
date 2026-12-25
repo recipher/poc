@@ -1,18 +1,33 @@
 import { credentialFor } from "@poc/auth/react-router.server";
 import { credentialHeader } from "@poc/tools";
 import { endpointUrl } from "@poc/tools/client";
-import type { RouterContextProvider } from "react-router";
+import {
+  createContext,
+  type MiddlewareFunction,
+  type RouterContextProvider,
+} from "react-router";
 import { Resource } from "sst";
 
 import type { AppAnswer } from "./app-answer.ts";
 import { auth } from "./auth.server.ts";
 
 /**
- * How long an App has to answer, in milliseconds: longer than its paused
+ * How long an App has to answer, in milliseconds from the start of the
+ * request to Home: longer than its paused
  * cluster takes to resume (ADR 0011), and inside the 30 s Home's own server
  * has. `entry.server.tsx` keeps the page's stream open for longer than this.
  */
 export const answerTimeout = 25_000;
+
+const limitContext = createContext<AbortSignal | null>(null);
+
+/**
+ * Starts `answerTimeout`. The root's first middleware, so that what Home
+ * itself does before it asks counts too.
+ */
+export const limitAnswers: MiddlewareFunction<Response> = ({ context }) => {
+  context.set(limitContext, AbortSignal.timeout(answerTimeout));
+};
 
 /**
  * Each App Home asks, and its URL: none on a deployed stage without a
@@ -42,7 +57,8 @@ export async function askApp<T>(
     return { kind: "failed" };
   };
   try {
-    const signal = AbortSignal.timeout(answerTimeout);
+    const signal =
+      context.get(limitContext) ?? AbortSignal.timeout(answerTimeout);
     const origin = urls[app]();
     if (!origin) return { kind: "absent" };
 

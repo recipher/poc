@@ -2,6 +2,7 @@ import type { RouterContextProvider } from "react-router";
 
 import { dashboardDataContext } from "../data/dashboard.server.ts";
 import { shutApps } from "./maintenance.server.ts";
+import { todayUtc } from "./today.server.ts";
 
 /**
  * What an Administrator's Home shows, of the whole business: its Copies' (ADR
@@ -10,7 +11,7 @@ import { shutApps } from "./maintenance.server.ts";
 export async function loadAdministratorHome(
   context: Readonly<RouterContextProvider>,
 ) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayUtc();
   const [pulse, maintenance] = await Promise.all([
     context.get(dashboardDataContext).getAdministratorPulse(today),
     shutApps(),

@@ -4,6 +4,9 @@
 import type { Viewable } from "@poc/fga";
 import { type RawBuilder, sql } from "kysely";
 
+/** The most of anything one of Home's lists shows. */
+export const mostListed = 5;
+
 /** Whether the Account at `column` is one of `accounts`: never null. */
 export function ofAccounts(
   accounts: Viewable,

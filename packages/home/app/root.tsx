@@ -40,6 +40,7 @@ import {
   createDashboardData,
   dashboardDataContext,
 } from "./data/dashboard.server";
+import { limitAnswers } from "./lib/ask-app.server";
 import { auth } from "./lib/auth.server";
 import { fga } from "./lib/fga.server";
 import { homeDb } from "./lib/db.server";
@@ -55,6 +56,8 @@ const frame = {
 };
 
 export const middleware: Route.MiddlewareFunction[] = [
+  // How long other Apps have to answer Home counts from here.
+  limitAnswers,
   // Under Maintenance (ADR 0048), every request gets the maintenance page,
   // before anything else runs, Isolation's redirect included.
   auth.maintenanceMiddleware,

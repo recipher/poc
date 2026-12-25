@@ -29,7 +29,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     case "sections":
       return {
         view: home.view,
-        account: accountAskedFor(request),
         ...(await loadSectionsHome(context, home.sections)),
       };
   }

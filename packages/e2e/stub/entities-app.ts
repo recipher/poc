@@ -6,16 +6,25 @@
 import { withUser } from "@poc/auth/react-router.server";
 import { platform } from "@poc/fga";
 import { fgaContext } from "@poc/fga/react-router.server";
+import { homeEndpoint } from "@poc/tools/react-router.server";
 import type { MiddlewareFunction } from "react-router";
 
 import type { DraftSchedules } from "../../home/app/lib/attention.ts";
 import { entitiesUrl } from "./config.ts";
-import { answering, fga, homeSignIn, standInAuth } from "./stand-in.ts";
+import { answering, fga, notFound, standInAuth } from "./stand-in.ts";
 
 const auth = standInAuth("entities", entitiesUrl);
 
 /** What it says of every Draft Schedule, whoever asks. */
 const draftSchedules: DraftSchedules = { drafts: 4, outOfDate: 1 };
+
+const home = homeEndpoint({
+  slug: "entities",
+  checkHomeCredential: auth.checkHomeCredential,
+  permitted: (context) =>
+    context.get(fgaContext).check(platform, "administrator"),
+  read: () => ({ draftSchedules }),
+});
 
 /** The stand-in Entities' answer to `request`. */
 export const answer = answering([
@@ -23,20 +32,11 @@ export const answer = answering([
     id: "root",
     path: "/",
     middleware: [
-      homeSignIn(auth.checkHomeCredential),
+      home.signIn(notFound),
       withUser((user, context) =>
         context.set(fgaContext, fga.asker(user.email)),
       ),
     ] as MiddlewareFunction[],
-    children: [
-      {
-        id: "home",
-        path: "home",
-        loader: async ({ context }) =>
-          (await context.get(fgaContext).check(platform, "administrator"))
-            ? Response.json({ draftSchedules })
-            : Response.json({ error: "not_permitted" }, { status: 403 }),
-      },
-    ],
+    children: [{ id: "home", path: "home", loader: home.loader }],
   },
 ]);

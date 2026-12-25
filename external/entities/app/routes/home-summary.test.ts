@@ -164,7 +164,10 @@ describe("GET /home", () => {
 
   it("answers 401 to a request that reached it without the credential's check", async () => {
     const { loader } = await import("./home-summary");
-    const response = await loader({ context: new RouterContextProvider() });
+    const response = await loader({
+      request: new Request("https://entities.test/home"),
+      context: new RouterContextProvider(),
+    });
     expect(response.status).toBe(401);
   });
 });
