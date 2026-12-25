@@ -15,7 +15,8 @@
     "./react-router.server": "./src/react-router.server.ts",
     "./react-router.testing": "./src/react-router.testing.ts",
     "./script": "./src/script.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./time-home": "./src/time-home.ts"
   },
   "scripts": {
     "typecheck": "tsc",

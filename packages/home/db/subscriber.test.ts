@@ -160,6 +160,7 @@ describe("HomeSubscriber", () => {
       cycleKind: "off-cycle",
       payDate: "2027-01-29",
       status: "in-progress",
+      cycleArchived: false,
       milestones: [
         {
           id: "01KH00000000000000000000M1",

@@ -14,6 +14,7 @@ import {
   maintenance,
   maintenanceUrls,
   stubUrl,
+  timeTestUrl,
   users,
 } from "../stub/config.ts";
 import { choose, chooseCountry, pickDate } from "./forms";
@@ -140,6 +141,7 @@ const payRun = {
   cycleKind: "regular",
   payDate: dayFromToday(10),
   status: "in-progress",
+  cycleArchived: false,
   milestones: [
     {
       id: "01KH0E2EH0ME0000000000MS01",
@@ -365,6 +367,48 @@ test.describe("a Worker's Home", () => {
       .getByRole("link", { name: "3 Missing days on your Timesheet" })
       .click();
     await expect(page).toHaveURL(`${urls.shell}/time/my-timesheet`);
+  });
+});
+
+test.describe("a Worker's Home while Time fails", () => {
+  test.use({ user: "callum" });
+
+  test("keeps who he is and says Time couldn't be loaded, and Try again brings its panels", async ({
+    page,
+    request,
+  }) => {
+    /** Has the stand-in Time fail for him, or answer again. */
+    const timeFails = async (fails: boolean) => {
+      const response = await request.post(timeTestUrl, {
+        data: { email: users.callum.email, fails },
+      });
+      expect(response.ok()).toBe(true);
+    };
+    await timeFails(true);
+
+    const home = await openHome(page);
+
+    const alert = home.getByRole("alert");
+    await expect(alert).toContainText("Couldn’t load Time summary right now.");
+    const work = partOf(home, "My work");
+    await expect(work.getByText("Callum Reid")).toBeVisible();
+    await expect(attentionIn(home)).toHaveCount(0);
+    await expect(partOf(home, "Balances")).toHaveCount(0);
+
+    // Still failing, it says so again.
+    const tryAgain = home.getByRole("button", { name: "Try again" });
+    const retried = page.waitForResponse(`${urls.home}/_.data`);
+    await tryAgain.click();
+    await (await retried).finished();
+    await expect(tryAgain).toBeEnabled();
+    await expect(alert).toBeVisible();
+
+    await timeFails(false);
+    await tryAgain.click();
+
+    await expect(partOf(home, "Balances")).toContainText("15 days left");
+    await expect(attentionIn(home)).toHaveText(ownItems);
+    await expect(alert).toHaveCount(0);
   });
 });
 

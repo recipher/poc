@@ -1,8 +1,8 @@
 import { getUser } from "@poc/auth/react-router.server";
+import type { ManagerSummary as SharedSummary } from "@poc/tools/time-home";
 import type { RouterContextProvider } from "react-router";
 
 import {
-  type HomeAccount,
   homeDataContext,
   type ManagedWorker,
   type TimeOffInMinutes,
@@ -17,11 +17,9 @@ import { fgaContext } from "../lib/fga.server";
 import { groupedBy } from "../lib/grouped";
 import { leaveYearHolding } from "../lib/leave-year";
 import { missingWindow } from "../lib/missing-days";
-import type { Unit } from "../lib/policies";
 import {
   requestsToDecideOf,
   type RequestToDecideView,
-  type RequestWarning,
 } from "../lib/requests-to-decide.server";
 import { nowOn, todayContext } from "../lib/today.server";
 import { readWorkerYear } from "../lib/worker-year.server";
@@ -32,56 +30,11 @@ const whosOffDays = 14;
 /** How many items Leave to decide holds, and Who's off of those to come. */
 const listSize = 5;
 
-/** What of a manager's Workers needs attention, never of their own Worker. */
-export interface ManagerAttention {
-  /** Requests awaiting a decision. */
-  requestedLeave: number;
-  /** Missing days in the last 4 weeks, as Team's list counts them. */
-  missingTimesheetDays: number;
-  /** Workers off with no end date, and which when it's one alone. */
-  openAbsences: { count: number; workerId: string | null };
-  /** Requirements not yet booked, their last start within the reminder's window. */
-  unbookedRequirements: number;
-}
-
-/** A Worker's Time off, as either list says whose and when it is. */
-interface ManagedTimeOff {
-  id: string;
-  workerId: string;
-  workerName: string;
-  account: HomeAccount;
-  typeName: string;
-  firstDay: string;
-  /** `null` for Open Absence, which is never Requested. */
-  lastDay: string | null;
-  startsAfternoon: boolean;
-  endsMorning: boolean;
-}
-
-/** A request awaiting a decision. */
-export interface LeaveToDecide extends ManagedTimeOff {
-  /** What `amount` is in: for hours, minutes; for weeks, calendar days. */
-  unit: Unit;
-  amount: number;
-  /** What its card in Team flags, of a Limit broken or a deficit. */
-  warnings: RequestWarning[];
-}
-
-/** `GET /home`'s `manager`: what Home shows a User of the Workers they manage. */
-export interface ManagerSummary {
-  /**
-   * The id of the one Account it's all of, or `null` when it's of every one
-   * the User manages, so that Home shows nothing under another's name.
-   */
-  account: string | null;
-  attention: ManagerAttention;
-  leaveToDecide: { items: LeaveToDecide[]; hasMore: boolean };
-  /** Time off that's confirmed, so never Requested. */
-  whosOff: {
-    today: ManagedTimeOff[];
-    upcoming: { items: ManagedTimeOff[]; hasMore: boolean };
-  };
-}
+// What Home is told, by the shape Home checks it by, but that this Time
+// always says which Account it's of.
+type ManagerSummary = SharedSummary & Required<Pick<SharedSummary, "account">>;
+type LeaveToDecide = ManagerSummary["leaveToDecide"]["items"][number];
+type ManagedTimeOff = ManagerSummary["whosOff"]["today"][number];
 
 /**
  * What Home shows the request's User of the Workers in use on the Accounts

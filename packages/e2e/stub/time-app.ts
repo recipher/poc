@@ -6,7 +6,7 @@
 // `e2e` store), wired as an App's root wires them; only the Tools and what
 // Home is told are made up. Loaded through Vite (`stand-ins.ts`).
 
-import { withUser } from "@poc/auth/react-router.server";
+import { getUser, withUser } from "@poc/auth/react-router.server";
 import { FgaUnavailable, type ListCache } from "@poc/fga";
 import { fgaContext } from "@poc/fga/react-router.server";
 import { defineTool } from "@poc/tools";
@@ -20,7 +20,7 @@ import {
   quietManagerBody,
   workerBody,
 } from "../../home/app/test/time-answer.ts";
-import { timeUrl } from "./config.ts";
+import { timeTestUrl, timeUrl } from "./config.ts";
 import { answering, fga, notFound, standInAuth } from "./stand-in.ts";
 
 const auth = standInAuth("time", timeUrl);
@@ -129,6 +129,22 @@ const noCache: ListCache = {
   clear: async () => {},
 };
 
+/** The emails of the Users `GET /home` fails for, in memory for the run. */
+const failsFor = new Set<string>();
+
+/**
+ * `POST /__test/home` with `{ email, fails }`: whether `GET /home` fails for
+ * that User from now on, as a Time that has gone wrong does.
+ */
+async function setFailing(request: Request) {
+  const { email, fails } = z
+    .object({ email: z.string(), fails: z.boolean() })
+    .parse(await request.json());
+  if (fails) failsFor.add(email);
+  else failsFor.delete(email);
+  return new Response(null, { status: 204 });
+}
+
 /**
  * What Home is told of its User, with the parts and the `?account=` rule of
  * Time's own `GET /home` (its README, "What Home shows"), as FGA says whom
@@ -140,6 +156,9 @@ async function homeSummary(
   request: Request,
   context: Readonly<RouterContextProvider>,
 ) {
+  if (failsFor.has(getUser(context).email)) {
+    throw new Error("The stand-in Time fails for this User, as asked.");
+  }
   const asker = context.get(fgaContext);
   const [owned, managed] = await Promise.all([
     asker.listViewable("worker", noCache, { relation: "owner" }),
@@ -166,8 +185,7 @@ const home = homeEndpoint({
   read: ({ request, context }) => homeSummary(request, context),
 });
 
-/** The stand-in Time's answer to `request`. */
-export const answer = answering([
+const asTime = answering([
   {
     id: "root",
     path: "/",
@@ -186,3 +204,10 @@ export const answer = answering([
     ],
   },
 ]);
+
+/** The stand-in Time's answer to `request`, or to a test's own, unsigned. */
+export const answer = (request: Request): Promise<Response> =>
+  request.method === "POST" &&
+  new URL(request.url).pathname === new URL(timeTestUrl).pathname
+    ? setFailing(request)
+    : asTime(request);

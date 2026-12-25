@@ -1,10 +1,10 @@
+import type { ManagerSummary } from "@poc/tools/time-home";
 import type { AppSlug } from "@poc/chrome/apps";
 
 import type { AccountsPulse } from "../data/dashboard.server";
 import type { ManagedAccounts } from "../data/sections.server";
 import { accountFilter } from "../lib/account-filter";
 import { hasLeaveToDecide, type TimePart } from "../lib/time-part";
-import type { ManagerSummary } from "../lib/time-summary.server";
 import { ActivePayRuns } from "./active-pay-runs";
 import { BriefingColumns } from "./briefing";
 import { EntitiesPanel } from "./entities-panel";

@@ -120,7 +120,7 @@ describe("dropping the placeholder dashboard's tables", () => {
     (await owner.introspection.getTables()).map(({ name }) => name).sort();
 
   it("drops them with their rows, and leaves the Copies as they were", async () => {
-    await downTo("2026122500_expand_copies");
+    await downTo("2026122501_add_pay_run_copies_cycle_archived");
     expect(await tables()).toEqual(
       expect.arrayContaining(["activity", "stats", "week"]),
     );

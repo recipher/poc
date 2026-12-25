@@ -274,3 +274,22 @@ export async function addSupplementaryCycle(
     cycle: supplementaryCycleKeyOf(payGroupId, cycleId),
   };
 }
+
+/**
+ * The Drafts the Schedules list counts, and those Out of date, of the one
+ * Pay group of the Legal Entity `legalEntityId`.
+ */
+export async function listedDrafts(
+  owner: Kysely<DB>,
+  data: EntitiesData,
+  legalEntityId: string,
+) {
+  const { legalName } = await owner
+    .selectFrom("legalEntities")
+    .select("legalName")
+    .where("id", "=", legalEntityId)
+    .executeTakeFirstOrThrow();
+  const { legalEntities } = await data.searchSchedules(legalName);
+  const { drafts, outOfDate } = legalEntities[0]!.payGroups[0]!;
+  return { drafts, outOfDate };
+}

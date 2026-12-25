@@ -4,7 +4,7 @@
 // anything here locks the Pay run, bumps its `version` and announces it
 // (`track-events.server.ts`), all in one transaction. The Pay run's own
 // Changes carry that `version` too, with gaps where only a Milestone or its
-// Off-cycle changed.
+// Supplementary cycle or Off-cycle changed.
 import type { PayRunRecord } from "@poc/events";
 import { sql, type Transaction } from "kysely";
 
@@ -29,6 +29,11 @@ export async function payRunSnapshots(
 ): Promise<PayRunRecord[]> {
   const rows = await trx
     .selectFrom("payRuns")
+    .leftJoin(
+      "supplementaryCycleCopies",
+      "supplementaryCycleCopies.id",
+      "payRuns.supplementaryCycleId",
+    )
     .leftJoin("offCycleCopies", "offCycleCopies.id", "payRuns.offCycleId")
     .select([
       "payRuns.id",
@@ -36,6 +41,7 @@ export async function payRunSnapshots(
       "payRuns.cycleKind",
       "payRuns.payDate",
       "payRuns.version",
+      "supplementaryCycleCopies.archived as supplementaryCycleArchived",
       "offCycleCopies.archived as offCycleArchived",
     ])
     .$if(payRunId !== undefined, (query) =>
@@ -52,13 +58,17 @@ export async function payRunSnapshots(
       else byPayRun.set(milestone.payRunId, [milestone]);
     }
   }
-  return rows.map(({ offCycleArchived, ...payRun }) => {
+  return rows.map((row) => {
+    const { supplementaryCycleArchived, offCycleArchived, ...payRun } = row;
     const milestones = byPayRun.get(payRun.id) ?? [];
     return {
       ...payRun,
       status: payRunStatusOf(
         milestones.map(({ state }) => state),
         { cancelled: offCycleArchived === true },
+      ),
+      cycleArchived: [supplementaryCycleArchived, offCycleArchived].includes(
+        true,
       ),
       milestones: milestones.map(
         ({ id, name, plannedDate, state, position }) => ({
@@ -85,7 +95,7 @@ export async function payRunSnapshot(
 
 /**
  * Bumps the `version` of the Pay run `payRunId`, for a write that changes
- * its Milestones or its status, not its own row.
+ * its Milestones or whether its cycle is Archived, not its own row.
  */
 export async function bumpPayRun(trx: Transaction<DB>, payRunId: string) {
   await trx
@@ -99,14 +109,14 @@ export async function bumpPayRun(trx: Transaction<DB>, payRunId: string) {
 }
 
 /**
- * Keeps any other write about the Off-cycle `offCycleId` waiting until this
- * transaction ends. Its Schedule and its own Events arrive in any order,
- * even at once, and neither row may exist yet to lock: unlocked, each could
- * miss the other, and its Pay run be announced as active while Cancelled.
- * Take it before the Pay run's own lock.
+ * Keeps any other write about the Supplementary cycle or Off-cycle `cycleId`
+ * waiting until this transaction ends. Its Schedules and its own Events
+ * arrive in any order, even at once, and neither row may exist yet to lock:
+ * unlocked, each could miss the other, and its Pay run be announced as if it
+ * weren't Archived. Take it before the Pay run's own lock.
  */
-export async function lockOffCycle(trx: Transaction<DB>, offCycleId: string) {
-  await sql`select pg_advisory_xact_lock(hashtextextended(${offCycleId}, 0))`.execute(
+export async function lockCycle(trx: Transaction<DB>, cycleId: string) {
+  await sql`select pg_advisory_xact_lock(hashtextextended(${cycleId}, 0))`.execute(
     trx,
   );
 }

@@ -69,7 +69,7 @@ Entities announces more through the same outbox ([ADR 0044](../../docs/adr/0044-
 
 ## Track Events
 
-Track, an External App, announces from its own outbox under `poc.track` (`trackSource`): `Pay run added`, `Pay run changed` (supersession, or its Off-cycle Archived or Restored, which Cancels or resumes it), `Milestone changed` and `Note added` (`trackDetailTypes`), for its pages to be nudged. Each `detail` is `{ id, by, payRunId }` (`payRunDetail`, `milestoneChangedDetail`, `payRunNoteAddedDetail`): `by` is System for every `Pay run added` and `Pay run changed`, and a Note added's `id` is the Note's ULID, never its text. None is a record Event.
+Track, an External App, announces from its own outbox under `poc.track` (`trackSource`): `Pay run added`, `Pay run changed` (supersession, or its Supplementary cycle or Off-cycle Archived or Restored, the latter Cancelling or resuming it), `Milestone changed` and `Note added` (`trackDetailTypes`), for its pages to be nudged. Each `detail` is `{ id, by, payRunId }` (`payRunDetail`, `milestoneChangedDetail`, `payRunNoteAddedDetail`): `by` is System for every `Pay run added` and `Pay run changed`, and a Note added's `id` is the Note's ULID, never its text. None is a record Event.
 
 `Pay run added`, `Pay run changed` and `Milestone changed` may also carry `payRun` (`payRunRecord`), the Pay run whole, for other Apps' Copies. It was added additively ([ADR 0024](../../docs/adr/0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)), so it's missing from a publisher a deploy behind. Its statuses and states are plain strings, so Track can add one without a receiver a deploy behind refusing the Event.
 

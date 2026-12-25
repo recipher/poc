@@ -176,6 +176,11 @@ export const maintenance = {
  */
 export const timePort = 5293;
 export const timeUrl = `http://time.poc.localhost:${timePort}`;
+/**
+ * Where a test tells the stand-in Time to fail for a User (`time-app.ts`):
+ * by `localhost`, as Node may not resolve `*.localhost`.
+ */
+export const timeTestUrl = `http://localhost:${timePort}/__test/home`;
 export const timeReadyUrl = `http://localhost:${timePort}/tools`;
 
 /**
@@ -300,7 +305,9 @@ export const serviceManagementClient = {
  * `account-members.spec.ts` makes, and adds and removes rhys as its member,
  * so no other spec signs either in. mei Owns the seeded Account Evergreen
  * Maintenance, and `home.spec.ts` gives her another and a Worker of her own,
- * so no other spec signs her in or changes her Accounts. Of these, Access's directory
+ * so no other spec signs her in or changes her Accounts. callum (Callum
+ * Reid) is a seeded Worker, at Brightside Homes, for whom `home.spec.ts` has
+ * Time fail, so no other spec signs him in. Of these, Access's directory
  * (`stub/management.ts`) has only alice, bob, carol and hana.
  */
 export const users = {
@@ -327,6 +334,7 @@ export const users = {
   paula: { name: "Paula Grant", email: "paulagrant@recipher.co.uk" },
   wendy: { name: "Wendy Cole", email: "wendycole@recipher.co.uk" },
   mei: { name: "Mei Tanaka", email: "meitanaka@recipher.co.uk" },
+  callum: { name: "Callum Reid", email: "callumreid@recipher.co.uk" },
   quinn: { name: "Quinn Reid", email: "quinn@quillco.test" },
   rhys: { name: "Rhys Owen", email: "rhys@quillco.test" },
 } as const;

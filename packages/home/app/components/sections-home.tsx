@@ -1,3 +1,4 @@
+import type { ManagerSummary, WorkerSummary } from "@poc/tools/time-home";
 import type { NudgeKind } from "@poc/nudge";
 import { useNudges } from "@poc/nudge/react-router";
 import { useEffect } from "react";
@@ -10,11 +11,7 @@ import { ownAttention, payRunAttention, teamAttention } from "../lib/attention";
 import type { SectionsHomeData } from "../lib/sections-home.server";
 import { timeNeeds, unasked } from "../lib/time-needs";
 import { type TimePart, timePart } from "../lib/time-part";
-import type {
-  ManagerSummary,
-  TimeAnswer,
-  WorkerSummary,
-} from "../lib/time-summary.server";
+import type { TimeAnswer } from "../lib/time-summary.server";
 import { AccountsPanels } from "./accounts-panels";
 import { AccountsSection } from "./accounts-section";
 import { AttentionStrip } from "./attention-strip";
@@ -144,7 +141,11 @@ function Briefed({
   );
 }
 
-/** The kinds of record these sections show, by the hats worn in them. */
+/**
+ * The kinds of record these sections go by, for the hats worn in them.
+ * Payroll's panels show no Worker, but follow them: an Employer of record is
+ * an Account's by the Workers it pays there.
+ */
 function nudgeKinds(
   { accounts, worker }: Sections,
   pulse: AccountsPulse | null,
@@ -153,7 +154,7 @@ function nudgeKinds(
   if (accounts) kinds.add("account");
   if (worker || pulse?.workforce) kinds.add("worker");
   if (pulse?.payroll) {
-    kinds.add("legal-entity").add("pay-group").add("pay-run");
+    kinds.add("legal-entity").add("pay-group").add("pay-run").add("worker");
   }
   return [...kinds];
 }

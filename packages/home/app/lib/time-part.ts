@@ -1,9 +1,7 @@
+import type { ManagerSummary, TimeSummary } from "@poc/tools/time-home";
+
 import type { StreamedState } from "../components/streamed";
-import type {
-  ManagerSummary,
-  TimeAnswer,
-  TimeSummary,
-} from "./time-summary.server";
+import type { TimeAnswer } from "./time-summary.server";
 
 /** What a section shows of its part of Time's answer. */
 export type TimePart<T> =

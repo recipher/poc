@@ -2551,6 +2551,7 @@ describe("Track's Events", () => {
     cycleKind: "regular",
     payDate: "2027-01-29",
     status: "in-progress",
+    cycleArchived: false,
     milestones: [milestone],
     version: 3,
   };
@@ -2592,6 +2593,7 @@ describe("Track's Events", () => {
     ["a Cycle kind Track doesn't keep", { cycleKind: "Regular" }],
     ["a Pay date that's a time", { payDate: "2027-01-29T00:00:00Z" }],
     ["no status", { status: undefined }],
+    ["no word of whether its cycle is Archived", { cycleArchived: undefined }],
     ["no Milestones", { milestones: undefined }],
     ["a version that isn't whole", { version: 1.5 }],
     ["a Milestone with no id", { milestones: [{ ...milestone, id: "" }] }],

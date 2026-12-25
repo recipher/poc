@@ -10,6 +10,7 @@ import {
   addSchedulablePayGroup,
   addSupplementaryCycle,
   holdCountryYears,
+  listedDrafts,
 } from "../test/schedules.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 
@@ -72,5 +73,42 @@ it("counts every Pay group's Drafts, of every Cycle, and those Out of date, but 
   expect(await data.countAllDrafts()).toEqual({
     drafts: seeded.drafts + 4,
     outOfDate: seeded.outOfDate + 1,
+  });
+});
+
+it("leaves out a Draft whose Pay period is wholly past, as the Schedules list does, but not from what Archiving would discard", async () => {
+  // What the seed leaves on each of the days below.
+  const lastDay = new Date("2026-12-31T23:00:00Z");
+  const dayAfter = new Date("2027-01-01T00:00:00Z");
+  const before = new Map<Date, number>();
+  for (const day of [lastDay, dayAfter]) {
+    vi.setSystemTime(day);
+    before.set(day, (await data.countAllDrafts()).drafts);
+  }
+  vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
+  const { payGroupId, legalEntityId } = await addSchedulablePayGroup(
+    owner,
+    data,
+    "IT",
+  );
+  await holdCountryYears(owner, "IT", { 2026: {}, 2027: {} });
+  await data.generateSchedules(regularCycleOf(payGroupId), {
+    from: "2026-12-01",
+    to: "2027-01-01",
+  });
+
+  /** The Drafts counted on `day`: added for Home, and in the list. */
+  const countedOn = async (day: Date) => {
+    vi.setSystemTime(day);
+    const { drafts } = await data.countAllDrafts();
+    return {
+      home: drafts - before.get(day)!,
+      list: (await listedDrafts(owner, data, legalEntityId)).drafts,
+    };
+  };
+  expect(await countedOn(lastDay)).toEqual({ home: 2, list: 2 });
+  expect(await countedOn(dayAfter)).toEqual({ home: 1, list: 1 });
+  expect(await data.countDrafts(legalEntityId)).toMatchObject({
+    [payGroupId]: { drafts: 2 },
   });
 });
