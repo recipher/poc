@@ -1,7 +1,8 @@
 // Track's Events (ADR 0068), each added to its outbox in the write's own
 // transaction, so it commits with the write or not at all, and published
 // once it has: a Pay run made from a Live Schedule or superseded by a later
-// version, or Cancelled or resumed by its Off-cycle, a Milestone's state or
+// version, or whose Supplementary cycle or Off-cycle was Archived or
+// Restored, a Milestone's state or
 // reason moved, and a Note added. Each names the Pay run, for the platform's
 // forwarder to nudge its pages, and all but a Note's carry it whole, for
 // other Apps' Copies, as it stands when it's added: call them last, once
@@ -34,8 +35,8 @@ export async function announcePayRunAdded(
 }
 
 /**
- * Adds `Pay run changed` for the Pay run `payRunId`, superseded, Cancelled or
- * resumed by System.
+ * Adds `Pay run changed` for the Pay run `payRunId`, superseded, or its
+ * Supplementary cycle or Off-cycle Archived or Restored, by System.
  */
 export async function announcePayRunChanged(
   trx: Transaction<DB>,

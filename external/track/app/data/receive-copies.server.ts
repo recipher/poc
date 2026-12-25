@@ -16,22 +16,16 @@ import {
   isPayGroupEvent,
   isPayrollProviderEvent,
   isSupplementaryCycleEvent,
-  type OffCycleAnnouncedEvent,
-  type OffCycleEvent,
   toEmailKey,
   type WorkerAnnouncedEvent,
   type WorkerEvent,
 } from "@poc/events";
 import { applyToCopy, type ReceivedEvent } from "@poc/events/server";
 import { listCache } from "@poc/fga/server";
-import type { Insertable, Kysely } from "kysely";
+import type { Insertable, Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import {
-  bumpPayRun,
-  lockOffCycle,
-  payRunSnapshot,
-} from "./pay-run-snapshot.server.ts";
+import { bumpPayRun, lockCycle } from "./pay-run-snapshot.server.ts";
 import { announcePayRunChanged } from "./track-events.server.ts";
 
 /**
@@ -166,9 +160,10 @@ export async function receiveWorker(
  * an Operations team, Payroll provider or frequency the Event doesn't
  * carry, from a publisher a deploy behind, is kept as none. A
  * Supplementary cycle's or Off-cycle's Event applies to
- * `supplementary_cycle_copies` or `off_cycle_copies` alike: Archiving an
- * Off-cycle Cancels its Pay run and Restoring it resumes it, both derived,
- * so neither writes a Change, but each announces it (`receiveOffCycle`).
+ * `supplementary_cycle_copies` or `off_cycle_copies` alike. Archiving or
+ * Restoring either shows on its Pay runs, and Cancels or resumes an
+ * Off-cycle's, all derived, so neither writes a Change, but each announces
+ * them (`applyCycle`).
  * Any other Event from Entities is ignored.
  */
 export async function receiveEntities(
@@ -196,37 +191,54 @@ function copyOf<Event extends ReceivedEvent, Table extends keyof DB & string>(
       : undefined;
 }
 
+/** The Copies of the cycles a Pay run can be of, and the column naming each. */
+const cycles = {
+  supplementaryCycleCopies: "supplementaryCycleId",
+  offCycleCopies: "offCycleId",
+} as const;
+
 /**
- * Applies an Off-cycle's Event to `off_cycle_copies` and, when that moves
- * its Pay run's derived status, to or from Cancelled, bumps the Pay run's
- * `version` and announces `Pay run changed`, in the same transaction, so
- * another App's Copy of the Pay run moves too. A Completed one stays
- * Completed, so announces nothing.
+ * Applies a Supplementary cycle's or Off-cycle's `row` to its Copy, `table`,
+ * and, when that Archives or Restores it, bumps the `version` of each of its
+ * Pay runs and announces `Pay run changed`, in the same transaction, so
+ * another App's Copies of them move too.
  */
-async function receiveOffCycle(
+async function applyCycle<Table extends keyof typeof cycles>(
   db: Kysely<DB>,
-  { detail: { offCycle } }: OffCycleEvent | OffCycleAnnouncedEvent,
+  table: Table,
+  row: Insertable<DB[Table]> & CopiedRecord,
 ): Promise<void> {
+  const cycleId: "supplementaryCycleId" | "offCycleId" = cycles[table];
   await db.transaction().execute(async (trx) => {
-    await lockOffCycle(trx, offCycle.id);
-    const payRun = await trx
+    await lockCycle(trx, row.id);
+    const before = await isCycleArchived(trx, table, row.id);
+    await applyToCopy<DB, Table>(trx, table, row);
+    if ((await isCycleArchived(trx, table, row.id)) === before) return;
+    const payRuns = await trx
       .selectFrom("payRuns")
       .select("id")
-      .where("offCycleId", "=", offCycle.id)
-      .forUpdate()
-      .executeTakeFirst();
-    const before = payRun && (await payRunSnapshot(trx, payRun.id));
-    await applyToCopy<DB, "offCycleCopies">(
-      trx,
-      "offCycleCopies",
-      copyRow(offCycle, ["payGroupId", "name"]),
-    );
-    if (!before) return;
-    const after = await payRunSnapshot(trx, before.id);
-    if (after.status === before.status) return;
-    await bumpPayRun(trx, before.id);
-    await announcePayRunChanged(trx, before.id);
+      .where(cycleId, "=", row.id)
+      .orderBy("id")
+      .execute();
+    for (const { id } of payRuns) {
+      await bumpPayRun(trx, id);
+      await announcePayRunChanged(trx, id);
+    }
   });
+}
+
+/** Whether `table` holds the cycle `id` as Archived: not while it's missing. */
+async function isCycleArchived(
+  trx: Transaction<DB>,
+  table: keyof typeof cycles,
+  id: string,
+): Promise<boolean> {
+  const cycle = await trx
+    .selectFrom(table)
+    .select("archived")
+    .where("id", "=", id)
+    .executeTakeFirst();
+  return cycle?.archived ?? false;
 }
 
 /** Entities' Copies, each with the Events it takes. */
@@ -245,11 +257,26 @@ const entitiesCopies: readonly Copy[] = [
       ["payrollProviderId", "frequency"],
     ),
   ),
-  copyOf(isSupplementaryCycleEvent, "supplementaryCycleCopies", ({ detail }) =>
-    copyRow(detail.supplementaryCycle, ["payGroupId", "name", "frequency"]),
-  ),
   (db, event) =>
-    isOffCycleEvent(event) ? receiveOffCycle(db, event) : undefined,
+    isSupplementaryCycleEvent(event)
+      ? applyCycle(
+          db,
+          "supplementaryCycleCopies",
+          copyRow(event.detail.supplementaryCycle, [
+            "payGroupId",
+            "name",
+            "frequency",
+          ]),
+        )
+      : undefined,
+  (db, event) =>
+    isOffCycleEvent(event)
+      ? applyCycle(
+          db,
+          "offCycleCopies",
+          copyRow(event.detail.offCycle, ["payGroupId", "name"]),
+        )
+      : undefined,
   // A Pay run's effective Operations team and Payroll provider, by name.
   copyOf(isOperationsTeamEvent, "operationsTeamCopies", ({ detail }) =>
     copyRow(detail.operationsTeam, ["name", "country"], ["region"]),

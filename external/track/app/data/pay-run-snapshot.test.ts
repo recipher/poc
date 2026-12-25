@@ -18,6 +18,8 @@ import {
   offCycleRecord,
   scheduleEvent,
   scheduleRecord,
+  supplementaryCycleEvent,
+  supplementaryCycleRecord,
   testId,
 } from "../test/events.ts";
 import { announcePayRuns } from "./announce.server.ts";
@@ -114,6 +116,7 @@ describe("the Pay run whole", () => {
       cycleKind: "regular",
       payDate: "2027-01-29",
       status: "not-started",
+      cycleArchived: false,
       milestones: [
         {
           id: ulid,
@@ -274,7 +277,12 @@ describe("an Off-cycle Archived or Restored", () => {
         detail: {
           by: { id: "system" },
           payRunId: payRun.id,
-          payRun: { ...payRun, status: "cancelled", version: 2 },
+          payRun: {
+            ...payRun,
+            status: "cancelled",
+            cycleArchived: true,
+            version: 2,
+          },
         },
       },
     ]);
@@ -286,7 +294,7 @@ describe("an Off-cycle Archived or Restored", () => {
     ]);
   });
 
-  it("announces nothing for a repeat, a late older Event, a rename, or a Completed Pay run, which stays Completed", async () => {
+  it("announces nothing for a repeat, a late older Event or a rename, and a Completed Pay run as still Completed", async () => {
     const { offCycle, payRun } = await anOffCyclePayRun();
     const archived = { ...offCycle, archived: true, version: 3 };
     await receive(
@@ -317,10 +325,12 @@ describe("an Off-cycle Archived or Restored", () => {
       db,
       offCycleEvent("Off-cycle archived", { ...archived, version: 5 }),
     );
-    expect(await announced()).toEqual([]);
-    expect(await announcedAgain(payRun.id)).toMatchObject({
+    const { payRun: completed } = await onlyAnnounced();
+    expect(completed).toMatchObject({
       status: "completed",
+      cycleArchived: true,
     });
+    expect(await announcedAgain(payRun.id)).toEqual(completed);
   });
 
   it("announces a Pay run made after its Off-cycle was Archived as Cancelled already", async () => {
@@ -361,6 +371,114 @@ describe("an Off-cycle Archived or Restored", () => {
       .map(payRunIn)
       .sort((a, b) => b.version - a.version)[0];
     expect(last).toMatchObject({ status: "cancelled", version: 2 });
+  });
+});
+
+describe("a Supplementary cycle Archived or Restored", () => {
+  /** A Supplementary cycle and two of its Schedules, a quarter apart. */
+  function aSupplementaryCycle() {
+    const payGroupId = testId("P");
+    const cycle = supplementaryCycleRecord({ payGroupId });
+    const quarter = { payGroupId, supplementaryCycleId: cycle.id };
+    return {
+      cycle,
+      schedules: [
+        scheduleRecord(quarter),
+        scheduleRecord({
+          ...quarter,
+          periodFirstDay: "2027-04-01",
+          periodLastDay: "2027-06-30",
+          payDate: "2027-06-30",
+        }),
+      ],
+    };
+  }
+
+  it("announces each of its Pay runs changed, by System, Archived then not, their status as it was", async () => {
+    const { cycle, schedules } = aSupplementaryCycle();
+    await receive(
+      db,
+      supplementaryCycleEvent("Supplementary cycle added", cycle),
+    );
+    for (const schedule of schedules) {
+      await receive(db, scheduleEvent(schedule));
+    }
+    const payRuns = (await announced()).map(payRunIn);
+    expect(payRuns).toHaveLength(2);
+
+    await receive(
+      db,
+      supplementaryCycleEvent("Supplementary cycle archived", {
+        ...cycle,
+        archived: true,
+        version: 2,
+      }),
+    );
+    const archived = await announced();
+    await receive(
+      db,
+      supplementaryCycleEvent("Supplementary cycle restored", {
+        ...cycle,
+        version: 3,
+      }),
+    );
+    const restored = await announced();
+
+    expect(archived.map(({ detailType }) => detailType)).toEqual([
+      "Pay run changed",
+      "Pay run changed",
+    ]);
+    expect(archived.map(({ detail }) => detail.by.id)).toEqual([
+      "system",
+      "system",
+    ]);
+    expect(archived.map(payRunIn)).toEqual(
+      expect.arrayContaining(
+        payRuns.map((run) => ({ ...run, cycleArchived: true, version: 2 })),
+      ),
+    );
+    expect(restored.map(payRunIn)).toEqual(
+      expect.arrayContaining(payRuns.map((run) => ({ ...run, version: 3 }))),
+    );
+  });
+
+  it("announces nothing for a rename or a late older Event", async () => {
+    const { cycle, schedules } = aSupplementaryCycle();
+    await receive(db, scheduleEvent(schedules[0]!));
+    await announced();
+
+    await receive(
+      db,
+      supplementaryCycleEvent("Supplementary cycle changed", {
+        ...cycle,
+        name: "Commission",
+        version: 2,
+      }),
+    );
+    await receive(
+      db,
+      supplementaryCycleEvent("Supplementary cycle added", cycle),
+    );
+
+    expect(await announced()).toEqual([]);
+  });
+
+  it("announces a Pay run made after its cycle was Archived as Archived already", async () => {
+    const { cycle, schedules } = aSupplementaryCycle();
+    await receive(
+      db,
+      supplementaryCycleEvent("Supplementary cycle announced", {
+        ...cycle,
+        archived: true,
+      }),
+    );
+
+    await receive(db, scheduleEvent(schedules[0]!));
+
+    expect(await onlyAnnounced()).toMatchObject({
+      detailType: "Pay run added",
+      payRun: { status: "not-started", cycleArchived: true, version: 1 },
+    });
   });
 });
 
