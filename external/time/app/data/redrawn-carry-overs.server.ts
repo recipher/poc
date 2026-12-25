@@ -412,6 +412,7 @@ async function moveOwnParts(
     rule,
     proRated: rule,
     anchor,
+    cutFrom: is.cutFrom,
     days: 0,
   });
   for (const { tier, useBy } of written) {
@@ -562,6 +563,7 @@ async function fillBetween(
         rule,
         proRated: rule,
         anchor: year.anchor,
+        cutFrom: is.cutFrom,
         days: 0,
       });
       await addProtected(

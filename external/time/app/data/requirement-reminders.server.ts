@@ -31,14 +31,11 @@ import {
   type SchedulingRule,
 } from "../lib/scheduling.ts";
 import { leaveYearsReaching } from "../lib/requirements.ts";
-import {
-  announcesNothing,
-  eachApart,
-  readClosedYears,
-} from "./carry-overs.server.ts";
+import { announcesNothing, eachApart } from "./carry-overs.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { workersWithPolicies } from "./workers-in-use.server.ts";
+import { readClosedYears } from "./closed-years.server.ts";
 
 /** A Worker in use with Requirements in their Effective Policy today. */
 interface RequiredWorker {

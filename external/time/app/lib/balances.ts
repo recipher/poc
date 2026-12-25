@@ -54,6 +54,7 @@ import {
   type HeldHolidays,
 } from "./floating-holidays.ts";
 import {
+  type CutFrom,
   type LeaveYearBounds,
   leaveYearHolding,
   type WorkerLeaveYear,
@@ -354,7 +355,7 @@ export function entitlementOf({
   waitingPeriod?: WaitingPeriod | null;
   bounds: LeaveYearBounds;
   /** The twelve months a cut-down Leave year was cut from. */
-  cutFrom?: LeaveYearBounds | undefined;
+  cutFrom?: CutFrom | undefined;
   employment: Employment;
   adjustments?: readonly Adjustment[];
   carryOvers?: readonly CarryOver[];
@@ -653,7 +654,7 @@ export interface Balance {
   year: number;
   bounds: LeaveYearBounds;
   /** The twelve months its Leave year was cut down from, if it was (ADR 0106). */
-  cutFrom?: LeaveYearBounds;
+  cutFrom?: CutFrom;
   entitlement: Entitlement;
   /**
    * Standing Time off in this Leave year, in this Balance’s unit, for

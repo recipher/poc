@@ -53,7 +53,7 @@ import {
   extendCarryOver,
   type NewExtension,
 } from "./carry-over-extensions.server.ts";
-import { readCarryOvers, readClosedYears } from "./carry-overs.server.ts";
+import { readCarryOvers } from "./carry-overs.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
 import { type HeldPattern, readPatterns } from "./held-patterns.server.ts";
 import {
@@ -73,6 +73,7 @@ import {
 } from "./rolling-adjustments.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
+import { readClosedYears } from "./closed-years.server.ts";
 
 /** An Adjustment to make: whose, of which Type, and for which Leave year. */
 export interface NewAdjustment {

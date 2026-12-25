@@ -14,6 +14,16 @@ export interface LeaveYearBounds {
   end: string;
 }
 
+/** The whole twelve months a cut-down Leave year was cut from (ADR 0106). */
+export interface CutFrom extends LeaveYearBounds {
+  /**
+   * The last day of the next Leave year, to which what's left of this one may
+   * be used: only where that isn't twelve months on, as it's a day more into
+   * a leap year from the last day of a month (ADR 0104).
+   */
+  leftUsableTo?: string;
+}
+
 /** One of a Worker's Leave years. */
 export interface WorkerLeaveYear {
   /**
@@ -28,7 +38,7 @@ export interface WorkerLeaveYear {
    * from the day after the last closed one (ADR 0106): what its share of
    * the Allowance is a share of.
    */
-  cutFrom?: LeaveYearBounds;
+  cutFrom?: CutFrom;
   /**
    * The whole months after the Start date it started on, only where that's
    * what it goes by, not a fixed day and month (ADR 0104).
@@ -41,7 +51,7 @@ export interface WorkerLeaveYear {
  * and the months after the Start date it started on, if it went by that.
  */
 export interface ClosedLeaveYear extends LeaveYearBounds {
-  cutFrom?: LeaveYearBounds;
+  cutFrom?: CutFrom;
   monthsAfterStart?: number;
 }
 
@@ -142,16 +152,46 @@ function drawnIn(
   };
 }
 
+/**
+ * The whole twelve months a cut-down Leave year was cut from, of a Worker
+ * employed from `startDate`, which started `monthsAfterStart` it, or on a
+ * fixed day and month: with how long what's left of it lasts, by what it
+ * started on, whatever the Policy says since.
+ */
+export function cutDownFrom(
+  { start, end }: LeaveYearBounds,
+  startDate: string,
+  monthsAfterStart: number | undefined,
+): CutFrom {
+  const next = addDays(end, 1);
+  const lastDay =
+    monthsAfterStart === undefined
+      ? undefined
+      : wholeLeaveYear(
+          { from: "startDate", months: monthsAfterStart },
+          startDate,
+          partsOf(next).year,
+        ).end;
+  return {
+    start,
+    end,
+    ...(lastDay !== undefined &&
+      lastDay !== addDays(addMonths(next, 12), -1) && {
+        leftUsableTo: lastDay,
+      }),
+  };
+}
+
 /** A closed Leave year, named by the year its twelve months started in. */
-const asClosed = ({
-  cutFrom,
-  start,
-  end,
-  monthsAfterStart,
-}: ClosedLeaveYear): WorkerLeaveYear => ({
+const asClosed = (
+  { startDate }: WorkerLeaveYears,
+  { cutFrom, start, end, monthsAfterStart }: ClosedLeaveYear,
+): WorkerLeaveYear => ({
   year: partsOf((cutFrom ?? { start }).start).year,
   bounds: { start, end },
-  ...(cutFrom && { cutFrom }),
+  ...(cutFrom && {
+    cutFrom: cutDownFrom(cutFrom, startDate, monthsAfterStart),
+  }),
   ...(monthsAfterStart !== undefined && { monthsAfterStart }),
 });
 
@@ -169,7 +209,7 @@ export function leaveYearHolding(
   const closed = years.closed.find(
     ({ start, end }) => start <= day && end >= day,
   );
-  if (closed) return asClosed(closed);
+  if (closed) return asClosed(years, closed);
   const its = drawnIn(years, partsOf(day).year);
   const drawn = day < its.bounds.start ? drawnIn(years, its.year - 1) : its;
   const before = years.closed.filter(({ end }) => end < day).at(-1);
@@ -182,7 +222,15 @@ export function leaveYearHolding(
   };
   return bounds.start === start && bounds.end === end
     ? drawn
-    : { ...drawn, bounds, cutFrom: drawn.bounds };
+    : {
+        ...drawn,
+        bounds,
+        cutFrom: cutDownFrom(
+          drawn.bounds,
+          years.startDate,
+          drawn.monthsAfterStart,
+        ),
+      };
 }
 
 /**
@@ -195,7 +243,7 @@ export function leaveYearsNamed(
 ): WorkerLeaveYear[] {
   const { start } = drawnIn(years, year).bounds;
   return inDateOrder([
-    ...years.closed.map(asClosed),
+    ...years.closed.map((closed) => asClosed(years, closed)),
     // The one drawn, wherever closed ones leave it days: from its own first
     // day, or from the day after any of them.
     ...[start, ...years.closed.map(({ end }) => addDays(end, 1))].map((day) =>

@@ -11,7 +11,12 @@ import { addChange } from "@poc/history";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { balancesOf, entitlementOf, proRatedRule } from "../lib/balances.ts";
+import {
+  type Adjustment,
+  balancesOf,
+  entitlementOf,
+  proRatedRule,
+} from "../lib/balances.ts";
 import {
   type CarryOver,
   carryOverRecord,
@@ -24,13 +29,8 @@ import {
 import { pausingTimeOff, waitingPeriodYoursFrom } from "../lib/accrual.ts";
 import { addDays } from "../lib/days.ts";
 import { type EffectivePolicy, proRateByOf } from "../lib/effective-policy.ts";
+import { groupedBy } from "../lib/grouped.ts";
 import { floatingHolidaysCount, floatingOf } from "../lib/floating-holidays.ts";
-import {
-  type LeaveYearBounds,
-  leaveYearsEnded,
-  leaveYearsOf,
-  type WorkerLeaveYear,
-} from "../lib/leave-year.ts";
 import {
   type AverageDayOn,
   averageWorkingDays,
@@ -64,8 +64,6 @@ import {
   closedStepsColumns,
   closedStepsOf,
   columnsOf,
-  cutFromOf,
-  monthsAfterStartOf,
   partOf,
 } from "./carry-over-rows.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
@@ -76,6 +74,13 @@ import {
   waitingPeriodFrom,
 } from "./waiting-period-columns.server.ts";
 import { dayInUnit } from "../lib/units.ts";
+import {
+  readClosedYears,
+  yearsToClose,
+  type ClosedYear,
+  type ClosingWorker,
+  type YearToClose,
+} from "./closed-years.server.ts";
 
 /**
  * What the Carry-over job reads Policies and Time off with: making and
@@ -151,56 +156,6 @@ export async function readCarryOvers(
   );
 }
 
-/** A Leave year a Type closed, as its Carry-over holds it. */
-interface ClosedYear {
-  typeId: string;
-  yearFirstDay: string;
-  yearLastDay: string;
-  cutFrom?: LeaveYearBounds;
-  monthsAfterStart?: number;
-}
-
-/**
- * The closed Leave years of the Workers with `workerIds` on `db`, by
- * Worker, one a Type closed each, oldest first: what `leaveYearsOf` takes,
- * where their Carry-overs aren't read whole.
- */
-export async function readClosedYears(
-  db: Kysely<DB>,
-  workerIds: readonly string[],
-): Promise<Map<string, ClosedYear[]>> {
-  if (workerIds.length === 0) return new Map();
-  const rows = await db
-    .selectFrom("carryOvers")
-    .select([
-      "workerId",
-      "typeId",
-      "yearFirstDay",
-      "yearLastDay",
-      "cutFromFirstDay",
-      "cutFromLastDay",
-      "monthsAfterStart",
-    ])
-    .where("workerId", "=", sql<string>`any(${[...workerIds]}::text[])`)
-    .orderBy("anchor")
-    .execute();
-  const closed = new Map<string, ClosedYear[]>();
-  for (const row of rows) {
-    const { workerId, typeId, yearFirstDay, yearLastDay } = row;
-    closed.set(workerId, [
-      ...(closed.get(workerId) ?? []),
-      {
-        typeId,
-        yearFirstDay,
-        yearLastDay,
-        ...cutFromOf(row),
-        ...monthsAfterStartOf(row),
-      },
-    ]);
-  }
-  return closed;
-}
-
 /** The ids of the Carry-overs in `rows` that closed by Steps, to read them for. */
 const idsWithSteps = (rows: readonly CarryOverRow[]) =>
   rows.flatMap(({ id, stepsCountFrom }) =>
@@ -225,24 +180,6 @@ export async function averageDaysOf(
   };
 }
 
-/** A Worker in use, as making their Carry-overs reads them. */
-interface ClosingWorker {
-  id: string;
-  country: string;
-  accountId: string | null;
-  accountArchived: boolean;
-  startDate: string;
-  /** The day their Length of service counts from, if before the Start date. */
-  serviceDate: string | null;
-  leavingDate: string | null;
-}
-
-/** One of a Worker's Leave years to close, and the Types to close it for. */
-interface YearToClose {
-  leaveYear: WorkerLeaveYear;
-  typeIds: Set<string>;
-}
-
 /**
  * Makes the missing Carry-overs on `today`: for each Worker in use, of
  * every Leave year that has ended since their last Carry-over, oldest
@@ -256,7 +193,8 @@ interface YearToClose {
  * A year is closed only where it ended on or after go-live and on or after
  * the day the Type began counting per Leave year for that Worker
  * (ADR 0073, amended), and they're employed on its anchor, the first day
- * of the next. There's one for every Type that counts in that Policy, even
+ * of the next, and on a day in it, or have an Adjustment of the Type made for
+ * it, as one made before they started may be. There's one for every Type that counts in that Policy, even
  * when nothing carries. Each holds the year's bounds, its anchor, the rule and Waiting period of the Policy, the Allowance it
  * gives the year, with the Type's own and its Steps where it has any, the
  * Types pausing its Accrual where it's on monthly Accrual, the year's Floating
@@ -279,17 +217,38 @@ export async function makeCarryOvers(
     workersWithPolicies(db, today, { includingLeft: true }),
     readCountingSince(db),
   ]);
-  const closedYears = await readClosedYears(
-    db,
-    workers.map(({ id }) => id),
+  const workerIds = workers.map(({ id }) => id);
+  const [closedYears, everyAdjustment] = await Promise.all([
+    readClosedYears(db, workerIds),
+    readAdjustments(db, workerIds),
+  ]);
+  const adjustedBy = groupedBy(
+    everyAdjustment,
+    ({ workerId }) => workerId,
+    (adjustment) => adjustment,
   );
   const yearsOf = (
     worker: ClosingWorker,
     policy: EffectivePolicy,
     closed: readonly ClosedYear[] = [],
-  ) => yearsToClose({ worker, policy, closed, goLive, countingSinceOf, today });
+    adjustments: readonly Adjustment[] = [],
+  ) =>
+    yearsToClose({
+      worker,
+      policy,
+      closed,
+      adjustments,
+      goLive,
+      countingSinceOf,
+      today,
+    });
   const due = workers.flatMap(({ policy, ...worker }) =>
-    yearsOf(worker, policy, closedYears.get(worker.id)).length > 0
+    yearsOf(
+      worker,
+      policy,
+      closedYears.get(worker.id),
+      adjustedBy.get(worker.id),
+    ).length > 0
       ? [{ worker, policy }]
       : [],
   );
@@ -309,7 +268,12 @@ export async function makeCarryOvers(
           .executeTakeFirstOrThrow()),
       };
       const closed = await readClosedYears(trx, [worker.id]);
-      const years = yearsOf(worker, policy, closed.get(worker.id));
+      const years = yearsOf(
+        worker,
+        policy,
+        closed.get(worker.id),
+        await readAdjustments(trx, [worker.id]),
+      );
       let made = 0;
       // In turn: each reads the Carry-over the one before it made.
       for (const year of years) {
@@ -330,62 +294,6 @@ export async function makeCarryOvers(
       summary: (failed, made) =>
         `Couldn't make the Carry-overs of ${failed} Worker${failed === 1 ? "" : "s"}, after making ${made} for the rest: the next run makes them.`,
     },
-  );
-}
-
-/**
- * The Leave years of `worker` to close on `today`, oldest first, each with
- * the Types to close it for, as `makeCarryOvers` says, given the years
- * each Type has `closed`.
- */
-function yearsToClose({
-  worker,
-  policy,
-  closed,
-  goLive,
-  countingSinceOf,
-  today,
-}: {
-  worker: ClosingWorker;
-  policy: EffectivePolicy;
-  closed: readonly ClosedYear[];
-  goLive: string;
-  countingSinceOf: Awaited<ReturnType<typeof readCountingSince>>;
-  today: string;
-}): YearToClose[] {
-  const leaveYears = leaveYearsOf({
-    leaveYear: policy.leaveYear,
-    startDate: worker.startDate,
-    carryOvers: closed,
-  });
-  const lastOf = new Map<string, LeaveYearBounds>(
-    closed.map(({ typeId, yearFirstDay: start, yearLastDay: end }) => [
-      typeId,
-      { start, end },
-    ]),
-  );
-  const employedOn = (day: string) =>
-    worker.startDate <= day &&
-    (worker.leavingDate === null || worker.leavingDate >= day);
-  const toClose = new Map<string, YearToClose>();
-  for (const { type, settings, from } of policy.types) {
-    if (settings.counting.per !== "leaveYear") continue;
-    const since = countingSinceOf(worker, type.id, from);
-    for (const leaveYear of leaveYearsEnded(
-      leaveYears,
-      today,
-      lastOf.get(type.id),
-    )) {
-      const { start, end } = leaveYear.bounds;
-      if (end < goLive || (since !== null && end < since)) continue;
-      if (!employedOn(addDays(end, 1))) continue;
-      const year = toClose.get(start) ?? { leaveYear, typeIds: new Set() };
-      year.typeIds.add(type.id);
-      toClose.set(start, year);
-    }
-  }
-  return [...toClose.values()].sort((a, b) =>
-    a.leaveYear.bounds.start < b.leaveYear.bounds.start ? -1 : 1,
   );
 }
 
@@ -549,6 +457,7 @@ async function makeWorkerCarryOvers(
       rule,
       proRated,
       anchor,
+      cutFrom,
       days: filled.days,
       second,
     });
@@ -893,6 +802,7 @@ export async function fixCarryOversAgain(
           rule: was.rule,
           proRated,
           anchor: was.anchor,
+          cutFrom: was.cutFrom,
           days: carried,
           second,
         });
@@ -927,6 +837,7 @@ export async function fixCarryOversAgain(
       rule: was.rule,
       proRated,
       anchor: was.anchor,
+      cutFrom: was.cutFrom,
       days: carried,
       second,
     });
