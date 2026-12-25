@@ -95,11 +95,14 @@ export const LessThanNote = ({
 /** Save and Cancel, at the foot of a dialog's form. */
 export function Buttons({
   saving,
+  waiting = false,
   label = "Save",
   onCancel,
   children,
 }: {
   saving: boolean;
+  /** Whether it can't be saved yet, while something to be read first loads. */
+  waiting?: boolean;
   label?: string;
   onCancel: () => void;
   children?: ReactNode;
@@ -111,7 +114,7 @@ export function Buttons({
         <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={saving}>
+        <Button type="submit" disabled={saving || waiting}>
           {label}
         </Button>
       </div>

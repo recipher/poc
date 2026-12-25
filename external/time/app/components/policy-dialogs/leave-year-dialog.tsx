@@ -32,6 +32,7 @@ import { titleName, type NamedPolicy } from "./dialog-values";
 import { LeaveYearPreview } from "./leave-year-preview";
 import { LeaveYearsMovingNote } from "./leave-years-moving-note";
 import { WaitingPeriodNotes } from "./waiting-period-notes";
+import { useLeaveYearsMoving } from "../../lib/use-leave-years-moving";
 
 /**
  * Sets when `policy`'s Leave year starts (ADR 0104): on one day and month
@@ -39,8 +40,8 @@ import { WaitingPeriodNotes } from "./waiting-period-notes";
  * after, with a preview of someone's first Leave years by what's chosen and
  * a note where a Type's Waiting period doesn't match it. Below the Default, it says what the
  * layer above gives, and one the Policy sets can be left to the layer above
- * again, once that's saved too. Before saving, it says how many Workers'
- * Leave years the change moves.
+ * again, once that's saved too. It says how many Workers' Leave years the
+ * change moves, and can't be saved while they're being counted.
  */
 export function LeaveYearDialog({
   policy,
@@ -123,6 +124,7 @@ function LeaveYearForm({
     setHandingBack(false);
   };
   const chosen = leaveYearTyped(typed);
+  const moving = useLeaveYearsMoving({ now, typed, action: check?.action });
   const kind = (from: TypedLeaveYear["from"], label: string) => (
     <label className="flex items-center gap-2 text-sm font-medium">
       <input
@@ -252,11 +254,7 @@ function LeaveYearForm({
               Saving leaves it to {handBack.from.name}.
             </p>
           )}
-          <LeaveYearsMovingNote
-            now={now}
-            typed={typed}
-            action={check?.action}
-          />
+          <LeaveYearsMovingNote {...moving} />
           {chosen && (
             <WaitingPeriodNotes notes={waitingPeriodNotesOf(types, chosen)} />
           )}
@@ -264,7 +262,12 @@ function LeaveYearForm({
         <LeaveYearPreview leaveYear={chosen} types={types} today={today} />
       </div>
       <FormError>{errors.form}</FormError>
-      <Buttons saving={saving} label={check ? "Done" : "Save"} onCancel={close}>
+      <Buttons
+        saving={saving}
+        waiting={moving.counting}
+        label={check ? "Done" : "Save"}
+        onCancel={close}
+      >
         {handBack && (
           <Button
             type="button"

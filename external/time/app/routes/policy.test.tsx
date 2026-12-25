@@ -22,6 +22,7 @@ import {
   type TypeSettings,
 } from "../lib/policies";
 import { location, renderAt } from "../test/render";
+import { press } from "../test/press";
 import { chooseOption } from "../test/select";
 
 // Country and Account Policies' pages. Each case uses its own
@@ -384,7 +385,9 @@ describe("a Policy's grid", () => {
     await chooseOption(form, "Month", "January");
     await waitFor(() => expect(form.queryByRole("note")).toBeNull());
     await chooseOption(form, "Month", "April");
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    // Not before it says so.
+    expect(form.getByRole("button", { name: "Save" })).toBeDisabled();
+    await press(form, "Save");
     const set = await (
       await grid("Chile")
     ).findByRole("button", { name: "Leave year starts: 1 April" });
@@ -399,7 +402,7 @@ describe("a Policy's grid", () => {
     expect(await form.findByRole("note")).toHaveTextContent(moves);
     expect(await own()).toEqual({ day: 1, month: 4 });
 
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
     expect(
       await (
         await grid("Chile")
@@ -431,7 +434,7 @@ describe("a Policy's grid", () => {
       expect(form.queryByText(/^Counting the Workers/)).toBeNull(),
     );
     expect(form.queryByRole("note")).toBeNull();
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     expect(
       await (
@@ -500,7 +503,7 @@ describe("a Policy's grid", () => {
     });
     expect(preview.queryByRole("list")).toBeNull();
 
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
     fireEvent.click(
       await (
         await grid("Uruguay")
@@ -537,7 +540,7 @@ describe("a Policy's grid", () => {
       form.getByRole("radio", { name: "On the same day for everyone" }),
     );
     await chooseOption(form, "Month", "April");
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
     const fixed = await (
       await grid(name)
     ).findByRole("button", { name: "Leave year starts: 1 April" });
@@ -677,7 +680,7 @@ describe("a Type's carry-over rule in the grid", () => {
     fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
       target: { value: "30" },
     });
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     expect(
       await (
@@ -712,7 +715,7 @@ describe("a Type's carry-over rule in the grid", () => {
         "A Worker with 7 days left when the Leave year ends takes 7 into the next, to use in its first 18 months. One who is 2 days over starts the next afresh.",
       ),
     ).toBeVisible();
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     const set = await (
       await grid("Italy")
@@ -732,7 +735,7 @@ describe("a Type's carry-over rule in the grid", () => {
     const again = await dialog();
     expect(again.getByRole("checkbox", { name: "No limit" })).toBeChecked();
     await chooseOption(again, "Carried days last", "For 60 months");
-    fireEvent.click(again.getByRole("button", { name: "Save" }));
+    await press(again, "Save");
     expect(
       await (
         await grid("Italy")
@@ -782,7 +785,7 @@ describe("a Type's carry-over rule in the grid", () => {
         "A Worker with 7 days left when the Leave year ends takes 7 into the next, to use in its first 60 months. One who is 2 days over starts the next afresh.",
       ),
     ).toBeVisible();
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     const set = await (
       await grid("Netherlands")
@@ -811,7 +814,7 @@ describe("a Type's carry-over rule in the grid", () => {
       again.getByRole("checkbox", { name: "No limit in the second Tier" }),
     ).toBeChecked();
     fireEvent.click(again.getByRole("button", { name: "Remove" }));
-    fireEvent.click(again.getByRole("button", { name: "Save" }));
+    await press(again, "Save");
     expect(
       await (
         await grid("Netherlands")
@@ -863,7 +866,7 @@ describe("a Type's carry-over rule in the grid", () => {
       { target: { value: "5" } },
     );
     await chooseOption(form, "Second Tier’s days last", "For 6 months");
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     expect(
       await form.findByText(
@@ -894,7 +897,7 @@ describe("a Type's carry-over rule in the grid", () => {
       'input[name="carryOverExpiry"]',
     )!;
     expiry.value = "61";
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     expect(
       await form.findByText(/^Choose how long carried days last/),
@@ -1005,7 +1008,7 @@ describe("a Leave year that starts some months after the Start date", () => {
       "1 Oct 2027 – 30 Sep 202811 days1 year 6 months on 1 Oct 2027",
       "1 Oct 2028 – 30 Sep 202911 days",
     ]);
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     expect(
       await (
@@ -1046,7 +1049,7 @@ describe("a Leave year that starts some months after the Start date", () => {
     await chooseOption(form, "Starts", "6 months after it");
     expect(noted(form, type.name)).toBe(none(type.name));
     // Never refused.
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     // Under the grid.
     const cell = async () =>
@@ -1087,7 +1090,7 @@ describe("a Leave year that starts some months after the Start date", () => {
       "During the Waiting period",
       "Nothing is earned until it ends",
     );
-    fireEvent.click(settings.getByRole("button", { name: "Save" }));
+    await press(settings, "Save");
 
     // It matches now, so its line has gone.
     await waitFor(() => expect(noted(screen, type.name)).toBeNull());
@@ -1113,7 +1116,7 @@ describe("a Type's Waiting period", () => {
       "During the Waiting period",
       "Earned from the Start date, credited once it’s over",
     );
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
     expect(
       await form.findByText("Give a Waiting period of 1 to 24 months"),
     ).toBeVisible();
@@ -1121,7 +1124,7 @@ describe("a Type's Waiting period", () => {
       form.getByRole("spinbutton", { name: "Waiting period length" }),
       { target: { value: "6" } },
     );
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     const set = await (
       await grid("Chad")
@@ -1143,7 +1146,7 @@ describe("a Type's Waiting period", () => {
       again.getByRole("spinbutton", { name: "Waiting period length" }),
     ).toHaveValue(6);
     await chooseOption(again, "Waiting period", "None");
-    fireEvent.click(again.getByRole("button", { name: "Save" }));
+    await press(again, "Save");
     expect(
       await (
         await grid("Chad")
@@ -1256,7 +1259,7 @@ describe("a Type's Protected days", () => {
     );
     fireEvent.click(form.getByRole("checkbox", { name: "Keeping sickness" }));
     await chooseOption(form, "Keeping sickness keeps them", "For 60 months");
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     expect(
       await (
@@ -1301,7 +1304,7 @@ describe("a Type's Protected days", () => {
     );
     const form = await dialog();
     fireEvent.click(form.getByRole("checkbox", { name: `Illness, ${says}` }));
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     await waitFor(async () => {
       const entry = (await policies.defaultPolicy()).entries[type.id];
@@ -1340,7 +1343,7 @@ describe("a Type's Protected days", () => {
     fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
       target: { value: "30" },
     });
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     await (
       await grid("Madagascar")
@@ -1405,7 +1408,7 @@ describe("the Types pausing a Type's Accrual", () => {
     fireEvent.click(
       pausedBy.getByRole("checkbox", { name: "Paused unpaid leave" }),
     );
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     await (
       await grid("Djibouti")
@@ -1461,7 +1464,7 @@ describe("the Types pausing a Type's Accrual", () => {
     expect(
       form.queryByRole("group", { name: "Paused by" }),
     ).not.toBeInTheDocument();
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     await waitFor(async () =>
       expect(
@@ -1554,7 +1557,7 @@ describe("a Type counted per Arrival", () => {
     fireEvent.change(form.getByRole("spinbutton", { name: "Most Blocks" }), {
       target: { value: "3" },
     });
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     const set = await (
       await grid("Liechtenstein")
@@ -1586,7 +1589,7 @@ describe("a Type counted per Arrival", () => {
     fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
       target: { value: "10.5" },
     });
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
     expect(
       await (
         await grid("San Marino")
@@ -1608,7 +1611,7 @@ describe("a Type counted per Arrival", () => {
       form.getByRole("checkbox", { name: "No limit but the Window" }),
     );
     expect(form.queryByRole("spinbutton", { name: "Allowance" })).toBeNull();
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
     expect(
       await (
         await grid("San Marino")
@@ -1639,7 +1642,7 @@ describe("a Type counted per Arrival", () => {
       target: { value: "19" },
     });
     await chooseOption(form, "Window closes in", "years");
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     expect(
       await form.findByText("Give the Window’s close, at most 18 years after"),
@@ -1685,7 +1688,7 @@ describe("a Type counted per Arrival", () => {
     fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
       target: { value: "26" },
     });
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     expect(
       await (
@@ -1870,7 +1873,7 @@ describe("a Policy's Holidays", () => {
     // Only a Type that counts against an Entitlement is offered.
     expect(options.queryByRole("option", { name: "Sickish" })).toBeNull();
     fireEvent.click(options.getByRole("option", { name: "Chosen leave" }));
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     const floating = await (
       await grid("Tanzania")
@@ -1878,7 +1881,7 @@ describe("a Policy's Holidays", () => {
     fireEvent.click(floating);
     form = await dialog();
     fireEvent.click(form.getByRole("radio", { name: /^Fixed/ }));
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     fireEvent.click(
       await (
@@ -1908,7 +1911,7 @@ describe("a Policy's Holidays", () => {
     );
     const form = await dialog();
     fireEvent.click(form.getByRole("radio", { name: /^Floating/ }));
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     expect(
       await form.findByText("Choose the Type they’re added to"),
@@ -2091,7 +2094,7 @@ describe("a Policy's Timesheet", () => {
     fireEvent.click(form.getByRole("radio", { name: /^Required/ }));
     // The renderer's today.
     expect(form.getByLabelText("Applies from")).toHaveValue("2026-06-15");
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     fireEvent.click(
       await (
@@ -2104,7 +2107,7 @@ describe("a Policy's Timesheet", () => {
     fireEvent.change(form.getByLabelText("Applies from"), {
       target: { value: "2027-02-01" },
     });
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     fireEvent.click(
       await (
@@ -2113,7 +2116,7 @@ describe("a Policy's Timesheet", () => {
     );
     form = await dialog();
     fireEvent.click(form.getByRole("radio", { name: /^Optional/ }));
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     fireEvent.click(
       await (
@@ -2140,7 +2143,7 @@ describe("a Policy's Timesheet", () => {
     fireEvent.change(form.getByLabelText("Applies from"), {
       target: { value: "" },
     });
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     expect(
       await form.findByText("Give the date it applies from"),
@@ -2157,7 +2160,7 @@ describe("a Policy's Timesheet", () => {
     await openTimesheet("Acme Construction in Bahamas");
     const form = await dialog();
     fireEvent.click(form.getByRole("radio", { name: /^Off/ }));
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     expect(
       await form.findByText(
@@ -2250,7 +2253,7 @@ describe("a Policy's Standard day", () => {
     fireEvent.change(form.getByLabelText("Minutes"), {
       target: { value: "30" },
     });
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     fireEvent.click(
       await (
@@ -2264,7 +2267,7 @@ describe("a Policy's Standard day", () => {
     fireEvent.change(form.getByLabelText("Minutes"), {
       target: { value: "" },
     });
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     expect(
       await (
@@ -2292,7 +2295,7 @@ describe("a Policy's Standard day", () => {
       fireEvent.change(form.getByLabelText("Minutes"), {
         target: { value: minutes },
       });
-      fireEvent.click(form.getByRole("button", { name: "Save" }));
+      await press(form, "Save");
 
       expect(
         await form.findByText(
@@ -2312,7 +2315,7 @@ describe("a Policy's Standard day", () => {
     fireEvent.change(form.getByLabelText("Minutes"), {
       target: { value: "" },
     });
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     expect(
       await form.findByText("The Default Policy always has a Standard day"),
@@ -2385,7 +2388,7 @@ describe("a Type's unit", () => {
 
     fireEvent.click(await typeButton("Palau", "Unit left leave"));
     let form = await dialog();
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
     const left = {
       ...annual,
       counting: { ...annual.counting, proRate: true },
@@ -2402,7 +2405,7 @@ describe("a Type's unit", () => {
       form.getByRole("radio", { name: /^As the layers above: Days/ }),
     ).toBeChecked();
     fireEvent.click(form.getByRole("radio", { name: /^Days/ }));
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     await waitFor(async () =>
       expect((await policies.policyAt("PW", null))?.entries[type.id]).toEqual({
@@ -2469,7 +2472,7 @@ describe("a Type's unit", () => {
     expect(
       restating.getByRole("spinbutton", { name: "Most carried over, hours" }),
     ).toHaveValue(null);
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     expect(
       await form.findByText(/^Give an Allowance in whole hours and minutes/),
@@ -2491,7 +2494,7 @@ describe("a Type's unit", () => {
     expect(
       restating.getByRole("spinbutton", { name: "Allowance, minutes" }),
     ).toHaveValue(30);
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     const set = await (
       await grid("Faroe Islands")
@@ -2531,7 +2534,7 @@ describe("a Type's unit", () => {
       form.getByRole("spinbutton", { name: "Most carried over, hours" }),
       { target: { value: "160" } },
     );
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     expect(
       await form.findByText(
@@ -2541,7 +2544,7 @@ describe("a Type's unit", () => {
     expect((await policies.policyAt("BG", null))?.entries).toEqual({});
 
     fireEvent.change(secondCap, { target: { value: "40" } });
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
     // The open dialog hides the grid. On a loaded CI runner this save and
     // the page's reload outlasted the shared wait (vitest.setup.ts), so the
     // close gets longer, and the test room for it (below).
@@ -2632,7 +2635,7 @@ describe("a Policy's Full-time week", () => {
     fireEvent.change(form.getByLabelText("Days a week"), {
       target: { value: "4" },
     });
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
     expect(
       await form.findByText(
         "Give both: 1 to 7 days a week, and more than 0 hours, at most 24h a day",
@@ -2640,7 +2643,7 @@ describe("a Policy's Full-time week", () => {
     ).toBeVisible();
 
     fireEvent.change(form.getByLabelText("Hours"), { target: { value: "32" } });
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
     fireEvent.click(
       await (
         await grid("Pitcairn Islands")
@@ -2657,7 +2660,7 @@ describe("a Policy's Full-time week", () => {
     });
     fireEvent.change(form.getByLabelText("Hours"), { target: { value: "" } });
     fireEvent.change(form.getByLabelText("Minutes"), { target: { value: "" } });
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
     expect(
       await (
         await grid("Pitcairn Islands")
@@ -2701,7 +2704,7 @@ describe("a Type's Pro-rate setting", () => {
         "Every Worker gets the whole Allowance, whatever their Working pattern.",
       ),
     ).toBeVisible();
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await press(form, "Save");
 
     expect(
       await (

@@ -20,6 +20,7 @@ import {
   resolveType,
 } from "../lib/effective-policy";
 import { previewedTypesIn } from "../lib/leave-year-preview";
+import { typedLeaveYearOf } from "../lib/leave-year-setting";
 import { familyNames, type Family } from "../lib/policies";
 import { waitingPeriodNotesIn } from "../lib/waiting-period-note";
 import { HolidaysDialog } from "./policy-dialogs/holidays-dialog";
@@ -38,6 +39,7 @@ import {
   usePolicySetup,
   stepsPart,
 } from "./policy-setup/use-policy-setup";
+import { useLeaveYearsMoving } from "../lib/use-leave-years-moving";
 
 /** The wizard's steps, in order. */
 const steps = [
@@ -125,6 +127,15 @@ export function PolicySetupWizard({
     parentStack.length > 0
       ? resolveLeaveYear(parentStack).leaveYear
       : undefined;
+  // Told before it's added, however its Leave year was chosen.
+  const moving = useLeaveYearsMoving({
+    now: inheritedLeaveYear,
+    typed:
+      step === steps.length - 1 && setup.leaveYear
+        ? typedLeaveYearOf(setup.leaveYear)
+        : undefined,
+    action,
+  });
   const inheritedHolidays = resolveHolidays(parentStack).holidays;
   const inheritedTimesheet = resolveTimesheet(parentStack).timesheet;
 
@@ -251,6 +262,7 @@ export function PolicySetupWizard({
                   holidays: inheritedHolidays,
                   timesheet: inheritedTimesheet,
                 }}
+                moving={moving}
                 types={types}
                 parentStack={parentStack}
                 typeName={typeName}
@@ -284,7 +296,7 @@ export function PolicySetupWizard({
                 Next
               </Button>
             ) : (
-              <Button disabled={adding} onClick={submit}>
+              <Button disabled={adding || moving.counting} onClick={submit}>
                 Add Policy
               </Button>
             )}
