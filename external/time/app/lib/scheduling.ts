@@ -498,6 +498,12 @@ export type StandingPieceOfType = Omit<SchedulingPiece, "lastDay"> & {
   occasionId?: string | null;
 };
 
+/** `piece`'s last day: an open one's is `today`, or its first day if later. */
+export const lastDayBy = (
+  { firstDay, lastDay }: Pick<StandingPieceOfType, "firstDay" | "lastDay">,
+  today: string,
+) => lastDay ?? (today > firstDay ? today : firstDay);
+
 /**
  * The pieces of `pieces` of the Type `typeId`, as the rules judge them:
  * an open piece runs to `today`, or its first day if later. Time off for an
@@ -524,7 +530,7 @@ export const piecesOfType = (
         id,
         state,
         firstDay,
-        lastDay: lastDay ?? (today > firstDay ? today : firstDay),
+        lastDay: lastDayBy({ firstDay, lastDay }, today),
         startsAfternoon,
         endsMorning,
         ...(given && { given }),
