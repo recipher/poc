@@ -728,9 +728,10 @@ export const payRunRecord = z.object({
 /**
  * A `Pay run added` or `Pay run changed` Event's `detail`: its own id; its
  * Author, System for a Pay run made or superseded from a Schedule, or
- * whose Supplementary cycle or Off-cycle was Archived or Restored; the Pay run's id, Track's own,
- * the same across its Schedule versions; and the Pay run whole, for a Copy,
- * added additively, so missing from a publisher a deploy behind.
+ * whose Supplementary cycle or Off-cycle was Archived or Restored; the Pay
+ * run's id, Track's own, the same across its Schedule versions; and the Pay
+ * run whole, for a Copy, added additively, so missing from a publisher a
+ * deploy behind.
  */
 export const payRunDetail = z.object({
   id: ulid,

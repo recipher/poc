@@ -1,5 +1,6 @@
-// What Time's `GET /home` may answer, of the shape Time answers by: for Home's own tests,
-// and for the stand-in Time Home asks in e2e (`packages/e2e/stub/time-app.ts`).
+// What Time's `GET /home` may answer, of the shape Time answers by: for
+// Home's own tests, and for the stand-in Time Home asks in e2e
+// (`packages/e2e/stub/time-app.ts`).
 
 import type { ManagerSummary, WorkerSummary } from "@poc/tools/time-home";
 

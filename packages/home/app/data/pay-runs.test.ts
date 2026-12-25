@@ -234,11 +234,13 @@ describe("the Active Pay runs", () => {
     const { activePayRuns } = await holding(
       { cycleKind: "supplementary", cycleArchived: true },
       { cycleKind: "supplementary" },
+      { cycleKind: "off-cycle", cycleArchived: true },
     );
 
     expect(activePayRuns.map((run) => [run.id, run.archived])).toEqual([
       ["run-1", true],
       ["run-2", false],
+      ["run-3", true],
     ]);
   });
 

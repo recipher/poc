@@ -397,7 +397,11 @@ test.describe("a Worker's Home while Time fails", () => {
 
     // Still failing, it says so again.
     const tryAgain = home.getByRole("button", { name: "Try again" });
+    const retried = page.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith("/home.data"),
+    );
     await tryAgain.click();
+    await (await retried).finished();
     await expect(tryAgain).toBeEnabled();
     await expect(alert).toBeVisible();
 

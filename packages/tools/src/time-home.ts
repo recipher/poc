@@ -1,7 +1,8 @@
 // What Time's `GET /home` answers, and Home reads: Time's types and Home's
 // check are both this. Each side may run it a deploy behind the other, so
-// change it by expand and contract (ADR 0024): add a field as `.optional()`,
-// and take one away only once no Home that needs it is running.
+// change it by expand and contract (ADR 0024): add a field as `.optional()`;
+// have Home take a new enum value or `kind` a deploy before Time gives one;
+// and take a field away only once no Home that needs it is running.
 import { z } from "zod";
 
 const count = z.int().nonnegative();
