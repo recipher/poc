@@ -11,6 +11,7 @@ import {
   daysText,
   type DayUnit,
   type FullTimeWeek,
+  shownDays,
   type Type,
   type TypeSettings,
   type WaitingPeriod,
@@ -192,9 +193,12 @@ const noticeText = ({ amount, unit }: NoticeLength) => {
   return amount === 1 ? `1 ${one}’s` : `${amount} ${unit}’`;
 };
 
-/** A length as the pages say it: "4 weeks", "1 week", "2.5 days". */
+/**
+ * A length as the pages say it, to two decimal places: "4 weeks", "1 week",
+ * "2.5 days".
+ */
 export const ruleLengthText = ({ amount, unit }: RuleLength) =>
-  unit === "weeks" ? weeksText(amount) : daysText(amount);
+  unit === "weeks" ? weeksText(shownDays(amount)) : daysText(amount);
 
 /** A Season as the pages say it: "between 1 May and 30 Sep". */
 const betweenText = ({ from, to }: Season) =>

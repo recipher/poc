@@ -95,12 +95,6 @@ export interface AppliedTotal {
   length: RuleLength;
   cutDownFrom?: RuleLength;
   madeUp?: string;
-  /**
-   * What a week counts as, in `length`'s unit, for a rule in weeks, so that
-   * each day counts as its share of one (`countsTowards`): 1, or the days
-   * it was cut down in. None for a rule in days, where a day is a day.
-   */
-  aWeek?: number;
   booked: number;
   toBook: number;
   line: string;
@@ -148,8 +142,9 @@ const lineOf = (requirement: Omit<AppliedBlockRequirement, "line">) =>
 
 /**
  * How much of a total is booked and still to book, as the pages say it, for
- * `ruleLengthText` to word: to two decimal places that add up to it, what's
- * booked never rounded up.
+ * `ruleLengthText` to word: to two decimal places that add up to it as
+ * shown, what's booked never rounded up, so that some is always still to
+ * book. Asked only of a total not all booked.
  */
 export function shownProgressOf({
   length: { amount, unit },
@@ -158,10 +153,14 @@ export function shownProgressOf({
   booked: RuleLength;
   toBook: RuleLength;
 } {
-  const shown = Math.floor(Math.min(booked, amount) * 100 + epsilon) / 100;
+  const all = shownDays(amount);
+  const shown = Math.min(
+    Math.floor(booked * 100 + epsilon) / 100,
+    shownDays(all - 0.01),
+  );
   return {
     booked: { amount: shown, unit },
-    toBook: { amount: shownDays(amount - shown), unit },
+    toBook: { amount: shownDays(all - shown), unit },
   };
 }
 
@@ -222,9 +221,12 @@ interface Judging {
 /**
  * The part of the Leave year `bounds` the Worker is employed, its first
  * and last days, and how a Requirement's length is cut down to it: to its
- * share of the year's days, or of the twelve months `cutFrom`, in days,
- * rounded down to the half day, a week as many as the Worker works one on
- * the first day, with why. None where they're employed on no day of it.
+ * share of the year's days, or of the twelve months `cutFrom`, rounded down
+ * to the half day, a week as many days as the Worker works one on the first
+ * day, with why. A Block's is then in days; a total's in weeks is still in
+ * weeks, that many days as their share of one on the first day, as each of
+ * its days counts as its own share (`countsTowards`). None where they're
+ * employed on no day of it.
  */
 export function employedPartOf({
   calendar,
@@ -243,9 +245,9 @@ export function employedPartOf({
       : bounds.end;
   if (from > to) return undefined;
   const wholeYear = cutFrom ?? bounds;
-  const days = dayNumber(to) - dayNumber(from) + 1;
+  const dayCount = dayNumber(to) - dayNumber(from) + 1;
   const of = dayNumber(wholeYear.end) - dayNumber(wholeYear.start) + 1;
-  const share = days / of;
+  const share = dayCount / of;
   return {
     from,
     to,
@@ -253,18 +255,20 @@ export function employedPartOf({
       rule: Requirement,
     ): Pick<AppliedRequirement, "length" | "cutDownFrom" | "madeUp"> => {
       if (share >= 1) return { length: rule.length };
-      const whole = inDays(rule.length, daysAWeekOn(calendar, from));
-      const length = {
-        amount: Math.floor(whole * 2 * share + epsilon) / 2,
-        unit: "days" as const,
-      };
+      const aWeek = daysAWeekOn(calendar, from);
+      const whole = inDays(rule.length, aWeek);
+      const days = Math.floor(whole * 2 * share + epsilon) / 2;
+      const length: RuleLength =
+        isTotal(rule) && rule.length.unit === "weeks"
+          ? { amount: days / aWeek, unit: "weeks" }
+          : { amount: days, unit: "days" };
       return {
         length,
         cutDownFrom: rule.length,
         madeUp: cutDownText(rule, length, {
           from: reason && { day: from, reason },
           to: to < bounds.end ? to : undefined,
-          days,
+          days: dayCount,
           of,
         }),
       };
@@ -290,15 +294,15 @@ export function requirementsOf(judging: Judging): AppliedRequirement[] {
 }
 
 /**
- * What a whole Working day `date` counts towards a total: its share of
- * `aWeek` by the Working pattern in force on it, a fifth for a Worker
- * working five days a week then, or with none, a day.
+ * What a whole Working day `date` counts towards a total of `length`: in
+ * weeks, its share of one by the Working pattern in force on it, a fifth
+ * for a Worker working five days a week then; in days, a day.
  */
 export const countsTowards = (
-  { aWeek }: Pick<AppliedTotal, "aWeek">,
+  { length }: Pick<AppliedTotal, "length">,
   calendar: WorkingCalendar,
   date: string,
-) => (aWeek === undefined ? 1 : aWeek / daysAWeekOn(calendar, date));
+) => (length.unit === "weeks" ? 1 / daysAWeekOn(calendar, date) : 1);
 
 /**
  * The Requirement of a total in `rules` where it applies in the Leave year
@@ -309,8 +313,7 @@ export const countsTowards = (
  * to its length, not yet booked before; after, met or unmet.
  *
  * Its length is cut down where `employed` or `cutFrom` leaves only part of
- * the year, as a Block's is (`blockRequirementsOf`), a rule in weeks still
- * counting each day as its share of one. It doesn't apply where that comes
+ * the year (`employedPartOf`), one in weeks staying in weeks. It doesn't apply where that comes
  * to nothing, or to more than the Working days employed do.
  */
 export function totalRequirementOf({
@@ -326,13 +329,9 @@ export function totalRequirementOf({
   const part = rule && employedPartOf({ calendar, bounds, cutFrom, employed });
   if (!part) return undefined;
   const lengths = part.lengthOf(rule);
-  const { amount, unit } = lengths.length;
-  const week =
-    rule.length.unit === "days"
-      ? {}
-      : { aWeek: unit === "weeks" ? 1 : daysAWeekOn(calendar, part.from) };
+  const { amount } = lengths.length;
   const counted = (days: readonly string[]) =>
-    days.reduce((sum, day) => sum + countsTowards(week, calendar, day), 0);
+    days.reduce((sum, day) => sum + countsTowards(lengths, calendar, day), 0);
   const holds = counted(workingDaysBetween(calendar, part.from, part.to));
   if (amount <= 0 || amount > holds + epsilon) return undefined;
   // Their Blocks, as those never cover a day twice.
@@ -343,8 +342,8 @@ export function totalRequirementOf({
     (sum, { firstDay, lastDay, startsAfternoon, endsMorning }) =>
       sum +
       counted(workingDaysBetween(calendar, firstDay, lastDay)) -
-      (startsAfternoon ? countsTowards(week, calendar, firstDay) / 2 : 0) -
-      (endsMorning ? countsTowards(week, calendar, lastDay) / 2 : 0),
+      (startsAfternoon ? countsTowards(lengths, calendar, firstDay) / 2 : 0) -
+      (endsMorning ? countsTowards(lengths, calendar, lastDay) / 2 : 0),
     0,
   );
   const enough = booked + epsilon >= amount;
@@ -353,7 +352,6 @@ export function totalRequirementOf({
     rule,
     state: standsAs(enough, ended),
     ...lengths,
-    ...week,
     booked: withoutNoise(booked),
     toBook: enough ? 0 : withoutNoise(amount - booked),
   };

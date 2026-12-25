@@ -91,7 +91,7 @@ export function lastFitOf({
   employed,
   today,
 }: {
-  total: Pick<AppliedTotal, "toBook" | "aWeek">;
+  total: Pick<AppliedTotal, "length" | "toBook">;
   taken: readonly TakenDays[];
   calendar: WorkingCalendar;
   bounds: LeaveYearBounds;

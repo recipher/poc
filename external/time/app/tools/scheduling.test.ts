@@ -452,22 +452,22 @@ describe("the Balance Tools' scheduling", () => {
     expect(await myTimeOff(worker, "2026-12-16")).not.toHaveProperty("note");
   });
 
-  it("counts a total cut down by the Start date in days, with what it was cut down from", async () => {
+  it("counts a total cut down by the Start date in weeks still, with what it was cut down from", async () => {
     // From Wednesday 1 July: 184 of the year's 365 days, so 4 weeks is 20
-    // days cut down to 10: the year's last 10 start on Thursday 17 December.
+    // days cut down to 10, 2 weeks: the year's last 10 start on Thursday 17 December.
     const worker = await aWorkerIn("NL", "2026-07-01");
 
     const result = await myTimeOff(worker, "2026-12-01");
 
     expect(requirementsIn(result, jaarverlof)).toEqual([
       {
-        rule: "10 days in the Leave year",
+        rule: "2 weeks in the Leave year",
         state: "notYetBooked",
         cutDownFrom: "4 weeks",
       },
     ]);
     expect(result.note).toContain(
-      "10 days is still to book, in however many pieces, and the last day it could start and still fit is 2026-12-17",
+      "2 weeks is still to book, in however many pieces, and the last day it could start and still fit is 2026-12-17",
     );
   });
 
