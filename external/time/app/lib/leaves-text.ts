@@ -276,10 +276,19 @@ export const beforeEarnedText = (typeName: string, leaves: readonly Leaves[]) =>
       : [],
   );
 
-/** A warning for each Leave year a request takes more of than is left. */
+/**
+ * A warning for each Leave year a request takes more of than is left, but
+ * where `beforeEarnedText` says as many aren't earned yet: they're the same
+ * days, so it would say nothing more.
+ */
 export const moreThanLeftText = (typeName: string, leaves: readonly Leaves[]) =>
   leaves
-    .filter(({ more }) => more > 0)
+    .filter(
+      ({ more, beforeEarned, unit = "days" }) =>
+        more > 0 &&
+        (!beforeEarned ||
+          amountText(beforeEarned.more, unit) !== amountText(more, unit)),
+    )
     .map(
       (entry) =>
         `That’s ${amountText(entry.more, entry.unit ?? "days")} more ${typeName} than is left${whichYearText(entry, leaves)}.`,

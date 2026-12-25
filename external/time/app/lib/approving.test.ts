@@ -41,6 +41,30 @@ describe("approving a request that counts per Leave year", () => {
     });
   });
 
+  it("says days not yet earned and not left either once, by the Leave year", () => {
+    const early = {
+      ...year(2026),
+      days: 3,
+      left: -3,
+      more: 3,
+      beforeEarned: { on: "2026-12-31", more: 3 },
+    };
+    const agreesTo = (leaves: Parameters<typeof approvingOf>[0]["leaves"]) =>
+      approvingOf({ ...nothing, typeName: "Annual leave", leaves }).agrees.map(
+        ({ line }) => line,
+      );
+    const notEarned =
+      "That’s 3 days more Annual leave than will have been earned by 31 Dec.";
+    expect(agreesTo([early])).toEqual([notEarned]);
+    // As many in another Leave year are other days.
+    expect(
+      agreesTo([early, { ...year(2027), days: 3, left: -3, more: 3 }]),
+    ).toEqual([
+      notEarned,
+      "That’s 3 days more Annual leave than is left in the Leave year to 31 Dec 2027.",
+    ]);
+  });
+
   it("gives what's left in each Leave year it crosses", () => {
     expect(
       approvingOf({

@@ -1,4 +1,4 @@
-import { testDb } from "@poc/db/testing";
+import type { WorkerRecord } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
 import type { Country } from "@poc/ui/lib/countries";
@@ -6,11 +6,8 @@ import { pickDate } from "@poc/ui/testing";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import type { DB } from "../../db/types.ts";
 import { createEntitlementsData } from "../data/entitlements.server";
-import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
-import { createTimeData } from "../data/workers.server";
 import {
   doesNotCount,
   noCarryOver,
@@ -18,6 +15,7 @@ import {
   type TypeSettings,
 } from "../lib/policies";
 import { type LeaveYear } from "../lib/leave-year-setting";
+import { leaveYearFixtures } from "../test/leave-year-fixtures";
 import { renderAt as renderPage } from "../test/render";
 
 // Workers in different Leave years (ADR 0104), as Team's rows and the Time
@@ -25,38 +23,8 @@ import { renderAt as renderPage } from "../test/render";
 // with a Step (ADR 0105), Japan's from 6 months after it with a Waiting
 // period as long, and Fiji's from 1 January, counting nothing per Leave year.
 
-const db = await testDb<DB>();
-const owner = await testDb<DB>({ owner: true });
-const data = createTimeData(db);
-const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const policies = createPoliciesData(db, alice, memoryPublisher());
+const { db, alice, policies, time: data, hired } = await leaveYearFixtures();
 const timeOff = createTimeOffData(db, alice, memoryPublisher());
-
-let made = 0;
-/** A Worker of the test's own, on no Account. */
-async function hired(country: Country, startDate: string) {
-  made += 1;
-  const worker = {
-    id: `01KH00000000000000000DY${String(made).padStart(3, "0")}`,
-    name: `Worker ${String(made).padStart(3, "0")}`,
-    role: "Engineer",
-    status: "Active",
-    location: "Capital",
-    email: `different-${made}@example.com`,
-    country,
-    region: null,
-    startDate,
-    leavingDate: null,
-    serviceDate: null,
-    accountId: null,
-    payGroupId: null,
-    archived: false,
-    version: 1,
-  };
-  await owner.insertInto("workerCopies").values(worker).execute();
-  return worker;
-}
-type Hired = Awaited<ReturnType<typeof hired>>;
 
 const settings = (counting: Partial<PerLeaveYear>): TypeSettings => ({
   approval: true,
@@ -90,7 +58,7 @@ async function policyIn(
 }
 
 /** Adds `worker`'s Annual leave, asked for on its first day. */
-async function booked(worker: Hired, firstDay: string, lastDay: string) {
+async function booked(worker: WorkerRecord, firstDay: string, lastDay: string) {
   const added = await timeOff.addTimeOff(
     {
       workerId: worker.id,
@@ -106,8 +74,8 @@ async function booked(worker: Hired, firstDay: string, lastDay: string) {
 }
 
 /** Vietnam's, 2 years in, and Japan's, in the first part year. */
-let linh: Hired;
-let kenji: Hired;
+let linh: WorkerRecord;
+let kenji: WorkerRecord;
 
 beforeAll(async () => {
   for (const name of ["Study leave", "Annual leave", "Wellbeing leave"]) {
@@ -149,8 +117,8 @@ beforeAll(async () => {
     { day: 1, month: 1 },
     { "Annual leave": { ...settings({}), counting: doesNotCount } },
   );
-  linh = await hired("VN", "2024-01-15");
-  kenji = await hired("JP", "2026-05-01");
+  linh = await hired("2024-01-15", { country: "VN" });
+  kenji = await hired("2026-05-01", { country: "JP" });
 });
 
 /** An Approver of `workers`, and of nobody else. */
@@ -166,7 +134,7 @@ const approverOf = (...workers: { id: string }[]) => ({
   ) as Grants,
 });
 /** The User who owns `worker`'s Worker, and no other. */
-const ownerOf = (worker: Hired) => ({
+const ownerOf = (worker: WorkerRecord) => ({
   policies,
   timeOff,
   email: worker.email,
@@ -203,14 +171,14 @@ const rowsOf = (counts: HTMLElement) =>
 
 describe("Team's rows", () => {
   /** The listed `worker`'s row. */
-  const row = async (worker: Hired) =>
+  const row = async (worker: WorkerRecord) =>
     within(await screen.findByRole("region", { name: "Team" })).findByRole(
       "link",
       { name: new RegExp(worker.name) },
     );
 
   it("say what each Worker has left of the first Type on their cards, and when their own Leave year ends", async () => {
-    const thu = await hired("VN", "2025-07-15");
+    const thu = await hired("2025-07-15", { country: "VN" });
     await booked(thu, "2026-06-15", "2026-07-10");
     renderAt("/team", approverOf(linh, thu));
 
@@ -224,7 +192,7 @@ describe("Team's rows", () => {
   });
 
   it("say how far over, and what's to come to one with none yet", async () => {
-    const over = await hired("VN", "2025-07-15");
+    const over = await hired("2025-07-15", { country: "VN" });
     await booked(over, "2026-06-01", "2026-07-07");
     renderAt("/team", approverOf(over, kenji));
 
@@ -242,7 +210,7 @@ describe("Team's rows", () => {
       { day: 1, month: 1 },
       { "Annual leave": settings({ accrual: "monthly" }) },
     );
-    const joined = await hired("PG", "2026-04-13");
+    const joined = await hired("2026-04-13", { country: "PG" });
     const adjusted = await createEntitlementsData(
       db,
       alice,
@@ -269,7 +237,7 @@ describe("Team's rows", () => {
   });
 
   it("have no line for a Worker with no Type counted per Leave year", async () => {
-    const mere = await hired("FJ", "2020-01-06");
+    const mere = await hired("2020-01-06", { country: "FJ" });
     renderAt("/team", approverOf(mere));
 
     expect(await row(mere)).not.toHaveTextContent(/left|Annual leave/);
@@ -319,7 +287,7 @@ describe("The Time off form", () => {
     expect(counts).not.toHaveTextContent(/Leaves 21 days|throughout/);
   });
 
-  it("says when a first part year's days are to come, still warning and refusing nothing", async () => {
+  it("says when a first part year's days are to come, warning once and refusing nothing", async () => {
     const { form, counts } = await saying("/my-time-off/2025", ownerOf(kenji), [
       "Monday 5 October 2026",
       "Tuesday 6 October 2026",
@@ -331,8 +299,12 @@ describe("The Time off form", () => {
       ),
     ).toBeVisible();
     expect(
-      within(counts).getByText("That’s 2 days more Annual leave than is left."),
+      within(counts).getByText(
+        "That’s 2 days more Annual leave than will have been earned by 6 Oct.",
+      ),
     ).toHaveClass("text-amber-700");
+    // The same days, so said once.
+    expect(counts).not.toHaveTextContent("than is left");
     expect(form.getByRole("button", { name: "Request leave" })).toBeEnabled();
 
     // On into the Leave year whose days they are.
@@ -347,7 +319,7 @@ describe("The Time off form", () => {
     );
     expect(
       within(counts).getByText(
-        "That’s 1 day more Annual leave than is left in the Leave year to 31 Oct 2026.",
+        "That’s 1 day more Annual leave than will have been earned by 30 Oct.",
       ),
     ).toHaveClass("text-amber-700");
     expect(form.getByRole("button", { name: "Request leave" })).toBeEnabled();

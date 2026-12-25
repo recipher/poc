@@ -11,6 +11,7 @@ import {
 } from "./leave-year.ts";
 import type { LeaveYear } from "./leave-year-setting.ts";
 import { redrawnYearsOf, sameLeaveYear } from "./redrawn-years.ts";
+import { numbersFrom } from "../test/numbers.ts";
 
 // A Worker's Leave years redrawn when their Start date is corrected (ADR
 // 0104, ADR 0106), in dates alone: which each closed one becomes, what
@@ -222,15 +223,6 @@ describe("An Adjustment's day", () => {
     ).toBe("2026-03-01");
   });
 });
-
-/** Numbers from 0 to below 1, the same each run for a `seed`. */
-function numbersFrom(seed: number) {
-  let state = seed;
-  return () => {
-    state = (state * 1664525 + 1013904223) % 4294967296;
-    return state / 4294967296;
-  };
-}
 
 describe("After any run of corrections, switches and job runs", () => {
   it("every day from the first closed Leave year falls in exactly one", () => {
