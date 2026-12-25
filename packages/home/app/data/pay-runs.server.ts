@@ -30,8 +30,8 @@ export interface ActivePayRun {
   /** The open Milestone planned first, or `null` when it has none. */
   nextMilestone: { name: string; plannedDate: string } | null;
   /**
-   * Whether its Pay group, Legal Entity or Account is Archived, as Home's
-   * Copies say.
+   * Whether any of its parents is Archived: its Pay group, Legal Entity or
+   * Account, as Home's Copies say, or its Supplementary cycle, as Track does.
    */
   archived: boolean;
 }
@@ -146,6 +146,7 @@ export async function listActivePayRuns(
       "payRunCopies.cycleKind",
       "payRunCopies.payDate",
       "payRunCopies.status",
+      "payRunCopies.cycleArchived",
       isOverdue(today).as("overdue"),
       "next.name as milestone",
       "next.plannedDate",
@@ -187,6 +188,7 @@ export async function listActivePayRuns(
       row.payGroupArchived,
       row.legalEntityArchived,
       row.accountArchived,
+      row.cycleArchived,
     ].includes(true),
   }));
 }

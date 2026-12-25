@@ -270,6 +270,8 @@ export const payRuns = (today: string): PayRunRecord[] =>
         cycleKind,
         payDate,
         status,
+        // The Cancelled one's Off-cycle is.
+        cycleArchived: status === "cancelled",
         milestones: milestones.map(
           ([name, days], position): PayRunMilestone => ({
             id: `01M9H0ME0000000000000MS${number}${position}`,

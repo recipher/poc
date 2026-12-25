@@ -21,13 +21,24 @@ it("lists every migration in the folder in the index, and nothing else", async (
   expect(Object.keys(migrations).sort()).toEqual(names.sort());
 });
 
-describe("expanding Home's Copies", () => {
-  const options = {
-    app: "home",
-    appPassword: appConnection("home").password,
-    migrations,
-  };
+const options = {
+  app: "home",
+  appPassword: appConnection("home").password,
+  migrations,
+};
 
+/** Migrates down until `name` is the latest migration applied. */
+async function downTo(name: string): Promise<void> {
+  for (;;) {
+    const { migration } = await migrate(owner, {
+      ...options,
+      direction: "down",
+    });
+    if (migration === name || migration === undefined) return;
+  }
+}
+
+describe("expanding Home's Copies", () => {
   /** A Copy's row as the code a deploy behind writes it. */
   const old = {
     id: "01KH00000000000000000000X1",
@@ -37,7 +48,7 @@ describe("expanding Home's Copies", () => {
   };
 
   it("keeps the rows the old code wrote, with nothing yet in the new columns, and still takes its writes", async () => {
-    await migrate(owner, { ...options, direction: "down" });
+    await downTo("2026120900_add_copies");
     for (const table of ["workerCopies", "accountCopies"] as const) {
       await owner.insertInto(table).values(old).execute();
     }

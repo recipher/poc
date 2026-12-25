@@ -79,19 +79,19 @@ async function apply(
       : undefined;
   }
   if (isPayRunEvent(event) && event.detail.payRun) {
-    const { id, payGroupId, cycleKind, payDate, status, milestones, version } =
-      event.detail.payRun;
+    const { payRun } = event.detail;
     const row = {
-      id,
-      payGroupId,
-      cycleKind,
-      payDate,
-      status,
-      milestones: JSON.stringify(milestones),
-      version,
+      id: payRun.id,
+      payGroupId: payRun.payGroupId,
+      cycleKind: payRun.cycleKind,
+      payDate: payRun.payDate,
+      status: payRun.status,
+      cycleArchived: payRun.cycleArchived,
+      milestones: JSON.stringify(payRun.milestones),
+      version: payRun.version,
     };
     return (await applyToCopy(db, "payRunCopies", row))
-      ? { kind: "pay-run", id }
+      ? { kind: "pay-run", id: payRun.id }
       : undefined;
   }
   return undefined;

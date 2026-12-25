@@ -53,6 +53,7 @@ interface PayRun {
   cycleKind: string;
   payDate: string;
   status: string;
+  cycleArchived: boolean;
   milestones: PayRunMilestone[];
 }
 
@@ -226,6 +227,18 @@ describe("the Active Pay runs", () => {
     expect(await marked()).toEqual([
       "Brightside Homes, Inc.",
       "Acme Construction (Wales) Ltd",
+    ]);
+  });
+
+  it("marks one Archived when Track says its Supplementary cycle or Off-cycle is", async () => {
+    const { activePayRuns } = await holding(
+      { cycleKind: "supplementary", cycleArchived: true },
+      { cycleKind: "supplementary" },
+    );
+
+    expect(activePayRuns.map((run) => [run.id, run.archived])).toEqual([
+      ["run-1", true],
+      ["run-2", false],
     ]);
   });
 

@@ -55,6 +55,7 @@ export interface PayGroupCopies {
 }
 
 export interface PayRunCopies {
+  cycleArchived: Generated<boolean>;
   cycleKind: string;
   id: string;
   milestones: ColumnType<PayRunMilestone[], string, string>;

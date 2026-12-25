@@ -712,10 +712,15 @@ export const payRunRecord = z.object({
   cycleKind: z.enum(["regular", "supplementary", "off-cycle"]),
   payDate: z.iso.date(),
   status: z.string(),
+  /**
+   * Whether its Supplementary cycle or Off-cycle is Archived; never so for a
+   * Regular cycle's, whose other parents a Copy knows for itself.
+   */
+  cycleArchived: z.boolean(),
   milestones: z.array(payRunMilestone),
   /**
-   * Bumped by every change to the Pay run or a Milestone of it; receivers
-   * apply only a higher one.
+   * Bumped by every change to the Pay run, a Milestone of it or whether its
+   * cycle is Archived; receivers apply only a higher one.
    */
   version: z.int().positive(),
 });
@@ -723,7 +728,7 @@ export const payRunRecord = z.object({
 /**
  * A `Pay run added` or `Pay run changed` Event's `detail`: its own id; its
  * Author, System for a Pay run made or superseded from a Schedule, or
- * Cancelled or resumed with its Off-cycle; the Pay run's id, Track's own,
+ * whose Supplementary cycle or Off-cycle was Archived or Restored; the Pay run's id, Track's own,
  * the same across its Schedule versions; and the Pay run whole, for a Copy,
  * added additively, so missing from a publisher a deploy behind.
  */

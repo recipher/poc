@@ -524,6 +524,7 @@ describe("a subscriber's handler", () => {
         cycleKind: "regular",
         payDate: "2027-01-29",
         status: "not-started",
+        cycleArchived: false,
         milestones: [],
         version: 1,
       },

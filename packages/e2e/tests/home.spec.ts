@@ -140,6 +140,7 @@ const payRun = {
   cycleKind: "regular",
   payDate: dayFromToday(10),
   status: "in-progress",
+  cycleArchived: false,
   milestones: [
     {
       id: "01KH0E2EH0ME0000000000MS01",

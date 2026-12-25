@@ -651,6 +651,7 @@ const payRun: PayRunRecord = {
   cycleKind: "regular",
   payDate: "2027-01-29",
   status: "not-started",
+  cycleArchived: false,
   milestones: [
     {
       id: "01KH00000000000000000000M1",
@@ -739,16 +740,21 @@ const others = [
         ...payRun,
         id,
         version,
-        ...(moved && { status: "blocked", milestones: [] }),
+        ...(moved && {
+          status: "blocked",
+          cycleArchived: true,
+          milestones: [],
+        }),
       }),
     kept: {
       payGroupId: payGroup.id,
       cycleKind: "regular",
       payDate: "2027-01-29",
       status: "not-started",
+      cycleArchived: false,
       milestones: payRun.milestones,
     },
-    keptAfter: { status: "blocked", milestones: [] },
+    keptAfter: { status: "blocked", cycleArchived: true, milestones: [] },
   },
 ] as const;
 
