@@ -6,6 +6,7 @@ import { memoryPublisher } from "@poc/events/server";
 import { fakeAsker, type Grants } from "@poc/fga/testing";
 import { credentialHeader } from "@poc/tools";
 import { alice } from "@poc/tools/testing";
+import { timeSummary } from "@poc/tools/time-home";
 import {
   createRequestHandler,
   data,
@@ -174,7 +175,10 @@ async function homeFor(
   const { status, text } = await ask(`/home${query}`, {
     [credentialHeader]: homes,
   });
-  return { status, body: JSON.parse(text) as unknown };
+  const body = JSON.parse(text) as unknown;
+  // Home reads each answer by this, and drops what it doesn't name.
+  if (status === 200) expect(timeSummary.parse(body)).toEqual(body);
+  return { status, body };
 }
 
 const fixtures = await toolFixtures();

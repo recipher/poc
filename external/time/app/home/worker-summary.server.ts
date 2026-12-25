@@ -1,4 +1,5 @@
 import { getUser } from "@poc/auth/react-router.server";
+import type { WorkerSummary } from "@poc/tools/time-home";
 import type { RouterContextProvider } from "react-router";
 
 import { homeDataContext } from "../data/home.server";
@@ -13,8 +14,7 @@ import { timeDataContext } from "../data/workers.server";
 import { addDays, partsOf } from "../lib/days";
 import { fgaContext } from "../lib/fga.server";
 import { leaveYearHolding } from "../lib/leave-year";
-import type { DayUnit } from "../lib/policies";
-import { outsideEmployment, type StandingState } from "../lib/time-off";
+import { outsideEmployment } from "../lib/time-off";
 import { mondayOf } from "../lib/timesheet";
 import { nowOn, todayContext } from "../lib/today.server";
 import { dayOf, workingCalendarOf } from "../lib/working-days";
@@ -26,64 +26,11 @@ const comingUpDays = 60;
 /** How many items Coming up holds. */
 const comingUpSize = 5;
 
-/** What of a Worker's own needs their attention: how many of each. */
-export interface WorkerAttention {
-  /** Every Missing day, as My timesheet has them: none unless it's Required. */
-  missingTimesheetDays: number;
-  openAbsences: number;
-  /** Carry-overs whose days would lapse within the reminder's window. */
-  expiringCarryOvers: number;
-  /** Requirements not yet booked, their last start within the reminder's window. */
-  unbookedRequirements: number;
-}
-
-/** What's left of a Type's Entitlement in the Leave year today falls in. */
-export interface HomeBalance {
-  typeId: string;
-  typeName: string;
-  /** What its figures are in: days, or for hours, minutes. */
-  unit: DayUnit;
-  /** What's left once all that's booked and Requested is taken: below 0, over. */
-  remaining: number;
-  booked: number;
-  requested: number;
-}
-
-/** Something in Coming up: Standing Time off, or a day off for everyone there. */
-export type ComingUpItem =
-  | {
-      kind: "timeOff";
-      id: string;
-      typeName: string;
-      state: StandingState;
-      firstDay: string;
-      /** `null` for Open Absence. */
-      lastDay: string | null;
-      startsAfternoon: boolean;
-      endsMorning: boolean;
-    }
-  | { kind: "holiday"; date: string; name: string }
-  | { kind: "closure"; date: string; name: string | null };
-
-/** This week of a Worker's Timesheet, Monday to Sunday. */
-export interface HomeTimesheet {
-  /** Days with a record, Not worked among them. */
-  recordedDays: number;
-  /** Days something is Expected of, those to come too. */
-  expectedDays: number;
-  missingDays: number;
-  /** How today stands, never Missing: it isn't over. */
-  today: "recorded" | "notWorked" | "notRecorded" | "nothingExpected";
-}
-
-/** `GET /home`'s `worker`: what Home shows a User of their own Worker. */
-export interface WorkerSummary {
-  attention: WorkerAttention;
-  balances: HomeBalance[];
-  comingUp: { items: ComingUpItem[]; hasMore: boolean };
-  /** `null` while it's Off, whatever was recorded before. */
-  timesheet: HomeTimesheet | null;
-}
+// What Home is told, by the shape Home checks it by.
+type WorkerAttention = WorkerSummary["attention"];
+type HomeBalance = WorkerSummary["balances"][number];
+type ComingUpItem = WorkerSummary["comingUp"]["items"][number];
+type HomeTimesheet = NonNullable<WorkerSummary["timesheet"]>;
 
 /**
  * What Home shows the request's User of their own Worker, the one My time

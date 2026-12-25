@@ -320,7 +320,7 @@ Run one by hand with `npm run tool` ([Running a Tool by hand](../../docs/develop
 
 [Home](../../packages/home)'s server reads what it shows a User of Time from `GET /home`, in one round trip, with [Home's credential](../../packages/auth/README.md#homes-credential) in `X-Poc-Credential` ([ADR 0107](../../docs/adr/0107-home-proves-the-user-to-an-app-it-reads-from-with-a-signing-key-of-its-own.md)). It only reads, and takes no other credential, nor a Session: `@poc/tools`' [`homeEndpoint`](../../packages/tools/README.md#what-home-reads) serves it, apart from the [Tools](#tools), which never take Home's credential.
 
-It refuses as the Tools' endpoints do, except that it refuses no User: one with nothing in Time gets `{}`. Otherwise its answer has a part for each thing the User has in Time, each from a function of its own in `app/home/`, whose types are the shape, units included. `?account=<id>` narrows `manager` alone.
+It refuses as the Tools' endpoints do, except that it refuses no User: one with nothing in Time gets `{}`. Otherwise its answer has a part for each thing the User has in Time, each from a function of its own in `app/home/`. The shape, units included, is `@poc/tools/time-home`'s, which Home checks the answer by ([how to change it](../../packages/tools/README.md#what-home-reads)). `?account=<id>` narrows `manager` alone.
 
 **`worker`** is of the User's own Worker, the one [My time off](#my-time-off) is theirs for, and is left out when they own none or it's Archived (`app/home/worker-summary.server.ts`):
 
