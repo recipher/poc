@@ -18,6 +18,7 @@ import {
 } from "./data/dashboard.server";
 import * as entry from "./entry.server";
 import { auth } from "./lib/auth.server";
+import * as answers from "./routes/answers";
 import * as home from "./routes/home";
 import { deferred } from "./test/deferred";
 import { seededOn } from "./test/seeded";
@@ -60,9 +61,17 @@ const build = {
         loader: () => ({ shellOrigin: "https://shell.example" }),
       },
     },
+    answers: {
+      id: "answers",
+      parentId: "root",
+      module: {
+        ...answers,
+        default: withProps(answers.default as Parameters<typeof withProps>[0]),
+      },
+    },
     home: {
       id: "home",
-      parentId: "root",
+      parentId: "answers",
       index: true,
       module: {
         ...home,
@@ -74,7 +83,7 @@ const build = {
   assets: {
     entry: { module: "/entry.js", imports: [] },
     routes: Object.fromEntries(
-      ["root", "home"].map((id) => [
+      ["root", "answers", "home"].map((id) => [
         id,
         { id, module: `/${id}.js`, hasLoader: true },
       ]),

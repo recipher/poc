@@ -26,12 +26,16 @@ import type { askApp } from "../lib/ask-app.server";
 import type { DraftSchedules } from "../lib/attention";
 import { auth } from "../lib/auth.server";
 import { deferred } from "../test/deferred";
+import { homeRoutes } from "../test/home-routes";
 import { seededOn } from "../test/seeded";
-import Home, { loader, meta } from "./home";
+import { meta } from "./home";
 
 // Nudges reach the page from the Shell's broker: what matters here is which
 // kinds the page listens for, if any.
-const nudges = vi.hoisted(() => ({ useNudges: vi.fn() }));
+const nudges = vi.hoisted(() => ({
+  useNudges: vi.fn(),
+  revalidatingForNudge: () => false,
+}));
 vi.mock("@poc/nudge/react-router", () => nudges);
 
 // How an App is asked, and what each answer means, is `askApp`'s own test's.
@@ -119,7 +123,7 @@ async function renderHome({
         path: "/",
         loader: () => ({ shellOrigin }),
         Component: Root,
-        children: [{ index: true, Component: Home, loader }],
+        children: homeRoutes,
       },
     ] as Parameters<typeof createRoutesStub>[0],
     requestContext(fga),
