@@ -61,6 +61,7 @@ import * as addNoticeSchedulingRules from "./2026123330_add_notice_scheduling_ru
 import * as createPolicyTypeSchedulingRules from "./2026123300_create_policy_type_scheduling_rules.ts";
 import * as addSchedulingRulesRequirements from "./2026123340_add_scheduling_rules_requirements.ts";
 import * as addSchedulingRulesSeasons from "./2026123350_add_scheduling_rules_seasons.ts";
+import * as addSchedulingRulesTotal from "./2026123580_add_scheduling_rules_total.ts";
 import * as addSchedulingRulesTiedNotice from "./2026123360_add_scheduling_rules_tied_notice.ts";
 import * as createRequirementReminders from "./2026123370_create_requirement_reminders.ts";
 import * as addPolicyTypesPerOccasion from "./2026123380_add_policy_types_per_occasion.ts";
@@ -173,4 +174,5 @@ export const migrations: Migrations = {
   "2026123550_add_leave_years_from_start_date": addLeaveYearsFromStartDate,
   "2026123560_let_closed_years_be_redrawn": letClosedYearsBeRedrawn,
   "2026123570_let_history_hold_removed_changes": letHistoryHoldRemovedChanges,
+  "2026123580_add_scheduling_rules_total": addSchedulingRulesTotal,
 };

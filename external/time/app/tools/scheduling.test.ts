@@ -58,10 +58,11 @@ let ferie = "";
 let conges = "";
 let verlof = "";
 let plain = "";
+let jaarverlof = "";
 
 /** Offers a Type of its own in `country`'s Policy, with `rules`. */
 async function offeredIn(
-  country: "BE" | "DK" | "FR",
+  country: "BE" | "DK" | "FR" | "NL",
   name: string,
   rules: SchedulingRule[],
   {
@@ -99,6 +100,9 @@ beforeAll(async () => {
     waitingPeriod: { length: 6, unit: "months", variant: "nothingUntilEnd" },
   });
   conges = await offeredIn("FR", "Congés payés", france);
+  jaarverlof = await offeredIn("NL", "Jaarverlof", [
+    { kind: "total", id: "four-weeks", length: { amount: 4, unit: "weeks" } },
+  ]);
   plain = (
     await fixtures.offered("Annual leave", "leave", {
       approval: true,
@@ -110,7 +114,7 @@ beforeAll(async () => {
 
 /** A Worker in `country`, with their Start date if given. */
 async function aWorkerIn(
-  country: "BE" | "DK" | "FR" | "TO",
+  country: "BE" | "DK" | "FR" | "NL" | "TO",
   startDate?: string,
 ) {
   const worker = await aWorker();
@@ -366,6 +370,18 @@ describe("the Balance Tools' scheduling", () => {
     ]);
   });
 
+  it("says nothing of a Requirement of a total yet", async () => {
+    const worker = await aWorkerIn("NL");
+
+    // 7 December leaves 19 Working days, fewer than the 4 weeks.
+    const result = await myTimeOff(worker, "2026-12-03");
+
+    expect(balanceOf(result, jaarverlof)).toBeDefined();
+    expect(balanceOf(result, jaarverlof)).not.toHaveProperty("scheduling");
+    expect(result).not.toHaveProperty("note");
+    expect(JSON.stringify(result)).not.toMatch(/in the Leave year/);
+  });
+
   it("tells an Approver that approving a request breaking a Limit agrees to it, decided in Time", async () => {
     const worker = await aWorkerIn("FR");
     const summer = await asked(
@@ -403,6 +419,18 @@ describe("the Balance Tools' scheduling", () => {
 });
 
 describe("request_leave's card", () => {
+  it("says nothing of a total it would meet yet", async () => {
+    const worker = await aWorkerIn("NL");
+
+    const summary = await summaryOf(
+      worker,
+      { typeId: jaarverlof, firstDay: "2026-06-01", lastDay: "2026-06-30" },
+      "2026-05-14",
+    );
+
+    expect(summary).not.toMatch(/Meets/);
+  });
+
   it("adds the Requirement it meets and the Limit it breaks, as the form says them", async () => {
     const worker = await aWorkerIn("DK");
 

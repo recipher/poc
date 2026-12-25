@@ -410,6 +410,7 @@ export interface PolicyTypeSchedulingRules {
   seasonFromMonth: number | null;
   seasonToDay: number | null;
   seasonToMonth: number | null;
+  tiedKind: Generated<string | null>;
   tiedTo: string | null;
   typeId: string;
 }

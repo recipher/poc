@@ -321,3 +321,95 @@ describe("booking against a Requirement", () => {
     expect(changing.getByText(unbooked)).toHaveClass("text-amber-700");
   });
 });
+
+describe("a total on the Balance card", () => {
+  beforeAll(async () => {
+    const { id } = await policies.defaultPolicy();
+    const set = await policies.setPolicyType(id, annual, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 100,
+        carryOver: noCarryOver,
+        schedulingRules: [
+          {
+            kind: "total",
+            id: "01JREQUIREMENT0000000000TT",
+            length: { amount: 2, unit: "weeks" },
+          },
+        ],
+        waitingPeriod: "none",
+      },
+    });
+    if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
+  });
+  afterAll(() => offered());
+
+  it("reads not yet booked, partly booked with both amounts, then booked, in My time off and Team", async () => {
+    renderAt(`/my-time-off/2026`, data, ownerOf);
+    expect(
+      (await requirements()).getByText(
+        "2 weeks in the Leave year: not yet booked",
+      ),
+    ).toBeVisible();
+
+    await asked("2026-08-03", "2026-08-07", "requested");
+    await asked("2026-09-14", "2026-09-15", "approved");
+    cleanup();
+    renderAt(`/team/${sanne.id}/2026`, data, approver);
+    expect(
+      (await requirements()).getByText(
+        "2 weeks in the Leave year: 1.4 weeks booked, 0.6 still to book",
+      ),
+    ).not.toHaveClass("text-amber-700");
+
+    await asked("2026-10-05", "2026-10-07", "approved");
+    cleanup();
+    renderAt(`/my-time-off/2026`, data, ownerOf);
+    expect(
+      (await requirements()).getByText("2 weeks in the Leave year: booked"),
+    ).toBeVisible();
+  });
+
+  it("reads met, or unmet in amber, once its Leave year has ended", async () => {
+    await asked("2025-08-04", "2025-08-08", "approved", "2025-06-16");
+    renderAt(`/my-time-off/2025`, data, ownerOf);
+    expect(
+      (await requirements()).getByText("2 weeks in the Leave year: unmet"),
+    ).toHaveClass("text-amber-700");
+
+    await asked("2025-10-06", "2025-10-10", "approved", "2025-06-16");
+    cleanup();
+    renderAt(`/my-time-off/2025`, data, ownerOf);
+    expect(
+      (await requirements()).getByText("2 weeks in the Leave year: met"),
+    ).toBeVisible();
+  });
+
+  it("is cut down for a Start date in the Leave year, saying so in how the Entitlement is made up", async () => {
+    await owner
+      .updateTable("workerCopies")
+      .set({ startDate: "2026-07-01" })
+      .where("id", "=", sanne.id)
+      .execute();
+    renderAt(`/team/${sanne.id}/2026`, data, approver);
+
+    expect(
+      (await requirements()).getByText(
+        "5 days in the Leave year: not yet booked",
+      ),
+    ).toBeVisible();
+    fireEvent.click(
+      within(screen.getByRole("region", { name: "Balances" })).getByRole(
+        "button",
+        { name: /Annual leave/ },
+      ),
+    );
+    expect(
+      await screen.findByText(
+        "The Start date, 1 Jul 2026, leaves 184 of the Leave year’s 365 days, so 2 weeks in the Leave year is cut down to 5 days in the Leave year, rounded down to the nearest half day.",
+      ),
+    ).toBeVisible();
+  });
+});

@@ -5,8 +5,12 @@ import { reminderLead } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
 import type { TypeBrokenLimit } from "../lib/limits.ts";
 import { lastStartOf } from "../lib/requirement-reminders.ts";
-import { ruleLengthText, ruleText } from "../lib/scheduling.ts";
-import { requirementText, type TypeRequirement } from "../lib/requirements.ts";
+import { isTotal, ruleLengthText, ruleText } from "../lib/scheduling.ts";
+import {
+  asksForBlock,
+  requirementText,
+  type TypeRequirement,
+} from "../lib/requirements.ts";
 import { standingStates } from "../lib/time-off.ts";
 import type { OfferedType } from "../lib/time-off-forms.ts";
 import type { WorkingCalendar } from "../lib/working-days.ts";
@@ -91,7 +95,8 @@ interface Scheduled {
  * The {@link schedulingField} of `balance` in `view`, a Worker's Leave
  * year (or the two that share its name, each its own), each piece linked by `linkOf`, and the `note`
  * sentences of its Requirements still to book within `reminderLead` days
- * of their last start on `today`: nothing for a Type without rules.
+ * of their last start on `today`: nothing for a Type without rules. A
+ * Requirement of a total is left out until the Tools can word one.
  */
 export function schedulingOf(
   view: Scheduled,
@@ -102,10 +107,9 @@ export function schedulingOf(
   const scheduling = view.offered.find(({ id }) => id === type.id)?.scheduling;
   if (!scheduling) return { fields: {}, notes: [] };
   const { rules, pieces } = scheduling;
-  const { requirements, brokenLimits: broken } = onCardOf(
-    { type, bounds },
-    view,
-  );
+  if (rules.every(isTotal)) return { fields: {}, notes: [] };
+  const onCard = onCardOf({ type, bounds }, view);
+  const requirements = onCard.requirements.filter(asksForBlock);
   const notes = requirements.flatMap((requirement) => {
     if (requirement.state !== "notYetBooked") return [];
     // The year before's always has a Season, which its last start goes by.
@@ -130,7 +134,7 @@ export function schedulingOf(
       `${requirementText(requirement)}${year} is not yet booked, and the last day a Block could start and still meet it is ${lastStart}: say it's still to book, never whose rule it is, and propose no dates.`,
     ];
   });
-  const brokenLimits = broken.map((limit) => {
+  const brokenLimits = onCard.brokenLimits.map((limit) => {
     const inBlock = pieces.filter(({ id }) => limit.timeOffIds.includes(id));
     const first = inBlock[0]!;
     return {

@@ -1,5 +1,5 @@
 /**
- * The reminder of a Requirement still to book (ADR 0074, ADR 0079): the
+ * The reminder of a Requirement of a Block still to book (ADR 0074, ADR 0079): the
  * last day a Block could start inside its Season, or its Leave year,
  * and still meet it, and which Requirements are due their reminder on a
  * day. Pure and client-safe: today is always an argument.
@@ -20,9 +20,9 @@ import {
   type SchedulingRule,
 } from "./scheduling.ts";
 import {
-  type AppliedRequirement,
+  type AppliedBlockRequirement,
+  blockRequirementsOf,
   leaveYearsReaching,
-  requirementsOf,
 } from "./requirements.ts";
 import type { TimeOffSpan } from "./time-off.ts";
 import { type WorkingCalendar, workingDaysBetween } from "./working-days.ts";
@@ -39,7 +39,7 @@ export function lastStartOf({
   calendar,
   bounds,
 }: {
-  requirement: Pick<AppliedRequirement, "length" | "season">;
+  requirement: Pick<AppliedBlockRequirement, "length" | "season">;
   calendar: WorkingCalendar;
   bounds: LeaveYearBounds;
 }): string | undefined {
@@ -58,14 +58,14 @@ export function lastStartOf({
 
 /** A Requirement due its reminder, in the Leave year it's for. */
 export interface DueRequirement {
-  requirement: AppliedRequirement;
+  requirement: AppliedBlockRequirement;
   bounds: LeaveYearBounds;
   /** The last day its Block could start: see `lastStartOf`. */
   lastStart: string;
 }
 
 /**
- * The Requirements of `rules` due their reminder on `today`, by `pieces`,
+ * The Requirements of a Block in `rules` due their reminder on `today`, by `pieces`,
  * one Type's Standing Time off: each that applies in the Leave year
  * before, this one or the next (whose Season may open soon), is not yet
  * booked, whose last start is at most `reminderLead` days off and not
@@ -93,7 +93,7 @@ export function requirementRemindersDue({
     current,
     leaveYearAfter(leaveYears, current.bounds),
   ].flatMap(({ bounds, cutFrom }) =>
-    requirementsOf({
+    blockRequirementsOf({
       rules,
       pieces,
       calendar,

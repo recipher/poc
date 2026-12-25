@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  asksForBlock,
   cardRequirementsOf,
   requirementChangesOf,
   requirementsOf,
@@ -557,11 +558,13 @@ describe("a Requirement on the card", () => {
       leaveYear: { year: Number(bounds.start.slice(0, 4)), bounds },
       employed,
       today,
-    }).map(({ line, forLeaveYearEnding, showsTwice }) => ({
-      line,
-      forLeaveYearEnding,
-      showsTwice,
-    }));
+    })
+      .filter(asksForBlock)
+      .map(({ line, forLeaveYearEnding, showsTwice }) => ({
+        line,
+        forLeaveYearEnding,
+        showsTwice,
+      }));
   const danish2026 = { start: "2026-09-01", end: "2027-08-31" };
 
   it("stays on the current card until its Season closes, each giving its Season's dates", () => {

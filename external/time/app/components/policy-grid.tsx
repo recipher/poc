@@ -1121,6 +1121,8 @@ export function PolicyGrid({
               above.length > 0 ? resolveType(above, open.type.id) : undefined
             }
             leaveYear={resolveLeaveYear(stack).leaveYear}
+            standardDay={resolveStandardDay(stack).minutes}
+            fullTimeWeek={resolveFullTimeWeek(stack).fullTimeWeek}
             today={today}
             open={open.dialog === "scheduling-rules"}
             onOpenChange={closing}
