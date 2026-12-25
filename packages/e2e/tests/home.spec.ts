@@ -396,8 +396,13 @@ test.describe("Home while other Apps are under Maintenance", () => {
   const marksIn = (part: Locator) =>
     part.getByText("Under maintenance", { exact: true });
 
-  /** Opens that Home, signed in at the suite's Shell, whose Session its shares. */
+  /**
+   * Opens that Home, signed in at the suite's Shell, whose Session its shares:
+   * two Shells and an App, or two, each from a cold cache, so the test gets
+   * longer.
+   */
   async function openShut(page: Page) {
+    test.slow();
     await page.goto(`${urls.shell}/home`);
     await expect(apps(page)).toBeVisible();
     return openHome(page, "/home", maintenanceUrls.shell);
@@ -442,7 +447,7 @@ test.describe("Home while other Apps are under Maintenance", () => {
     await expect(page).toHaveURL(`${maintenanceUrls.shell}/worker`);
     await expect(
       appIn(page).getByRole("heading", { name: "Worker is under maintenance" }),
-    ).toBeVisible();
+    ).toBeVisible(within(20_000));
   });
 
   test.describe("for an Account Owner", () => {
@@ -476,7 +481,7 @@ test.describe("Home while other Apps are under Maintenance", () => {
       );
       await expect(
         appIn(page).getByRole("heading", { name: "Brightside Homes" }).first(),
-      ).toBeVisible();
+      ).toBeVisible(within(20_000));
     });
   });
 
