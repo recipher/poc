@@ -13,7 +13,7 @@ import { serviceDateText, serviceReasonText } from "../lib/steps-text.ts";
 
 /** The sentence each Balance Tool's description gains of {@link serviceField}. */
 export const serviceRule =
-  "A Balance with `service` is of a Type whose Allowance grows with length of service: asked why it's what it is, give the `why`; asked when there's more, give the `next`.";
+  "A Balance with `service` is of a Type whose Allowance grows with Length of service: asked why it's what it is, give the `why`; asked when there's more, give the `next`.";
 
 /** A Balance's Length of service, only on a Type with Steps. */
 export const serviceField = {
@@ -26,12 +26,12 @@ export const serviceField = {
         ),
       why: z
         .string()
-        .describe("The length of service behind it, and when it's reached."),
+        .describe("The Length of service behind it, and when it's reached."),
       serviceDate: z
         .string()
         .optional()
         .describe(
-          "The Service date the length of service counts from, only where that's before the Start date.",
+          "The Service date the Length of service counts from, only where that's before the Start date.",
         ),
       next: z
         .object({
@@ -47,7 +47,7 @@ export const serviceField = {
         ),
     })
     .optional()
-    .describe("Only on a Type whose Allowance grows with length of service."),
+    .describe("Only on a Type whose Allowance grows with Length of service."),
 };
 
 /** A Balance's {@link serviceField}. */
