@@ -39,7 +39,11 @@ export interface RequirementNotification {
  * Event's Worker path; and to each Approver, "Mia Jensen’s Annual leave
  * …", opening its Approvers' path. Where the Season runs past the end of
  * the Leave year it's for, that year is named: "… Annual leave for the
- * year to 31 August 2027 has …". The last start's year is never given: a
+ * year to 31 August 2027 has …". An Event with `stillToBook`, for a
+ * Requirement of a total, is worded by it instead, whether or not some is
+ * booked: subject "Your Annual leave still to book", "Your Annual leave
+ * still needs 1.5 weeks booked for 4 weeks in the Leave year. The last day
+ * it could start and still fit is 10 August.". The last start's year is never given: a
  * reminder comes at most 28 days before it. Nobody is nudged. Throws
  * whatever FGA throws, so the Event is retried.
  */
@@ -54,6 +58,7 @@ export async function requirementNotifications(
     leaveYear,
     rule,
     season,
+    stillToBook,
     lastStart,
     paths,
   } = event.detail;
@@ -68,19 +73,23 @@ export async function requirementNotifications(
       ? ` for the year to ${end.day} ${end.month} ${end.year}`
       : "";
   const start = parts(lastStart);
-  const said = `${type}${forYear} has nothing booked yet for ${rule}. The last day it could start is ${start.day} ${start.month}.`;
+  const day = `${start.day} ${start.month}`;
+  const said = stillToBook
+    ? `${type}${forYear} still needs ${stillToBook} booked for ${rule}. The last day it could start and still fit is ${day}.`
+    : `${type}${forYear} has nothing booked yet for ${rule}. The last day it could start is ${day}.`;
+  const subject = `${type} ${stillToBook ? "still to book" : "not yet booked"}`;
   const name = workerName.trim() || "A Worker";
 
   return [
     ...owners.map((to) => ({
       to,
-      subject: `Your ${type} not yet booked`,
+      subject: `Your ${subject}`,
       body: `Your ${said}`,
       data: { app: "time" as const, path: paths.worker, workerId },
     })),
     ...approvers.map((to) => ({
       to,
-      subject: `${name}’s ${type} not yet booked`,
+      subject: `${name}’s ${subject}`,
       body: `${name}’s ${said}`,
       data: { app: "time" as const, path: paths.approvers, workerId },
     })),
