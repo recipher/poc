@@ -2,14 +2,14 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
-import { noCarryOver } from "../lib/policies";
+import { noCarryOver, type WaitingPeriodSetting } from "../lib/policies";
 import { renderAt } from "../test/render";
 
 // Requirements of a Type's Scheduling rules with no Season: a line on its
@@ -32,14 +32,19 @@ const today = "2026-06-15";
 let annual = "";
 
 beforeAll(async () => {
-  const { id } = await policies.defaultPolicy();
   const added = await policies.addType({
     name: "Annual leave",
     family: "leave",
   });
   if (!added.ok) throw new Error("Annual leave was refused");
   annual = added.value.id;
-  await policies.setPolicyType(id, annual, {
+  await offered();
+});
+
+/** Offers Annual leave in the Default, with `waitingPeriod` if given. */
+async function offered(waitingPeriod: WaitingPeriodSetting = "none") {
+  const { id } = await policies.defaultPolicy();
+  const set = await policies.setPolicyType(id, annual, {
     approval: true,
     backdating: "none",
     counting: {
@@ -53,9 +58,11 @@ beforeAll(async () => {
           length: { amount: 1, unit: "weeks" },
         },
       ],
+      waitingPeriod,
     },
   });
-});
+  if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
+}
 
 /** Sanne's Annual leave from `firstDay` to `lastDay`, asked for, then in `state`. */
 async function asked(
@@ -193,6 +200,47 @@ describe("a Requirement on the Balance card", () => {
     expect(
       await screen.findByText(
         "The Start date, 1 Jul 2026, leaves 184 of the Leave year’s 365 days, so 1 week in one go is cut down to 2.5 days in one go, rounded down to the nearest half day.",
+      ),
+    ).toBeVisible();
+  });
+});
+
+describe("a Requirement and a Waiting period in which nothing is earned", () => {
+  beforeAll(() =>
+    offered({ length: 6, unit: "months", variant: "nothingUntilEnd" }),
+  );
+  afterAll(() => offered());
+
+  it("is cut down to the days after it, on the card, in why, and in what cancelling warns of", async () => {
+    // From 1 November 2025, so earning from 1 May 2026: 245 of 365 days.
+    await owner
+      .updateTable("workerCopies")
+      .set({ startDate: "2025-11-01" })
+      .where("id", "=", sanne.id)
+      .execute();
+    const { id } = await asked("2026-08-03", "2026-08-05", "approved");
+    renderAt(`/my-time-off/2026?timeoff=${id}`, data, ownerOf);
+
+    expect(
+      (await opened()).getByText(
+        "3 days in one go goes back to not yet booked.",
+      ),
+    ).toBeVisible();
+
+    cleanup();
+    renderAt(`/my-time-off/2026`, data, ownerOf);
+    expect(
+      (await requirements()).getByText("3 days in one go: booked, 3–5 Aug"),
+    ).toBeVisible();
+    fireEvent.click(
+      within(screen.getByRole("region", { name: "Balances" })).getByRole(
+        "button",
+        { name: /Annual leave/ },
+      ),
+    );
+    expect(
+      await screen.findByText(
+        "The day after the Waiting period, 1 May 2026, leaves 245 of the Leave year’s 365 days, so 1 week in one go is cut down to 3 days in one go, rounded down to the nearest half day.",
       ),
     ).toBeVisible();
   });

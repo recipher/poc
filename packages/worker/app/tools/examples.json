@@ -201,7 +201,7 @@
     },
     "first-page": {
       "note": "This covers every Worker.",
-      "total": 63,
+      "total": 68,
       "page": 1,
       "pages": 3,
       "workers": [
@@ -543,8 +543,8 @@
     },
     "by-country": {
       "note": "This covers every Worker.",
-      "total": 63,
-      "countsTotal": 39,
+      "total": 68,
+      "countsTotal": 41,
       "page": 1,
       "pages": 2,
       "counts": [
@@ -558,6 +558,10 @@
         },
         {
           "country": "HN",
+          "count": 3
+        },
+        {
+          "country": "KR",
           "count": 3
         },
         {
@@ -589,6 +593,10 @@
           "count": 2
         },
         {
+          "country": "JP",
+          "count": 2
+        },
+        {
           "country": "NP",
           "count": 2
         },
@@ -613,6 +621,10 @@
           "count": 2
         },
         {
+          "country": "AT",
+          "count": 1
+        },
+        {
           "country": "BO",
           "count": 1
         },
@@ -635,31 +647,19 @@
         {
           "country": "ES",
           "count": 1
-        },
-        {
-          "country": "FR",
-          "count": 1
-        },
-        {
-          "country": "HR",
-          "count": 1
-        },
-        {
-          "country": "IE",
-          "count": 1
         }
       ]
     },
     "by-status": {
       "note": "This covers every Worker.",
-      "total": 63,
+      "total": 68,
       "countsTotal": 3,
       "page": 1,
       "pages": 1,
       "counts": [
         {
           "status": "Active",
-          "count": 51
+          "count": 56
         },
         {
           "status": "On leave",
@@ -673,7 +673,7 @@
     },
     "by-account": {
       "note": "This covers every Worker.",
-      "total": 63,
+      "total": 68,
       "countsTotal": 9,
       "page": 1,
       "pages": 1,
@@ -684,6 +684,13 @@
             "name": "Cobalt Facilities"
           },
           "count": 14
+        },
+        {
+          "account": {
+            "id": "01KJ1AAP00PSEQBBXCNDT44NS0",
+            "name": "Evergreen Maintenance"
+          },
+          "count": 10
         },
         {
           "account": null,
@@ -719,13 +726,6 @@
         },
         {
           "account": {
-            "id": "01KJ1AAP00PSEQBBXCNDT44NS0",
-            "name": "Evergreen Maintenance"
-          },
-          "count": 5
-        },
-        {
-          "account": {
             "id": "01KJ91GV009EH32Y3ZDAE4GTMA",
             "name": "Fairway Lettings"
           },
@@ -752,6 +752,7 @@
       "region": "JP-27",
       "email": "kenjiwatanabe@recipher.co.uk",
       "startDate": "2019-09-02",
+      "serviceDate": null,
       "leavingDate": "2027-03-31",
       "account": {
         "id": "01KHA4R700G65WGGBC6TEJW7C0",
@@ -773,6 +774,7 @@
       "region": null,
       "email": "andresparedes@recipher.co.uk",
       "startDate": "2021-08-02",
+      "serviceDate": null,
       "leavingDate": null,
       "account": {
         "id": "01KJRFX500SHZX7MWT5JRFK92V",

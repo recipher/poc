@@ -5,7 +5,8 @@ import { cn } from "@poc/ui/lib/utils";
 import { useId } from "react";
 import { Link } from "react-router";
 
-import { signedText } from "../lib/balances";
+import { allThatsLeft } from "../lib/balance-text";
+import { signedText } from "../lib/entitlement-text";
 import { type DayUnit, hoursText } from "../lib/policies";
 import {
   type CarriedUse,
@@ -20,7 +21,7 @@ import {
   type CarryOverRow,
   type ComingYearEnd,
 } from "../lib/carry-overs-view";
-import { dayMonthText, shortDayText } from "../lib/days";
+import { dayBesideText, shortDayText } from "../lib/days";
 import { carryOverText, protectedDaysText } from "../lib/policies";
 import type { AdjustedCell } from "./adjustment-dialog";
 import { countedText } from "../lib/units";
@@ -51,7 +52,7 @@ function usedText(
 /**
  * The use-by column: the expiry date and what's unused, lapsed or all
  * used, then the same of each part of its Protected days, on a line each,
- * its year given where it's past the Leave year the Worker is in.
+ * its year given where the Leave year the Worker is in leaves it unsaid.
  */
 function UseBy({ row }: { row: CarryOverRow }) {
   const { carryOver, use, looks, partUses, current } = row;
@@ -66,7 +67,7 @@ function UseBy({ row }: { row: CarryOverRow }) {
         <span className="block">
           {use.expiryDate === null
             ? "never expire"
-            : dayMonthText(use.expiryDate)}
+            : dayBesideText(use.expiryDate, current)}
           <span
             className={cn(
               "block text-xs",
@@ -87,9 +88,7 @@ function UseBy({ row }: { row: CarryOverRow }) {
           >
             {part.useBy === null
               ? "kept for good"
-              : part.useBy > current.end
-                ? shortDayText(part.useBy)
-                : dayMonthText(part.useBy)}
+              : dayBesideText(part.useBy, current)}
             <span
               className={cn(
                 "block text-xs",
@@ -406,7 +405,8 @@ function CarryOverTableRow({
 /**
  * Page `page` of the Leave years ending in the next three months, each
  * Worker's rows together under their name, ten Workers to a page: what's
- * left, what would carry over and what wouldn't, as the Policy stands.
+ * left, what would carry over and what wouldn't, as the Policy stands, or
+ * all of it where the Leave year is cut down (ADR 0106).
  */
 function ComingYearEnds({
   coming,
@@ -497,6 +497,14 @@ function ComingYearEnds({
                           <span className="text-xs text-muted-foreground">
                             carried, passing through
                           </span>
+                        </span>
+                      )}
+                      {forecast.cutDown && (
+                        <span className="block text-xs text-muted-foreground">
+                          {forecast.carried > 0
+                            ? `${allThatsLeft(forecast.lapse)}, `
+                            : ""}
+                          as this Leave year was cut down
                         </span>
                       )}
                     </td>

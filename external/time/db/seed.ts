@@ -3,10 +3,12 @@ import { applyCountryYear, applyToCopy, seedCopy } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import { localTodayOf, todayOf } from "../app/lib/today.server.ts";
+import { seedLeaveYears } from "./seed-leave-years.ts";
 import { seedOccasionLeave } from "./seed-occasion-leave.ts";
 import { seedParentalLeave } from "./seed-parental-leave.ts";
 import { seedRecords } from "./seed-records.ts";
 import { seedRollingLeave } from "./seed-rolling-leave.ts";
+import { seedSteps } from "./seed-steps.ts";
 import { seedTimesheets } from "./seed-timesheets.ts";
 import { seedWorkingPatterns } from "./seed-working-patterns.ts";
 import { seededAccounts } from "./seeded-accounts.ts";
@@ -20,7 +22,9 @@ import type { DB } from "./types.ts";
  * Time's own records (`seedRecords`), parental leave (`seedParentalLeave`),
  * Timesheets (`seedTimesheets`), Working patterns and hours
  * (`seedWorkingPatterns`), leave for an Occasion (`seedOccasionLeave`) and
- * in a Rolling period (`seedRollingLeave`), dated from `today`, each once, in the order each needs what's before it.
+ * in a Rolling period (`seedRollingLeave`), dated from `today`, Steps
+ * (`seedSteps`), and Leave years by each Worker's Start date
+ * (`seedLeaveYears`), each once, in the order each needs what's before it.
  */
 async function seedOwn(db: Kysely<DB>, today: string) {
   await seedRecords(db, today);
@@ -29,6 +33,8 @@ async function seedOwn(db: Kysely<DB>, today: string) {
   await seedWorkingPatterns(db, today);
   await seedOccasionLeave(db, today);
   await seedRollingLeave(db, today);
+  await seedSteps(db);
+  await seedLeaveYears(db, today);
 }
 
 /**

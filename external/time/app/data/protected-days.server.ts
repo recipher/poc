@@ -6,18 +6,18 @@
 // from before they held more than Protected days, which the server a
 // deploy behind still reads.
 import { newId } from "@poc/db";
-import { sql, type Kysely, type Transaction } from "kysely";
+import { sql, type Kysely, type RawBuilder, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { Entitlement, StandingDay } from "../lib/balances.ts";
 import {
   type CarryOver,
   ordinaryUseByOf,
-  isTierPart,
+  isKeptForGood,
   type CarryOverPart,
 } from "../lib/carry-overs.ts";
 import { mondayToFriday } from "../lib/days.ts";
-import type { LeaveYearBounds } from "../lib/leave-year.ts";
+import type { LeaveYearBounds, WorkerLeaveYear } from "../lib/leave-year.ts";
 import type { CoveringProtector, PassingPart } from "../lib/protected-days.ts";
 import { countTimeOff } from "../lib/time-off.ts";
 import { countsEveryDay, type DayUnit, type Unit } from "../lib/policies.ts";
@@ -35,6 +35,26 @@ export type StoredCarryOverPart = CarryOverPart & {
   id: string;
   carryOverId: string;
 };
+
+/**
+ * The last day of the Leave year from `carriedFrom` that days in the
+ * Carry-over with id `carryOverId` were left in: where the same Type's
+ * Carry-over out of it says it ended, or none without one.
+ */
+export const carriedToOf = (
+  carryOverId: RawBuilder<unknown>,
+  carriedFrom: RawBuilder<unknown>,
+) => sql<string | null>`(
+  select origin.year_last_day
+  from carry_overs holder
+  join carry_overs origin
+    on origin.worker_id = holder.worker_id
+    and origin.type_id = holder.type_id
+    and origin.year_first_day = ${carriedFrom}
+  where holder.id = ${carryOverId}
+  order by origin.anchor
+  limit 1
+)`;
 
 /**
  * The parts of the Carry-overs with `carryOverIds`, by Carry-over, in the
@@ -68,6 +88,10 @@ export async function readParts(
       "carryOverProtectedDays.coveredInWeeksMinutes",
       "carryOverProtectedDays.minutes",
       "carryOverProtectedDays.remindedAt",
+      carriedToOf(
+        sql.ref("carryOverProtectedDays.carryOverId"),
+        sql.ref("carryOverProtectedDays.carriedFrom"),
+      ).as("carriedTo"),
     ])
     .where(
       "carryOverProtectedDays.carryOverId",
@@ -94,6 +118,7 @@ export async function readParts(
         protectorTypeId: row.protectorTypeId,
         protectorName: row.protectorName,
         carriedFrom: row.carriedFrom,
+        ...(row.carriedTo === null ? {} : { carriedTo: row.carriedTo }),
         passing: row.passing,
         expiryMonths: row.expiryMonths,
         useBy: row.useBy,
@@ -137,17 +162,20 @@ const fillOrder = (a: StoredCarryOverPart, b: StoredCarryOverPart) =>
  * out of the year. Each Carry-over's days carried by the ordinary rule
  * that outlast the year pass as a part with no protecting Type (ADR
  * 0088), as does a second Tier's part; those kept for good stay in
- * what's left, carried by the rule.
+ * what's left, carried by the rule, but out of a cut-down year
+ * (`cutFrom`), whose rule would end them with the next, they pass too, so
+ * that they're still kept for good (ADR 0106).
  */
 export function passingOf(
   carryOvers: readonly CarryOver[],
   { uses, partUses }: Pick<Entitlement, "uses" | "partUses">,
-  bounds: LeaveYearBounds,
+  { bounds, cutFrom }: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
 ): PassingPart[] {
   return carryOvers.flatMap((carryOver, index) => {
     const useBy = ordinaryUseByOf(carryOver);
     const ordinary: PassingPart[] =
-      carryOver.days > 0 && useBy !== null && useBy > bounds.end
+      carryOver.days > 0 &&
+      (useBy === null ? cutFrom !== undefined : useBy > bounds.end)
         ? [
             {
               protectorTypeId: null,
@@ -166,7 +194,7 @@ export function passingOf(
         if (part.useBy !== null && part.useBy <= bounds.end) return [];
         // A second Tier's kept for good stay in what's left, as the
         // first's do.
-        if (part.useBy === null && isTierPart(part)) return [];
+        if (isKeptForGood(part) && !cutFrom) return [];
         const unused = partUses?.[index]?.[partIndex]?.unused ?? part.days;
         return [
           {
@@ -389,6 +417,7 @@ export async function writeParts(
     const there = left.get(partKeyOf(part));
     left.delete(partKeyOf(part));
     const remindedAt = there?.remindedAt ?? part.remindedAt;
+    const id = there?.id ?? newId();
     const values = {
       expiryMonths: part.expiryMonths,
       unit,
@@ -412,7 +441,7 @@ export async function writeParts(
       await trx
         .insertInto("carryOverProtectedDays")
         .values({
-          id: newId(),
+          id,
           carryOverId,
           protectorTypeId: part.protectorTypeId,
           passing: part.passing,
@@ -424,6 +453,7 @@ export async function writeParts(
     }
     written.push({
       ...part,
+      partId: id,
       carriedFrom: part.carriedFrom ?? yearFirstDay,
       remindedAt,
     });
@@ -437,6 +467,7 @@ export async function writeParts(
         .execute();
     }
     written.push({
+      partId: part.id,
       protectorTypeId: part.protectorTypeId,
       protectorName: part.protectorName,
       carriedFrom: part.carriedFrom,

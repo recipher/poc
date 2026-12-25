@@ -2,8 +2,14 @@ import { pageOf } from "@poc/db/paging";
 import type { ChangeEntry } from "@poc/ui/components/changes-tab";
 
 import type { GridLayer } from "../components/policy-grid";
-import type { Entitlement } from "../lib/balances";
-import { policyHref, policyName, type Type } from "../lib/policies";
+import type { Entitlement, NoneYet } from "../lib/balances";
+import type { LeaveYearBounds } from "../lib/leave-year";
+import {
+  type DayUnit,
+  policyHref,
+  policyName,
+  type Type,
+} from "../lib/policies";
 import { entitlementsOfWorkers } from "./entitlements-page.server";
 import type { EntitlementsData } from "./entitlements.server";
 import type {
@@ -22,13 +28,18 @@ export interface PolicyPageData {
   stack: GridLayer[];
   types: Type[];
   /**
-   * The Workers it's a layer of, Archived ones aside, each with their
-   * Entitlements in the Leave year they're in.
+   * The Workers it's a layer of, Archived ones aside, each with the
+   * Leave year they're in and their Entitlements in it.
    */
   workers: (WorkerUnder & {
+    leaveYear: LeaveYearBounds;
     entitlements: {
       type: Pick<Type, "id" | "name">;
+      /** What it's counted in: in hours, its figures are minutes. */
+      unit: DayUnit;
       entitlement: Entitlement;
+      /** What's to come and when, where it's nothing. */
+      noneYet?: NoneYet;
     }[];
   })[];
   /** Which page of the Workers it lists, of how many, and how many in all. */
@@ -87,20 +98,20 @@ function shownChange(
   if (record === "type") {
     return { ...shown, subject: `Type ${typeNames[recordId] ?? recordId}` };
   }
-  if (kind === "edited" && "removed" in after) {
-    // The kind says it: the Policy's other fields don't change.
-    const without = (fields: Record<string, unknown>) =>
-      Object.fromEntries(
-        Object.entries(fields).filter(([key]) => key !== "removed"),
-      );
-    return {
-      ...shown,
-      kind: after.removed ? "Removed" : "Added again",
-      before: before && without(before),
-      after: without(after),
-    };
-  }
-  return shown;
+  // The kind says it, of one removed, revived or added.
+  const without = (fields: Record<string, unknown>) =>
+    Object.fromEntries(
+      Object.entries(fields).filter(([key]) => key !== "removed"),
+    );
+  return {
+    ...shown,
+    ...(kind === "edited" &&
+      "removed" in after && {
+        kind: after.removed ? "Removed" : "Added again",
+      }),
+    before: before && without(before),
+    after: without(after),
+  };
 }
 
 /**
@@ -136,7 +147,7 @@ export async function policyPageData(
     entitlements.carryOversOf(underIds),
     entitlements.heldHolidaysOf(underIds),
   ]);
-  const entitlementsOf = await entitlementsOfWorkers(policies, {
+  const theirs = await entitlementsOfWorkers(policies, {
     workers: under,
     adjustments,
     carryOvers,
@@ -145,7 +156,7 @@ export async function policyPageData(
   });
   const workers = under.map((worker) => ({
     ...worker,
-    entitlements: entitlementsOf.get(worker.id) ?? [],
+    ...theirs.get(worker.id)!,
   }));
   const named = (layer: Policy): GridLayer => ({
     ...layer,

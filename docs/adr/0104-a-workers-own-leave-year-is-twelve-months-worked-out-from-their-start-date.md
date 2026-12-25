@@ -1,7 +1,5 @@
 # A Worker's own Leave year is always twelve months, worked out from their Start date
 
-Status: Proposed
-
 A **Leave year** starts on a day and month the **Policy** sets, the same for every **Worker** on it. Japan, Austria and South Korea run it from each Worker's own hire date, Japan's six months after it. **So a Policy may instead start each Worker's Leave year on their Start date, or up to eleven whole months after it. Every one is a full twelve months, the one holding the Start date included, so with an offset that one begins before the Worker did. Each is worked out from the Start date itself, never from the year before.** The research is in `docs/research/length-of-service-and-anniversary-years.md` and `docs/research/length-of-service-in-leave-products.md`, on the branches `research/length-of-service-statutes` and `research/length-of-service-in-leave-products`.
 
 ## How it works

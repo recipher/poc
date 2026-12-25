@@ -7,11 +7,11 @@
 import { reminderLead } from "./carry-overs.ts";
 import { addDays } from "./days.ts";
 import {
-  leaveYearBounds,
-  leaveYearOn,
+  leaveYearAfter,
+  leaveYearHolding,
   type LeaveYearBounds,
+  type WorkerLeaveYears,
 } from "./leave-year.ts";
-import type { LeaveYear } from "./policies.ts";
 import {
   daysAWeekOn,
   epsilon,
@@ -19,7 +19,11 @@ import {
   type RuleEmployment,
   type SchedulingRule,
 } from "./scheduling.ts";
-import { type AppliedRequirement, requirementsOf } from "./requirements.ts";
+import {
+  type AppliedRequirement,
+  leaveYearsReaching,
+  requirementsOf,
+} from "./requirements.ts";
 import type { TimeOffSpan } from "./time-off.ts";
 import { type WorkingCalendar, workingDaysBetween } from "./working-days.ts";
 
@@ -72,25 +76,29 @@ export function requirementRemindersDue({
   rules,
   pieces,
   calendar,
-  leaveYear,
+  leaveYears,
   employed,
   today,
 }: {
   rules: readonly SchedulingRule[];
   pieces: readonly TimeOffSpan[];
   calendar: WorkingCalendar;
-  leaveYear: LeaveYear;
+  leaveYears: WorkerLeaveYears;
   employed: RuleEmployment;
   today: string;
 }): DueRequirement[] {
-  const year = leaveYearOn(leaveYear, today);
-  return [year - 1, year, year + 1].flatMap((each) => {
-    const bounds = leaveYearBounds(leaveYear, each);
-    return requirementsOf({
+  const current = leaveYearHolding(leaveYears, today);
+  return [
+    ...leaveYearsReaching(leaveYears, current.bounds),
+    current,
+    leaveYearAfter(leaveYears, current.bounds),
+  ].flatMap(({ bounds, cutFrom }) =>
+    requirementsOf({
       rules,
       pieces,
       calendar,
       bounds,
+      cutFrom,
       employed,
       today,
     }).flatMap((requirement): DueRequirement[] => {
@@ -103,6 +111,6 @@ export function requirementRemindersDue({
         employed.startDate <= lastStart &&
         (employed.leavingDate === null || employed.leavingDate >= lastStart);
       return due ? [{ requirement, bounds, lastStart }] : [];
-    });
-  });
+    }),
+  );
 }

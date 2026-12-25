@@ -6,17 +6,22 @@ import {
 import { cn } from "@poc/ui/lib/utils";
 
 import { allowanceLineOf, type StripPart } from "../lib/allowance-strip";
+import type { Balance } from "../lib/balances";
 import {
-  type Balance,
   balanceRowsOf,
   type BalanceRows,
-  leftText,
-  madeUpText,
   type StandingPiece,
-  yearEndText,
-} from "../lib/balances";
+} from "../lib/balance-rows";
+import { cutDownYearText, madeUpText } from "../lib/entitlement-text";
+import { leftText, noneYetText, yearEndText } from "../lib/balance-text";
 import type { YearEnd } from "../lib/carry-overs";
 import { shortDayText } from "../lib/days";
+import { leaveYearDatesText } from "../lib/leave-year-names";
+import {
+  serviceDateText,
+  serviceLineOf,
+  serviceReasonText,
+} from "../lib/steps-text";
 import { patternToneOf } from "../lib/pattern-tones";
 import {
   amountText,
@@ -32,6 +37,7 @@ import { BrokenLimits } from "./broken-limits";
 import { FiguresBar } from "./figures-bar";
 import { OccasionCard, type ShownOccasionCard } from "./occasion-card";
 import { RollingCard, type ShownRollingCard } from "./rolling-card";
+import { onCardOf } from "../lib/on-card";
 
 /**
  * A Balance as the strip draws it, with its Type's colour and its
@@ -40,9 +46,11 @@ import { RollingCard, type ShownRollingCard } from "./rolling-card";
 export type ShownBalance = Balance & { colour: number; strip: StripPart[] };
 
 /**
- * A Worker's Balances for one Leave year, a card each, wrapping on narrow
+ * A Worker's Balances for the Leave year (or years) a page shows, a card
+ * each, those of a Type side by side, wrapping on narrow
  * screens: the Type, the Leave year's dates, the days left ("N days over"
- * below nothing), one bar split into taken, booked and awaiting a
+ * below nothing, or "None yet" and what's to come in a part year that gives
+ * nothing), one bar split into taken, booked and awaiting a
  * decision, and the same three as numbers. With days carried over into
  * the year, or a deficit, the bar splits into a Carried over row and a
  * This year's row (ADR 0073). In the year's last three months a row
@@ -51,7 +59,9 @@ export type ShownBalance = Balance & { colour: number; strip: StripPart[] };
  * made up. Under it, the Allowance across the Leave year: a strip split
  * at each Working pattern's date, each part as wide as its share of the
  * year and as tall as its share of the Full-time week, in its pattern's
- * colour (none when full-time all year), and a line that sums it up. Time's own, for My time off and a Worker's page in Team alike;
+ * colour (none when full-time all year), a line that sums it up, and, where
+ * its Type has Steps (ADR 0105), one of the Length of service behind the
+ * Allowance and the next Step, the reason for it in how it's made up. Time's own, for My time off and a Worker's page in Team alike;
  * nothing when no Type counts. `forApprover`, under a card with days
  * carried over, it says that only an Administrator can extend an expiry
  * or give back lapsed days, so that an Approver sends the Worker to one.
@@ -91,11 +101,14 @@ export function BalancesStrip({
   /** Their Standing Time off in the Leave year. */
   timeOff?: readonly StandingPiece[];
   /** The Limits of their Types' Scheduling rules their Blocks break. */
-  brokenLimits?: readonly Pick<TypeBrokenLimit, "typeId" | "line" | "agreed">[];
+  brokenLimits?: readonly Pick<
+    TypeBrokenLimit,
+    "typeId" | "line" | "agreed" | "firstDay" | "lastDay"
+  >[];
   /** The Requirements of their Types' Scheduling rules that apply. */
   requirements?: readonly Pick<
     TypeRequirement,
-    "typeId" | "line" | "state" | "madeUp"
+    "typeId" | "onCardFrom" | "line" | "state" | "madeUp"
   >[];
   today: string;
   forApprover?: boolean;
@@ -113,25 +126,27 @@ export function BalancesStrip({
   return (
     <section aria-label="Balances">
       <ul className="flex flex-wrap gap-x-10 gap-y-4">
-        {balances.map((balance) => (
-          <li key={balance.type.id} className="w-80">
-            <BalanceCard
-              balance={balance}
-              timeOff={timeOff}
-              today={today}
-              forApprover={forApprover}
-              requirements={requirements.filter(
-                ({ typeId }) => typeId === balance.type.id,
-              )}
-            />
-            <BrokenLimits
-              label={`${balance.type.name}’s Limits`}
-              limits={brokenLimits.filter(
-                ({ typeId }) => typeId === balance.type.id,
-              )}
-            />
-          </li>
-        ))}
+        {besideTheirType(balances).map((balance) => {
+          const onCard = onCardOf(balance, { requirements, brokenLimits });
+          return (
+            <li
+              key={`${balance.type.id} ${balance.bounds.start}`}
+              className="w-80"
+            >
+              <BalanceCard
+                balance={balance}
+                timeOff={timeOff}
+                today={today}
+                forApprover={forApprover}
+                requirements={onCard.requirements}
+              />
+              <BrokenLimits
+                label={`${balance.type.name}’s Limits`}
+                limits={onCard.brokenLimits}
+              />
+            </li>
+          );
+        })}
         {rolling.map((card) => (
           <RollingCard key={card.typeId} card={card} />
         ))}
@@ -152,6 +167,17 @@ export function BalancesStrip({
   );
 }
 
+/**
+ * `balances` with those of a Type side by side, in date order, where two
+ * Leave years share a page (ADR 0106).
+ */
+const besideTheirType = (balances: readonly ShownBalance[]) => {
+  const order = [...new Set(balances.map(({ type }) => type.id))];
+  return [...balances].sort(
+    (a, b) => order.indexOf(a.type.id) - order.indexOf(b.type.id),
+  );
+};
+
 /** One Balance, opening to how its Entitlement is made up. */
 function BalanceCard({
   balance,
@@ -168,10 +194,15 @@ function BalanceCard({
 }) {
   const { type, bounds, entitlement, taken, booked, awaiting, left, unit } =
     balance;
+  const { noneYet } = balance;
   /** A figure as the card says it: a number of days, or hours and minutes. */
   const figure = (amount: number) =>
     unit === "hours" ? hoursText(amount) : shownDays(amount);
   const colour = typeColour(balance.colour);
+  const { allowance, service } = entitlement;
+  const line = service && serviceLineOf(service, allowance, unit);
+  const countsFrom = service && serviceDateText(service);
+  const [gives, ...rest] = madeUpText(type.name, entitlement, unit, balance);
   const rows = balanceRowsOf(balance, today, timeOff);
   const split =
     rows.carried.length > 0 ||
@@ -204,9 +235,15 @@ function BalanceCard({
                   left < 0 && "text-destructive",
                 )}
               >
-                {leftText(left, unit)}
+                {noneYet && left === 0 ? "None yet" : leftText(left, unit)}
               </strong>
-              {left >= 0 && (
+              {noneYet && (
+                <span className="text-sm text-muted-foreground">
+                  {" "}
+                  <span>{noneYetText(noneYet, unit)}</span>
+                </span>
+              )}
+              {left >= 0 && !noneYet && (
                 <span className="text-sm text-muted-foreground">
                   {" "}
                   <span>of {amountText(entitlement.days, unit)}</span>
@@ -214,7 +251,7 @@ function BalanceCard({
               )}
             </span>
             <span className="text-xs text-muted-foreground">
-              {shortDayText(bounds.start)} – {shortDayText(bounds.end)}
+              {leaveYearDatesText(bounds)}
             </span>
             {split ? (
               <SplitRows balance={balance} rows={rows} />
@@ -242,7 +279,21 @@ function BalanceCard({
         <PopoverContent align="start" className="gap-2">
           <p className="font-medium">How this Entitlement is made up</p>
           {[
-            ...madeUpText(type.name, entitlement, unit),
+            gives!,
+            ...(service
+              ? [
+                  serviceReasonText({
+                    service,
+                    allowance,
+                    unit,
+                    yearStart: bounds.start,
+                    today,
+                    forApprover,
+                  }),
+                ]
+              : []),
+            ...(countsFrom ? [countsFrom] : []),
+            ...rest,
             ...requirements.flatMap(({ madeUp }) => (madeUp ? [madeUp] : [])),
           ].map((sentence) => (
             <p key={sentence}>{sentence}</p>
@@ -254,11 +305,27 @@ function BalanceCard({
           </p>
         </PopoverContent>
       </Popover>
+      {balance.cutFrom && (
+        <p className="mb-1 px-1 text-xs text-muted-foreground">
+          {cutDownYearText(bounds.start, forApprover)}
+        </p>
+      )}
       <div className="flex flex-col gap-1 px-1">
         {balance.strip.length > 0 && <AllowanceStrip parts={balance.strip} />}
         <p className="text-xs text-muted-foreground">
           {allowanceLineOf(entitlement, unit)}
         </p>
+        {line && (
+          <p className="text-xs">
+            {line.now}
+            {line.next && (
+              <span className="text-muted-foreground">
+                {" "}
+                · <span className="whitespace-nowrap">{line.next}</span>
+              </span>
+            )}
+          </p>
+        )}
       </div>
       {requirements.length > 0 && (
         <ul

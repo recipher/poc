@@ -68,6 +68,13 @@ import {
   occasionAmountOf,
 } from "./policy-cases.server.ts";
 import {
+  type StepSent,
+  stepsIssues,
+  stepsOf,
+  stepsSent,
+} from "./policy-steps.server.ts";
+import { defaultStepsCountFrom, stepsCountFrom } from "../lib/steps.ts";
+import {
   isRuleKind,
   rulesProblem,
   schedulingRuleOf,
@@ -100,7 +107,7 @@ export function fieldErrors<F extends string>(
 
 /**
  * As `fieldErrors`, for a Type's settings, with those of each of its Cases
- * by the names `caseField` gives them.
+ * and Steps by the names `caseField` and `stepField` give them.
  */
 export function settingsErrors(
   error: z.ZodError,
@@ -111,7 +118,7 @@ export function settingsErrors(
   );
   for (const { path, message } of error.issues) {
     const [field] = path;
-    if (typeof field === "string" && field.startsWith("cases.")) {
+    if (typeof field === "string" && /^(cases|steps)\./.test(field)) {
       errors[field] ??= message;
     }
   }
@@ -273,7 +280,9 @@ function schedulingRulesSent(values: unknown): SchedulingRule[] | undefined {
  * `waitingPeriodVariant`, omitted to inherit),
  * its carry-over rule and its protecting
  * Types, a field for each by `protectorField`, its Scheduling rules as
- * JSON in `schedulingRules` (`schedulingRulesValues`), and, where `proRateShown`
+ * JSON in `schedulingRules` (`schedulingRulesValues`), its Steps as JSON in
+ * `steps`, each in years, months and its Allowance as typed, with
+ * `stepsCountFrom` (`stepsValues`), and, where `proRateShown`
  * says the form has it, whether it's pro-rated by Working pattern
  * (`proRate` ticked); per Rolling period, its `rollingAllowance`, its
  * length, `rollingLength` of `rollingLengthUnit`, which way it runs
@@ -299,6 +308,7 @@ export const typeSettingsInput = z
       pausedBy: pausersSent(values),
       schedulingRules: schedulingRulesSent(values),
       cases: casesSent(values),
+      steps: stepsSent(values),
     }),
     z.object({
       counts: z.enum(countingPers, { error: messages.counts }),
@@ -361,6 +371,10 @@ export const typeSettingsInput = z
       pausedBy: z.array(z.string()),
       // Checked below, for a Type counted per Leave year alone.
       schedulingRules: z.custom<SchedulingRule[] | undefined>(),
+      steps: z.custom<StepSent[] | undefined>(),
+      stepsCountFrom: z
+        .enum(stepsCountFrom, { error: messages.stepsCountFrom })
+        .optional(),
     }),
   )
   .transform((input) => {
@@ -436,6 +450,7 @@ export const typeSettingsInput = z
     if (!(hours ? inMinutes(allowance) : inHalves(allowance))) {
       issue("allowance", hours ? messages.allowanceHours : messages.allowance);
     }
+    stepsIssues(input.steps, allowance, hours ? "hours" : "days", issue);
     if (
       input.protectedBy.some(
         ({ expiry }) => protectedMonthsOf(expiry) === undefined,
@@ -563,6 +578,15 @@ export const typeSettingsInput = z
               per: "leaveYear",
               ...(unit !== undefined && { unit }),
               allowance: allowance!,
+              ...(input.steps!.length > 0 && {
+                steps: {
+                  countFrom: input.stepsCountFrom ?? defaultStepsCountFrom,
+                  list: stepsOf(
+                    input.steps!,
+                    input.unit === "hours" ? "hours" : "days",
+                  ),
+                },
+              }),
               // Only where the dialog showed it, so a form without it
               // leaves it to the layer above.
               ...(input.proRateShown && { proRate: input.proRate }),
@@ -625,6 +649,7 @@ interface YearlySent {
   protectedBy: readonly unknown[];
   pausedBy: readonly unknown[];
   schedulingRules?: readonly unknown[];
+  steps?: readonly unknown[];
 }
 
 /** Whether any of a Leave year's settings was sent. */
@@ -635,7 +660,8 @@ const sendsYearly = (input: YearlySent) =>
   input.deficitCarries ||
   input.protectedBy.length > 0 ||
   input.pausedBy.length > 0 ||
-  input.schedulingRules?.length !== 0;
+  input.schedulingRules?.length !== 0 ||
+  input.steps?.length !== 0;
 
 /**
  * What's wrong with a per-Rolling-period setting, each said to `issue`:

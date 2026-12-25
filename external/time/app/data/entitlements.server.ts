@@ -22,7 +22,7 @@ import {
   stackOf,
 } from "../lib/effective-policy.ts";
 import type { HeldHolidays } from "../lib/floating-holidays.ts";
-import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
+import { leaveYearAfter, leaveYearHolding } from "../lib/leave-year.ts";
 import { byCounting, unitOf } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
 import { workingDaysOf } from "../lib/units.ts";
@@ -67,8 +67,9 @@ import {
   type NewRollingAdjustment,
   readRollingAdjustments,
 } from "./rolling-adjustments.server.ts";
-import { calendarFor } from "./time-off-core.server.ts";
+import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
+import { readLeaveYears } from "./closed-years.server.ts";
 
 /** An Adjustment to make: whose, of which Type, and for which Leave year. */
 export interface NewAdjustment {
@@ -154,6 +155,8 @@ export interface EntitlementsWorker {
   accountArchived: boolean;
   /** Their first day employed, from which their Entitlements run. */
   startDate: string;
+  /** The day their Length of service counts from, if before the Start date. */
+  serviceDate: string | null;
   /** Their last day employed, if one is set: their Entitlements run to it. */
   leavingDate: string | null;
 }
@@ -462,6 +465,7 @@ export function createEntitlementsData(
           "workerCopies.country",
           "workerCopies.accountId",
           "workerCopies.startDate",
+          "workerCopies.serviceDate",
           "workerCopies.leavingDate",
           "accountCopies.name as accountName",
           accountArchived(eb),
@@ -480,6 +484,7 @@ export function createEntitlementsData(
           accountName: worker.accountName,
           accountArchived: worker.accountArchived,
           startDate: worker.startDate,
+          serviceDate: worker.serviceDate,
           leavingDate: worker.leavingDate,
         })),
         page: shown,
@@ -508,12 +513,12 @@ export function createEntitlementsData(
       const [made, fixings] = await Promise.all([
         db
           .selectFrom("carryOvers")
-          .select(["id", "madeAt"])
+          .select(["id", "madeAt", "yearFirstDay", "yearLastDay"])
           .where("id", "=", sql<string>`any(${[...ids]}::text[])`)
           .execute(),
         db
           .selectFrom("history")
-          .select(["recordId", "at", "reason", "before"])
+          .select(["recordId", "at", "reason", "before", "after"])
           .where("recordKind", "=", carryOverRecord)
           .where("kind", "=", "edited")
           // System's fixings again, not an Administrator's extensions.
@@ -522,30 +527,54 @@ export function createEntitlementsData(
           .orderBy("version", "desc")
           .execute(),
       ]);
-      return made.map(({ id, madeAt }) => ({
-        carryOverId: id,
-        madeAt: madeAt.toISOString(),
-        fixings: fixings
-          .filter(({ recordId }) => recordId === id)
-          .map(({ at, reason, before }) => {
-            const was = (before ?? {}) as {
-              leftOver?: unknown;
-              days?: unknown;
-              unit?: unknown;
-            };
-            return {
-              at: at.toISOString(),
-              cause: reason ?? "",
-              before: {
-                ...(was.leftOver != null
-                  ? { leftOver: Number(was.leftOver) }
-                  : {}),
-                ...(was.days != null ? { days: Number(was.days) } : {}),
-                ...(was.unit === "hours" ? { unit: "hours" as const } : {}),
-              },
-            };
-          }),
-      }));
+      return made.map(({ id, madeAt, yearFirstDay, yearLastDay }) => {
+        // A Change holds only what it changed, so its Leave year's dates are
+        // read back from those it has now, newest first.
+        let bounds = { start: yearFirstDay, end: yearLastDay };
+        return {
+          carryOverId: id,
+          madeAt: madeAt.toISOString(),
+          fixings: fixings
+            .filter(({ recordId }) => recordId === id)
+            .map(({ at, reason, before, after }) => {
+              const was = (before ?? {}) as {
+                leftOver?: unknown;
+                days?: unknown;
+                unit?: unknown;
+                allowance?: unknown;
+                yearFirstDay?: string;
+                yearLastDay?: string;
+              };
+              // In a Change only where its Steps gave another (ADR 0105).
+              const { allowance } = after as { allowance?: unknown };
+              const is = bounds;
+              bounds = {
+                start: was.yearFirstDay ?? is.start,
+                end: was.yearLastDay ?? is.end,
+              };
+              const moved = bounds.start !== is.start || bounds.end !== is.end;
+              return {
+                at: at.toISOString(),
+                cause: reason ?? "",
+                before: {
+                  ...(was.leftOver != null
+                    ? { leftOver: Number(was.leftOver) }
+                    : {}),
+                  ...(was.days != null ? { days: Number(was.days) } : {}),
+                  ...(was.unit === "hours" ? { unit: "hours" as const } : {}),
+                },
+                ...(was.allowance != null &&
+                  allowance != null && {
+                    allowance: {
+                      before: Number(was.allowance),
+                      after: Number(allowance),
+                    },
+                  }),
+                ...(moved && { leaveYear: { before: bounds, after: is } }),
+              };
+            }),
+        };
+      });
     },
 
     async carryOverGoLive() {
@@ -741,74 +770,93 @@ export function createEntitlementsData(
       if (!ulid.test(input.workerId)) {
         return { ok: false, failure: "workerNotFound" };
       }
-      const worker = await db
-        .selectFrom("workerCopies")
-        .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
-        .select((eb) => [
-          "workerCopies.country",
-          "workerCopies.accountId",
-          accountArchived(eb),
-        ])
-        .where("workerCopies.id", "=", input.workerId)
-        .where("workerCopies.archived", "=", false)
-        .executeTakeFirst();
-      if (!worker) return { ok: false, failure: "workerNotFound" };
       const [inUse, types] = await Promise.all([
         policies.policiesInUse(),
         policies.listTypes(),
       ]);
-      const policy = effectivePolicy({
-        policies: inUse,
-        types,
-        worker,
-        accountArchived: worker.accountArchived,
-      });
-      const offered = policy.types.find(({ type }) => type.id === input.typeId);
-      const counted =
-        offered &&
-        byCounting(offered.settings.counting, {
-          none: () => false,
-          leaveYear: () => true,
-          rolling: () => false,
-          occasion: () => false,
-          arrival: () => false,
+      return db.transaction().execute(async (trx) => {
+        // So that a corrected Start date can't be moving the Leave year
+        // it's for, which would leave it behind (ADR 0104).
+        await lockWorker(trx, input.workerId);
+        const worker = await trx
+          .selectFrom("workerCopies")
+          .leftJoin(
+            "accountCopies",
+            "accountCopies.id",
+            "workerCopies.accountId",
+          )
+          .select((eb) => [
+            "workerCopies.country",
+            "workerCopies.accountId",
+            "workerCopies.startDate",
+            accountArchived(eb),
+          ])
+          .where("workerCopies.id", "=", input.workerId)
+          .where("workerCopies.archived", "=", false)
+          .executeTakeFirst();
+        if (!worker) return { ok: false, failure: "workerNotFound" };
+        const policy = effectivePolicy({
+          policies: inUse,
+          types,
+          worker,
+          accountArchived: worker.accountArchived,
         });
-      if (!counted) {
-        return { ok: false, failure: "typeNotCounted" };
-      }
-      const inHours = unitOf(offered.settings) === "hours";
-      if (inHours !== (minutes !== undefined)) {
-        return { ok: false, failure: "wrongUnit" };
-      }
-      const year =
-        leaveYearOn(policy.leaveYear, today) +
-        (input.leaveYear === "next" ? 1 : 0);
-      const leaveYearStart = leaveYearBounds(policy.leaveYear, year).start;
-      const closed = await db
-        .selectFrom("carryOvers")
-        .select("id")
-        .where("workerId", "=", input.workerId)
-        .where("typeId", "=", input.typeId)
-        .where("yearFirstDay", "<=", leaveYearStart)
-        .where("yearLastDay", ">=", leaveYearStart)
-        .executeTakeFirst();
-      if (closed) return { ok: false, failure: "yearClosed" };
-      const row = await db
-        .insertInto("adjustments")
-        .values({
-          id: newId(),
-          workerId: input.workerId,
-          typeId: input.typeId,
-          ...(minutes !== undefined
-            ? { unit: "hours", days: null, minutes }
-            : { days: days! }),
-          reason,
-          leaveYearStart,
-          madeBy: author,
-        })
-        .returning(adjustmentColumns)
-        .executeTakeFirstOrThrow();
-      return { ok: true, value: adjustmentOf(row) };
+        const offered = policy.types.find(
+          ({ type }) => type.id === input.typeId,
+        );
+        const counted =
+          offered &&
+          byCounting(offered.settings.counting, {
+            none: () => false,
+            leaveYear: () => true,
+            rolling: () => false,
+            occasion: () => false,
+            arrival: () => false,
+          });
+        if (!counted) {
+          return { ok: false, failure: "typeNotCounted" };
+        }
+        const inHours = unitOf(offered.settings) === "hours";
+        if (inHours !== (minutes !== undefined)) {
+          return { ok: false, failure: "wrongUnit" };
+        }
+        const leaveYears = await readLeaveYears(
+          trx,
+          { ...worker, id: input.workerId },
+          policy.leaveYear,
+        );
+        const current = leaveYearHolding(leaveYears, today);
+        const { start: leaveYearStart } = (
+          input.leaveYear === "next"
+            ? leaveYearAfter(leaveYears, current.bounds)
+            : current
+        ).bounds;
+        const closed = await trx
+          .selectFrom("carryOvers")
+          .select("id")
+          .where("workerId", "=", input.workerId)
+          .where("typeId", "=", input.typeId)
+          .where("yearFirstDay", "<=", leaveYearStart)
+          .where("yearLastDay", ">=", leaveYearStart)
+          .executeTakeFirst();
+        if (closed) return { ok: false, failure: "yearClosed" };
+        const row = await trx
+          .insertInto("adjustments")
+          .values({
+            id: newId(),
+            workerId: input.workerId,
+            typeId: input.typeId,
+            ...(minutes !== undefined
+              ? { unit: "hours", days: null, minutes }
+              : { days: days! }),
+            reason,
+            leaveYearStart,
+            madeBy: author,
+          })
+          .returning(adjustmentColumns)
+          .executeTakeFirstOrThrow();
+        return { ok: true, value: adjustmentOf(row) };
+      });
     },
 
     async arrivalsOf(workerIds, today) {

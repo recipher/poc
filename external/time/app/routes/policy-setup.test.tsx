@@ -6,11 +6,13 @@ import { describe, expect, it } from "vitest";
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { createEntitlementsData } from "../data/entitlements.server";
+import type { PoliciesData } from "../data/policies-data";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeData } from "../data/workers.server";
 import { noCarryOver, type TypeSettings } from "../lib/policies";
 import type { SchedulingRule } from "../lib/scheduling";
 import { location, renderAt } from "../test/render";
+import { press } from "../test/press";
 import { chooseOption } from "../test/select";
 
 // Adding a Policy set up in one go, from Add a Policy's "Set it up…".
@@ -44,10 +46,14 @@ async function offered(name: string, settings: TypeSettings = perYear(20)) {
 const dialog = async () => within(await screen.findByRole("dialog"));
 
 /** Opens Add a Policy, picks `country` and maybe an Account, and Sets it up. */
-async function setUp(country: string, account?: string) {
+async function setUp(
+  country: string,
+  account?: string,
+  using: PoliciesData = policies,
+) {
   renderAt("/policies", data, {
     email: alice.email,
-    policies,
+    policies: using,
     entitlements,
   });
   fireEvent.click(await screen.findByRole("button", { name: "Add a Policy" }));
@@ -62,11 +68,8 @@ async function setUp(country: string, account?: string) {
 }
 
 /** Goes on to the next step, once its button can be pressed. */
-async function next(wizard: Awaited<ReturnType<typeof dialog>>) {
-  const button = wizard.getByRole("button", { name: "Next" });
-  await waitFor(() => expect(button).toBeEnabled());
-  fireEvent.click(button);
-}
+const next = (wizard: Awaited<ReturnType<typeof dialog>>) =>
+  press(wizard, "Next");
 
 /** The dialog named `name`, open in front of the wizard. */
 const editor = async (name: string) =>
@@ -74,7 +77,7 @@ const editor = async (name: string) =>
 
 /** Presses Done in the dialog named `name`, and waits for it to close. */
 async function done(name: string) {
-  fireEvent.click((await editor(name)).getByRole("button", { name: "Done" }));
+  await press(await editor(name), "Done");
   await waitFor(() =>
     expect(screen.queryByRole("dialog", { name })).toBeNull(),
   );
@@ -124,7 +127,7 @@ describe("setting a Policy up in one go", () => {
     await next(wizard);
     const changes = within(wizard.getByRole("list", { name: "Changes" }));
     expect(changes.getAllByRole("listitem")).toHaveLength(2);
-    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+    await press(wizard, "Add Policy");
 
     await waitFor(() => expect(location()).toBe("/policies/RW"));
     expect(await policies.policyAt("RW", null)).toMatchObject({
@@ -174,7 +177,7 @@ describe("setting a Policy up in one go", () => {
     await done(cases);
     await next(wizard);
     await next(wizard);
-    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+    await press(wizard, "Add Policy");
 
     await waitFor(() => expect(location()).toBe("/policies/KE"));
     expect(await policies.policyAt("KE", null)).toMatchObject({
@@ -276,7 +279,7 @@ describe("setting a Policy up in one go", () => {
 
     await next(wizard);
     await next(wizard);
-    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+    await press(wizard, "Add Policy");
     await waitFor(() => expect(location()).toBe("/policies/NL"));
     expect(
       (await policies.policyAt("NL", null))?.entries[leave.id],
@@ -356,7 +359,7 @@ describe("setting a Policy up in one go", () => {
     ).toBeNull();
     await next(wizard);
     await next(wizard);
-    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+    await press(wizard, "Add Policy");
 
     await waitFor(() => expect(location()).toBe("/policies/TT"));
     expect(await policies.policyAt("TT", null)).toMatchObject({
@@ -405,12 +408,121 @@ describe("setting a Policy up in one go", () => {
         /^25 days a year, .*, 2 Scheduling rules$/,
       ),
     ).toBeInTheDocument();
-    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+    await press(wizard, "Add Policy");
 
     await waitFor(() => expect(location()).toBe("/policies/GH"));
     expect(
       (await policies.policyAt("GH", null))?.entries[leave.id],
     ).toMatchObject({ counting: { schedulingRules: rules } });
+  });
+
+  it("shows a Type's Steps on a line under it, with Change, and keeps them whichever of the two is changed", async () => {
+    const stepped = perYear(25);
+    const leave = await offered("Wizard stepped leave", {
+      ...stepped,
+      counting: {
+        ...stepped.counting,
+        steps: { countFrom: "next", list: [{ months: 12, allowance: 26 }] },
+      } as TypeSettings["counting"],
+    });
+    const wizard = await setUp("Mongolia");
+    await next(wizard);
+    await next(wizard);
+    const line = () =>
+      within(
+        row(wizard, leave.name).getByRole("group", {
+          name: `${leave.name}’s Steps`,
+        }),
+      );
+    expect(
+      line().getByText("1 year · 26 days. Counts from the next Leave year"),
+    ).toBeInTheDocument();
+
+    fireEvent.click(line().getByRole("button", { name: /^Change/ }));
+    const steps = await editor(`${leave.name}’s Steps in Mongolia`);
+    expect(
+      steps.getByText(/^Saving sets all of Wizard stepped leave’s settings/),
+    ).toBeInTheDocument();
+    fireEvent.click(steps.getByRole("button", { name: "Add a Step" }));
+    fireEvent.change(
+      steps.getByRole("spinbutton", { name: "Step 2, Allowance" }),
+      { target: { value: "28" } },
+    );
+    await done(`${leave.name}’s Steps in Mongolia`);
+    expect(
+      await line().findByText(
+        "1 year · 26 days; 2 years · 28 days. Counts from the next Leave year",
+      ),
+    ).toBeInTheDocument();
+    // Part of the Type's settings, so handing it back hands both back.
+    expect(
+      row(wizard, leave.name).getByRole("button", { name: "Use Default" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      row(wizard, leave.name).getByRole("button", { name: "Edit" }),
+    );
+    const settings = await editor(`${leave.name} in Mongolia`);
+    fireEvent.change(
+      settings.getByRole("spinbutton", {
+        name: "Allowance before the first Step",
+      }),
+      { target: { value: "24" } },
+    );
+    await done(`${leave.name} in Mongolia`);
+    await row(wizard, leave.name).findByText(/^24 days, then by Step/);
+    await next(wizard);
+    await next(wizard);
+    expect(
+      wizard.getByText(
+        /^24 days, then 26 at 1 year, 28 at 2 years \(each counts from the next Leave year\)/,
+      ),
+    ).toBeInTheDocument();
+    await press(wizard, "Add Policy");
+
+    await waitFor(() => expect(location()).toBe("/policies/MN"));
+    expect(
+      (await policies.policyAt("MN", null))?.entries[leave.id],
+    ).toMatchObject({
+      counting: {
+        allowance: 24,
+        steps: {
+          countFrom: "next",
+          list: [
+            { months: 12, allowance: 26 },
+            { months: 24, allowance: 28 },
+          ],
+        },
+      },
+    });
+  });
+
+  it("keeps the Steps of a Type copied from another Policy", async () => {
+    const leave = await offered("Wizard copied steps leave");
+    const added = await policies.addPolicy("BT", null);
+    if (!added.ok) throw new Error("Bhutan was refused");
+    const steps = {
+      countFrom: "reachedIn",
+      list: [{ months: 60, allowance: 30 }],
+    };
+    await policies.setPolicyType(added.value.id, leave.id, {
+      ...perYear(25),
+      counting: { ...perYear(25).counting, steps } as TypeSettings["counting"],
+    });
+    const wizard = await setUp("Nepal");
+    fireEvent.click(
+      await wizard.findByRole("radio", {
+        name: "A copy of what another Policy sets itself",
+      }),
+    );
+    await chooseOption(wizard, "Policy to copy", "Bhutan");
+    await wizard.findByText(/^Copies 1 setting from Bhutan/);
+    for (let step = 0; step < 4; step++) await next(wizard);
+    await press(wizard, "Add Policy");
+    await waitFor(() => expect(location()).toBe("/policies/NP"));
+    expect(
+      (await policies.policyAt("NP", null))?.entries[leave.id],
+    ).toMatchObject({ counting: { steps } });
   });
 
   it("can't Withdraw in an Account Policy, saying why, and adds its Country's too", async () => {
@@ -427,7 +539,7 @@ describe("setting a Policy up in one go", () => {
     ).toBeDisabled();
     await next(wizard);
     await next(wizard);
-    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+    await press(wizard, "Add Policy");
 
     await waitFor(() => expect(location()).toBe(`/policies/ZM/${acme}`));
     expect(await policies.policyAt("ZM", null)).toBeDefined();
@@ -456,7 +568,7 @@ describe("setting a Policy up in one go", () => {
     await row(wizard, leave.name).findByText(/^Doesn’t count/);
     await next(wizard);
     await next(wizard);
-    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+    await press(wizard, "Add Policy");
 
     expect(await wizard.findByRole("alert")).toHaveTextContent(
       /^Holidays: That Type doesn’t count per Leave year in this Policy/,
@@ -477,5 +589,137 @@ describe("setting a Policy up in one go", () => {
 
     expect(form.getByRole("button", { name: "Set it up…" })).toBeDisabled();
     expect(form.getByRole("button", { name: "Open" })).toBeEnabled();
+  });
+});
+
+describe("the Leave year of a Policy being set up", () => {
+  it("says how many Workers' it will move, each time its dialog opens", async () => {
+    // Catalina Muñoz is the one Worker in Chile.
+    const wizard = await setUp("Chile");
+    await next(wizard);
+    const change = () =>
+      fireEvent.click(
+        row(wizard, "Leave year starts").getByRole("button", {
+          name: /^(Change|Edit)$/,
+        }),
+      );
+    change();
+    const leaveYear = await editor("Leave year in Chile");
+    await chooseOption(leaveYear, "Month", "April");
+    expect(await leaveYear.findByRole("note")).toHaveTextContent(
+      /^This moves the Leave years of 1 Worker\. /,
+    );
+    await done("Leave year in Chile");
+
+    change();
+    expect(
+      await (await editor("Leave year in Chile")).findByRole("note"),
+    ).toHaveTextContent(/^This moves the Leave years of 1 Worker\. /);
+  });
+
+  it("says it in the review too, where it was copied from another Policy, and isn't added before", async () => {
+    const source = await policies.addPolicy("TV", null);
+    if (!source.ok) throw new Error("The Policy was refused");
+    await policies.setLeaveYear(source.value.id, { day: 1, month: 4 });
+    let counted = () => {};
+    const counting = new Promise<void>((resolve) => (counted = resolve));
+    const wizard = await setUp("Chile", undefined, {
+      ...policies,
+      leaveYearsMoving: async (...of) => {
+        await counting;
+        return policies.leaveYearsMoving(...of);
+      },
+    });
+    fireEvent.click(
+      await wizard.findByRole("radio", {
+        name: "A copy of what another Policy sets itself",
+      }),
+    );
+    await chooseOption(wizard, "Policy to copy", "Tuvalu");
+    await wizard.findByText(/^Copies 1 setting from Tuvalu/);
+    for (let step = 0; step < 4; step++) await next(wizard);
+
+    expect(
+      await wizard.findByText("Counting the Workers this moves…"),
+    ).toBeVisible();
+    const add = wizard.getByRole("button", { name: "Add Policy" });
+    expect(add).toBeDisabled();
+    counted();
+    expect(await wizard.findByRole("note")).toHaveTextContent(
+      /^This moves the Leave years of 1 Worker\. /,
+    );
+    expect(add).toBeEnabled();
+  });
+
+  it("is set by each Worker's Start date in the same dialog, with its preview, and added with it", async () => {
+    await offered("Previewed leave", perYear(11));
+    const wizard = await setUp("Bolivia");
+    await next(wizard);
+    fireEvent.click(
+      row(wizard, "Leave year starts").getByRole("button", { name: "Change" }),
+    );
+    const leaveYear = await editor("Leave year in Bolivia");
+    fireEvent.click(
+      leaveYear.getByRole("radio", { name: "By each Worker’s Start date" }),
+    );
+    expect(
+      within(
+        leaveYear.getByRole("list", { name: "Their first Leave years" }),
+      ).getAllByRole("listitem"),
+    ).toHaveLength(4);
+    await done("Leave year in Bolivia");
+    expect(
+      await row(wizard, "Leave year starts").findByText(
+        "On each Worker’s Start date",
+      ),
+    ).toBeVisible();
+
+    for (let step = 1; step < 4; step++) await next(wizard);
+    await press(wizard, "Add Policy");
+    await waitFor(() => expect(location()).toBe("/policies/BO"));
+    expect((await policies.policyAt("BO", null))?.leaveYear).toEqual({
+      from: "startDate",
+      months: 0,
+    });
+  });
+
+  it("notes a Waiting period that doesn't match its months after the Start date, on each step it's set on", async () => {
+    const type = await offered("Setup unwaited leave");
+    const wizard = await setUp("Ecuador");
+    await next(wizard);
+    const noted = () =>
+      wizard
+        .queryByRole("note", { name: "Waiting periods" })
+        ?.textContent.includes(
+          "Setup unwaited leave has no Waiting period, so a Worker has a share of it for their first 6 months",
+        ) ?? false;
+    expect(noted()).toBe(false);
+    fireEvent.click(
+      row(wizard, "Leave year starts").getByRole("button", { name: "Change" }),
+    );
+    const leaveYear = await editor("Leave year in Ecuador");
+    fireEvent.click(
+      leaveYear.getByRole("radio", { name: "By each Worker’s Start date" }),
+    );
+    await chooseOption(leaveYear, "Starts", "6 months after it");
+    await done("Leave year in Ecuador");
+    expect(noted()).toBe(true);
+
+    await next(wizard);
+    expect(noted()).toBe(true);
+    fireEvent.click(
+      row(wizard, type.name).getByRole("button", { name: "Change" }),
+    );
+    const settings = await editor(`${type.name} in Ecuador`);
+    expect(
+      settings.getByRole("note", { name: "Waiting periods" }),
+    ).toHaveTextContent(/^Setup unwaited leave has no Waiting period/);
+    await chooseOption(settings, "Waiting period", "In months");
+    fireEvent.change(
+      settings.getByRole("spinbutton", { name: "Waiting period length" }),
+      { target: { value: "6" } },
+    );
+    await done(`${type.name} in Ecuador`);
+    await waitFor(() => expect(noted()).toBe(false));
   });
 });

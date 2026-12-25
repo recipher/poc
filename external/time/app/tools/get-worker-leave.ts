@@ -10,7 +10,7 @@ import {
 import { z } from "zod";
 
 import { deciderOf, timeAccessOf } from "../lib/decider.ts";
-import { leaveYearOn } from "../lib/leave-year.ts";
+import { leaveYearHolding, leaveYearsNamed } from "../lib/leave-year.ts";
 import { asTeamLeave, timeOffStates } from "../lib/time-off.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
 import type { TimeToolContext } from "./context.server.ts";
@@ -25,19 +25,33 @@ import {
   accruing,
   accruingNote,
   beyondEarnedNote,
-  leaveYear,
+  leaveYears,
+  leaveYearsRule,
+  leaveYearsShown,
   latestFirst,
-  leaveYearOf,
   yearAsked,
   typesShown,
 } from "./leave-year-fields.ts";
 import { listed, listOf, shortName } from "./lists.ts";
+import {
+  noneYetField,
+  noneYetFieldOf,
+  noneYetNote,
+  noneYetRule,
+} from "./none-yet-field.ts";
 import {
   brokenLimitNote,
   schedulingField,
   schedulingOf,
   schedulingRule,
 } from "./scheduling-fields.ts";
+import {
+  serviceField,
+  serviceFieldOf,
+  serviceNotesOf,
+  serviceRule,
+  withinNextStep,
+} from "./service-fields.ts";
 import {
   approvedForOf,
   leaveDays,
@@ -77,7 +91,10 @@ export const getWorkerLeave = defineTool({
     leaveOnlyRule,
     `\`leave\` holds at most ${listSize}, latest first, with \`total\` saying how many there are. Each names its Type by \`typeId\`: find the name in \`types\`.`,
     "A Balance's figures are all in its `unit`. `left` below nothing means over.",
+    leaveYearsRule,
     balanceRule,
+    noneYetRule,
+    serviceRule,
     withinRule,
     "A Type with `leftInTeam` has no Balance here: never say it has nothing left, or no limit. Say that what's left of it is on the Worker's page in Team, and give the result's `link`. Never ask what such leave is for, or guess it.",
     schedulingRule,
@@ -95,7 +112,7 @@ export const getWorkerLeave = defineTool({
   output: z.object({
     note,
     worker: teamWorker,
-    leaveYear,
+    leaveYears,
     link: z.string().describe("Their Time off in Team, in this Leave year."),
     types: listOf(
       z.object({
@@ -115,6 +132,8 @@ export const getWorkerLeave = defineTool({
       z.object({
         ...balanceFields,
         ...accrualFields,
+        ...noneYetField,
+        ...serviceField,
         ...schedulingField,
         ...withinField,
       }),
@@ -155,7 +174,7 @@ export const getWorkerLeave = defineTool({
       context.timeOff.workerPolicy(workerId),
     ]);
     if (!worker || !found) return notFound("Worker");
-    const year = asked ?? leaveYearOn(found.policy.leaveYear, today);
+    const year = asked ?? leaveYearHolding(found.leaveYears, today).year;
     const read = await readWorkerYear(context, found, year, today);
     if (!read) return notFound("Worker");
     const { view } = read;
@@ -169,20 +188,22 @@ export const getWorkerLeave = defineTool({
     const linkOf = (piece: { id: string; firstDay: string }) =>
       // Opened in the Leave year it starts in, as the page opens it.
       teamTimeOffLink(workerId, {
-        year: leaveYearOn(found.policy.leaveYear, piece.firstDay),
+        year: leaveYearHolding(found.leaveYears, piece.firstDay).year,
         timeOffId: piece.id,
       });
     // Beyond what's earned, of their Standing Leave alone.
     const standingLeave = view.timeOff.flatMap(
       (piece) => asTeamLeave(piece) ?? [],
     );
-    const scheduled = balances.map((balance) => ({
+    const scheduled = withinNextStep(balances).map((balance) => ({
       balance,
-      scheduling: schedulingOf(view, balance.type.id, today, linkOf),
+      scheduling: schedulingOf(view, balance, today, linkOf),
     }));
     const shownBalances = scheduled.map(({ balance, scheduling }) => ({
       ...balanceFieldsOf(balance),
       ...accrualFieldsOf(balance, today, standingLeave, linkOf),
+      ...noneYetFieldOf(balance),
+      ...serviceFieldOf(balance, { today, forApprover: true }),
       ...scheduling.fields,
     }));
     const notAgreed = shownBalances.flatMap(
@@ -216,6 +237,8 @@ export const getWorkerLeave = defineTool({
     const result = {
       note: [
         leaveOnly,
+        ...serviceNotesOf(balances),
+        shownBalances.some(({ noneYet }) => noneYet) && noneYetNote,
         accruing(shownBalances) && accruingNote,
         beyond.length > 0 && beyondEarnedNote,
         beyond.some(({ state }) => state === "requested") &&
@@ -229,7 +252,9 @@ export const getWorkerLeave = defineTool({
         .filter((sentence) => sentence !== false)
         .join(" "),
       worker: teamWorkerOf(worker),
-      leaveYear: leaveYearOf(year, view.bounds),
+      leaveYears: leaveYearsShown(leaveYearsNamed(found.leaveYears, year), {
+        forApprover: true,
+      }),
       link: teamTimeOffLink(workerId, { year }),
       types: listed(
         types.map(({ type: { id, name }, offered }) => ({

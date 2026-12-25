@@ -10,12 +10,13 @@ import {
   timesheetLower,
   type Holidays,
   type HolidaysKind,
-  type LeaveYear,
   type PolicyEntry,
   type Timesheet,
   type TimesheetState,
 } from "../lib/policies.ts";
+import { type LeaveYear } from "../lib/leave-year-setting.ts";
 import { rulesProblem } from "../lib/scheduling.ts";
+import { stepsProblem } from "../lib/steps.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
   beforeCalendarChange,
@@ -26,6 +27,8 @@ import {
   policyColumns,
   readPoliciesInUse,
   type PolicyRow,
+  entryIn,
+  readPolicy,
 } from "./policies-in-use.server.ts";
 import type {
   SetHolidaysResult,
@@ -38,14 +41,14 @@ import {
   allTypes,
   casesStored,
   changeValueOf,
-  entryIn,
   lockedPolicy,
   policyChangeFields,
   pausersIn,
   protectorsIn,
-  readPolicy,
   schedulingRulesIn,
   schedulingRulesStored,
+  stepsIn,
+  stepsStored,
   storedSettings,
   tiersStored,
   updatedByOf,
@@ -82,6 +85,7 @@ export function createPolicyEdits(author: Author) {
     set: {
       leaveYearMonth?: number | null;
       leaveYearDay?: number | null;
+      leaveYearMonthsAfterStart?: number | null;
       holidays?: HolidaysKind | null;
       holidaysTypeId?: string | null;
       timesheet?: TimesheetState | null;
@@ -192,6 +196,15 @@ export function createPolicyEdits(author: Author) {
     ) {
       return { ok: false, failure: "schedulingRulesRefused" };
     }
+    const steps = stepsIn(entry);
+    if (
+      steps &&
+      entry !== "withdrawn" &&
+      entry.counting.per === "leaveYear" &&
+      stepsProblem(entry.counting.allowance, steps.list) !== undefined
+    ) {
+      return { ok: false, failure: "stepsRefused" };
+    }
     const before = await readPoliciesInUse(trx);
     const inherited = unitAbove(before, current, typeId);
     const was = changeValueOf(await entryIn(trx, policyId, typeId), inherited);
@@ -265,6 +278,19 @@ export function createPolicyEdits(author: Author) {
           .values(cases.map((one) => ({ policyId, typeId, ...one })))
           .execute();
       }
+      // Its Steps, replaced whole, as its Cases are.
+      await trx
+        .deleteFrom("policyTypeSteps")
+        .where("policyId", "=", policyId)
+        .where("typeId", "=", typeId)
+        .execute();
+      const storedSteps = stepsStored(entry, inherited);
+      if (storedSteps.length > 0) {
+        await trx
+          .insertInto("policyTypeSteps")
+          .values(storedSteps.map((step) => ({ policyId, typeId, ...step })))
+          .execute();
+      }
       await recordPolicyEdit(
         trx,
         current,
@@ -295,11 +321,24 @@ export function createPolicyEdits(author: Author) {
     if (leaveYear === null && current.country === null) {
       return { ok: false, failure: "leaveYearRequired" };
     }
-    const set = {
-      leaveYearMonth: leaveYear?.month ?? null,
-      leaveYearDay: leaveYear?.day ?? null,
-    };
+    const set =
+      leaveYear?.from === "startDate"
+        ? {
+            // The Default Policy's day and month stay beside it, unread, so
+            // that the server a deploy behind still reads some.
+            leaveYearMonth:
+              current.country === null ? current.leaveYearMonth : null,
+            leaveYearDay:
+              current.country === null ? current.leaveYearDay : null,
+            leaveYearMonthsAfterStart: leaveYear.months,
+          }
+        : {
+            leaveYearMonth: leaveYear?.month ?? null,
+            leaveYearDay: leaveYear?.day ?? null,
+            leaveYearMonthsAfterStart: null,
+          };
     if (
+      set.leaveYearMonthsAfterStart !== current.leaveYearMonthsAfterStart ||
       set.leaveYearMonth !== current.leaveYearMonth ||
       set.leaveYearDay !== current.leaveYearDay
     ) {

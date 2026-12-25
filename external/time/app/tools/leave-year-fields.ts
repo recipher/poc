@@ -3,10 +3,12 @@ import { z } from "zod";
 import {
   accrualOf,
   beyondEarnedOf,
-  type Balance,
   type StandingPiece,
-} from "../lib/balances.ts";
-import type { LeaveYearBounds } from "../lib/leave-year.ts";
+} from "../lib/balance-rows.ts";
+import type { Balance } from "../lib/balances.ts";
+import { cutDownYearText } from "../lib/entitlement-text.ts";
+import type { LeaveYearBounds, WorkerLeaveYear } from "../lib/leave-year.ts";
+import { leaveYearName } from "../lib/leave-year-names.ts";
 import { shownIn } from "../lib/policies.ts";
 import { standingStates } from "../lib/time-off.ts";
 
@@ -26,7 +28,7 @@ export const yearAsked = z
   .max(9999)
   .optional()
   .describe(
-    "The Leave year, by the calendar year it starts in. Leave out for the Leave year today falls in.",
+    "The Leave year, by the calendar year it starts in, as `year` in `leaveYears` gives it. Leave out for the Leave year today falls in.",
   );
 
 /** Orders Time off latest first, by its first day. */
@@ -35,19 +37,49 @@ export const latestFirst = (
   b: { firstDay: string },
 ) => (a.firstDay < b.firstDay ? 1 : a.firstDay > b.firstDay ? -1 : 0);
 
-/** A Leave year a result is of. */
-export const leaveYear = z.object({
-  year: z.number(),
-  firstDay: z.string(),
-  lastDay: z.string(),
+/** The dates of the Leave year a Balance is of, to find it in {@link leaveYears}. */
+const leaveYearDates = z.object({ firstDay: z.string(), lastDay: z.string() });
+
+const leaveYearDatesOf = ({ start, end }: LeaveYearBounds) => ({
+  firstDay: start,
+  lastDay: end,
 });
 
-/** The Leave year starting in `year`, between `bounds`, as a {@link leaveYear}. */
-export const leaveYearOf = (year: number, bounds: LeaveYearBounds) => ({
-  year,
-  firstDay: bounds.start,
-  lastDay: bounds.end,
-});
+/** The Leave years a result is of: one, or more where their start moved. */
+export const leaveYears = z
+  .array(
+    leaveYearDates.extend({
+      name: z.string().describe("What to call it."),
+      year: z
+        .number()
+        .describe("What to ask for it by, as `year`: never call it this."),
+      cutDown: z
+        .string()
+        .optional()
+        .describe(
+          "Only on one cut down when the Leave year's start moved: why, and why it gives only part of the Allowance.",
+        ),
+    }),
+  )
+  .describe(
+    "The Leave years this is of, in date order: usually one, but two where the Leave year's start has moved.",
+  );
+
+/** `shown`, the Leave years a page shows, as {@link leaveYears}, to the Worker or `forApprover`. */
+export const leaveYearsShown = (
+  shown: readonly WorkerLeaveYear[],
+  { forApprover }: { forApprover: boolean },
+): z.infer<typeof leaveYears> =>
+  shown.map(({ year, bounds, cutFrom }) => ({
+    name: leaveYearName(bounds),
+    year,
+    ...leaveYearDatesOf(bounds),
+    ...(cutFrom && { cutDown: cutDownYearText(bounds.start, forApprover) }),
+  }));
+
+/** The sentence each Balance Tool's description gains of {@link leaveYears}. */
+export const leaveYearsRule =
+  "`leaveYears` lists the Leave years this is of, and a Balance's `leaveYear` says which of them it belongs to. Where there are two, give each its own Balance, never a total. Call a Leave year by its `name`, exactly as given. Asked why one is short or gives less, give its `cutDown`.";
 
 /** What figures count, as {@link unitWords} says it. */
 export const balanceUnit = z.enum(["working days", "minutes", "calendar days"]);
@@ -55,6 +87,11 @@ export const balanceUnit = z.enum(["working days", "minutes", "calendar days"]);
 /** A Balance: what's left of one Entitlement, and what took the rest. */
 export const balanceFields = {
   typeId: z.string(),
+  leaveYear: leaveYearDates
+    .optional()
+    .describe(
+      "The Leave year it's for, one of `leaveYears`. Left out where it isn't for a Leave year.",
+    ),
   unit: balanceUnit.describe("What every figure of this Balance counts."),
   entitlement: z
     .number()
@@ -72,6 +109,7 @@ export const balanceFields = {
 /** A Leave year's `balance` as {@link balanceFields}. */
 export const balanceFieldsOf = ({
   type,
+  bounds,
   unit,
   entitlement,
   taken,
@@ -82,6 +120,7 @@ export const balanceFieldsOf = ({
   const shown = shownIn(unit);
   return {
     typeId: type.id,
+    leaveYear: leaveYearDatesOf(bounds),
     unit: unitWords[unit],
     entitlement: shown(entitlement.days),
     taken,
@@ -177,11 +216,14 @@ export function accrualFieldsOf<Piece extends StandingPiece>(
     link: linkOf(piece),
   }));
   return {
-    accrual: {
-      earned: shown(earned),
-      next: next && { on: next.on, amount: shown(next.amount) },
-      ...(allYoursOn && { allYoursOn }),
-    },
+    // `noneYet` says it where the Leave year gives nothing.
+    ...(!balance.noneYet && {
+      accrual: {
+        earned: shown(earned),
+        next: next && { on: next.on, amount: shown(next.amount) },
+        ...(allYoursOn && { allYoursOn }),
+      },
+    }),
     ...(beyondEarned.length > 0 && { beyondEarned }),
   };
 }

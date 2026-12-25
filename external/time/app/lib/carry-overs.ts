@@ -4,7 +4,13 @@
  * the day it's made. Pure and client-safe; today is always an argument.
  */
 import { addDays, addMonths } from "./days.ts";
-import type { LeaveYearBounds } from "./leave-year.ts";
+import type {
+  CutFrom,
+  LeaveYearBounds,
+  WorkerLeaveYear,
+} from "./leave-year.ts";
+import { carriedYearOf, carriedYearText } from "./leave-year-names.ts";
+import type { Steps } from "./steps.ts";
 import { amountIn, type AverageDayOn } from "./average-working-day.ts";
 import {
   amountText,
@@ -13,10 +19,54 @@ import {
   type DayUnit,
   fillingOrderOf,
   secondTierOf,
+  sentenceCase,
   type TierNumber,
+  unlimited,
   type WaitingPeriod,
   withCaps,
 } from "./policies.ts";
+
+/**
+ * How long the days left of a cut-down Leave year last: the whole next one,
+ * which may be a day more than this (`CutFrom.leftUsableTo`).
+ */
+const cutDownMonths = 12;
+
+/**
+ * The carry-over rule a Leave year ends by, of a Type whose Policy gives
+ * `rule`: that one, or for one cut down (`cutFrom`), all that's left, to
+ * the last day of the next Leave year, and any deficit, whatever `rule`'s
+ * Tiers say (ADR 0106). With no cap to protect days beyond, a protecting
+ * Type then counts only where it keeps them for longer than that.
+ */
+export const ruleEnding = (
+  rule: CarryOverRule,
+  cutFrom: LeaveYearBounds | undefined,
+): CarryOverRule =>
+  cutFrom
+    ? {
+        tiers: [{ cap: unlimited, expiryMonths: cutDownMonths }],
+        deficitCarries: true,
+        protectedBy: rule.protectedBy.filter(
+          ({ expiryMonths }) =>
+            expiryMonths === null || expiryMonths > cutDownMonths,
+        ),
+      }
+    : rule;
+
+/**
+ * The last day the Leave year `bounds`' own days may be used: its last, or
+ * where it's cut down (`cutFrom`), as what's left of them carries, the last
+ * of the year after (ADR 0106).
+ */
+export const ownDaysLastTo = (
+  bounds: LeaveYearBounds,
+  cutFrom: CutFrom | undefined,
+) =>
+  cutFrom
+    ? (cutFrom.leftUsableTo ??
+      expiryDateOf(addDays(bounds.end, 1), cutDownMonths)!)
+    : bounds.end;
 
 /** The kind of record a Carry-over's History is of (ADR 0027). */
 export const carryOverRecord = "carry-over";
@@ -36,6 +86,19 @@ export interface CarryOver {
   /** The first day of the next Leave year, which it counts in. */
   anchor: string;
   /**
+   * The whole twelve months its Leave year was cut down from, only where it
+   * counted just from the day after the one closed before it (ADR 0106):
+   * its share of the Allowance is worked out again from them, and how long
+   * its days last goes by them.
+   */
+  cutFrom?: CutFrom;
+  /**
+   * The whole months after the Start date its Leave year started on (ADR
+   * 0104), by which a corrected Start date redraws it: none where it went
+   * by a fixed day and month.
+   */
+  monthsAfterStart?: number;
+  /**
    * The unit it was fixed in, days where absent: in hours, its cap,
    * Allowance, what was left, the days carried and its Protected days'
    * are all minutes.
@@ -43,8 +106,17 @@ export interface CarryOver {
   unit?: DayUnit;
   /** The rule it was fixed by. */
   rule: CarryOverRule;
-  /** The Allowance it was fixed by, a Leave year, not pro-rated. */
+  /**
+   * The Allowance it was fixed by, a Leave year, not pro-rated: the one
+   * its `steps` gave the year, where it has any.
+   */
   allowance: number;
+  /**
+   * The Steps its year closed by (ADR 0105), which a corrected date picks
+   * its Allowance from again: none where its Type had none, or it was made
+   * before they were stored.
+   */
+  steps?: ClosedSteps;
   /**
    * The Waiting period from the Start date it was fixed by (ADR 0098):
    * none where its Policy had none, or it was made before they were stored.
@@ -91,6 +163,12 @@ export interface CarryOver {
   extensions?: readonly CarryOverExtension[];
 }
 
+/** The Steps a Leave year closed by, over its Type's own Allowance then. */
+export interface ClosedSteps extends Steps {
+  /** What the Type gave before the first Step. */
+  ownAllowance: number;
+}
+
 /**
  * An Administrator's extension of a part of a Carry-over's use-by date
  * (ADR 0088): of a Tier's part, or another part by its id, by signed
@@ -111,16 +189,28 @@ export interface CarryOverExtension {
 }
 
 /**
- * The last day a Carry-over's first Tier's days may be used: its anchor
- * plus its rule's months, less a day, and any extension of it; none for
- * good.
+ * The last day days carried by a Tier of `expiryMonths` may be used, into
+ * the Leave year starting on `anchor`, out of one cut down from `cutFrom`,
+ * if it was: the anchor plus the months, less a day, or for a cut-down one,
+ * the last day of the next Leave year; none for good.
+ */
+export const tierUseByOf = (
+  anchor: string,
+  expiryMonths: number | null,
+  cutFrom: CutFrom | undefined,
+) => cutFrom?.leftUsableTo ?? expiryDateOf(anchor, expiryMonths);
+
+/**
+ * The last day a Carry-over's first Tier's days may be used, with any
+ * extension of it: none for good.
  */
 export function ordinaryUseByOf(
-  carryOver: Pick<CarryOver, "anchor" | "rule" | "extendedBy">,
+  carryOver: Pick<CarryOver, "anchor" | "rule" | "extendedBy" | "cutFrom">,
 ): string | null {
-  const useBy = expiryDateOf(
+  const useBy = tierUseByOf(
     carryOver.anchor,
     carryOver.rule.tiers[0].expiryMonths,
+    carryOver.cutFrom,
   );
   return useBy === null ? null : addDays(useBy, carryOver.extendedBy ?? 0);
 }
@@ -177,6 +267,11 @@ export interface CarryOverPart {
    */
   carriedFrom?: string;
   /**
+   * That Leave year's last day, where it's read from storage: the last day
+   * its own Carry-over closed.
+   */
+  carriedTo?: string;
+  /**
    * Whether it passed through from the Carry-over before, keeping its
    * use-by date, reason and reminded mark; otherwise newly Protected.
    */
@@ -211,30 +306,71 @@ export interface CarryOverPart {
   extendedBy?: number;
 }
 
+/**
+ * Whether `part` holds days carried by the ordinary rule for good: a second
+ * Tier's, or those that passed through a cut-down Leave year. Used as a
+ * first Tier's kept for good are, before the year's own.
+ */
+export const isKeptForGood = ({
+  protectorTypeId,
+  useBy,
+}: Pick<CarryOverPart, "protectorTypeId" | "useBy">) =>
+  protectorTypeId === null && useBy === null;
+
 /** Whether `part` is newly carried by a second Tier, rather than Protected or passing through. */
 export const isTierPart = (part: Pick<CarryOverPart, "tier">) =>
   part.tier !== undefined;
 
-/**
- * Where a part of `carryOver` comes from, in lower case: "protected by
- * Sickness", or for days carried by the ordinary rule passing through,
- * the Leave year they were left in, "carried from 2026".
- */
-export const partSourceText = (
-  part: Pick<CarryOverPart, "protectorName" | "carriedFrom">,
-  carryOver: Pick<CarryOver, "yearFirstDay">,
-) =>
-  part.protectorName === null
-    ? `carried from ${(part.carriedFrom ?? carryOver.yearFirstDay).slice(0, 4)}`
-    : `protected by ${part.protectorName}`;
+/** What names the Leave year a part of a Carry-over came from, and why. */
+type PartSource = Pick<
+  CarryOverPart,
+  "protectorName" | "carriedFrom" | "carriedTo"
+>;
+/** What names the Leave year a Carry-over closed. */
+type ClosedYear = Pick<CarryOver, "yearFirstDay" | "yearLastDay">;
 
-/** `partSourceText` as a label: "Protected by Sickness", "Carried from 2026". */
-export const partLabelOf = (
-  ...of: Parameters<typeof partSourceText>
+/**
+ * Where days carried come from, in lower case, always naming the Leave year
+ * they were left in (ADR 0088): "carried from the year to 14 Jul 2027", or
+ * from 1 January to 31 December, "carried from 2026"; or of Protected days,
+ * by the Type `protectedBy`, "protected by Sickness, from 2026".
+ */
+export const carriedSourceText = (
+  leftIn: LeaveYearBounds,
+  protectedBy?: string | null,
+) =>
+  protectedBy == null
+    ? `carried from ${carriedYearText(leftIn)}`
+    : `protected by ${protectedBy}, from ${carriedYearText(leftIn)}`;
+
+/** `carriedSourceText` of a part of `carryOver`. */
+export const partSourceText = (part: PartSource, carryOver: ClosedYear) =>
+  carriedSourceText(carriedYearOf(part, carryOver), part.protectorName);
+
+/** `carriedSourceText` of the days `carryOver`'s own rule carried. */
+export const ordinarySourceText = (carryOver: ClosedYear) =>
+  partSourceText({ protectorName: null }, carryOver);
+
+/**
+ * The same in a sum, where a protecting Type isn't named: "carried from
+ * 2026", "carried from 2026 and protected".
+ */
+export const sourceInSumText = (part: PartSource, carryOver: ClosedYear) =>
+  `${carriedSourceText(carriedYearOf(part, carryOver))}${part.protectorName === null ? "" : " and protected"}`;
+
+/** `carriedSourceText` as a label: "Protected by Sickness, from 2026", "Carried from 2026". */
+export const carriedLabelOf = (
+  ...of: Parameters<typeof carriedSourceText>
 ): string => {
-  const text = partSourceText(...of);
-  return `${text[0]!.toUpperCase()}${text.slice(1)}`;
+  const text = carriedSourceText(...of);
+  return sentenceCase(text);
 };
+
+/** `carriedLabelOf` a part of `carryOver`, or its own days' without one. */
+export const partLabelOf = (
+  carryOver: ClosedYear,
+  part: PartSource = { protectorName: null },
+) => carriedLabelOf(carriedYearOf(part, carryOver), part.protectorName);
 
 /**
  * `carryOver` in `unit`, each of its amounts converted from the unit it
@@ -262,6 +398,16 @@ export function carryOverIn<T extends CarryOver>(
       ),
     },
     allowance: converted(carryOver.allowance),
+    ...(carryOver.steps && {
+      steps: {
+        ...carryOver.steps,
+        ownAllowance: converted(carryOver.steps.ownAllowance),
+        list: carryOver.steps.list.map((step) => ({
+          ...step,
+          allowance: converted(step.allowance),
+        })),
+      },
+    }),
     leftOver: converted(carryOver.leftOver),
     days: converted(carryOver.days),
     ...(carryOver.parts
@@ -432,6 +578,11 @@ export interface YearEnd {
    * days are usable to.
    */
   tiers?: TierAtEnd[];
+  /**
+   * Whether the year is a cut-down one (ADR 0106), so that all that's left
+   * carries over, whatever the Policy says.
+   */
+  cutDown?: true;
 }
 
 /** What one Tier carries at a year's end, and the last day it's usable to. */
@@ -481,7 +632,13 @@ function yearEndOf(
   ended: boolean,
   kept = 0,
   passing = 0,
-  endedTiers?: readonly TierAtEnd[],
+  {
+    cutFrom,
+    endedTiers,
+  }: {
+    cutFrom?: CutFrom | undefined;
+    endedTiers?: readonly TierAtEnd[];
+  } = {},
 ): YearEnd {
   return {
     lastDay,
@@ -492,7 +649,7 @@ function yearEndOf(
     deficitCarries: rule.deficitCarries,
     expiryDate:
       carried > 0
-        ? expiryDateOf(addDays(lastDay, 1), rule.tiers[0].expiryMonths)
+        ? tierUseByOf(addDays(lastDay, 1), rule.tiers[0].expiryMonths, cutFrom)
         : null,
     ...(kept > 0 ? { protected: kept } : {}),
     ...(passing > 0 ? { passing } : {}),
@@ -519,19 +676,25 @@ export interface ProtectedAtEnd {
 /**
  * The forecast of the Leave year `bounds`' end, as the Policy stands: of
  * `left`, the Balance with Requested Leave counted as used, what would
- * carry over by today's `rule` (`carriedOf`) and what would lapse. Given
- * its Protected days (`protectedAtEnd`), those that lapse by the end are
- * left out, and those that outlast it carry over first, then those the
+ * carry over by the `rule` it ends by (`ruleEnding`, `carriedOf`) and what
+ * would lapse. Given its Protected days (`protectedAtEnd`), those that
+ * lapse by the end are left out, and those that outlast it carry over first, then those the
  * end would newly protect, then the ordinary rule's (ADR 0085).
  */
 export function forecastOf(
   left: number,
   rule: CarryOverRule,
-  bounds: LeaveYearBounds,
+  { bounds, cutFrom }: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
   protectedAtEnd?: ProtectedAtEnd,
 ): YearEnd {
+  const cutDown = cutFrom ? { cutDown: true as const } : {};
   if (!protectedAtEnd) {
-    return yearEndOf(bounds.end, left, carriedOf(left, rule), rule, false);
+    return {
+      ...yearEndOf(bounds.end, left, carriedOf(left, rule), rule, false, 0, 0, {
+        cutFrom,
+      }),
+      ...cutDown,
+    };
   }
   // Parts that lapse by the end are gone; those that outlast it, and the
   // days carried that do, pass through first, then the newly Protected,
@@ -546,7 +709,12 @@ export function forecastOf(
         )
       : 0;
   const carried = carriedOf(atEnd < 0 ? left : atEnd - kept - passing, rule);
-  return yearEndOf(bounds.end, left, carried, rule, false, kept, passing);
+  return {
+    ...yearEndOf(bounds.end, left, carried, rule, false, kept, passing, {
+      cutFrom,
+    }),
+    ...cutDown,
+  };
 }
 
 /**
@@ -569,18 +737,21 @@ export const yearEndedOf = (carryOver: CarryOver): YearEnd => {
     true,
     partsTotalOfCarryOver(carryOver) - passing - tiers,
     passing,
-    [
-      {
-        tier: 1 as const,
-        carried: Math.max(carryOver.days, 0),
-        expiryDate: ordinaryUseByOf(carryOver),
-      },
-      ...second.map((part) => ({
-        tier: 2 as const,
-        carried: part.days,
-        expiryDate: part.useBy,
-      })),
-    ],
+    {
+      cutFrom: carryOver.cutFrom,
+      endedTiers: [
+        {
+          tier: 1,
+          carried: Math.max(carryOver.days, 0),
+          expiryDate: ordinaryUseByOf(carryOver),
+        },
+        ...second.map((part) => ({
+          tier: 2 as const,
+          carried: part.days,
+          expiryDate: part.useBy,
+        })),
+      ],
+    },
   );
 };
 

@@ -2330,3 +2330,273 @@ describe("the day each day of Time off was given", () => {
     expect(rows).toEqual([{ deletes: true }]);
   });
 });
+
+describe("Steps, in Policies and Carry-overs", () => {
+  const policySteps = migrations["2026123510_create_policy_type_steps"]!;
+  const carryOverSteps = migrations["2026123520_create_carry_over_steps"]!;
+  const typeId = "01KH00000000000000000000ST";
+  const carryOverId = "01KH00000000000000000000SC";
+
+  /** A Carry-over as the server a deploy behind writes it. */
+  const carryOver = {
+    id: carryOverId,
+    workerId: "a-stepped-worker",
+    typeId,
+    yearFirstDay: "2026-01-01",
+    yearLastDay: "2026-12-31",
+    anchor: "2027-01-01",
+    deficitCarries: false,
+    allowance: 25,
+    leftOver: 7,
+    deficit: 0,
+  };
+
+  beforeEach(async () => {
+    await sql`truncate carry_overs cascade`.execute(owner);
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Stepped leave",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+  });
+
+  it("leaves a Type and a Carry-over from before it with none, and lets the server a deploy behind go on writing both", async () => {
+    await carryOverSteps.down!(owner);
+    await policySteps.down!(owner);
+    const { id: policyId } = await owner
+      .selectFrom("policies")
+      .select("id")
+      .where("country", "is", null)
+      .executeTakeFirstOrThrow();
+    const older = {
+      policyId,
+      typeId,
+      approval: true,
+      backdating: "none",
+      counts: true,
+      allowance: 25,
+    } as const;
+    await owner.insertInto("policyTypes").values(older).execute();
+    await owner.insertInto("carryOvers").values(carryOver).execute();
+
+    await policySteps.up(owner);
+    await carryOverSteps.up(owner);
+
+    const read = async () => ({
+      type: await app
+        .selectFrom("policyTypes")
+        .select(["allowance", "stepsCountFrom"])
+        .where("typeId", "=", typeId)
+        .executeTakeFirst(),
+      carryOver: await app
+        .selectFrom("carryOvers")
+        .select(["allowance", "ownAllowance", "stepsCountFrom"])
+        .where("id", "=", carryOverId)
+        .executeTakeFirst(),
+    });
+    expect(await read()).toEqual({
+      type: { allowance: "25.0", stepsCountFrom: null },
+      carryOver: {
+        allowance: "25.0",
+        ownAllowance: null,
+        stepsCountFrom: null,
+      },
+    });
+
+    await owner.deleteFrom("carryOvers").execute();
+    await app
+      .insertInto("policyTypes")
+      .values(older)
+      .onConflict((oc) =>
+        oc.columns(["policyId", "typeId"]).doUpdateSet({ allowance: 24 }),
+      )
+      .execute();
+    await app.insertInto("carryOvers").values(carryOver).execute();
+    expect(await read()).toEqual({
+      type: { allowance: "24.0", stepsCountFrom: null },
+      carryOver: {
+        allowance: "25.0",
+        ownAllowance: null,
+        stepsCountFrom: null,
+      },
+    });
+  });
+
+  it("holds a Carry-over's own Allowance only with Steps, in its unit, and its Steps go with it", async () => {
+    await expect(
+      app
+        .insertInto("carryOvers")
+        .values({ ...carryOver, stepsCountFrom: "next" })
+        .execute(),
+    ).rejects.toThrow(/carry_overs_steps_check/);
+    await expect(
+      app
+        .insertInto("carryOvers")
+        .values({ ...carryOver, ownAllowance: 25 })
+        .execute(),
+    ).rejects.toThrow(/carry_overs_steps_check/);
+
+    await app
+      .insertInto("carryOvers")
+      .values({ ...carryOver, stepsCountFrom: "next", ownAllowance: 24 })
+      .execute();
+    await app
+      .insertInto("carryOverSteps")
+      .values({ carryOverId, months: 12, allowance: 25 })
+      .execute();
+    await owner.deleteFrom("carryOvers").execute();
+    expect(
+      await owner.selectFrom("carryOverSteps").selectAll().execute(),
+    ).toEqual([]);
+  });
+});
+
+describe("What a cut-down Leave year was cut from, on its Carry-over", () => {
+  const cutFrom = migrations["2026123540_add_carry_overs_cut_from"]!;
+  const carryOver = {
+    id: "01KH00000000000000000000CD",
+    workerId: "a-moved-worker",
+    typeId: "01KH00000000000000000000CT",
+    yearFirstDay: "2027-01-01",
+    yearLastDay: "2027-02-28",
+    anchor: "2027-03-01",
+    deficitCarries: true,
+    allowance: 25,
+    leftOver: 4.5,
+    deficit: 0,
+  };
+  const inserts = (row: {
+    cutFromFirstDay?: string;
+    cutFromLastDay?: string;
+  }) =>
+    app
+      .insertInto("carryOvers")
+      .values({ ...carryOver, ...row })
+      .execute();
+
+  beforeEach(async () => {
+    await sql`truncate carry_overs cascade`.execute(owner);
+    await owner
+      .insertInto("types")
+      .values({
+        id: carryOver.typeId,
+        name: "Leave for a cut-down year",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+  });
+
+  it("is null in one the server a deploy behind writes, before and after it", async () => {
+    await cutFrom.down!(owner);
+    await inserts({});
+    await cutFrom.up(owner);
+    expect(
+      await owner
+        .selectFrom("carryOvers")
+        .select(["cutFromFirstDay", "cutFromLastDay"])
+        .execute(),
+    ).toEqual([{ cutFromFirstDay: null, cutFromLastDay: null }]);
+    await owner.deleteFrom("carryOvers").execute();
+    await inserts({});
+    await owner.deleteFrom("carryOvers").execute();
+  });
+
+  it("is twelve months that hold the year and start before it, or nothing", async () => {
+    for (const row of [
+      { cutFromFirstDay: "2026-03-01" },
+      { cutFromLastDay: "2027-02-28" },
+      { cutFromFirstDay: "2027-01-01", cutFromLastDay: "2027-12-31" },
+      { cutFromFirstDay: "2026-03-01", cutFromLastDay: "2027-02-27" },
+    ]) {
+      await expect(inserts(row)).rejects.toThrow(/carry_overs_cut_from_check/);
+    }
+    await inserts({
+      cutFromFirstDay: "2026-03-01",
+      cutFromLastDay: "2027-02-28",
+    });
+    await owner.deleteFrom("carryOvers").execute();
+  });
+});
+
+describe("Leave years by the Start date, stored", () => {
+  const fromStartDate =
+    migrations["2026123550_add_leave_years_from_start_date"]!;
+  const redrawn = migrations["2026123560_let_closed_years_be_redrawn"]!;
+
+  it("leave the Default Policy the day and month the server a deploy behind reads", async () => {
+    const set = (months: number) =>
+      sql`update policies set leave_year_months_after_start = ${months}
+        where country is null`.execute(app);
+    await expect(set(12)).rejects.toThrow(/check constraint/);
+    await set(6);
+    await expect(
+      sql`update policies set leave_year_day = null, leave_year_month = null
+        where country is null`.execute(app),
+    ).rejects.toThrow(/check constraint/);
+    await fromStartDate.down!(owner);
+    await fromStartDate.up(owner);
+    const { rows } = await sql`
+      select leave_year_day as day, leave_year_month as month,
+        leave_year_months_after_start as months
+      from policies where country is null
+    `.execute(owner);
+    expect(rows).toEqual([{ day: 1, month: 1, months: null }]);
+  });
+
+  it("let an Adjustment's Leave year alone change, once it may be redrawn", async () => {
+    const id = "01KH00000000000000000000AR";
+    const typeId = "01KH00000000000000000000RT";
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Leave for a redrawn year",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    await app
+      .insertInto("adjustments")
+      .values({
+        id,
+        workerId: "a-corrected-worker",
+        typeId,
+        days: 1,
+        reason: "Agreed",
+        leaveYearStart: "2026-03-15",
+        madeBy: SYSTEM,
+      })
+      .execute();
+    const moves = () =>
+      app
+        .updateTable("adjustments")
+        .set({ leaveYearStart: "2026-03-01" })
+        .where("id", "=", id)
+        .execute();
+    await redrawn.down!(owner);
+    await expect(moves()).rejects.toThrow(/never changed or removed/);
+    await redrawn.up(owner);
+    await moves();
+    for (const set of [
+      { days: 2 },
+      { leaveYearStart: "2026-04-01", reason: "Another" },
+    ]) {
+      await expect(
+        app.updateTable("adjustments").set(set).where("id", "=", id).execute(),
+      ).rejects.toThrow(/never changed or removed/);
+    }
+    await expect(
+      owner.deleteFrom("adjustments").where("id", "=", id).execute(),
+    ).rejects.toThrow(/never changed or removed/);
+  });
+});

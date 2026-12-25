@@ -37,6 +37,15 @@ export const workerInput = z
       .trim()
       .pipe(z.email({ error: messages.email })),
     startDate: z.iso.date({ error: messages.startDate }),
+    // The day their Length of service counts from: "" for none, or nothing
+    // to keep it as it is, as a form from before Service dates sends.
+    // Whether it's before the Start date is the data's to say, too.
+    serviceDate: z
+      .string({ error: messages.serviceDate })
+      .trim()
+      .transform((date) => date || null)
+      .pipe(z.iso.date({ error: messages.serviceDate }).nullable())
+      .optional(),
     // Their last day employed: "" for none, or nothing to keep it as it is,
     // as a form from before Leaving dates sends. Whether it may be before
     // the Start date is the data's to say, as it knows which changed.

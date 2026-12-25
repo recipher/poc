@@ -2,7 +2,7 @@
 import type { Proposed } from "@poc/tools";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { noCarryOver } from "../lib/policies.ts";
+import { noCarryOver, type WaitingPeriod } from "../lib/policies.ts";
 import type { SchedulingRule } from "../lib/scheduling.ts";
 import {
   leaveOnly,
@@ -18,7 +18,8 @@ import { getWorkerLeave } from "./get-worker-leave.ts";
 // at least 1 week in one Block, 3 months' notice for the 3 weeks and 1
 // month otherwise, its Leave year from 1 September; and France's, 2 weeks
 // in one go between 1 May and 31 October and at most 4 weeks in one
-// Block, its Leave year the Default's, the calendar year. Every Worker
+// Block, its Leave year the Default's, the calendar year; and in Belgium
+// France's after a Waiting period of 6 months. Every Worker
 // works Monday to Friday in a Country with no Holidays.
 
 const fixtures = await toolFixtures();
@@ -55,14 +56,21 @@ const brokenNote =
 
 let ferie = "";
 let conges = "";
+let verlof = "";
 let plain = "";
 
 /** Offers a Type of its own in `country`'s Policy, with `rules`. */
 async function offeredIn(
-  country: "DK" | "FR",
+  country: "BE" | "DK" | "FR",
   name: string,
   rules: SchedulingRule[],
-  leaveYear?: { day: number; month: number },
+  {
+    leaveYear,
+    waitingPeriod,
+  }: {
+    leaveYear?: { day: number; month: number };
+    waitingPeriod?: WaitingPeriod;
+  } = {},
 ) {
   const type = await policies.addType({ name, family: "leave" });
   if (!type.ok) throw new Error(`${name} was refused`);
@@ -77,13 +85,19 @@ async function offeredIn(
       allowance: 25,
       carryOver: noCarryOver,
       schedulingRules: rules,
+      ...(waitingPeriod && { waitingPeriod }),
     },
   });
   return type.value.id;
 }
 
 beforeAll(async () => {
-  ferie = await offeredIn("DK", "Ferie", denmark, { day: 1, month: 9 });
+  ferie = await offeredIn("DK", "Ferie", denmark, {
+    leaveYear: { day: 1, month: 9 },
+  });
+  verlof = await offeredIn("BE", "Verlof", france, {
+    waitingPeriod: { length: 6, unit: "months", variant: "nothingUntilEnd" },
+  });
   conges = await offeredIn("FR", "Congés payés", france);
   plain = (
     await fixtures.offered("Annual leave", "leave", {
@@ -95,7 +109,10 @@ beforeAll(async () => {
 });
 
 /** A Worker in `country`, with their Start date if given. */
-async function aWorkerIn(country: "DK" | "FR" | "TO", startDate?: string) {
+async function aWorkerIn(
+  country: "BE" | "DK" | "FR" | "TO",
+  startDate?: string,
+) {
   const worker = await aWorker();
   await fixtures.owner
     .updateTable("workerCopies")
@@ -132,6 +149,11 @@ const workerLeave = (worker: Worker, today: string) =>
 /** The Balance of `typeId` in a result. */
 const balanceOf = (result: Result, typeId: string) =>
   result.balances.items.find((balance) => balance.typeId === typeId);
+
+/** The Requirements of the Balance of `typeId` in a result. */
+const requirementsIn = (result: Result, typeId: string) =>
+  (balanceOf(result, typeId) as { scheduling: { requirements: object[] } })
+    .scheduling.requirements;
 
 /** What `request_leave` would put on its card. */
 async function summaryOf(
@@ -268,21 +290,21 @@ describe("the Balance Tools' scheduling", () => {
           {
             rule: "3 weeks in one go between 1 May and 30 Sep",
             state: "notYetBooked",
-            forLeaveYearEnding: "2026-08-31",
+            season: { firstDay: "2026-05-01", lastDay: "2026-09-30" },
           },
           {
             rule: "3 weeks in one go between 1 May and 30 Sep",
             state: "notYetBooked",
+            season: { firstDay: "2027-05-01", lastDay: "2027-09-30" },
           },
         ],
       },
     });
-    expect(
-      (balanceOf(result, ferie) as { scheduling: { requirements: object[] } })
-        .scheduling.requirements[1],
-    ).not.toHaveProperty("forLeaveYearEnding");
+    for (const requirement of requirementsIn(result, ferie)) {
+      expect(requirement).not.toHaveProperty("forLeaveYearEnding");
+    }
     expect(result.note).toBe(
-      "3 weeks in one go between 1 May and 30 Sep, for the Leave year to 2026-08-31, is not yet booked, and the last day a Block could start and still meet it is 2026-09-10: say it's still to book, never whose rule it is, and propose no dates.",
+      "3 weeks in one go, 1 May–30 Sep 2026, is not yet booked, and the last day a Block could start and still meet it is 2026-09-10: say it's still to book, never whose rule it is, and propose no dates.",
     );
   });
 
@@ -304,6 +326,44 @@ describe("the Balance Tools' scheduling", () => {
         ],
       },
     });
+  });
+
+  it("names the Leave year before where its Requirement alone shows, with no Season's dates", async () => {
+    const worker = await aWorkerIn("DK");
+    // Leaving in October, before the next summer.
+    await fixtures.owner
+      .updateTable("workerCopies")
+      .set({ leavingDate: "2026-10-15" })
+      .where("id", "=", worker.id)
+      .execute();
+
+    const result = await myTimeOff(worker, "2026-09-03");
+
+    expect(requirementsIn(result, ferie)).toEqual([
+      {
+        rule: "3 weeks in one go between 1 May and 30 Sep",
+        state: "notYetBooked",
+        forLeaveYearEnding: "2026-08-31",
+      },
+    ]);
+    expect(result.note).toContain(
+      "3 weeks in one go between 1 May and 30 Sep, for the Leave year to 2026-08-31, is not yet booked",
+    );
+  });
+
+  it("gives a Requirement cut down by a Waiting period in which nothing is earned", async () => {
+    // From 1 January, so earning from 1 July: 184 of the year's 365 days.
+    const worker = await aWorkerIn("BE", "2026-01-01");
+
+    const result = await myTimeOff(worker, "2026-07-01");
+
+    expect(requirementsIn(result, verlof)).toEqual([
+      {
+        rule: "5 days in one go between 1 May and 31 Oct",
+        state: "notYetBooked",
+        cutDownFrom: "2 weeks",
+      },
+    ]);
   });
 
   it("tells an Approver that approving a request breaking a Limit agrees to it, decided in Time", async () => {

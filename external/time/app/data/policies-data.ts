@@ -7,12 +7,12 @@ import type {
   Family,
   FullTimeWeek,
   Holidays,
-  LeaveYear,
   PolicyEntry,
   Timesheet,
   Type,
   TypeSettings,
 } from "../lib/policies.ts";
+import type { LeaveYear } from "../lib/leave-year-setting.ts";
 
 /** A refusal because `holder`, Archived or not, already has the name. */
 export interface NameTaken {
@@ -55,12 +55,18 @@ export type ArchiveTypeResult = Result<Type, "notFound"> | HolidaysFloatInto;
  * Policy in use whose Holidays float into it (`holidaysFloatInto`), named,
  * or change the unit of a Policy below that inherits it
  * (`unitInherited`), named, or its Scheduling rules hold a second Limit
- * of a kind or a malformed length (`schedulingRulesRefused`).
+ * of a kind or a malformed length (`schedulingRulesRefused`), or its
+ * Steps aren't each more than the one before (`stepsRefused`, as
+ * `stepsProblem` says).
  */
 export type SetPolicyTypeResult =
   | Result<
       Policy,
-      "notFound" | "typeNotFound" | "typeArchived" | "schedulingRulesRefused"
+      | "notFound"
+      | "typeNotFound"
+      | "typeArchived"
+      | "schedulingRulesRefused"
+      | "stepsRefused"
     >
   | HolidaysFloatInto
   | UnitInherited;
@@ -249,6 +255,8 @@ export interface WorkerUnder {
   accountArchived: boolean;
   /** Their first day employed, from which their Entitlements run. */
   startDate: string;
+  /** The day their Length of service counts from, if before the Start date. */
+  serviceDate: string | null;
   /** Their last day employed, if one is set: their Entitlements run to it. */
   leavingDate: string | null;
 }
@@ -310,6 +318,16 @@ export interface PoliciesData {
     change: CountingWay & { typeId: string },
     today: string,
   ): Promise<CountingEffects>;
+  /**
+   * How many Workers' Leave years would move on `today` were the Policy at
+   * `layer`, in use or not yet added, to start them as `leaveYear` says,
+   * as `leaveYearsMoving` has it. Writes nothing.
+   */
+  leaveYearsMoving(
+    layer: Pick<Policy, "country" | "accountId">,
+    leaveYear: LeaveYear,
+    today: string,
+  ): Promise<number>;
   /** Every Account Time holds a Copy of, by name, for adding a Policy. */
   listAccounts(): Promise<PolicyAccount[]>;
   /**

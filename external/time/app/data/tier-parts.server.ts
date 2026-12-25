@@ -6,7 +6,8 @@
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { expiryDateOf } from "../lib/carry-overs.ts";
+import { tierUseByOf } from "../lib/carry-overs.ts";
+import type { CutFrom } from "../lib/leave-year.ts";
 import { groupedBy } from "../lib/grouped.ts";
 import {
   type Cap,
@@ -93,7 +94,8 @@ function proRatedCapOf(row: {
 
 /**
  * Writes, in `trx`, the Tier parts of the Carry-over with `carryOverId`
- * into the year starting on `anchor`, by `rule` in `unit`, stored whole,
+ * into the year starting on `anchor`, out of one cut down from `cutFrom`,
+ * if it was, by `rule` in `unit`, stored whole,
  * each with its cap as `proRated` cuts it: its first Tier holding the
  * `days` carried, none for a deficit, and a second, where the rule has
  * one, its `second` days. Each keeps its reminded mark, which reminding
@@ -107,6 +109,7 @@ export async function writeTierParts(
     rule,
     proRated,
     anchor,
+    cutFrom,
     days,
     second = 0,
   }: {
@@ -114,6 +117,7 @@ export async function writeTierParts(
     rule: CarryOverRule;
     proRated: CarryOverRule;
     anchor: string;
+    cutFrom: CutFrom | undefined;
     days: number;
     second?: number;
   },
@@ -125,7 +129,7 @@ export async function writeTierParts(
       cap: tierCap,
       proRatedCap: proRated.tiers[index]!.cap,
       expiryMonths,
-      useBy: expiryDateOf(anchor, expiryMonths),
+      useBy: tierUseByOf(anchor, expiryMonths, cutFrom),
       days: Math.max(index === 0 ? days : second, 0),
     };
     const cap = part.cap === unlimited ? null : part.cap;

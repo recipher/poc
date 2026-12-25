@@ -54,11 +54,13 @@ test("requests Annual leave, Requested with her Balance reduced, then reports Si
   const annual = balance(page, "Annual leave");
   await expect(annual.getByText("30.5 days left")).toBeVisible();
   // Carried days first, in their own row, to use by 30 June.
-  await expect(annual).toContainText("Carried over use by 30 Jun1.5 of 4 left");
+  await expect(annual).toContainText(
+    "Carried from 2025 use by 30 Jun1.5 of 4 left",
+  );
   await expect(annual).toContainText("This year’s22 of 27 left");
   // The extra days last, outlasting the year.
   await expect(annual).toContainText(
-    "Carried over use by 31 December 20307 of 7 left",
+    "Carried from 2025 use by 31 December 20307 of 7 left",
   );
 
   // Monday 7 to Friday 11 September, five Working days to come.
@@ -82,7 +84,9 @@ test("requests Annual leave, Requested with her Balance reduced, then reports Si
   ).toBeVisible();
   await expect(annual.getByText("25.5 days left")).toBeVisible();
   // After 30 June, so from This year's alone: the carried days untouched.
-  await expect(annual).toContainText("Carried over use by 30 Jun1.5 of 4 left");
+  await expect(annual).toContainText(
+    "Carried from 2025 use by 30 Jun1.5 of 4 left",
+  );
   await expect(annual).toContainText("This year’s17 of 27 left");
   await expect(annual.getByText(/5 awaiting a decision/)).toBeVisible();
 

@@ -71,6 +71,9 @@ function copied(source: GridLayer, types: Type[], account: boolean) {
   } satisfies PolicySetup;
 }
 
+/** The part of a setup that is the Steps of the Type with `typeId`. */
+export const stepsPart = (typeId: string) => `steps:${typeId}`;
+
 /** How many settings `setup` changes. */
 export const changeCount = (setup: PolicySetup) =>
   [setup.leaveYear, setup.holidays, setup.timesheet].filter(Boolean).length +
@@ -127,7 +130,7 @@ export function usePolicySetup({
     page,
     setup,
     editing,
-    /** Opens the dialog of `part`, a setting or a Type's id. */
+    /** Opens the dialog of `part`, a setting, a Type's id or its Steps (`stepsPart`). */
     edit: (part: string) => () => setEditing(part),
     stopEditing: () => setEditing(undefined),
     sourceId,

@@ -19,17 +19,27 @@ import {
   resolveTimesheet,
   resolveType,
 } from "../lib/effective-policy";
+import { previewedTypesIn } from "../lib/leave-year-preview";
+import { typedLeaveYearOf } from "../lib/leave-year-setting";
 import { familyNames, type Family } from "../lib/policies";
+import { waitingPeriodNotesIn } from "../lib/waiting-period-note";
 import { HolidaysDialog } from "./policy-dialogs/holidays-dialog";
 import { LeaveYearDialog } from "./policy-dialogs/leave-year-dialog";
 import { TimesheetDialog } from "./policy-dialogs/timesheet-dialog";
+import { StepsDialog } from "./policy-dialogs/steps-dialog";
 import { TypeSettingsDialog } from "./policy-dialogs/type-settings-dialog";
+import { WaitingPeriodNotes } from "./policy-dialogs/waiting-period-notes";
 import type { GridLayer } from "./policy-grid";
 import { BasePolicyStep } from "./policy-setup/base-policy-step";
 import { ReviewStep } from "./policy-setup/review-step";
 import { StartStep } from "./policy-setup/start-step";
 import { TypesStep } from "./policy-setup/types-step";
-import { changeCount, usePolicySetup } from "./policy-setup/use-policy-setup";
+import {
+  changeCount,
+  usePolicySetup,
+  stepsPart,
+} from "./policy-setup/use-policy-setup";
+import { useLeaveYearsMoving } from "../lib/use-leave-years-moving";
 
 /** The wizard's steps, in order. */
 const steps = [
@@ -111,11 +121,21 @@ export function PolicySetupWizard({
     if (!open) stopEditing();
   };
   const editingType = types.find((type) => type.id === editing);
+  const editingSteps = types.find(({ id }) => stepsPart(id) === editing);
 
   const inheritedLeaveYear =
     parentStack.length > 0
       ? resolveLeaveYear(parentStack).leaveYear
       : undefined;
+  // Told before it's added, however its Leave year was chosen.
+  const moving = useLeaveYearsMoving({
+    now: inheritedLeaveYear,
+    typed:
+      step === steps.length - 1 && setup.leaveYear
+        ? typedLeaveYearOf(setup.leaveYear)
+        : undefined,
+    action,
+  });
   const inheritedHolidays = resolveHolidays(parentStack).holidays;
   const inheritedTimesheet = resolveTimesheet(parentStack).timesheet;
 
@@ -124,6 +144,11 @@ export function PolicySetupWizard({
   const familyTypes = family
     ? types.filter((type) => type.family === family)
     : [];
+  // Where the Leave year is set, of every Type; with the Types, of theirs.
+  const notes =
+    page && (step === 1 || family)
+      ? waitingPeriodNotesIn(stack, family ? familyTypes : types)
+      : [];
   // More than four Types show in two columns, the dialog wider for them.
   const twoColumns = familyTypes.length > 4;
   const sources = listed.filter(
@@ -227,6 +252,7 @@ export function PolicySetupWizard({
                 setEntry={setEntry}
               />
             )}
+            <WaitingPeriodNotes notes={notes} />
             {step === last && (
               <ReviewStep
                 title={title}
@@ -236,6 +262,7 @@ export function PolicySetupWizard({
                   holidays: inheritedHolidays,
                   timesheet: inheritedTimesheet,
                 }}
+                moving={moving}
                 types={types}
                 parentStack={parentStack}
                 typeName={typeName}
@@ -269,7 +296,7 @@ export function PolicySetupWizard({
                 Next
               </Button>
             ) : (
-              <Button disabled={adding} onClick={submit}>
+              <Button disabled={adding || moving.counting} onClick={submit}>
                 Add Policy
               </Button>
             )}
@@ -282,6 +309,8 @@ export function PolicySetupWizard({
             <LeaveYearDialog
               policy={policy}
               above={resolveLeaveYear(parentStack)}
+              types={previewedTypesIn(stack, types)}
+              today={page.today}
               open={editing === "leaveYear"}
               onOpenChange={closing}
               check={{ action, done: (leaveYear) => set({ leaveYear }) }}
@@ -307,6 +336,23 @@ export function PolicySetupWizard({
             />
           </>
         )}
+        {editingSteps && (
+          <StepsDialog
+            type={editingSteps}
+            policy={policy}
+            entry={setup.entries[editingSteps.id]}
+            above={resolveType(parentStack, editingSteps.id)}
+            open
+            onOpenChange={closing}
+            check={{
+              action,
+              done: (settings) => {
+                setEntry(editingSteps.id, settings);
+                stopEditing();
+              },
+            }}
+          />
+        )}
         {editingType && (
           <TypeSettingsDialog
             type={editingType}
@@ -315,6 +361,7 @@ export function PolicySetupWizard({
             above={resolveType(parentStack, editingType.id)}
             typeName={typeName}
             types={types}
+            leaveYear={resolveLeaveYear(stack).leaveYear}
             open
             onOpenChange={closing}
             check={{

@@ -48,7 +48,6 @@ import {
   familyNames,
   families,
   holidaysText,
-  leaveYearText,
   timesheetText,
   policyHref,
   protectedDaysText,
@@ -57,6 +56,8 @@ import {
   type Type,
   waitingPeriodLengthText,
 } from "../lib/policies";
+import { leaveYearText } from "../lib/leave-year-setting";
+import { previewedTypesIn } from "../lib/leave-year-preview";
 import { rollingDifferences } from "../lib/rolling-periods";
 import {
   isNotice,
@@ -64,6 +65,7 @@ import {
   ruleText,
   type SchedulingRule,
 } from "../lib/scheduling";
+import { waitingPeriodNotesIn } from "../lib/waiting-period-note";
 import { CasesRow } from "./cases-row";
 import { CasesDialog } from "./policy-dialogs/cases-dialog";
 import { FormError } from "./policy-dialogs/dialog-parts";
@@ -75,7 +77,10 @@ import { SchedulingRulesDialog } from "./policy-dialogs/scheduling-rules-dialog"
 import { StandardDayDialog } from "./policy-dialogs/standard-day-dialog";
 import { TimesheetDialog } from "./policy-dialogs/timesheet-dialog";
 import { TypeNameDialog } from "./policy-dialogs/type-name-dialog";
+import { StepsDialog } from "./policy-dialogs/steps-dialog";
 import { TypeSettingsDialog } from "./policy-dialogs/type-settings-dialog";
+import { WaitingPeriodNotes } from "./policy-dialogs/waiting-period-notes";
+import { StepsRow } from "./steps-row";
 
 const upperFirst = (text: string) =>
   text.charAt(0).toUpperCase() + text.slice(1);
@@ -398,7 +403,12 @@ const protectedByIn = (resolved: Resolved | undefined) =>
 type Open =
   | {
       dialog:
-        "settings" | "rename" | "protected-days" | "scheduling-rules" | "cases";
+        | "settings"
+        | "rename"
+        | "steps"
+        | "protected-days"
+        | "scheduling-rules"
+        | "cases";
       type: Type;
     }
   | {
@@ -594,7 +604,8 @@ function SchedulingRulesRow({
  * the dialog that sets it; another column's heading opens that Policy.
  * Archived Types show only with "Show archived Types", which the address
  * keeps. Under it, Add a Type. Narrow, it scrolls sideways, the Type column
- * pinned.
+ * pinned. A note under it says where a Type's Waiting period doesn't match
+ * the Leave year (`waitingPeriodNotesIn`).
  */
 export function PolicyGrid({
   stack,
@@ -628,22 +639,24 @@ export function PolicyGrid({
   return (
     <div className="flex flex-col gap-4">
       {/* `isolate` keeps the pinned column under the Shell’s sticky header. */}
-      <div className="isolate overflow-x-auto">
+      <div className="@container isolate overflow-x-auto">
         <table
           aria-label={`${policy.name} Policy`}
           className="w-full max-w-4xl border-separate border-spacing-0 text-sm"
         >
           <thead>
             <tr>
-              <th className="sticky left-0 z-10 w-56 min-w-44 bg-background">
+              <th className="sticky left-0 z-10 w-32 min-w-32 bg-background sm:w-56 sm:min-w-44">
                 <span className="sr-only">Setting</span>
               </th>
               {stack.map((layer) => (
                 <th
                   key={layer.id}
                   scope="col"
+                  // No wider on a phone than the room beside the pinned
+                  // column, which would cover the rest.
                   className={cn(
-                    "min-w-48 border-b border-l px-3 py-2 text-left align-bottom font-medium",
+                    "min-w-[min(12rem,100cqw-8rem)] border-b border-l px-3 py-2 text-left align-bottom font-medium",
                     column(layer),
                   )}
                 >
@@ -965,6 +978,12 @@ export function PolicyGrid({
                   </tr>,
                   ...(countsPerLeaveYearIn(stack, type.id)
                     ? [
+                        <StepsRow
+                          key={`${type.id}-steps`}
+                          type={type}
+                          stack={stack}
+                          onOpen={() => setOpen({ dialog: "steps", type })}
+                        />,
                         <ProtectedDaysRow
                           key={`${type.id}-protected`}
                           type={type}
@@ -1010,6 +1029,7 @@ export function PolicyGrid({
           )}
         </p>
       )}
+      <WaitingPeriodNotes notes={waitingPeriodNotesIn(stack, types)} />
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <Button
           variant="outline"
@@ -1066,10 +1086,21 @@ export function PolicyGrid({
             }
             typeName={typeName}
             types={types}
+            leaveYear={resolveLeaveYear(stack).leaveYear}
             open={open.dialog === "settings"}
             onOpenChange={closing}
             standardDay={resolveStandardDay(stack).minutes}
             fullTimeWeek={resolveFullTimeWeek(stack).fullTimeWeek}
+          />
+          <StepsDialog
+            type={open.type}
+            policy={policy}
+            entry={policy.entries[open.type.id]}
+            above={
+              above.length > 0 ? resolveType(above, open.type.id) : undefined
+            }
+            open={open.dialog === "steps"}
+            onOpenChange={closing}
           />
           <ProtectedDaysDialog
             type={open.type}
@@ -1126,6 +1157,8 @@ export function PolicyGrid({
       <LeaveYearDialog
         policy={policy}
         above={leaveYearAbove}
+        types={previewedTypesIn(stack, types)}
+        today={today}
         open={open?.dialog === "leave-year"}
         onOpenChange={closing}
       />

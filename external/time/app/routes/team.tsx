@@ -22,6 +22,7 @@ import {
 } from "../lib/search";
 import { sectionPaths } from "../lib/sections";
 import { notPermitted, sectionsOf } from "../lib/sections.server";
+import { balanceLineText } from "../lib/balance-text";
 import { addDays } from "../lib/days";
 import { nowOn, todayContext } from "../lib/today.server";
 import { colourIndexes } from "../lib/type-colours";
@@ -41,7 +42,10 @@ import type { Route } from "./+types/team";
  * not, comes with their Missing days in the last 4 weeks
  * (`missingWindow`), and `missing` is how many there are across every
  * Worker the User manages, whatever the search, never their own Worker's;
- * with `missing`, only the Workers with any. Who's off, each Worker "Off today" and who's off from last week to
+ * with `missing`, only the Workers with any. Each comes with what's left of
+ * the first Type on their Balance cards in the Leave year today falls in, in
+ * words (`balance`), if they have one, as Workers' Leave years differ (ADR
+ * 0104). Who's off, each Worker "Off today" and who's off from last week to
  * the week after next, is worked out across every Worker in use the User
  * manages, not only the page shown. With `account`, only that Account's
  * Workers, and `account` the Account, if the Copy holds it, whose
@@ -60,9 +64,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     now: nowOn(today),
   });
   const timeData = context.get(timeDataContext);
+  const timeOff = context.get(timeOffDataContext);
   // Only the list filtered to those with Missing days waits for the counts.
-  const listing = async () =>
-    timeData.searchTeam(query, {
+  const listing = async () => {
+    const found = await timeData.searchTeam(query, {
       managed,
       ...(account ? { account } : {}),
       archived,
@@ -71,12 +76,22 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       page,
       ...(missing ? { only: Object.keys(await counting) } : {}),
     });
+    const balances = await timeOff.firstBalances(
+      found.workers.map(({ id }) => id),
+      today,
+    );
+    return {
+      ...found,
+      workers: found.workers.map((worker) => {
+        const balance = balances.get(worker.id);
+        return { ...worker, balance: balance && balanceLineText(balance) };
+      }),
+    };
+  };
   const [missingCounts, listed, off, types, filtered] = await Promise.all([
     counting,
     listing(),
-    context
-      .get(timeOffDataContext)
-      .offAmong(managed, weeks[0]![0]!, weeks.at(-1)!.at(-1)!, today),
+    timeOff.offAmong(managed, weeks[0]![0]!, weeks.at(-1)!.at(-1)!, today),
     context.get(policiesDataContext).listTypes(),
     account ? timeData.findAccount(account) : undefined,
   ]);
@@ -347,26 +362,36 @@ export default function Team({ loaderData }: Route.ComponentProps) {
                             className="h-4 w-auto shrink-0"
                           />
                           <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="truncate font-medium">
-                              {worker.name}
+                            <span className="flex items-center gap-3">
+                              <span className="flex min-w-0 flex-1 flex-col">
+                                <span className="truncate font-medium">
+                                  {worker.name}
+                                </span>
+                                <span className="truncate text-sm text-muted-foreground">
+                                  {worker.role} · {countryName(worker.country)}
+                                </span>
+                              </span>
+                              {worker.offToday && (
+                                <OffTodayMark off={worker.offToday} />
+                              )}
+                              {worker.toDecide > 0 && (
+                                <span className="shrink-0 rounded-full bg-amber-500 px-1.5 text-xs text-white">
+                                  {worker.toDecide} to decide
+                                </span>
+                              )}
+                              {worker.missing > 0 && (
+                                <span className="shrink-0 rounded-full bg-rose-600 px-1.5 text-xs text-white">
+                                  {worker.missing} missing
+                                </span>
+                              )}
                             </span>
-                            <span className="truncate text-sm text-muted-foreground">
-                              {worker.role} · {countryName(worker.country)}
-                            </span>
+                            {/* Under the marks, so none cuts its date off. */}
+                            {worker.balance && (
+                              <span className="text-xs text-muted-foreground">
+                                {worker.balance}
+                              </span>
+                            )}
                           </span>
-                          {worker.offToday && (
-                            <OffTodayMark off={worker.offToday} />
-                          )}
-                          {worker.toDecide > 0 && (
-                            <span className="shrink-0 rounded-full bg-amber-500 px-1.5 text-xs text-white">
-                              {worker.toDecide} to decide
-                            </span>
-                          )}
-                          {worker.missing > 0 && (
-                            <span className="shrink-0 rounded-full bg-rose-600 px-1.5 text-xs text-white">
-                              {worker.missing} missing
-                            </span>
-                          )}
                         </NavLink>
                       </li>
                     ))}

@@ -24,12 +24,14 @@ const granite = seededAccount("Granite & Co");
 const harbour = seededAccount("Harbour Property Group");
 
 /**
- * Today's 63 Workers, ULIDs included: the only copy. 54 of them work for one
+ * Today's 68 Workers, ULIDs included: the only copy. 59 of them work for one
  * of Account's seeded Accounts, at least 5 to each, and 9 for none. Two have
  * a Leaving date, one gone and one to come, and one started in 2026, for
  * Time, and nine on Cobalt Facilities are those Time's parental leave is seen
- * with. Time's hand-kept Copy of them (`external/time/db/seeded-workers.ts`)
- * matches. The rest have no Leaving date.
+ * with. Two on Evergreen Maintenance are those its Steps are seen with, and
+ * three its Leave years by each Worker's Start date; one of each has a Service
+ * date, the only two. Time's hand-kept Copy of them
+ * (`external/time/db/seeded-workers.ts`) matches. The rest have no Leaving date.
  */
 export const workers = (
   [
@@ -799,10 +801,77 @@ export const workers = (
       startDate: "2023-04-03",
       accountId: cobalt,
     },
+    // Workers on Evergreen Maintenance in South Korea that Time's Steps are
+    // seen with (ADR 0105), one with a Service date.
+    {
+      id: "01M564XR00D781R8C5K2YGSVFP",
+      name: "Kim Min-jun",
+      role: "Electrician",
+      status: "Active",
+      location: "Seoul",
+      country: "KR",
+      region: "KR-11",
+      email: "kimminjun@recipher.co.uk",
+      startDate: "2023-05-08",
+      accountId: evergreen,
+    },
+    {
+      id: "01M5ZWWY000Z37ZN059GPKQTMT",
+      name: "Park Seo-yeon",
+      role: "Site supervisor",
+      status: "Active",
+      location: "Busan",
+      country: "KR",
+      region: "KR-26",
+      email: "parkseoyeon@recipher.co.uk",
+      startDate: "2021-04-05",
+      serviceDate: "2004-11-01",
+      accountId: evergreen,
+    },
+    // Workers on Evergreen Maintenance that Time's Leave years by each
+    // Worker's Start date are seen with (ADR 0104), one with a Service date.
+    {
+      id: "01M6SMW40093PDDNWFM36NAH0D",
+      name: "Yui Nakamura",
+      role: "Surveyor",
+      status: "Active",
+      location: "Osaka",
+      country: "JP",
+      region: "JP-27",
+      email: "yuinakamura@recipher.co.uk",
+      startDate: "2026-06-01",
+      accountId: evergreen,
+    },
+    {
+      id: "01M7KCVA009S6233ZMFB22784T",
+      name: "Lukas Gruber",
+      role: "Carpenter",
+      status: "Active",
+      location: "Vienna",
+      country: "AT",
+      region: "AT-9",
+      email: "lukasgruber@recipher.co.uk",
+      startDate: "2026-02-02",
+      serviceDate: "2001-10-15",
+      accountId: evergreen,
+    },
+    {
+      id: "01M8D4TG0020AYCEJZK2BECW1H",
+      name: "Lee Ji-woo",
+      role: "Surveyor",
+      status: "Active",
+      location: "Incheon",
+      country: "KR",
+      region: "KR-28",
+      email: "leejiwoo@recipher.co.uk",
+      startDate: "2022-09-01",
+      accountId: evergreen,
+    },
   ] satisfies Omit<Insertable<Workers>, Audit>[]
 ).map((worker) => ({
-  // Every column, so a reseed puts back a Leaving date set since on a
-  // seeded Worker who has none.
+  // Every column, so a reseed puts back a Service date or Leaving date set
+  // since on a seeded Worker who has none.
+  serviceDate: null as string | null,
   leavingDate: null as string | null,
   ...worker,
 }));

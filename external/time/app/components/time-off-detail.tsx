@@ -31,7 +31,6 @@ import { countsAgainstNothingText } from "../lib/uncounted";
 import { typeColour } from "../lib/type-colours";
 import type { WorkingCalendar } from "../lib/working-days";
 import { proposedLimitsOf } from "../lib/limits";
-import { type RuleEmployment } from "../lib/scheduling";
 import { requirementChangesOf } from "../lib/requirements";
 import { BrokenLimits } from "./broken-limits";
 import { StateBadge } from "./state-badge";
@@ -87,9 +86,7 @@ export interface OpenedTimeOff {
    * that cancelling it or changing its dates is judged with, when it has
    * any.
    */
-  scheduling?: NonNullable<OfferedType["scheduling"]> & {
-    employed: RuleEmployment;
-  };
+  scheduling?: OfferedType["scheduling"];
   /** For Open Absence, how it stands today. */
   open?: {
     soFar: number;

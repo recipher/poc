@@ -35,6 +35,8 @@ import {
   settingsErrors,
   typeSettingsInput,
 } from "./policy-input.server";
+import { standingSettings } from "./policy-layers.server";
+import { withStandingSteps } from "./policy-steps.server";
 import {
   holidaysInput,
   timesheetInput,
@@ -42,6 +44,7 @@ import {
   standardDayInput,
   fullTimeWeekInput,
 } from "./policy-own-input.server";
+import { mostStepYears } from "../lib/steps";
 
 /** How a Type would count, as its dialog asks what changing it would do. */
 const countingWayInput = z.object({
@@ -59,6 +62,7 @@ const refusals = {
   typeNotCounting: "That Type doesn’t count per Leave year in this Policy",
   schedulingRulesRefused:
     "Its Scheduling rules have a second Limit of a kind, a length that isn’t whole or half days or whole weeks, or a Season that isn’t shorter than a year between real days",
+  stepsRefused: `Its Steps must each give more than the one before, the first more than the Allowance, at 1 month to ${mostStepYears} years’ service, each used once`,
   notCountryPolicy: "Only a Country Policy can withdraw a Type",
   timesheetRequired: "The Default Policy always has a Timesheet",
   belowCountry:
@@ -72,7 +76,12 @@ const refusals = {
 
 /** A form's answer, without its `intent`. */
 type Answer =
-  | { ok: true; checked?: unknown; effects?: CountingEffects }
+  | {
+      ok: true;
+      checked?: unknown;
+      effects?: CountingEffects;
+      moving?: number;
+    }
   | { errors: Partial<Record<string, string>> };
 
 /**
@@ -152,6 +161,22 @@ const protectsItself = ({ counting }: TypeSettings, typeId: string) =>
     arrival: () => false,
   });
 
+/** What a Type's form at `layer` sends, with the Steps that stand if it sends none. */
+const settingsSent = async (
+  policies: PoliciesData,
+  layer: Pick<Policy, "country" | "accountId">,
+  typeId: string,
+  values: Record<string, string>,
+) =>
+  typeSettingsInput.safeParse(
+    values.steps === undefined
+      ? withStandingSteps(
+          values,
+          standingSettings(await policies.policiesInUse(), layer, typeId),
+        )
+      : values,
+  );
+
 /** What each of a Policy page's forms' `intent`s writes. */
 const writes: Record<string, Write> = {
   async "add-type"(policies, values) {
@@ -187,9 +212,9 @@ const writes: Record<string, Write> = {
     const restored = await policies.setTypeArchived(typeId, false, today);
     return restored.ok ? { ok: true } : notFound();
   },
-  async "set-type"(policies, { typeId, ...values }, policyId, today) {
+  async "set-type"(policies, { typeId, ...values }, policyId, today, layer) {
     if (!typeId) return undefined;
-    const parsed = typeSettingsInput.safeParse(values);
+    const parsed = await settingsSent(policies, layer, typeId, values);
     if (!parsed.success) {
       return { errors: settingsErrors(parsed.error) };
     }
@@ -227,9 +252,9 @@ const writes: Record<string, Write> = {
   },
   // Each `check-…` checks one part of a Policy set up in one go, as its
   // `set-…` would, writing nothing, and answers what it comes to.
-  async "check-type"(_policies, { typeId, ...values }) {
+  async "check-type"(policies, { typeId, ...values }, _id, _today, layer) {
     if (!typeId) return undefined;
-    const parsed = typeSettingsInput.safeParse(values);
+    const parsed = await settingsSent(policies, layer, typeId, values);
     if (!parsed.success) {
       return { errors: settingsErrors(parsed.error) };
     }
@@ -261,6 +286,18 @@ const writes: Record<string, Write> = {
     }
     if (!policyId) return policyGone;
     return answerOf(await policies.setLeaveYear(policyId, parsed.data));
+  },
+  // Counts the Workers whose Leave years the start chosen would move,
+  // writing nothing, for a Policy in use or one being set up.
+  async "preview-leave-year"(policies, values, _id, today, layer) {
+    const parsed = leaveYearInput.safeParse(values);
+    if (!parsed.success) {
+      return { errors: fieldErrors(parsed.error, leaveYearFields) };
+    }
+    return {
+      ok: true,
+      moving: await policies.leaveYearsMoving(layer, parsed.data, today),
+    };
   },
   async "clear-leave-year"(policies, _values, policyId) {
     if (!policyId) return policyGone;
@@ -347,6 +384,7 @@ export async function policyAction(
       ok: true,
       ...(answer.checked !== undefined && { checked: answer.checked }),
       ...(answer.effects && { effects: answer.effects }),
+      ...(answer.moving !== undefined && { moving: answer.moving }),
     } satisfies PolicyFormResult;
   }
   return data(

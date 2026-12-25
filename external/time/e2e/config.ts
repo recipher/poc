@@ -54,7 +54,8 @@ export const shellClientId = "poc-e2e-shell";
  * Worker's and Account's drains would:
  *
  * - alice, an Administrator, the suite's only one, sees every Worker, and
- *   is a Worker too (`administratorsWorker`), so has My time off, Team, Policies and Entitlements.
+ *   is a Worker too (`administratorsWorker`), so has My time off, Team,
+ *   Policies and Entitlements.
  * - bob has no tuples.
  * - paula is a Payroll manager of Acme Construction (`payrollManagerOf`),
  *   who may use Entities but not Worker, so not Time.
@@ -87,6 +88,12 @@ export const shellClientId = "poc-e2e-shell";
  * - aino is a Worker Unallocated in Finland the suite's database setup
  *   adds (`rollingWorker`), the Owner of her own alone, so has only My time
  *   off: she asks for leave in a Rolling period in `rolling-leave.spec.ts`.
+ * - nora is a Worker Unallocated in Norway the suite's database setup adds
+ *   (`steppedWorker`), with a Service date, the Owner of her own alone, so
+ *   has only My time off: she reads her next Step in `steps.spec.ts`.
+ * - giulia is a Worker Unallocated in Italy the suite's database setup adds
+ *   (`ownLeaveYearWorker`), the Owner of her own alone, so has only My time
+ *   off: she sees her own Leave year in `leave-years.spec.ts`.
  *
  * tom's, sanne's, wendy's, kenji's and sara's emails are those Account's and
  * Worker's seeds give them.
@@ -106,6 +113,8 @@ export const users = {
   freja: { name: "Freja Hansen", email: "frejahansen@example.com" },
   lea: { name: "Léa Moreau", email: "leamoreau@example.com" },
   aino: { name: "Aino Virtanen", email: "ainovirtanen@example.com" },
+  nora: { name: "Nora Berg", email: "noraberg@example.com" },
+  giulia: { name: "Giulia Conti", email: "giuliaconti@example.com" },
 } as const;
 
 export type UserName = keyof typeof users;
@@ -284,6 +293,32 @@ export const schedulingWorker = {
 export const rollingWorker = {
   id: "01KH00000000000000001193R1",
   name: users.aino.name,
+};
+
+/**
+ * nora's own Worker, Unallocated in Norway, which no seed holds: the
+ * suite's database setup adds its Copy by a hand-made `Worker added`
+ * through `receive` (`database.ts`), its Service date 1 April 2022, before
+ * its Start date of 8 January 2024, and `fga.ts` makes nora its Owner.
+ * Norway has no Policy until `steps.spec.ts` adds one, whose Steps she
+ * reads on her Balance card. No other spec touches her or Norway's Policy.
+ */
+export const steppedWorker = {
+  id: "01KH00000000000000001221R1",
+  name: users.nora.name,
+};
+
+/**
+ * giulia's own Worker, Unallocated in Italy, which no seed holds: the
+ * suite's database setup adds its Copy by a hand-made `Worker added`
+ * through `receive` (`database.ts`), its Start date 2 September 2024,
+ * and closes its 2025, and `fga.ts` makes giulia its Owner. Italy has no Policy until
+ * `leave-years.spec.ts` adds one and moves it to the Start date. No other
+ * spec touches her or Italy's Policy.
+ */
+export const ownLeaveYearWorker = {
+  id: "01KH00000000000000001232R1",
+  name: users.giulia.name,
 };
 
 /**

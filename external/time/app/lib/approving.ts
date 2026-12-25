@@ -2,9 +2,9 @@ import { arrivalLeavesOf } from "./arrivals";
 import {
   beforeAndAfterText,
   beforeEarnedText,
-  type Leaves,
   moreThanLeftText,
-} from "./balances";
+} from "./leaves-text";
+import type { Leaves } from "./leaves";
 import { shortDayText } from "./days";
 import {
   type OccasionAsked,

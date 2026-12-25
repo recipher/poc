@@ -5,9 +5,9 @@ import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { countingEffects } from "./counting-effects.server.ts";
-import { readPoliciesInUse } from "./policies-in-use.server.ts";
+import { leaveYearsMoving } from "./leave-years-moving.server.ts";
+import { readPoliciesInUse, readPolicy } from "./policies-in-use.server.ts";
 import type { ListedPolicy, PoliciesData } from "./policies-data.ts";
-import { readPolicy } from "./policy-rows.server.ts";
 
 /** Time's Policies as their pages read them, and the Workers and Accounts under them. */
 export function createPolicyReads(
@@ -20,6 +20,7 @@ export function createPolicyReads(
   | "listPolicies"
   | "workersUnder"
   | "countingEffects"
+  | "leaveYearsMoving"
   | "listAccounts"
   | "policyChanges"
 > {
@@ -146,6 +147,7 @@ export function createPolicyReads(
           "workerCopies.country",
           "workerCopies.accountId",
           "workerCopies.startDate",
+          "workerCopies.serviceDate",
           "workerCopies.leavingDate",
           "accountCopies.name as accountName",
           eb.fn
@@ -162,6 +164,10 @@ export function createPolicyReads(
 
     countingEffects(layer, change, today) {
       return countingEffects(db, layer, change, today);
+    },
+
+    leaveYearsMoving(layer, leaveYear, today) {
+      return leaveYearsMoving(db, layer, leaveYear, today);
     },
 
     async listAccounts() {

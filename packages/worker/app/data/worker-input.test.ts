@@ -104,6 +104,24 @@ describe("a Worker's input", () => {
     }
   });
 
+  it("takes an optional Service date: none for blank, and nothing to keep it as it is", () => {
+    expect(
+      workerInput.parse({ ...valid, serviceDate: " 2021-03-01 " }).serviceDate,
+    ).toBe("2021-03-01");
+    expect(
+      workerInput.parse({ ...valid, serviceDate: "" }).serviceDate,
+    ).toBeNull();
+    expect(workerInput.parse(valid)).not.toHaveProperty("serviceDate");
+  });
+
+  it("requires a Service date, if there is one, to be a real date", () => {
+    for (const serviceDate of ["2021-02-30", "soon", "1/3/2021"]) {
+      expect(errorsFor({ ...valid, serviceDate })).toEqual({
+        serviceDate: "Choose a date, or leave it blank",
+      });
+    }
+  });
+
   it("takes an optional Leaving date: none for blank, and nothing to keep it as it is", () => {
     expect(
       workerInput.parse({ ...valid, leavingDate: " 2027-03-31 " }).leavingDate,

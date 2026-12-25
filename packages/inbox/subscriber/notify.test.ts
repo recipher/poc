@@ -598,6 +598,18 @@ describe("InboxSubscriber's wording, for a Worker", () => {
     },
     {
       kind: "changed" as const,
+      before: { startDate: "2026-01-01" },
+      body: "Jane Smith changed your Start date.",
+      path: workerChanges,
+    },
+    {
+      kind: "changed" as const,
+      before: { serviceDate: null },
+      body: "Jane Smith changed your Service date.",
+      path: workerChanges,
+    },
+    {
+      kind: "changed" as const,
       before: undefined,
       body: "Jane Smith changed your Worker record.",
       path: workerChanges,
@@ -1369,6 +1381,7 @@ function carryOverExpiring({
   lastDay = "2027-03-31",
   protectedBy,
   carriedFromYear,
+  carriedFrom,
   hours,
 }: {
   unusedDays?: number;
@@ -1376,6 +1389,8 @@ function carryOverExpiring({
   protectedBy?: string;
   /** The Leave year the days were carried from, where Time names it. */
   carriedFromYear?: number;
+  /** That Leave year's first and last days, where Time gives them. */
+  carriedFrom?: { firstDay: string; lastDay: string };
   /** In a Type counted in hours, the minutes unused, in place of days. */
   hours?: number;
 } = {}) {
@@ -1392,6 +1407,7 @@ function carryOverExpiring({
     lastDay,
     ...(protectedBy ? { protectedBy } : {}),
     ...(carriedFromYear === undefined ? {} : { carriedFromYear }),
+    ...(carriedFrom ? { carriedFrom } : {}),
   });
 }
 
@@ -1604,6 +1620,86 @@ describe("InboxSubscriber, on Time's Carry-over expiring (ADR 0074)", () => {
       expect.objectContaining({
         payload: expect.objectContaining({
           body: "1h of Annual leave carried from 2027 must be used by 31 December.",
+        }),
+      }),
+    ]);
+  });
+
+  it.each([
+    {
+      leaveYear: "crosses a calendar year",
+      carriedFromYear: 2026,
+      carriedFrom: { firstDay: "2026-07-15", lastDay: "2027-07-14" },
+      from: "carried from the year to 14 Jul 2027",
+    },
+    {
+      leaveYear: "ends in September",
+      carriedFromYear: 2025,
+      carriedFrom: { firstDay: "2025-10-01", lastDay: "2026-09-30" },
+      from: "carried from the year to 30 Sep 2026",
+    },
+    {
+      leaveYear: "runs from 1 January to 31 December",
+      carriedFromYear: 2026,
+      carriedFrom: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
+      from: "carried from 2026",
+    },
+    {
+      leaveYear: "is cut down, and ends on 31 December",
+      carriedFromYear: 2026,
+      carriedFrom: { firstDay: "2026-04-01", lastDay: "2026-12-31" },
+      from: "carried from the year to 31 Dec 2026",
+    },
+    {
+      leaveYear: "is cut down, and starts on 1 January",
+      carriedFromYear: 2026,
+      carriedFrom: { firstDay: "2026-01-01", lastDay: "2026-03-31" },
+      from: "carried from the year to 31 Mar 2026",
+    },
+  ])(
+    "says $from where the Leave year $leaveYear",
+    async ({ carriedFromYear, carriedFrom, from }) => {
+      const fake = fakeNovu(novu);
+      const { users } = miasTeamAsked();
+
+      await handler({ users })(
+        carryOverExpiring({
+          lastDay: "2027-10-14",
+          carriedFromYear,
+          carriedFrom,
+        }),
+      );
+
+      expect(fake.triggers).toEqual([
+        expect.objectContaining({
+          payload: expect.objectContaining({
+            subject: `Your Annual leave ${from}`,
+            body: `3 days of Annual leave ${from} must be used by 14 October.`,
+          }),
+        }),
+      ]);
+    },
+  );
+
+  it("names the Leave year of Protected days by its last day too", async () => {
+    const fake = fakeNovu(novu);
+    const { users } = miasTeamAsked();
+
+    await handler({ users })(
+      carryOverExpiring({
+        unusedDays: 20,
+        lastDay: "2028-07-14",
+        protectedBy: "Maternity leave",
+        carriedFromYear: 2026,
+        carriedFrom: { firstDay: "2026-07-15", lastDay: "2027-07-14" },
+      }),
+    );
+
+    expect(fake.triggers).toEqual([
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          subject: "Your Annual leave protected by Maternity leave",
+          body: "20 days of Annual leave carried from the year to 14 Jul 2027 and protected by Maternity leave must be used by 14 July.",
         }),
       }),
     ]);

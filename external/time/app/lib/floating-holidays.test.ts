@@ -8,7 +8,6 @@ import {
   floatingOf,
   type HeldHolidays,
 } from "./floating-holidays.ts";
-import { leaveYearBounds } from "./leave-year.ts";
 import {
   doesNotCount,
   noCarryOver,
@@ -17,11 +16,12 @@ import {
   type Type,
   type TypeSettings,
 } from "./policies.ts";
+import { yearFrom } from "../test/leave-years.ts";
 
 // Floating Holidays (ADR 0078): as many days as a Worker has Holidays in a
 // Leave year, worked out when read.
 
-const year2026 = leaveYearBounds({ day: 1, month: 1 }, 2026);
+const year2026 = yearFrom({ day: 1, month: 1 }, 2026).bounds;
 const always = { startDate: "2020-01-01" };
 const mondayToFriday = [1, 2, 3, 4, 5] as const;
 
@@ -149,7 +149,7 @@ describe("The Floating Holidays count", () => {
     expect(
       floatingHolidaysCount(
         held,
-        leaveYearBounds({ day: 1, month: 4 }, 2026),
+        yearFrom({ day: 1, month: 4 }, 2026).bounds,
         always,
       ),
     ).toBe(5);
@@ -202,7 +202,7 @@ describe("The Floating Holidays count", () => {
     expect(
       floatingHolidaysCount(
         gb([holiday("Good Friday", "2026-04-03")]),
-        leaveYearBounds({ day: 1, month: 1 }, 2027),
+        yearFrom({ day: 1, month: 1 }, 2027).bounds,
         always,
       ),
     ).toBe(0);

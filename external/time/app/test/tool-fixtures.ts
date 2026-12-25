@@ -87,6 +87,7 @@ export async function toolFixtures() {
       email: `worker${number}@example.com`,
       startDate: "2020-01-06",
       leavingDate: null as string | null,
+      serviceDate: null as string | null,
       accountId: null as string | null,
       payGroupId: null as string | null,
       archived: false,
@@ -117,6 +118,27 @@ export async function toolFixtures() {
     return added.value;
   }
 
+  /**
+   * Time's Tools on `today` as the User who owns `worker`'s Worker, with
+   * `grants` (`ownerGrants` unless given), what they write announced to
+   * `published`.
+   */
+  const toolsForOwner = (
+    worker: Worker,
+    today: string,
+    {
+      grants = ownerGrants(worker),
+      published,
+    }: { grants?: Grants; published?: Publisher<TimeEvent> } = {},
+  ) =>
+    timeToolsAs(time, {
+      email: worker.email,
+      grants,
+      policies,
+      timeOff: timeOffOf(worker, published),
+      today,
+    });
+
   return {
     db,
     owner,
@@ -127,6 +149,24 @@ export async function toolFixtures() {
     timeOffOf,
     offered,
     aWorker,
+    toolsForOwner,
+
+    /** What `request_leave`'s card says to `worker` on `today` of `input`. */
+    async cardOf(
+      worker: Worker,
+      input: { typeId: string; firstDay: string; lastDay: string },
+      today: string,
+    ) {
+      const answered = await toolsForOwner(worker, today).run(
+        "request_leave",
+        input,
+        { step: "propose" },
+      );
+      if (answered.status !== 200 || !("proposal" in answered)) {
+        throw new Error(`Answered ${JSON.stringify(answered)}`);
+      }
+      return answered.proposal.summary;
+    },
 
     /** Annual leave, maternity leave for an Arrival, and Sickness. */
     async offerTypes() {
@@ -258,28 +298,6 @@ export async function toolFixtures() {
         on,
       );
       if (!decided.ok) throw new Error(`Refused: ${JSON.stringify(decided)}`);
-    },
-
-    /**
-     * Time's Tools on `today` as the User who owns `worker`'s Worker, with
-     * `grants` (`ownerGrants` unless given), what they write announced to
-     * `published`.
-     */
-    toolsForOwner(
-      worker: Worker,
-      today: string,
-      {
-        grants = ownerGrants(worker),
-        published,
-      }: { grants?: Grants; published?: Publisher<TimeEvent> } = {},
-    ) {
-      return timeToolsAs(time, {
-        email: worker.email,
-        grants,
-        policies,
-        timeOff: timeOffOf(worker, published),
-        today,
-      });
     },
 
     /**

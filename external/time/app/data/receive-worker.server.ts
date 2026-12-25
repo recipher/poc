@@ -15,7 +15,10 @@ import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { accountEmailKeys, emailKeys } from "./account-email-keys.server.ts";
-import { carryOverCauses, fixCarryOversAgain } from "./carry-overs.server.ts";
+import {
+  carryOverCauses,
+  fixCarryOversAgain,
+} from "./carry-overs-fixed-again.server.ts";
 import { recordWorkersStartedCounting } from "./counting-since.server.ts";
 import {
   beforeCalendarChange,
@@ -24,6 +27,10 @@ import {
   recount,
   systemCauses,
 } from "./recount.server.ts";
+import {
+  fixRedrawnCarryOvers,
+  redrawCarryOvers,
+} from "./redrawn-carry-overs.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 
 /** What a Worker's Working days rest on, of their own. */
@@ -71,11 +78,16 @@ function causeOf(was: Placed, is: Placed): RecountCause | undefined {
  * (`beforeCalendarChange`), so the days it counted stay counted. A newer
  * Event that changes the Start date or Leaving date fixes the Worker's
  * Carry-overs again (`fixCarryOversAgain`), under their lock (ADR 0067):
- * those of the closed Leave years between the old date and the new, their
- * stored Allowance pro-rated to the new dates, carrying nothing where the
+ * those of the closed Leave years between the old date and the new, and any
+ * other whose stored Steps now give another Allowance (ADR 0105), their
+ * stored Allowance, picked again by its Steps, pro-rated to the new dates, carrying nothing where the
  * Worker is no longer employed on the anchor day, then on down the chain,
  * each one changed with its Change by System, "Start date changed" or
- * "Leaving date changed". It recounts nothing and announces nothing:
+ * "Leaving date changed". One that changes the Service date fixes again only
+ * those whose stored Steps now give another Allowance, as "Service date
+ * changed". A changed Start date first redraws the Leave years worked out
+ * from it, the closed ones too (`redrawCarryOvers`, ADR 0104), so that each
+ * one's Change holds its dates and days before and after. It recounts nothing and announces nothing:
  * Entitlements and Balances of open Leave years follow when read.
  */
 export async function receiveWorker(
@@ -85,6 +97,8 @@ export async function receiveWorker(
 ): Promise<void> {
   const { worker, before } = event.detail;
   const leavingDate = worker.leavingDate ?? null;
+  // None from a publisher before Workers had one.
+  const serviceDate = worker.serviceDate ?? null;
   await db.transaction().execute(async (trx) => {
     const held = await trx
       .selectFrom("workerCopies")
@@ -95,6 +109,7 @@ export async function receiveWorker(
         "payGroupId",
         "archived",
         "startDate",
+        "serviceDate",
         "leavingDate",
         "version",
       ])
@@ -127,6 +142,7 @@ export async function receiveWorker(
       // None from a publisher before Workers had a Region or Pay group.
       region: worker.region ?? null,
       startDate: worker.startDate,
+      serviceDate,
       // None from a publisher before Workers had a Leaving date.
       leavingDate,
       accountId: worker.accountId,
@@ -184,6 +200,7 @@ export async function receiveWorker(
     if (applied && newer) {
       await fixForEmployment(trx, worker.id, today, {
         startDate: [held.startDate, worker.startDate],
+        serviceDate: [held.serviceDate, serviceDate],
         leavingDate: [held.leavingDate, leavingDate],
       });
     }
@@ -206,8 +223,13 @@ const never = "9999-12-31";
 /**
  * Fixes the Worker's Carry-overs again, in `trx` under their lock, for a
  * Start date or Leaving date that changed from the first of each pair to
- * the second: those whose closed Leave year lies between the two, then on
- * down the chain (`fixCarryOversAgain`), the Start date's first.
+ * the second: those whose closed Leave year lies between the two, or whose
+ * stored Steps now give another Allowance, then on
+ * down the chain (`fixCarryOversAgain`), the Start date's first. Before
+ * either, for a changed Service date, those whose Steps alone now give
+ * another, so that it's named for them whatever changed with it. A changed
+ * Start date redraws the Leave years worked out from it before its fix
+ * (`fixRedrawnCarryOvers`).
  */
 async function fixForEmployment(
   trx: Transaction<DB>,
@@ -215,6 +237,7 @@ async function fixForEmployment(
   today: string,
   changed: {
     startDate: [string, string];
+    serviceDate: [string | null, string | null];
     leavingDate: [string | null, string | null];
   },
 ): Promise<void> {
@@ -230,15 +253,36 @@ async function fixForEmployment(
       cause: carryOverCauses.leavingDateChanged,
     },
   ].filter(({ was, is }) => was !== is);
-  if (fixes.length === 0) return;
+  const [wasService, isService] = changed.serviceDate;
+  const serviceChanged = wasService !== isService;
+  if (fixes.length === 0 && !serviceChanged) return;
   await lockWorker(trx, workerId);
-  for (const { was, is, cause } of fixes) {
+  if (serviceChanged) {
     await fixCarryOversAgain(trx, {
+      workerId,
+      cause: carryOverCauses.serviceDateChanged,
+      today,
+    });
+  }
+  const redrawn =
+    wasStart === isStart
+      ? undefined
+      : await redrawCarryOvers(trx, {
+          workerId,
+          startDateWas: wasStart,
+          today,
+        });
+  for (const { was, is, cause } of fixes) {
+    const changed = {
       workerId,
       from: was < is ? was : is,
       to: was < is ? is : was,
-      cause,
       today,
-    });
+    };
+    if (redrawn && cause === carryOverCauses.startDateChanged) {
+      await fixRedrawnCarryOvers(trx, { ...changed, redrawn });
+    } else {
+      await fixCarryOversAgain(trx, { ...changed, cause });
+    }
   }
 }

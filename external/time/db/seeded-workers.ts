@@ -1,6 +1,11 @@
 import type { Insertable } from "kysely";
 
 import { seededAccount } from "./seeded-accounts.ts";
+import {
+  ownLeaveYearWorkers,
+  parentalLeaveWorkers,
+  steppedWorkers,
+} from "./seeded-workers-by-part.ts";
 import type { WorkerCopies } from "./types.ts";
 
 const acme = seededAccount("Acme Construction");
@@ -13,7 +18,7 @@ const granite = seededAccount("Granite & Co");
 const harbour = seededAccount("Harbour Property Group");
 
 /**
- * Time's hand-kept Copy of the platform's 63 seeded Workers, 54 of them on
+ * Time's hand-kept Copy of the platform's 68 seeded Workers, 59 of them on
  * the 8 seeded Accounts and 9 on none, as Worker's Events would leave them,
  * for `seedCopy` to write at `version` 1, so the list works in Isolation,
  * tests and e2e. Worker's own seed (`packages/worker/db/seed.ts`,
@@ -22,8 +27,8 @@ const harbour = seededAccount("Harbour Property Group");
  * `version`, or Worker's announce, overwrites a Copy. None has a Pay group.
  * Kenji Watanabe is leaving (31 March 2027), José Alvarado has left (31
  * March 2026) and Moussa Ndiaye started on 13 April 2026, as in Worker's.
- * Nine on Cobalt Facilities, the last nine, are those parental leave is seen
- * with, so Impersonating its Owner, Sara Nilsson, shows them in one Team.
+ * The last fourteen, those parental leave, Steps and Leave years by the
+ * Start date are seen with, are in `seeded-workers-by-part.ts`.
  */
 export const seededWorkers = (
   [
@@ -679,121 +684,14 @@ export const seededWorkers = (
       startDate: "2025-09-01",
       accountId: harbour,
     },
-    // eslint-disable-next-line poc/cite-the-adr -- #812 holds the parental leave seed's design, recorded nowhere else.
-    // Workers on Cobalt Facilities that Time's parental leave is seen with,
-    // as #812's Workers table lists them: each started before the Leave year their leave begins in.
-    {
-      id: "01KXYD5200T9CS0AK6QT20N7G4",
-      name: "Emily Carter",
-      role: "Site supervisor",
-      status: "Active",
-      location: "Leeds",
-      country: "GB",
-      region: "GB-ENG",
-      email: "emilycarter@recipher.co.uk",
-      startDate: "2019-09-02",
-      accountId: cobalt,
-    },
-    {
-      id: "01KYR5480008MQMG7S7VEB2FQ5",
-      name: "Daniel Okafor",
-      role: "Electrician",
-      status: "Active",
-      location: "London",
-      country: "GB",
-      region: "GB-ENG",
-      email: "danielokafor@recipher.co.uk",
-      startDate: "2021-01-11",
-      accountId: cobalt,
-    },
-    {
-      id: "01KZHX3E00XEZ1B6V24PDXE4KM",
-      name: "Priyanka Nair",
-      role: "Surveyor",
-      status: "Active",
-      location: "Bristol",
-      country: "GB",
-      region: "GB-ENG",
-      email: "priyankanair@recipher.co.uk",
-      startDate: "2022-05-16",
-      accountId: cobalt,
-    },
-    {
-      id: "01M0BN2M0072S4QVJJT8WKRHAD",
-      name: "Lena Hoffmann",
-      role: "Carpenter",
-      status: "Active",
-      location: "Berlin",
-      country: "DE",
-      region: "DE-BE",
-      email: "lenahoffmann@recipher.co.uk",
-      startDate: "2020-02-03",
-      accountId: cobalt,
-    },
-    {
-      id: "01M15D1T00RE78Y286YMW861PQ",
-      name: "Jonas Weber",
-      role: "Electrician",
-      status: "Active",
-      location: "Munich",
-      country: "DE",
-      region: "DE-BY",
-      email: "jonasweber@recipher.co.uk",
-      startDate: "2018-08-01",
-      accountId: cobalt,
-    },
-    {
-      id: "01M1Z51000F41G34AYVTFAXKBN",
-      name: "Erik Lindqvist",
-      role: "Carpenter",
-      status: "Active",
-      location: "Stockholm",
-      country: "SE",
-      region: "SE-AB",
-      email: "eriklindqvist@recipher.co.uk",
-      startDate: "2021-09-06",
-      accountId: cobalt,
-    },
-    {
-      id: "01M2RX06001P29TTEPM78M5WCE",
-      name: "Maja Nyström",
-      role: "Surveyor",
-      status: "Active",
-      location: "Gothenburg",
-      country: "SE",
-      region: "SE-O",
-      email: "majanystrom@recipher.co.uk",
-      startDate: "2022-03-07",
-      accountId: cobalt,
-    },
-    {
-      id: "01M3JMZC0067A3XPZ2BB7X80RT",
-      name: "Marcus Johnson",
-      role: "Site supervisor",
-      status: "Active",
-      location: "Chicago",
-      country: "US",
-      region: "US-IL",
-      email: "marcusjohnson@recipher.co.uk",
-      startDate: "2020-06-15",
-      accountId: cobalt,
-    },
-    {
-      id: "01M4CCYJ00XC6TC5GDVZEJGCHW",
-      name: "Ashley Nguyen",
-      role: "Apprentice",
-      status: "Active",
-      location: "Austin",
-      country: "US",
-      region: "US-TX",
-      email: "ashleynguyen@recipher.co.uk",
-      startDate: "2023-04-03",
-      accountId: cobalt,
-    },
+    ...parentalLeaveWorkers,
+    ...steppedWorkers,
+    ...ownLeaveYearWorkers,
   ] satisfies Omit<Insertable<WorkerCopies>, "archived" | "version">[]
 ).map((worker) => ({
-  // Every column, so a reseed puts back a Leaving date set since on a
-  // seeded Worker who has none.
+  // Every column, so a reseed puts back a Service date or Leaving date set
+  // since on a seeded Worker who has none.
+  serviceDate: null as string | null,
   leavingDate: null as string | null,
   ...worker,
 }));

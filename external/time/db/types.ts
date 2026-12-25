@@ -10,6 +10,7 @@ import type {
   Accrual,
   ArrivalUnit,
   BackdatingKind,
+  CarryOverRule,
   DayUnit,
   Family,
   HolidaysKind,
@@ -30,6 +31,7 @@ import type {
   SchedulingRuleKind,
   SchedulingRuleUnit,
 } from "../app/lib/scheduling.ts";
+import type { StepsCountFrom } from "../app/lib/steps.ts";
 import type { TimeOffState } from "../app/lib/time-off.ts";
 import type { Stretch } from "../app/lib/timesheet.ts";
 import type { Author } from "@poc/db";
@@ -164,6 +166,8 @@ export interface CarryOvers {
   allowanceMinutes: number | null;
   anchor: string;
   capsProRatedPartYear: Generated<boolean>;
+  cutFromFirstDay: string | null;
+  cutFromLastDay: string | null;
   deficit: Numeric | null;
   deficitCarries: boolean;
   deficitMinutes: number | null;
@@ -173,18 +177,30 @@ export interface CarryOvers {
   leftOver: Numeric | null;
   leftOverMinutes: number | null;
   madeAt: Generated<Timestamp>;
+  monthsAfterStart: number | null;
+  ownAllowance: Numeric | null;
+  ownAllowanceMinutes: number | null;
   pausedBy: Generated<string[]>;
   protectedDays: Generated<Numeric | null>;
   protectedMinutes: number | null;
+  stepsCountFrom: StepsCountFrom | null;
   typeId: string;
   unit: Generated<string>;
   version: Generated<number>;
   waitingPeriodLength: number | null;
   waitingPeriodUnit: WaitingPeriodUnit | null;
   waitingPeriodVariant: WaitingPeriodVariant | null;
+  wholeRule: ColumnType<CarryOverRule | null, string | null, string | null>;
   workerId: string;
   yearFirstDay: string;
   yearLastDay: string;
+}
+
+export interface CarryOverSteps {
+  allowance: Numeric | null;
+  allowanceMinutes: number | null;
+  carryOverId: string;
+  months: number;
 }
 
 export interface CarryOverTierParts {
@@ -304,6 +320,7 @@ export interface Policies {
   id: string;
   leaveYearDay: number | null;
   leaveYearMonth: number | null;
+  leaveYearMonthsAfterStart: number | null;
   removed: Generated<boolean>;
   standardDayMinutes: number | null;
   timesheet: TimesheetState | null;
@@ -370,6 +387,7 @@ export interface PolicyTypes {
   rollingLength: number | null;
   rollingLengthUnit: RollingLengthUnit | null;
   rollingRuns: RollingRuns | null;
+  stepsCountFrom: StepsCountFrom | null;
   typeId: string;
   unit: Unit | null;
   waitingPeriodLength: number | null;
@@ -393,6 +411,14 @@ export interface PolicyTypeSchedulingRules {
   seasonToDay: number | null;
   seasonToMonth: number | null;
   tiedTo: string | null;
+  typeId: string;
+}
+
+export interface PolicyTypeSteps {
+  allowance: Numeric | null;
+  allowanceMinutes: number | null;
+  months: number;
+  policyId: string;
   typeId: string;
 }
 
@@ -514,6 +540,7 @@ export interface WorkerCopies {
   payGroupId: string | null;
   region: string | null;
   role: string;
+  serviceDate: string | null;
   startDate: string;
   status: string;
   version: number;
@@ -556,6 +583,7 @@ export interface DB {
   carryOverGoLive: CarryOverGoLive;
   carryOverProtectedDays: CarryOverProtectedDays;
   carryOvers: CarryOvers;
+  carryOverSteps: CarryOverSteps;
   carryOverTierParts: CarryOverTierParts;
   history: History;
   holidayCountryYears: HolidayCountryYears;
@@ -571,6 +599,7 @@ export interface DB {
   policyTypeProtectors: PolicyTypeProtectors;
   policyTypes: PolicyTypes;
   policyTypeSchedulingRules: PolicyTypeSchedulingRules;
+  policyTypeSteps: PolicyTypeSteps;
   policyTypeTiers: PolicyTypeTiers;
   requirementReminders: RequirementReminders;
   rollingAdjustments: RollingAdjustments;

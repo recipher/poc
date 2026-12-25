@@ -13,36 +13,45 @@ import { countryName, isCountry } from "@poc/ui/lib/countries";
 import { Form, Link, useFetcher, useLocation } from "react-router";
 
 import type { PolicyPageData } from "../data/policy-page.server";
-import { sumText } from "../lib/balances";
+import { noneYetText } from "../lib/balance-text";
+import { sumText } from "../lib/entitlement-text";
 import { casesOf, casesText } from "../lib/cases";
 import { type Deadline, deadlineKinds } from "../lib/deadlines";
+import { leaveYearsText } from "../lib/leave-year-names";
 import {
   type Counting,
   doesNotCount,
+  entrySummary,
+  familyNames,
+  fullTimeWeekText,
+  holidaysText,
+  hoursText,
+  isFamily,
   type OccasionAmount,
   occasionUnits,
+  type Protector,
   type Tier,
   tiersFrom,
-  unlimited,
-  entrySummary,
-  fullTimeWeekText,
-  familyNames,
-  holidaysText,
-  isFamily,
-  monthNames,
   timesheetText,
+  unlimited,
   type WaitingPeriodSetting,
   type WaitingPeriodUnit,
   waitingPeriodUnits,
   type WaitingPeriodVariant,
   waitingPeriodVariants,
-  windowCloseUnits,
   type WindowCloseUnit,
-  type Protector,
+  windowCloseUnits,
 } from "../lib/policies";
+import { leaveYearText, monthNames } from "../lib/leave-year-setting";
 import { rollingLengthUnits, rollingRuns } from "../lib/rolling-setting";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import type { SchedulingRule } from "../lib/scheduling";
+import {
+  defaultStepsCountFrom,
+  type Steps,
+  stepsCountFrom,
+} from "../lib/steps";
+import { allowanceInFullText } from "../lib/steps-text";
 import { sectionPaths } from "../lib/sections";
 import { durationText } from "../lib/timesheet";
 import { PolicyGrid } from "./policy-grid";
@@ -91,14 +100,21 @@ function changedProtectorsOf(value: unknown): Protector[] {
   });
 }
 
-/** A Tier as a Policy Change holds it: its cap, a number or no limit, and expiry. */
+/**
+ * A Tier as a Policy Change holds it: its cap, a number or no limit, in
+ * minutes where it's in hours (`capMinutes`), and expiry.
+ */
 const changedTierOf = ({
-  cap = null,
+  cap: capDays = null,
+  capMinutes = null,
   expiryMonths = null,
-}: Record<string, unknown>): Tier => ({
-  cap: cap === null ? null : cap === unlimited ? unlimited : Number(cap),
-  expiryMonths: expiryMonths === null ? null : Number(expiryMonths),
-});
+}: Record<string, unknown>): Tier => {
+  const cap = capMinutes ?? capDays;
+  return {
+    cap: cap === null ? null : cap === unlimited ? unlimited : Number(cap),
+    expiryMonths: expiryMonths === null ? null : Number(expiryMonths),
+  };
+};
 
 /**
  * What a Policy Change holds of a Type, as the Changes view says it: its
@@ -115,7 +131,10 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
     backdatingDays,
     counts,
     allowance,
+    allowanceMinutes,
+    steps,
     carryOverCap = null,
+    carryOverCapMinutes = null,
     carryOverExpiryMonths = null,
     carryOverDeficit = false,
     carryOverSecondTier = null,
@@ -176,7 +195,10 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
           : counts
             ? {
                 per: "leaveYear",
-                allowance: Number(allowance),
+                ...(typeof allowanceMinutes === "number"
+                  ? { unit: "hours" as const, allowance: allowanceMinutes }
+                  : { allowance: Number(allowance) }),
+                ...(changedStepsOf(steps) && { steps: changedStepsOf(steps) }),
                 // A Change made before carry-over has none of the rule's fields:
                 // the Type carried nothing and wrote a deficit off.
                 carryOver: {
@@ -185,6 +207,7 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
                   tiers: tiersFrom(
                     changedTierOf({
                       cap: carryOverCap,
+                      capMinutes: carryOverCapMinutes,
                       expiryMonths: carryOverExpiryMonths,
                     }),
                     typeof carryOverSecondTier === "object" &&
@@ -218,9 +241,30 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
             : doesNotCount),
     },
     (id) => typeNames[id],
+    // Its Steps too, as the old figures show nowhere else.
+    allowanceInFullText,
   );
   // Each Case in full, in order, as a change to one, or their order, is.
   return cases ? `${summary}: ${casesText(cases, perOccasion.unit)}` : summary;
+}
+
+/**
+ * A Type's Steps as a Change holds them, their Allowances in the unit it was
+ * in when made, or nothing where it had none.
+ */
+function changedStepsOf(value: unknown): Steps | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { countFrom, list } = value as Record<string, unknown>;
+  if (!Array.isArray(list)) return undefined;
+  return {
+    countFrom:
+      stepsCountFrom.find((known) => known === countFrom) ??
+      defaultStepsCountFrom,
+    list: list.map((step: Record<string, unknown> | null) => ({
+      months: Number(step?.months),
+      allowance: Number(step?.allowanceMinutes ?? step?.allowance),
+    })),
+  };
 }
 
 /** How a Change says a Type counts per Occasion, or nothing where it doesn't. */
@@ -311,6 +355,22 @@ function changedWaitingPeriodOf(
 }
 
 /**
+ * What a Policy Change holds of its Leave year's start, as the Changes view
+ * says it: a day and month, by each Worker's Start date, or "From the layer
+ * above" when unset.
+ */
+function leaveYearChangeValue(value: unknown) {
+  if (value === null) return "From the layer above";
+  const { from, day, month, months } = (value ?? {}) as Record<string, unknown>;
+  if (from === "startDate" && typeof months === "number") {
+    return leaveYearText({ from, months });
+  }
+  return typeof day === "number" && typeof month === "number"
+    ? leaveYearText({ day, month })
+    : rawValue(value);
+}
+
+/**
  * What a Policy Change holds of its Holidays, as the Changes view says it:
  * Fixed, Floating into a Type, or "From the layer above" when unset.
  */
@@ -358,6 +418,9 @@ function fieldsOf({
           ? (accountNames[value] ?? value)
           : rawValue(value),
     },
+    leaveYear: { label: "Leave year starts", format: leaveYearChangeValue },
+    // Two lines in a Change from before a Leave year could go by the Start
+    // date.
     leaveYearDay: { label: "Leave year starts on day" },
     leaveYearMonth: {
       label: "Leave year starts in",
@@ -440,8 +503,8 @@ function RemovePolicy({ name }: { name: string }) {
  * A Policy's page, at whichever layer: its heading, how many Workers it's
  * a layer of, then its grid, or its Changes, and under the grid a Country
  * Policy's Account Policies and the Workers under it, a page at a time, with
- * their Entitlements, each opening that Worker in Entitlements. An empty one can be
- * removed.
+ * the Leave year each is in and their Entitlements, each opening that Worker
+ * in Entitlements. An empty one can be removed.
  */
 export function PolicyPage({ data }: { data: PolicyPageData }) {
   const {
@@ -554,17 +617,25 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
                       ·{" "}
                       {isCountry(worker.country)
                         ? countryName(worker.country)
-                        : worker.country}
+                        : worker.country}{" "}
+                      · {leaveYearsText([worker.leaveYear])}
                     </span>
                     {worker.entitlements.length > 0 && (
                       <span className="flex flex-wrap gap-x-3 text-xs">
-                        {worker.entitlements.map(({ type, entitlement }) => {
-                          const sum = sumText(entitlement);
+                        {worker.entitlements.map((its) => {
+                          const { type, unit, entitlement, noneYet } = its;
+                          const sum = noneYet
+                            ? noneYetText(noneYet, unit)
+                            : sumText(entitlement, unit);
                           return (
                             <span key={type.id}>
                               {type.name}{" "}
                               <strong className="font-medium tabular-nums">
-                                {entitlement.days}
+                                {noneYet
+                                  ? "None yet"
+                                  : unit === "hours"
+                                    ? hoursText(entitlement.days)
+                                    : entitlement.days}
                               </strong>
                               {sum && (
                                 <span className="text-muted-foreground">

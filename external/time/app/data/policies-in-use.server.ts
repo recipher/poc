@@ -2,7 +2,7 @@
 // from them: one home for what the Policies pages, Workers' Working
 // calendars and Holidays switches resolve Effective Policies from.
 import type { Country } from "@poc/ui/lib/countries";
-import type { Kysely } from "kysely";
+import type { Kysely, Selectable, SelectQueryBuilder } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { OccasionCase } from "../lib/cases.ts";
@@ -27,6 +27,7 @@ import {
   type Unit,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
+import { type LeaveYear } from "../lib/leave-year-setting.ts";
 import type { RollingLengthUnit, RollingRuns } from "../lib/rolling-setting.ts";
 import {
   type SchedulingRuleUnit,
@@ -34,7 +35,9 @@ import {
   schedulingRuleOf,
   type SchedulingRuleKind,
 } from "../lib/scheduling.ts";
+import type { StepsCountFrom } from "../lib/steps.ts";
 import type { Policy } from "./policies-data.ts";
+import { type StepColumns, stepsFromRows } from "./step-columns.server.ts";
 import {
   type WaitingPeriodColumns,
   waitingPeriodSettingFrom,
@@ -51,6 +54,7 @@ interface PolicyTypeRow extends WaitingPeriodColumns {
   unit: Unit | null;
   allowance: string | null;
   allowanceMinutes: number | null;
+  stepsCountFrom: StepsCountFrom | null;
   carryOverDeficit: boolean;
   arrivalAllowance: string | null;
   arrivalAllowanceMinutes: number | null;
@@ -79,7 +83,7 @@ interface PolicyTypeRow extends WaitingPeriodColumns {
 }
 
 /** A `policy_type_protectors` row as the database gives it. */
-export interface ProtectorRow {
+interface ProtectorRow {
   policyId: string;
   typeId: string;
   protectorTypeId: string;
@@ -87,7 +91,7 @@ export interface ProtectorRow {
 }
 
 /** A `policy_type_tiers` row as the database gives it. */
-export interface TierRow {
+interface TierRow {
   policyId: string;
   typeId: string;
   tier: TierNumber;
@@ -98,7 +102,7 @@ export interface TierRow {
 }
 
 /** A `policy_type_scheduling_rules` row as the database gives it. */
-export interface SchedulingRuleRow {
+interface SchedulingRuleRow {
   policyId: string;
   typeId: string;
   position: number;
@@ -114,7 +118,7 @@ export interface SchedulingRuleRow {
 }
 
 /** A `policy_type_cases` row as the database gives it. */
-export interface CaseRow {
+interface CaseRow {
   policyId: string;
   typeId: string;
   position: number;
@@ -125,6 +129,81 @@ export interface CaseRow {
   deadlineCount: number | null;
   deadlineUnit: WindowCloseUnit | null;
   mostBlocks: number | null;
+}
+
+/** A `policy_type_steps` row as the database gives it. */
+interface StepRow extends StepColumns {
+  policyId: string;
+  typeId: string;
+}
+
+/** The rows beside a Policy's `policy_types` rows, each in a table of its own. */
+interface PolicyTypeRows {
+  protectors: readonly ProtectorRow[];
+  tiers: readonly TierRow[];
+  rules: readonly SchedulingRuleRow[];
+  cases: readonly CaseRow[];
+  steps: readonly StepRow[];
+}
+
+/** Each table's rows that `matches`. */
+const rowsWhere = (
+  { protectors, tiers, rules, cases, steps }: PolicyTypeRows,
+  matches: (row: { policyId: string; typeId: string }) => boolean,
+): PolicyTypeRows => ({
+  protectors: protectors.filter(matches),
+  tiers: tiers.filter(matches),
+  rules: rules.filter(matches),
+  cases: cases.filter(matches),
+  steps: steps.filter(matches),
+});
+
+/** The tables that hold what a Policy says of its Types. */
+type PolicyTypeTable =
+  | "policyTypes"
+  | "policyTypeProtectors"
+  | "policyTypeTiers"
+  | "policyTypeSchedulingRules"
+  | "policyTypeCases"
+  | "policyTypeSteps";
+
+/** Whose rows to read: the Policies', or one's, and all their Types' or one's. */
+interface PolicyTypeFilter {
+  policy: string | SelectQueryBuilder<DB, "policies", { id: string }>;
+  typeId?: string | undefined;
+}
+
+/** The rows of `table` that `filter` names. */
+async function rowsOf<Table extends PolicyTypeTable>(
+  db: Kysely<DB>,
+  table: Table,
+  { policy, typeId }: PolicyTypeFilter,
+) {
+  const rows = await db
+    // Every one has a `policyId` and a `typeId`, all this asks of it.
+    .selectFrom(table as "policyTypes")
+    .selectAll()
+    .where((eb) =>
+      typeof policy === "string"
+        ? eb("policyId", "=", policy)
+        : eb("policyId", "in", policy),
+    )
+    .$if(typeId !== undefined, (qb) => qb.where("typeId", "=", typeId!))
+    .execute();
+  return rows as unknown as Selectable<DB[Table]>[];
+}
+
+/** The `policy_types` rows that `filter` names, and all the rows beside them. */
+async function readTypeRows(db: Kysely<DB>, filter: PolicyTypeFilter) {
+  const [types, protectors, tiers, rules, cases, steps] = await Promise.all([
+    rowsOf(db, "policyTypes", filter),
+    rowsOf(db, "policyTypeProtectors", filter),
+    rowsOf(db, "policyTypeTiers", filter),
+    rowsOf(db, "policyTypeSchedulingRules", filter),
+    rowsOf(db, "policyTypeCases", filter),
+    rowsOf(db, "policyTypeSteps", filter),
+  ]);
+  return { types, beside: { protectors, tiers, rules, cases, steps } };
 }
 
 /** A Type's Cases from their rows, in their order. */
@@ -192,10 +271,7 @@ const amountOf = (
  */
 function countingOf(
   row: PolicyTypeRow,
-  protectors: readonly ProtectorRow[],
-  tiers: readonly TierRow[],
-  rules: readonly SchedulingRuleRow[],
-  cases: readonly CaseRow[],
+  { protectors, tiers, rules, cases, steps: stepRows }: PolicyTypeRows,
 ): Counting {
   const inHours = row.unit === "hours";
   if (row.windowOpensWeeks !== null) {
@@ -275,10 +351,16 @@ function countingOf(
   const first = tiers.find(({ tier }) => tier === 1) ?? noTier;
   const second = tiers.find(({ tier }) => tier === 2);
   const waitingPeriod = waitingPeriodSettingFrom(row);
+  const steps = stepsFromRows(
+    stepRows,
+    minutes ? "hours" : "days",
+    row.stepsCountFrom,
+  );
   return {
     per: "leaveYear",
     ...(row.unit !== null && { unit: inHours ? "hours" : "days" }),
     allowance: amountOf(minutes, row.allowance, row.allowanceMinutes)!,
+    ...(steps && { steps }),
     carryOver: {
       tiers: tiersFrom(tierOf(first), second && tierOf(second)),
       deficitCarries: row.carryOverDeficit,
@@ -295,30 +377,21 @@ function countingOf(
 }
 
 /**
- * What a Policy says of a Type, from its `policy_types` row and the
- * `policy_type_protectors` rows of its protecting Types and the
- * `policy_type_tiers` rows of its rule's Tiers, read only for a Type that
- * counts per Leave year, by the protecting Type's id, and the
- * `policy_type_scheduling_rules` rows of its Scheduling rules, read only
- * for one that counts per Leave year too, and the `policy_type_cases` rows
- * of its Cases, for one that counts per Occasion by Case. A row with
+ * What a Policy says of a Type, from its `policy_types` row and the rows
+ * `beside` it: its protecting Types, its rule's Tiers, its Scheduling rules
+ * and its Steps, read only for one that counts per Leave year, and its
+ * Cases, for one that counts per Occasion by Case. A row with
  * per-Arrival columns counts per Arrival, and one with per-Occasion
  * columns per Occasion, or per-Rolling-period ones per Rolling period,
  * though it says it doesn't count for the server a deploy behind.
  */
-export function entryOf(
-  row: PolicyTypeRow,
-  protectors: readonly ProtectorRow[],
-  tiers: readonly TierRow[],
-  rules: readonly SchedulingRuleRow[] = [],
-  cases: readonly CaseRow[] = [],
-): PolicyEntry {
+function entryOf(row: PolicyTypeRow, beside: PolicyTypeRows): PolicyEntry {
   if (row.withdrawn) return "withdrawn";
   return {
     approval: row.approval!,
     backdating:
       row.backdating === "days" ? row.backdatingDays! : row.backdating!,
-    counting: countingOf(row, protectors, tiers, rules, cases),
+    counting: countingOf(row, beside),
   };
 }
 
@@ -339,6 +412,7 @@ export const policyColumns = [
   "accountId",
   "leaveYearMonth",
   "leaveYearDay",
+  "leaveYearMonthsAfterStart",
   "holidays",
   "holidaysTypeId",
   "timesheet",
@@ -356,6 +430,7 @@ export type PolicyRow = {
   accountId: string | null;
   leaveYearMonth: number | null;
   leaveYearDay: number | null;
+  leaveYearMonthsAfterStart: number | null;
   holidays: HolidaysKind | null;
   holidaysTypeId: string | null;
   timesheet: TimesheetState | null;
@@ -365,6 +440,23 @@ export type PolicyRow = {
   fullTimeWeekMinutes: number | null;
   removed: boolean;
 };
+
+/**
+ * When a Policy starts a Leave year, from its row: `null` when it leaves it
+ * unset. Months after the Start date win over the day and month the Default
+ * Policy keeps beside them (ADR 0104).
+ */
+export function leaveYearIn({
+  leaveYearMonthsAfterStart: months,
+  leaveYearDay: day,
+  leaveYearMonth: month,
+}: Pick<
+  PolicyRow,
+  "leaveYearMonthsAfterStart" | "leaveYearDay" | "leaveYearMonth"
+>): LeaveYear | null {
+  if (months !== null) return { from: "startDate", months };
+  return day === null || month === null ? null : { day, month };
+}
 
 /** A Policy's Full-time week, from its row: `null` when it leaves it blank. */
 export const fullTimeWeekOf = ({
@@ -399,43 +491,57 @@ export function timesheetOf({
 
 /**
  * A Policy as its page shows it, from its row, its `policy_types` rows and
- * their `policy_type_protectors`, `policy_type_tiers`,
- * `policy_type_scheduling_rules` and `policy_type_cases` rows.
+ * the rows `beside` them.
  */
-export function policyOf(
+const policyOf = (
   row: PolicyRow,
   types: readonly PolicyTypeRow[],
-  protectors: readonly ProtectorRow[],
-  tiers: readonly TierRow[],
-  rules: readonly SchedulingRuleRow[],
-  cases: readonly CaseRow[],
-): Policy {
-  return {
-    id: row.id,
-    version: row.version,
-    country: row.country as Country | null,
-    accountId: row.accountId,
-    leaveYear:
-      row.leaveYearMonth === null || row.leaveYearDay === null
-        ? null
-        : { day: row.leaveYearDay, month: row.leaveYearMonth },
-    entries: Object.fromEntries(
-      types.map((type) => [
-        type.typeId,
-        entryOf(
-          type,
-          protectors.filter(({ typeId }) => typeId === type.typeId),
-          tiers.filter(({ typeId }) => typeId === type.typeId),
-          rules.filter(({ typeId }) => typeId === type.typeId),
-          cases.filter(({ typeId }) => typeId === type.typeId),
-        ),
-      ]),
-    ),
-    holidays: holidaysOf(row),
-    timesheet: timesheetOf(row),
-    standardDay: row.standardDayMinutes,
-    fullTimeWeek: fullTimeWeekOf(row),
-  };
+  beside: PolicyTypeRows,
+): Policy => ({
+  id: row.id,
+  version: row.version,
+  country: row.country as Country | null,
+  accountId: row.accountId,
+  leaveYear: leaveYearIn(row),
+  entries: Object.fromEntries(
+    types.map((type) => [
+      type.typeId,
+      entryOf(
+        type,
+        rowsWhere(beside, ({ typeId }) => typeId === type.typeId),
+      ),
+    ]),
+  ),
+  holidays: holidaysOf(row),
+  timesheet: timesheetOf(row),
+  standardDay: row.standardDayMinutes,
+  fullTimeWeek: fullTimeWeekOf(row),
+});
+
+/** The Policy with `id` as its page shows it, removed or not, on `db`. */
+export async function readPolicy(db: Kysely<DB>, id: string): Promise<Policy> {
+  const [row, { types, beside }] = await Promise.all([
+    db
+      .selectFrom("policies")
+      .select(policyColumns)
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow(),
+    readTypeRows(db, { policy: id }),
+  ]);
+  return policyOf(row, types, beside);
+}
+
+/** What the Policy with `policyId` says of the Type with `typeId`, on `db`. */
+export async function entryIn(
+  db: Kysely<DB>,
+  policyId: string,
+  typeId: string,
+): Promise<PolicyEntry | undefined> {
+  const { types, beside } = await readTypeRows(db, {
+    policy: policyId,
+    typeId,
+  });
+  return types[0] && entryOf(types[0], beside);
 }
 
 /**
@@ -447,100 +553,25 @@ export async function readPoliciesInUse(
   db: Kysely<DB>,
   country?: Country,
 ): Promise<Policy[]> {
-  const [rows, types, protectors, tiers, rules, cases] = await Promise.all([
-    db
-      .selectFrom("policies")
-      .select(policyColumns)
-      .where("removed", "=", false)
-      .$if(country !== undefined, (qb) =>
-        qb.where((eb) =>
-          eb.or([eb("country", "is", null), eb("country", "=", country!)]),
-        ),
-      )
-      .execute(),
-    db
-      .selectFrom("policyTypes")
-      .innerJoin("policies", "policies.id", "policyTypes.policyId")
-      .selectAll("policyTypes")
-      .where("policies.removed", "=", false)
-      .$if(country !== undefined, (qb) =>
-        qb.where((eb) =>
-          eb.or([
-            eb("policies.country", "is", null),
-            eb("policies.country", "=", country!),
-          ]),
-        ),
-      )
-      .execute(),
-    db
-      .selectFrom("policyTypeProtectors")
-      .innerJoin("policies", "policies.id", "policyTypeProtectors.policyId")
-      .selectAll("policyTypeProtectors")
-      .where("policies.removed", "=", false)
-      .$if(country !== undefined, (qb) =>
-        qb.where((eb) =>
-          eb.or([
-            eb("policies.country", "is", null),
-            eb("policies.country", "=", country!),
-          ]),
-        ),
-      )
-      .execute(),
-    db
-      .selectFrom("policyTypeTiers")
-      .innerJoin("policies", "policies.id", "policyTypeTiers.policyId")
-      .selectAll("policyTypeTiers")
-      .where("policies.removed", "=", false)
-      .$if(country !== undefined, (qb) =>
-        qb.where((eb) =>
-          eb.or([
-            eb("policies.country", "is", null),
-            eb("policies.country", "=", country!),
-          ]),
-        ),
-      )
-      .execute(),
-    db
-      .selectFrom("policyTypeSchedulingRules")
-      .innerJoin(
-        "policies",
-        "policies.id",
-        "policyTypeSchedulingRules.policyId",
-      )
-      .selectAll("policyTypeSchedulingRules")
-      .where("policies.removed", "=", false)
-      .$if(country !== undefined, (qb) =>
-        qb.where((eb) =>
-          eb.or([
-            eb("policies.country", "is", null),
-            eb("policies.country", "=", country!),
-          ]),
-        ),
-      )
-      .execute(),
-    db
-      .selectFrom("policyTypeCases")
-      .innerJoin("policies", "policies.id", "policyTypeCases.policyId")
-      .selectAll("policyTypeCases")
-      .where("policies.removed", "=", false)
-      .$if(country !== undefined, (qb) =>
-        qb.where((eb) =>
-          eb.or([
-            eb("policies.country", "is", null),
-            eb("policies.country", "=", country!),
-          ]),
-        ),
-      )
-      .execute(),
+  const inUse = db
+    .selectFrom("policies")
+    .where("removed", "=", false)
+    .$if(country !== undefined, (qb) =>
+      qb.where((eb) =>
+        eb.or([eb("country", "is", null), eb("country", "=", country!)]),
+      ),
+    );
+  const [rows, { types, beside }] = await Promise.all([
+    inUse.select(policyColumns).execute(),
+    readTypeRows(db, { policy: inUse.select("id") }),
   ]);
-  return rows.map((row) =>
-    policyOf(
+  return rows.map((row) => {
+    const ofThisPolicy = ({ policyId }: { policyId: string }) =>
+      policyId === row.id;
+    return policyOf(
       row,
-      types.filter(({ policyId }) => policyId === row.id),
-      protectors.filter(({ policyId }) => policyId === row.id),
-      tiers.filter(({ policyId }) => policyId === row.id),
-      rules.filter(({ policyId }) => policyId === row.id),
-      cases.filter(({ policyId }) => policyId === row.id),
-    ),
-  );
+      types.filter(ofThisPolicy),
+      rowsWhere(beside, ofThisPolicy),
+    );
+  });
 }

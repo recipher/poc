@@ -10,7 +10,7 @@ import {
   RouterContextProvider,
   useRouteError,
 } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
@@ -532,7 +532,7 @@ describe("a Worker's dates", () => {
   const datesOf = (id: string) =>
     db
       .selectFrom("workers")
-      .select(["startDate", "leavingDate"])
+      .select(["startDate", "serviceDate", "leavingDate"])
       .where("id", "=", id)
       .executeTakeFirstOrThrow();
   const theirs = worker("Esther Maetala"); // Brightside's
@@ -549,6 +549,7 @@ describe("a Worker's dates", () => {
     expect(field("Leaving date")).toHaveAttribute("readonly");
     expect(field("Leaving date")).toHaveValue("None");
     expect(field("Leaving date")).toHaveAccessibleDescription(notYours);
+    expect(within(pane()).queryByLabelText("Service date")).toBeNull();
 
     fireEvent.change(field("Location"), { target: { value: "Amersfoort" } });
     fireEvent.click(within(pane()).getByRole("button", { name: /^Save/ }));
@@ -556,20 +557,57 @@ describe("a Worker's dates", () => {
     expect(await screen.findByText("Amersfoort")).toBeInTheDocument();
     expect(await datesOf(sanne.id)).toEqual({
       startDate: sanne.startDate,
+      serviceDate: null,
       leavingDate: null,
     });
   });
 
-  it("refuse a Worker's change of their own Start date or Leaving date", async () => {
+  it("show a Worker their own Service date, read-only, kept as they save the rest", async () => {
+    await db
+      .updateTable("workers")
+      .set({ serviceDate: "2016-03-15" })
+      .where("id", "=", sanne.id)
+      .execute();
+    onTestFinished(async () => {
+      await db
+        .updateTable("workers")
+        .set({ serviceDate: null })
+        .where("id", "=", sanne.id)
+        .execute();
+    });
+    renderAt(`/workers/${sanne.id}/edit`, asWorker);
+    await screen.findByRole("heading", { name: `Edit ${sanne.name}` });
+
+    expect(field("Service date")).toHaveAttribute("readonly");
+    expect(field("Service date")).toHaveValue("15 Mar 2016");
+    expect(field("Service date")).toHaveAccessibleDescription(
+      "Only their Account’s Owner or an Administrator can change it",
+    );
+    fireEvent.change(field("Location"), { target: { value: "Zeist" } });
+    fireEvent.click(within(pane()).getByRole("button", { name: /^Save/ }));
+
+    expect(await screen.findByText("Zeist")).toBeInTheDocument();
+    expect((await datesOf(sanne.id)).serviceDate).toBe("2016-03-15");
+    for (const serviceDate of ["2010-03-15", ""])
+      await expect(
+        editWith(sanne, { serviceDate }, asWorker),
+      ).rejects.toMatchObject({ init: { status: 403 } });
+  });
+
+  it("refuse a Worker's change of their own Start date, Service date or Leaving date", async () => {
     await expect(
       editWith(sanne, { startDate: "2021-04-01" }, asWorker),
     ).rejects.toMatchObject({ init: { status: 403 } });
     await expect(
       editWith(sanne, { leavingDate: "2027-03-31" }, asWorker),
     ).rejects.toMatchObject({ init: { status: 403 } });
+    await expect(
+      editWith(sanne, { serviceDate: "2016-03-15" }, asWorker),
+    ).rejects.toMatchObject({ init: { status: 403 } });
 
     expect(await datesOf(sanne.id)).toEqual({
       startDate: sanne.startDate,
+      serviceDate: null,
       leavingDate: null,
     });
   });
@@ -590,16 +628,17 @@ describe("a Worker's dates", () => {
     ["an Account Owner", asOwner],
     ["an Administrator", asAdministrator],
   ])("are set, changed and cleared by %s", async (_, asking) => {
-    for (const [startDate, leavingDate] of [
-      ["2024-02-01", "2027-03-31"],
-      ["2024-01-15", "2024-01-15"],
-      ["2024-01-15", ""],
+    for (const [startDate, serviceDate, leavingDate] of [
+      ["2024-02-01", "2019-02-01", "2027-03-31"],
+      ["2024-01-15", "2024-01-14", "2024-01-15"],
+      ["2024-01-15", "", ""],
     ]) {
       await expect(
-        editWith(theirs, { startDate, leavingDate }, asking),
+        editWith(theirs, { startDate, serviceDate, leavingDate }, asking),
       ).resolves.toMatchObject({ status: 302 });
       expect(await datesOf(theirs.id)).toEqual({
         startDate,
+        serviceDate: serviceDate || null,
         leavingDate: leavingDate || null,
       });
     }
@@ -619,6 +658,9 @@ describe("a Worker's dates", () => {
     await expect(
       editWith(theirs, { leavingDate: "2027-03-31" }, asManager),
     ).rejects.toMatchObject({ init: { status: 403 } });
+    await expect(
+      editWith(theirs, { serviceDate: "2016-03-15" }, asManager),
+    ).rejects.toMatchObject({ init: { status: 403 } });
   });
 
   it("are editable on an Account Owner's form", async () => {
@@ -626,6 +668,7 @@ describe("a Worker's dates", () => {
     await screen.findByRole("heading", { name: `Edit ${luka.name}` });
 
     expect(field("Start date")).not.toHaveAttribute("readonly");
+    expect(field("Service date")).not.toHaveAttribute("readonly");
     expect(field("Leaving date")).not.toHaveAttribute("readonly");
   });
 });

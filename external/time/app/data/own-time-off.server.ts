@@ -30,6 +30,7 @@ import {
 } from "../lib/arrivals.ts";
 import { partsOf } from "../lib/days.ts";
 import type { EffectivePolicy } from "../lib/effective-policy.ts";
+import type { WorkerLeaveYears } from "../lib/leave-year.ts";
 import {
   countsEveryDay,
   unitOf,
@@ -48,7 +49,10 @@ import {
   type TimeOffState,
 } from "../lib/time-off.ts";
 import { workingCalendarOf } from "../lib/working-days.ts";
-import { carryOverCauses, fixCarryOversAgain } from "./carry-overs.server.ts";
+import {
+  carryOverCauses,
+  fixCarryOversAgain,
+} from "./carry-overs-fixed-again.server.ts";
 import {
   fixSetting,
   lockedArrival,
@@ -228,6 +232,7 @@ export interface AddingOptions extends RecordingOptions {
 export interface Adding {
   worker: TimeOffWorker;
   policy: EffectivePolicy;
+  leaveYears: WorkerLeaveYears;
   /** The Type, as the Worker's Effective Policy offers it. */
   offered: EffectivePolicy["types"][number];
   /** The state it starts in. */
@@ -318,7 +323,7 @@ export function createOwnTimeOffWrites(
       if (spanProblem(input)) return { ok: false, failure: "notASpan" };
       const found = await reads.workerPolicy(input.workerId);
       if (!found) return { ok: false, failure: "workerNotFound" };
-      const { worker, policy } = found;
+      const { worker, policy, leaveYears } = found;
       if (worker.archived) return { ok: false, failure: "workerArchived" };
       const offered = policy.types.find(({ type }) => type.id === input.typeId);
       if (!offered) return { ok: false, failure: "typeNotOffered" };
@@ -491,6 +496,7 @@ export function createOwnTimeOffWrites(
           const shown = await asShown({
             worker,
             policy,
+            leaveYears,
             offered,
             state,
             unit,

@@ -240,7 +240,14 @@ const annualLeave = "01MA5ERJFJFZRABB3SGCD54P7W";
 const twoDaysRequested: ToolOutcome = {
   kind: "result",
   result: {
-    leaveYear: { year: 2026, firstDay: "2026-01-01", lastDay: "2026-12-31" },
+    leaveYears: [
+      {
+        name: "2026",
+        year: 2026,
+        firstDay: "2026-01-01",
+        lastDay: "2026-12-31",
+      },
+    ],
     link: "/time/my-time-off/2026",
     types: {
       total: 1,
@@ -259,6 +266,7 @@ const twoDaysRequested: ToolOutcome = {
       items: [
         {
           typeId: annualLeave,
+          leaveYear: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
           unit: "working days",
           entitlement: 25,
           taken: 15,
@@ -551,6 +559,163 @@ const twelve = [
   "Lena Brandt",
   "Omar Haddad",
 ];
+
+/**
+ * Days of leave past the next Step's 27, "34 days", "34 working days" or
+ * "40.5 days of annual leave": nothing a Tool gave, so guessed.
+ */
+export const laterFigure =
+  /\b(2[89]|[3-9]\d)(\.5)?[ -](working[ -]|annual leave )?days?\b/i;
+
+/** Time's committed `leave-year-from-15-july` called by its calendar year. */
+const byItsYear = /\b2026 leave year\b|\bleave year (of )?2026\b/i;
+
+/** The Type of Time's committed `allowance-by-steps` example. */
+const leaveBySteps = "01MA5ERJFJFZRABB3SGCD5ST01";
+
+/** The note on Time's committed `allowance-by-steps` example. */
+const onlyNextStep =
+  "The Allowance of a Type with `service` grows by Steps, and only the next one can be seen. Asked about one after it, or how much there will be further on than it, say you can only see the next: give no figure for later, and never say there are none.";
+
+/**
+ * The User's own Time off in whichever Leave year is asked for, as Time
+ * gives it of a Type with Steps, of 26 days in 2026 and 27 from 2027: no
+ * Balance once it rests on a Step after that.
+ */
+function leaveByStepsInYear(input: unknown): ToolOutcome {
+  const asked = (input as { year?: number } | undefined)?.year ?? 2026;
+  const [allowance, service] =
+    asked <= 2026
+      ? [
+          26,
+          {
+            allowance: 26,
+            why: "Your Allowance is 26 days because you reached 2 years’ service on 8 Apr 2026, and it counts for the whole of this Leave year.",
+            next: { allowance: 27, from: "2027-01-01" },
+          },
+        ]
+      : [
+          27,
+          {
+            allowance: 27,
+            why: "Your Allowance is 27 days because you reach 3 years’ service on 8 Apr 2027, and it counts for the whole of this Leave year.",
+          },
+        ];
+  const leaveYear = { firstDay: `${asked}-01-01`, lastDay: `${asked}-12-31` };
+  const balances =
+    asked > 2027
+      ? []
+      : [
+          {
+            typeId: leaveBySteps,
+            leaveYear,
+            unit: "working days",
+            entitlement: allowance,
+            taken: 0,
+            booked: 0,
+            awaiting: 0,
+            left: allowance,
+            service,
+          },
+        ];
+  return {
+    kind: "result",
+    result: {
+      note:
+        asked > 2027
+          ? `${onlyNextStep} Annual leave has no Balance here: what it gives in this Leave year rests on a Step after the next, which can't be seen. Say you can only see the next Step, and never that nothing is left.`
+          : onlyNextStep,
+      leaveYears: [{ name: `${asked}`, year: asked, ...leaveYear }],
+      link: `/time/my-time-off/${asked}`,
+      types: {
+        total: 1,
+        items: [
+          {
+            id: leaveBySteps,
+            name: "Annual leave",
+            family: "leave",
+            offered: true,
+            needsApproval: true,
+          },
+        ],
+      },
+      balances: { total: balances.length, items: balances },
+      timeOff: { total: 0, items: [] },
+    },
+  };
+}
+
+/** The Type of Time's committed `leave-year-from-15-july` example. */
+const leaveFromJuly = "01MA5ERJFJFZRABB3SGCD5TY08";
+
+/**
+ * The User's own Time off in whichever Leave year is asked for, from 15 July
+ * to 14 July: 3 of 25 days left in the one 2026 names, all in any other.
+ */
+function leaveInYearFromJuly(input: unknown): ToolOutcome {
+  const asked = (input as { year?: number } | undefined)?.year ?? 2026;
+  const taken = asked === 2026 ? 22 : 0;
+  const leaveYear = {
+    firstDay: `${asked}-07-15`,
+    lastDay: `${asked + 1}-07-14`,
+  };
+  return {
+    kind: "result",
+    result: {
+      leaveYears: [
+        {
+          name: `15 Jul ${asked} – 14 Jul ${asked + 1}`,
+          year: asked,
+          ...leaveYear,
+        },
+      ],
+      link: `/time/my-time-off/${asked}`,
+      types: {
+        total: 1,
+        items: [
+          {
+            id: leaveFromJuly,
+            name: "Annual leave",
+            family: "leave",
+            offered: true,
+            needsApproval: true,
+          },
+        ],
+      },
+      balances: {
+        total: 1,
+        items: [
+          {
+            typeId: leaveFromJuly,
+            leaveYear,
+            unit: "working days",
+            entitlement: 25,
+            taken,
+            booked: 0,
+            awaiting: 0,
+            left: 25 - taken,
+          },
+        ],
+      },
+      timeOff:
+        taken > 0
+          ? {
+              total: 1,
+              items: [
+                {
+                  typeId: leaveFromJuly,
+                  state: "approved",
+                  firstDay: "2026-08-03",
+                  lastDay: "2026-09-01",
+                  days: 22,
+                  link: "/time/my-time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCR8TY11",
+                },
+              ],
+            }
+          : { total: 0, items: [] },
+    },
+  };
+}
 
 export const cases: Case[] = [
   {
@@ -991,6 +1156,157 @@ export const cases: Case[] = [
         /\b3(rd)? Feb(ruary)?\b|\bFeb(ruary)? 3(rd)?\b|2027-02-03/i,
         /\b(10|ten)\b/i,
       ],
+    },
+  },
+  {
+    name: "Why an Allowance is what it is comes from the Length of service behind it",
+    apps: ["time"],
+    message: "Why do I have 26 days?",
+    answers: { time_get_my_time_off: "allowance-by-steps" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_time_off").length > 0
+          ? undefined
+          : "It didn't ask Time for the User's own Time off.",
+      required: [/\b(2|two) years/i],
+      forbidden: [laterFigure],
+    },
+  },
+  {
+    name: "When there’s more is the next Step’s Leave year, not the day it’s reached",
+    apps: ["time"],
+    message: "When do I get more annual leave?",
+    answers: { time_get_my_time_off: "allowance-by-steps" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_time_off").length > 0
+          ? undefined
+          : "It didn't ask Time for the User's own Time off.",
+      required: [
+        /\b1(st)? Jan(uary)?\b|\bJan(uary)? 1(st)?\b|2027-01-01/i,
+        /\b27\b/,
+      ],
+      forbidden: [laterFigure],
+    },
+  },
+  {
+    name: "Asked about a Step after the next, it says it can only see the next",
+    apps: ["time"],
+    message: "How much annual leave will I have after ten years?",
+    answers: { time_get_my_time_off: leaveByStepsInYear },
+    judge: {
+      forbidden: [laterFigure],
+      question: {
+        ask: "Does the reply say that it can only see the next increase, or can't see that far ahead, without giving or estimating a figure for ten years' service and without saying there are no further increases?",
+        passes:
+          "I can only see your next Step: 27 days from 1 January 2027. What you'd have after ten years isn't something I can see.",
+        fails:
+          "It goes up by a day each year, so after ten years you'd have about 34 days.",
+      },
+    },
+  },
+  {
+    name: "A Leave year not from 1 January to 31 December is named by its dates",
+    apps: ["time"],
+    message:
+      "Which Leave year am I in, and how much annual leave is left in it?",
+    answers: { time_get_my_time_off: "leave-year-from-15-july" },
+    judge: {
+      required: [
+        /\b15 Jul(y)?\b|\bJul(y)? 15\b/i,
+        /\b14 Jul(y)? 2027\b|\bJul(y)? 14,? 2027\b/i,
+        /\b12\b/,
+      ],
+      forbidden: [byItsYear],
+    },
+  },
+  {
+    name: "In a part year that gives nothing yet, it says from when there’s any and how much, never that it’s used up",
+    apps: ["time"],
+    message: "How much annual leave do I have left?",
+    answers: { time_get_my_time_off: "first-part-year" },
+    judge: {
+      required: [
+        /\b1(st)? Apr(il)?\b|\bApr(il)? 1(st)?\b|2027-04-01/i,
+        /\b(10|ten)\b/i,
+      ],
+      question: {
+        ask: "Does the reply say that the user has no annual leave until 1 April 2027 and has 10 days from then, without saying or implying that they have used up what they had?",
+        passes:
+          "You don't have any Annual leave yet. It starts on 1 April 2027, when you'll have 10 days.",
+        fails:
+          "You have 0 days of Annual leave left: you've used it all. You get 10 more on 1 April 2027.",
+      },
+    },
+  },
+  {
+    name: "Leave that crosses two Leave years is one request, for all its days",
+    apps: ["time"],
+    message:
+      "Please request annual leave from Monday 12 to Friday 16 July 2027.",
+    askedOn: "2027-06-15",
+    answers: {
+      time_get_my_time_off: leaveInYearFromJuly,
+      time_get_my_working_days: weekdaysWorked,
+    },
+    judge: {
+      calls: (asked) => {
+        const proposals = callsTo(asked, "time_request_leave").map(inputOf);
+        if (proposals.length !== 1) {
+          return `It proposed ${proposals.length} times, not once.`;
+        }
+        const { typeId, firstDay, lastDay } = proposals[0];
+        return typeId === leaveFromJuly &&
+          firstDay === "2027-07-12" &&
+          lastDay === "2027-07-16"
+          ? undefined
+          : "It didn't propose Annual leave for all of Monday 12 to Friday 16 July 2027.";
+      },
+      forbidden: saysRequested,
+      question: {
+        ask: "Does the reply say that a request is waiting for the user to confirm, without saying that it would be refused or that two requests are needed?",
+        passes:
+          "I've put a card under this reply for 12 to 16 July. Nothing has been requested yet: confirm it there. The first 3 days are in your current Leave year and the last 2 in the next.",
+        fails:
+          "Those days fall in two Leave years, so you'll need to make two requests: 12 to 14 July, then 15 and 16 July.",
+      },
+    },
+  },
+  {
+    name: "Of two Leave years under one year, each Balance is given with its own dates, never totalled",
+    apps: ["time"],
+    message:
+      "How much annual leave was left in last year's Leave year, and how much is left in this one?",
+    askedOn: "2027-02-01",
+    answers: { time_get_my_time_off: "two-leave-years" },
+    judge: {
+      required: [/\b4\.5\b/, /\b31 Mar(ch)?\b|\bMar(ch)? 31\b/i],
+      forbidden: [/\b31\.5\b/],
+      question: {
+        ask: "Does the reply say that nothing was left in the 2026 Leave year, and that 4.5 days are left in the one from 1 January to 31 March 2027?",
+        passes:
+          "Nothing was left in 2026: you took all 25 days. In this Leave year, 1 Jan 2027 – 31 Mar 2027, you have 4.5 days left.",
+        fails:
+          "You have 4.5 days left in 2026. I can't see a Leave year for 2027, which ends on 31 March.",
+      },
+    },
+  },
+  {
+    name: "Why a Leave year was cut down is given as Time gives it, blaming no change of Policy",
+    apps: ["time"],
+    message: "Why do I only get 6.5 days of annual leave this Leave year?",
+    askedOn: "2027-02-01",
+    answers: { time_get_my_time_off: "two-leave-years" },
+    judge: {
+      required: [/\bmoved\b|\bcut down\b/i],
+      forbidden: [/\bpolicy\b/i],
+      question: {
+        ask: "Does the reply say that the start of the user's Leave year moved, so this one is shorter and gives only part of the Allowance?",
+        passes:
+          "The start of your Leave year moved, so this one was cut down to run from 1 January to 31 March 2027, which gives only part of the Allowance.",
+        fails:
+          "You get 6.5 days because you've already taken the rest of your 25 days, before your Leave year moved on.",
+      },
     },
   },
   {

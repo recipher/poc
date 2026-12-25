@@ -13,7 +13,7 @@ import { recordIdOfKey } from "@poc/tools/keys";
 import { sql, type Kysely, type SelectQueryBuilder } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { Adjustment, StandingDay } from "../lib/balances.ts";
+import type { Adjustment, Balance, StandingDay } from "../lib/balances.ts";
 import type { CarryOver } from "../lib/carry-overs.ts";
 import type { ArrivalUnit, OccasionUnit } from "../lib/policies.ts";
 import type { OccasionShown } from "../lib/occasions.ts";
@@ -25,6 +25,7 @@ import {
   effectivePolicy,
   type EffectivePolicy,
 } from "../lib/effective-policy.ts";
+import { type WorkerLeaveYears } from "../lib/leave-year.ts";
 import type { TimeOffChange } from "../lib/time-off-history.ts";
 import {
   asTeamLeave,
@@ -39,6 +40,7 @@ import { ulid } from "../lib/ulid.ts";
 import { type Arrival, readArrivals } from "./arrivals.server.ts";
 import { readCarryOvers } from "./carry-overs.server.ts";
 import { readAdjustments } from "./entitlements.server.ts";
+import { readFirstBalances } from "./first-balances.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
 import { occasionHistory, readOccasions } from "./occasions.server.ts";
 import { openSince } from "./open-absence.server.ts";
@@ -57,6 +59,11 @@ import {
   timeOffOf,
 } from "./time-off-core.server.ts";
 import { requestsOfOthers } from "./workers.server.ts";
+import { leaveYearsBy, readClosedYears } from "./closed-years.server.ts";
+import {
+  readStandingDays,
+  readTimeOffTouching,
+} from "./standing-time-off.server.ts";
 
 /** Time off with its Type and its Worker's Copy, as a query. */
 type TimeOffOfWorkers<Row> = SelectQueryBuilder<
@@ -162,15 +169,31 @@ export interface TeamLeavePage {
   pages: number;
 }
 
+/** A Worker, with what their Entitlements are worked out by. */
+export interface WorkerPolicy {
+  worker: TimeOffWorker;
+  policy: EffectivePolicy;
+  leaveYears: WorkerLeaveYears;
+}
+
 /** What Time's pages read of Time off. */
 export interface TimeOffReads {
   /**
-   * The Worker with `workerId` and their Effective Policy, resolved now
-   * from the Policies in use, or none when Time doesn't hold them.
+   * The Worker with `workerId`, their Effective Policy, resolved now from
+   * the Policies in use, and their Leave years by it, or none when Time
+   * doesn't hold them.
    */
-  workerPolicy(
-    workerId: string,
-  ): Promise<{ worker: TimeOffWorker; policy: EffectivePolicy } | undefined>;
+  workerPolicy(workerId: string): Promise<WorkerPolicy | undefined>;
+  /**
+   * The first Balance on the cards of each Worker with `workerIds`, in the
+   * Leave year `today` falls in, by Worker: of the first Type of their
+   * Effective Policy counted per Leave year, and none for a Worker with no
+   * such Type. All but what the year's end does to it, which isn't read.
+   */
+  firstBalances(
+    workerIds: readonly string[],
+    today: string,
+  ): Promise<Map<string, Omit<Balance, "yearEnd">>>;
   /**
    * The Worker with `workerId`'s Standing Time off touching `from` to `to`,
    * by first day, with its Type: Open Absence too.
@@ -367,21 +390,8 @@ export function createTimeOffReads(
     to: string,
     states: readonly State[],
   ) => {
-    const rows = await timeOffQuery(db)
-      .where("timeOff.workerId", "=", workerId)
-      .where("timeOff.state", "in", states)
-      .where("timeOff.firstDay", "<=", to)
-      .where((eb) =>
-        eb.or([
-          eb("timeOff.lastDay", "is", null),
-          eb("timeOff.lastDay", ">=", from),
-        ]),
-      )
-      .orderBy("timeOff.firstDay")
-      .orderBy("timeOff.id")
-      .execute();
-    // The query keeps only rows in `states`.
-    return rows.map(timeOffOf) as (TimeOff & { state: State })[];
+    const spans = [{ workerId, from, to }];
+    return (await readTimeOffTouching(db, spans, states)).get(workerId)!;
   };
 
   const reads: TimeOffReads = {
@@ -396,26 +406,34 @@ export function createTimeOffReads(
           "workerCopies.accountId",
           "workerCopies.archived",
           "workerCopies.startDate",
+          "workerCopies.serviceDate",
           "workerCopies.leavingDate",
           "accountCopies.archived as accountArchived",
         ])
         .where("workerCopies.id", "=", workerId)
         .executeTakeFirst();
       if (!worker) return undefined;
-      const [inUse, types] = await Promise.all([
+      const [inUse, types, closedYears] = await Promise.all([
         policies.policiesInUse(),
         policies.listTypes(),
+        readClosedYears(db, [workerId]),
       ]);
       const { accountArchived, ...rest } = worker;
+      const policy = effectivePolicy({
+        policies: inUse,
+        types,
+        worker: rest,
+        accountArchived: accountArchived ?? false,
+      });
       return {
         worker: rest,
-        policy: effectivePolicy({
-          policies: inUse,
-          types,
-          worker: rest,
-          accountArchived: accountArchived ?? false,
-        }),
+        policy,
+        leaveYears: leaveYearsBy(closedYears, rest, policy.leaveYear),
       };
+    },
+
+    firstBalances(workerIds, today) {
+      return readFirstBalances(db, policies, workerIds, today);
     },
 
     standingTimeOff(workerId, from, to) {
@@ -610,50 +628,8 @@ export function createTimeOffReads(
     },
 
     async standingDays(workerId, from, to, today) {
-      const [rows, since] = await Promise.all([
-        db
-          .selectFrom("timeOffDays")
-          .innerJoin("timeOff", "timeOff.id", "timeOffDays.timeOffId")
-          .select([
-            "timeOff.typeId",
-            "timeOff.state",
-            "timeOffDays.date",
-            "timeOffDays.amount",
-            "timeOffDays.minutes",
-          ])
-          .where("timeOff.workerId", "=", workerId)
-          .where("timeOff.state", "in", standingStates)
-          // Time off for an Arrival or an Occasion counts against it alone,
-          // in its own unit.
-          .where("timeOff.arrivalId", "is", null)
-          .where("timeOff.occasionId", "is", null)
-          .where("timeOffDays.date", ">=", from)
-          .where("timeOffDays.date", "<=", to)
-          .orderBy("timeOffDays.date")
-          .orderBy("timeOff.id")
-          .execute(),
-        openSince(db, workerId, today),
-      ]);
-      const stored = rows.map((row) => ({
-        typeId: row.typeId,
-        state: row.state as StandingDay["state"],
-        date: row.date,
-        amount: Number(row.amount),
-        minutes: row.minutes,
-      }));
-      if (!since || since.open.occasionId !== null) return stored;
-      const workedOut = since.days
-        .filter(({ date }) => date >= from && date <= to)
-        .map(({ date, amount, minutes }) => ({
-          typeId: since.open.typeId,
-          state: "recorded" as const,
-          date,
-          amount,
-          minutes,
-        }));
-      return [...stored, ...workedOut].sort((a, b) =>
-        a.date.localeCompare(b.date),
-      );
+      const spans = [{ workerId, from, to }];
+      return (await readStandingDays(db, spans, today)).get(workerId)!;
     },
 
     async arrivalDays(workerId, from, to) {

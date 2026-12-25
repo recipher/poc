@@ -939,8 +939,8 @@ describe("setting the Default's Leave year", () => {
     const [change] = await policyHistory(id);
     expect(change).toMatchObject({
       kind: "edited",
-      before: { leaveYearMonth: 1, leaveYearDay: 1 },
-      after: { leaveYearMonth: 4, leaveYearDay: 6 },
+      before: { leaveYear: { day: 1, month: 1 } },
+      after: { leaveYear: { day: 6, month: 4 } },
     });
     await data.setLeaveYear(id, { day: 1, month: 1 });
   });

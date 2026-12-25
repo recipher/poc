@@ -1,7 +1,7 @@
 /** Monthly Accrual (ADR 0097). Worked out when read, in days or minutes. */
 import { addDays, addMonths, dayNumber } from "./days.ts";
-import { leaveYearBounds, type LeaveYearBounds } from "./leave-year.ts";
-import type { Counting, LeaveYear, WaitingPeriod } from "./policies.ts";
+import type { LeaveYearBounds, WorkerLeaveYear } from "./leave-year.ts";
+import type { Counting, WaitingPeriod } from "./policies.ts";
 import type { StandingState } from "./time-off.ts";
 
 /** A share of the Allowance, earned on its date, fractions kept. */
@@ -19,11 +19,14 @@ export interface EmployedPeriod {
 
 /**
  * The `month`th month of the Leave year `bounds`, from 1: its first and
- * last day and its length in calendar days.
+ * last day and its length in calendar days. The twelfth runs to the year's
+ * last day, which may come a day after twelve months from its first (ADR
+ * 0104).
  */
 const monthOf = (bounds: LeaveYearBounds, month: number) => {
   const first = addMonths(bounds.start, month - 1);
-  const last = addDays(addMonths(bounds.start, month), -1);
+  const last =
+    month === 12 ? bounds.end : addDays(addMonths(bounds.start, month), -1);
   return { first, last, days: dayNumber(last) - dayNumber(first) + 1 };
 };
 
@@ -255,9 +258,9 @@ export function monthlyAccrualOf({
  * year, where it ends after the year.
  */
 function creditedAt(on: string, shares: readonly Share[]): Share[] {
-  const waited = shares.filter((share) => share.on < on);
-  if (waited.length === 0) return [...shares];
-  const amount = waited.reduce((sum, share) => sum + share.amount, 0);
+  const waitedFor = shares.filter((share) => share.on < on);
+  if (waitedFor.length === 0) return [...shares];
+  const amount = waitedFor.reduce((sum, share) => sum + share.amount, 0);
   return [{ on, amount }, ...shares.filter((share) => share.on >= on)];
 }
 
@@ -276,29 +279,29 @@ export const pausesAccrual = (
   );
 
 /**
- * The Standing Time off that may pause Accrual from the start of the
- * Leave year `first` to the end of `last`, read with `standingTimeOff`:
- * none, and nothing read, unless one of `policy`'s Types is paused by
- * another ({@link pausesAccrual}) or one of the Worker's `carryOvers`
+ * Whether a Worker's Time off may pause Accrual: one of `policy`'s Types is
+ * paused by another ({@link pausesAccrual}), or one of their `carryOvers`
  * stored a Paused by list, which its closed year stays cut by.
  */
-export const pausingTimeOff = async <Piece>(
-  policy: {
-    leaveYear: LeaveYear;
-    types: Parameters<typeof pausesAccrual>[0];
-  },
-  first: number,
-  last: number,
-  standingTimeOff: (from: string, to: string) => Promise<Piece[]>,
+export const mayPause = (
+  policy: { types: Parameters<typeof pausesAccrual>[0] },
   carryOvers: readonly { pausedBy?: readonly string[] }[] = [],
-): Promise<Piece[]> =>
+) =>
   pausesAccrual(policy.types) ||
-  carryOvers.some(({ pausedBy }) => (pausedBy?.length ?? 0) > 0)
-    ? standingTimeOff(
-        leaveYearBounds(policy.leaveYear, first).start,
-        leaveYearBounds(policy.leaveYear, last).end,
-      )
-    : [];
+  carryOvers.some(({ pausedBy }) => (pausedBy?.length ?? 0) > 0);
+
+/**
+ * The Standing Time off that may pause Accrual in the Leave years from
+ * `start` to `end`, read with `standingTimeOff`: none, and nothing read,
+ * unless some may ({@link mayPause}).
+ */
+export const pausingTimeOff = async <Piece>(
+  policy: Parameters<typeof mayPause>[0],
+  { start, end }: LeaveYearBounds,
+  standingTimeOff: (from: string, to: string) => Promise<Piece[]>,
+  carryOvers?: Parameters<typeof mayPause>[1],
+): Promise<Piece[]> =>
+  mayPause(policy, carryOvers) ? standingTimeOff(start, end) : [];
 
 /**
  * The first day after a Waiting period of `length` `unit`s from
@@ -314,4 +317,38 @@ export function waitingPeriodYoursFrom(
   return unit === "months"
     ? addMonths(startDate, length)
     : addDays(startDate, unit === "weeks" ? length * 7 : length);
+}
+
+/** The first day a Leave year counts for a Worker, where that's late, and why. */
+export interface LateStart {
+  day: string;
+  /**
+   * The Start date itself, the day after a Waiting period in which nothing is
+   * earned, or, in a cut-down year, the one after the last that had ended
+   * (ADR 0106).
+   */
+  reason: "startDate" | "waitingPeriod" | "cutDown";
+}
+
+/**
+ * The first day of the Leave year `bounds` a Type counts a Worker employed
+ * from `startDate` as employed, and the reason it isn't the first of the
+ * twelve months: the year's own first day where they are by then, late only
+ * where it was cut down (`cutFrom`). The one place that says which days come
+ * before employment: those of a Waiting period in which nothing is earned do,
+ * for the Allowance's share and a Requirement alike, and those of one
+ * credited when it ends don't (ADR 0097, ADR 0104).
+ */
+export function employedFrom(
+  startDate: string,
+  waitingPeriod: WaitingPeriod | null | undefined,
+  { bounds, cutFrom }: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
+): { day: string; reason: LateStart["reason"] | undefined } {
+  const waits = waitingPeriod?.variant === "nothingUntilEnd";
+  const day = waits
+    ? waitingPeriodYoursFrom(startDate, waitingPeriod)
+    : startDate;
+  return day > bounds.start
+    ? { day, reason: waits ? "waitingPeriod" : "startDate" }
+    : { day: bounds.start, reason: cutFrom && "cutDown" };
 }

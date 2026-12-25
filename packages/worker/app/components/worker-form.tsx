@@ -31,6 +31,7 @@ import {
 import {
   checkWorker,
   workerFields,
+  type WorkerDates,
   type WorkerField as Field,
 } from "../lib/worker-checks";
 
@@ -59,8 +60,9 @@ type WorkerFormProps = {
   /** Whether the User may move it: its Account read-only, still submitted, if not. */
   accountEditable?: boolean;
   /**
-   * Whether the User may change the Start date and Leaving date: both
-   * read-only, still submitted, if not.
+   * Whether the User may change the Start date, Service date and Leaving
+   * date: read-only, still submitted, if not, and a Service date they don't
+   * have isn't shown.
    */
   datesEditable?: boolean;
   /** Whether an Account must be chosen, as for anyone but an Administrator. */
@@ -88,8 +90,13 @@ const hints: Partial<Record<Field, string>> = {
   accountId: "Optional: who they work for",
   payGroupId: "Optional: who pays them, and when",
   startDate: "Their first working day",
+  serviceDate:
+    "Optional: the day their service counts from, if it’s before their start date. For credited years, count back from the start date: 1 Mar 2026 with 5 years credited is 1 Mar 2021. Work it out again if the start date is corrected.",
   leavingDate: "Optional: their last working day",
 };
+
+/** The Start date's hint for a Worker already here (ADR 0104). */
+const correctedStartDate = `${hints.startDate}. Changing it may also change their Leave years and Balances in Time.`;
 
 /** The hint of a field only their Account’s Owner or an Administrator may change. */
 const notYours = "Only their Account’s Owner or an Administrator can change it";
@@ -167,6 +174,7 @@ export function WorkerForm({
         // An edit's dates out of order are refused on the one changed.
         saved: worker && {
           startDate: worker.startDate,
+          serviceDate: worker.serviceDate,
           leavingDate: worker.leavingDate,
         },
       }),
@@ -222,7 +230,7 @@ export function WorkerForm({
    * A date the User may not change, as the Worker saved it, still
    * submitted: "None" if there's none.
    */
-  const readOnlyDate = (field: "startDate" | "leavingDate", label: string) => {
+  const readOnlyDate = (field: keyof WorkerDates, label: string) => {
     const saved = worker?.[field] ?? "";
     return row(
       field,
@@ -407,12 +415,25 @@ export function WorkerForm({
               )}
           {datesEditable ? (
             <>
-              {row("startDate", "Start date", (control) => (
+              {row(
+                "startDate",
+                "Start date",
+                (control) => (
+                  <DatePicker
+                    {...control}
+                    name="startDate"
+                    defaultValue={value("startDate") ?? ""}
+                    required
+                    className="w-full"
+                  />
+                ),
+                worker ? correctedStartDate : hints.startDate,
+              )}
+              {row("serviceDate", "Service date", (control) => (
                 <DatePicker
                   {...control}
-                  name="startDate"
-                  defaultValue={value("startDate") ?? ""}
-                  required
+                  name="serviceDate"
+                  defaultValue={value("serviceDate") ?? ""}
                   className="w-full"
                 />
               ))}
@@ -428,6 +449,8 @@ export function WorkerForm({
           ) : (
             <>
               {readOnlyDate("startDate", "Start date")}
+              {worker?.serviceDate &&
+                readOnlyDate("serviceDate", "Service date")}
               {readOnlyDate("leavingDate", "Leaving date")}
             </>
           )}

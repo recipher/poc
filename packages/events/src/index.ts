@@ -133,6 +133,12 @@ export const workerRecord = z.object({
    * receivers read as none.
    */
   leavingDate: z.iso.date().nullish(),
+  /**
+   * The day the Worker's Length of service counts from, if that is before
+   * `startDate`. Missing from a publisher before Workers had one, which
+   * receivers read as none.
+   */
+  serviceDate: z.iso.date().nullish(),
   /** The Account the Worker works for, if any. */
   accountId: ulid.nullable(),
   /**
@@ -513,6 +519,9 @@ export const timeOffDetail = z.object({
   unit: z.enum(["weeks", "days", "hours", "calendarDays"]).optional(),
 });
 
+/** A span of days, its first and last, as ISO dates. */
+const daySpan = z.object({ firstDay: z.iso.date(), lastDay: z.iso.date() });
+
 /**
  * A `Carry-over expiring` Event's `detail` (ADR 0074): its own id, its
  * Author (always System), the Carry-over's id, its Worker's and Type's ids
@@ -529,6 +538,8 @@ export const timeOffDetail = z.object({
  * year the days were left in (ADR 0088), by the calendar year it begins
  * in, as Time names it ("carried from 2026"), for every part, Protected
  * or not; missing in every Event before it, added additively (ADR 0024).
+ * `carriedFrom` is that Leave year's first and last days, both, as a year
+ * cut down can also end on 31 December; missing and added as the year was.
  */
 export const carryOverExpiringDetail = z
   .object({
@@ -544,15 +555,13 @@ export const carryOverExpiringDetail = z
     lastDay: z.iso.date(),
     protectedBy: z.string().optional(),
     carriedFromYear: z.int().positive().optional(),
+    carriedFrom: daySpan.optional(),
   })
   .refine(
     ({ unit, unusedDays, unusedMinutes }) =>
       unit === "hours" ? unusedMinutes !== undefined : unusedDays !== undefined,
     { message: "The figure unused in its unit" },
   );
-
-/** A span of days, its first and last, as ISO dates. */
-const daySpan = z.object({ firstDay: z.iso.date(), lastDay: z.iso.date() });
 
 /** A path within an App, from its root: `/my-time-off`. */
 const appPath = z.string().startsWith("/");
@@ -1013,6 +1022,7 @@ export const workerFields = {
   region: "Region",
   email: "Email",
   startDate: "Start date",
+  serviceDate: "Service date",
   leavingDate: "Leaving date",
 } as const satisfies Record<Exclude<keyof WorkerRecord, Bookkeeping>, string>;
 

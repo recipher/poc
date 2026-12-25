@@ -7,6 +7,7 @@ import {
   amountsTextOf,
   type CarryOver,
   isTierPart,
+  ordinarySourceText,
   ordinaryUseByOf,
   partSourceText,
 } from "../lib/carry-overs";
@@ -39,7 +40,7 @@ function extendableLinesOf(carryOver: CarryOver): Line[] {
       ? [
           {
             value: "tier:1",
-            label: `${daysText(carryOver.days)}${twoTiers ? ", first Tier" : " carried over"}, use by ${shortDayText(useBy)}`,
+            label: `${daysText(carryOver.days)} ${ordinarySourceText(carryOver)}${twoTiers ? ", first Tier" : ""}, use by ${shortDayText(useBy)}`,
             useBy,
           },
         ]
@@ -49,7 +50,7 @@ function extendableLinesOf(carryOver: CarryOver): Line[] {
         ? [
             {
               value: "tier:2",
-              label: `${daysText(part.days)}, second Tier, use by ${shortDayText(part.useBy)}`,
+              label: `${daysText(part.days)} ${ordinarySourceText(carryOver)}, second Tier, use by ${shortDayText(part.useBy)}`,
               useBy: part.useBy,
             },
           ]

@@ -205,6 +205,83 @@ describe("the Entitlements Section", () => {
     expect(entries.at(-1)).toMatch(/^Entitlement.*34 days$/);
   });
 
+  it("gives the service behind an Allowance by Steps and the next Step in how it's made up, not the cell", async () => {
+    const japan = await policies.addPolicy("JP", null);
+    if (!japan.ok) throw new Error("Japan was refused");
+    const set = await policies.setPolicyType(japan.value.id, annual.id, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: noCarryOver,
+        steps: {
+          countFrom: "reachedIn",
+          list: [
+            { months: 84, allowance: 27 },
+            { months: 96, allowance: 28 },
+            { months: 108, allowance: 29 },
+          ],
+        },
+      },
+    });
+    if (!set.ok) throw new Error("The Steps were refused");
+    // Employed since 2 September 2019, with service from 1 March before.
+    await owner
+      .updateTable("workerCopies")
+      .set({ serviceDate: "2019-03-01" })
+      .where("id", "=", worker("Kenji Watanabe").id)
+      .execute();
+    open("/entitlements?q=kenji", "2026-06-15");
+
+    const shown = await cell("Kenji Watanabe");
+    expect(shown).toHaveTextContent(/^27$/);
+
+    fireEvent.click(shown);
+    const entries = await madeUp();
+    expect(entries[0]).toBe(
+      "AllowanceTheir Allowance is 27 days because they reached 7 years’ service on 1 Mar 2026, and it counts for the whole of this Leave year.Service counts from 1 Mar 2019, before the Start date.The next Step gives 28 days from 1 Jan 2027.27",
+    );
+  });
+
+  it("says None yet and what's to come in a cell whose part year gives nothing", async () => {
+    const iceland = await policies.addPolicy("IS", null);
+    if (!iceland.ok) throw new Error("Iceland was refused");
+    await policies.setLeaveYear(iceland.value.id, {
+      from: "startDate",
+      months: 6,
+    });
+    await policies.setPolicyType(iceland.value.id, annual.id, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 10,
+        waitingPeriod: {
+          length: 6,
+          unit: "months",
+          variant: "nothingUntilEnd",
+        },
+        carryOver: noCarryOver,
+      },
+    });
+    const moved = worker("Catalina Muñoz");
+    await owner
+      .updateTable("workerCopies")
+      .set({ country: "IS", startDate: "2026-10-01" })
+      .where("id", "=", moved.id)
+      .execute();
+    open(`/entitlements?q=${encodeURIComponent(moved.name)}`, "2026-11-02");
+
+    expect(await cell(moved.name)).toHaveTextContent(
+      /^None yet10 days from 1 Apr 2027$/,
+    );
+    fireEvent.click(await cell(moved.name));
+    expect((await madeUp())[0]).toBe(
+      "Allowance10 a Leave year. The day after the Waiting period, 1 Apr 2027, is after this Leave year, so there’s none of it.0",
+    );
+  });
+
   it("makes an Adjustment from a cell, this Leave year or the next, with a reason", async () => {
     const tendai = worker("Tendai Moyo");
     open("/entitlements?q=tendai");
@@ -453,7 +530,7 @@ describe("Carry-overs in the Entitlements Section", () => {
   const ines = worker("Inês Carvalho");
   // 3 carried of 3, all booked before the expiry date.
   const joao = worker("João Ferreira");
-  // A Leave year to 30 June 2026 with a Carry-over, closing this one.
+  // A Leave year to 30 June 2026 with a Carry-over.
   const rosa = worker("Rosa Tzul");
 
   beforeAll(async () => {
@@ -518,7 +595,7 @@ describe("Carry-overs in the Entitlements Section", () => {
 
     const shown = await cell("Oliver Bennett");
     expect(shown).toHaveTextContent(/^30/);
-    expect(within(shown).getByText("25 +5 carried")).toBeVisible();
+    expect(within(shown).getByText("25 +5 carried from 2025")).toBeVisible();
     expect(within(shown).getByText("3 unused, use by 31 Mar")).not.toHaveClass(
       "text-amber-700",
     );
@@ -536,7 +613,9 @@ describe("Carry-overs in the Entitlements Section", () => {
 
     const shown = await cell("Oliver Bennett");
     expect(shown).toHaveTextContent(/^27/);
-    expect(within(shown).getByText("25 +5 carried −3 lapsed")).toBeVisible();
+    expect(
+      within(shown).getByText("25 +5 carried from 2025 −3 lapsed"),
+    ).toBeVisible();
     expect(within(shown).getByText("3 days lapsed 31 Mar")).toHaveClass(
       "text-amber-700",
     );
@@ -560,7 +639,7 @@ describe("Carry-overs in the Entitlements Section", () => {
     open("/entitlements?q=carvalho");
     const ines = await cell("Inês Carvalho");
     expect(ines).toHaveTextContent(/^23/);
-    expect(within(ines).getByText("25 −2 carried")).toBeVisible();
+    expect(within(ines).getByText("25 −2 carried from 2025")).toBeVisible();
     expect(within(ines).getByText("2 days over, carried")).toBeVisible();
     cleanup();
 
@@ -719,13 +798,13 @@ describe("Carry-overs in the Entitlements Section", () => {
   });
 
   it("offers no form for a Leave year that has a Carry-over", async () => {
-    open("/entitlements?q=rosa", "2026-07-10");
+    open("/entitlements?q=rosa", "2026-06-20");
     fireEvent.click(await cell("Rosa Tzul"));
     const shown = await dialog();
 
     expect(
       shown.getByText(
-        "The Leave year 1 Jan 2026 – 31 Dec 2026 has a Carry-over, so it takes no Adjustments.",
+        "The Leave year 1 Jul 2025 – 30 Jun 2026 has a Carry-over, so it takes no Adjustments.",
       ),
     ).toBeVisible();
     expect(shown.queryByRole("spinbutton", { name: "Days" })).toBeNull();
@@ -1497,7 +1576,7 @@ describe("Adjustments to an Arrival", () => {
 });
 
 describe("a Policy's Workers", () => {
-  it("lists each with their Entitlements, a name opening them in Entitlements", async () => {
+  it("lists each with their Leave year and Entitlements, a name opening them in Entitlements", async () => {
     const aminata = worker("Aminata Diop");
     await adjusted(aminata.id, 1.5, "Worked a weekend");
     renderAt("/policies/default", data, {
@@ -1512,6 +1591,9 @@ describe("a Policy's Workers", () => {
     const link = list.getByRole("link", { name: "Aminata Diop" });
     expect(link).toHaveAttribute("href", `/entitlements?worker=${aminata.id}`);
     expect(link.closest("li")).toHaveTextContent("Annual leave 26.5 (25 +1.5)");
+    expect(link.closest("li")).toHaveTextContent(
+      "Leave year 1 Jan 2026 – 31 Dec 2026",
+    );
   });
 });
 
@@ -1585,7 +1667,9 @@ describe("Protected days in the Entitlements Section", () => {
     const shown = await cell("Robert Fugui");
     expect(shown).toHaveTextContent(/^53/);
     expect(
-      within(shown).getByText("25 +5 carried +3 protected +20 protected"),
+      within(shown).getByText(
+        "25 +5 carried from 2025 +3 carried from 2025 and protected +20 carried from 2025 and protected",
+      ),
     ).toBeVisible();
   });
 
@@ -1599,7 +1683,7 @@ describe("Protected days in the Entitlements Section", () => {
       "28 days were left in the Leave year to 31 Dec 2025: 23 days protected, and 5 days carried over.",
     );
     expect(entries[1]).toContain(
-      "Protected by Sickness, passed through: 3 days, to use by 30 Jun 2026.",
+      "Protected by Sickness, from 2025, passed through: 3 days, to use by 30 Jun 2026.",
     );
     expect(entries[1]).toContain(
       "Protected by Sickness: 20 days of the 40 Working days it covered, to use by 31 Dec 2027.",
@@ -1636,7 +1720,9 @@ describe("Protected days in the Entitlements Section", () => {
     const [type, , left, carried, didnt, useBy, fixedBy] = await robertsRow();
     expect(type).toBe("Annual leave");
     expect(left).toBe("28");
-    expect(carried).toBe("+5+3 protected by Sickness+20 protected by Sickness");
+    expect(carried).toBe(
+      "+5+3 protected by Sickness, from 2025+20 protected by Sickness, from 2025",
+    );
     expect(didnt).toBe("–");
     expect(useBy).toBe("31 Mar4 unused30 Jun3 unused31 Dec 202720 unused");
     expect(fixedBy).toBe(
@@ -1686,13 +1772,13 @@ describe("Protected days in the Entitlements Section", () => {
     );
     fireEvent.click(
       (await dialog()).getByRole("button", {
-        name: "Give back the 3 days protected by Sickness that lapsed on 30 Jun",
+        name: "Give back the 3 days protected by Sickness, from 2025, that lapsed on 30 Jun",
       }),
     );
     expect(
       (await dialog()).getByRole("textbox", { name: "Reason" }),
     ).toHaveValue(
-      "3 days protected by Sickness, carried from 2025, that lapsed on 30 Jun 2026, given back.",
+      "3 days protected by Sickness, from 2025, that lapsed on 30 Jun 2026, given back.",
     );
   });
 });

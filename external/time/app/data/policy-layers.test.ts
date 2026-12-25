@@ -311,8 +311,8 @@ describe("a Policy's settings", () => {
     const [latest] = await policyHistory(policy.id);
     expect(latest).toMatchObject({
       kind: "edited",
-      before: { leaveYearMonth: 4, leaveYearDay: 6 },
-      after: { leaveYearMonth: null, leaveYearDay: null },
+      before: { leaveYear: { day: 6, month: 4 } },
+      after: { leaveYear: null },
     });
   });
 });
@@ -547,7 +547,7 @@ describe("the list of Policies", () => {
 
     const list = await data.listPolicies();
 
-    expect(list[0]).toMatchObject({ country: null, workers: 63 });
+    expect(list[0]).toMatchObject({ country: null, workers: 68 });
     const doIndex = list.findIndex((entry) => entry.country === "DO");
     const ec = list.filter((entry) => entry.country === "EC");
     expect(list.findIndex((entry) => entry.country === "EC")).toBeGreaterThan(

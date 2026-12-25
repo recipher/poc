@@ -5,21 +5,20 @@
  * read. None ever refuses Time off. Pure and client-safe: today is always
  * an argument.
  */
+import { employedFrom } from "./accrual.ts";
+import { leavesOfYearText } from "./late-start-text.ts";
 import { blocksOf } from "./blocks.ts";
+import { datesText, dayNumber, type DaySpan, shortDayText } from "./days.ts";
 import {
-  addDays,
-  addMonths,
-  datesText,
-  dayNumber,
-  type DaySpan,
-  shortDayText,
-} from "./days.ts";
-import {
-  leaveYearBounds,
-  leaveYearOn,
+  type CutFrom,
+  leaveYearAfter,
+  leaveYearBefore,
+  leaveYearHolding,
+  leaveYearsHolding,
   type LeaveYearBounds,
+  type WorkerLeaveYear,
+  type WorkerLeaveYears,
 } from "./leave-year.ts";
-import type { LeaveYear } from "./policies.ts";
 import {
   daysAWeekOn,
   epsilon,
@@ -32,7 +31,7 @@ import {
   type SchedulingPiece,
   type SchedulingRule,
 } from "./scheduling.ts";
-import { seasonIn } from "./seasons.ts";
+import { seasonDatesText, seasonIn } from "./seasons.ts";
 import type { TimeOffSpan } from "./time-off.ts";
 import { type WorkingCalendar, workingDaysBetween } from "./working-days.ts";
 
@@ -62,17 +61,48 @@ export interface AppliedRequirement {
   season?: DaySpan;
   /**
    * The last day of the Leave year it's for, where that isn't the card's:
-   * one whose Season runs past its year's end, on the next year's card.
+   * one whose Season runs past its year's end, on the next year's card,
+   * and that has none of its own.
    */
   forLeaveYearEnding?: string;
+  /**
+   * Whether the card shows it for another Leave year too, so its Season's
+   * dates tell the two apart.
+   */
+  showsTwice?: true;
   length: RuleLength;
   cutDownFrom?: RuleLength;
   madeUp?: string;
   line: string;
 }
 
-/** A Requirement of one Type's Scheduling rules that applies. */
-export type TypeRequirement = AppliedRequirement & { typeId: string };
+/**
+ * A Requirement of one Type's Scheduling rules that applies, and the first
+ * day of the Leave year whose card it's on.
+ */
+export type TypeRequirement = AppliedRequirement & {
+  typeId: string;
+  onCardFrom: string;
+};
+
+/**
+ * A Requirement as its line names it, at its length in its Leave year: as
+ * its rule reads, or where the card shows it for two Leave years, with its
+ * Season's dates: "2 weeks in one go, 1 May–31 Oct 2027".
+ */
+export const requirementText = ({
+  rule,
+  length,
+  season,
+  showsTwice,
+}: Pick<AppliedRequirement, "rule" | "length" | "season" | "showsTwice">) =>
+  showsTwice && season
+    ? `${ruleText({ kind: rule.kind, id: rule.id, length })}, ${seasonDatesText(season)}`
+    : ruleText({ ...rule, length });
+
+/** A Requirement's line, as the card says it. */
+const lineOf = (requirement: Omit<AppliedRequirement, "line">) =>
+  `${requirementText(requirement)}: ${requirementStateText[requirement.state]}${requirement.block ? `, ${datesText(requirement.block.firstDay, requirement.block.lastDay)}` : ""}`;
 
 /**
  * `pieces` cut to the days from `from` to `to`, a cut end whole: what of
@@ -100,21 +130,12 @@ const piecesWithin = (
  * Why a Requirement's length is cut down, in a sentence, as "How this
  * Entitlement is made up" says it.
  */
-function cutDownText(
+const cutDownText = (
   rule: Requirement,
   length: RuleLength,
-  bounds: LeaveYearBounds,
-  from: string,
-  to: string,
-) {
-  const start = from > bounds.start && `the Start date, ${shortDayText(from)}`;
-  const leaving = to < bounds.end && `the Leaving date, ${shortDayText(to)}`;
-  const cause = [start, leaving].filter(Boolean).join(", and ");
-  const leaves = start && leaving ? "leave" : "leaves";
-  const employed = dayNumber(to) - dayNumber(from) + 1;
-  const of = dayNumber(bounds.end) - dayNumber(bounds.start) + 1;
-  return `${cause[0]!.toUpperCase()}${cause.slice(1)}, ${leaves} ${employed} of the Leave year’s ${of} days, so ${ruleText(rule)} is cut down to ${ruleText({ ...rule, length })}, rounded down to the nearest half day.`;
-}
+  share: Parameters<typeof leavesOfYearText>[0],
+) =>
+  `${leavesOfYearText(share)} ${ruleText(rule)} is cut down to ${ruleText({ ...rule, length })}, rounded down to the nearest half day.`;
 
 /**
  * Each Requirement of `rules` that applies in the Leave year `bounds`,
@@ -133,14 +154,19 @@ function cutDownText(
  * day, a week as many as the Worker works one on the first day employed.
  * It doesn't apply where that comes to nothing, or to more than the
  * Working days of its Season (or Leave year) between the Start date and
- * Leaving date. Nothing else, Accrual, Adjustments or Carry-over,
- * changes it.
+ * Leaving date. The days of a Waiting period in which nothing is earned
+ * count as before the Start date (`employedFrom`). In a Leave year cut down
+ * from the twelve months `cutFrom` (ADR 0106), its length is cut the same
+ * way, to the share of those its days are, and one whose Season doesn't
+ * open in its days asks nothing. Nothing else, Accrual,
+ * Adjustments or Carry-over, changes it.
  */
 export function requirementsOf({
   rules,
   pieces,
   calendar,
   bounds,
+  cutFrom,
   employed,
   today,
 }: {
@@ -148,21 +174,26 @@ export function requirementsOf({
   pieces: readonly TimeOffSpan[];
   calendar: WorkingCalendar;
   bounds: LeaveYearBounds;
+  cutFrom?: CutFrom | undefined;
   employed: RuleEmployment;
   today: string;
 }): AppliedRequirement[] {
   const requirements = rules.filter(isRequirement);
   if (requirements.length === 0) return [];
-  const from =
-    employed.startDate > bounds.start ? employed.startDate : bounds.start;
+  const { day: from, reason } = employedFrom(
+    employed.startDate,
+    employed.waitingPeriod,
+    { bounds, cutFrom },
+  );
   const to =
     employed.leavingDate !== null && employed.leavingDate < bounds.end
       ? employed.leavingDate
       : bounds.end;
   if (from > to) return [];
-  const share =
-    (dayNumber(to) - dayNumber(from) + 1) /
-    (dayNumber(bounds.end) - dayNumber(bounds.start) + 1);
+  const wholeYear = cutFrom ?? bounds;
+  const employedDays = dayNumber(to) - dayNumber(from) + 1;
+  const wholeDays = dayNumber(wholeYear.end) - dayNumber(wholeYear.start) + 1;
+  const share = employedDays / wholeDays;
   const whole = blocksOf(pieces, calendar);
   // The parts of the Blocks inside `span`, each with its whole Block.
   const partsIn = (span: DaySpan) =>
@@ -178,19 +209,16 @@ export function requirementsOf({
   const inYear = partsIn({ firstDay: bounds.start, lastDay: bounds.end });
   return requirements.flatMap((rule): AppliedRequirement[] => {
     const season = rule.season && seasonIn(rule.season, bounds);
+    if (rule.season && !season) return [];
     // Its Season's days, or the Leave year's where it has none.
     const span = season ?? { firstDay: bounds.start, lastDay: bounds.end };
     // The Working days of its Season employed, or the Leave year's.
-    const employedFrom =
-      employed.startDate > span.firstDay ? employed.startDate : span.firstDay;
-    const employedTo =
-      employed.leavingDate !== null && employed.leavingDate < span.lastDay
-        ? employed.leavingDate
-        : span.lastDay;
     const working = workingDaysBetween(
       calendar,
-      employedFrom,
-      employedTo,
+      from > span.firstDay ? from : span.firstDay,
+      employed.leavingDate !== null && employed.leavingDate < span.lastDay
+        ? employed.leavingDate
+        : span.lastDay,
     ).length;
     const parts = season ? partsIn(season) : inYear;
     const ended = today > span.lastDay;
@@ -220,70 +248,145 @@ export function requirementsOf({
       : ended
         ? "unmet"
         : "notYetBooked";
-    const shown = { ...rule, length };
-    return [
-      {
-        rule,
-        state,
-        ...(meeting && {
-          block: { firstDay: meeting.firstDay, lastDay: meeting.lastDay },
+    const applied = {
+      rule,
+      state,
+      ...(meeting && {
+        block: { firstDay: meeting.firstDay, lastDay: meeting.lastDay },
+      }),
+      ...(season && { season }),
+      length,
+      ...(cut && {
+        cutDownFrom: rule.length,
+        madeUp: cutDownText(rule, length, {
+          from: reason && { day: from, reason },
+          to: to < bounds.end ? to : undefined,
+          days: employedDays,
+          of: wholeDays,
         }),
-        ...(season && { season }),
-        length,
-        ...(cut && {
-          cutDownFrom: rule.length,
-          madeUp: cutDownText(rule, length, bounds, from, to),
-        }),
-        line: `${ruleText(shown)}: ${requirementStateText[state]}${meeting ? `, ${datesText(meeting.firstDay, meeting.lastDay)}` : ""}`,
-      },
-    ];
+      }),
+    };
+    return [{ ...applied, line: lineOf(applied) }];
   });
 }
 
 /**
  * The Requirements a Leave year's Balance card shows, by `pieces`, one
- * Type's Standing Time off, on `today`: the Leave year `bounds`'s own,
+ * Type's Standing Time off, on `today`: the `leaveYear`'s own,
  * but for one whose Season, past the year's end, is still open, which
- * stays on the card of the year before's end instead, naming its year
- * ("For the Leave year to 31 Aug 2026: …"), until it closes.
+ * stays on the card of the year after instead, until it closes. One that
+ * shows for both years gives its Season's dates each time ("3 weeks in one
+ * go, 1 May–30 Sep 2026: …"); one that shows for the year before alone
+ * names that year ("For the Leave year to 31 Aug 2026: …").
  */
 export function cardRequirementsOf({
-  bounds,
+  leaveYears,
+  leaveYear,
   today,
   ...judging
 }: {
   rules: readonly SchedulingRule[];
   pieces: readonly TimeOffSpan[];
   calendar: WorkingCalendar;
-  bounds: LeaveYearBounds;
+  leaveYears: WorkerLeaveYears;
+  leaveYear: WorkerLeaveYear;
   employed: RuleEmployment;
   today: string;
 }): AppliedRequirement[] {
-  const before = {
-    start: addMonths(bounds.start, -12),
-    end: addDays(bounds.start, -1),
-  };
   // Whether its year has ended and its Season hasn't closed.
   const carried = ({ season }: AppliedRequirement, { end }: LeaveYearBounds) =>
     season !== undefined && today > end && today <= season.lastDay;
+  const earlier = leaveYearsReaching(leaveYears, leaveYear.bounds).flatMap(
+    ({ bounds, cutFrom }) =>
+      requirementsOf({ ...judging, bounds, cutFrom, today })
+        .filter((requirement) => carried(requirement, bounds))
+        .map((requirement) => ({ requirement, ending: bounds.end })),
+  );
+  const { bounds, cutFrom } = leaveYear;
+  const own = requirementsOf({ ...judging, bounds, cutFrom, today }).filter(
+    (requirement) => !carried(requirement, bounds),
+  );
+  const twice = ({ rule }: AppliedRequirement) =>
+    [earlier.map(({ requirement }) => requirement), own].every((shown) =>
+      shown.some((its) => its.rule.id === rule.id),
+    );
+  const dated = (requirement: AppliedRequirement): AppliedRequirement => {
+    const shown = { ...requirement, showsTwice: true as const };
+    return { ...shown, line: lineOf(shown) };
+  };
   return [
-    ...requirementsOf({ ...judging, bounds: before, today })
-      .filter((requirement) => carried(requirement, before))
-      .map((requirement) => ({
-        ...requirement,
-        forLeaveYearEnding: before.end,
-        line: `For the Leave year to ${shortDayText(before.end)}: ${requirement.line}`,
-      })),
-    ...requirementsOf({ ...judging, bounds, today }).filter(
-      (requirement) => !carried(requirement, bounds),
+    ...earlier.map(({ requirement, ending }) =>
+      twice(requirement)
+        ? dated(requirement)
+        : {
+            ...requirement,
+            forLeaveYearEnding: ending,
+            line: `For the Leave year to ${shortDayText(ending)}: ${requirement.line}`,
+          },
+    ),
+    ...own.map((requirement) =>
+      twice(requirement) ? dated(requirement) : requirement,
     ),
   ];
 }
 
 /**
+ * The Leave years before the one with `bounds` whose Seasons may run on
+ * into it, latest first: the one before, and past any cut down, which are
+ * shorter than a Season may be, the one before that.
+ */
+export function leaveYearsReaching(
+  leaveYears: WorkerLeaveYears,
+  bounds: LeaveYearBounds,
+): WorkerLeaveYear[] {
+  const before = leaveYearBefore(leaveYears, bounds);
+  return before.cutFrom
+    ? [before, ...leaveYearsReaching(leaveYears, before.bounds)]
+    : [before];
+}
+
+/**
+ * The days whose Time off Requirements in the Leave years from `first` to
+ * `last` are judged by, their Blocks running across a Leave year's ends:
+ * from the first of `leaveYearsReaching` to the end of the Leave year after.
+ */
+export const spanJudgedOver = (
+  leaveYears: WorkerLeaveYears,
+  first: LeaveYearBounds,
+  last: LeaveYearBounds = first,
+): LeaveYearBounds => ({
+  start: leaveYearsReaching(leaveYears, first).at(-1)!.bounds.start,
+  end: leaveYearAfter(leaveYears, last).bounds.end,
+});
+
+/**
+ * The Leave years the Requirements of Time off on `spans` are judged in:
+ * those its first and last days fall in, and the ones before, whose
+ * Seasons may run on into them.
+ */
+export const judgedLeaveYears = (
+  leaveYears: WorkerLeaveYears,
+  spans: readonly DaySpan[],
+) =>
+  leaveYearsHolding(
+    leaveYears,
+    spans.flatMap(({ firstDay, lastDay }) =>
+      [firstDay, lastDay].flatMap((day) => {
+        const { bounds } = leaveYearHolding(leaveYears, day);
+        return [
+          ...leaveYearsReaching(leaveYears, bounds).map(
+            (before) => before.bounds.start,
+          ),
+          day,
+        ];
+      }),
+    ),
+  );
+
+/**
  * What new Time off or a change to one Type's Standing Time off `pieces`
- * does to its Requirements, in the Leave years it touches, on `leaveYear`
- * its Effective Policy starts: removing the piece `removing`, if any, and
+ * does to its Requirements, in those of the Worker's `leaveYears` it
+ * touches: removing the piece `removing`, if any, and
  * adding `adding`, if any, judged with the Blocks they make. A Requirement
  * that wasn't met before and would be after, in a neutral line ("Meets 1
  * week in one go."), and one booked before and not after, in a warning
@@ -293,7 +396,7 @@ export function requirementChangesOf({
   rules,
   pieces,
   calendar,
-  leaveYear,
+  leaveYears,
   employed,
   today,
   removing,
@@ -302,7 +405,7 @@ export function requirementChangesOf({
   rules: readonly SchedulingRule[];
   pieces: readonly SchedulingPiece[];
   calendar: WorkingCalendar;
-  leaveYear: LeaveYear;
+  leaveYears: WorkerLeaveYears;
   employed: RuleEmployment;
   today: string;
   removing?: string;
@@ -317,27 +420,17 @@ export function requirementChangesOf({
     ...pieces.filter(({ id }) => id !== removing),
     ...(adding ? [adding] : []),
   ];
-  // The years it touches, and the ones before, whose Seasons may run on
-  // into them.
-  const years = new Set(
-    [removed, adding].flatMap((span) =>
-      span
-        ? [
-            leaveYearOn(leaveYear, span.firstDay),
-            leaveYearOn(leaveYear, span.lastDay),
-          ].flatMap((year) => [year - 1, year])
-        : [],
-    ),
-  );
+  const touched = [removed, adding].filter((span) => span !== undefined);
   const met = (state: RequirementState) =>
     state === "booked" || state === "met";
-  for (const year of [...years].sort()) {
+  for (const { bounds, cutFrom } of judgedLeaveYears(leaveYears, touched)) {
     const judged = (judging: readonly TimeOffSpan[]) =>
       requirementsOf({
         rules,
         pieces: judging,
         calendar,
-        bounds: leaveYearBounds(leaveYear, year),
+        bounds,
+        cutFrom,
         employed,
         today,
       });

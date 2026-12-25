@@ -27,6 +27,7 @@ const sanne: Selectable<Workers> = {
   region: "NL-UT",
   email: "sannevisser@recipher.co.uk",
   startDate: "2021-03-15",
+  serviceDate: null,
   leavingDate: null,
   // Acme Construction.
   accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
@@ -41,9 +42,22 @@ const sanne: Selectable<Workers> = {
 
 /** Where each country the seed may use lies. */
 const regions = {
-  Europe: ["BE", "DE", "ES", "FR", "GB", "HR", "IE", "IS", "NL", "PT", "SE"],
+  Europe: [
+    "AT",
+    "BE",
+    "DE",
+    "ES",
+    "FR",
+    "GB",
+    "HR",
+    "IE",
+    "IS",
+    "NL",
+    "PT",
+    "SE",
+  ],
   Africa: ["CM", "EG", "SN", "TZ", "UG", "ZA", "ZW"],
-  Asia: ["JP", "KZ", "LK", "MY", "NP", "PH", "VN"],
+  Asia: ["JP", "KR", "KZ", "LK", "MY", "NP", "PH", "VN"],
   "North America": ["DO", "GT", "HN", "US"],
   "South America": ["BO", "CL", "CO", "EC", "PY", "UY"],
   Oceania: ["SB", "TO", "VU", "WS"],
@@ -169,6 +183,7 @@ const parentalLeaveWorkers = [
   region,
   email,
   startDate,
+  serviceDate: null,
   leavingDate: null,
   accountId: cobalt,
   payGroupId: null,
@@ -212,6 +227,7 @@ const sanneAdded = {
     region: "NL-UT",
     email: "sannevisser@recipher.co.uk",
     startDate: "2021-03-15",
+    serviceDate: null,
     leavingDate: null,
     accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
     payGroupId: null,
@@ -242,12 +258,12 @@ describe("Worker's seed", () => {
   it("holds today's Workers, authored by System at 2026-01-01", async () => {
     const workers = await everyone();
 
-    expect(workers).toHaveLength(63);
+    expect(workers).toHaveLength(68);
     expect(workers[0]).toEqual(sanne);
     expect(workers.at(-1)).toMatchObject({
-      id: "01M4CCYJ00XC6TC5GDVZEJGCHW",
-      name: "Ashley Nguyen",
-      country: "US",
+      id: "01M8D4TG0020AYCEJZK2BECW1H",
+      name: "Lee Ji-woo",
+      country: "KR",
     });
     for (const worker of workers) {
       expect(worker).toMatchObject({
@@ -314,28 +330,29 @@ describe("Worker's seed", () => {
     expect(emailOf("Nguyễn Thị Lan")).toBe("nguyenthilan@recipher.co.uk");
   });
 
-  it("assigns 54 Workers to Account's seeded Accounts, at least 5 to each", async () => {
+  it("assigns 59 Workers to Account's seeded Accounts, at least 5 to each", async () => {
     const workers = await everyone();
     const assigned = workers.flatMap((worker) =>
       worker.accountId ? [worker.accountId] : [],
     );
     // Acme's, Brightside's and Harbour's Workers in GB, IE and PT, where
     // Entities seeds Legal Entities, and Cobalt's nine for Time's parental
-    // leave.
+    // leave and Evergreen's five for its Steps and Leave years.
     const extra = new Map([
       ["Acme Construction", 2],
       ["Brightside Homes", 1],
       ["Cobalt Facilities", 9],
+      ["Evergreen Maintenance", 5],
       ["Harbour Property Group", 2],
     ]);
 
-    expect(assigned).toHaveLength(54);
+    expect(assigned).toHaveLength(59);
     expect([...count(assigned)].sort()).toEqual(
       accounts.map(({ id, name }) => [id, 5 + (extra.get(name) ?? 0)]).sort(),
     );
   });
 
-  it("gives two Workers a Leaving date, one gone and one to come, and one a Start date in 2026, for Time", async () => {
+  it("gives two Workers a Leaving date, one gone and one to come, and three a Start date in 2026, for Time", async () => {
     const workers = await everyone();
     const dated = (worker: Selectable<Workers>) => [
       worker.name,
@@ -353,7 +370,43 @@ describe("Worker's seed", () => {
       workers
         .filter(({ startDate }) => startDate.startsWith("2026-"))
         .map(dated),
-    ).toEqual([["Moussa Ndiaye", "2026-04-13", null]]);
+    ).toEqual([
+      ["Moussa Ndiaye", "2026-04-13", null],
+      ["Yui Nakamura", "2026-06-01", null],
+      ["Lukas Gruber", "2026-02-02", null],
+    ]);
+  });
+
+  it("seeds five Workers on Evergreen Maintenance for Time's Steps and Leave years by the Start date, two of them the only Workers with a Service date", async () => {
+    const workers = await everyone();
+    const dated = (worker: Selectable<Workers>) => [
+      worker.id,
+      worker.name,
+      worker.startDate,
+      worker.serviceDate,
+    ];
+
+    expect(workers.slice(-5).map(dated)).toEqual([
+      ["01M564XR00D781R8C5K2YGSVFP", "Kim Min-jun", "2023-05-08", null],
+      [
+        "01M5ZWWY000Z37ZN059GPKQTMT",
+        "Park Seo-yeon",
+        "2021-04-05",
+        "2004-11-01",
+      ],
+      ["01M6SMW40093PDDNWFM36NAH0D", "Yui Nakamura", "2026-06-01", null],
+      [
+        "01M7KCVA009S6233ZMFB22784T",
+        "Lukas Gruber",
+        "2026-02-02",
+        "2001-10-15",
+      ],
+      ["01M8D4TG0020AYCEJZK2BECW1H", "Lee Ji-woo", "2022-09-01", null],
+    ]);
+    expect(workers.filter(({ serviceDate }) => serviceDate !== null)).toEqual([
+      expect.objectContaining({ name: "Park Seo-yeon" }),
+      expect.objectContaining({ name: "Lukas Gruber" }),
+    ]);
   });
 
   it("seeds nine Workers on Cobalt Facilities for Time's parental leave, all Active with no Leaving date", async () => {
@@ -424,6 +477,7 @@ describe("Worker's seed", () => {
             region: "NL-UT",
             email: "sannevisser@recipher.co.uk",
             startDate: "2021-03-15",
+            serviceDate: null,
             leavingDate: null,
             accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
             payGroupId: null,

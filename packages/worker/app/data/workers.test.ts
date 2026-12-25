@@ -59,6 +59,7 @@ describe("Worker's data", () => {
       region: "NL-UT",
       email: "sannevisser@recipher.co.uk",
       startDate: "2021-03-15",
+      serviceDate: null,
       leavingDate: null,
       accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
       payGroupId: null,
@@ -119,7 +120,7 @@ describe("Worker's data", () => {
 
   it("lists every Worker by name, 10 to a page, for a blank query", async () => {
     for (const query of ["", "  "]) {
-      // 63 Workers in use: 7 pages, the last holding 3.
+      // 68 Workers in use: 7 pages, the last holding 8.
       const first = await searchAll(query);
       expect(first.pages).toBe(7);
       expect(names(first.workers).slice(0, 4)).toEqual([
@@ -129,11 +130,11 @@ describe("Worker's data", () => {
         "Anna Molisa",
       ]);
       const last = names(await listed(query, { page: 7 }));
-      expect(last).toHaveLength(3);
+      expect(last).toHaveLength(8);
       expect(last.slice(-3)).toEqual([
-        "Thomas Dubois",
         "Valentina Rodríguez",
         "Youssef Mansour",
+        "Yui Nakamura",
       ]);
     }
   });
@@ -194,18 +195,18 @@ describe("paging Worker's list", () => {
     const last = await searchAll("", { page: 7 });
     expect(last.page).toBe(7);
     expect(names(last.workers).slice(-3)).toEqual([
-      "Thomas Dubois",
       "Valentina Rodríguez",
       "Youssef Mansour",
+      "Yui Nakamura",
     ]);
-    expect(last.workers).toHaveLength(3);
+    expect(last.workers).toHaveLength(8);
   });
 
   it("starts at page 1, and shows the last page for one past the end", async () => {
     expect((await searchAll("")).page).toBe(1);
     const past = await searchAll("", { page: 9 });
     expect(past.page).toBe(7);
-    expect(past.workers).toHaveLength(3);
+    expect(past.workers).toHaveLength(8);
   });
 
   it("has one page, and a total of none, when nothing matches", async () => {

@@ -1,7 +1,7 @@
 import { defineTool, listSize, note, ToolRefusal } from "@poc/tools";
 import { z } from "zod";
 
-import { leaveYearOn } from "../lib/leave-year.ts";
+import { leaveYearHolding, leaveYearsNamed } from "../lib/leave-year.ts";
 import { countsEveryDay, families } from "../lib/policies.ts";
 import { timeOffStates } from "../lib/time-off.ts";
 import {
@@ -27,9 +27,10 @@ import {
   accruing,
   accruingNote,
   beyondEarnedNote,
-  leaveYear,
+  leaveYears,
+  leaveYearsRule,
+  leaveYearsShown,
   latestFirst,
-  leaveYearOf,
   unitWords,
   yearAsked,
   halves,
@@ -40,11 +41,24 @@ import { listed, listOf, shortName } from "./lists.ts";
 import { myTimeOffLink } from "./my-time-off-link.ts";
 import { noWorkerOfTheirOwn, ownWorkerOf } from "./own-worker.ts";
 import {
+  noneYetField,
+  noneYetFieldOf,
+  noneYetNote,
+  noneYetRule,
+} from "./none-yet-field.ts";
+import {
   brokenLimitNote,
   schedulingField,
   schedulingOf,
   schedulingRule,
 } from "./scheduling-fields.ts";
+import {
+  serviceField,
+  serviceFieldOf,
+  serviceNotesOf,
+  serviceRule,
+  withinNextStep,
+} from "./service-fields.ts";
 import {
   withinBalancesOf,
   withinField,
@@ -59,6 +73,8 @@ import {
 const balance = z.object({
   ...balanceFields,
   ...accrualFields,
+  ...noneYetField,
+  ...serviceField,
   ...schedulingField,
   ...datedFields,
   ...withinField,
@@ -92,7 +108,10 @@ export const getMyTimeOff = defineTool({
     "A Balance's figures are all in its `unit`. One with a `window` is of parental leave: it is counted for one Arrival, not for the Leave year, and may be taken only from the window's `firstDay` to its `lastDay`. `left` below nothing means over. On one with a `window`, null means no limit but the window.",
     datedRule,
     withinRule,
+    leaveYearsRule,
     balanceRule,
+    noneYetRule,
+    serviceRule,
     schedulingRule,
     "Why Time off was Declined or Cancelled isn't returned: say that it was, and give its link, where the User can read the reason. Say nothing of what the reason was or wasn't, their Balance included.",
     todayRule,
@@ -105,7 +124,7 @@ export const getMyTimeOff = defineTool({
   }),
   output: z.object({
     note,
-    leaveYear,
+    leaveYears,
     link: z.string().describe("My time off, in this Leave year."),
     types: listOf(
       z.object({
@@ -161,7 +180,7 @@ export const getMyTimeOff = defineTool({
     if (today instanceof ToolRefusal) return today;
     const own = await ownWorkerOf(context);
     if (own instanceof ToolRefusal) return own;
-    const year = asked ?? leaveYearOn(own.policy.leaveYear, today);
+    const year = asked ?? leaveYearHolding(own.leaveYears, today).year;
     const read = await readWorkerYear(context, own, year, today);
     if (!read) return noWorkerOfTheirOwn();
     const { view } = read;
@@ -175,18 +194,19 @@ export const getMyTimeOff = defineTool({
     const linkOf = (piece: { id: string; firstDay: string }) =>
       // Opened in the Leave year it starts in, as the page opens it.
       myTimeOffLink(
-        leaveYearOn(own.policy.leaveYear, piece.firstDay),
+        leaveYearHolding(own.leaveYears, piece.firstDay).year,
         piece.id,
       );
-    const scheduled = view.balances
-      .filter((balance) => balance.year === year)
-      .map((balance) => ({
-        balance,
-        scheduling: schedulingOf(view, balance.type.id, today, linkOf),
-      }));
+    const inYear = view.balances.filter((balance) => balance.year === year);
+    const scheduled = withinNextStep(inYear).map((balance) => ({
+      balance,
+      scheduling: schedulingOf(view, balance, today, linkOf),
+    }));
     const balances = scheduled.map(({ balance, scheduling }) => ({
       ...balanceFieldsOf(balance),
       ...accrualFieldsOf(balance, today, view.timeOff, linkOf),
+      ...noneYetFieldOf(balance),
+      ...serviceFieldOf(balance, { today, forApprover: false }),
       ...scheduling.fields,
     }));
     const by = {
@@ -196,10 +216,12 @@ export const getMyTimeOff = defineTool({
     };
     const dated = datedBalancesOf(view.occasions, view.bounds, by, (date) =>
       // The Leave year whose page has it.
-      myTimeOffLink(leaveYearOn(own.policy.leaveYear, date)),
+      myTimeOffLink(leaveYearHolding(own.leaveYears, date).year),
     );
     const dates = new Map(view.occasions.map(({ id, date }) => [id, date]));
     const notes = [
+      ...serviceNotesOf(inYear),
+      balances.some(({ noneYet }) => noneYet) && noneYetNote,
       accruing(balances) && accruingNote,
       balances.some(({ beyondEarned }) => beyondEarned) && beyondEarnedNote,
       balances.some(({ scheduling }) =>
@@ -215,7 +237,9 @@ export const getMyTimeOff = defineTool({
 
     const result = {
       ...(notes.length > 0 && { note: notes.join(" ") }),
-      leaveYear: leaveYearOf(year, view.bounds),
+      leaveYears: leaveYearsShown(leaveYearsNamed(own.leaveYears, year), {
+        forApprover: false,
+      }),
       link: myTimeOffLink(year),
       types: listed(
         typesShown(read.types, view.offered, [
@@ -268,7 +292,7 @@ export const getMyTimeOff = defineTool({
           }),
           // Opened in the Leave year it starts in, as the page opens it.
           link: myTimeOffLink(
-            leaveYearOn(own.policy.leaveYear, piece.firstDay),
+            leaveYearHolding(own.leaveYears, piece.firstDay).year,
             piece.id,
           ),
         })),

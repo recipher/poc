@@ -38,7 +38,7 @@ import type { DB } from "./types.ts";
  * gets it on the deploy that adds it. Like `seedRecords`, it sends nothing
  * and leaves out what a stage's Copies refuse.
  *
- * It goes last, onto Policies the parts before it made, by
+ * It goes onto Policies the parts before it made, by
  * `writeOnSeededPolicies`' rule, as leave for an Occasion does.
  */
 export async function seedRollingLeave(

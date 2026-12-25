@@ -4,9 +4,10 @@ import type { Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   countsPerLeaveYearIn,
+  isAtLayer,
+  type PolicyLayer,
   resolveType,
   stackOf,
-  type PolicyLayer,
 } from "../lib/effective-policy.ts";
 import {
   countsInHours,
@@ -58,6 +59,26 @@ export const unitAbove = (
   );
   const resolved = resolveType(above, typeId);
   return resolved && countsInHours(resolved.settings) ? "hours" : "days";
+};
+
+/**
+ * What a Type's dialogs start from in `policy`, among the Policies in use
+ * `policies`: its own settings, or where it sets none, or withdraws the
+ * Type, what the layers above come to.
+ */
+export const standingSettings = (
+  policies: readonly PolicyLayer[],
+  policy: Pick<PolicyLayer, "country" | "accountId">,
+  typeId: string,
+) => {
+  const stack = ownStack(policies, policy);
+  const own = stack.find(isAtLayer(policy));
+  return resolveType(
+    own?.entries[typeId] === "withdrawn"
+      ? stack.filter((layer) => layer !== own)
+      : stack,
+    typeId,
+  )?.settings;
 };
 
 /**

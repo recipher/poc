@@ -2,16 +2,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  type CarryOver,
   carriedOf,
   carriedUseOf,
+  type CarryOver,
   expiryDateOf,
   forecastOf,
   forecastsFrom,
+  partLabelOf,
   yearEndedOf,
 } from "./carry-overs.ts";
-import { leaveYearBounds } from "./leave-year.ts";
 import type { CarryOverRule } from "./policies.ts";
+import { yearFrom } from "../test/leave-years.ts";
 
 // The carry sum (ADR 0073): what carries over of what was left when a
 // Leave year ends, by the rule of the Worker's Effective Policy.
@@ -182,7 +183,7 @@ describe("The Lapse", () => {
 
 describe("The forecast", () => {
   // The Leave year to 31 December 2026, by a rule of today's Policy.
-  const year2026 = leaveYearBounds({ day: 1, month: 1 }, 2026);
+  const year2026 = yearFrom({ day: 1, month: 1 }, 2026);
 
   it("is what would carry over of what's left on the year's last day, up to the cap, and what would lapse", () => {
     expect(forecastOf(7.5, capped(5), year2026)).toEqual({
@@ -248,7 +249,7 @@ describe("The forecast", () => {
 
   it("follows the Leave year's start", () => {
     expect(
-      forecastOf(3, capped(5), leaveYearBounds({ day: 1, month: 4 }, 2026)),
+      forecastOf(3, capped(5), yearFrom({ day: 1, month: 4 }, 2026)),
     ).toMatchObject({ lastDay: "2027-03-31", expiryDate: "2027-06-30" });
   });
 });
@@ -298,14 +299,32 @@ describe("A year's end once it has ended", () => {
 
 describe("The forecast's months", () => {
   it("are the Leave year's last three, to its last day", () => {
-    expect(forecastsFrom(leaveYearBounds({ day: 1, month: 1 }, 2026))).toBe(
+    expect(forecastsFrom(yearFrom({ day: 1, month: 1 }, 2026).bounds)).toBe(
       "2026-10-01",
     );
-    expect(forecastsFrom(leaveYearBounds({ day: 1, month: 4 }, 2026))).toBe(
+    expect(forecastsFrom(yearFrom({ day: 1, month: 4 }, 2026).bounds)).toBe(
       "2027-01-01",
     );
-    expect(forecastsFrom(leaveYearBounds({ day: 6, month: 4 }, 2026))).toBe(
+    expect(forecastsFrom(yearFrom({ day: 6, month: 4 }, 2026).bounds)).toBe(
       "2027-01-06",
     );
+  });
+});
+
+describe("What a row of carried days is labelled", () => {
+  it("says the Leave year they were left in, by its last day where it isn't a calendar year", () => {
+    const july = { yearFirstDay: "2026-07-15", yearLastDay: "2027-07-14" };
+    const sickness = { protectorName: "Sickness" };
+    expect(partLabelOf(july)).toBe("Carried from the year to 14 Jul 2027");
+    expect(partLabelOf(july, sickness)).toBe(
+      "Protected by Sickness, from the year to 14 Jul 2027",
+    );
+    expect(
+      partLabelOf(july, {
+        ...sickness,
+        carriedFrom: "2025-01-01",
+        carriedTo: "2025-12-31",
+      }),
+    ).toBe("Protected by Sickness, from 2025");
   });
 });

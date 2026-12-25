@@ -10,6 +10,8 @@ import {
   type Adjustment,
   type Entitlement,
   entitlementOf,
+  type NoneYet,
+  noneYetOf,
   coveredOf,
   protectedAtEndOf,
   proRatedRule,
@@ -19,6 +21,7 @@ import {
   type CarryOver,
   forecastOf,
   forecastsFrom,
+  ruleEnding,
   type YearEnd,
 } from "./carry-overs.ts";
 import { noCarryOverText } from "./carry-overs-explained.ts";
@@ -29,9 +32,12 @@ import {
 } from "./effective-policy.ts";
 import { floatingOf, type HeldHolidays } from "./floating-holidays.ts";
 import {
-  leaveYearBounds,
-  leaveYearOn,
+  leaveYearAfter,
   type LeaveYearBounds,
+  leaveYearHolding,
+  leaveYearsOf,
+  type WorkerLeaveYear,
+  yearHoldingIn,
 } from "./leave-year.ts";
 import { averageWorkingDays } from "./average-working-day.ts";
 import {
@@ -54,6 +60,8 @@ export interface TypeEntitlement {
   unit: DayUnit;
   /** In the Leave year today falls in. */
   current: Entitlement;
+  /** What's to come and when, where that gives nothing (`noneYetOf`). */
+  noneYet?: NoneYet;
   /** In the Leave year after it. */
   next: Entitlement;
   /** The carry-over rule today's Effective Policy sets for the Type. */
@@ -121,6 +129,8 @@ export function workerEntitlements({
     accountArchived: boolean;
     startDate: string;
     leavingDate?: string | null;
+    /** The day their Length of service counts from, if before it. */
+    serviceDate?: string | null;
   };
   adjustments: readonly Adjustment[];
   carryOvers?: readonly CarryOver[];
@@ -148,9 +158,15 @@ export function workerEntitlements({
     worker,
     accountArchived: worker.accountArchived,
   });
-  const year = leaveYearOn(policy.leaveYear, today);
-  const current = leaveYearBounds(policy.leaveYear, year);
-  const next = leaveYearBounds(policy.leaveYear, year + 1);
+  const leaveYears = leaveYearsOf({
+    leaveYear: policy.leaveYear,
+    startDate: worker.startDate,
+    carryOvers,
+  });
+  const thisYear = leaveYearHolding(leaveYears, today);
+  const nextYear = leaveYearAfter(leaveYears, thisYear.bounds);
+  const { year, bounds: current } = thisYear;
+  const { bounds: next } = nextYear;
   const floatingInto = holidays && floatingOf(policy, holidays);
   const standardDay = policy.standardDay.minutes;
   const averageOn = averageWorkingDays(patterns, standardDay);
@@ -172,6 +188,7 @@ export function workerEntitlements({
       const employment = {
         startDate: worker.startDate,
         leavingDate: worker.leavingDate ?? null,
+        serviceDate: worker.serviceDate ?? null,
       };
       const unit = counting.unit ?? "days";
       const inUnit = dayInUnit(unit);
@@ -199,17 +216,31 @@ export function workerEntitlements({
             paused: { by: counting.pausedBy, pieces: pausing },
           }),
       };
-      const entitlement = entitlementOf({
-        allowance: counting.allowance,
-        ...accrual,
-        waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
+      const entitlementIn = ({ bounds, cutFrom }: WorkerLeaveYear) =>
+        entitlementOf({
+          allowance: counting.allowance,
+          steps: counting.steps,
+          ...accrual,
+          waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
+          bounds,
+          cutFrom,
+          employment,
+          adjustments: own,
+          carryOvers: carried,
+          use,
+          held,
+          yearHolding: yearHoldingIn(leaveYears),
+          ...proRating,
+        });
+      const entitlement = entitlementIn(thisYear);
+      const noneYet = noneYetOf({
+        entitlement,
         bounds: current,
+        leaveYears,
+        entitlementIn,
+        counting,
         employment,
-        adjustments: own,
-        carryOvers: carried,
-        use,
-        held,
-        ...proRating,
+        today,
       });
       const closedAt = ({ start }: LeaveYearBounds) =>
         carried.some(
@@ -223,23 +254,14 @@ export function workerEntitlements({
       const used = (use?.days ?? [])
         .filter(({ date }) => date >= current.start && date <= current.end)
         .reduce((total, { amount }) => total + amount, 0);
+      const rule = ruleEnding(counting.carryOver, thisYear.cutFrom);
       return [
         {
           type: { id: type.id, name: type.name },
           unit,
           current: entitlement,
-          next: entitlementOf({
-            allowance: counting.allowance,
-            ...accrual,
-            waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
-            bounds: next,
-            employment,
-            adjustments: own,
-            carryOvers: carried,
-            use,
-            held,
-            ...proRating,
-          }),
+          ...(noneYet && { noneYet }),
+          next: entitlementIn(nextYear),
           rule: counting.carryOver,
           ...(counting.carryOver.protectedBy.length > 0
             ? {
@@ -259,13 +281,13 @@ export function workerEntitlements({
             ? {
                 forecast: forecastOf(
                   entitlement.days - used,
-                  proRatedRule(counting.carryOver, entitlement, unit),
-                  current,
+                  proRatedRule(rule, entitlement, unit),
+                  thisYear,
                   protectedAtEndOf(
                     entitlement,
-                    current,
+                    thisYear,
                     coveredOf(
-                      counting.carryOver,
+                      rule,
                       current,
                       [...(days ?? []), ...protectingDays].map(inUnit),
                     ),

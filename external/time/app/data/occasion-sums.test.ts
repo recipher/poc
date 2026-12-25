@@ -3,7 +3,7 @@ import { memoryPublisher } from "@poc/events/server";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { beyondEarnedOf } from "../lib/balances.ts";
+import { beyondEarnedOf } from "../lib/balance-rows.ts";
 import {
   noCarryOver,
   type OccasionSetting,

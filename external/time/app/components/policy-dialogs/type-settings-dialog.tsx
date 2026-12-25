@@ -10,47 +10,45 @@ import {
 import { useId, useState } from "react";
 
 import { conversionText, convertedAmount } from "../../lib/conversions";
-import {
-  casesOf,
-  type OccasionCase,
-  oneAmountOf,
-  saysAnAmount,
-} from "../../lib/cases";
+import { casesOf, oneAmountOf, saysAnAmount } from "../../lib/cases";
 import type { Resolved } from "../../lib/effective-policy";
 import { standardDayMinutes } from "../../lib/working-days";
 import {
+  amountText,
+  type ArrivalSetting,
   type ArrivalUnit,
-  byCounting,
-  pauserField,
+  type CountingPer,
   countsEveryDay,
+  countsInHours,
+  type DayUnit,
   entrySummary,
   familyDefaults,
   familyNames,
+  type FullTimeWeek,
+  inheritUnit,
   noCarryOver,
-  type ArrivalSetting,
   occasionAmountText,
   type OccasionSetting,
-  rollingAmountText,
   type OccasionUnit,
-  setsOwnUnit,
-  type CountingPer,
+  pauserField,
+  perYearOf,
   type PolicyEntry,
-  type TypeSettings,
+  rollingAmountText,
+  setsOwnUnit,
+  tiersFrom,
   type Type,
-  amountText,
-  type FullTimeWeek,
+  type TypeSettings,
+  type Unit,
   unitNames,
   unitOf,
-  countsInHours,
-  inheritUnit,
-  type DayUnit,
-  type Unit,
-  tiersFrom,
   unlimited,
   withCaps,
 } from "../../lib/policies";
+import { type LeaveYear } from "../../lib/leave-year-setting";
 import type { RollingRuns, RollingSetting } from "../../lib/rolling-setting";
+import { allowanceHintText } from "../../lib/steps-text";
 import { proRateExample } from "../../lib/pro-rating";
+import { waitingPeriodNoteOf } from "../../lib/waiting-period-note";
 import { cn } from "@poc/ui/lib/utils";
 import {
   tickClass,
@@ -67,7 +65,13 @@ import {
 } from "./dialog-parts";
 import {
   amountOf,
+  countsPerYear,
   handBackLabel,
+  type Listing,
+  lowerFirst,
+  perArrivalOf,
+  perOccasionOf,
+  perRollingOf,
   titleName,
   typedOf,
   type NamedPolicy,
@@ -80,6 +84,7 @@ import { CountingEffectsNote } from "./counting-effects-note";
 import { casesDescription, casesTitle } from "./case-values";
 import { CasesForm } from "./cases-dialog";
 import { CountingFields } from "./counting-fields";
+import { DroppedNote } from "./dropped-note";
 import { freshArrival, freshOccasion, freshRolling } from "./fresh-settings";
 import { OccasionFields } from "./occasion-fields";
 import { PausedByFields } from "./paused-by-fields";
@@ -102,6 +107,7 @@ export function TypeSettingsDialog({
   above,
   typeName,
   types = [],
+  leaveYear,
   open,
   onOpenChange,
   check,
@@ -118,6 +124,8 @@ export function TypeSettingsDialog({
   typeName: (typeId: string) => string | undefined;
   /** Every Type, which may pause its Accrual. */
   types?: readonly Type[];
+  /** When the Policy's stack starts a Leave year, to say how it waits. */
+  leaveYear: LeaveYear;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Checks its fields, writing nothing, for a Policy set up in one go. */
@@ -188,6 +196,7 @@ export function TypeSettingsDialog({
             entry={entry}
             above={above}
             types={types}
+            leaveYear={leaveYear}
             close={close}
             check={check}
             standardDay={standardDay}
@@ -200,42 +209,6 @@ export function TypeSettingsDialog({
   );
 }
 
-/** What the Cases dialog starts from, handed on from the Type's own. */
-interface Listing {
-  /** The fields of the Type's other settings, as typed. */
-  rest: Record<string, string>;
-  unit: OccasionUnit;
-  cases: readonly OccasionCase[];
-  blank: boolean;
-}
-
-/** Whether `entry` sets its Type counting per Leave year. */
-const countsPerYear = (entry: PolicyEntry) =>
-  entry !== "withdrawn" &&
-  byCounting(entry.counting, {
-    none: () => false,
-    leaveYear: () => true,
-    rolling: () => false,
-    occasion: () => false,
-    arrival: () => false,
-  });
-
-/** How `settings` count their Type per Leave year, where they do. */
-const perYearOf = ({ counting }: Pick<TypeSettings, "counting">) =>
-  counting.per === "leaveYear" ? counting : undefined;
-
-/** As `perYearOf`, per Rolling period. */
-const perRollingOf = ({ counting }: Pick<TypeSettings, "counting">) =>
-  counting.per === "rolling" ? counting : undefined;
-
-/** As `perYearOf`, per Occasion. */
-const perOccasionOf = ({ counting }: Pick<TypeSettings, "counting">) =>
-  counting.per === "occasion" ? counting : undefined;
-
-/** As `perYearOf`, per Arrival. */
-const perArrivalOf = ({ counting }: Pick<TypeSettings, "counting">) =>
-  counting.per === "arrival" ? counting : undefined;
-
 /**
  * The form inside `TypeSettingsDialog`, or, with `check`, checking its
  * fields for a Policy set up in one go, writing nothing, with no hand
@@ -247,6 +220,7 @@ function TypeSettingsForm({
   entry,
   above,
   types,
+  leaveYear,
   close,
   check,
   standardDay,
@@ -258,6 +232,7 @@ function TypeSettingsForm({
   entry: PolicyEntry | undefined;
   above: Resolved<NamedPolicy> | undefined;
   types: readonly Type[];
+  leaveYear: LeaveYear;
   /** Goes on to list its Cases, saving nothing yet. */
   onList: (listing: Listing) => void;
   close: () => void;
@@ -336,6 +311,12 @@ function TypeSettingsForm({
       : abovePerYear && unitOf(above!.settings) === inUnit
         ? abovePerYear
         : undefined;
+  /**
+   * Its Steps, set in their own dialog, kept here: none in a unit theirs
+   * aren't in, or where it doesn't count per Leave year.
+   */
+  const steps =
+    perYear && counts === "leaveYear" ? perYearIn(unit)?.steps : undefined;
   /** As `perYearIn`, for a Type counted per Arrival, and whether it's blank. */
   const arrivalIn = (
     inUnit: ArrivalUnit,
@@ -603,12 +584,10 @@ function TypeSettingsForm({
                   <FormField
                     name="allowance"
                     id={`${id}-allowance`}
-                    label="Allowance"
-                    hint={
-                      unit === "hours"
-                        ? "Hours and minutes a Leave year; 0 for none"
-                        : "Days a Leave year, in half days; 0 for none"
+                    label={
+                      steps ? "Allowance before the first Step" : "Allowance"
                     }
+                    hint={allowanceHintText(steps, unit)}
                     error={errors.allowance}
                   >
                     {(control) => (
@@ -676,6 +655,13 @@ function TypeSettingsForm({
                   above={abovePerYear?.waitingPeriod}
                   values={values}
                   errors={errors}
+                  noteOf={(waitingPeriod) =>
+                    waitingPeriodNoteOf(type.name, leaveYear, {
+                      allowance: amountOf(allowance, unit),
+                      steps,
+                      waitingPeriod,
+                    })
+                  }
                 />
                 <div className="flex flex-col gap-1">
                   <input type="hidden" name="proRateShown" value="on" />
@@ -803,19 +789,28 @@ function TypeSettingsForm({
       {/* Refused for a Type counted per Rolling period or per Occasion,
           which has none. */}
       {counts !== "rolling" && counts !== "occasion" && (
-        <KeptFields values={values} perYear={perYear} />
+        <KeptFields
+          values={values}
+          perYear={perYear}
+          steps={steps}
+          unit={unit}
+        />
       )}
-      {counts !== "leaveYear" &&
-        (perYear?.schedulingRules ?? []).length > 0 && (
-          <p className="text-xs font-medium text-amber-700">
-            Not counted per Leave year, {type.name} drops its Scheduling rules
-            here.
-          </p>
-        )}
+      {perYear && (
+        <DroppedNote
+          type={type}
+          perYear={perYear}
+          counts={counts}
+          unit={unit}
+          keepsSteps={steps !== undefined}
+          takesFrom={steps && ownUnit !== unit ? above?.from.name : undefined}
+        />
+      )}
       {!check && entry !== undefined && countsPerYear(entry) && (
         <p className="text-xs text-muted-foreground">
           “{handBackLabel(policy, entry, above)}” drops all of {type.name}’s
-          settings here, its Protected days and Scheduling rules too.
+          settings here, its {perYear?.steps && "Steps, "}Protected days and
+          Scheduling rules too.
         </p>
       )}
       <CountingEffectsNote
@@ -869,7 +864,3 @@ function TypeSettingsForm({
     </fetcher.Form>
   );
 }
-
-/** `text` with its first letter in lower case. */
-const lowerFirst = (text: string) =>
-  `${text.charAt(0).toLowerCase()}${text.slice(1)}`;

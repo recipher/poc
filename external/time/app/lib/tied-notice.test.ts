@@ -9,6 +9,7 @@ import {
   withoutOrphanedNotice,
 } from "./scheduling.ts";
 import type { WorkingCalendar } from "./working-days.ts";
+import { yearsFrom } from "../test/leave-years.ts";
 
 // Denmark complete: 3 weeks in one go between 1 May and 30 September,
 // at least 1 week in one Block, 3 months' notice for the 3 weeks and 1
@@ -110,7 +111,7 @@ const calendar: WorkingCalendar = {
   floatingHolidays: {},
 };
 const judging = {
-  leaveYear: { day: 1, month: 9 },
+  leaveYears: yearsFrom({ day: 1, month: 9 }),
   employed: { startDate: "2020-01-06", leavingDate: null },
   today: "2026-01-15",
 };
@@ -164,6 +165,27 @@ describe("notice tied to a Requirement", () => {
     expect(lines([given("2026-07-06", "2026-07-24", "2026-04-06")])).toEqual(
       [],
     );
+  });
+
+  it("goes by the length a part year cuts its Requirement down to", () => {
+    // Employed from 2 March, halfway through the Leave year: 2 weeks in
+    // July meet the summer Requirement, which 3 would for a whole one.
+    const block = given("2026-07-06", "2026-07-17", "2026-06-01");
+    const linesFor = (startDate: string) =>
+      brokenLimitsOf({
+        rules: denmark,
+        pieces: [block],
+        calendar,
+        requirements: {
+          ...judging,
+          employed: { startDate, leavingDate: null },
+        },
+      }).map(({ line }) => line);
+
+    expect(linesFor("2020-01-06")).toEqual([]);
+    expect(linesFor("2026-03-02")).toEqual([
+      "6–17 Jul was asked for 1 month and 5 days ahead, less than 3 months’ notice for the 3 weeks between 1 May and 30 Sep",
+    ]);
   });
 
   it("leaves the rest to the untied notice", () => {
@@ -242,7 +264,7 @@ describe("proposed new Time off or a change, against tied notice", () => {
       proposed,
       ...(replacing && { replacing }),
       calendar,
-      leaveYear: judging.leaveYear,
+      leaveYears: judging.leaveYears,
       employed: judging.employed,
       today,
     });

@@ -30,7 +30,9 @@ import { blocksOf } from "../lib/blocks";
 import { proposedLimitsOf } from "../lib/limits";
 import { requirementChangesOf } from "../lib/requirements";
 import { countedText } from "../lib/units";
-import { type Balance, leavesOf, leavesText } from "../lib/balances";
+import type { Balance } from "../lib/balances";
+import { leavesOf } from "../lib/leaves";
+import { leavesTableOf, leavesText } from "../lib/leaves-text";
 import { addDays, dayNumber, isIsoDate, shortDayText } from "../lib/days";
 import { countsEveryDay, families, familyNames } from "../lib/policies";
 import {
@@ -71,6 +73,7 @@ import {
   startsNewText,
 } from "../lib/rolling-asking";
 import { DayColumns } from "./day-columns";
+import { LeavesTable } from "./leaves-table";
 import { WhatItsFor } from "./occasion-choice";
 
 /** The days a form is for, as the calendar or its pickers give them. */
@@ -87,9 +90,10 @@ const nothingChosen = { typeId: "", which: "", caseName: "", date: "" };
  * clicking the calendar or with the pickers, its Type grouped by Family,
  * and its Half days. Before it's sent it says what the days count and
  * what they pass over without counting, what it leaves of the Type's
- * Balance in each Leave year it falls in (each pot's from and to while
- * the Type has unexpired carried days there, warning when some will
- * still lapse), warning (never refusing) when it's more than is left,
+ * Balance in the Leave year it falls in, in a sentence, or in each, in a
+ * table (each pot's from and to while the Type has unexpired carried days
+ * there, warning when some will still lapse; and of a Leave year with none, from
+ * when there is), warning (never refusing) when it's more than is left,
  * then of each Limit of the Type's Scheduling rules it would break, judged
  * on the Block it makes with the Worker's Standing Time off (ADR 0099),
  * and whether it goes to an Approver or is
@@ -280,9 +284,16 @@ export function TimeOffForm({
   const counted =
     span && !problem ? countTimeOffIn(unit, calendar, span) : undefined;
   const passedOver = counted && passedOverText(counted.passedOver);
-  const leaves =
+  const leavesEach =
     counted && type && !perArrival
-      ? leavesText(type.name, leavesOf(balances, type.id, counted.days))
+      ? leavesOf(balances, type.id, counted.days)
+      : [];
+  const toWhom = { forApprover: recordingFor !== undefined };
+  const leaves = type && leavesText(type.name, leavesEach, toWhom);
+  // Across Leave years, a row for each in place of its sentence.
+  const table =
+    type && leavesEach.length > 1
+      ? leavesTableOf(type.name, leavesEach, toWhom)
       : undefined;
   const outsideWindow =
     span && window ? outsideWindowOf(span, window) : undefined;
@@ -397,7 +408,8 @@ export function TimeOffForm({
       // The action is the authority, its errors shown by each field.
       noValidate
       aria-label="Time off"
-      className="flex flex-col gap-4"
+      // No wider than its dialog: many days' columns scroll inside it.
+      className="flex min-w-0 flex-col gap-4"
     >
       <input type="hidden" name="intent" value="add-time-off" />
       <div
@@ -656,7 +668,8 @@ export function TimeOffForm({
                   </p>
                 ),
               )}
-            {leaves?.leaves.map((sentence) => (
+            {table && <LeavesTable rows={table.rows} />}
+            {(table?.beneath ?? leaves?.leaves)?.map((sentence) => (
               <p key={sentence} className="text-muted-foreground">
                 {sentence}
               </p>

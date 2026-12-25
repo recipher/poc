@@ -6,20 +6,22 @@
  * in is how one is put right. Pure and client-safe.
  */
 import {
+  amountsTextOf,
   carriedOf,
-  isTierPart,
-  partsTotalOf,
-  partsTotalOfCarryOver,
-  unusedExpiring,
   type CarriedUse,
   type CarryOver,
   type CarryOverPart,
-  amountsTextOf,
+  isTierPart,
+  ordinarySourceText,
   partLabelOf,
   partSourceText,
+  partsTotalOf,
+  partsTotalOfCarryOver,
+  unusedExpiring,
 } from "./carry-overs.ts";
 import { addDays, dayMonthText, shortDayText } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
+import { leaveYearDatesText } from "./leave-year-names.ts";
 import {
   amountText,
   carryOverText,
@@ -40,6 +42,13 @@ export interface CarryOverFixing {
   cause: string;
   /** Its figures before, in their own unit, days where it names none. */
   before: { leftOver?: number; days?: number; unit?: DayUnit };
+  /**
+   * The Allowance before and after, in the Carry-over's unit, where its
+   * Steps gave its year another (ADR 0105).
+   */
+  allowance?: { before: number; after: number };
+  /** The days its Leave year counted before and after, where they moved (ADR 0104). */
+  leaveYear?: { before: LeaveYearBounds; after: LeaveYearBounds };
 }
 
 /** When a Carry-over was made, and each fixing again, newest first. */
@@ -195,19 +204,17 @@ export function carryOverFixesOf(
     fixes.push({
       label: `Give back the ${daysText(use.lapse)} that lapsed on ${dayMonthText(use.expiryDate)}`,
       days: use.lapse,
-      reason: `${daysText(use.lapse)} ${partSourceText({ protectorName: null }, carryOver)} that lapsed on ${shortDayText(use.expiryDate)}, given back.`,
+      reason: `${daysText(use.lapse)} ${ordinarySourceText(carryOver)} that lapsed on ${shortDayText(use.expiryDate)}, given back.`,
     });
   }
   (carryOver.parts ?? []).forEach((part, index) => {
     const lapsed = partUses[index];
     if (!lapsed || lapsed.lapse <= 0 || lapsed.expiryDate === null) return;
-    const protectedBy = `${daysText(lapsed.lapse)} ${partSourceText(part, carryOver)}`;
+    const its = `${daysText(lapsed.lapse)} ${partSourceText(part, carryOver)}`;
     fixes.push({
-      label: `Give back the ${protectedBy} that lapsed on ${dayMonthText(lapsed.expiryDate)}`,
+      label: `Give back the ${its}${part.protectorName === null ? "" : ","} that lapsed on ${dayMonthText(lapsed.expiryDate)}`,
       days: lapsed.lapse,
-      // A Protected part says the year it came from too, as days carried
-      // by the ordinary rule do: "carried from 2026".
-      reason: `${protectedBy}${part.protectorName === null ? "" : `, ${partSourceText({ ...part, protectorName: null }, carryOver)}`}, that lapsed on ${shortDayText(lapsed.expiryDate)}, given back.`,
+      reason: `${its}, that lapsed on ${shortDayText(lapsed.expiryDate)}, given back.`,
     });
   });
   if (writtenOff > 0) {
@@ -236,7 +243,9 @@ const were = (days: number) => (days === 1 ? "was" : "were");
  * when (`use`); the rule and Allowance it was fixed by and when
  * (`fixedBy`); each fixing again, why and what it was before, from its
  * `history`; and, where today's `rule` differs from the stored one, what
- * the Policy now says and that it applies from the next Carry-over.
+ * the Policy now says and that it applies from the next Carry-over, or
+ * where its Leave year was cut down (ADR 0106), that that's why it all
+ * carried.
  */
 export function carryOverEntryText(
   carryOver: CarryOver,
@@ -321,7 +330,7 @@ export function carryOverEntryText(
   sentences.push(
     ...(carryOver.parts ?? [])
       .filter(({ days }) => days > 0)
-      .map((part) => partText(part, carryOver.yearFirstDay)),
+      .map((part) => partText(part, carryOver)),
   );
   const when = history
     ? ` on ${shortDayText(history.madeAt.slice(0, 10))}`
@@ -347,11 +356,21 @@ export function carryOverEntryText(
         ? [`${amountText(carriedBefore, unit)} carried over`]
         : []),
     ];
+    const moved = fixing.leaveYear
+      ? ` The Leave year went from ${leaveYearDatesText(fixing.leaveYear.before)} to ${leaveYearDatesText(fixing.leaveYear.after)}.`
+      : "";
+    const changed = fixing.allowance
+      ? ` The Allowance went from ${daysText(fixing.allowance.before)} to ${daysText(fixing.allowance.after)}.`
+      : "";
     sentences.push(
-      `Fixed again on ${shortDayText(fixing.at.slice(0, 10))}: ${fixing.cause}.${was.length > 0 ? ` Before, ${was.join(" and ")}.` : ""}`,
+      `Fixed again on ${shortDayText(fixing.at.slice(0, 10))}: ${fixing.cause}.${moved}${changed}${was.length > 0 ? ` Before, ${was.join(" and ")}.` : ""}`,
     );
   }
-  if (!sameRule(carryOver.rule, rule)) {
+  if (carryOver.cutFrom) {
+    sentences.push(
+      "That Leave year was cut down, so all that was left carried over, whatever the Policy says.",
+    );
+  } else if (!sameRule(carryOver.rule, rule)) {
     const protectors = sameProtectors(carryOver.rule, rule)
       ? ""
       : rule.protectedBy.length === 0
@@ -366,10 +385,13 @@ export function carryOverEntryText(
 
 /**
  * A part of a Carry-over beyond its Tiers in a sentence: Protected days,
- * or days carried passing through, from the Leave year starting
- * `yearFirstDay` where it doesn't say.
+ * or days carried passing through, from the Leave year `carryOver` closed
+ * where it doesn't say.
  */
-function partText(part: CarryOverPart, yearFirstDay: string) {
+function partText(
+  part: CarryOverPart,
+  carryOver: Pick<CarryOver, "yearFirstDay" | "yearLastDay">,
+) {
   const useBy =
     part.useBy === null
       ? "kept for good"
@@ -378,7 +400,7 @@ function partText(part: CarryOverPart, yearFirstDay: string) {
     return `Second Tier: ${daysText(part.days)}, ${useBy}.`;
   }
   if (part.passing) {
-    return `${partLabelOf(part, { yearFirstDay })}, passed through: ${daysText(part.days)}, ${useBy}.`;
+    return `${partLabelOf(carryOver, part)}, passed through: ${daysText(part.days)}, ${useBy}.`;
   }
   return `Protected by ${part.protectorName}: ${daysText(part.days)} of the ${daysText(part.covered ?? 0).replace(/days?$/, (unit) => `Working ${unit}`)} it covered, ${useBy}.`;
 }

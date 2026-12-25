@@ -85,6 +85,18 @@ beforeAll(async () => {
     counting: { ...counted.counting, schedulingRules: [twoWeeksInSummer] },
   });
   if (!set.ok) throw new Error("Portugal's Annual leave was refused");
+  // Luxembourg's is Portugal's after a Waiting period of 3 months.
+  const luxembourg = await policies.addPolicy("LU", null);
+  if (!luxembourg.ok) throw new Error("Luxembourg's Policy was refused");
+  const waited = await policies.setPolicyType(luxembourg.value.id, annual.id, {
+    ...counted,
+    counting: {
+      ...counted.counting,
+      schedulingRules: [twoWeeksInSummer],
+      waitingPeriod: { length: 3, unit: "months", variant: "nothingUntilEnd" },
+    },
+  });
+  if (!waited.ok) throw new Error("Luxembourg's Annual leave was refused");
   // Inês books hers in July: 2 weeks, Monday 6 to Friday 17.
   const booked = await createTimeOffData(
     db,
@@ -111,7 +123,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await owner
     .updateTable("workerCopies")
-    .set({ startDate: joao.startDate, leavingDate: null })
+    .set({ country: "PT", startDate: joao.startDate, leavingDate: null })
     .where("id", "=", joao.id)
     .execute();
 });
@@ -183,6 +195,40 @@ describe("Reminding a Worker of a Requirement still to book", () => {
       .where("id", "=", joao.id)
       .execute();
     expect(await remindRequirements(db, "2029-09-05")).toBe(1);
+    expect(await remindedWorkers()).not.toContain(joao.id);
+  });
+
+  it("reminds them of a Requirement cut down by a Waiting period, by its own last start", async () => {
+    // Starting on 1 February 2031, earning from 1 May: 245 of 365 days cut
+    // 10 days to 6.5. The last start is Monday 22 September, 7 Working
+    // days before Tuesday 30, so it's due from Monday 25 August.
+    await owner
+      .updateTable("workerCopies")
+      .set({ country: "LU", startDate: "2031-02-01" })
+      .where("id", "=", joao.id)
+      .execute();
+    await remindRequirements(db, "2031-08-24");
+    expect(await remindedWorkers()).not.toContain(joao.id);
+
+    await remindRequirements(db, "2031-08-25");
+    expect(
+      (await reminders()).filter(({ workerId }) => workerId === joao.id),
+    ).toMatchObject([
+      {
+        rule: "6.5 days in one go between 1 May and 30 Sep",
+        lastStart: "2031-09-22",
+      },
+    ]);
+  });
+
+  it("doesn't remind them of a Requirement whose Season is over before the Waiting period is", async () => {
+    // Starting on 1 July 2032, earning from 1 October.
+    await owner
+      .updateTable("workerCopies")
+      .set({ country: "LU", startDate: "2032-07-01" })
+      .where("id", "=", joao.id)
+      .execute();
+    await remindRequirements(db, "2032-09-20");
     expect(await remindedWorkers()).not.toContain(joao.id);
   });
 });

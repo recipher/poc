@@ -6,7 +6,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
-import { balanceRowsOf, leavesOf } from "../lib/balances.ts";
+import { balanceRowsOf } from "../lib/balance-rows.ts";
+import { leavesOf } from "../lib/leaves.ts";
 import type { TypeSettings } from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
@@ -161,7 +162,7 @@ describe("Days carried that outlast the year", () => {
     expect(rows.thisYears).toEqual({ days: 25, left: 0 });
     expect(rows.outlasting).toEqual([
       {
-        label: "Carried over",
+        label: "Carried from 2026",
         days: 10,
         left: 7,
         date: "use by 30 June 2028",
@@ -202,7 +203,7 @@ describe("Days carried that outlast the year", () => {
     expect(balanceRowsOf(balance, today)).toMatchObject({
       carried: [],
       thisYears: { days: 25, left: 25 },
-      outlasting: [{ label: "Carried over", days: 15, left: 15 }],
+      outlasting: [{ label: "Carried from 2026", days: 15, left: 15 }],
     });
   });
 });

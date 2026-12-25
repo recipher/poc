@@ -9,6 +9,7 @@ import {
 } from "@poc/ui/components/dialog";
 import type { FieldControl } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
+import { cn } from "@poc/ui/lib/utils";
 import type { ReactNode } from "react";
 
 import {
@@ -20,6 +21,8 @@ import {
   type Unit,
 } from "../../lib/policies";
 import type { SchedulingRule } from "../../lib/scheduling";
+import type { Steps } from "../../lib/steps";
+import { stepsValues } from "../../lib/steps-form";
 import { sentProtectors, type Typed } from "./dialog-values";
 
 /** A refusal that belongs to no one field, above the form's buttons. */
@@ -37,19 +40,27 @@ export function FormDialog({
   onOpenChange,
   title,
   description,
+  wide = false,
   children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: ReactNode;
+  /** Whether it has two columns, where the screen has room for them. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Scrolls when taller than the screen, as an Adjustment's is with a
           line for each Protected part of a Carry-over. */}
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent
+        className={cn(
+          "max-h-[90vh] overflow-y-auto sm:max-w-lg",
+          wide && "md:max-w-3xl",
+        )}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && (
@@ -84,23 +95,26 @@ export const LessThanNote = ({
 /** Save and Cancel, at the foot of a dialog's form. */
 export function Buttons({
   saving,
+  waiting = false,
   label = "Save",
   onCancel,
   children,
 }: {
   saving: boolean;
+  /** Whether it can't be saved yet, while something to be read first loads. */
+  waiting?: boolean;
   label?: string;
   onCancel: () => void;
   children?: ReactNode;
 }) {
   return (
     <DialogFooter className="sm:justify-between">
-      <div className="flex gap-2">{children}</div>
+      <div className="flex flex-wrap gap-2">{children}</div>
       <div className="flex gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={saving}>
+        <Button type="submit" disabled={saving || waiting}>
           {label}
         </Button>
       </div>
@@ -205,11 +219,13 @@ export function Suggestion({
  * The hidden fields that keep a Type's settings set in their own dialogs
  * as they are, in the Type settings dialog: its Protected days and its
  * Scheduling rules, as `values` sent them when refused, else as they
- * stand in `perYear`.
+ * stand in `perYear`, and its `steps`, their Allowances in `unit`.
  */
 export function KeptFields({
   values,
   perYear,
+  steps,
+  unit,
 }: {
   values: Record<string, string> | undefined;
   perYear:
@@ -218,6 +234,8 @@ export function KeptFields({
         schedulingRules?: readonly SchedulingRule[];
       }
     | undefined;
+  steps: Steps | undefined;
+  unit: Unit;
 }) {
   const kept = {
     ...(values
@@ -226,8 +244,33 @@ export function KeptFields({
     ...(values?.schedulingRules !== undefined
       ? { schedulingRules: values.schedulingRules }
       : schedulingRulesValues(perYear?.schedulingRules ?? [])),
+    ...stepsValues(steps, unit),
   };
   return Object.entries(kept).map(([field, value]) => (
     <input key={field} type="hidden" name={field} value={value} />
   ));
+}
+
+/** What a dialog warns of before it's saved, in amber: a note, named by `label` where it's one of several. */
+export function AmberNote({
+  label,
+  className,
+  children,
+}: {
+  label?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      role="note"
+      aria-label={label}
+      className={cn(
+        "rounded-md border border-amber-300 bg-amber-50 p-3 text-xs dark:bg-amber-950/30",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
 }

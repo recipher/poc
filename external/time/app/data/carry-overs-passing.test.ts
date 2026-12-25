@@ -7,12 +7,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
-import {
-  balanceRowsOf,
-  leavesOf,
-  leavesText,
-  yearEndText,
-} from "../lib/balances.ts";
+import { balanceRowsOf } from "../lib/balance-rows.ts";
+import { leavesOf } from "../lib/leaves.ts";
+import { leavesText } from "../lib/leaves-text.ts";
+import { yearEndText } from "../lib/balance-text.ts";
 import type { TypeSettings } from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
@@ -202,22 +200,28 @@ describe("A Balance with days carried from more than one year", () => {
       left: 40,
       pots: {
         carried: [
-          { days: 2, from: 12, to: 10, expiryDate: "2028-12-31", year: 2026 },
+          {
+            days: 2,
+            from: 12,
+            to: 10,
+            expiryDate: "2028-12-31",
+            leftIn: { start: "2026-01-01", end: "2026-12-31" },
+          },
         ],
         thisYears: { days: 0, from: 25, to: 25 },
       },
     });
     expect(leavesText("Annual leave", [leaves!]).leaves).toEqual([
-      "2 from carried from 2026 (use by 31 Dec): 12 → 10 left",
+      "In the Leave year to 31 Dec 2028: 2 carried from 2026 (use by 31 Dec): 12 → 10 left",
       "0 from this year’s: 25 → 25 left",
     ]);
   });
 
-  it("labels a single part by what it is", async () => {
+  it("labels a single part by its year too", async () => {
     const today = "2027-02-01";
     const rows = balanceRowsOf(await balanceIn(2027, today), today);
 
-    expect(rows.outlasting).toMatchObject([{ label: "Carried over" }]);
+    expect(rows.outlasting).toMatchObject([{ label: "Carried from 2026" }]);
   });
 });
 

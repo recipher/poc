@@ -438,6 +438,9 @@ describe("setting the Leave year", () => {
       target: { value: "6" },
     });
     await chooseOption(form, "Month", "April");
+    expect(await form.findByRole("note")).toHaveTextContent(
+      /^This moves the Leave years of \d+ Workers\. /,
+    );
     await save();
 
     expect(

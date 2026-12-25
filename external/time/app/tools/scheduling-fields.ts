@@ -1,15 +1,16 @@
 import { z } from "zod";
 
+import type { Balance } from "../lib/balances.ts";
 import { reminderLead } from "../lib/carry-overs.ts";
-import { addDays, addMonths } from "../lib/days.ts";
-import type { LeaveYearBounds } from "../lib/leave-year.ts";
+import { addDays } from "../lib/days.ts";
 import type { TypeBrokenLimit } from "../lib/limits.ts";
 import { lastStartOf } from "../lib/requirement-reminders.ts";
 import { ruleLengthText, ruleText } from "../lib/scheduling.ts";
-import { type TypeRequirement } from "../lib/requirements.ts";
+import { requirementText, type TypeRequirement } from "../lib/requirements.ts";
 import { standingStates } from "../lib/time-off.ts";
 import type { OfferedType } from "../lib/time-off-forms.ts";
 import type { WorkingCalendar } from "../lib/working-days.ts";
+import { onCardOf } from "../lib/on-card.ts";
 
 /**
  * The sentence each Balance Tool's description gains of a Balance's
@@ -37,13 +38,19 @@ export const schedulingField = {
             .string()
             .optional()
             .describe(
-              "Only on the Leave year before's, ending on this day, while its Season runs on into this one.",
+              "Only on the Leave year before's, ending on this day, while its Season runs on into this one, where this one has none of its own.",
+            ),
+          season: z
+            .object({ firstDay: z.string(), lastDay: z.string() })
+            .optional()
+            .describe(
+              "Only where the same rule is given for two Leave years: the dates it's for, to tell them apart by.",
             ),
           cutDownFrom: z
             .string()
             .optional()
             .describe(
-              "Only where the Start date or Leaving date cut it down: its length before.",
+              "Only where the Start date, Leaving date or a Waiting period cut it down: its length before.",
             ),
         }),
       ),
@@ -74,7 +81,6 @@ export const brokenLimitNote =
 
 /** What the Worker Leave year a Balance's {@link schedulingField} is read from gives. */
 interface Scheduled {
-  bounds: LeaveYearBounds;
   calendar: WorkingCalendar;
   offered: readonly OfferedType[];
   requirements: readonly TypeRequirement[];
@@ -82,31 +88,27 @@ interface Scheduled {
 }
 
 /**
- * The {@link schedulingField} of the Balance of `typeId` in `view`, a
- * Worker's Leave year, each piece linked by `linkOf`, and the `note`
+ * The {@link schedulingField} of `balance` in `view`, a Worker's Leave
+ * year (or the two that share its name, each its own), each piece linked by `linkOf`, and the `note`
  * sentences of its Requirements still to book within `reminderLead` days
  * of their last start on `today`: nothing for a Type without rules.
  */
 export function schedulingOf(
   view: Scheduled,
-  typeId: string,
+  { type, bounds }: Pick<Balance, "type" | "bounds">,
   today: string,
   linkOf: (piece: { id: string; firstDay: string }) => string,
 ) {
-  const scheduling = view.offered.find(({ id }) => id === typeId)?.scheduling;
+  const scheduling = view.offered.find(({ id }) => id === type.id)?.scheduling;
   if (!scheduling) return { fields: {}, notes: [] };
   const { rules, pieces } = scheduling;
-  const requirements = view.requirements.filter(
-    (requirement) => requirement.typeId === typeId,
+  const { requirements, brokenLimits: broken } = onCardOf(
+    { type, bounds },
+    view,
   );
   const notes = requirements.flatMap((requirement) => {
     if (requirement.state !== "notYetBooked") return [];
-    const bounds = requirement.forLeaveYearEnding
-      ? {
-          start: addMonths(view.bounds.start, -12),
-          end: requirement.forLeaveYearEnding,
-        }
-      : view.bounds;
+    // The year before's always has a Season, which its last start goes by.
     const lastStart = lastStartOf({
       requirement,
       calendar: view.calendar,
@@ -121,27 +123,27 @@ export function schedulingOf(
     }
     const year = requirement.forLeaveYearEnding
       ? `, for the Leave year to ${requirement.forLeaveYearEnding},`
-      : "";
+      : requirement.showsTwice
+        ? ","
+        : "";
     return [
-      `${ruleText({ ...requirement.rule, length: requirement.length })}${year} is not yet booked, and the last day a Block could start and still meet it is ${lastStart}: say it's still to book, never whose rule it is, and propose no dates.`,
+      `${requirementText(requirement)}${year} is not yet booked, and the last day a Block could start and still meet it is ${lastStart}: say it's still to book, never whose rule it is, and propose no dates.`,
     ];
   });
-  const brokenLimits = view.brokenLimits
-    .filter((limit) => limit.typeId === typeId)
-    .map((limit) => {
-      const inBlock = pieces.filter(({ id }) => limit.timeOffIds.includes(id));
-      const first = inBlock[0]!;
-      return {
-        firstDay: limit.firstDay,
-        lastDay: limit.lastDay,
-        state: inBlock.some(({ state }) => state === "requested")
-          ? ("requested" as const)
-          : first.state,
-        rule: ruleText(limit.rule, rules),
-        agreed: limit.agreed,
-        link: linkOf(first),
-      };
-    });
+  const brokenLimits = broken.map((limit) => {
+    const inBlock = pieces.filter(({ id }) => limit.timeOffIds.includes(id));
+    const first = inBlock[0]!;
+    return {
+      firstDay: limit.firstDay,
+      lastDay: limit.lastDay,
+      state: inBlock.some(({ state }) => state === "requested")
+        ? ("requested" as const)
+        : first.state,
+      rule: ruleText(limit.rule, rules),
+      agreed: limit.agreed,
+      link: linkOf(first),
+    };
+  });
   return {
     fields: {
       scheduling: {
@@ -152,6 +154,7 @@ export function schedulingOf(
           ...(requirement.forLeaveYearEnding && {
             forLeaveYearEnding: requirement.forLeaveYearEnding,
           }),
+          ...(requirement.showsTwice && { season: requirement.season }),
           ...(requirement.cutDownFrom && {
             cutDownFrom: ruleLengthText(requirement.cutDownFrom),
           }),

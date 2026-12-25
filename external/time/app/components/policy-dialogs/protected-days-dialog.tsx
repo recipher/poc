@@ -10,7 +10,6 @@ import { useId, useState } from "react";
 import type { Resolved } from "../../lib/effective-policy";
 import {
   byCounting,
-  monthsText,
   protectedExpiryMonths,
   protectorField,
   settingsValues,
@@ -21,6 +20,7 @@ import {
   countsInHours,
   type DayUnit,
 } from "../../lib/policies";
+import { monthsText } from "../../lib/days";
 import { tickClass, useDialogForm } from "../../lib/dialog-form";
 import { Buttons, FormDialog, FormError } from "./dialog-parts";
 import { sentProtectors, titleName, type NamedPolicy } from "./dialog-values";
