@@ -1,7 +1,7 @@
 // The Requirement reminders (ADR 0074, ADR 0079): a Worker, and through
 // the Inbox their Approvers, is told once per Requirement and Leave year,
 // 28 days before the last day its Block could start, of a Requirement not
-// yet booked. `TimeCarryOverJob` sends them by `remindRequirements`, after
+// yet booked. One of a total has none yet. `TimeCarryOverJob` sends them by `remindRequirements`, after
 // the Carry-overs' own; the Inbox does the rest. A Requirement has no row
 // of its own per Worker and year to mark, so the ones reminded are kept
 // in `requirement_reminders`, never deleted.
@@ -20,7 +20,7 @@ import { leaveYearHolding } from "../lib/leave-year.ts";
 import { type LeaveYear } from "../lib/leave-year-setting.ts";
 import { requirementRemindersDue } from "../lib/requirement-reminders.ts";
 import {
-  isRequirement,
+  isBlockRequirement,
   piecesOfType,
   type RuledType,
   ruledTypesOf,
@@ -33,7 +33,7 @@ import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { workersWithPolicies } from "./workers-in-use.server.ts";
 import { readLeaveYears } from "./closed-years.server.ts";
 
-/** A Worker in use with Requirements in their Effective Policy today. */
+/** A Worker in use with Requirements of a Block in their Effective Policy today. */
 interface RequiredWorker {
   id: string;
   name: string;
@@ -63,7 +63,7 @@ export async function remindRequirements(
   const { workers } = await workersWithPolicies(db, today);
   const required = workers.flatMap(({ policy, ...row }): RequiredWorker[] => {
     const ruled = ruledTypesOf(policy.types, row).filter(({ rules }) =>
-      rules.some(isRequirement),
+      rules.some(isBlockRequirement),
     );
     return ruled.length === 0
       ? []

@@ -37,7 +37,7 @@ import {
   type SchedulingRule,
   type StandingPieceOfType,
 } from "./scheduling.ts";
-import { judgedLeaveYears, requirementsOf } from "./requirements.ts";
+import { blockRequirementsOf, judgedLeaveYears } from "./requirements.ts";
 import type { TimeOffSpan } from "./time-off.ts";
 import { type WorkingCalendar, workingDaysBetween } from "./working-days.ts";
 /**
@@ -139,7 +139,7 @@ function noticeHolding(
   const { leaveYears, employed, today } = requirements;
   const years = judgedLeaveYears(leaveYears, pieces);
   const meeting = years.flatMap(({ bounds, cutFrom }) =>
-    requirementsOf({
+    blockRequirementsOf({
       rules,
       pieces,
       calendar,

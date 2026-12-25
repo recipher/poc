@@ -16,6 +16,7 @@ import {
   countsInHours,
   settingsValues,
   type DayUnit,
+  type FullTimeWeek,
   type PolicyEntry,
   type Type,
   type TypeSettings,
@@ -23,17 +24,22 @@ import {
 import { type LeaveYear, monthNames } from "../../lib/leave-year-setting";
 import {
   contradictionsOf,
+  type GivenAllowance,
   hasRuleLength,
+  isBlockRequirement,
   isNotice,
   isRequirement,
   type LimitRule,
   limitKinds,
+  type Requirement,
+  requirementKinds,
   ruleKindNames,
   ruleText,
   schedulingRuleOf,
   type SchedulingRule,
   type SchedulingRuleKind,
   type SchedulingRuleUnit,
+  totalOverAllowanceOf,
 } from "../../lib/scheduling";
 import {
   type DayMonth,
@@ -48,15 +54,23 @@ import { titleName, type NamedPolicy } from "./dialog-values";
 
 /**
  * Where a new rule of each kind starts: France's and Belgium's 2 weeks in
- * one go, France's 4 weeks at most, Denmark's 1 week at least, and
+ * one go, Denmark's 4 weeks in the Leave year, France's 4 weeks at most,
+ * Denmark's 1 week at least, and
  * Denmark's month's notice.
  */
 const freshLength = {
   requirement: { amount: 2, unit: "weeks" },
+  total: { amount: 4, unit: "weeks" },
   mostInOneBlock: { amount: 4, unit: "weeks" },
   shortestBlock: { amount: 1, unit: "weeks" },
   notice: { amount: 1, unit: "months" },
 } as const satisfies Record<SchedulingRuleKind, SchedulingRule["length"]>;
+
+/** What the "Kind of Requirement" select calls each. */
+const requirementKindNames = {
+  requirement: "In one go",
+  total: "In total",
+} as const satisfies Record<Requirement["kind"], string>;
 
 /** The units each kind's length may be in, as its select offers them. */
 const unitsOf = (kind: SchedulingRuleKind): [SchedulingRuleUnit, string][] =>
@@ -120,19 +134,28 @@ const ruleOf = ({
 const buttonColumn = "w-20 shrink-0";
 const pastButtonColumn = "pr-23";
 
+/** Whether a rule of `kind` is a Requirement, not a Limit. */
+const isRequirementKind = (
+  kind: SchedulingRuleKind,
+): kind is Requirement["kind"] =>
+  (requirementKinds as readonly string[]).includes(kind);
+
 /** The "For" select's value for notice held for any Time off. */
 const anyTimeOff = "any";
 
 /**
  * Sets `type`'s Scheduling rules in `policy` (ADR 0099): its Requirements,
- * any number, and its Limits, each a kind chosen from a select, a
- * Requirement's or a Limit on a Block's length in days (whole and half)
+ * any number in one go and one total at most, and its Limits, each a kind
+ * chosen from a select, a Requirement's or a Limit on a Block's length in
+ * days (whole and half)
  * or whole weeks, notice's in whole days, weeks or months, edited in
  * place, removable, its card sentence shown under it as it's typed. A new
  * Requirement gets its id here, kept from then on, and "Between" gives it
- * a Season, from a day and month to another, the days following the
+ * one in one go a Season, from a day and month to another, the days
+ * following the
  * month, shown in dates for the Leave year open `today` on `leaveYear`.
- * Contradictions draw an amber note and still save. The rules are part of the Type's whole set of settings, so
+ * Contradictions, and a total more than the Allowance, draw an amber note
+ * and still save. The rules are part of the Type's whole set of settings, so
  * saving sets all of them in `policy`, copied from the layer above where
  * it sets none, which it says. An empty list saves, overriding the layer
  * above.
@@ -143,6 +166,8 @@ export function SchedulingRulesDialog({
   entry,
   above,
   leaveYear,
+  standardDay,
+  fullTimeWeek,
   today,
   open,
   onOpenChange,
@@ -151,6 +176,9 @@ export function SchedulingRulesDialog({
   policy: NamedPolicy;
   /** Where the Policy's stack starts a Leave year. */
   leaveYear: LeaveYear;
+  /** What a day and a week come to there, to weigh a total by. */
+  standardDay: number;
+  fullTimeWeek: FullTimeWeek | null;
   today: string;
   /** What the Policy says of it now, if anything. */
   entry: PolicyEntry | undefined;
@@ -175,6 +203,7 @@ export function SchedulingRulesDialog({
     (entry === undefined
       ? `Saving sets all of ${type.name}’s settings in ${titleName(policy)}, copied from ${above.from.name}: later changes there won’t reach it.`
       : `${type.name} is set in ${titleName(policy)}. To use ${above.from.name}’s Scheduling rules again, hand back all of its settings from its own cell.`);
+  const inherited = above && countsInHours(above.settings) ? "hours" : "days";
   return (
     <FormDialog
       open={open}
@@ -186,8 +215,15 @@ export function SchedulingRulesDialog({
         <SchedulingRulesForm
           type={type}
           settings={settings}
-          inherited={above && countsInHours(above.settings) ? "hours" : "days"}
+          inherited={inherited}
           rules={perYear.schedulingRules ?? []}
+          given={{
+            allowance: perYear.allowance,
+            steps: perYear.steps,
+            unit: perYear.unit ?? inherited,
+            standardDay,
+            fullTimeWeek,
+          }}
           example={(season) => seasonExampleText(season, leaveYear, today)}
           note={note}
           close={close}
@@ -202,6 +238,7 @@ function SchedulingRulesForm({
   settings,
   inherited,
   rules,
+  given,
   example,
   note,
   close,
@@ -213,6 +250,8 @@ function SchedulingRulesForm({
   /** The unit the layers above come to, which its amounts are in if it leaves its own to them. */
   inherited: DayUnit;
   rules: readonly SchedulingRule[];
+  /** What it gives a Leave year, to compare a total with. */
+  given: GivenAllowance;
   note: string | undefined;
   close: () => void;
 }) {
@@ -226,12 +265,13 @@ function SchedulingRulesForm({
       id: isRequirement(rule) ? rule.id : "",
       amount: String(rule.length.amount),
       unit: rule.length.unit,
-      ...(isRequirement(rule) && rule.season && { season: rule.season }),
+      ...(isBlockRequirement(rule) && rule.season && { season: rule.season }),
       ...(isNotice(rule) &&
         rule.tiedTo !== undefined && { tiedTo: rule.tiedTo }),
     })),
   );
   const [kind, setKind] = useState<LimitRule["kind"]>("mostInOneBlock");
+  const [asks, setAsks] = useState<Requirement["kind"]>("requirement");
   const change = (key: number, to: Partial<Editing>) =>
     setEditing((all) =>
       all.map((rule) => (rule.key === key ? { ...rule, ...to } : rule)),
@@ -242,7 +282,7 @@ function SchedulingRulesForm({
       {
         key: next.current++,
         kind,
-        id: kind === "requirement" ? crypto.randomUUID() : "",
+        id: isRequirementKind(kind) ? crypto.randomUUID() : "",
         amount: String(freshLength[kind].amount),
         unit: freshLength[kind].unit,
       },
@@ -261,20 +301,26 @@ function SchedulingRulesForm({
           ),
       );
     });
-  const requirements = editing.filter(({ kind }) => kind === "requirement");
-  const limits = editing.filter(({ kind }) => kind !== "requirement");
+  const requirements = editing.filter(({ kind }) => isRequirementKind(kind));
+  const limits = editing.filter(({ kind }) => !isRequirementKind(kind));
+  // A Type has one total at most.
+  const hasTotal = requirements.some(({ kind }) => kind === "total");
+  const adding = hasTotal ? "requirement" : asks;
   // Requirements first, then Limits, each in its order.
   const sent = [...requirements, ...limits].map(ruleOf);
-  // Each Requirement by its sentence, as notice's "For" offers them.
-  const forOptions = requirements.map((rule) => {
-    const requirement = ruleOf(rule);
-    return {
-      id: rule.id,
-      name: hasRuleLength(requirement)
-        ? ruleText(requirement)
-        : ruleKindNames.requirement,
-    };
-  });
+  // Each Requirement in one go by its sentence, as notice's "For" offers
+  // them: notice is never tied to a total.
+  const forOptions = requirements
+    .filter(({ kind }) => kind === "requirement")
+    .map((rule) => {
+      const requirement = ruleOf(rule);
+      return {
+        id: rule.id,
+        name: hasRuleLength(requirement)
+          ? ruleText(requirement)
+          : ruleKindNames.requirement,
+      };
+    });
   /** The notice tied to the Requirement `id`, in its sentence, if any. */
   const tiedNotice = (id: string) => {
     const notice = limits.find(
@@ -283,7 +329,11 @@ function SchedulingRulesForm({
     const edited = notice && ruleOf(notice);
     return edited && hasRuleLength(edited) ? ruleText(edited, sent) : undefined;
   };
-  const contradictions = contradictionsOf(sent.filter(hasRuleLength));
+  const measured = sent.filter(hasRuleLength);
+  const notes = [
+    ...contradictionsOf(measured),
+    ...totalOverAllowanceOf(measured, given),
+  ];
   // The Type's other settings, sent whole as they are.
   const rest = Object.entries(settingsValues(settings, inherited)).filter(
     ([field]) => field !== "schedulingRules",
@@ -314,10 +364,28 @@ function SchedulingRulesForm({
           <h3 id={`${id}-requirements`} className="text-sm font-medium">
             Requirements
           </h3>
-          <AddButton
-            label="Add a Requirement"
-            onAdd={() => add("requirement")}
-          />
+          <div className="flex items-center gap-3">
+            <Select
+              value={adding}
+              onValueChange={(value) => setAsks(value as Requirement["kind"])}
+            >
+              <SelectTrigger aria-label="Kind of Requirement" className="w-44">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {requirementKinds.map((option) => (
+                  <SelectItem
+                    key={option}
+                    value={option}
+                    disabled={option === "total" && hasTotal}
+                  >
+                    {requirementKindNames[option]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <AddButton label="Add a Requirement" onAdd={() => add(adding)} />
+          </div>
         </div>
         {requirements.length === 0 ? (
           <p className="text-xs text-muted-foreground">None.</p>
@@ -331,11 +399,13 @@ function SchedulingRulesForm({
                 onChange={(to) => change(rule.key, to)}
                 onRemove={() => remove(rule.key)}
               >
-                <SeasonFields
-                  season={rule.season}
-                  example={example}
-                  onChange={(season) => change(rule.key, { season })}
-                />
+                {rule.kind === "requirement" && (
+                  <SeasonFields
+                    season={rule.season}
+                    example={example}
+                    onChange={(season) => change(rule.key, { season })}
+                  />
+                )}
                 {tiedNotice(rule.id) && (
                   <p className="text-xs font-medium text-amber-700">
                     Removing this Requirement removes {tiedNotice(rule.id)} too.
@@ -399,7 +469,7 @@ function SchedulingRulesForm({
           Saving with none sets none here, whatever the layer above says.
         </p>
       )}
-      {contradictions.map((line) => (
+      {notes.map((line) => (
         <p key={line} className="text-xs font-medium text-amber-700">
           {line}
         </p>

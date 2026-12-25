@@ -7,7 +7,10 @@
  * today is always an argument.
  */
 import {
+  amountText,
   daysText,
+  type DayUnit,
+  type FullTimeWeek,
   type Type,
   type TypeSettings,
   type WaitingPeriod,
@@ -21,6 +24,7 @@ import {
 } from "./time-off.ts";
 import type { WorkingCalendar } from "./working-days.ts";
 import { dayMonthName, isSeason, type Season, seasonDays } from "./seasons.ts";
+import type { Steps } from "./steps.ts";
 import { patternOn } from "./working-patterns.ts";
 
 /** What a Scheduling rule's length is counted in, whatever the Type's Unit. */
@@ -70,12 +74,12 @@ export type BlockLimitKind = (typeof blockLimitKinds)[number];
 export const limitKinds = [...blockLimitKinds, "notice"] as const;
 
 /**
- * A Requirement: the Leave year's Standing Time off must include a Block
- * of at least `length`, inside its Season where it has one, or else
- * inside the Leave year itself. Its `id` stays the same across saves, so
- * that what's tied to it or told of it knows it again.
+ * A Requirement of a Block: the Leave year's Standing Time off must
+ * include a Block of at least `length`, inside its Season where it has
+ * one, or else inside the Leave year itself. Its `id` stays the same
+ * across saves, so that what's tied to it or told of it knows it again.
  */
-export interface Requirement {
+export interface BlockRequirement {
   kind: "requirement";
   id: string;
   length: RuleLength;
@@ -83,8 +87,26 @@ export interface Requirement {
 }
 
 /**
+ * A Requirement of a total: the Leave year's Standing Time off must come
+ * to at least `length`, in however many pieces. A Type has at most one,
+ * with no Season and no notice tied to it. Its `id` is kept as a Block's.
+ */
+export interface TotalRequirement {
+  kind: "total";
+  id: string;
+  length: RuleLength;
+}
+
+/** A Requirement: of a Block, or of a total. */
+export type Requirement = BlockRequirement | TotalRequirement;
+
+/** The kinds of Requirement, as the dialog's select offers them. */
+export const requirementKinds = ["requirement", "total"] as const;
+
+/**
  * A notice Limit: so much notice for the Time off it holds for. Tied to a
- * Requirement (`tiedTo`, the Requirement's id), it holds only for the Time
+ * Requirement of a Block (`tiedTo`, the Requirement's id), it holds only
+ * for the Time
  * off in the Block that meets that Requirement; untied, for the rest.
  */
 export interface NoticeRule {
@@ -94,9 +116,9 @@ export interface NoticeRule {
 }
 
 /**
- * A Scheduling rule: a Requirement, or a Limit: one on one Block, the
- * most in it or the fewest, or notice, tied to a Requirement or not. Each
- * later kind is one more variant.
+ * A Scheduling rule: a Requirement, of a Block or a total, or a Limit:
+ * one on one Block, the most in it or the fewest, or notice, tied to a
+ * Requirement of a Block or not. Each later kind is one more variant.
  */
 export type SchedulingRule =
   | Requirement
@@ -111,8 +133,9 @@ export type SchedulingRuleUnit = SchedulingRule["length"]["unit"];
 export type LimitRule = Exclude<SchedulingRule, Requirement>;
 
 /**
- * The rule of `kind` with `length`, and, a Requirement, `id` and its
- * `season` if it has one, or notice, the Requirement it's `tiedTo` if
+ * The rule of `kind` with `length`, and, a Requirement, `id` and, one of
+ * a Block, its `season` if it has one, or notice, the Requirement it's
+ * `tiedTo` if
  * it's tied: as a row or a form gives its parts.
  */
 export const schedulingRuleOf = (
@@ -124,17 +147,28 @@ export const schedulingRuleOf = (
 ): SchedulingRule =>
   (kind === "requirement"
     ? { kind, id, length, ...(season && { season }) }
-    : kind === "notice" && tiedTo !== undefined
-      ? { kind, length, tiedTo }
-      : { kind, length }) as SchedulingRule;
+    : kind === "total"
+      ? { kind, id, length }
+      : kind === "notice" && tiedTo !== undefined
+        ? { kind, length, tiedTo }
+        : { kind, length }) as SchedulingRule;
 
 /** Whether `rule` is a notice Limit. */
 export const isNotice = (rule: SchedulingRule): rule is NoticeRule =>
   rule.kind === "notice";
 
-/** Whether `rule` is a Requirement. */
+/** Whether `rule` is a Requirement of a Block. */
+export const isBlockRequirement = (
+  rule: SchedulingRule,
+): rule is BlockRequirement => rule.kind === "requirement";
+
+/** Whether `rule` is a Requirement of a total. */
+export const isTotal = (rule: SchedulingRule): rule is TotalRequirement =>
+  rule.kind === "total";
+
+/** Whether `rule` is a Requirement, of a Block or of a total. */
 export const isRequirement = (rule: SchedulingRule): rule is Requirement =>
-  rule.kind === "requirement";
+  isBlockRequirement(rule) || isTotal(rule);
 
 /** A kind of Scheduling rule, as `policy_type_scheduling_rules.kind` stores it. */
 export type SchedulingRuleKind = SchedulingRule["kind"];
@@ -142,6 +176,7 @@ export type SchedulingRuleKind = SchedulingRule["kind"];
 /** Each kind's name, as the dialog's select says it. */
 export const ruleKindNames = {
   requirement: "Requirement",
+  total: "Total",
   mostInOneBlock: "Most in one Block",
   shortestBlock: "Shortest Block",
   notice: "Notice",
@@ -149,7 +184,7 @@ export const ruleKindNames = {
 
 /** Whether `value` is a kind of Scheduling rule. */
 export const isRuleKind = (value: unknown): value is SchedulingRule["kind"] =>
-  value === "requirement" || (limitKinds as readonly unknown[]).includes(value);
+  ([...requirementKinds, ...limitKinds] as readonly unknown[]).includes(value);
 
 /** Notice as the pages say it: "1 month’s", "3 months’", "10 days’". */
 const noticeText = ({ amount, unit }: NoticeLength) => {
@@ -168,8 +203,9 @@ const betweenText = ({ from, to }: Season) =>
 /**
  * A rule as its card sentence, the one wording the Policy page, the
  * Balance card, the warnings and the Tools share: "1 week in one go",
- * "3 weeks in one go between 1 May and 30 Sep", "At most 4 weeks in one
- * Block", "At least 1 week in one Block", and notice among `rules`, the
+ * "3 weeks in one go between 1 May and 30 Sep", "4 weeks in the Leave
+ * year", "At most 4 weeks in one Block", "At least 1 week in one Block",
+ * and notice among `rules`, the
  * list it's in: "3 months’ notice for the 3 weeks between 1 May and 30
  * Sep", tied to that Requirement, and "1 month’s notice otherwise", once
  * one is tied. It never says whose rule it is.
@@ -181,6 +217,8 @@ export function ruleText(
   switch (rule.kind) {
     case "requirement":
       return `${ruleLengthText(rule.length)} in one go${rule.season ? ` ${betweenText(rule.season)}` : ""}`;
+    case "total":
+      return `${ruleLengthText(rule.length)} in the Leave year`;
     case "mostInOneBlock":
       return `At most ${ruleLengthText(rule.length)} in one Block`;
     case "shortestBlock":
@@ -202,7 +240,7 @@ function noticeForText(notice: NoticeRule, rules: readonly SchedulingRule[]) {
       : "";
   }
   const tied = rules
-    .filter(isRequirement)
+    .filter(isBlockRequirement)
     .find(({ id }) => id === notice.tiedTo);
   if (!tied) return "";
   return ` for the ${ruleLengthText(tied.length)} ${tied.season ? betweenText(tied.season) : "in one go"}`;
@@ -235,17 +273,18 @@ export type RulesProblem =
 
 /**
  * What's wrong with `rules`, if anything: a length that's none, 0, past a
- * year, or a fractional week, or a second Limit of a kind there may be
- * only one of. Contradictions between rules are never a problem.
+ * year, or a fractional week, a second total or Limit of a kind there may
+ * be only one of, or notice tied to a total. Contradictions between rules
+ * are never a problem.
  */
 export function rulesProblem(
   rules: readonly SchedulingRule[],
 ): RulesProblem | undefined {
   if (rules.some((rule) => !hasRuleLength(rule))) return "length";
-  // Any number of Requirements; one Limit of each kind, notice one
-  // untied and one tied to each Requirement.
+  // Any number of Requirements of a Block; one total, and one Limit of
+  // each kind, notice one untied and one tied to each of those.
   const kinds = rules
-    .filter((rule) => !isRequirement(rule))
+    .filter((rule) => !isBlockRequirement(rule))
     .map((rule) =>
       isNotice(rule) && rule.tiedTo !== undefined
         ? `notice for ${rule.tiedTo}`
@@ -256,24 +295,18 @@ export function rulesProblem(
   if (ids.some((id) => id.trim() === "") || new Set(ids).size !== ids.length) {
     return "requirement";
   }
+  const blocks = rules.filter(isBlockRequirement);
   if (
     rules.some(
       (rule) =>
         isNotice(rule) &&
         rule.tiedTo !== undefined &&
-        !ids.includes(rule.tiedTo),
+        !blocks.some(({ id }) => id === rule.tiedTo),
     )
   ) {
     return "tie";
   }
-  if (
-    rules.some(
-      (rule) =>
-        isRequirement(rule) &&
-        rule.season !== undefined &&
-        !isSeason(rule.season),
-    )
-  ) {
+  if (blocks.some(({ season }) => season !== undefined && !isSeason(season))) {
     return "season";
   }
   return undefined;
@@ -281,7 +314,8 @@ export function rulesProblem(
 
 /**
  * `rules` without the notice tied to a Requirement that isn't among them:
- * removing a Requirement removes the notice tied to it.
+ * removing a Requirement removes the notice tied to it. One tied to a total
+ * stays, for `rulesProblem` to refuse.
  */
 export const withoutOrphanedNotice = (
   rules: readonly SchedulingRule[],
@@ -297,11 +331,11 @@ export const withoutOrphanedNotice = (
 export const rulesProblemText = {
   length: `Give each rule a length: whole or half days from 0.5 to ${mostRuleLength.days}, or whole weeks from 1 to ${mostRuleLength.weeks}; notice in whole days, weeks, or months from 1 to ${mostNoticeLength.months}`,
   duplicate:
-    "A Type has one Most in one Block, one Shortest Block, one Notice for any Time off and one Notice for each Requirement at most",
+    "A Type has one Total, one Most in one Block, one Shortest Block, one Notice for any Time off and one Notice for each Requirement at most",
   requirement: "Each Requirement needs an id of its own",
   season:
     "A Season runs from a day and month to another, shorter than a year, and never on 29 February",
-  tie: "Tie each Notice to one of the Type’s Requirements, or to any Time off",
+  tie: "Tie each Notice to one of the Type’s Requirements in one go, or to any Time off",
 } as const satisfies Record<RulesProblem, string>;
 
 /** A Limit on a Block. */
@@ -330,13 +364,14 @@ const longerThan = (length: RuleLength, than: RuleLength) =>
  * never a refusal: a shortest Block longer than the most in one Block, a
  * Requirement longer than it (lengths in different units compared at
  * five days a week), or a Season shorter in calendar days than its Block
- * (a week seven of them, a day seven fifths).
+ * (a week seven of them, a day seven fifths). A total is never compared
+ * with a Block.
  */
 export function contradictionsOf(rules: readonly SchedulingRule[]): string[] {
   const seasons = rules
-    .filter(isRequirement)
+    .filter(isBlockRequirement)
     .filter(
-      (rule): rule is Requirement & { season: Season } =>
+      (rule): rule is BlockRequirement & { season: Season } =>
         rule.season !== undefined &&
         isSeason(rule.season) &&
         (rule.length.unit === "weeks"
@@ -348,6 +383,51 @@ export function contradictionsOf(rules: readonly SchedulingRule[]): string[] {
         `${ruleText(rule)} has a Season of ${daysText(seasonDays(rule.season))}, shorter than its Block: no Block can meet it.`,
     );
   return [...blockContradictionsOf(rules), ...seasons];
+}
+
+/** What a Type gives a Leave year in a Policy, to compare a total with. */
+export interface GivenAllowance {
+  /** Its own Allowance, before any Step, in `unit`: days, or minutes. */
+  allowance: number;
+  steps?: Steps | undefined;
+  unit: DayUnit;
+  /** The Policy's Standard day, in minutes. */
+  standardDay: number;
+  /** The Full-time week it sets, if any: five Standard days without. */
+  fullTimeWeek: FullTimeWeek | null;
+}
+
+/**
+ * An amber note, never a refusal, where the total in `rules` is more than
+ * the Allowance its Policy gives, the lowest of them where it has Steps: a
+ * week the Policy's Full-time week, or five Standard days.
+ */
+export function totalOverAllowanceOf(
+  rules: readonly SchedulingRule[],
+  { allowance, steps, unit, standardDay, fullTimeWeek }: GivenAllowance,
+): string[] {
+  const total = rules.find(isTotal);
+  if (!total) return [];
+  const lowest = Math.min(
+    allowance,
+    ...(steps?.list ?? []).map((step) => step.allowance),
+  );
+  const week = fullTimeWeek ?? { days: 5, minutes: 5 * standardDay };
+  const { length } = total;
+  const asked =
+    length.amount *
+    (unit === "hours"
+      ? length.unit === "weeks"
+        ? week.minutes
+        : standardDay
+      : length.unit === "weeks"
+        ? week.days
+        : 1);
+  return asked > lowest + epsilon
+    ? [
+        `${ruleText(total)} is more than the ${steps ? "lowest " : ""}Allowance, ${amountText(lowest, unit)}.`,
+      ]
+    : [];
 }
 
 /** Where `rules` contradict the most in one Block. */
@@ -362,7 +442,7 @@ function blockContradictionsOf(rules: readonly SchedulingRule[]): string[] {
         ]
       : []),
     ...rules
-      .filter(isRequirement)
+      .filter(isBlockRequirement)
       .filter(({ length }) => longerThan(length, most.length))
       .map(
         (requirement) =>

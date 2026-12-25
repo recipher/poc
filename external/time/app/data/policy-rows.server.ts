@@ -23,6 +23,7 @@ import {
 import type { RollingLengthUnit, RollingRuns } from "../lib/rolling-setting.ts";
 import {
   isNotice,
+  isBlockRequirement,
   isRequirement,
   type SchedulingRule,
   withoutOrphanedNotice,
@@ -399,7 +400,7 @@ export const schedulingRulesStored = (entry: PolicyEntry) =>
     // A Limit's is the column's default: nothing knows it again yet.
     ...(isRequirement(rule) && { id: rule.id }),
     ...(isNotice(rule) && rule.tiedTo !== undefined && { tiedTo: rule.tiedTo }),
-    ...(isRequirement(rule) &&
+    ...(isBlockRequirement(rule) &&
       rule.season && {
         seasonFromDay: rule.season.from.day,
         seasonFromMonth: rule.season.from.month,
@@ -657,7 +658,7 @@ export function changeValueOf(
         kind: rule.kind,
         ...(isRequirement(rule) && { id: rule.id }),
         length: { amount: rule.length.amount, unit: rule.length.unit },
-        ...(isRequirement(rule) && rule.season && { season: rule.season }),
+        ...(isBlockRequirement(rule) && rule.season && { season: rule.season }),
         ...(isNotice(rule) &&
           rule.tiedTo !== undefined && { tiedTo: rule.tiedTo }),
       })),
