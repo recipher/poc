@@ -65,16 +65,16 @@ const onlyNextNote =
 export const withinNextStep = <Of extends Balance>(balances: readonly Of[]) =>
   balances.filter((balance) => !restsOnLaterStep(balance));
 
-const restsOnLaterStep = ({ beyondNextStep, entitlement }: Balance) =>
-  beyondNextStep === "allowance" && entitlement.days !== 0;
+const restsOnLaterStep = ({ untold, entitlement }: Balance) =>
+  untold === "allowanceAndNextStep" && entitlement.days !== 0;
 
 /** `balance`'s {@link serviceField} on `today`, to the Worker or `forApprover`. */
 export function serviceFieldOf(
-  { entitlement, unit, bounds, beyondNextStep }: Balance,
+  { entitlement, unit, bounds, untold }: Balance,
   { today, forApprover }: { today: string; forApprover: boolean },
 ): ByService {
   const { service, allowance } = entitlement;
-  if (!service || beyondNextStep === "allowance") return {};
+  if (!service || untold === "allowanceAndNextStep") return {};
   const shown = shownIn(unit);
   const { next, serviceDate } = service;
   const why = [
@@ -93,7 +93,7 @@ export function serviceFieldOf(
       allowance: shown(allowance),
       why: why.filter((sentence) => sentence !== undefined).join(" "),
       ...(serviceDate && { serviceDate }),
-      ...(beyondNextStep !== "next" &&
+      ...(untold !== "nextStep" &&
         (next || bounds.end >= today) && {
           next: next
             ? { allowance: shown(next.allowance), from: next.countsFrom }

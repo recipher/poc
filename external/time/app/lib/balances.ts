@@ -643,11 +643,11 @@ export interface Balance {
    */
   stepToCome?: ReachedStep;
   /**
-   * In a later Leave year, what of its `entitlement.service` rests on a Step
-   * after the next as of today: only the `next` it gives, or its `allowance`
-   * too. Only the next is ever told, as a Policy may change the rest.
+   * In a later Leave year, what of its `entitlement.service` is never told, as
+   * it rests on a Step after the next as of today, and a Policy may change
+   * those: only the `next` it gives, or its `allowance` too.
    */
-  beyondNextStep?: "next" | "allowance";
+  untold?: "nextStep" | "allowanceAndNextStep";
   /**
    * What's to come and when, where the Leave year gives nothing: only given
    * all their Leave years (`noneYetOf`).
@@ -668,7 +668,7 @@ export interface NoneYet {
   earnedMonthly?: true;
   /**
    * Whether `days` rests on a Step after the next as of today, so is never
-   * told (`Balance.beyondNextStep`).
+   * told (`Balance.untold`).
    */
   amountUntold?: true;
 }
@@ -714,7 +714,7 @@ export function noneYetOf({
   if (from === undefined || from <= bounds.end) return;
   const { days, service } = entitlementIn(leaveYearHolding(leaveYears, from));
   if (days <= 0) return;
-  const told =
+  const lastTold =
     service?.step && steps
       ? lastStepTold({
           allowance,
@@ -728,7 +728,7 @@ export function noneYetOf({
     from,
     days,
     ...(accrual === "monthly" && { earnedMonthly: true }),
-    ...((service?.step?.months ?? 0) > told && { amountUntold: true }),
+    ...((service?.step?.months ?? 0) > lastTold && { amountUntold: true }),
   };
 }
 
@@ -900,7 +900,7 @@ export function balancesOf({
       });
     const { service } = entitlement;
     const { steps } = counting;
-    const told =
+    const lastTold =
       service && steps && leaveYears && (bounds.start > today || noneYet)
         ? lastStepTold({
             allowance: counting.allowance,
@@ -910,16 +910,16 @@ export function balancesOf({
             today,
           })
         : Infinity;
-    const beyondNextStep =
-      (service?.step?.months ?? 0) > told
-        ? ("allowance" as const)
-        : (service?.next?.months ?? 0) > told
-          ? ("next" as const)
+    const untold =
+      (service?.step?.months ?? 0) > lastTold
+        ? ("allowanceAndNextStep" as const)
+        : (service?.next?.months ?? 0) > lastTold
+          ? ("nextStep" as const)
           : undefined;
     const stepToCome =
       service?.step &&
       service.step.reachedOn > today &&
-      beyondNextStep !== "allowance"
+      untold !== "allowanceAndNextStep"
         ? service.step
         : undefined;
     let taken = 0;
@@ -937,7 +937,7 @@ export function balancesOf({
     // An upfront Type's Waiting period that has ended still holds the
     // Time off within it to what was earned, in an open year it's employed
     // in (ADR 0097).
-    const waited =
+    const waitingPeriodHolds =
       entitlement.waitingPeriod !== undefined &&
       !entitlement.waitingPeriod.cutShortBy &&
       !ended &&
@@ -970,7 +970,7 @@ export function balancesOf({
         bounds,
         cutFrom,
         entitlement,
-        ...((entitlement.shares || waited) && {
+        ...((entitlement.shares || waitingPeriodHolds) && {
           standing: own
             .filter(({ date }) => date >= bounds.start && date <= bounds.end)
             .map(({ date, amount }) => ({ date, amount })),
@@ -981,7 +981,7 @@ export function balancesOf({
         left,
         ...(yearEnd && yearEnd.left !== 0 ? { yearEnd } : {}),
         ...(stepToCome && { stepToCome }),
-        ...(beyondNextStep && { beyondNextStep }),
+        ...(untold && { untold }),
         ...(noneYet && { noneYet }),
       },
     ];
