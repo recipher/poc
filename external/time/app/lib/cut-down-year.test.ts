@@ -4,13 +4,12 @@ import { describe, expect, it } from "vitest";
 import {
   balancesOf,
   type Balance,
-  cutDownYearText,
   entitlementOf,
   leavesOf,
-  madeUpText,
   type StandingDay,
-  yearEndText,
 } from "./balances.ts";
+import { cutDownYearText, madeUpText } from "./entitlement-text.ts";
+import { yearEndText } from "./balance-text.ts";
 import type { CarryOver } from "./carry-overs.ts";
 import { ruleEnding } from "./carry-overs.ts";
 import { carryOverEntryText } from "./carry-overs-explained.ts";

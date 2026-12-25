@@ -30,12 +30,8 @@ import { blocksOf } from "../lib/blocks";
 import { proposedLimitsOf } from "../lib/limits";
 import { requirementChangesOf } from "../lib/requirements";
 import { countedText } from "../lib/units";
-import {
-  type Balance,
-  leavesOf,
-  leavesTableOf,
-  leavesText,
-} from "../lib/balances";
+import { type Balance, leavesOf } from "../lib/balances";
+import { leavesTableOf, leavesText } from "../lib/leaves-text";
 import { addDays, dayNumber, isIsoDate, shortDayText } from "../lib/days";
 import { countsEveryDay, families, familyNames } from "../lib/policies";
 import {

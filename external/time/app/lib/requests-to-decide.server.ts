@@ -2,12 +2,8 @@ import type { RouterContextProvider } from "react-router";
 
 import type { TimeOff, TimeOffWorker } from "../data/time-off-core.server";
 import { timeOffDataContext } from "../data/time-off.server";
-import {
-  type Adjustment,
-  balancesOf,
-  carriedUsedText,
-  leavesOf,
-} from "./balances";
+import { type Adjustment, balancesOf, leavesOf } from "./balances";
+import { carriedUsedText } from "./leaves-text";
 import { pausingTimeOff } from "./accrual";
 import {
   approvingForArrival,

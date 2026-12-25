@@ -1,0 +1,153 @@
+/**
+ * A Balance in words: what's left of it, "None yet", and what its Leave
+ * year's end does to it (ADR 0073). Worked out by `balancesOf`. Pure and
+ * client-safe.
+ */
+import type { Balance, NoneYet } from "./balances.ts";
+import type { YearEnd } from "./carry-overs.ts";
+import { dayMonthText, shortDayText } from "./days.ts";
+import {
+  amountText,
+  daysText,
+  type DayUnit,
+  hoursText,
+  shownDays,
+} from "./policies.ts";
+
+/** What's to come after "None yet": "10 days from 1 Apr 2027". */
+export const noneYetText = (
+  { from, days, earnedMonthly, amountUntold }: NoneYet,
+  unit: DayUnit = "days",
+) =>
+  amountUntold
+    ? `from ${shortDayText(from)}`
+    : `${amountText(days, unit)} from ${shortDayText(from)}${earnedMonthly ? ", earned monthly" : ""}`;
+
+/**
+ * What Team's list says of a Worker by the first `balance` on their cards,
+ * of the Leave year today falls in: "Annual leave: 5 days left to 14 Jul
+ * 2027", or "Annual leave: None yet, 10 days from 1 Apr 2027".
+ */
+export function balanceLineText({
+  type,
+  unit,
+  bounds,
+  left,
+  noneYet,
+}: Balance) {
+  return `${type.name}: ${
+    noneYet && left === 0
+      ? `None yet, ${noneYetText(noneYet, unit)}`
+      : `${leftText(left, unit)} to ${shortDayText(bounds.end)}`
+  }`;
+}
+
+/** `amount`, more than 0, past nothing left: "2 days over", "1h 30m over". */
+export const overText = (amount: number, unit: DayUnit) =>
+  `${amountText(amount, unit)} over`;
+
+/**
+ * A Balance's days left as the pages say them: "3 days left", "2 days
+ * over"; in hours, minutes, "74h 19m left", "−3h 15m left" below nothing.
+ */
+export const leftText = (left: number, unit: DayUnit = "days") =>
+  unit === "hours"
+    ? `${hoursText(left)} left`
+    : left < 0
+      ? overText(-left, "days")
+      : `${daysText(left)} left`;
+
+/**
+ * A Leave year's end as its card's row says it: when (`when`), what
+ * carries over and lapses (`what`), a deficit in one sentence, and, for a
+ * forecast, that it's as the Policy stands, beside the date carried days
+ * would be usable to (`detail`). Once ended, what did, with no detail.
+ */
+export function yearEndText(
+  yearEnd: YearEnd,
+  unit: DayUnit = "days",
+): {
+  when: string;
+  what: string;
+  detail?: string;
+} {
+  const { ended, left, carried, lapse, deficitCarries, expiryDate, cutDown } =
+    yearEnd;
+  const stands = cutDown ? asCutDown : asPolicyStands;
+  const inUnit = (amount: number) => amountText(amount, unit);
+  const when = ended
+    ? "When the year ended:"
+    : `On ${dayMonthText(yearEnd.lastDay)}:`;
+  if (left < 0) {
+    const over = overText(-left, unit);
+    const what = ended
+      ? deficitCarries
+        ? `${over} carried into the next`
+        : `${over} were written off`
+      : deficitCarries
+        ? `${over} will carry into next year`
+        : `${over} will be written off`;
+    return ended ? { when, what } : { when, what, detail: stands };
+  }
+  const kept = yearEnd.protected ?? 0;
+  const passing = yearEnd.passing ?? 0;
+  const parts = [
+    ...(passing > 0
+      ? [
+          `${inUnit(passing)} carried ${ended ? "passed through" : "will pass through"}`,
+        ]
+      : []),
+    ...(kept > 0
+      ? [
+          `${kept} Protected day${kept === 1 ? "" : "s"} ${ended ? "carried over" : "will carry over"}`,
+        ]
+      : []),
+    // With two Tiers (ADR 0088), what each carries and its date.
+    ...(carried > 0 && yearEnd.tiers
+      ? yearEnd.tiers
+          .filter((tier) => tier.carried > 0)
+          .map(
+            (tier) =>
+              `${inUnit(tier.carried)} ${ended ? "carried over" : "will carry over"} ${tier.expiryDate === null ? "for good" : `to ${shortDayText(tier.expiryDate)}`}`,
+          )
+      : carried > 0
+        ? [`${inUnit(carried)} ${ended ? "carried over" : "will carry over"}`]
+        : kept > 0 || passing > 0
+          ? []
+          : [`nothing ${ended ? "carried over" : "will carry over"}`]),
+    ...(lapse > 0
+      ? [`${inUnit(lapse)} ${ended ? "lapsed" : "will lapse"}`]
+      : []),
+  ];
+  const what = parts.join(" · ");
+  if (ended) return { when, what };
+  return {
+    when,
+    what,
+    detail:
+      carried <= 0 || yearEnd.tiers
+        ? stands
+        : expiryDate === null
+          ? `never expiring, ${stands}`
+          : cutDown
+            ? `${allThatsLeft(lapse)}, usable to ${shortDayText(expiryDate)}, ${stands}`
+            : `usable to ${dayMonthText(expiryDate)}, ${stands}`,
+  };
+}
+
+/** What a forecast says it is. */
+const asPolicyStands = "as the Policy stands";
+
+/** What a cut-down year's does, whatever its Policy says (ADR 0106). */
+const asCutDown = "as this Leave year was cut down";
+
+/**
+ * What of a cut-down year carries over: all that's left, or of its own days
+ * alone where some carried into it, `lapse`, lapse by its end.
+ */
+export const allThatsLeft = (lapse: number) =>
+  lapse > 0 ? "all that’s left of its own" : "all that’s left";
+
+/** An amount of a pot: a bare number of days, or in hours, "1h 30m". */
+export const potAmountText = (amount: number, unit: DayUnit) =>
+  unit === "hours" ? hoursText(amount) : String(shownDays(amount));

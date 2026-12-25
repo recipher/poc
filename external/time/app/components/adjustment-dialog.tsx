@@ -8,14 +8,14 @@ import { useId, useState } from "react";
 
 import {
   floatingText,
-  proRatedDaysOf,
   proRatedText,
   runsFromWait,
   cutDownYearText,
   cutWhileEmployed,
   signedText,
-  yearEndText,
-} from "../lib/balances";
+} from "../lib/entitlement-text";
+import { proRatedDaysOf } from "../lib/balances";
+import { yearEndText } from "../lib/balance-text";
 import {
   carryOverEntryText,
   carryOverFixesOf,

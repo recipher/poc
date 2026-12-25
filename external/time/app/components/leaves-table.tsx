@@ -1,6 +1,6 @@
 import { cn } from "@poc/ui/lib/utils";
 
-import type { LeavesRow } from "../lib/balances";
+import type { LeavesRow } from "../lib/leaves-text";
 
 /**
  * What a request across Leave years leaves of each, in the Time off form: a

@@ -9,14 +9,11 @@ import { allowanceLineOf, type StripPart } from "../lib/allowance-strip";
 import {
   type Balance,
   balanceRowsOf,
-  cutDownYearText,
   type BalanceRows,
-  leftText,
-  madeUpText,
-  noneYetText,
   type StandingPiece,
-  yearEndText,
 } from "../lib/balances";
+import { cutDownYearText, madeUpText } from "../lib/entitlement-text";
+import { leftText, noneYetText, yearEndText } from "../lib/balance-text";
 import type { YearEnd } from "../lib/carry-overs";
 import { shortDayText } from "../lib/days";
 import { leaveYearDatesText } from "../lib/leave-year-names";

@@ -6,7 +6,7 @@
  * an argument.
  */
 import { employedFrom } from "./accrual.ts";
-import { lastEndedText } from "./balances.ts";
+import { lastEndedText } from "./entitlement-text.ts";
 import { blocksOf } from "./blocks.ts";
 import { datesText, dayNumber, type DaySpan, shortDayText } from "./days.ts";
 import {

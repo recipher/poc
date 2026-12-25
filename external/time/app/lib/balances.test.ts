@@ -5,21 +5,16 @@ import {
   balanceRowsOf,
   balancesOf as balancesIn,
   earnedBy,
-  carriedUsedText,
   entitlementOf,
   type Leaves,
   leavesOf,
-  leavesTableOf,
-  leavesText,
-  leftText,
-  madeUpText,
   type NoneYet,
-  noneYetText,
-  sumText,
   type Adjustment,
   type StandingDay,
-  yearEndText,
 } from "./balances.ts";
+import { carriedUsedText, leavesTableOf, leavesText } from "./leaves-text.ts";
+import { leftText, noneYetText, yearEndText } from "./balance-text.ts";
+import { madeUpText, sumText } from "./entitlement-text.ts";
 import type { CarryOver, YearEnd } from "./carry-overs.ts";
 import type { HeldHolidays } from "./floating-holidays.ts";
 import { leaveYearsOf } from "./leave-year.ts";
