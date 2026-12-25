@@ -13,7 +13,7 @@ import { recordIdOfKey } from "@poc/tools/keys";
 import { sql, type Kysely, type SelectQueryBuilder } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { Adjustment, StandingDay } from "../lib/balances.ts";
+import type { Adjustment, Balance, StandingDay } from "../lib/balances.ts";
 import type { CarryOver } from "../lib/carry-overs.ts";
 import type { ArrivalUnit, OccasionUnit } from "../lib/policies.ts";
 import type { OccasionShown } from "../lib/occasions.ts";
@@ -40,6 +40,7 @@ import { ulid } from "../lib/ulid.ts";
 import { type Arrival, readArrivals } from "./arrivals.server.ts";
 import { readCarryOvers, readClosedYears } from "./carry-overs.server.ts";
 import { readAdjustments } from "./entitlements.server.ts";
+import { readFirstBalances } from "./first-balances.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
 import { occasionHistory, readOccasions } from "./occasions.server.ts";
 import { openSince } from "./open-absence.server.ts";
@@ -178,6 +179,16 @@ export interface TimeOffReads {
    * doesn't hold them.
    */
   workerPolicy(workerId: string): Promise<WorkerPolicy | undefined>;
+  /**
+   * The first Balance on the cards of each Worker with `workerIds`, in the
+   * Leave year `today` falls in, by Worker: of the first Type of their
+   * Effective Policy counted per Leave year, and none for a Worker with no
+   * such Type. All but what the year's end does to it, which isn't read.
+   */
+  firstBalances(
+    workerIds: readonly string[],
+    today: string,
+  ): Promise<Map<string, Omit<Balance, "yearEnd">>>;
   /**
    * The Worker with `workerId`'s Standing Time off touching `from` to `to`,
    * by first day, with its Type: Open Absence too.
@@ -431,6 +442,15 @@ export function createTimeOffReads(
           carryOvers: closedYears.get(workerId) ?? [],
         }),
       };
+    },
+
+    firstBalances(workerIds, today) {
+      return readFirstBalances(
+        db,
+        { policies, timeOff: reads },
+        workerIds,
+        today,
+      );
     },
 
     standingTimeOff(workerId, from, to) {

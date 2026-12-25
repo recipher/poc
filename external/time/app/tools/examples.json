@@ -1325,6 +1325,56 @@
           }
         ]
       }
+    },
+    "first-part-year": {
+      "note": "`left` is 0 on a Balance with `noneYet` because none of it has started, not because it's used: say there's none until `noneYet.until`, and how much from then.",
+      "leaveYears": [
+        {
+          "name": "1 Apr 2026 – 31 Mar 2027",
+          "year": 2026,
+          "firstDay": "2026-04-01",
+          "lastDay": "2027-03-31"
+        }
+      ],
+      "link": "/time/my-time-off/2026",
+      "types": {
+        "total": 1,
+        "items": [
+          {
+            "id": "01MA5ERJFJFZRABB3SGCD5JP02",
+            "name": "Annual leave",
+            "family": "leave",
+            "offered": true,
+            "needsApproval": true
+          }
+        ]
+      },
+      "balances": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD5JP02",
+            "leaveYear": {
+              "firstDay": "2026-04-01",
+              "lastDay": "2027-03-31"
+            },
+            "unit": "working days",
+            "entitlement": 0,
+            "taken": 0,
+            "booked": 0,
+            "awaiting": 0,
+            "left": 0,
+            "noneYet": {
+              "until": "2027-04-01",
+              "amount": 10
+            }
+          }
+        ]
+      },
+      "timeOff": {
+        "total": 0,
+        "items": []
+      }
     }
   },
   "get_my_working_days": {

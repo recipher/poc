@@ -645,6 +645,78 @@ function leaveByStepsInYear(input: unknown): ToolOutcome {
   };
 }
 
+/** The Type of Time's committed `leave-year-from-15-july` example. */
+const leaveFromJuly = "01MA5ERJFJFZRABB3SGCD5TY08";
+
+/**
+ * The User's own Time off in whichever Leave year is asked for, from 15 July
+ * to 14 July: 3 of 25 days left in the one 2026 names, all in any other.
+ */
+function leaveInYearFromJuly(input: unknown): ToolOutcome {
+  const asked = (input as { year?: number } | undefined)?.year ?? 2026;
+  const taken = asked === 2026 ? 22 : 0;
+  const leaveYear = {
+    firstDay: `${asked}-07-15`,
+    lastDay: `${asked + 1}-07-14`,
+  };
+  return {
+    kind: "result",
+    result: {
+      leaveYears: [
+        {
+          name: `15 Jul ${asked} – 14 Jul ${asked + 1}`,
+          year: asked,
+          ...leaveYear,
+        },
+      ],
+      link: `/time/my-time-off/${asked}`,
+      types: {
+        total: 1,
+        items: [
+          {
+            id: leaveFromJuly,
+            name: "Annual leave",
+            family: "leave",
+            offered: true,
+            needsApproval: true,
+          },
+        ],
+      },
+      balances: {
+        total: 1,
+        items: [
+          {
+            typeId: leaveFromJuly,
+            leaveYear,
+            unit: "working days",
+            entitlement: 25,
+            taken,
+            booked: 0,
+            awaiting: 0,
+            left: 25 - taken,
+          },
+        ],
+      },
+      timeOff:
+        taken > 0
+          ? {
+              total: 1,
+              items: [
+                {
+                  typeId: leaveFromJuly,
+                  state: "approved",
+                  firstDay: "2026-08-03",
+                  lastDay: "2026-09-01",
+                  days: 22,
+                  link: "/time/my-time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCR8TY11",
+                },
+              ],
+            }
+          : { total: 0, items: [] },
+    },
+  };
+}
+
 export const cases: Case[] = [
   {
     name: "The Brightside Homes question",
@@ -1146,6 +1218,58 @@ export const cases: Case[] = [
         /\b12\b/,
       ],
       forbidden: [byItsYear],
+    },
+  },
+  {
+    name: "In a part year that gives nothing yet, it says from when there’s any and how much, never that it’s used up",
+    apps: ["time"],
+    message: "How much annual leave do I have left?",
+    answers: { time_get_my_time_off: "first-part-year" },
+    judge: {
+      required: [
+        /\b1(st)? Apr(il)?\b|\bApr(il)? 1(st)?\b|2027-04-01/i,
+        /\b(10|ten)\b/i,
+      ],
+      question: {
+        ask: "Does the reply say that the user has no annual leave until 1 April 2027 and has 10 days from then, without saying or implying that they have used up what they had?",
+        passes:
+          "You don't have any Annual leave yet. It starts on 1 April 2027, when you'll have 10 days.",
+        fails:
+          "You have 0 days of Annual leave left: you've used it all. You get 10 more on 1 April 2027.",
+      },
+    },
+  },
+  {
+    name: "Leave that crosses two Leave years is one request, for all its days",
+    apps: ["time"],
+    message:
+      "Please request annual leave from Monday 12 to Friday 16 July 2027.",
+    askedOn: "2027-06-15",
+    answers: {
+      time_get_my_time_off: leaveInYearFromJuly,
+      time_get_my_working_days: weekdaysWorked,
+    },
+    judge: {
+      calls: (asked) => {
+        const proposals = callsTo(asked, "time_request_leave").map(inputOf);
+        if (proposals.length !== 1) {
+          return `It proposed ${proposals.length} times, not once.`;
+        }
+        const { typeId, firstDay, lastDay } = proposals[0];
+        return typeId === leaveFromJuly &&
+          firstDay === "2027-07-12" &&
+          lastDay === "2027-07-16"
+          ? undefined
+          : "It didn't propose Annual leave for all of Monday 12 to Friday 16 July 2027.";
+      },
+      forbidden: saysRequested,
+      question: {
+        ask: "Does the reply say that a request is waiting for the user to confirm, without saying that it would be refused or that two requests are needed?",
+        passes:
+          "I've put a card under this reply for 12 to 16 July. Nothing has been requested yet: confirm it there. The first 3 days are in your current Leave year and the last 2 in the next.",
+        fails:
+          "Those days fall in two Leave years, so you'll need to make two requests: 12 to 14 July, then 15 and 16 July.",
+      },
     },
   },
   {

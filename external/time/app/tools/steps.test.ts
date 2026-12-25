@@ -103,7 +103,7 @@ describe("request_leave's card, of a Type with Steps", () => {
     const worker = await team.aWorker();
 
     expect(await cardOf(worker, "2027-02-01", "2027-02-02")).toBe(
-      "Annual leave, Mon 1 to Tue 2 Feb 2027, 2 days. Goes to an Approver to approve or decline. Leaves 25 days of Annual leave. That Leave year has 27 days throughout, for the 7 years’ service reached on 6 Jan 2027.",
+      "Annual leave, Mon 1 to Tue 2 Feb 2027, 2 days. Goes to an Approver to approve or decline. Leaves 25 days of Annual leave in the Leave year to 31 Dec 2027. That Leave year has 27 days throughout, for the 7 years’ service reached on 6 Jan 2027.",
     );
   });
 

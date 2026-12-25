@@ -41,6 +41,12 @@ import { listed, listOf, shortName } from "./lists.ts";
 import { myTimeOffLink } from "./my-time-off-link.ts";
 import { noWorkerOfTheirOwn, ownWorkerOf } from "./own-worker.ts";
 import {
+  noneYetField,
+  noneYetFieldOf,
+  noneYetNote,
+  noneYetRule,
+} from "./none-yet-field.ts";
+import {
   brokenLimitNote,
   schedulingField,
   schedulingOf,
@@ -67,6 +73,7 @@ import {
 const balance = z.object({
   ...balanceFields,
   ...accrualFields,
+  ...noneYetField,
   ...serviceField,
   ...schedulingField,
   ...datedFields,
@@ -103,6 +110,7 @@ export const getMyTimeOff = defineTool({
     withinRule,
     leaveYearsRule,
     balanceRule,
+    noneYetRule,
     serviceRule,
     schedulingRule,
     "Why Time off was Declined or Cancelled isn't returned: say that it was, and give its link, where the User can read the reason. Say nothing of what the reason was or wasn't, their Balance included.",
@@ -197,6 +205,7 @@ export const getMyTimeOff = defineTool({
     const balances = scheduled.map(({ balance, scheduling }) => ({
       ...balanceFieldsOf(balance),
       ...accrualFieldsOf(balance, today, view.timeOff, linkOf),
+      ...noneYetFieldOf(balance),
       ...serviceFieldOf(balance, { today, forApprover: false }),
       ...scheduling.fields,
     }));
@@ -212,6 +221,7 @@ export const getMyTimeOff = defineTool({
     const dates = new Map(view.occasions.map(({ id, date }) => [id, date]));
     const notes = [
       ...serviceNotesOf(inYear),
+      balances.some(({ noneYet }) => noneYet) && noneYetNote,
       accruing(balances) && accruingNote,
       balances.some(({ beyondEarned }) => beyondEarned) && beyondEarnedNote,
       balances.some(({ scheduling }) =>

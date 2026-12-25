@@ -427,7 +427,9 @@ describe("the Time off form, of a Type with Steps", () => {
       "Tuesday 7 July 2026",
     ]);
     expect(
-      reached.getByText("Leaves 28 days of Long service leave."),
+      reached.getByText(
+        "Leaves 28 days of Long service leave in the Leave year to 31 Dec 2026.",
+      ),
     ).toBeVisible();
     expect(reached.queryByText(/throughout/)).toBeNull();
   });
