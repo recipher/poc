@@ -21,11 +21,13 @@ import {
 } from "../lib/effective-policy";
 import { previewedTypesIn } from "../lib/leave-year-preview";
 import { familyNames, type Family } from "../lib/policies";
+import { waitingPeriodNotesIn } from "../lib/waiting-period-note";
 import { HolidaysDialog } from "./policy-dialogs/holidays-dialog";
 import { LeaveYearDialog } from "./policy-dialogs/leave-year-dialog";
 import { TimesheetDialog } from "./policy-dialogs/timesheet-dialog";
 import { StepsDialog } from "./policy-dialogs/steps-dialog";
 import { TypeSettingsDialog } from "./policy-dialogs/type-settings-dialog";
+import { WaitingPeriodNotes } from "./policy-dialogs/waiting-period-notes";
 import type { GridLayer } from "./policy-grid";
 import { BasePolicyStep } from "./policy-setup/base-policy-step";
 import { ReviewStep } from "./policy-setup/review-step";
@@ -131,6 +133,11 @@ export function PolicySetupWizard({
   const familyTypes = family
     ? types.filter((type) => type.family === family)
     : [];
+  // Where the Leave year is set, of every Type; with the Types, of theirs.
+  const notes =
+    page && (step === 1 || family)
+      ? waitingPeriodNotesIn(stack, family ? familyTypes : types)
+      : [];
   // More than four Types show in two columns, the dialog wider for them.
   const twoColumns = familyTypes.length > 4;
   const sources = listed.filter(
@@ -234,6 +241,7 @@ export function PolicySetupWizard({
                 setEntry={setEntry}
               />
             )}
+            <WaitingPeriodNotes notes={notes} />
             {step === last && (
               <ReviewStep
                 title={title}
@@ -341,6 +349,7 @@ export function PolicySetupWizard({
             above={resolveType(parentStack, editingType.id)}
             typeName={typeName}
             types={types}
+            leaveYear={resolveLeaveYear(stack).leaveYear}
             open
             onOpenChange={closing}
             check={{

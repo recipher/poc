@@ -10,6 +10,7 @@ import {
   floatingText,
   proRatedDaysOf,
   proRatedText,
+  runsFromWait,
   cutDownYearText,
   cutWhileEmployed,
   signedText,
@@ -165,7 +166,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
         ]
       : []),
     made.proRated && made.allowance > 0
-      ? `${unit === "hours" ? hoursText(made.allowance) : made.allowance} a Leave year. ${proRatedText(made.proRated, base)}`
+      ? `${unit === "hours" ? hoursText(made.allowance) : made.allowance} a Leave year. ${proRatedText(made.proRated, base, unit, runsFromWait(made))}`
       : undefined,
   ].filter((sentence) => sentence !== undefined);
   return (

@@ -645,4 +645,44 @@ describe("the Leave year of a Policy being set up", () => {
       months: 0,
     });
   });
+
+  it("notes a Waiting period that doesn't match its months after the Start date, on each step it's set on", async () => {
+    const type = await offered("Setup unwaited leave");
+    const wizard = await setUp("Ecuador");
+    await next(wizard);
+    const noted = () =>
+      wizard
+        .queryByRole("note", { name: "Waiting periods" })
+        ?.textContent.includes(
+          "Setup unwaited leave has no Waiting period, so a Worker has a share of it for their first 6 months",
+        ) ?? false;
+    expect(noted()).toBe(false);
+    fireEvent.click(
+      row(wizard, "Leave year starts").getByRole("button", { name: "Change" }),
+    );
+    const leaveYear = await editor("Leave year in Ecuador");
+    fireEvent.click(
+      leaveYear.getByRole("radio", { name: "By each Worker’s Start date" }),
+    );
+    await chooseOption(leaveYear, "Starts", "6 months after it");
+    await done("Leave year in Ecuador");
+    expect(noted()).toBe(true);
+
+    await next(wizard);
+    expect(noted()).toBe(true);
+    fireEvent.click(
+      row(wizard, type.name).getByRole("button", { name: "Change" }),
+    );
+    const settings = await editor(`${type.name} in Ecuador`);
+    expect(
+      settings.getByRole("note", { name: "Waiting periods" }),
+    ).toHaveTextContent(/^Setup unwaited leave has no Waiting period/);
+    await chooseOption(settings, "Waiting period", "In months");
+    fireEvent.change(
+      settings.getByRole("spinbutton", { name: "Waiting period length" }),
+      { target: { value: "6" } },
+    );
+    await done(`${type.name} in Ecuador`);
+    await waitFor(() => expect(noted()).toBe(false));
+  });
 });

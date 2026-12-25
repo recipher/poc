@@ -1,7 +1,13 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
@@ -918,6 +924,174 @@ describe("a Type's carry-over rule in the grid", () => {
     expect(edited).toHaveTextContent(
       "Recorded leaveNot set here → 25 days a year, approval in advance, no backdating, up to 2 days carry over",
     );
+  });
+});
+
+describe("a Leave year that starts some months after the Start date", () => {
+  /** Its note where a Type's Waiting period doesn't match, `name`'s line. */
+  const noted = (
+    scope: Pick<typeof screen, "queryByRole">,
+    name: string,
+  ): string | null => {
+    const note = scope.queryByRole("note", { name: "Waiting periods" });
+    return (
+      note &&
+      (within(note)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent)
+        .find((text) => text.startsWith(name)) ??
+        null)
+    );
+  };
+  const none = (name: string) =>
+    `${name} has no Waiting period, so a Worker has a share of it for their first 6 months, and a full Allowance after that.`;
+
+  it("is chosen from on it to 11 months after it, the preview, grid and History saying which", async () => {
+    const eritrea = await addedPolicy("ER");
+    const aardvark = await offered("Aardvark yearly leave", {
+      ...annual,
+      counting: {
+        per: "leaveYear",
+        allowance: 10,
+        waitingPeriod: {
+          length: 6,
+          unit: "months",
+          variant: "nothingUntilEnd",
+        },
+        steps: {
+          countFrom: "reachedIn",
+          list: [{ months: 18, allowance: 11 }],
+        },
+        carryOver: noCarryOver,
+      },
+    });
+    open("/policies/ER");
+    fireEvent.click(
+      await (
+        await grid("Eritrea")
+      ).findByRole("button", { name: /^Leave year starts/ }),
+    );
+    const form = await dialog();
+    fireEvent.click(
+      form.getByRole("radio", { name: "By each Worker’s Start date" }),
+    );
+    const starts = form.getByRole("combobox", { name: "Starts" });
+    expect(starts).toHaveTextContent("on it");
+    fireEvent.click(starts);
+    fireEvent.keyDown(starts, { key: "Enter" });
+    const options = within(await screen.findByRole("listbox"))
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+    expect(options).toHaveLength(12);
+    expect([options[0], options[1], options[11]]).toEqual([
+      "on it",
+      "1 month after it",
+      "11 months after it",
+    ]);
+    fireEvent.click(screen.getByRole("option", { name: "6 months after it" }));
+
+    const preview = within(form.getByRole("region", { name: "Preview" }));
+    fireEvent.change(preview.getByLabelText("Someone who starts on"), {
+      target: { value: "2026-04-01" },
+    });
+    await chooseOption(preview, "would have, of", aardvark.name);
+    expect(
+      within(preview.getByRole("list", { name: "Their first Leave years" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "1 Oct 2025 – 30 Sep 20260 daysin the Waiting period",
+      "1 Oct 2026 – 30 Sep 202710 days",
+      "1 Oct 2027 – 30 Sep 202811 days1 year 6 months on 1 Oct 2027",
+      "1 Oct 2028 – 30 Sep 202911 days",
+    ]);
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    expect(
+      await (
+        await grid("Eritrea")
+      ).findByRole("button", {
+        name: "Leave year starts: 6 months after each Worker’s Start date",
+      }),
+    ).toBeVisible();
+    expect((await policies.policyAt("ER", null))?.leaveYear).toEqual({
+      from: "startDate",
+      months: 6,
+    });
+    expect(eritrea.leaveYear).toBeNull();
+    cleanup();
+    open("/policies/ER?view=changes");
+    const [edited] = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(edited).toHaveTextContent(
+      "Leave year startsFrom the layer above → 6 months after each Worker’s Start date",
+    );
+  });
+
+  it("notes a Waiting period that doesn't match in its dialog, the Type's and under the grid, while it holds", async () => {
+    const type = await offered("Unwaited leave");
+    const lesotho = await addedPolicy("LS");
+    await policies.setLeaveYear(lesotho.id, { from: "startDate", months: 0 });
+    open("/policies/LS");
+
+    // In the Leave year dialog, as the months are chosen.
+    fireEvent.click(
+      await (
+        await grid("Lesotho")
+      ).findByRole("button", { name: /^Leave year starts/ }),
+    );
+    expect(noted(screen, type.name)).toBeNull();
+    const form = await dialog();
+    await chooseOption(form, "Starts", "6 months after it");
+    expect(noted(form, type.name)).toBe(none(type.name));
+    // Never refused.
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    // Under the grid.
+    const cell = async () =>
+      (await grid("Lesotho")).findByRole("button", {
+        name: new RegExp(`^${type.name}: `),
+      });
+    await waitFor(() => expect(noted(screen, type.name)).toBe(none(type.name)));
+
+    // In the Type's dialog, of that Type alone, as it's typed.
+    fireEvent.click(await cell());
+    const settings = await dialog();
+    const line = () =>
+      settings.queryByRole("note", { name: "Waiting periods" })?.textContent;
+    expect(line()).toBe(none(type.name));
+    await chooseOption(settings, "Waiting period", "In months");
+    expect(line()).toBeUndefined();
+    const typed = (length: string) =>
+      fireEvent.change(
+        settings.getByRole("spinbutton", { name: "Waiting period length" }),
+        { target: { value: length } },
+      );
+    typed("3");
+    expect(line()).toBe(
+      "Unwaited leave’s Waiting period is 3 months, but the first full Leave year starts after 6. A Worker has a share of it in between.",
+    );
+    typed("8");
+    expect(line()).toMatch(/A Worker waits 2 months into that year/);
+    typed("6");
+    expect(line()).toBeUndefined();
+    await chooseOption(
+      settings,
+      "During the Waiting period",
+      "Earned from the Start date, credited once it’s over",
+    );
+    expect(line()).toMatch(/^Unwaited leave is earned during its Waiting/);
+    await chooseOption(
+      settings,
+      "During the Waiting period",
+      "Nothing is earned until it ends",
+    );
+    fireEvent.click(settings.getByRole("button", { name: "Save" }));
+
+    // It matches now, so its line has gone.
+    await waitFor(() => expect(noted(screen, type.name)).toBeNull());
+    expect(await cell()).toHaveTextContent("Waiting period of 6 months");
   });
 });
 

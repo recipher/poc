@@ -98,6 +98,33 @@ describe("How many Workers' Leave years move", () => {
     expect(await moving("BW", acme, january)).toBe(1);
   });
 
+  it("counts them where the kind of Leave year changes, either way, but not one it leaves where it was", async () => {
+    // One started on a 1 January, so either kind draws the same years.
+    const [ada, kenji] = [await workerIn("BF"), await workerIn("BF")];
+    const starts = (id: string, startDate: string) =>
+      owner
+        .updateTable("workerCopies")
+        .set({ startDate })
+        .where("id", "=", id)
+        .execute();
+    await starts(ada.id, "2024-01-01");
+    await starts(kenji.id, "2024-04-01");
+    const policy = await policyAt("BF", null, january);
+    const byStart = (months: number): LeaveYear => ({
+      from: "startDate",
+      months,
+    });
+    expect(await moving("BF", null, byStart(0))).toBe(1);
+    expect(await moving("BF", null, byStart(6))).toBe(2);
+    // 9 months after 1 April is 1 January; after 1 January, 1 October.
+    expect(await moving("BF", null, byStart(9))).toBe(1);
+
+    await policies.setLeaveYear(policy.id, byStart(0));
+    expect(await moving("BF", null, january)).toBe(1);
+    expect(await moving("BF", null, byStart(0))).toBe(0);
+    expect(await moving("BF", null, byStart(6))).toBe(2);
+  });
+
   it("counts a Worker with a closed Leave year, and writes and announces nothing", async () => {
     const annual: TypeSettings = {
       approval: true,
@@ -125,6 +152,15 @@ describe("How many Workers' Leave years move", () => {
     ]);
 
     expect(await moving("CV", null, april)).toBe(1);
+    // By the Start date too, the next after the closed one cut down, and
+    // back to the day it closed on, nobody.
+    const { startDate } = await owner
+      .selectFrom("workerCopies")
+      .select("startDate")
+      .where("id", "=", worker.id)
+      .executeTakeFirstOrThrow();
+    expect(startDate.slice(5)).not.toBe("01-01");
+    expect(await moving("CV", null, { from: "startDate", months: 0 })).toBe(1);
 
     expect(await policies.policyAt("CV", null)).toEqual(policy);
     expect(await readCarryOvers(db, [worker.id])).toEqual(closed);
@@ -132,6 +168,9 @@ describe("How many Workers' Leave years move", () => {
     // Once it's saved they've moved, and nobody is told.
     await policies.setLeaveYear(policy.id, april);
     expect(await moving("CV", null, april)).toBe(0);
+    await policies.setLeaveYear(policy.id, { from: "startDate", months: 0 });
+    expect(await moving("CV", null, january)).toBe(1);
+    expect(await moving("CV", null, { from: "startDate", months: 0 })).toBe(0);
     expect(publisher.published).toEqual([]);
   });
 });

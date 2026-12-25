@@ -31,7 +31,12 @@ import {
 import { entitlementsDataContext } from "../data/entitlements.server";
 import { policiesDataContext } from "../data/policies.server";
 import { timeDataContext } from "../data/workers.server";
-import { type Entitlement, signedText, sumText } from "../lib/balances";
+import {
+  type Entitlement,
+  noneYetText,
+  signedText,
+  sumText,
+} from "../lib/balances";
 import { carryOverStatusOf } from "../lib/carry-overs-explained";
 import { shortDayText } from "../lib/days";
 import { occasionLeftText } from "../lib/occasion-figures";
@@ -271,7 +276,8 @@ function RollingCell({
 /**
  * The Entitlements Section: the search, the table of Workers by the Types
  * that count, which scrolls sideways with the Worker column pinned, each
- * cell the Entitlement and its sum where it differs from the Allowance,
+ * cell the Entitlement and its sum where it differs from the Allowance, or
+ * "None yet" and what's to come in a part year that gives nothing,
  * opening the Adjustment dialog; and the Adjustments made beneath.
  */
 export default function Entitlements({ loaderData }: Route.ComponentProps) {
@@ -481,10 +487,10 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                               </td>
                             );
                           }
-                          const sum = sumText(
-                            entitlement.current,
-                            entitlement.unit,
-                          );
+                          const { noneYet } = entitlement;
+                          const sum = noneYet
+                            ? noneYetText(noneYet, entitlement.unit)
+                            : sumText(entitlement.current, entitlement.unit);
                           const status = statusOf(entitlement.current, today);
                           return (
                             // A cell 1px high grows to its row's height, and
@@ -509,9 +515,11 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                                 }
                               >
                                 <span className="block font-medium tabular-nums">
-                                  {entitlement.unit === "hours"
-                                    ? hoursText(entitlement.current.days)
-                                    : entitlement.current.days}
+                                  {noneYet
+                                    ? "None yet"
+                                    : entitlement.unit === "hours"
+                                      ? hoursText(entitlement.current.days)
+                                      : entitlement.current.days}
                                 </span>
                                 {sum && (
                                   <span className="block text-xs whitespace-nowrap text-muted-foreground tabular-nums">

@@ -1240,7 +1240,7 @@ export const policyMessages = {
   month: "Choose a month",
   leaveYearFrom:
     "Choose the same day for everyone, or each Worker’s Start date",
-  monthsAfterStart: "Choose the Start date itself",
+  monthsAfterStart: "Choose the Start date, or 1 to 11 months after it",
   holidays: "Choose Fixed or Floating",
   holidaysTypeId: "Choose the Type they’re added to",
   timesheet: "Choose Off, Optional or Required",

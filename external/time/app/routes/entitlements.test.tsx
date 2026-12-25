@@ -244,6 +244,44 @@ describe("the Entitlements Section", () => {
     );
   });
 
+  it("says None yet and what's to come in a cell whose part year gives nothing", async () => {
+    const iceland = await policies.addPolicy("IS", null);
+    if (!iceland.ok) throw new Error("Iceland was refused");
+    await policies.setLeaveYear(iceland.value.id, {
+      from: "startDate",
+      months: 6,
+    });
+    await policies.setPolicyType(iceland.value.id, annual.id, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 10,
+        waitingPeriod: {
+          length: 6,
+          unit: "months",
+          variant: "nothingUntilEnd",
+        },
+        carryOver: noCarryOver,
+      },
+    });
+    const moved = worker("Catalina Muñoz");
+    await owner
+      .updateTable("workerCopies")
+      .set({ country: "IS", startDate: "2026-10-01" })
+      .where("id", "=", moved.id)
+      .execute();
+    open(`/entitlements?q=${encodeURIComponent(moved.name)}`, "2026-11-02");
+
+    expect(await cell(moved.name)).toHaveTextContent(
+      /^None yet10 days from 1 Apr 2027$/,
+    );
+    fireEvent.click(await cell(moved.name));
+    expect((await madeUp())[0]).toBe(
+      "Allowance10 a Leave year. The day after the Waiting period, 1 Apr 2027, is after this Leave year, so there’s none of it.0",
+    );
+  });
+
   it("makes an Adjustment from a cell, this Leave year or the next, with a reason", async () => {
     const tendai = worker("Tendai Moyo");
     open("/entitlements?q=tendai");

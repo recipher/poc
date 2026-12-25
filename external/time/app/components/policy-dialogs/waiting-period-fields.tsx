@@ -15,12 +15,14 @@ import {
   waitingPeriodText,
   waitingPeriodUnits,
 } from "../../lib/policies";
+import { WaitingPeriodNotes } from "./waiting-period-notes";
 
 /**
  * A Type's Waiting period in its settings dialog (ADR 0097): left to the
  * layer above (`above`), none, or a length in months, weeks or days with
  * its variant, starting from the Policy's own (`own`). The Default sends
- * nothing for none, as none is what a Type without one has.
+ * nothing for none, as none is what a Type without one has. Under them, a
+ * note where the one chosen doesn't match the Leave year.
  */
 export function WaitingPeriodFields({
   isDefault,
@@ -28,6 +30,7 @@ export function WaitingPeriodFields({
   above,
   values,
   errors,
+  noteOf,
 }: {
   isDefault: boolean;
   own: WaitingPeriodSetting | null | undefined;
@@ -35,6 +38,8 @@ export function WaitingPeriodFields({
   /** What was typed, when the action refused it. */
   values: Record<string, string> | undefined;
   errors: Partial<Record<string, string>>;
+  /** What to note of the one chosen, if anything (`waitingPeriodNoteOf`). */
+  noteOf: (waitingPeriod: WaitingPeriodSetting) => string | undefined;
 }) {
   const id = useId();
   const set = own && own !== "none" ? own : undefined;
@@ -46,8 +51,31 @@ export function WaitingPeriodFields({
   const [variant, setVariant] = useState(
     values?.waitingPeriodVariant ?? set?.variant ?? "nothingUntilEnd",
   );
+  const [length, setLength] = useState(
+    values?.waitingPeriodLength ?? (set ? String(set.length) : ""),
+  );
   const sends = choice !== "inherit" && (!isDefault || choice !== "none");
   const unit = waitingPeriodUnits.find((each) => each === choice);
+  // Nothing while its length isn't one: saving says what's wrong with it.
+  const isLength =
+    unit &&
+    Number.isInteger(Number(length)) &&
+    Number(length) >= 1 &&
+    Number(length) <= mostWaitingPeriod[unit];
+  const chosen: WaitingPeriodSetting | undefined =
+    unit === undefined
+      ? choice === "inherit"
+        ? (above ?? "none")
+        : "none"
+      : isLength
+        ? {
+            length: Number(length),
+            unit,
+            variant:
+              variant === "creditedAtEnd" ? "creditedAtEnd" : "nothingUntilEnd",
+          }
+        : undefined;
+  const note = chosen && noteOf(chosen);
   return (
     <>
       <FormField
@@ -103,10 +131,8 @@ export function WaitingPeriodFields({
                   min={1}
                   max={mostWaitingPeriod[unit]}
                   className="w-24"
-                  defaultValue={
-                    values?.waitingPeriodLength ??
-                    (set ? String(set.length) : "")
-                  }
+                  value={length}
+                  onChange={(event) => setLength(event.target.value)}
                 />
               )}
             </FormField>
@@ -148,6 +174,7 @@ export function WaitingPeriodFields({
           </div>
         </div>
       )}
+      {note && <WaitingPeriodNotes notes={[{ typeId: "its", text: note }]} />}
     </>
   );
 }

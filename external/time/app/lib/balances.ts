@@ -677,7 +677,67 @@ export interface Balance {
    * too. Only the next is ever told, as a Policy may change the rest.
    */
   beyondNextStep?: "next" | "allowance";
+  /**
+   * What's to come and when, where the Leave year gives nothing: only given
+   * all their Leave years (`noneYetOf`).
+   */
+  noneYet?: NoneYet;
 }
+
+/**
+ * What a Leave year that gives nothing yet is waiting for: nothing of its
+ * Type until `from`, then `days` of it, as pages and Tools say it.
+ */
+export interface NoneYet {
+  /** The first day any of it is theirs, in a later Leave year. */
+  from: string;
+  /** What that Leave year's Entitlement is, in the Type's unit. */
+  days: number;
+  /** Whether it's earned month by month from then, not all theirs at once. */
+  earnedMonthly?: true;
+}
+
+/**
+ * What the Worker is waiting for in the Leave year `bounds`, not over on
+ * `today`, where its `entitlement` is nothing because a Waiting period runs
+ * past its end, as Japan's first part year (ADR 0104): the one place that
+ * says so. Nothing where the year gives anything, an Adjustment included, or
+ * they leave before any is theirs. `entitlementIn` gives their Entitlement of
+ * the Type in another of their `leaveYears`.
+ */
+export function noneYetOf({
+  entitlement: { days, waitingPeriod },
+  bounds,
+  leaveYears,
+  entitlementIn,
+  accrual,
+  today,
+}: {
+  entitlement: Entitlement;
+  bounds: LeaveYearBounds;
+  leaveYears: WorkerLeaveYears;
+  entitlementIn: (leaveYear: WorkerLeaveYear) => Entitlement;
+  accrual: Accrual | null | undefined;
+  today: string;
+}): NoneYet | undefined {
+  if (days !== 0 || !waitingPeriod || waitingPeriod.cutShortBy) return;
+  const { yoursFrom: from } = waitingPeriod;
+  if (from <= bounds.end || today > bounds.end) return;
+  const toCome = entitlementIn(leaveYearHolding(leaveYears, from)).days;
+  if (toCome <= 0) return;
+  return {
+    from,
+    days: toCome,
+    ...(accrual === "monthly" && { earnedMonthly: true }),
+  };
+}
+
+/** What's to come after "None yet": "10 days from 1 Apr 2027". */
+export const noneYetText = (
+  { from, days, earnedMonthly }: NoneYet,
+  unit: DayUnit = "days",
+) =>
+  `${amountText(days, unit)} from ${shortDayText(from)}${earnedMonthly ? ", earned monthly" : ""}`;
 
 /** What's earned by `day`, including a share landing that day. */
 export function earnedBy({ entitlement, bounds }: Balance, day: string) {
@@ -710,7 +770,7 @@ export function earnedBy({ entitlement, bounds }: Balance, day: string) {
  * protecting Types would newly protect too.
  */
 export function balancesOf({
-  leaveYear: { year, bounds, cutFrom },
+  leaveYear,
   leaveYears,
   types,
   startDate,
@@ -783,6 +843,7 @@ export function balancesOf({
   patterns?: readonly WorkingPattern[];
   fullTimeWeek?: FullTimeWeek;
 }): Balance[] {
+  const { year, bounds, cutFrom } = leaveYear;
   const averageOn = averageWorkingDays(patterns, standardDay);
   const proRateBy: ProRateBy | undefined = fullTimeWeek && {
     patterns,
@@ -804,32 +865,44 @@ export function balancesOf({
     const carried = carryOvers
       .filter(({ typeId }) => typeId === type.id)
       .map((carryOver) => carryOverIn(carryOver, unit, averageOn));
-    const entitlement = entitlementOf({
-      allowance: counting.allowance,
-      steps: counting.steps,
-      accrual: counting.accrual ?? null,
-      // Given whatever the Policy says, as a closed year reads its
-      // Carry-over's list.
-      ...(pausing.length > 0 && {
-        paused: { by: counting.pausedBy ?? [], pieces: pausing },
-      }),
-      closes,
-      waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
-      bounds,
-      cutFrom,
-      employment: { startDate, leavingDate, serviceDate },
-      adjustments: adjustments.filter(({ typeId }) => typeId === type.id),
-      carryOvers: carried,
-      use: { days: own, today },
-      held: floatingInto?.typeId === type.id ? floatingInto.held : undefined,
-      unit,
-      standardDay,
-      averageOn,
-      ...(leaveYears && {
-        yearHolding: (day) => leaveYearHolding(leaveYears, day).bounds,
-      }),
-      ...(proRateBy && counting.proRate !== false ? { proRateBy } : {}),
-    });
+    const entitlementIn = ({ bounds, cutFrom }: WorkerLeaveYear) =>
+      entitlementOf({
+        allowance: counting.allowance,
+        steps: counting.steps,
+        accrual: counting.accrual ?? null,
+        // Given whatever the Policy says, as a closed year reads its
+        // Carry-over's list.
+        ...(pausing.length > 0 && {
+          paused: { by: counting.pausedBy ?? [], pieces: pausing },
+        }),
+        closes,
+        waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
+        bounds,
+        cutFrom,
+        employment: { startDate, leavingDate, serviceDate },
+        adjustments: adjustments.filter(({ typeId }) => typeId === type.id),
+        carryOvers: carried,
+        use: { days: own, today },
+        held: floatingInto?.typeId === type.id ? floatingInto.held : undefined,
+        unit,
+        standardDay,
+        averageOn,
+        ...(leaveYears && {
+          yearHolding: (day) => leaveYearHolding(leaveYears, day).bounds,
+        }),
+        ...(proRateBy && counting.proRate !== false ? { proRateBy } : {}),
+      });
+    const entitlement = entitlementIn(leaveYear);
+    const noneYet =
+      leaveYears &&
+      noneYetOf({
+        entitlement,
+        bounds,
+        leaveYears,
+        entitlementIn,
+        accrual: counting.accrual,
+        today,
+      });
     const { service } = entitlement;
     const { steps } = counting;
     const told =
@@ -914,6 +987,7 @@ export function balancesOf({
         ...(yearEnd && yearEnd.left !== 0 ? { yearEnd } : {}),
         ...(stepToCome && { stepToCome }),
         ...(beyondNextStep && { beyondNextStep }),
+        ...(noneYet && { noneYet }),
       },
     ];
   });
@@ -1573,6 +1647,14 @@ const adjustmentText = (adjustment: Adjustment) =>
   `${adjustment.madeBy.name} ${adjustment.days < 0 ? "took away" : "added"} ${amountText(Math.abs(adjustment.days), adjustment.unit ?? "days")} on ${madeAtText(adjustment.madeAt)}: “${adjustment.reason}”.`;
 
 /**
+ * Whether the day an Entitlement's pro-rating runs from is the one after a
+ * Waiting period in which nothing is earned, not the Start date.
+ */
+export const runsFromWait = ({ proRated, waitingPeriod }: Entitlement) =>
+  waitingPeriod?.variant === "nothingUntilEnd" &&
+  proRated?.from === waitingPeriod.yoursFrom;
+
+/**
  * How `entitlement` of the Type `typeName` is made up, in sentences: the
  * Allowance a Leave year, where the Start date or the Leaving date
  * pro-rates it what it comes to and why, or a Waiting period that a
@@ -1610,13 +1692,7 @@ export function madeUpText(
     );
   } else if (proRated && allowance > 0) {
     sentences.push(
-      proRatedText(
-        proRated,
-        days,
-        unit,
-        waitingPeriod?.variant === "nothingUntilEnd" &&
-          proRated.from === waitingPeriod.yoursFrom,
-      ),
+      proRatedText(proRated, days, unit, runsFromWait(entitlement)),
     );
   }
   if (paused) sentences.push(pausedText(paused, unit, days));
@@ -1812,7 +1888,10 @@ export interface CarriedRow {
 
 /** A Balance's card in rows (ADR 0073), carried days used first. */
 export interface BalanceRows {
-  /** Fraction across the bar and the line beneath it, only on Accrual. */
+  /**
+   * Fraction across the bar and the line beneath it, only on Accrual or in a
+   * Waiting period, and not in a Leave year that gives nothing (`noneYet`).
+   */
   accrual?: { tick: number; line: string };
   /**
    * An amber line for each piece of Standing Time off beyond what will
@@ -1876,7 +1955,8 @@ function accrualRowOf(
   used: number,
 ) {
   const accrual = accrualOf(balance, today);
-  if (!accrual) return undefined;
+  // "None yet" says it where the Leave year gives nothing.
+  if (!accrual || balance.noneYet) return undefined;
   const { earned, next, allYoursOn } = accrual;
   const { days } = balance.entitlement;
   // Carried days have their own bars. This year's bar stretches to fit

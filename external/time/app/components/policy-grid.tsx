@@ -65,6 +65,7 @@ import {
   ruleText,
   type SchedulingRule,
 } from "../lib/scheduling";
+import { waitingPeriodNotesIn } from "../lib/waiting-period-note";
 import { CasesRow } from "./cases-row";
 import { CasesDialog } from "./policy-dialogs/cases-dialog";
 import { FormError } from "./policy-dialogs/dialog-parts";
@@ -78,6 +79,7 @@ import { TimesheetDialog } from "./policy-dialogs/timesheet-dialog";
 import { TypeNameDialog } from "./policy-dialogs/type-name-dialog";
 import { StepsDialog } from "./policy-dialogs/steps-dialog";
 import { TypeSettingsDialog } from "./policy-dialogs/type-settings-dialog";
+import { WaitingPeriodNotes } from "./policy-dialogs/waiting-period-notes";
 import { StepsRow } from "./steps-row";
 
 const upperFirst = (text: string) =>
@@ -602,7 +604,8 @@ function SchedulingRulesRow({
  * the dialog that sets it; another column's heading opens that Policy.
  * Archived Types show only with "Show archived Types", which the address
  * keeps. Under it, Add a Type. Narrow, it scrolls sideways, the Type column
- * pinned.
+ * pinned. A note under it says where a Type's Waiting period doesn't match
+ * the Leave year (`waitingPeriodNotesIn`).
  */
 export function PolicyGrid({
   stack,
@@ -1024,6 +1027,7 @@ export function PolicyGrid({
           )}
         </p>
       )}
+      <WaitingPeriodNotes notes={waitingPeriodNotesIn(stack, types)} />
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <Button
           variant="outline"
@@ -1080,6 +1084,7 @@ export function PolicyGrid({
             }
             typeName={typeName}
             types={types}
+            leaveYear={resolveLeaveYear(stack).leaveYear}
             open={open.dialog === "settings"}
             onOpenChange={closing}
             standardDay={resolveStandardDay(stack).minutes}
