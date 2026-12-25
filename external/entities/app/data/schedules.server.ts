@@ -73,6 +73,7 @@ import {
   cyclesOfPayGroup,
   listDraftsIn,
   listOffCycleSchedulesIn,
+  landedPayDateOf,
   listSchedulesIn,
   offCyclesOfPayGroup,
   type DraftListing,
@@ -94,8 +95,9 @@ export interface ScheduleListing extends ScheduleLegalEntity {
    * Its Pay groups, open ones first, then Archived ones, each by name,
    * ignoring case, then id, each with whether it's Archived, the last day
    * of its last Live Schedule's period: how far its Live Schedules run,
-   * `null` for none (its Regular cycle's), and its Drafts, of every Cycle,
-   * and how many of them are Out of date.
+   * `null` for none (its Regular cycle's), and its Drafts awaiting
+   * approval, of every Cycle and Off-cycle, and how many of them are Out of
+   * date.
    */
   payGroups: {
     id: string;
@@ -143,7 +145,7 @@ export interface GeneratableLegalEntity {
   payGroups: { id: string; name: string }[];
 }
 
-/** How many Drafts there are, and how many of them are Out of date. */
+/** How many Drafts await approval, and how many of them are Out of date. */
 export interface DraftReview {
   drafts: number;
   outOfDate: number;
@@ -269,9 +271,9 @@ export interface SchedulesData {
     draftIds: readonly string[],
   ): Promise<DiscardSchedulesResult>;
   /**
-   * How many Drafts there are, of every Pay group, Cycle and Off-cycle, and
-   * how many of them are Out of date: what awaits approval, an
-   * Administrator's read alone.
+   * How many Drafts await approval, of every Pay group, Cycle and Off-cycle,
+   * and how many of them are Out of date, leaving out those that can only be
+   * discarded: an Administrator's read alone.
    */
   countAllDrafts(): Promise<DraftReview>;
   /**
@@ -311,19 +313,23 @@ async function reviewedSchedulesOf(db: Kysely<DB>, payGroupId: string) {
 }
 
 /**
- * How many Drafts the Pay group `payGroupId` has, of every Cycle and
- * Off-cycle, and how many are Out of date.
+ * How many Drafts the Pay group `payGroupId` has awaiting approval, of
+ * every Cycle and Off-cycle, and how many are Out of date. One that can
+ * only be discarded isn't counted: approving refuses one whose Pay period
+ * is wholly past (UTC), or an Off-cycle's whose Pay date, as moved, is
+ * (`approveSchedules`). Change one rule, change the other.
  */
 async function draftCounts(
   db: Kysely<DB>,
   payGroupId: string,
 ): Promise<DraftReview> {
+  const today = todayInUtc();
   const drafts = [];
   for (const { key } of await cyclesOfPayGroup(db, payGroupId)) {
     const periods = await recalculateDrafts(
       db,
       key,
-      await listSchedulesIn(db, key),
+      (await listSchedulesIn(db, key)).filter(({ last }) => last >= today),
     );
     drafts.push(...periods.flatMap(({ draft }) => (draft ? [draft] : [])));
   }
@@ -333,12 +339,29 @@ async function draftCounts(
       key,
       await listOffCycleSchedulesIn(db, key),
     );
-    if (draft) drafts.push(draft);
+    if (
+      draft &&
+      ((await landedPayDateOf(db, draft.id)) >= today ||
+        // Re-dated since, it can be generated again.
+        (draft.outOfDate && (await pickedPayDateOf(db, key)) >= today))
+    ) {
+      drafts.push(draft);
+    }
   }
   return {
     drafts: drafts.length,
     outOfDate: drafts.filter(({ outOfDate }) => outOfDate).length,
   };
+}
+
+/** The Pay date picked for the Off-cycle `offCycle`, before any move. */
+async function pickedPayDateOf(db: Kysely<DB>, offCycle: OffCycleKey) {
+  const { payDate } = await db
+    .selectFrom("offCycles")
+    .select("payDate")
+    .where("id", "=", offCycle.offCycleId)
+    .executeTakeFirstOrThrow();
+  return payDate;
 }
 
 /**

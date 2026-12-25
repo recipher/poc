@@ -31,6 +31,7 @@ import {
   cyclesOfPayGroup,
   discardDrafts,
   discardReasons,
+  landedPayDateOf,
   listOffCycleSchedulesIn,
   listSchedulesIn,
   lockPayGroupSchedules,
@@ -62,7 +63,9 @@ export interface Approved {
  * Draft's Pay date, as moved, is before today (UTC: its Milestones past
  * don't count), or a chosen Draft isn't one of its Drafts any more
  * (replaced, discarded or approved since the page loaded). Out of date
- * Drafts are refused apart, named (`OutOfDateRefusal`).
+ * Drafts are refused apart, named (`OutOfDateRefusal`). The Schedules list
+ * and Home count no Draft refused as past (`draftCounts` in
+ * `schedules.server.ts`).
  */
 export type ApproveRefusal =
   | PayGroupLockRefusal
@@ -160,17 +163,6 @@ async function chosenDrafts(
   }
   if (drafts.length !== chosen.size) return { ok: false, failure: "changed" };
   return { ok: true, value: drafts };
-}
-
-/** The Pay date of the Schedule `scheduleId`, where it landed. */
-async function landedPayDateOf(trx: Transaction<DB>, scheduleId: string) {
-  const { landed } = await trx
-    .selectFrom("scheduleDates")
-    .select("landed")
-    .where("scheduleId", "=", scheduleId)
-    .where("side", "=", "pay-date")
-    .executeTakeFirstOrThrow();
-  return landed;
 }
 
 /**
