@@ -19,6 +19,7 @@ import {
   payRunRecord,
   supersessionReason,
 } from "./pay-run-history.server.ts";
+import { lockOffCycle } from "./pay-run-snapshot.server.ts";
 import {
   announcePayRunAdded,
   announcePayRunChanged,
@@ -70,6 +71,9 @@ export async function receiveSchedule(
 ): Promise<void> {
   const { schedule } = event.detail;
   await db.transaction().execute(async (trx) => {
+    if (schedule.offCycleId !== null) {
+      await lockOffCycle(trx, schedule.offCycleId);
+    }
     // `on conflict do nothing` with no target: a duplicate `schedule_id`
     // and a schedule key already held alike insert nothing.
     const added = await trx
