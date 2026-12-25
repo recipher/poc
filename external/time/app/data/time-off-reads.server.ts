@@ -60,6 +60,10 @@ import {
 } from "./time-off-core.server.ts";
 import { requestsOfOthers } from "./workers.server.ts";
 import { readClosedYears } from "./closed-years.server.ts";
+import {
+  readStandingDays,
+  readTimeOffTouching,
+} from "./standing-time-off.server.ts";
 
 /** Time off with its Type and its Worker's Copy, as a query. */
 type TimeOffOfWorkers<Row> = SelectQueryBuilder<
@@ -386,21 +390,8 @@ export function createTimeOffReads(
     to: string,
     states: readonly State[],
   ) => {
-    const rows = await timeOffQuery(db)
-      .where("timeOff.workerId", "=", workerId)
-      .where("timeOff.state", "in", states)
-      .where("timeOff.firstDay", "<=", to)
-      .where((eb) =>
-        eb.or([
-          eb("timeOff.lastDay", "is", null),
-          eb("timeOff.lastDay", ">=", from),
-        ]),
-      )
-      .orderBy("timeOff.firstDay")
-      .orderBy("timeOff.id")
-      .execute();
-    // The query keeps only rows in `states`.
-    return rows.map(timeOffOf) as (TimeOff & { state: State })[];
+    const spans = [{ workerId, from, to }];
+    return (await readTimeOffTouching(db, spans, states)).get(workerId)!;
   };
 
   const reads: TimeOffReads = {
@@ -446,12 +437,7 @@ export function createTimeOffReads(
     },
 
     firstBalances(workerIds, today) {
-      return readFirstBalances(
-        db,
-        { policies, timeOff: reads },
-        workerIds,
-        today,
-      );
+      return readFirstBalances(db, policies, workerIds, today);
     },
 
     standingTimeOff(workerId, from, to) {
@@ -646,50 +632,8 @@ export function createTimeOffReads(
     },
 
     async standingDays(workerId, from, to, today) {
-      const [rows, since] = await Promise.all([
-        db
-          .selectFrom("timeOffDays")
-          .innerJoin("timeOff", "timeOff.id", "timeOffDays.timeOffId")
-          .select([
-            "timeOff.typeId",
-            "timeOff.state",
-            "timeOffDays.date",
-            "timeOffDays.amount",
-            "timeOffDays.minutes",
-          ])
-          .where("timeOff.workerId", "=", workerId)
-          .where("timeOff.state", "in", standingStates)
-          // Time off for an Arrival or an Occasion counts against it alone,
-          // in its own unit.
-          .where("timeOff.arrivalId", "is", null)
-          .where("timeOff.occasionId", "is", null)
-          .where("timeOffDays.date", ">=", from)
-          .where("timeOffDays.date", "<=", to)
-          .orderBy("timeOffDays.date")
-          .orderBy("timeOff.id")
-          .execute(),
-        openSince(db, workerId, today),
-      ]);
-      const stored = rows.map((row) => ({
-        typeId: row.typeId,
-        state: row.state as StandingDay["state"],
-        date: row.date,
-        amount: Number(row.amount),
-        minutes: row.minutes,
-      }));
-      if (!since || since.open.occasionId !== null) return stored;
-      const workedOut = since.days
-        .filter(({ date }) => date >= from && date <= to)
-        .map(({ date, amount, minutes }) => ({
-          typeId: since.open.typeId,
-          state: "recorded" as const,
-          date,
-          amount,
-          minutes,
-        }));
-      return [...stored, ...workedOut].sort((a, b) =>
-        a.date.localeCompare(b.date),
-      );
+      const spans = [{ workerId, from, to }];
+      return (await readStandingDays(db, spans, today)).get(workerId)!;
     },
 
     async arrivalDays(workerId, from, to) {

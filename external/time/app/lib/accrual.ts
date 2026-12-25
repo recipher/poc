@@ -279,22 +279,29 @@ export const pausesAccrual = (
   );
 
 /**
- * The Standing Time off that may pause Accrual in the Leave years from
- * `start` to `end`, read with `standingTimeOff`:
- * none, and nothing read, unless one of `policy`'s Types is paused by
- * another ({@link pausesAccrual}) or one of the Worker's `carryOvers`
+ * Whether a Worker's Time off may pause Accrual: one of `policy`'s Types is
+ * paused by another ({@link pausesAccrual}), or one of their `carryOvers`
  * stored a Paused by list, which its closed year stays cut by.
  */
-export const pausingTimeOff = async <Piece>(
+export const mayPause = (
   policy: { types: Parameters<typeof pausesAccrual>[0] },
+  carryOvers: readonly { pausedBy?: readonly string[] }[] = [],
+) =>
+  pausesAccrual(policy.types) ||
+  carryOvers.some(({ pausedBy }) => (pausedBy?.length ?? 0) > 0);
+
+/**
+ * The Standing Time off that may pause Accrual in the Leave years from
+ * `start` to `end`, read with `standingTimeOff`: none, and nothing read,
+ * unless some may ({@link mayPause}).
+ */
+export const pausingTimeOff = async <Piece>(
+  policy: Parameters<typeof mayPause>[0],
   { start, end }: LeaveYearBounds,
   standingTimeOff: (from: string, to: string) => Promise<Piece[]>,
-  carryOvers: readonly { pausedBy?: readonly string[] }[] = [],
+  carryOvers?: Parameters<typeof mayPause>[1],
 ): Promise<Piece[]> =>
-  pausesAccrual(policy.types) ||
-  carryOvers.some(({ pausedBy }) => (pausedBy?.length ?? 0) > 0)
-    ? standingTimeOff(start, end)
-    : [];
+  mayPause(policy, carryOvers) ? standingTimeOff(start, end) : [];
 
 /**
  * The first day after a Waiting period of `length` `unit`s from
