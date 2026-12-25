@@ -34,7 +34,8 @@ const { database, migration } = declareAppDatabase("home", network);
 /**
  * `HomeSubscriber`: applies Worker's, Account's, Entities' and Track's Events
  * to Home's Copies of Workers, Accounts, Legal Entities, Pay groups and Pay
- * runs, after Home's migrations, with failures kept in `HomeFailedEvents`, and nudges Home's pages when a Copy changed.
+ * runs, after Home's migrations, with failures kept in `HomeFailedEvents`,
+ * and nudges Home's pages when a Copy changed.
  */
 declareSubscriber("home", {
   database,
