@@ -259,7 +259,11 @@ describe("ADR 0106's example, moved to 1 March in June 2027", () => {
     const [, short, next] = await balancesOf(ada, annual, movedOn);
     expect(short!.entitlement).toMatchObject({
       days: 4.5,
-      proRated: { from: "2027-01-01", cutDown: true, days: 59, of: 365 },
+      proRated: {
+        from: { day: "2027-01-01", reason: "cutDown" },
+        days: 59,
+        of: 365,
+      },
     });
     expect(short!.yearEnd).toMatchObject({ carried: 4.5, lapse: 0 });
     // All 25 of the next, with the 4.5, usable until its last day.
@@ -502,7 +506,10 @@ describe("A Worker with no closed Leave year", () => {
     const [first, second] = await balancesOf(ada, annual, "2027-02-02");
     expect(first).toMatchObject({
       bounds: { start: "2026-04-01", end: "2027-03-31" },
-      entitlement: { days: 4.5, proRated: { from: "2027-02-01" } },
+      entitlement: {
+        days: 4.5,
+        proRated: { from: { day: "2027-02-01", reason: "startDate" } },
+      },
     });
     expect(first!.cutFrom).toBeUndefined();
     expect(second!.bounds).toEqual({ start: "2027-04-01", end: "2028-03-31" });
@@ -535,7 +542,10 @@ describe("The Entitlements page", () => {
     const its = entitlements.find(({ type }) => type.id === annual)!;
     expect(its).toMatchObject({
       closed: { current: false, next: false },
-      current: { days: 11.5, proRated: { cutDown: true, days: 90, of: 365 } },
+      current: {
+        days: 11.5,
+        proRated: { from: { reason: "cutDown" }, days: 90, of: 365 },
+      },
       next: { days: 25 },
       // The 5 carried into it have to be used by then.
       forecast: {

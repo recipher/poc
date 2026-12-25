@@ -9,7 +9,6 @@ import { useId, useState } from "react";
 import {
   floatingText,
   proRatedText,
-  runsFromWait,
   cutDownYearText,
   cutWhileEmployed,
   signedText,
@@ -166,14 +165,14 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
         ]
       : []),
     made.proRated && made.allowance > 0
-      ? `${unit === "hours" ? hoursText(made.allowance) : made.allowance} a Leave year. ${proRatedText(made.proRated, base, unit, runsFromWait(made))}`
+      ? `${unit === "hours" ? hoursText(made.allowance) : made.allowance} a Leave year. ${proRatedText(made.proRated, base, unit)}`
       : undefined,
   ].filter((sentence) => sentence !== undefined);
   return (
     <div className="rounded-md border px-3 py-1 text-sm">
       <div className="py-1.5 text-xs text-muted-foreground">
         This Leave year, {leaveYearDatesText(current)}
-        {made.proRated?.cutDown && (
+        {made.proRated?.from?.reason === "cutDown" && (
           <span className="block">{cutDownYearText(current.start, true)}</span>
         )}
       </div>

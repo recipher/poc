@@ -8,6 +8,7 @@
  */
 import {
   employedFrom,
+  type LateStart,
   monthlyAccrualOf,
   type Paused,
   type PausingTimeOff,
@@ -99,13 +100,8 @@ export interface Employment {
  * of the year's days that leaves.
  */
 export interface ProRating {
-  /** The day it runs from, when the Start date cuts the Leave year's start. */
-  from?: string;
-  /**
-   * Whether `from` is instead the first day a cut-down Leave year counts,
-   * the one after the last that had ended (ADR 0106).
-   */
-  cutDown?: true;
+  /** The day it runs from, when the Leave year starts late, and why. */
+  from?: LateStart;
   /** The day it runs to, when the Leaving date cuts the Leave year's end. */
   to?: string;
   /** The calendar days of the Leave year from `from` to `to`, or none. */
@@ -382,12 +378,11 @@ export function entitlementOf({
     yearAllowance,
     { bounds, whole },
     // By the days employed, a Waiting period that earns nothing left out.
-    waiting
-      ? {
-          ...employment,
-          startDate: employedFrom(employment.startDate, waitedBy).day,
-        }
-      : employment,
+    employedFrom(employment.startDate, waiting && waitedBy, {
+      bounds,
+      cutFrom: cut,
+    }),
+    employment.leavingDate,
     unit,
     proRateBy,
   );
@@ -411,7 +406,7 @@ export function entitlementOf({
   const pausedBy = closed ? (closed.pausedBy ?? []) : (paused?.by ?? []);
   const accrues = closed ? pausedBy.length > 0 : accrual === "monthly";
   if (accrues && !waiting?.cutShortBy) {
-    const from = allowed.proRated?.from ?? bounds.start;
+    const from = allowed.proRated?.from?.day ?? bounds.start;
     const to = allowed.proRated?.to ?? bounds.end;
     const periods =
       allowed.proRated?.periods ?? (from <= to ? [{ from, to, ratio: 1 }] : []);
@@ -542,30 +537,27 @@ function waitingIn(
 }
 
 /**
- * An Allowance pro-rated to the days employed of the Leave year `bounds`,
- * as `entitlementOf` says, a share of the `whole` it was cut from, in
- * `unit`, and by Working pattern where `proRateBy` is given and a pattern
- * is in force in them: the Allowance × each period's ratio × its share of
- * the year's days, summed, rounded up once to a half day, or in hours to a
- * minute.
+ * An Allowance pro-rated to the days of the Leave year `bounds` from the first
+ * a Worker counts as employed (`employedFrom`) to their Leaving date, as
+ * `entitlementOf` says, a share of the `whole` it was cut from, in `unit`,
+ * and by Working pattern where `proRateBy` is given and a pattern is in force
+ * in them: the Allowance × each period's ratio × its share of the year's
+ * days, summed, rounded up once to a half day, or in hours to a minute.
  */
 function proRatedOf(
   allowance: number,
   { bounds, whole }: { bounds: LeaveYearBounds; whole: LeaveYearBounds },
-  { startDate, leavingDate }: Employment,
+  { day, reason }: ReturnType<typeof employedFrom>,
+  leavingDate: string | null | undefined,
   unit: DayUnit,
   proRateBy?: ProRateBy,
 ): Entitlement {
-  const cutDown = bounds.start > whole.start && startDate <= bounds.start;
-  const from = cutDown
-    ? bounds.start
-    : startDate > bounds.start
-      ? startDate
-      : undefined;
+  const from = reason && day > whole.start ? { day, reason } : undefined;
+  const firstDay = from?.day ?? bounds.start;
   const to =
     leavingDate != null && leavingDate < bounds.end ? leavingDate : undefined;
   const periods = proRateBy
-    ? periodsOf(from ?? bounds.start, to ?? bounds.end, proRateBy, unit)
+    ? periodsOf(firstDay, to ?? bounds.end, proRateBy, unit)
     : [];
   const patterned = periods.some(({ patternId }) => patternId !== null);
   if (from === undefined && to === undefined && !patterned) {
@@ -574,7 +566,7 @@ function proRatedOf(
   const of = dayNumber(whole.end) - dayNumber(whole.start) + 1;
   const days = Math.max(
     0,
-    dayNumber(to ?? bounds.end) - dayNumber(from ?? bounds.start) + 1,
+    dayNumber(to ?? bounds.end) - dayNumber(firstDay) + 1,
   );
   const worked = patterned
     ? periods.reduce((total, period) => total + period.days * period.ratio, 0)
@@ -592,7 +584,6 @@ function proRatedOf(
     days: rounded / parts,
     proRated: {
       ...(from !== undefined ? { from } : {}),
-      ...(cutDown ? { cutDown } : {}),
       ...(to !== undefined ? { to } : {}),
       days,
       of,

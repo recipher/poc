@@ -23,6 +23,11 @@ import {
   sourceInSumText,
 } from "./carry-overs.ts";
 import { addDays, shortDayText } from "./days.ts";
+import {
+  asSentence,
+  lateStartText,
+  leavesOfYearText,
+} from "./late-start-text.ts";
 import type { WorkerLeaveYear } from "./leave-year.ts";
 import {
   amountText,
@@ -112,14 +117,6 @@ const adjustmentText = (adjustment: Adjustment) =>
   `${adjustment.madeBy.name} ${adjustment.days < 0 ? "took away" : "added"} ${amountText(Math.abs(adjustment.days), adjustment.unit ?? "days")} on ${madeAtText(adjustment.madeAt)}: “${adjustment.reason}”.`;
 
 /**
- * Whether the day an Entitlement's pro-rating runs from is the one after a
- * Waiting period in which nothing is earned, not the Start date.
- */
-export const runsFromWait = ({ proRated, waitingPeriod }: Entitlement) =>
-  waitingPeriod?.variant === "nothingUntilEnd" &&
-  proRated?.from === waitingPeriod.yoursFrom;
-
-/**
  * How `entitlement` of the Type `typeName` is made up, in sentences: the
  * Allowance a Leave year, where the Start date or the Leaving date
  * pro-rates it what it comes to and why, or a Waiting period that a
@@ -156,9 +153,7 @@ export function madeUpText(
       `The Leaving date, ${shortDayText(waitingPeriod.cutShortBy)}, comes before the Waiting period is over on ${shortDayText(addDays(waitingPeriod.yoursFrom, -1))}, so none of it became theirs.`,
     );
   } else if (proRated && allowance > 0) {
-    sentences.push(
-      proRatedText(proRated, days, unit, runsFromWait(entitlement)),
-    );
+    sentences.push(proRatedText(proRated, days, unit));
   }
   if (paused) sentences.push(pausedText(paused, unit, days));
   if (floatingHolidays !== undefined) {
@@ -216,7 +211,7 @@ export function pausedText(
  */
 export const cutWhileEmployed = (proRated: ProRating | undefined) =>
   proRated !== undefined &&
-  ((proRated.from !== undefined && !proRated.cutDown) ||
+  ((proRated.from !== undefined && proRated.from.reason !== "cutDown") ||
     proRated.to !== undefined);
 
 /**
@@ -334,12 +329,6 @@ function protectedText(
 }
 
 /**
- * What a cut-down Leave year counts from (ADR 0106), as its shares say it,
- * before the day itself.
- */
-export const lastEndedText = "the day after the last Leave year that had ended";
-
-/**
  * Why a Leave year's first day, `start`, isn't its Policy's, for one cut
  * down, to the Worker or `forApprover`. What moved it isn't kept, a changed
  * Policy or another Country or Account, so it says only what's true of all.
@@ -349,29 +338,19 @@ export const cutDownYearText = (start: string, forApprover: boolean) =>
 
 /**
  * Why pro-rating brought an Allowance to `days`, in a sentence: by
- * Working pattern, each period's ratio from its date, or by the Start date
- * (or, `waited`, the end of a first-variant Waiting period, or in a
- * cut-down year the last one's) and Leaving date alone.
+ * Working pattern, each period's ratio from its date, or by the Leave year's
+ * late start (`lateStartText`) and Leaving date alone.
  */
 export function proRatedText(
-  { from, to, cutDown, days: of_, of, periods }: ProRating,
+  { from, to, days: of_, of, periods }: ProRating,
   days: number,
   unit: DayUnit = "days",
-  /** Whether `from` is the first day after a Waiting period, not the Start date. */
-  waited = false,
 ) {
-  const starts = waited
-    ? "the day after the Waiting period"
-    : cutDown
-      ? lastEndedText
-      : "the Start date";
   if (periods && periods.length > 0) {
     const rates = periods.map(
       (period, index) =>
         `${Math.round(period.ratio * 100)}% from ${
-          index === 0 && from !== undefined
-            ? `${starts}, ${shortDayText(from)}`
-            : shortDayText(period.from)
+          index === 0 && from ? lateStartText(from) : shortDayText(period.from)
         }`,
     );
     const listed =
@@ -382,14 +361,10 @@ export function proRatedText(
       to === undefined ? "" : ` to the Leaving date, ${shortDayText(to)}`;
     return `Pro-rated by Working pattern against the Full-time week, at ${listed}${leaving}, it comes to ${amountText(days, unit)}, rounded up once to the nearest ${unit === "hours" ? "minute" : "half day"}.`;
   }
-  const start = from && `${starts}, ${shortDayText(from)}`;
-  const leaving = to && `the Leaving date, ${shortDayText(to)}`;
   if (of_ === 0) {
-    return start
-      ? `${starts.charAt(0).toUpperCase()}${starts.slice(1)}, ${shortDayText(from!)}, is after this Leave year, so there’s none of it.`
+    return from
+      ? `${asSentence(lateStartText(from))}, is after this Leave year, so there’s none of it.`
       : `The Leaving date, ${shortDayText(to!)}, is before this Leave year, so there’s none of it.`;
   }
-  const cause = [start, leaving].filter(Boolean).join(", and ");
-  const leaves = start && leaving ? "leave" : "leaves";
-  return `${cause[0]!.toUpperCase()}${cause.slice(1)}, ${leaves} ${of_} of the Leave year’s ${of} days, so it’s pro-rated to ${amountText(days, unit)}, rounded up to the nearest ${unit === "hours" ? "minute" : "half day"}.`;
+  return `${leavesOfYearText({ from, to, days: of_, of })} it’s pro-rated to ${amountText(days, unit)}, rounded up to the nearest ${unit === "hours" ? "minute" : "half day"}.`;
 }
