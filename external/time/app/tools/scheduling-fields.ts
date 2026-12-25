@@ -1,23 +1,23 @@
 import { z } from "zod";
 
 import type { Balance } from "../lib/balances.ts";
-import { reminderLead } from "../lib/carry-overs.ts";
-import { addDays } from "../lib/days.ts";
 import type { TypeBrokenLimit } from "../lib/limits.ts";
 import { leaveYearHolding } from "../lib/leave-year.ts";
 import {
-  lastFitOf,
-  lastStartOf,
-  type TakenDays,
+  lastDayToStartOf,
+  type StandingDays,
 } from "../lib/requirement-reminders.ts";
 import { ruleLengthText, ruleText } from "../lib/scheduling.ts";
 import {
-  type AppliedTotal,
   asksForBlock,
   requirementText,
-  shownProgressOf,
   type TypeRequirement,
 } from "../lib/requirements.ts";
+import {
+  type AppliedTotal,
+  partlyBookedOf,
+  shownProgressOf,
+} from "../lib/totals.ts";
 import { standingStates } from "../lib/time-off.ts";
 import type { OfferedType } from "../lib/time-off-forms.ts";
 import type { WorkingCalendar } from "../lib/working-days.ts";
@@ -107,19 +107,20 @@ interface Scheduled {
    * or for a Tool that withholds some, all but that, as a total's last day
    * is worked out around it.
    */
-  timeOff: readonly TakenDays[];
+  timeOff: readonly StandingDays[];
 }
 
 /** How much of a total is booked and still to book, while it's partly booked. */
-function partlyBookedOf(total: AppliedTotal) {
-  if (total.state !== "notYetBooked" || total.booked <= 0) return {};
-  const { booked, toBook } = shownProgressOf(total);
-  return {
-    partlyBooked: {
-      booked: ruleLengthText(booked),
-      stillToBook: ruleLengthText(toBook),
-    },
-  };
+function partlyBookedFieldOf(total: AppliedTotal) {
+  const partly = partlyBookedOf(total);
+  return (
+    partly && {
+      partlyBooked: {
+        booked: ruleLengthText(partly.booked),
+        stillToBook: ruleLengthText(partly.toBook),
+      },
+    }
+  );
 }
 
 /**
@@ -140,33 +141,23 @@ export function schedulingOf(
   if (!scheduling) return { fields: {}, notes: [] };
   const { rules, pieces, leaveYears, employed } = scheduling;
   const { requirements, ...onCard } = onCardOf({ type, bounds }, view);
-  const { calendar } = view;
   const notes = requirements.flatMap((requirement) => {
-    if (requirement.state !== "notYetBooked") return [];
     // The year before's always has a Season, which its last start goes by.
-    const lastStart = asksForBlock(requirement)
-      ? lastStartOf({ requirement, calendar, bounds })
-      : lastFitOf({
-          total: requirement,
-          taken: view.timeOff,
-          calendar,
-          bounds,
-          cutFrom: leaveYearHolding(leaveYears, bounds.start).cutFrom,
-          employed,
-          today,
-        });
-    if (
-      lastStart === undefined ||
-      today > lastStart ||
-      addDays(today, reminderLead) < lastStart
-    ) {
-      return [];
-    }
+    const lastDay = lastDayToStartOf({
+      requirement,
+      standing: view.timeOff,
+      calendar: view.calendar,
+      bounds,
+      cutFrom: leaveYearHolding(leaveYears, bounds.start).cutFrom,
+      employed,
+      today,
+    });
+    if (lastDay === undefined) return [];
     if (!asksForBlock(requirement)) {
       const { rule, length } = requirement;
       const toBook = ruleLengthText(shownProgressOf(requirement).toBook);
       return [
-        `${ruleText({ ...rule, length })} is not all booked: ${toBook} is still to book, in however many pieces, and the last day it could start and still fit is ${lastStart}. Say how much is still to book, never whose rule it is, and propose no dates.`,
+        `${ruleText({ ...rule, length })} is not all booked: ${toBook} is still to book, in however many pieces, and the last day it could start and still fit is ${lastDay}. Say how much is still to book, never whose rule it is, and propose no dates.`,
       ];
     }
     const year = requirement.forLeaveYearEnding
@@ -175,7 +166,7 @@ export function schedulingOf(
         ? ","
         : "";
     return [
-      `${requirementText(requirement)}${year} is not yet booked, and the last day a Block could start and still meet it is ${lastStart}: say it's still to book, never whose rule it is, and propose no dates.`,
+      `${requirementText(requirement)}${year} is not yet booked, and the last day a Block could start and still meet it is ${lastDay}: say it's still to book, never whose rule it is, and propose no dates.`,
     ];
   });
   const brokenLimits = onCard.brokenLimits.map((limit) => {
@@ -206,7 +197,7 @@ export function schedulingOf(
                 }),
                 ...(requirement.showsTwice && { season: requirement.season }),
               }
-            : partlyBookedOf(requirement)),
+            : partlyBookedFieldOf(requirement)),
           ...(requirement.cutDownFrom && {
             cutDownFrom: ruleLengthText(requirement.cutDownFrom),
           }),

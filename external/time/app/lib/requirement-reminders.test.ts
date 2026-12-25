@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { lastFitOf, lastStartOf } from "./requirement-reminders.ts";
-import { totalRequirementOf } from "./requirements.ts";
+import { totalRequirementOf } from "./totals.ts";
 import type { TotalRequirement } from "./scheduling.ts";
 import type { WorkingCalendar } from "./working-days.ts";
 
@@ -124,7 +124,7 @@ describe("The last day what's still to book of a total would fit", () => {
       rules: [fourWeeks],
       pieces: booked,
     })!;
-    return lastFitOf({ ...judging, total, taken: [...booked, ...others] });
+    return lastFitOf({ ...judging, total, standing: [...booked, ...others] });
   };
 
   it("leaves all of it before the Leave year's end, where nothing is booked", () => {

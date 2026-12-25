@@ -7,9 +7,8 @@ import {
   cardRequirementsOf,
   requirementChangesOf,
   requirementsOf,
-  shownProgressOf,
-  totalRequirementOf,
 } from "./requirements.ts";
+import { shownProgressOf, totalRequirementOf } from "./totals.ts";
 import {
   contradictionsOf,
   rulesProblem,
@@ -304,7 +303,7 @@ describe("a total", () => {
         lastFitOf({
           ...from,
           total: total([inOctober], from)!,
-          taken: [inOctober],
+          standing: [inOctober],
         }),
       ).toBe("2026-12-25");
       expect(line([inOctober, piece("2026-07-06", "2026-07-08")], from)).toBe(
@@ -476,17 +475,20 @@ describe("a total beside a Requirement of a Block", () => {
   it("is due its reminder by what's missing of it, the Block by its own last start", () => {
     // 1 week of it is still missing: from Tuesday 25 August, so due from
     // Tuesday 28 July. Nothing is due for the Block, which is booked.
-    const due = (today: string, taken = [{ ...summer, typeId: "annual" }]) =>
+    const due = (today: string, standing = [{ ...summer, typeId: "annual" }]) =>
       requirementRemindersDue({
         ...judging,
-        taken,
+        standing,
         leaveYears: yearsFrom({ day: 1, month: 9 }),
         today,
       });
 
     expect(due("2026-07-27")).toEqual([]);
     expect(due("2026-07-28")).toMatchObject([
-      { requirement: { rule: fourWeeks, toBook: 1 }, lastStart: "2026-08-25" },
+      {
+        requirement: { rule: fourWeeks, toBook: 1 },
+        lastDayToStart: "2026-08-25",
+      },
     ]);
     expect(due("2026-08-25")).toHaveLength(1);
     expect(due("2026-08-26")).toEqual([]);
@@ -498,7 +500,7 @@ describe("a total beside a Requirement of a Block", () => {
       typeId: "parental",
     };
     expect(due("2026-07-06", [parental])).toMatchObject([
-      { lastStart: "2026-08-03" },
+      { lastDayToStart: "2026-08-03" },
     ]);
   });
 });

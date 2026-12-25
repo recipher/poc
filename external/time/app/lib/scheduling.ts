@@ -18,6 +18,7 @@ import {
   waitingPeriodIn,
   weeksText,
 } from "./policies.ts";
+import { exampleWeekOf } from "./pro-rating.ts";
 import {
   countsAsItsType,
   type StandingState,
@@ -79,6 +80,9 @@ export const limitKinds = [...blockLimitKinds, "notice"] as const;
  * include a Block of at least `length`, inside its Season where it has
  * one, or else inside the Leave year itself. Its `id` stays the same
  * across saves, so that what's tied to it or told of it knows it again.
+ * Its `kind` is the stored name, from before a Requirement could be of a
+ * total: it means a Block alone, and isn't renamed, as that would take an
+ * expand and a contract (ADR 0012).
  */
 export interface BlockRequirement {
   kind: "requirement";
@@ -397,14 +401,14 @@ export interface GivenAllowance {
   unit: DayUnit;
   /** The Policy's Standard day, in minutes. */
   standardDay: number;
-  /** The Full-time week it sets, if any: five Standard days without. */
+  /** The Full-time week it sets, if any. */
   fullTimeWeek: FullTimeWeek | null;
 }
 
 /**
  * An amber note, never a refusal, where the total in `rules` is more than
  * the Allowance its Policy gives, the lowest of them where it has Steps: a
- * week the Policy's Full-time week, or five Standard days.
+ * week `exampleWeekOf` the Policy.
  */
 export function totalOverAllowanceOf(
   rules: readonly SchedulingRule[],
@@ -416,7 +420,7 @@ export function totalOverAllowanceOf(
     allowance,
     ...(steps?.list ?? []).map((step) => step.allowance),
   );
-  const week = fullTimeWeek ?? { days: 5, minutes: 5 * standardDay };
+  const { week } = exampleWeekOf(fullTimeWeek, standardDay);
   const { length } = total;
   const asked =
     length.amount *

@@ -28,11 +28,8 @@ import {
   ruleLengthText,
   ruleText,
 } from "../lib/scheduling.ts";
-import {
-  asksForBlock,
-  shownProgressOf,
-  spanJudgedOver,
-} from "../lib/requirements.ts";
+import { asksForBlock, spanJudgedOver } from "../lib/requirements.ts";
+import { shownProgressOf } from "../lib/totals.ts";
 import { announcesNothing, eachApart } from "./carry-overs.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
@@ -127,7 +124,7 @@ async function remindWorker(
     requirementRemindersDue({
       rules: type.rules,
       pieces: piecesOfType(standing, type.typeId, today),
-      taken: standing,
+      standing,
       calendar,
       leaveYears,
       employed: type.employed,
@@ -135,7 +132,7 @@ async function remindWorker(
     }).map((reminder) => ({ ...reminder, type })),
   );
   let reminded = 0;
-  for (const { requirement, bounds, lastStart, type } of due) {
+  for (const { requirement, bounds, lastDayToStart, type } of due) {
     const sent = await trx
       .insertInto("requirementReminders")
       .values({
@@ -165,7 +162,7 @@ async function remindWorker(
           : {
               stillToBook: ruleLengthText(shownProgressOf(requirement).toBook),
             }),
-        lastStart,
+        lastStart: lastDayToStart,
         paths: { worker: "/my-time-off", approvers: `/team/${worker.id}` },
       },
     } satisfies RequirementNotYetBookedEvent);

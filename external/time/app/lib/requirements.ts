@@ -1,16 +1,22 @@
 /**
  * Requirements (ADR 0099, ADR 0100): how a Worker's Standing Time off
  * stands against the Requirements of a Type's Scheduling rules in a Leave
- * year, on the card and for new Time off or a change, worked out when
+ * year, of a Block here and of a total by `totals.ts`, on the card and for new Time off or a change, worked out when
  * read. None ever refuses Time off. Pure and client-safe: today is always
  * an argument.
  */
-import { employedFrom } from "./accrual.ts";
-import { leavesOfYearText } from "./late-start-text.ts";
 import { blocksOf } from "./blocks.ts";
-import { datesText, dayNumber, type DaySpan, shortDayText } from "./days.ts";
+import { datesText, type DaySpan, shortDayText } from "./days.ts";
 import {
-  type CutFrom,
+  type AppliedLength,
+  employedPartOf,
+  type Judging,
+  piecesWithin,
+  type RequirementState,
+  requirementStateText,
+  standsAs,
+} from "./judging.ts";
+import {
   leaveYearAfter,
   leaveYearBefore,
   leaveYearHolding,
@@ -28,39 +34,22 @@ import {
   isBlockRequirement,
   isRequirement,
   isTotal,
-  type Requirement,
   type RuleEmployment,
-  type RuleLength,
-  ruleLengthText,
   ruleText,
   type SchedulingPiece,
   type SchedulingRule,
-  type TotalRequirement,
 } from "./scheduling.ts";
-import { shownDays } from "./policies.ts";
 import { seasonDatesText, seasonIn } from "./seasons.ts";
 import type { TimeOffSpan } from "./time-off.ts";
+import { type AppliedTotal, totalRequirementOf } from "./totals.ts";
 import { type WorkingCalendar, workingDaysBetween } from "./working-days.ts";
 
-/** How a Requirement stands in a Leave year. */
-export type RequirementState = "notYetBooked" | "booked" | "met" | "unmet";
-
-/** What each state reads as, on the card. */
-const requirementStateText = {
-  notYetBooked: "not yet booked",
-  booked: "booked",
-  met: "met",
-  unmet: "unmet",
-} as const satisfies Record<RequirementState, string>;
-
 /**
- * A Requirement of a Block that applies in a Leave year: how it stands, the Block
- * that books or meets it, its length there, cut down from the rule's
- * (`cutDownFrom`) where the Worker is employed for only part of the
- * year, with the sentence that says why (`madeUp`), and its line, as the
- * card says it.
+ * A Requirement of a Block that applies in a Leave year: how it stands, the
+ * Block that books or meets it, its length there, and its line, as the card
+ * says it.
  */
-export interface AppliedBlockRequirement {
+export interface AppliedBlockRequirement extends AppliedLength {
   rule: BlockRequirement;
   state: RequirementState;
   block?: DaySpan;
@@ -77,26 +66,6 @@ export interface AppliedBlockRequirement {
    * dates tell the two apart.
    */
   showsTwice?: true;
-  length: RuleLength;
-  cutDownFrom?: RuleLength;
-  madeUp?: string;
-  line: string;
-}
-
-/**
- * A Requirement of a total that applies in a Leave year: how it stands,
- * how much of `length` is booked and still to book there, exactly, both in
- * `length`'s unit, and the rest as a Requirement of a Block has it. One
- * partly booked is `notYetBooked` with some `booked`.
- */
-export interface AppliedTotal {
-  rule: TotalRequirement;
-  state: RequirementState;
-  length: RuleLength;
-  cutDownFrom?: RuleLength;
-  madeUp?: string;
-  booked: number;
-  toBook: number;
   line: string;
 }
 
@@ -141,142 +110,6 @@ const lineOf = (requirement: Omit<AppliedBlockRequirement, "line">) =>
   `${requirementText(requirement)}: ${requirementStateText[requirement.state]}${requirement.block ? `, ${datesText(requirement.block.firstDay, requirement.block.lastDay)}` : ""}`;
 
 /**
- * How much of a total is booked and still to book, as the pages say it, for
- * `ruleLengthText` to word: to two decimal places that add up to it as
- * shown, what's booked never rounded up, so that some is always still to
- * book. Asked only of a total not all booked.
- */
-export function shownProgressOf({
-  length: { amount, unit },
-  booked,
-}: Pick<AppliedTotal, "length" | "booked">): {
-  booked: RuleLength;
-  toBook: RuleLength;
-} {
-  const all = shownDays(amount);
-  const shown = Math.min(
-    Math.floor(booked * 100 + epsilon) / 100,
-    shownDays(all - 0.01),
-  );
-  return {
-    booked: { amount: shown, unit },
-    toBook: { amount: shownDays(all - shown), unit },
-  };
-}
-
-/** The line of a total, as the card says it. */
-function totalLineOf(total: Omit<AppliedTotal, "line">) {
-  const shown = ruleText({ ...total.rule, length: total.length });
-  if (total.state !== "notYetBooked" || total.booked <= 0) {
-    return `${shown}: ${requirementStateText[total.state]}`;
-  }
-  const { booked, toBook } = shownProgressOf(total);
-  return `${shown}: ${ruleLengthText(booked)} booked, ${toBook.amount} still to book`;
-}
-
-/**
- * `pieces` cut to the days from `from` to `to`, a cut end whole: what of
- * them falls inside.
- */
-const piecesWithin = (
-  pieces: readonly TimeOffSpan[],
-  from: string,
-  to: string,
-): TimeOffSpan[] =>
-  pieces.flatMap((piece) =>
-    piece.lastDay < from || piece.firstDay > to
-      ? []
-      : [
-          {
-            firstDay: piece.firstDay < from ? from : piece.firstDay,
-            lastDay: piece.lastDay > to ? to : piece.lastDay,
-            startsAfternoon: piece.firstDay >= from && piece.startsAfternoon,
-            endsMorning: piece.lastDay <= to && piece.endsMorning,
-          },
-        ],
-  );
-
-/**
- * Why a Requirement's length is cut down, in a sentence, as "How this
- * Entitlement is made up" says it.
- */
-const cutDownText = (
-  rule: Requirement,
-  length: RuleLength,
-  share: Parameters<typeof leavesOfYearText>[0],
-) =>
-  `${leavesOfYearText(share)} ${ruleText(rule)} is cut down to ${ruleText({ ...rule, length })}, rounded down to the nearest half day.`;
-
-/** What Requirements are judged by in one Leave year. */
-interface Judging {
-  rules: readonly SchedulingRule[];
-  pieces: readonly TimeOffSpan[];
-  calendar: WorkingCalendar;
-  bounds: LeaveYearBounds;
-  cutFrom?: CutFrom | undefined;
-  employed: RuleEmployment;
-  today: string;
-}
-
-/**
- * The part of the Leave year `bounds` the Worker is employed, its first
- * and last days, and how a Requirement's length is cut down to it: to its
- * share of the year's days, or of the twelve months `cutFrom`, rounded down
- * to the half day, a week as many days as the Worker works one on the first
- * day, with why. A Block's is then in days; a total's in weeks is still in
- * weeks, that many days as their share of one on the first day, as each of
- * its days counts as its own share (`countsTowards`). None where they're
- * employed on no day of it.
- */
-export function employedPartOf({
-  calendar,
-  bounds,
-  cutFrom,
-  employed,
-}: Pick<Judging, "calendar" | "bounds" | "cutFrom" | "employed">) {
-  const { day: from, reason } = employedFrom(
-    employed.startDate,
-    employed.waitingPeriod,
-    { bounds, cutFrom },
-  );
-  const to =
-    employed.leavingDate !== null && employed.leavingDate < bounds.end
-      ? employed.leavingDate
-      : bounds.end;
-  if (from > to) return undefined;
-  const wholeYear = cutFrom ?? bounds;
-  const dayCount = dayNumber(to) - dayNumber(from) + 1;
-  const of = dayNumber(wholeYear.end) - dayNumber(wholeYear.start) + 1;
-  const share = dayCount / of;
-  return {
-    from,
-    to,
-    lengthOf: (
-      rule: Requirement,
-    ): Pick<AppliedRequirement, "length" | "cutDownFrom" | "madeUp"> => {
-      if (share >= 1) return { length: rule.length };
-      const aWeek = daysAWeekOn(calendar, from);
-      const whole = inDays(rule.length, aWeek);
-      const days = Math.floor(whole * 2 * share + epsilon) / 2;
-      const length: RuleLength =
-        isTotal(rule) && rule.length.unit === "weeks"
-          ? { amount: days / aWeek, unit: "weeks" }
-          : { amount: days, unit: "days" };
-      return {
-        length,
-        cutDownFrom: rule.length,
-        madeUp: cutDownText(rule, length, {
-          from: reason && { day: from, reason },
-          to: to < bounds.end ? to : undefined,
-          days: dayCount,
-          of,
-        }),
-      };
-    },
-  };
-}
-
-/**
  * Each Requirement of `rules` that applies in the Leave year `bounds`, of
  * a Block (`blockRequirementsOf`) or of a total (`totalRequirementOf`), in
  * the rules' order.
@@ -292,78 +125,6 @@ export function requirementsOf(judging: Judging): AppliedRequirement[] {
       : blocks.filter((block) => block.rule === rule),
   );
 }
-
-/**
- * What a whole Working day `date` counts towards a total of `length`: in
- * weeks, its share of one by the Working pattern in force on it, a fifth
- * for a Worker working five days a week then; in days, a day.
- */
-export const countsTowards = (
-  { length }: Pick<AppliedTotal, "length">,
-  calendar: WorkingCalendar,
-  date: string,
-) => (length.unit === "weeks" ? 1 / daysAWeekOn(calendar, date) : 1);
-
-/**
- * The Requirement of a total in `rules` where it applies in the Leave year
- * `bounds`, and how it stands on `today`: every Working day of `pieces`,
- * one Type's Standing Time off, inside the Leave year counts, whatever it
- * uses, a Half day half, in weeks each as its share of one by the Working
- * pattern in force that day. Until the year ends it's booked once they come
- * to its length, not yet booked before; after, met or unmet.
- *
- * Its length is cut down where `employed` or `cutFrom` leaves only part of
- * the year (`employedPartOf`), one in weeks staying in weeks. It doesn't apply where that comes
- * to nothing, or to more than the Working days employed do.
- */
-export function totalRequirementOf({
-  rules,
-  pieces,
-  calendar,
-  bounds,
-  cutFrom,
-  employed,
-  today,
-}: Judging): AppliedTotal | undefined {
-  const rule = rules.find(isTotal);
-  const part = rule && employedPartOf({ calendar, bounds, cutFrom, employed });
-  if (!part) return undefined;
-  const lengths = part.lengthOf(rule);
-  const { amount } = lengths.length;
-  const counted = (days: readonly string[]) =>
-    days.reduce((sum, day) => sum + countsTowards(lengths, calendar, day), 0);
-  const holds = counted(workingDaysBetween(calendar, part.from, part.to));
-  if (amount <= 0 || amount > holds + epsilon) return undefined;
-  // Their Blocks, as those never cover a day twice.
-  const booked = blocksOf(
-    piecesWithin(pieces, bounds.start, bounds.end),
-    calendar,
-  ).reduce(
-    (sum, { firstDay, lastDay, startsAfternoon, endsMorning }) =>
-      sum +
-      counted(workingDaysBetween(calendar, firstDay, lastDay)) -
-      (startsAfternoon ? countsTowards(lengths, calendar, firstDay) / 2 : 0) -
-      (endsMorning ? countsTowards(lengths, calendar, lastDay) / 2 : 0),
-    0,
-  );
-  const enough = booked + epsilon >= amount;
-  const ended = today > bounds.end;
-  const applied = {
-    rule,
-    state: standsAs(enough, ended),
-    ...lengths,
-    booked: withoutNoise(booked),
-    toBook: enough ? 0 : withoutNoise(amount - booked),
-  };
-  return { ...applied, line: totalLineOf(applied) };
-}
-
-/** A sum of shares without the noise adding them up leaves: 2.5, not 2.4999…. */
-const withoutNoise = (sum: number) => Math.round(sum * 1e9) / 1e9;
-
-/** How one stands, by whether it's `enough`, and its time has `ended`. */
-const standsAs = (enough: boolean, ended: boolean): RequirementState =>
-  enough ? (ended ? "met" : "booked") : ended ? "unmet" : "notYetBooked";
 
 /**
  * Each Requirement of a Block in `rules` that applies in the Leave year
