@@ -144,7 +144,11 @@ function Briefed({
   );
 }
 
-/** The kinds of record these sections show, by the hats worn in them. */
+/**
+ * The kinds of record these sections go by, for the hats worn in them.
+ * Payroll's panels show no Worker, but follow them: an Employer of record is
+ * an Account's by the Workers it pays there.
+ */
 function nudgeKinds(
   { accounts, worker }: Sections,
   pulse: AccountsPulse | null,
@@ -153,7 +157,7 @@ function nudgeKinds(
   if (accounts) kinds.add("account");
   if (worker || pulse?.workforce) kinds.add("worker");
   if (pulse?.payroll) {
-    kinds.add("legal-entity").add("pay-group").add("pay-run");
+    kinds.add("legal-entity").add("pay-group").add("pay-run").add("worker");
   }
   return [...kinds];
 }

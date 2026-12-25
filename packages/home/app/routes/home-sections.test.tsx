@@ -704,11 +704,8 @@ describe("the Nudges the sections refresh on", () => {
   it.each<[string, Grants, string[]]>([
     ["an Account Owner", ownerOf(acme), all],
     ["a Workforce manager", workforceManagerOf(acme), ["account", "worker"]],
-    [
-      "a Payroll manager",
-      payrollManagerOf(acme),
-      ["account", "legal-entity", "pay-group", "pay-run"],
-    ],
+    // Workers too: which Employers of record their Accounts have goes by them.
+    ["a Payroll manager", payrollManagerOf(acme), all],
     [
       "a Payroll manager who's a Worker",
       allOf(payrollManagerOf(acme), workerIs(sanne)),
