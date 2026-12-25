@@ -18,6 +18,7 @@ import { createEntitlementsData } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
+import { dialogClosed } from "../test/dialog";
 import { location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { pickDate } from "@poc/ui/testing";
@@ -2642,6 +2643,7 @@ describe("putting an Arrival right", () => {
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
+    await dialogClosed();
     const born = await screen.findByRole("listitem", {
       name: "Birth leave, Birth, 8 Jul 2026",
     });
@@ -2728,6 +2730,7 @@ describe("putting an Arrival right", () => {
     });
     fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
 
+    await dialogClosed();
     expect(
       await screen.findByRole("listitem", {
         name: "Birth leave, Birth of twins, due 6 Jul 2026",
