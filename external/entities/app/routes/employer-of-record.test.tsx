@@ -309,3 +309,32 @@ describe("an Employer of record, for an Account's Owner", () => {
     );
   });
 });
+
+describe("the Legal Entities list filtered to an Account", () => {
+  it.each([
+    ["a Payroll manager", { grants: payrollManager }],
+    ["an Administrator", undefined],
+  ])(
+    "has its Employer of record too, but not another Account's, for %s",
+    async (_, as) => {
+      const paying = await addLegalEntity();
+      await addWorker("Ada Lovelace", {
+        payGroupId: await addPayGroup(paying, "Monthly"),
+      });
+      const elsewhere = await addLegalEntity();
+      await addWorker("Grace Hopper", {
+        payGroupId: await addPayGroup(elsewhere, "Monthly"),
+        accountId: brightside,
+      });
+      renderAt(`/entities?belongs-to=${acme}&size=100`, data, as);
+
+      const list = await screen.findByRole("list", { name: "Legal Entities" });
+      const names = [...list.querySelectorAll("[data-legal-name]")].map(
+        (name) => name.textContent,
+      );
+      expect(names).toContain("Acme Construction Ltd");
+      expect(names).toContain(`Payroll ${paying} Ltd`);
+      expect(names).not.toContain(`Payroll ${elsewhere} Ltd`);
+    },
+  );
+});

@@ -33,7 +33,7 @@ const all = "all";
  * Belongs-to dropdown. Only the Legal Entities, and the Accounts, the User may view
  * (ADR 0062): every one for an Administrator, and for anyone else their
  * Accounts', with the Internal ones employing their EOR workers, their
- * Employer of record (ADR 0064). A `belongsTo` that's no Account they
+ * Employer of record (ADR 0064), which an Account's `belongsTo` keeps. A `belongsTo` that's no Account they
  * may view falls back to All, by going to the same page without it, as
  * does Internal for anyone but an Administrator.
  */
@@ -55,7 +55,11 @@ export async function loader({ url, context }: Route.LoaderArgs) {
     ...list,
     internal,
     accounts,
-    ...(await entities.searchLegalEntities(list.query, { ...list, viewable })),
+    ...(await entities.searchLegalEntities(list.query, {
+      ...list,
+      employersOfRecord: true,
+      viewable,
+    })),
   };
 }
 

@@ -31,7 +31,8 @@ const covers = coverage({
  * Searches and counts the Legal Entities the User may see, as Entities'
  * list does: by the same data function, the same FGA list (ADRs 0035 and
  * 0062) and the same rule for what Belongs to offers, so it finds no Legal
- * Entity the list wouldn't. A legal name is matched here and nowhere else:
+ * Entity the list wouldn't. By an Account, it finds only those belonging to
+ * it, where the list has its Employer of record too. A legal name is matched here and nowhere else:
  * every other Tool and filter takes the id this returns.
  */
 export const findLegalEntities = defineTool({
