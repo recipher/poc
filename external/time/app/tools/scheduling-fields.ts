@@ -5,10 +5,12 @@ import { reminderLead } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
 import type { TypeBrokenLimit } from "../lib/limits.ts";
 import { lastStartOf } from "../lib/requirement-reminders.ts";
-import { isTotal, ruleLengthText, ruleText } from "../lib/scheduling.ts";
+import { ruleLengthText, ruleText } from "../lib/scheduling.ts";
 import {
+  type AppliedTotal,
   asksForBlock,
   requirementText,
+  shownProgressOf,
   type TypeRequirement,
 } from "../lib/requirements.ts";
 import { standingStates } from "../lib/time-off.ts";
@@ -38,6 +40,12 @@ export const schedulingField = {
             .object({ firstDay: z.string(), lastDay: z.string() })
             .optional()
             .describe("The Block that meets it, once one does."),
+          partlyBooked: z
+            .object({ booked: z.string(), stillToBook: z.string() })
+            .optional()
+            .describe(
+              "Only on one some of which is booked, but not all: how much is, and how much is still to book.",
+            ),
           forLeaveYearEnding: z
             .string()
             .optional()
@@ -91,6 +99,18 @@ interface Scheduled {
   brokenLimits: readonly TypeBrokenLimit[];
 }
 
+/** How much of a total is booked and still to book, while it's partly booked. */
+function partlyBookedOf(total: AppliedTotal) {
+  if (total.state !== "notYetBooked" || total.booked <= 0) return {};
+  const { booked, toBook } = shownProgressOf(total);
+  return {
+    partlyBooked: {
+      booked: ruleLengthText(booked),
+      stillToBook: ruleLengthText(toBook),
+    },
+  };
+}
+
 /**
  * The {@link schedulingField} of `balance` in `view`, a Worker's Leave
  * year (or the two that share its name, each its own), each piece linked by `linkOf`, and the `note`
@@ -107,10 +127,8 @@ export function schedulingOf(
   const scheduling = view.offered.find(({ id }) => id === type.id)?.scheduling;
   if (!scheduling) return { fields: {}, notes: [] };
   const { rules, pieces } = scheduling;
-  if (rules.every(isTotal)) return { fields: {}, notes: [] };
-  const onCard = onCardOf({ type, bounds }, view);
-  const requirements = onCard.requirements.filter(asksForBlock);
-  const notes = requirements.flatMap((requirement) => {
+  const { requirements, ...onCard } = onCardOf({ type, bounds }, view);
+  const notes = requirements.filter(asksForBlock).flatMap((requirement) => {
     if (requirement.state !== "notYetBooked") return [];
     // The year before's always has a Season, which its last start goes by.
     const lastStart = lastStartOf({
@@ -154,11 +172,15 @@ export function schedulingOf(
         requirements: requirements.map((requirement) => ({
           rule: ruleText({ ...requirement.rule, length: requirement.length }),
           state: requirement.state,
-          ...(requirement.block && { booked: requirement.block }),
-          ...(requirement.forLeaveYearEnding && {
-            forLeaveYearEnding: requirement.forLeaveYearEnding,
-          }),
-          ...(requirement.showsTwice && { season: requirement.season }),
+          ...(asksForBlock(requirement)
+            ? {
+                ...(requirement.block && { booked: requirement.block }),
+                ...(requirement.forLeaveYearEnding && {
+                  forLeaveYearEnding: requirement.forLeaveYearEnding,
+                }),
+                ...(requirement.showsTwice && { season: requirement.season }),
+              }
+            : partlyBookedOf(requirement)),
           ...(requirement.cutDownFrom && {
             cutDownFrom: ruleLengthText(requirement.cutDownFrom),
           }),

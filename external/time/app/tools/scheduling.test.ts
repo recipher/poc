@@ -370,16 +370,42 @@ describe("the Balance Tools' scheduling", () => {
     ]);
   });
 
-  it("says nothing of a Requirement of a total yet", async () => {
+  it("gives a total, how much of it is booked and still to book while it's partly booked, and then neither", async () => {
     const worker = await aWorkerIn("NL");
 
-    // 7 December leaves 19 Working days, fewer than the 4 weeks.
-    const result = await myTimeOff(worker, "2026-12-03");
+    expect(requirementsIn(await myTimeOff(worker, "2026-05-14"), jaarverlof))
+      // Nothing booked yet.
+      .toEqual([{ rule: "4 weeks in the Leave year", state: "notYetBooked" }]);
 
-    expect(balanceOf(result, jaarverlof)).toBeDefined();
-    expect(balanceOf(result, jaarverlof)).not.toHaveProperty("scheduling");
-    expect(result).not.toHaveProperty("note");
-    expect(JSON.stringify(result)).not.toMatch(/in the Leave year/);
+    // Monday 1 to the morning of Wednesday 17 June: 12.5 days.
+    await fixtures.added(
+      worker,
+      {
+        typeId: jaarverlof,
+        firstDay: "2026-06-01",
+        lastDay: "2026-06-17",
+        endsMorning: true,
+      },
+      "2026-05-14",
+    );
+    const partly = [
+      {
+        rule: "4 weeks in the Leave year",
+        state: "notYetBooked",
+        partlyBooked: { booked: "2.5 weeks", stillToBook: "1.5 weeks" },
+      },
+    ];
+    const mine = await myTimeOff(worker, "2026-05-14");
+    expect(requirementsIn(mine, jaarverlof)).toEqual(partly);
+    expect(mine).not.toHaveProperty("note");
+    const theirs = await workerLeave(worker, "2026-05-14");
+    expect(requirementsIn(theirs, jaarverlof)).toEqual(partly);
+
+    // Monday 3 to Wednesday 12 August: the 7.5 days missing, and half more.
+    await asked(worker, jaarverlof, "2026-08-03", "2026-08-12", "2026-05-14");
+    expect(
+      requirementsIn(await myTimeOff(worker, "2026-05-14"), jaarverlof),
+    ).toEqual([{ rule: "4 weeks in the Leave year", state: "booked" }]);
   });
 
   it("tells an Approver that approving a request breaking a Limit agrees to it, decided in Time", async () => {
