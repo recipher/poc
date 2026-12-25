@@ -24,6 +24,7 @@ import { sectionPaths } from "../lib/sections";
 import { notPermitted, sectionsOf } from "../lib/sections.server";
 import { balanceLineText } from "../lib/balance-text";
 import { addDays } from "../lib/days";
+import { missingWindow } from "../lib/missing-days";
 import { nowOn, todayContext } from "../lib/today.server";
 import { colourIndexes } from "../lib/type-colours";
 import { fourWeeksOf, type WhosOff, whosOffOf } from "../lib/whos-off";
@@ -118,9 +119,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     whosOff,
   };
 }
-
-/** How many days back Team's list counts Missing days: the last 4 weeks. */
-const missingWindow = 28;
 
 /** What Team gives the page beside its list: who's off, and its query. */
 export interface TeamOutlet {

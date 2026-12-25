@@ -50,6 +50,9 @@ export const lastDayGone = (now: Date) =>
     -1,
   );
 
+/** How many days back a manager's Missing days count from today: 4 weeks. */
+export const missingWindow = 28;
+
 /**
  * The days that may be Missing at `now`: from the latest of the Required
  * date, the Start date and `since`, if given, to the latest day over
