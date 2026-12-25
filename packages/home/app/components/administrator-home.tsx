@@ -3,7 +3,9 @@ import { useNudges } from "@poc/nudge/react-router";
 
 import type { AdministratorPulse } from "../data/dashboard.server";
 import type { AdministratorHomeData } from "../lib/administrator-home.server";
+import type { AppAnswer } from "../lib/app-answer";
 import {
+  type DraftSchedules,
   draftSchedulesAttention,
   maintenanceAttention,
   misassignedAttention,
@@ -22,7 +24,10 @@ export function AdministratorHome({
   pulse,
   maintenance,
   draftSchedules,
-}: AdministratorHomeData) {
+}: AdministratorHomeData & {
+  /** Entities' count of them. */
+  draftSchedules: Promise<AppAnswer<DraftSchedules>>;
+}) {
   // Each kind of record Home copies: the page changes without a reload once
   // its Copy has.
   useNudges({

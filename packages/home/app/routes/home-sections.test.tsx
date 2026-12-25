@@ -3,48 +3,38 @@ import {
   act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
 import { accounts as seededAccounts } from "@poc/account/seed";
-import { userContext } from "@poc/auth/react-router.server";
-import { fgaContext } from "@poc/fga/react-router.server";
 import type { Grants } from "@poc/fga/testing";
 import { workers } from "@poc/worker/seed";
-import {
-  createMemoryRouter,
-  Outlet,
-  RouterContextProvider,
-  RouterProvider,
-  useLoaderData,
-} from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { archivedAccount, archivedWorker } from "../../db/seeded-local-copies";
-import {
-  createDashboardData,
-  dashboardDataContext,
-} from "../data/dashboard.server";
-import { auth } from "../lib/auth.server";
 import {
   allOf,
   ownerOf,
   payrollManagerOf,
   plainMemberOf,
-  type TestFga,
-  testFga,
   workerIs,
   workforceManagerOf,
 } from "../test/fga";
+import { type RenderOptions, renderAnsweredHome } from "../test/render-home";
 import { seededOn } from "../test/seeded";
-import Home, { loader } from "./home";
 
 // Nudges reach the page from the Shell's broker: what matters here is which
 // kinds the page listens for, if any.
-const nudges = vi.hoisted(() => ({ useNudges: vi.fn() }));
+const nudges = vi.hoisted(() => ({
+  useNudges: vi.fn(),
+  revalidatingForNudge: () => false,
+}));
 vi.mock("@poc/nudge/react-router", () => nudges);
+// Time's part of the page is `home-time.test.tsx`'s.
+vi.mock("../lib/ask-app.server.ts", () => ({
+  askApp: async () => ({ kind: "absent" }),
+}));
 
 /** Today, in UTC, by the clock these tests set and the seed they're dated by. */
 const today = "2027-06-10";
@@ -59,12 +49,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const user = {
-  id: "auth0|lucy",
-  name: "Lucy Fraser",
-  email: "lucy@example.com",
-};
-
 const accountId = (name: string) =>
   seededAccounts.find((each) => each.name === name)!.id;
 const acme = accountId("Acme Construction");
@@ -75,66 +59,8 @@ const evergreen = accountId("Evergreen Maintenance");
 const ivyCourt = archivedAccount.id;
 const sanne = workers.find(({ name }) => name === "Sanne Visser")!.id;
 
-/** Home at `search`, for the User `fga` answers, as each request asks it. */
-async function renderHome(
-  grants: Grants,
-  {
-    search = "",
-    silent = [],
-    maintenance = [],
-  }: {
-    search?: string;
-    silent?: Parameters<typeof testFga>[2];
-    /** The Apps under Maintenance, by slug. */
-    maintenance?: string[];
-  } = {},
-) {
-  vi.spyOn(auth.maintenance, "apps").mockResolvedValue(
-    Object.fromEntries(
-      maintenance.map((slug) => [slug, { since: "2027-06-10T09:00:00Z" }]),
-    ),
-  );
-  const fga = testFga(user.email, grants, silent);
-  const router = createMemoryRouter(
-    [
-      {
-        HydrateFallback: () => null,
-        id: "root",
-        path: "/",
-        loader: () => ({ shellOrigin: "https://shell.example" }),
-        element: <Outlet />,
-        children: [
-          {
-            index: true,
-            loader: (args) => loader(args as Parameters<typeof loader>[0]),
-            Component: LoadedHome,
-          },
-        ],
-      },
-    ],
-    {
-      initialEntries: [`/${search}`],
-      getContext: () => requestContext(fga),
-    },
-  );
-  render(<RouterProvider router={router} />);
-  await screen.findByRole("heading", { name: "Home" });
-  return { fga, router };
-}
-
-/** `Home`, given its data as the framework gives it. */
-function LoadedHome() {
-  const loaderData = useLoaderData<typeof loader>();
-  return <Home {...({ loaderData } as Parameters<typeof Home>[0])} />;
-}
-
-function requestContext(fga: TestFga) {
-  const context = new RouterContextProvider();
-  context.set(userContext, user);
-  context.set(fgaContext, fga.asker());
-  context.set(dashboardDataContext, createDashboardData(db));
-  return context;
-}
+const renderHome = (grants: Grants, options?: RenderOptions) =>
+  renderAnsweredHome(db, grants, options);
 
 const shell = (path: string) => `https://shell.example${path}`;
 const section = (name: string) => screen.getByRole("region", { name });

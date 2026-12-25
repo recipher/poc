@@ -1,5 +1,6 @@
 // What the Needs attention strip shows, and in what order.
 import { counted } from "./counted.ts";
+import type { ManagerSummary, WorkerSummary } from "./time-summary.server.ts";
 
 /**
  * Every kind of item the strip shows, in its fixed order. A new kind takes
@@ -12,6 +13,14 @@ export const attentionKinds = [
   "blockedPayRuns",
   "draftSchedules",
   "misassignedWorkers",
+  "requestedLeave",
+  "teamMissingDays",
+  "teamOpenAbsences",
+  "teamRequirements",
+  "ownMissingDays",
+  "ownOpenAbsence",
+  "ownCarryOvers",
+  "ownRequirements",
 ] as const;
 
 export type AttentionKind = (typeof attentionKinds)[number];
@@ -109,3 +118,111 @@ export const maintenanceAttention = (
           label: `Maintenance active: ${labels.join(", ")}`,
         },
       ];
+
+/**
+ * The items for the Workers the User manages, as Time counts them, those of
+ * the Account `account` alone if it's given: none for none.
+ */
+export function teamAttention(
+  {
+    requestedLeave,
+    missingTimesheetDays,
+    openAbsences,
+    unbookedRequirements,
+  }: ManagerSummary["attention"],
+  account: string | null = null,
+): AttentionItem[] {
+  const ofAccount = account === null ? "" : `account=${account}`;
+  const team = ofAccount && `?${ofAccount}`;
+  const filtered = (filter: string) =>
+    `/team?${filter}${ofAccount && `&${ofAccount}`}`;
+  const items: (AttentionItem & { count: number })[] = [
+    {
+      kind: "requestedLeave",
+      count: requestedLeave,
+      severity: "warning",
+      label: counted(
+        requestedLeave,
+        "Leave request to decide",
+        "Leave requests to decide",
+      ),
+      link: { app: "time", to: filtered("decide=1") },
+    },
+    {
+      kind: "teamMissingDays",
+      count: missingTimesheetDays,
+      severity: "warning",
+      label: `${counted(missingTimesheetDays, "Missing day", "Missing days")} on your Workers’ Timesheets`,
+      link: { app: "time", to: filtered("missing=1") },
+    },
+    {
+      kind: "teamOpenAbsences",
+      count: openAbsences.count,
+      severity: "info",
+      label: `${counted(openAbsences.count, "Open Absence", "Open Absences")} among your Workers`,
+      link: {
+        app: "time",
+        to:
+          openAbsences.workerId === null
+            ? `/team${team}`
+            : `/team/${openAbsences.workerId}/time-off`,
+      },
+    },
+    {
+      kind: "teamRequirements",
+      count: unbookedRequirements,
+      severity: "warning",
+      label: `${counted(unbookedRequirements, "Requirement", "Requirements")} not yet booked among your Workers`,
+      link: { app: "time", to: `/team${team}` },
+    },
+  ];
+  return some(items);
+}
+
+/** The items for the User's own Worker, as Time counts them: none for none. */
+export function ownAttention({
+  missingTimesheetDays,
+  openAbsences,
+  expiringCarryOvers,
+  unbookedRequirements,
+}: WorkerSummary["attention"]): AttentionItem[] {
+  const myTimeOff = { app: "time", to: "/my-time-off" };
+  return some([
+    {
+      kind: "ownMissingDays",
+      count: missingTimesheetDays,
+      severity: "warning",
+      label: `${counted(missingTimesheetDays, "Missing day", "Missing days")} on your Timesheet`,
+      link: { app: "time", to: "/my-timesheet" },
+    },
+    {
+      kind: "ownOpenAbsence",
+      count: openAbsences,
+      severity: "info",
+      label: "Your Absence has no end date yet",
+      link: myTimeOff,
+    },
+    {
+      kind: "ownCarryOvers",
+      count: expiringCarryOvers,
+      severity: "warning",
+      label: counted(
+        expiringCarryOvers,
+        "Carry-over of yours expires soon",
+        "Carry-overs of yours expire soon",
+      ),
+      link: myTimeOff,
+    },
+    {
+      kind: "ownRequirements",
+      count: unbookedRequirements,
+      severity: "warning",
+      label: `${counted(unbookedRequirements, "Requirement", "Requirements")} you haven’t booked yet`,
+      link: myTimeOff,
+    },
+  ]);
+}
+
+/** The items there are any of. */
+const some = (items: (AttentionItem & { count: number })[]): AttentionItem[] =>
+  items.flatMap(({ count, ...item }) => (count > 0 ? [item] : []));
