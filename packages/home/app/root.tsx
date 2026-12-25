@@ -66,9 +66,9 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Asks FGA as the request's User: the Impersonated one, while an
   // Impersonation runs (ADR 0036).
   withUser((user, context) => context.set(fgaContext, fga.asker(user.email))),
-  // Home's data for the request, read as its User.
-  withUser((user, context) =>
-    context.set(dashboardDataContext, createDashboardData(homeDb(), user)),
+  // Home's data for the request.
+  withUser((_user, context) =>
+    context.set(dashboardDataContext, createDashboardData(homeDb())),
   ),
   // Loaded at the top level, the App shows itself inside the Shell; framed,
   // it lets only the Shell and its own Bridge frame it. In Isolation there's

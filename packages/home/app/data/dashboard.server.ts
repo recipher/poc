@@ -1,106 +1,79 @@
-import { type Author, authorOf } from "@poc/db";
-import type { Kysely, Selectable } from "kysely";
+import type { Kysely } from "kysely";
 import { createContext } from "react-router";
 
-import type { DB, Week } from "../../db/types.ts";
+import type { DB } from "../../db/types.ts";
+import {
+  type ActivePayRun,
+  countPayRuns,
+  listActivePayRuns,
+  type PayRunCounts,
+} from "./pay-runs.server.ts";
+import { countAccounts, countAll, countWorkers } from "./totals.server.ts";
+import {
+  countMisassigned,
+  listLeavers,
+  listStarters,
+  type WorkforceChange,
+} from "./workforce.server.ts";
+
+/** What an Administrator's Home shows from the Copies, of the whole business. */
+export interface AdministratorPulse {
+  /** Of those not Archived, how many are Active. */
+  workers: { active: number; total: number };
+  /** Of those not Archived, how many are Active or on Trial. */
+  accounts: { open: number; total: number };
+  legalEntities: number;
+  payGroups: number;
+  misassigned: number;
+  payRuns: PayRunCounts;
+  activePayRuns: ActivePayRun[];
+  starters: WorkforceChange[];
+  leavers: WorkforceChange[];
+}
 
 /**
- * A key figure. `value` is preformatted, such as `£48,250`, and `detail` is
- * the line under it: what a counted figure is out of, such as `of 48
- * Workers`, or how a seeded one moved since last week, such as `+12% on last
- * week`.
+ * What Home's loaders read from its Copies. Each method composes the queries
+ * of the modules beside this one, a module for each kind of record.
  */
-export interface Stat {
-  label: string;
-  value: string;
-  detail: string;
-}
-
-/** Jobs completed on a day, named rather than the stored ISO weekday. */
-export type DayCount = Pick<Selectable<Week>, "jobs"> & {
-  /** `Mon` to `Sun`. */
-  day: string;
-};
-
-export interface Dashboard {
-  stats: Stat[];
-  week: DayCount[];
-}
-
-/** What Home's loaders read, for one request's User. */
 export interface DashboardData {
-  /**
-   * The key figures in order, Active workers and Open accounts counted from
-   * the Copies first, then the seeded ones, and the week from Mon to Sun.
-   */
-  getDashboard(): Promise<Dashboard>;
+  /** On `today`, a UTC date, as Track counts Overdue. */
+  getAdministratorPulse(today: string): Promise<AdministratorPulse>;
 }
 
-/** ISO weekdays: 1 is Monday. */
-const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-const count = new Intl.NumberFormat("en-GB");
-
-/**
- * Home's data, read as `author`, whom any write would record as its Author
- * (`authorOf`).
- */
-export function createDashboardData(
-  db: Kysely<DB>,
-  author: Author,
-): DashboardData {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Home makes no writes
-  const by = authorOf(author);
-
-  /**
-   * Of a Copy's records that aren't Archived, how many have one of
-   * `statuses`, and how many there are.
-   */
-  async function tally(
-    table: "workerCopies" | "accountCopies",
-    statuses: string[],
-  ) {
-    const { matching, total } = await db
-      .selectFrom(table)
-      .select((eb) => [
-        eb.fn
-          .countAll<string>()
-          .filterWhere("status", "in", statuses)
-          .as("matching"),
-        eb.fn.countAll<string>().as("total"),
-      ])
-      .where("archived", "=", false)
-      .executeTakeFirstOrThrow();
-    return { matching: Number(matching), total: Number(total) };
-  }
-
+export function createDashboardData(db: Kysely<DB>): DashboardData {
   return {
-    async getDashboard() {
-      const [workers, accounts, seeded, week] = await Promise.all([
-        tally("workerCopies", ["Active"]),
-        tally("accountCopies", ["Active", "Trial"]),
-        db
-          .selectFrom("stats")
-          .select(["label", "value", "change as detail"])
-          .orderBy("position")
-          .execute(),
-        db.selectFrom("week").select(["day", "jobs"]).orderBy("day").execute(),
+    async getAdministratorPulse(today) {
+      const [
+        workers,
+        accounts,
+        legalEntities,
+        payGroups,
+        misassigned,
+        payRuns,
+        activePayRuns,
+        starters,
+        leavers,
+      ] = await Promise.all([
+        countWorkers(db),
+        countAccounts(db),
+        countAll(db, "legalEntityCopies"),
+        countAll(db, "payGroupCopies"),
+        countMisassigned(db),
+        countPayRuns(db, today),
+        listActivePayRuns(db, today),
+        listStarters(db, today),
+        listLeavers(db, today),
       ]);
       return {
-        stats: [
-          {
-            label: "Active workers",
-            value: count.format(workers.matching),
-            detail: `of ${count.format(workers.total)} Workers`,
-          },
-          {
-            label: "Open accounts",
-            value: count.format(accounts.matching),
-            detail: `of ${count.format(accounts.total)} Accounts`,
-          },
-          ...seeded,
-        ],
-        week: week.map(({ day, jobs }) => ({ day: days[day - 1], jobs })),
+        workers,
+        accounts,
+        legalEntities,
+        payGroups,
+        misassigned,
+        payRuns,
+        activePayRuns,
+        starters,
+        leavers,
       };
     },
   };

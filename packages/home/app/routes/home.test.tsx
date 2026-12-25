@@ -1,16 +1,16 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { userContext } from "@poc/auth/react-router.server";
-import { testDb } from "@poc/db/testing";
 import { fgaContext } from "@poc/fga/react-router.server";
 import { type FakeAsker, fakeAsker, type Grants } from "@poc/fga/testing";
 import { createRoutesStub, Outlet, RouterContextProvider } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { DB } from "../../db/types.ts";
 import {
   createDashboardData,
   dashboardDataContext,
 } from "../data/dashboard.server";
+import { auth } from "../lib/auth.server";
+import { seededOn } from "../test/seeded";
 import Home, { loader, meta } from "./home";
 
 // Nudges reach the page from the Shell's broker: what matters here is which
@@ -22,7 +22,17 @@ beforeEach(() => {
   nudges.useNudges.mockClear();
 });
 
-const db = await testDb<DB>();
+/** Today, in UTC, by the clock these tests set and the seed they're dated by. */
+const today = "2027-06-10";
+let db: Awaited<ReturnType<typeof seededOn>>;
+beforeEach(async () => {
+  vi.useFakeTimers({ now: new Date(`${today}T12:00:00Z`), toFake: ["Date"] });
+  db = await seededOn(today);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 const user = {
   id: "auth0|lucy",
@@ -48,7 +58,7 @@ function requestContext(fga: FakeAsker) {
   const context = new RouterContextProvider();
   context.set(userContext, user);
   context.set(fgaContext, fga);
-  context.set(dashboardDataContext, createDashboardData(db, user));
+  context.set(dashboardDataContext, createDashboardData(db));
   return context;
 }
 
@@ -60,7 +70,19 @@ async function renderHome({
   grants = administrator,
   unavailable = false,
   isolated = false,
-}: { grants?: Grants; unavailable?: boolean; isolated?: boolean } = {}) {
+  maintenance = [],
+}: {
+  grants?: Grants;
+  unavailable?: boolean;
+  isolated?: boolean;
+  /** The Apps under Maintenance, by slug. */
+  maintenance?: string[];
+} = {}) {
+  vi.spyOn(auth.maintenance, "apps").mockResolvedValue(
+    Object.fromEntries(
+      maintenance.map((slug) => [slug, { since: "2027-06-10T09:00:00Z" }]),
+    ),
+  );
   const fga = fakeAsker(grants, { unavailable });
   const shellOrigin = isolated ? undefined : "https://shell.example";
   const Stub = createRoutesStub(
@@ -81,80 +103,248 @@ async function renderHome({
   return fga;
 }
 
+/** The text of each item of the list `name`. */
+const rows = (container: HTMLElement) =>
+  within(container)
+    .getAllByRole("listitem")
+    .map((row) => row.textContent);
+
+const region = (name: string | RegExp) => screen.getByRole("region", { name });
+
+/** Where a link through the Shell goes. */
+const shell = (path: string) => `https://shell.example${path}`;
+
 describe("Home, for an Administrator", () => {
-  it("shows the seeded Workers and Accounts counted first, then the seeded figures", async () => {
+  it("shows four figures, each linking to its App's list through the Shell", async () => {
     await renderHome();
 
-    const figures = screen.getByRole("region", { name: "Key figures" });
-    const cards = figures.querySelectorAll("[data-slot=card]");
-    expect([...cards].map((card) => card.textContent)).toEqual([
-      "Active workers56of 68 Workers",
-      "Open accounts7of 8 Accounts",
-      "Jobs this week317+12% on last week",
-      "Revenue£48,250+8% on last week",
+    const figures = within(region("Key figures")).getAllByRole("link");
+    expect(
+      figures.map((figure) => [
+        figure.textContent,
+        figure.getAttribute("href"),
+      ]),
+    ).toEqual([
+      ["Active workers 56of 68 Workers", shell("/worker")],
+      ["Open accounts 7of 8 Accounts", shell("/account")],
+      ["Legal Entities 1215 Pay groups", shell("/entities/entities")],
+      ["Active Pay runs 103 Overdue · 2 Blocked", shell("/track/pay-runs")],
     ]);
   });
 
-  it("links the whole Active workers and Open accounts cards to their Apps' lists, through the Shell", async () => {
+  it("shows neither the jobs, the revenue nor the week's chart", async () => {
     await renderHome();
 
-    const figures = screen.getByRole("region", { name: "Key figures" });
-    const workers = within(figures).getByRole("link", {
-      name: /Active workers/,
-    });
-    expect(workers).toHaveAttribute("href", "https://shell.example/worker");
-    expect(workers).toHaveTextContent("56of 68 Workers");
-    const accounts = within(figures).getByRole("link", {
-      name: /Open accounts/,
-    });
-    expect(accounts).toHaveAttribute("href", "https://shell.example/account");
-    expect(accounts).toHaveTextContent("7of 8 Accounts");
-    expect(within(figures).getAllByRole("link")).toHaveLength(2);
+    expect(screen.queryByText(/jobs/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/revenue/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/this week/i)).not.toBeInTheDocument();
   });
 
-  it("shows the cards' links disabled without a Shell, as in Isolation", async () => {
+  it("says what needs attention first, in its fixed order, each linking to where it's dealt with", async () => {
+    await renderHome({ maintenance: ["track", "time"] });
+
+    const strip = region("Needs attention (4)");
+    expect(rows(strip)).toEqual([
+      "Maintenance active: Time, Track",
+      "3 Overdue Pay runs",
+      "2 Blocked Pay runs",
+      "2 Misassigned Workers",
+    ]);
+    expect(
+      within(strip)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([
+      shell("/track/pay-runs?overdue=yes"),
+      shell("/track/pay-runs?status=blocked"),
+      shell("/worker?misassigned"),
+    ]);
+  });
+
+  it("says one Pay run or Worker in the singular", async () => {
+    await db.updateTable("payRunCopies").set({ status: "completed" }).execute();
+    await db
+      .updateTable("payRunCopies")
+      .set({ status: "blocked" })
+      .where(
+        "id",
+        "=",
+        db
+          .selectFrom("payRunCopies")
+          .select("id")
+          .where("payDate", "=", "2027-06-11"),
+      )
+      .execute();
+    await db
+      .updateTable("workerCopies")
+      .set({ archived: true })
+      .where("name", "=", "Callum Reid")
+      .execute();
+
+    await renderHome();
+
+    expect(rows(region("Needs attention (3)"))).toEqual([
+      "1 Overdue Pay run",
+      "1 Blocked Pay run",
+      "1 Misassigned Worker",
+    ]);
+  });
+
+  it("lists the active Pay runs, each with all Home knows of it and a link to it in Track", async () => {
+    await renderHome();
+
+    const panel = region("Active Pay runs");
+    const [first, , , , last] = within(panel).getAllByRole("listitem");
+    expect(within(panel).getAllByRole("listitem")).toHaveLength(5);
+    for (const text of [
+      "Weekly",
+      "Acme Construction Ireland Ltd",
+      "Overdue",
+      "Blocked",
+      "Payroll approval",
+      "Acme Construction",
+      "Pay date 11 Jun 2027",
+    ]) {
+      expect(within(first).getByText(text)).toBeInTheDocument();
+    }
+    expect(first).toHaveTextContent(
+      "Next milestone: Payroll approval, 9 Jun 2027",
+    );
+    expect(within(first).getByRole("link")).toHaveAttribute(
+      "href",
+      shell("/track/pay-runs/01M9H0ME0000000000000PR003"),
+    );
+    expect(within(last).getByText("Archived")).toBeInTheDocument();
+    expect(within(last).getByText("In progress")).toBeInTheDocument();
+    expect(within(last).queryByText("Overdue")).not.toBeInTheDocument();
+    expect(
+      within(panel).getByRole("link", { name: "View all in Track" }),
+    ).toHaveAttribute("href", shell("/track/pay-runs"));
+  });
+
+  it("names a Supplementary or Off-cycle Pay run's Cycle, and an Internal one", async () => {
+    // Leaves only the two that aren't of a Regular cycle, and one that is.
+    await db
+      .updateTable("payRunCopies")
+      .set({ status: "completed" })
+      .where("payDate", "not in", ["2027-07-15", "2027-07-10", "2027-06-30"])
+      .execute();
+
+    await renderHome();
+
+    const [regular, offCycle, supplementary] = within(
+      region("Active Pay runs"),
+    ).getAllByRole("listitem");
+    expect(within(regular).getByText("Internal")).toBeInTheDocument();
+    expect(within(regular).queryByText("Regular")).not.toBeInTheDocument();
+    expect(within(offCycle).getByText("Off-cycle")).toBeInTheDocument();
+    expect(within(offCycle).getByText("Internal")).toBeInTheDocument();
+    expect(
+      within(supplementary).getByText("Supplementary"),
+    ).toBeInTheDocument();
+    expect(within(supplementary).queryByText("Internal")).toBeNull();
+    expect(within(supplementary).getByText("Not started")).toBeInTheDocument();
+  });
+
+  it("lists who starts and who leaves, with their Account or Unallocated", async () => {
+    await renderHome();
+
+    const panel = region("Workforce changes");
+    const starters = within(panel).getByRole("list", {
+      name: "Upcoming starters",
+    });
+    expect(within(starters).getAllByRole("listitem")).toHaveLength(4);
+    expect(rows(starters).at(-1)).toBe("Hannah PriceUnallocated30 Jun 2027");
+    const leavers = within(panel).getByRole("list", {
+      name: "Upcoming leavers",
+    });
+    expect(rows(leavers)[1]).toBe("Nguyễn Thị LanAcme Construction19 Jun 2027");
+    expect(
+      within(leavers).getAllByRole("link")[1].getAttribute("href"),
+    ).toMatch(/^https:\/\/shell\.example\/worker\/workers\/\w{26}$/);
+    expect(
+      within(panel).getByRole("link", { name: "View Workers" }),
+    ).toHaveAttribute("href", shell("/worker"));
+  });
+
+  it("is calm with nothing to say", async () => {
+    await db.updateTable("payRunCopies").set({ status: "completed" }).execute();
+    await db
+      .updateTable("workerCopies")
+      .set({ payGroupId: null, startDate: null, leavingDate: null })
+      .execute();
+
+    await renderHome();
+
+    expect(screen.queryByText(/Needs attention/)).not.toBeInTheDocument();
+    expect(region("Key figures")).toHaveTextContent(
+      /Active Pay runs\s+0All on track/,
+    );
+    const payRuns = region("Active Pay runs");
+    expect(payRuns).toHaveTextContent("No active pay runs.");
+    expect(
+      within(payRuns).getByRole("link", { name: "View Schedules" }),
+    ).toHaveAttribute("href", shell("/entities/schedules"));
+    expect(region("Workforce changes")).toHaveTextContent(
+      "No upcoming starters or leavers in the next 30 days.",
+    );
+  });
+
+  it("leaves out only the list with no one in it", async () => {
+    await db.updateTable("workerCopies").set({ leavingDate: null }).execute();
+
+    await renderHome();
+
+    const panel = region("Workforce changes");
+    expect(within(panel).getByText("Upcoming starters")).toBeInTheDocument();
+    expect(
+      within(panel).queryByText("Upcoming leavers"),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["worker", ["Active workers"], "Workforce changes"],
+    ["account", ["Open accounts"], undefined],
+    ["entities", ["Legal Entities"], undefined],
+    ["track", ["Active Pay runs"], "Active Pay runs"],
+    ["time", [], undefined],
+  ])(
+    "marks only what %s owns while it's under Maintenance, its links still open",
+    async (slug, figures, panel) => {
+      await renderHome({ maintenance: [slug] });
+
+      const marked = within(region("Key figures"))
+        .getAllByRole("link")
+        .filter((link) => within(link).queryByText("Under maintenance"));
+      expect(marked.map((link) => link.textContent)).toEqual(
+        figures.map((label) => expect.stringContaining(label)),
+      );
+      for (const link of marked) expect(link).toHaveAttribute("href");
+      for (const name of ["Active Pay runs", "Workforce changes"]) {
+        expect(
+          within(region(name)).queryAllByText("Under maintenance"),
+        ).toHaveLength(name === panel ? 1 : 0);
+        expect(within(region(name)).getAllByRole("listitem")).not.toHaveLength(
+          0,
+        );
+      }
+    },
+  );
+
+  it("shows its links disabled without a Shell, as in Isolation", async () => {
     await renderHome({ isolated: true });
 
-    const figures = screen.getByRole("region", { name: "Key figures" });
-    const links = within(figures).getAllByRole("link");
-    expect(links).toHaveLength(2);
-    for (const link of links) {
+    for (const link of within(screen.getByRole("main")).getAllByRole("link")) {
       expect(link).not.toHaveAttribute("href");
       expect(link).toHaveAttribute("aria-disabled", "true");
     }
   });
 
-  it("shows no recent activity", async () => {
-    await renderHome();
-
-    expect(
-      screen.queryByRole("heading", { name: "Recent activity" }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("charts the week from Mon to Sun, full width, the busiest day full height", async () => {
-    await renderHome();
-
-    const heading = screen.getByRole("heading", { name: "This week" });
-    // Full width: the card sits straight in the page, not in a grid beside
-    // another card.
-    expect(heading.closest("[data-slot=card]")?.parentElement).toBe(
-      screen.getByRole("main"),
-    );
-    for (const day of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) {
-      expect(screen.getByText(day)).toBeInTheDocument();
-    }
-    const wednesday = screen.getByText("Wed").closest("li")!;
-    expect(
-      wednesday.querySelector<HTMLElement>("[aria-hidden]")!.style.height,
-    ).toBe("100%");
-  });
-
-  it("refreshes on worker and account Nudges", async () => {
+  it("refreshes on Nudges of every kind of record Home copies", async () => {
     await renderHome();
 
     expect(nudges.useNudges).toHaveBeenCalledWith({
-      kinds: ["worker", "account"],
+      kinds: ["worker", "account", "legal-entity", "pay-group", "pay-run"],
     });
   });
 
@@ -190,7 +380,7 @@ describe("Home, for everyone else", () => {
     for (const other of others) expect(other).not.toHaveBeenCalled();
   });
 
-  it("shows an Account Owner a Workers and an Accounts card, with no figures and no chart", async () => {
+  it("shows an Account Owner a Workers and an Accounts card, with no figures", async () => {
     await renderHome({ grants: accountOwner });
 
     const apps = screen.getByRole("region", { name: "Your Apps" });
@@ -204,9 +394,6 @@ describe("Home, for everyone else", () => {
     expect(apps).not.toHaveTextContent(/\d/);
     expect(
       screen.queryByRole("region", { name: "Key figures" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("heading", { name: "This week" }),
     ).not.toBeInTheDocument();
   });
 
