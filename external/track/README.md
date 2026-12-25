@@ -63,7 +63,7 @@ Open Track pages refetch when a Pay run changes ([ADR 0068](../../docs/adr/0068-
 
 ## Copies of Pay runs
 
-`Pay run added`, `Pay run changed` and `Milestone changed` also carry the Pay run whole (`payRun`, `app/data/pay-run-snapshot.server.ts`), for an App that keeps a Copy of Pay runs, such as Home: its live Milestones, never a removed one, its derived status, and its `version`. **Every write that changes any of that bumps `pay_runs.version` and announces it in the same transaction**, a Milestone's move or reason edit and an Off-cycle Archived or Restored included, so a Copy applies them in any order with `applyToCopy`. So `version` climbs without a Change to the Pay run itself. Overdue moves with the date, not a write: a Copy works it out for itself.
+`Pay run added`, `Pay run changed` and `Milestone changed` also carry the Pay run whole (`payRun`, `app/data/pay-run-snapshot.server.ts`), for an App that keeps a Copy of Pay runs, such as Home: its live Milestones, never a removed one, its derived status, whether its Supplementary cycle or Off-cycle is Archived, and its `version`. **Every write that changes any of that bumps `pay_runs.version` and announces it in the same transaction**, a Milestone's move or reason edit and a Supplementary cycle or an Off-cycle Archived or Restored included, so a Copy applies them in any order with `applyToCopy`. So `version` climbs without a Change to the Pay run itself. Overdue moves with the date, not a write: a Copy works it out for itself.
 
 ### Refilling Copies of Pay runs
 

@@ -2,11 +2,11 @@
 // transaction, so it commits with the write or not at all, and published
 // once it has: a Pay run made from a Live Schedule or superseded by a later
 // version, or whose Supplementary cycle or Off-cycle was Archived or
-// Restored, a Milestone's state or
-// reason moved, and a Note added. Each names the Pay run, for the platform's
-// forwarder to nudge its pages, and all but a Note's carry it whole, for
-// other Apps' Copies, as it stands when it's added: call them last, once
-// the write has made its changes and bumped the Pay run's `version`.
+// Restored, a Milestone's state or reason moved, and a Note added. Each
+// names the Pay run, for the platform's forwarder to nudge its pages, and
+// all but a Note's carry it whole, for other Apps' Copies, as it stands when
+// it's added: call them last, once the write has made its changes and bumped
+// the Pay run's `version`.
 // Nothing else announces: any other Copy update, a late older Schedule
 // version, an equal one.
 import { type Author, newId, SYSTEM } from "@poc/db";
