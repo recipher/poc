@@ -1,6 +1,7 @@
 // Home for anyone but an Administrator: the sections their hats give them.
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -19,13 +20,14 @@ import {
   RouterProvider,
   useLoaderData,
 } from "react-router";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { archivedAccount, archivedWorker } from "../../db/seeded-local-copies";
 import {
   createDashboardData,
   dashboardDataContext,
 } from "../data/dashboard.server";
+import { auth } from "../lib/auth.server";
 import {
   allOf,
   ownerOf,
@@ -39,9 +41,22 @@ import {
 import { seededOn } from "../test/seeded";
 import Home, { loader } from "./home";
 
+// Nudges reach the page from the Shell's broker: what matters here is which
+// kinds the page listens for, if any.
+const nudges = vi.hoisted(() => ({ useNudges: vi.fn() }));
+vi.mock("@poc/nudge/react-router", () => nudges);
+
+/** Today, in UTC, by the clock these tests set and the seed they're dated by. */
+const today = "2027-06-10";
 let db: Awaited<ReturnType<typeof seededOn>>;
 beforeEach(async () => {
-  db = await seededOn("2027-06-10");
+  nudges.useNudges.mockClear();
+  vi.useFakeTimers({ now: new Date(`${today}T12:00:00Z`), toFake: ["Date"] });
+  db = await seededOn(today);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 const user = {
@@ -63,8 +78,22 @@ const sanne = workers.find(({ name }) => name === "Sanne Visser")!.id;
 /** Home at `search`, for the User `fga` answers, as each request asks it. */
 async function renderHome(
   grants: Grants,
-  { search = "", silent = [] as Parameters<typeof testFga>[2] } = {},
+  {
+    search = "",
+    silent = [],
+    maintenance = [],
+  }: {
+    search?: string;
+    silent?: Parameters<typeof testFga>[2];
+    /** The Apps under Maintenance, by slug. */
+    maintenance?: string[];
+  } = {},
 ) {
+  vi.spyOn(auth.maintenance, "apps").mockResolvedValue(
+    Object.fromEntries(
+      maintenance.map((slug) => [slug, { since: "2027-06-10T09:00:00Z" }]),
+    ),
+  );
   const fga = testFga(user.email, grants, silent);
   const router = createMemoryRouter(
     [
@@ -109,9 +138,20 @@ function requestContext(fga: TestFga) {
 
 const shell = (path: string) => `https://shell.example${path}`;
 const section = (name: string) => screen.getByRole("region", { name });
+/** Whether `element` is in one of a section's panels. */
+const inPanel = (element: HTMLElement) =>
+  element.closest("section")?.parentElement?.closest("section") != null;
+/** The page's sections, by name: neither the strip above nor their panels. */
 const sections = () =>
   screen
     .getAllByRole("region")
+    .filter((region) => !inPanel(region))
+    .flatMap((region) => region.getAttribute("aria-label") ?? []);
+/** The panels in a section, by name, in order. */
+const panels = () =>
+  screen
+    .queryAllByRole("region")
+    .filter(inPanel)
     .map((region) => region.getAttribute("aria-label"));
 
 /** Each link in `container`, by its text, and where it goes. */
@@ -119,10 +159,19 @@ const links = (container: HTMLElement) =>
   within(container)
     .getAllByRole("link")
     .map((link) => [link.textContent, link.getAttribute("href")]);
+/** `links`, without those in a section's panels. */
+const ownLinks = (container: HTMLElement) =>
+  within(container)
+    .getAllByRole("link")
+    .filter((link) => !inPanel(link))
+    .map((link) => [link.textContent, link.getAttribute("href")]);
 
-/** The headings below the App header's. */
+/** The sections' own headings. */
 const headings = () =>
-  screen.queryAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+  screen
+    .queryAllByRole("heading", { level: 2 })
+    .filter((h) => !inPanel(h) && h.id !== "needs-attention")
+    .map((h) => h.textContent);
 
 const tabs = () =>
   within(screen.getByRole("tablist", { name: "Account" })).getAllByRole("tab");
@@ -150,7 +199,7 @@ describe("the Account switcher", () => {
 
     await waitFor(() => expect(selected()).toEqual(["Brightside Homes"]));
     expect(router.state.location.search).toBe(`?account=${brightside}`);
-    expect(links(screen.getByRole("tabpanel"))).toEqual([
+    expect(ownLinks(screen.getByRole("tabpanel"))).toEqual([
       ["Open Brightside Homes", shell(`/account/accounts/${brightside}`)],
     ]);
 
@@ -211,7 +260,7 @@ describe("the Account switcher", () => {
     await renderHome(ownerOf(acme, ivyCourt));
 
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
-    expect(links(screen.getByRole("main"))).toEqual([
+    expect(ownLinks(section("Acme Construction"))).toEqual([
       ["Open Acme Construction", shell(`/account/accounts/${acme}`)],
     ]);
   });
@@ -221,7 +270,7 @@ describe("the links to the User's Accounts", () => {
   it("are one each for up to four", async () => {
     await renderHome(ownerOf(acme, brightside, cobalt, dunmore));
 
-    expect(links(screen.getByRole("tabpanel"))).toEqual([
+    expect(ownLinks(screen.getByRole("tabpanel"))).toEqual([
       ["Acme Construction", shell(`/account/accounts/${acme}`)],
       ["Brightside Homes", shell(`/account/accounts/${brightside}`)],
       ["Cobalt Facilities", shell(`/account/accounts/${cobalt}`)],
@@ -232,7 +281,7 @@ describe("the links to the User's Accounts", () => {
   it("are one to them all beyond four", async () => {
     await renderHome(ownerOf(acme, brightside, cobalt, dunmore, evergreen));
 
-    expect(links(screen.getByRole("tabpanel"))).toEqual([
+    expect(ownLinks(screen.getByRole("tabpanel"))).toEqual([
       ["View all 5 Accounts", shell("/account")],
     ]);
   });
@@ -253,7 +302,7 @@ describe("the links to the User's Accounts", () => {
   ])("are there for %s", async (_, grants) => {
     await renderHome(grants);
 
-    expect(links(section("Acme Construction"))).toEqual([
+    expect(ownLinks(section("Acme Construction"))).toEqual([
       ["Open Acme Construction", shell(`/account/accounts/${acme}`)],
     ]);
   });
@@ -418,7 +467,7 @@ describe("Home, while FGA is unavailable", () => {
   it("fails the User's own work alone when it can't tell if they're a Worker", async () => {
     await renderHome(both, { silent: ["worker"] });
 
-    expect(links(section("Acme Construction"))).toHaveLength(1);
+    expect(ownLinks(section("Acme Construction"))).toHaveLength(1);
     expect(
       within(section("My work")).getByText(
         "Home couldn’t check your Worker record. Try again in a moment.",
@@ -447,5 +496,333 @@ describe("Home, while FGA is unavailable", () => {
     expect(fga.calls).toContain("list can_view account");
     expect(sections()).toEqual(["Acme Construction", "My work"]);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+const paidByRecipher = "Recipher B.V.";
+const strip = () => screen.queryByRole("region", { name: /^Needs attention/ });
+const rows = (container: HTMLElement) =>
+  within(container)
+    .getAllByRole("listitem")
+    .map((row) => row.textContent);
+
+describe("the Accounts' panels", () => {
+  const workforce = ["Workforce snapshot"];
+  const payroll = ["Active Pay runs", "Entities & Pay groups"];
+
+  it.each<[string, Grants, string[]]>([
+    [
+      "an Account Owner",
+      ownerOf(acme, brightside),
+      ["Active Pay runs", "Workforce snapshot", "Entities & Pay groups"],
+    ],
+    ["a Workforce manager", workforceManagerOf(acme, brightside), workforce],
+    ["a Payroll manager", payrollManagerOf(acme, brightside), payroll],
+    ["an Account member with neither role", plainMemberOf(acme), []],
+    ["an Owner of Archived Accounts alone", ownerOf(ivyCourt), []],
+    ["a Worker", workerIs(sanne), []],
+  ])("are those of the hats %s wears", async (_, grants, expected) => {
+    await renderHome(grants);
+
+    expect(panels()).toEqual(expected);
+  });
+
+  it("are only those of the hats worn on the Account chosen", async () => {
+    await renderHome(
+      allOf(workforceManagerOf(acme), payrollManagerOf(brightside)),
+    );
+    expect(panels()).toEqual([
+      "Active Pay runs",
+      "Workforce snapshot",
+      "Entities & Pay groups",
+    ]);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Acme Construction" }));
+    await waitFor(() => expect(panels()).toEqual(workforce));
+    expect(strip()).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Brightside Homes" }));
+    await waitFor(() => expect(panels()).toEqual(payroll));
+  });
+
+  it("have headings under the section's when it has one", async () => {
+    await renderHome(allOf(ownerOf(acme), workerIs(sanne)));
+
+    for (const name of panels()) {
+      expect(
+        within(section(name!)).getByRole("heading", { level: 3, name: name! }),
+      ).toBeInTheDocument();
+    }
+  });
+
+  it("name nothing of an Account the User doesn't manage, whoever's they ask for", async () => {
+    for (const search of ["", `?account=${cobalt}`, `?account=${acme}`]) {
+      await renderHome(ownerOf(acme, brightside), { search });
+      const main = screen.getByRole("main");
+      // Cobalt's Workers and their Employer of record, and others' Pay runs.
+      for (const theirs of [
+        "Cobalt Facilities",
+        "Priyanka Nair",
+        "Jonas Weber",
+        "Recipher Ltd",
+        "Harbour Property Group Ltda.",
+        "Hannah Price",
+      ]) {
+        expect(main).not.toHaveTextContent(theirs);
+      }
+      cleanup();
+    }
+  });
+});
+
+describe("what needs attention on the User's Accounts", () => {
+  it("is their Overdue and Blocked Pay runs, each linking to them in Track", async () => {
+    await renderHome(payrollManagerOf(acme, brightside));
+
+    expect(strip()).toHaveAccessibleName("Needs attention (2)");
+    expect(links(strip()!)).toEqual([
+      ["2 Overdue Pay runs", shell("/track/pay-runs?overdue=yes")],
+      ["2 Blocked Pay runs", shell("/track/pay-runs?status=blocked")],
+    ]);
+  });
+
+  it("is the chosen Account's alone, as is Track's list", async () => {
+    await renderHome(payrollManagerOf(acme, brightside), {
+      search: `?account=${acme}`,
+    });
+
+    expect(links(strip()!)).toEqual([
+      [
+        "2 Overdue Pay runs",
+        shell(`/track/pay-runs?overdue=yes&account=${acme}`),
+      ],
+      [
+        "1 Blocked Pay run",
+        shell(`/track/pay-runs?status=blocked&account=${acme}`),
+      ],
+    ]);
+  });
+
+  it.each<[string, Grants]>([
+    ["a Payroll manager with nothing wrong", payrollManagerOf(cobalt)],
+    ["a Workforce manager", workforceManagerOf(acme)],
+    ["a Worker", workerIs(sanne)],
+  ])("shows no strip to %s", async (_, grants) => {
+    await renderHome(grants);
+
+    expect(strip()).not.toBeInTheDocument();
+  });
+
+  it("comes before the sections", async () => {
+    await renderHome(allOf(ownerOf(acme), workerIs(sanne)));
+
+    expect(screen.getAllByRole("region")[0]).toBe(strip());
+  });
+});
+
+describe("a Payroll manager's panels", () => {
+  const badges = (row: HTMLElement, text: string) =>
+    within(row).queryAllByText(text).length;
+
+  it("tag each Pay run with its Account, or as the Employer of record's", async () => {
+    await renderHome(payrollManagerOf(acme, brightside));
+
+    const panel = section("Active Pay runs");
+    const [ireland] = within(panel).getAllByRole("listitem");
+    expect(badges(ireland, "Acme Construction")).toBe(1);
+    expect(badges(ireland, "Overdue")).toBe(1);
+    expect(ireland).toHaveTextContent("Next milestone: Payroll approval");
+    const wales = within(panel)
+      .getByText("Acme Construction (Wales) Ltd")
+      .closest("li")!;
+    expect(badges(wales, "Archived")).toBe(1);
+    expect(
+      within(panel).getByRole("link", { name: "View all in Track" }),
+    ).toHaveAttribute("href", shell("/track/pay-runs"));
+  });
+
+  it("say no Account, but still the Employer of record, when narrowed to one", async () => {
+    await renderHome(payrollManagerOf(acme, brightside), {
+      search: `?account=${acme}`,
+    });
+
+    const payRuns = section("Active Pay runs");
+    expect(
+      within(payRuns).queryByText("Acme Construction"),
+    ).not.toBeInTheDocument();
+    const employer = within(payRuns).getByText(paidByRecipher).closest("li")!;
+    expect(badges(employer, "Employer of record")).toBe(1);
+    expect(badges(employer, "Internal")).toBe(0);
+    expect(
+      within(payRuns).getByRole("link", { name: "View all in Track" }),
+    ).toHaveAttribute("href", shell(`/track/pay-runs?account=${acme}`));
+
+    const entities = section("Entities & Pay groups");
+    expect(entities).toHaveTextContent(
+      "4 Legal Entities (1 Employer of record) · 5 Pay groups",
+    );
+    expect(rows(entities)).toEqual([
+      "Acme Construction Ireland Ltd1 Pay group",
+      "Acme Construction Ltd2 Pay groups",
+      "Acme Construction (Scotland) Ltd1 Pay group",
+      "Recipher B.V.Employer of record1 Pay group",
+    ]);
+    expect(
+      await within(entities).findByRole("img", { name: "Ireland" }),
+    ).toBeInTheDocument();
+    expect(
+      within(entities)
+        .getByRole("link", { name: /Recipher/ })
+        .getAttribute("href"),
+    ).toMatch(/^https:\/\/shell\.example\/entities\/entities\/\w{26}$/);
+    expect(
+      within(entities).getByRole("link", { name: "View all in Entities" }),
+    ).toHaveAttribute("href", shell(`/entities/entities?belongs-to=${acme}`));
+    expect(
+      within(entities).getByRole("link", { name: "View Schedules" }),
+    ).toHaveAttribute("href", shell("/entities/schedules"));
+  });
+
+  it("open whole lists for a User's only Account, whose filter would hide its Employer of record's", async () => {
+    await renderHome(payrollManagerOf(acme));
+
+    const hrefs = links(screen.getByRole("main")).map(([, href]) => href);
+    expect(hrefs).toContain(shell("/track/pay-runs"));
+    expect(hrefs).toContain(shell("/track/pay-runs?overdue=yes"));
+    expect(hrefs).toContain(shell("/entities/entities"));
+    expect(
+      within(section("Active Pay runs")).queryByText("Acme Construction"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("are calm with no Pay runs", async () => {
+    await db.updateTable("payRunCopies").set({ status: "completed" }).execute();
+
+    await renderHome(payrollManagerOf(acme));
+
+    const panel = section("Active Pay runs");
+    expect(panel).toHaveTextContent("No active pay runs.");
+    expect(
+      within(panel).getByRole("link", { name: "View Schedules" }),
+    ).toHaveAttribute("href", shell("/entities/schedules"));
+  });
+});
+
+describe("the Workforce snapshot", () => {
+  const headline = () => section("Workforce snapshot").querySelector("p");
+
+  it("counts the Workers, and who's On leave or Inactive only when someone is", async () => {
+    await db
+      .updateTable("workerCopies")
+      .set({ status: "Inactive" })
+      .where("name", "=", "Lotte Peeters")
+      .execute();
+    const { router } = await renderHome(workforceManagerOf(acme, cobalt));
+
+    expect(headline()).toHaveTextContent(
+      "21 Workers · 1 On leave · 1 Inactive",
+    );
+
+    await act(() => router.navigate(`/?account=${acme}`));
+    expect(headline()?.textContent).toBe("7 Workers");
+  });
+
+  it("lists who starts and who leaves, with their Account, and opens Worker", async () => {
+    await renderHome(workforceManagerOf(acme, cobalt));
+
+    const panel = section("Workforce snapshot");
+    expect(
+      rows(within(panel).getByRole("list", { name: "Upcoming starters" })),
+    ).toEqual([
+      "José AlvaradoAcme Construction10 Jun 2027",
+      "Priyanka NairCobalt Facilities15 Jun 2027",
+      "Maja NyströmCobalt Facilities22 Jun 2027",
+    ]);
+    const [header, first] = links(panel);
+    expect(header).toEqual(["View Workers", shell("/worker")]);
+    expect(first[1]).toMatch(
+      /^https:\/\/shell\.example\/worker\/workers\/\w{26}$/,
+    );
+  });
+
+  it("opens the Account when narrowed to one, whose name goes unsaid", async () => {
+    await renderHome(workforceManagerOf(acme));
+
+    const panel = section("Workforce snapshot");
+    expect(links(panel)[0]).toEqual([
+      "View Workers",
+      shell(`/account/accounts/${acme}`),
+    ]);
+    expect(
+      rows(within(panel).getByRole("list", { name: "Upcoming leavers" })),
+    ).toEqual(["Nguyễn Thị Lan19 Jun 2027"]);
+  });
+
+  it("leaves out only the list with no one in it", async () => {
+    await db.updateTable("workerCopies").set({ leavingDate: null }).execute();
+    await renderHome(workforceManagerOf(acme));
+
+    const panel = section("Workforce snapshot");
+    expect(within(panel).getByText("Upcoming starters")).toBeInTheDocument();
+    expect(
+      within(panel).queryByText("Upcoming leavers"),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("the Nudges the sections refresh on", () => {
+  const all = ["account", "legal-entity", "pay-group", "pay-run", "worker"];
+
+  it.each<[string, Grants, string[]]>([
+    ["an Account Owner", ownerOf(acme), all],
+    ["a Workforce manager", workforceManagerOf(acme), ["account", "worker"]],
+    [
+      "a Payroll manager",
+      payrollManagerOf(acme),
+      ["account", "legal-entity", "pay-group", "pay-run"],
+    ],
+    [
+      "a Payroll manager who's a Worker",
+      allOf(payrollManagerOf(acme), workerIs(sanne)),
+      all,
+    ],
+    ["a Worker", workerIs(sanne), ["worker"]],
+    ["an Account member with neither role", plainMemberOf(acme), ["account"]],
+    ["an Owner of Archived Accounts alone", ownerOf(ivyCourt), ["account"]],
+  ])("are only of the kinds %s sees", async (_, grants, kinds) => {
+    await renderHome(grants);
+
+    const [[last]] = nudges.useNudges.mock.calls.slice(-1);
+    expect([...last.kinds].sort()).toEqual(kinds);
+  });
+
+  it("are none for a User with nothing", async () => {
+    await renderHome({});
+
+    expect(nudges.useNudges).not.toHaveBeenCalled();
+  });
+});
+
+describe("Home's sections, while an App is under Maintenance", () => {
+  const everything = allOf(ownerOf(acme, brightside), workerIs(sanne));
+
+  it.each([
+    ["track", ["Active Pay runs"]],
+    ["worker", ["Workforce snapshot", "My work"]],
+    ["entities", ["Entities & Pay groups"]],
+    ["account", ["Accounts"]],
+    ["time", []],
+  ])("mark only what %s owns, its links still open", async (slug, marked) => {
+    await renderHome(everything, { maintenance: [slug] });
+
+    expect(
+      screen
+        .queryAllByText("Under maintenance")
+        .map((badge) => badge.closest("section")?.getAttribute("aria-label")),
+    ).toEqual(marked);
+    for (const link of within(screen.getByRole("main")).getAllByRole("link")) {
+      expect(link).toHaveAttribute("href");
+    }
+    expect(screen.queryByText(/Maintenance active/)).not.toBeInTheDocument();
   });
 });

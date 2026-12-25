@@ -6,15 +6,22 @@ import { formatDate } from "@poc/ui/lib/date";
 
 import type { ActivePayRun } from "../data/pay-runs.server";
 import { cycleKindLabels, payRunStatusLabels } from "../lib/pay-runs";
+import { BelongsToTag } from "./belongs-to-tag";
 import { BriefingPanel } from "./briefing";
 import { MaintenanceBadge } from "./maintenance-badge";
 
 /** The active Pay runs to look at first, each a link to it in Track. */
 export function ActivePayRuns({
   payRuns,
+  account = null,
+  scoped = false,
   maintenance,
 }: {
   payRuns: readonly ActivePayRun[];
+  /** The Account to open Track's list at, or `null` for them all. */
+  account?: string | null;
+  /** Whether they're all one Account's, so their rows don't say whose. */
+  scoped?: boolean;
   /** The Apps under Maintenance. */
   maintenance: readonly AppSlug[];
 }) {
@@ -22,7 +29,11 @@ export function ActivePayRuns({
     <BriefingPanel
       title="Active Pay runs"
       badge={<MaintenanceBadge app="track" apps={maintenance} />}
-      link={{ app: "track", to: "/pay-runs", label: "View all in Track" }}
+      link={{
+        app: "track",
+        to: account === null ? "/pay-runs" : `/pay-runs?account=${account}`,
+        label: "View all in Track",
+      }}
     >
       {payRuns.length === 0 ? (
         <p className="text-sm text-muted-foreground">
@@ -39,7 +50,7 @@ export function ActivePayRuns({
         <ul className="divide-y divide-border/80">
           {payRuns.map((payRun) => (
             <li key={payRun.id}>
-              <Row payRun={payRun} />
+              <Row payRun={payRun} scoped={scoped} />
             </li>
           ))}
         </ul>
@@ -48,7 +59,7 @@ export function ActivePayRuns({
   );
 }
 
-function Row({ payRun }: { payRun: ActivePayRun }) {
+function Row({ payRun, scoped }: { payRun: ActivePayRun; scoped: boolean }) {
   const { belongsTo, nextMilestone } = payRun;
   const cycleKind = cycleKindLabels[payRun.cycleKind];
   return (
@@ -84,12 +95,7 @@ function Row({ payRun }: { payRun: ActivePayRun }) {
           )}
         </span>
         <span className="flex flex-wrap items-center gap-2">
-          {belongsTo &&
-            (belongsTo.kind === "internal" ? (
-              <Badge variant="secondary">Internal</Badge>
-            ) : (
-              <Badge variant="outline">{belongsTo.name}</Badge>
-            ))}
+          {belongsTo && <BelongsToTag belongsTo={belongsTo} scoped={scoped} />}
           <span className="font-medium text-foreground tabular-nums">
             Pay date {formatDate(payRun.payDate)}
           </span>

@@ -1,4 +1,5 @@
 // What the Needs attention strip shows, and in what order.
+import { counted } from "./counted.ts";
 
 /**
  * Every kind of item the strip shows, in its fixed order. A new kind takes
@@ -28,25 +29,22 @@ export interface AttentionItem {
 export const inOrder = (items: readonly AttentionItem[]) =>
   attentionKinds.flatMap((kind) => items.filter((item) => item.kind === kind));
 
-/** `count` of a thing, by its singular and plural. */
-const counted = (count: number, one: string, many: string) =>
-  `${count.toLocaleString("en-GB")} ${count === 1 ? one : many}`;
-
-/** The items for `overdue` and `blocked` Pay runs: none for none. */
-export function payRunAttention({
-  overdue,
-  blocked,
-}: {
-  overdue: number;
-  blocked: number;
-}): AttentionItem[] {
+/**
+ * The items for `overdue` and `blocked` Pay runs, those of the Account
+ * `account` alone if it's given: none for none.
+ */
+export function payRunAttention(
+  { overdue, blocked }: { overdue: number; blocked: number },
+  account: string | null = null,
+): AttentionItem[] {
+  const ofAccount = account === null ? "" : `&account=${account}`;
   const items: AttentionItem[] = [];
   if (overdue > 0) {
     items.push({
       kind: "overduePayRuns",
       severity: "critical",
       label: counted(overdue, "Overdue Pay run", "Overdue Pay runs"),
-      link: { app: "track", to: "/pay-runs?overdue=yes" },
+      link: { app: "track", to: `/pay-runs?overdue=yes${ofAccount}` },
     });
   }
   if (blocked > 0) {
@@ -54,7 +52,7 @@ export function payRunAttention({
       kind: "blockedPayRuns",
       severity: "critical",
       label: counted(blocked, "Blocked Pay run", "Blocked Pay runs"),
-      link: { app: "track", to: "/pay-runs?status=blocked" },
+      link: { app: "track", to: `/pay-runs?status=blocked${ofAccount}` },
     });
   }
   return items;

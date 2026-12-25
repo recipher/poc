@@ -1,14 +1,16 @@
 // Pay runs from Home's Copies: the active ones, as Track's own Active list
 // counts them, with what Home works out as it reads them.
 import type { PayRunMilestone } from "@poc/events";
+import type { Viewable } from "@poc/fga";
 import { type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { closedStates, historicalStatuses } from "../lib/pay-runs.ts";
-
-/** Whom a Legal Entity belongs to, and so its Pay runs. */
-export type BelongsTo =
-  { kind: "account"; name: string } | { kind: "internal" };
+import {
+  belongsTo,
+  type BelongsTo,
+  payGroupVisible,
+} from "./visible.server.ts";
 
 /** An active Pay run as Home lists it. */
 export interface ActivePayRun {
@@ -47,12 +49,13 @@ const lookahead = 60;
 const listed = 5;
 
 /**
- * Every active Pay run, with its parents and its next open Milestone
+ * Every active Pay run a Payroll manager of `accounts` sees, or an
+ * Administrator for `"all"`, with its parents and its next open Milestone
  * (`next`): the open one planned first, and of those on a day, the first in
  * order. So a Pay run is Overdue exactly when `next` was planned before
  * today.
  */
-const active = (db: Kysely<DB>) =>
+const active = (db: Kysely<DB>, accounts: Viewable) =>
   db
     .selectFrom("payRunCopies")
     .leftJoin("payGroupCopies", "payGroupCopies.id", "payRunCopies.payGroupId")
@@ -87,18 +90,23 @@ const active = (db: Kysely<DB>) =>
           .as("next"),
       (join) => join.onTrue(),
     )
-    .where("payRunCopies.status", "not in", historicalStatuses);
+    .where("payRunCopies.status", "not in", historicalStatuses)
+    .where(payGroupVisible(accounts));
 
 /** Whether one of `active` is Overdue on `today`: never null. */
 const isOverdue = (today: string) =>
   sql<boolean>`coalesce(${sql.ref("next.plannedDate")} < ${today}::date, false)`;
 
-/** Counts every active Pay run on `today`, whatever its parents. */
+/**
+ * Counts every active Pay run of `accounts` on `today`, whether or not its
+ * parents are Archived.
+ */
 export async function countPayRuns(
   db: Kysely<DB>,
+  accounts: Viewable,
   today: string,
 ): Promise<PayRunCounts> {
-  const counts = await active(db)
+  const counts = await active(db, accounts)
     .select((eb) => [
       eb.fn.countAll<string>().as("active"),
       eb.fn.countAll<string>().filterWhere(isOverdue(today)).as("overdue"),
@@ -116,17 +124,18 @@ export async function countPayRuns(
 }
 
 /**
- * The first active Pay runs to look at on `today`: the Overdue and the
+ * The first active Pay runs of `accounts` to look at on `today`: the Overdue and the
  * Blocked, then the rest, each by Pay date. One that's Not started and not
  * Overdue is left out until its Pay date or next open Milestone is within
  * `lookahead` days.
  */
 export async function listActivePayRuns(
   db: Kysely<DB>,
+  accounts: Viewable,
   today: string,
 ): Promise<ActivePayRun[]> {
   const horizon = sql<string>`${today}::date + ${sql.lit(lookahead)}`;
-  const rows = await active(db)
+  const rows = await active(db, accounts)
     .select((eb) => [
       "payRunCopies.id",
       eb.fn
@@ -166,7 +175,7 @@ export async function listActivePayRuns(
     id: row.id,
     payGroup: row.payGroup,
     legalEntity: row.legalName,
-    belongsTo: belongsTo(row),
+    belongsTo: row.legalName === null ? null : belongsTo(accounts, row),
     cycleKind: row.cycleKind,
     payDate: row.payDate,
     status: row.status,
@@ -181,16 +190,4 @@ export async function listActivePayRuns(
       row.accountArchived,
     ].includes(true),
   }));
-}
-
-/** An Account goes by its id while Home's Copy doesn't have its name. */
-function belongsTo(row: {
-  legalName: string | null;
-  accountId: string | null;
-  accountName: string | null;
-}): BelongsTo | null {
-  if (row.legalName === null) return null;
-  return row.accountId === null
-    ? { kind: "internal" }
-    : { kind: "account", name: row.accountName ?? row.accountId };
 }
