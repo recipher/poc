@@ -16,6 +16,8 @@ import {
   isPayGroupEvent,
   isPayrollProviderEvent,
   isSupplementaryCycleEvent,
+  type OffCycleAnnouncedEvent,
+  type OffCycleEvent,
   toEmailKey,
   type WorkerAnnouncedEvent,
   type WorkerEvent,
@@ -25,6 +27,12 @@ import { listCache } from "@poc/fga/server";
 import type { Insertable, Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import {
+  bumpPayRun,
+  lockOffCycle,
+  payRunSnapshot,
+} from "./pay-run-snapshot.server.ts";
+import { announcePayRunChanged } from "./track-events.server.ts";
 
 /**
  * Applies an Account Event to `account_copies` with `applyToCopy`: a
@@ -160,7 +168,8 @@ export async function receiveWorker(
  * Supplementary cycle's or Off-cycle's Event applies to
  * `supplementary_cycle_copies` or `off_cycle_copies` alike: Archiving an
  * Off-cycle Cancels its Pay run and Restoring it resumes it, both derived,
- * so neither writes a Change. Any other Event from Entities is ignored.
+ * so neither writes a Change, but each announces it (`receiveOffCycle`).
+ * Any other Event from Entities is ignored.
  */
 export async function receiveEntities(
   db: Kysely<DB>,
@@ -187,6 +196,39 @@ function copyOf<Event extends ReceivedEvent, Table extends keyof DB & string>(
       : undefined;
 }
 
+/**
+ * Applies an Off-cycle's Event to `off_cycle_copies` and, when that moves
+ * its Pay run's derived status, to or from Cancelled, bumps the Pay run's
+ * `version` and announces `Pay run changed`, in the same transaction, so
+ * another App's Copy of the Pay run moves too. A Completed one stays
+ * Completed, so announces nothing.
+ */
+async function receiveOffCycle(
+  db: Kysely<DB>,
+  { detail: { offCycle } }: OffCycleEvent | OffCycleAnnouncedEvent,
+): Promise<void> {
+  await db.transaction().execute(async (trx) => {
+    await lockOffCycle(trx, offCycle.id);
+    const payRun = await trx
+      .selectFrom("payRuns")
+      .select("id")
+      .where("offCycleId", "=", offCycle.id)
+      .forUpdate()
+      .executeTakeFirst();
+    const before = payRun && (await payRunSnapshot(trx, payRun.id));
+    await applyToCopy<DB, "offCycleCopies">(
+      trx,
+      "offCycleCopies",
+      copyRow(offCycle, ["payGroupId", "name"]),
+    );
+    if (!before) return;
+    const after = await payRunSnapshot(trx, before.id);
+    if (after.status === before.status) return;
+    await bumpPayRun(trx, before.id);
+    await announcePayRunChanged(trx, before.id);
+  });
+}
+
 /** Entities' Copies, each with the Events it takes. */
 const entitiesCopies: readonly Copy[] = [
   copyOf(isLegalEntityEvent, "legalEntityCopies", ({ detail }) =>
@@ -206,9 +248,8 @@ const entitiesCopies: readonly Copy[] = [
   copyOf(isSupplementaryCycleEvent, "supplementaryCycleCopies", ({ detail }) =>
     copyRow(detail.supplementaryCycle, ["payGroupId", "name", "frequency"]),
   ),
-  copyOf(isOffCycleEvent, "offCycleCopies", ({ detail }) =>
-    copyRow(detail.offCycle, ["payGroupId", "name"]),
-  ),
+  (db, event) =>
+    isOffCycleEvent(event) ? receiveOffCycle(db, event) : undefined,
   // A Pay run's effective Operations team and Payroll provider, by name.
   copyOf(isOperationsTeamEvent, "operationsTeamCopies", ({ detail }) =>
     copyRow(detail.operationsTeam, ["name", "country"], ["region"]),

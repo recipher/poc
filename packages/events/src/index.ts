@@ -722,10 +722,10 @@ export const payRunRecord = z.object({
 
 /**
  * A `Pay run added` or `Pay run changed` Event's `detail`: its own id; its
- * Author, System for a Pay run made or superseded from a Schedule; the
- * Pay run's id, Track's own, the same across its Schedule versions; and the
- * Pay run whole, for a Copy, added additively, so missing from a publisher
- * a deploy behind.
+ * Author, System for a Pay run made or superseded from a Schedule, or
+ * Cancelled or resumed with its Off-cycle; the Pay run's id, Track's own,
+ * the same across its Schedule versions; and the Pay run whole, for a Copy,
+ * added additively, so missing from a publisher a deploy behind.
  */
 export const payRunDetail = z.object({
   id: ulid,
@@ -1325,10 +1325,11 @@ export const workerAnnouncedDetailType = "Worker announced";
 /**
  * Track's Events, from its outbox, for its pages to be nudged and, all but
  * a Note added, for other Apps to keep a Copy of the Pay run: a Pay run
- * made from a Live Schedule, or updated in place by a later Schedule
- * version (supersession), a Milestone's state moved, and a Note added to a
- * Pay run. A Copy update, an Off-cycle Archived or Restored, or a late
- * older Schedule version announces nothing.
+ * made from a Live Schedule; one changed, by a later Schedule version
+ * (supersession), or by its Off-cycle Archived or Restored, which Cancels
+ * or resumes it; a Milestone's state or reason moved; and a Note added to a
+ * Pay run. Any other Copy update, or a late older Schedule version,
+ * announces nothing.
  */
 export const trackDetailTypes = {
   payRunAdded: "Pay run added",

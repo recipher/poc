@@ -7,8 +7,6 @@ import { describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { testUser, trackDataOf } from "../test/data.ts";
 import {
-  offCycleEvent,
-  offCycleRecord,
   payGroupEvent,
   payGroupRecord,
   scheduleEvent,
@@ -20,7 +18,8 @@ import { receive } from "./receive.server.ts";
 // What Track announces through its outbox, for its pages to be nudged
 // (ADR 0068): `Pay run added` and `Pay run changed` as Schedules arrive,
 // `Milestone changed` and `Note added` as Administrators write, each
-// published once its write commits. The subscriber drains what `receive`
+// published once its write commits. The Pay run they carry whole is
+// `pay-run-snapshot.test.ts`'s. The subscriber drains what `receive`
 // leaves, as these tests do.
 
 const db = await testDb<DB>();
@@ -89,7 +88,12 @@ describe("moving a Milestone", () => {
       {
         source: trackSource,
         detailType: "Milestone changed",
-        detail: { id: expect.any(String), by: testUser, payRunId },
+        detail: {
+          id: expect.any(String),
+          by: testUser,
+          payRunId,
+          payRun: expect.objectContaining({ id: payRunId, version: 2 }),
+        },
       },
     ]);
   });
@@ -167,6 +171,7 @@ describe("receiving a Schedule", () => {
           id: expect.any(String),
           by: { id: "system", name: "System", email: "" },
           payRunId,
+          payRun: expect.objectContaining({ id: payRunId, version: 1 }),
         },
       },
     ]);
@@ -197,15 +202,7 @@ describe("receiving a Schedule", () => {
 
   it("announces nothing for the same Schedule again, an equal or late older version, or a Copy update", async () => {
     const payGroup = payGroupRecord({ legalEntityId: testId("N") });
-    const offCycle = offCycleRecord({ payGroupId: payGroup.id });
-    await receive(db, offCycleEvent("Off-cycle added", offCycle));
-    const third = scheduleRecord({
-      payGroupId: payGroup.id,
-      offCycleId: offCycle.id,
-      periodFirstDay: null,
-      periodLastDay: null,
-      number: 3,
-    });
+    const third = scheduleRecord({ payGroupId: payGroup.id, number: 3 });
     await receive(db, scheduleEvent(third));
     const payRunId = await payRunOf(third.id);
     await drained();
@@ -222,17 +219,10 @@ describe("receiving a Schedule", () => {
     await receive(db, payGroupEvent("Pay group added", payGroup));
     await receive(
       db,
-      offCycleEvent("Off-cycle archived", {
-        ...offCycle,
+      payGroupEvent("Pay group archived", {
+        ...payGroup,
         archived: true,
-        version: offCycle.version + 1,
-      }),
-    );
-    await receive(
-      db,
-      offCycleEvent("Off-cycle restored", {
-        ...offCycle,
-        version: offCycle.version + 2,
+        version: 2,
       }),
     );
 
