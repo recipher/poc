@@ -1,3 +1,4 @@
+import type { Asker } from "@poc/fga";
 import type { Kysely } from "kysely";
 import { createContext } from "react-router";
 
@@ -8,6 +9,11 @@ import {
   listActivePayRuns,
   type PayRunCounts,
 } from "./pay-runs.server.ts";
+import {
+  type Hats,
+  resolveSections,
+  type Sections,
+} from "./sections.server.ts";
 import { countAccounts, countAll, countWorkers } from "./totals.server.ts";
 import {
   countMisassigned,
@@ -38,6 +44,15 @@ export interface AdministratorPulse {
 export interface DashboardData {
   /** On `today`, a UTC date, as Track counts Overdue. */
   getAdministratorPulse(today: string): Promise<AdministratorPulse>;
+  /**
+   * The sections of anyone else, `asker`'s User, who wears `hats`, narrowed
+   * to the Account `accountId` if it's one of theirs in use.
+   */
+  getSections(
+    asker: Asker,
+    hats: Hats,
+    accountId: string | null,
+  ): Promise<Sections>;
 }
 
 export function createDashboardData(db: Kysely<DB>): DashboardData {
@@ -76,6 +91,8 @@ export function createDashboardData(db: Kysely<DB>): DashboardData {
         leavers,
       };
     },
+    getSections: (asker, hats, accountId) =>
+      resolveSections(db, asker, hats, accountId),
   };
 }
 
