@@ -141,7 +141,7 @@ describe.each([
 });
 
 describe("request_leave's card", () => {
-  it("says when a part year's first days are theirs, still warning", async () => {
+  it("says when a part year's first days are theirs, warning once of days neither earned nor left", async () => {
     expect(
       await team.cardOf(
         worker,
@@ -153,7 +153,7 @@ describe("request_leave's card", () => {
         today,
       ),
     ).toBe(
-      "Annual leave, Mon 5 to Tue 6 Oct, 2 days. Goes to an Approver to approve or decline. No Annual leave until 1 Nov 2026, when 10 days are yours. That’s 2 days more Annual leave than will have been earned by 6 Oct. That’s 2 days more Annual leave than is left.",
+      "Annual leave, Mon 5 to Tue 6 Oct, 2 days. Goes to an Approver to approve or decline. No Annual leave until 1 Nov 2026, when 10 days are yours. That’s 2 days more Annual leave than will have been earned by 6 Oct.",
     );
   });
 
@@ -168,8 +168,8 @@ describe("request_leave's card", () => {
         },
         today,
       ),
-    ).toContain(
-      "No Annual leave until 1 Nov 2026, when 10 days are yours. Leaves 8 days of Annual leave in the Leave year to 31 Oct 2027. That’s 2 days more Annual leave than will have been earned by 30 Oct. That’s 2 days more Annual leave than is left in the Leave year to 31 Oct 2026.",
+    ).toMatch(
+      /No Annual leave until 1 Nov 2026, when 10 days are yours\. Leaves 8 days of Annual leave in the Leave year to 31 Oct 2027\. That’s 2 days more Annual leave than will have been earned by 30 Oct\.$/,
     );
   });
 

@@ -287,7 +287,7 @@ describe("The Time off form", () => {
     expect(counts).not.toHaveTextContent(/Leaves 21 days|throughout/);
   });
 
-  it("says when a first part year's days are to come, still warning and refusing nothing", async () => {
+  it("says when a first part year's days are to come, warning once and refusing nothing", async () => {
     const { form, counts } = await saying("/my-time-off/2025", ownerOf(kenji), [
       "Monday 5 October 2026",
       "Tuesday 6 October 2026",
@@ -299,8 +299,12 @@ describe("The Time off form", () => {
       ),
     ).toBeVisible();
     expect(
-      within(counts).getByText("That’s 2 days more Annual leave than is left."),
+      within(counts).getByText(
+        "That’s 2 days more Annual leave than will have been earned by 6 Oct.",
+      ),
     ).toHaveClass("text-amber-700");
+    // The same days, so said once.
+    expect(counts).not.toHaveTextContent("than is left");
     expect(form.getByRole("button", { name: "Request leave" })).toBeEnabled();
 
     // On into the Leave year whose days they are.
@@ -315,7 +319,7 @@ describe("The Time off form", () => {
     );
     expect(
       within(counts).getByText(
-        "That’s 1 day more Annual leave than is left in the Leave year to 31 Oct 2026.",
+        "That’s 1 day more Annual leave than will have been earned by 30 Oct.",
       ),
     ).toHaveClass("text-amber-700");
     expect(form.getByRole("button", { name: "Request leave" })).toBeEnabled();
