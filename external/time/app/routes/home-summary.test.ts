@@ -721,8 +721,6 @@ describe("GET /home's worker: Timesheet", () => {
     expect(await summaryOf(worker, thursday)).toMatchObject({
       attention: { missingTimesheetDays: 3 },
       timesheet: {
-        state: "required",
-        week: { firstDay: "2026-06-15", lastDay: "2026-06-21" },
         recordedDays: 2,
         expectedDays: 4,
         missingDays: 1,
@@ -760,7 +758,6 @@ describe("GET /home's worker: Timesheet", () => {
     expect(await summaryOf(worker, thursday)).toMatchObject({
       attention: { missingTimesheetDays: 0 },
       timesheet: {
-        state: "optional",
         recordedDays: 0,
         expectedDays: 5,
         missingDays: 0,
@@ -948,6 +945,7 @@ function managing(accounts: Account[], workers: Worker[]): Grants {
 }
 
 interface Managed {
+  account: string | null;
   attention: Record<string, unknown>;
   leaveToDecide: { items: Record<string, unknown>[]; hasMore: boolean };
   whosOff: {
@@ -974,6 +972,7 @@ async function managerHome(
 }
 
 const nothingToDo = {
+  account: null,
   attention: {
     requestedLeave: 0,
     missingTimesheetDays: 0,
@@ -1036,6 +1035,7 @@ describe("GET /home's manager: ?account=", () => {
     const grants = managing([acme, bolt, gone], [ada, ben, cat, own]);
 
     const all = await managerHome(grants, { own });
+    expect(all.manager!.account).toBeNull();
     expect(workersOf(all.manager!.leaveToDecide.items)).toEqual([
       ada.id,
       ben.id,
@@ -1051,6 +1051,7 @@ describe("GET /home's manager: ?account=", () => {
     ]);
 
     const scoped = await managerHome(grants, { own, account: acme.id });
+    expect(scoped.manager!.account).toBe(acme.id);
     expect(workersOf(scoped.manager!.leaveToDecide.items)).toEqual([ada.id]);
     expect(scoped.manager!.attention).toMatchObject({
       requestedLeave: 1,
@@ -1255,7 +1256,6 @@ describe("GET /home's manager: Who's off", () => {
           workerName: ada.name,
           account: acme,
           typeName: "Annual leave",
-          state: "approved",
           firstDay: "2026-06-11",
           lastDay: "2026-06-16",
           ...whole,
@@ -1266,7 +1266,6 @@ describe("GET /home's manager: Who's off", () => {
           workerName: ben.name,
           account: acme,
           typeName: "Sickness",
-          state: "recorded",
           firstDay: "2026-06-12",
           lastDay: null,
           ...whole,

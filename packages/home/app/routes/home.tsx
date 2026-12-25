@@ -1,54 +1,37 @@
-import { getUser } from "@poc/auth/react-router.server";
 import { AppHeader } from "@poc/chrome/components/app-header";
-import { FgaUnavailable } from "@poc/fga";
-import { fgaContext } from "@poc/fga/react-router.server";
+import { useOutletContext } from "react-router";
 
 import { AdministratorHome } from "../components/administrator-home";
-import { OwnsNothing } from "../components/owns-nothing";
+import { SectionsHome } from "../components/sections-home";
 import { Unavailable } from "../components/unavailable";
-import { AppCards } from "../components/your-apps";
 import { loadAdministratorHome } from "../lib/administrator-home.server";
+import { accountAskedFor, homeOf } from "../lib/home-of.server";
+import { loadSectionsHome } from "../lib/sections-home.server";
 
 import type { Route } from "./+types/home";
-
-/**
- * The Apps that get a card on a non-Administrator's Home, in order. Holidays,
- * Access and Service get none: the sidebar covers them.
- */
-const cardApps = ["worker", "account"] as const;
+import type { Answers } from "./answers";
 
 /**
  * What Home shows the request's User: an Administrator, the state of the
- * whole business; anyone else, a card for each of Worker and Account they can
- * see. One BatchCheck decides, and accepts FGA's lag (a newly gained card
- * shows on the next visit). When FGA doesn't answer, nothing but a retry,
- * never the error boundary.
+ * whole business; anyone else, the Accounts they manage, narrowed to
+ * `?account=` when it's one of them, and their own Worker. One BatchCheck
+ * decides which. When FGA doesn't answer it, nothing but a retry, never the
+ * error boundary; when it answers that but not a section's lists, that
+ * section alone fails. What other Apps answer is its parent route's.
  */
-export async function loader({ context }: Route.LoaderArgs) {
-  let answers: boolean[];
-  try {
-    answers = await context.get(fgaContext).checkEach([
-      ...cardApps.map((app) => ({
-        object: `app:${app}`,
-        relation: "can_view",
-      })),
-      { object: "platform:poc", relation: "administrator" },
-    ]);
-  } catch (error) {
-    if (!(error instanceof FgaUnavailable)) throw error;
-    return { view: "unavailable" as const };
+export async function loader({ request, context }: Route.LoaderArgs) {
+  const home = await homeOf(context, accountAskedFor(request));
+  switch (home.view) {
+    case "unavailable":
+      return home;
+    case "administrator":
+      return { view: home.view, ...(await loadAdministratorHome(context)) };
+    case "sections":
+      return {
+        view: home.view,
+        ...(await loadSectionsHome(context, home.sections)),
+      };
   }
-  if (answers[cardApps.length]) {
-    return {
-      view: "administrator" as const,
-      ...(await loadAdministratorHome(context)),
-    };
-  }
-  return {
-    view: "apps" as const,
-    apps: cardApps.filter((_, i) => answers[i]),
-    name: getUser(context).name,
-  };
 }
 
 export function meta() {
@@ -68,8 +51,12 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 }
 
 function View({ data }: { data: Route.ComponentProps["loaderData"] }) {
-  if (data.view === "unavailable") return <Unavailable />;
-  if (data.view === "administrator") return <AdministratorHome {...data} />;
-  if (data.apps.length === 0) return <OwnsNothing name={data.name} />;
-  return <AppCards apps={data.apps} />;
+  const { draftSchedules, time } = useOutletContext<Answers>();
+  if (data.view === "unavailable") {
+    return <Unavailable what="which Apps you can use" />;
+  }
+  if (data.view === "administrator") {
+    return <AdministratorHome {...data} draftSchedules={draftSchedules} />;
+  }
+  return <SectionsHome {...data} time={time} />;
 }

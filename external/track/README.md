@@ -69,7 +69,7 @@ Open Track pages refetch when a Pay run changes ([ADR 0068](../../docs/adr/0068-
 
 A Copy fills only from Events announced after its subscriber exists. `npm run announce` ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)) reads every Pay run at one moment, as `track_app`, Completed and Cancelled ones included (`announcePayRuns`, `app/data/announce.server.ts`, run by `db/announce-script.ts`), and puts one `Pay run announced` for each on the stage's Bus, whole and at its current `version`, by System. It writes nothing and nudges no page.
 
-- **When to run it**: once on each stage, after the platform has deployed the App that keeps the Copy and then Track has deployed, and whenever such a Copy is stale (a Track Event in its App's failure queue). It's safe to run again: a Copy already holding a `version` keeps it.
+- **When to run it**: once on each stage, after the platform has deployed the App that keeps the Copy and then Track has finished deploying, every one of its Lambdas included, and whenever such a Copy is stale (a Track Event in its App's failure queue). It's safe to run again: a Copy already holding a `version` keeps it. That's also why not to run it mid-deploy: a server still on code from before `version` followed every change could move a Milestone and leave the `version` as announced, and no later run would repair the Copy until that Pay run's next change.
 - **How**: [as every External App runs a script against a stage](../../docs/external-apps.md#running-a-script-against-a-stage), from `external/track/`. It ends by saying how many Pay runs it announced, and on which Bus.
 
 ## Maintenance

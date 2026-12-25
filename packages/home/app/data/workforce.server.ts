@@ -1,8 +1,10 @@
-// Workers from Home's Copies: who starts and leaves soon, and who is
-// Misassigned.
+// Workers from Home's Copies: how many there are, who starts and leaves
+// soon, and who is Misassigned.
+import type { Viewable } from "@poc/fga";
 import { type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { mostListed, ofAccounts } from "./visible.server.ts";
 
 /** A Worker who starts, or leaves, soon. */
 export interface WorkforceChange {
@@ -12,21 +14,20 @@ export interface WorkforceChange {
   /** Their Start date, or their Leaving date. */
   date: string;
   /** Their Account's name, or its id, as above; `null` when Unallocated. */
-  account: string | null;
+  accountName: string | null;
 }
 
 /** How many days ahead Home looks for starters and leavers. */
 const lookahead = 30;
 
-/** The most starters, and the most leavers, Home lists. */
-const listed = 5;
-
 /**
- * The Workers, none Archived, whose `date` is from `today` to `lookahead`
+ * The Workers of `accounts`, or every one, Unallocated too, for `"all"`,
+ * none Archived, whose `date` is from `today` to `lookahead`
  * days on, soonest first.
  */
 async function changing(
   db: Kysely<DB>,
+  accounts: Viewable,
   date: "startDate" | "leavingDate",
   today: string,
 ): Promise<WorkforceChange[]> {
@@ -39,9 +40,10 @@ async function changing(
       eb.ref(`workerCopies.${date}`).$notNull().as("date"),
       eb.fn
         .coalesce("accountCopies.name", "workerCopies.accountId")
-        .as("account"),
+        .as("accountName"),
     ])
     .where("workerCopies.archived", "=", false)
+    .where(ofAccounts(accounts, "workerCopies.accountId"))
     .where(`workerCopies.${date}`, ">=", today)
     .where(
       `workerCopies.${date}`,
@@ -51,18 +53,59 @@ async function changing(
     .orderBy(`workerCopies.${date}`)
     .orderBy("workerCopies.name")
     .orderBy("workerCopies.id")
-    .limit(listed)
+    .limit(mostListed)
     .execute();
   return rows;
 }
 
-/** The first Workers to start from `today`. */
-export const listStarters = (db: Kysely<DB>, today: string) =>
-  changing(db, "startDate", today);
+/** The first Workers of `accounts` to start from `today`. */
+export const listStarters = (
+  db: Kysely<DB>,
+  accounts: Viewable,
+  today: string,
+) => changing(db, accounts, "startDate", today);
 
-/** The first Workers to leave from `today`. */
-export const listLeavers = (db: Kysely<DB>, today: string) =>
-  changing(db, "leavingDate", today);
+/** The first Workers of `accounts` to leave from `today`. */
+export const listLeavers = (
+  db: Kysely<DB>,
+  accounts: Viewable,
+  today: string,
+) => changing(db, accounts, "leavingDate", today);
+
+/** How many Workers there are, and of them On leave, and Inactive. */
+export interface Headcount {
+  total: number;
+  onLeave: number;
+  inactive: number;
+}
+
+/** Counts the Workers of `accounts`, leaving Archived ones out. */
+export async function countHeads(
+  db: Kysely<DB>,
+  accounts: Viewable,
+): Promise<Headcount> {
+  const counts = await db
+    .selectFrom("workerCopies")
+    .select((eb) => [
+      eb.fn.countAll<string>().as("total"),
+      eb.fn
+        .countAll<string>()
+        .filterWhere("status", "=", "On leave")
+        .as("onLeave"),
+      eb.fn
+        .countAll<string>()
+        .filterWhere("status", "=", "Inactive")
+        .as("inactive"),
+    ])
+    .where("archived", "=", false)
+    .where(ofAccounts(accounts, "workerCopies.accountId"))
+    .executeTakeFirstOrThrow();
+  return {
+    total: Number(counts.total),
+    onLeave: Number(counts.onLeave),
+    inactive: Number(counts.inactive),
+  };
+}
 
 /**
  * How many Workers are Misassigned, by Worker's own rule (ADR 0061,

@@ -29,6 +29,7 @@
     "@poc/fga": "*",
     "@poc/frame": "*",
     "@poc/nudge": "*",
+    "@poc/tools": "*",
     "@poc/ui": "*",
     "@poc/worker": "*",
     "@react-router/node": "^8.5.3",
@@ -37,7 +38,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.3",
-    "sst": "4.17.2"
+    "sst": "4.17.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@react-router/dev": "^8.5.3",

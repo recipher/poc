@@ -7,7 +7,7 @@ Nudges: what an App tells its open pages when a Worker, Account, Legal Entity, P
 - **`@poc/nudge`**: shapes only, safe anywhere: the `Nudge` schema, `nudgingApps` (the Apps that may hold a topic), `kindBySource` and `topicFor`.
 - **`@poc/nudge/server`**: the `Nudger` port with `realtimeNudger` and `memoryNudger`, `bestEffort`, the token (`mintToken`, `verifyToken`), the `Realtime` authoriser and the Bus forwarder.
 - **`@poc/nudge/client`**: the framework-neutral browser core ([ADR 0009](../../docs/adr/0009-the-shell-app-contract-has-a-framework-neutral-core.md)), `createNudgeClient`, `fetchGrant` and `mqttConnect`.
-- **`@poc/nudge/react-router`**: `useNudges({ kinds, id? })`, wired to `useRevalidator`. It puts the connection's status on `<html data-nudges>`, which e2e waits on.
+- **`@poc/nudge/react-router`**: `useNudges({ kinds, id? })`, wired to `useRevalidator`. It puts the connection's status on `<html data-nudges>`, which e2e waits on. `revalidatingForNudge()` tells a route's `shouldRevalidate` that a Nudge is why, so a loader that reads another App over HTTP, as Home's `routes/answers.tsx` does, can sit it out.
 - **`@poc/nudge/react-router.server`**: `nudgeTokenLoader(app)`, an App's token route's loader.
 - **`handlers/`**: the Lambdas `infra/realtime.ts` points at.
 

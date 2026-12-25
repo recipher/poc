@@ -1,6 +1,8 @@
 // The frame every Home is laid out in: hairlines and type, no cards.
 import { ArrowRightIcon } from "@heroicons/react/16/solid";
 import { ShellLink } from "@poc/frame/react-router";
+import { cn } from "@poc/ui/lib/utils";
+import { createContext, use } from "react";
 
 /** Home's column, centred: its bands one above another. */
 export function Briefing({ children }: { children: React.ReactNode }) {
@@ -13,7 +15,9 @@ export function Briefing({ children }: { children: React.ReactNode }) {
 
 /**
  * What to act on, wide on the left, beside `rail`, what to know, behind a
- * hairline. Below `xl` the rail goes underneath.
+ * hairline. Below `xl` the rail goes underneath. With nothing to act on,
+ * `children` being `null`, what to know goes side by side instead. The rail
+ * is the same elements either way, so one keeps its focus as that changes.
  */
 export function BriefingColumns({
   children,
@@ -22,14 +26,51 @@ export function BriefingColumns({
   children: React.ReactNode;
   rail: React.ReactNode;
 }) {
+  const alone = children === null;
   return (
-    <div className="grid gap-10 xl:grid-cols-[minmax(0,1.65fr)_minmax(19rem,1fr)]">
-      <div className="flex min-w-0 flex-col gap-10">{children}</div>
-      <div className="flex min-w-0 flex-col gap-10 xl:border-l xl:border-border xl:pl-8">
+    <div
+      className={cn(
+        "grid gap-10",
+        alone
+          ? "xl:grid-cols-2"
+          : "xl:grid-cols-[minmax(0,1.65fr)_minmax(19rem,1fr)]",
+      )}
+    >
+      {!alone && <div className="flex min-w-0 flex-col gap-10">{children}</div>}
+      <div
+        className={
+          alone
+            ? "contents"
+            : "flex min-w-0 flex-col gap-10 xl:border-l xl:border-border xl:pl-8"
+        }
+      >
         {rail}
       </div>
     </div>
   );
+}
+
+/** The level of the headings of the panels here. */
+const PanelLevel = createContext<2 | 3>(2);
+
+/** `children`, whose panels are under a heading of their own. */
+export function UnderHeading({ children }: { children: React.ReactNode }) {
+  return <PanelLevel value={3}>{children}</PanelLevel>;
+}
+
+/** A panel's heading, or with `sub`, one of a list within it. */
+export function PanelHeading({
+  sub = false,
+  className,
+  children,
+}: {
+  sub?: boolean;
+  className: string;
+  children: React.ReactNode;
+}) {
+  const level = use(PanelLevel);
+  const Heading = `h${sub ? ((level + 1) as 3 | 4) : level}` as const;
+  return <Heading className={className}>{children}</Heading>;
 }
 
 /**
@@ -53,7 +94,7 @@ export function BriefingPanel({
     <section aria-label={title} className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-4">
         <div className="flex flex-wrap items-baseline gap-2">
-          <h2 className="text-sm font-semibold">{title}</h2>
+          <PanelHeading className="text-sm font-semibold">{title}</PanelHeading>
           {detail && (
             <span className="text-xs text-muted-foreground">{detail}</span>
           )}
