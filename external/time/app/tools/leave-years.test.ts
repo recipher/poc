@@ -141,7 +141,7 @@ describe("request_leave's card", () => {
     expect(answered).toMatchObject({
       proposal: {
         summary: expect.stringContaining(
-          "2 from carried from the year to 31 Mar 2027 (use by 31 Mar): 6.5 → 4.5 left",
+          "2 carried from the year to 31 Mar 2027 (use by 31 Mar): 6.5 → 4.5 left",
         ) as string,
       },
     });

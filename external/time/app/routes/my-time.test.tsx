@@ -960,13 +960,17 @@ describe("Balances", () => {
 
     let asking = await pick("Monday 2 November 2026", "Friday 6 November 2026");
     let counts = asking.getByRole("region", { name: "What it counts" });
-    expect(counts).toHaveTextContent("Leaves 15.5 days of Annual leave.");
+    expect(counts).toHaveTextContent(
+      "Leaves 15.5 days of Annual leave in the Leave year to 31 Dec 2026.",
+    );
     expect(counts).not.toHaveTextContent("more Annual leave than is left");
 
     fireEvent.click(asking.getByRole("button", { name: "Cancel" }));
     asking = await pick("Monday 2 November 2026", "Friday 4 December 2026");
     counts = asking.getByRole("region", { name: "What it counts" });
-    expect(counts).toHaveTextContent("Leaves Annual leave 4.5 days over.");
+    expect(counts).toHaveTextContent(
+      "Leaves Annual leave 4.5 days over in the Leave year to 31 Dec 2026.",
+    );
     expect(counts).toHaveTextContent(
       "That’s 4.5 days more Annual leave than is left.",
     );
@@ -1439,7 +1443,9 @@ describe("Balances with a Carry-over", () => {
       const asking = counts(
         await pick("Monday 8 June 2026", "Tuesday 9 June 2026"),
       );
-      expect(asking).toHaveTextContent("Leaves 23 days of Annual leave.");
+      expect(asking).toHaveTextContent(
+        "Leaves 23 days of Annual leave in the Leave year to 31 Dec 2026.",
+      );
       expect(asking).not.toHaveTextContent(/carried over/);
     });
   });

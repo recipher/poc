@@ -34,6 +34,12 @@ import {
 } from "./leave-year-fields.ts";
 import { listed, listOf, shortName } from "./lists.ts";
 import {
+  noneYetField,
+  noneYetFieldOf,
+  noneYetNote,
+  noneYetRule,
+} from "./none-yet-field.ts";
+import {
   brokenLimitNote,
   schedulingField,
   schedulingOf,
@@ -87,6 +93,7 @@ export const getWorkerLeave = defineTool({
     "A Balance's figures are all in its `unit`. `left` below nothing means over.",
     leaveYearsRule,
     balanceRule,
+    noneYetRule,
     serviceRule,
     withinRule,
     "A Type with `leftInTeam` has no Balance here: never say it has nothing left, or no limit. Say that what's left of it is on the Worker's page in Team, and give the result's `link`. Never ask what such leave is for, or guess it.",
@@ -125,6 +132,7 @@ export const getWorkerLeave = defineTool({
       z.object({
         ...balanceFields,
         ...accrualFields,
+        ...noneYetField,
         ...serviceField,
         ...schedulingField,
         ...withinField,
@@ -194,6 +202,7 @@ export const getWorkerLeave = defineTool({
     const shownBalances = scheduled.map(({ balance, scheduling }) => ({
       ...balanceFieldsOf(balance),
       ...accrualFieldsOf(balance, today, standingLeave, linkOf),
+      ...noneYetFieldOf(balance),
       ...serviceFieldOf(balance, { today, forApprover: true }),
       ...scheduling.fields,
     }));
@@ -229,6 +238,7 @@ export const getWorkerLeave = defineTool({
       note: [
         leaveOnly,
         ...serviceNotesOf(balances),
+        shownBalances.some(({ noneYet }) => noneYet) && noneYetNote,
         accruing(shownBalances) && accruingNote,
         beyond.length > 0 && beyondEarnedNote,
         beyond.some(({ state }) => state === "requested") &&

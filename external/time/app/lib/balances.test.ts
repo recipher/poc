@@ -7,10 +7,14 @@ import {
   earnedBy,
   carriedUsedText,
   entitlementOf,
+  type Leaves,
   leavesOf,
+  leavesTableOf,
   leavesText,
   leftText,
   madeUpText,
+  type NoneYet,
+  noneYetText,
   sumText,
   type Adjustment,
   type StandingDay,
@@ -1529,7 +1533,9 @@ describe("A Waiting period", () => {
     expect(
       leavesText("Annual leave", leavesOf(balances, "annual", request)),
     ).toEqual({
-      leaves: ["Leaves 19 days of Annual leave."],
+      leaves: [
+        "Leaves 19 days of Annual leave in the Leave year to 31 Dec 2026.",
+      ],
       warnings: [
         "That’s 2 days more Annual leave than will have been earned by 21 Apr.",
       ],
@@ -1549,7 +1555,9 @@ describe("A Waiting period", () => {
     expect(
       leavesText("Annual leave", leavesOf(balances, "annual", request)),
     ).toEqual({
-      leaves: ["Leaves 20 days of Annual leave."],
+      leaves: [
+        "Leaves 20 days of Annual leave in the Leave year to 31 Dec 2026.",
+      ],
       warnings: [
         "That’s 1 day more Annual leave than will have been earned by 20 Apr.",
       ],
@@ -1999,7 +2007,9 @@ describe("Leave taken before it’s earned", () => {
     expect(
       leavesText(annual.name, leavesOf(balances, annual.id, request)),
     ).toEqual({
-      leaves: ["Leaves 18 days of Annual leave."],
+      leaves: [
+        "Leaves 18 days of Annual leave in the Leave year to 31 Dec 2026.",
+      ],
       warnings: [
         "That’s 0.83 days more Annual leave than will have been earned by 30 Mar.",
       ],
@@ -2026,7 +2036,9 @@ describe("Leave taken before it’s earned", () => {
         leavesOf(balances, annual.id, request, { awaiting: true }),
       ),
     ).toEqual({
-      leaves: ["Leaves Annual leave 1 day over."],
+      leaves: [
+        "Leaves Annual leave 1 day over in the Leave year to 31 Dec 2026.",
+      ],
       warnings: [
         "That’s 2 days more Annual leave than will have been earned by 7 Jan.",
         "That’s 1 day more Annual leave than is left.",
@@ -2651,12 +2663,17 @@ describe("What a request leaves, in words", () => {
   const bounds2026 = yearFrom({ day: 1, month: 1 }, 2026).bounds;
   const bounds2027 = yearFrom({ day: 1, month: 1 }, 2027).bounds;
 
-  it("says what it leaves of one Leave year", () => {
+  it("says what it leaves of one Leave year, and when that ends", () => {
     expect(
       leavesText("Annual leave", [
         { year: 2026, bounds: bounds2026, days: 5, left: 15.5, more: 0 },
       ]),
-    ).toEqual({ leaves: ["Leaves 15.5 days of Annual leave."], warnings: [] });
+    ).toEqual({
+      leaves: [
+        "Leaves 15.5 days of Annual leave in the Leave year to 31 Dec 2026.",
+      ],
+      warnings: [],
+    });
   });
 
   it("says each pot's from and to, and warns that carried days will still lapse", () => {
@@ -2684,7 +2701,7 @@ describe("What a request leaves, in words", () => {
       ]),
     ).toEqual({
       leaves: [
-        "2 from carried over (use by 31 Mar): 3 → 1 left",
+        "In the Leave year to 31 Dec 2026: 2 from carried over (use by 31 Mar): 3 → 1 left",
         "0 from this year’s: 20 → 20 left",
       ],
       warnings: ["1 day carried over will lapse after 31 Mar 2026."],
@@ -2744,7 +2761,7 @@ describe("What a request leaves, in words", () => {
     ]);
     expect(text).toEqual({
       leaves: [
-        "2 from carried over (use by 31 Mar): 2 → 0 left",
+        "In the Leave year to 31 Dec 2026: 2 from carried over (use by 31 Mar): 2 → 0 left",
         "3 from carried over (never expire): 4 → 1 left",
         "0 from this year’s: 21 → 21 left",
       ],
@@ -2802,7 +2819,7 @@ describe("What a request leaves, in words", () => {
       ]),
     ).toEqual({
       leaves: [
-        "1 from carried over (never expire): 1 → 0 left",
+        "In the Leave year to 31 Dec 2026: 1 from carried over (never expire): 1 → 0 left",
         "3 from this year’s: 2 → 1 over",
       ],
       warnings: ["That’s 1 day more Annual leave than is left."],
@@ -2823,6 +2840,178 @@ describe("What a request leaves, in words", () => {
       warnings: [
         "That’s 1.5 days more Annual leave than is left in the Leave year to 31 Dec 2026.",
       ],
+    });
+  });
+
+  it("says days carried from a named Leave year without a second “from”", () => {
+    const carried = {
+      days: 2,
+      from: 6.5,
+      to: 4.5,
+      expiryDate: "2026-03-31",
+      afterExpiry: false,
+      leftIn: { start: "2025-07-15", end: "2025-12-31" },
+    };
+    expect(
+      leavesText("Annual leave", [
+        {
+          year: 2026,
+          bounds: bounds2026,
+          days: 2,
+          left: 24.5,
+          more: 0,
+          pots: {
+            carried: [carried, { ...carried, protectedBy: "Sickness" }],
+            thisYears: { days: 0, from: 20, to: 20 },
+          },
+        },
+      ]).leaves.slice(0, 2),
+    ).toEqual([
+      "In the Leave year to 31 Dec 2026: 2 carried from the year to 31 Dec 2025 (use by 31 Mar): 6.5 → 4.5 left",
+      "2 from protected by Sickness, from the year to 31 Dec 2025 (use by 31 Mar): 6.5 → 4.5 left",
+    ]);
+  });
+
+  describe("in a Leave year that gives nothing yet", () => {
+    const partYear = {
+      year: 2026,
+      bounds: { start: "2026-04-01", end: "2027-03-31" },
+      days: 2,
+      left: -2,
+      more: 2,
+    };
+    const from = "2027-04-01";
+    const said = (
+      noneYet: NoneYet,
+      more: Partial<Leaves> = {},
+      to?: { forApprover: boolean },
+    ) =>
+      leavesText("Annual leave", [{ ...partYear, ...more, noneYet }], to)
+        .leaves;
+
+    it("says when the first days are theirs and how many, and still warns", () => {
+      expect(
+        leavesText("Annual leave", [
+          { ...partYear, noneYet: { from, days: 10 } },
+        ]),
+      ).toEqual({
+        leaves: ["No Annual leave until 1 Apr 2027, when 10 days are yours."],
+        warnings: ["That’s 2 days more Annual leave than is left."],
+      });
+    });
+
+    it("says it to an Approver, of one day, and in hours", () => {
+      expect(said({ from, days: 1 }, {}, { forApprover: true })).toEqual([
+        "No Annual leave until 1 Apr 2027, when 1 day is theirs.",
+      ]);
+      expect(said({ from, days: 4800 }, { unit: "hours" })).toEqual([
+        "No Annual leave until 1 Apr 2027, when 80h are yours.",
+      ]);
+    });
+
+    it("never says days earned monthly are all theirs that day", () => {
+      expect(said({ from, days: 12, earnedMonthly: true })).toEqual([
+        "No Annual leave until 1 Apr 2027, when 12 days start to be earned month by month.",
+      ]);
+    });
+
+    it("gives no figure resting on a Step after the next", () => {
+      expect(said({ from, days: 12, beyondNextStep: true })).toEqual([
+        "No Annual leave until 1 Apr 2027.",
+      ]);
+      expect(noneYetText({ from, days: 12, beyondNextStep: true })).toBe(
+        "from 1 Apr 2027",
+      );
+    });
+  });
+
+  describe("across Leave years, in a table", () => {
+    it("has a row for each, that adds up, with a Step still to come under what it has", () => {
+      expect(
+        leavesTableOf("Annual leave", [
+          { year: 2026, bounds: bounds2026, days: 3, left: -1.5, more: 1.5 },
+          {
+            year: 2027,
+            bounds: bounds2027,
+            days: 2,
+            left: 28,
+            more: 0,
+            stepToCome: {
+              months: 60,
+              allowance: 30,
+              reachedOn: "2027-07-01",
+              proRated: false,
+            },
+          },
+        ]),
+      ).toEqual({
+        rows: [
+          {
+            leaveYear: "1 Jan 2026 – 31 Dec 2026",
+            has: "1.5 days",
+            takes: "3 days",
+            leaves: "1.5 days over",
+            over: true,
+          },
+          {
+            leaveYear: "1 Jan 2027 – 31 Dec 2027",
+            has: "30 days",
+            stepToCome: "5 years on 1 Jul 2027",
+            takes: "2 days",
+            leaves: "28 days",
+            over: false,
+          },
+        ],
+        beneath: [],
+      });
+    });
+
+    it("says beneath it when the first days are theirs, and which days carried over it takes", () => {
+      expect(
+        leavesTableOf(
+          "Annual leave",
+          [
+            {
+              year: 2026,
+              bounds: bounds2026,
+              days: 2,
+              left: -2,
+              more: 2,
+              noneYet: { from: "2027-01-01", days: 10 },
+            },
+            {
+              year: 2027,
+              bounds: bounds2027,
+              days: 1,
+              left: 12,
+              more: 0,
+              pots: {
+                carried: [
+                  {
+                    days: 1,
+                    from: 3,
+                    to: 2,
+                    expiryDate: "2027-03-31",
+                    afterExpiry: false,
+                  },
+                ],
+                thisYears: { days: 0, from: 10, to: 10 },
+              },
+            },
+          ],
+          { forApprover: true },
+        ),
+      ).toMatchObject({
+        rows: [
+          { has: "None yet", takes: "2 days", leaves: "2 days over" },
+          { has: "13 days", takes: "1 day", leaves: "12 days" },
+        ],
+        beneath: [
+          "No Annual leave until 1 Jan 2027, when 10 days are theirs.",
+          "In the Leave year to 31 Dec 2027: 1 from carried over (use by 31 Mar): 3 → 2 left",
+          "0 from this year’s: 10 → 10 left",
+        ],
+      });
     });
   });
 });
@@ -3075,7 +3264,7 @@ describe("What a request leaves of Protected days", () => {
     ]);
     expect(leavesText("Annual leave", [leaves!])).toEqual({
       leaves: [
-        "1 from carried over (use by 31 Mar): 4 → 3 left",
+        "In the Leave year to 31 Dec 2026: 1 from carried over (use by 31 Mar): 4 → 3 left",
         "0 from protected by Sickness (use by 30 Jun): 1.5 → 1.5 left",
         "23 from this year’s: 23 → 0 left",
         "1 from protected by Maternity leave (use by 31 Dec 2027): 20 → 19 left",
@@ -3162,7 +3351,7 @@ describe("The carried days a request uses, in hours", () => {
       leavesText("Annual leave", leavesOf(balance([]), "annual", request)),
     ).toEqual({
       leaves: [
-        "5h from carried over (use by 31 Mar): 5h → 0h left",
+        "In the Leave year to 31 Dec 2026: 5h from carried over (use by 31 Mar): 5h → 0h left",
         "6h 15m from this year’s: 100h → 93h 45m left",
       ],
       warnings: [],

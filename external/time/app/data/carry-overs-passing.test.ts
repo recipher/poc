@@ -214,7 +214,7 @@ describe("A Balance with days carried from more than one year", () => {
       },
     });
     expect(leavesText("Annual leave", [leaves!]).leaves).toEqual([
-      "2 from carried from 2026 (use by 31 Dec): 12 → 10 left",
+      "In the Leave year to 31 Dec 2028: 2 carried from 2026 (use by 31 Dec): 12 → 10 left",
       "0 from this year’s: 25 → 25 left",
     ]);
   });

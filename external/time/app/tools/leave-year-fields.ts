@@ -216,11 +216,14 @@ export function accrualFieldsOf<Piece extends StandingPiece>(
     link: linkOf(piece),
   }));
   return {
-    accrual: {
-      earned: shown(earned),
-      next: next && { on: next.on, amount: shown(next.amount) },
-      ...(allYoursOn && { allYoursOn }),
-    },
+    // `noneYet` says it where the Leave year gives nothing.
+    ...(!balance.noneYet && {
+      accrual: {
+        earned: shown(earned),
+        next: next && { on: next.on, amount: shown(next.amount) },
+        ...(allYoursOn && { allYoursOn }),
+      },
+    }),
     ...(beyondEarned.length > 0 && { beyondEarned }),
   };
 }

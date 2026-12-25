@@ -202,7 +202,7 @@ describe("request_leave, proposing", () => {
     expect(proposal).toEqual({
       action: "Request Leave",
       summary:
-        "Annual leave, Tue 7 to Wed 8 Jul, 2 days. Goes to an Approver to approve or decline. Leaves 23 days of Annual leave.",
+        "Annual leave, Tue 7 to Wed 8 Jul, 2 days. Goes to an Approver to approve or decline. Leaves 23 days of Annual leave in the Leave year to 31 Dec 2026.",
       fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/),
       link: "/time/my-time-off/2026",
     });
@@ -239,7 +239,7 @@ describe("request_leave, proposing", () => {
     );
 
     expect(proposal.summary).toBe(
-      "Annual leave, Mon 6 Jul to Mon 10 Aug, 26 days. Not counted: 10 weekend days. Goes to an Approver to approve or decline. Leaves Annual leave 1 day over. That’s 1 day more Annual leave than is left.",
+      "Annual leave, Mon 6 Jul to Mon 10 Aug, 26 days. Not counted: 10 weekend days. Goes to an Approver to approve or decline. Leaves Annual leave 1 day over in the Leave year to 31 Dec 2026. That’s 1 day more Annual leave than is left.",
     );
   });
 
@@ -255,7 +255,7 @@ describe("request_leave, proposing", () => {
     const proposal = await proposalOf(proposed(worker, input));
 
     expect(proposal.summary).toBe(
-      "Accrued leave, Mon 6 to Fri 17 Jul, 10 days. Not counted: 2 weekend days. Goes to an Approver to approve or decline. Leaves 2 days of Accrued leave. That’s 4 days more Accrued leave than will have been earned by 17 Jul.",
+      "Accrued leave, Mon 6 to Fri 17 Jul, 10 days. Not counted: 2 weekend days. Goes to an Approver to approve or decline. Leaves 2 days of Accrued leave in the Leave year to 31 Dec 2026. That’s 4 days more Accrued leave than will have been earned by 17 Jul.",
     );
     await resultOf(
       confirmed(worker, input, {
@@ -640,7 +640,9 @@ describe("request_leave, doing", () => {
     const worker = await aWorker();
     const input = { typeId: annual.id, ...twoDays };
     const { fingerprint, summary } = await proposalOf(proposed(worker, input));
-    expect(summary).toMatch(/Leaves 23 days of Annual leave\.$/);
+    expect(summary).toMatch(
+      /Leaves 23 days of Annual leave in the Leave year to 31 Dec 2026\.$/,
+    );
     // Meanwhile, in My time off, they ask for 24 days in August and September.
     const form = createTimeOffData(db, authorOf(worker), memoryPublisher());
     const meanwhile = await form.addTimeOff(
@@ -667,7 +669,7 @@ describe("request_leave, doing", () => {
       proposal: {
         action: "Request Leave",
         summary:
-          "Annual leave, Tue 7 to Wed 8 Jul, 2 days. Goes to an Approver to approve or decline. Leaves Annual leave 1 day over. That’s 1 day more Annual leave than is left.",
+          "Annual leave, Tue 7 to Wed 8 Jul, 2 days. Goes to an Approver to approve or decline. Leaves Annual leave 1 day over in the Leave year to 31 Dec 2026. That’s 1 day more Annual leave than is left.",
         fingerprint: expect.not.stringMatching(fingerprint),
         link: "/time/my-time-off/2026",
       },
@@ -774,7 +776,7 @@ describe("request_leave, doing", () => {
       proposal: {
         action: "Request Leave",
         summary:
-          "Annual leave, Tue 14 to Wed 15 Jul, 1 day. Not counted: Inventory (Closure). Goes to an Approver to approve or decline. Leaves 24 days of Annual leave.",
+          "Annual leave, Tue 14 to Wed 15 Jul, 1 day. Not counted: Inventory (Closure). Goes to an Approver to approve or decline. Leaves 24 days of Annual leave in the Leave year to 31 Dec 2026.",
         fingerprint: expect.not.stringMatching(fingerprint),
         link: "/time/my-time-off/2026",
       },
