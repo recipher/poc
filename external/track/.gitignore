@@ -24,3 +24,7 @@ test-results/
 playwright-report/
 e2e/.certificate/
 e2e/.fga.json
+
+# local Claude Code settings
+/settings.json
+/settings.local.json
