@@ -572,8 +572,12 @@ const appPath = z.string().startsWith("/");
  * the time, which the Inbox words its Notifications with, the Leave year
  * the Requirement is for, `rule`, its card sentence as Time words it ("3
  * weeks in one go between 1 May and 30 Sep"), the Season's days that year,
- * missing for a Requirement without one, `lastStart`, the last day a Block
- * long enough could still start inside it, and `paths`, where the Worker's
+ * missing for a Requirement without one, `stillToBook`, only for a
+ * Requirement of a total, how much of it isn't booked, as Time words it
+ * ("1.5 weeks"), all of it where nothing is, `lastStart`, the last day a
+ * Block long enough could still start inside the Season, or for a total
+ * the last day what's still to book could start and still fit in the Leave
+ * year, and `paths`, where the Worker's
  * Notification opens in Time (My time off) and where their Approvers' do
  * (the Worker's page in Team). Time works out every figure; the Inbox only
  * words them. Not a record Event: nothing keeps a Copy of a reminder.
@@ -588,6 +592,7 @@ export const requirementNotYetBookedDetail = z.object({
   leaveYear: daySpan,
   rule: z.string().min(1),
   season: daySpan.optional(),
+  stillToBook: z.string().min(1).optional(),
   lastStart: z.iso.date(),
   paths: z.object({ worker: appPath, approvers: appPath }),
 });
@@ -1229,7 +1234,8 @@ export const carryOverExpiringDetailType = "Carry-over expiring";
 
 /**
  * Time's daily job's reminder that a Requirement's Block is still not
- * booked as the last day it could start inside its Season nears, announced
+ * booked as the last day it could start inside its Season nears, or some
+ * of a total as the last day the rest would fit does, announced
  * once per Requirement per Worker per Leave year, for the Inbox to tell the
  * Worker and their Approvers.
  */
