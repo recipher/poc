@@ -31,6 +31,7 @@ import {
   overRollingText,
   startsNewText,
 } from "../lib/rolling-asking.ts";
+import { isTotal } from "../lib/scheduling.ts";
 import {
   type CountedDay,
   countedTotal,
@@ -199,7 +200,9 @@ function scheduledOf(
 ) {
   const scheduling = view.offered.find(({ id }) => id === typeId)?.scheduling;
   if (!scheduling) return { meets: [], brokenLimits: [] };
-  const judging = { ...scheduling, calendar: view.calendar, today };
+  // No Tool says anything of a Requirement of a total, so neither does this.
+  const rules = scheduling.rules.filter((rule) => !isTotal(rule));
+  const judging = { ...scheduling, rules, calendar: view.calendar, today };
   return {
     meets: requirementChangesOf({ ...judging, adding: span }).meets,
     brokenLimits: proposedLimitsOf({ ...judging, proposed: span }).map(
