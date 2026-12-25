@@ -65,6 +65,7 @@ import {
 } from "./schedule-generations.server.ts";
 import {
   recalculateDrafts,
+  offCycleLandingOf,
   recalculateOffCycleDraft,
   type ReviewedOffCycle,
   type ReviewedPeriod,
@@ -317,9 +318,10 @@ async function reviewedSchedulesOf(db: Kysely<DB>, payGroupId: string) {
  * every Cycle and Off-cycle, and how many are Out of date. One that can
  * only be discarded isn't counted: approving refuses one whose Pay period
  * is wholly past (UTC), or an Off-cycle's whose Pay date, as moved, is
- * (`approveSchedules`). Change one rule, change the other.
+ * (`approveSchedules`), and generating that one again won't help unless its
+ * picked date now lands later. Change one rule, change the other.
  */
-async function draftCounts(
+async function awaitingApprovalCounts(
   db: Kysely<DB>,
   payGroupId: string,
 ): Promise<DraftReview> {
@@ -339,29 +341,17 @@ async function draftCounts(
       key,
       await listOffCycleSchedulesIn(db, key),
     );
-    if (
-      draft &&
-      ((await landedPayDateOf(db, draft.id)) >= today ||
-        // Re-dated since, it can be generated again.
-        (draft.outOfDate && (await pickedPayDateOf(db, key)) >= today))
-    ) {
-      drafts.push(draft);
-    }
+    if (!draft) continue;
+    const canBeApproved =
+      (await landedPayDateOf(db, draft.id)) >= today ||
+      // Re-dated since, it can be once it's generated again.
+      ((await offCycleLandingOf(db, key)) ?? "") >= today;
+    if (canBeApproved) drafts.push(draft);
   }
   return {
     drafts: drafts.length,
     outOfDate: drafts.filter(({ outOfDate }) => outOfDate).length,
   };
-}
-
-/** The Pay date picked for the Off-cycle `offCycle`, before any move. */
-async function pickedPayDateOf(db: Kysely<DB>, offCycle: OffCycleKey) {
-  const { payDate } = await db
-    .selectFrom("offCycles")
-    .select("payDate")
-    .where("id", "=", offCycle.offCycleId)
-    .executeTakeFirstOrThrow();
-  return payDate;
 }
 
 /**
@@ -444,7 +434,7 @@ export function createSchedulesData(
         .where("state", "=", "draft")
         .execute();
       const counts = await Promise.all(
-        drafted.map(({ payGroupId }) => draftCounts(db, payGroupId)),
+        drafted.map(({ payGroupId }) => awaitingApprovalCounts(db, payGroupId)),
       );
       return {
         drafts: counts.reduce((sum, { drafts }) => sum + drafts, 0),
@@ -576,7 +566,7 @@ export function createSchedulesData(
         payGroups.map(({ id, legalEntityId }) =>
           seenAsEmployerOfRecord.has(legalEntityId)
             ? { drafts: 0, outOfDate: 0 }
-            : draftCounts(db, id),
+            : awaitingApprovalCounts(db, id),
         ),
       );
       return {

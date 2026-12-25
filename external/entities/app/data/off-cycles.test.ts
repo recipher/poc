@@ -799,6 +799,15 @@ describe("the Schedules list's Drafts, of an Off-cycle", () => {
       outOfDate: 0,
     });
 
+    // Out of date for another reason, it would only land on the 15th again.
+    await data.editOffCycle(payGroupId, offCycleId, {
+      ...retention(null),
+    });
+    expect(await listedDrafts(owner, data, legalEntityId)).toEqual({
+      drafts: 0,
+      outOfDate: 0,
+    });
+
     // Re-dated, it waits to be generated again.
     await data.editOffCycle(payGroupId, offCycleId, {
       ...retention(offCycleSetId),

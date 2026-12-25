@@ -42,10 +42,8 @@ import {
   generateOffCycleIn,
   type OffCycleGeneration,
 } from "./schedule-generation.server.ts";
-import {
-  loadOffCycleScheduleInputs,
-  loadPickedInputs,
-} from "./schedule-inputs.server.ts";
+import { loadPickedInputs } from "./schedule-inputs.server.ts";
+import { offCycleLandingOf } from "./schedule-recalculation.server.ts";
 import {
   discardEveryDraft,
   discardReasons,
@@ -543,21 +541,8 @@ export function createOffCyclesData(
       return runs;
     },
 
-    async offCyclePayDateLanding(payGroupId, offCycleId) {
-      const input = (
-        await loadOffCycleScheduleInputs(
-          db,
-          offCycleKeyOf(payGroupId, offCycleId),
-        )
-      )?.input;
-      if (!input) return undefined;
-      const outcome = calculateOffCycleSchedule(input);
-      if (outcome.kind === "unmade") return undefined;
-      const payDateAt = input.milestoneSetVersion.milestones.findIndex(
-        ({ side }) => side === "pay-date",
-      );
-      return outcome.schedule.dates[payDateAt]?.landed;
-    },
+    offCyclePayDateLanding: (payGroupId, offCycleId) =>
+      offCycleLandingOf(db, offCycleKeyOf(payGroupId, offCycleId)),
   };
 
   /**
