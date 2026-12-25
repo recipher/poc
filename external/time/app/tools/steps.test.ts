@@ -62,20 +62,12 @@ const theirs = (worker: Worker, input = {}, on = today) =>
       .run("get_worker_leave", { worker: worker.id, ...input }),
   );
 /** What `request_leave`'s card says to `worker` of these days. */
-async function cardOf(
+const cardOf = (
   worker: Worker,
   firstDay: string,
   lastDay: string,
   { typeId = annual.id, on = today } = {},
-) {
-  const answered = await team
-    .toolsForOwner(worker, on)
-    .run("request_leave", { typeId, firstDay, lastDay }, { step: "propose" });
-  if (answered.status !== 200 || !("proposal" in answered)) {
-    throw new Error(`Answered ${JSON.stringify(answered)}`);
-  }
-  return answered.proposal.summary;
-}
+) => team.cardOf(worker, { typeId, firstDay, lastDay }, on);
 /** `result`'s one Balance of the Type with `id`. */
 const balanceOf = ({ balances }: Result, id = annual.id) =>
   balances.items.find(({ typeId }) => typeId === id);

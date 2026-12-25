@@ -91,17 +91,6 @@ const theirs = (of: Worker, input = {}, on = today) =>
 const balanceOf = ({ balances }: Result, { id }: { id: string }) =>
   balances.items.find(({ typeId }) => typeId === id);
 
-/** What `request_leave`'s card says to `worker`. */
-async function cardOf(input: Record<string, unknown>) {
-  const answered = await team
-    .toolsForOwner(worker, today)
-    .run("request_leave", input, { step: "propose" });
-  if (answered.status !== 200 || !("proposal" in answered)) {
-    throw new Error(`Answered ${JSON.stringify(answered)}`);
-  }
-  return answered.proposal.summary;
-}
-
 describe.each([
   ["get_my_time_off", mine],
   ["get_worker_leave", theirs],
@@ -154,11 +143,15 @@ describe.each([
 describe("request_leave's card", () => {
   it("says when a part year's first days are theirs, still warning", async () => {
     expect(
-      await cardOf({
-        typeId: annual.id,
-        firstDay: "2026-10-05",
-        lastDay: "2026-10-06",
-      }),
+      await team.cardOf(
+        worker,
+        {
+          typeId: annual.id,
+          firstDay: "2026-10-05",
+          lastDay: "2026-10-06",
+        },
+        today,
+      ),
     ).toBe(
       "Annual leave, Mon 5 to Tue 6 Oct, 2 days. Goes to an Approver to approve or decline. No Annual leave until 1 Nov 2026, when 10 days are yours. That’s 2 days more Annual leave than will have been earned by 6 Oct. That’s 2 days more Annual leave than is left.",
     );
@@ -166,11 +159,15 @@ describe("request_leave's card", () => {
 
   it("has a sentence for each Leave year a request crosses", async () => {
     expect(
-      await cardOf({
-        typeId: annual.id,
-        firstDay: "2026-10-29",
-        lastDay: "2026-11-03",
-      }),
+      await team.cardOf(
+        worker,
+        {
+          typeId: annual.id,
+          firstDay: "2026-10-29",
+          lastDay: "2026-11-03",
+        },
+        today,
+      ),
     ).toContain(
       "No Annual leave until 1 Nov 2026, when 10 days are yours. Leaves 8 days of Annual leave in the Leave year to 31 Oct 2027. That’s 2 days more Annual leave than will have been earned by 30 Oct. That’s 2 days more Annual leave than is left in the Leave year to 31 Oct 2026.",
     );
@@ -178,11 +175,15 @@ describe("request_leave's card", () => {
 
   it("never says days earned month by month are all theirs on the first", async () => {
     expect(
-      await cardOf({
-        typeId: monthly.id,
-        firstDay: "2026-10-05",
-        lastDay: "2026-10-05",
-      }),
+      await team.cardOf(
+        worker,
+        {
+          typeId: monthly.id,
+          firstDay: "2026-10-05",
+          lastDay: "2026-10-05",
+        },
+        today,
+      ),
     ).toContain(
       "No Earned leave until 1 Nov 2026, when 12 days start to be earned month by month.",
     );

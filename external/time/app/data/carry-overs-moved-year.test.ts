@@ -1,29 +1,20 @@
 // @vitest-environment node
-import { testDb } from "@poc/db/testing";
 import type { AccountRecord, WorkerRecord } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
 import { sql } from "kysely";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { DB } from "../../db/types.ts";
 import { balanceRowsOf } from "../lib/balances.ts";
-import {
-  type CarryOverRule,
-  noCarryOver,
-  type PerLeaveYear,
-  type TypeSettings,
-} from "../lib/policies.ts";
+import { noCarryOver } from "../lib/policies.ts";
 import { type LeaveYear } from "../lib/leave-year-setting.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
-import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
+import { leaveYearFixtures } from "../test/leave-year-fixtures.ts";
+import { makeCarryOvers } from "./carry-overs.server.ts";
 import { remindCarryOvers } from "./carry-over-reminders.server.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { entitlementsPageData } from "./entitlements-page.server.ts";
-import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
-import { createTimeOffData } from "./time-off.server.ts";
-import { createTimeData } from "./workers.server.ts";
 
 // A Leave year that moves (ADR 0106): closed Leave years stay as they are,
 // and the redrawn one that overlaps the last of them counts only from the
@@ -31,51 +22,24 @@ import { createTimeData } from "./workers.server.ts";
 // carrying. 2026 is closed on 5 January 2027, a Leave year from 1 January
 // of 25 days of which 5 carry for 3 months, and moves in June 2027.
 
-const db = await testDb<DB>();
-const owner = await testDb<DB>({ owner: true });
-
-const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const policies = createPoliciesData(db, alice, memoryPublisher());
-const time = createTimeData(db);
+const {
+  db,
+  owner,
+  alice,
+  policies,
+  time,
+  counted,
+  movesTo,
+  announced,
+  hired,
+  timeOffOf,
+  asks,
+  carryOversOf,
+  closedOf,
+} = await leaveYearFixtures();
 
 const closedOn = "2027-01-05";
 const movedOn = "2027-06-01";
-
-const fiveForThreeMonths: CarryOverRule = {
-  tiers: [{ cap: 5, expiryMonths: 3 }],
-  deficitCarries: false,
-  protectedBy: [],
-};
-
-const perYear = (counting: Partial<PerLeaveYear> = {}): TypeSettings => ({
-  approval: true,
-  backdating: "unlimited",
-  counting: {
-    per: "leaveYear",
-    allowance: 25,
-    carryOver: fiveForThreeMonths,
-    ...counting,
-  },
-});
-
-let types = 0;
-/** A new Type the Default Policy counts by `counting`, since 2026. */
-async function counted(counting?: Partial<PerLeaveYear>, approval = true) {
-  types += 1;
-  const added = await policies.addType({
-    name: `Leave ${types}`,
-    family: "leave",
-  });
-  if (!added.ok) throw new Error("The Type was refused");
-  const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(
-    id,
-    added.value.id,
-    { ...perYear(counting), approval },
-    "2026-01-01",
-  );
-  return added.value.id;
-}
 
 let accounts = 0;
 /** A new Account in Great Britain. */
@@ -104,7 +68,11 @@ async function account() {
     {
       source: "poc.account",
       detailType: "Account added",
-      detail: { id: eventId(), by: alice, account: record },
+      detail: {
+        id: `01KH000000000000000AC${String(accounts).padStart(5, "0")}`,
+        by: alice,
+        account: record,
+      },
     },
     "2026-01-01",
   );
@@ -122,100 +90,9 @@ async function policyFrom(
   await policies.setLeaveYear(added.value.id, leaveYear);
 }
 
-/** Starts the Default Policy's Leave year on `leaveYear`. */
-async function movesTo(leaveYear: LeaveYear) {
-  const { id } = await policies.defaultPolicy();
-  const moved = await policies.setLeaveYear(id, leaveYear);
-  if (!moved.ok) throw new Error("The Leave year was refused");
-}
-
 const january: LeaveYear = { day: 1, month: 1 };
 const march: LeaveYear = { day: 1, month: 3 };
 const april: LeaveYear = { day: 1, month: 4 };
-
-let events = 0;
-const eventId = () => {
-  events += 1;
-  return `01KH000000000000000MY${String(events).padStart(5, "0")}`;
-};
-
-/** Worker announces `worker` as it is now. */
-const announced = (worker: WorkerRecord, on: string) =>
-  receive(
-    db,
-    {
-      source: "poc.worker",
-      detailType: worker.version === 1 ? "Worker added" : "Worker changed",
-      detail: { id: eventId(), by: alice, worker },
-    },
-    on,
-  );
-
-let workers = 0;
-/** A new Worker in Great Britain, started on `startDate`. */
-async function starts(startDate: string): Promise<WorkerRecord> {
-  workers += 1;
-  const number = String(workers).padStart(3, "0");
-  const worker: WorkerRecord = {
-    id: `01KH00000000000000000MY${number}`,
-    name: `Ada ${number}`,
-    role: "Engineer",
-    location: "London",
-    status: "Active",
-    email: `ada-${number}@example.com`,
-    country: "GB",
-    region: null,
-    startDate,
-    accountId: null,
-    payGroupId: null,
-    archived: false,
-    version: 1,
-    updatedAt: "2025-01-01T00:00:00.000Z",
-    updatedBy: alice,
-  };
-  await announced(worker, "2026-01-01");
-  return worker;
-}
-
-const timeOffOf = ({ id, name, email }: WorkerRecord) =>
-  createTimeOffData(db, { id, name, email }, memoryPublisher());
-
-/** Asks for Leave of the Type `typeId`, from `firstDay` to `lastDay`. */
-async function asks(
-  worker: WorkerRecord,
-  typeId: string,
-  firstDay: string,
-  lastDay: string,
-) {
-  const added = await timeOffOf(worker).addTimeOff(
-    {
-      workerId: worker.id,
-      typeId,
-      firstDay,
-      lastDay,
-      startsAfternoon: false,
-      endsMorning: false,
-    },
-    "2026-01-01",
-  );
-  if (!added.ok) throw new Error(`Refused: ${JSON.stringify(added)}`);
-}
-
-/** The Worker's Carry-overs of `typeId`, oldest first. */
-const carryOversOf = async ({ id }: { id: string }, typeId: string) =>
-  (await readCarryOvers(db, [id])).filter(
-    (carryOver) => carryOver.typeId === typeId,
-  );
-
-/** Each Leave year of theirs closed for `typeId`, with what was left and carried. */
-const closedOf = async (worker: { id: string }, typeId: string) =>
-  (await carryOversOf(worker, typeId)).map(
-    ({ yearFirstDay, yearLastDay, leftOver, days }) => ({
-      year: `${yearFirstDay} ${yearLastDay}`,
-      leftOver,
-      days,
-    }),
-  );
 
 /**
  * The Worker's Balances of `typeId` as My time off shows them, in each
@@ -295,7 +172,7 @@ describe("A Leave year moved from 1 January to 1 April", () => {
     async (what) => {
       const annual = await counted();
       const study = await counted({ allowance: 10 });
-      const ada = await starts("2025-03-03");
+      const ada = await hired("2025-03-03");
       // 5 days each, in 2026, then before and after 1 April 2027.
       await asks(ada, annual, "2026-11-02", "2026-11-06");
       await asks(ada, annual, "2027-02-01", "2027-02-05");
@@ -354,7 +231,7 @@ describe("A Leave year moved from 1 January to 1 April", () => {
 /** ADR 0106's: 25 days on 1 January, started on 1 March 2025, 2026 closed. */
 async function adrExample() {
   const annual = await counted({ carryOver: noCarryOver });
-  const ada = await starts("2025-03-01");
+  const ada = await hired("2025-03-01");
   return { annual, ada };
 }
 
@@ -418,7 +295,7 @@ describe("A cut-down Leave year", () => {
         protectedBy: [],
       },
     });
-    const ada = await starts("2025-03-01");
+    const ada = await hired("2025-03-01");
     await makeCarryOvers(db, closedOn);
     await movesTo(april);
     await makeCarryOvers(db, movedOn);
@@ -444,7 +321,7 @@ describe("A cut-down Leave year", () => {
         protectedBy: [],
       },
     });
-    const ada = await starts("2025-03-01");
+    const ada = await hired("2025-03-01");
     await makeCarryOvers(db, closedOn);
     await movesTo(april);
     const forecast = (await balancesOf(ada, annual, "2027-02-01"))[1]!;
@@ -477,7 +354,7 @@ describe("A cut-down Leave year", () => {
 
   it("takes an Adjustment made for the Leave year it's part of", async () => {
     const annual = await counted({ carryOver: noCarryOver });
-    const ada = await starts("2025-03-01");
+    const ada = await hired("2025-03-01");
     await makeCarryOvers(db, closedOn);
     await createEntitlementsData(db, alice, memoryPublisher()).addAdjustment(
       {
@@ -500,7 +377,7 @@ describe("A cut-down Leave year", () => {
 
   it("is fixed again as the short year it is, when Time off in it or a date of the Worker's changes", async () => {
     const annual = await counted({ carryOver: noCarryOver });
-    const ada = await starts("2025-03-01");
+    const ada = await hired("2025-03-01");
     await makeCarryOvers(db, closedOn);
     await movesTo(april);
     await makeCarryOvers(db, movedOn);
@@ -527,7 +404,7 @@ describe("A reminder of days carried into a cut-down Leave year", () => {
     ["before the job closes it", false],
   ])("says how many outlast it unused, %s", async (_, closes) => {
     const annual = await counted();
-    const ada = await starts("2025-03-01");
+    const ada = await hired("2025-03-01");
     // 2 of the 5 carried, which lapse after 31 March, past its end.
     await asks(ada, annual, "2027-02-01", "2027-02-02");
     await makeCarryOvers(db, closedOn);
@@ -549,7 +426,7 @@ describe("A reminder of days carried into a cut-down Leave year", () => {
 describe("A change undone", () => {
   it("before the daily job runs leaves no trace", async () => {
     const annual = await counted();
-    const ada = await starts("2025-03-01");
+    const ada = await hired("2025-03-01");
     await makeCarryOvers(db, closedOn);
     const before = await figuresOf(ada, annual, movedOn);
 
@@ -563,7 +440,7 @@ describe("A change undone", () => {
 
   it("after it leaves the short year closed, and cuts the next down in its turn", async () => {
     const annual = await counted({ carryOver: noCarryOver });
-    const ada = await starts("2025-03-01");
+    const ada = await hired("2025-03-01");
     await makeCarryOvers(db, closedOn);
     await movesTo(april);
     await makeCarryOvers(db, movedOn);
@@ -617,7 +494,7 @@ describe("A change undone", () => {
 describe("A Worker with no closed Leave year", () => {
   it("is worked out afresh when it moves", async () => {
     const annual = await counted();
-    const ada = await starts("2027-02-01");
+    const ada = await hired("2027-02-01");
     await makeCarryOvers(db, closedOn);
     await movesTo(april);
 
@@ -646,7 +523,7 @@ describe("The Entitlements page", () => {
 
   it("shows a cut-down Leave year's dates and share, and that all that's left of it carries over", async () => {
     const annual = await counted();
-    const ada = await starts("2025-03-01");
+    const ada = await hired("2025-03-01");
     await makeCarryOvers(db, closedOn);
     await movesTo(april);
 
@@ -678,7 +555,7 @@ describe("The Entitlements page", () => {
       accrual: "monthly",
       pausedBy: [pauses],
     });
-    const ada = await starts("2025-03-01");
+    const ada = await hired("2025-03-01");
     // More than a year after today.
     await asks(ada, pauses, "2028-11-06", "2028-11-19");
 
