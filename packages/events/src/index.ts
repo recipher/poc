@@ -2023,6 +2023,20 @@ export function isScheduleEvent(event: BusEvent): event is ScheduleEvent {
 }
 
 /**
+ * Whether `event` is one of Track's about a Pay run itself, which a Copy
+ * can be kept of: `Pay run added`, `Pay run changed`, `Milestone changed` or
+ * `Pay run announced`, but never a Note added to one.
+ */
+export function isPayRunEvent(
+  event: BusEvent,
+): event is PayRunEvent | MilestoneChangedEvent | PayRunAnnouncedEvent {
+  return (
+    event.source === trackSource &&
+    event.detailType !== trackDetailTypes.noteAdded
+  );
+}
+
+/**
  * Whether `event` is Entities' and has one of a record's `detailTypes` or
  * its `announced` one.
  */
