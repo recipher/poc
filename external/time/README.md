@@ -316,6 +316,70 @@ All three give Leave only: a Worker's Absence and their [Leave for an Arrival](#
 
 Run one by hand with `npm run tool` ([Running a Tool by hand](../../docs/development/local.md#running-a-tool-by-hand)), with `TIME_TODAY` as today when it's set.
 
+## What Home shows
+
+[Home](../../packages/home)'s server reads what it shows a User of Time from `GET /home`, in one round trip, with [Home's credential](../../packages/auth/README.md#homes-credential) in `X-Poc-Credential` ([ADR 0107](../../docs/adr/0107-home-proves-the-user-to-an-app-it-reads-from-with-a-signing-key-of-its-own.md)). It only reads, and takes no other credential, nor a Session: `app/home/endpoint.server.ts` wraps the root's middleware at `/home` alone, as the [Tools](#tools)' endpoints wrap it at theirs, which never take Home's credential.
+
+- **401** `{ "error": "credential" }`: no credential, or a refused one.
+- **503** `{ "error": "maintenance", "maintenance": true }` under [Maintenance](#maintenance), and `{ "error": "unavailable" }` when FGA or the Session's records don't answer, or the platform hasn't published Home's keys to this stage.
+- **200**: an object with a part for each thing the User has in Time. Each part is a function of its own in `app/home/`, which `app/routes/home-summary.ts` asks for beside the others; it's left out for a User without it, so one with nothing in Time gets `{}`.
+
+**`worker`** is of the User's own Worker, the one [My time off](#my-time-off) is theirs for, and is left out when they own none or it's Archived (`app/home/worker-summary.server.ts`, whose types are the shape). Dates are `YYYY-MM-DD`:
+
+```jsonc
+{
+  "worker": {
+    // How many of each: 0 for none.
+    "attention": {
+      "missingTimesheetDays": 3, // every one, as My timesheet has them
+      "openAbsences": 1,
+      "expiringCarryOvers": 1,
+      "unbookedRequirements": 1,
+    },
+    "balances": [
+      {
+        "typeId": "01…",
+        "typeName": "Annual leave",
+        "unit": "days", // or "hours", whose figures are in minutes
+        "remaining": 15, // once booked and requested are taken; below 0, over
+        "booked": 5,
+        "requested": 3,
+      },
+    ],
+    "comingUp": {
+      "items": [
+        {
+          "kind": "timeOff",
+          "id": "01…",
+          "typeName": "Annual leave",
+          "state": "requested", // or "approved", "recorded"
+          "firstDay": "2026-07-06",
+          "lastDay": "2026-07-07", // null for Open Absence
+          "startsAfternoon": false,
+          "endsMorning": false,
+        },
+        { "kind": "holiday", "date": "2026-07-01", "name": "River Day" },
+        { "kind": "closure", "date": "2026-07-16", "name": null }, // or its name
+      ],
+      "hasMore": false,
+    },
+    // null while it's Off, whatever was recorded before.
+    "timesheet": {
+      "state": "required", // or "optional"
+      "week": { "firstDay": "2026-06-15", "lastDay": "2026-06-21" },
+      "recordedDays": 2, // Not worked among them
+      "expectedDays": 4, // the whole week's, days to come too
+      "missingDays": 1, // this week's alone
+      "today": "notRecorded", // or "recorded", "notWorked", "nothingExpected"
+    },
+  },
+}
+```
+
+- **It reads by what the pages and the reminders read by**, so Home says what they do: the [Balances](#balances) are My time off's cards', the Missing days My timesheet's, and a Carry-over or a Requirement counts from 28 days before, by [its reminder's](#requirement-reminders) own rule, until it's used, booked or too late, whether or not the reminder has gone out. Each part of a Carry-over with a use-by date of its own counts as one.
+- **Balances** are the Types counted per Leave year, in the Leave year today falls in.
+- **Coming up** is what touches today to 60 days on, the first 5 by first day: Standing Time off, what's already under way included, and the Fixed Holidays and Closures the Worker would have worked while employed, never a Worked or Floating Holiday. The Holidays' names are Holidays' data, so Home keeps none of it.
+
 ## Running it
 
 [Shell mode](../../docs/external-apps.md#shell-mode) and [Isolation](../../docs/external-apps.md#isolation) run as for every External App. Who may use Time is then whoever may use Worker in FGA's `dev` store. Under `sst dev` there's no Carry-over or Timesheet reminder job: run `npm run carry-over` and `npm run timesheet-reminders` by hand.
