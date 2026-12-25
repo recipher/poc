@@ -21,10 +21,17 @@ const icons = {
 /**
  * What needs the User's attention, a line each, linking to where they'd
  * deal with it. It puts `items` in their fixed order, and shows nothing at
- * all when there are none.
+ * all when there are none. Below them, or alone without any, `note` says
+ * what couldn't be found out.
  */
-export function AttentionStrip({ items }: { items: readonly AttentionItem[] }) {
-  if (items.length === 0) return null;
+export function AttentionStrip({
+  items,
+  note,
+}: {
+  items: readonly AttentionItem[];
+  note?: React.ReactNode;
+}) {
+  if (items.length === 0) return note;
   return (
     <section
       aria-labelledby="needs-attention"
@@ -43,6 +50,7 @@ export function AttentionStrip({ items }: { items: readonly AttentionItem[] }) {
           </li>
         ))}
       </ul>
+      {note}
     </section>
   );
 }
