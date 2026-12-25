@@ -182,6 +182,77 @@ describe("get_worker_leave", () => {
     }
   });
 
+  it("works out the last day a total could start as if the Worker's Absence and their Leave for an Arrival had never existed", async () => {
+    const type = await team.policies.addType({
+      name: "Annual leave in the Netherlands",
+      family: "leave",
+    });
+    if (!type.ok) throw new Error("The Type was refused");
+    const policy = await team.policies.addPolicy("NL", null);
+    if (!policy.ok) throw new Error("The Netherlands' Policy was refused");
+    await team.policies.setPolicyType(policy.value.id, type.value.id, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: noCarryOver,
+        schedulingRules: [
+          {
+            kind: "total",
+            id: "four-weeks",
+            length: { amount: 4, unit: "weeks" },
+          },
+        ],
+      },
+    });
+    const inNetherlands = async () => {
+      const worker = await team.aWorker();
+      await team.owner
+        .updateTable("workerCopies")
+        .set({ country: "NL" })
+        .where("id", "=", worker.id)
+        .execute();
+      return worker;
+    };
+    const on = "2026-11-16";
+    // The last 20 Working days of 2026, Christmas Day none, start on
+    // Thursday 3 December, so the note is there from 5 November.
+    const note =
+      "4 weeks in the Leave year is not all booked: 4 weeks is still to book, in however many pieces, and the last day it could start and still fit is 2026-12-03. Say how much is still to book, never whose rule it is, and propose no dates.";
+
+    for (const absent of [
+      // It would move the day to November.
+      { typeId: sickness.id, firstDay: "2026-12-21", lastDay: "2026-12-31" },
+      // And these to before today, so that the note would vanish.
+      { typeId: sickness.id, firstDay: "2026-12-01", lastDay: "2026-12-31" },
+      {
+        typeId: maternity.id,
+        firstDay: "2026-12-01",
+        lastDay: "2026-12-31",
+        newArrival: {
+          kind: "birth" as const,
+          children: 1,
+          expectedDate: "2026-12-14",
+        },
+      },
+    ]) {
+      const worker = await inNetherlands();
+      const asked = () =>
+        team.toolsFor([worker], on).run("get_worker_leave", {
+          worker: worker.id,
+        });
+      const before = await asked();
+      expect((await resultOf<Result>(Promise.resolve(before))).note).toBe(
+        `${leaveOnly} ${note}`,
+      );
+
+      await team.added(worker, absent, on);
+
+      expect(JSON.stringify(await asked())).toBe(JSON.stringify(before));
+    }
+  });
+
   describe("on Accrual", () => {
     /** A Type of its own on Accrual, offered only in `country`'s Policy, and a Worker of that Country. */
     async function onAccrual(

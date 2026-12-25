@@ -102,7 +102,11 @@ interface Scheduled {
   offered: readonly OfferedType[];
   requirements: readonly TypeRequirement[];
   brokenLimits: readonly TypeBrokenLimit[];
-  /** All their Standing Time off in it, of every Type, open included. */
+  /**
+   * Their Standing Time off in it, of every Type, open included: all of it,
+   * or for a Tool that withholds some, all but that, as a total's last day
+   * is worked out around it.
+   */
   timeOff: readonly TakenDays[];
 }
 
@@ -123,7 +127,7 @@ function partlyBookedOf(total: AppliedTotal) {
  * year (or the two that share its name, each its own), each piece linked
  * by `linkOf`, and the `note` sentences of its Requirements still to book
  * within `reminderLead` days of their last start on `today`, or for a total
- * of the last day what's missing would fit, as its reminder goes by:
+ * of the last day what's missing would fit around `view`'s Time off:
  * nothing for a Type without rules.
  */
 export function schedulingOf(
