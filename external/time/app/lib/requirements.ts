@@ -10,6 +10,7 @@ import { lastEndedText } from "./entitlement-text.ts";
 import { blocksOf } from "./blocks.ts";
 import { datesText, dayNumber, type DaySpan, shortDayText } from "./days.ts";
 import {
+  type CutFrom,
   leaveYearAfter,
   leaveYearBefore,
   leaveYearHolding,
@@ -190,7 +191,7 @@ export function requirementsOf({
   pieces: readonly TimeOffSpan[];
   calendar: WorkingCalendar;
   bounds: LeaveYearBounds;
-  cutFrom?: LeaveYearBounds | undefined;
+  cutFrom?: CutFrom | undefined;
   employed: RuleEmployment;
   today: string;
 }): AppliedRequirement[] {
@@ -277,7 +278,7 @@ export function requirementsOf({
         madeUp: cutDownText(
           rule,
           length,
-          { bounds, ...(cutFrom && { cutFrom }) },
+          { bounds, cutFrom },
           from,
           to,
           waited,

@@ -629,7 +629,7 @@ export interface Balance {
   year: number;
   bounds: LeaveYearBounds;
   /** The twelve months its Leave year was cut down from, if it was (ADR 0106). */
-  cutFrom?: CutFrom;
+  cutFrom?: CutFrom | undefined;
   entitlement: Entitlement;
   /**
    * Standing Time off in this Leave year, in this Balance’s unit, for
@@ -977,7 +977,7 @@ export function balancesOf({
         unit,
         year,
         bounds,
-        ...(cutFrom && { cutFrom }),
+        cutFrom,
         entitlement,
         ...((entitlement.shares || waited) && {
           standing: own

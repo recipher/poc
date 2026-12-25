@@ -15,7 +15,7 @@ import {
   ruleEnding,
 } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
-import type { ClosedLeaveYear } from "../lib/leave-year.ts";
+import { leaveYearsWith, type WorkerLeaveYear } from "../lib/leave-year.ts";
 import type { CarryOverRule } from "../lib/policies.ts";
 import {
   type RedrawnYears,
@@ -79,14 +79,17 @@ const wholeRuleOf = ({ row, carryOver }: Held): CarryOverRule =>
   row.wholeRule ?? carryOver.rule;
 
 /** The columns that say which days `year` counts, and what it goes by. */
-const yearColumns = (year: ClosedLeaveYear, wholeRule: CarryOverRule) => ({
-  yearFirstDay: year.start,
-  yearLastDay: year.end,
-  anchor: addDays(year.end, 1),
-  cutFromFirstDay: year.cutFrom?.start ?? null,
-  cutFromLastDay: year.cutFrom?.end ?? null,
-  wholeRule: year.cutFrom ? JSON.stringify(wholeRule) : null,
-  deficitCarries: ruleEnding(wholeRule, year.cutFrom).deficitCarries,
+const yearColumns = (
+  { bounds, cutFrom }: WorkerLeaveYear,
+  wholeRule: CarryOverRule,
+) => ({
+  yearFirstDay: bounds.start,
+  yearLastDay: bounds.end,
+  anchor: addDays(bounds.end, 1),
+  cutFromFirstDay: cutFrom?.start ?? null,
+  cutFromLastDay: cutFrom?.end ?? null,
+  wholeRule: cutFrom ? JSON.stringify(wholeRule) : null,
+  deficitCarries: ruleEnding(wholeRule, cutFrom).deficitCarries,
 });
 
 /**
@@ -148,16 +151,20 @@ export async function redrawCarryOvers(
     return undefined;
   }
   const redrawn = redrawnYearsOf(
-    { ...leaveYears, startDate: startDateWas },
+    leaveYearsWith(leaveYears, startDateWas),
     leaveYears.startDate,
     today,
   );
   await moveAdjustments(trx, workerId, redrawn);
   const touched = [
     ...redrawn.closed.flatMap(({ was, is }) =>
-      !is ? [was.start] : sameLeaveYear(was, is) ? [] : [was.start, is.start],
+      !is
+        ? [was.bounds.start]
+        : sameLeaveYear(was, is)
+          ? []
+          : [was.bounds.start, is.bounds.start],
     ),
-    ...redrawn.filled.map(({ is }) => is.start),
+    ...redrawn.filled.map(({ is }) => is.bounds.start),
   ].sort();
   if (touched.length === 0) return undefined;
 
@@ -165,7 +172,8 @@ export async function redrawCarryOvers(
   const yearOf = ({ row }: Held) =>
     redrawn.closed.find(
       ({ was }) =>
-        was.start === row.yearFirstDay && was.end === row.yearLastDay,
+        was.bounds.start === row.yearFirstDay &&
+        was.bounds.end === row.yearLastDay,
     )!;
   await removeCarryOvers(
     trx,
@@ -177,7 +185,7 @@ export async function redrawCarryOvers(
   });
   for (const { each, is } of inMovingOrder(
     staying.filter(({ moves }) => moves),
-    ({ each, is }) => ({ was: each.row.anchor, is: addDays(is.end, 1) }),
+    ({ each, is }) => ({ was: each.row.anchor, is: addDays(is.bounds.end, 1) }),
   )) {
     await trx
       .updateTable("carryOvers")
@@ -401,14 +409,14 @@ async function movePassing(
 async function moveOwnParts(
   trx: Transaction<DB>,
   each: Held,
-  is: ClosedLeaveYear,
+  is: WorkerLeaveYear,
   passedOn: PassedOn,
   today: string,
 ) {
   const { row, parts, tierParts, carryOver } = each;
   const unit = carryOver.unit ?? "days";
   const rule = ruleEnding(wholeRuleOf(each), is.cutFrom);
-  const anchor = addDays(is.end, 1);
+  const anchor = addDays(is.bounds.end, 1);
   await trx
     .updateTable("carryOverTierParts")
     .set(unit === "hours" ? { minutes: 0 } : { days: "0" })
@@ -432,7 +440,7 @@ async function moveOwnParts(
       row.typeId,
       null,
       { carriedFrom: row.yearFirstDay, useBy: wasUseBy },
-      { carriedFrom: is.start, useBy: isUseBy },
+      { carriedFrom: is.bounds.start, useBy: isUseBy },
     );
     if (!remindsAgain(wasUseBy, isUseBy, today)) continue;
     await trx
@@ -452,12 +460,12 @@ async function moveOwnParts(
       row.typeId,
       part.protectorTypeId,
       { carriedFrom: row.yearFirstDay, useBy: wasUseBy },
-      { carriedFrom: is.start, useBy: isUseBy },
+      { carriedFrom: is.bounds.start, useBy: isUseBy },
     );
     await trx
       .updateTable("carryOverProtectedDays")
       .set({
-        carriedFrom: is.start,
+        carriedFrom: is.bounds.start,
         useBy,
         ...(remindsAgain(wasUseBy, isUseBy, today) && { remindedAt: null }),
       })
@@ -467,7 +475,7 @@ async function moveOwnParts(
   // A year cut down stores only those protecting Types that count in one.
   await addProtected(
     trx,
-    { id: row.id, yearFirstDay: is.start, anchor, unit },
+    { id: row.id, yearFirstDay: is.bounds.start, anchor, unit },
     rule.protectedBy.filter(
       ({ typeId }) =>
         !own.some(({ protectorTypeId }) => protectorTypeId === typeId),
@@ -519,10 +527,10 @@ async function fillBetween(
 ): Promise<string[]> {
   const added: string[] = [];
   for (const { is, before, after } of filled) {
-    const outOf = (year: ClosedLeaveYear) =>
+    const outOf = ({ bounds }: WorkerLeaveYear) =>
       held.filter(
         ({ row }) =>
-          row.yearFirstDay === year.start && row.yearLastDay === year.end,
+          row.yearFirstDay === bounds.start && row.yearLastDay === bounds.end,
       );
     const closedBefore = new Set(outOf(before).map(({ row }) => row.typeId));
     for (const like of outOf(after)) {
@@ -570,7 +578,7 @@ async function fillBetween(
       });
       await addProtected(
         trx,
-        { id, yearFirstDay: is.start, anchor: year.anchor, unit },
+        { id, yearFirstDay: is.bounds.start, anchor: year.anchor, unit },
         rule.protectedBy,
       );
       added.push(id);

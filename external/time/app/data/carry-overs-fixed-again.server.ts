@@ -376,7 +376,7 @@ export async function fixChain(
       employed: employedOnAnchor,
       passing: passingOf(entitlement.carryOvers ?? [], entitlement, {
         bounds,
-        ...(was.cutFrom && { cutFrom: was.cutFrom }),
+        cutFrom: was.cutFrom,
       }).filter(({ unused }) => unused > 0),
       protectors: coveringOf(
         protectors,

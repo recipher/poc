@@ -6,13 +6,12 @@
  */
 import { addDays, addMonths, dayNumber, partsOf } from "./days.ts";
 import {
-  type ClosedLeaveYear,
-  type CutFrom,
-  cutDownFrom,
   type LeaveYearBounds,
   leaveYearHolding,
+  leaveYearOf,
   leaveYearsBetween,
   wholeLeaveYear,
+  type WorkerLeaveYear,
   type WorkerLeaveYears,
 } from "./leave-year.ts";
 
@@ -25,16 +24,16 @@ export interface RedrawnYears {
    * the same where it doesn't move, and none where it's no longer a closed
    * one, as it hasn't ended, or has no days left.
    */
-  closed: { was: ClosedLeaveYear; is?: ClosedLeaveYear }[];
+  closed: { was: WorkerLeaveYear; is?: WorkerLeaveYear }[];
   /**
    * The Leave years that fill the days a redrawn one left between two
    * closed ones that met, closed too: each with the two it lies between, as
    * they were. It goes by what the later started on.
    */
   filled: {
-    is: ClosedLeaveYear;
-    before: ClosedLeaveYear;
-    after: ClosedLeaveYear;
+    is: WorkerLeaveYear;
+    before: WorkerLeaveYear;
+    after: WorkerLeaveYear;
   }[];
   /**
    * The day an Adjustment on `day` counts from now: the first day of the
@@ -54,19 +53,16 @@ const daysShared = (a: LeaveYearBounds, b: LeaveYearBounds) =>
   );
 
 /** The whole twelve months a Leave year counts days of. */
-const wholeOf = ({
-  start,
-  end,
-  cutFrom = { start, end },
-}: LeaveYearBounds & { cutFrom?: CutFrom }): LeaveYearBounds => cutFrom;
+const wholeOf = ({ bounds, cutFrom }: WorkerLeaveYear): LeaveYearBounds =>
+  cutFrom ?? bounds;
 
 /**
  * Whether `a` and `b` are the same days, cut from the same twelve months,
  * and what's left of them lasts as long.
  */
-export const sameLeaveYear = (a: ClosedLeaveYear, b: ClosedLeaveYear) =>
-  a.start === b.start &&
-  a.end === b.end &&
+export const sameLeaveYear = (a: WorkerLeaveYear, b: WorkerLeaveYear) =>
+  a.bounds.start === b.bounds.start &&
+  a.bounds.end === b.bounds.end &&
   wholeOf(a).start === wholeOf(b).start &&
   wholeOf(a).end === wholeOf(b).end &&
   a.cutFrom?.leftUsableTo === b.cutFrom?.leftUsableTo;
@@ -93,14 +89,12 @@ export function redrawnYearsOf(
     const closed = years.closed.filter(
       ({ monthsAfterStart }) => monthsAfterStart === months,
     );
-    const its = leaveYearHolding(years, today);
     const moving =
-      closed.length > 0
-        ? closed
-        : [{ ...its.bounds, ...(its.cutFrom && { cutFrom: its.cutFrom }) }];
+      closed.length > 0 ? closed : [leaveYearHolding(years, today)];
     const shared = (shift: number) =>
       moving.reduce(
-        (total, year) => total + daysShared(year, drawn(year, months, shift)),
+        (total, year) =>
+          total + daysShared(year.bounds, drawn(year, months, shift)),
         0,
       );
     const best = [-1, 0, 1].reduce((most, shift) =>
@@ -110,24 +104,14 @@ export function redrawnYearsOf(
     return best;
   };
   /** The twelve months `months` after the new Start date, `shift` on from `year`. */
-  const drawn = (
-    year: LeaveYearBounds & { cutFrom?: LeaveYearBounds },
-    months: number,
-    shift: number,
-  ) =>
+  const drawn = (year: WorkerLeaveYear, months: number, shift: number) =>
     wholeLeaveYear(
       { from: "startDate", months },
       startDate,
       partsOf(wholeOf(year).start).year + shift,
     );
   /** The twelve months `year` becomes, or those `back` years before. */
-  const redrawnWhole = (
-    year: LeaveYearBounds & {
-      cutFrom?: LeaveYearBounds;
-      monthsAfterStart?: number;
-    },
-    back = 0,
-  ): LeaveYearBounds => {
+  const redrawnWhole = (year: WorkerLeaveYear, back = 0): LeaveYearBounds => {
     if (year.monthsAfterStart !== undefined) {
       const { monthsAfterStart: months } = year;
       return drawn(year, months, shiftOf(months) - back);
@@ -147,44 +131,27 @@ export function redrawnYearsOf(
   /** `whole`, started on what `like` did, from the day after `lastEnd`. */
   const countedFrom = (
     whole: LeaveYearBounds,
-    like: ClosedLeaveYear,
-  ): ClosedLeaveYear => ({
-    ...(lastEnd !== undefined && lastEnd >= whole.start
-      ? {
-          start: addDays(lastEnd, 1),
-          end: whole.end,
-          cutFrom: cutDownFrom(whole, startDate, like.monthsAfterStart),
-        }
-      : whole),
-    ...(like.monthsAfterStart !== undefined && {
-      monthsAfterStart: like.monthsAfterStart,
-    }),
-  });
+    { monthsAfterStart }: WorkerLeaveYear,
+  ): WorkerLeaveYear =>
+    lastEnd !== undefined && lastEnd >= whole.start
+      ? leaveYearOf(
+          { start: addDays(lastEnd, 1), end: whole.end },
+          { cutFrom: whole, startDate, monthsAfterStart },
+        )
+      : leaveYearOf(whole, { startDate, monthsAfterStart });
   let openAgain = false;
-  const closedYears = years.closed.map((year) =>
-    year.cutFrom
-      ? {
-          ...year,
-          cutFrom: cutDownFrom(
-            year.cutFrom,
-            years.startDate,
-            year.monthsAfterStart,
-          ),
-        }
-      : year,
-  );
-  for (const [index, was] of closedYears.entries()) {
+  for (const [index, was] of years.closed.entries()) {
     const whole = redrawnWhole(was);
     openAgain ||= whole.end >= today;
     if (openAgain || (lastEnd !== undefined && whole.end <= lastEnd)) {
       closed.push({ was });
       continue;
     }
-    const before = closedYears[index - 1];
+    const before = years.closed[index - 1];
     if (
       lastEnd !== undefined &&
       before &&
-      addDays(before.end, 1) === was.start
+      addDays(before.bounds.end, 1) === was.bounds.start
     ) {
       const filling: LeaveYearBounds[] = [];
       for (
@@ -209,26 +176,21 @@ export function redrawnYearsOf(
     closed: [
       ...closed.flatMap(({ is }) => (is ? [is] : [])),
       ...filled.map(({ is }) => is),
-    ].sort((a, b) => (a.end < b.end ? -1 : 1)),
+    ].sort((a, b) => (a.bounds.end < b.bounds.end ? -1 : 1)),
   };
 
-  const lastClosedWas = years.closed.at(-1);
+  const lastClosedWas = years.closed.at(-1)?.bounds;
   const adjustmentDay = (day: string) => {
     const held = leaveYearHolding(years, day);
     if (held.bounds.start !== day) return day;
     const its = closed.find(
-      ({ was }) => was.start === day && was.end === held.bounds.end,
+      ({ was }) =>
+        was.bounds.start === day && was.bounds.end === held.bounds.end,
     );
-    if (its?.is) return its.is.start;
+    if (its?.is) return its.is.bounds.start;
     // Open, or open again: the days left it after the closed ones, or if
     // none are, those it had.
-    const whole = redrawnWhole({
-      ...held.bounds,
-      ...(held.cutFrom && { cutFrom: held.cutFrom }),
-      ...(held.monthsAfterStart !== undefined && {
-        monthsAfterStart: held.monthsAfterStart,
-      }),
-    });
+    const whole = redrawnWhole(held);
     const follows =
       its !== undefined || !lastClosedWas || day > lastClosedWas.end;
     const from =

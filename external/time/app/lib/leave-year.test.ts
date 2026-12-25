@@ -171,8 +171,8 @@ describe("What a Worker's Leave years are worked out from", () => {
       leaveYear: { day: 1, month: 4 },
       startDate: "2025-02-03",
       closed: [
-        { start: "2026-01-01", end: "2026-12-31" },
-        { start: "2027-01-01", end: "2027-12-31" },
+        { year: 2026, bounds: { start: "2026-01-01", end: "2026-12-31" } },
+        { year: 2027, bounds: { start: "2027-01-01", end: "2027-12-31" } },
       ],
     });
   });

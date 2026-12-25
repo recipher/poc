@@ -4,12 +4,14 @@ import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { Adjustment } from "../lib/balances.ts";
+import type { CarryOver } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
 import type { EffectivePolicy } from "../lib/effective-policy.ts";
 import {
   type LeaveYearBounds,
   leaveYearsEnded,
   leaveYearsOf,
+  type StoredLeaveYear,
   type WorkerLeaveYear,
   type WorkerLeaveYears,
 } from "../lib/leave-year.ts";
@@ -17,14 +19,8 @@ import type { LeaveYear } from "../lib/leave-year-setting.ts";
 import { cutFromOf, monthsAfterStartOf } from "./carry-over-rows.server.ts";
 import type { readCountingSince } from "./counting-since.server.ts";
 
-/** A Leave year a Type closed, as its Carry-over holds it. */
-export interface ClosedYear {
-  typeId: string;
-  yearFirstDay: string;
-  yearLastDay: string;
-  cutFrom?: LeaveYearBounds;
-  monthsAfterStart?: number;
-}
+/** What a Type's Carry-over stores of a Leave year it closed. */
+export type ClosedByType = StoredLeaveYear & Pick<CarryOver, "typeId">;
 
 /**
  * The closed Leave years of the Workers with `workerIds` on `db`, by
@@ -34,7 +30,7 @@ export interface ClosedYear {
 export async function readClosedYears(
   db: Kysely<DB>,
   workerIds: readonly string[],
-): Promise<Map<string, ClosedYear[]>> {
+): Promise<Map<string, ClosedByType[]>> {
   if (workerIds.length === 0) return new Map();
   const rows = await db
     .selectFrom("carryOvers")
@@ -50,7 +46,7 @@ export async function readClosedYears(
     .where("workerId", "=", sql<string>`any(${[...workerIds]}::text[])`)
     .orderBy("anchor")
     .execute();
-  const closed = new Map<string, ClosedYear[]>();
+  const closed = new Map<string, ClosedByType[]>();
   for (const row of rows) {
     const { workerId, typeId, yearFirstDay, yearLastDay } = row;
     closed.set(workerId, [
@@ -74,7 +70,7 @@ export async function readClosedYears(
  * so that none forgets the closed ones.
  */
 export const leaveYearsBy = (
-  closed: ReadonlyMap<string, readonly ClosedYear[]>,
+  closed: ReadonlyMap<string, readonly ClosedByType[]>,
   { id, startDate }: { id: string; startDate: string },
   leaveYear: LeaveYear,
 ): WorkerLeaveYears =>
@@ -121,7 +117,7 @@ export function yearsToClose({
 }: {
   worker: ClosingWorker;
   policy: EffectivePolicy;
-  closed: readonly ClosedYear[];
+  closed: readonly ClosedByType[];
   adjustments: readonly Adjustment[];
   goLive: string;
   countingSinceOf: Awaited<ReturnType<typeof readCountingSince>>;

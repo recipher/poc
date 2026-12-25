@@ -57,7 +57,7 @@ import { waitingPeriodColumns } from "./waiting-period-columns.server.ts";
 import {
   readClosedYears,
   yearsToClose,
-  type ClosedYear,
+  type ClosedByType,
   type ClosingWorker,
   type YearToClose,
 } from "./closed-years.server.ts";
@@ -190,7 +190,7 @@ export async function makeCarryOvers(
   const yearsOf = (
     worker: ClosingWorker,
     policy: EffectivePolicy,
-    closed: readonly ClosedYear[] = [],
+    closed: readonly ClosedByType[] = [],
     adjustments: readonly Adjustment[] = [],
   ) =>
     yearsToClose({
