@@ -11,12 +11,6 @@ import type { DB } from "./types.ts";
 const owner = await testDb<DB>({ owner: true });
 
 const everything = async () => ({
-  stats: await owner
-    .selectFrom("stats")
-    .selectAll()
-    .orderBy("position")
-    .execute(),
-  week: await owner.selectFrom("week").selectAll().orderBy("day").execute(),
   workerCopies: await owner
     .selectFrom("workerCopies")
     .selectAll()
@@ -45,48 +39,8 @@ const everything = async () => ({
 });
 
 describe("Home's seed", () => {
-  it("holds today's seeded figures and week", async () => {
-    const { stats, week } = await everything();
-
-    expect(stats).toEqual([
-      {
-        position: 3,
-        label: "Jobs this week",
-        value: "317",
-        change: "+12% on last week",
-      },
-      {
-        position: 4,
-        label: "Revenue",
-        value: "£48,250",
-        change: "+8% on last week",
-      },
-    ]);
-    expect(week.map(({ jobs }) => jobs)).toEqual([58, 64, 71, 49, 53, 17, 5]);
-  });
-
-  it("seeds no activity", async () => {
-    expect(await owner.selectFrom("activity").select("id").execute()).toEqual(
-      [],
-    );
-  });
-
   it("changes nothing when run again", async () => {
     const before = await everything();
-
-    await runSeed(owner, localSeed);
-
-    expect(await everything()).toEqual(before);
-  });
-
-  it("puts changed seeded rows back to the seed's values", async () => {
-    const before = await everything();
-    await owner
-      .updateTable("stats")
-      .set({ value: "£1" })
-      .where("position", "=", 4)
-      .execute();
-    await owner.updateTable("week").set({ jobs: 0 }).execute();
 
     await runSeed(owner, localSeed);
 

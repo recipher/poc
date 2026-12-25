@@ -3,7 +3,6 @@ import type { Seed } from "@poc/db";
 import { applyToCopy, seedCopy } from "@poc/events/server";
 import { workers } from "@poc/worker/seed";
 import { legalEntities, payGroups } from "@poc/worker/seeded-entities";
-import type { Insertable } from "kysely";
 
 import { fillCopy } from "../app/data/fill-copy.server.ts";
 import {
@@ -14,37 +13,7 @@ import {
   localWorkerFields,
   payRuns,
 } from "./seeded-local-copies.ts";
-import type { DB, Stats, Week } from "./types.ts";
-
-/**
- * Seeded key figures, in order, which only a Home a deploy behind reads
- * (ADR 0012), as it does `week`.
- */
-export const stats = [
-  {
-    position: 3,
-    label: "Jobs this week",
-    value: "317",
-    change: "+12% on last week",
-  },
-  {
-    position: 4,
-    label: "Revenue",
-    value: "£48,250",
-    change: "+8% on last week",
-  },
-] satisfies Insertable<Stats>[];
-
-/** Jobs each day, by ISO weekday: 1 is Monday. */
-export const week = [
-  { day: 1, jobs: 58 },
-  { day: 2, jobs: 64 },
-  { day: 3, jobs: 71 },
-  { day: 4, jobs: 49 },
-  { day: 5, jobs: 53 },
-  { day: 6, jobs: 17 },
-  { day: 7, jobs: 5 },
-] satisfies Insertable<Week>[];
+import type { DB } from "./types.ts";
 
 /** Home's Copy of the Workers Worker seeds. */
 const workerCopies = workers.map((worker) => ({
@@ -71,32 +40,10 @@ const accountCopies = accounts.map(({ id, name, status, ownerEmail }) => ({
 }));
 
 /**
- * Home's Copies of Workers and Accounts, those of Entities' and Track's
- * records only locally (`localSeed`), and the figures a Home a deploy behind
- * reads, whose changed rows it puts back. It doesn't seed `activity`, which
- * no Home reads.
+ * Home's Copies of Workers and Accounts, and those of Entities' and Track's
+ * records only locally (`localSeed`).
  */
 export const seed: Seed<DB> = async (db) => {
-  await db
-    .insertInto("stats")
-    .values(stats)
-    .onConflict((oc) =>
-      oc.column("position").doUpdateSet((eb) => ({
-        label: eb.ref("excluded.label"),
-        value: eb.ref("excluded.value"),
-        change: eb.ref("excluded.change"),
-      })),
-    )
-    .execute();
-
-  await db
-    .insertInto("week")
-    .values(week)
-    .onConflict((oc) =>
-      oc.column("day").doUpdateSet((eb) => ({ jobs: eb.ref("excluded.jobs") })),
-    )
-    .execute();
-
   await seedCopy(db, "workerCopies", workerCopies);
   await seedCopy(db, "accountCopies", accountCopies);
   // A row from before the Copies kept more than a status, still as seeded,
