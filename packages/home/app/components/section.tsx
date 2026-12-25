@@ -3,6 +3,8 @@ import { ArrowRightIcon } from "@heroicons/react/16/solid";
 import { ShellLink } from "@poc/frame/react-router";
 import { cn } from "@poc/ui/lib/utils";
 
+import { UnderHeading } from "./briefing";
+
 /**
  * A section of Home, named `title`, which shows as its heading only when
  * `headed`, as when there's another beside it. `bar` goes beside the heading,
@@ -31,7 +33,7 @@ export function HomeSection({
           {bar}
         </div>
       )}
-      {children}
+      {headed ? <UnderHeading>{children}</UnderHeading> : children}
     </section>
   );
 }

@@ -1,15 +1,13 @@
-import { appSlugs } from "@poc/chrome/apps";
 import type { RouterContextProvider } from "react-router";
 
 import { dashboardDataContext } from "../data/dashboard.server.ts";
 import { askApp } from "./ask-app.server.ts";
 import type { DraftSchedules } from "./attention.ts";
-import { auth } from "./auth.server.ts";
+import { shutApps } from "./maintenance.server.ts";
 
 /**
  * What an Administrator's Home shows, of the whole business: its Copies' (ADR
- * 0108), as they stand today in UTC, and the Apps under Maintenance (ADR
- * 0048), in the navigation's order. And Entities' count of the Draft Schedules, still a
+ * 0108), as they stand today in UTC, and the Apps under Maintenance. And Entities' count of the Draft Schedules, still a
  * promise, so that the page doesn't wait for it.
  */
 export async function loadAdministratorHome(
@@ -18,13 +16,13 @@ export async function loadAdministratorHome(
   // First, so that it's under way while the Copies are read.
   const draftSchedules = askApp(context, "entities", readDraftSchedules);
   const today = new Date().toISOString().slice(0, 10);
-  const [pulse, shut] = await Promise.all([
+  const [pulse, maintenance] = await Promise.all([
     context.get(dashboardDataContext).getAdministratorPulse(today),
-    auth.maintenance.apps(),
+    shutApps(),
   ]);
   return {
     pulse,
-    maintenance: appSlugs.filter((slug) => slug in shut),
+    maintenance,
     draftSchedules,
   };
 }

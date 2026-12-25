@@ -1,9 +1,11 @@
+import type { AppSlug } from "@poc/chrome/apps";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Flag } from "@poc/ui/components/flag";
 import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
 import { isCountry } from "@poc/ui/lib/countries";
 
 import type { OwnWorker, Section } from "../data/sections.server";
+import { MaintenanceBadge } from "./maintenance-badge";
 import { HomeSection, QuickLink } from "./section";
 import { Unavailable } from "./unavailable";
 
@@ -15,11 +17,14 @@ import { Unavailable } from "./unavailable";
 export function MyWorkSection({
   worker,
   headed,
+  maintenance,
   children,
 }: {
   worker: NonNullable<Section<OwnWorker>>;
   /** Whether to show its heading. */
   headed: boolean;
+  /** The Apps under Maintenance. */
+  maintenance: readonly AppSlug[];
   children?: React.ReactNode;
 }) {
   if (worker === "unavailable") {
@@ -37,6 +42,7 @@ export function MyWorkSection({
         <div className="flex min-w-0 grow flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <Who worker={worker} />
           <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <MaintenanceBadge app="worker" apps={maintenance} />
             <QuickLink app="worker" to={`/workers/${worker.id}`}>
               My Worker record
             </QuickLink>

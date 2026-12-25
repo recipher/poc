@@ -478,6 +478,25 @@ test.describe("a Payroll manager", () => {
       "Track",
     ]);
   });
+
+  // Acme Construction's, with its Employer of record's, and no Worker of its.
+  test("sees her Account's Pay runs and Legal Entities on Home, and no Workers", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/home`);
+    const home = appIn(page);
+
+    const payRuns = home.getByRole("region", { name: "Active Pay runs" });
+    await expect(payRuns.getByText("Recipher B.V.")).toBeVisible();
+    await expect(payRuns.getByText("Employer of record")).toBeVisible();
+    await expect(
+      home.getByRole("region", { name: "Entities & Pay groups" }),
+    ).toContainText("4 Legal Entities (1 Employer of record)");
+    await expect(home.getByText("Brightside Homes, Inc.")).toHaveCount(0);
+    await expect(
+      home.getByRole("region", { name: "Workforce snapshot" }),
+    ).toHaveCount(0);
+  });
 });
 
 test.describe("a User who owns nothing", () => {
