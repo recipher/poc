@@ -105,7 +105,8 @@ export const requirementKinds = ["requirement", "total"] as const;
 
 /**
  * A notice Limit: so much notice for the Time off it holds for. Tied to a
- * Requirement of a Block (`tiedTo`, the Requirement's id), it holds only for the Time
+ * Requirement of a Block (`tiedTo`, the Requirement's id), it holds only
+ * for the Time
  * off in the Block that meets that Requirement; untied, for the rest.
  */
 export interface NoticeRule {
@@ -133,7 +134,8 @@ export type LimitRule = Exclude<SchedulingRule, Requirement>;
 
 /**
  * The rule of `kind` with `length`, and, a Requirement, `id` and, one of
- * a Block, its `season` if it has one, or notice, the Requirement it's `tiedTo` if
+ * a Block, its `season` if it has one, or notice, the Requirement it's
+ * `tiedTo` if
  * it's tied: as a row or a form gives its parts.
  */
 export const schedulingRuleOf = (
@@ -202,7 +204,8 @@ const betweenText = ({ from, to }: Season) =>
  * A rule as its card sentence, the one wording the Policy page, the
  * Balance card, the warnings and the Tools share: "1 week in one go",
  * "3 weeks in one go between 1 May and 30 Sep", "4 weeks in the Leave
- * year", "At most 4 weeks in one Block", "At least 1 week in one Block", and notice among `rules`, the
+ * year", "At most 4 weeks in one Block", "At least 1 week in one Block",
+ * and notice among `rules`, the
  * list it's in: "3 months’ notice for the 3 weeks between 1 May and 30
  * Sep", tied to that Requirement, and "1 month’s notice otherwise", once
  * one is tied. It never says whose rule it is.
@@ -271,7 +274,8 @@ export type RulesProblem =
 /**
  * What's wrong with `rules`, if anything: a length that's none, 0, past a
  * year, or a fractional week, a second total or Limit of a kind there may
- * be only one of, or notice tied to a total. Contradictions between rules are never a problem.
+ * be only one of, or notice tied to a total. Contradictions between rules
+ * are never a problem.
  */
 export function rulesProblem(
   rules: readonly SchedulingRule[],

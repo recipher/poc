@@ -54,7 +54,8 @@ import { titleName, type NamedPolicy } from "./dialog-values";
 
 /**
  * Where a new rule of each kind starts: France's and Belgium's 2 weeks in
- * one go, Denmark's 4 weeks in the Leave year, France's 4 weeks at most, Denmark's 1 week at least, and
+ * one go, Denmark's 4 weeks in the Leave year, France's 4 weeks at most,
+ * Denmark's 1 week at least, and
  * Denmark's month's notice.
  */
 const freshLength = {
@@ -145,11 +146,13 @@ const anyTimeOff = "any";
 /**
  * Sets `type`'s Scheduling rules in `policy` (ADR 0099): its Requirements,
  * any number in one go and one total at most, and its Limits, each a kind
- * chosen from a select, a Requirement's or a Limit on a Block's length in days (whole and half)
+ * chosen from a select, a Requirement's or a Limit on a Block's length in
+ * days (whole and half)
  * or whole weeks, notice's in whole days, weeks or months, edited in
  * place, removable, its card sentence shown under it as it's typed. A new
  * Requirement gets its id here, kept from then on, and "Between" gives it
- * one in one go a Season, from a day and month to another, the days following the
+ * one in one go a Season, from a day and month to another, the days
+ * following the
  * month, shown in dates for the Leave year open `today` on `leaveYear`.
  * Contradictions, and a total more than the Allowance, draw an amber note
  * and still save. The rules are part of the Type's whole set of settings, so
