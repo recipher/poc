@@ -7,7 +7,7 @@ import { sql } from "kysely";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import { balanceRowsOf } from "../lib/balances.ts";
+import { balanceRowsOf } from "../lib/balance-rows.ts";
 import {
   type CarryOverRule,
   noCarryOver,

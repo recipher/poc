@@ -6,12 +6,12 @@ import {
 import { cn } from "@poc/ui/lib/utils";
 
 import { allowanceLineOf, type StripPart } from "../lib/allowance-strip";
+import type { Balance } from "../lib/balances";
 import {
-  type Balance,
   balanceRowsOf,
   type BalanceRows,
   type StandingPiece,
-} from "../lib/balances";
+} from "../lib/balance-rows";
 import { cutDownYearText, madeUpText } from "../lib/entitlement-text";
 import { leftText, noneYetText, yearEndText } from "../lib/balance-text";
 import type { YearEnd } from "../lib/carry-overs";

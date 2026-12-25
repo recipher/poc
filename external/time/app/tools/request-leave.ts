@@ -12,7 +12,7 @@ import { z } from "zod";
 
 import type { Adding, NewTimeOff } from "../data/own-time-off.server.ts";
 import { refusalText } from "../data/time-off-actions.server.ts";
-import { leavesOf } from "../lib/balances.ts";
+import { leavesOf } from "../lib/leaves.ts";
 import { leavesText } from "../lib/leaves-text.ts";
 import {
   isIsoDate,

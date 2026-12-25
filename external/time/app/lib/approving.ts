@@ -4,7 +4,7 @@ import {
   beforeEarnedText,
   moreThanLeftText,
 } from "./leaves-text";
-import type { Leaves } from "./balances";
+import type { Leaves } from "./leaves";
 import { shortDayText } from "./days";
 import {
   type OccasionAsked,

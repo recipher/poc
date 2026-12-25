@@ -4,15 +4,8 @@
  * `leavesOf`. Pure and client-safe.
  */
 import { overText, potAmountText } from "./balance-text.ts";
-import type {
-  Balance,
-  CarriedPot,
-  Leaves,
-  NoneYet,
-  Pot,
-  Pots,
-  StandingDay,
-} from "./balances.ts";
+import type { Balance, NoneYet, StandingDay } from "./balances.ts";
+import type { CarriedPot, Leaves, Pot, Pots } from "./leaves.ts";
 import {
   carriedSourceText,
   type CarriedUse,

@@ -5,9 +5,9 @@ import {
   balancesOf,
   type Balance,
   entitlementOf,
-  leavesOf,
   type StandingDay,
 } from "./balances.ts";
+import { leavesOf } from "./leaves.ts";
 import { cutDownYearText, madeUpText } from "./entitlement-text.ts";
 import { yearEndText } from "./balance-text.ts";
 import type { CarryOver } from "./carry-overs.ts";
