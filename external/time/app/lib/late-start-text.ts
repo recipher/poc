@@ -5,6 +5,7 @@
  */
 import type { LateStart } from "./accrual.ts";
 import { shortDayText } from "./days.ts";
+import { sentenceCase } from "./policies.ts";
 
 /** What each reason calls the day. */
 const lateStartNames = {
@@ -16,10 +17,6 @@ const lateStartNames = {
 /** A late start in a sentence: "the Start date, 13 Apr 2026". */
 export const lateStartText = ({ day, reason }: LateStart) =>
   `${lateStartNames[reason]}, ${shortDayText(day)}`;
-
-/** `text` as a sentence starts. */
-export const asSentence = (text: string) =>
-  `${text[0]!.toUpperCase()}${text.slice(1)}`;
 
 /**
  * What a late start `from`, a Leaving date `to`, or both leave of a Leave
@@ -41,7 +38,7 @@ export function leavesOfYearText({
     ...(from ? [lateStartText(from)] : []),
     ...(to === undefined ? [] : [`the Leaving date, ${shortDayText(to)}`]),
   ];
-  return `${asSentence(causes.join(", and "))}, ${causes.length > 1 ? "leave" : "leaves"} ${days} of the Leave year’s ${of} days, so`;
+  return `${sentenceCase(causes.join(", and "))}, ${causes.length > 1 ? "leave" : "leaves"} ${days} of the Leave year’s ${of} days, so`;
 }
 
 /**

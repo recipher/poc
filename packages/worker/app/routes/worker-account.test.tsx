@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import { accounts } from "@poc/account/seed";
 import { testDb } from "@poc/db/testing";
-import { pickDate } from "@poc/ui/testing";
+import { focusHandedBack, pickDate } from "@poc/ui/testing";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
@@ -290,6 +290,7 @@ describe("assigning a Worker's Account", () => {
       { key: "Enter" },
     );
     fireEvent.click(await screen.findByRole("option", { name: "Active" }));
+    await focusHandedBack();
     fireEvent.click(within(pane()).getByRole("combobox", { name: "Country" }));
     fireEvent.click(
       await screen.findByRole("option", { name: "United Kingdom" }),

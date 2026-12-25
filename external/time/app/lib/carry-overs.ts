@@ -19,6 +19,7 @@ import {
   type DayUnit,
   fillingOrderOf,
   secondTierOf,
+  sentenceCase,
   type TierNumber,
   unlimited,
   type WaitingPeriod,
@@ -362,7 +363,7 @@ export const carriedLabelOf = (
   ...of: Parameters<typeof carriedSourceText>
 ): string => {
   const text = carriedSourceText(...of);
-  return `${text[0]!.toUpperCase()}${text.slice(1)}`;
+  return sentenceCase(text);
 };
 
 /** `carriedLabelOf` a part of `carryOver`, or its own days' without one. */

@@ -3,8 +3,10 @@ import { fireEvent, screen, within } from "@testing-library/dom";
 /**
  * Waits for a popup just closed to hand focus back to its trigger, which it
  * does a tick later: landing outside one opened since, it would close it.
+ * For between choosing from one list and opening the next.
  */
-const focusHandedBack = () => new Promise((resolve) => setTimeout(resolve));
+export const focusHandedBack = () =>
+  new Promise((resolve) => setTimeout(resolve));
 
 /** The open `DatePicker`'s calendar. */
 const calendar = () =>

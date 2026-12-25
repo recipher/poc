@@ -796,7 +796,7 @@ export function carryOverText(
 }
 
 /** `text` with its first letter in upper case. */
-const sentenceCase = (text: string) =>
+export const sentenceCase = (text: string) =>
   `${text[0]!.toUpperCase()}${text.slice(1)}`;
 
 /** How long days last, as the pages say it: "for 12 months", "for good". */

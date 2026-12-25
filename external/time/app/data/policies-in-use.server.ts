@@ -146,16 +146,16 @@ interface PolicyTypeRows {
   steps: readonly StepRow[];
 }
 
-/** Those of `rows` that `is` says, of each table. */
+/** Each table's rows that `matches`. */
 const rowsWhere = (
   { protectors, tiers, rules, cases, steps }: PolicyTypeRows,
-  is: (row: { policyId: string; typeId: string }) => boolean,
+  matches: (row: { policyId: string; typeId: string }) => boolean,
 ): PolicyTypeRows => ({
-  protectors: protectors.filter(is),
-  tiers: tiers.filter(is),
-  rules: rules.filter(is),
-  cases: cases.filter(is),
-  steps: steps.filter(is),
+  protectors: protectors.filter(matches),
+  tiers: tiers.filter(matches),
+  rules: rules.filter(matches),
+  cases: cases.filter(matches),
+  steps: steps.filter(matches),
 });
 
 /** The tables that hold what a Policy says of its Types. */
@@ -168,16 +168,16 @@ type PolicyTypeTable =
   | "policyTypeSteps";
 
 /** Whose rows to read: the Policies', or one's, and all their Types' or one's. */
-interface Whose {
+interface PolicyTypeFilter {
   policy: string | SelectQueryBuilder<DB, "policies", { id: string }>;
   typeId?: string | undefined;
 }
 
-/** The rows of `table` that are `whose`. */
+/** The rows of `table` that `filter` names. */
 async function rowsOf<Table extends PolicyTypeTable>(
   db: Kysely<DB>,
   table: Table,
-  { policy, typeId }: Whose,
+  { policy, typeId }: PolicyTypeFilter,
 ) {
   const rows = await db
     // Every one has a `policyId` and a `typeId`, all this asks of it.
@@ -193,15 +193,15 @@ async function rowsOf<Table extends PolicyTypeTable>(
   return rows as unknown as Selectable<DB[Table]>[];
 }
 
-/** The `policy_types` rows that are `whose`, and all the rows beside them. */
-async function readTypeRows(db: Kysely<DB>, whose: Whose) {
+/** The `policy_types` rows that `filter` names, and all the rows beside them. */
+async function readTypeRows(db: Kysely<DB>, filter: PolicyTypeFilter) {
   const [types, protectors, tiers, rules, cases, steps] = await Promise.all([
-    rowsOf(db, "policyTypes", whose),
-    rowsOf(db, "policyTypeProtectors", whose),
-    rowsOf(db, "policyTypeTiers", whose),
-    rowsOf(db, "policyTypeSchedulingRules", whose),
-    rowsOf(db, "policyTypeCases", whose),
-    rowsOf(db, "policyTypeSteps", whose),
+    rowsOf(db, "policyTypes", filter),
+    rowsOf(db, "policyTypeProtectors", filter),
+    rowsOf(db, "policyTypeTiers", filter),
+    rowsOf(db, "policyTypeSchedulingRules", filter),
+    rowsOf(db, "policyTypeCases", filter),
+    rowsOf(db, "policyTypeSteps", filter),
   ]);
   return { types, beside: { protectors, tiers, rules, cases, steps } };
 }
@@ -566,7 +566,12 @@ export async function readPoliciesInUse(
     readTypeRows(db, { policy: inUse.select("id") }),
   ]);
   return rows.map((row) => {
-    const its = ({ policyId }: { policyId: string }) => policyId === row.id;
-    return policyOf(row, types.filter(its), rowsWhere(beside, its));
+    const ofThisPolicy = ({ policyId }: { policyId: string }) =>
+      policyId === row.id;
+    return policyOf(
+      row,
+      types.filter(ofThisPolicy),
+      rowsWhere(beside, ofThisPolicy),
+    );
   });
 }

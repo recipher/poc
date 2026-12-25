@@ -23,11 +23,7 @@ import {
   sourceInSumText,
 } from "./carry-overs.ts";
 import { addDays, shortDayText } from "./days.ts";
-import {
-  asSentence,
-  lateStartText,
-  leavesOfYearText,
-} from "./late-start-text.ts";
+import { lateStartText, leavesOfYearText } from "./late-start-text.ts";
 import type { WorkerLeaveYear } from "./leave-year.ts";
 import {
   amountText,
@@ -35,6 +31,7 @@ import {
   daysText,
   type DayUnit,
   hoursText,
+  sentenceCase,
   shownDays,
 } from "./policies.ts";
 
@@ -363,7 +360,7 @@ export function proRatedText(
   }
   if (of_ === 0) {
     return from
-      ? `${asSentence(lateStartText(from))}, is after this Leave year, so there’s none of it.`
+      ? `${sentenceCase(lateStartText(from))}, is after this Leave year, so there’s none of it.`
       : `The Leaving date, ${shortDayText(to!)}, is before this Leave year, so there’s none of it.`;
   }
   return `${leavesOfYearText({ from, to, days: of_, of })} it’s pro-rated to ${amountText(days, unit)}, rounded up to the nearest ${unit === "hours" ? "minute" : "half day"}.`;
