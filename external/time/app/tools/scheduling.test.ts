@@ -20,7 +20,9 @@ import { getWorkerLeave } from "./get-worker-leave.ts";
 // in one go between 1 May and 31 October and at most 4 weeks in one
 // Block, its Leave year the Default's, the calendar year; and in Belgium
 // France's after a Waiting period of 6 months. Every Worker
-// works Monday to Friday in a Country with no Holidays.
+// works Monday to Friday, in Countries with no Holidays on the days looked
+// at, but for the Netherlands' Christmas Day: its Policy asks for a total, 4
+// weeks in the Leave year.
 
 const fixtures = await toolFixtures();
 const { policies, aWorker, toolsForOwner, toolsFor } = fixtures;
@@ -406,6 +408,67 @@ describe("the Balance Tools' scheduling", () => {
     expect(
       requirementsIn(await myTimeOff(worker, "2026-05-14"), jaarverlof),
     ).toEqual([{ rule: "4 weeks in the Leave year", state: "booked" }]);
+  });
+
+  it("says all of a total is still to book within 28 days of the last day it would fit, and not after it", async () => {
+    const worker = await aWorkerIn("NL");
+    const noteOn = async (today: string) =>
+      (await myTimeOff(worker, today)).note;
+
+    // The last 20 Working days of 2026, Christmas Day none, start on
+    // Thursday 3 December.
+    expect(await noteOn("2026-11-04")).toBeUndefined();
+    const note =
+      "4 weeks in the Leave year is not all booked: 4 weeks is still to book, and the last day that could start and still fit is 2026-12-03. Say how much is still to book, never whose rule it is, and propose no dates.";
+    expect(await noteOn("2026-11-05")).toBe(note);
+    expect(await noteOn("2026-12-03")).toBe(note);
+    expect(await noteOn("2026-12-04")).toBeUndefined();
+  });
+
+  it("goes by what's missing of a total around their other Time off, of any Type, for the Worker and their Approver alike", async () => {
+    const worker = await aWorkerIn("NL");
+    // 12.5 days of the 20, so 7.5 are missing.
+    await fixtures.added(
+      worker,
+      {
+        typeId: jaarverlof,
+        firstDay: "2026-06-01",
+        lastDay: "2026-06-17",
+        endsMorning: true,
+      },
+      "2026-05-14",
+    );
+    // The last 4 Working days of the year, of another Type: 8 free ones back
+    // from Christmas Eve start on Tuesday 15 December, not Monday the 21st.
+    await asked(worker, plain, "2026-12-28", "2026-12-31", "2026-05-14");
+
+    expect(await myTimeOff(worker, "2026-11-16")).not.toHaveProperty("note");
+    const note =
+      "4 weeks in the Leave year is not all booked: 1.5 weeks is still to book, and the last day that could start and still fit is 2026-12-15. Say how much is still to book, never whose rule it is, and propose no dates.";
+    expect((await myTimeOff(worker, "2026-11-17")).note).toBe(note);
+    expect((await workerLeave(worker, "2026-11-17")).note).toBe(
+      `${leaveOnly} ${note}`,
+    );
+    expect(await myTimeOff(worker, "2026-12-16")).not.toHaveProperty("note");
+  });
+
+  it("counts a total cut down by the Start date in days, with what it was cut down from", async () => {
+    // From Wednesday 1 July: 184 of the year's 365 days, so 4 weeks is 20
+    // days cut down to 10: the year's last 10 start on Thursday 17 December.
+    const worker = await aWorkerIn("NL", "2026-07-01");
+
+    const result = await myTimeOff(worker, "2026-12-01");
+
+    expect(requirementsIn(result, jaarverlof)).toEqual([
+      {
+        rule: "10 days in the Leave year",
+        state: "notYetBooked",
+        cutDownFrom: "4 weeks",
+      },
+    ]);
+    expect(result.note).toContain(
+      "10 days is still to book, and the last day that could start and still fit is 2026-12-17",
+    );
   });
 
   it("tells an Approver that approving a request breaking a Limit agrees to it, decided in Time", async () => {

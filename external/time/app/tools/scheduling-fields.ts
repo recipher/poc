@@ -4,7 +4,12 @@ import type { Balance } from "../lib/balances.ts";
 import { reminderLead } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
 import type { TypeBrokenLimit } from "../lib/limits.ts";
-import { lastStartOf } from "../lib/requirement-reminders.ts";
+import { leaveYearHolding } from "../lib/leave-year.ts";
+import {
+  lastFitOf,
+  lastStartOf,
+  type TakenDays,
+} from "../lib/requirement-reminders.ts";
 import { ruleLengthText, ruleText } from "../lib/scheduling.ts";
 import {
   type AppliedTotal,
@@ -97,6 +102,8 @@ interface Scheduled {
   offered: readonly OfferedType[];
   requirements: readonly TypeRequirement[];
   brokenLimits: readonly TypeBrokenLimit[];
+  /** All their Standing Time off in it, of every Type, open included. */
+  timeOff: readonly TakenDays[];
 }
 
 /** How much of a total is booked and still to book, while it's partly booked. */
@@ -113,10 +120,11 @@ function partlyBookedOf(total: AppliedTotal) {
 
 /**
  * The {@link schedulingField} of `balance` in `view`, a Worker's Leave
- * year (or the two that share its name, each its own), each piece linked by `linkOf`, and the `note`
- * sentences of its Requirements still to book within `reminderLead` days
- * of their last start on `today`: nothing for a Type without rules. A
- * Requirement of a total is left out until the Tools can word one.
+ * year (or the two that share its name, each its own), each piece linked
+ * by `linkOf`, and the `note` sentences of its Requirements still to book
+ * within `reminderLead` days of their last start on `today`, or for a total
+ * of the last day what's missing would fit, as its reminder goes by:
+ * nothing for a Type without rules.
  */
 export function schedulingOf(
   view: Scheduled,
@@ -126,22 +134,36 @@ export function schedulingOf(
 ) {
   const scheduling = view.offered.find(({ id }) => id === type.id)?.scheduling;
   if (!scheduling) return { fields: {}, notes: [] };
-  const { rules, pieces } = scheduling;
+  const { rules, pieces, leaveYears, employed } = scheduling;
   const { requirements, ...onCard } = onCardOf({ type, bounds }, view);
-  const notes = requirements.filter(asksForBlock).flatMap((requirement) => {
+  const { calendar } = view;
+  const notes = requirements.flatMap((requirement) => {
     if (requirement.state !== "notYetBooked") return [];
     // The year before's always has a Season, which its last start goes by.
-    const lastStart = lastStartOf({
-      requirement,
-      calendar: view.calendar,
-      bounds,
-    });
+    const lastStart = asksForBlock(requirement)
+      ? lastStartOf({ requirement, calendar, bounds })
+      : lastFitOf({
+          total: requirement,
+          taken: view.timeOff,
+          calendar,
+          bounds,
+          cutFrom: leaveYearHolding(leaveYears, bounds.start).cutFrom,
+          employed,
+          today,
+        });
     if (
       lastStart === undefined ||
       today > lastStart ||
       addDays(today, reminderLead) < lastStart
     ) {
       return [];
+    }
+    if (!asksForBlock(requirement)) {
+      const { rule, length } = requirement;
+      const toBook = ruleLengthText(shownProgressOf(requirement).toBook);
+      return [
+        `${ruleText({ ...rule, length })} is not all booked: ${toBook} is still to book, and the last day that could start and still fit is ${lastStart}. Say how much is still to book, never whose rule it is, and propose no dates.`,
+      ];
     }
     const year = requirement.forLeaveYearEnding
       ? `, for the Leave year to ${requirement.forLeaveYearEnding},`
