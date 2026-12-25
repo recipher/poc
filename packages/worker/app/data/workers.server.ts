@@ -1323,6 +1323,8 @@ function payGroup(eb: ExpressionBuilder<DB, "workers">) {
  * Whether a Worker is Misassigned, as `whyMisassigned` works it out: in a
  * Pay group the Copy knows, whose Legal Entity the Copy knows, with either
  * Archived, or the Legal Entity in another Country, or another Account's.
+ * Home counts them by the same rule over its own Copies (`countMisassigned`
+ * in its `workforce.server.ts`): change one, change the other.
  */
 function isMisassigned(db: Pick<QueryCreator<DB>, "selectFrom">) {
   return (worker: ExpressionBuilder<DB, "workers">) =>

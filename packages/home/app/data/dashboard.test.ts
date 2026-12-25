@@ -25,7 +25,8 @@ const author = {
   name: "Alice",
   email: "alice@example.com",
 };
-const data = createDashboardData(db, author);
+const data = createDashboardData(db);
+const today = "2027-03-10";
 
 const by = { id: author.id, name: author.name, email: author.email };
 
@@ -84,37 +85,16 @@ function accountEvent(account: Partial<AccountRecord>): AccountEvent {
   };
 }
 
-const figure = async (label: string) =>
-  (await data.getDashboard()).stats.find((stat) => stat.label === label);
+const pulse = () => data.getAdministratorPulse(today);
 
-describe("Home's dashboard", () => {
-  it("counts the seeded Workers and Accounts first, then the seeded figures", async () => {
-    const { stats } = await data.getDashboard();
-
-    expect(stats).toEqual([
-      { label: "Active workers", value: "56", detail: "of 68 Workers" },
-      { label: "Open accounts", value: "7", detail: "of 8 Accounts" },
-      { label: "Jobs this week", value: "317", detail: "+12% on last week" },
-      { label: "Revenue", value: "£48,250", detail: "+8% on last week" },
-    ]);
-  });
-
-  it("no longer returns activity", async () => {
-    expect(await data.getDashboard()).not.toHaveProperty("activity");
-  });
-
-  it("charts the week from Mon to Sun", async () => {
-    const { week } = await data.getDashboard();
-
-    expect(week).toEqual([
-      { day: "Mon", jobs: 58 },
-      { day: "Tue", jobs: 64 },
-      { day: "Wed", jobs: 71 },
-      { day: "Thu", jobs: 49 },
-      { day: "Fri", jobs: 53 },
-      { day: "Sat", jobs: 17 },
-      { day: "Sun", jobs: 5 },
-    ]);
+describe("Home's figures", () => {
+  it("counts the seeded Workers, Accounts, Legal Entities and Pay groups, leaving Archived ones out", async () => {
+    expect(await pulse()).toMatchObject({
+      workers: { active: 56, total: 68 },
+      accounts: { open: 7, total: 8 },
+      legalEntities: 12,
+      payGroups: 15,
+    });
   });
 });
 
@@ -122,19 +102,13 @@ describe("Active workers, after Worker's Events", () => {
   it("counts an added Active Worker", async () => {
     await receive(db, workerEvent({ status: "Active", version: 1 }));
 
-    expect(await figure("Active workers")).toMatchObject({
-      value: "57",
-      detail: "of 69 Workers",
-    });
+    expect((await pulse()).workers).toEqual({ active: 57, total: 69 });
   });
 
   it("counts a Worker no longer Active out of the figure, but not out of N", async () => {
     await receive(db, workerEvent({ status: "On leave", version: 2 }));
 
-    expect(await figure("Active workers")).toMatchObject({
-      value: "56",
-      detail: "of 69 Workers",
-    });
+    expect((await pulse()).workers).toEqual({ active: 56, total: 69 });
   });
 
   it("leaves an Archived Worker out of both, even an Active one", async () => {
@@ -148,10 +122,7 @@ describe("Active workers, after Worker's Events", () => {
       }),
     );
 
-    expect(await figure("Active workers")).toMatchObject({
-      value: "55",
-      detail: "of 68 Workers",
-    });
+    expect((await pulse()).workers).toEqual({ active: 55, total: 68 });
   });
 });
 
@@ -159,19 +130,13 @@ describe("Open accounts, after Account's Events", () => {
   it("counts an added Trial Account", async () => {
     await receive(db, accountEvent({ status: "Trial", version: 1 }));
 
-    expect(await figure("Open accounts")).toMatchObject({
-      value: "8",
-      detail: "of 9 Accounts",
-    });
+    expect((await pulse()).accounts).toEqual({ open: 8, total: 9 });
   });
 
   it("counts a Churned Account out of the figure, but not out of N", async () => {
     await receive(db, accountEvent({ status: "Churned", version: 2 }));
 
-    expect(await figure("Open accounts")).toMatchObject({
-      value: "7",
-      detail: "of 9 Accounts",
-    });
+    expect((await pulse()).accounts).toEqual({ open: 7, total: 9 });
   });
 
   it("leaves an Archived Account out of both", async () => {
@@ -194,9 +159,6 @@ describe("Open accounts, after Account's Events", () => {
       }),
     );
 
-    expect(await figure("Open accounts")).toMatchObject({
-      value: "6",
-      detail: "of 7 Accounts",
-    });
+    expect((await pulse()).accounts).toEqual({ open: 6, total: 7 });
   });
 });
