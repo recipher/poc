@@ -16,9 +16,13 @@ import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { addMonths } from "../lib/days.ts";
+import type { EffectivePolicy } from "../lib/effective-policy.ts";
 import { leaveYearHolding } from "../lib/leave-year.ts";
 import { type LeaveYear } from "../lib/leave-year-setting.ts";
-import { requirementRemindersDue } from "../lib/requirement-reminders.ts";
+import {
+  type DueRequirement,
+  requirementRemindersDue,
+} from "../lib/requirement-reminders.ts";
 import {
   isRequirement,
   piecesOfType,
@@ -29,7 +33,10 @@ import {
 import { spanJudgedOver } from "../lib/requirements.ts";
 import { announcesNothing, eachApart } from "./carry-overs.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
-import { createTimeOffReads } from "./time-off-reads.server.ts";
+import {
+  createTimeOffReads,
+  type WorkerPolicy,
+} from "./time-off-reads.server.ts";
 import { workersWithPolicies } from "./workers-in-use.server.ts";
 import { readLeaveYears } from "./closed-years.server.ts";
 
@@ -40,6 +47,40 @@ interface RequiredWorker {
   startDate: string;
   leaveYear: LeaveYear;
   types: RuledType[];
+}
+
+/** Those of a Worker's Types with Requirements, as `policy`, theirs, has them. */
+const requiredTypesOf = (
+  policy: Pick<EffectivePolicy, "types">,
+  worker: { startDate: string; leavingDate: string | null },
+) =>
+  ruledTypesOf(policy.types, worker).filter(({ rules }) =>
+    rules.some(isRequirement),
+  );
+
+/**
+ * How many Requirements of the Worker `found` is of are due their reminder
+ * on `today`, reminded of already or not: what Home counts (ADR 0107), by
+ * the reminder's own rule.
+ */
+export async function countUnbookedRequirements(
+  db: Kysely<DB>,
+  { worker, policy }: Pick<WorkerPolicy, "worker" | "policy">,
+  today: string,
+): Promise<number> {
+  const types = requiredTypesOf(policy, worker);
+  if (types.length === 0) return 0;
+  const due = await requirementsDue(
+    db,
+    {
+      id: worker.id,
+      startDate: worker.startDate,
+      leaveYear: policy.leaveYear,
+      types,
+    },
+    today,
+  );
+  return due.length;
 }
 
 /**
@@ -62,9 +103,7 @@ export async function remindRequirements(
 ): Promise<number> {
   const { workers } = await workersWithPolicies(db, today);
   const required = workers.flatMap(({ policy, ...row }): RequiredWorker[] => {
-    const ruled = ruledTypesOf(policy.types, row).filter(({ rules }) =>
-      rules.some(isRequirement),
-    );
+    const ruled = requiredTypesOf(policy, row);
     return ruled.length === 0
       ? []
       : [
@@ -90,6 +129,44 @@ export async function remindRequirements(
 }
 
 /**
+ * The Requirements of `worker` due their reminder on `today`
+ * (`requirementRemindersDue`), each with its Type, whether one was reminded
+ * already or not.
+ */
+async function requirementsDue(
+  db: Kysely<DB>,
+  worker: Omit<RequiredWorker, "name">,
+  today: string,
+): Promise<(DueRequirement & { type: RuledType })[]> {
+  const leaveYears = await readLeaveYears(db, worker, worker.leaveYear);
+  const { bounds: current } = leaveYearHolding(leaveYears, today);
+  // The Leave year before (and the one before that, where it's cut down)
+  // to the one after, and the Season of the last,
+  // which may run on past its end.
+  const { start: from, end } = spanJudgedOver(leaveYears, current);
+  const to = addMonths(end, 12);
+  const [calendar, standing] = await Promise.all([
+    calendarFor(db, worker.id, from, to),
+    createTimeOffReads(db, SYSTEM, announcesNothing).standingTimeOff(
+      worker.id,
+      from,
+      to,
+    ),
+  ]);
+  if (!calendar) return [];
+  return worker.types.flatMap((type) =>
+    requirementRemindersDue({
+      rules: type.rules,
+      pieces: piecesOfType(standing, type.typeId, today),
+      calendar,
+      leaveYears,
+      employed: type.employed,
+      today,
+    }).map((reminder) => ({ ...reminder, type })),
+  );
+}
+
+/**
  * Reminds `worker` in `trx`, under their lock, of each Requirement due on
  * `today` with no reminder yet: resolves to how many.
  */
@@ -100,32 +177,7 @@ async function remindWorker(
 ): Promise<number> {
   // As writes of Time off take it: one booked meanwhile is read as booked.
   await lockWorker(trx, worker.id);
-  const leaveYears = await readLeaveYears(trx, worker, worker.leaveYear);
-  const { bounds: current } = leaveYearHolding(leaveYears, today);
-  // The Leave year before (and the one before that, where it's cut down)
-  // to the one after, and the Season of the last,
-  // which may run on past its end.
-  const { start: from, end } = spanJudgedOver(leaveYears, current);
-  const to = addMonths(end, 12);
-  const [calendar, standing] = await Promise.all([
-    calendarFor(trx, worker.id, from, to),
-    createTimeOffReads(trx, SYSTEM, announcesNothing).standingTimeOff(
-      worker.id,
-      from,
-      to,
-    ),
-  ]);
-  if (!calendar) return 0;
-  const due = worker.types.flatMap((type) =>
-    requirementRemindersDue({
-      rules: type.rules,
-      pieces: piecesOfType(standing, type.typeId, today),
-      calendar,
-      leaveYears,
-      employed: type.employed,
-      today,
-    }).map((reminder) => ({ ...reminder, type })),
-  );
+  const due = await requirementsDue(trx, worker, today);
   let reminded = 0;
   for (const { requirement, bounds, lastStart, type } of due) {
     const sent = await trx

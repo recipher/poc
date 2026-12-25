@@ -53,6 +53,8 @@ export default [
   // The Tools Time offers the Assistant, for the Shell's server alone.
   route("tools", "routes/tools.ts"),
   route("tools/:name", "routes/tool.ts"),
+  // What Home shows of Time, for Home's server alone.
+  route("home", "routes/home-summary.ts"),
   route("auth/*", "routes/auth.ts"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;
