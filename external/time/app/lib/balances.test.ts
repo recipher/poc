@@ -2991,6 +2991,32 @@ describe("What a request leaves, in words", () => {
       });
     });
 
+    it("says each figure in hours for a Type counted in them", () => {
+      expect(
+        leavesTableOf("Annual leave", [
+          {
+            year: 2026,
+            bounds: bounds2026,
+            unit: "hours",
+            days: 960,
+            left: -90,
+            more: 90,
+          },
+          {
+            year: 2027,
+            bounds: bounds2027,
+            unit: "hours",
+            days: 480,
+            left: 8550,
+            more: 0,
+          },
+        ]).rows,
+      ).toMatchObject([
+        { has: "14h 30m", takes: "16h", leaves: "1h 30m over", over: true },
+        { has: "150h 30m", takes: "8h", leaves: "142h 30m", over: false },
+      ]);
+    });
+
     it("says beneath it when the first days are theirs, and which days carried over it takes", () => {
       expect(
         leavesTableOf(

@@ -2,12 +2,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  type CarryOver,
   carriedOf,
   carriedUseOf,
+  type CarryOver,
   expiryDateOf,
   forecastOf,
   forecastsFrom,
+  partLabelOf,
   yearEndedOf,
 } from "./carry-overs.ts";
 import type { CarryOverRule } from "./policies.ts";
@@ -307,5 +308,23 @@ describe("The forecast's months", () => {
     expect(forecastsFrom(yearFrom({ day: 6, month: 4 }, 2026).bounds)).toBe(
       "2027-01-06",
     );
+  });
+});
+
+describe("What a row of carried days is labelled", () => {
+  it("says the Leave year they were left in, by its last day where it isn't a calendar year", () => {
+    const july = { yearFirstDay: "2026-07-15", yearLastDay: "2027-07-14" };
+    const sickness = { protectorName: "Sickness" };
+    expect(partLabelOf(july)).toBe("Carried from the year to 14 Jul 2027");
+    expect(partLabelOf(july, sickness)).toBe(
+      "Protected by Sickness, from the year to 14 Jul 2027",
+    );
+    expect(
+      partLabelOf(july, {
+        ...sickness,
+        carriedFrom: "2025-01-01",
+        carriedTo: "2025-12-31",
+      }),
+    ).toBe("Protected by Sickness, from 2025");
   });
 });
