@@ -1,0 +1,18 @@
+import type { Unit } from "./policies.ts";
+
+/**
+ * The fields an amount in `unit` is typed into, named `field`: in hours,
+ * whole hours in `field` and the minutes left in `<field>Minutes`; else
+ * the number in `field`.
+ */
+export const amountValues = (
+  field: string,
+  amount: number,
+  unit: Unit,
+): Record<string, string> =>
+  unit === "hours"
+    ? {
+        [field]: String(Math.floor(amount / 60)),
+        [`${field}Minutes`]: String(amount % 60),
+      }
+    : { [field]: String(amount) };

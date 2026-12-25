@@ -23,7 +23,8 @@ import {
 import type { CarryOver, YearEnd } from "./carry-overs.ts";
 import type { HeldHolidays } from "./floating-holidays.ts";
 import { leaveYearsOf } from "./leave-year.ts";
-import { doesNotCount, type LeaveYear, noCarryOver } from "./policies.ts";
+import { doesNotCount, noCarryOver } from "./policies.ts";
+import { type LeaveYear } from "./leave-year-setting.ts";
 import { yearFrom } from "../test/leave-years.ts";
 
 // Entitlements and Balances (ADR 0069): worked out from today's

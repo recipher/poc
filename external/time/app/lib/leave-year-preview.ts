@@ -15,15 +15,13 @@ import {
 } from "./leave-year.ts";
 import {
   amountText,
-  type Counting,
-  type LeaveYear,
+  type PerLeaveYear,
+  perYearOf,
   type Type,
   waitingPeriodIn,
 } from "./policies.ts";
+import { type LeaveYear } from "./leave-year-setting.ts";
 import { serviceText } from "./steps-text.ts";
-
-/** How a Type counted per Leave year counts. */
-export type PerLeaveYear = Extract<Counting, { per: "leaveYear" }>;
 
 /** A Type the preview can be of, and how the Policy counts it. */
 export interface PreviewedType extends Pick<Type, "id" | "name"> {
@@ -39,10 +37,9 @@ export const previewedTypesIn = (
   types: readonly Type[],
 ): PreviewedType[] =>
   types.flatMap(({ id, name, archived }) => {
-    const counting = archived
-      ? undefined
-      : resolveType(stack, id)?.settings.counting;
-    return counting?.per === "leaveYear" ? [{ id, name, counting }] : [];
+    const resolved = archived ? undefined : resolveType(stack, id);
+    const counting = resolved && perYearOf(resolved.settings);
+    return counting ? [{ id, name, counting }] : [];
   });
 
 /** One of someone's first Leave years, as the dialog shows it. */

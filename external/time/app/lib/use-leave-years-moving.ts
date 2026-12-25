@@ -2,12 +2,12 @@ import { useEffect } from "react";
 import { useFetcher } from "react-router";
 
 import {
+  type LeaveYear,
   leaveYearTyped,
   sameLeaveYearStart,
   sentLeaveYear,
   type TypedLeaveYear,
 } from "./leave-year-setting.ts";
-import type { LeaveYear } from "./policies.ts";
 import type { PolicyFormResult } from "./policy-forms.ts";
 
 /** How many Workers' Leave years a new start would move, as far as it's known. */

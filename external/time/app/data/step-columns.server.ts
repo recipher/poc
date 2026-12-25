@@ -7,6 +7,7 @@ import type { DB } from "../../db/types.ts";
 import { groupedBy } from "../lib/grouped.ts";
 import type { DayUnit } from "../lib/policies.ts";
 import {
+  defaultStepsCountFrom,
   inOrderOfService,
   type Step,
   type Steps,
@@ -57,7 +58,10 @@ export function stepsFromRows(
   });
   return list.length === 0
     ? undefined
-    : { countFrom: countFrom ?? "reachedIn", list: inOrderOfService(list) };
+    : {
+        countFrom: countFrom ?? defaultStepsCountFrom,
+        list: inOrderOfService(list),
+      };
 }
 
 /** The `carry_over_steps` rows of the Carry-overs with `ids`, by Carry-over. */

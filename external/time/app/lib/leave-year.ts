@@ -6,7 +6,7 @@
  * client-safe; today is always an argument.
  */
 import { addDays, addMonths, isoFrom, partsOf } from "./days.ts";
-import type { LeaveYear } from "./policies.ts";
+import type { LeaveYear } from "./leave-year-setting.ts";
 
 /** A Leave year's first and last days, both inside it. */
 export interface LeaveYearBounds {

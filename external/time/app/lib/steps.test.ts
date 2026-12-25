@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { yearFrom, yearsFrom } from "../test/leave-years.ts";
 import type { Employment } from "./balances.ts";
 import { leaveYearHolding } from "./leave-year.ts";
-import type { LeaveYear } from "./policies.ts";
+import type { LeaveYear } from "./leave-year-setting.ts";
 import {
   allowanceBySteps,
   type Steps,

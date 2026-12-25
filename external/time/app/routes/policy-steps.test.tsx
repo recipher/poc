@@ -15,9 +15,9 @@ import { createEntitlementsData } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeData } from "../data/workers.server";
 import {
-  type Counting,
   type DayUnit,
   noCarryOver,
+  type PerLeaveYear,
   type TypeSettings,
 } from "../lib/policies";
 import type { Steps } from "../lib/steps";
@@ -33,8 +33,6 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 
-type PerYear = Extract<Counting, { per: "leaveYear" }>;
-
 /** 10 days, 11 at 1 year 6 months and 12 at 2 years 6 months, from the next. */
 const steps: Steps = {
   countFrom: "next",
@@ -43,7 +41,7 @@ const steps: Steps = {
     { months: 30, allowance: 12 },
   ],
 };
-const stepped = (rest: Partial<PerYear> = {}): TypeSettings => ({
+const stepped = (rest: Partial<PerLeaveYear> = {}): TypeSettings => ({
   approval: true,
   backdating: "none",
   counting: {
@@ -85,7 +83,7 @@ const countingOf = async (country: Country, typeId: string) => {
   const entry = (await policies.policyAt(country, null))?.entries[typeId];
   return entry === undefined || entry === "withdrawn"
     ? entry
-    : (entry.counting as PerYear);
+    : (entry.counting as PerLeaveYear);
 };
 
 type Dialog = ReturnType<typeof within>;
@@ -131,7 +129,7 @@ describe("a Type's Steps", () => {
     const form = await dialog();
     expect(
       form.getByText(
-        "A Worker has 10 days until the first Step. Each Step is the whole Allowance from that length of service on.",
+        "A Worker has 10 days until the first Step. Each Step is the whole Allowance from that Length of service on.",
       ),
     ).toBeVisible();
     expect(form.queryByText(/^Saving sets all/)).toBeNull();
@@ -463,7 +461,7 @@ describe("a Type's Steps filled in from a rule", () => {
     ).toHaveLength(10);
     click(form, "Save");
     await saved();
-    expect((await countingOf("NZ", id)) as PerYear).toMatchObject({
+    expect((await countingOf("NZ", id)) as PerLeaveYear).toMatchObject({
       allowance: 15,
       steps: {
         countFrom: "reachedIn",

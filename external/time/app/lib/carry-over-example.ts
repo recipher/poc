@@ -9,8 +9,8 @@ import {
   type DayUnit,
   fillingOrderOf,
   hoursText,
-  monthsText,
 } from "./policies.ts";
+import { monthsText } from "./days.ts";
 
 /**
  * What a carry-over rule does to a Worker with 7 days (7h in hours) left

@@ -6,13 +6,12 @@ import {
   allowanceText,
   amountText,
   type DayUnit,
-  monthsText,
   shownDays,
   hoursText,
   type TypeSettings,
   type Unit,
 } from "./policies.ts";
-import { shortDayText } from "./days.ts";
+import { monthsText, shortDayText } from "./days.ts";
 import type { ServiceBehind, Step, Steps, StepsCountFrom } from "./steps.ts";
 
 /** A Length of service in whole `months`: "1 year 6 months", "6 months", "5 years". */
@@ -76,7 +75,7 @@ export function allowanceHintText(steps: Steps | undefined, unit: Unit) {
   const count = steps?.list.length ?? 0;
   return `${amount}. ${
     count === 0
-      ? "To have it grow with length of service, use the Steps row."
+      ? "To have it grow with Length of service, use the Steps row."
       : count === 1
         ? "It rises by 1 Step, set in its own row."
         : `It rises by ${count} Steps, set in their own row.`

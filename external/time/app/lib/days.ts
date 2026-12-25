@@ -170,6 +170,10 @@ export function datesText(firstDay: string, lastDay: string) {
   return `${first.day}–${dayMonthText(lastDay)}`;
 }
 
+/** Months as the pages say them: "1 month", "3 months". */
+export const monthsText = (months: number) =>
+  `${months} ${months === 1 ? "month" : "months"}`;
+
 /** `dates`, in order, days in a row joined: "15–16 Jun 2027, 2 Aug 2027". */
 export function datesNamed(dates: readonly string[]) {
   const runs: { first: string; last: string }[] = [];

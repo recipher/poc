@@ -7,12 +7,12 @@ import type {
   Family,
   FullTimeWeek,
   Holidays,
-  LeaveYear,
   PolicyEntry,
   Timesheet,
   Type,
   TypeSettings,
 } from "../lib/policies.ts";
+import type { LeaveYear } from "../lib/leave-year-setting.ts";
 
 /** A refusal because `holder`, Archived or not, already has the name. */
 export interface NameTaken {

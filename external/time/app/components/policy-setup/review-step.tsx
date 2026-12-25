@@ -3,13 +3,12 @@ import { resolveType } from "../../lib/effective-policy";
 import {
   entrySummary,
   holidaysText,
-  leaveYearText,
   timesheetText,
   type Holidays,
-  type LeaveYear,
   type Timesheet,
   type Type,
 } from "../../lib/policies";
+import { leaveYearText, type LeaveYear } from "../../lib/leave-year-setting";
 import { allowanceInFullText } from "../../lib/steps-text";
 import { FormError } from "../policy-dialogs/dialog-parts";
 import { LeaveYearsMovingNote } from "../policy-dialogs/leave-years-moving-note";

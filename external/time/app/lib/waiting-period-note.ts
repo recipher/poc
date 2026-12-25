@@ -5,14 +5,15 @@
  * client-safe.
  */
 import { type PolicyLayer, resolveLeaveYear } from "./effective-policy.ts";
-import { type PerLeaveYear, previewedTypesIn } from "./leave-year-preview.ts";
+import { previewedTypesIn } from "./leave-year-preview.ts";
 import {
-  type LeaveYear,
-  monthsText,
+  type PerLeaveYear,
   type Type,
   waitingPeriodIn,
   waitingPeriodLengthText,
 } from "./policies.ts";
+import { type LeaveYear } from "./leave-year-setting.ts";
+import { monthsText } from "./days.ts";
 
 /** What of how a Type counts decides the note. */
 export type Waits = Pick<PerLeaveYear, "allowance" | "steps" | "waitingPeriod">;

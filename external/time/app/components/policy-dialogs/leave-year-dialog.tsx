@@ -17,15 +17,16 @@ import {
 } from "../../lib/dialog-form";
 import type { PreviewedType } from "../../lib/leave-year-preview";
 import {
+  type LeaveYear,
   leaveYearTyped,
+  monthNames,
   monthsAfterStartText,
   mostLeaveYearDay,
   offeredMonthsAfterStart,
   startsItText,
-  typedLeaveYearOf,
   type TypedLeaveYear,
+  typedLeaveYearOf,
 } from "../../lib/leave-year-setting";
-import { monthNames, type LeaveYear } from "../../lib/policies";
 import { waitingPeriodNotesOf } from "../../lib/waiting-period-note";
 import { Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";

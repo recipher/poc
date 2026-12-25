@@ -3,7 +3,8 @@ import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
 
 import type { PoliciesData } from "../app/data/policies-data.ts";
-import type { LeaveYear, TypeSettings } from "../app/lib/policies.ts";
+import type { TypeSettings } from "../app/lib/policies.ts";
+import type { LeaveYear } from "../app/lib/leave-year-setting.ts";
 import { skipped, valueOf } from "./seed-writing.ts";
 import type { DB } from "./types.ts";
 

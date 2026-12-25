@@ -1,3 +1,4 @@
+import { monthsText } from "./days.ts";
 /** When a Policy starts a Leave year, and how the pages say it. Client-safe. */
 
 /**
@@ -36,9 +37,7 @@ export const offeredMonthsAfterStart: readonly number[] = Array.from(
 
 /** One of `offeredMonthsAfterStart` as it's chosen: "on it", "6 months after it". */
 export const monthsAfterStartText = (months: number) =>
-  months === 0
-    ? "on it"
-    : `${months} ${months === 1 ? "month" : "months"} after it`;
+  months === 0 ? "on it" : `${monthsText(months)} after it`;
 
 /**
  * When a Leave year starts, as its form's fields hold it: which of the two
@@ -114,7 +113,7 @@ export function leaveYearText(leaveYear: LeaveYear) {
   const { months } = leaveYear;
   return months === 0
     ? "On each Worker’s Start date"
-    : `${months} ${months === 1 ? "month" : "months"} after each Worker’s Start date`;
+    : `${monthsText(months)} after each Worker’s Start date`;
 }
 
 /** The same after "starts it": "on 1 January", "on each Worker’s Start date". */

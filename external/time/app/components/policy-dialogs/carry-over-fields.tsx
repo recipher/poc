@@ -11,7 +11,6 @@ import { useId, useState } from "react";
 
 import {
   carryOverExpiryMonths,
-  monthsText,
   mostCarriedMonths,
   type CarryOverRule,
   amountText,
@@ -19,6 +18,7 @@ import {
   type Tier,
   unlimited,
 } from "../../lib/policies";
+import { monthsText } from "../../lib/days";
 import { carryOverExample } from "../../lib/carry-over-example";
 import { tickClass } from "../../lib/dialog-form";
 import { AmountInput, Suggestion } from "./dialog-parts";

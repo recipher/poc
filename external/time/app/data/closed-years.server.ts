@@ -13,7 +13,7 @@ import {
   type WorkerLeaveYear,
   type WorkerLeaveYears,
 } from "../lib/leave-year.ts";
-import type { LeaveYear } from "../lib/policies.ts";
+import type { LeaveYear } from "../lib/leave-year-setting.ts";
 import { cutFromOf, monthsAfterStartOf } from "./carry-over-rows.server.ts";
 import type { readCountingSince } from "./counting-since.server.ts";
 

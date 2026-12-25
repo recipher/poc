@@ -9,7 +9,7 @@ import {
   stackOf,
 } from "../lib/effective-policy.ts";
 import { leaveYearsMove } from "../lib/leave-year.ts";
-import type { LeaveYear } from "../lib/policies.ts";
+import type { LeaveYear } from "../lib/leave-year-setting.ts";
 import { workersUnder } from "./affected-workers.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import type { Policy } from "./policies-data.ts";

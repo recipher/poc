@@ -13,7 +13,6 @@ import {
   fixedHolidays,
   type FullTimeWeek,
   type Holidays,
-  type LeaveYear,
   type PolicyEntry,
   setsOwnUnit,
   timesheetLower,
@@ -22,6 +21,7 @@ import {
   type Type,
   type TypeSettings,
 } from "./policies.ts";
+import { type LeaveYear } from "./leave-year-setting.ts";
 import type { IsoWeekday } from "./days.ts";
 import { fullTimeWeekOf, type ProRateBy } from "./pro-rating.ts";
 import { standardDayMinutes } from "./working-days.ts";

@@ -13,6 +13,7 @@ import {
   amountText,
   countsInHours,
   type DayUnit,
+  perYearOf,
   type PolicyEntry,
   settingsValues,
   type Type,
@@ -20,7 +21,13 @@ import {
   unitNames,
 } from "../../lib/policies";
 import { stepDifferences, stepsGiveLess } from "../../lib/step-differences";
-import type { Step, Steps, StepsCountFrom } from "../../lib/steps";
+import {
+  defaultStepsCountFrom,
+  mostStepYears,
+  type Step,
+  type Steps,
+  type StepsCountFrom,
+} from "../../lib/steps";
 import { stepField, type StepValues, stepValuesOf } from "../../lib/steps-form";
 import { stepText } from "../../lib/steps-text";
 import { AboveGives, AddedTag } from "../case-marks";
@@ -61,14 +68,10 @@ export function StepsDialog({
   check?: FormCheck<TypeSettings>;
 }) {
   const settings = entry && entry !== "withdrawn" ? entry : above?.settings;
-  const counting =
-    settings?.counting.per === "leaveYear" ? settings.counting : undefined;
+  const counting = settings && perYearOf(settings);
   const inherited = above && countsInHours(above.settings) ? "hours" : "days";
   const unit = counting?.unit ?? inherited;
-  const abovePerYear =
-    above?.settings.counting.per === "leaveYear"
-      ? above.settings.counting
-      : undefined;
+  const abovePerYear = above && perYearOf(above.settings);
   return (
     <FormDialog
       open={open}
@@ -76,7 +79,7 @@ export function StepsDialog({
       title={`${type.name}’s Steps in ${titleName(policy)}`}
       description={
         counting &&
-        `A Worker has ${amountText(counting.allowance, unit)} until the first Step. Each Step is the whole Allowance from that length of service on.`
+        `A Worker has ${amountText(counting.allowance, unit)} until the first Step. Each Step is the whole Allowance from that Length of service on.`
       }
     >
       {open && settings && counting && (
@@ -189,7 +192,7 @@ function StepsForm({
       [],
   );
   const [countFrom, setCountFrom] = useState<StepsCountFrom>(
-    steps?.countFrom ?? "reachedIn",
+    steps?.countFrom ?? defaultStepsCountFrom,
   );
   // Whether it started again from amounts in another unit.
   const [afresh, setAfresh] = useState(false);
@@ -289,7 +292,7 @@ function StepsForm({
                     type="number"
                     aria-label={`${name}, years`}
                     min={0}
-                    max={50}
+                    max={mostStepYears}
                     className="w-14"
                     value={one.years}
                     onChange={(event) =>

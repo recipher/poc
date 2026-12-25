@@ -19,7 +19,6 @@ import {
   type Counting,
   type Holidays,
   type HolidaysKind,
-  type LeaveYear,
   type OccasionGives,
   type PolicyEntry,
   type Protector,
@@ -28,6 +27,7 @@ import {
   type Unit,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
+import { type LeaveYear } from "../lib/leave-year-setting.ts";
 import type { RollingLengthUnit, RollingRuns } from "../lib/rolling-setting.ts";
 import {
   type SchedulingRuleUnit,

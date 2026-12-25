@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import type { LeaveYear, WaitingPeriodSetting } from "./policies.ts";
+import type { WaitingPeriodSetting } from "./policies.ts";
+import type { LeaveYear } from "./leave-year-setting.ts";
 import { waitingPeriodNoteOf } from "./waiting-period-note.ts";
 
 // Where a Type's Waiting period doesn't match the months after the Start

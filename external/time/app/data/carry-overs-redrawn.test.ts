@@ -12,11 +12,11 @@ import type { CarryOver } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
 import {
   type CarryOverRule,
-  type LeaveYear,
   noCarryOver,
-  type TypeSettings,
+  type PerLeaveYear,
   unlimited,
 } from "../lib/policies.ts";
+import { type LeaveYear } from "../lib/leave-year-setting.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
 import { extendCarryOver } from "./carry-over-extensions.server.ts";
 import { remindCarryOvers } from "./carry-over-reminders.server.ts";
@@ -55,8 +55,6 @@ const upTo = (cap: number, expiryMonths: number | null): CarryOverRule => ({
   deficitCarries: false,
   protectedBy: [],
 });
-
-type PerLeaveYear = Extract<TypeSettings["counting"], { per: "leaveYear" }>;
 
 let types = 0;
 /** A new Type the Default Policy counts by `counting`, since 2020. */

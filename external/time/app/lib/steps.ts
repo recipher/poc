@@ -14,6 +14,7 @@ import type { LeaveYearBounds } from "./leave-year.ts";
  */
 export const stepsCountFrom = ["reachedIn", "next"] as const;
 export type StepsCountFrom = (typeof stepsCountFrom)[number];
+export const defaultStepsCountFrom: StepsCountFrom = stepsCountFrom[0];
 
 /** A Length of service, in whole months, and the whole Allowance from then on. */
 export interface Step {
@@ -30,7 +31,8 @@ export interface Steps {
 
 /** The least and most months of service a Step may be at: 1 month, 50 years. */
 export const leastStepMonths = 1;
-export const mostStepMonths = 600;
+export const mostStepYears = 50;
+export const mostStepMonths = mostStepYears * 12;
 
 /** `steps` in order of service, as they're stored and read. */
 export const inOrderOfService = (steps: readonly Step[]): Step[] =>

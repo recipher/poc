@@ -13,10 +13,11 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import {
   doesNotCount,
-  type LeaveYear,
   noCarryOver,
+  type PerLeaveYear,
   type TypeSettings,
 } from "../lib/policies";
+import { type LeaveYear } from "../lib/leave-year-setting";
 import { renderAt as renderPage } from "../test/render";
 
 // Workers in different Leave years (ADR 0104), as Team's rows and the Time
@@ -57,9 +58,7 @@ async function hired(country: Country, startDate: string) {
 }
 type Hired = Awaited<ReturnType<typeof hired>>;
 
-const settings = (
-  counting: Partial<Extract<TypeSettings["counting"], { per: "leaveYear" }>>,
-): TypeSettings => ({
+const settings = (counting: Partial<PerLeaveYear>): TypeSettings => ({
   approval: true,
   backdating: "none",
   counting: {

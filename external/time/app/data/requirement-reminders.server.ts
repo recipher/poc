@@ -17,7 +17,7 @@ import type { Kysely, Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { addMonths } from "../lib/days.ts";
 import { leaveYearHolding } from "../lib/leave-year.ts";
-import { type LeaveYear } from "../lib/policies.ts";
+import { type LeaveYear } from "../lib/leave-year-setting.ts";
 import { requirementRemindersDue } from "../lib/requirement-reminders.ts";
 import {
   isRequirement,

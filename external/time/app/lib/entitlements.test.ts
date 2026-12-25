@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { workerEntitlements } from "./entitlements.ts";
-import type { PerLeaveYear } from "./leave-year-preview.ts";
-import { type LeaveYear, noCarryOver } from "./policies.ts";
+import { noCarryOver, type PerLeaveYear } from "./policies.ts";
+import { type LeaveYear } from "./leave-year-setting.ts";
 
 /** What a Worker from `startDate` has of the one Type, counted by `counting`. */
 const entitled = ({

@@ -26,8 +26,6 @@ import {
   holidaysText,
   hoursText,
   isFamily,
-  leaveYearText,
-  monthNames,
   type OccasionAmount,
   occasionUnits,
   type Protector,
@@ -43,10 +41,15 @@ import {
   type WindowCloseUnit,
   windowCloseUnits,
 } from "../lib/policies";
+import { leaveYearText, monthNames } from "../lib/leave-year-setting";
 import { rollingLengthUnits, rollingRuns } from "../lib/rolling-setting";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import type { SchedulingRule } from "../lib/scheduling";
-import { type Steps, stepsCountFrom } from "../lib/steps";
+import {
+  defaultStepsCountFrom,
+  type Steps,
+  stepsCountFrom,
+} from "../lib/steps";
 import { allowanceInFullText } from "../lib/steps-text";
 import { sectionPaths } from "../lib/sections";
 import { durationText } from "../lib/timesheet";
@@ -254,7 +257,8 @@ function changedStepsOf(value: unknown): Steps | undefined {
   if (!Array.isArray(list)) return undefined;
   return {
     countFrom:
-      stepsCountFrom.find((known) => known === countFrom) ?? "reachedIn",
+      stepsCountFrom.find((known) => known === countFrom) ??
+      defaultStepsCountFrom,
     list: list.map((step: Record<string, unknown> | null) => ({
       months: Number(step?.months),
       allowance: Number(step?.allowanceMinutes ?? step?.allowance),
