@@ -1,15 +1,31 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { userContext } from "@poc/auth/react-router.server";
 import { fgaContext } from "@poc/fga/react-router.server";
 import { type FakeAsker, fakeAsker, type Grants } from "@poc/fga/testing";
-import { createRoutesStub, Outlet, RouterContextProvider } from "react-router";
+import {
+  createRoutesStub,
+  Outlet,
+  RouterContextProvider,
+  useRevalidator,
+} from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   createDashboardData,
   dashboardDataContext,
 } from "../data/dashboard.server";
+import type { AppAnswer } from "../lib/app-answer";
+import type { askApp } from "../lib/ask-app.server";
+import type { DraftSchedules } from "../lib/attention";
 import { auth } from "../lib/auth.server";
+import { deferred } from "../test/deferred";
 import { seededOn } from "../test/seeded";
 import Home, { loader, meta } from "./home";
 
@@ -18,8 +34,21 @@ import Home, { loader, meta } from "./home";
 const nudges = vi.hoisted(() => ({ useNudges: vi.fn() }));
 vi.mock("@poc/nudge/react-router", () => nudges);
 
+// How an App is asked, and what each answer means, is `askApp`'s own test's.
+const apps = vi.hoisted(() => ({
+  askApp: vi.fn<(...args: Parameters<typeof askApp>) => Promise<unknown>>(),
+}));
+vi.mock("../lib/ask-app.server.ts", () => apps);
+
+type Answer = AppAnswer<DraftSchedules>;
+const drafts = (drafts: number, outOfDate = 0): Answer => ({
+  kind: "data",
+  data: { drafts, outOfDate },
+});
+
 beforeEach(() => {
   nudges.useNudges.mockClear();
+  apps.askApp.mockReset().mockResolvedValue({ kind: "absent" });
 });
 
 /** Today, in UTC, by the clock these tests set and the seed they're dated by. */
@@ -85,6 +114,12 @@ async function renderHome({
   );
   const fga = fakeAsker(grants, { unavailable });
   const shellOrigin = isolated ? undefined : "https://shell.example";
+  let revalidate = () => {};
+  function Root() {
+    const revalidator = useRevalidator();
+    revalidate = () => void revalidator.revalidate();
+    return <Outlet />;
+  }
   const Stub = createRoutesStub(
     [
       {
@@ -92,7 +127,7 @@ async function renderHome({
         id: "root",
         path: "/",
         loader: () => ({ shellOrigin }),
-        Component: Outlet,
+        Component: Root,
         children: [{ index: true, Component: Home, loader }],
       },
     ] as Parameters<typeof createRoutesStub>[0],
@@ -100,8 +135,11 @@ async function renderHome({
   );
   render(<Stub />);
   await screen.findByRole("heading", { name: "Home" });
-  return fga;
+  return { fga, revalidate };
 }
+
+/** Once what's already resolved has rendered. */
+const settled = () => act(async () => {});
 
 /** The text of each item of the list `name`. */
 const rows = (container: HTMLElement) =>
@@ -188,6 +226,101 @@ describe("Home, for an Administrator", () => {
       "1 Blocked Pay run",
       "1 Misassigned Worker",
     ]);
+  });
+
+  it("adds the Draft Schedules to what needs attention once Entities says, in their place, the rest already there", async () => {
+    const entities = deferred<Answer>();
+    apps.askApp.mockReturnValue(entities.promise);
+    await renderHome();
+    expect(rows(region("Needs attention (3)"))).toEqual([
+      "3 Overdue Pay runs",
+      "2 Blocked Pay runs",
+      "2 Misassigned Workers",
+    ]);
+    expect(region("Key figures")).toBeInTheDocument();
+
+    entities.resolve(drafts(1204, 1));
+
+    const strip = await screen.findByRole("region", {
+      name: "Needs attention (4)",
+    });
+    expect(rows(strip)).toEqual([
+      "3 Overdue Pay runs",
+      "2 Blocked Pay runs",
+      "1,204 Draft Schedules awaiting approval (1 Out of date)",
+      "2 Misassigned Workers",
+    ]);
+    expect(
+      within(strip).getByRole("link", { name: /Draft Schedules/ }),
+    ).toHaveAttribute("href", shell("/entities/schedules"));
+  });
+
+  it("says one Draft Schedule in the singular, and nothing of Out of date when none is", async () => {
+    apps.askApp.mockResolvedValue(drafts(1));
+    await renderHome();
+
+    expect(
+      await screen.findByText("1 Draft Schedule awaiting approval"),
+    ).toBeInTheDocument();
+  });
+
+  it.each<[string, Answer]>([
+    ["there are none", drafts(0)],
+    ["Entities is under Maintenance", { kind: "maintenance" }],
+    ["Entities can't be asked", { kind: "absent" }],
+  ])("says nothing of Draft Schedules when %s", async (_, answer) => {
+    apps.askApp.mockResolvedValue(answer);
+    await renderHome();
+    await settled();
+
+    expect(rows(region("Needs attention (3)"))).toHaveLength(3);
+    expect(screen.queryByText(/Draft Schedule/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Try again" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("notes that it couldn't count the Draft Schedules, and counts them on a retry", async () => {
+    apps.askApp.mockResolvedValue({ kind: "failed" });
+    await renderHome();
+    const note = "Home couldn’t count the Draft Schedules.";
+    expect(await screen.findByText(note)).toBeInTheDocument();
+    expect(rows(region("Needs attention (3)"))).toHaveLength(3);
+    const retried = deferred<Answer>();
+    apps.askApp.mockReturnValue(retried.promise);
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    await waitFor(() => expect(apps.askApp).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("button", { name: "Try again" })).toBeDisabled();
+    retried.resolve(drafts(4));
+    expect(
+      await screen.findByText("4 Draft Schedules awaiting approval"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+  });
+
+  it("refreshes its Copies' figures without waiting for Entities, keeping its last count", async () => {
+    apps.askApp.mockResolvedValue(drafts(4));
+    const { revalidate } = await renderHome();
+    await screen.findByText("4 Draft Schedules awaiting approval");
+    const again = deferred<Answer>();
+    apps.askApp.mockReturnValue(again.promise);
+    await db.updateTable("payRunCopies").set({ status: "completed" }).execute();
+
+    revalidate();
+
+    const strip = await screen.findByRole("region", {
+      name: "Needs attention (2)",
+    });
+    expect(rows(strip)).toEqual([
+      "4 Draft Schedules awaiting approval",
+      "2 Misassigned Workers",
+    ]);
+    again.resolve(drafts(5));
+    expect(
+      await screen.findByText("5 Draft Schedules awaiting approval"),
+    ).toBeInTheDocument();
   });
 
   it("lists the active Pay runs, each with all Home knows of it and a link to it in Track", async () => {
@@ -358,6 +491,20 @@ describe("Home, for an Administrator", () => {
 });
 
 describe("Home, for everyone else", () => {
+  it.each([
+    ["an Account Owner", accountOwner],
+    ["a Worker", worker],
+    ["a User who owns nothing", ownsNothing],
+  ])("asks Entities nothing for %s", async (_, grants) => {
+    await renderHome({ grants });
+
+    expect(apps.askApp).not.toHaveBeenCalledWith(
+      expect.anything(),
+      "entities",
+      expect.anything(),
+    );
+  });
+
   it("asks FGA once, in one BatchCheck, whether the User sees Worker and Account and is an Administrator", async () => {
     const fga = fakeAsker(accountOwner);
     const asked = vi.spyOn(fga, "checkEach");
@@ -452,7 +599,7 @@ describe("Home, while FGA is unavailable", () => {
   });
 
   it("shows the User's Apps once FGA answers a retry", async () => {
-    const fga = await renderHome({ grants: worker, unavailable: true });
+    const { fga } = await renderHome({ grants: worker, unavailable: true });
 
     fga.unavailable = false;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
