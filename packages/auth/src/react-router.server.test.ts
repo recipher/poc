@@ -556,6 +556,10 @@ describe("the credential", () => {
       kind: "refused",
       reason: "not-configured",
     });
+    expect(await auth.checkHomeCredential("a-credential")).toEqual({
+      kind: "refused",
+      reason: "not-configured",
+    });
   });
 });
 
