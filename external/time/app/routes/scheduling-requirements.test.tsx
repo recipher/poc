@@ -1,6 +1,7 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
+import { pickDate } from "@poc/ui/testing";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
@@ -10,6 +11,7 @@ import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { noCarryOver, type WaitingPeriodSetting } from "../lib/policies";
+import type { SchedulingRule } from "../lib/scheduling";
 import { renderAt } from "../test/render";
 
 // Requirements of a Type's Scheduling rules with no Season: a line on its
@@ -29,6 +31,16 @@ const timeOff = createTimeOffData(db, alice, memoryPublisher());
 
 const sanne = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
 const today = "2026-06-15";
+const aWeekInOneGo: SchedulingRule = {
+  kind: "requirement",
+  id: "01JREQUIREMENT0000000000BE",
+  length: { amount: 1, unit: "weeks" },
+};
+const twoWeeksInTotal: SchedulingRule = {
+  kind: "total",
+  id: "01JREQUIREMENT0000000000TT",
+  length: { amount: 2, unit: "weeks" },
+};
 let annual = "";
 
 beforeAll(async () => {
@@ -41,8 +53,17 @@ beforeAll(async () => {
   await offered();
 });
 
-/** Offers Annual leave in the Default, with `waitingPeriod` if given. */
-async function offered(waitingPeriod: WaitingPeriodSetting = "none") {
+/**
+ * Offers Annual leave in the Default, with Belgium's Requirement, or
+ * `schedulingRules`, and `waitingPeriod` if given.
+ */
+async function offered({
+  waitingPeriod = "none",
+  schedulingRules = [aWeekInOneGo],
+}: {
+  waitingPeriod?: WaitingPeriodSetting;
+  schedulingRules?: SchedulingRule[];
+} = {}) {
   const { id } = await policies.defaultPolicy();
   const set = await policies.setPolicyType(id, annual, {
     approval: true,
@@ -51,13 +72,7 @@ async function offered(waitingPeriod: WaitingPeriodSetting = "none") {
       per: "leaveYear",
       allowance: 100,
       carryOver: noCarryOver,
-      schedulingRules: [
-        {
-          kind: "requirement",
-          id: "01JREQUIREMENT0000000000BE",
-          length: { amount: 1, unit: "weeks" },
-        },
-      ],
+      schedulingRules,
       waitingPeriod,
     },
   });
@@ -207,7 +222,9 @@ describe("a Requirement on the Balance card", () => {
 
 describe("a Requirement and a Waiting period in which nothing is earned", () => {
   beforeAll(() =>
-    offered({ length: 6, unit: "months", variant: "nothingUntilEnd" }),
+    offered({
+      waitingPeriod: { length: 6, unit: "months", variant: "nothingUntilEnd" },
+    }),
   );
   afterAll(() => offered());
 
@@ -323,27 +340,7 @@ describe("booking against a Requirement", () => {
 });
 
 describe("a total on the Balance card", () => {
-  beforeAll(async () => {
-    const { id } = await policies.defaultPolicy();
-    const set = await policies.setPolicyType(id, annual, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        allowance: 100,
-        carryOver: noCarryOver,
-        schedulingRules: [
-          {
-            kind: "total",
-            id: "01JREQUIREMENT0000000000TT",
-            length: { amount: 2, unit: "weeks" },
-          },
-        ],
-        waitingPeriod: "none",
-      },
-    });
-    if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
-  });
+  beforeAll(() => offered({ schedulingRules: [twoWeeksInTotal] }));
   afterAll(() => offered());
 
   it("reads not yet booked, partly booked with both amounts, then booked, in My time off and Team", async () => {
@@ -411,5 +408,90 @@ describe("a total on the Balance card", () => {
         "The Start date, 1 Jul 2026, leaves 184 of the Leave year’s 365 days, so 2 weeks in the Leave year is cut down to 5 days in the Leave year, rounded down to the nearest half day.",
       ),
     ).toBeVisible();
+  });
+});
+
+describe("booking against a total", () => {
+  beforeAll(() =>
+    offered({ schedulingRules: [aWeekInOneGo, twoWeeksInTotal] }),
+  );
+  afterAll(() => offered());
+
+  const totalUnbooked =
+    "2 weeks in the Leave year goes back to not yet booked.";
+
+  it("says, neutrally, that the Time off asked for meets it, with the Block it meets too, and still requests it", async () => {
+    renderAt(`/my-time-off/2026`, data, ownerOf);
+
+    fireEvent.click(await dayButton("Monday 3 August 2026"));
+    fireEvent.click(await dayButton("Friday 14 August 2026"));
+    const form = within(await screen.findByRole("form", { name: "Time off" }));
+    expect(form.getByText("Meets 1 week in one go.")).toBeVisible();
+    expect(form.getByText("Meets 2 weeks in the Leave year.")).toHaveClass(
+      "text-muted-foreground",
+    );
+    fireEvent.click(form.getByRole("button", { name: "Request leave" }));
+    expect(
+      await screen.findByLabelText(
+        "Monday 3 August 2026: Working day, Annual leave (Requested)",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("says so to an Approver recording it, once the days booked add up, and nothing before", async () => {
+    await asked("2026-07-06", "2026-07-10", "approved");
+    renderAt(`/team/${sanne.id}/2026`, data, approver);
+
+    fireEvent.click(await dayButton("Monday 3 August 2026"));
+    fireEvent.click(await dayButton("Thursday 6 August 2026"));
+    const form = within(await screen.findByRole("form", { name: "Time off" }));
+    expect(form.queryByText(/^Meets/)).toBeNull();
+    await pickDate(form.getByLabelText("Last day"), "2026-08-07");
+    expect(form.getByText("Meets 2 weeks in the Leave year.")).toBeVisible();
+    expect(form.getByRole("button", { name: "Record leave" })).toBeEnabled();
+  });
+
+  it("warns, in amber, cancelling or cutting short what it needs, in My time off and Team", async () => {
+    await asked("2026-07-06", "2026-07-10", "approved");
+    const booked = await asked("2026-08-03", "2026-08-07", "requested");
+
+    renderAt(`/my-time-off/2026?timeoff=${booked.id}`, data, ownerOf);
+    const own = await opened();
+    // The other week still meets the Requirement of a Block.
+    expect(own.queryByText(unbooked)).toBeNull();
+    expect(own.getByText(totalUnbooked)).toHaveClass("text-amber-700");
+    fireEvent.click(own.getByRole("button", { name: "Change dates" }));
+    const changing = within(
+      await screen.findByRole("form", { name: "Change dates" }),
+    );
+    expect(changing.queryByText(totalUnbooked)).toBeNull();
+    fireEvent.click(changing.getByLabelText("To midday"));
+    expect(changing.getByText(totalUnbooked)).toHaveClass("text-amber-700");
+    fireEvent.click(changing.getByRole("button", { name: "Save" }));
+    expect(
+      await (await opened()).findByText(/^Changed to 3 Aug 2026/),
+    ).toBeVisible();
+    cleanup();
+
+    const again = await asked("2026-09-07", "2026-09-07", "approved");
+    renderAt(`/team/${sanne.id}/2026?timeoff=${again.id}`, data, approver);
+    const theirs = await opened();
+    expect(theirs.getByText(totalUnbooked)).toHaveClass("text-amber-700");
+  });
+
+  it("warns for both Leave years of Time off across them, naming each", async () => {
+    // 8 Working days of 2026, after 2 in November, and 10 of 2027.
+    await asked("2026-11-02", "2026-11-03", "approved");
+    const across = await asked("2026-12-21", "2027-01-15", "approved");
+    renderAt(`/my-time-off/2026?timeoff=${across.id}`, data, ownerOf);
+
+    const dialog = await opened();
+    for (const end of ["31 Dec 2026", "31 Dec 2027"]) {
+      expect(
+        dialog.getByText(
+          `2 weeks in the Leave year to ${end} goes back to not yet booked.`,
+        ),
+      ).toBeVisible();
+    }
   });
 });

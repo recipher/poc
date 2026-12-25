@@ -5,6 +5,7 @@ import { brokenLimitsOf } from "./limits.ts";
 import { requirementRemindersDue } from "./requirement-reminders.ts";
 import {
   cardRequirementsOf,
+  requirementChangesOf,
   requirementsOf,
   totalRequirementOf,
 } from "./requirements.ts";
@@ -453,5 +454,149 @@ describe("a list of rules with a total", () => {
         fullTimeWeek: null,
       }),
     ).toEqual([]);
+  });
+});
+
+describe("what new Time off or a change does to a total", () => {
+  type Pieces = ReturnType<typeof piece>[];
+  const changes = (
+    pieces: Pieces,
+    change: { removing?: string; adding?: ReturnType<typeof piece> },
+    over: Partial<Parameters<typeof requirementChangesOf>[0]> = {},
+  ) =>
+    requirementChangesOf({
+      rules: [danishSummer, fourWeeks],
+      pieces,
+      calendar,
+      leaveYears: yearsFrom({ day: 1, month: 1 }),
+      employed: allYear,
+      today: "2026-01-12",
+      ...change,
+      ...over,
+    });
+  const nothing = { meets: [], unbooks: [] };
+  // Three weeks in February, in two pieces, outside the summer.
+  const february = [
+    piece("2026-02-02", "2026-02-13"),
+    piece("2026-02-16", "2026-02-20"),
+  ];
+
+  it("meets it with the days already booked, in a neutral line", () => {
+    expect(
+      changes(february, { adding: piece("2026-03-02", "2026-03-06") }),
+    ).toEqual({ meets: ["Meets 4 weeks in the Leave year."], unbooks: [] });
+  });
+
+  it("says nothing where it adds without meeting it, or it's booked already", () => {
+    expect(
+      changes(february, {
+        adding: piece("2026-03-02", "2026-03-06", { endsMorning: true }),
+      }),
+    ).toEqual(nothing);
+    expect(
+      changes([...february, piece("2026-03-02", "2026-03-06")], {
+        adding: piece("2026-04-13", "2026-04-17"),
+      }),
+    ).toEqual(nothing);
+  });
+
+  it("meets a Block and a total with one booking, saying both", () => {
+    expect(changes([], { adding: piece("2026-06-01", "2026-06-26") })).toEqual({
+      meets: [
+        "Meets 3 weeks in one go between 1 May and 30 Sep.",
+        "Meets 4 weeks in the Leave year.",
+      ],
+      unbooks: [],
+    });
+  });
+
+  it("warns when cancelling or cutting short puts it back to not yet booked, not while enough is left", () => {
+    const march = piece("2026-03-02", "2026-03-06");
+    const booked = [...february, march];
+    const unbooked = {
+      meets: [],
+      unbooks: ["4 weeks in the Leave year goes back to not yet booked."],
+    };
+
+    expect(changes(booked, { removing: march.id })).toEqual(unbooked);
+    expect(
+      changes(booked, {
+        removing: march.id,
+        adding: piece("2026-03-02", "2026-03-05"),
+      }),
+    ).toEqual(unbooked);
+    // Moved, or with a week to spare.
+    expect(
+      changes(booked, {
+        removing: march.id,
+        adding: piece("2026-03-09", "2026-03-13"),
+      }),
+    ).toEqual(nothing);
+    expect(
+      changes([...booked, piece("2026-04-13", "2026-04-17")], {
+        removing: march.id,
+      }),
+    ).toEqual(nothing);
+  });
+
+  it("is judged across a Leave year's end in each year by its own days, naming the year", () => {
+    // Two weeks of December 2026 and two of January 2027.
+    const across = piece("2026-12-21", "2027-01-15");
+    const december = piece("2026-11-02", "2026-11-13");
+    const january = piece("2027-02-01", "2027-02-12");
+    // 21–31 December is 9 days, 1–15 January 11: the 4 weeks of 2026 need
+    // another day, those of 2027 don't.
+    const monday = piece("2026-11-16", "2026-11-16");
+
+    expect(changes([], { adding: across })).toEqual(nothing);
+    expect(changes([december, january], { adding: across }).meets).toEqual([
+      "Meets 4 weeks in the Leave year to 31 Dec 2027.",
+    ]);
+    expect(
+      changes([december, monday, january], { adding: across }).meets,
+    ).toEqual([
+      "Meets 4 weeks in the Leave year to 31 Dec 2026.",
+      "Meets 4 weeks in the Leave year to 31 Dec 2027.",
+    ]);
+    expect(
+      changes([december, monday, january, across], { removing: across.id })
+        .unbooks,
+    ).toEqual([
+      "4 weeks in the Leave year to 31 Dec 2026 goes back to not yet booked.",
+      "4 weeks in the Leave year to 31 Dec 2027 goes back to not yet booked.",
+    ]);
+  });
+
+  it("is judged in a Leave year the Time off covers whole too", () => {
+    expect(
+      changes([], { adding: piece("2026-12-28", "2028-01-07") }).meets,
+    ).toContain("Meets 4 weeks in the Leave year to 31 Dec 2027.");
+  });
+
+  it("names both years where a change moves it from one to the other", () => {
+    const booked = piece("2026-10-05", "2026-10-30");
+
+    expect(
+      changes([booked], {
+        removing: booked.id,
+        adding: piece("2027-10-04", "2027-10-29"),
+      }),
+    ).toEqual({
+      meets: ["Meets 4 weeks in the Leave year to 31 Dec 2027."],
+      unbooks: [
+        "4 weeks in the Leave year to 31 Dec 2026 goes back to not yet booked.",
+      ],
+    });
+  });
+
+  it("says its length cut down to the part of the year employed", () => {
+    // From 1 July 2026: 184 of 365 days, 10 of 20.
+    expect(
+      changes(
+        [],
+        { adding: piece("2026-10-05", "2026-10-16") },
+        { employed: { startDate: "2026-07-01", leavingDate: null } },
+      ).meets,
+    ).toEqual(["Meets 10 days in the Leave year."]);
   });
 });

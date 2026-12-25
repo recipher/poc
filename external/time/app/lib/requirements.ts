@@ -14,6 +14,7 @@ import {
   leaveYearAfter,
   leaveYearBefore,
   leaveYearHolding,
+  leaveYearsBetween,
   leaveYearsHolding,
   type LeaveYearBounds,
   type WorkerLeaveYear,
@@ -25,6 +26,7 @@ import {
   epsilon,
   inDays,
   isBlockRequirement,
+  isRequirement,
   isTotal,
   type Requirement,
   type RuleEmployment,
@@ -576,12 +578,14 @@ export const judgedLeaveYears = (
 
 /**
  * What new Time off or a change to one Type's Standing Time off `pieces`
- * does to its Requirements of a Block, in those of the Worker's `leaveYears` it
+ * does to its Requirements, in those of the Worker's `leaveYears` it
  * touches: removing the piece `removing`, if any, and
- * adding `adding`, if any, judged with the Blocks they make. A Requirement
- * that wasn't met before and would be after, in a neutral line ("Meets 1
- * week in one go."), and one booked before and not after, in a warning
- * ("1 week in one go goes back to not yet booked."). Never a refusal.
+ * adding `adding`, if any, judged with the Blocks and the total they make.
+ * A Requirement that wasn't met before and would be after, in a neutral
+ * line ("Meets 1 week in one go."), and one booked before and not after, in
+ * a warning ("1 week in one go goes back to not yet booked."). Where it
+ * touches several Leave years, a total's names its own ("Meets 4 weeks in
+ * the Leave year to 31 Dec 2026."). Never a refusal.
  */
 export function requirementChangesOf({
   rules,
@@ -604,7 +608,7 @@ export function requirementChangesOf({
 }): { meets: string[]; unbooks: string[] } {
   const meets = new Set<string>();
   const unbooks = new Set<string>();
-  if (!rules.some(isBlockRequirement)) return { meets: [], unbooks: [] };
+  if (!rules.some(isRequirement)) return { meets: [], unbooks: [] };
   const removed = pieces.find(({ id }) => id === removing);
   // Requirements are judged on dates alone, so what's added needs no id.
   const after: TimeOffSpan[] = [
@@ -614,28 +618,53 @@ export function requirementChangesOf({
   const touched = [removed, adding].filter((span) => span !== undefined);
   const met = (state: RequirementState) =>
     state === "booked" || state === "met";
+  const compare = (
+    before: AppliedRequirement,
+    then: AppliedRequirement,
+    named = "",
+  ) => {
+    const shown = `${ruleText({ ...then.rule, length: then.length })}${named}`;
+    if (!met(before.state) && met(then.state)) meets.add(`Meets ${shown}.`);
+    if (before.state === "booked" && then.state === "notYetBooked") {
+      unbooks.add(`${shown} goes back to not yet booked.`);
+    }
+  };
+  const judging = { rules, calendar, employed, today };
   for (const { bounds, cutFrom } of judgedLeaveYears(leaveYears, touched)) {
-    const judged = (judging: readonly TimeOffSpan[]) =>
-      blockRequirementsOf({
-        rules,
-        pieces: judging,
-        calendar,
-        bounds,
-        cutFrom,
-        employed,
-        today,
-      });
-    const was = judged(pieces);
-    const now = judged(after);
-    for (const before of was) {
+    const inYear = { ...judging, bounds, cutFrom };
+    const now = blockRequirementsOf({ ...inYear, pieces: after });
+    for (const before of blockRequirementsOf({ ...inYear, pieces })) {
       const then = now.find(({ rule }) => rule.id === before.rule.id);
-      if (!then) continue;
-      const shown = ruleText({ ...then.rule, length: then.length });
-      if (!met(before.state) && met(then.state)) meets.add(`Meets ${shown}.`);
-      if (before.state === "booked" && then.state === "notYetBooked") {
-        unbooks.add(`${shown} goes back to not yet booked.`);
-      }
+      if (then) compare(before, then);
+    }
+  }
+  const years = leaveYearsTouched(leaveYears, touched);
+  for (const { bounds, cutFrom } of years) {
+    const inYear = { ...judging, bounds, cutFrom };
+    const before = totalRequirementOf({ ...inYear, pieces });
+    const then = totalRequirementOf({ ...inYear, pieces: after });
+    if (before && then) {
+      // A total's text ends "in the Leave year".
+      const named = years.length > 1 ? ` to ${shortDayText(bounds.end)}` : "";
+      compare(before, then, named);
     }
   }
   return { meets: [...meets], unbooks: [...unbooks] };
 }
+
+/**
+ * Every Leave year with a day of `spans`, those one covers whole included,
+ * which a total is judged in.
+ */
+const leaveYearsTouched = (
+  leaveYears: WorkerLeaveYears,
+  spans: readonly DaySpan[],
+) =>
+  leaveYearsHolding(
+    leaveYears,
+    spans.flatMap(({ firstDay, lastDay }) =>
+      leaveYearsBetween(leaveYears, firstDay, lastDay).map(
+        ({ bounds }) => bounds.start,
+      ),
+    ),
+  );
