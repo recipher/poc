@@ -2,6 +2,7 @@ import type { Insertable } from "kysely";
 
 import { seededAccount } from "./seeded-accounts.ts";
 import {
+  ownLeaveYearWorkers,
   parentalLeaveWorkers,
   steppedWorkers,
 } from "./seeded-workers-by-part.ts";
@@ -17,7 +18,7 @@ const granite = seededAccount("Granite & Co");
 const harbour = seededAccount("Harbour Property Group");
 
 /**
- * Time's hand-kept Copy of the platform's 65 seeded Workers, 56 of them on
+ * Time's hand-kept Copy of the platform's 68 seeded Workers, 59 of them on
  * the 8 seeded Accounts and 9 on none, as Worker's Events would leave them,
  * for `seedCopy` to write at `version` 1, so the list works in Isolation,
  * tests and e2e. Worker's own seed (`packages/worker/db/seed.ts`,
@@ -26,8 +27,8 @@ const harbour = seededAccount("Harbour Property Group");
  * `version`, or Worker's announce, overwrites a Copy. None has a Pay group.
  * Kenji Watanabe is leaving (31 March 2027), José Alvarado has left (31
  * March 2026) and Moussa Ndiaye started on 13 April 2026, as in Worker's.
- * The last eleven, those parental leave and Steps are seen with, are in
- * `seeded-workers-by-part.ts`.
+ * The last fourteen, those parental leave, Steps and Leave years by the
+ * Start date are seen with, are in `seeded-workers-by-part.ts`.
  */
 export const seededWorkers = (
   [
@@ -685,6 +686,7 @@ export const seededWorkers = (
     },
     ...parentalLeaveWorkers,
     ...steppedWorkers,
+    ...ownLeaveYearWorkers,
   ] satisfies Omit<Insertable<WorkerCopies>, "archived" | "version">[]
 ).map((worker) => ({
   // Every column, so a reseed puts back a Service date or Leaving date set

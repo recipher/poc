@@ -42,7 +42,20 @@ const sanne: Selectable<Workers> = {
 
 /** Where each country the seed may use lies. */
 const regions = {
-  Europe: ["BE", "DE", "ES", "FR", "GB", "HR", "IE", "IS", "NL", "PT", "SE"],
+  Europe: [
+    "AT",
+    "BE",
+    "DE",
+    "ES",
+    "FR",
+    "GB",
+    "HR",
+    "IE",
+    "IS",
+    "NL",
+    "PT",
+    "SE",
+  ],
   Africa: ["CM", "EG", "SN", "TZ", "UG", "ZA", "ZW"],
   Asia: ["JP", "KR", "KZ", "LK", "MY", "NP", "PH", "VN"],
   "North America": ["DO", "GT", "HN", "US"],
@@ -245,11 +258,11 @@ describe("Worker's seed", () => {
   it("holds today's Workers, authored by System at 2026-01-01", async () => {
     const workers = await everyone();
 
-    expect(workers).toHaveLength(65);
+    expect(workers).toHaveLength(68);
     expect(workers[0]).toEqual(sanne);
     expect(workers.at(-1)).toMatchObject({
-      id: "01M5ZWWY000Z37ZN059GPKQTMT",
-      name: "Park Seo-yeon",
+      id: "01M8D4TG0020AYCEJZK2BECW1H",
+      name: "Lee Ji-woo",
       country: "KR",
     });
     for (const worker of workers) {
@@ -317,29 +330,29 @@ describe("Worker's seed", () => {
     expect(emailOf("Nguyễn Thị Lan")).toBe("nguyenthilan@recipher.co.uk");
   });
 
-  it("assigns 56 Workers to Account's seeded Accounts, at least 5 to each", async () => {
+  it("assigns 59 Workers to Account's seeded Accounts, at least 5 to each", async () => {
     const workers = await everyone();
     const assigned = workers.flatMap((worker) =>
       worker.accountId ? [worker.accountId] : [],
     );
     // Acme's, Brightside's and Harbour's Workers in GB, IE and PT, where
     // Entities seeds Legal Entities, and Cobalt's nine for Time's parental
-    // leave and Evergreen's two for its Steps.
+    // leave and Evergreen's five for its Steps and Leave years.
     const extra = new Map([
       ["Acme Construction", 2],
       ["Brightside Homes", 1],
       ["Cobalt Facilities", 9],
-      ["Evergreen Maintenance", 2],
+      ["Evergreen Maintenance", 5],
       ["Harbour Property Group", 2],
     ]);
 
-    expect(assigned).toHaveLength(56);
+    expect(assigned).toHaveLength(59);
     expect([...count(assigned)].sort()).toEqual(
       accounts.map(({ id, name }) => [id, 5 + (extra.get(name) ?? 0)]).sort(),
     );
   });
 
-  it("gives two Workers a Leaving date, one gone and one to come, and one a Start date in 2026, for Time", async () => {
+  it("gives two Workers a Leaving date, one gone and one to come, and three a Start date in 2026, for Time", async () => {
     const workers = await everyone();
     const dated = (worker: Selectable<Workers>) => [
       worker.name,
@@ -357,10 +370,14 @@ describe("Worker's seed", () => {
       workers
         .filter(({ startDate }) => startDate.startsWith("2026-"))
         .map(dated),
-    ).toEqual([["Moussa Ndiaye", "2026-04-13", null]]);
+    ).toEqual([
+      ["Moussa Ndiaye", "2026-04-13", null],
+      ["Yui Nakamura", "2026-06-01", null],
+      ["Lukas Gruber", "2026-02-02", null],
+    ]);
   });
 
-  it("seeds two Workers in South Korea for Time's Steps, one of them the only Worker with a Service date", async () => {
+  it("seeds five Workers on Evergreen Maintenance for Time's Steps and Leave years by the Start date, two of them the only Workers with a Service date", async () => {
     const workers = await everyone();
     const dated = (worker: Selectable<Workers>) => [
       worker.id,
@@ -369,9 +386,7 @@ describe("Worker's seed", () => {
       worker.serviceDate,
     ];
 
-    expect(
-      workers.filter(({ country }) => country === "KR").map(dated),
-    ).toEqual([
+    expect(workers.slice(-5).map(dated)).toEqual([
       ["01M564XR00D781R8C5K2YGSVFP", "Kim Min-jun", "2023-05-08", null],
       [
         "01M5ZWWY000Z37ZN059GPKQTMT",
@@ -379,9 +394,18 @@ describe("Worker's seed", () => {
         "2021-04-05",
         "2004-11-01",
       ],
+      ["01M6SMW40093PDDNWFM36NAH0D", "Yui Nakamura", "2026-06-01", null],
+      [
+        "01M7KCVA009S6233ZMFB22784T",
+        "Lukas Gruber",
+        "2026-02-02",
+        "2001-10-15",
+      ],
+      ["01M8D4TG0020AYCEJZK2BECW1H", "Lee Ji-woo", "2022-09-01", null],
     ]);
     expect(workers.filter(({ serviceDate }) => serviceDate !== null)).toEqual([
       expect.objectContaining({ name: "Park Seo-yeon" }),
+      expect.objectContaining({ name: "Lukas Gruber" }),
     ]);
   });
 

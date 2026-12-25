@@ -3,7 +3,7 @@ import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
 
 import type { PoliciesData } from "../app/data/policies-data.ts";
-import type { TypeSettings } from "../app/lib/policies.ts";
+import type { LeaveYear, TypeSettings } from "../app/lib/policies.ts";
 import { skipped, valueOf } from "./seed-writing.ts";
 import type { DB } from "./types.ts";
 
@@ -14,6 +14,8 @@ export interface SeededPolicy {
   under?: string;
   country: Country;
   accountId: string | null;
+  /** When it starts the Leave year, where the part sets that too. */
+  leaveYear?: LeaveYear;
   /** Each Type's id, and what it sets. */
   entries: [string, TypeSettings][];
 }
@@ -34,8 +36,8 @@ async function isSeeds(db: Kysely<DB>, id: string) {
 }
 
 /**
- * Adds each of `seeded`'s Types to its Policy, changing nothing else it
- * sets, for the parts of the seed that go after others have made Policies:
+ * Adds each of `seeded`'s Types to its Policy, and its Leave year if it
+ * gives one, changing nothing else it sets, for the parts of the seed that go after others have made Policies:
  * a Policy that isn't there is added, one the seed alone has written gains
  * them, and one anyone else added or changed is left as it is, with a
  * warning that it goes without `what`. Gives the ids of those written, by
@@ -48,7 +50,7 @@ export async function writeOnSeededPolicies(
   what: string,
 ): Promise<Map<string, string>> {
   const written = new Map<string, string>();
-  for (const { key, under, country, accountId, entries } of seeded) {
+  for (const { key, under, country, accountId, leaveYear, entries } of seeded) {
     if (under !== undefined && !written.has(under)) continue;
     const there = await policies.policyAt(country, accountId);
     if (there && !(await isSeeds(db, there.id))) {
@@ -64,6 +66,12 @@ export async function writeOnSeededPolicies(
         await policies.addPolicy(country, accountId),
         `add the ${key} Policy`,
       );
+    if (leaveYear) {
+      valueOf(
+        await policies.setLeaveYear(id, leaveYear),
+        `set the ${key} Policy's Leave year`,
+      );
+    }
     for (const [typeId, settings] of entries) {
       const set = await policies.setPolicyType(id, typeId, settings);
       // An Administrator may have Archived a Type of the same name.

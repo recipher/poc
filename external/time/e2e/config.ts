@@ -90,6 +90,9 @@ export const shellClientId = "poc-e2e-shell";
  * - nora is a Worker Unallocated in Norway the suite's database setup adds
  *   (`steppedWorker`), with a Service date, the Owner of her own alone, so
  *   has only My time off: she reads her next Step in `steps.spec.ts`.
+ * - giulia is a Worker Unallocated in Italy the suite's database setup adds
+ *   (`ownLeaveYearWorker`), the Owner of her own alone, so has only My time
+ *   off: she sees her own Leave year in `leave-years.spec.ts`.
  *
  * tom's, sanne's, wendy's, kenji's and sara's emails are those Account's and
  * Worker's seeds give them.
@@ -110,6 +113,7 @@ export const users = {
   lea: { name: "Léa Moreau", email: "leamoreau@example.com" },
   aino: { name: "Aino Virtanen", email: "ainovirtanen@example.com" },
   nora: { name: "Nora Berg", email: "noraberg@example.com" },
+  giulia: { name: "Giulia Conti", email: "giuliaconti@example.com" },
 } as const;
 
 export type UserName = keyof typeof users;
@@ -301,6 +305,19 @@ export const rollingWorker = {
 export const steppedWorker = {
   id: "01KH00000000000000001221R1",
   name: users.nora.name,
+};
+
+/**
+ * giulia's own Worker, Unallocated in Italy, which no seed holds: the
+ * suite's database setup adds its Copy by a hand-made `Worker added`
+ * through `receive` (`database.ts`), its Start date 2 September 2024,
+ * and closes its 2025, and `fga.ts` makes giulia its Owner. Italy has no Policy until
+ * `leave-years.spec.ts` adds one and moves it to the Start date. No other
+ * spec touches her or Italy's Policy.
+ */
+export const ownLeaveYearWorker = {
+  id: "01KH00000000000000001232R1",
+  name: users.giulia.name,
 };
 
 /**

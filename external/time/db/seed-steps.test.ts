@@ -18,7 +18,8 @@ import { localSeedOn } from "./seed.ts";
 
 // Steps (ADR 0105), seeded on an empty database after every other part, as
 // the migrator and the e2e run seed it, on the e2e run's fixed today: each
-// state the README lists, as the Worker's Balance card says it.
+// state the README lists, as the Worker's Balance card says it. South Korea's
+// Leave years are by then each Worker's own (`seedLeaveYears`).
 
 const today = "2026-06-15";
 const evergreen = seededAccount("Evergreen Maintenance");
@@ -41,7 +42,9 @@ async function serviceOf(name: string) {
   );
   const { entitlement } = view.balances.find(
     ({ type, bounds }) =>
-      type.name === "Annual leave" && bounds.start === "2026-01-01",
+      type.name === "Annual leave" &&
+      bounds.start <= today &&
+      bounds.end >= today,
   )!;
   const { service, allowance } = entitlement;
   if (!service) throw new Error(`${name}'s Annual leave has no Steps`);
@@ -71,11 +74,10 @@ describe("Time's seeded Steps", () => {
     );
   });
 
-  it("adds South Korea's amounts, on the Default Policy's fixed Leave year", async () => {
+  it("adds South Korea's amounts", async () => {
     expect(await annualAt("KR", null)).toBe(
       "15 days, then 16 at 3 years, 17 at 5 years, 18 at 7 years, 19 at 9 years, 20 at 11 years, 21 at 13 years, 22 at 15 years, 23 at 17 years, 24 at 19 years, 25 at 21 years (each counts for the Leave year it’s reached in)",
     );
-    expect((await policies.policyAt("KR", null))!.leaveYear).toBeNull();
   });
 
   describe("each state, on 15 June 2026", () => {
@@ -100,7 +102,7 @@ describe("Time's seeded Steps", () => {
     it("a Step just reached: Kim Min-jun", async () => {
       expect(await serviceOf("Kim Min-jun")).toEqual({
         now: "16 days at 3 years’ service",
-        next: "17 days from 1 Jan 2028",
+        next: "17 days from 8 May 2028",
         reachedOn: "2026-05-08",
         serviceDate: undefined,
       });

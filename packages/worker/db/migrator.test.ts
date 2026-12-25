@@ -58,7 +58,7 @@ describe("Worker's migrator", () => {
     await handler();
 
     const workers = await owner.selectFrom("workers").select("id").execute();
-    expect(workers).toHaveLength(65);
+    expect(workers).toHaveLength(68);
     expect(error).toHaveBeenCalledWith(
       "Couldn't drain what the migrations and seed left; the sweep will.",
       expect.objectContaining({ name: "FgaWriteFailed" }),
