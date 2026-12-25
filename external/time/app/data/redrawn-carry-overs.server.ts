@@ -2,7 +2,7 @@
 // corrected (ADR 0104): their Carry-overs' dates, anchors and use-by dates
 // move, one no longer closed is removed, days left between two are closed
 // too, and Adjustments made for a Leave year move with it. Its figures are
-// then fixed again by `fixCarryOversAgain`, which writes each one's Change.
+// then fixed again by `fixRedrawnCarryOvers`, which writes each one's Change.
 import { newId, SYSTEM } from "@poc/db";
 import { addChange, type ChangeFields } from "@poc/history";
 import type { Transaction } from "kysely";
@@ -29,14 +29,19 @@ import {
   changeFieldsOf,
   columnsOf,
 } from "./carry-over-rows.server.ts";
-import { announcesNothing, carryOverCauses } from "./carry-overs.server.ts";
+import { announcesNothing } from "./carry-overs.server.ts";
+import {
+  carryOverCauses,
+  fixChain,
+  readChain,
+} from "./carry-overs-fixed-again.server.ts";
 import { writeParts } from "./protected-days.server.ts";
 import { writeTierParts } from "./tier-parts.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { readHeldRows, type HeldRow } from "./held-carry-overs.server.ts";
 import { writeCarryOverSteps } from "./step-columns.server.ts";
 
-/** What a redraw wrote, for `fixCarryOversAgain` to fix again. */
+/** What a redraw wrote, for `fixRedrawnCarryOvers` to fix again. */
 export interface RedrawnCarryOvers {
   /** The first day of the earliest Leave year it touched, before or after. */
   from: string;
@@ -118,8 +123,8 @@ const remindsAgain = (was: string | null, is: string | null, today: string) =>
  * removed, with a Removed Change by System. The days a redrawn year left
  * between two are closed, for each Type both closed, by what the later
  * stored. Adjustments made for a Leave year move with it, open or closed.
- * Its figures are left at nothing: call `fixCarryOversAgain` next with what
- * this resolves to, `undefined` where no Carry-over moved. Nothing is
+ * Its figures are left at nothing: call `fixRedrawnCarryOvers` next with
+ * what this resolves to, `undefined` where no Carry-over moved. Nothing is
  * announced, and no Time off changes. Under the Worker's lock (ADR 0067).
  */
 export async function redrawCarryOvers(
@@ -197,6 +202,46 @@ export async function redrawCarryOvers(
   }
   for (const id of await fillBetween(trx, held, redrawn)) before.set(id, null);
   return { from: touched[0]!, before };
+}
+
+/**
+ * Fixes again, in `trx`, the Worker's Carry-overs a corrected Start date has
+ * `redrawn` (`redrawCarryOvers`), as `fixChain` does: every one from the first
+ * it touched, one it wrote always with its Change, from its dates and days
+ * before the redraw, an Added one where the redraw added it (ADR 0104); and
+ * before those, what the Start date, moved between `from` and `to`, reaches
+ * as `fixCarryOversAgain` has it. Under the same lock. Resolves to how many
+ * it changed.
+ */
+export async function fixRedrawnCarryOvers(
+  trx: Transaction<DB>,
+  {
+    workerId,
+    from,
+    to,
+    today,
+    redrawn,
+  }: {
+    workerId: string;
+    from: string;
+    to: string;
+    today: string;
+    redrawn: RedrawnCarryOvers;
+  },
+): Promise<number> {
+  const cause = carryOverCauses.startDateChanged;
+  const chain = await readChain(trx, workerId, { from, to, cause });
+  if (!chain) return 0;
+  return fixChain(trx, chain, today, (row) => {
+    const redrawnFrom = redrawn.before.get(row.id);
+    if (redrawnFrom !== undefined) {
+      return { cause, countsHolidays: true, countsWeeks: true, redrawnFrom };
+    }
+    if (chain.touched(row)) return chain.reachedBy(row);
+    return row.yearFirstDay >= redrawn.from
+      ? { cause: carryOverCauses.carryOverChanged }
+      : undefined;
+  });
 }
 
 /** Moves the Worker's Adjustments with the Leave years they were made for. */

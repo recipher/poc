@@ -15,7 +15,10 @@ import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { accountEmailKeys, emailKeys } from "./account-email-keys.server.ts";
-import { carryOverCauses, fixCarryOversAgain } from "./carry-overs.server.ts";
+import {
+  carryOverCauses,
+  fixCarryOversAgain,
+} from "./carry-overs-fixed-again.server.ts";
 import { recordWorkersStartedCounting } from "./counting-since.server.ts";
 import {
   beforeCalendarChange,
@@ -24,7 +27,10 @@ import {
   recount,
   systemCauses,
 } from "./recount.server.ts";
-import { redrawCarryOvers } from "./redrawn-carry-overs.server.ts";
+import {
+  fixRedrawnCarryOvers,
+  redrawCarryOvers,
+} from "./redrawn-carry-overs.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 
 /** What a Worker's Working days rest on, of their own. */
@@ -222,7 +228,8 @@ const never = "9999-12-31";
  * down the chain (`fixCarryOversAgain`), the Start date's first. Before
  * either, for a changed Service date, those whose Steps alone now give
  * another, so that it's named for them whatever changed with it. A changed
- * Start date redraws the Leave years worked out from it before its fix.
+ * Start date redraws the Leave years worked out from it before its fix
+ * (`fixRedrawnCarryOvers`).
  */
 async function fixForEmployment(
   trx: Transaction<DB>,
@@ -266,13 +273,16 @@ async function fixForEmployment(
           today,
         });
   for (const { was, is, cause } of fixes) {
-    await fixCarryOversAgain(trx, {
+    const changed = {
       workerId,
       from: was < is ? was : is,
       to: was < is ? is : was,
-      cause,
       today,
-      ...(cause === carryOverCauses.startDateChanged && { redrawn }),
-    });
+    };
+    if (redrawn && cause === carryOverCauses.startDateChanged) {
+      await fixRedrawnCarryOvers(trx, { ...changed, redrawn });
+    } else {
+      await fixCarryOversAgain(trx, { ...changed, cause });
+    }
   }
 }
