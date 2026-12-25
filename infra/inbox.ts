@@ -41,7 +41,7 @@ const shell = shellUrl();
  * from Time's `Carry-over expiring`, tells the Worker alone that carried
  * days are about to Lapse (ADR 0074), and from Time's `Requirement not
  * yet booked`, tells the Worker and their Approvers that a Requirement's
- * Block is still to book, and from Time's `Timesheet day
+ * Block, or some of its total, is still to book, and from Time's `Timesheet day
  * changed`, tells the Worker of a day someone else saved for them, and
  * from Time's `Timesheet missing`, tells the Worker alone of their days
  * newly Missing (ADR 0079), and from Time's `Working pattern added`,

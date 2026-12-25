@@ -160,11 +160,11 @@ const wholeForAll =
   "Every Worker gets the whole Allowance, whatever their Working pattern.";
 
 /**
- * The week a pro-rating example is worked against: the Policy's
- * `fullTimeWeek`, or where none is set Monday to Friday at the Standard day
- * `standardDay`, which `where` then says.
+ * The week the dialogs work a Policy's amounts out by, for no one Worker:
+ * its `fullTimeWeek`, or where none is set Monday to Friday at the Standard
+ * day `standardDay`, which `where` then says.
  */
-const exampleWeekOf = (
+export const exampleWeekOf = (
   fullTimeWeek: FullTimeWeek | null,
   standardDay: number,
 ) =>

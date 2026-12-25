@@ -191,13 +191,19 @@ export const getWorkerLeave = defineTool({
         year: leaveYearHolding(found.leaveYears, piece.firstDay).year,
         timeOffId: piece.id,
       });
-    // Beyond what's earned, of their Standing Leave alone.
+    // What's beyond what's earned, and the last day a total could start, go
+    // by their Standing Leave alone, or either would tell of the rest.
     const standingLeave = view.timeOff.flatMap(
       (piece) => asTeamLeave(piece) ?? [],
     );
     const scheduled = withinNextStep(balances).map((balance) => ({
       balance,
-      scheduling: schedulingOf(view, balance, today, linkOf),
+      scheduling: schedulingOf(
+        { ...view, timeOff: standingLeave },
+        balance,
+        today,
+        linkOf,
+      ),
     }));
     const shownBalances = scheduled.map(({ balance, scheduling }) => ({
       ...balanceFieldsOf(balance),

@@ -394,7 +394,7 @@ describe("a total on the Balance card", () => {
 
     expect(
       (await requirements()).getByText(
-        "5 days in the Leave year: not yet booked",
+        "1 week in the Leave year: not yet booked",
       ),
     ).toBeVisible();
     fireEvent.click(
@@ -405,7 +405,7 @@ describe("a total on the Balance card", () => {
     );
     expect(
       await screen.findByText(
-        "The Start date, 1 Jul 2026, leaves 184 of the Leave year’s 365 days, so 2 weeks in the Leave year is cut down to 5 days in the Leave year, rounded down to the nearest half day.",
+        "The Start date, 1 Jul 2026, leaves 184 of the Leave year’s 365 days, so 2 weeks in the Leave year is cut down to 1 week in the Leave year, rounded down to the nearest half day.",
       ),
     ).toBeVisible();
   });

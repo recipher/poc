@@ -8,8 +8,8 @@
 import { blocksOf } from "./blocks.ts";
 import { reminderLead } from "./carry-overs.ts";
 import { addDays } from "./days.ts";
+import { type EmployedYear, employedPartOf } from "./judging.ts";
 import {
-  type CutFrom,
   leaveYearAfter,
   leaveYearHolding,
   type LeaveYearBounds,
@@ -27,14 +27,12 @@ import {
 import {
   type AppliedBlockRequirement,
   type AppliedRequirement,
-  type AppliedTotal,
   asksForBlock,
-  countsTowards,
-  employedPartOf,
   leaveYearsReaching,
   requirementsOf,
 } from "./requirements.ts";
 import type { TimeOffSpan } from "./time-off.ts";
+import { type AppliedTotal, countsTowards } from "./totals.ts";
 import { type WorkingCalendar, workingDaysBetween } from "./working-days.ts";
 
 /**
@@ -66,17 +64,17 @@ export function lastStartOf({
     );
 }
 
-/** The days a piece of Standing Time off takes up, open with no last day. */
-export type TakenDays = Pick<
+/** The days of a piece of Standing Time off, open with no last day. */
+export type StandingDays = Pick<
   StandingPieceOfType,
   "firstDay" | "lastDay" | "startsAfternoon" | "endsMorning"
 >;
 
 /**
  * The last day on which what's `toBook` of `total` would still fit in the
- * part of its Leave year `bounds` the Worker is employed, around `taken`,
- * all their Standing Time off, of any Type: the latest Working day with
- * enough left free from it to that part's end, each day counting its share
+ * part of its Leave year `bounds` the Worker is employed, around
+ * `standing`, their Standing Time off, of any Type: the latest Working day
+ * with enough left free from it to that part's end, each day counting its share
  * as it would booked (`countsTowards`), one with a Half day taken half. An
  * open piece takes up its days to `today` alone. None where no day has, so
  * that it no longer fits; one before `today` has passed, so neither does it.
@@ -84,26 +82,20 @@ export type TakenDays = Pick<
  */
 export function lastFitOf({
   total,
-  taken,
-  calendar,
-  bounds,
-  cutFrom,
-  employed,
+  standing,
   today,
-}: {
-  total: Pick<AppliedTotal, "toBook" | "aWeek">;
-  taken: readonly TakenDays[];
-  calendar: WorkingCalendar;
-  bounds: LeaveYearBounds;
-  cutFrom?: CutFrom | undefined;
-  employed: RuleEmployment;
+  ...year
+}: EmployedYear & {
+  total: Pick<AppliedTotal, "length" | "toBook">;
+  standing: readonly StandingDays[];
   today: string;
 }): string | undefined {
-  const part = employedPartOf({ calendar, bounds, cutFrom, employed });
+  const { calendar } = year;
+  const part = employedPartOf(year);
   if (!part) return undefined;
   // As Blocks, no two of which share a Working day.
   const blocks = blocksOf(
-    taken.map((piece) => ({ ...piece, lastDay: lastDayBy(piece, today) })),
+    standing.map((piece) => ({ ...piece, lastDay: lastDayBy(piece, today) })),
     calendar,
   );
   const freeOn = (day: string) => {
@@ -125,21 +117,44 @@ export function lastFitOf({
     });
 }
 
+/**
+ * The last day `requirement`'s Block could start (`lastStartOf`), or what's
+ * missing of a total could and still fit around `standing` (`lastFitOf`):
+ * while it's not yet booked, from `reminderLead` days before that day until
+ * it.
+ */
+export function lastDayToStartOf({
+  requirement,
+  standing,
+  today,
+  ...year
+}: EmployedYear & {
+  requirement: AppliedRequirement;
+  standing: readonly StandingDays[];
+  today: string;
+}): string | undefined {
+  if (requirement.state !== "notYetBooked") return undefined;
+  const day = asksForBlock(requirement)
+    ? lastStartOf({ requirement, ...year })
+    : lastFitOf({ total: requirement, standing, today, ...year });
+  return day !== undefined &&
+    today <= day &&
+    addDays(today, reminderLead) >= day
+    ? day
+    : undefined;
+}
+
 /** A Requirement due its reminder, in the Leave year it's for. */
 export interface DueRequirement {
   requirement: AppliedRequirement;
   bounds: LeaveYearBounds;
-  /**
-   * The last day its Block could start (`lastStartOf`), or what's missing
-   * of a total would fit (`lastFitOf`).
-   */
-  lastStart: string;
+  lastDayToStart: string;
 }
 
 /**
  * The Requirements in `rules` due their reminder on `today`, by `pieces`,
- * one Type's Standing Time off, and for a total `taken`, all of theirs, of
- * any Type, which a Block's never looks at: each that applies in the
+ * one Type's Standing Time off, and for a total `standing`, all of theirs,
+ * of any Type, which a Block's never looks at: each that applies in the
  * Leave year before, this one or the next (whose Season may open soon), is
  * not yet booked, whose last start is at most `reminderLead` days off and not
  * passed, while the Worker is employed on it. Whether one was reminded
@@ -148,7 +163,7 @@ export interface DueRequirement {
 export function requirementRemindersDue({
   rules,
   pieces,
-  taken,
+  standing,
   calendar,
   leaveYears,
   employed,
@@ -156,7 +171,7 @@ export function requirementRemindersDue({
 }: {
   rules: readonly SchedulingRule[];
   pieces: readonly TimeOffSpan[];
-  taken: readonly TakenDays[];
+  standing: readonly StandingDays[];
   calendar: WorkingCalendar;
   leaveYears: WorkerLeaveYears;
   employed: RuleEmployment;
@@ -167,35 +182,23 @@ export function requirementRemindersDue({
     ...leaveYearsReaching(leaveYears, current.bounds),
     current,
     leaveYearAfter(leaveYears, current.bounds),
-  ].flatMap(({ bounds, cutFrom }) =>
-    requirementsOf({
-      rules,
-      pieces,
-      calendar,
-      bounds,
-      cutFrom,
-      employed,
-      today,
-    }).flatMap((requirement): DueRequirement[] => {
-      if (requirement.state !== "notYetBooked") return [];
-      const lastStart = asksForBlock(requirement)
-        ? lastStartOf({ requirement, calendar, bounds })
-        : lastFitOf({
-            total: requirement,
-            taken,
-            calendar,
-            bounds,
-            cutFrom,
-            employed,
-            today,
-          });
-      const due =
-        lastStart !== undefined &&
-        today <= lastStart &&
-        addDays(today, reminderLead) >= lastStart &&
-        employed.startDate <= lastStart &&
-        (employed.leavingDate === null || employed.leavingDate >= lastStart);
-      return due ? [{ requirement, bounds, lastStart }] : [];
-    }),
-  );
+  ].flatMap(({ bounds, cutFrom }) => {
+    const year = { calendar, bounds, cutFrom, employed };
+    return requirementsOf({ rules, pieces, today, ...year }).flatMap(
+      (requirement): DueRequirement[] => {
+        const lastDayToStart = lastDayToStartOf({
+          requirement,
+          standing,
+          today,
+          ...year,
+        });
+        const due =
+          lastDayToStart !== undefined &&
+          employed.startDate <= lastDayToStart &&
+          (employed.leavingDate === null ||
+            employed.leavingDate >= lastDayToStart);
+        return due ? [{ requirement, bounds, lastDayToStart }] : [];
+      },
+    );
+  });
 }

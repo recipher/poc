@@ -2,13 +2,13 @@
 import { describe, expect, it } from "vitest";
 
 import { brokenLimitsOf } from "./limits.ts";
-import { requirementRemindersDue } from "./requirement-reminders.ts";
+import { lastFitOf, requirementRemindersDue } from "./requirement-reminders.ts";
 import {
   cardRequirementsOf,
   requirementChangesOf,
   requirementsOf,
-  totalRequirementOf,
 } from "./requirements.ts";
+import { shownProgressOf, totalRequirementOf } from "./totals.ts";
 import {
   contradictionsOf,
   rulesProblem,
@@ -118,7 +118,6 @@ describe("a total", () => {
       rule: fourWeeks,
       state: "notYetBooked",
       length: { amount: 4, unit: "weeks" },
-      aWeek: 1,
       booked: 2.5,
       toBook: 1.5,
       line: "4 weeks in the Leave year: 2.5 weeks booked, 1.5 still to book",
@@ -210,20 +209,19 @@ describe("a total", () => {
     ).toEqual({
       rule: fourWeeks,
       state: "notYetBooked",
-      length: { amount: 10, unit: "days" },
+      length: { amount: 2, unit: "weeks" },
       cutDownFrom: { amount: 4, unit: "weeks" },
       madeUp:
-        "The Start date, 1 Mar 2026, leaves 184 of the Leave year’s 365 days, so 4 weeks in the Leave year is cut down to 10 days in the Leave year, rounded down to the nearest half day.",
-      aWeek: 5,
-      booked: 5,
-      toBook: 5,
-      line: "10 days in the Leave year: 5 days booked, 5 still to book",
+        "The Start date, 1 Mar 2026, leaves 184 of the Leave year’s 365 days, so 4 weeks in the Leave year is cut down to 2 weeks in the Leave year, rounded down to the nearest half day.",
+      booked: 1,
+      toBook: 1,
+      line: "2 weeks in the Leave year: 1 week booked, 1 still to book",
     });
 
-    // To 30 November 2025: 91 of 365 days, 4.98, so 4.5.
+    // To 30 November 2025: 91 of 365 days, 4.98, so 4.5, of five a week.
     expect(
       line([], { employed: { ...allYear, leavingDate: "2025-11-30" } }),
-    ).toBe("4.5 days in the Leave year: not yet booked");
+    ).toBe("0.9 weeks in the Leave year: not yet booked");
     // Nothing earned until 1 March, as if from a Start date then.
     expect(
       total([], {
@@ -238,7 +236,7 @@ describe("a total", () => {
         },
       }),
     ).toMatchObject({
-      length: { amount: 10, unit: "days" },
+      length: { amount: 2, unit: "weeks" },
       madeUp: expect.stringMatching(/^The day after the Waiting period, /),
     });
     // A Leave year cut down from the twelve months to 31 August.
@@ -247,22 +245,139 @@ describe("a total", () => {
         bounds: { start: "2026-03-01", end: "2026-08-31" },
         cutFrom: danish2025,
       }),
-    ).toBe("10 days in the Leave year: not yet booked");
+    ).toBe("2 weeks in the Leave year: not yet booked");
   });
 
-  it("cut down from weeks still counts each day by the Working pattern in force that day", () => {
-    // 2 weeks, 10 days at the five a week they start on: 6 days at three.
-    const from = {
-      calendar: threeDaysFromJune,
-      employed: { startDate: "2026-03-01", leavingDate: null },
-    };
+  describe("cut down from weeks, in weeks still, each day by the Working pattern in force that day", () => {
+    // From 1 March 2026: 10 days of the 20 five days a week come to, so 2
+    // weeks.
+    const fromMarch = { startDate: "2026-03-01", leavingDate: null };
 
-    expect(line([piece("2026-06-01", "2026-06-10")], from)).toBe(
-      "10 days in the Leave year: booked",
-    );
-    expect(line([piece("2026-06-01", "2026-06-03")], from)).toBe(
-      "10 days in the Leave year: 5 days booked, 5 still to book",
-    );
+    it("for one who goes from five days a week to three", () => {
+      const from = { calendar: threeDaysFromJune, employed: fromMarch };
+
+      expect(line([piece("2026-06-01", "2026-06-10")], from)).toBe(
+        "2 weeks in the Leave year: booked",
+      );
+      expect(line([piece("2026-06-01", "2026-06-03")], from)).toBe(
+        "2 weeks in the Leave year: 1 week booked, 1 still to book",
+      );
+    });
+
+    it("for one who goes from three days a week to five", () => {
+      const threeThenFive: WorkingCalendar = {
+        ...calendar,
+        patterns: [
+          {
+            id: "three",
+            from: "2026-01-01",
+            weeks: 1,
+            minutes: [450, 450, 450, 0, 0, 0, 0],
+          },
+          {
+            id: "five",
+            from: "2026-09-01",
+            weeks: 1,
+            minutes: [450, 450, 450, 450, 450, 0, 0],
+          },
+        ],
+      };
+      // From 1 July 2026: 184 of 365 days, so 12 days come to 6, 2 weeks at
+      // three days a week.
+      const from = {
+        calendar: threeThenFive,
+        bounds: { start: "2026-01-01", end: "2026-12-31" },
+        employed: { startDate: "2026-07-01", leavingDate: null },
+        today: "2026-07-01",
+      };
+      const inOctober = piece("2026-10-05", "2026-10-09");
+
+      expect(total([inOctober], from)).toMatchObject({
+        madeUp: expect.stringContaining(
+          "so 4 weeks in the Leave year is cut down to 2 weeks in the Leave year, rounded down to the nearest half day.",
+        ),
+        line: "2 weeks in the Leave year: 1 week booked, 1 still to book",
+      });
+      // The last 5 days of the year would do, not the last 3.
+      expect(
+        lastFitOf({
+          ...from,
+          total: total([inOctober], from)!,
+          standing: [inOctober],
+        }),
+      ).toBe("2026-12-25");
+      expect(line([inOctober, piece("2026-07-06", "2026-07-08")], from)).toBe(
+        "2 weeks in the Leave year: booked",
+      );
+    });
+
+    it("for one whose pattern doesn't change", () => {
+      const threeDays: WorkingCalendar = {
+        ...calendar,
+        workingWeek: [1, 2, 3],
+      };
+      // 184 of 365 days of 12: 6.04, so 6, 2 weeks at three days a week.
+      const from = { calendar: threeDays, employed: fromMarch };
+
+      expect(line([piece("2026-07-06", "2026-07-07")], from)).toBe(
+        "2 weeks in the Leave year: 0.66 weeks booked, 1.34 still to book",
+      );
+      expect(line([piece("2026-07-06", "2026-07-14")], from)).toBe(
+        "2 weeks in the Leave year: 1.66 weeks booked, 0.34 still to book",
+      );
+    });
+
+    it("to two decimal places that add up", () => {
+      // Nine worked days in two weeks: a day is 0.2222 weeks. To 31 October
+      // 2025: 61 of 365 days, 18 days cut to 3.008, so 3, 0.6667 weeks.
+      const nineInTwoWeeks: WorkingCalendar = {
+        ...calendar,
+        patterns: [
+          {
+            id: "nine",
+            from: "2025-01-06",
+            weeks: 2,
+            minutes: [
+              450, 450, 450, 450, 450, 0, 0, 450, 450, 450, 450, 0, 0, 0,
+            ],
+          },
+        ],
+      };
+      const from = {
+        calendar: nineInTwoWeeks,
+        employed: { ...allYear, leavingDate: "2025-10-31" },
+      };
+
+      expect(line([], from)).toBe(
+        "0.67 weeks in the Leave year: not yet booked",
+      );
+      expect(line([piece("2025-10-06", "2025-10-07")], from)).toBe(
+        "0.67 weeks in the Leave year: 0.44 weeks booked, 0.23 still to book",
+      );
+    });
+  });
+
+  it("never says none is still to book of one not all booked", () => {
+    expect(
+      shownProgressOf({
+        length: { amount: 4 / 3, unit: "weeks" },
+        booked: 1.332,
+      }),
+    ).toEqual({
+      booked: { amount: 1.32, unit: "weeks" },
+      toBook: { amount: 0.01, unit: "weeks" },
+    });
+  });
+
+  it("set in days is still cut down in days", () => {
+    // From 1 March 2026: 184 of 365 days, 10 days cut to 5.04.
+    expect(
+      line([piece("2026-06-01", "2026-06-03")], {
+        rules: [{ ...fourWeeks, length: { amount: 10, unit: "days" } }],
+        calendar: threeDaysFromJune,
+        employed: { startDate: "2026-03-01", leavingDate: null },
+      }),
+    ).toBe("5 days in the Leave year: 3 days booked, 2 still to book");
   });
 
   it("doesn't apply where the part of the Leave year employed can't hold it", () => {
@@ -273,7 +388,7 @@ describe("a total", () => {
     const employed = { startDate: "2026-08-17", leavingDate: null };
 
     expect(line([], { employed })).toBe(
-      "0.5 days in the Leave year: not yet booked",
+      "0.1 weeks in the Leave year: not yet booked",
     );
     expect(
       total([], { employed, calendar: { ...calendar, closures } }),
@@ -360,17 +475,20 @@ describe("a total beside a Requirement of a Block", () => {
   it("is due its reminder by what's missing of it, the Block by its own last start", () => {
     // 1 week of it is still missing: from Tuesday 25 August, so due from
     // Tuesday 28 July. Nothing is due for the Block, which is booked.
-    const due = (today: string, taken = [{ ...summer, typeId: "annual" }]) =>
+    const due = (today: string, standing = [{ ...summer, typeId: "annual" }]) =>
       requirementRemindersDue({
         ...judging,
-        taken,
+        standing,
         leaveYears: yearsFrom({ day: 1, month: 9 }),
         today,
       });
 
     expect(due("2026-07-27")).toEqual([]);
     expect(due("2026-07-28")).toMatchObject([
-      { requirement: { rule: fourWeeks, toBook: 1 }, lastStart: "2026-08-25" },
+      {
+        requirement: { rule: fourWeeks, toBook: 1 },
+        lastDayToStart: "2026-08-25",
+      },
     ]);
     expect(due("2026-08-25")).toHaveLength(1);
     expect(due("2026-08-26")).toEqual([]);
@@ -382,7 +500,7 @@ describe("a total beside a Requirement of a Block", () => {
       typeId: "parental",
     };
     expect(due("2026-07-06", [parental])).toMatchObject([
-      { lastStart: "2026-08-03" },
+      { lastDayToStart: "2026-08-03" },
     ]);
   });
 });
@@ -597,6 +715,6 @@ describe("what new Time off or a change does to a total", () => {
         { adding: piece("2026-10-05", "2026-10-16") },
         { employed: { startDate: "2026-07-01", leavingDate: null } },
       ).meets,
-    ).toEqual(["Meets 10 days in the Leave year."]);
+    ).toEqual(["Meets 2 weeks in the Leave year."]);
   });
 });
