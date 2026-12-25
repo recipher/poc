@@ -145,18 +145,21 @@ const lineOf = (requirement: Omit<AppliedBlockRequirement, "line">) =>
   `${requirementText(requirement)}: ${requirementStateText[requirement.state]}${requirement.block ? `, ${datesText(requirement.block.firstDay, requirement.block.lastDay)}` : ""}`;
 
 /**
- * How much of a total is booked and still to book, as the pages say it:
- * "2.5 weeks" and "1.5", to two decimal places that add up to it, what's
+ * How much of a total is booked and still to book, as the pages say it, for
+ * `ruleLengthText` to word: to two decimal places that add up to it, what's
  * booked never rounded up.
  */
-export function progressText({
+export function shownProgressOf({
   length: { amount, unit },
   booked,
-}: Pick<AppliedTotal, "length" | "booked">) {
+}: Pick<AppliedTotal, "length" | "booked">): {
+  booked: RuleLength;
+  toBook: RuleLength;
+} {
   const shown = Math.floor(Math.min(booked, amount) * 100 + epsilon) / 100;
   return {
-    booked: ruleLengthText({ amount: shown, unit }),
-    toBook: String(shownDays(amount - shown)),
+    booked: { amount: shown, unit },
+    toBook: { amount: shownDays(amount - shown), unit },
   };
 }
 
@@ -166,8 +169,8 @@ function totalLineOf(total: Omit<AppliedTotal, "line">) {
   if (total.state !== "notYetBooked" || total.booked <= 0) {
     return `${shown}: ${requirementStateText[total.state]}`;
   }
-  const { booked, toBook } = progressText(total);
-  return `${shown}: ${booked} booked, ${toBook} still to book`;
+  const { booked, toBook } = shownProgressOf(total);
+  return `${shown}: ${ruleLengthText(booked)} booked, ${toBook.amount} still to book`;
 }
 
 /**
