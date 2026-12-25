@@ -1,7 +1,7 @@
 // Steps (ADR 0105) as `policy_type_steps` and `carry_over_steps` both hold
 // them: a row for each, its Length of service in months and its Allowance
 // in the Type's unit, in one of a pair of columns.
-import { sql, type Kysely } from "kysely";
+import { type Kysely, sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { groupedBy } from "../lib/grouped.ts";
@@ -80,4 +80,17 @@ export async function readCarryOverSteps(
     ({ carryOverId }) => carryOverId,
     (row) => row,
   );
+}
+
+/** Stores `steps` in `trx` as those the Carry-over with `carryOverId` closed by: none for none. */
+export async function writeCarryOverSteps(
+  trx: Transaction<DB>,
+  carryOverId: string,
+  steps: readonly StepColumns[],
+) {
+  if (steps.length === 0) return;
+  await trx
+    .insertInto("carryOverSteps")
+    .values(steps.map((step) => ({ ...step, carryOverId })))
+    .execute();
 }

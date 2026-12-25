@@ -50,7 +50,7 @@ import {
   sameParts,
   writeParts,
 } from "./protected-days.server.ts";
-import { stepColumns } from "./step-columns.server.ts";
+import { stepColumns, writeCarryOverSteps } from "./step-columns.server.ts";
 import type { RedrawnCarryOvers } from "./redrawn-carry-overs.server.ts";
 import { writeTierParts } from "./tier-parts.server.ts";
 import {
@@ -423,12 +423,7 @@ async function makeWorkerCarryOvers(
       .executeTakeFirst();
     if (!row) continue;
     const stepRows = stepColumns(closedSteps?.list ?? [], balance.unit);
-    if (stepRows.length > 0) {
-      await trx
-        .insertInto("carryOverSteps")
-        .values(stepRows.map((step) => ({ carryOverId: row.id, ...step })))
-        .execute();
-    }
+    await writeCarryOverSteps(trx, row.id, stepRows);
     const parts = await writeParts(trx, row, balance.unit, filledParts);
     const tierParts = await writeTierParts(trx, row.id, {
       unit: balance.unit,

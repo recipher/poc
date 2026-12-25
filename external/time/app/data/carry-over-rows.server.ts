@@ -28,6 +28,7 @@ import {
   type WaitingPeriodColumns,
   waitingPeriodFrom,
 } from "./waiting-period-columns.server.ts";
+import type { LeaveYearBounds } from "../lib/leave-year.ts";
 
 /** The columns a Carry-over is read with. */
 export const carryOverColumns = [
@@ -179,7 +180,7 @@ export const carryOverOf = (
     tier.useBy === expiryDateOf(row.anchor, tier.expiryMonths)
       ? {}
       : { leftUsableTo: tier.useBy };
-  const second = cutFrom ? undefined : tierParts.find(({ tier }) => tier === 2);
+  const second = secondTierOf(tierParts, cutFrom);
   const protectedBy = parts.flatMap(
     ({ passing, protectorTypeId, expiryMonths }) =>
       passing || protectorTypeId === null
@@ -234,6 +235,12 @@ export const carryOverOf = (
 /** A Carry-over's parts beyond its first Tier, where it has any. */
 const partsOf = (parts: readonly CarryOverPart[]) =>
   parts.length > 0 ? { parts } : {};
+
+/** The second Tier's part among `tierParts`: none out of a cut-down year, whatever's stored. */
+const secondTierOf = (
+  tierParts: readonly TierPart[],
+  cutFrom: LeaveYearBounds | undefined,
+) => (cutFrom ? undefined : tierParts.find(({ tier }) => tier === 2));
 
 /** A second Tier's part as a Carry-over holds it, beside its other parts. */
 const secondPartOf = (part: TierPart): CarryOverPart => ({
@@ -370,9 +377,7 @@ export const changeFieldsOf = (
   // Tiers (ADR 0088), its days the deficit where one carried.
   const first = tierParts.find(({ tier }) => tier === 1)!;
   const cutDown = cutFromOf(row);
-  const second = cutDown.cutFrom
-    ? undefined
-    : tierParts.find(({ tier }) => tier === 2);
+  const second = secondTierOf(tierParts, cutDown.cutFrom);
   const amounts = amountsOf(row);
   const steps = closedStepsOf(row, stepRows);
   return {

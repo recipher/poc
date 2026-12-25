@@ -1,4 +1,5 @@
 import type { WaitingPeriodNote } from "../../lib/waiting-period-note";
+import { AmberNote } from "./dialog-parts";
 
 /**
  * Where a Type's Waiting period doesn't match the months after the Start
@@ -12,16 +13,12 @@ export function WaitingPeriodNotes({
 }) {
   if (notes.length === 0) return null;
   return (
-    <div
-      role="note"
-      aria-label="Waiting periods"
-      className="max-w-4xl rounded-md border border-amber-300 bg-amber-50 p-3 text-xs dark:bg-amber-950/30"
-    >
+    <AmberNote label="Waiting periods" className="max-w-4xl">
       <ul className="flex flex-col gap-1.5">
         {notes.map(({ typeId, text }) => (
           <li key={typeId}>{text}</li>
         ))}
       </ul>
-    </div>
+    </AmberNote>
   );
 }

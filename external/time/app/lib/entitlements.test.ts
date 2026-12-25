@@ -90,6 +90,6 @@ describe("A Worker's Entitlements", () => {
         startDate: "2026-05-01",
         today: "2026-06-15",
       }).noneYet,
-    ).toMatchObject({ from: "2028-05-01", beyondNextStep: true });
+    ).toMatchObject({ from: "2028-05-01", amountUntold: true });
   });
 });

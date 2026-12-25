@@ -54,6 +54,12 @@ export interface PolicyLayer {
   fullTimeWeek?: FullTimeWeek | null;
 }
 
+/** Whether a layer is the one of `at`'s Country and Account. */
+export const isAtLayer =
+  (at: { country: string | null; accountId: string | null }) =>
+  ({ country, accountId }: Pick<PolicyLayer, "country" | "accountId">) =>
+    country === at.country && accountId === at.accountId;
+
 /** What a stack comes to for one Type: its settings and the layer that set them. */
 export interface Resolved<L extends PolicyLayer = PolicyLayer> {
   settings: TypeSettings;

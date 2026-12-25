@@ -47,11 +47,11 @@ export function noneYetFieldOf({
   unit,
 }: Balance): z.infer<z.ZodObject<typeof noneYetField>> {
   if (!noneYet) return {};
-  const { from, days, earnedMonthly, beyondNextStep } = noneYet;
+  const { from, days, earnedMonthly, amountUntold } = noneYet;
   return {
     noneYet: {
       until: from,
-      ...(!beyondNextStep && { amount: shownIn(unit)(days) }),
+      ...(!amountUntold && { amount: shownIn(unit)(days) }),
       ...(earnedMonthly && { earnedMonthly }),
     },
   };

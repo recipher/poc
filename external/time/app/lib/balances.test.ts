@@ -2942,10 +2942,10 @@ describe("What a request leaves, in words", () => {
     });
 
     it("gives no figure resting on a Step after the next", () => {
-      expect(said({ from, days: 12, beyondNextStep: true })).toEqual([
+      expect(said({ from, days: 12, amountUntold: true })).toEqual([
         "No Annual leave until 1 Apr 2027.",
       ]);
-      expect(noneYetText({ from, days: 12, beyondNextStep: true })).toBe(
+      expect(noneYetText({ from, days: 12, amountUntold: true })).toBe(
         "from 1 Apr 2027",
       );
     });

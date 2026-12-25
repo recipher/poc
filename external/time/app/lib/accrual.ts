@@ -258,9 +258,9 @@ export function monthlyAccrualOf({
  * year, where it ends after the year.
  */
 function creditedAt(on: string, shares: readonly Share[]): Share[] {
-  const waited = shares.filter((share) => share.on < on);
-  if (waited.length === 0) return [...shares];
-  const amount = waited.reduce((sum, share) => sum + share.amount, 0);
+  const waitedFor = shares.filter((share) => share.on < on);
+  if (waitedFor.length === 0) return [...shares];
+  const amount = waitedFor.reduce((sum, share) => sum + share.amount, 0);
   return [{ on, amount }, ...shares.filter((share) => share.on >= on)];
 }
 

@@ -706,7 +706,7 @@ export interface NoneYet {
    * Whether `days` rests on a Step after the next as of today, so is never
    * told (`Balance.beyondNextStep`).
    */
-  beyondNextStep?: true;
+  amountUntold?: true;
 }
 
 /**
@@ -764,16 +764,16 @@ export function noneYetOf({
     from,
     days,
     ...(accrual === "monthly" && { earnedMonthly: true }),
-    ...((service?.step?.months ?? 0) > told && { beyondNextStep: true }),
+    ...((service?.step?.months ?? 0) > told && { amountUntold: true }),
   };
 }
 
 /** What's to come after "None yet": "10 days from 1 Apr 2027". */
 export const noneYetText = (
-  { from, days, earnedMonthly, beyondNextStep }: NoneYet,
+  { from, days, earnedMonthly, amountUntold }: NoneYet,
   unit: DayUnit = "days",
 ) =>
-  beyondNextStep
+  amountUntold
     ? `from ${shortDayText(from)}`
     : `${amountText(days, unit)} from ${shortDayText(from)}${earnedMonthly ? ", earned monthly" : ""}`;
 
@@ -784,13 +784,13 @@ export const noneYetText = (
  */
 function noneUntilText(
   typeName: string,
-  { from, days, earnedMonthly, beyondNextStep }: NoneYet,
+  { from, days, earnedMonthly, amountUntold }: NoneYet,
   unit: DayUnit,
   forApprover: boolean,
 ) {
   const amount = amountText(days, unit);
   const are = days === 1 && unit === "days" ? "is" : "are";
-  const when = beyondNextStep
+  const when = amountUntold
     ? ""
     : earnedMonthly
       ? `, when ${amount} start to be earned month by month`
@@ -1135,31 +1135,19 @@ export function protectedAtEndOf(
   { bounds, cutFrom }: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
   covered = 0,
 ): ProtectedAtEnd | undefined {
-  // Days carried by the ordinary rule that outlast the year pass through
-  // (ADR 0088).
-  const carried = carryOvers.reduce((total, carryOver, index) => {
+  // Days carried by the ordinary rule: those that outlast the year pass
+  // through (ADR 0088), and out of a cut-down one the rest lapse uncapped.
+  let carried = 0;
+  let lapsing = 0;
+  carryOvers.forEach(({ days }, index) => {
     const use = uses?.[index];
-    return carryOver.days > 0 &&
-      use &&
-      !use.expired &&
-      (use.expiryDate === null
-        ? cutFrom !== undefined
-        : use.expiryDate > bounds.end)
-      ? total + use.unused
-      : total;
-  }, 0);
-  const lapsing = !cutFrom
-    ? 0
-    : carryOvers.reduce((total, { days }, index) => {
-        const use = uses?.[index];
-        return days > 0 &&
-          use &&
-          !use.expired &&
-          use.expiryDate !== null &&
-          use.expiryDate <= bounds.end
-          ? total + use.unused
-          : total;
-      }, 0);
+    if (days <= 0 || !use || use.expired) return;
+    const { expiryDate, unused } = use;
+    if (expiryDate !== null && expiryDate > bounds.end) carried += unused;
+    else if (!cutFrom) return;
+    else if (expiryDate === null) carried += unused;
+    else lapsing += unused;
+  });
   if (!partUses && covered === 0 && carried === 0 && lapsing === 0) {
     return undefined;
   }
@@ -1601,6 +1589,10 @@ export function carriedUsedText(
   });
 }
 
+/** `amount`, more than 0, past nothing left: "2 days over", "1h 30m over". */
+const overText = (amount: number, unit: DayUnit) =>
+  `${amountText(amount, unit)} over`;
+
 /**
  * A Balance's days left as the pages say them: "3 days left", "2 days
  * over"; in hours, minutes, "74h 19m left", "−3h 15m left" below nothing.
@@ -1609,7 +1601,7 @@ export const leftText = (left: number, unit: DayUnit = "days") =>
   unit === "hours"
     ? `${hoursText(left)} left`
     : left < 0
-      ? `${daysText(-left)} over`
+      ? overText(-left, "days")
       : `${daysText(left)} left`;
 
 /** Signed days as a sum shows them: "+3", "−2" (a real minus sign). */
@@ -2261,7 +2253,7 @@ export function yearEndText(
     ? "When the year ended:"
     : `On ${dayMonthText(yearEnd.lastDay)}:`;
   if (left < 0) {
-    const over = `${inUnit(-left)} over`;
+    const over = overText(-left, unit);
     const what = ended
       ? deficitCarries
         ? `${over} carried into the next`
@@ -2414,7 +2406,7 @@ export function leavesText(
           : [
               `${
                 entry.left < 0
-                  ? `Leaves ${typeName} ${amountText(-entry.left, unit)} over`
+                  ? `Leaves ${typeName} ${overText(-entry.left, unit)}`
                   : `Leaves ${amountText(entry.left, unit)} of ${typeName}`
               }${inYearText(entry)}.`,
             ]),
@@ -2459,9 +2451,7 @@ export function leavesTableOf(
     rows: leaves.map(
       ({ bounds, days, left, stepToCome, noneYet, unit = "days" }) => {
         const amount = (figure: number) =>
-          figure < 0
-            ? `${amountText(-figure, unit)} over`
-            : amountText(figure, unit);
+          figure < 0 ? overText(-figure, unit) : amountText(figure, unit);
         const before = left + days;
         return {
           leaveYear: leaveYearDatesText(bounds),

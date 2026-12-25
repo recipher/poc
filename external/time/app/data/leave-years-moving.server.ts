@@ -4,6 +4,7 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
+  isAtLayer,
   type PolicyLayer,
   resolveLeaveYear,
   stackOf,
@@ -35,8 +36,7 @@ export async function leaveYearsMoving(
     db,
     workers.map(({ id }) => id),
   );
-  const isLayer = ({ country, accountId }: typeof layer) =>
-    country === layer.country && accountId === layer.accountId;
+  const isLayer = isAtLayer(layer);
   const changed: PolicyLayer = {
     id: "",
     entries: {},

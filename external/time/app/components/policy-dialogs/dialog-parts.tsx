@@ -250,3 +250,27 @@ export function KeptFields({
     <input key={field} type="hidden" name={field} value={value} />
   ));
 }
+
+/** What a dialog warns of before it's saved, in amber: a note, named by `label` where it's one of several. */
+export function AmberNote({
+  label,
+  className,
+  children,
+}: {
+  label?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      role="note"
+      aria-label={label}
+      className={cn(
+        "rounded-md border border-amber-300 bg-amber-50 p-3 text-xs dark:bg-amber-950/30",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}

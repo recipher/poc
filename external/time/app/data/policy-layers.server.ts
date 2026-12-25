@@ -4,9 +4,10 @@ import type { Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   countsPerLeaveYearIn,
+  isAtLayer,
+  type PolicyLayer,
   resolveType,
   stackOf,
-  type PolicyLayer,
 } from "../lib/effective-policy.ts";
 import {
   countsInHours,
@@ -71,10 +72,7 @@ export const standingSettings = (
   typeId: string,
 ) => {
   const stack = ownStack(policies, policy);
-  const own = stack.find(
-    ({ country, accountId }) =>
-      country === policy.country && accountId === policy.accountId,
-  );
+  const own = stack.find(isAtLayer(policy));
   return resolveType(
     own?.entries[typeId] === "withdrawn"
       ? stack.filter((layer) => layer !== own)

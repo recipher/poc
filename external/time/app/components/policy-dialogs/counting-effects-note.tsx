@@ -17,6 +17,7 @@ import type {
 import type { RollingRuns } from "../../lib/rolling-setting";
 import type { PolicyFormResult } from "../../lib/policy-forms";
 import { handBackLabel, type NamedPolicy } from "./dialog-values";
+import { AmberNote } from "./dialog-parts";
 
 /** One thing the dialog may do, and how the note says it. */
 interface Doing {
@@ -117,17 +118,12 @@ export function CountingEffectsNote({
   return doing.map(({ how, when }) => {
     const lines = countingEffectLines(effects[how], type.family);
     return lines.length === 0 ? null : (
-      <div
-        key={how}
-        role="note"
-        aria-label={when}
-        className="flex flex-col gap-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs dark:bg-amber-950/30"
-      >
+      <AmberNote key={how} label={when} className="flex flex-col gap-1">
         <p className="font-medium">{when}:</p>
         {lines.map((line) => (
           <p key={line}>{line}</p>
         ))}
-      </div>
+      </AmberNote>
     );
   });
 }

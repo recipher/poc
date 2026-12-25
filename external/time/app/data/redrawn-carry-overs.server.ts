@@ -34,6 +34,7 @@ import { writeParts } from "./protected-days.server.ts";
 import { writeTierParts } from "./tier-parts.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { readHeldRows, type HeldRow } from "./held-carry-overs.server.ts";
+import { writeCarryOverSteps } from "./step-columns.server.ts";
 
 /** What a redraw wrote, for `fixCarryOversAgain` to fix again. */
 export interface RedrawnCarryOvers {
@@ -513,12 +514,7 @@ async function fillBetween(
           }),
         })
         .execute();
-      if (steps.length > 0) {
-        await trx
-          .insertInto("carryOverSteps")
-          .values(steps.map((step) => ({ ...step, carryOverId: id })))
-          .execute();
-      }
+      await writeCarryOverSteps(trx, id, steps);
       await writeTierParts(trx, id, {
         unit,
         rule,
