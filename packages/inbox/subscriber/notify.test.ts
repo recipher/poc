@@ -1835,12 +1835,14 @@ function requirementNotYetBooked({
   rule = "3 weeks in one go between 1 May and 30 Sep",
   lastStart = "2027-09-10",
   workerName = "Mia Jensen",
+  stillToBook,
 }: {
   leaveYear?: { firstDay: string; lastDay: string };
   season?: { firstDay: string; lastDay: string } | null;
   rule?: string;
   lastStart?: string;
   workerName?: string;
+  stillToBook?: string;
 } = {}) {
   return envelope("Requirement not yet booked", "poc.time", {
     id: requirementEventId,
@@ -1852,6 +1854,7 @@ function requirementNotYetBooked({
     leaveYear,
     rule,
     ...(season ? { season } : {}),
+    ...(stillToBook ? { stillToBook } : {}),
     lastStart,
     paths: { worker: "/my-time-off", approvers: `/team/${workerId}` },
   });
@@ -1945,6 +1948,47 @@ describe("InboxSubscriber, on Time's Requirement not yet booked", () => {
       }),
     ]);
   });
+
+  it.each([
+    ["partly booked", "1.5 weeks", "2027-08-10", "10 August"],
+    ["with nothing booked", "4 weeks", "2027-07-22", "22 July"],
+  ])(
+    "says how much of a total %s is still to book, and the last day that would fit",
+    async (_, stillToBook, lastStart, lastStartSaid) => {
+      const fake = fakeNovu(novu);
+      const { users } = miasTeamAsked();
+
+      await handler({ users })(
+        requirementNotYetBooked({
+          season: null,
+          rule: "4 weeks in the Leave year",
+          stillToBook,
+          lastStart,
+        }),
+      );
+
+      expect(fake.triggers).toEqual([
+        expect.objectContaining({
+          to: { subscriberId: "mia@example.com", email: "mia@example.com" },
+          payload: {
+            subject: "Your Annual leave still to book",
+            body: `Your Annual leave still needs ${stillToBook} booked for 4 weeks in the Leave year. The last day it could start and still fit is ${lastStartSaid}.`,
+            url: "https://platform.example/time/my-time-off",
+            data: { app: "time", path: "/my-time-off", workerId },
+          },
+        }),
+        expect.objectContaining({
+          to: { subscriberId: "tom@example.com", email: "tom@example.com" },
+          payload: {
+            subject: "Mia Jensen’s Annual leave still to book",
+            body: `Mia Jensen’s Annual leave still needs ${stillToBook} booked for 4 weeks in the Leave year. The last day it could start and still fit is ${lastStartSaid}.`,
+            url: `https://platform.example/time/team/${workerId}`,
+            data: { app: "time", path: `/team/${workerId}`, workerId },
+          },
+        }),
+      ]);
+    },
+  );
 
   it("tells the Administrators instead when the Worker has no other Approver, never the Worker twice", async () => {
     const fake = fakeNovu(novu);
