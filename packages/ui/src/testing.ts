@@ -1,5 +1,11 @@
 import { fireEvent, screen, within } from "@testing-library/dom";
 
+/**
+ * Waits for a popup just closed to hand focus back to its trigger, which it
+ * does a tick later: landing outside one opened since, it would close it.
+ */
+const focusHandedBack = () => new Promise((resolve) => setTimeout(resolve));
+
 /** The open `DatePicker`'s calendar. */
 const calendar = () =>
   screen.getByRole("grid").closest<HTMLElement>("[data-slot=calendar]")!;
@@ -11,9 +17,8 @@ const calendar = () =>
  */
 export async function pickDate(picker: HTMLElement, iso: string) {
   const [year, month] = iso.split("-").map(Number);
-  // A list just closed hands focus back to its trigger a tick later, which,
-  // landing outside the calendar once it's open, would close it.
-  await new Promise((resolve) => setTimeout(resolve));
+  // A list just closed may not have handed focus back yet.
+  await focusHandedBack();
   fireEvent.click(picker);
   await screen.findByRole("grid");
   fireEvent.change(
@@ -30,4 +35,5 @@ export async function pickDate(picker: HTMLElement, iso: string) {
   if (!day || day.disabled)
     throw new Error(`The calendar doesn't offer ${iso}`);
   fireEvent.click(day);
+  await focusHandedBack();
 }
