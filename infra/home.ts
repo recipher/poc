@@ -9,9 +9,11 @@ import {
   withRdsCertificates,
 } from "./database";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
+import { entities } from "./entities";
 import { fgaLinks } from "./fga";
 import { maintenanceServer } from "./maintenance";
 import { nudgeLinks } from "./realtime";
+import { time } from "./time";
 import { network } from "./vpc";
 
 const shell = shellUrl();
@@ -40,12 +42,16 @@ declareSubscriber("home", {
 
 export const home = new sst.aws.React("Home", {
   path: "packages/home",
-  // The Nudge links, for its pages to hear its Nudges.
+  // The Nudge links, for its pages to hear its Nudges. Entities' and Time's
+  // URLs, as the Shell has them, for its server to read from each with its
+  // own credential (ADR 0107).
   link: [
     ...authLinks("home"),
     ...fgaLinks("home"),
     database,
     ...nudgeLinks.server,
+    entities,
+    time,
   ],
   domain: domain("home"),
   // Reads the Maintenance switch (ADR 0048).

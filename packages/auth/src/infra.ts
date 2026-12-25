@@ -97,6 +97,8 @@ function dotEnv(root: string): Record<string, string | undefined> {
  * `GatewayCredential` is what an App checks the MCP gateway's credential by
  * (ADR 0101): the public halves of the gateway's own key, in the same form,
  * and the Auth0 API and client its token must be for and from.
+ * `HomeCredential` is what an App checks Home's credential by (ADR 0107): the
+ * public halves of Home's own key, and Home's Auth0 client.
  */
 const platformLinkShapes = {
   Auth0: ["domain", "shellClientId"],
@@ -108,6 +110,7 @@ const platformLinkShapes = {
   NudgesSecret: ["secret"],
   Credential: ["publicKeys"],
   GatewayCredential: ["publicKeys", "audience", "clientId"],
+  HomeCredential: ["publicKeys", "clientId"],
 } as const satisfies Record<PlatformLinkName, readonly string[]>;
 
 type PlatformLinkShapes = typeof platformLinkShapes;
@@ -165,8 +168,9 @@ export function maintenanceParameterArn({
  * from (ADR 0025). Shaped as the links they rebuild: `Auth0`,
  * `SignOutRecord`, and off `qa` only `ImpersonationRecord` and
  * `ImpersonationLookup`, the server-side Nudge links (ADR 0068), and
- * `Credential`, the credential's public keys (ADR 0091), and on stages with
- * the MCP gateway `GatewayCredential` (ADR 0101), each property's name
+ * `Credential`, the credential's public keys (ADR 0091), `HomeCredential`,
+ * what Home's is checked by (ADR 0107), and on stages with the MCP gateway
+ * `GatewayCredential` (ADR 0101), each property's name
  * kebab-cased under its link's.
  * `contract` is the Contract floor (ADR 0024). The names are part of the
  * Shell–App contract: rename one by expand and contract.
@@ -501,7 +505,8 @@ export type PlatformLinkName =
   | "ImpersonationLookup"
   | NudgeLinkName
   | "Credential"
-  | "GatewayCredential";
+  | "GatewayCredential"
+  | "HomeCredential";
 
 /** The server-side Nudge links (ADR 0068): no `iot:Publish` among them. */
 type NudgeLinkName = "Realtime" | "Nudges" | "NudgesSecret";
@@ -516,6 +521,7 @@ const platformLinkNames: PlatformLinkName[] = [
   ...nudgeLinkNames,
   "Credential",
   "GatewayCredential",
+  "HomeCredential",
 ];
 
 /**
@@ -523,8 +529,13 @@ const platformLinkNames: PlatformLinkName[] = [
  * is rebuilt with its properties empty there. The gateway's (ADR 0101), so
  * that an App deploys before or after the platform publishes them, or on a
  * stage with no gateway, and refuses the gateway's credential until then.
+ * Home's (ADR 0107) for the same reason: it joined the contract after the
+ * rest, and most Apps never check it.
  */
-const optionalLinkNames: PlatformLinkName[] = ["GatewayCredential"];
+const optionalLinkNames: PlatformLinkName[] = [
+  "GatewayCredential",
+  "HomeCredential",
+];
 
 /**
  * The properties of the platform's links, rebuilt for an External App's deploy
@@ -532,7 +543,8 @@ const optionalLinkNames: PlatformLinkName[] = ["GatewayCredential"];
  * shapes the platform's own links have, so `@poc/auth` reads them unchanged.
  * With `nudges`, the server-side Nudge links too, for an App whose pages
  * hear Nudges (ADR 0068). Throws when the platform hasn't published one,
- * but for `GatewayCredential`, whose properties are then all empty.
+ * but for `GatewayCredential` and `HomeCredential`, whose properties are
+ * then all empty.
  */
 export function platformLinkProperties({
   stage,
@@ -577,8 +589,8 @@ export function platformLinkProperties({
  * The platform's links an External App rebuilds on `stage`, by name, each
  * with the DynamoDB actions it grants on its record's table: only reads
  * (`readActions`), since only the Shell changes the records. `Auth0`,
- * `Credential`, `GatewayCredential` and `ImpersonationLookup` grant
- * nothing. `ImpersonationRecord` and `ImpersonationLookup` are off `qa` only, as the platform's are. With
+ * `Credential`, `GatewayCredential`, `HomeCredential` and
+ * `ImpersonationLookup` grant nothing. `ImpersonationRecord` and `ImpersonationLookup` are off `qa` only, as the platform's are. With
  * `nudges`, the server-side Nudge links too, granting nothing: the App only
  * hands its pages tokens to subscribe, and never publishes (ADR 0068).
  */
@@ -591,6 +603,7 @@ export function platformLinkGrants(
     SignOutRecord: readActions,
     Credential: [],
     GatewayCredential: [],
+    HomeCredential: [],
   };
   return {
     ...shared,
