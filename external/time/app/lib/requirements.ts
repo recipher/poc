@@ -6,10 +6,11 @@
  * an argument.
  */
 import { employedFrom } from "./accrual.ts";
-import { lastEndedText } from "./balances.ts";
+import { leavesOfYearText } from "./late-start-text.ts";
 import { blocksOf } from "./blocks.ts";
 import { datesText, dayNumber, type DaySpan, shortDayText } from "./days.ts";
 import {
+  type CutFrom,
   leaveYearAfter,
   leaveYearBefore,
   leaveYearHolding,
@@ -129,29 +130,12 @@ const piecesWithin = (
  * Why a Requirement's length is cut down, in a sentence, as "How this
  * Entitlement is made up" says it.
  */
-function cutDownText(
+const cutDownText = (
   rule: Requirement,
   length: RuleLength,
-  { bounds, cutFrom }: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
-  from: string,
-  to: string,
-  waited: boolean,
-) {
-  const why =
-    from > bounds.start
-      ? waited
-        ? "the day after the Waiting period"
-        : "the Start date"
-      : cutFrom && lastEndedText;
-  const start = why && `${why}, ${shortDayText(from)}`;
-  const leaving = to < bounds.end && `the Leaving date, ${shortDayText(to)}`;
-  const cause = [start, leaving].filter(Boolean).join(", and ");
-  const leaves = start && leaving ? "leave" : "leaves";
-  const employed = dayNumber(to) - dayNumber(from) + 1;
-  const whole = cutFrom ?? bounds;
-  const of = dayNumber(whole.end) - dayNumber(whole.start) + 1;
-  return `${cause[0]!.toUpperCase()}${cause.slice(1)}, ${leaves} ${employed} of the Leave year’s ${of} days, so ${ruleText(rule)} is cut down to ${ruleText({ ...rule, length })}, rounded down to the nearest half day.`;
-}
+  share: Parameters<typeof leavesOfYearText>[0],
+) =>
+  `${leavesOfYearText(share)} ${ruleText(rule)} is cut down to ${ruleText({ ...rule, length })}, rounded down to the nearest half day.`;
 
 /**
  * Each Requirement of `rules` that applies in the Leave year `bounds`,
@@ -190,26 +174,26 @@ export function requirementsOf({
   pieces: readonly TimeOffSpan[];
   calendar: WorkingCalendar;
   bounds: LeaveYearBounds;
-  cutFrom?: LeaveYearBounds | undefined;
+  cutFrom?: CutFrom | undefined;
   employed: RuleEmployment;
   today: string;
 }): AppliedRequirement[] {
   const requirements = rules.filter(isRequirement);
   if (requirements.length === 0) return [];
-  const { day: firstEmployed, waited } = employedFrom(
+  const { day: from, reason } = employedFrom(
     employed.startDate,
     employed.waitingPeriod,
+    { bounds, cutFrom },
   );
-  const from = firstEmployed > bounds.start ? firstEmployed : bounds.start;
   const to =
     employed.leavingDate !== null && employed.leavingDate < bounds.end
       ? employed.leavingDate
       : bounds.end;
   if (from > to) return [];
   const wholeYear = cutFrom ?? bounds;
-  const share =
-    (dayNumber(to) - dayNumber(from) + 1) /
-    (dayNumber(wholeYear.end) - dayNumber(wholeYear.start) + 1);
+  const employedDays = dayNumber(to) - dayNumber(from) + 1;
+  const wholeDays = dayNumber(wholeYear.end) - dayNumber(wholeYear.start) + 1;
+  const share = employedDays / wholeDays;
   const whole = blocksOf(pieces, calendar);
   // The parts of the Blocks inside `span`, each with its whole Block.
   const partsIn = (span: DaySpan) =>
@@ -231,7 +215,7 @@ export function requirementsOf({
     // The Working days of its Season employed, or the Leave year's.
     const working = workingDaysBetween(
       calendar,
-      firstEmployed > span.firstDay ? firstEmployed : span.firstDay,
+      from > span.firstDay ? from : span.firstDay,
       employed.leavingDate !== null && employed.leavingDate < span.lastDay
         ? employed.leavingDate
         : span.lastDay,
@@ -274,14 +258,12 @@ export function requirementsOf({
       length,
       ...(cut && {
         cutDownFrom: rule.length,
-        madeUp: cutDownText(
-          rule,
-          length,
-          { bounds, ...(cutFrom && { cutFrom }) },
-          from,
-          to,
-          waited,
-        ),
+        madeUp: cutDownText(rule, length, {
+          from: reason && { day: from, reason },
+          to: to < bounds.end ? to : undefined,
+          days: employedDays,
+          of: wholeDays,
+        }),
       }),
     };
     return [{ ...applied, line: lineOf(applied) }];

@@ -1,25 +1,19 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
+import { balanceRowsOf } from "./balance-rows.ts";
 import {
-  balanceRowsOf,
   balancesOf as balancesIn,
   earnedBy,
-  carriedUsedText,
   entitlementOf,
-  type Leaves,
-  leavesOf,
-  leavesTableOf,
-  leavesText,
-  leftText,
-  madeUpText,
   type NoneYet,
-  noneYetText,
-  sumText,
   type Adjustment,
   type StandingDay,
-  yearEndText,
 } from "./balances.ts";
+import { type Leaves, leavesOf } from "./leaves.ts";
+import { carriedUsedText, leavesTableOf, leavesText } from "./leaves-text.ts";
+import { leftText, noneYetText, yearEndText } from "./balance-text.ts";
+import { madeUpText, sumText } from "./entitlement-text.ts";
 import type { CarryOver, YearEnd } from "./carry-overs.ts";
 import type { HeldHolidays } from "./floating-holidays.ts";
 import { leaveYearsOf } from "./leave-year.ts";
@@ -70,7 +64,11 @@ describe("An Entitlement", () => {
     ).toEqual({
       allowance: 25,
       days: 18.5,
-      proRated: { from: "2026-04-13", days: 263, of: 365 },
+      proRated: {
+        from: { day: "2026-04-13", reason: "startDate" },
+        days: 263,
+        of: 365,
+      },
     });
   });
 
@@ -105,7 +103,11 @@ describe("An Entitlement", () => {
     ).toEqual({
       allowance: 36.5,
       days: 0.5,
-      proRated: { from: "2026-12-31", days: 1, of: 365 },
+      proRated: {
+        from: { day: "2026-12-31", reason: "startDate" },
+        days: 1,
+        of: 365,
+      },
     });
   });
 
@@ -119,7 +121,11 @@ describe("An Entitlement", () => {
     ).toEqual({
       allowance: 25,
       days: 0,
-      proRated: { from: "2027-01-01", days: 0, of: 365 },
+      proRated: {
+        from: { day: "2027-01-01", reason: "startDate" },
+        days: 0,
+        of: 365,
+      },
     });
   });
 
@@ -136,7 +142,11 @@ describe("An Entitlement", () => {
     ).toEqual({
       allowance: 10,
       days: 5,
-      proRated: { from: "2026-10-01", days: 182, of: 365 },
+      proRated: {
+        from: { day: "2026-10-01", reason: "startDate" },
+        days: 182,
+        of: 365,
+      },
     });
   });
 
@@ -172,7 +182,12 @@ describe("An Entitlement", () => {
     ).toEqual({
       allowance: 25,
       days: 10,
-      proRated: { from: "2026-04-13", to: "2026-08-31", days: 141, of: 365 },
+      proRated: {
+        from: { day: "2026-04-13", reason: "startDate" },
+        to: "2026-08-31",
+        days: 141,
+        of: 365,
+      },
     });
   });
 
@@ -605,7 +620,11 @@ describe("An Entitlement's sum", () => {
         allowance: 30,
         days: 30,
         floatingHolidays: 2,
-        proRated: { from: "2026-04-01", days: 275, of: 365 },
+        proRated: {
+          from: { day: "2026-04-01", reason: "startDate" },
+          days: 275,
+          of: 365,
+        },
         adjustments: [adjustment(5, "2026-01-01")],
       }),
     ).toBe("30 → 23 pro-rated +2 Holidays +5");
@@ -2502,7 +2521,11 @@ describe("How an Entitlement is made up", () => {
         allowance: 25,
         days: 19.5,
         floatingHolidays: 1,
-        proRated: { from: "2026-04-13", days: 263, of: 365 },
+        proRated: {
+          from: { day: "2026-04-13", reason: "startDate" },
+          days: 263,
+          of: 365,
+        },
       }),
     ).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",

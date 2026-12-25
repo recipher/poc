@@ -8,7 +8,7 @@ import { makeCarryOvers } from "../app/data/carry-overs.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { createTimeOffData } from "../app/data/time-off.server.ts";
 import { createTimeData } from "../app/data/workers.server.ts";
-import { noneYetText } from "../app/lib/balances.ts";
+import { noneYetText } from "../app/lib/balance-text.ts";
 import { leaveYearText } from "../app/lib/leave-year-setting.ts";
 import { leaveYearsText } from "../app/lib/leave-year-names.ts";
 import { waitingPeriodIn, waitingPeriodText } from "../app/lib/policies.ts";

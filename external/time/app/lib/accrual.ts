@@ -1,6 +1,6 @@
 /** Monthly Accrual (ADR 0097). Worked out when read, in days or minutes. */
 import { addDays, addMonths, dayNumber } from "./days.ts";
-import type { LeaveYearBounds } from "./leave-year.ts";
+import type { LeaveYearBounds, WorkerLeaveYear } from "./leave-year.ts";
 import type { Counting, WaitingPeriod } from "./policies.ts";
 import type { StandingState } from "./time-off.ts";
 
@@ -319,19 +319,36 @@ export function waitingPeriodYoursFrom(
     : addDays(startDate, unit === "weeks" ? length * 7 : length);
 }
 
+/** The first day a Leave year counts for a Worker, where that's late, and why. */
+export interface LateStart {
+  day: string;
+  /**
+   * The Start date itself, the day after a Waiting period in which nothing is
+   * earned, or, in a cut-down year, the one after the last that had ended
+   * (ADR 0106).
+   */
+  reason: "startDate" | "waitingPeriod" | "cutDown";
+}
+
 /**
- * The first day a Type counts a Worker employed from `startDate` as
- * employed, and whether that's the day after its Waiting period (`waited`)
- * and not the Start date. The one place that says which days come before
- * employment: those of a Waiting period in which nothing is earned do, for
- * the Allowance's share and a Requirement alike, and those of one credited
- * when it ends don't (ADR 0097, ADR 0104).
+ * The first day of the Leave year `bounds` a Type counts a Worker employed
+ * from `startDate` as employed, and the reason it isn't the first of the
+ * twelve months: the year's own first day where they are by then, late only
+ * where it was cut down (`cutFrom`). The one place that says which days come
+ * before employment: those of a Waiting period in which nothing is earned do,
+ * for the Allowance's share and a Requirement alike, and those of one
+ * credited when it ends don't (ADR 0097, ADR 0104).
  */
 export function employedFrom(
   startDate: string,
   waitingPeriod: WaitingPeriod | null | undefined,
-): { day: string; waited: boolean } {
-  return waitingPeriod?.variant === "nothingUntilEnd"
-    ? { day: waitingPeriodYoursFrom(startDate, waitingPeriod), waited: true }
-    : { day: startDate, waited: false };
+  { bounds, cutFrom }: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
+): { day: string; reason: LateStart["reason"] | undefined } {
+  const waits = waitingPeriod?.variant === "nothingUntilEnd";
+  const day = waits
+    ? waitingPeriodYoursFrom(startDate, waitingPeriod)
+    : startDate;
+  return day > bounds.start
+    ? { day, reason: waits ? "waitingPeriod" : "startDate" }
+    : { day: bounds.start, reason: cutFrom && "cutDown" };
 }

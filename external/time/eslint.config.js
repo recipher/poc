@@ -160,7 +160,6 @@ export default defineConfig([
     files: [
       "app/components/policy-grid.tsx",
       "app/components/working-patterns.tsx",
-      "app/lib/balances.ts",
       "db/seeded-holiday-country-years.ts",
     ],
     rules: { "max-lines": "off" },

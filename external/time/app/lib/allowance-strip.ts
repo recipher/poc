@@ -64,7 +64,7 @@ export function allowanceStripOf(
 ): StripPart[] {
   const of = dayNumber(bounds.end) - dayNumber(bounds.start) + 1;
   const { proRated } = entitlement;
-  const from = proRated?.from ?? bounds.start;
+  const from = proRated?.from?.day ?? bounds.start;
   const to = proRated?.to ?? bounds.end;
   const periods = proRated?.periods ?? [
     {

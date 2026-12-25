@@ -6,6 +6,7 @@
 import { entitlementOf } from "./balances.ts";
 import { isIsoDate, shortDayText } from "./days.ts";
 import { type PolicyLayer, resolveType } from "./effective-policy.ts";
+import { partYearText } from "./late-start-text.ts";
 import { leaveYearDatesText } from "./leave-year-names.ts";
 import {
   leaveYearAfter,
@@ -123,19 +124,16 @@ function whyOf(
   newly: { months: number; reachedOn: string } | undefined,
   partway: boolean,
 ): { why?: string } {
-  const { days, allowance, waitingPeriod } = entitlement;
+  const { days, allowance, proRated, waitingPeriod } = entitlement;
   if (days === 0 && allowance > 0 && waitingPeriod) {
     return { why: "in the Waiting period" };
   }
-  // A Waiting period cuts a year they're employed all of too.
-  const waited = waitingPeriod?.variant === "nothingUntilEnd";
-  const cutBy = [
-    ...(partway ? ["a part year"] : []),
-    ...(waited ? ["after the Waiting period"] : []),
-  ].join(" ");
   const reasons = [
-    ...(days < allowance
-      ? [`of ${amountText(allowance, unit)}, ${cutBy}`]
+    // A Waiting period cuts a year they're employed all of too.
+    ...(days < allowance && proRated?.from
+      ? [
+          `of ${amountText(allowance, unit)}, ${partYearText(proRated.from, partway)}`,
+        ]
       : []),
     ...(newly
       ? [`${serviceText(newly.months)} on ${shortDayText(newly.reachedOn)}`]

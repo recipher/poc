@@ -3,10 +3,10 @@ import { z } from "zod";
 import {
   accrualOf,
   beyondEarnedOf,
-  type Balance,
-  cutDownYearText,
   type StandingPiece,
-} from "../lib/balances.ts";
+} from "../lib/balance-rows.ts";
+import type { Balance } from "../lib/balances.ts";
+import { cutDownYearText } from "../lib/entitlement-text.ts";
 import type { LeaveYearBounds, WorkerLeaveYear } from "../lib/leave-year.ts";
 import { leaveYearName } from "../lib/leave-year-names.ts";
 import { shownIn } from "../lib/policies.ts";

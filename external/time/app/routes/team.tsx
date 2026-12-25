@@ -22,7 +22,7 @@ import {
 } from "../lib/search";
 import { sectionPaths } from "../lib/sections";
 import { notPermitted, sectionsOf } from "../lib/sections.server";
-import { balanceLineText } from "../lib/balances";
+import { balanceLineText } from "../lib/balance-text";
 import { addDays } from "../lib/days";
 import { nowOn, todayContext } from "../lib/today.server";
 import { colourIndexes } from "../lib/type-colours";

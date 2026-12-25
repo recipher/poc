@@ -5,7 +5,8 @@ import { cn } from "@poc/ui/lib/utils";
 import { useId } from "react";
 import { Link } from "react-router";
 
-import { allThatsLeft, signedText } from "../lib/balances";
+import { allThatsLeft } from "../lib/balance-text";
+import { signedText } from "../lib/entitlement-text";
 import { type DayUnit, hoursText } from "../lib/policies";
 import {
   type CarriedUse,

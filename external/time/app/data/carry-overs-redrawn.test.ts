@@ -18,9 +18,8 @@ import { remindCarryOvers } from "./carry-over-reminders.server.ts";
 import {
   carryOverCauses,
   fixCarryOversAgain,
-  makeCarryOvers,
-  readCarryOvers,
-} from "./carry-overs.server.ts";
+} from "./carry-overs-fixed-again.server.ts";
+import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 
@@ -771,7 +770,10 @@ describe("The Leave year before a Worker started", () => {
     const [open] = await balancesIn(ada, annual, 2026, "2026-11-20");
     expect(open).toMatchObject({
       bounds: { start: "2026-01-01", end: "2026-12-31" },
-      entitlement: { days: 4, proRated: { from: "2026-11-10" } },
+      entitlement: {
+        days: 4,
+        proRated: { from: { day: "2026-11-10", reason: "startDate" } },
+      },
     });
     expect(open!.cutFrom).toBeUndefined();
   });

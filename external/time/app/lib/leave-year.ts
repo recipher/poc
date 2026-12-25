@@ -38,7 +38,7 @@ export interface WorkerLeaveYear {
    * from the day after the last closed one (ADR 0106): what its share of
    * the Allowance is a share of.
    */
-  cutFrom?: CutFrom;
+  cutFrom?: CutFrom | undefined;
   /**
    * The whole months after the Start date it started on, only where that's
    * what it goes by, not a fixed day and month (ADR 0104).
@@ -46,12 +46,11 @@ export interface WorkerLeaveYear {
   monthsAfterStart?: number;
 }
 
-/**
- * A closed Leave year: the days it counted, what it was cut from, if so,
- * and the months after the Start date it started on, if it went by that.
- */
-export interface ClosedLeaveYear extends LeaveYearBounds {
-  cutFrom?: CutFrom;
+/** What a Carry-over stores of the Leave year it closed. */
+export interface StoredLeaveYear {
+  yearFirstDay: string;
+  yearLastDay: string;
+  cutFrom?: LeaveYearBounds;
   monthsAfterStart?: number;
 }
 
@@ -66,7 +65,7 @@ export interface WorkerLeaveYears {
   /** Their first day employed. */
   startDate: string;
   /** Each closed Leave year, oldest first: the last is the last closed. */
-  closed: readonly ClosedLeaveYear[];
+  closed: readonly WorkerLeaveYear[];
 }
 
 /**
@@ -83,39 +82,66 @@ export function leaveYearsOf({
 }: {
   leaveYear: LeaveYear;
   startDate: string;
-  carryOvers: readonly {
-    yearFirstDay: string;
-    yearLastDay: string;
-    cutFrom?: LeaveYearBounds;
-    monthsAfterStart?: number;
-  }[];
+  carryOvers: readonly StoredLeaveYear[];
 }): WorkerLeaveYears {
   const closed = new Map(
-    carryOvers.map(
-      ({
-        yearFirstDay: start,
-        yearLastDay: end,
-        cutFrom,
-        monthsAfterStart,
-      }) => [
-        `${end} ${start}`,
-        {
-          start,
-          end,
-          ...(cutFrom && { cutFrom }),
-          ...(monthsAfterStart !== undefined && { monthsAfterStart }),
-        },
-      ],
-    ),
+    carryOvers.map((stored) => [
+      `${stored.yearLastDay} ${stored.yearFirstDay}`,
+      leaveYearOf(
+        { start: stored.yearFirstDay, end: stored.yearLastDay },
+        { ...stored, startDate },
+      ),
+    ]),
   );
   return {
     leaveYear,
     startDate,
     closed: [...closed.entries()]
       .sort(([a], [b]) => (a < b ? -1 : 1))
-      .map(([, bounds]) => bounds),
+      .map(([, year]) => year),
   };
 }
+
+/**
+ * The Leave year that counts the days of `bounds`, all or, cut down, some of
+ * the twelve months `cutFrom`, of a Worker employed from `startDate`, which
+ * started `monthsAfterStart` it, or on a fixed day and month: the one place
+ * one is made, named by the year its twelve months start in.
+ */
+export const leaveYearOf = (
+  { start, end }: LeaveYearBounds,
+  {
+    cutFrom,
+    startDate,
+    monthsAfterStart,
+  }: {
+    cutFrom?: LeaveYearBounds | undefined;
+    startDate: string;
+    monthsAfterStart?: number | undefined;
+  },
+): WorkerLeaveYear => ({
+  year: partsOf((cutFrom ?? { start }).start).year,
+  bounds: { start, end },
+  ...(cutFrom && {
+    cutFrom: cutDownFrom(cutFrom, startDate, monthsAfterStart),
+  }),
+  ...(monthsAfterStart !== undefined && { monthsAfterStart }),
+});
+
+/**
+ * `years` with the Worker employed from `startDate` instead, the closed ones
+ * on the days they are: as they were before it was corrected.
+ */
+export const leaveYearsWith = (
+  years: WorkerLeaveYears,
+  startDate: string,
+): WorkerLeaveYears => ({
+  ...years,
+  startDate,
+  closed: years.closed.map((year) =>
+    leaveYearOf(year.bounds, { ...year, startDate }),
+  ),
+});
 
 /**
  * The whole twelve months `leaveYear` starts in the calendar year `year` for
@@ -139,18 +165,16 @@ export function wholeLeaveYear(
 }
 
 /** The Leave year the Policy draws from the calendar year `year`. */
-function drawnIn(
+const drawnIn = (
   { leaveYear, startDate }: WorkerLeaveYears,
   year: number,
-): WorkerLeaveYear {
-  return {
-    year,
-    bounds: wholeLeaveYear(leaveYear, startDate, year),
+): WorkerLeaveYear =>
+  leaveYearOf(wholeLeaveYear(leaveYear, startDate, year), {
+    startDate,
     ...(leaveYear.from === "startDate" && {
       monthsAfterStart: leaveYear.months,
     }),
-  };
-}
+  });
 
 /**
  * The whole twelve months a cut-down Leave year was cut from, of a Worker
@@ -158,7 +182,7 @@ function drawnIn(
  * fixed day and month: with how long what's left of it lasts, by what it
  * started on, whatever the Policy says since.
  */
-export function cutDownFrom(
+function cutDownFrom(
   { start, end }: LeaveYearBounds,
   startDate: string,
   monthsAfterStart: number | undefined,
@@ -182,19 +206,6 @@ export function cutDownFrom(
   };
 }
 
-/** A closed Leave year, named by the year its twelve months started in. */
-const asClosed = (
-  { startDate }: WorkerLeaveYears,
-  { cutFrom, start, end, monthsAfterStart }: ClosedLeaveYear,
-): WorkerLeaveYear => ({
-  year: partsOf((cutFrom ?? { start }).start).year,
-  bounds: { start, end },
-  ...(cutFrom && {
-    cutFrom: cutDownFrom(cutFrom, startDate, monthsAfterStart),
-  }),
-  ...(monthsAfterStart !== undefined && { monthsAfterStart }),
-});
-
 /**
  * The Leave year that holds `day`: the closed one that does, as it closed,
  * or else the one the Policy draws, from the day after the closed one it
@@ -207,30 +218,29 @@ export function leaveYearHolding(
   day: string,
 ): WorkerLeaveYear {
   const closed = years.closed.find(
-    ({ start, end }) => start <= day && end >= day,
+    ({ bounds }) => bounds.start <= day && bounds.end >= day,
   );
-  if (closed) return asClosed(years, closed);
+  if (closed) return closed;
   const its = drawnIn(years, partsOf(day).year);
   const drawn = day < its.bounds.start ? drawnIn(years, its.year - 1) : its;
-  const before = years.closed.filter(({ end }) => end < day).at(-1);
+  const before = years.closed.filter(({ bounds }) => bounds.end < day).at(-1);
   if (!before) return drawn;
-  const after = years.closed.find(({ start }) => start > day);
+  const after = years.closed.find(({ bounds }) => bounds.start > day);
   const { start, end } = drawn.bounds;
   const bounds = {
-    start: before.end < start ? start : addDays(before.end, 1),
-    end: after && after.start <= end ? addDays(after.start, -1) : end,
+    start: before.bounds.end < start ? start : addDays(before.bounds.end, 1),
+    end:
+      after && after.bounds.start <= end
+        ? addDays(after.bounds.start, -1)
+        : end,
   };
   return bounds.start === start && bounds.end === end
     ? drawn
-    : {
-        ...drawn,
-        bounds,
-        cutFrom: cutDownFrom(
-          drawn.bounds,
-          years.startDate,
-          drawn.monthsAfterStart,
-        ),
-      };
+    : leaveYearOf(bounds, {
+        cutFrom: drawn.bounds,
+        startDate: years.startDate,
+        monthsAfterStart: drawn.monthsAfterStart,
+      });
 }
 
 /** The first and last days of whichever of `years` holds a day. */
@@ -247,11 +257,11 @@ export function leaveYearsNamed(
 ): WorkerLeaveYear[] {
   const { start } = drawnIn(years, year).bounds;
   return inDateOrder([
-    ...years.closed.map((closed) => asClosed(years, closed)),
+    ...years.closed,
     // The one drawn, wherever closed ones leave it days: from its own first
     // day, or from the day after any of them.
-    ...[start, ...years.closed.map(({ end }) => addDays(end, 1))].map((day) =>
-      leaveYearHolding(years, day),
+    ...[start, ...years.closed.map(({ bounds }) => addDays(bounds.end, 1))].map(
+      (day) => leaveYearHolding(years, day),
     ),
   ]).filter((each) => each.year === year);
 }
@@ -326,7 +336,7 @@ export function leaveYearsBetween(
 export function leaveYearsEnded(
   years: WorkerLeaveYears,
   today: string,
-  last: LeaveYearBounds | undefined = years.closed.at(-1),
+  last: LeaveYearBounds | undefined = years.closed.at(-1)?.bounds,
 ): WorkerLeaveYear[] {
   const ended = leaveYearBefore(years, leaveYearHolding(years, today).bounds);
   return last

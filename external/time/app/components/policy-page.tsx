@@ -13,7 +13,8 @@ import { countryName, isCountry } from "@poc/ui/lib/countries";
 import { Form, Link, useFetcher, useLocation } from "react-router";
 
 import type { PolicyPageData } from "../data/policy-page.server";
-import { noneYetText, sumText } from "../lib/balances";
+import { noneYetText } from "../lib/balance-text";
+import { sumText } from "../lib/entitlement-text";
 import { casesOf, casesText } from "../lib/cases";
 import { type Deadline, deadlineKinds } from "../lib/deadlines";
 import { leaveYearsText } from "../lib/leave-year-names";

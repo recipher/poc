@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import { addDays } from "./days.ts";
 import {
-  type ClosedLeaveYear,
   leaveYearHolding,
   leaveYearsEnded,
   leaveYearsOf,
+  type WorkerLeaveYear,
   type WorkerLeaveYears,
 } from "./leave-year.ts";
 import type { LeaveYear } from "./leave-year-setting.ts";
@@ -26,24 +26,14 @@ const closedBy = (
   today: string,
 ): WorkerLeaveYears => ({
   ...years,
-  closed: [
-    ...years.closed,
-    ...leaveYearsEnded(years, today).map(
-      ({ bounds, cutFrom, monthsAfterStart }) => ({
-        ...bounds,
-        ...(cutFrom && { cutFrom }),
-        ...(monthsAfterStart !== undefined && { monthsAfterStart }),
-      }),
-    ),
-  ],
+  closed: [...years.closed, ...leaveYearsEnded(years, today)],
 });
 
 /** The years of a Worker from `startDate` by `leaveYear`, none closed. */
 const yearsOf = (leaveYear: LeaveYear, startDate: string) =>
   leaveYearsOf({ leaveYear, startDate, carryOvers: [] });
 
-const text = ({ start, end }: { start: string; end: string }) =>
-  `${start} ${end}`;
+const text = ({ bounds: { start, end } }: WorkerLeaveYear) => `${start} ${end}`;
 const becoming = ({ closed }: ReturnType<typeof redrawnYearsOf>) =>
   closed.map(({ is }) => (is ? text(is) : "gone"));
 
@@ -119,14 +109,18 @@ describe("Where a fixed day and month meets the Start date", () => {
 
   it("cuts down the first year after the switch, either way", () => {
     expect(fixedFirst.closed).toEqual([
-      { start: "2026-01-01", end: "2026-12-31" },
+      { year: 2026, bounds: { start: "2026-01-01", end: "2026-12-31" } },
       {
-        start: "2027-01-01",
-        end: "2027-02-28",
+        year: 2026,
+        bounds: { start: "2027-01-01", end: "2027-02-28" },
         cutFrom: { start: "2026-03-01", end: "2027-02-28" },
         monthsAfterStart: 0,
       },
-      { start: "2027-03-01", end: "2028-02-29", monthsAfterStart: 0 },
+      {
+        year: 2027,
+        bounds: { start: "2027-03-01", end: "2028-02-29" },
+        monthsAfterStart: 0,
+      },
     ]);
     const back = closedBy(
       {
@@ -136,10 +130,14 @@ describe("Where a fixed day and month meets the Start date", () => {
       "2028-01-05",
     );
     expect(back.closed).toEqual([
-      { start: "2026-03-01", end: "2027-02-28", monthsAfterStart: 0 },
       {
-        start: "2027-03-01",
-        end: "2027-12-31",
+        year: 2026,
+        bounds: { start: "2026-03-01", end: "2027-02-28" },
+        monthsAfterStart: 0,
+      },
+      {
+        year: 2027,
+        bounds: { start: "2027-03-01", end: "2027-12-31" },
         cutFrom: { start: "2027-01-01", end: "2027-12-31" },
       },
     ]);
@@ -256,29 +254,33 @@ describe("After any run of corrections, switches and job runs", () => {
           );
           const its = redrawnYearsOf(years, startDate, today);
           steps.push(`${today}: from ${years.startDate} to ${startDate}`);
-          const kept = (fixed: readonly ClosedLeaveYear[]) =>
+          const kept = (fixed: readonly WorkerLeaveYear[]) =>
             fixed.filter(
               ({ monthsAfterStart }) => monthsAfterStart === undefined,
             );
           const why = `${seed}: ${steps.join("; ")}`;
           // Those on a fixed day keep their last day, wherever they stay.
           for (const { was, is } of its.closed) {
-            if (is) expect(is.end >= today, why).toBe(false);
-            if (is && kept([was]).length > 0) expect(is.end, why).toBe(was.end);
+            if (is) expect(is.bounds.end >= today, why).toBe(false);
+            if (is && kept([was]).length > 0) {
+              expect(is.bounds.end, why).toBe(was.bounds.end);
+            }
           }
           years = its.leaveYears;
         }
         const why = `${seed}: ${steps.join("; ")}`;
         const { closed } = years;
-        for (const [index, year] of closed.entries()) {
-          expect(year.start <= year.end, why).toBe(true);
+        for (const [index, { bounds }] of closed.entries()) {
+          expect(bounds.start <= bounds.end, why).toBe(true);
           if (index > 0) {
-            expect(year.start, why).toBe(addDays(closed[index - 1]!.end, 1));
+            expect(bounds.start, why).toBe(
+              addDays(closed[index - 1]!.bounds.end, 1),
+            );
           }
         }
         if (closed.length === 0) continue;
         // Each day in the one holding it, which begins after the one before.
-        let next = closed[0]!.start;
+        let next = closed[0]!.bounds.start;
         while (next <= addDays(today, 800)) {
           const { bounds, cutFrom } = leaveYearHolding(years, next);
           expect(bounds.start, why).toBe(next);

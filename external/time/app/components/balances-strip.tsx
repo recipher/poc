@@ -6,17 +6,14 @@ import {
 import { cn } from "@poc/ui/lib/utils";
 
 import { allowanceLineOf, type StripPart } from "../lib/allowance-strip";
+import type { Balance } from "../lib/balances";
 import {
-  type Balance,
   balanceRowsOf,
-  cutDownYearText,
   type BalanceRows,
-  leftText,
-  madeUpText,
-  noneYetText,
   type StandingPiece,
-  yearEndText,
-} from "../lib/balances";
+} from "../lib/balance-rows";
+import { cutDownYearText, madeUpText } from "../lib/entitlement-text";
+import { leftText, noneYetText, yearEndText } from "../lib/balance-text";
 import type { YearEnd } from "../lib/carry-overs";
 import { shortDayText } from "../lib/days";
 import { leaveYearDatesText } from "../lib/leave-year-names";

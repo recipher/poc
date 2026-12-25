@@ -31,12 +31,9 @@ import {
 import { entitlementsDataContext } from "../data/entitlements.server";
 import { policiesDataContext } from "../data/policies.server";
 import { timeDataContext } from "../data/workers.server";
-import {
-  type Entitlement,
-  noneYetText,
-  signedText,
-  sumText,
-} from "../lib/balances";
+import type { Entitlement } from "../lib/balances";
+import { noneYetText } from "../lib/balance-text";
+import { signedText, sumText } from "../lib/entitlement-text";
 import { carryOverStatusOf } from "../lib/carry-overs-explained";
 import { shortDayText } from "../lib/days";
 import { occasionLeftText } from "../lib/occasion-figures";

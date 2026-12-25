@@ -153,7 +153,7 @@ describe("an Allowance pro-rated by Working pattern", () => {
     ).toMatchObject({
       days: 5.5,
       proRated: {
-        from: "2025-09-01",
+        from: { day: "2025-09-01", reason: "startDate" },
         days: 122,
         of: 365,
         periods: [

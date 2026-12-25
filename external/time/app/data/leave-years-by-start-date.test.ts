@@ -4,7 +4,8 @@ import type { Country } from "@poc/ui/lib/countries";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
-import { balanceLineText, earnedBy } from "../lib/balances.ts";
+import { balanceLineText } from "../lib/balance-text.ts";
+import { earnedBy } from "../lib/balances.ts";
 import {
   noCarryOver,
   type PerLeaveYear,

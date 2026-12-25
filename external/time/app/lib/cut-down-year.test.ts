@@ -4,13 +4,12 @@ import { describe, expect, it } from "vitest";
 import {
   balancesOf,
   type Balance,
-  cutDownYearText,
   entitlementOf,
-  leavesOf,
-  madeUpText,
   type StandingDay,
-  yearEndText,
 } from "./balances.ts";
+import { leavesOf } from "./leaves.ts";
+import { cutDownYearText, madeUpText } from "./entitlement-text.ts";
+import { yearEndText } from "./balance-text.ts";
 import type { CarryOver } from "./carry-overs.ts";
 import { ruleEnding } from "./carry-overs.ts";
 import { carryOverEntryText } from "./carry-overs-explained.ts";
@@ -47,7 +46,11 @@ describe("A cut-down Leave year's Entitlement", () => {
     expect(entitlement).toEqual({
       allowance: 25,
       days: 4.5,
-      proRated: { from: "2027-01-01", cutDown: true, days: 59, of: 365 },
+      proRated: {
+        from: { day: "2027-01-01", reason: "cutDown" },
+        days: 59,
+        of: 365,
+      },
     });
     expect(madeUpText("Annual leave", entitlement)).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",
@@ -71,7 +74,11 @@ describe("A cut-down Leave year's Entitlement", () => {
       }),
     ).toMatchObject({
       days: 4.5,
-      proRated: { from: "2027-02-01", days: 59, of: 365 },
+      proRated: {
+        from: { day: "2027-02-01", reason: "startDate" },
+        days: 59,
+        of: 365,
+      },
     });
     expect(
       entitlementOf({
@@ -165,10 +172,14 @@ describe("A cut-down Leave year's Entitlement", () => {
     // Over on 1 March 2027: 31 of 365 days, 2.1.
     expect(waitingFor(24)).toMatchObject({
       days: 2.5,
-      proRated: { from: "2027-03-01", days: 31, of: 365 },
+      proRated: {
+        from: { day: "2027-03-01", reason: "waitingPeriod" },
+        days: 31,
+        of: 365,
+      },
       waitingPeriod: { yoursFrom: "2027-03-01" },
     });
-    expect(waitingFor(24).proRated?.cutDown).toBeUndefined();
+    expect(waitingFor(24).proRated?.from?.reason).not.toBe("cutDown");
   });
 });
 

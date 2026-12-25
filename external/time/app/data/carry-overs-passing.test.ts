@@ -7,12 +7,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
-import {
-  balanceRowsOf,
-  leavesOf,
-  leavesText,
-  yearEndText,
-} from "../lib/balances.ts";
+import { balanceRowsOf } from "../lib/balance-rows.ts";
+import { leavesOf } from "../lib/leaves.ts";
+import { leavesText } from "../lib/leaves-text.ts";
+import { yearEndText } from "../lib/balance-text.ts";
 import type { TypeSettings } from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
