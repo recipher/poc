@@ -508,16 +508,24 @@ describe("the Balance Tools' scheduling", () => {
 });
 
 describe("request_leave's card", () => {
-  it("says nothing of a total it would meet yet", async () => {
+  it("says when it meets a total, with what's booked already, and nothing while it doesn't", async () => {
     const worker = await aWorkerIn("NL");
+    // Monday 2 to Friday 13 March: 10 of the 20 days.
+    await asked(worker, jaarverlof, "2026-03-02", "2026-03-13", "2026-02-02");
 
     const summary = await summaryOf(
       worker,
-      { typeId: jaarverlof, firstDay: "2026-06-01", lastDay: "2026-06-30" },
+      { typeId: jaarverlof, firstDay: "2026-06-01", lastDay: "2026-06-12" },
+      "2026-05-14",
+    );
+    const short = await summaryOf(
+      worker,
+      { typeId: jaarverlof, firstDay: "2026-06-01", lastDay: "2026-06-11" },
       "2026-05-14",
     );
 
-    expect(summary).not.toMatch(/Meets/);
+    expect(summary).toMatch(/ Meets 4 weeks in the Leave year\.$/);
+    expect(short).not.toMatch(/Meets/);
   });
 
   it("adds the Requirement it meets and the Limit it breaks, as the form says them", async () => {
