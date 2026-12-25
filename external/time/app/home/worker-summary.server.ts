@@ -67,8 +67,6 @@ export type ComingUpItem =
 
 /** This week of a Worker's Timesheet, Monday to Sunday. */
 export interface HomeTimesheet {
-  state: "required" | "optional";
-  week: { firstDay: string; lastDay: string };
   /** Days with a record, Not worked among them. */
   recordedDays: number;
   /** Days something is Expected of, those to come too. */
@@ -228,20 +226,18 @@ async function timesheetNow(
   Pick<WorkerSummary, "timesheet"> &
     Pick<WorkerAttention, "missingTimesheetDays">
 > {
-  const { state } = policy.timesheet.timesheet;
-  if (state === "off") return { timesheet: null, missingTimesheetDays: 0 };
+  if (policy.timesheet.timesheet.state === "off") {
+    return { timesheet: null, missingTimesheetDays: 0 };
+  }
   const firstDay = mondayOf(today);
-  const lastDay = addDays(firstDay, 6);
   const timesheets = context.get(timesheetDataContext);
   const [days, missing] = await Promise.all([
-    timesheets.days(worker.id, firstDay, lastDay),
+    timesheets.days(worker.id, firstDay, addDays(firstDay, 6)),
     timesheets.missingDays(worker.id, nowOn(today)),
   ]);
   return {
     missingTimesheetDays: missing.length,
     timesheet: {
-      state,
-      week: { firstDay, lastDay },
       recordedDays: days.filter(isRecorded).length,
       expectedDays: days.filter(isExpected).length,
       missingDays: missing.filter((date) => date >= firstDay).length,

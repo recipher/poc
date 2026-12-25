@@ -23,7 +23,6 @@ import {
   type RequestToDecideView,
   type RequestWarning,
 } from "../lib/requests-to-decide.server";
-import type { StandingState } from "../lib/time-off";
 import { nowOn, todayContext } from "../lib/today.server";
 import { readWorkerYear } from "../lib/worker-year.server";
 
@@ -68,18 +67,19 @@ export interface LeaveToDecide extends ManagedTimeOff {
   warnings: RequestWarning[];
 }
 
-/** Time off that's confirmed, so never Requested. */
-export interface OffItem extends ManagedTimeOff {
-  state: Exclude<StandingState, "requested">;
-}
-
 /** `GET /home`'s `manager`: what Home shows a User of the Workers they manage. */
 export interface ManagerSummary {
+  /**
+   * The id of the one Account it's all of, or `null` when it's of every one
+   * the User manages, so that Home shows nothing under another's name.
+   */
+  account: string | null;
   attention: ManagerAttention;
   leaveToDecide: { items: LeaveToDecide[]; hasMore: boolean };
+  /** Time off that's confirmed, so never Requested. */
   whosOff: {
-    today: OffItem[];
-    upcoming: { items: OffItem[]; hasMore: boolean };
+    today: ManagedTimeOff[];
+    upcoming: { items: ManagedTimeOff[]; hasMore: boolean };
   };
 }
 
@@ -104,14 +104,14 @@ export async function managerSummaryOf(
     await timeData.managedAccounts(asker),
   );
   if (accounts.length === 0) return undefined;
-  const chosen = accounts.filter(({ id }) => id === account);
+  const chosen = accounts.find(({ id }) => id === account);
   // Whom they manage as FGA says it, the Copy's Accounts lagging.
   const { managed, owned } = await timeData.sections(
     asker,
     getUser(context).email,
   );
   const workers = await homeData.workersOn(
-    chosen.length > 0 ? chosen : accounts,
+    chosen ? [chosen] : accounts,
     managed,
   );
   const byId = new Map(workers.map((worker) => [worker.id, worker]));
@@ -132,6 +132,7 @@ export async function managerSummaryOf(
       whosOffAmong(context, byId, today),
     ]);
   return {
+    account: chosen?.id ?? null,
     attention: {
       requestedLeave: requests.count,
       missingTimesheetDays: Object.values(missing).reduce((a, b) => a + b, 0),
@@ -259,14 +260,14 @@ async function whosOffAmong(
     .get(homeDataContext)
     .timeOffWith([...now, ...shown]);
   const itemsOf = (ids: readonly string[]) =>
-    ids.flatMap((id): OffItem[] => {
+    ids.flatMap((id): ManagedTimeOff[] => {
       const piece = pieces.get(id);
       const worker = piece && byId.get(piece.workerId);
       if (!worker) return [];
       // Unless it was cancelled meanwhile.
       const { state } = piece;
       return state === "approved" || state === "recorded"
-        ? [{ ...itemOf(piece, worker), state }]
+        ? [itemOf(piece, worker)]
         : [];
     });
   return {

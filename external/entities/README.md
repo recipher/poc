@@ -211,11 +211,7 @@ Entities offers the Assistant and **External agents** ([ADR 0101](../../docs/adr
 
 ## What Home reads
 
-Home's server asks `GET /home` for what an Administrator's Home shows of Entities ([ADR 0107](../../docs/adr/0107-home-proves-the-user-to-an-app-it-reads-from-with-a-signing-key-of-its-own.md)): `{ draftSchedules: { drafts, outOfDate } }`, the Drafts of every Pay group, Cycle and Off-cycle, and how many are Out of date, each recalculated as the Schedules list does. It takes Home's credential alone, in the `X-Poc-Credential` header, never a Session or the Shell's credential. `app/lib/home-endpoint.server.ts` wraps the root's Maintenance, sign-in and App gate at that path, as `tools` does at its own, so it answers in the tool endpoints' JSON:
-
-- **401** `{ error: "credential" }` for no credential, or one refused;
-- **403** `{ error: "not_permitted" }` for anyone but an Administrator;
-- **503** `{ error: "maintenance", maintenance: true }` under Maintenance, or `{ error: "unavailable" }` when FGA or the Session's records don't answer, or the `HomeCredential` link is empty. The platform publishes what that link holds, and Entities reads it only as it deploys, so deploy Entities again once the platform first has.
+Home's server asks `GET /home` for what an Administrator's Home shows of Entities ([ADR 0107](../../docs/adr/0107-home-proves-the-user-to-an-app-it-reads-from-with-a-signing-key-of-its-own.md)): the Drafts of every Pay group, Cycle and Off-cycle, and how many are Out of date, each recalculated as the Schedules list does. It takes Home's credential alone, in the `X-Poc-Credential` header, never a Session or the Shell's credential. `@poc/tools`' [`homeEndpoint`](../../packages/tools/README.md#what-home-reads) serves it (`app/lib/home-endpoint.server.ts`), refusing as the Tools' endpoints do, with a 403 for anyone but an Administrator. It answers 503 while the `HomeCredential` link is empty: the platform publishes what that link holds, and Entities reads it only as it deploys, so deploy Entities again once the platform first has.
 
 ## Setup
 
