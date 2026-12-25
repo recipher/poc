@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { testDb } from "@poc/db/testing";
+import { requirementNotYetBookedDetail } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { readHistory } from "@poc/history";
 import { sql } from "kysely";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { migrations } from "../../db/migrations/index.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
@@ -26,7 +27,7 @@ import { createTimeData } from "./workers.server.ts";
 
 // A Requirement of a total (ADR 0099) in a Policy: set, read, layered and
 // refused by the actions and the checks, then how a Worker's days carried
-// into the Leave year count towards it, and that the job reminds nobody.
+// into the Leave year count towards it, and when the job reminds them of it.
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -242,12 +243,17 @@ describe("a Worker's total", () => {
   // end of March 2027.
   const sione = seededWorkers.find(({ name }) => name === "Sione Taufa")!;
   let typeId = "";
+  let otherTypeId = "";
 
-  const recorded = async (firstDay: string, lastDay: string) => {
+  const recorded = async (
+    firstDay: string,
+    lastDay: string,
+    ofType = typeId,
+  ) => {
     const result = await timeOff.addTimeOff(
       {
         workerId: sione.id,
-        typeId,
+        typeId: ofType,
         firstDay,
         lastDay,
         startsAfternoon: false,
@@ -274,6 +280,12 @@ describe("a Worker's total", () => {
         },
         schedulingRules: [fourWeeks],
       },
+    });
+    otherTypeId = (await added("Parental leave")).id;
+    await policies.setPolicyType(await defaultId(), otherTypeId, {
+      approval: true,
+      backdating: "unlimited",
+      counting: { per: "none" },
     });
     await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
       owner,
@@ -302,10 +314,100 @@ describe("a Worker's total", () => {
     ).toEqual(["4 weeks in the Leave year: 2 weeks booked, 2 still to book"]);
   });
 
-  it("sends no reminder", async () => {
-    // Every day in the last two months before the year ends.
-    for (const today of ["2027-11-08", "2027-11-22", "2027-12-06"]) {
-      expect(await remindRequirements(db, today)).toBe(0);
+  /** The reminders of Sione's total that a run on `today` sends. */
+  const remindedOn = async (today: string) => {
+    await db.deleteFrom("outbox").execute();
+    await remindRequirements(db, today);
+    const rows = await db
+      .selectFrom("outbox")
+      .select("detail")
+      .where("detailType", "=", "Requirement not yet booked")
+      .execute();
+    return rows
+      .map(({ detail }) => requirementNotYetBookedDetail.parse(detail))
+      .filter(
+        (detail) => detail.workerId === sione.id && detail.typeId === typeId,
+      );
+  };
+  const employed = (dates: { startDate?: string; leavingDate?: string }) =>
+    owner
+      .updateTable("workerCopies")
+      .set(dates)
+      .where("id", "=", sione.id)
+      .execute();
+
+  afterEach(async () => {
+    await owner
+      .updateTable("workerCopies")
+      .set({ startDate: sione.startDate, leavingDate: null })
+      .where("id", "=", sione.id)
+      .execute();
+  });
+
+  it("is reminded of once, with what's still to book, 28 days before the last day that fits", async () => {
+    // 2 weeks are missing: from Monday 20 December to Friday 31, so it's
+    // due from Monday 22 November.
+    expect(await remindedOn("2027-11-21")).toEqual([]);
+
+    expect(await remindedOn("2027-11-22")).toEqual([
+      {
+        id: expect.any(String),
+        by: { id: "system", name: "System", email: "" },
+        workerId: sione.id,
+        workerName: "Sione Taufa",
+        typeId,
+        typeName: "Annual leave",
+        leaveYear: { firstDay: "2027-01-01", lastDay: "2027-12-31" },
+        rule: "4 weeks in the Leave year",
+        stillToBook: "2 weeks",
+        lastStart: "2027-12-20",
+        paths: { worker: "/my-time-off", approvers: `/team/${sione.id}` },
+      },
+    ]);
+
+    expect(await remindedOn("2027-11-23")).toEqual([]);
+    expect(await remindedOn("2027-12-20")).toEqual([]);
+  });
+
+  it("is reminded of by the next run after one missed, up to the last day that fits", async () => {
+    // Nothing booked in 2028: from Monday 4 December to Friday 29, so due
+    // from Monday 6 November, whose run is missed.
+    expect(await remindedOn("2028-11-09")).toMatchObject([
+      { stillToBook: "4 weeks", lastStart: "2028-12-04" },
+    ]);
+    // 2029's is Tuesday 4 December.
+    expect(await remindedOn("2029-12-05")).toEqual([]);
+  });
+
+  it("isn't reminded of once it's booked", async () => {
+    await recorded("2030-03-04", "2030-03-15");
+    await recorded("2030-07-01", "2030-07-12");
+
+    // With nothing booked, it would be from Wednesday 4 December.
+    expect(await remindedOn("2030-12-02")).toEqual([]);
+  });
+
+  it("is reminded of while it still fits before other Time off, and not once it no longer does", async () => {
+    // Parental leave from Monday 1 September 2031 into 2032 leaves the 4
+    // weeks from Monday 4 August.
+    await recorded("2031-09-01", "2032-12-10", otherTypeId);
+
+    expect(await remindedOn("2031-07-06")).toEqual([]);
+    expect(await remindedOn("2031-07-07")).toMatchObject([
+      { stillToBook: "4 weeks", lastStart: "2031-08-04" },
+    ]);
+    // 2032 has only the 15 Working days after Friday 10 December.
+    for (const today of ["2032-11-15", "2032-12-03", "2032-12-13"]) {
+      expect(await remindedOn(today)).toEqual([]);
     }
+  });
+
+  it("isn't reminded of where it doesn't apply, or the Worker has left", async () => {
+    // Starting on Friday 30 December 2033, 2 of 365 days: cut to nothing.
+    await employed({ startDate: "2033-12-30" });
+    expect(await remindedOn("2033-12-05")).toEqual([]);
+
+    await employed({ startDate: sione.startDate, leavingDate: "2034-11-24" });
+    expect(await remindedOn("2034-12-01")).toEqual([]);
   });
 });

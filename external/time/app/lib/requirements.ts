@@ -224,7 +224,7 @@ interface Judging {
  * rounded down to the half day, a week as many as the Worker works one on
  * the first day, with why. None where they're employed on no day of it.
  */
-function employedPartOf({
+export function employedPartOf({
   calendar,
   bounds,
   cutFrom,
