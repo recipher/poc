@@ -87,7 +87,7 @@ describe("the list of Policies", () => {
     const links = (await list.findAllByRole("link")).map(
       (link) => link.getAttribute("aria-label") ?? "",
     );
-    expect(links[0]).toBe("Default, 65 Workers");
+    expect(links[0]).toBe("Default, 68 Workers");
     // Lotte Peeters is Cobalt's in Belgium; Thomas Dubois is Granite's.
     const belgium = links.indexOf("Belgium, 2 Workers");
     expect(links[belgium + 1]).toBe("Cobalt Facilities, 1 Worker");
@@ -131,7 +131,7 @@ describe("the list of Policies", () => {
     expect(Number(at)).toBeGreaterThan(1);
     expect(list.getByRole("link", { name: /^Yemen/ })).toBeInTheDocument();
     expect(list.getAllByRole("link")[0]).toHaveAccessibleName(
-      "Default, 65 Workers",
+      "Default, 68 Workers",
     );
 
     fireEvent.click(pager.getByRole("button", { name: "Previous page" }));
@@ -141,7 +141,7 @@ describe("the list of Policies", () => {
     ).toBeInTheDocument();
     expect(list.queryByRole("link", { name: /^Yemen/ })).toBeNull();
     expect(list.getAllByRole("link")[0]).toHaveAccessibleName(
-      "Default, 65 Workers",
+      "Default, 68 Workers",
     );
   });
 

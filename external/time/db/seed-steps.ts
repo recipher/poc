@@ -18,13 +18,13 @@ import type { DB } from "./types.ts";
  * next Step, one just reached and none left by Impersonating (the README's
  * table): a contract's on Evergreen Maintenance's Policy in the Dominican
  * Republic, and South Korea's amounts on its Country Policy, both on the
- * Default Policy's fixed Leave year. Written once, under a guard of its
+ * Default Policy's fixed Leave year until `seedLeaveYears` moves South
+ * Korea's. Written once, under a guard of its
  * own, only while no Policy has Steps, so a stage seeded before it gets
  * them on the deploy that adds it. Its Workers have no Time off by it, and
  * it sends nothing.
  *
- * It goes last, by `writeOnSeededPolicies`' rule, after the Carry-overs are
- * made, so the Leave year before the one it runs in closed without Steps.
+ * It goes by `writeOnSeededPolicies`' rule, after the Carry-overs are made, so the Leave year before the one it runs in closed without Steps.
  */
 export async function seedSteps(db: Kysely<DB>): Promise<void> {
   await seedingInOne(db, noStepsYet, async (db, publisher) => {
@@ -62,8 +62,7 @@ const perYear = (allowance: number, steps?: Steps): TypeSettings => ({
  * Republic's 14 Working days, over which a contract gives 25 and 1 more a
  * year up to 30, each from the next Leave year; and South Korea's 15, with
  * 1 more every 2 years from 3, up to 25, each for the Leave year it's
- * reached in. South Korea's law runs each Worker's year from their Start
- * date; here it's the Default Policy's.
+ * reached in.
  */
 const policiesOf = (annual: string): SeededPolicy[] => [
   {

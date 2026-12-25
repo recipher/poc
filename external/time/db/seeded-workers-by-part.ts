@@ -131,8 +131,8 @@ export const parentalLeaveWorkers = [
 
 /**
  * Workers on Evergreen Maintenance, whose Owner is Mei Tanaka, in South
- * Korea that Time's Steps are seen with (ADR 0105), Park Seo-yeon the only
- * seeded Worker with a Service date.
+ * Korea that Time's Steps are seen with (ADR 0105), Park Seo-yeon with a
+ * Service date.
  */
 export const steppedWorkers = [
   {
@@ -158,6 +158,52 @@ export const steppedWorkers = [
     email: "parkseoyeon@recipher.co.uk",
     startDate: "2021-04-05",
     serviceDate: "2004-11-01",
+    accountId: evergreen,
+  },
+] satisfies Seeded[];
+
+/**
+ * Workers on Evergreen Maintenance that Leave years by each Worker's Start
+ * date are seen with (ADR 0104), beside those in South Korea above: one in
+ * a first part year in Japan, one in Austria whose Service date brings a
+ * Step, and one in South Korea whose Leave year is cut down (ADR 0106).
+ */
+export const ownLeaveYearWorkers = [
+  {
+    id: "01M6SMW40093PDDNWFM36NAH0D",
+    name: "Yui Nakamura",
+    role: "Surveyor",
+    status: "Active",
+    location: "Osaka",
+    country: "JP",
+    region: "JP-27",
+    email: "yuinakamura@recipher.co.uk",
+    startDate: "2026-06-01",
+    accountId: evergreen,
+  },
+  {
+    id: "01M7KCVA009S6233ZMFB22784T",
+    name: "Lukas Gruber",
+    role: "Carpenter",
+    status: "Active",
+    location: "Vienna",
+    country: "AT",
+    region: "AT-9",
+    email: "lukasgruber@recipher.co.uk",
+    startDate: "2026-02-02",
+    serviceDate: "2001-10-15",
+    accountId: evergreen,
+  },
+  {
+    id: "01M8D4TG0020AYCEJZK2BECW1H",
+    name: "Lee Ji-woo",
+    role: "Surveyor",
+    status: "Active",
+    location: "Incheon",
+    country: "KR",
+    region: "KR-28",
+    email: "leejiwoo@recipher.co.uk",
+    startDate: "2022-09-01",
     accountId: evergreen,
   },
 ] satisfies Seeded[];

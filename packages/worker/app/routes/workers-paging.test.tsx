@@ -114,7 +114,7 @@ async function add(name: string, role: string) {
   return added.value.id;
 }
 
-// Before the cases that add Workers, so the 65 seeded in use fill the pages.
+// Before the cases that add Workers, so the 68 seeded in use fill the pages.
 describe("the Workers list's page size", () => {
   it("shows the size asked for, keeping it on Previous and Next", async () => {
     renderAt("/?page=2&size=20");
@@ -158,7 +158,7 @@ describe("the Workers list's page size", () => {
     renderAt("/?size=500");
 
     expect(await screen.findByText("Page 1 of 1")).toBeInTheDocument();
-    expect(rows()).toHaveLength(65);
+    expect(rows()).toHaveLength(68);
     expect(list().getByRole("link", { name: "Show archived" })).toHaveAttribute(
       "href",
       "/?archived&size=100",
@@ -196,7 +196,7 @@ describe("the Workers list's page size", () => {
 
   it("keeps the size through a search, starting at page 1", async () => {
     renderAt("/?page=3&size=5");
-    await screen.findByText("Page 3 of 13");
+    await screen.findByText("Page 3 of 14");
 
     fireEvent.change(list().getByRole("searchbox"), {
       target: { value: "a" },
@@ -296,8 +296,8 @@ describe("the Workers list's pages", () => {
     renderAt("/?page=9");
 
     expect(await screen.findByText("Page 7 of 7")).toBeInTheDocument();
-    expect(names()).toHaveLength(5);
-    expect(names().at(-1)).toBe("Youssef Mansour");
+    expect(names()).toHaveLength(8);
+    expect(names().at(-1)).toBe("Yui Nakamura");
     expect(pager().getByRole("button", { name: "Next page" })).toBeDisabled();
     expect(
       pager().getByRole("link", { name: "Previous page" }),

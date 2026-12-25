@@ -88,7 +88,7 @@ describe("Home, for an Administrator", () => {
     const figures = screen.getByRole("region", { name: "Key figures" });
     const cards = figures.querySelectorAll("[data-slot=card]");
     expect([...cards].map((card) => card.textContent)).toEqual([
-      "Active workers53of 65 Workers",
+      "Active workers56of 68 Workers",
       "Open accounts7of 8 Accounts",
       "Jobs this week317+12% on last week",
       "Revenue£48,250+8% on last week",
@@ -103,7 +103,7 @@ describe("Home, for an Administrator", () => {
       name: /Active workers/,
     });
     expect(workers).toHaveAttribute("href", "https://shell.example/worker");
-    expect(workers).toHaveTextContent("53of 65 Workers");
+    expect(workers).toHaveTextContent("56of 68 Workers");
     const accounts = within(figures).getByRole("link", {
       name: /Open accounts/,
     });

@@ -131,6 +131,13 @@ const steppedWorkers = [
   ["01M5ZWWY000Z37ZN059GPKQTMT", "Park Seo-yeon", "2021-04-05", "2004-11-01"],
 ];
 
+/** The three Leave years by the Start date are seen with, the same. */
+const ownLeaveYearWorkers = [
+  ["01M6SMW40093PDDNWFM36NAH0D", "Yui Nakamura", "2026-06-01", null],
+  ["01M7KCVA009S6233ZMFB22784T", "Lukas Gruber", "2026-02-02", "2001-10-15"],
+  ["01M8D4TG0020AYCEJZK2BECW1H", "Lee Ji-woo", "2022-09-01", null],
+];
+
 const workers = () =>
   owner.selectFrom("workerCopies").selectAll().orderBy("id").execute();
 const accounts = () =>
@@ -154,14 +161,14 @@ const countryYears = () =>
     .execute();
 
 describe("Time's seed", () => {
-  it("holds a Copy of the platform's 65 seeded Workers, 56 of them on its 8 seeded Accounts, at version 1, none Archived", async () => {
+  it("holds a Copy of the platform's 68 seeded Workers, 59 of them on its 8 seeded Accounts, at version 1, none Archived", async () => {
     const held = await workers();
     const accountIds = new Set((await accounts()).map(({ id }) => id));
 
-    expect(held).toHaveLength(65);
+    expect(held).toHaveLength(68);
     expect(
       held.filter(({ accountId }) => accountId && accountIds.has(accountId)),
-    ).toHaveLength(56);
+    ).toHaveLength(59);
     expect(held.filter(({ accountId }) => accountId === null)).toHaveLength(9);
     for (const worker of held) {
       expect(worker).toMatchObject({ archived: false, version: 1 });
@@ -200,8 +207,11 @@ describe("Time's seed", () => {
     );
   });
 
-  it("holds the two Workers on Evergreen Maintenance in South Korea that Steps are seen with, one with a Service date, as Worker seeds them", async () => {
-    const held = (await workers()).filter(({ country }) => country === "KR");
+  it("holds the five Workers on Evergreen Maintenance that Steps and Leave years by the Start date are seen with, two with a Service date, as Worker seeds them", async () => {
+    const seenWith = [...steppedWorkers, ...ownLeaveYearWorkers];
+    const held = (await workers()).filter(({ id }) =>
+      seenWith.some(([its]) => its === id),
+    );
 
     expect(
       held.map(({ id, name, startDate, serviceDate }) => [
@@ -210,7 +220,7 @@ describe("Time's seed", () => {
         startDate,
         serviceDate,
       ]),
-    ).toEqual(steppedWorkers);
+    ).toEqual(seenWith);
   });
 
   it("holds a Copy of the platform's 8 seeded Accounts, with their Owners, Regions and members, and no Closures or Worked Holidays", async () => {

@@ -24,13 +24,14 @@ const granite = seededAccount("Granite & Co");
 const harbour = seededAccount("Harbour Property Group");
 
 /**
- * Today's 65 Workers, ULIDs included: the only copy. 56 of them work for one
+ * Today's 68 Workers, ULIDs included: the only copy. 59 of them work for one
  * of Account's seeded Accounts, at least 5 to each, and 9 for none. Two have
  * a Leaving date, one gone and one to come, and one started in 2026, for
  * Time, and nine on Cobalt Facilities are those Time's parental leave is seen
- * with. Two on Evergreen Maintenance are those its Steps are seen with, one of
- * them the only Worker with a Service date. Time's hand-kept Copy of them (`external/time/db/seeded-workers.ts`)
- * matches. The rest have no Leaving date.
+ * with. Two on Evergreen Maintenance are those its Steps are seen with, and
+ * three its Leave years by each Worker's Start date; one of each has a Service
+ * date, the only two. Time's hand-kept Copy of them
+ * (`external/time/db/seeded-workers.ts`) matches. The rest have no Leaving date.
  */
 export const workers = (
   [
@@ -825,6 +826,45 @@ export const workers = (
       email: "parkseoyeon@recipher.co.uk",
       startDate: "2021-04-05",
       serviceDate: "2004-11-01",
+      accountId: evergreen,
+    },
+    // Workers on Evergreen Maintenance that Time's Leave years by each
+    // Worker's Start date are seen with (ADR 0104), one with a Service date.
+    {
+      id: "01M6SMW40093PDDNWFM36NAH0D",
+      name: "Yui Nakamura",
+      role: "Surveyor",
+      status: "Active",
+      location: "Osaka",
+      country: "JP",
+      region: "JP-27",
+      email: "yuinakamura@recipher.co.uk",
+      startDate: "2026-06-01",
+      accountId: evergreen,
+    },
+    {
+      id: "01M7KCVA009S6233ZMFB22784T",
+      name: "Lukas Gruber",
+      role: "Carpenter",
+      status: "Active",
+      location: "Vienna",
+      country: "AT",
+      region: "AT-9",
+      email: "lukasgruber@recipher.co.uk",
+      startDate: "2026-02-02",
+      serviceDate: "2001-10-15",
+      accountId: evergreen,
+    },
+    {
+      id: "01M8D4TG0020AYCEJZK2BECW1H",
+      name: "Lee Ji-woo",
+      role: "Surveyor",
+      status: "Active",
+      location: "Incheon",
+      country: "KR",
+      region: "KR-28",
+      email: "leejiwoo@recipher.co.uk",
+      startDate: "2022-09-01",
       accountId: evergreen,
     },
   ] satisfies Omit<Insertable<Workers>, Audit>[]
