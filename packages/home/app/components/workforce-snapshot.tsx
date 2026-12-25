@@ -2,11 +2,10 @@ import type { AppSlug } from "@poc/chrome/apps";
 
 import type { AccountsPulse } from "../data/dashboard.server";
 import type { NamedAccount } from "../data/sections.server";
+import { formatCount } from "../lib/counted";
 import { BriefingPanel } from "./briefing";
 import { MaintenanceBadge } from "./maintenance-badge";
 import { StartersAndLeavers } from "./workforce-changes";
-
-const count = new Intl.NumberFormat("en-GB");
 
 /**
  * How many Workers the User's Accounts have, or `scoped` alone, and who
@@ -23,8 +22,8 @@ export function WorkforceSnapshot({
   maintenance: readonly AppSlug[];
 }) {
   const aside = [
-    workers.onLeave > 0 && `${count.format(workers.onLeave)} On leave`,
-    workers.inactive > 0 && `${count.format(workers.inactive)} Inactive`,
+    workers.onLeave > 0 && `${formatCount(workers.onLeave)} On leave`,
+    workers.inactive > 0 && `${formatCount(workers.inactive)} Inactive`,
   ].filter((each) => each !== false);
   return (
     <BriefingPanel
@@ -39,7 +38,7 @@ export function WorkforceSnapshot({
     >
       <p className="text-xs text-muted-foreground">
         <span className="text-2xl font-semibold text-foreground tabular-nums">
-          {count.format(workers.total)}
+          {formatCount(workers.total)}
         </span>{" "}
         {[workers.total === 1 ? "Worker" : "Workers", ...aside].join(" · ")}
       </p>

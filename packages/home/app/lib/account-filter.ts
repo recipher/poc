@@ -12,3 +12,16 @@ export const accountFilter = ({
   scoped,
 }: ManagedAccounts): string | null =>
   scoped && active.length + archived.length > 1 ? scoped.id : null;
+
+/**
+ * `path`, a list in another App, narrowed to `account` when there is one, by
+ * the filter `name` as that App has it in its address.
+ */
+export function ofAccount(
+  path: string,
+  account: string | null,
+  name = "account",
+): string {
+  if (account === null) return path;
+  return `${path}${path.includes("?") ? "&" : "?"}${name}=${account}`;
+}

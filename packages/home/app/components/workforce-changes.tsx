@@ -77,7 +77,7 @@ function Changes({
         {title}
       </PanelHeading>
       <ul aria-label={title} className="divide-y divide-border/70">
-        {changes.map(({ id, name, date, account }) => (
+        {changes.map(({ id, name, date, accountName }) => (
           <li key={id}>
             <ShellLink
               app="worker"
@@ -87,8 +87,10 @@ function Changes({
               <span className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="font-medium">{name}</span>
                 {!scoped && (
-                  <Badge variant={account === null ? "secondary" : "outline"}>
-                    {account ?? "Unallocated"}
+                  <Badge
+                    variant={accountName === null ? "secondary" : "outline"}
+                  >
+                    {accountName ?? "Unallocated"}
                   </Badge>
                 )}
               </span>

@@ -56,8 +56,6 @@ export const workerBody = {
     hasMore: true,
   },
   timesheet: {
-    state: "required",
-    week: { firstDay: "2027-06-07", lastDay: "2027-06-13" },
     recordedDays: 2,
     expectedDays: 5,
     missingDays: 1,
@@ -120,7 +118,6 @@ export function managerBody(id: string, name = "Acme Construction") {
           typeName: "Sickness",
           firstDay: "2027-06-01",
           lastDay: null,
-          state: "recorded",
         },
       ],
       upcoming: {
@@ -135,7 +132,6 @@ export function managerBody(id: string, name = "Acme Construction") {
             firstDay: "2027-06-15",
             lastDay: "2027-06-15",
             endsMorning: true,
-            state: "approved",
           },
         ],
         hasMore: true,

@@ -11,17 +11,17 @@ import type { Route } from "./+types/answers";
 /**
  * What other Apps answer for Home, as promises (ADR 0108). Its page's parent
  * route, not part of the page's own loader, so that a Nudge, which is only
- * ever about a Copy, needn't ask them again.
+ * ever about a Copy, needn't ask them again. When one changes what Home
+ * needs of Time, the page asks again itself (`components/sections-home.tsx`).
  */
 export function loader({ request, context }: Route.LoaderArgs) {
-  const account = accountAskedFor(request);
   // The page's own loader says what went wrong if this rejects.
-  const home = homeOf(context, account).catch((): HomeOf => ({
+  const home = homeOf(context, accountAskedFor(request)).catch((): HomeOf => ({
     view: "unavailable",
   }));
   return {
     draftSchedules: home.then((home) => askDraftSchedules(context, home)),
-    time: home.then((home) => askTime(context, home, account)),
+    time: home.then((home) => askTime(context, home)),
   };
 }
 

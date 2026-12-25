@@ -1,5 +1,9 @@
 import type { StreamedState } from "../components/streamed";
-import type { ManagerSummary, TimeSummary } from "./time-summary.server";
+import type {
+  ManagerSummary,
+  TimeAnswer,
+  TimeSummary,
+} from "./time-summary.server";
 
 /** What a section shows of its part of Time's answer. */
 export type TimePart<T> =
@@ -13,21 +17,21 @@ export type TimePart<T> =
   | { kind: "absent" };
 
 /**
- * The part of Time's answer that `pick` takes: undefined for none, and
- * `"waiting"` for one that's about something else, until the next comes.
+ * The part of Time's answer that `pick` takes: undefined for none. When it's
+ * `unasked`, the answer wasn't asked for what's needed now, so says nothing
+ * of it, and the part waits for the next.
  */
 export function timePart<T>(
-  { answer, waiting, slow }: StreamedState<TimeSummary>,
-  pick: (summary: TimeSummary) => T | "waiting" | undefined,
+  { answer, waiting, slow }: StreamedState<TimeAnswer>,
+  unasked: boolean,
+  pick: (summary: TimeSummary) => T | undefined,
 ): TimePart<T> {
   if (!answer) return { kind: "waiting", slow };
   if (answer.kind === "failed") return { kind: "failed", waiting, slow };
-  if (answer.kind !== "data") return answer;
-  const data = pick(answer.data);
-  if (data === undefined) return { kind: "absent" };
-  return data === "waiting"
-    ? { kind: "waiting", slow }
-    : { kind: "data", data };
+  if (answer.kind === "maintenance") return answer;
+  if (unasked) return { kind: "waiting", slow };
+  const data = answer.kind === "data" ? pick(answer.data) : undefined;
+  return data === undefined ? { kind: "absent" } : { kind: "data", data };
 }
 
 /** Whether to show Leave to decide: hidden once there's none. */

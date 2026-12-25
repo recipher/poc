@@ -10,7 +10,7 @@ import { withUser } from "@poc/auth/react-router.server";
 import { FgaUnavailable, type ListCache } from "@poc/fga";
 import { fgaContext } from "@poc/fga/react-router.server";
 import { defineTool } from "@poc/tools";
-import { toolEndpoints } from "@poc/tools/react-router.server";
+import { homeEndpoint, toolEndpoints } from "@poc/tools/react-router.server";
 import type { MiddlewareFunction, RouterContextProvider } from "react-router";
 import { z } from "zod";
 
@@ -21,13 +21,7 @@ import {
   workerBody,
 } from "../../home/app/test/time-answer.ts";
 import { timeUrl } from "./config.ts";
-import {
-  answering,
-  fga,
-  homeGate,
-  homeSignIn,
-  standInAuth,
-} from "./stand-in.ts";
+import { answering, fga, notFound, standInAuth } from "./stand-in.ts";
 
 const auth = standInAuth("time", timeUrl);
 
@@ -158,12 +152,19 @@ async function homeSummary(
   return {
     ...(owned.length > 0 && { worker: workerBody }),
     ...(managed.length > 0 && {
-      manager: inScope
-        ? managerBody(inScope.id, inScope.name)
-        : quietManagerBody,
+      manager: {
+        ...(inScope ? managerBody(inScope.id, inScope.name) : quietManagerBody),
+        account: managed.includes(account ?? "") ? account : null,
+      },
     }),
   };
 }
+
+const home = homeEndpoint({
+  slug: "time",
+  checkHomeCredential: auth.checkHomeCredential,
+  read: ({ request, context }) => homeSummary(request, context),
+});
 
 /** The stand-in Time's answer to `request`. */
 export const answer = answering([
@@ -171,22 +172,17 @@ export const answer = answering([
     id: "root",
     path: "/",
     middleware: [
-      tools.signIn(homeSignIn(auth.checkHomeCredential)),
+      home.signIn(tools.signIn(notFound)),
       // Asks FGA as the credential's User, for the tool gate and Home.
       withUser((user, context) =>
         context.set(fgaContext, fga.asker(user.email)),
       ),
-      tools.gate(homeGate),
+      home.gate(tools.gate(notFound)),
     ] as MiddlewareFunction[],
     children: [
       { id: "tools", path: "tools", loader: tools.list.loader },
       { id: "tool", path: "tools/:name", action: tools.run.action },
-      {
-        id: "home",
-        path: "home",
-        loader: async ({ request, context }) =>
-          Response.json(await homeSummary(request, context)),
-      },
+      { id: "home", path: "home", loader: home.loader },
     ],
   },
 ]);

@@ -61,7 +61,7 @@ export function MyWorkSection({
 }
 
 function Who({
-  worker: { name, status, account, country, archived },
+  worker: { name, status, accountName, country, archived },
 }: {
   worker: OwnWorker;
 }) {
@@ -73,9 +73,11 @@ function Who({
       ) : (
         <>
           {status && <WorkerStatusBadge status={status} />}
-          <span className="text-xs text-muted-foreground">
-            {account ?? "Unallocated"}
-          </span>
+          {accountName !== undefined && (
+            <span className="text-xs text-muted-foreground">
+              {accountName ?? "Unallocated"}
+            </span>
+          )}
           {country && isCountry(country) && (
             <Flag country={country} className="h-3.5 w-5 rounded-[2px]" />
           )}

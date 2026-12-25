@@ -9,6 +9,7 @@ import { closedStates, historicalStatuses } from "../lib/pay-runs.ts";
 import {
   belongsTo,
   type BelongsTo,
+  mostListed,
   payGroupVisible,
 } from "./visible.server.ts";
 
@@ -16,7 +17,7 @@ import {
 export interface ActivePayRun {
   id: string;
   /** Its name, or its id while Home's Copy doesn't hold it. */
-  payGroup: string;
+  payGroupName: string;
   /** Its legal name, or `null` while Home's Copies don't say which. */
   legalEntity: string | null;
   belongsTo: BelongsTo | null;
@@ -45,15 +46,13 @@ export interface PayRunCounts {
 /** How many days ahead a Not started Pay run is listed. */
 const lookahead = 60;
 
-/** The most Pay runs Home lists. */
-const listed = 5;
-
 /**
  * Every active Pay run a Payroll manager of `accounts` sees, or an
  * Administrator for `"all"`, with its parents and its next open Milestone
  * (`next`): the open one planned first, and of those on a day, the first in
  * order. So a Pay run is Overdue exactly when `next` was planned before
- * today.
+ * today, by Track's own rule (`isOverdue` in its `app/lib/pay-runs.ts`).
+ * Change one rule, change the other.
  */
 const active = (db: Kysely<DB>, accounts: Viewable) =>
   db
@@ -140,7 +139,7 @@ export async function listActivePayRuns(
       "payRunCopies.id",
       eb.fn
         .coalesce("payGroupCopies.name", "payRunCopies.payGroupId")
-        .as("payGroup"),
+        .as("payGroupName"),
       "legalEntityCopies.legalName",
       "legalEntityCopies.accountId",
       "accountCopies.name as accountName",
@@ -169,11 +168,11 @@ export async function listActivePayRuns(
     )
     .orderBy("payRunCopies.payDate")
     .orderBy("payRunCopies.id")
-    .limit(listed)
+    .limit(mostListed)
     .execute();
   return rows.map((row) => ({
     id: row.id,
-    payGroup: row.payGroup,
+    payGroupName: row.payGroupName,
     legalEntity: row.legalName,
     belongsTo: row.legalName === null ? null : belongsTo(accounts, row),
     cycleKind: row.cycleKind,

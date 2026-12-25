@@ -3,6 +3,7 @@ import { ExclamationTriangleIcon } from "@heroicons/react/16/solid";
 import { ShellLink } from "@poc/frame/react-router";
 import { Badge } from "@poc/ui/components/badge";
 
+import { ofAccount } from "../lib/account-filter";
 import type { TimePart } from "../lib/time-part";
 import type { ManagerSummary } from "../lib/time-summary.server";
 import { amountText, spanText } from "../lib/time-text";
@@ -33,10 +34,7 @@ export function LeaveToDecide({ team, account, scoped }: TeamPanelProps) {
       }
       link={{
         app: "time",
-        to:
-          account === null
-            ? "/team?decide=1"
-            : `/team?decide=1&account=${account}`,
+        to: ofAccount("/team?decide=1", account),
         label: "View all in Time",
       }}
     >
@@ -102,7 +100,7 @@ export function WhosOff({ team, account, scoped }: TeamPanelProps) {
   if (team.kind === "maintenance" || team.kind === "failed") {
     return <TimeNotice part={team} />;
   }
-  const teamPage = account === null ? "/team" : `/team?account=${account}`;
+  const teamPage = ofAccount("/team", account);
   return (
     <BriefingPanel
       title="Who’s off"

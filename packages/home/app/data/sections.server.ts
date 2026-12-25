@@ -83,8 +83,11 @@ export interface OwnWorker {
   /** Worker's status, or `null` while Home's Copy doesn't hold them. */
   status: string | null;
   country: string | null;
-  /** Their Account's name, or its id, as above; `null` when Unallocated. */
-  account: string | null;
+  /**
+   * Their Account's name, or its id, as above; `null` when Unallocated, and
+   * `undefined` while Home's Copy doesn't say.
+   */
+  accountName: string | null | undefined;
   archived: boolean;
 }
 
@@ -226,22 +229,26 @@ async function ownWorker(
       "workerCopies.country",
       eb.fn
         .coalesce("accountCopies.name", "workerCopies.accountId")
-        .as("account"),
+        .as("accountName"),
       "workerCopies.archived",
+      // A row without a name is from before the Copy kept an Account either.
+      eb("workerCopies.name", "is not", null).as("filled"),
     ])
     .where("workerCopies.id", "in", ids)
     .orderBy("workerCopies.archived")
     .orderBy("workerCopies.id")
     .limit(1)
     .executeTakeFirst();
-  return (
-    row ?? {
+  if (!row) {
+    return {
       id,
       name: id,
       status: null,
       country: null,
-      account: null,
+      accountName: undefined,
       archived: false,
-    }
-  );
+    };
+  }
+  const { filled, accountName, ...worker } = row;
+  return { ...worker, accountName: filled ? accountName : undefined };
 }

@@ -3,7 +3,7 @@ import { credentialContext } from "@poc/auth/react-router.server";
 import { RouterContextProvider } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { askApp } from "./ask-app.server.ts";
+import { askApp, limitAnswers } from "./ask-app.server.ts";
 import { auth } from "./auth.server.ts";
 
 const links = vi.hoisted(() => ({
@@ -173,6 +173,24 @@ it("fails when the network does, or its credential can't be signed, never reject
   sign.mockRejectedValue(new Error("no key"));
   expect(await ask()).toEqual({ kind: "failed" });
   expect(warn).toHaveBeenCalledTimes(2);
+});
+
+it("counts the 25 seconds from the request's start, not from when it asks", async () => {
+  const gaveUp = AbortSignal.abort(new DOMException("Late", "TimeoutError"));
+  const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(gaveUp);
+  const context = new RouterContextProvider();
+  context.set(credentialContext, sign);
+  limitAnswers({ context } as never, vi.fn());
+  expect(timeout).toHaveBeenCalledExactlyOnceWith(25_000);
+  send.mockImplementation(async (_, init) => {
+    init!.signal!.throwIfAborted();
+    return Response.json({ count: 4 });
+  });
+
+  expect(await askApp(context, "entities", readCount)).toEqual({
+    kind: "failed",
+  });
+  expect(timeout).toHaveBeenCalledOnce();
 });
 
 it("gives up after 25 seconds, on an answer that never comes or never ends", async () => {

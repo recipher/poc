@@ -6,10 +6,13 @@ import type { AppAnswer } from "../lib/app-answer";
 /** How long until an App counts as slow, in milliseconds. */
 const slowAfter = 5000;
 
+/** What stands for an answer whose stream was cut short. */
+type CutShort = Extract<AppAnswer<never>, { kind: "failed" }>;
+
 /** Where an App's answer has got to. */
-export interface StreamedState<T> {
+export interface StreamedState<Answer> {
   /** The last answer there was, kept while the page asks again. */
-  answer?: AppAnswer<T>;
+  answer?: Answer | CutShort;
   /** Whether one is on its way: the first, or a newer one. */
   waiting: boolean;
   /** Whether it's been on its way for 5 seconds: its App may be waking up. */
@@ -21,27 +24,26 @@ export interface StreamedState<T> {
  * unawaited: at once with none, on the server too, and again when it comes.
  *
  * When the page loads again the last answer stays until the new one comes,
- * whatever that is. Where the new one is about something else, such as
- * another Account, give each its own `key`, so that the last isn't shown for
- * it.
+ * whatever that is. Where the new one may be about something else, such as
+ * another Account, `children` must check what the answer is about.
  */
-export function Streamed<T>({
+export function Streamed<Answer extends AppAnswer<unknown>>({
   from,
   children,
 }: {
-  from: Promise<AppAnswer<T>>;
-  children: (state: StreamedState<T>) => React.ReactNode;
+  from: Promise<Answer>;
+  children: (state: StreamedState<Answer>) => React.ReactNode;
 }) {
   const [asked, setAsked] = useState({ from, times: 1 });
   if (asked.from !== from) setAsked({ from, times: asked.times + 1 });
 
   const [last, setLast] = useState<{
-    from: Promise<AppAnswer<T>>;
-    answer: AppAnswer<T>;
+    from: Promise<Answer>;
+    answer: Answer | CutShort;
   }>();
   const waiting = last?.from !== from;
   const slow = useSlow(waiting);
-  const settled = (answer: AppAnswer<T>) => (
+  const settled = (answer: Answer | CutShort) => (
     <Settled onSettled={() => setLast({ from, answer })} />
   );
 

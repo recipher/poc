@@ -234,7 +234,7 @@ describe("the My work section", () => {
       name: "Sanne Visser",
       status: "Active",
       country: "NL",
-      account: "Acme Construction",
+      accountName: "Acme Construction",
       archived: false,
     });
   });
@@ -242,7 +242,7 @@ describe("the My work section", () => {
   it("has no Account for an Unallocated Worker", async () => {
     const hannah = workers.find(({ name }) => name === "Hannah Price")!.id;
     expect((await sectionsOf(workerIs(hannah))).worker).toMatchObject({
-      account: null,
+      accountName: null,
       archived: false,
     });
   });
@@ -261,7 +261,7 @@ describe("the My work section", () => {
       name: "01M9H0ME0000000000000NEW02",
       status: null,
       country: null,
-      account: null,
+      accountName: undefined,
       archived: false,
     });
   });

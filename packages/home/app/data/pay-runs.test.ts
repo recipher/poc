@@ -105,7 +105,7 @@ describe("the Active Pay runs", () => {
     expect(activePayRuns).toEqual([
       {
         id: "run-1",
-        payGroup: "Monthly",
+        payGroupName: "Monthly",
         legalEntity: "Acme Construction Ltd",
         belongsTo: { kind: "account", name: "Acme Construction" },
         cycleKind: "off-cycle",
@@ -270,7 +270,7 @@ describe("the Active Pay runs", () => {
     expect(activePayRuns).toMatchObject([
       { legalEntity: "Recipher Ltd", belongsTo: { kind: "internal" } },
       {
-        payGroup: "not copied",
+        payGroupName: "not copied",
         legalEntity: null,
         belongsTo: null,
         nextMilestone: null,

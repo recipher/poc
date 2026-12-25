@@ -1,16 +1,18 @@
 import type { NudgeKind } from "@poc/nudge";
 import { useNudges } from "@poc/nudge/react-router";
+import { useEffect } from "react";
+import { useRevalidator } from "react-router";
 
 import type { AccountsPulse } from "../data/dashboard.server";
 import type { Sections } from "../data/sections.server";
 import { accountFilter } from "../lib/account-filter";
-import type { AppAnswer } from "../lib/app-answer";
 import { ownAttention, payRunAttention, teamAttention } from "../lib/attention";
 import type { SectionsHomeData } from "../lib/sections-home.server";
+import { timeNeeds, unasked } from "../lib/time-needs";
 import { type TimePart, timePart } from "../lib/time-part";
 import type {
   ManagerSummary,
-  TimeSummary,
+  TimeAnswer,
   WorkerSummary,
 } from "../lib/time-summary.server";
 import { AccountsPanels } from "./accounts-panels";
@@ -20,13 +22,11 @@ import { Briefing } from "./briefing";
 import { MyWorkSection } from "./my-work-section";
 import { OwnTimePanels } from "./own-time-panels";
 import { OwnsNothing } from "./owns-nothing";
-import { Streamed } from "./streamed";
+import { Streamed, type StreamedState } from "./streamed";
 
 type SectionsHomeProps = SectionsHomeData & {
-  /** The Account the address asks for, one of theirs or not. */
-  account: string | null;
   /** What Time says of the User, for the hats that see it. */
-  time: Promise<AppAnswer<TimeSummary>>;
+  time: Promise<TimeAnswer>;
 };
 
 /**
@@ -45,16 +45,38 @@ function Overview({ time, ...data }: SectionsHomeProps) {
   useNudges({ kinds: nudgeKinds(data.sections, data.pulse) });
   return (
     <Streamed from={time}>
-      {(state) => {
-        // Another Account's answer isn't shown while this one's is on its
-        // way. The User's own part is the same whichever it is, so it stays.
-        const team = timePart(state, ({ account, manager }) =>
-          account === data.account ? manager : "waiting",
-        );
-        const own = timePart(state, ({ worker }) => worker);
-        return <Briefed {...data} team={team} own={own} />;
-      }}
+      {(state) => <Timed {...data} state={state} />}
     </Streamed>
+  );
+}
+
+/**
+ * The sections with Time's parts, each only while what Time was asked for is
+ * still what it's needed for: never one Account's under another's name. A
+ * Nudge can change that, as when an Account is Archived or FGA answers again,
+ * and doesn't ask Time, so this does.
+ */
+function Timed({
+  state,
+  ...data
+}: SectionsHomeData & { state: StreamedState<TimeAnswer> }) {
+  const { answer, waiting } = state;
+  const missing =
+    answer && "asked" in answer
+      ? unasked(timeNeeds(data.sections), answer.asked)
+      : { worker: false, managed: false };
+  const askAgain = !waiting && (missing.worker || missing.managed);
+  const { revalidate } = useRevalidator();
+  useEffect(() => {
+    if (askAgain) void revalidate();
+  }, [askAgain, revalidate]);
+
+  return (
+    <Briefed
+      {...data}
+      team={timePart(state, missing.managed, ({ manager }) => manager)}
+      own={timePart(state, missing.worker, ({ worker }) => worker)}
+    />
   );
 }
 

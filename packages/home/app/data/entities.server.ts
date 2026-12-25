@@ -7,6 +7,7 @@ import {
   belongsTo,
   type BelongsTo,
   legalEntityVisible,
+  mostListed,
   payGroupVisible,
 } from "./visible.server.ts";
 
@@ -30,9 +31,6 @@ export interface EntitiesSummary {
   /** The first of them, by legal name. */
   listed: ListedLegalEntity[];
 }
-
-/** The most Legal Entities Home lists. */
-const listed = 5;
 
 /** The Legal Entities and Pay groups a Payroll manager of `accounts` sees. */
 export async function summariseEntities(
@@ -77,7 +75,7 @@ export async function summariseEntities(
     visible
       .orderBy("legalEntityCopies.legalName")
       .orderBy("legalEntityCopies.id")
-      .limit(listed)
+      .limit(mostListed)
       .execute(),
   ]);
   return {

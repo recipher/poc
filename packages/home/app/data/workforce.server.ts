@@ -4,7 +4,7 @@ import type { Viewable } from "@poc/fga";
 import { type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { ofAccounts } from "./visible.server.ts";
+import { mostListed, ofAccounts } from "./visible.server.ts";
 
 /** A Worker who starts, or leaves, soon. */
 export interface WorkforceChange {
@@ -14,14 +14,11 @@ export interface WorkforceChange {
   /** Their Start date, or their Leaving date. */
   date: string;
   /** Their Account's name, or its id, as above; `null` when Unallocated. */
-  account: string | null;
+  accountName: string | null;
 }
 
 /** How many days ahead Home looks for starters and leavers. */
 const lookahead = 30;
-
-/** The most starters, and the most leavers, Home lists. */
-const listed = 5;
 
 /**
  * The Workers of `accounts`, or every one, Unallocated too, for `"all"`,
@@ -43,7 +40,7 @@ async function changing(
       eb.ref(`workerCopies.${date}`).$notNull().as("date"),
       eb.fn
         .coalesce("accountCopies.name", "workerCopies.accountId")
-        .as("account"),
+        .as("accountName"),
     ])
     .where("workerCopies.archived", "=", false)
     .where(ofAccounts(accounts, "workerCopies.accountId"))
@@ -56,7 +53,7 @@ async function changing(
     .orderBy(`workerCopies.${date}`)
     .orderBy("workerCopies.name")
     .orderBy("workerCopies.id")
-    .limit(listed)
+    .limit(mostListed)
     .execute();
   return rows;
 }

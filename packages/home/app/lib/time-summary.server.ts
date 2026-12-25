@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { AppAnswer } from "./app-answer.ts";
 import { askApp } from "./ask-app.server.ts";
 import type { HomeOf } from "./home-of.server.ts";
+import { timeNeeds, type TimeNeeds } from "./time-needs.ts";
 
 const count = z.int().nonnegative();
 const id = z.string().min(1);
@@ -83,6 +84,8 @@ const workerSummary = z.object({
 });
 
 const managerSummary = z.object({
+  /** The one Account it's of, `null` for all: a Time a deploy behind doesn't say. */
+  account: id.nullable().optional(),
   attention: z.object({
     requestedLeave: count,
     missingTimesheetDays: count,
@@ -121,30 +124,28 @@ export type WorkerSummary = z.infer<typeof workerSummary>;
 /** What Time says of the Workers the User manages. */
 export type ManagerSummary = z.infer<typeof managerSummary>;
 
-/** Time's answer, with the Account the address asked for when it was asked. */
-export interface TimeSummary extends z.infer<typeof timeSummary> {
-  account: string | null;
-}
+/** What Time says of the User, each part there only for one who has it. */
+export type TimeSummary = z.infer<typeof timeSummary>;
+
+/** Time's answer, with what Home asked it for: nothing, and it's `absent`. */
+export type TimeAnswer = AppAnswer<TimeSummary> & { asked: TimeNeeds };
 
 /**
- * What Time shows the request's User, narrowed to the Account their `home`
- * is, which the address asked for as `account`. Asked only for a Worker in
- * use or an Account whose Workers they see: never for an Administrator, a
- * Payroll manager alone, or a section FGA didn't answer for.
+ * What Time shows the request's User, for what their `home` needs of it:
+ * never asked for an Administrator.
  */
 export async function askTime(
   context: Readonly<RouterContextProvider>,
   home: HomeOf,
-  account: string | null,
-): Promise<AppAnswer<TimeSummary>> {
-  if (home.view !== "sections") return { kind: "absent" };
-  const { worker, accounts } = home.sections;
-  const works = worker !== null && worker !== "unavailable" && !worker.archived;
-  const managed = accounts === "unavailable" ? null : accounts;
-  if (!works && !managed?.hats.workforce.length) return { kind: "absent" };
+): Promise<TimeAnswer> {
+  const asked: TimeNeeds =
+    home.view === "sections"
+      ? timeNeeds(home.sections)
+      : { worker: null, managed: null };
+  if (!asked.worker && !asked.managed) return { kind: "absent", asked };
 
-  const scoped = managed?.scoped?.id;
-  return askApp(
+  const account = asked.managed?.account ?? null;
+  const answer = await askApp(
     context,
     "time",
     (body) => {
@@ -152,25 +153,30 @@ export async function askTime(
       if (!success) return undefined;
       const { worker, manager } = data;
       return {
-        account,
         worker,
-        manager: manager && isOf(manager, scoped) ? manager : undefined,
+        manager: manager && isOf(manager, account) ? manager : undefined,
       };
     },
-    { query: { account: scoped } },
+    { query: { account: account ?? undefined } },
   );
+  return { ...answer, asked };
 }
 
 /**
- * Whether `manager` is of the Account `scoped` alone, when there is one: Time
- * answers for every Account when it doesn't take that one for theirs, as
- * while its lists lag behind Home's.
+ * Whether `manager` is of the Account `asked` for, or of them all for none.
+ * Time answers for every Account when it doesn't take that one for the
+ * User's, as while its lists lag behind Home's. It says which it answered
+ * for, but for a Time a deploy behind, whose rows alone can tell.
  */
 const isOf = (
-  { leaveToDecide, whosOff }: ManagerSummary,
-  scoped: string | undefined,
+  { account, leaveToDecide, whosOff }: ManagerSummary,
+  asked: string | null,
 ) =>
-  scoped === undefined ||
-  [...leaveToDecide.items, ...whosOff.today, ...whosOff.upcoming.items].every(
-    ({ account }) => account.id === scoped,
-  );
+  account !== undefined
+    ? account === asked
+    : asked === null ||
+      [
+        ...leaveToDecide.items,
+        ...whosOff.today,
+        ...whosOff.upcoming.items,
+      ].every((item) => item.account.id === asked);
