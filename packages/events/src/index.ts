@@ -687,25 +687,70 @@ export const accountNoteAddedDetail = z.object({
 });
 
 /**
+ * One active Milestone of a Pay run, as a Copy keeps it: its id, name,
+ * planned date and place in the order, and its Milestone state (a plain
+ * string: `pending`, `in-progress`, `blocked`, `completed` or `skipped`).
+ */
+export const payRunMilestone = z.object({
+  id: ulid,
+  name: z.string(),
+  plannedDate: z.iso.date(),
+  state: z.string(),
+  position: z.int().nonnegative(),
+});
+
+/**
+ * A Pay run after the write, as a Copy keeps it: the Pay group and the kind
+ * of Cycle it tracks, its Pay date, its Pay run status as Track derives it
+ * (a plain string: `not-started`, `in-progress`, `blocked`, `completed` or
+ * `cancelled`), and its active Milestones, never one a later Schedule
+ * version removed. Every value is the one Track keeps, not its label.
+ */
+export const payRunRecord = z.object({
+  id: ulid,
+  payGroupId: ulid,
+  cycleKind: z.enum(["regular", "supplementary", "off-cycle"]),
+  payDate: z.iso.date(),
+  status: z.string(),
+  milestones: z.array(payRunMilestone),
+  /**
+   * Bumped by every change to the Pay run or a Milestone of it; receivers
+   * apply only a higher one.
+   */
+  version: z.int().positive(),
+});
+
+/**
  * A `Pay run added` or `Pay run changed` Event's `detail`: its own id; its
- * Author, System for a Pay run made or superseded from a Schedule; and the
- * Pay run's id, Track's own, the same across its Schedule versions.
+ * Author, System for a Pay run made or superseded from a Schedule; the
+ * Pay run's id, Track's own, the same across its Schedule versions; and the
+ * Pay run whole, for a Copy, added additively, so missing from a publisher
+ * a deploy behind.
  */
 export const payRunDetail = z.object({
   id: ulid,
   by: author,
   payRunId: ulid,
+  payRun: payRunRecord.optional(),
 });
 
 /**
  * A `Milestone changed` Event's `detail`: its own id, the Author who moved
- * the Milestone's state, and its Pay run's id.
+ * the Milestone's state, its Pay run's id, and the Pay run whole, as
+ * `payRunDetail` carries it.
  */
 export const milestoneChangedDetail = z.object({
   id: ulid,
   by: author,
   payRunId: ulid,
+  payRun: payRunRecord.optional(),
 });
+
+/**
+ * A `Pay run announced` Event's `detail`: a `Pay run added`'s, but always
+ * with the Pay run whole, which is all it's for.
+ */
+export const payRunAnnouncedDetail = payRunDetail.required({ payRun: true });
 
 /**
  * Track's `Note added` Event's `detail`: its id, the Note's ULID; the
@@ -980,7 +1025,10 @@ export type TimesheetDayChangedDetail = z.infer<
 export type TimesheetMissingDetail = z.infer<typeof timesheetMissingDetail>;
 export type WorkerNoteAddedDetail = z.infer<typeof workerNoteAddedDetail>;
 export type AccountNoteAddedDetail = z.infer<typeof accountNoteAddedDetail>;
+export type PayRunMilestone = z.infer<typeof payRunMilestone>;
+export type PayRunRecord = z.infer<typeof payRunRecord>;
 export type PayRunDetail = z.infer<typeof payRunDetail>;
+export type PayRunAnnouncedDetail = z.infer<typeof payRunAnnouncedDetail>;
 export type MilestoneChangedDetail = z.infer<typeof milestoneChangedDetail>;
 export type PayRunNoteAddedDetail = z.infer<typeof payRunNoteAddedDetail>;
 export type SyncOutcome = (typeof syncOutcomes)[number];
@@ -1275,7 +1323,8 @@ export const workerDetailTypes = {
 export const workerAnnouncedDetailType = "Worker announced";
 
 /**
- * Track's Events, from its outbox, for its pages to be nudged: a Pay run
+ * Track's Events, from its outbox, for its pages to be nudged and, all but
+ * a Note added, for other Apps to keep a Copy of the Pay run: a Pay run
  * made from a Live Schedule, or updated in place by a later Schedule
  * version (supersession), a Milestone's state moved, and a Note added to a
  * Pay run. A Copy update, an Off-cycle Archived or Restored, or a late
@@ -1287,6 +1336,14 @@ export const trackDetailTypes = {
   milestoneChanged: "Milestone changed",
   noteAdded: "Note added",
 } as const;
+
+/**
+ * A Pay run announced again, whole, at its current `version`, by Track's
+ * `npm run announce`, as `Account announced` is (ADR 0045), so that a Copy
+ * made after it last changed can be filled. Apart from `trackDetailTypes`,
+ * as it changes no Pay run, so no page is nudged.
+ */
+export const payRunAnnouncedDetailType = "Pay run announced";
 
 /**
  * Worker's and Account's Events about a record's Notes, not the record
@@ -1598,6 +1655,13 @@ export type PayRunEvent = {
   detail: PayRunDetail;
 };
 
+/** The Event Track's `npm run announce` publishes for each Pay run. */
+export type PayRunAnnouncedEvent = {
+  source: typeof trackSource;
+  detailType: typeof payRunAnnouncedDetailType;
+  detail: PayRunAnnouncedDetail;
+};
+
 /** A Milestone's state moved on a Pay run. */
 export type MilestoneChangedEvent = {
   source: typeof trackSource;
@@ -1613,11 +1677,14 @@ export type PayRunNoteAddedEvent = {
 };
 
 /**
- * Every Event Track announces. None is a record Event (`isRecordEvent`):
- * no App keeps a Copy of a Pay run.
+ * Every Event Track announces. None is a record Event (`isRecordEvent`),
+ * though all but a Note added may carry the Pay run whole, for a Copy.
  */
 export type TrackEvent =
-  PayRunEvent | MilestoneChangedEvent | PayRunNoteAddedEvent;
+  | PayRunEvent
+  | PayRunAnnouncedEvent
+  | MilestoneChangedEvent
+  | PayRunNoteAddedEvent;
 
 /** An Event about a Note added to a Worker or an Account. */
 export type NoteAddedEvent = WorkerNoteAddedEvent | AccountNoteAddedEvent;
@@ -2086,6 +2153,10 @@ export const detailSchemas = {
     source: trackSource,
     schema: payRunDetail,
   },
+  [payRunAnnouncedDetailType]: {
+    source: trackSource,
+    schema: payRunAnnouncedDetail,
+  },
   [trackDetailTypes.milestoneChanged]: {
     source: trackSource,
     schema: milestoneChangedDetail,
@@ -2235,6 +2306,11 @@ export const detailSchemas = {
   [T in PayRunEvent["detailType"]]: {
     source: typeof trackSource;
     schema: typeof payRunDetail;
+  };
+} & {
+  [T in typeof payRunAnnouncedDetailType]: {
+    source: typeof trackSource;
+    schema: typeof payRunAnnouncedDetail;
   };
 } & {
   [T in typeof trackDetailTypes.milestoneChanged]: {
