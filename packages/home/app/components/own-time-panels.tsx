@@ -1,9 +1,9 @@
 // What Time shows a User of their own Worker.
+import type { WorkerSummary } from "@poc/tools/time-home";
 import { Badge } from "@poc/ui/components/badge";
 import { formatDate } from "@poc/ui/lib/date";
 
 import type { TimePart } from "../lib/time-part";
-import type { WorkerSummary } from "../lib/time-summary.server";
 import { amountText, spanText } from "../lib/time-text";
 import { BriefingColumns, BriefingPanel } from "./briefing";
 import { LoadingLines, TimeNotice, WakingUp } from "./time-notice";

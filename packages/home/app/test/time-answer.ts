@@ -1,10 +1,12 @@
-// What Time's `GET /home` answers, as its README has it: for Home's own tests,
+// What Time's `GET /home` may answer, of the shape Time answers by: for Home's own tests,
 // and for the stand-in Time Home asks in e2e (`packages/e2e/stub/time-app.ts`).
+
+import type { ManagerSummary, WorkerSummary } from "@poc/tools/time-home";
 
 const span = { startsAfternoon: false, endsMorning: false };
 
 /** The User's own part, as of 10 June 2027. */
-export const workerBody = {
+export const workerBody: WorkerSummary = {
   attention: {
     missingTimesheetDays: 3,
     openAbsences: 1,
@@ -64,16 +66,16 @@ export const workerBody = {
 };
 
 /** A manager's part, whose rows are all of the Account `id`, called `name`. */
-export function managerBody(id: string, name = "Acme Construction") {
+export function managerBody(
+  id: string,
+  name = "Acme Construction",
+): ManagerSummary {
   const account = { name, id };
   return {
     attention: {
       requestedLeave: 6,
       missingTimesheetDays: 4,
-      openAbsences: { count: 1, workerId: "lotte" } as {
-        count: number;
-        workerId: string | null;
-      },
+      openAbsences: { count: 1, workerId: "lotte" },
       unbookedRequirements: 2,
     },
     leaveToDecide: {
@@ -141,7 +143,7 @@ export function managerBody(id: string, name = "Acme Construction") {
 }
 
 /** A manager's part with nothing in it. */
-export const quietManagerBody = {
+export const quietManagerBody: ManagerSummary = {
   attention: {
     requestedLeave: 0,
     missingTimesheetDays: 0,

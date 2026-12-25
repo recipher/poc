@@ -1,3 +1,4 @@
+import type { ManagerSummary, WorkerSummary } from "@poc/tools/time-home";
 import type { NudgeKind } from "@poc/nudge";
 import { useNudges } from "@poc/nudge/react-router";
 import { useEffect } from "react";
@@ -10,11 +11,7 @@ import { ownAttention, payRunAttention, teamAttention } from "../lib/attention";
 import type { SectionsHomeData } from "../lib/sections-home.server";
 import { timeNeeds, unasked } from "../lib/time-needs";
 import { type TimePart, timePart } from "../lib/time-part";
-import type {
-  ManagerSummary,
-  TimeAnswer,
-  WorkerSummary,
-} from "../lib/time-summary.server";
+import type { TimeAnswer } from "../lib/time-summary.server";
 import { AccountsPanels } from "./accounts-panels";
 import { AccountsSection } from "./accounts-section";
 import { AttentionStrip } from "./attention-strip";

@@ -1,11 +1,11 @@
 // What Time shows of the Workers a User manages.
+import type { ManagerSummary } from "@poc/tools/time-home";
 import { ExclamationTriangleIcon } from "@heroicons/react/16/solid";
 import { ShellLink } from "@poc/frame/react-router";
 import { Badge } from "@poc/ui/components/badge";
 
 import { ofAccount } from "../lib/account-filter";
 import type { TimePart } from "../lib/time-part";
-import type { ManagerSummary } from "../lib/time-summary.server";
 import { amountText, spanText } from "../lib/time-text";
 import { BriefingPanel, PanelHeading } from "./briefing";
 import { QuickLink } from "./section";

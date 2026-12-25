@@ -1,7 +1,7 @@
 // What the Needs attention strip shows, and in what order.
+import type { ManagerSummary, WorkerSummary } from "@poc/tools/time-home";
 import { ofAccount } from "./account-filter.ts";
 import { counted, formatCount } from "./counted.ts";
-import type { ManagerSummary, WorkerSummary } from "./time-summary.server.ts";
 
 /**
  * Every kind of item the strip shows, in its fixed order. A new kind takes

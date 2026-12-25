@@ -26,29 +26,30 @@ It needs Docker (Postgres, the local Novu, the local OpenFGA) and ports 3000, 30
 
 The stub's Users are in `stub/config.ts`'s `users`. **A User's key is their `sub`** (and their `user_id` in Access's directory), so `"bob"` is a Session lookup, not a search term: search by surname, as `trail.spec.ts` does. FGA decides what each sees ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)).
 
-| `sub`   | Name         | Sees, from the seed and FGA                            | Owned by                                                                                          |
-| ------- | ------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `alice` | Alice Martin | Every App: the `e2e` store's one Administrator         | shared; the default `user`                                                                        |
-| `bob`   | Bob Okafor   | Home, Inbox, Settings, until made an Account's Owner   | shared; `notifications.spec.ts`' Inbox tests make him an Owner; `trail.spec.ts` records his Trail |
-| `tom`   | Tom Hughes   | Account and Worker: Owns the Account Brightside Homes  | `who-sees-what.spec.ts`; `notifications.spec.ts` signs in as him to tell alice                    |
-| `sanne` | Sanne Visser | Worker: a seeded Worker                                | `who-sees-what.spec.ts`                                                                           |
-| `lucy`  | Lucy Fraser  | Home, Inbox, Settings only; no spec makes her an Owner | `who-sees-what.spec.ts`: the User who sees nothing                                                |
-| `carol` | Carol Diaz   | Made a Worker's Owner                                  | `block.spec.ts` (blocks her); `notifications.spec.ts` tells her                                   |
-| `dana`  | Dana Reyes   | Made an Account's then a Worker's Owner                | `settings.spec.ts`: her In-app preference                                                         |
-| `erin`  | Erin Walsh   | Made an Account's then a Worker's Owner                | `settings.spec.ts`: her Email preference                                                          |
-| `frank` | Frank Moss   | Home, Inbox, Settings                                  | `settings.spec.ts`: starts an Email change                                                        |
-| `gina`  | Gina Ford    | Home, Inbox, Settings                                  | `settings.spec.ts`: confirms an Email change                                                      |
-| `ivy`   | Ivy Lane     | Made a Worker's and an Account's Owner                 | `settings.spec.ts`: confirms an Email change alice asked for                                      |
-| `kit`   | Kit Moreno   | Made an Account's Owner                                | `settings.spec.ts`: alice gives her Account a New Owner                                           |
-| `nell`  | Nell Hart    | Made a Worker's Owner, at otto's Account               | `settings.spec.ts`: confirms an Email change otto asked for                                       |
-| `otto`  | Otto Berg    | Made an Account's Owner                                | `settings.spec.ts`: asks for nell's Email change from her Worker                                  |
-| `priya` | Priya Shah   | Owns Acme Construction and Granite & Co                | `impersonation.spec.ts`: the one User in `POC_IMPERSONATE`                                        |
-| `hana`  | Hana Sato    | Made an Administrator for a few seconds                | `administrators.spec.ts`                                                                          |
-| `paula` | Paula Grant  | Account: Acme Construction's seeded Payroll manager    | shared; no spec changes her membership                                                            |
-| `wendy` | Wendy Cole   | Account and Worker: Acme's seeded Workforce manager    | shared; no spec changes her membership; `workforce-managers.spec.ts` adds Workers to Acme         |
-| `mei`   | Mei Tanaka   | Owns Evergreen Maintenance; given another and a Worker | `home.spec.ts`                                                                                    |
-| `quinn` | Quinn Reid   | Made an Account's Owner                                | `account-members.spec.ts`: adds and removes rhys                                                  |
-| `rhys`  | Rhys Owen    | Made a member of quinn's Account, then removed         | `account-members.spec.ts`                                                                         |
+| `sub`    | Name         | Sees, from the seed and FGA                            | Owned by                                                                                          |
+| -------- | ------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `alice`  | Alice Martin | Every App: the `e2e` store's one Administrator         | shared; the default `user`                                                                        |
+| `bob`    | Bob Okafor   | Home, Inbox, Settings, until made an Account's Owner   | shared; `notifications.spec.ts`' Inbox tests make him an Owner; `trail.spec.ts` records his Trail |
+| `tom`    | Tom Hughes   | Account and Worker: Owns the Account Brightside Homes  | `who-sees-what.spec.ts`; `notifications.spec.ts` signs in as him to tell alice                    |
+| `sanne`  | Sanne Visser | Worker: a seeded Worker                                | `who-sees-what.spec.ts`                                                                           |
+| `lucy`   | Lucy Fraser  | Home, Inbox, Settings only; no spec makes her an Owner | `who-sees-what.spec.ts`: the User who sees nothing                                                |
+| `carol`  | Carol Diaz   | Made a Worker's Owner                                  | `block.spec.ts` (blocks her); `notifications.spec.ts` tells her                                   |
+| `dana`   | Dana Reyes   | Made an Account's then a Worker's Owner                | `settings.spec.ts`: her In-app preference                                                         |
+| `erin`   | Erin Walsh   | Made an Account's then a Worker's Owner                | `settings.spec.ts`: her Email preference                                                          |
+| `frank`  | Frank Moss   | Home, Inbox, Settings                                  | `settings.spec.ts`: starts an Email change                                                        |
+| `gina`   | Gina Ford    | Home, Inbox, Settings                                  | `settings.spec.ts`: confirms an Email change                                                      |
+| `ivy`    | Ivy Lane     | Made a Worker's and an Account's Owner                 | `settings.spec.ts`: confirms an Email change alice asked for                                      |
+| `kit`    | Kit Moreno   | Made an Account's Owner                                | `settings.spec.ts`: alice gives her Account a New Owner                                           |
+| `nell`   | Nell Hart    | Made a Worker's Owner, at otto's Account               | `settings.spec.ts`: confirms an Email change otto asked for                                       |
+| `otto`   | Otto Berg    | Made an Account's Owner                                | `settings.spec.ts`: asks for nell's Email change from her Worker                                  |
+| `priya`  | Priya Shah   | Owns Acme Construction and Granite & Co                | `impersonation.spec.ts`: the one User in `POC_IMPERSONATE`                                        |
+| `hana`   | Hana Sato    | Made an Administrator for a few seconds                | `administrators.spec.ts`                                                                          |
+| `paula`  | Paula Grant  | Account: Acme Construction's seeded Payroll manager    | shared; no spec changes her membership                                                            |
+| `wendy`  | Wendy Cole   | Account and Worker: Acme's seeded Workforce manager    | shared; no spec changes her membership; `workforce-managers.spec.ts` adds Workers to Acme         |
+| `mei`    | Mei Tanaka   | Owns Evergreen Maintenance; given another and a Worker | `home.spec.ts`                                                                                    |
+| `callum` | Callum Reid  | Worker: a seeded Worker                                | `home.spec.ts`, which has Time fail for him                                                       |
+| `quinn`  | Quinn Reid   | Made an Account's Owner                                | `account-members.spec.ts`: adds and removes rhys                                                  |
+| `rhys`   | Rhys Owen    | Made a member of quinn's Account, then removed         | `account-members.spec.ts`                                                                         |
 
 Outside its owning spec, sign in only as `alice`, `bob`, `tom`, `sanne`, `lucy`, `paula` or `wendy`. Access's directory (`stub/management.ts`) holds alice, bob, carol and hana, plus 60 "Member" Users and a nameless one.
 
@@ -138,7 +139,7 @@ makes it ask for that Tool, by the name the model is offered (the App's slug, th
 
 Home's Copies come from its local seed and the Events above, so no Pay run or Legal Entity in them opens: neither Track nor Entities runs here. What it reads from Time and Entities as the page loads ([ADR 0107](../../docs/adr/0107-home-proves-the-user-to-an-app-it-reads-from-with-a-signing-key-of-its-own.md)) comes from stand-ins, which check the credential Home signs for real, by its own key from `stub/credential.ts`, and ask the `e2e` FGA store about its User:
 
-- **Time's** (`stub/time-app.ts`) gives a Worker's Owner `worker`, and whoever sees an Account's Workers `manager`, by Time's own rule for `?account=`. The figures are those of Home's own tests (`packages/home/app/test/time-answer.ts`), the same for every User, with every row of the first seeded Account in scope: an Account a test made has none.
+- **Time's** (`stub/time-app.ts`) gives a Worker's Owner `worker`, and whoever sees an Account's Workers `manager`, by Time's own rule for `?account=`. The figures are those of Home's own tests (`packages/home/app/test/time-answer.ts`), the same for every User, with every row of the first seeded Account in scope: an Account a test made has none. It fails for a User whom a test names at `timeTestUrl` (`stub/config.ts`), until told otherwise.
 - **Entities'** (`stub/entities-app.ts`, at `entitiesUrl`) tells an Administrator of 4 Draft Schedules, 1 Out of date. The Shell isn't given its address.
 - **`home.spec.ts` adds an Overdue Pay run** of mei's, so an Administrator's counts are one of two.
 

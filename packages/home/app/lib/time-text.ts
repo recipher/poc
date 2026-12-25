@@ -1,8 +1,8 @@
 // How Home words Time's dates and amounts, as Time's own pages do.
+import type { ManagerSummary } from "@poc/tools/time-home";
 import { formatDate } from "@poc/ui/lib/date";
 
 import { counted } from "./counted.ts";
-import type { ManagerSummary } from "./time-summary.server.ts";
 
 /** Time off's days. */
 interface Span {
