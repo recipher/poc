@@ -14,8 +14,9 @@ import {
   CardTitle,
 } from "@poc/ui/components/card";
 import { Fragment } from "react";
-import { useRevalidator } from "react-router";
+import { useRevalidator, useSearchParams } from "react-router";
 
+import { HomePrototype } from "../components/home-prototype/prototype";
 import { dashboardDataContext } from "../data/dashboard.server";
 
 import type { Route } from "./+types/home";
@@ -68,11 +69,16 @@ export function meta() {
 
 /** Home: its App header, just "Home", then what the User sees below the line. */
 export default function Home({ loaderData }: Route.ComponentProps) {
+  const [searchParams] = useSearchParams();
+  const showPrototype = import.meta.env.DEV && searchParams.has("variant");
+
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader label="Home" />
       <main className="flex flex-1 flex-col gap-6 p-6">
-        {loaderData.view === "dashboard" ? (
+        {showPrototype ? (
+          <HomePrototype />
+        ) : loaderData.view === "dashboard" ? (
           <Dashboard stats={loaderData.stats} week={loaderData.week} />
         ) : loaderData.unavailable ? (
           <Unavailable />
