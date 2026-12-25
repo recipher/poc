@@ -4,6 +4,7 @@ import { useNudges } from "@poc/nudge/react-router";
 import type { AdministratorPulse } from "../data/dashboard.server";
 import type { AdministratorHomeData } from "../lib/administrator-home.server";
 import {
+  draftSchedulesAttention,
   maintenanceAttention,
   misassignedAttention,
   payRunAttention,
@@ -12,12 +13,15 @@ import { ActivePayRuns } from "./active-pay-runs";
 import { AttentionStrip } from "./attention-strip";
 import { Briefing, BriefingColumns } from "./briefing";
 import { type KeyFigure, KeyFigures } from "./key-figures";
+import { RetryNote } from "./retry-note";
+import { Streamed } from "./streamed";
 import { WorkforceChanges } from "./workforce-changes";
 
 /** An Administrator's Home: the state of the whole business. */
 export function AdministratorHome({
   pulse,
   maintenance,
+  draftSchedules,
 }: AdministratorHomeData) {
   // Each kind of record Home copies: the page changes without a reload once
   // its Copy has.
@@ -26,13 +30,27 @@ export function AdministratorHome({
   });
   return (
     <Briefing>
-      <AttentionStrip
-        items={[
-          ...maintenanceAttention(maintenance.map(appLabel)),
-          ...payRunAttention(pulse.payRuns),
-          ...misassignedAttention(pulse.misassigned),
-        ]}
-      />
+      <Streamed from={draftSchedules}>
+        {({ answer, waiting }) => (
+          <AttentionStrip
+            items={[
+              ...maintenanceAttention(maintenance.map(appLabel)),
+              ...payRunAttention(pulse.payRuns),
+              ...(answer?.kind === "data"
+                ? draftSchedulesAttention(answer.data)
+                : []),
+              ...misassignedAttention(pulse.misassigned),
+            ]}
+            note={
+              answer?.kind === "failed" && (
+                <RetryNote waiting={waiting}>
+                  Home couldn’t count the Draft Schedules.
+                </RetryNote>
+              )
+            }
+          />
+        )}
+      </Streamed>
       <KeyFigures figures={figuresOf(pulse)} maintenance={maintenance} />
       <BriefingColumns
         rail={

@@ -9,6 +9,7 @@ export const attentionKinds = [
   "maintenance",
   "overduePayRuns",
   "blockedPayRuns",
+  "draftSchedules",
   "misassignedWorkers",
 ] as const;
 
@@ -57,6 +58,31 @@ export function payRunAttention({
     });
   }
   return items;
+}
+
+/** How many Drafts await approval, and how many of them are Out of date. */
+export interface DraftSchedules {
+  drafts: number;
+  outOfDate: number;
+}
+
+/** The item for the Draft Schedules awaiting approval: none for none. */
+export function draftSchedulesAttention({
+  drafts,
+  outOfDate,
+}: DraftSchedules): AttentionItem[] {
+  if (drafts === 0) return [];
+  const waiting = counted(drafts, "Draft Schedule", "Draft Schedules");
+  const stale =
+    outOfDate > 0 ? ` (${outOfDate.toLocaleString("en-GB")} Out of date)` : "";
+  return [
+    {
+      kind: "draftSchedules",
+      severity: "warning",
+      label: `${waiting} awaiting approval${stale}`,
+      link: { app: "entities", to: "/schedules" },
+    },
+  ];
 }
 
 /** The item for `count` Misassigned Workers: none for none. */
