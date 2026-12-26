@@ -188,7 +188,7 @@ describe("a Type's Scheduling rules dialog", () => {
     fireEvent.click(form.getByRole("button", { name: "Save" }));
     expect(
       await form.findByText(
-        "A Type has one Most in one Block, one Shortest Block, one Notice for any Time off and one Notice for each Requirement at most",
+        "A Type has one Total, one Most in one Block, one Shortest Block, one Notice for any Time off and one Notice for each Requirement at most",
       ),
     ).toBeVisible();
     fireEvent.click(
@@ -439,7 +439,7 @@ describe("a Type's Scheduling rules dialog", () => {
     fireEvent.click(form.getByRole("button", { name: "Save" }));
     expect(
       await form.findByText(
-        "A Type has one Most in one Block, one Shortest Block, one Notice for any Time off and one Notice for each Requirement at most",
+        "A Type has one Total, one Most in one Block, one Shortest Block, one Notice for any Time off and one Notice for each Requirement at most",
       ),
     ).toBeVisible();
     fireEvent.click(form.getAllByRole("button", { name: "Remove Notice" })[1]!);
@@ -455,6 +455,101 @@ describe("a Type's Scheduling rules dialog", () => {
     expect((await policies.defaultPolicy()).entries[type.id]).toEqual(
       annual([{ kind: "notice", length: { amount: 3, unit: "weeks" } }]),
     );
+  });
+
+  it("adds one total beside the Requirements in one go, noting one more than the Allowance, then changes and removes it", async () => {
+    const type = await offered("Totalled leave", annual(undefined, 15));
+    await addedPolicy("IS");
+    open("/policies/IS");
+    const opened = async () => {
+      fireEvent.click(
+        await (
+          await grid("Iceland")
+        ).findByRole("button", { name: /^Totalled leave’s Scheduling rules/ }),
+      );
+      return dialog();
+    };
+    const totalIn = async () => {
+      const entry = (await policies.policyAt("IS", null))?.entries[type.id];
+      return entry &&
+        entry !== "withdrawn" &&
+        entry.counting.per === "leaveYear"
+        ? entry.counting.schedulingRules
+        : undefined;
+    };
+
+    let form = await opened();
+    fireEvent.click(form.getByRole("button", { name: "Add a Requirement" }));
+    await chooseOption(form, "Kind of Limit", "Notice");
+    fireEvent.click(form.getByRole("button", { name: "Add a Limit" }));
+    await chooseOption(form, "Kind of Requirement", "In total");
+    fireEvent.click(form.getByRole("button", { name: "Add a Requirement" }));
+    expect(form.getByText("4 weeks in the Leave year")).toBeVisible();
+    const length = () => form.getByRole("spinbutton", { name: "Total length" });
+    expect(
+      form.getByText(
+        "4 weeks in the Leave year is more than the Allowance, 15 days.",
+      ),
+    ).toBeVisible();
+    // Only the Requirement in one go may have a Season or notice.
+    expect(form.getAllByRole("checkbox", { name: "Between" })).toHaveLength(1);
+    const noticeFor = form.getByRole("combobox", { name: "Notice for" });
+    fireEvent.click(noticeFor);
+    fireEvent.keyDown(noticeFor, { key: "Enter" });
+    const listbox = await screen.findByRole("listbox");
+    expect(
+      within(listbox)
+        .getAllByRole("option")
+        .map(({ textContent }) => textContent),
+    ).toEqual(["Any Time off", "2 weeks in one go"]);
+    fireEvent.click(
+      within(listbox).getByRole("option", { name: "Any Time off" }),
+    );
+    // And there's one total at most: Add is back to one in one go.
+    const kind = form.getByRole("combobox", { name: "Kind of Requirement" });
+    expect(kind).toHaveTextContent("In one go");
+    fireEvent.click(kind);
+    fireEvent.keyDown(kind, { key: "Enter" });
+    expect(
+      await screen.findByRole("option", { name: "In total" }),
+    ).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("option", { name: "In one go" }));
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await (
+      await grid("Iceland")
+    ).findByRole("button", {
+      name: "Totalled leave’s Scheduling rules: 2 weeks in one go; 4 weeks in the Leave year; 1 month’s notice",
+    });
+    const [, saved] = (await totalIn())!;
+    expect(saved).toEqual({
+      kind: "total",
+      id: expect.stringMatching(/./),
+      length: { amount: 4, unit: "weeks" },
+    });
+
+    form = await opened();
+    await chooseOption(form, "Total in", "Days");
+    fireEvent.change(length(), { target: { value: "7.5" } });
+    expect(form.queryByText(/is more than the Allowance/)).toBeNull();
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await (
+      await grid("Iceland")
+    ).findByRole("button", {
+      name: /: 2 weeks in one go; 7\.5 days in the Leave year; /,
+    });
+    expect((await totalIn())![1]).toEqual({
+      ...saved,
+      length: { amount: 7.5, unit: "days" },
+    });
+
+    form = await opened();
+    fireEvent.click(form.getByRole("button", { name: "Remove Total" }));
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await (
+      await grid("Iceland")
+    ).findByRole("button", {
+      name: "Totalled leave’s Scheduling rules: 2 weeks in one go; 1 month’s notice",
+    });
   });
 
   it("ties Notice to a Requirement, reading for it and otherwise, and removes it with its Requirement", async () => {
@@ -556,7 +651,7 @@ describe("a Type's Scheduling rules dialog", () => {
     fireEvent.click(form.getByRole("button", { name: "Save" }));
     expect(
       await form.findByText(
-        "A Type has one Most in one Block, one Shortest Block, one Notice for any Time off and one Notice for each Requirement at most",
+        "A Type has one Total, one Most in one Block, one Shortest Block, one Notice for any Time off and one Notice for each Requirement at most",
       ),
     ).toBeVisible();
     fireEvent.click(form.getAllByRole("button", { name: "Remove Notice" })[2]!);

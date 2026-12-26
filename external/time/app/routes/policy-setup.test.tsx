@@ -374,7 +374,11 @@ describe("setting a Policy up in one go", () => {
     if (!gabon.ok) throw new Error("Gabon was refused");
     const rules: SchedulingRule[] = [
       { kind: "mostInOneBlock", length: { amount: 4, unit: "weeks" } },
-      { kind: "shortestBlock", length: { amount: 5, unit: "days" } },
+      {
+        kind: "total",
+        id: "gabon-total",
+        length: { amount: 4, unit: "weeks" },
+      },
     ];
     const ruled: TypeSettings = {
       ...perYear(25),
