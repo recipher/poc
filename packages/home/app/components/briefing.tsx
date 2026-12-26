@@ -4,13 +4,9 @@ import { ShellLink } from "@poc/frame/react-router";
 import { cn } from "@poc/ui/lib/utils";
 import { createContext, use } from "react";
 
-/** Home's column, centred: its bands one above another. */
+/** Home's column, below its heading's left edge: its bands one above another. */
 export function Briefing({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
-      {children}
-    </div>
-  );
+  return <div className="flex w-full max-w-6xl flex-col gap-8">{children}</div>;
 }
 
 /**

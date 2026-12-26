@@ -1,7 +1,6 @@
 // What a section shows in place of its panels from Time, while there's
 // nothing to put in them.
 import { WrenchScrewdriverIcon } from "@heroicons/react/16/solid";
-import { Alert, AlertDescription } from "@poc/ui/components/alert";
 import { Skeleton } from "@poc/ui/components/skeleton";
 
 import type { TimePart } from "../lib/time-part";
@@ -32,13 +31,12 @@ export function TimeNotice({
   }
   return (
     <div className="flex flex-col gap-2">
-      {/* The button beside the text, or below it where there's no room. */}
-      <Alert className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <AlertDescription>
+      <div role="alert" className="flex items-center gap-4">
+        <p className="text-sm text-muted-foreground">
           Couldn’t load Time summary right now.
-        </AlertDescription>
+        </p>
         <TryAgain waiting={part.waiting} />
-      </Alert>
+      </div>
       {part.slow && <WakingUp />}
     </div>
   );
