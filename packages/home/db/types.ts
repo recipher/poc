@@ -23,12 +23,6 @@ export interface AccountCopies {
   version: number;
 }
 
-export interface Activity {
-  at: Timestamp;
-  id: string;
-  text: string;
-}
-
 export interface LegalEntityCopies {
   accountId: string | null;
   archived: boolean;
@@ -65,18 +59,6 @@ export interface PayRunCopies {
   version: number;
 }
 
-export interface Stats {
-  change: string;
-  label: string;
-  position: number;
-  value: string;
-}
-
-export interface Week {
-  day: number;
-  jobs: number;
-}
-
 export interface WorkerCopies {
   accountId: string | null;
   archived: boolean;
@@ -93,12 +75,9 @@ export interface WorkerCopies {
 
 export interface DB {
   accountCopies: AccountCopies;
-  activity: Activity;
   legalEntityCopies: LegalEntityCopies;
   listCache: ListCache;
   payGroupCopies: PayGroupCopies;
   payRunCopies: PayRunCopies;
-  stats: Stats;
-  week: Week;
   workerCopies: WorkerCopies;
 }
