@@ -21,6 +21,7 @@ import {
   addSupplementaryCycle,
   funding,
   holdCountryYears,
+  listedDrafts,
 } from "../test/schedules.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 import type { OffCycleInput } from "./off-cycles.server.ts";
@@ -778,6 +779,44 @@ describe("editOffCycle", () => {
     expect(
       await data.editOffCycle(payGroupId, offCycleId, retention(null)),
     ).toEqual({ ok: false, failure: "offCycleArchived" });
+  });
+});
+
+describe("the Schedules list's Drafts, of an Off-cycle", () => {
+  it("leave one out once its Pay date, as moved, is past, until it's re-dated", async () => {
+    const { payGroupId, offCycleId, offCycleSetId, legalEntityId } =
+      await withOffCycle("SM");
+
+    // Picked for Saturday the 16th, moved to Friday the 15th.
+    vi.setSystemTime(new Date("2027-01-15T23:00:00Z"));
+    expect(await listedDrafts(owner, data, legalEntityId)).toEqual({
+      drafts: 1,
+      outOfDate: 0,
+    });
+    vi.setSystemTime(new Date("2027-01-16T00:00:00Z"));
+    expect(await listedDrafts(owner, data, legalEntityId)).toEqual({
+      drafts: 0,
+      outOfDate: 0,
+    });
+
+    // Out of date for another reason, it would only land on the 15th again.
+    await data.editOffCycle(payGroupId, offCycleId, {
+      ...retention(null),
+    });
+    expect(await listedDrafts(owner, data, legalEntityId)).toEqual({
+      drafts: 0,
+      outOfDate: 0,
+    });
+
+    // Re-dated, it waits to be generated again.
+    await data.editOffCycle(payGroupId, offCycleId, {
+      ...retention(offCycleSetId),
+      payDate: "2027-02-10",
+    });
+    expect(await listedDrafts(owner, data, legalEntityId)).toEqual({
+      drafts: 1,
+      outOfDate: 1,
+    });
   });
 });
 

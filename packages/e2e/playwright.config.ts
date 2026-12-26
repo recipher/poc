@@ -6,6 +6,7 @@ import {
   certificateFile,
   clients,
   emailChangeFlag,
+  entitiesUrl,
   gatewayReadyUrl,
   gatewayUrl,
   isolatedAccessPort,
@@ -50,6 +51,7 @@ import {
   credentialSignerLink,
   gatewayCredentialLink,
   gatewayCredentialSignerLinks,
+  homeCredentialSignerLink,
 } from "./stub/credential.ts";
 import { databaseLink } from "./stub/databases.ts";
 import { fgaLink, fgaWriterLink } from "./stub/fga.ts";
@@ -221,6 +223,15 @@ function appEnv(
     ...(app === "worker" || app === "account"
       ? { ...credentialLink(), ...gatewayCredentialLink() }
       : {}),
+    // Home reads Time and Entities, at their stand-ins, with a credential it
+    // signs itself (ADR 0107).
+    ...(app === "home"
+      ? {
+          SST_RESOURCE_Time: resource(timeUrl),
+          SST_RESOURCE_Entities: resource(entitiesUrl),
+          ...homeCredentialSignerLink(),
+        }
+      : {}),
   };
 }
 
@@ -232,8 +243,8 @@ const shellEnv = {
   SST_RESOURCE_Account: resource(urls.account),
   // Holidays, Entities, Time and Track are External Apps, which the suite
   // doesn't run: with no URL, the Shell leaves them out, as on a stage
-  // without a domain. Time's is its stand-in's (`stub/time.ts`), which
-  // serves only its Tools, for the Assistant.
+  // without a domain. Time's is its stand-in's (`stub/time-app.ts`), which
+  // serves the Shell only its Tools, for the Assistant.
   SST_RESOURCE_Holidays: resource(""),
   SST_RESOURCE_Entities: resource(""),
   SST_RESOURCE_Time: resource(timeUrl),
@@ -259,11 +270,11 @@ const shellEnv = {
 };
 
 /**
- * The stand-in Time's env: the stub's certificate to trust, and the stub
- * as DynamoDB, where it reads the sign-out record when it checks a
- * credential.
+ * The stand-ins' env: the stub's certificate to trust, and the stub
+ * as DynamoDB, where they read the sign-out record when they check
+ * a credential.
  */
-const timeEnv = (() => {
+const standInEnv = (() => {
   const {
     AWS_ENDPOINT_URL_DYNAMODB,
     AWS_REGION,
@@ -308,7 +319,8 @@ const gatewayEnv = {
  * Isolation under Maintenance, a Shell with the whole suite under
  * Maintenance, and that Account, in Shell mode, which leaves its banner to
  * the Shell; then Account in Isolation with the same switch, which shows
- * the banners itself. The Workers need no database: nothing gets past the
+ * the banners itself; and the Home the first Shell frames, with a switch of
+ * its own. The Workers need no database: nothing gets past the
  * switch.
  */
 const maintenanceServers = [
@@ -318,6 +330,7 @@ const maintenanceServers = [
       ...shellEnv,
       // Its own origin, so the Assistant's routes take its panel's posts.
       SHELL_URL: maintenanceUrls.shell,
+      SST_RESOURCE_Home: resource(maintenanceUrls.home),
       SST_RESOURCE_Worker: resource(maintenanceUrls.worker),
       SST_RESOURCE_Account: resource(maintenanceUrls.account),
       POC_MAINTENANCE: JSON.stringify(maintenance.worker),
@@ -376,12 +389,24 @@ const maintenanceServers = [
       url: maintenanceReadyUrls.isolatedAccount,
     },
   ),
+  server(
+    "home",
+    {
+      ...appEnv("home", {
+        shellUrl: maintenanceUrls.shell,
+        appUrl: maintenanceUrls.home,
+      }),
+      POC_MAINTENANCE: JSON.stringify(maintenance.home),
+    },
+    { port: maintenancePorts.home, url: maintenanceReadyUrls.home },
+  ),
 ];
 
 /**
  * Starts the eight dev servers on the suite's own ports, wired as `sst dev`
  * would wire them, five more for the Worker, Access, Service, the Inbox and
- * Settings in Isolation, five for Maintenance, the MCP gateway, and the
+ * Settings in Isolation, seven for Maintenance, the stand-ins for Time and
+ * Entities, the MCP gateway, and the
  * stub sign-in provider standing in for Auth0, with no AWS involved. `npm run e2e` makes
  * the stub's certificate first.
  */
@@ -436,11 +461,11 @@ export default defineConfig({
       timeout: serverTimeout,
     },
     {
-      command: "node stub/time.ts",
+      command: "node stub/stand-ins.ts",
       url: timeReadyUrl,
       reuseExistingServer: true,
       timeout: serverTimeout,
-      env: timeEnv,
+      env: standInEnv,
     },
     {
       command: "node stub/gateway.ts",

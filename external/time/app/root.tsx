@@ -48,6 +48,7 @@ import {
   createEntitlementsData,
   entitlementsDataContext,
 } from "./data/entitlements.server";
+import { createHomeData, homeDataContext } from "./data/home.server";
 import {
   createPoliciesData,
   policiesDataContext,
@@ -62,6 +63,7 @@ import {
   createWorkingPatternsData,
   workingPatternsDataContext,
 } from "./data/working-patterns.server";
+import { home } from "./home/home.server";
 import { auth } from "./lib/auth.server";
 import { timeDb } from "./lib/db.server";
 import { fgaContext, timeAsker } from "./lib/fga.server";
@@ -83,15 +85,16 @@ const frame = {
 export const middleware: Route.MiddlewareFunction[] = [
   // Under Maintenance (ADR 0048), every request gets the maintenance page,
   // before anything else runs, Isolation's redirect included. A tool
-  // endpoint gets the envelope's marked 503 in place of the page.
-  tools.maintenance(auth.maintenanceMiddleware),
+  // endpoint, and `/home`, gets a marked 503 in place of the page.
+  home.maintenance(tools.maintenance(auth.maintenanceMiddleware)),
   // In Isolation, nothing may frame any response, sign-in's own included.
   isolationMiddleware(),
   // Every page requires sign-in, before anything else runs but these: at
   // the top level before the bridge is served, silently when framed. A tool
   // endpoint takes the credential in place of sign-in, and no Session (ADR
-  // 0091): the middleware below serves its User as they would a page's.
-  tools.signIn(auth.middleware),
+  // 0091): the middleware below serves its User as they would a page's. So
+  // does `/home`, which takes Home's credential alone (ADR 0107).
+  home.signIn(tools.signIn(auth.middleware)),
   // Loaders reach Time's database only through its data: its Copies,
   // which only read, and its Types and Policies, written as the User, a
   // Type's writes announcing it on the platform's Bus (ADR 0044).
@@ -126,6 +129,10 @@ export const middleware: Route.MiddlewareFunction[] = [
       createTimesheetData(timeDb(), user, publisher),
     ),
   ),
+  // What `/home` alone reads.
+  withUser((_, context) =>
+    context.set(homeDataContext, createHomeData(timeDb())),
+  ),
   // Working patterns, changed as the User, each Recount announcing the
   // Time off it changes.
   withUser((user, context) =>
@@ -153,8 +160,9 @@ export const middleware: Route.MiddlewareFunction[] = [
   // address. Anyone else gets Not permitted, and FGA's silence a 503, never
   // a "no", each carrying the root's data for the error boundary. Last, so
   // a top-level load still gets the Bridge and every answer the frame's
-  // headers. A tool endpoint asks the tool gate in its place.
-  tools.gate(appGate(slug, rootData)),
+  // headers. A tool endpoint asks the tool gate in its place, and `/home`
+  // asks FGA only of what it reads.
+  home.gate(tools.gate(appGate(slug, rootData))),
 ];
 
 // The SVG follows the colour scheme; browsers without SVG favicons fall back to the ICO.

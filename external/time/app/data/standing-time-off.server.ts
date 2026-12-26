@@ -24,7 +24,7 @@ export interface WorkerSpan {
 }
 
 /** The Workers of `spans`, and the first and last days any of them asks. */
-const reachOf = (spans: readonly WorkerSpan[]) => ({
+export const reachOf = (spans: readonly WorkerSpan[]) => ({
   ofWorkers: sql<string>`any(${spans.map(({ workerId }) => workerId)}::text[])`,
   first: spans.reduce(
     (day, { from }) => (from < day ? from : day),

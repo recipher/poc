@@ -303,6 +303,15 @@ export const oneOpen = "time_off_open_key";
 export const firstSlotOf = (firstDay: string, startsAfternoon: boolean) =>
   dayNumber(firstDay) * 2 + (startsAfternoon ? 1 : 0);
 
+/** The calendar years `from` to `to` touch. */
+export function yearsTouching(from: string, to: string): number[] {
+  const years = [];
+  for (let year = partsOf(from).year; year <= partsOf(to).year; year++) {
+    years.push(year);
+  }
+  return years;
+}
+
 /**
  * The Worker's Working days over the calendar years `from` to `to` touch,
  * read on `on`, or none when Time doesn't hold them.
@@ -313,11 +322,10 @@ export async function calendarFor(
   from: string,
   to: string,
 ): Promise<WorkingCalendar | undefined> {
-  const years = [];
-  for (let year = partsOf(from).year; year <= partsOf(to).year; year++) {
-    years.push(year);
-  }
-  const input = await createTimeData(on).workingCalendarInput(workerId, years);
+  const input = await createTimeData(on).workingCalendarInput(
+    workerId,
+    yearsTouching(from, to),
+  );
   return input && workingCalendarOf(input);
 }
 

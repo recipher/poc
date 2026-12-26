@@ -83,14 +83,15 @@ export const isolatedSettingsUrl = `http://settings.poc.localhost:${isolatedSett
 export const isolatedSettingsReadyUrl = `http://localhost:${isolatedSettingsPort}/favicon.ico`;
 
 /**
- * Six more for Maintenance (ADR 0048), the Shells, the Workers and the
- * Isolated Account each with `POC_MAINTENANCE` set ({@link maintenance}), since a server reads it as it
+ * Seven more for Maintenance (ADR 0048), the Shells, the Workers, Home and
+ * the Isolated Account each with `POC_MAINTENANCE` set ({@link maintenance}), since a server reads it as it
  * starts: a Shell and the Worker it frames, with the Worker under
  * Maintenance; the Worker in Isolation, likewise; a Shell with the whole
  * suite under Maintenance; and the Account that first Shell frames, with
  * Planned Maintenance in that Shell's switch (ADR 0054), and Account in
- * Isolation with that switch, which shows the banners itself. Each at its
- * package's hostname, so the Shells share the suite's Shell's Session.
+ * Isolation with that switch, which shows the banners itself; and the Home
+ * that first Shell frames, which shows what other Apps under Maintenance
+ * own. Each at its package's hostname, so the Shells share the suite's Shell's Session.
  * They're waited on at a static asset, since every page of the Workers and
  * the suite's Shell is a 503.
  */
@@ -101,6 +102,7 @@ export const maintenancePorts = {
   suiteShell: 5290,
   account: 5291,
   isolatedAccount: 5292,
+  home: 5295,
 } as const;
 
 export const maintenanceUrls = {
@@ -110,6 +112,7 @@ export const maintenanceUrls = {
   suiteShell: `http://platform.poc.localhost:${maintenancePorts.suiteShell}`,
   account: `http://account.poc.localhost:${maintenancePorts.account}`,
   isolatedAccount: `http://account.poc.localhost:${maintenancePorts.isolatedAccount}`,
+  home: `http://home.poc.localhost:${maintenancePorts.home}`,
 } as const;
 
 export const maintenanceReadyUrls = Object.fromEntries(
@@ -119,20 +122,22 @@ export const maintenanceReadyUrls = Object.fromEntries(
   ]),
 ) as Record<keyof typeof maintenancePorts, string>;
 
+const workerEntry = {
+  since: "2026-12-10T09:00:00Z",
+  until: "2099-01-01T12:00:00Z",
+  message: "The Worker is moving to a new database.",
+};
+
 /**
  * The switch those servers get as `POC_MAINTENANCE`: the Worker's entry,
  * with an until and a message, beside the whole suite's Planned Maintenance
- * and Account's (ADR 0054); or the whole suite's entry, with neither.
+ * and Account's (ADR 0054); or the whole suite's entry, with neither. Home's
+ * has every App whose records or answers it shows, for what it marks: more
+ * than its Shell's, which frames an Account that's open.
  */
 export const maintenance = {
   worker: {
-    apps: {
-      worker: {
-        since: "2026-12-10T09:00:00Z",
-        until: "2099-01-01T12:00:00Z",
-        message: "The Worker is moving to a new database.",
-      },
-    },
+    apps: { worker: workerEntry },
     planned: {
       suite: {
         at: "2099-01-01T18:00:00Z",
@@ -148,17 +153,43 @@ export const maintenance = {
     },
   },
   suite: { suite: { since: "2026-12-10T09:00:00Z" } },
+  home: {
+    apps: {
+      worker: workerEntry,
+      time: {
+        since: "2026-12-10T09:00:00Z",
+        until: "2099-01-01T12:00:00Z",
+        message: "Recounting every Balance.",
+      },
+      account: { since: "2026-12-10T09:00:00Z" },
+      entities: { since: "2026-12-10T09:00:00Z" },
+      track: { since: "2026-12-10T09:00:00Z" },
+    },
+  },
 } as const;
 
 /**
  * One more, standing in for Time, an External App the suite doesn't run
- * (`time.ts`): only its two tool endpoints, at Time's hostname, for the
- * Assistant's Proposals. Waited on at its listing endpoint, whose refusal of
+ * (`time-app.ts`): only its two tool endpoints, at Time's hostname, for the
+ * Assistant's Proposals, and what Home reads of it. Waited on at its listing endpoint, whose refusal of
  * a request with no credential shows it's up.
  */
 export const timePort = 5293;
 export const timeUrl = `http://time.poc.localhost:${timePort}`;
+/**
+ * Where a test tells the stand-in Time to fail for a User (`time-app.ts`):
+ * by `localhost`, as Node may not resolve `*.localhost`.
+ */
+export const timeTestUrl = `http://localhost:${timePort}/__test/home`;
 export const timeReadyUrl = `http://localhost:${timePort}/tools`;
+
+/**
+ * And one standing in for Entities (`entities-app.ts`), likewise, in the same
+ * process: only what Home reads of it. The Shell doesn't have its address, so
+ * doesn't frame it.
+ */
+export const entitiesPort = 5296;
+export const entitiesUrl = `http://entities.poc.localhost:${entitiesPort}`;
 
 /**
  * And the MCP gateway (ADR 0101), as a stage runs it (`gateway.ts`). At plain
@@ -272,7 +303,11 @@ export const serviceManagementClient = {
  * members (ADR 0062), its Payroll manager and its Workforce manager, so no
  * spec changes their memberships. quinn owns an Account
  * `account-members.spec.ts` makes, and adds and removes rhys as its member,
- * so no other spec signs either in. Of these, Access's directory
+ * so no other spec signs either in. mei Owns the seeded Account Evergreen
+ * Maintenance, and `home.spec.ts` gives her another and a Worker of her own,
+ * so no other spec signs her in or changes her Accounts. callum (Callum
+ * Reid) is a seeded Worker, at Brightside Homes, for whom `home.spec.ts` has
+ * Time fail, so no other spec signs him in. Of these, Access's directory
  * (`stub/management.ts`) has only alice, bob, carol and hana.
  */
 export const users = {
@@ -298,6 +333,8 @@ export const users = {
   hana: { name: "Hana Sato", email: "hana@example.com" },
   paula: { name: "Paula Grant", email: "paulagrant@recipher.co.uk" },
   wendy: { name: "Wendy Cole", email: "wendycole@recipher.co.uk" },
+  mei: { name: "Mei Tanaka", email: "meitanaka@recipher.co.uk" },
+  callum: { name: "Callum Reid", email: "callumreid@recipher.co.uk" },
   quinn: { name: "Quinn Reid", email: "quinn@quillco.test" },
   rhys: { name: "Rhys Owen", email: "rhys@quillco.test" },
 } as const;

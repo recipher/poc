@@ -40,6 +40,7 @@ import {
   createDashboardData,
   dashboardDataContext,
 } from "./data/dashboard.server";
+import { limitAnswers } from "./lib/ask-app.server";
 import { auth } from "./lib/auth.server";
 import { fga } from "./lib/fga.server";
 import { homeDb } from "./lib/db.server";
@@ -55,6 +56,8 @@ const frame = {
 };
 
 export const middleware: Route.MiddlewareFunction[] = [
+  // How long other Apps have to answer Home counts from here.
+  limitAnswers,
   // Under Maintenance (ADR 0048), every request gets the maintenance page,
   // before anything else runs, Isolation's redirect included.
   auth.maintenanceMiddleware,
@@ -66,9 +69,9 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Asks FGA as the request's User: the Impersonated one, while an
   // Impersonation runs (ADR 0036).
   withUser((user, context) => context.set(fgaContext, fga.asker(user.email))),
-  // Home's data for the request, read as its User.
-  withUser((user, context) =>
-    context.set(dashboardDataContext, createDashboardData(homeDb(), user)),
+  // Home's data for the request.
+  withUser((_user, context) =>
+    context.set(dashboardDataContext, createDashboardData(homeDb())),
   ),
   // Loaded at the top level, the App shows itself inside the Shell; framed,
   // it lets only the Shell and its own Bridge frame it. In Isolation there's

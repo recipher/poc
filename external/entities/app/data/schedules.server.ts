@@ -65,6 +65,7 @@ import {
 } from "./schedule-generations.server.ts";
 import {
   recalculateDrafts,
+  offCycleLandingOf,
   recalculateOffCycleDraft,
   type ReviewedOffCycle,
   type ReviewedPeriod,
@@ -73,6 +74,7 @@ import {
   cyclesOfPayGroup,
   listDraftsIn,
   listOffCycleSchedulesIn,
+  landedPayDateOf,
   listSchedulesIn,
   offCyclesOfPayGroup,
   type DraftListing,
@@ -94,8 +96,9 @@ export interface ScheduleListing extends ScheduleLegalEntity {
    * Its Pay groups, open ones first, then Archived ones, each by name,
    * ignoring case, then id, each with whether it's Archived, the last day
    * of its last Live Schedule's period: how far its Live Schedules run,
-   * `null` for none (its Regular cycle's), and its Drafts, of every Cycle,
-   * and how many of them are Out of date.
+   * `null` for none (its Regular cycle's), and its Drafts awaiting
+   * approval, of every Cycle and Off-cycle, and how many of them are Out of
+   * date.
    */
   payGroups: {
     id: string;
@@ -141,6 +144,12 @@ export interface GeneratableLegalEntity {
   legalName: string;
   /** By name, ignoring case, then id: at least one. */
   payGroups: { id: string; name: string }[];
+}
+
+/** How many Drafts await approval, and how many of them are Out of date. */
+export interface DraftReview {
+  drafts: number;
+  outOfDate: number;
 }
 
 /** What the Schedules section reads. */
@@ -263,6 +272,12 @@ export interface SchedulesData {
     draftIds: readonly string[],
   ): Promise<DiscardSchedulesResult>;
   /**
+   * How many Drafts await approval, of every Pay group, Cycle and Off-cycle,
+   * and how many of them are Out of date, leaving out those that can only be
+   * discarded: an Administrator's read alone.
+   */
+  countAllDrafts(): Promise<DraftReview>;
+  /**
    * How many Drafts each of the Legal Entity `legalEntityId`'s Pay groups
    * has, and across how many of its Cycles, by the Pay group's id, only
    * those with any: what Archiving it, or them, would discard. None for an
@@ -299,16 +314,24 @@ async function reviewedSchedulesOf(db: Kysely<DB>, payGroupId: string) {
 }
 
 /**
- * How many Drafts the Pay group `payGroupId` has, of every Cycle and
- * Off-cycle, and how many are Out of date.
+ * How many Drafts the Pay group `payGroupId` has awaiting approval, of
+ * every Cycle and Off-cycle, and how many are Out of date. One that can
+ * only be discarded isn't counted: approving refuses one whose Pay period
+ * is wholly past (UTC), or an Off-cycle's whose Pay date, as moved, is
+ * (`approveSchedules`), and generating that one again won't help unless its
+ * picked date now lands later. Change one rule, change the other.
  */
-async function draftCounts(db: Kysely<DB>, payGroupId: string) {
+async function awaitingApprovalCounts(
+  db: Kysely<DB>,
+  payGroupId: string,
+): Promise<DraftReview> {
+  const today = todayInUtc();
   const drafts = [];
   for (const { key } of await cyclesOfPayGroup(db, payGroupId)) {
     const periods = await recalculateDrafts(
       db,
       key,
-      await listSchedulesIn(db, key),
+      (await listSchedulesIn(db, key)).filter(({ last }) => last >= today),
     );
     drafts.push(...periods.flatMap(({ draft }) => (draft ? [draft] : [])));
   }
@@ -318,7 +341,12 @@ async function draftCounts(db: Kysely<DB>, payGroupId: string) {
       key,
       await listOffCycleSchedulesIn(db, key),
     );
-    if (draft) drafts.push(draft);
+    if (!draft) continue;
+    const awaitsApproval =
+      (await landedPayDateOf(db, draft.id)) >= today ||
+      // Generating it again makes it one that does, as after a re-date.
+      ((await offCycleLandingOf(db, key)) ?? "") >= today;
+    if (awaitsApproval) drafts.push(draft);
   }
   return {
     drafts: drafts.length,
@@ -396,6 +424,23 @@ export function createSchedulesData(
 
     discardSchedules: (payGroupId, draftIds) =>
       discardSchedules(db, author, payGroupId, draftIds),
+
+    async countAllDrafts() {
+      // Only the Pay groups with a Draft, as each is recalculated.
+      const drafted = await db
+        .selectFrom("schedules")
+        .select("payGroupId")
+        .distinct()
+        .where("state", "=", "draft")
+        .execute();
+      const counts = await Promise.all(
+        drafted.map(({ payGroupId }) => awaitingApprovalCounts(db, payGroupId)),
+      );
+      return {
+        drafts: counts.reduce((sum, { drafts }) => sum + drafts, 0),
+        outOfDate: counts.reduce((sum, { outOfDate }) => sum + outOfDate, 0),
+      };
+    },
 
     async countDrafts(legalEntityId) {
       if (!ulid.test(legalEntityId)) return {};
@@ -521,7 +566,7 @@ export function createSchedulesData(
         payGroups.map(({ id, legalEntityId }) =>
           seenAsEmployerOfRecord.has(legalEntityId)
             ? { drafts: 0, outOfDate: 0 }
-            : draftCounts(db, id),
+            : awaitingApprovalCounts(db, id),
         ),
       );
       return {

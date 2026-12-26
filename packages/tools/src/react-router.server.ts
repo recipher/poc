@@ -1,24 +1,24 @@
-// `@poc/tools/react-router.server`: an App's two tool endpoints, for a React
-// Router App. Server-only.
+// `@poc/tools/react-router.server`: an App's two tool endpoints, and its
+// `GET /home`, for a React Router App. Server-only.
 
 import {
   type CheckedCredential,
-  impersonationContext,
-  sidContext,
   userContext,
 } from "@poc/auth/react-router.server";
 import { FgaUnavailable } from "@poc/fga";
 import { fgaContext } from "@poc/fga/react-router.server";
-import {
-  createContext,
-  type MiddlewareFunction,
-  type RouterContextProvider,
-} from "react-router";
+import { createContext, type RouterContextProvider } from "react-router";
 
+import {
+  credentialEndpoints,
+  json,
+  noCredential,
+  refusedWith,
+  unavailable,
+} from "./endpoint.server.ts";
 import {
   askedOf,
   callStepOf,
-  credentialHeader,
   isToolPath,
   loggedOutOfDate,
   logToolCall,
@@ -26,29 +26,11 @@ import {
   type ToolAnswer,
   type ToolCall,
   type ToolCallLog,
-  type ToolError,
 } from "./envelope.ts";
 import { mayUseTools } from "./gate.ts";
 import { type AnyTool, callTool, listTools } from "./tool.ts";
 
-/** A tool endpoint's answer: JSON, never cached. */
-function json(body: unknown, status = 200, headers?: HeadersInit): Response {
-  const all = new Headers(headers);
-  all.set("Cache-Control", "no-store");
-  return Response.json(body, { status, headers: all });
-}
-
-function refusedWith(
-  status: number,
-  error: ToolError,
-  headers?: HeadersInit,
-): Response {
-  return json(error, status, headers);
-}
-
-const unavailable = () => refusedWith(503, { error: "unavailable" });
-
-const noCredential = () => refusedWith(401, { error: "credential" });
+export { homeEndpoint } from "./home.server.ts";
 
 /**
  * Whether this request's User came from the credential. Only the wrapped
@@ -131,69 +113,26 @@ export function toolEndpoints<Context>({
   log?: (message: string) => void;
   logCall?: (entry: ToolCallLog) => void;
 }) {
-  type Middleware = MiddlewareFunction<Response>;
   // Fails as the server starts, not at the first listing.
   const listing = listTools(tools);
 
-  /**
-   * `tools` at a tool endpoint, `pages` anywhere else. By the request's own
-   * path: `url` has lost the `.data` that makes a request one for a page's
-   * data.
-   */
-  const atToolEndpoints =
-    (tools: Middleware) =>
-    (pages: Middleware): Middleware =>
-    (args, next) =>
-      isToolPath(new URL(args.request.url).pathname)
-        ? tools(args, next)
-        : pages(args, next);
-
-  return {
-    /** Wraps the Maintenance middleware (see {@link toolEndpoints}). */
-    maintenance: (pages: Middleware): Middleware =>
-      atToolEndpoints(async (args, next) => {
-        let open = false;
-        const response = await pages(args, () => {
-          open = true;
-          return next();
-        });
-        if (open || !response) return response;
-        const retryAfter = response.headers.get("Retry-After");
-        return refusedWith(
-          503,
-          { error: "maintenance", maintenance: true },
-          retryAfter ? { "Retry-After": retryAfter } : undefined,
-        );
-      })(pages),
-
-    /** Wraps the sign-in middleware (see {@link toolEndpoints}). */
-    signIn: atToolEndpoints(async ({ request, context }, next) => {
-      const credential = request.headers.get(credentialHeader);
-      if (!credential) return noCredential();
-      const checked = await checkCredential(credential);
-      if (checked.kind === "refused") {
-        log(`${slug}'s Tools refused a credential: ${checked.reason}.`);
-        // The App's or the platform's trouble, not the credential's: the
-        // User needn't sign in again.
-        return checked.reason === "unavailable" ||
-          checked.reason === "not-configured"
-          ? unavailable()
-          : noCredential();
-      }
+  const { at, maintenance, signIn } = credentialEndpoints({
+    what: `${slug}'s Tools`,
+    isTheirs: isToolPath,
+    check: checkCredential,
+    accepted(context, checked) {
       context.set(credentialCheckedContext, true);
       context.set(mayActContext, mayAct(checked));
-      context.set(userContext, checked.user);
-      // None from the gateway, which calls for no Session (ADR 0101).
-      context.set(sidContext, checked.sid ?? null);
-      context.set(impersonationContext, {
-        offered: false,
-        impersonator: checked.impersonator,
-      });
-      return next();
-    }),
+    },
+    log,
+  });
+
+  return {
+    maintenance,
+    signIn,
 
     /** Wraps the App gate (see {@link toolEndpoints}). */
-    gate: atToolEndpoints(async ({ context }, next) => {
+    gate: at(async ({ context }, next) => {
       let permitted: boolean;
       try {
         permitted = await mayUseTools(context.get(fgaContext), slug);

@@ -79,6 +79,11 @@ declare module "sst" {
       publicKeys: string;
       type: "sst.sst.Linkable";
     };
+    HomeCredential: {
+      clientId: string;
+      publicKeys: string;
+      type: "sst.sst.Linkable";
+    };
     ImpersonationLookup: {
       clientId: string;
       clientSecret: string;

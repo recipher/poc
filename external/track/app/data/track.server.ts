@@ -12,7 +12,7 @@ import {
 } from "@poc/history";
 import type { TrackEvent } from "@poc/events";
 import type { Publisher } from "@poc/events/server";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
@@ -57,7 +57,9 @@ import {
 import {
   isAdministratorAs,
   legalEntityOf,
+  employedAccounts,
   listedFor,
+  ofAccount,
   payGroupSeenBy,
   payRunSeenBy,
   type Viewer,
@@ -100,7 +102,10 @@ export interface PayGroupListing extends Named {
 export interface PayGroupSearch {
   /** Part of the Pay group's or its Legal Entity's name, any case. */
   query?: string;
-  /** Entities' id of the Account whose Pay groups to list. */
+  /**
+   * Entities' id of the Account whose Pay groups to list, its Employer of
+   * record's that pay its Workers included.
+   */
   accountId?: string;
   /** Entities' id of the Legal Entity whose Pay groups to list. */
   legalEntityId?: string;
@@ -211,7 +216,8 @@ export interface TrackData {
   /**
    * What the User's Pay runs list can be filtered by: the Accounts, Legal
    * Entities, effective Operations teams and effective Payroll providers of
-   * the Pay runs they may see, active and historical, each once, by name.
+   * the Pay runs they may see, active and historical, each once, by name:
+   * an Account whose Employer of record's they are, too.
    * None for anyone who sees no Pay run, so it says nothing of others'.
    */
   listPayRunFilterOptions(): Promise<PayRunFilterOptions>;
@@ -317,12 +323,13 @@ export function createTrackData(
   const seenPayRun = (id: string) => payRunSeenBy(db, asker, id);
 
   /**
-   * `query` narrowed by the `filters` its columns answer: all but the
-   * derived status and Overdue, which `derivedMatch` answers.
+   * `query` narrowed by the `filters` its columns answer for `viewer`: all
+   * but the derived status and Overdue, which `derivedMatch` answers.
    */
   const filtered = (
     query: ReturnType<typeof payRunRows>,
     filters: PayRunFilters,
+    viewer: Viewer,
   ) => {
     const search = filters.search?.trim();
     const pattern = search && `%${search.replace(/[\\%_]/g, "\\$&")}%`;
@@ -336,7 +343,7 @@ export function createTrackData(
         ),
       )
       .$if(filters.accountId !== undefined, (q) =>
-        q.where("legalEntityCopies.accountId", "=", filters.accountId!),
+        q.where(ofAccount(viewer, filters.accountId!, listedColumns)),
       )
       .$if(filters.legalEntityId !== undefined, (q) =>
         q.where("legalEntityCopies.id", "=", filters.legalEntityId!),
@@ -381,7 +388,7 @@ export function createTrackData(
    */
   const listings = async (filters: PayRunFilters, viewer: Viewer) => {
     const today = todayUtc();
-    const rows = await filtered(payRunRows(db), filters)
+    const rows = await filtered(payRunRows(db), filters, viewer)
       .where(listedFor(viewer, listedColumns))
       .execute();
     const milestones = new Map<string, MilestoneRow[]>();
@@ -404,6 +411,33 @@ export function createTrackData(
         (a, b) => b.payDate.localeCompare(a.payDate) || byId(a, b),
       ),
     ];
+  };
+
+  /**
+   * The Accounts the Account filter offers `viewer` for `rows`, by name:
+   * those their Legal Entities belong to, and, for the Internal ones', those
+   * they're the Employer of record of.
+   */
+  const accountsOf = async (
+    rows: readonly {
+      payGroupId: string;
+      legalEntityId: string | null;
+      accountId: string | null;
+      accountName: string | null;
+    }[],
+    viewer: Viewer,
+  ): Promise<Named[]> => {
+    const internal = rows.filter(
+      (row) => row.legalEntityId !== null && row.accountId === null,
+    );
+    return distinct([
+      ...rows.map((row) => namedOf(row.accountId, row.accountName)),
+      ...(await employedAccounts(
+        db,
+        viewer,
+        internal.map(({ payGroupId }) => payGroupId),
+      )),
+    ]);
   };
 
   /** The Pay groups Track holds a Pay run of, with their Copies' names. */
@@ -475,14 +509,19 @@ export function createTrackData(
       archived = false,
     } = {}) {
       const viewer = await viewerOf(db, asker);
+      const columns = {
+        payGroupId: "held.payGroupId",
+        legalEntityId: "legalEntityCopies.id",
+        accountId: "legalEntityCopies.accountId",
+      };
       const rows = await payGroupRows()
-        .where(
-          listedFor(viewer, {
-            payGroupId: "held.payGroupId",
-            legalEntityId: "legalEntityCopies.id",
-            accountId: "legalEntityCopies.accountId",
-          }),
+        .select(
+          (accountId === undefined
+            ? sql<boolean>`true`
+            : sql<boolean>`coalesce(${ofAccount(viewer, accountId, columns)}, false)`
+          ).as("matchesAccount"),
         )
+        .where(listedFor(viewer, columns))
         .$if(!archived, (qb) =>
           qb.where((eb) =>
             eb.or([
@@ -504,16 +543,19 @@ export function createTrackData(
         ...payGroupOf(row),
         latestStatus: latest.get(row.payGroupId)!.status,
       }));
+      const ofTheAccount = new Set(
+        rows.flatMap((row) => (row.matchesAccount ? [row.payGroupId] : [])),
+      );
       const needle = query.trim().toLowerCase();
       const matches = (each: PayGroupListing) =>
         (!needle ||
           each.name.toLowerCase().includes(needle) ||
           (each.legalEntity?.name.toLowerCase().includes(needle) ?? false)) &&
-        (accountId === undefined || each.account?.id === accountId) &&
+        ofTheAccount.has(each.id) &&
         (legalEntityId === undefined || each.legalEntity?.id === legalEntityId);
       return {
         payGroups: all.filter(matches).sort(byName),
-        accounts: distinct(all.map(({ account }) => account)),
+        accounts: await accountsOf(rows, viewer),
         legalEntities: distinct(all.map(({ legalEntity }) => legalEntity)),
       };
     },
@@ -559,7 +601,7 @@ export function createTrackData(
         );
       return {
         held: rows.length > 0,
-        accounts: each((row) => namedOf(row.accountId, row.accountName)),
+        accounts: await accountsOf(rows, viewer),
         legalEntities: each((row) =>
           namedOf(row.legalEntityId, row.legalEntityName),
         ),

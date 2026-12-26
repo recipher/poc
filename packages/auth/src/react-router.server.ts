@@ -128,13 +128,14 @@ export const credentialContext =
 
 /**
  * A credential that proves the request's signed-in User to the App `app`
- * (ADR 0091), in the Shell's loader or action: good for a minute and for
- * that App on this stage alone, so one is signed for each call. During an
+ * (ADR 0091), in a loader or action of the Shell's or Home's (ADR 0107),
+ * whose credential an App takes only where it reads for Home: good for a
+ * minute and for that App on this stage alone, so one is signed for each call. During an
  * Impersonation it's the Impersonator's, and the App finds the Impersonated
  * User itself. `unavailable` with `no-id-token` for a Session from before
- * the Shell kept ID tokens, which gets one by signing in again, and with
- * `not-configured` in a package without the signing key, which is every one
- * but the Shell. Never log it, store it or show it to a model.
+ * the package kept ID tokens, which gets one by signing in again, and with
+ * `not-configured` in a package without a signing key, which is every one
+ * but the Shell and Home. Never log it, store it or show it to a model.
  */
 export function credentialFor(
   context: Readonly<RouterContextProvider>,
@@ -249,6 +250,15 @@ export function createAuth(options: AuthOptions) {
      */
     checkCredential: (credential: string): Promise<CheckedCredential> =>
       (client?.checkCredential ?? notConfiguredCheck)(credential),
+    /**
+     * Checks a credential Home signed for this App (ADR 0107), for an
+     * endpoint that only Home reads: it gives what `checkCredential` does for
+     * the Shell's, which refuses Home's, as this refuses the Shell's. It
+     * refuses every one where the App has no `HomeCredential` link. Never log
+     * the credential.
+     */
+    checkHomeCredential: (credential: string): Promise<CheckedCredential> =>
+      (client?.checkHomeCredential ?? notConfiguredCheck)(credential),
     /**
      * The Maintenance switch `maintenanceMiddleware` checks (ADR 0048), for a
      * loader: the Shell's root marks each App under Maintenance in its

@@ -68,6 +68,14 @@ export function isToolPath(pathname: string): boolean {
 }
 
 /**
+ * Whether `pathname` is, in the same way, `GET /home`'s: what Home's server
+ * reads of an App, by a credential of its own (ADR 0107), and no Tool.
+ */
+export function isHomePath(pathname: string): boolean {
+  return /^\/home\/?$/.test(asMatched(pathname));
+}
+
+/**
  * Whether a Tool only looks things up or does something. One listed
  * without a kind counts as one that acts.
  */

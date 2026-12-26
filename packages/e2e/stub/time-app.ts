@@ -1,49 +1,29 @@
-// A stand-in for Time, an External App the suite doesn't run: nothing but
-// its two tool endpoints, with one Tool that acts, for the Assistant's
-// Proposals, and one that reads and never answers. The endpoints, the credential's check and the tool gate are
-// the real ones (`@poc/tools`, `@poc/auth`, the local OpenFGA's `e2e`
-// store), wired as an App's root wires them; only the Tools are made up.
-// Loaded through Vite (`time.ts`).
+// A stand-in for Time, an External App the suite doesn't run: its two tool
+// endpoints, with one Tool that acts, for the Assistant's Proposals, and one
+// that reads and never answers; and its `GET /home`, which Home's server
+// reads (ADR 0107). The tool endpoints, the credentials' checks and the tool
+// gate are the real ones (`@poc/tools`, `@poc/auth`, the local OpenFGA's
+// `e2e` store), wired as an App's root wires them; only the Tools and what
+// Home is told are made up. Loaded through Vite (`stand-ins.ts`).
 
-import { appAuth, withUser } from "@poc/auth/react-router.server";
-import { FgaUnavailable, fgaReader, fgaReaderLink } from "@poc/fga";
-import { fgaContext, routerFga } from "@poc/fga/react-router.server";
+import { getUser, withUser } from "@poc/auth/react-router.server";
+import { FgaUnavailable, type ListCache } from "@poc/fga";
+import { fgaContext } from "@poc/fga/react-router.server";
 import { defineTool } from "@poc/tools";
-import { toolEndpoints } from "@poc/tools/react-router.server";
-import {
-  createStaticHandler,
-  type MiddlewareFunction,
-  RouterContextProvider,
-} from "react-router";
+import { homeEndpoint, toolEndpoints } from "@poc/tools/react-router.server";
+import type { MiddlewareFunction, RouterContextProvider } from "react-router";
 import { z } from "zod";
 
-import { auth0, signOutRecordName, timeUrl, urls } from "./config.ts";
-import { appCredential } from "./credential.ts";
-import { e2eFga } from "./fga.ts";
+import { accounts } from "../../account/db/seeded-accounts.ts";
+import {
+  managerBody,
+  quietManagerBody,
+  workerBody,
+} from "../../home/app/test/time-answer.ts";
+import { timeTestUrl, timeUrl } from "./config.ts";
+import { answering, fga, notFound, standInAuth } from "./stand-in.ts";
 
-/**
- * Checks the credential as an App does (ADR 0091). It serves no page, so
- * its Auth0 client is never used to sign in, and it reads no Impersonation
- * record: during one, it answers as the Session's own User.
- */
-const auth = appAuth(
-  "time",
-  {
-    isolated: false,
-    auth0,
-    client: {
-      clientId: "poc-e2e-time",
-      clientSecret: "poc-e2e-time-secret",
-      cookieSecret: "poc-e2e-time-cookie-secret-long-enough-to-encrypt",
-    },
-    signOutRecord: { name: signOutRecordName },
-    ...appCredential(),
-  },
-  { APP_URL: timeUrl, SHELL_URL: urls.shell },
-);
-
-const reader = fgaReaderLink({ Fga: e2eFga() });
-const fga = routerFga(reader && fgaReader(reader));
+const auth = standInAuth("time", timeUrl);
 
 /**
  * What the stand-in has requested, in memory: by a call's key, as an App's
@@ -142,42 +122,92 @@ const tools = toolEndpoints({
   context: () => undefined,
 });
 
-/** The stand-in has no pages: anything but a tool endpoint is not found. */
-const noPage: MiddlewareFunction<Response> = () =>
-  new Response(null, { status: 404 });
+/** Nothing's cached: FGA is asked each time. */
+const noCache: ListCache = {
+  get: async () => undefined,
+  put: async () => {},
+  clear: async () => {},
+};
 
-const handler = createStaticHandler([
+/** The emails of the Users `GET /home` fails for, in memory for the run. */
+const failsFor = new Set<string>();
+
+/**
+ * `POST /__test/home` with `{ email, fails }`: whether `GET /home` fails for
+ * that User from now on, as a Time that has gone wrong does.
+ */
+async function setFailing(request: Request) {
+  const { email, fails } = z
+    .object({ email: z.string(), fails: z.boolean() })
+    .parse(await request.json());
+  if (fails) failsFor.add(email);
+  else failsFor.delete(email);
+  return new Response(null, { status: 204 });
+}
+
+/**
+ * What Home is told of its User, with the parts and the `?account=` rule of
+ * Time's own `GET /home` (its README, "What Home shows"), as FGA says whom
+ * they are and manage: `worker` for a Worker's Owner, and `manager` for whoever
+ * sees an Account's Workers. The figures are Home's own tests', whose rows
+ * are all of one seeded Account: an Account a test made has nothing in Time.
+ */
+async function homeSummary(
+  request: Request,
+  context: Readonly<RouterContextProvider>,
+) {
+  if (failsFor.has(getUser(context).email)) {
+    throw new Error("The stand-in Time fails for this User, as asked.");
+  }
+  const asker = context.get(fgaContext);
+  const [owned, managed] = await Promise.all([
+    asker.listViewable("worker", noCache, { relation: "owner" }),
+    asker.listViewable("account", noCache, { relation: "can_view_workers" }),
+  ]);
+  const account = new URL(request.url).searchParams.get("account");
+  const inScope = accounts.find(({ id }) =>
+    managed.includes(account ?? "") ? id === account : managed.includes(id),
+  );
+  return {
+    ...(owned.length > 0 && { worker: workerBody }),
+    ...(managed.length > 0 && {
+      manager: {
+        ...(inScope ? managerBody(inScope.id, inScope.name) : quietManagerBody),
+        account: managed.includes(account ?? "") ? account : null,
+      },
+    }),
+  };
+}
+
+const home = homeEndpoint({
+  slug: "time",
+  checkHomeCredential: auth.checkHomeCredential,
+  read: ({ request, context }) => homeSummary(request, context),
+});
+
+const asTime = answering([
   {
     id: "root",
     path: "/",
     middleware: [
-      tools.signIn(noPage),
-      // Asks FGA as the credential's User, for the tool gate.
+      home.signIn(tools.signIn(notFound)),
+      // Asks FGA as the credential's User, for the tool gate and Home.
       withUser((user, context) =>
         context.set(fgaContext, fga.asker(user.email)),
       ),
-      tools.gate(noPage),
+      home.gate(tools.gate(notFound)),
     ] as MiddlewareFunction[],
     children: [
       { id: "tools", path: "tools", loader: tools.list.loader },
       { id: "tool", path: "tools/:name", action: tools.run.action },
+      { id: "home", path: "home", loader: home.loader },
     ],
   },
 ]);
 
-/** The stand-in Time's answer to `request`. */
-export async function answer(request: Request): Promise<Response> {
-  try {
-    return (await handler.queryRoute(request, {
-      requestContext: new RouterContextProvider(),
-      generateMiddlewareResponse: async (queryRoute) =>
-        (await queryRoute(request)) as Response,
-    })) as Response;
-  } catch (error) {
-    // No such route, or a method a route doesn't take.
-    if (error instanceof Response) return error;
-    const { status } = error as { status?: unknown };
-    if (typeof status === "number") return new Response(null, { status });
-    throw error;
-  }
-}
+/** The stand-in Time's answer to `request`, or to a test's own, unsigned. */
+export const answer = (request: Request): Promise<Response> =>
+  request.method === "POST" &&
+  new URL(request.url).pathname === new URL(timeTestUrl).pathname
+    ? setFailing(request)
+    : asTime(request);

@@ -3,13 +3,22 @@
  * Please do not edit it manually.
  */
 
+import type { PayRunMilestone } from "@poc/events";
 import type { ColumnType } from "kysely";
+
+export type Generated<T> =
+  T extends ColumnType<infer S, infer I, infer U>
+    ? ColumnType<S, I | undefined, U>
+    : ColumnType<T, T | undefined, T>;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export interface AccountCopies {
   archived: boolean;
   id: string;
+  memberEmails: Generated<string[]>;
+  name: string | null;
+  ownerEmail: string | null;
   status: string;
   version: number;
 }
@@ -18,6 +27,42 @@ export interface Activity {
   at: Timestamp;
   id: string;
   text: string;
+}
+
+export interface LegalEntityCopies {
+  accountId: string | null;
+  archived: boolean;
+  country: string;
+  id: string;
+  legalName: string;
+  version: number;
+}
+
+export interface ListCache {
+  email: string;
+  fetchedAt: Timestamp;
+  ids: string[];
+  relation: string;
+  type: string;
+}
+
+export interface PayGroupCopies {
+  archived: boolean;
+  id: string;
+  legalEntityId: string;
+  name: string;
+  version: number;
+}
+
+export interface PayRunCopies {
+  cycleArchived: Generated<boolean>;
+  cycleKind: string;
+  id: string;
+  milestones: ColumnType<PayRunMilestone[], string, string>;
+  payDate: string;
+  payGroupId: string;
+  status: string;
+  version: number;
 }
 
 export interface Stats {
@@ -33,8 +78,15 @@ export interface Week {
 }
 
 export interface WorkerCopies {
+  accountId: string | null;
   archived: boolean;
+  country: string | null;
+  email: string | null;
   id: string;
+  leavingDate: string | null;
+  name: string | null;
+  payGroupId: string | null;
+  startDate: string | null;
   status: string;
   version: number;
 }
@@ -42,6 +94,10 @@ export interface WorkerCopies {
 export interface DB {
   accountCopies: AccountCopies;
   activity: Activity;
+  legalEntityCopies: LegalEntityCopies;
+  listCache: ListCache;
+  payGroupCopies: PayGroupCopies;
+  payRunCopies: PayRunCopies;
   stats: Stats;
   week: Week;
   workerCopies: WorkerCopies;

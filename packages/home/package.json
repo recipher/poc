@@ -20,6 +20,7 @@
     "db:types": "node db/scripts.ts types"
   },
   "dependencies": {
+    "@heroicons/react": "^2.2.0",
     "@poc/account": "*",
     "@poc/auth": "*",
     "@poc/chrome": "*",
@@ -28,6 +29,7 @@
     "@poc/fga": "*",
     "@poc/frame": "*",
     "@poc/nudge": "*",
+    "@poc/tools": "*",
     "@poc/ui": "*",
     "@poc/worker": "*",
     "@react-router/node": "^8.5.3",

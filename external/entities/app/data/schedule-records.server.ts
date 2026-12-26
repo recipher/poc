@@ -478,6 +478,17 @@ function rowsOfPayGroup(
     .execute();
 }
 
+/** The Pay date of the Schedule `scheduleId`, where it landed. */
+export async function landedPayDateOf(db: Kysely<DB>, scheduleId: string) {
+  const { landed } = await db
+    .selectFrom("scheduleDates")
+    .select("landed")
+    .where("scheduleId", "=", scheduleId)
+    .where("side", "=", "pay-date")
+    .executeTakeFirstOrThrow();
+  return landed;
+}
+
 /** One of a Pay group's Off-cycles, and whether it's Archived. */
 export interface PayGroupOffCycle {
   key: OffCycleKey;

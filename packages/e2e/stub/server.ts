@@ -50,15 +50,15 @@ const isolatedUrls: Partial<Record<Package, string>> = {
 
 /**
  * The URLs that sign in as a package's client: its own, for the Apps the
- * suite runs in Isolation, their Isolated servers' too, and for Account,
- * the one with Planned Maintenance's.
+ * suite runs in Isolation, their Isolated servers' too, and for Account and
+ * Home, the ones the Shell for Maintenance frames.
  */
 function signInUrls(name: Package) {
   const isolated = isolatedUrls[name];
   return [
     urls[name],
     ...(isolated ? [isolated] : []),
-    ...(name === "account" ? [maintenanceUrls.account] : []),
+    ...(name === "account" || name === "home" ? [maintenanceUrls[name]] : []),
   ];
 }
 

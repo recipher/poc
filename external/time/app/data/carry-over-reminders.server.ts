@@ -86,6 +86,8 @@ type Candidate = RemindedWorker & {
   tier?: TierNumber;
   /** The Type whose Time off protects the days, `null` for ordinary days. */
   protector: { id: string; name: string } | null;
+  /** Whether it has been reminded of. */
+  reminded: boolean;
 };
 
 /** A Tier part or a part beyond it, as the candidates' queries read it. */
@@ -142,6 +144,55 @@ export async function remindCarryOvers(
   db: Kysely<DB>,
   today: string,
 ): Promise<number> {
+  const due = (await nearingUseBy(db, today)).filter(
+    ({ reminded }) => !reminded,
+  );
+  return eachApart(
+    db,
+    due,
+    async (trx, candidate) =>
+      (await remindCarryOver(trx, candidate, today)) ? 1 : 0,
+    {
+      failure: (candidate) =>
+        candidate.protector
+          ? `Couldn't remind Carry-over ${candidate.carryOverId}'s days protected by ${candidate.protector.name}`
+          : `Couldn't remind Carry-over ${candidate.carryOverId}`,
+      summary: (failed, reminded) =>
+        `Couldn't remind ${failed} Carry-over${failed === 1 ? "" : "s"}, after reminding ${reminded}: the next run reminds them.`,
+    },
+  );
+}
+
+/**
+ * How many of the Worker with `workerId`'s Carry-overs are within the
+ * reminder's window on `today` with days that would lapse, reminded of
+ * already or not: what Home counts (ADR 0107), by the reminder's own rule,
+ * each Tier part and each part of the Protected days one of its own.
+ */
+export async function countExpiringCarryOvers(
+  db: Kysely<DB>,
+  workerId: string,
+  today: string,
+): Promise<number> {
+  let expiring = 0;
+  for (const candidate of await nearingUseBy(db, today, workerId)) {
+    const { unused } = await unusedOf(db, candidate, today);
+    if (unused > 0) expiring += 1;
+  }
+  return expiring;
+}
+
+/**
+ * Every part of a Carry-over within `reminderLead` days of its use-by date
+ * on `today`, not yet expired, as `remindCarryOvers` says of its Worker and
+ * its Type, reminded of or not: of the Worker with `workerId` alone, if
+ * given. Whether any of its days are unused is `unusedOf`'s to say.
+ */
+async function nearingUseBy(
+  db: Kysely<DB>,
+  today: string,
+  workerId?: string,
+): Promise<Candidate[]> {
   // Every Tier part and every part beyond them near its use-by date in a
   // Carry-over into a year begun, reminded or not: days pass from one
   // Carry-over into the next, and are reminded once, as the latest.
@@ -181,6 +232,9 @@ export async function remindCarryOvers(
     .where("part.useBy", "<=", addDays(today, reminderLead))
     .where("carryOvers.anchor", "<=", today)
     .where("workerCopies.archived", "=", false)
+    .$if(workerId !== undefined, (qb) =>
+      qb.where("carryOvers.workerId", "=", workerId!),
+    )
     .where((eb) =>
       eb.or([
         eb("workerCopies.leavingDate", "is", null),
@@ -220,7 +274,7 @@ export async function remindCarryOvers(
   // Each part by what it is however many Carry-overs it has passed into:
   // its Worker, Type, protecting Type (none for ordinary days), use-by
   // date and the year it came from, the Carry-over it began in first. The
-  // latest is reminded, unless one is already.
+  // latest is the one reminded, unless one is already.
   const chains = new Map<string, PartRow[]>();
   rows.sort(
     (a, b) =>
@@ -233,14 +287,13 @@ export async function remindCarryOvers(
     const key = chainKeyOf(row).join(" ");
     chains.set(key, [...(chains.get(key) ?? []), row]);
   }
-  const due: Candidate[] = [];
+  const nearing: Candidate[] = [];
   for (const chain of chains.values()) {
-    if (chain.some(({ remindedAt }) => remindedAt !== null)) continue;
     const latest = chain.at(-1)!;
     if (Number(latest.days ?? latest.minutes ?? 0) <= 0) continue;
     const worker = counting(latest);
     if (!worker) continue;
-    due.push({
+    nearing.push({
       ...worker,
       carryOverId: latest.carryOverId,
       typeId: latest.typeId,
@@ -259,22 +312,10 @@ export async function remindCarryOvers(
         latest.protectorTypeId === null
           ? null
           : { id: latest.protectorTypeId, name: latest.protectorName ?? "" },
+      reminded: chain.some(({ remindedAt }) => remindedAt !== null),
     });
   }
-  return eachApart(
-    db,
-    due,
-    async (trx, candidate) =>
-      (await remindCarryOver(trx, candidate, today)) ? 1 : 0,
-    {
-      failure: (candidate) =>
-        candidate.protector
-          ? `Couldn't remind Carry-over ${candidate.carryOverId}'s days protected by ${candidate.protector.name}`
-          : `Couldn't remind Carry-over ${candidate.carryOverId}`,
-      summary: (failed, reminded) =>
-        `Couldn't remind ${failed} Carry-over${failed === 1 ? "" : "s"}, after reminding ${reminded}: the next run reminds them.`,
-    },
-  );
+  return nearing;
 }
 
 /**
@@ -447,7 +488,7 @@ async function remindCarryOver(
  * fixed in the other converted at the average working day.
  */
 async function unusedOf(
-  trx: Transaction<DB>,
+  db: Kysely<DB>,
   candidate: Candidate,
   today: string,
 ): Promise<{ unit: DayUnit; unused: number }> {
@@ -466,7 +507,7 @@ async function unusedOf(
   const unit = counting?.unit ?? "days";
   const none = { unit, unused: 0 };
   const allowance = counting?.allowance;
-  const everyCarryOver = await readCarryOvers(trx, [workerId]);
+  const everyCarryOver = await readCarryOvers(db, [workerId]);
   const carryOvers = everyCarryOver.filter(
     (carryOver) => carryOver.typeId === typeId,
   );
@@ -480,7 +521,7 @@ async function unusedOf(
   const leaveYear = leaveYearHolding(leaveYears, carryOver.anchor);
   const { bounds } = leaveYear;
   const { bounds: next } = leaveYearAfter(leaveYears, bounds);
-  const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
+  const reads = createTimeOffReads(db, SYSTEM, announcesNothing);
   const [days, adjustments, held, { standardDay, averageOn }] =
     await Promise.all([
       reads.standingDays(
@@ -489,9 +530,9 @@ async function unusedOf(
         lastDay > bounds.end ? lastDay : bounds.end,
         today,
       ),
-      readAdjustments(trx, [workerId]),
-      readHeldHolidays(trx, [workerId]),
-      averageDaysOf(trx, workerId, today),
+      readAdjustments(db, [workerId]),
+      readHeldHolidays(db, [workerId]),
+      averageDaysOf(db, workerId, today),
     ]);
   const ofType = days
     .filter((day) => day.typeId === typeId)

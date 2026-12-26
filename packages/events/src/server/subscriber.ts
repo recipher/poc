@@ -13,6 +13,7 @@ import {
   isOperationsTeamEvent,
   isOwningAppAnnouncedEvent,
   isPayrollProviderEvent,
+  isPayRunEvent,
   isRecordEvent,
   isScheduleEvent,
   isSupplementaryCycleEvent,
@@ -23,8 +24,11 @@ import {
   type SupplementaryCycleAnnouncedEvent,
   legalEntityAnnouncedDetailType,
   type LegalEntityAnnouncedEvent,
+  type MilestoneChangedEvent,
   payGroupAnnouncedDetailType,
   type PayGroupAnnouncedEvent,
+  type PayRunAnnouncedEvent,
+  type PayRunEvent,
   type RecordEvent,
   settingsDetailTypes,
   type WorkerAnnouncedEvent,
@@ -205,8 +209,9 @@ export function eventHandler({
  * of; each of those announced again, for an App that keeps a Copy of them
  * to apply as it applies any of the record's Events, and any other to
  * ignore (ADR 0045); Entities' `Schedule approved` and `Schedule
- * announced`, for Track's Pay runs; Settings' `Email changed`, for it to move the records it keys
- * by the old email (ADR 0031); and Holidays' Country-year snapshots,
+ * announced`, for Track's Pay runs; Track's about a Pay run, `Pay run
+ * announced` included, for Home's Copy of Pay runs; Settings' `Email
+ * changed`, for it to move the records it keys by the old email (ADR 0031); and Holidays' Country-year snapshots,
  * `Holidays changed` and `Holidays announced`, for Entities' and Account's
  * Copies of Holidays (ADRs 0055, 0063).
  */
@@ -222,6 +227,9 @@ export type ReceivedEvent =
   | SupplementaryCycleAnnouncedEvent
   | OffCycleAnnouncedEvent
   | ScheduleEvent
+  | PayRunEvent
+  | MilestoneChangedEvent
+  | PayRunAnnouncedEvent
   | EmailChangedEvent
   | CountryYearSnapshotEvent;
 
@@ -238,6 +246,7 @@ function isReceivedEvent(event: BusEvent): event is ReceivedEvent {
     isSupplementaryCycleEvent(event) ||
     isOffCycleEvent(event) ||
     isScheduleEvent(event) ||
+    isPayRunEvent(event) ||
     event.detailType === settingsDetailTypes.emailChanged ||
     event.detailType === holidaysDetailTypes.holidaysChanged ||
     event.detailType === holidaysDetailTypes.holidaysAnnounced
@@ -264,9 +273,9 @@ export interface SubscriberOptions<DB> extends BufferedOptions {
  * with `receive` also given one `Kysely` the container
  * keeps, made when the first known Event arrives. It hands `receive` the
  * `ReceivedEvent`s: Events about records, Legal Entities' and Pay groups'
- * included, which Copies are kept of, each record announced again,
- * Settings' `Email changed`, and
- * Holidays' Country-year snapshots.
+ * included, which Copies are kept of, each record announced again, Track's
+ * about a Pay run, Settings' `Email changed`, and Holidays' Country-year
+ * snapshots.
  * Any other (Holidays' `Sync finished`, which no App with a database needs,
  * Worker's and Account's `Email change requested`, which only Settings' own
  * handler takes, or Settings' `Email change refused`, which only the Inbox

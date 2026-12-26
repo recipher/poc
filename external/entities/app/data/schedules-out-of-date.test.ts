@@ -15,6 +15,7 @@ import {
   addSupplementaryCycle,
   fundingByOperationsTeam,
   holdCountryYears,
+  listedDrafts,
   receiveAccount,
 } from "../test/schedules.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
@@ -533,17 +534,11 @@ describe("the Schedules list's counts", () => {
       { 2027: { Talv: "2027-01-29", Kevad: "2027-03-31" } },
       2,
     );
-    const { legalName } = await owner
-      .selectFrom("legalEntities")
-      .select("legalName")
-      .where("id", "=", added.legalEntityId)
-      .executeTakeFirstOrThrow();
 
-    const { legalEntities } = await data.searchSchedules(legalName);
-
-    expect(legalEntities[0]!.payGroups).toEqual([
-      expect.objectContaining({ drafts: 5, outOfDate: 2 }),
-    ]);
+    expect(await listedDrafts(owner, data, added.legalEntityId)).toEqual({
+      drafts: 5,
+      outOfDate: 2,
+    });
   });
 });
 

@@ -20,7 +20,8 @@ type Seeded<T> = Omit<Insertable<T>, "archived" | "version">;
  * holds the same ids, legal names, Countries and Accounts: change one list,
  * change the other. Neither App imports the other's, and drift is harmless,
  * since an Event at a higher `version` overwrites a Copy, and Entities'
- * `npm run announce` refills it.
+ * `npm run announce` refills it. Home's local seed imports both lists, as
+ * `@poc/worker/seeded-entities`.
  */
 export const legalEntities: Seeded<LegalEntityCopies>[] = [
   {

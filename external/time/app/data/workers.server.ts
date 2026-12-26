@@ -14,8 +14,9 @@ import {
   stackOf,
   type StackWorker,
 } from "../lib/effective-policy.ts";
+import { groupedBy } from "../lib/grouped.ts";
 import type { WorkingCalendarInput } from "../lib/working-days.ts";
-import { workingPatternsOf } from "./held-patterns.server.ts";
+import { readPatterns } from "./held-patterns.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import { workingWeekOf } from "./working-weeks.server.ts";
 
@@ -144,19 +145,110 @@ function legalEntity(eb: ExpressionBuilder<DB, "workerCopies">) {
 }
 
 /**
- * What the Effective Policy of `worker` makes their Working days, read on
- * `on`: whether their Holidays are Floating (`holidaysFloatBy`), and how
+ * What the Effective Policy of `worker` among `policies` makes their Working
+ * days: whether their Holidays are Floating (`holidaysFloatBy`), and how
  * long their Standard day is (`resolveStandardDay`).
  */
-async function calendarPolicy(
-  on: Kysely<DB>,
+const calendarPolicy = (
+  policies: Awaited<ReturnType<typeof readPoliciesInUse>>,
   worker: StackWorker,
-): Promise<{ holidaysFloat: boolean; standardDay: number }> {
-  const policies = await readPoliciesInUse(on, worker.country as Country);
-  return {
-    holidaysFloat: holidaysFloatBy(policies, worker),
-    standardDay: resolveStandardDay(stackOf(policies, worker)).minutes,
-  };
+): { holidaysFloat: boolean; standardDay: number } => ({
+  holidaysFloat: holidaysFloatBy(policies, worker),
+  standardDay: resolveStandardDay(stackOf(policies, worker)).minutes,
+});
+
+/**
+ * What the Working days of each Worker with `ids` that the Copy holds are
+ * made from in the calendar `years`, by id, as
+ * `TimeData.workingCalendarInput` says of one: in as many queries for many
+ * Workers as for one, but for one more per Country.
+ */
+export async function workingCalendarInputs(
+  db: Kysely<DB>,
+  ids: readonly string[],
+  years: readonly number[],
+): Promise<Map<string, WorkingCalendarInput>> {
+  if (ids.length === 0) return new Map();
+  const workers = await db
+    .selectFrom("workerCopies")
+    .select(["id", "country", "region", "accountId"])
+    .select((eb) => [
+      eb
+        .selectFrom("accountCopies")
+        .select("archived")
+        .whereRef("accountCopies.id", "=", "workerCopies.accountId")
+        .as("accountArchived"),
+      jsonObjectFrom(
+        eb
+          .selectFrom("payGroupCopies")
+          .innerJoin(
+            "legalEntityCopies",
+            "legalEntityCopies.id",
+            "payGroupCopies.legalEntityId",
+          )
+          .select([
+            "legalEntityCopies.country",
+            "legalEntityCopies.closures",
+            "legalEntityCopies.workedHolidays",
+          ])
+          .whereRef("payGroupCopies.id", "=", "workerCopies.payGroupId")
+          .where("payGroupCopies.archived", "=", false)
+          .where("legalEntityCopies.archived", "=", false),
+      ).as("legalEntity"),
+    ])
+    .where("id", "=", sql<string>`any(${[...ids]}::text[])`)
+    .execute();
+  const countries = [...new Set(workers.map(({ country }) => country))];
+  if (countries.length === 0) return new Map();
+  const [countryYears, patterns, workingWeeks, policies] = await Promise.all([
+    db
+      .selectFrom("holidayCountryYears")
+      .select(["country", "year", "holidays"])
+      .where("country", "=", sql<string>`any(${countries}::text[])`)
+      .where("year", "=", sql<number>`any(${[...years]}::int[])`)
+      .execute(),
+    readPatterns(db, ids),
+    Promise.all(
+      countries.map(
+        async (country) => [country, await workingWeekOf(db, country)] as const,
+      ),
+    ),
+    readPoliciesInUse(
+      db,
+      countries.length === 1 ? (countries[0] as Country) : undefined,
+    ),
+  ]);
+  const weeks = new Map(workingWeeks);
+  const yearsOf = groupedBy(
+    countryYears,
+    ({ country }) => country,
+    (its) => its,
+  );
+  const patternsOf = groupedBy(
+    patterns,
+    ({ workerId }) => workerId,
+    ({ id, from, weeks, minutes }) => ({ id, from, weeks, minutes }),
+  );
+  return new Map(
+    workers.map((worker) => {
+      const theirs = patternsOf.get(worker.id);
+      return [
+        worker.id,
+        {
+          worker: { country: worker.country, region: worker.region },
+          legalEntity: worker.legalEntity,
+          workingWeek: weeks.get(worker.country)!,
+          ...calendarPolicy(policies, {
+            country: worker.country,
+            accountId: worker.accountId,
+            accountArchived: worker.accountArchived ?? false,
+          }),
+          countryYears: yearsOf.get(worker.country) ?? [],
+          ...(theirs ? { patterns: theirs } : {}),
+        },
+      ];
+    }),
+  );
 }
 
 /** Time's `TimeData` on `db`, as `time_app`. */
@@ -207,6 +299,19 @@ export function createTimeData(db: Kysely<DB>) {
 
   return {
     ownedWorkers,
+
+    /**
+     * The Accounts FGA says the User `asker` asks for may view the Workers
+     * of (`can_view_workers`): their Owner's and Workforce managers', never
+     * a Payroll manager's, Archived ones too, cached as `managedWorkers` is.
+     * `"all"` for an Administrator. Throws `FgaUnavailable` when FGA
+     * doesn't answer and nothing is cached.
+     */
+    async managedAccounts(asker: Asker) {
+      return asker.listViewable("account", listCache(db), {
+        relation: "can_view_workers",
+      });
+    },
 
     /**
      * Which of Time's sections the User with `email` has, whom `asker` asks
@@ -364,66 +469,7 @@ export function createTimeData(db: Kysely<DB>) {
       id: string,
       years: readonly number[],
     ): Promise<WorkingCalendarInput | undefined> {
-      const worker = await db
-        .selectFrom("workerCopies")
-        .select(["country", "region", "accountId"])
-        .select((eb) => [
-          eb
-            .selectFrom("accountCopies")
-            .select("archived")
-            .whereRef("accountCopies.id", "=", "workerCopies.accountId")
-            .as("accountArchived"),
-          jsonObjectFrom(
-            eb
-              .selectFrom("payGroupCopies")
-              .innerJoin(
-                "legalEntityCopies",
-                "legalEntityCopies.id",
-                "payGroupCopies.legalEntityId",
-              )
-              .select([
-                "legalEntityCopies.country",
-                "legalEntityCopies.closures",
-                "legalEntityCopies.workedHolidays",
-              ])
-              .whereRef("payGroupCopies.id", "=", "workerCopies.payGroupId")
-              .where("payGroupCopies.archived", "=", false)
-              .where("legalEntityCopies.archived", "=", false),
-          ).as("legalEntity"),
-        ])
-        .where("id", "=", id)
-        .executeTakeFirst();
-      if (!worker) return undefined;
-      const [countryYears, patterns] = await Promise.all([
-        db
-          .selectFrom("holidayCountryYears")
-          .select(["country", "year", "holidays"])
-          .where("country", "=", worker.country)
-          .where("year", "=", sql<number>`any(${[...years]}::int[])`)
-          .execute(),
-        workingPatternsOf(db, id),
-      ]);
-      return {
-        worker: { country: worker.country, region: worker.region },
-        legalEntity: worker.legalEntity,
-        workingWeek: await workingWeekOf(db, worker.country),
-        ...(await calendarPolicy(db, {
-          country: worker.country,
-          accountId: worker.accountId,
-          accountArchived: worker.accountArchived ?? false,
-        })),
-        countryYears,
-        ...(patterns.length > 0
-          ? {
-              patterns: patterns.map(({ id, from, weeks, minutes }) => ({
-                id,
-                from,
-                weeks,
-                minutes,
-              })),
-            }
-          : {}),
-      };
+      return (await workingCalendarInputs(db, [id], years)).get(id);
     },
 
     /** The Account with `id` from the Copy, or `undefined` when it doesn't hold it. */
