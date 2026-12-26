@@ -176,6 +176,30 @@ describe("find_legal_entities", () => {
     });
   });
 
+  it.each([
+    ["a Payroll manager", { grants: payrollManager }],
+    ["an Administrator", undefined],
+  ])(
+    "finds an Account's Employer of record by its id, as the list does, and says it doesn't belong to it, for %s",
+    async (role, as) => {
+      const monthly = await addPayGroup(recipherLtd, `EOR for ${role}`);
+      await addWorker("Grace Hopper", { payGroupId: monthly });
+
+      const found = await find({ account: acme }, as);
+
+      expect(names(found)).toEqual([
+        "Acme Construction Ireland Ltd",
+        "Acme Construction Ltd",
+        "Acme Construction (Scotland) Ltd",
+        "Recipher Ltd",
+      ]);
+      expect(found.total).toBe(4);
+      expect(found.legalEntities.at(-1)).toMatchObject({ account: null });
+      expect(found.note).toMatch(/doesn't belong to the Account/);
+      expect(found.note).toMatch(/Employer of record/);
+    },
+  );
+
   describe("Archived Legal Entities", () => {
     const dunmore = "01KJWTZN4WHJ1FT5QZZJDNVH6B";
     beforeAll(async () => {

@@ -58,7 +58,6 @@ export async function loader({ url, context }: Route.LoaderArgs) {
     accounts,
     ...(await entities.searchLegalEntities(list.query, {
       ...list,
-      employersOfRecord: true,
       viewable,
     })),
   };
