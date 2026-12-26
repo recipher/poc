@@ -1295,8 +1295,19 @@ describe("a Requirement not yet booked Event's detail", () => {
     expect(requirementNotYetBookedDetail.parse(noSeason)).toEqual(noSeason);
   });
 
-  it("refuses a day that isn't a date, an empty rule, or a path that isn't one", () => {
+  it("accepts how much of a total is still to book, in Time's words", () => {
+    const total: Partial<typeof detail> & { stillToBook: string } = {
+      ...detail,
+      rule: "4 weeks in the Leave year",
+      stillToBook: "1.5 weeks",
+    };
+    delete total.season;
+    expect(requirementNotYetBookedDetail.parse(total)).toEqual(total);
+  });
+
+  it("refuses a day that isn't a date, an empty rule or amount still to book, or a path that isn't one", () => {
     for (const wrong of [
+      { stillToBook: "" },
       { lastStart: "10 September" },
       { leaveYear: { firstDay: "2026-09-01", lastDay: "31 August" } },
       { season: { firstDay: "1 May", lastDay: "2027-09-30" } },
