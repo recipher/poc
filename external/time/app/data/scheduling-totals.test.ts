@@ -19,6 +19,7 @@ import type { SchedulingRule, TotalRequirement } from "../lib/scheduling.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
 import { makeCarryOvers } from "./carry-overs.server.ts";
+import { createHomeData } from "./home.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { typeSettingsInput } from "./policy-input.server.ts";
 import { remindRequirements } from "./requirement-reminders.server.ts";
@@ -367,6 +368,16 @@ describe("a Worker's total", () => {
 
     expect(await remindedOn("2027-11-23")).toEqual([]);
     expect(await remindedOn("2027-12-20")).toEqual([]);
+  });
+
+  it("is counted on Home from the day its reminder is due to the last day that fits", async () => {
+    const counted = (today: string) =>
+      createHomeData(db).unbookedRequirementsAmong([sione.id], today);
+
+    expect(await counted("2027-11-21")).toBe(0);
+    expect(await counted("2027-11-22")).toBe(1);
+    expect(await counted("2027-12-20")).toBe(1);
+    expect(await counted("2027-12-21")).toBe(0);
   });
 
   it("is reminded of by the next run after one missed, up to the last day that fits", async () => {
