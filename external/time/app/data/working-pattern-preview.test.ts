@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { doesNotCount } from "../lib/policies.ts";
+import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
@@ -28,6 +29,7 @@ const patterns = createWorkingPatternsData(db, tom, memoryPublisher());
 const timeOff = () => createTimeOffData(db, tom, memoryPublisher<TimeEvent>());
 
 let annual: { id: string };
+let parental: { id: string };
 
 beforeAll(async () => {
   const policies = createPoliciesData(db, by, memoryPublisher());
@@ -60,7 +62,25 @@ beforeAll(async () => {
     backdating: "unlimited",
     counting: doesNotCount,
   });
+  const parents = await policies.addType({
+    name: "Parental leave",
+    family: "leave",
+  });
+  if (!parents.ok) throw new Error("Parental leave was refused");
+  await policies.setPolicyType(defaultPolicy, parents.value.id, {
+    approval: true,
+    backdating: "unlimited",
+    counting: {
+      per: "arrival",
+      unit: "weeks",
+      allowance: 52,
+      allowanceForSeveral: null,
+      window: { opensWeeksBefore: 11, closes: { count: 1, unit: "years" } },
+      mostBlocks: null,
+    },
+  });
   annual = added.value;
+  parental = parents.value;
 });
 
 let ids = 0;
@@ -113,8 +133,13 @@ async function added(workerId: string, from: string, minutes: number[]) {
   return result.value.pattern;
 }
 
-/** Records Annual leave for the Worker, failing if refused. */
-async function recorded(workerId: string, firstDay: string, lastDay: string) {
+/** Records Leave for the Worker, Annual unless `more` says, failing if refused. */
+async function recorded(
+  workerId: string,
+  firstDay: string,
+  lastDay: string,
+  more: Partial<NewTimeOff> = {},
+) {
   const result = await timeOff().addTimeOff(
     {
       workerId,
@@ -123,6 +148,7 @@ async function recorded(workerId: string, firstDay: string, lastDay: string) {
       lastDay,
       startsAfternoon: false,
       endsMorning: false,
+      ...more,
     },
     entered,
     { recording: true },
@@ -218,6 +244,32 @@ describe("previewing an added Working pattern", () => {
     expect(await patterns.patternsOf(ada.id)).toEqual([]);
     expect(await totalOf(gone.id)).toEqual({ days: 5, minutes: 2400 });
     expect(await outboxed()).toBe(waiting);
+  });
+
+  it("reaches the last Leave year a Balance holds days in, never one with leave for an Arrival alone", async () => {
+    const ada = await heldWorker();
+    await recorded(ada.id, "2027-06-21", "2027-06-21");
+    await recorded(ada.id, "2028-06-05", "2028-06-11", {
+      typeId: parental.id,
+      newArrival: { kind: "birth", children: 1, expectedDate: "2028-06-05" },
+    });
+
+    const preview = await patterns.previewChange(
+      {
+        intent: "add",
+        workerId: ada.id,
+        from: "2026-06-22",
+        weeks: 1,
+        minutes: monToThu,
+      },
+      entered,
+    );
+
+    if (!preview.ok) throw new Error(`Refused: ${JSON.stringify(preview)}`);
+    expect(preview.value.balances.map(({ bounds }) => bounds.start)).toEqual([
+      "2026-01-01",
+      "2027-01-01",
+    ]);
   });
 });
 
