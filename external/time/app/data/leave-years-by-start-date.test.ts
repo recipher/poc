@@ -13,8 +13,10 @@ import {
 } from "../lib/policies.ts";
 import { type LeaveYear } from "../lib/leave-year-setting.ts";
 import { type Steps, stepsFromRule } from "../lib/steps.ts";
+import { requestsToDecideOf } from "../lib/requests-to-decide.server.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
 import { leaveYearFixtures } from "../test/leave-year-fixtures.ts";
+import { contextOf } from "../test/render.tsx";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 
@@ -22,7 +24,7 @@ import { createTimeOffData } from "./time-off.server.ts";
 // as Austria and South Korea have them, from the Start date on, and Japan
 // from 6 months after it, with a Waiting period as long.
 
-const { db, alice, policies, time, hired } = await leaveYearFixtures();
+const { db, alice, policies, time, hired, asking } = await leaveYearFixtures();
 const timeOff = createTimeOffData(db, alice, memoryPublisher());
 const acme = seededAccount("Acme Construction");
 const byStart: LeaveYear = { from: "startDate", months: 0 };
@@ -65,6 +67,29 @@ async function shownIn(workerId: string, year: number, today = "2026-06-15") {
   );
   const [balance] = read!.view.balances.filter((one) => one.year === year);
   return { view: read!.view, balance: balance! };
+}
+
+/** What the card of `worker`'s request says on `today` it leaves, and its notes. */
+async function cardOf(
+  worker: Awaited<ReturnType<typeof hired>>,
+  [firstDay, lastDay]: [string, string],
+  today: string,
+) {
+  const asked = await asking(worker, typeId, firstDay, lastDay);
+  if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+  const found = (await timeOff.workerPolicy(worker.id))!;
+  const read = await readWorkerYear(
+    { time, timeOff, policies },
+    found,
+    2026,
+    today,
+  );
+  const [request] = await requestsToDecideOf(
+    contextOf(time, { policies, timeOff, today }),
+    { ...read!, leaveYears: found.leaveYears },
+  );
+  const { left, notes } = request!.approving;
+  return { left, notes };
 }
 
 /** Their Leave year named `year`, and what they have of Annual leave in it. */
@@ -145,6 +170,31 @@ describe("Austria's Leave year, from the Start date", () => {
       serviceDate: "2002-03-01",
     });
     expect(await inYear(paul, 2026)).toEqual(["2026-09-01", "2027-08-31", 36]);
+  });
+});
+
+describe("A request's card", () => {
+  it("says there's none yet in a part year that gives nothing, and when there will be", async () => {
+    const kenji = await hired("2026-04-01", { country: "JP" });
+
+    expect(
+      await cardOf(kenji, ["2026-08-03", "2026-08-04"], "2026-06-15"),
+    ).toEqual({
+      left: ["Left: None yet → 2 days over"],
+      notes: ["No Annual leave until 1 Oct 2026, when 10 days are theirs."],
+    });
+  });
+
+  it("says the Step still to come its Leave year rests on", async () => {
+    const jisoo = await hired("2023-11-06", { country: "KR" });
+    const days: [string, string] = ["2026-11-09", "2026-11-10"];
+
+    expect(await cardOf(jisoo, days, "2026-06-15")).toEqual({
+      left: ["Left: 16 days → 14 days"],
+      notes: [
+        "The Leave year to 5 Nov 2027 has 16 days throughout, for the 3 years’ service reached on 6 Nov 2026.",
+      ],
+    });
   });
 });
 

@@ -3,6 +3,7 @@ import {
   beforeAndAfterText,
   beforeEarnedText,
   moreThanLeftText,
+  toComeText,
 } from "./leaves-text";
 import type { Leaves } from "./leaves";
 import { shortDayText } from "./days";
@@ -50,8 +51,9 @@ const linesOf = (lines: readonly string[]): Agreement[] =>
  * Approving a request that counts per Leave year, or of a Type that
  * doesn't count (`leaves` undefined): days before they're earned, more than
  * is left, the Limits its Block breaks and its days `outside` the Worker's
- * employment, with the carried days it uses as notes. One left `uncounted`,
- * its Type now counting per Occasion, agrees to that.
+ * employment, with what's still to come of a Leave year and the carried
+ * days it uses as notes. One left `uncounted`, its Type now counting per
+ * Occasion, agrees to that.
  */
 export function approvingOf({
   typeName,
@@ -85,7 +87,7 @@ export function approvingOf({
     ],
     left: beforeAndAfterText(leaves ?? []),
     notes: leaves
-      ? [...carriedUsed]
+      ? [...toComeText(typeName, leaves), ...carriedUsed]
       : uncounted
         ? []
         : [`${typeName} doesn’t count against an Entitlement.`],
