@@ -269,7 +269,8 @@ It:
 1. runs the platform's `npm run pack:poc` in the platform checkout (`POC_PLATFORM`, by default `../..`), which refuses a dirty tree, so commit there first;
 2. replaces the tarballs in `vendor/` with the new ones;
 3. rewrites the `file:vendor/…` specifiers in `package.json`, `@poc/stub`'s under `devDependencies`;
-4. runs `npm install`, then `typecheck`, `lint`, `test` and `format:check`.
+4. runs `npm install`, then `typecheck`, `lint`, `test` and `format:check`;
+5. lists what the packages share that your last snapshot didn't, by import path, such as `@poc/events/server: publishInBatches`. The platform's Apps switch to a shared module as it's extracted, and an External App doesn't, so if the App has its own copy of one, use the shared one and delete the copy.
 
 Commit `vendor/`, `package.json` and `package-lock.json` together. To vendor from another checkout, `POC_PLATFORM=/path/to/poc npm run vendor`.
 

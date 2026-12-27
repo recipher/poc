@@ -56,12 +56,13 @@ The platform's deploy reads every `/poc/<stage>/apps/*/contract` before it publi
 An External App vendors `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui`, `@poc/db` if it has a database, `@poc/history` (which needs `@poc/db`) if it keeps History, `@poc/events` (which needs both) if it announces on the platform's Bus ([ADR 0028](../adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), and `@poc/fga` (which needs `@poc/db`) to ask FGA who may see it ([ADR 0036](../adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), and `@poc/tools` (which needs `@poc/auth` and `@poc/fga`) if it offers the Assistant Tools, as `npm pack` tarballs, and `@poc/stub` for its e2e as a dev dependency ([ADR 0029](../adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)), all from one platform commit. Pack them with:
 
 ```sh
-npm run pack:poc -- <out-dir>
+npm run pack:poc -- <out-dir> [--since <sha>]
 ```
 
 - It refuses a dirty working tree, so the snapshot names exactly the commit `HEAD` points at.
 - Each tarball is `poc-<name>-0.1.0-<sha>.tgz`, with the full 40-character commit sha, and each package pins its `@poc/*` dependencies to that same exact version, so they install together and only together.
 - They hold raw `.ts` and `.tsx` source, with no build step: each package's `files` list in its `package.json` picks the source and leaves out tests and test helpers. A file a vendored package needs at runtime has to be in that list.
 - Each package is staged in a temporary directory and packed there, so the working tree is unchanged and the workspace versions stay `0.0.0`.
+- With `--since`, the commit an External App's last snapshot names, it also writes `newly-shared.txt` to `<out-dir>`: what the packages export now that they didn't then, types aside. Nothing new, no file.
 
-An External App runs it through its own `npm run vendor`, which also rewrites its `file:vendor/…` specifiers and reinstalls.
+An External App runs it through its own `npm run vendor`, which also rewrites its `file:vendor/…` specifiers, reinstalls, and prints what's newly shared.
