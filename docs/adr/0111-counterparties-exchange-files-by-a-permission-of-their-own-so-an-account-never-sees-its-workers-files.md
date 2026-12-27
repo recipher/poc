@@ -30,10 +30,11 @@ type operations_team        # beside the relations in 0109
 - The Account App also keeps `payroll_manager` on `app:files`, as it does on `app:entities` ([0062](./0062-account-roles-are-relations-on-the-account-and-entities-filters-by-account.md)).
 - Entities keeps a relation there for each of its two kinds of member.
 
-**What FGA can't say, Files' own code refuses**, because Archiving a Worker or Account touches no tuples, and FGA doesn't know who runs a **Legal Entity**'s payroll:
+**What FGA can't say, Files' own code refuses**, because Archiving a Worker, Account or Legal Entity touches no tuples, and FGA doesn't know who runs a **Legal Entity**'s payroll:
 
 - When a Worker or Account is **Archived**, its people keep what they have and may answer an **Open** File request. Nothing else new goes either way until it's restored.
 - When a Payroll provider stops running any payroll for a Legal Entity, its members keep the Transfers they have, and may answer an Open File request about it, but can't otherwise send about it.
+- When a **Legal Entity** is Archived, the same holds for everything about it. Nothing is cancelled for it, and a Worker still in one of its **Pay groups** can't be sent anything new until they're moved or it's restored.
 
 ## Considered Options
 

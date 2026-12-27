@@ -2,7 +2,7 @@
 
 The files our operations staff exchange with **Payroll providers**, **Accounts** and **Workers**, as the Files **App** keeps them.
 
-Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Payroll manager**, **Operations team member** and **Payroll provider member** from [Identity](identity.md), **Worker**, **Account**, **Owner**, **Change** and **History** from [Records](records.md), **Notification** from [Notifications](notifications.md), and **Legal Entity**, **Pay group**, **Payroll provider** and **Operations team** from [Entities](entities.md).
+Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Payroll manager**, **Operations team member** and **Payroll provider member** from [Identity](identity.md), **Worker**, **EOR worker**, **Account**, **Owner**, **Archived**, **Change** and **History** from [Records](records.md), **Notification** from [Notifications](notifications.md), and **Legal Entity**, **Internal Legal Entity**, **Pay group**, **Payroll provider** and **Operations team** from [Entities](entities.md).
 
 ## Language
 
@@ -13,6 +13,10 @@ _Avoid_: Exchange, share, package, delivery, message, upload
 **Counterparty**:
 The one **Payroll provider**, **Account** or **Worker** on the other side of a **Transfer** or **File request** from our **Operations team**. Sending the same files to three makes three **Transfers**. It is always the whole of one, never a named person: an **Account**'s **Owner** and **Payroll managers**, all of a **Payroll provider**'s **Payroll provider members**, or the **Worker** alone. Whoever is one of them now sees everything it still has, and nobody else does, so an **Account** never sees what is exchanged with its **Workers**.
 _Avoid_: Party (whose **Country** decides a **Milestone**'s **Working days**), partner, customer, recipient (either side may be), external user
+
+**Connected**:
+What a **Counterparty** is to each **Legal Entity** a new **Transfer** or **File request** with it may be about. A **Worker** is connected to the one whose **Pay group** they are in; a **Payroll provider** to each that names it or has a **Pay group** it runs; an **Account** to its own, and to each **Internal Legal Entity** that pays one of its **EOR workers**. A **Worker** or **Account** connected to none has an **Operations team** chosen instead; a **Payroll provider** connected to none can't be sent to or asked. Once either is **Archived**, nothing new passes between them but the answer to an Open **File request**, and what they already have stays.
+_Avoid_: Linked, related, assigned
 
 **File request**:
 What an **Operations team** asks one **Counterparty** to send: the **File kinds** wanted, a title and, where it has one, a due date. Any number of **Transfers** may answer it, and a **Counterparty** may also send a **Transfer** nobody asked for, but never makes a File request. Any **Operations team member** of that team may change one while it is Open, each time as a **Change**.
