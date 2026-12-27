@@ -12,9 +12,9 @@ import {
   type DayUnit,
   doesNotCount,
   noCarryOver,
-  settingsValues,
   type TypeSettings,
 } from "../lib/policies.ts";
+import { settingsValues } from "../lib/type-settings/index.ts";
 import type { Steps } from "../lib/steps.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import {

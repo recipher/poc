@@ -7,6 +7,7 @@ import type { DB } from "../../db/types.ts";
 import { resolveTimesheet, stackOf } from "../lib/effective-policy.ts";
 import {
   isStandardDay,
+  perYearOf,
   timesheetLower,
   type Holidays,
   type HolidaysKind,
@@ -15,8 +16,9 @@ import {
   type TimesheetState,
 } from "../lib/policies.ts";
 import { type LeaveYear } from "../lib/leave-year-setting.ts";
-import { rulesProblem } from "../lib/scheduling.ts";
-import { stepsProblem } from "../lib/steps.ts";
+import { rulesProblem, withoutOrphanedNotice } from "../lib/scheduling.ts";
+import { inOrderOfService, stepsProblem } from "../lib/steps.ts";
+import { changeValueOf, rowsOfEntry } from "../lib/type-settings/index.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
   beforeCalendarChange,
@@ -39,20 +41,10 @@ import type {
 } from "./policies-data.ts";
 import {
   allTypes,
-  casesStored,
-  changeValueOf,
   lockedPolicy,
   policyChangeFields,
-  pausersIn,
-  protectorsIn,
-  schedulingRulesIn,
-  schedulingRulesStored,
-  stepsIn,
-  stepsStored,
-  storedSettings,
-  tiersStored,
+  storeEntry,
   updatedByOf,
-  withdrawnRow,
 } from "./policy-rows.server.ts";
 import {
   entryRefusal,
@@ -183,25 +175,25 @@ export function createPolicyEdits(author: Author) {
       : undefined;
     if (!type) return { ok: false, failure: "typeNotFound" };
     if (type.archived) return { ok: false, failure: "typeArchived" };
-    const protectors = entry === "withdrawn" ? [] : protectorsIn(entry);
-    const pausers = (entry === "withdrawn" ? [] : pausersIn(entry)).map(
-      (typeId) => ({ typeId, expiryMonths: null }),
-    );
-    if (!(await allTypes(trx, [...protectors, ...pausers]))) {
+    const perYear = entry === "withdrawn" ? undefined : perYearOf(entry);
+    if (
+      !(await allTypes(trx, [
+        ...(perYear?.carryOver.protectedBy ?? []).map(({ typeId }) => typeId),
+        ...(perYear?.pausedBy ?? []),
+      ]))
+    ) {
       return { ok: false, failure: "typeNotFound" };
     }
     if (
-      entry !== "withdrawn" &&
-      rulesProblem(schedulingRulesIn(entry)) !== undefined
+      rulesProblem(withoutOrphanedNotice(perYear?.schedulingRules ?? [])) !==
+      undefined
     ) {
       return { ok: false, failure: "schedulingRulesRefused" };
     }
-    const steps = stepsIn(entry);
     if (
-      steps &&
-      entry !== "withdrawn" &&
-      entry.counting.per === "leaveYear" &&
-      stepsProblem(entry.counting.allowance, steps.list) !== undefined
+      perYear?.steps &&
+      stepsProblem(perYear.allowance, inOrderOfService(perYear.steps.list)) !==
+        undefined
     ) {
       return { ok: false, failure: "stepsRefused" };
     }
@@ -212,85 +204,11 @@ export function createPolicyEdits(author: Author) {
     if (JSON.stringify(was) !== JSON.stringify(now)) {
       const refusal = await entryRefusal(trx, before, current, typeId, entry);
       if (refusal) return refusal;
-      const stored =
-        entry === "withdrawn" ? withdrawnRow : storedSettings(entry, inherited);
-      await trx
-        .insertInto("policyTypes")
-        .values({ policyId, typeId, ...stored })
-        .onConflict((oc) =>
-          oc.columns(["policyId", "typeId"]).doUpdateSet(stored),
-        )
-        .execute();
-      await trx
-        .deleteFrom("policyTypeProtectors")
-        .where("policyId", "=", policyId)
-        .where("typeId", "=", typeId)
-        .execute();
-      if (protectors.length > 0) {
-        await trx
-          .insertInto("policyTypeProtectors")
-          .values(
-            protectors.map(({ typeId: protectorTypeId, expiryMonths }) => ({
-              policyId,
-              typeId,
-              protectorTypeId,
-              expiryMonths,
-            })),
-          )
-          .execute();
-      }
-      // Its rule's Tiers, replaced whole, as its protecting Types are.
-      await trx
-        .deleteFrom("policyTypeTiers")
-        .where("policyId", "=", policyId)
-        .where("typeId", "=", typeId)
-        .execute();
-      const tiers = tiersStored(entry, inherited);
-      if (tiers.length > 0) {
-        await trx
-          .insertInto("policyTypeTiers")
-          .values(tiers.map((tier) => ({ policyId, typeId, ...tier })))
-          .execute();
-      }
-      // Its Scheduling rules, replaced whole, as its Tiers are.
-      await trx
-        .deleteFrom("policyTypeSchedulingRules")
-        .where("policyId", "=", policyId)
-        .where("typeId", "=", typeId)
-        .execute();
-      const rules = schedulingRulesStored(entry);
-      if (rules.length > 0) {
-        await trx
-          .insertInto("policyTypeSchedulingRules")
-          .values(rules.map((rule) => ({ policyId, typeId, ...rule })))
-          .execute();
-      }
-      // Its Cases, replaced whole, as its Scheduling rules are.
-      await trx
-        .deleteFrom("policyTypeCases")
-        .where("policyId", "=", policyId)
-        .where("typeId", "=", typeId)
-        .execute();
-      const cases = casesStored(entry);
-      if (cases.length > 0) {
-        await trx
-          .insertInto("policyTypeCases")
-          .values(cases.map((one) => ({ policyId, typeId, ...one })))
-          .execute();
-      }
-      // Its Steps, replaced whole, as its Cases are.
-      await trx
-        .deleteFrom("policyTypeSteps")
-        .where("policyId", "=", policyId)
-        .where("typeId", "=", typeId)
-        .execute();
-      const storedSteps = stepsStored(entry, inherited);
-      if (storedSteps.length > 0) {
-        await trx
-          .insertInto("policyTypeSteps")
-          .values(storedSteps.map((step) => ({ policyId, typeId, ...step })))
-          .execute();
-      }
+      await storeEntry(
+        trx,
+        { policyId, typeId },
+        rowsOfEntry(entry, inherited),
+      );
       await recordPolicyEdit(
         trx,
         current,

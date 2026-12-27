@@ -5,6 +5,7 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { isFullTimeWeek, type PolicyEntry } from "../lib/policies.ts";
+import { changeValueOf } from "../lib/type-settings/index.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
   readPoliciesInUse,
@@ -16,8 +17,9 @@ import type {
   SetPolicyTypeResult,
   WithdrawPolicyTypeResult,
 } from "./policies-data.ts";
-import { changeValueOf, lockedPolicy } from "./policy-rows.server.ts";
-import { entryRefusal, unitAbove } from "./policy-layers.server.ts";
+import { lockedPolicy } from "./policy-rows.server.ts";
+import { entryRefusal, standingIn, unitAbove } from "./policy-layers.server.ts";
+import { settingsWithPart } from "./policy-type-parts.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { recordPolicyStartedCounting } from "./counting-since.server.ts";
 
@@ -33,6 +35,7 @@ export function createPolicySettingsData(
 ): Pick<
   PoliciesData,
   | "setPolicyType"
+  | "setPolicyTypePart"
   | "withdrawPolicyType"
   | "clearPolicyType"
   | "setLeaveYear"
@@ -75,6 +78,29 @@ export function createPolicySettingsData(
         settings,
         today,
       ) as Promise<SetPolicyTypeResult>;
+    },
+
+    setPolicyTypePart(policyId, typeId, part, sent, today) {
+      return db.transaction().execute(async (trx) => {
+        const current = await lockedPolicy(trx, policyId);
+        if (!current) return { ok: false, failure: "notFound" } as const;
+        const standing = standingIn(
+          await readPoliciesInUse(trx),
+          current,
+          typeId,
+          await entryIn(trx, policyId, typeId),
+        );
+        const put = settingsWithPart(typeId, part, sent, standing);
+        return put.ok
+          ? ((await writeEntryIn(
+              trx,
+              policyId,
+              typeId,
+              put.settings,
+              today,
+            )) as SetPolicyTypeResult)
+          : put;
+      });
     },
 
     async withdrawPolicyType(policyId, typeId) {

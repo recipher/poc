@@ -4,7 +4,7 @@
  */
 import { type Unit } from "./policies.ts";
 import { amountValues } from "./amount-values.ts";
-import type { Step, Steps } from "./steps.ts";
+import type { Step } from "./steps.ts";
 
 /** A Step as a form sends it: its years, months and Allowance as typed. */
 export type StepValues = {
@@ -24,25 +24,6 @@ export const stepValuesOf = (
   allowance: "",
   ...amountValues("allowance", allowance, unit),
 });
-
-/**
- * The form's fields for a Type's Steps, their Allowances in `unit`: JSON,
- * each as typed, and which Leave year they count from; an empty list for
- * none, as a form without the field is one from before there were Steps
- * (`withStandingSteps`).
- */
-export const stepsValues = (
-  steps: Steps | undefined,
-  unit: Unit,
-): Record<string, string> =>
-  steps
-    ? {
-        steps: JSON.stringify(
-          steps.list.map((step) => stepValuesOf(step, unit)),
-        ),
-        stepsCountFrom: steps.countFrom,
-      }
-    : { steps: "[]" };
 
 /** The field an error of the Step at `index` comes back under. */
 export const stepField = (index: number) => `steps.${index}`;

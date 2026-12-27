@@ -10,11 +10,8 @@ import { migrations } from "../../db/migrations/index.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { effectivePolicy } from "../lib/effective-policy.ts";
-import {
-  noCarryOver,
-  settingsValues,
-  type TypeSettings,
-} from "../lib/policies.ts";
+import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
+import { settingsValues } from "../lib/type-settings/index.ts";
 import type { SchedulingRule, TotalRequirement } from "../lib/scheduling.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";

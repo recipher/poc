@@ -88,8 +88,8 @@ export const perArrivalOf = ({ counting }: Pick<TypeSettings, "counting">) =>
 
 /** What the Cases dialog starts from, handed on from the Type's own. */
 export interface Listing {
-  /** The fields of the Type's other settings, as typed. */
-  rest: Record<string, string>;
+  /** The fields of the Type's own dialog, as typed. */
+  sends: Record<string, string>;
   unit: OccasionUnit;
   cases: readonly OccasionCase[];
   blank: boolean;

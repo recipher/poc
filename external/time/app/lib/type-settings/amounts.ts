@@ -1,29 +1,13 @@
 /**
- * How the amounts a Policy's forms send are read and checked, by the unit
- * they're typed in, with what each says when it isn't one.
+ * Which amounts a Policy's forms take, by the unit they're typed in, and
+ * what each says when it isn't one. Client-safe.
  */
-import { z } from "zod";
-
 import {
   countsEveryDay,
   mostAllowance,
   policyMessages as messages,
   type Unit,
-} from "../lib/policies.ts";
-
-/** A ticked checkbox, as a form sends it: present or not. */
-export const ticked = z
-  .string()
-  .optional()
-  .transform((value) => value !== undefined);
-
-/** A number typed into a form, or nothing. */
-export const typedNumber = z
-  .string()
-  .optional()
-  .transform((value) =>
-    value === undefined || value.trim() === "" ? undefined : Number(value),
-  );
+} from "../policies.ts";
 
 /** Whether `value` is a whole or half number from 0 to `most`. */
 export const inHalves = (value: number | undefined, most = mostAllowance) =>
@@ -91,3 +75,20 @@ export const amountMessage = (unit: Unit | undefined) =>
       : unit === "hours"
         ? messages.allowanceHours
         : messages.allowance;
+
+/** An amount as a pair of columns holds it: whole minutes in hours, else `numeric` days. */
+export const storedAmount = (unit: Unit, value: number | null) =>
+  unit === "hours"
+    ? { days: null, minutes: value }
+    : { days: value === null ? null : String(value), minutes: null };
+
+/** An amount in `unit` read back from its pair of columns. */
+export const amountRead = (
+  unit: Unit,
+  days: string | null,
+  minutes: number | null,
+) => (unit === "hours" ? minutes : days === null ? null : Number(days));
+
+/** A number a Change holds, or `null`. */
+export const numberOrNull = (value: unknown) =>
+  value === null ? null : Number(value);

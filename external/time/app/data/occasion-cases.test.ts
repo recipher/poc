@@ -14,9 +14,9 @@ import {
   doesNotCount,
   noCarryOver,
   type OccasionUnit,
-  settingsValues,
   type TypeSettings,
 } from "../lib/policies.ts";
+import { settingsValues } from "../lib/type-settings/index.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { settingsErrors, typeSettingsInput } from "./policy-input.server.ts";
 

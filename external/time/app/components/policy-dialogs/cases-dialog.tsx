@@ -18,11 +18,11 @@ import {
   mostCases,
   type OccasionUnit,
   type PolicyEntry,
-  settingsValues,
   type Type,
   type TypeSettings,
   unitNames,
 } from "../../lib/policies";
+import { partFields } from "../../lib/type-settings/parts";
 import { AboveGives, AddedTag } from "../case-marks";
 import { CaseLine } from "./case-line";
 import {
@@ -38,9 +38,8 @@ import type { NamedPolicy } from "./dialog-values";
 
 /**
  * Sets the Cases of `type`, counted per Occasion, in `policy` (ADR 0103).
- * The list is part of the Type's whole set of settings, so saving sets all
- * of them here, copied from the layer above where the Policy sets none,
- * which it says.
+ * Where the Policy sets none of the Type's settings, saving copies the rest
+ * from the layer above, which it says.
  */
 export function CasesDialog({
   type,
@@ -75,7 +74,7 @@ export function CasesDialog({
         <CasesForm
           type={type}
           unit={counting.unit}
-          rest={settingsValues(settings)}
+          sends={partFields("cases", { unit: counting.unit })}
           cases={cases}
           above={above}
           note={
@@ -92,10 +91,10 @@ export function CasesDialog({
 
 /**
  * The form for a list of Cases, in `unit`, in the Worker's order: a line
- * each, one open at a time. It sends the Type's other settings, `rest`,
- * with it, set together; with `check`, checking them for a Policy set up in
- * one go, writing nothing. With `onBack`, `rest` is as typed in the Type's
- * own dialog, and what's wrong there is said here, with the way back.
+ * each, one open at a time. The Type's other settings stay as they are;
+ * with `check`, it checks them for a Policy set up in one go, writing
+ * nothing. With `onBack`, it sends those typed in the Type's own dialog too,
+ * and what's wrong there is said here, with the way back.
  *
  * Where the layer above lists Cases too, each that differs is marked, those
  * left out are listed to add back, and the list can start again from that
@@ -105,7 +104,7 @@ export function CasesDialog({
 export function CasesForm({
   type,
   unit,
-  rest,
+  sends,
   cases,
   blank = false,
   above,
@@ -116,8 +115,11 @@ export function CasesForm({
 }: {
   type: Type;
   unit: OccasionUnit;
-  /** The fields of the Type's other settings. */
-  rest: Record<string, string>;
+  /**
+   * The fields sent with the list: those of the Type's own dialog as typed,
+   * or, from its own row, that it sends its Cases alone (`partFields`).
+   */
+  sends: Record<string, string>;
   /** Those it starts from: a new one, open, where there are none. */
   cases: readonly OccasionCase[];
   /** Whether their amounts start blank, the Type now being in another unit. */
@@ -207,7 +209,7 @@ export function CasesForm({
         setSent(edited.map(({ key }) => key));
         void fetcher.submit(
           {
-            ...rest,
+            ...sends,
             ...casesValues(edited.map(caseValuesOf)),
             intent: check ? "check-type" : "set-type",
             typeId: type.id,

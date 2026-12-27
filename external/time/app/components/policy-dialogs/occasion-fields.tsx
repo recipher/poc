@@ -3,13 +3,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 
 import { givesLess } from "../../lib/case-differences";
-import {
-  caseCountText,
-  casesValues,
-  occasionAmountValues,
-  type OccasionCase,
-  oneAmountOf,
-} from "../../lib/cases";
+import { caseCountText, type OccasionCase, oneAmountOf } from "../../lib/cases";
 import { tickClass } from "../../lib/dialog-form";
 import { occasionProRateExample } from "../../lib/occasions";
 import {
@@ -152,20 +146,6 @@ export function OccasionFields({
           <p className="text-xs font-medium text-destructive">{errors.cases}</p>
         )}
       </fieldset>
-      {byCase && listed && (
-        <input
-          type="hidden"
-          name="cases"
-          value={
-            casesValues(
-              listed.map((kept) => ({
-                name: kept.name,
-                ...occasionAmountValues(kept, unit),
-              })),
-            ).cases
-          }
-        />
-      )}
       {!byCase && !noFixedAmount && (
         <div className="flex flex-col gap-1">
           <FormField

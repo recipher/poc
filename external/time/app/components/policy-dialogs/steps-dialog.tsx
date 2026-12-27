@@ -15,11 +15,11 @@ import {
   type DayUnit,
   perYearOf,
   type PolicyEntry,
-  settingsValues,
   type Type,
   type TypeSettings,
   unitNames,
 } from "../../lib/policies";
+import { partFields } from "../../lib/type-settings/parts";
 import { stepDifferences, stepsGiveLess } from "../../lib/step-differences";
 import {
   defaultStepsCountFrom,
@@ -43,9 +43,8 @@ import { StepsRule } from "./steps-rule";
 
 /**
  * Sets the Steps of `type`, counted per Leave year, in `policy` (ADR 0105).
- * The list is part of the Type's whole set of settings, so saving sets all
- * of them here, copied from the layer above where the Policy sets none,
- * which it says. An empty list saves, overriding the layer above.
+ * Where the Policy sets none of the Type's settings, saving copies the rest
+ * from the layer above, which it says. An empty list saves, overriding the layer above.
  */
 export function StepsDialog({
   type,
@@ -86,7 +85,7 @@ export function StepsDialog({
         <StepsForm
           type={type}
           unit={unit}
-          rest={settingsValues(settings, inherited)}
+          sends={partFields("steps", { unit, drafted: check && entry })}
           allowance={counting.allowance}
           steps={counting.steps}
           above={
@@ -150,9 +149,9 @@ const countFromChoices = [
 
 /**
  * The form for a list of Steps, their Allowances in `unit`: a line each, in
- * any order, as saving puts them in order of service. It sends the Type's
- * other settings, `rest`, with it, set together; with `check`, checking
- * them for a Policy set up in one go, writing nothing.
+ * any order, as saving puts them in order of service. The Type's other
+ * settings stay as they are; with `check`, it checks them for a Policy set
+ * up in one go, writing nothing.
  *
  * Each that differs from the layer above's is marked, and those left out
  * are listed, struck through; the list can start again from that layer's,
@@ -163,7 +162,7 @@ const countFromChoices = [
 function StepsForm({
   type,
   unit,
-  rest,
+  sends,
   allowance,
   steps,
   above,
@@ -173,8 +172,8 @@ function StepsForm({
 }: {
   type: Type;
   unit: DayUnit;
-  /** The fields of all the Type's settings, its Steps' replaced. */
-  rest: Record<string, string>;
+  /** The fields that say it sends its Steps alone (`partFields`). */
+  sends: Record<string, string>;
   /** The Type's own, before the first Step. */
   allowance: number;
   steps: Steps | undefined;
@@ -254,7 +253,7 @@ function StepsForm({
         setSent(edited.map(({ key }) => key));
         void fetcher.submit(
           {
-            ...rest,
+            ...sends,
             stepsCountFrom: countFrom,
             steps: JSON.stringify(edited, (field, value: unknown) =>
               field === "key" ? undefined : value,

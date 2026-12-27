@@ -12,13 +12,9 @@ import {
   byCounting,
   protectedExpiryMonths,
   protectorField,
-  settingsValues,
   type PolicyEntry,
   type Protector,
-  type TypeSettings,
   type Type,
-  countsInHours,
-  type DayUnit,
 } from "../../lib/policies";
 import { monthsText } from "../../lib/days";
 import { tickClass, useDialogForm } from "../../lib/dialog-form";
@@ -28,9 +24,9 @@ import { sentProtectors, titleName, type NamedPolicy } from "./dialog-values";
 /**
  * Sets the Types that protect `type`'s unused days in `policy` (ADR 0085),
  * each ticked with how long it keeps them, 1 to 60 months or for good:
- * any of `types` but `type` itself, whether or not it counts. They're part
- * of the Type's whole set of settings, so saving sets all of them in
- * `policy`, copied from the layer above where it sets none, which it says.
+ * any of `types` but `type` itself, whether or not it counts. Where `policy`
+ * sets none of the Type's settings, saving copies the rest from the layer
+ * above, which it says.
  */
 export function ProtectedDaysDialog({
   type,
@@ -75,11 +71,9 @@ export function ProtectedDaysDialog({
       title={`${type.name}’s Protected days in ${titleName(policy)}`}
       description={`${type.name} a Worker couldn’t take because they were off on one of these is kept beyond the most carried over, counted from the start of the next Leave year.`}
     >
-      {open && settings && perYear && (
+      {open && perYear && (
         <ProtectedDaysForm
           type={type}
-          settings={settings}
-          inherited={above && countsInHours(above.settings) ? "hours" : "days"}
           protectedBy={perYear.carryOver.protectedBy}
           types={types}
           note={note}
@@ -92,17 +86,12 @@ export function ProtectedDaysDialog({
 
 function ProtectedDaysForm({
   type,
-  settings,
-  inherited,
   protectedBy,
   types,
   note,
   close,
 }: {
   type: Type;
-  settings: TypeSettings;
-  /** The unit the layers above come to, which its amounts are in if it leaves its own to them. */
-  inherited: DayUnit;
   protectedBy: readonly Protector[];
   types: Type[];
   note: string | undefined;
@@ -129,10 +118,6 @@ function ProtectedDaysForm({
     (other) =>
       other.id !== type.id && (!other.archived || other.id in expiries),
   );
-  // The Type's other settings, sent whole as they are.
-  const rest = Object.entries(settingsValues(settings, inherited)).filter(
-    ([field]) => !field.startsWith(protectorField("")),
-  );
   return (
     <fetcher.Form
       method="post"
@@ -143,9 +128,7 @@ function ProtectedDaysForm({
     >
       <input type="hidden" name="intent" value="set-type" />
       <input type="hidden" name="typeId" value={type.id} />
-      {rest.map(([field, value]) => (
-        <input key={field} type="hidden" name={field} value={value} />
-      ))}
+      <input type="hidden" name="part" value="protectedDays" />
       <div className="-mx-1 flex max-h-[60vh] flex-col gap-1 overflow-y-auto px-1">
         {offered.map((other) => {
           const expiry = expiries[other.id];

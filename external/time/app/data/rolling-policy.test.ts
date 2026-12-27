@@ -13,9 +13,9 @@ import { effectivePolicy } from "../lib/effective-policy.ts";
 import {
   doesNotCount,
   noCarryOver,
-  settingsValues,
   type TypeSettings,
 } from "../lib/policies.ts";
+import { settingsValues } from "../lib/type-settings/index.ts";
 import type { RollingSetting } from "../lib/rolling-setting.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { typeSettingsInput } from "./policy-input.server.ts";
