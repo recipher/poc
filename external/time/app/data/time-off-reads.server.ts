@@ -43,7 +43,6 @@ import { readAdjustments } from "./held-adjustments.server.ts";
 import { readFirstBalances } from "./first-balances.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
 import { occasionHistory, readOccasions } from "./occasions.server.ts";
-import { openSince } from "./open-absence.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { readRollingAdjustments } from "./rolling-adjustments.server.ts";
 import { type DaysGiven, readDaysGiven } from "./days-given.server.ts";
@@ -61,6 +60,9 @@ import {
 import { requestsOfOthers } from "./workers.server.ts";
 import { leaveYearsBy, readClosedYears } from "./closed-years.server.ts";
 import {
+  openSince,
+  readArrivalDays,
+  readOccasionDays,
   readStandingDays,
   readTimeOffTouching,
 } from "./standing-time-off.server.ts";
@@ -633,80 +635,13 @@ export function createTimeOffReads(
     },
 
     async arrivalDays(workerId, from, to) {
-      const rows = await db
-        .selectFrom("timeOffDays")
-        .innerJoin("timeOff", "timeOff.id", "timeOffDays.timeOffId")
-        .innerJoin("arrivalTypes", (join) =>
-          join
-            .onRef("arrivalTypes.arrivalId", "=", "timeOff.arrivalId")
-            .onRef("arrivalTypes.typeId", "=", "timeOff.typeId"),
-        )
-        .select([
-          "timeOff.typeId",
-          "timeOff.state",
-          "timeOffDays.date",
-          "timeOffDays.amount",
-          "timeOffDays.minutes",
-          "arrivalTypes.unit",
-        ])
-        .where("timeOff.workerId", "=", workerId)
-        .where("timeOff.state", "in", standingStates)
-        .where("timeOffDays.date", ">=", from)
-        .where("timeOffDays.date", "<=", to)
-        .orderBy("timeOffDays.date")
-        .orderBy("timeOff.id")
-        .execute();
-      return rows.map((row) => ({
-        typeId: row.typeId,
-        state: row.state as StandingDay["state"],
-        date: row.date,
-        amount: Number(row.amount),
-        minutes: row.minutes,
-        unit: row.unit as ArrivalUnit,
-      }));
+      const spans = [{ workerId, from, to }];
+      return (await readArrivalDays(db, spans)).get(workerId)!;
     },
 
     async occasionDays(workerId, from, to, today) {
-      const [rows, since] = await Promise.all([
-        db
-          .selectFrom("timeOffDays")
-          .innerJoin("timeOff", "timeOff.id", "timeOffDays.timeOffId")
-          .innerJoin("occasions", "occasions.id", "timeOff.occasionId")
-          .select([
-            "timeOff.typeId",
-            "timeOff.state",
-            "timeOffDays.date",
-            "timeOffDays.amount",
-            "timeOffDays.minutes",
-            "occasions.unit",
-          ])
-          .where("timeOff.workerId", "=", workerId)
-          .where("timeOff.state", "in", standingStates)
-          .where("timeOffDays.date", ">=", from)
-          .where("timeOffDays.date", "<=", to)
-          .orderBy("timeOffDays.date")
-          .orderBy("timeOff.id")
-          .execute(),
-        openSince(db, workerId, today),
-      ]);
-      const stored = rows.map(({ amount, state, ...row }) => ({
-        ...row,
-        state: standingState(state),
-        amount: Number(amount),
-      }));
-      const unit = since?.open.occasionUnit ?? null;
-      if (!since || unit === null) return stored;
-      return [
-        ...stored,
-        ...since.days
-          .filter(({ date }) => date >= from && date <= to)
-          .map((day) => ({
-            ...day,
-            typeId: since.open.typeId,
-            state: "recorded" as const,
-            unit,
-          })),
-      ].sort((a, b) => a.date.localeCompare(b.date));
+      const spans = [{ workerId, from, to }];
+      return (await readOccasionDays(db, spans, today)).get(workerId)!;
     },
 
     async offAmong(managed, from, to, today) {

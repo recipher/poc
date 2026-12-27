@@ -24,7 +24,7 @@ import {
 } from "./affected-workers.server.ts";
 import { readPatterns } from "./held-patterns.server.ts";
 import { readOccasions } from "./occasions.server.ts";
-import { openSince } from "./open-absence.server.ts";
+import { openSince } from "./standing-time-off.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import type { Policy } from "./policies-data.ts";
 

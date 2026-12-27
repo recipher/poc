@@ -20,7 +20,8 @@ import {
   carryOverCauses,
   fixCarryOversAgain,
 } from "./carry-overs-fixed-again.server.ts";
-import { countedThrough, writeOpenAbsence } from "./open-absence.server.ts";
+import { writeOpenAbsence } from "./open-absence.server.ts";
+import { countedThrough } from "./standing-time-off.server.ts";
 import {
   announceChanged,
   calendarFor,
