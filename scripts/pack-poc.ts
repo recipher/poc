@@ -3,7 +3,12 @@
  * list: Holidays' `npm run vendor` takes whatever this packs) into tarballs,
  * as one snapshot of one commit.
  *
- *   npm run pack:poc -- <out-dir>
+ *   npm run pack:poc -- <out-dir> [--since <sha>]
+ *
+ * With `--since`, the commit an External App's last snapshot names, it also
+ * writes `newly-shared.txt` beside the tarballs, for the App to print: what
+ * the packages export now that they didn't then (`newly-shared.ts`), or why
+ * it can't tell. There's no file when nothing is new.
  *
  * It refuses a dirty working tree, so the snapshot names exactly the commit
  * HEAD points at. Each package is versioned `0.1.0-<sha>` and pins its
@@ -17,6 +22,9 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+
+import { newlyShared } from "./newly-shared.ts";
 
 /** The packages an External App vendors, by directory under `packages/`. */
 const PACKAGES = [
@@ -52,8 +60,42 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-const [outArg] = process.argv.slice(2);
-if (!outArg) fail("usage: npm run pack:poc -- <out-dir>");
+/**
+ * What to tell an App whose last snapshot is of the commit `since`: what the
+ * packages share now that they didn't then, or why that can't be told, which
+ * is never a reason to refuse a pack. Undefined when nothing is new.
+ */
+async function newlySharedSince(since: string): Promise<string | undefined> {
+  const before = await mkdtemp(join(tmpdir(), "pack-poc-since-"));
+  try {
+    const archive = join(before, "packages.tar");
+    run("git", ["archive", "-o", archive, since, "packages"]);
+    run("tar", ["-xf", archive, "-C", before]);
+    const lines = await newlyShared(
+      join(before, "packages"),
+      join(ROOT, "packages"),
+      PACKAGES,
+    );
+    if (lines.length === 0) return undefined;
+    return [
+      `Newly shared since ${since}. If the App has a copy of its own of any, use the shared one:`,
+      ...lines.map((line) => `  ${line}`),
+    ].join("\n");
+  } catch (error) {
+    return `Can't tell what's newly shared since ${since}: ${error instanceof Error ? error.message : error}`;
+  } finally {
+    await rm(before, { recursive: true, force: true });
+  }
+}
+
+const {
+  values: { since },
+  positionals: [outArg],
+} = parseArgs({
+  options: { since: { type: "string" } },
+  allowPositionals: true,
+});
+if (!outArg) fail("usage: npm run pack:poc -- <out-dir> [--since <sha>]");
 // npm runs scripts from the root: resolve against where the user ran it.
 const outDir = resolve(process.env.INIT_CWD ?? process.cwd(), outArg);
 
@@ -100,6 +142,10 @@ try {
       stage,
     );
     console.log(join(outDir, tarball.split("\n").at(-1)!));
+  }
+  if (since) {
+    const told = await newlySharedSince(since);
+    if (told) await writeFile(join(outDir, "newly-shared.txt"), told);
   }
 } finally {
   await rm(staging, { recursive: true, force: true });

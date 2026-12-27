@@ -78,8 +78,9 @@ vi.mock("../lib/db.server", async () => {
 });
 vi.mock("../lib/fga.server", async (original) => ({
   ...(await original<typeof import("../lib/fga.server")>()),
-  timeAsker: () =>
-    fakeAsker(caller.grants, { unavailable: caller.unavailable }),
+  fga: {
+    asker: () => fakeAsker(caller.grants, { unavailable: caller.unavailable }),
+  },
 }));
 vi.mock("../lib/publisher.server", async () => {
   const { memoryPublisher } = await import("@poc/events/server");

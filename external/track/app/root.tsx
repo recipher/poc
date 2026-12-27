@@ -1,11 +1,4 @@
-import {
-  Links,
-  Meta,
-  Outlet,
-  Scripts,
-  ScrollRestoration,
-  useRevalidator,
-} from "react-router";
+import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
 import {
@@ -18,13 +11,11 @@ import {
   ChromeInIsolation,
   isolationData,
 } from "@poc/chrome/components/isolated-layout";
-import { isFgaUnavailable } from "@poc/chrome/components/fga-unavailable";
 import {
-  isNotPermitted,
-  NotPermitted,
-} from "@poc/chrome/components/not-permitted";
-import { appsVisibleTo } from "@poc/fga";
-import { appGate } from "@poc/fga/react-router.server";
+  GateRefusal,
+  isGateRefusal,
+} from "@poc/chrome/components/gate-refusal";
+import { appGate, visibleAppsOf } from "@poc/fga/react-router.server";
 import { StatusPage } from "@poc/chrome/components/status-page";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { chooseTheme } from "@poc/chrome/theme";
@@ -42,13 +33,12 @@ import {
 import { isolated } from "@poc/frame/isolation.server";
 
 import type { Route } from "./+types/root";
-import { Button } from "@poc/ui/components/button";
 import "@poc/ui/globals.css";
 import { createTrackData, trackDataContext } from "./data/track.server";
 import { publisher } from "./lib/publisher.server";
 import { auth } from "./lib/auth.server";
 import { trackDb } from "./lib/db.server";
-import { fgaContext, trackAsker } from "./lib/fga.server";
+import { fga, fgaContext } from "./lib/fga.server";
 import { slug } from "./lib/slug";
 import { tools } from "./tools/endpoints.server";
 
@@ -76,7 +66,7 @@ export const middleware: Route.MiddlewareFunction[] = [
   tools.signIn(auth.middleware),
   // Asks FGA as the request's User: the Impersonated one, while an
   // Impersonation runs (ADR 0036), through Track's own read-only client.
-  withUser((user, context) => context.set(fgaContext, trackAsker(user.email))),
+  withUser((user, context) => context.set(fgaContext, fga.asker(user.email))),
   // Loaders and actions reach Track's database only through its data, for
   // the request's User, asking FGA through the asker above who may see what.
   withUser((user, context) =>
@@ -152,7 +142,7 @@ async function rootData({
       ? isolationData(
           request,
           user,
-          await appsVisibleTo(context.get(fgaContext)),
+          await visibleAppsOf(context),
           getImpersonation(context),
           await auth.maintenance.plannedFor(slug),
         )
@@ -184,22 +174,14 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   // itself failed.
   const isolation = useRootData<typeof rootData>()?.isolation;
 
-  // Not permitted, a User sees the panel in place of any page, a path
-  // Track has no page for included. The rest still get the frame wiring
-  // above, so the Shell hears from the frame and its theme still applies.
-  if (isNotPermitted(error)) {
+  // Not permitted, or FGA's silence, a User sees the panel in place of any
+  // page, a path Track has no page for included. The rest still get the
+  // frame wiring above, so the Shell hears from the frame and its theme
+  // still applies.
+  if (isGateRefusal(error)) {
     return (
       <ChromeInIsolation slug={slug} isolation={isolation}>
-        <NotPermitted app="Track" reason={notPermittedReason} />
-      </ChromeInIsolation>
-    );
-  }
-
-  // FGA didn't answer, so Track can't tell whether the User may see it.
-  if (isFgaUnavailable(error)) {
-    return (
-      <ChromeInIsolation slug={slug} isolation={isolation}>
-        <FgaUnavailable />
+        <GateRefusal error={error} app="Track" reason={notPermittedReason} />
       </ChromeInIsolation>
     );
   }
@@ -212,27 +194,5 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
         dev={import.meta.env.DEV}
       />
     </ChromeInIsolation>
-  );
-}
-
-/** In place of any page while FGA doesn't answer: never Not permitted. */
-function FgaUnavailable() {
-  const { revalidate, state } = useRevalidator();
-  return (
-    <main className="container mx-auto p-4 pt-16">
-      <title>Track couldn’t check your access</title>
-      <h1>Track couldn’t check your access</h1>
-      <p>
-        FGA, which decides who can use Track, didn’t answer. Try again in a
-        moment.
-      </p>
-      <Button
-        className="mt-4"
-        disabled={state === "loading"}
-        onClick={() => void revalidate()}
-      >
-        Try again
-      </Button>
-    </main>
   );
 }

@@ -30,12 +30,14 @@ vi.mock("../lib/db.server", async () => {
 // Alice alone may view Entities and use its Tools.
 vi.mock("../lib/fga.server", async (original) => ({
   ...(await original<typeof import("../lib/fga.server")>()),
-  entitiesAsker: (email: string) =>
-    fakeAsker(
-      email === "alice@example.com"
-        ? { "app:entities": ["can_view", "can_use_tools"] }
-        : {},
-    ),
+  fga: {
+    asker: (email: string) =>
+      fakeAsker(
+        email === "alice@example.com"
+          ? { "app:entities": ["can_view", "can_use_tools"] }
+          : {},
+      ),
+  },
 }));
 
 beforeAll(() => vi.stubGlobal("fetch", gateway.fetch));

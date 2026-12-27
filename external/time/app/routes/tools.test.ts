@@ -58,13 +58,15 @@ vi.mock("../lib/db.server", async () => {
 });
 vi.mock("../lib/fga.server", async (original) => ({
   ...(await original<typeof import("../lib/fga.server")>()),
-  timeAsker: (email: string) =>
-    fakeAsker({
-      "app:time": ["can_view", "can_use_tools"],
-      ...(email === sanne.email && {
-        [`worker:${sannesWorker.id}`]: ["can_view", "owner"],
+  fga: {
+    asker: (email: string) =>
+      fakeAsker({
+        "app:time": ["can_view", "can_use_tools"],
+        ...(email === sanne.email && {
+          [`worker:${sannesWorker.id}`]: ["can_view", "owner"],
+        }),
       }),
-    }),
+  },
 }));
 vi.mock("../lib/publisher.server", async () => {
   const { memoryPublisher } = await import("@poc/events/server");

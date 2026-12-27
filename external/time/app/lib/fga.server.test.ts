@@ -34,25 +34,57 @@ vi.mock("@poc/fga", async (importOriginal) => {
   };
 });
 
-const { timeAdministratorCheck } = await import("./fga.server");
+/** The module as a server with `resource`'s links loads it. */
+async function loadWith(resource: Record<string, unknown>) {
+  sst.Resource = resource;
+  vi.resetModules();
+  return import("./fga.server");
+}
 
 const link = { apiUrl: "http://fga.test", storeId: "s", modelId: "m" };
 
-describe("timeAdministratorCheck", () => {
-  beforeEach(() => {
-    sst.Resource = {};
-    fga.links = [];
-    fga.checks = [];
-    fga.administrators = new Set(["user:alice@example.com"]);
+beforeEach(() => {
+  fga.links = [];
+  fga.checks = [];
+  fga.administrators = new Set(["user:alice@example.com"]);
+});
+
+describe("fga", () => {
+  it("reads as unavailable without Time's FGA link, never as a no", async () => {
+    // Before the module loads, which takes console.error as it is then.
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { fga: timeFga } = await loadWith({});
+
+    await expect(
+      timeFga.asker("alice@example.com").check("app:time", "can_view"),
+    ).rejects.toThrow(/isn't configured/);
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 
-  it("is missing without Time's FGA link, so Time starts no Impersonation", () => {
-    expect(timeAdministratorCheck()).toBeUndefined();
+  it("asks Time's own FGA client as the User", async () => {
+    const { fga: timeFga } = await loadWith({ TimeFga: link });
+
+    await timeFga.asker("bob@example.com").check("app:time", "can_view");
+    expect(fga.links).toEqual([link]);
+    expect(fga.checks[0]?.body).toEqual({
+      user: "user:bob@example.com",
+      relation: "can_view",
+      object: "app:time",
+    });
+  });
+});
+
+describe("timeAdministratorCheck", () => {
+  it("is missing without Time's FGA link, so Time starts no Impersonation", async () => {
+    const { timeAdministratorCheck } = await loadWith({});
+    expect(timeAdministratorCheck).toBeUndefined();
   });
 
   it("asks Time's own FGA client whether the User is an Administrator, with HIGHER_CONSISTENCY", async () => {
-    sst.Resource = { TimeFga: link };
-    const isAdministrator = timeAdministratorCheck();
+    const { timeAdministratorCheck: isAdministrator } = await loadWith({
+      TimeFga: link,
+    });
 
     expect(await isAdministrator?.("alice@example.com")).toBe(true);
     expect(await isAdministrator?.("bob@example.com")).toBe(false);

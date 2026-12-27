@@ -36,8 +36,9 @@ vi.mock("../lib/db.server", async () => {
 });
 vi.mock("../lib/fga.server", async (original) => ({
   ...(await original<typeof import("../lib/fga.server")>()),
-  entitiesAsker: () =>
-    fakeAsker({ "app:entities": ["can_view", "can_use_tools"] }),
+  fga: {
+    asker: () => fakeAsker({ "app:entities": ["can_view", "can_use_tools"] }),
+  },
 }));
 
 const server = appServer({

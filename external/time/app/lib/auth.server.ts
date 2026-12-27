@@ -29,5 +29,5 @@ export const auth = appAuth(slug, {
   ...impersonationOptions(currentRuntime(), Resource),
   ...credentialOptions(Resource),
   // Who may start an Impersonation: an Administrator, as FGA says (ADR 0036).
-  isAdministrator: timeAdministratorCheck(),
+  isAdministrator: timeAdministratorCheck,
 });

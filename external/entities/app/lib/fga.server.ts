@@ -1,8 +1,5 @@
 import {
   administratorCheck,
-  type Asker,
-  type CheckClient,
-  fgaAsker,
   fgaReader,
   type AskOptions,
   fgaReaderLink,
@@ -11,6 +8,7 @@ import {
   askFga,
   notPermittedStatus,
   notPermittedStatusText,
+  routerFga,
 } from "@poc/fga/react-router.server";
 import { data, type RouterContextProvider } from "react-router";
 import { Resource } from "sst";
@@ -24,29 +22,22 @@ import { isAdministratorAs } from "../data/legal-entity-access.server";
  */
 export { fgaContext } from "@poc/fga/react-router.server";
 
-let client: CheckClient | undefined;
+const link = fgaReaderLink(Resource, "EntitiesFga");
 
 /**
  * Entities' own read-only FGA client, a reader of `EntitiesFga`
  * (`infra/fga.ts`): the `entities` client's on a deployed stage, the local
  * OpenFGA's `dev` store under `sst dev`. Undefined without the link.
  */
-function entitiesClient(): CheckClient | undefined {
-  const link = fgaReaderLink(Resource, "EntitiesFga");
-  if (!link) return undefined;
-  client ??= fgaReader(link);
-  return client;
-}
+const client = link && fgaReader(link);
 
 /**
- * An asker for the User with `email`, through Entities' own client. Make
- * one per request: it remembers its answers for the request.
+ * Entities' FGA (ADR 0036), through its own client: the root's middleware
+ * puts `fga.asker(email)`, for the request's User, on the router context as
+ * `fgaContext`. Without `EntitiesFga`, every question throws
+ * `FgaUnavailable`.
  */
-export function entitiesAsker(email: string): Asker {
-  const client = entitiesClient();
-  if (!client) throw new Error("EntitiesFga isn't linked");
-  return fgaAsker({ client, email });
-}
+export const fga = routerFga(client);
 
 /**
  * Who may start an Impersonation, for `@poc/auth`'s `isAdministrator`: an
@@ -54,11 +45,7 @@ export function entitiesAsker(email: string): Asker {
  * as the platform's Apps ask through theirs. Missing without `EntitiesFga`,
  * so Entities then starts none.
  */
-export function entitiesAdministratorCheck():
-  ((email: string) => Promise<boolean>) | undefined {
-  const client = entitiesClient();
-  return client && administratorCheck(client);
-}
+export const entitiesAdministratorCheck = client && administratorCheck(client);
 
 /**
  * Not permitted: the 403 the root's error boundary shows as `NotPermitted`,
