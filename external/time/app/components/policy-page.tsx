@@ -139,7 +139,9 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
     carryOverSecondTier = null,
     arrivalUnit = null,
     arrivalAllowance = null,
+    arrivalAllowanceMinutes,
     arrivalAllowanceForSeveral = null,
+    arrivalAllowanceForSeveralMinutes = null,
     windowOpensWeeks = null,
     windowCloses = null,
     windowClosesUnit = null,
@@ -177,9 +179,23 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
         (arrivalUnit !== null
           ? {
               per: "arrival",
-              unit: arrivalUnit === "days" ? "days" : "weeks",
-              allowance: numberOrNull(arrivalAllowance),
-              allowanceForSeveral: numberOrNull(arrivalAllowanceForSeveral),
+              // Only a Change of one in hours has the minutes, its unit
+              // written as days.
+              ...(arrivalAllowanceMinutes !== undefined
+                ? {
+                    unit: "hours" as const,
+                    allowance: numberOrNull(arrivalAllowanceMinutes),
+                    allowanceForSeveral: numberOrNull(
+                      arrivalAllowanceForSeveralMinutes,
+                    ),
+                  }
+                : {
+                    unit: arrivalUnit === "days" ? "days" : "weeks",
+                    allowance: numberOrNull(arrivalAllowance),
+                    allowanceForSeveral: numberOrNull(
+                      arrivalAllowanceForSeveral,
+                    ),
+                  }),
               window: {
                 opensWeeksBefore: Number(windowOpensWeeks),
                 closes: {
