@@ -522,7 +522,7 @@ async function unusedOf(
   const { bounds } = leaveYear;
   const { bounds: next } = leaveYearAfter(leaveYears, bounds);
   const reads = createTimeOffReads(db, SYSTEM, announcesNothing);
-  const [days, adjustments, held, { standardDay, averageOn }] =
+  const [days, pausing, adjustments, held, { standardDay, averageOn }] =
     await Promise.all([
       reads.standingDays(
         workerId,
@@ -530,6 +530,9 @@ async function unusedOf(
         lastDay > bounds.end ? lastDay : bounds.end,
         today,
       ),
+      // What pauses its Accrual, a closed year's by the list its
+      // Carry-over stored (ADR 0097, ADR 0098).
+      reads.standingTimeOff(workerId, bounds.start, bounds.end),
       readAdjustments(db, [workerId]),
       readHeldHolidays(db, [workerId]),
       averageDaysOf(db, workerId, today),
@@ -542,6 +545,8 @@ async function unusedOf(
   const entitlement = entitlementOf({
     allowance,
     steps: counting?.steps,
+    accrual: counting?.accrual ?? null,
+    paused: { by: counting?.pausedBy ?? [], pieces: pausing },
     waitingPeriod: waitingPeriodIn(counting?.waitingPeriod),
     bounds,
     cutFrom: leaveYear.cutFrom,
@@ -615,8 +620,10 @@ async function unusedOf(
     today,
   });
   const passedIndex = into.parts!.findIndex(isPart);
-  return {
-    unit,
-    unused: passedIndex < 0 ? 0 : (partUses[0]?.[passedIndex]?.unused ?? 0),
-  };
+  const unused =
+    passedIndex < 0 ? 0 : (partUses[0]?.[passedIndex]?.unused ?? 0);
+  // Paused days cut an open year's own by a fraction, which its end rounds
+  // up to the half day or minute (ADR 0098), and so what passes on.
+  const parts = unit === "hours" ? 1 : 2;
+  return { unit, unused: Math.ceil(unused * parts - 1e-9) / parts };
 }

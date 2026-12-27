@@ -9,7 +9,12 @@ import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { expiryDateOf } from "../lib/carry-overs.ts";
 import { doesNotCount } from "../lib/policies.ts";
-import { remindCarryOvers } from "./carry-over-reminders.server.ts";
+import { extendCarryOver } from "./carry-over-extensions.server.ts";
+import {
+  countExpiringCarryOvers,
+  remindCarryOvers,
+} from "./carry-over-reminders.server.ts";
+import { makeCarryOvers } from "./carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 
@@ -803,5 +808,150 @@ describe("Reminding each Tier part on its own (ADR 0088)", () => {
     expect(await reminders()).toEqual([
       expect.objectContaining({ workerId: daniel.id, unusedDays: 5 }),
     ]);
+  });
+});
+
+describe("Reminding of days that outlast a Leave year with paused days (ADR 0097)", () => {
+  // 24 days of Accrued leave a year on monthly Accrual, paused by Parental
+  // leave: all June 2027 takes 2 off, so 2027's own are 22. 5 days are
+  // carried into it, used only once those are.
+  const usingAll = {
+    id: "01KH0000000000000000WR0001",
+    name: "Using All",
+    email: "usingall@example.com",
+  };
+  const extended = {
+    id: "01KH0000000000000000WR0002",
+    name: "Extended Worker",
+    email: "extended@example.com",
+  };
+  // Off for 10 days of June alone, which take 0.67 off.
+  const partly = {
+    id: "01KH0000000000000000WR0003",
+    name: "Partly Paused",
+    email: "partly@example.com",
+  };
+  let accrued: string;
+
+  /** The days unused in the reminders in the outbox for `who`. */
+  const unusedToldTo = async (who: { id: string }) =>
+    (await remindedWorkers())
+      .filter(({ workerId }) => workerId === who.id)
+      .map(({ unusedDays }) => unusedDays);
+
+  beforeAll(async () => {
+    await owner
+      .insertInto("workerCopies")
+      .values(
+        [usingAll, extended, partly].map((who) => ({
+          ...who,
+          role: "Apprentice",
+          status: "Active",
+          location: "Nukuʻalofa",
+          country: "TO" as const,
+          region: null,
+          startDate: "2020-01-06",
+          accountId: null,
+          payGroupId: null,
+          archived: false,
+          version: 1,
+        })),
+      )
+      .execute();
+    const added = [];
+    for (const name of ["Parental leave", "Accrued leave"]) {
+      const type = await policies.addType({ name, family: "leave" });
+      if (!type.ok) throw new Error(`${name} was refused`);
+      added.push(type.value.id);
+    }
+    const [parental, accruedId] = added as [string, string];
+    accrued = accruedId;
+    const { id } = await policies.defaultPolicy();
+    await policies.setPolicyType(id, parental, {
+      approval: false,
+      backdating: "unlimited",
+      counting: doesNotCount,
+    });
+    const set = await policies.setPolicyType(id, accrued, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 24,
+        accrual: "monthly",
+        pausedBy: [parental],
+        carryOver: {
+          tiers: [{ cap: 5, expiryMonths: 13 }],
+          deficitCarries: false,
+          protectedBy: [],
+        },
+      },
+    });
+    if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
+    for (const who of [usingAll, extended]) {
+      await asks(who, "2027-06-01", "2027-06-30", parental);
+    }
+    await asks(partly, "2027-06-01", "2027-06-10", parental);
+  });
+
+  /** 5 days carried by `who`, to use by 31 December, extended to 10 January 2028. */
+  async function carriedPastTheYear(who: { id: string }) {
+    const carryOverId = await carried(who, {
+      expiryMonths: 12,
+      typeId: accrued,
+    });
+    const extending = await extendCarryOver(db, alice, {
+      workerId: who.id,
+      typeId: accrued,
+      carryOverId,
+      part: { tier: 1, partId: null },
+      extensionDays: 10,
+      reason: "Karenz",
+    });
+    expect(extending).toEqual({ ok: true });
+  }
+
+  it("counts those used once the paused days cut the year's own", async () => {
+    // Of 23 days off in 2027, the year's own cover 22, so 1 of the 5 is used.
+    await carriedPastTheYear(extended);
+    await asks(extended, "2027-07-05", "2027-08-04", accrued);
+
+    await remindCarryOvers(db, "2027-12-20");
+
+    expect(await unusedToldTo(extended)).toEqual([4]);
+  });
+
+  it("tells half days, as the year's end will leave them, where the paused days cut a fraction", async () => {
+    // Of 24 days off in 2027, the year's own cover 23.33, rounded up to 23.5
+    // at its end, so 0.5 of the 5 is used.
+    await carriedPastTheYear(partly);
+    await asks(partly, "2027-07-05", "2027-08-05", accrued);
+
+    await remindCarryOvers(db, "2027-12-20");
+
+    expect(await unusedToldTo(partly)).toEqual([4.5]);
+  });
+
+  it("reminds none of days all used in the year since closed", async () => {
+    // To use by 31 January 2028. 27 days off in 2027 use its own 22 and all
+    // 5 carried, so nothing passes into the Carry-over into 2028.
+    await carried(usingAll, { expiryMonths: 13, typeId: accrued });
+    await asks(usingAll, "2027-07-05", "2027-08-10", accrued);
+    await makeCarryOvers(db, "2028-01-01");
+    expect(
+      await db
+        .selectFrom("carryOvers")
+        .select(["leftOver", "pausedBy"])
+        .where("workerId", "=", usingAll.id)
+        .where("typeId", "=", accrued)
+        .where("anchor", "=", "2028-01-01")
+        .executeTakeFirstOrThrow(),
+    ).toMatchObject({ leftOver: "0.0", pausedBy: [expect.any(String)] });
+
+    expect(await countExpiringCarryOvers(db, usingAll.id, "2028-01-03")).toBe(
+      0,
+    );
+    await remindCarryOvers(db, "2028-01-03");
+    expect(await unusedToldTo(usingAll)).toEqual([]);
   });
 });
