@@ -16,6 +16,10 @@
 # - Una owns Umbrella and is a Worker on it, as are Wynn, its Workforce
 #   manager, and Uma, who is only a Worker.
 # - Ada is a Worker with no Account too.
+# - Opal is an Operations team member, on the UK team and no other. The
+#   Nordics team has no members.
+# - Perry is a Payroll provider member, at Paytech and not at Betapay,
+#   whose one member is Greta.
 name: poc
 model_file: ./model.fga
 
@@ -181,6 +185,41 @@ tuples:
       user: user:wynn@example.com,
       relation: workforce_manager,
       object: app:worker,
+    }
+
+  # Operations teams, Payroll providers and their members, kept by Entities
+  # (ADRs 0109, 0110).
+  - { user: platform:poc, relation: platform, object: operations_team:uk }
+  - {
+      user: user:opal@example.com,
+      relation: member,
+      object: operations_team:uk,
+    }
+  - { user: platform:poc, relation: platform, object: operations_team:nordics }
+  - { user: platform:poc, relation: platform, object: payroll_provider:paytech }
+  - {
+      user: user:perry@example.com,
+      relation: member,
+      object: payroll_provider:paytech,
+    }
+  - { user: platform:poc, relation: platform, object: payroll_provider:betapay }
+  - {
+      user: user:greta@example.com,
+      relation: member,
+      object: payroll_provider:betapay,
+    }
+
+  # Membership of Entities, kept by Entities while each User is a member of
+  # any Payroll provider (ADR 0110).
+  - {
+      user: user:perry@example.com,
+      relation: payroll_provider_member,
+      object: app:entities,
+    }
+  - {
+      user: user:greta@example.com,
+      relation: payroll_provider_member,
+      object: app:entities,
     }
 
 tests:
@@ -1359,3 +1398,418 @@ tests:
           can_view: []
           can_create: []
           can_use_tools: [app:holidays]
+
+  # Exchanging files is a permission of its own (ADRs 0109, 0110, 0111):
+  # each side's own people, and never an Administrator for being one.
+  - name: An Operations team member views their own team and exchanges and recalls its files, and gains nothing in Entities
+    check:
+      - user: user:opal@example.com
+        object: operations_team:uk
+        assertions:
+          can_view: true
+          can_exchange_files: true
+          can_recall_files: true
+      - user: user:opal@example.com
+        object: operations_team:nordics
+        assertions:
+          can_view: false
+          can_exchange_files: false
+          can_recall_files: false
+      - user: user:opal@example.com
+        object: app:entities
+        assertions:
+          can_view: false
+          can_use_tools: false
+      - user: user:opal@example.com
+        object: app:track
+        assertions:
+          can_view: false
+      - user: user:opal@example.com
+        object: worker:will
+        assertions:
+          can_view: false
+          can_exchange_files: false
+      - user: user:opal@example.com
+        object: payroll_provider:paytech
+        assertions:
+          can_view: false
+          can_exchange_files: false
+    list_objects:
+      - user: user:opal@example.com
+        type: operations_team
+        assertions:
+          can_exchange_files: [operations_team:uk]
+          can_view: [operations_team:uk]
+
+  - name: An Administrator who isn't a member views a team's files and recalls them, but exchanges nothing
+    check:
+      - user: user:ada@example.com
+        object: operations_team:uk
+        assertions:
+          can_view: true
+          can_exchange_files: false
+          can_recall_files: true
+      - user: user:ada@example.com
+        object: operations_team:nordics
+        assertions:
+          can_view: true
+          can_exchange_files: false
+          can_recall_files: true
+      - user: user:ada@example.com
+        object: payroll_provider:paytech
+        assertions:
+          can_view: true
+          can_view_legal_entities: true
+          can_exchange_files: false
+      - user: user:ada@example.com
+        object: account:acme
+        assertions:
+          can_view: true
+          can_exchange_files: false
+      - user: user:ada@example.com
+        object: worker:will
+        assertions:
+          can_view: true
+          can_exchange_files: false
+    list_objects:
+      - user: user:ada@example.com
+        type: operations_team
+        assertions:
+          can_exchange_files: []
+      - user: user:ada@example.com
+        type: payroll_provider
+        assertions:
+          can_exchange_files: []
+      - user: user:ada@example.com
+        type: account
+        assertions:
+          can_exchange_files: []
+      # Her own, as a Worker.
+      - user: user:ada@example.com
+        type: worker
+        assertions:
+          can_exchange_files: [worker:ada]
+
+  - name: An Administrator who joins a team exchanges its files, and no other team's
+    tuples:
+      - {
+          user: user:ada@example.com,
+          relation: member,
+          object: operations_team:uk,
+        }
+    check:
+      - user: user:ada@example.com
+        object: operations_team:uk
+        assertions:
+          can_view: true
+          can_exchange_files: true
+          can_recall_files: true
+      - user: user:ada@example.com
+        object: operations_team:nordics
+        assertions:
+          can_view: true
+          can_exchange_files: false
+          can_recall_files: true
+
+  - name: An Account Owner exchanges their Account's files, but not its Workers', whom they may view
+    check:
+      - user: user:owen@example.com
+        object: account:acme
+        assertions:
+          can_exchange_files: true
+      - user: user:owen@example.com
+        object: account:globex
+        assertions:
+          can_exchange_files: false
+      - user: user:owen@example.com
+        object: worker:will
+        assertions:
+          can_view: true
+          can_exchange_files: false
+      - user: user:owen@example.com
+        object: worker:bea
+        assertions:
+          can_view: true
+          can_exchange_files: false
+      - user: user:owen@example.com
+        object: operations_team:uk
+        assertions:
+          can_view: false
+          can_exchange_files: false
+          can_recall_files: false
+      - user: user:owen@example.com
+        object: payroll_provider:paytech
+        assertions:
+          can_view: false
+          can_view_legal_entities: false
+          can_exchange_files: false
+    list_objects:
+      - user: user:owen@example.com
+        type: worker
+        assertions:
+          can_exchange_files: []
+      - user: user:owen@example.com
+        type: account
+        assertions:
+          can_exchange_files: [account:acme]
+      # Both a Worker on Acme and Initech's Owner.
+      - user: user:bea@example.com
+        type: worker
+        assertions:
+          can_exchange_files: [worker:bea]
+      - user: user:bea@example.com
+        type: account
+        assertions:
+          can_exchange_files: [account:initech]
+
+  - name: A Worker exchanges their own files alone
+    check:
+      - user: user:will@example.com
+        object: worker:will
+        assertions:
+          can_exchange_files: true
+      - user: user:will@example.com
+        object: worker:bea
+        assertions:
+          can_exchange_files: false
+      - user: user:will@example.com
+        object: account:acme
+        assertions:
+          can_exchange_files: false
+      - user: user:zed@example.com
+        object: worker:zed
+        assertions:
+          can_exchange_files: true
+
+  - name: A Payroll manager exchanges their Account's files, and a Workforce manager nothing but their own
+    check:
+      - user: user:pam@example.com
+        object: account:acme
+        assertions:
+          can_exchange_files: true
+      - user: user:pam@example.com
+        object: worker:will
+        assertions:
+          can_exchange_files: false
+      - user: user:wes@example.com
+        object: account:acme
+        assertions:
+          can_view: true
+          can_exchange_files: false
+      - user: user:wes@example.com
+        object: worker:will
+        assertions:
+          can_view: true
+          can_exchange_files: false
+      # A Payroll manager on Acme and a Workforce manager on Globex.
+      - user: user:max@example.com
+        object: account:acme
+        assertions:
+          can_exchange_files: true
+      - user: user:max@example.com
+        object: account:globex
+        assertions:
+          can_exchange_files: false
+    list_objects:
+      - user: user:wes@example.com
+        type: account
+        assertions:
+          can_exchange_files: []
+      - user: user:wes@example.com
+        type: worker
+        assertions:
+          can_exchange_files: []
+      - user: user:wes@example.com
+        type: operations_team
+        assertions:
+          can_exchange_files: []
+      - user: user:wes@example.com
+        type: payroll_provider
+        assertions:
+          can_exchange_files: []
+      # A Workforce manager who is a Worker too.
+      - user: user:wynn@example.com
+        type: account
+        assertions:
+          can_exchange_files: []
+      - user: user:wynn@example.com
+        type: worker
+        assertions:
+          can_exchange_files: [worker:wynn]
+
+  - name: A Payroll provider member exchanges their own provider's files and views its Legal Entities in Entities, but not Track
+    check:
+      - user: user:perry@example.com
+        object: payroll_provider:paytech
+        assertions:
+          can_view: true
+          can_view_legal_entities: true
+          can_exchange_files: true
+      - user: user:perry@example.com
+        object: payroll_provider:betapay
+        assertions:
+          can_view: false
+          can_view_legal_entities: false
+          can_exchange_files: false
+      - user: user:perry@example.com
+        object: app:entities
+        assertions:
+          can_view: true
+          can_create: false
+          can_use_tools: true
+          shared_view: false
+      - user: user:perry@example.com
+        object: app:track
+        assertions:
+          can_view: false
+          can_use_tools: false
+      - user: user:perry@example.com
+        object: operations_team:uk
+        assertions:
+          can_view: false
+          can_exchange_files: false
+          can_recall_files: false
+      - user: user:perry@example.com
+        object: account:acme
+        assertions:
+          can_view: false
+          can_view_legal_entities: false
+          can_exchange_files: false
+      - user: user:perry@example.com
+        object: worker:will
+        assertions:
+          can_view: false
+          can_exchange_files: false
+    list_objects:
+      - user: user:perry@example.com
+        type: payroll_provider
+        assertions:
+          can_view_legal_entities: [payroll_provider:paytech]
+          can_exchange_files: [payroll_provider:paytech]
+      - user: user:perry@example.com
+        type: app
+        assertions:
+          can_view: [app:entities]
+
+  # Files names an email's recipients, and refuses a provider with no
+  # members, by who holds the permission.
+  - name: Whoever is on each side of an exchange is listed, and an Administrator isn't
+    list_users:
+      - object: operations_team:uk
+        user_filter:
+          - type: user
+        assertions:
+          can_exchange_files:
+            users: [user:opal@example.com]
+          can_recall_files:
+            users: [user:ada@example.com, user:opal@example.com]
+      - object: operations_team:nordics
+        user_filter:
+          - type: user
+        assertions:
+          can_exchange_files:
+            users: []
+          can_recall_files:
+            users: [user:ada@example.com]
+      - object: payroll_provider:paytech
+        user_filter:
+          - type: user
+        assertions:
+          can_exchange_files:
+            users: [user:perry@example.com]
+      - object: account:acme
+        user_filter:
+          - type: user
+        assertions:
+          can_exchange_files:
+            users:
+              [
+                user:owen@example.com,
+                user:pam@example.com,
+                user:max@example.com,
+              ]
+      - object: worker:will
+        user_filter:
+          - type: user
+        assertions:
+          can_exchange_files:
+            users: [user:will@example.com]
+
+  # The tuples on app:files that aren't among the fixed ones above: the
+  # Worker App as its viewer_app, and those Entities and Account keep.
+  - name: Everyone who may exchange a file views the Files App, and creates nothing there
+    tuples:
+      - { user: platform:poc, relation: platform, object: app:files }
+      - { user: app:worker, relation: viewer_app, object: app:files }
+      - {
+          user: user:opal@example.com,
+          relation: operations_team_member,
+          object: app:files,
+        }
+      - {
+          user: user:perry@example.com,
+          relation: payroll_provider_member,
+          object: app:files,
+        }
+      - {
+          user: user:pam@example.com,
+          relation: payroll_manager,
+          object: app:files,
+        }
+    check:
+      - user: user:opal@example.com
+        object: app:files
+        assertions:
+          can_view: true
+          can_use_tools: true
+          can_create: false
+      - user: user:perry@example.com
+        object: app:files
+        assertions:
+          can_view: true
+          can_use_tools: true
+          can_create: false
+      - user: user:pam@example.com
+        object: app:files
+        assertions:
+          can_view: true
+          can_use_tools: true
+          can_create: false
+      - user: user:owen@example.com
+        object: app:files
+        assertions:
+          can_view: true
+          can_use_tools: true
+          can_create: false
+      - user: user:olive@example.com
+        object: app:files
+        assertions:
+          can_view: true
+          can_use_tools: true
+          can_create: false
+      - user: user:will@example.com
+        object: app:files
+        assertions:
+          can_view: true
+          can_use_tools: true
+          can_create: false
+      - user: user:zed@example.com
+        object: app:files
+        assertions:
+          can_view: true
+          can_use_tools: true
+          can_create: false
+      - user: user:ada@example.com
+        object: app:files
+        assertions:
+          can_view: true
+      - user: user:wes@example.com
+        object: app:files
+        assertions:
+          can_view: false
+          can_use_tools: false
+      - user: user:nora@example.com
+        object: app:files
+        assertions:
+          can_view: false
+          can_use_tools: false

@@ -223,7 +223,8 @@ const same = (a: Tuple, b: Tuple) =>
 /**
  * Every relation the model gives an Administrator on each kind of record, by
  * type: all but `account_approver` on a Worker, which they hold only as an
- * Account Owner or Workforce manager.
+ * Account Owner or Workforce manager, and `can_exchange_files` on any, which
+ * they hold only as one of its own people (ADRs 0109, 0111).
  */
 export const recordRelations = {
   worker: [
@@ -245,13 +246,15 @@ export const recordRelations = {
     "can_manage_members",
     canViewLegalEntities,
   ],
+  operations_team: ["can_view", "can_recall_files"],
+  payroll_provider: ["can_view", canViewLegalEntities],
 } as const satisfies Record<string, readonly string[]>;
 
 /**
  * An Administrator's grants, as the model gives them: `administrator` on
- * the platform (so lists are unfiltered), every relation on every Worker
- * and Account, added ones included, and viewing, creating and using the Tools in every
- * App.
+ * the platform (so lists are unfiltered), their `recordRelations` on every
+ * record, added ones included, and viewing, creating and using the Tools in
+ * every App.
  */
 export function administratorGrants(): Grants {
   const types = Object.keys(
