@@ -1,0 +1,741 @@
+/**
+ * PROTOTYPE (#1303) B, Worklist: opens on what needs doing, with everything
+ * else in one searchable table and a record in a side panel. Sending is
+ * three steps with the review as the last. An outsider gets one page, in the
+ * order they need it: what we want, what's for them, what they've sent.
+ */
+import { ChevronRightIcon } from "@heroicons/react/16/solid";
+import { AppHeader } from "@poc/chrome/components/app-header";
+import { Badge } from "@poc/ui/components/badge";
+import { Button } from "@poc/ui/components/button";
+import { Input } from "@poc/ui/components/input";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@poc/ui/components/sheet";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@poc/ui/components/table";
+import { cn } from "@poc/ui/lib/utils";
+import * as React from "react";
+
+import { DownloadsLookup, Misdeliveries } from "./admin";
+import {
+  copies,
+  counterparty,
+  date,
+  daysTo,
+  type FileRequest,
+  isOverdue,
+  kindSummary,
+  legalEntity,
+  look,
+  seesRequest,
+  type Transfer,
+} from "./model";
+import {
+  CopiesList,
+  CounterpartyPicker,
+  DownloadsTable,
+  due,
+  FileList,
+  FilesField,
+  LegalEntityField,
+  RequestBadges,
+  Review,
+  Timeline,
+  TransferActions,
+  TransferBadges,
+  TransferNotice,
+  useDraft,
+  Warnings,
+  WordsFields,
+} from "./shared";
+import { useStore } from "./store";
+
+export function VariantB() {
+  const { me, params } = useStore();
+  const view = params.get("view");
+  if (view === "send")
+    return (
+      <Page>
+        <Steps key={params.toString()} />
+      </Page>
+    );
+  return me.staff ? (
+    <Staff />
+  ) : (
+    <Page>
+      <Outsider />
+    </Page>
+  );
+}
+
+function Page({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-svh flex-col">
+      <AppHeader label="Files" />
+      <main className="mx-auto w-full max-w-3xl p-6 pb-24">{children}</main>
+    </div>
+  );
+}
+
+/* Staff */
+
+interface Todo {
+  key: string;
+  what: string;
+  who: string;
+  when: string;
+  urgent?: boolean;
+  open: () => void;
+  action: string;
+}
+
+function Staff() {
+  const { me, transfers, requests, params, go, setDialog } = useStore();
+  const view = params.get("view") ?? "todo";
+  const id = params.get("id");
+  const t =
+    view !== "misdeliveries"
+      ? transfers.find((each) => each.id === id)
+      : undefined;
+  const r = requests.find((each) => each.id === id && seesRequest(each, me));
+  const under =
+    params.get("under") ??
+    (view === "transfer" || view === "request" ? "todo" : view);
+  const tabs = [
+    ["todo", "To do"],
+    ["everything", "Everything"],
+    ...(me.administrator
+      ? [
+          ["misdeliveries", "Misdeliveries"],
+          ["downloads", "Downloads"],
+        ]
+      : []),
+  ] as [string, string][];
+  const open = (kind: "transfer" | "request", at: string) => () =>
+    go({ view: kind, id: at, under });
+  const close = () => go({ view: under });
+
+  const groups: { title: string; items: Todo[] }[] = [
+    {
+      title: "Possible mistakes",
+      items: transfers.flatMap((each): Todo[] => {
+        const l = look(each, me);
+        if (each.reported && l.canAnswer)
+          return [
+            {
+              key: each.id,
+              what: "Says this isn't for them",
+              who: l.cp.name,
+              when: `reported ${due(each.reported.at)}`,
+              urgent: true,
+              action: "Answer",
+              open: open("transfer", each.id),
+            },
+          ];
+        const left =
+          each.misdelivery && (l.sending || me.administrator)
+            ? copies(each).filter((c) => !c.confirmedAt)
+            : [];
+        if (left.length)
+          return [
+            {
+              key: each.id,
+              what: `${left.length} ${left.length === 1 ? "person hasn't" : "people haven't"} confirmed they deleted copies`,
+              who: l.cp.name,
+              when: `recalled ${due(each.misdelivery!.at)}`,
+              action: "See who",
+              open: open("transfer", each.id),
+            },
+          ];
+        return [];
+      }),
+    },
+    {
+      title: "Needs a team",
+      items: me.administrator
+        ? transfers
+            .filter((each) => !look(each, me).team)
+            .map((each) => ({
+              key: each.id,
+              what: each.title,
+              who: counterparty(each.counterpartyId).name,
+              when: `sent ${due(each.sentAt)}`,
+              action: "Give to a team",
+              open: () => setDialog({ type: "team", id: each.id }),
+            }))
+        : [],
+    },
+    {
+      title: "New for you",
+      items: transfers
+        .filter((each) => look(each, me).unopened)
+        .map((each) => ({
+          key: each.id,
+          what: `${each.title} (${kindSummary(each.files)})`,
+          who: counterparty(each.counterpartyId).name,
+          when: `sent ${due(each.sentAt)}`,
+          action: "Open",
+          open: open("transfer", each.id),
+        })),
+    },
+    {
+      title: "Requests to close or chase",
+      items: me.team
+        ? requests
+            .filter((each) => each.status === "Open" && seesRequest(each, me))
+            .flatMap((each): Todo[] => {
+              const answered = transfers.some(
+                (x) => x.requestId === each.id && x.status === "Available",
+              );
+              if (!answered && !isOverdue(each)) return [];
+              return [
+                {
+                  key: each.id,
+                  what: each.title,
+                  who: counterparty(each.counterpartyId).name,
+                  when: answered
+                    ? "files received"
+                    : `was due ${due(each.due!)}`,
+                  urgent: !answered,
+                  action: answered ? "Check and complete" : "Chase",
+                  open: open("request", each.id),
+                },
+              ];
+            })
+        : [],
+    },
+    {
+      title: "Expiring before anyone has collected them",
+      items: transfers
+        .filter((each) => {
+          const l = look(each, me);
+          return (
+            l.sending &&
+            each.status === "Available" &&
+            !l.collected &&
+            daysTo(each.expires) <= 7
+          );
+        })
+        .map((each) => ({
+          key: each.id,
+          what: each.title,
+          who: counterparty(each.counterpartyId).name,
+          when: `expires ${due(each.expires)}`,
+          action: "Open",
+          open: open("transfer", each.id),
+        })),
+    },
+  ].filter((g) => g.items.length);
+
+  return (
+    <div className="flex min-h-svh flex-col">
+      <AppHeader
+        label="Files"
+        action={
+          me.team ? (
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setDialog({ type: "request" })}
+              >
+                Ask
+              </Button>
+              <Button onClick={() => go({ view: "send" })}>Send</Button>
+            </div>
+          ) : undefined
+        }
+        sections={tabs.map(([key, label]) => ({
+          label,
+          href: key,
+          current: key === under,
+        }))}
+        renderLink={({ href, ...props }) => (
+          <button type="button" {...props} onClick={() => go({ view: href })} />
+        )}
+      />
+      <main className="p-6 pb-24">
+        {under === "misdeliveries" ? (
+          <Misdeliveries />
+        ) : under === "downloads" ? (
+          <DownloadsLookup />
+        ) : under === "everything" ? (
+          <Everything open={open} />
+        ) : (
+          <div className="flex max-w-5xl flex-col gap-8">
+            {!groups.length && (
+              <p className="text-muted-foreground">Nothing needs you now.</p>
+            )}
+            {groups.map((g) => (
+              <section key={g.title}>
+                <h2 className="mb-2 font-medium">
+                  {g.title}{" "}
+                  <span className="text-muted-foreground">
+                    {g.items.length}
+                  </span>
+                </h2>
+                <ul className="divide-y rounded-md border">
+                  {g.items.map((i) => (
+                    <li
+                      key={i.key}
+                      className="grid items-center gap-x-4 gap-y-1 px-4 py-3 text-sm sm:grid-cols-[12rem_1fr_auto_10rem]"
+                    >
+                      <span className="font-medium">{i.who}</span>
+                      <span>{i.what}</span>
+                      <span
+                        className={cn(
+                          "text-muted-foreground",
+                          i.urgent && "font-medium text-destructive",
+                        )}
+                      >
+                        {i.when}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant={i.urgent ? "default" : "outline"}
+                        onClick={i.open}
+                      >
+                        {i.action}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        )}
+      </main>
+      <Sheet open={!!t || !!r} onOpenChange={(on) => !on && close()}>
+        <SheetContent className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
+          {t ? <TransferPanel t={t} /> : r ? <RequestPanel r={r} /> : null}
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+}
+
+function Everything({
+  open,
+}: {
+  open: (kind: "transfer" | "request", id: string) => () => void;
+}) {
+  const { me, transfers, requests } = useStore();
+  const [q, setQ] = React.useState("");
+  const rows = [
+    ...transfers.map((t) => {
+      const l = look(t, me);
+      return {
+        id: t.id,
+        kind: "transfer" as const,
+        at: t.sentAt,
+        way: l.sending ? "Sent" : t.dir === "out" ? "Sent" : "Received",
+        title: l.title,
+        who: l.cp.name,
+        le: legalEntity(t.legalEntityId)?.name ?? "None",
+        badges: <TransferBadges t={t} />,
+      };
+    }),
+    ...requests
+      .filter((r) => seesRequest(r, me))
+      .map((r) => ({
+        id: r.id,
+        kind: "request" as const,
+        at: r.madeAt,
+        way: "Asked",
+        title: r.title,
+        who: counterparty(r.counterpartyId).name,
+        le: legalEntity(r.legalEntityId)!.name,
+        badges: <RequestBadges r={r} />,
+      })),
+  ]
+    .filter((x) =>
+      `${x.title} ${x.who} ${x.le} ${x.way}`
+        .toLowerCase()
+        .includes(q.toLowerCase()),
+    )
+    .sort((a, b) => b.at.localeCompare(a.at));
+  return (
+    <div className="flex flex-col gap-4">
+      <Input
+        className="max-w-sm"
+        aria-label="Search"
+        placeholder="Search by title, person or legal entity"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+      />
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Date</TableHead>
+            <TableHead />
+            <TableHead>Title</TableHead>
+            <TableHead>Who</TableHead>
+            <TableHead>Legal entity</TableHead>
+            <TableHead>Status</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((x) => (
+            <TableRow key={x.id}>
+              <TableCell>{date(x.at)}</TableCell>
+              <TableCell className="text-muted-foreground">{x.way}</TableCell>
+              <TableCell>
+                <button
+                  className="font-medium underline-offset-4 hover:underline"
+                  onClick={open(x.kind, x.id)}
+                >
+                  {x.title}
+                </button>
+              </TableCell>
+              <TableCell>{x.who}</TableCell>
+              <TableCell>{x.le}</TableCell>
+              <TableCell>{x.badges}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+function TransferPanel({ t }: { t: Transfer }) {
+  const { me } = useStore();
+  const l = look(t, me);
+  return (
+    <>
+      <SheetHeader>
+        <SheetTitle className="text-xl">{l.title}</SheetTitle>
+        <SheetDescription>
+          {l.sending ? "To" : t.dir === "out" ? `${l.from} to` : "From"}{" "}
+          {l.cp.name} ({l.cp.detail}).{" "}
+          {legalEntity(t.legalEntityId)?.name ?? "No legal entity"}. Sent{" "}
+          {date(t.sentAt)} by {t.sentBy}
+          {t.status === "Available" && `, expires ${date(t.expires)}`}.
+        </SheetDescription>
+        <TransferBadges t={t} />
+      </SheetHeader>
+      <div className="flex flex-col gap-5 px-4 pb-24">
+        <TransferNotice t={t} />
+        {t.message && t.status === "Available" && !l.adminOnly && (
+          <blockquote className="border-l-2 pl-3 text-sm">
+            {t.message}
+          </blockquote>
+        )}
+        <FileList t={t} />
+        {t.misdelivery && (
+          <section className="flex flex-col gap-2">
+            <h3 className="font-medium">Copies to be deleted</h3>
+            <CopiesList t={t} />
+          </section>
+        )}
+        <TransferActions t={t} />
+        <details className="text-sm">
+          <summary className="cursor-pointer font-medium">
+            Downloads and what happened
+          </summary>
+          <div className="mt-3 flex flex-col gap-4">
+            <DownloadsTable t={t} />
+            <Timeline t={t} />
+          </div>
+        </details>
+      </div>
+    </>
+  );
+}
+
+function RequestPanel({ r }: { r: FileRequest }) {
+  const { me, transfers, closeRequest, setDialog, go } = useStore();
+  const answers = transfers.filter((t) => t.requestId === r.id);
+  return (
+    <>
+      <SheetHeader>
+        <SheetTitle className="text-xl">{r.title}</SheetTitle>
+        <SheetDescription>
+          Asked of {counterparty(r.counterpartyId).name} on {date(r.madeAt)} by{" "}
+          {r.madeBy}, for {r.kinds.join(" and ")}
+          {r.due && `. Due ${date(r.due)}`}.
+        </SheetDescription>
+        <RequestBadges r={r} />
+      </SheetHeader>
+      <div className="flex flex-col gap-5 px-4 pb-24">
+        <h3 className="font-medium">Received</h3>
+        {answers.map((t) => (
+          <section key={t.id} className="flex flex-col gap-2">
+            <button
+              className="flex items-center gap-2 text-sm font-medium"
+              onClick={() => go({ view: "transfer", id: t.id, under: "todo" })}
+            >
+              {t.title}, {date(t.sentAt)} <TransferBadges t={t} />
+              <ChevronRightIcon className="size-4" />
+            </button>
+            <FileList t={t} />
+          </section>
+        ))}
+        {!answers.length && (
+          <p className="text-sm text-muted-foreground">Nothing yet.</p>
+        )}
+        {r.status === "Open" && me.team && (
+          <div className="flex gap-2">
+            <Button onClick={() => closeRequest(r.id, "Completed")}>
+              Complete
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setDialog({ type: "request", id: r.id })}
+            >
+              Edit
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => closeRequest(r.id, "Cancelled")}
+            >
+              Cancel request
+            </Button>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+/* Outsiders: one page, nothing to navigate */
+
+function Outsider() {
+  const { me, transfers, requests, params, go } = useStore();
+  const id = params.get("id");
+  const wanted = requests.filter(
+    (r) => seesRequest(r, me) && r.status === "Open",
+  );
+  const received = transfers.filter((t) => !look(t, me).sending);
+  const sent = transfers.filter((t) => look(t, me).sending);
+  const urgent = received.filter((t) => look(t, me).mustConfirm);
+  const target = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    void target.current?.scrollIntoView({ block: "center" });
+  }, [id]);
+  const card = (t: Transfer) => {
+    const l = look(t, me);
+    const open = id === t.id || (l.canDownload && !l.sending) || l.mustConfirm;
+    return (
+      <div
+        key={t.id}
+        ref={id === t.id ? target : undefined}
+        className={cn(
+          "flex flex-col gap-3 rounded-lg border p-4",
+          id === t.id && "ring-2 ring-ring",
+        )}
+      >
+        <button
+          className="flex items-start justify-between gap-3 text-left"
+          onClick={() => go({ id: id === t.id ? undefined : t.id }, true)}
+        >
+          <span>
+            <span
+              className={cn(
+                "block font-medium",
+                l.hidden && "text-muted-foreground",
+              )}
+            >
+              {l.title}
+            </span>
+            <span className="text-sm text-muted-foreground">
+              {l.sending ? `Sent by ${t.sentBy}` : `From ${l.from}`} ·{" "}
+              {date(t.sentAt)}
+              {t.status === "Available" && ` · expires ${due(t.expires)}`}
+            </span>
+          </span>
+          <TransferBadges t={t} />
+        </button>
+        {(open || t.status === "Checking" || t.status === "Refused") && (
+          <TransferNotice t={t} />
+        )}
+        {open && t.message && t.status === "Available" && (
+          <p className="text-sm">{t.message}</p>
+        )}
+        {open && <FileList t={t} big={!l.sending} />}
+        {open && <TransferActions t={t} />}
+      </div>
+    );
+  };
+  return (
+    <div className="flex flex-col gap-10">
+      {urgent.map(card)}
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">We need from you</h2>
+        {!wanted.length && (
+          <p className="text-sm text-muted-foreground">
+            Nothing at the moment.
+          </p>
+        )}
+        {wanted.map((r) => {
+          const answers = sent.filter((t) => t.requestId === r.id);
+          const ok = answers.some(
+            (t) => t.status === "Available" || t.status === "Checking",
+          );
+          return (
+            <div
+              key={r.id}
+              ref={id === r.id ? target : undefined}
+              className={cn(
+                "flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4",
+                id === r.id && "ring-2 ring-ring",
+                !ok && "bg-muted/40",
+              )}
+            >
+              <div>
+                <p className="font-medium">{r.title}</p>
+                <p className="text-sm text-muted-foreground">
+                  {r.kinds.join(" and ")}
+                  {r.due && (
+                    <span
+                      className={cn(
+                        isOverdue(r) && !ok && "font-medium text-destructive",
+                      )}
+                    >
+                      {" "}
+                      · {isOverdue(r) ? "was due" : "due"} {due(r.due)}
+                    </span>
+                  )}
+                </p>
+                {ok ? (
+                  <Badge className="mt-1" variant="secondary">
+                    You've sent something. We'll check it.
+                  </Badge>
+                ) : (
+                  answers.length > 0 && (
+                    <p className="mt-1 text-sm text-destructive">
+                      What you sent wasn't accepted. Please send it again.
+                    </p>
+                  )
+                )}
+              </div>
+              <Button
+                variant={ok ? "outline" : "default"}
+                onClick={() => go({ view: "send", request: r.id })}
+              >
+                {ok ? "Send more" : "Send files"}
+              </Button>
+            </div>
+          );
+        })}
+      </section>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">For you</h2>
+        {received.filter((t) => !urgent.includes(t)).map(card)}
+        {!received.length && (
+          <p className="text-sm text-muted-foreground">Nothing yet.</p>
+        )}
+      </section>
+      <section className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold">You sent</h2>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => go({ view: "send" })}
+          >
+            Send something else
+          </Button>
+        </div>
+        {sent.map(card)}
+        {!sent.length && (
+          <p className="text-sm text-muted-foreground">Nothing yet.</p>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/* Sending, in steps */
+
+function Steps() {
+  const { me, params, go, send } = useStore();
+  const d = useDraft({
+    requestId: params.get("request") ?? undefined,
+    counterpartyId: params.get("to") ?? undefined,
+  });
+  const names = me.staff
+    ? ["Who", "Files", "Check and send"]
+    : d.options.length > 1 && !d.request
+      ? ["About", "Files"]
+      : ["Files"];
+  const [step, setStep] = React.useState(d.request && me.staff ? 1 : 0);
+  const name = names[step]!;
+  const last = step === names.length - 1;
+  const ok = name === "Who" || name === "About" ? d.chosen : d.ready;
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <p className="text-sm text-muted-foreground">
+          {names.length > 1 && `Step ${step + 1} of ${names.length}`}
+        </p>
+        <h2 className="text-xl font-semibold">
+          {name === "Who"
+            ? "Who are you sending to?"
+            : name === "About"
+              ? "What's it about?"
+              : name === "Files"
+                ? d.request
+                  ? d.request.title
+                  : "What are you sending?"
+                : "Is this right?"}
+        </h2>
+        {name === "Files" && (
+          <p className="mt-1 text-sm">
+            To{" "}
+            <span className="font-medium">
+              {me.staff ? `${d.cp!.name}, ${d.cp!.detail}` : "UK Operations"}
+            </span>
+          </p>
+        )}
+      </div>
+      {name === "Who" && (
+        <>
+          <LegalEntityField d={d} />
+          <CounterpartyPicker d={d} />
+          <Warnings d={d} />
+        </>
+      )}
+      {name === "About" && <LegalEntityField d={d} />}
+      {name === "Files" && (
+        <>
+          <FilesField d={d} />
+          <WordsFields d={d} />
+        </>
+      )}
+      {name === "Check and send" && d.ready && <Review d={d} />}
+      <div className="flex justify-between border-t pt-4">
+        <Button
+          variant="ghost"
+          onClick={() => (step ? setStep(step - 1) : go({}))}
+        >
+          {step ? "Back" : "Cancel"}
+        </Button>
+        <Button
+          disabled={!ok}
+          onClick={() =>
+            last
+              ? go({
+                  view: "transfer",
+                  id: send(d.transfer()),
+                  under: "everything",
+                })
+              : setStep(step + 1)
+          }
+        >
+          {last ? (me.staff ? `Send to ${d.cp?.name}` : "Send") : "Next"}
+        </Button>
+      </div>
+    </div>
+  );
+}

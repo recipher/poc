@@ -1,0 +1,15 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "types": ["vite/client"],
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "paths": {
+      "@poc/ui/components/*": ["../../../packages/ui/src/components/*"],
+      "@poc/ui/lib/*": ["../../../packages/ui/src/lib/*"],
+      "@poc/chrome/*": ["../../../packages/chrome/src/*"]
+    }
+  },
+  "include": ["*.tsx", "*.ts"]
+}

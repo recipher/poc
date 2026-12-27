@@ -4,6 +4,7 @@ import {
   ClockIcon,
   Cog6ToothIcon,
   CurrencyDollarIcon,
+  FolderArrowDownIcon,
   GlobeEuropeAfricaIcon,
   HomeIcon,
   IdentificationIcon,
@@ -81,6 +82,8 @@ export const apps = [
     gated: true,
     tools: true,
   },
+  // PROTOTYPE, throwaway: the Files App's entry.
+  { slug: "files", label: "Files", icon: FolderArrowDownIcon, gated: true },
   {
     slug: "access",
     label: "Access",
