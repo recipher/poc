@@ -113,6 +113,21 @@ describe("A Carry-over in hours, in words", () => {
     ).toMatchObject({ text });
   });
 
+  it("says a deficit that would have carried, not carried, in hours and minutes", () => {
+    expect(
+      carryOverStatusOf(
+        {
+          ...inHours,
+          rule: { ...inHours.rule, deficitCarries: true },
+          leftOver: -90,
+          days: 0,
+        },
+        undefined,
+        "2027-01-04",
+      ),
+    ).toMatchObject({ text: "1h 30m over, not carried" });
+  });
+
   it("says days unused as a bare number, a fraction to two places", () => {
     const inDays: CarryOver = { ...inHours, unit: "days" };
     const unusedText = (unused: number) =>

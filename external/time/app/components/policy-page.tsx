@@ -139,6 +139,7 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
     carryOverSecondTier = null,
     arrivalUnit = null,
     arrivalAllowance = null,
+    // No default: absent, it isn't in hours, where null is no limit.
     arrivalAllowanceMinutes,
     arrivalAllowanceForSeveral = null,
     arrivalAllowanceForSeveralMinutes = null,
