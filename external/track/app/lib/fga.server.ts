@@ -9,12 +9,13 @@ import { Resource } from "sst";
  */
 export { fgaContext } from "@poc/fga/react-router.server";
 
+const link = fgaReaderLink(Resource, "TrackFga");
+
 /**
  * Track's own read-only FGA client, a reader of `TrackFga` (`infra/fga.ts`):
  * the `track` client's on a deployed stage, the local OpenFGA's `dev`
  * store under `sst dev`. Undefined without the link.
  */
-const link = fgaReaderLink(Resource, "TrackFga");
 const client = link && fgaReader(link);
 
 /**

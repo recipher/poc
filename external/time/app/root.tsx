@@ -15,8 +15,7 @@ import {
   GateRefusal,
   isGateRefusal,
 } from "@poc/chrome/components/gate-refusal";
-import { appsVisibleTo } from "@poc/fga";
-import { appGate } from "@poc/fga/react-router.server";
+import { appGate, visibleAppsOf } from "@poc/fga/react-router.server";
 import { StatusPage } from "@poc/chrome/components/status-page";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { chooseTheme } from "@poc/chrome/theme";
@@ -204,7 +203,7 @@ async function rootData({
       ? isolationData(
           request,
           user,
-          await appsVisibleTo(context.get(fgaContext)),
+          await visibleAppsOf(context),
           getImpersonation(context),
           await auth.maintenance.plannedFor(slug),
         )

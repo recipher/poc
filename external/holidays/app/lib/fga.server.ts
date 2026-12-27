@@ -9,12 +9,13 @@ import { Resource } from "sst";
  */
 export { fgaContext } from "@poc/fga/react-router.server";
 
+const link = fgaReaderLink(Resource, "HolidaysFga");
+
 /**
  * Holidays' own read-only FGA client, a reader of `HolidaysFga`
  * (`infra/fga.ts`): the `holidays` client's on a deployed stage, the local
  * OpenFGA's `dev` store under `sst dev`. Undefined without the link.
  */
-const link = fgaReaderLink(Resource, "HolidaysFga");
 const client = link && fgaReader(link);
 
 /**

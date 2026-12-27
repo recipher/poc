@@ -63,6 +63,6 @@ npm run pack:poc -- <out-dir> [--since <sha>]
 - Each tarball is `poc-<name>-0.1.0-<sha>.tgz`, with the full 40-character commit sha, and each package pins its `@poc/*` dependencies to that same exact version, so they install together and only together.
 - They hold raw `.ts` and `.tsx` source, with no build step: each package's `files` list in its `package.json` picks the source and leaves out tests and test helpers. A file a vendored package needs at runtime has to be in that list.
 - Each package is staged in a temporary directory and packed there, so the working tree is unchanged and the workspace versions stay `0.0.0`.
-- With `--since`, the commit an External App's last snapshot names, it also writes `newly-shared.txt` to `<out-dir>`: what the packages export now that they didn't then, types aside. Nothing new, no file.
+- With `--since`, the commit an External App's last snapshot names, it also writes `newly-shared.txt` to `<out-dir>`: what the packages export now that they didn't then, types aside, or why it can't tell. Nothing new, no file.
 
 An External App runs it through its own `npm run vendor`, which also rewrites its `file:vendor/…` specifiers, reinstalls, and prints what's newly shared.

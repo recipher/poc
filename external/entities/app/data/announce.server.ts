@@ -101,11 +101,9 @@ export interface AnnounceOptions {
  * writes nothing: no `version`, Change or outbox row. The Apps that keep a
  * Copy apply them with `applyToCopy`, so it's safe to run again.
  *
- * It publishes 10 at a time, each kind in id order. A batch that's refused,
- * in part or whole, doesn't stop the rest: once every batch has been tried,
- * it throws a `PublishError` naming every refused Event, and running it
- * again announces them. Any other error stops it at once. It returns how
- * many it announced.
+ * It publishes each kind in id order with `publishInBatches`, so throws a
+ * `PublishError` naming every refused Event once it has tried them all,
+ * and running it again announces them. It returns how many it announced.
  */
 export async function announceEntities(
   db: Kysely<DB>,

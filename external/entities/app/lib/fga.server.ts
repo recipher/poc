@@ -22,12 +22,13 @@ import { isAdministratorAs } from "../data/legal-entity-access.server";
  */
 export { fgaContext } from "@poc/fga/react-router.server";
 
+const link = fgaReaderLink(Resource, "EntitiesFga");
+
 /**
  * Entities' own read-only FGA client, a reader of `EntitiesFga`
  * (`infra/fga.ts`): the `entities` client's on a deployed stage, the local
  * OpenFGA's `dev` store under `sst dev`. Undefined without the link.
  */
-const link = fgaReaderLink(Resource, "EntitiesFga");
 const client = link && fgaReader(link);
 
 /**

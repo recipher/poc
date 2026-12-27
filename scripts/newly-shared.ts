@@ -24,8 +24,8 @@ export async function newlyShared(
 ): Promise<string[]> {
   const lines: string[] = [];
   for (const name of names) {
-    const old = await sharedBy(join(before, name));
-    for (const [path, shared] of await sharedBy(join(after, name))) {
+    const old = await exportsByPath(join(before, name));
+    for (const [path, shared] of await exportsByPath(join(after, name))) {
       const added = [...shared].filter((it) => !old.get(path)?.has(it));
       if (added.length === 0) continue;
       added.sort((a, b) => a.localeCompare(b, "en"));
@@ -36,7 +36,9 @@ export async function newlyShared(
 }
 
 /** What the package in `directory` exports, by the path it's imported by. */
-async function sharedBy(directory: string): Promise<Map<string, Set<string>>> {
+async function exportsByPath(
+  directory: string,
+): Promise<Map<string, Set<string>>> {
   const shared = new Map<string, Set<string>>();
   const manifestPath = join(directory, "package.json");
   if (!existsSync(manifestPath)) return shared;

@@ -25,11 +25,9 @@ import { snapshotOf } from "./country-years.server.ts";
  * after the backfill ran, before its new server took over. So it's
  * announced, and its next write, version 2, replaces what this announces.
  *
- * It publishes 10 at a time, by Country then year. A batch that's refused,
- * in part or whole, doesn't stop the rest: once every batch has been tried,
- * it throws a `PublishError` naming every refused Event, and running it
- * again announces them. Any other error stops it at once. It returns how
- * many it announced.
+ * It publishes them by Country then year, with `publishInBatches`, so throws a
+ * `PublishError` naming every refused Event once it has tried them all,
+ * and running it again announces them. It returns how many it announced.
  */
 export async function announceCountryYears(
   db: Kysely<DB>,

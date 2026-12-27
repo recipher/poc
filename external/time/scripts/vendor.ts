@@ -55,7 +55,7 @@ const since = (await readdir(VENDOR).catch(() => []))
   .map((file) => TARBALL.exec(file)?.[2])
   .find(Boolean);
 
-/** What `pack:poc` says is newly shared since then, if anything. */
+/** What `pack:poc` says is newly shared since then, or why it can't tell. */
 let shared: string;
 
 const packed = await mkdtemp(join(tmpdir(), "time-vendor-"));
