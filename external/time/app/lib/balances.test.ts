@@ -1891,6 +1891,39 @@ describe("A Worker's Balances at the Leave year's end", () => {
     expect(balances(2027, "2026-10-01")[0]!.yearEnd).toBeUndefined();
   });
 
+  it.each([
+    ["2027-02-01", undefined],
+    // Employed on none of its days, their cap is cut to nothing.
+    ["2027-01-01", { left: 2, carried: 0, lapse: 2 }],
+  ])(
+    "for a Worker starting on %s with an Adjustment for this one, forecast only a Carry-over that will be made",
+    (startDate, forecast) => {
+      const [annual2026] = balancesOf({
+        leaveYear: { day: 1, month: 1 },
+        types: carrying,
+        year: 2026,
+        startDate,
+        days: [],
+        today: "2026-10-01",
+        adjustments: [
+          {
+            id: "agreed",
+            typeId: "annual",
+            leaveYearStart: "2026-01-01",
+            days: 2,
+            reason: "Agreed before they start",
+            madeAt: "2026-06-15T10:00:00.000Z",
+            madeBy: { name: "Alice" },
+          },
+        ],
+      });
+
+      expect(annual2026!.entitlement.days).toBe(2);
+      if (forecast) expect(annual2026!.yearEnd).toMatchObject(forecast);
+      else expect(annual2026!.yearEnd).toBeUndefined();
+    },
+  );
+
   it("forecast nothing for a Worker leaving before the next Leave year", () => {
     expect(
       balances(2026, "2026-10-01", { leavingDate: "2026-12-30" })[0]!.yearEnd,

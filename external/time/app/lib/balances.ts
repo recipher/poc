@@ -24,7 +24,7 @@ import {
   type CarriedUse,
   type CarryOver,
   carryOverIn,
-  employedPast,
+  makesCarryOver,
   forecastOf,
   forecastsFrom,
   partsTotalOfCarryOver,
@@ -947,7 +947,12 @@ export function balancesOf({
       ? yearEndedOf(ended)
       : today >= forecastsFrom(bounds) &&
           today <= bounds.end &&
-          employedPast(leavingDate, bounds)
+          makesCarryOver(
+            { startDate, leavingDate: leavingDate ?? null },
+            type.id,
+            bounds,
+            adjustments,
+          )
         ? forecastOf(
             left,
             proRatedRule(rule, entitlement, unit),
