@@ -597,6 +597,48 @@ describe("a Type counted per Arrival", () => {
     );
   });
 
+  it.each([
+    [
+      "hours",
+      "KM",
+      { unit: "hours", allowance: 4800, allowanceForSeveral: 7230 },
+      "80h an Arrival, 120h 30m for two or more children",
+    ],
+    [
+      "hours with no limit",
+      "ST",
+      { unit: "hours", allowance: null, allowanceForSeveral: null },
+      "No limit but the Window",
+    ],
+    [
+      "days",
+      "SC",
+      { unit: "days", allowance: 10.5, allowanceForSeveral: 15 },
+      "10.5 days an Arrival, 15 for two or more children",
+    ],
+    [
+      "weeks",
+      "CV",
+      { unit: "weeks", allowance: 52, allowanceForSeveral: 60 },
+      "52 weeks an Arrival, 60 for two or more children",
+    ],
+  ] as const)(
+    "says its amounts in %s in the Policy's Changes",
+    async (counted, country, setting, amounts) => {
+      const type = await offered(`Arrival leave in ${counted}`);
+      const policy = await addedPolicy(country);
+      await policies.setPolicyType(policy.id, type.id, perArrival(setting));
+      open(`/policies/${country}?view=changes`);
+
+      const [edited] = within(
+        await screen.findByRole("list", { name: "Changes" }),
+      ).getAllByRole("listitem");
+      expect(edited).toHaveTextContent(
+        `Not set here → ${amounts}, from 11 weeks before to 1 year after, up to 2 Blocks`,
+      );
+    },
+  );
+
   it("isn't one Holidays may float into, and the page warns as it does for one that doesn't count", async () => {
     const type = await offered("Floated arrival leave");
     const country = await addedPolicy("CY");

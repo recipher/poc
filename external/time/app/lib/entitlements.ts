@@ -8,9 +8,9 @@
 import type { WorkerFigures } from "../data/leave-year-figures.server.ts";
 import type { Entitlement, NoneYet } from "./balances.ts";
 import {
-  employedPast,
   forecastOf,
   forecastsFrom,
+  makesCarryOver,
   ruleEnding,
   type YearEnd,
 } from "./carry-overs.ts";
@@ -53,13 +53,13 @@ export interface TypeEntitlement {
   none?: string;
   /**
    * In the last three months of the Leave year today falls in, what its end
-   * would carry over and lapse as the Policy stands, for a Worker still
-   * employed the day after it.
+   * would carry over and lapse as the Policy stands, where it makes a
+   * Carry-over (`makesCarryOver`).
    */
   forecast?: YearEnd;
   /**
-   * That its end makes no Carry-over, as the Worker leaves by then
-   * (`employedPast`).
+   * That its end makes no Carry-over, as the Worker leaves by then or
+   * hasn't started (`makesCarryOver`).
    */
   endsCarryingNothing?: true;
 }
@@ -92,7 +92,7 @@ export const thisYearAndNext =
  * day carry-over went live, `goLive`.
  */
 export function workerEntitlements(
-  { worker, policy, carryOvers, years }: WorkerFigures,
+  { worker, policy, adjustments, carryOvers, years }: WorkerFigures,
   {
     types,
     goLive,
@@ -112,8 +112,7 @@ export function workerEntitlements(
         : [],
     ),
   );
-  const carriesOver = employedPast(worker.leavingDate, current);
-  const forecasting = carriesOver && today >= forecastsFrom(current);
+  const forecasting = today >= forecastsFrom(current);
   return {
     year,
     current,
@@ -121,6 +120,7 @@ export function workerEntitlements(
     entitlements: thisYear.balances.map(
       ({ type: { id, name }, unit, entitlement, noneYet, yearEnd }, index) => {
         const rule = rules.get(id)!;
+        const carriesOver = makesCarryOver(worker, id, current, adjustments);
         const closedAt = ({ start }: LeaveYearBounds) =>
           carryOvers.some(
             ({ typeId, yearFirstDay, yearLastDay }) =>
@@ -148,11 +148,12 @@ export function workerEntitlements(
             none: noCarryOverText(current, worker, goLive),
           }),
           // A Balance with nothing left says nothing of its year's end.
-          ...(forecasting && {
-            forecast:
-              yearEnd ??
-              forecastOf(0, ruleEnding(rule, cutFrom), thisYear.leaveYear),
-          }),
+          ...(carriesOver &&
+            forecasting && {
+              forecast:
+                yearEnd ??
+                forecastOf(0, ruleEnding(rule, cutFrom), thisYear.leaveYear),
+            }),
         };
       },
     ),

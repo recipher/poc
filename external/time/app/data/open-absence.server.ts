@@ -201,7 +201,7 @@ export async function writeOpenAbsence(
 /**
  * Counts into the Worker's Open Absence, if any, the days of `freed`
  * through its last write that other Time off no longer holds, by the
- * calendar now, once that Time off is cut or cancelled in `trx`: days it
+ * calendar now, once that Time off is cut, cancelled or declined in `trx`: days it
  * ran into and didn't count, which are its own again (ADR 0067), up to
  * the Worker's Leaving date. Days since its last write are worked out on
  * read already.

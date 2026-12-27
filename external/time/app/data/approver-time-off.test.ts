@@ -103,6 +103,17 @@ const daysOf = (id: string) =>
     .orderBy("date")
     .execute();
 
+/** Sets the Worker's dates in Time's Copy, as Worker's Events would. */
+const employed = (
+  workerId: string,
+  dates: { startDate?: string; leavingDate?: string | null },
+) =>
+  owner
+    .updateTable("workerCopies")
+    .set(dates)
+    .where("id", "=", workerId)
+    .execute();
+
 /** A `time_off` row and its counted days, written as they are. */
 async function written(
   row: {
@@ -749,6 +760,81 @@ describe("an Approver and Open Absence", () => {
     expect(await end()).toMatchObject({ ok: true, value: { days: 6 } });
   });
 
+  /**
+   * Leave the Worker named `name` has Requested, from Wednesday 10 June to
+   * `lastDay`, and Open Absence they reported on Thursday 11th from Monday
+   * 8th, which left the Leave's days out.
+   */
+  async function ranIntoRequest(name: string, lastDay = "2026-06-10") {
+    const { id: workerId } = worker(name);
+    const asked = await data.addTimeOff(
+      timeOff(workerId, annual.id, "2026-06-10", lastDay),
+      "2026-06-01",
+    );
+    const opened = await data.addOpenAbsence(
+      {
+        workerId,
+        typeId: sickness.id,
+        firstDay: "2026-06-08",
+        startsAfternoon: false,
+      },
+      "2026-06-11",
+    );
+    if (!asked.ok || !opened.ok) throw new Error("Refused");
+    return { workerId, request: asked.value.id, open: opened.value.id };
+  }
+
+  /** The days of June the Time off with `id` counts, each a whole one. */
+  const wholeDaysOf = async (id: string) =>
+    (await daysOf(id)).map(({ date, amount }) => {
+      expect(amount).toBe("1.0");
+      return date.slice(-2);
+    });
+
+  it("declines Leave it ran into, giving its days back to it", async () => {
+    const { workerId, request, open } = await ranIntoRequest("Jimmy Kalsakau");
+    expect(await wholeDaysOf(open)).toEqual(["08", "09", "11"]);
+
+    expect(
+      await data.decideTimeOff(
+        { id: request, workerId, decision: "declined" },
+        "2026-06-11",
+      ),
+    ).toMatchObject({ ok: true });
+
+    expect(await wholeDaysOf(open)).toEqual(["08", "09", "10", "11"]);
+    // The Declined request's own stay, frozen.
+    expect(await wholeDaysOf(request)).toEqual(["10"]);
+  });
+
+  it("declines Leave it ran into, giving back none after the Leaving date", async () => {
+    const { workerId, request, open } = await ranIntoRequest(
+      "Neema Mushi",
+      "2026-06-11",
+    );
+    await employed(workerId, { leavingDate: "2026-06-10" });
+
+    await data.decideTimeOff(
+      { id: request, workerId, decision: "declined" },
+      "2026-06-11",
+    );
+
+    expect(await wholeDaysOf(open)).toEqual(["08", "09", "10"]);
+  });
+
+  it("approves Leave it ran into, which keeps its days", async () => {
+    const { workerId, request, open } = await ranIntoRequest("Esther Maetala");
+
+    expect(
+      await data.decideTimeOff(
+        { id: request, workerId, decision: "approved" },
+        "2026-06-11",
+      ),
+    ).toMatchObject({ ok: true });
+
+    expect(await wholeDaysOf(open)).toEqual(["08", "09", "11"]);
+  });
+
   it("ends a Worker's Open Absence however far back it began", async () => {
     const gabriela = worker("Gabriela Andrade");
     const open = await data.addOpenAbsence(
@@ -801,17 +887,6 @@ describe("a Worker cancelling their Open Absence", () => {
 });
 
 describe("an Approver and the Start date and the Leaving date", () => {
-  /** Sets the Worker's dates in Time's Copy, as Worker's Events would. */
-  const employed = (
-    workerId: string,
-    dates: { startDate?: string; leavingDate?: string | null },
-  ) =>
-    owner
-      .updateTable("workerCopies")
-      .set(dates)
-      .where("id", "=", workerId)
-      .execute();
-
   it("can't record Time off or Open Absence outside them, however far back", async () => {
     const sita = worker("Sita Gurung");
     await employed(sita.id, {

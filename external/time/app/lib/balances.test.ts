@@ -17,7 +17,7 @@ import { madeUpText, sumText } from "./entitlement-text.ts";
 import type { CarryOver, YearEnd } from "./carry-overs.ts";
 import type { HeldHolidays } from "./floating-holidays.ts";
 import { leaveYearsOf } from "./leave-year.ts";
-import { doesNotCount, noCarryOver } from "./policies.ts";
+import { doesNotCount, noCarryOver, shownDays } from "./policies.ts";
 import { type LeaveYear } from "./leave-year-setting.ts";
 import { yearFrom } from "../test/leave-years.ts";
 
@@ -1222,6 +1222,20 @@ describe("Monthly Accrual", () => {
       expect(sumText(balance!.entitlement)).toBe("24 −1.51 paused");
     });
 
+    it("sums to the Entitlement shown where both round up", () => {
+      const [balance] = balancesOf({
+        ...monthly,
+        types: pausedBy(22.5),
+        pausing: [off(parental, "2026-06-01", "2026-06-30")],
+      });
+      // 22.5 less 1.875 is 20.625.
+      expect(shownDays(balance!.entitlement.days)).toBe(20.63);
+      expect(sumText(balance!.entitlement)).toBe("22.5 −1.87 paused");
+      expect(madeUpText("Annual leave", balance!.entitlement)[1]).toMatch(
+        /, so it earns 1\.87 days less\.$/,
+      );
+    });
+
     describe("in a closed Leave year", () => {
       // 2025, closed by its Carry-over, read on 15 June 2026.
       const closedYear = {
@@ -1264,6 +1278,18 @@ describe("Monthly Accrual", () => {
           "Accrual paused on 30 days, while on Parental leave from 1 Jun 2025 to 30 Jun 2025, so it earns 2.08 days less, rounded up to 23.",
         ]);
         expect(sumText(closed!.entitlement)).toBe("25 −2 paused");
+      });
+
+      it("sums to the Allowance alone where rounding gives back all that a pause took off", () => {
+        // A day of June: 0.07 off, so 24.93, rounded up to 25.
+        const [closed] = balancesOf({
+          ...closedYear,
+          pausing: [off(parental, "2025-06-02", "2025-06-02")],
+          carryOvers: [stored],
+        });
+        expect(closed!.entitlement.days).toBe(25);
+        expect(closed!.entitlement.paused!.cut).toBeCloseTo(0.0694, 4);
+        expect(sumText(closed!.entitlement)).toBeUndefined();
       });
 
       it("cuts each of two Leave years a pause spans only by its own calendar days", () => {
@@ -1864,6 +1890,39 @@ describe("A Worker's Balances at the Leave year's end", () => {
     expect(balances(2026, "2026-09-30")[0]!.yearEnd).toBeUndefined();
     expect(balances(2027, "2026-10-01")[0]!.yearEnd).toBeUndefined();
   });
+
+  it.each([
+    ["2027-02-01", undefined],
+    // Employed on none of its days, their cap is cut to nothing.
+    ["2027-01-01", { left: 2, carried: 0, lapse: 2 }],
+  ])(
+    "for a Worker starting on %s with an Adjustment for this one, forecast only a Carry-over that will be made",
+    (startDate, forecast) => {
+      const [annual2026] = balancesOf({
+        leaveYear: { day: 1, month: 1 },
+        types: carrying,
+        year: 2026,
+        startDate,
+        days: [],
+        today: "2026-10-01",
+        adjustments: [
+          {
+            id: "agreed",
+            typeId: "annual",
+            leaveYearStart: "2026-01-01",
+            days: 2,
+            reason: "Agreed before they start",
+            madeAt: "2026-06-15T10:00:00.000Z",
+            madeBy: { name: "Alice" },
+          },
+        ],
+      });
+
+      expect(annual2026!.entitlement.days).toBe(2);
+      if (forecast) expect(annual2026!.yearEnd).toMatchObject(forecast);
+      else expect(annual2026!.yearEnd).toBeUndefined();
+    },
+  );
 
   it("forecast nothing for a Worker leaving before the next Leave year", () => {
     expect(

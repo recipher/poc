@@ -11,6 +11,8 @@ import {
   proRatedText,
   cutDownYearText,
   cutWhileEmployed,
+  pausedOff,
+  pausedText,
   signedText,
 } from "../lib/entitlement-text";
 import { proRatedDaysOf } from "../lib/balances";
@@ -134,8 +136,8 @@ export function Entry({
 /**
  * How `cell`'s Entitlement this Leave year is made up: the Allowance, with
  * the Length of service behind it on `today` and the next Step where its
- * Type has Steps (ADR 0105), and its pro-rating, its Floating Holidays
- * where they float into its Type,
+ * Type has Steps (ADR 0105), and its pro-rating, what paused Accrual takes
+ * off it, its Floating Holidays where they float into its Type,
  * each Carry-over into it and its Lapse, or why there's
  * none, each Adjustment, and the total. A badge tells the System's
  * Carry-over from an Administrator's Adjustment.
@@ -148,6 +150,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
   const base = proRatedDaysOf(made);
   const { unit } = entitlement;
   const signed = (amount: number) => signedText(amount, unit);
+  const pausedDays = made.paused ? pausedOff(made.paused, base, unit) : 0;
   const { service } = made;
   const why = [
     ...(service
@@ -186,6 +189,14 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
               ))
             : undefined}
         </Entry>
+        {made.paused && (
+          <Entry
+            label="Paused"
+            days={pausedDays === 0 ? "0" : signed(-pausedDays)}
+          >
+            {pausedText(made.paused, unit, base)}
+          </Entry>
+        )}
         {made.floatingHolidays !== undefined && (
           <Entry label="Floating Holidays" days={signed(made.floatingHolidays)}>
             {floatingText(
@@ -292,7 +303,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
 
 /**
  * What next Leave year's Carry-over will be, as the dialog says it: nothing
- * for a Worker who leaves by this one's end, who'll have none.
+ * where this one's end makes none.
  */
 function nextYearText({ entitlement, current }: AdjustedCell) {
   const { forecast, endsCarryingNothing } = entitlement;
