@@ -4,7 +4,8 @@
 // announces when a Sync finishes (ADR 0028) and of each Country-year it
 // holds, as a snapshot (ADR 0055), what Entities, another,
 // announces when a Legal Entity, a Pay group or a Working week changes
-// (ADR 0044) or again to refill a Copy (ADR 0045), what Worker and Account
+// (ADR 0044) or again to refill a Copy (ADR 0045), or a Payroll provider's
+// memberships are about to end (ADR 0110), what Worker and Account
 // announce to ask Settings for an Email change (ADR 0042), what Settings
 // announces when a User's Email change is confirmed (ADR 0031) or when it
 // can't start one it was asked for (ADR 0042), what Time, another
@@ -199,15 +200,44 @@ export const payGroupRecord = z.object({
   ...audited,
 });
 
+/** An Operations team member (ADR 0109): their email, trimmed and lowercased. */
+export const operationsTeamMember = z.object({ email: z.string() });
+
 /**
- * An Operations team after the write: the team of Administrators that
- * operates a Legal Entity's payroll, with its Country and Region.
+ * A Payroll provider member (ADR 0110): their email, trimmed and
+ * lowercased, and the day their membership ends unless it's renewed.
+ */
+export const payrollProviderMember = z.object({
+  email: z.string(),
+  endsOn: z.iso.date(),
+});
+
+/**
+ * A Payroll provider's Overseas basis (ADR 0118), as other Apps may know
+ * it: the Country it was judged for, and its review date, the last day, in
+ * UK time, it's in force. Its reference and note stay in Entities: give
+ * them no field here, nor in an Event's `before`.
+ */
+export const overseasBasis = z.object({
+  country: z.string(),
+  reviewDate: z.iso.date(),
+});
+
+/**
+ * An Operations team after the write: one of our own teams that operates
+ * Legal Entities, with its Country and Region.
  */
 export const operationsTeamRecord = z.object({
   id: ulid,
   name: z.string(),
   country: z.string(),
   region,
+  /**
+   * Its members, by email, as the write left them; those before a change to
+   * them are the Event's `before.members`. Added additively (ADR 0024), so
+   * a publisher a deploy behind leaves it out.
+   */
+  members: z.array(operationsTeamMember).optional(),
   ...audited,
 });
 
@@ -222,6 +252,14 @@ export const payrollProviderRecord = z.object({
   kind: z.string(),
   country: z.string(),
   region,
+  /** Its members, added additively as an Operations team's are. */
+  members: z.array(payrollProviderMember).optional(),
+  /**
+   * Its Overseas basis, in force or past its review date, null for none.
+   * Added additively: missing from a publisher a deploy behind, which
+   * receivers read as none.
+   */
+  overseasBasis: overseasBasis.nullish(),
   ...audited,
 });
 
@@ -443,6 +481,21 @@ export const payrollProviderDetail = z.object({
   by: author,
   payrollProvider: payrollProviderRecord,
   before: before.optional(),
+});
+
+/**
+ * A `Payroll provider memberships ending` Event's `detail` (ADR 0110): its
+ * own id, its Author (always System), the Payroll provider's id and its
+ * name at the time, which the Inbox words its Notification with, and each
+ * member whose membership is about to end, with the day it does, at least
+ * one. Not a record Event: nothing keeps a Copy of a reminder.
+ */
+export const payrollProviderMembershipsEndingDetail = z.object({
+  id: ulid,
+  by: author,
+  payrollProviderId: ulid,
+  payrollProviderName: z.string(),
+  members: z.array(payrollProviderMember).min(1),
 });
 
 /** A Supplementary cycle Event's `detail`, as an Operations team's. */
@@ -1005,10 +1058,16 @@ export type AccountDetail = z.infer<typeof accountDetail>;
 export type WorkerDetail = z.infer<typeof workerDetail>;
 export type LegalEntityDetail = z.infer<typeof legalEntityDetail>;
 export type PayGroupDetail = z.infer<typeof payGroupDetail>;
+export type OperationsTeamMember = z.infer<typeof operationsTeamMember>;
+export type PayrollProviderMember = z.infer<typeof payrollProviderMember>;
+export type OverseasBasis = z.infer<typeof overseasBasis>;
 export type OperationsTeamRecord = z.infer<typeof operationsTeamRecord>;
 export type OperationsTeamDetail = z.infer<typeof operationsTeamDetail>;
 export type PayrollProviderRecord = z.infer<typeof payrollProviderRecord>;
 export type PayrollProviderDetail = z.infer<typeof payrollProviderDetail>;
+export type PayrollProviderMembershipsEndingDetail = z.infer<
+  typeof payrollProviderMembershipsEndingDetail
+>;
 export type SupplementaryCycleRecord = z.infer<typeof supplementaryCycleRecord>;
 export type SupplementaryCycleDetail = z.infer<typeof supplementaryCycleDetail>;
 export type OffCycleRecord = z.infer<typeof offCycleRecord>;
@@ -1213,6 +1272,14 @@ export const payrollProviderDetailTypes = {
 
 /** A Payroll provider announced again, as an Operations team is. */
 export const payrollProviderAnnouncedDetailType = "Payroll provider announced";
+
+/**
+ * Entities' daily job's reminder that some of a Payroll provider's
+ * memberships are about to end, one per Payroll provider, each membership
+ * reminded once (ADRs 0074, 0110), for the Inbox to tell Administrators.
+ */
+export const payrollProviderMembershipsEndingDetailType =
+  "Payroll provider memberships ending";
 
 /** Entities' Events about a Supplementary cycle, by kind of Event. */
 export const supplementaryCycleDetailTypes = {
@@ -1495,6 +1562,13 @@ export type PayrollProviderAnnouncedEvent = {
   source: typeof entitiesSource;
   detailType: typeof payrollProviderAnnouncedDetailType;
   detail: PayrollProviderDetail;
+};
+
+/** The Event Entities' daily job announces of memberships about to end (ADR 0110). */
+export type PayrollProviderMembershipsEndingEvent = {
+  source: typeof entitiesSource;
+  detailType: typeof payrollProviderMembershipsEndingDetailType;
+  detail: PayrollProviderMembershipsEndingDetail;
 };
 
 /** An Event Entities announces about a Supplementary cycle. */
@@ -1807,8 +1881,8 @@ export type RecordEvent =
   | OffCycleEvent;
 
 /**
- * Every Event Entities announces: about a Legal Entity, a Pay group or a
- * Working week, or one announced again.
+ * Every Event Entities announces: about one of its records, or one
+ * announced again, or a Payroll provider's memberships about to end.
  */
 export type EntitiesEvent =
   | LegalEntityEvent
@@ -1821,6 +1895,7 @@ export type EntitiesEvent =
   | OperationsTeamAnnouncedEvent
   | PayrollProviderEvent
   | PayrollProviderAnnouncedEvent
+  | PayrollProviderMembershipsEndingEvent
   | SupplementaryCycleEvent
   | SupplementaryCycleAnnouncedEvent
   | OffCycleEvent
@@ -1849,6 +1924,7 @@ export type BusEvent =
   | OperationsTeamAnnouncedEvent
   | PayrollProviderEvent
   | PayrollProviderAnnouncedEvent
+  | PayrollProviderMembershipsEndingEvent
   | SupplementaryCycleEvent
   | SupplementaryCycleAnnouncedEvent
   | OffCycleEvent
@@ -2120,6 +2196,10 @@ export const detailSchemas = {
     source: entitiesSource,
     schema: payrollProviderDetail,
   },
+  [payrollProviderMembershipsEndingDetailType]: {
+    source: entitiesSource,
+    schema: payrollProviderMembershipsEndingDetail,
+  },
   ...forEach(
     supplementaryCycleDetailTypes,
     entitiesSource,
@@ -2274,6 +2354,11 @@ export const detailSchemas = {
   ]: {
     source: typeof entitiesSource;
     schema: typeof payrollProviderDetail;
+  };
+} & {
+  [T in typeof payrollProviderMembershipsEndingDetailType]: {
+    source: typeof entitiesSource;
+    schema: typeof payrollProviderMembershipsEndingDetail;
   };
 } & {
   [
