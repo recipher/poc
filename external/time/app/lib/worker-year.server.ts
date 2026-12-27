@@ -7,7 +7,6 @@ import type { TimeOffWorker } from "../data/time-off-core.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import type { TimeOffReads } from "../data/time-off-reads.server";
 import { type TimeData, timeDataContext } from "../data/workers.server";
-import { pausingTimeOff } from "./accrual";
 import { allowanceStripOf } from "./allowance-strip";
 import { arrivalHistoryLines } from "./arrival-history";
 import {
@@ -15,14 +14,13 @@ import {
   arrivalText,
   outsideArrivalWindowNotes,
 } from "./arrivals";
-import { balancesOf, type StandingDay } from "./balances";
+import type { StandingDay } from "./balances";
 import {
   countsRolling,
   rollingCardsOf,
   rollingTypesOf,
 } from "./rolling-periods";
 import { rollingOfferedOf } from "./rolling-asking";
-import { proRateByOf } from "./effective-policy";
 import { floatingOf } from "./floating-holidays";
 import { addDays, partsOf } from "./days";
 import {
@@ -58,7 +56,7 @@ import {
 import { todayContext } from "./today.server";
 import { colourIndexes } from "./type-colours";
 import { uncountedOf, uncountedSince } from "./uncounted";
-import { dayInUnit, workingDaysOf } from "./units";
+import { dayInUnit } from "./units";
 import { workingCalendarOf } from "./working-days";
 
 /** What a Worker's Leave year is read from: Time's data, as a User reads it. */
@@ -333,16 +331,12 @@ export async function readWorkerYear(
     types,
     standing,
     settled,
-    days,
-    arrivalDays,
-    adjustments,
-    carryOvers,
+    figuresOf,
     before,
     after,
     arrivalBefore,
     arrivalAfter,
     occasionDays,
-    held,
     ruledTimeOff,
     everyDay,
     rollingAdjustments,
@@ -352,11 +346,10 @@ export async function readWorkerYear(
     policies.listTypes(),
     timeOffData.standingTimeOff(workerId, bounds.start, bounds.end),
     timeOffData.declinedAndCancelled(workerId, bounds.start, bounds.end),
-    timeOffData.standingDays(workerId, around.start, around.end, today),
-    // Leave for an Arrival, which may protect them (ADR 0085).
-    timeOffData.arrivalDays(workerId, around.start, around.end),
-    timeOffData.adjustments(workerId),
-    timeOffData.carryOvers(workerId),
+    timeOffData.leaveYearFigures([workerId], {
+      today,
+      years: () => [yearBefore, ...shown, yearAfter],
+    }),
     timeOffData.standingDays(
       workerId,
       "0001-01-01",
@@ -382,7 +375,6 @@ export async function readWorkerYear(
         ),
     // As an Arrival's, for an Occasion, over every year at once.
     timeOffData.occasionDays(workerId, "0001-01-01", "9999-12-31", today),
-    timeOffData.heldHolidays(workerId),
     ruled.length === 0
       ? []
       : timeOffData.standingTimeOff(workerId, around.start, around.end),
@@ -402,17 +394,10 @@ export async function readWorkerYear(
       : [],
   ]);
   const ruledPieces = await withDaysGiven(timeOffData, ruledTimeOff);
-  // What pauses a Type's Accrual in any of those years (ADR 0097),
-  // a closed one's by the list its Carry-over stored.
-  const pausing = await pausingTimeOff(
-    policy,
-    around,
-    (from, to) => timeOffData.standingTimeOff(workerId, from, to),
-    carryOvers,
-  );
-
-  if (!input) return undefined;
-  const floatingInto = held && floatingOf(policy, held);
+  const figures = figuresOf.get(workerId);
+  if (!input || !figures) return undefined;
+  const { adjustments, carryOvers } = figures;
+  const floatingInto = floatingOf(policy, figures.holidays);
   const colours = colourIndexes(types.map(({ id }) => id));
   const typeNames = new Map(types.map(({ id, name }) => [id, name]));
   const named = (
@@ -486,33 +471,8 @@ export async function readWorkerYear(
     ...offered.map(({ id }) => id),
     ...standing.map(({ typeId }) => typeId),
   ]);
-  const protectingDays = workingDaysOf(
-    [
-      ...arrivalDays,
-      ...occasionDays.filter(
-        ({ date }) => date >= around.start && date <= around.end,
-      ),
-    ],
-    calendar,
-  );
-  const balances = [yearBefore, ...shown, yearAfter].flatMap((leaveYear) =>
-    balancesOf({
-      leaveYear,
-      leaveYears,
-      types: policy.types,
-      startDate: worker.startDate,
-      serviceDate: worker.serviceDate,
-      leavingDate: worker.leavingDate,
-      days,
-      protectingDays,
-      pausing,
-      today,
-      adjustments,
-      carryOvers,
-      floatingInto,
-      standardDay: policy.standardDay.minutes,
-      ...proRateByOf(policy, calendar),
-    }).map((balance) => ({
+  const balances = figures.years.flatMap((figured) =>
+    figured.balances.map((balance) => ({
       ...balance,
       colour: colours[balance.type.id] ?? 0,
       strip: allowanceStripOf(balance, {

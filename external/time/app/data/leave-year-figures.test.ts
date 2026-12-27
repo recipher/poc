@@ -7,14 +7,12 @@ import {
   leaveYearAfter,
   leaveYearBefore,
   leaveYearHolding,
-  leaveYearsNamed,
 } from "../lib/leave-year.ts";
 import type {
   CarryOverRule,
   PerLeaveYear,
   TypeSettings,
 } from "../lib/policies.ts";
-import { readWorkerYear } from "../lib/worker-year.server.ts";
 import { countQueries } from "../test/count-queries.ts";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
@@ -36,7 +34,7 @@ import { createWorkingPatternsData } from "./working-patterns.server.ts";
 // Everyone is in Tonga, Monday to Friday, with no Holidays held, unless said.
 
 const team = await toolFixtures();
-const { db, owner, alice, policies, approver, time } = team;
+const { db, owner, alice, policies, approver } = team;
 const today = "2027-11-15";
 
 let annual: { id: string };
@@ -571,41 +569,6 @@ describe("The Policies given", () => {
 
     expect(together.value).toEqual(read.value);
     expect(together.queries).toBeLessThan(read.queries);
-  });
-});
-
-describe("Beside what a Worker's page reads", () => {
-  it("are the same Balances, in the Leave years it shows and those either side", async () => {
-    // Not one waiting past what the page reads: its "None yet" misses
-    // what pauses that year.
-    for (const worker of everyone().filter((each) => each !== waiting)) {
-      const found = (await approver.workerPolicy(worker.id))!;
-      for (const year of [2026, 2027, 2028]) {
-        const page = (await readWorkerYear(
-          { time, timeOff: approver, policies },
-          found,
-          year,
-          today,
-        ))!;
-        const { years } = await figuresOf(worker, {
-          years: ({ leaveYears }) => {
-            const shown = leaveYearsNamed(leaveYears, year);
-            return [
-              leaveYearBefore(leaveYears, shown[0]!.bounds),
-              ...shown,
-              leaveYearAfter(leaveYears, shown.at(-1)!.bounds),
-            ];
-          },
-        });
-
-        expect(years.flatMap(({ balances }) => balances)).toEqual(
-          page.view.balances.map(({ colour, strip, ...balance }) => {
-            void [colour, strip];
-            return balance;
-          }),
-        );
-      }
-    }
   });
 });
 
