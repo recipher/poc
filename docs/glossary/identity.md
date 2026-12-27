@@ -2,7 +2,7 @@
 
 Who the people using the product are, how they sign in, and what they may do.
 
-Uses **Shell**, **App** and **Unmigrated Application** from [Platform](platform.md), **Author**, **Owner**, **Worker**, **Account**, **Change**, **Note**, **Archived** and **System** from [Records](records.md), **Notification** and **Notification preference** from [Notifications](notifications.md), **Legal Entity**, **Pay group**, **Schedule** and **Operations team** from [Entities](entities.md), **Connection** from [Assistant](assistant.md), and **Pay run** from [Track](track.md).
+Uses **Shell**, **App** and **Unmigrated Application** from [Platform](platform.md), **Author**, **Owner**, **Worker**, **Account**, **Change**, **Note**, **Archived** and **System** from [Records](records.md), **Notification** and **Notification preference** from [Notifications](notifications.md), **Legal Entity**, **Pay group**, **Schedule**, **Live**, **Operations team**, **Payroll provider**, **Internal payroll provider** and **External payroll provider** from [Entities](entities.md), **Connection** from [Assistant](assistant.md), **Pay run** from [Track](track.md), and **Transfer** and **File request** from [Files](files.md).
 
 ## Language
 
@@ -11,11 +11,11 @@ A person who signs in once and is then known to the **Shell** and every **App**.
 _Avoid_: Account (an **App**'s business record, not a person's sign-in), login
 
 **Administrator**:
-A **User** who may see and do anything: every **App**, and every **Worker** and **Account**. Only they see the **Apps** for Administrators: Access, where they manage other **Users**, Service, where they keep the platform and its **Apps** running, and Holidays. Other **Users** don't see those **Apps** at all.
+A **User** who may see and do anything: every **App**, and every **Worker** and **Account**. The one exception is the files an **Operations team** exchanges: they see that each **Transfer** and **File request** exists, but open its files and message only as an **Operations team member**. Only they see the **Apps** for Administrators: Access, where they manage other **Users**, Service, where they keep the platform and its **Apps** running, and Holidays. Other **Users** don't see those **Apps** at all.
 _Avoid_: admin, Access (that's the **App**), superuser, staff, role
 
 **Account Owner**:
-A **User** who is the **Owner** of at least one **Account**. They see and change those **Accounts** and their **Workers**, manage their **Account members**, and may do whatever any **Account role** allows on them, but nothing of any other **Account**. In the Time **App** they are an **Approver** of those **Accounts**' **Workers**.
+A **User** who is the **Owner** of at least one **Account**. They see and change those **Accounts** and their **Workers**, manage their **Account members**, and may do whatever any **Account role** allows on them, but nothing of any other **Account**, nor the files exchanged with their **Workers** in the Files **App**. In the Time **App** they are an **Approver** of those **Accounts**' **Workers**.
 _Avoid_: Customer, client admin, Owner (of one record)
 
 **Account member**:
@@ -27,12 +27,20 @@ What an **Account member** may do on their **Account**, beyond seeing it: **Payr
 _Avoid_: Role (alone: Administrators are not a role), permission, access level
 
 **Payroll manager**:
-An **Account role** that sees the **Account**'s **Legal Entities**, their **Pay groups** and their **Schedules** in the Entities **App**, and their **Pay runs** in the Track **App**, without changing them, and the Payroll **Unmigrated Application**. They see nothing of the **Account**'s **Workers**.
+An **Account role** that sees the **Account**'s **Legal Entities**, their **Pay groups** and their **Schedules** in the Entities **App**, and their **Pay runs** in the Track **App**, without changing them, and the Payroll **Unmigrated Application**. They exchange the **Account**'s files in the Files **App**, as its **Owner** does. They see nothing of the **Account**'s **Workers**, except where a file names them.
 _Avoid_: Payroll admin, payroll contact
 
 **Workforce manager**:
 An **Account role** that sees and changes every **Worker** of the **Account** as its **Owner** can, adds **Workers** to it, and **Archives** and restores them, but can't move a **Worker** to another **Account** or into a **Pay group**. They see a **Worker**'s **Pay group** by name, but nothing of it in the Entities **App**. In the Time **App** they are an **Approver** of the **Account**'s **Workers**.
 _Avoid_: Team manager (an **Operations team** is ours, not an **Account**'s), people manager, HR
+
+**Operations team member**:
+A **User** an **Administrator** has added to one of our **Operations teams**, who sees and exchanges its files in the Files **App**, and gains nothing in any other. Every member of a team may do the same, and a **User** may be a member of any number. Their email must be at one of our own domains, so an **Email change** to any other ends it. An **Administrator** may add themselves.
+_Avoid_: Member (alone), Account member (an **Account**'s, not ours), staff, operator, team lead
+
+**Payroll provider member**:
+A **User** an **Administrator** has added to one **Payroll provider**, who exchanges its files in the Files **App** and, in the Entities **App**, sees without changing them the **Pay groups** it runs now, their **Live** **Schedules**, and the **Legal Entities** they belong to or that name it. They see nothing there of **Workers**, or of a **Pay group** another **Payroll provider** runs. Their email must be at one of the domains listed for an **External payroll provider**, or at one of our own for an **Internal payroll provider**, so an **Email change** to any other ends it. It also ends after 6 months unless an **Administrator** renews it, and gives nothing while the **Payroll provider** is **Archived**. A **User** may be a member of any number.
+_Avoid_: Member (alone), provider user, provider contact, external user, Payroll manager (an **Account role**)
 
 **Session**:
 A **User**'s time signed in, begun by a successful **Sign-in**: one, shared by the **Shell** and every **App**. Signing out anywhere ends it everywhere.

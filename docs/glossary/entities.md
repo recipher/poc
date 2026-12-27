@@ -66,6 +66,10 @@ _Avoid_: In-house provider, own provider
 A **Payroll provider** that is a third party running the payroll for us.
 _Avoid_: Outsourced provider, bureau
 
+**Overseas basis**:
+The legal ground on which files may go to a **Payroll provider** whose **Country** isn't the UK, internal or external, as an **Administrator** records it: adequacy, a signed agreement of a named kind, or other. It is in force until its review date, at most 12 months ahead, and ends sooner if an **Administrator** removes it or the **Payroll provider**'s **Country** changes. A **Payroll provider** in the UK has none and needs none.
+_Avoid_: Transfer basis (a **Transfer** is a sending of files), safeguard, clearance, export licence
+
 **Operations team**:
 One of our own teams that operates **Legal Entities**, in one **Country** and, where it has one, one of its **Regions**. A **Country** may have any number. Each **Legal Entity** is operated by exactly one, which every one of its **Pay groups** follows.
 _Avoid_: Operations, ops, operator, ops team

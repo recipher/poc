@@ -13,6 +13,7 @@ One product made of separately built and deployed web apps, shown to the user in
 - [Assistant](docs/glossary/assistant.md): the **Assistant** a **User** talks to from the **Shell**, their **Conversations** with it, and the **External agents** they connect
 - [Time](docs/glossary/time.md): the **Leave** and **Absence** of **Workers**, their **Types**, and the **Policies** that decide them
 - [Track](docs/glossary/track.md): the **Pay runs** that track progress against **Live** **Schedules**, their **Milestones**, and whether they are **Overdue**
+- [Files](docs/glossary/files.md): the **Transfers** and **File requests** by which our **Operations teams** exchange files with **Counterparties**
 
 ## Relationships
 
@@ -28,7 +29,7 @@ One product made of separately built and deployed web apps, shown to the user in
 - **Identity → Assistant**: every **Conversation** and every **Connection** is one **User**'s
 - **Entities → Records**: a **Worker** is paid in at most one **Pay group**, of a **Legal Entity** in the **Worker**'s **Country** that is either Internal or its **Account**'s; a **Worker** with an **Account** paid by an **Internal Legal Entity** is an **EOR worker**, and that **Legal Entity** their **Employer of record**
 - **Records → Entities**: a **Legal Entity** that isn't an **Internal Legal Entity** belongs to one **Account**, and each **App** keeps a **Copy** of the other's; an **Account**'s **Closures** and **Worked Holidays** are kept with it and reach Entities in its **Copy**
-- **Identity → Entities**: **Administrators** see all of the Entities **App**; an **Account Owner** or **Payroll manager** sees only their **Accounts**' **Legal Entities**, **Pay groups**, **Schedules** and **Workers** there, and the **Employer of record** of their **Accounts**' **EOR workers**
+- **Identity → Entities**: **Administrators** see all of the Entities **App**; an **Account Owner** or **Payroll manager** sees only their **Accounts**' **Legal Entities**, **Pay groups**, **Schedules** and **Workers** there, and the **Employer of record** of their **Accounts**' **EOR workers**; a **Payroll provider member** sees only the **Pay groups** their **Payroll providers** run, with their **Schedules** and **Legal Entities**
 - **Holidays → Entities**: every **Legal Entity** is registered in one **Country**, whose **Holidays** and **Working week** decide its **Pay dates**' **Working days**, and every **Payroll provider** and **Operations team** is in one **Country**; the **Countries** of a **Milestone**'s **Parties** decide its **Working days**
 - **Entities → Records**: every **Legal Entity** has a **History**, whose **Changes** are by an **Administrator** or **System**
 - **Records → Time**: a **Worker**'s **Effective Policy** comes from their **Account** and **Country**, and their **Entitlements** are cut down to the part of the **Leave year** between their **Start date** and **Leaving date**
@@ -38,3 +39,8 @@ One product made of separately built and deployed web apps, shown to the user in
 - **Entities → Time**: a **Worker**'s **Leave** and **Absence** are counted in their own **Working days**, from their **Country**'s **Working week** and **Holidays** and the **Closures** and **Worked Holidays** of the **Legal Entity** that pays them
 - **Entities → Track**: every **Live** **Schedule** becomes a **Pay run** in Track, carrying its **Milestones** and planned dates
 - **Identity → Track**: **Administrators** update **Pay runs** and add **Notes**; **Account Owners** and **Payroll managers** view them read-only; **Workers** have no access
+- **Entities → Files**: a **Transfer** or **File request** is about one **Legal Entity**, whose **Operations team** exchanges it, or has an **Operations team** of its own where there is none; a **Payroll provider** may be its **Counterparty**, and outside the UK gets our files only while its **Overseas basis** is in force; and a **Legal Entity**'s **Pay groups** decide which **Workers**, **Accounts** and **Payroll providers** are **Connected** to it
+- **Identity → Files**: an **Operations team member** sees and exchanges the files of their **Operations teams**; an **Administrator** sees that they exist, but opens them only as a member; a **Payroll provider member** exchanges the files of their **Payroll providers**; an **Account Owner** or **Payroll manager** exchanges those of their **Accounts**, but never sees those of the **Accounts**' **Workers**
+- **Records → Files**: a **Worker** or an **Account** may be the **Counterparty** of a **Transfer** or **File request**, and a **Worker** exchanges only their own
+- **Files → Notifications**: each person on the receiving side of a **Transfer** or **File request** is told of it, and **Administrators** of every one **Reported** or a **Misdelivery**
+- **Files → Assistant**: a **User** may ask the **Assistant**, or an **External agent**, about the **Transfers** and **File requests** they can see, but is never told a title, message or file name
