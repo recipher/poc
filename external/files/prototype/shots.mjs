@@ -89,11 +89,10 @@ run("D-person", "variant=D", async (p) => {
   await p.getByRole("button", { name: "Back", exact: true }).waitFor();
 });
 run("D-person-from-panel", "variant=D&view=transfer&id=t3", async (p) => {
-  await p
-    .getByRole("dialog")
-    .getByRole("button", { name: "Elena Rossi" })
-    .click();
-  await p.getByRole("button", { name: "Back", exact: true }).waitFor();
+  await click(p, "Elena Rossi");
+  await p.getByRole("button", { name: "Send files" }).waitFor();
+  await click(p, "Back");
+  await p.locator("h2", { hasText: "Your employment contract" }).waitFor();
 });
 run(
   "D-person-send",
@@ -114,6 +113,23 @@ run("D-person-ask", "variant=D&view=person&cp=marcus", async (p) => {
   await p.getByLabel("Title").fill("New contract");
   await click(p, "Ask Marcus Bell");
 });
+run("D-request", "variant=D&view=everything", async (p) => {
+  await p
+    .getByRole("row", { name: /Asked December payroll results/ })
+    .getByRole("button", { name: "December payroll results" })
+    .click();
+  await p.locator("h3", { hasText: "Received" }).waitFor();
+});
+run("D-misdelivery", "variant=D&view=transfer&id=t8");
+run("D-answered", "variant=D", async (p) => {
+  await click(p, "Answer");
+  await click(p, "Answer");
+  await click(p, "No, a mistake");
+  await p.getByRole("radio", { name: /Wrong recipient/ }).check();
+  await click(p, "Recall it");
+  await p.locator("h3", { hasText: "Copies to be deleted" }).waitFor();
+});
+run("D-phone", "variant=D&view=transfer&id=t5", undefined, 390);
 await Promise.all(
   Array.from({ length: 6 }, async () => {
     for (let next; (next = queue.shift());) await shoot(...next);

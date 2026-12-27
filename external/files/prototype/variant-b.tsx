@@ -65,6 +65,7 @@ import { Stream } from "./variant-c";
 /**
  * D, B with C's page for each Counterparty: wherever staff see one's name, it
  * opens everything exchanged with them, with sending and asking from there.
+ * A record opens as a page of its own too, in place of B's side panel.
  */
 const NamesOpen = React.createContext(false);
 export function VariantD() {
@@ -88,7 +89,18 @@ function Who({ id }: { id: string }) {
     <button
       type="button"
       className="text-left font-medium text-foreground underline decoration-muted-foreground/40 underline-offset-4 hover:decoration-current"
-      onClick={() => go({ view: "person", cp: id, from })}
+      onClick={() =>
+        go({
+          view: "person",
+          cp: id,
+          from,
+          // Back returns to the record it was opened from.
+          ...((view === "transfer" || view === "request") && {
+            kind: view,
+            record: params.get("id") ?? undefined,
+          }),
+        })
+      }
     >
       {name}
     </button>
@@ -162,6 +174,9 @@ function Staff() {
   const close = () => go({ view: under });
   const person = view === "person" ? params.get("cp") : null;
   const from = params.get("from") ?? "todo";
+  // D opens a record as a page, where B slides it in over the section.
+  const paged = React.use(NamesOpen);
+  const record = paged ? (t ?? r) : undefined;
 
   const groups: { title: string; items: Todo[] }[] = [
     {
@@ -281,7 +296,7 @@ function Staff() {
         label="Files"
         action={
           // A Counterparty's page has its own, which know who it is.
-          me.team && !person ? (
+          me.team && !person && !record ? (
             <div className="flex gap-2">
               <Button
                 variant="outline"
@@ -308,8 +323,31 @@ function Staff() {
             <Stream
               key={person}
               cpId={person}
-              back={() => go({ view: from })}
+              back={() => {
+                const record = params.get("record");
+                go(
+                  record
+                    ? {
+                        view: params.get("kind") ?? "transfer",
+                        id: record,
+                        under: from,
+                      }
+                    : { view: from },
+                );
+              }}
             />
+          </div>
+        ) : record ? (
+          <div className="flex max-w-5xl flex-col gap-5">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="self-start"
+              onClick={close}
+            >
+              Back
+            </Button>
+            {t ? <TransferPage t={t} /> : r && <RequestPage r={r} />}
           </div>
         ) : under === "misdeliveries" ? (
           <Misdeliveries />
@@ -363,7 +401,10 @@ function Staff() {
           </div>
         )}
       </main>
-      <Sheet open={!!t || !!r} onOpenChange={(on) => !on && close()}>
+      <Sheet
+        open={!paged && (!!t || !!r)}
+        onOpenChange={(on) => !on && close()}
+      >
         <SheetContent className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
           {t ? <TransferPanel t={t} /> : r ? <RequestPanel r={r} /> : null}
         </SheetContent>
@@ -556,6 +597,215 @@ function RequestPanel({ r }: { r: FileRequest }) {
           </div>
         )}
       </div>
+    </>
+  );
+}
+
+/* D's pages for a record: what to do about it on the left, about it on the right */
+
+function RecordColumns({
+  main,
+  aside,
+}: {
+  main: React.ReactNode;
+  aside: React.ReactNode;
+}) {
+  return (
+    <div className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="flex min-w-0 flex-col gap-6">{main}</div>
+      <aside className="flex flex-col gap-4 text-sm lg:border-l lg:pl-6">
+        {aside}
+      </aside>
+    </div>
+  );
+}
+function Fact({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <p className="text-muted-foreground">{label}</p>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+function TransferPage({ t }: { t: Transfer }) {
+  const { me, requests, params, go } = useStore();
+  const l = look(t, me);
+  const r = requests.find((each) => each.id === t.requestId);
+  return (
+    <>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-xl font-semibold">{l.title}</h2>
+          <TransferBadges t={t} />
+        </div>
+        <TransferActions t={t} />
+      </header>
+      <RecordColumns
+        main={
+          <>
+            <TransferNotice t={t} />
+            {t.message &&
+              t.status === "Available" &&
+              !l.adminOnly &&
+              !l.hidden && (
+                <blockquote className="border-l-2 pl-3 text-sm">
+                  {t.message}
+                </blockquote>
+              )}
+            <section className="flex flex-col gap-2">
+              <h3 className="font-medium">Files</h3>
+              <FileList t={t} />
+              {l.adminOnly && (
+                <p className="text-sm text-muted-foreground">
+                  Only members of {l.team ?? "its operations team"} can read the
+                  message or download the files.
+                </p>
+              )}
+            </section>
+            {t.misdelivery && (l.sending || me.administrator) && (
+              <section className="flex flex-col gap-2">
+                <h3 className="font-medium">Copies to be deleted</h3>
+                <CopiesList t={t} />
+              </section>
+            )}
+            <section className="flex flex-col gap-2">
+              <h3 className="font-medium">What happened</h3>
+              <Timeline t={t} />
+            </section>
+          </>
+        }
+        aside={
+          <>
+            <Fact label={t.dir === "out" ? "To" : "From"}>
+              <Who id={l.cp.id} />
+              <p className="text-muted-foreground">{l.cp.type}</p>
+              <p className="break-words text-muted-foreground">{l.cp.detail}</p>
+            </Fact>
+            <Fact label="Sent">
+              {date(t.sentAt)} by {t.sentBy}
+            </Fact>
+            <Fact label="Legal entity">
+              {legalEntity(t.legalEntityId)?.name ?? "None"}
+            </Fact>
+            <Fact label="Operations team">{l.team ?? "None yet"}</Fact>
+            {t.status === "Available" && (
+              <Fact label="Expires">{date(t.expires)}</Fact>
+            )}
+            {r && (
+              <Fact label="Answers">
+                <button
+                  type="button"
+                  className="text-left underline underline-offset-4"
+                  onClick={() =>
+                    go({
+                      view: "request",
+                      id: r.id,
+                      under: params.get("under") ?? undefined,
+                    })
+                  }
+                >
+                  {r.title}
+                </button>
+              </Fact>
+            )}
+          </>
+        }
+      />
+    </>
+  );
+}
+
+function RequestPage({ r }: { r: FileRequest }) {
+  const { me, transfers, closeRequest, setDialog, go, params } = useStore();
+  const answers = transfers.filter((t) => t.requestId === r.id);
+  return (
+    <>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-xl font-semibold">{r.title}</h2>
+          <RequestBadges r={r} />
+        </div>
+        {r.status === "Open" && me.team && (
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => closeRequest(r.id, "Cancelled")}
+            >
+              Cancel request
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setDialog({ type: "request", id: r.id })}
+            >
+              Edit
+            </Button>
+            <Button size="sm" onClick={() => closeRequest(r.id, "Completed")}>
+              Complete
+            </Button>
+          </div>
+        )}
+      </header>
+      <RecordColumns
+        main={
+          <>
+            <h3 className="font-medium">Received</h3>
+            {!answers.length && (
+              <p className="text-sm text-muted-foreground">Nothing yet.</p>
+            )}
+            {answers.map((t) => (
+              <section key={t.id} className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <button
+                    type="button"
+                    className="font-medium underline underline-offset-4"
+                    onClick={() =>
+                      go({
+                        view: "transfer",
+                        id: t.id,
+                        under: params.get("under") ?? undefined,
+                      })
+                    }
+                  >
+                    {look(t, me).title}
+                  </button>
+                  <span className="text-muted-foreground">
+                    {date(t.sentAt)}
+                  </span>
+                  <TransferBadges t={t} />
+                </div>
+                <FileList t={t} />
+              </section>
+            ))}
+          </>
+        }
+        aside={
+          <>
+            <Fact label="Asked of">
+              <Who id={r.counterpartyId} />
+              <p className="break-words text-muted-foreground">
+                {counterparty(r.counterpartyId).detail}
+              </p>
+            </Fact>
+            <Fact label="Asked">
+              {date(r.madeAt)} by {r.madeBy}
+            </Fact>
+            <Fact label="Wanted">{r.kinds.join(", ")}</Fact>
+            {r.due && <Fact label="Due">{date(r.due)}</Fact>}
+            <Fact label="Legal entity">
+              {legalEntity(r.legalEntityId)!.name}
+            </Fact>
+          </>
+        }
+      />
     </>
   );
 }
