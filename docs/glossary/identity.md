@@ -2,7 +2,7 @@
 
 Who the people using the product are, how they sign in, and what they may do.
 
-Uses **Shell**, **App** and **Unmigrated Application** from [Platform](platform.md), **Author**, **Owner**, **Worker**, **Account**, **Change**, **Note**, **Archived** and **System** from [Records](records.md), **Notification** and **Notification preference** from [Notifications](notifications.md), **Legal Entity**, **Pay group**, **Schedule** and **Operations team** from [Entities](entities.md), **Connection** from [Assistant](assistant.md), and **Pay run** from [Track](track.md).
+Uses **Shell**, **App** and **Unmigrated Application** from [Platform](platform.md), **Author**, **Owner**, **Worker**, **Account**, **Change**, **Note**, **Archived** and **System** from [Records](records.md), **Notification** and **Notification preference** from [Notifications](notifications.md), **Legal Entity**, **Pay group**, **Schedule** and **Operations team** from [Entities](entities.md), **Connection** from [Assistant](assistant.md), **Pay run** from [Track](track.md), and **Transfer** and **File request** from [Files](files.md).
 
 ## Language
 
@@ -11,7 +11,7 @@ A person who signs in once and is then known to the **Shell** and every **App**.
 _Avoid_: Account (an **App**'s business record, not a person's sign-in), login
 
 **Administrator**:
-A **User** who may see and do anything: every **App**, and every **Worker** and **Account**. Only they see the **Apps** for Administrators: Access, where they manage other **Users**, Service, where they keep the platform and its **Apps** running, and Holidays. Other **Users** don't see those **Apps** at all.
+A **User** who may see and do anything: every **App**, and every **Worker** and **Account**. The one exception is the files an **Operations team** exchanges: they see that each **Transfer** and **File request** exists, but open its files and message only as an **Operations team member**. Only they see the **Apps** for Administrators: Access, where they manage other **Users**, Service, where they keep the platform and its **Apps** running, and Holidays. Other **Users** don't see those **Apps** at all.
 _Avoid_: admin, Access (that's the **App**), superuser, staff, role
 
 **Account Owner**:
@@ -33,6 +33,10 @@ _Avoid_: Payroll admin, payroll contact
 **Workforce manager**:
 An **Account role** that sees and changes every **Worker** of the **Account** as its **Owner** can, adds **Workers** to it, and **Archives** and restores them, but can't move a **Worker** to another **Account** or into a **Pay group**. They see a **Worker**'s **Pay group** by name, but nothing of it in the Entities **App**. In the Time **App** they are an **Approver** of the **Account**'s **Workers**.
 _Avoid_: Team manager (an **Operations team** is ours, not an **Account**'s), people manager, HR
+
+**Operations team member**:
+A **User** an **Administrator** has added to one of our **Operations teams**, who sees and exchanges its files in the Files **App**, and gains nothing in any other. Every member of a team may do the same, and a **User** may be a member of any number. Their email must be at one of our own domains, so an **Email change** to any other ends it. An **Administrator** may add themselves.
+_Avoid_: Member (alone), Account member (an **Account**'s, not ours), staff, operator, team lead
 
 **Session**:
 A **User**'s time signed in, begun by a successful **Sign-in**: one, shared by the **Shell** and every **App**. Signing out anywhere ends it everywhere.

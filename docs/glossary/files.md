@@ -7,7 +7,7 @@ Uses **App** from [Platform](platform.md), **User** and **Administrator** from [
 ## Language
 
 **Transfer**:
-One sending of one or more files, in one direction, between an **Operations team** and one **Counterparty**, with a title and an optional message. It is about one **Legal Entity**, and stays with it if a **Worker** later moves to another's **Pay group**; one with no **Legal Entity** to be about is given an **Operations team** instead, by whoever on our side sends it, or by an **Administrator** when the **Counterparty** does. Once sent it is fixed: a mistake is put right by recalling it and sending another. It is kept after its files are gone.
+One sending of one or more files, in one direction, between an **Operations team** and one **Counterparty**, with a title and an optional message. It is about one **Legal Entity**, and stays with it if a **Worker** later moves to another's **Pay group**; one with no **Legal Entity** to be about is given an **Operations team** instead, by whoever on our side sends it, or by an **Administrator** when the **Counterparty** does; an **Administrator** may later move it to another. The **Operations team** that operates its **Legal Entity** now is the one that sees it, whichever did when it was sent. Once sent it is fixed: a mistake is put right by recalling it and sending another. It is kept after its files are gone.
 _Avoid_: Exchange, share, package, delivery, message, upload
 
 **Counterparty**:

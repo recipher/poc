@@ -40,4 +40,5 @@ One product made of separately built and deployed web apps, shown to the user in
 - **Entities → Track**: every **Live** **Schedule** becomes a **Pay run** in Track, carrying its **Milestones** and planned dates
 - **Identity → Track**: **Administrators** update **Pay runs** and add **Notes**; **Account Owners** and **Payroll managers** view them read-only; **Workers** have no access
 - **Entities → Files**: a **Transfer** or **File request** is about one **Legal Entity**, whose **Operations team** exchanges it, or has an **Operations team** of its own where there is none; a **Payroll provider** may be its **Counterparty**
+- **Identity → Files**: an **Operations team member** sees and exchanges the files of their **Operations teams**; an **Administrator** sees that they exist, but opens them only as a member
 - **Records → Files**: a **Worker** or an **Account** may be the **Counterparty** of a **Transfer** or **File request**
