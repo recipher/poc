@@ -130,10 +130,14 @@ export async function requestsToDecideOf(
   const days = span
     ? await timeOffData.standingDays(worker.id, span.start, span.end, today)
     : [];
-  // What pauses a Type's Accrual in those years (ADR 0097).
+  // What pauses a Type's Accrual in those years (ADR 0097), a closed
+  // one's by the list its Carry-over stored.
   const pausing = span
-    ? await pausingTimeOff(policy, span, (from, to) =>
-        timeOffData.standingTimeOff(worker.id, from, to),
+    ? await pausingTimeOff(
+        policy,
+        span,
+        (from, to) => timeOffData.standingTimeOff(worker.id, from, to),
+        carryOvers,
       )
     : [];
   const balances = years.flatMap((leaveYear) =>

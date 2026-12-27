@@ -216,11 +216,13 @@ async function figuresOf(
   const end = years.at(-1)?.bounds.end ?? first.end;
   const holidays = held.get(workerId);
   const floatingInto = holidays && floatingOf(policy, holidays);
-  // What pauses a Type's Accrual in those years (ADR 0097).
+  // What pauses a Type's Accrual in those years (ADR 0097), a closed
+  // one's by the list its Carry-over stored.
   const pausing = await pausingTimeOff(
     policy,
     { start: first.start, end },
     (from, to) => reads.standingTimeOff(workerId, from, to),
+    carryOvers,
   );
   const balances = [];
   for (const leaveYear of years) {

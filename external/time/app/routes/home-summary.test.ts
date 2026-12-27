@@ -1226,6 +1226,50 @@ describe("GET /home's manager: Leave to decide", () => {
       { workerId: long.id, warnings: [] },
     ]);
   });
+
+  it("warns of a deficit in a closed Leave year its Carry-over's Paused by list cut", async () => {
+    const acme = await anAccount();
+    const worker = await aWorkerOn(acme);
+    // Off sick all June 2025, which paused Annual leave when 2025 closed:
+    // 25 days less 2.08, up to 23. The Policy pauses nothing today.
+    await leave(worker, sickness.id, "2025-06-01", "2025-06-30");
+    const id = newId();
+    await fixtures.db
+      .insertInto("carryOvers")
+      .values({
+        id,
+        workerId: worker.id,
+        typeId: annual.id,
+        yearFirstDay: "2025-01-01",
+        yearLastDay: "2025-12-31",
+        anchor: "2026-01-01",
+        deficitCarries: false,
+        allowance: 25,
+        pausedBy: [sickness.id],
+        leftOver: 23,
+        deficit: 0,
+      })
+      .execute();
+    await fixtures.db
+      .insertInto("carryOverTierParts")
+      .values({
+        carryOverId: id,
+        tier: 1,
+        cap: "5",
+        expiryMonths: 6,
+        useBy: "2026-06-30",
+        days: "5",
+      })
+      .execute();
+    // 24 days asked for.
+    await leave(worker, annual.id, "2025-11-03", "2025-12-04");
+
+    const { manager } = await managerHome(managing([acme], [worker]));
+
+    expect(manager!.leaveToDecide.items).toMatchObject([
+      { workerId: worker.id, amount: 24, warnings: ["deficit"] },
+    ]);
+  });
 });
 
 describe("GET /home's manager: Who's off", () => {
