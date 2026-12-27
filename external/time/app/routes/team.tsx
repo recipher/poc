@@ -77,14 +77,14 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       page,
       ...(missing ? { only: Object.keys(await counting) } : {}),
     });
-    const balances = await timeOff.firstBalances(
+    const figures = await timeOff.leaveYearFigures(
       found.workers.map(({ id }) => id),
-      today,
+      { today },
     );
     return {
       ...found,
       workers: found.workers.map((worker) => {
-        const balance = balances.get(worker.id);
+        const balance = figures.get(worker.id)?.years[0]?.balances[0];
         return { ...worker, balance: balance && balanceLineText(balance) };
       }),
     };
