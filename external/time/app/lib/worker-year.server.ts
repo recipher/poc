@@ -21,7 +21,6 @@ import {
   rollingTypesOf,
 } from "./rolling-periods";
 import { rollingOfferedOf } from "./rolling-asking";
-import { floatingOf } from "./floating-holidays";
 import { addDays, partsOf } from "./days";
 import {
   goByStartDate,
@@ -162,9 +161,6 @@ export async function workerYearOf(
     leaveYears,
     worker: read.worker,
     colours,
-    adjustments: read.adjustments,
-    carryOvers: read.carryOvers,
-    floatingInto: read.floatingInto,
     view: {
       ...view,
       openedArrival: openedArrival && {
@@ -396,8 +392,6 @@ export async function readWorkerYear(
   const ruledPieces = await withDaysGiven(timeOffData, ruledTimeOff);
   const figures = figuresOf.get(workerId);
   if (!input || !figures) return undefined;
-  const { adjustments, carryOvers } = figures;
-  const floatingInto = floatingOf(policy, figures.holidays);
   const colours = colourIndexes(types.map(({ id }) => id));
   const typeNames = new Map(types.map(({ id, name }) => [id, name]));
   const named = (
@@ -616,17 +610,13 @@ export async function readWorkerYear(
       .map(({ id, name }) => ({ id, name, colour: colours[id] ?? 0 })),
   };
   // The Effective Policy stays on the server, for what the page works out
-  // of it, with the Worker, each Type's colour, their Adjustments and
-  // Carry-overs, and their Floating Holidays; and every Type, for what
-  // a Tool says of one.
+  // of it, with the Worker and each Type's colour; and every Type, for
+  // what a Tool says of one.
   return {
     policy,
     worker,
     types,
     colours,
-    adjustments,
-    carryOvers,
-    floatingInto,
     view,
   };
 }

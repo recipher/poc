@@ -2,10 +2,8 @@ import type { RouterContextProvider } from "react-router";
 
 import type { TimeOff, TimeOffWorker } from "../data/time-off-core.server";
 import { timeOffDataContext } from "../data/time-off.server";
-import { type Adjustment, balancesOf } from "./balances";
 import { leavesOf } from "./leaves";
 import { carriedUsedText } from "./leaves-text";
-import { pausingTimeOff } from "./accrual";
 import {
   approvingForArrival,
   approvingForOccasion,
@@ -17,10 +15,8 @@ import {
   otherDaysOf,
   overRollingText,
 } from "./rolling-asking";
-import type { CarryOver } from "./carry-overs";
 import { clashOf, type Clash } from "./clash";
-import { type EffectivePolicy, proRateByOf } from "./effective-policy";
-import type { FloatingInto } from "./floating-holidays";
+import type { EffectivePolicy } from "./effective-policy";
 import {
   leaveYearHolding,
   leaveYearsHolding,
@@ -73,11 +69,9 @@ const warningsOf = (holds: Partial<Record<RequestWarning, boolean>>) =>
  * does against that alone, with its date and the Worker's others of its Type
  * (`itsFor`). A Limit the Block it's
  * part of breaks is among what approving agrees to, however far from the
- * Leave year shown it is. `colours` are each Type's place in the palette,
- * `adjustments` and `carryOvers` the Worker's Adjustments and Carry-overs,
- * and `floatingInto` the Type their Holidays float into, which their
- * Entitlements include. With `only`, the requests with those ids alone,
- * the others still counted in what's left.
+ * Leave year shown it is. `colours` are each Type's place in the palette.
+ * With `only`, the requests with those ids alone, the others still counted
+ * in what's left.
  */
 export async function requestsToDecideOf(
   context: Readonly<RouterContextProvider>,
@@ -86,9 +80,6 @@ export async function requestsToDecideOf(
     policy,
     leaveYears,
     colours,
-    adjustments,
-    carryOvers,
-    floatingInto,
     only,
     view: { arrivals, occasions, calendar, offered: offeredTypes },
   }: {
@@ -96,9 +87,6 @@ export async function requestsToDecideOf(
     policy: EffectivePolicy;
     leaveYears: WorkerLeaveYears;
     colours: Record<string, number>;
-    adjustments: readonly Adjustment[];
-    carryOvers: readonly CarryOver[];
-    floatingInto?: FloatingInto | undefined;
     only?: readonly string[];
     /**
      * Their Arrivals and Occasions, their Working days, which join Blocks,
@@ -119,44 +107,17 @@ export async function requestsToDecideOf(
     ({ id }) => !only || only.includes(id),
   );
   if (requests.length === 0) return [];
-  // Every Leave year the requests fall in, and its Balances as they stand.
-  const years = leaveYearsHolding(
-    leaveYears,
-    requests.flatMap(({ counted }) => counted.map(({ date }) => date)),
+  // Every Leave year the requests fall in, as it stands.
+  const requestedDates = requests.flatMap(({ counted }) =>
+    counted.map(({ date }) => date),
   );
-  const [first, last] = [years[0], years.at(-1)];
-  const span = first &&
-    last && { start: first.bounds.start, end: last.bounds.end };
-  const days = span
-    ? await timeOffData.standingDays(worker.id, span.start, span.end, today)
-    : [];
-  // What pauses a Type's Accrual in those years (ADR 0097), a closed
-  // one's by the list its Carry-over stored.
-  const pausing = span
-    ? await pausingTimeOff(
-        policy,
-        span,
-        (from, to) => timeOffData.standingTimeOff(worker.id, from, to),
-        carryOvers,
-      )
-    : [];
-  const balances = years.flatMap((leaveYear) =>
-    balancesOf({
-      leaveYear,
-      types: policy.types,
-      startDate: worker.startDate,
-      serviceDate: worker.serviceDate,
-      leavingDate: worker.leavingDate,
-      days,
-      pausing,
-      today,
-      adjustments,
-      carryOvers,
-      floatingInto,
-      standardDay: policy.standardDay.minutes,
-      ...proRateByOf(policy, calendar),
-    }),
-  );
+  const figures = await timeOffData.leaveYearFigures([worker.id], {
+    today,
+    years: (theirs) => leaveYearsHolding(theirs.leaveYears, requestedDates),
+  });
+  const years = figures.get(worker.id)?.years ?? [];
+  const balances = years.flatMap((figured) => figured.balances);
+  const days = years.flatMap((figured) => figured.days);
   /**
    * `scheduling` as a request of it is judged with: the Standing Time off
    * the Leave year shown read, or, for one outside it, the Type's around
