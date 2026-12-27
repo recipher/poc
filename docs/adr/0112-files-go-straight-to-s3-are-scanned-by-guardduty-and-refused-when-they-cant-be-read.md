@@ -6,7 +6,9 @@ An App's server takes about 4.5 MB per upload, and the files in a **Transfer** m
 
 **Uploading happens on Send.** Files signs one PUT per file, fixing its size, type and SHA-256, with `If-None-Match: *` so that it writes once and a scanned file can't be replaced. The key is random and names nobody. The Transfer is made, as **Checking**, only when the server finds every file in the bucket. Until then the uploads belong to no Transfer, and a daily job deletes those abandoned.
 
-**Downloading goes through the App's own address.** The server checks access, records the download, and redirects to a link S3 honours for 60 seconds. That link is a bearer token, which S3 can't make single-use, so it is never shown or sent to anyone.
+**Downloading asks the App first.** The page asks the App's server, which checks access, records the **Download**, and answers with a link S3 honours for 60 seconds, or with why not. That link is a bearer token, which S3 can't make single-use, so it is never displayed, logged or kept, and goes only to the page that asked.
+
+**The page then opens the link in a hidden frame.** A file is saved and never loads as a page, so a frame that does load one holds S3's error, and the App says that the file couldn't be downloaded. S3's error never replaces the App in the Shell's frame. Prototyped in Chrome's, Firefox's and Safari's engines, and by hand in Safari and on an iPhone.
 
 **Two locks keep a file unread until it's clean.** The bucket's policy denies reading any file GuardDuty hasn't tagged `NO_THREATS_FOUND`, to everyone but GuardDuty, and only GuardDuty may set that tag. The App signs a link only while the Transfer is **Available**.
 
@@ -25,6 +27,8 @@ An App's server takes about 4.5 MB per upload, and the files in a **Transfer** m
 - **An outside scanning API**: sends the files to another processor.
 - **Letting password-protected files through, marked "not scanned"**: payroll staff often set passwords, but so does anyone hiding malware from a scanner.
 - **A quarantine bucket, copying clean files to a second**: the tag policy gives the same protection without the copy.
+- **Redirecting to the link**: in the App's own frame, S3's error replaces the App. In a new tab, it leaves raw XML there, and some browsers leave a blank tab after a download that worked. In a hidden frame it works, but the App can't tell someone that they're signed out.
+- **The page fetching the file from S3 and then saving it**: it would see every failure and show progress, but holds up to 100 MB in memory and saves nothing until the end.
 - **Uploading as files are picked**: feels faster, but leaves sensitive files behind whenever someone gives up.
 - **S3's own encryption, SSE-S3**: free, but with no second permission and no way to cut every file off.
 
@@ -34,6 +38,8 @@ An App's server takes about 4.5 MB per upload, and the files in a **Transfer** m
 - The sender keeps the page open while files upload, but not while they're Checking.
 - A Transfer stays Checking for at least 2 minutes, however fast its scan ([0115](./0115-a-misdelivery-hides-the-transfer-from-whoever-got-it-and-files-supplies-only-the-evidence-of-a-breach.md)).
 - A download link leaked within its 60 seconds works for whoever holds it.
+- The page knows that a download began, never that it finished. It also may not learn that S3 couldn't be reached, that the connection dropped, or that the person dismissed iOS's prompt. So it says "Your download should have started. If it hasn't, try again", and each try is another Download.
+- The Shell's frame has no `sandbox` attribute. If it's ever given one, it needs `allow-downloads`.
 - S3 names only the role that signed a link, so the App's record is the only one of who downloaded.
 - GuardDuty's results arrive on the account's default EventBridge bus, not the platform's, and every stage shares it, so each stage's rule matches its own bucket.
 - Nothing runs GuardDuty locally, so local development and the e2e suite need a stand-in, and only a deployed stage proves the bucket's policy.
