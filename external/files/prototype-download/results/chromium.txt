@@ -1,0 +1,51 @@
+## chromium 159.0.8154.6
+link | ok | App kept | Nothing downloaded yet. | download: "Payslip – Zoë, June.pdf" 193B | 
+link | big | App kept | Nothing downloaded yet. | download: "Payslip – Zoë, June.pdf" 104857600B | 
+link | cutoff | App kept | Nothing downloaded yet. | download: "Payslip – Zoë, June.pdf" FAILED canceled | 
+link | expired | APP REPLACED | - | no file | 
+link | refused | APP REPLACED | - | no file | 
+link | missing | APP REPLACED | - | no file | 
+link | unreachable | APP REPLACED | - | no file | 
+link | recalled | APP REPLACED | - | no file | 
+link | ended | APP REPLACED | - | no file | 
+link | signedout | APP REPLACED | - | no file | 
+tab | ok | App kept | Nothing downloaded yet. | download: "Payslip – Zoë, June.pdf" 193B | tab left: (no address) 
+tab | big | App kept | Nothing downloaded yet. | download: "Payslip – Zoë, June.pdf" 104857600B | tab left: (no address) 
+tab | cutoff | App kept | Nothing downloaded yet. | download: "Payslip – Zoë, June.pdf" FAILED canceled | tab left: (no address) 
+tab | expired | App kept | Nothing downloaded yet. | no file | tab left: http://127.0.0.1:4802/bucket/expired This XML file does not appear to have an
+tab | refused | App kept | Nothing downloaded yet. | no file | tab left: http://127.0.0.1:4802/bucket/refused This XML file does not appear to have an
+tab | missing | App kept | Nothing downloaded yet. | no file | tab left: http://127.0.0.1:4802/bucket/missing This XML file does not appear to have an
+tab | unreachable | App kept | Nothing downloaded yet. | no file | tab left: chrome-error://chromewebdata/ 
+tab | recalled | App kept | Nothing downloaded yet. | no file | tab left: http://localhost:4801/download/recalled This Transfer is no longer available.
+tab | ended | App kept | Nothing downloaded yet. | no file | tab left: http://localhost:4801/download/ended You no longer have access to this file.
+tab | signedout | App kept | Nothing downloaded yet. | no file | tab left: http://localhost:4801/sign-in Sign in  (the sign-in page)
+hidden | ok | App kept | Download started. | download: "Payslip – Zoë, June.pdf" 193B | 
+hidden | big | App kept | Download started. | download: "Payslip – Zoë, June.pdf" 104857600B | 
+hidden | cutoff | App kept | Download started. | download: "Payslip – Zoë, June.pdf" FAILED canceled | 
+hidden | expired | App kept | The file couldn't be downloaded. Try again. | no file | 
+hidden | refused | App kept | The file couldn't be downloaded. Try again. | no file | 
+hidden | missing | App kept | The file couldn't be downloaded. Try again. | no file | 
+hidden | unreachable | App kept | The file couldn't be downloaded. Try again. | no file | 
+hidden | recalled | App kept | This Transfer is no longer available. | no file | 
+hidden | ended | App kept | You no longer have access to this file. | no file | 
+hidden | signedout | App kept | The file couldn't be downloaded. Try again. | no file | 
+ask | ok | App kept | Download started. | download: "Payslip – Zoë, June.pdf" 193B | 
+ask | big | App kept | Download started. | download: "Payslip – Zoë, June.pdf" 104857600B | 
+ask | cutoff | App kept | Download started. | download: "Payslip – Zoë, June.pdf" FAILED canceled | 
+ask | expired | App kept | The file couldn't be downloaded. Try again. | no file | 
+ask | refused | App kept | The file couldn't be downloaded. Try again. | no file | 
+ask | missing | App kept | The file couldn't be downloaded. Try again. | no file | 
+ask | unreachable | App kept | The file couldn't be downloaded. Try again. | no file | 
+ask | recalled | App kept | This Transfer is no longer available. | no file | 
+ask | ended | App kept | You no longer have access to this file. | no file | 
+ask | signedout | App kept | Your session has ended. Sign in again to download this. | no file | 
+fetch | ok | App kept | Downloaded. | download: "Payslip – Zoë, June.pdf" 193B | 
+fetch | big | App kept | Downloaded. | download: "Payslip – Zoë, June.pdf" 104857600B | 
+fetch | cutoff | App kept | The file couldn't be downloaded. Try again. | no file | 
+fetch | expired | App kept | The file couldn't be downloaded. Try again. | no file | 
+fetch | refused | App kept | The file couldn't be downloaded. Try again. | no file | 
+fetch | missing | App kept | The file couldn't be downloaded. Try again. | no file | 
+fetch | unreachable | App kept | The file couldn't be downloaded. Try again. | no file | 
+fetch | recalled | App kept | This Transfer is no longer available. | no file | 
+fetch | ended | App kept | You no longer have access to this file. | no file | 
+fetch | signedout | App kept | Your session has ended. Sign in again to download this. | no file | 

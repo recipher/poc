@@ -1,0 +1,116 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway (#1308) -->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Files (prototype)</title>
+<style>
+  body { font: 15px system-ui; margin: 16px; color: #18181b; max-width: 720px }
+  h1 { font-size: 18px; margin: 0 0 4px } p { margin: 4px 0 12px; color: #52525b }
+  fieldset { border: 1px solid #e4e4e7; border-radius: 8px; margin: 0 0 14px } label { display: block; padding: 5px 0 }
+  #files a, #files button { display: block; width: 100%; box-sizing: border-box; text-align: left; font: inherit; padding: 11px 12px; margin: 6px 0; border: 1px solid #d4d4d8; border-radius: 8px; background: #fff; color: inherit; text-decoration: none; cursor: pointer }
+  #notice { min-height: 22px; padding: 10px 12px; border-radius: 8px; background: #f4f4f5 } #notice.bad { background: #fee2e2 } #notice.good { background: #dcfce7 }
+  #log { font: 12px ui-monospace, monospace; white-space: pre-wrap; color: #52525b }
+</style>
+<h1>Files</h1>
+<p>If this page disappears, the download replaced the App in its frame. That's what we want to avoid.</p>
+<fieldset><legend>How the download opens</legend><div id="ways"></div></fieldset>
+<div id="notice" role="status">Nothing downloaded yet.</div>
+<div id="files"></div>
+<div id="log"></div>
+<script>
+  const ways = {
+    link: "A. Plain link in the frame",
+    tab: "B. New tab",
+    hidden: "C. Hidden frame, through the App's redirect",
+    ask: "D. Ask the App first, then a hidden frame",
+    fetch: "E. Ask first, then the page fetches the whole file",
+  };
+  const scenarios = {
+    ok: "A normal file",
+    big: "A 100 MB file, over 5 seconds",
+    cutoff: "The connection drops part way",
+    expired: "The link has expired",
+    refused: "S3 refuses it",
+    missing: "S3 no longer has it",
+    unreachable: "S3 can't be reached",
+    recalled: "The App refuses: Transfer recalled",
+    ended: "The App refuses: access has ended",
+    signedout: "The App: signed out",
+  };
+  const query = new URLSearchParams(location.search);
+  let way = query.get("way") ?? "ask";
+  const $ = (id) => document.getElementById(id);
+  const log = (text) => ($("log").textContent += `\n${new Date().toISOString().slice(11, 23)} ${text}`);
+  const say = (text, tone = "") => { $("notice").textContent = text; $("notice").className = tone; log(text); };
+  const s3Failed = "The file couldn't be downloaded. Try again.";
+  const started = "Download started.";
+
+  /** Opens `url` in a hidden frame. A file never loads as a page, so a `load` means it failed. */
+  function openHidden(url, onPage) {
+    document.querySelector("iframe")?.remove();
+    const frame = document.createElement("iframe");
+    frame.hidden = true;
+    frame.src = url;
+    frame.onload = () => {
+      let page = null;
+      try { page = frame.contentDocument; } catch {}
+      log(`hidden frame fired load (${page ? "page readable: " + page.title : "another origin's page"})`);
+      onPage(page);
+    };
+    document.body.append(frame);
+  }
+
+  async function ask(scenario) {
+    const response = await fetch(`/download/${scenario}`, { method: "POST", headers: { accept: "application/json" } });
+    const body = await response.json();
+    if (!response.ok) { say(body.message, "bad"); return null; }
+    return body;
+  }
+
+  const run = {
+    hidden(scenario) {
+      say(started, "good");
+      openHidden(`/download/${scenario}`, (page) => say(page?.getElementById("refusal")?.textContent ?? s3Failed, "bad"));
+    },
+    async ask(scenario) {
+      const answer = await ask(scenario);
+      if (!answer) return;
+      say(started, "good");
+      openHidden(answer.link, () => say(s3Failed, "bad"));
+    },
+    async fetch(scenario) {
+      const answer = await ask(scenario);
+      if (!answer) return;
+      try {
+        const response = await fetch(answer.link);
+        if (!response.ok) throw new Error(`S3 answered ${response.status}`);
+        const total = Number(response.headers.get("content-length"));
+        const parts = []; let got = 0;
+        for (const reader = response.body.getReader(); ; ) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          parts.push(value); got += value.length;
+          $("notice").textContent = total ? `Downloading, ${Math.round((got / total) * 100)}%` : "Downloading";
+        }
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob(parts, { type: "application/pdf" }));
+        link.download = answer.name;
+        document.body.append(link); link.click(); link.remove();
+        say("Downloaded.", "good");
+      } catch (error) { log(String(error)); say(s3Failed, "bad"); }
+    },
+  };
+
+  function render() {
+    $("ways").innerHTML = Object.entries(ways).map(([key, text]) => `<label><input type=radio name=way value=${key} ${key === way ? "checked" : ""}> ${text}</label>`).join("");
+    $("files").replaceChildren(...Object.entries(scenarios).map(([key, text]) => {
+      const item = document.createElement(run[way] ? "button" : "a");
+      item.id = key; item.textContent = text;
+      if (run[way]) item.onclick = () => run[way](key);
+      else { item.href = `/download/${key}`; if (way === "tab") item.target = "_blank"; }
+      return item;
+    }));
+  }
+  $("ways").onchange = (event) => { way = event.target.value; render(); };
+  render();
+</script>
