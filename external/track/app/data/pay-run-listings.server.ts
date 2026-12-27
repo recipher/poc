@@ -45,7 +45,12 @@ export interface PayRunListing {
   status: PayRunStatus;
   /** Whether any of its Milestones is Overdue, by today's UTC date. */
   overdue: boolean;
-  /** Its first open Milestone, in order, or `null` once none is open. */
+  /**
+   * Its open Milestone planned first, and of those on a day the first in
+   * order, or `null` once none is open. Home names it by the same rule
+   * (`active` in its `app/data/pay-runs.server.ts`): change one, change the
+   * other.
+   */
   nextMilestone: { name: string; plannedDate: string } | null;
   /**
    * Whether any of its parents, its Account, Legal Entity, Pay group,
@@ -91,7 +96,13 @@ function progressOf(
   today: string,
   cancelled: boolean,
 ) {
-  const next = milestones.find(({ state }) => isOpen(state));
+  const next = milestones
+    .filter(({ state }) => isOpen(state))
+    .reduce<MilestoneRow | undefined>(
+      (first, milestone) =>
+        first && first.plannedDate <= milestone.plannedDate ? first : milestone,
+      undefined,
+    );
   const status = payRunStatusOf(
     milestones.map(({ state }) => state),
     { cancelled },

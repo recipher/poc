@@ -20,34 +20,36 @@ It needs Docker (Postgres, the local Novu, the local OpenFGA) and ports 3000, 30
 
 **Global setup** (`global-setup.ts`) then, on every run, resets the `e2e` FGA store, recreates each App's e2e database from its seed, and deletes the stub's Users' Novu subscribers, so each run starts clean and never touches dev data.
 
-**Maintenance has servers of its own** ([ADR 0048](../../docs/adr/0048-maintenance-is-a-runtime-switch-in-ssm-checked-before-sign-in-with-subscribers-paused-behind-sqs.md)), since each reads `POC_MAINTENANCE` as it starts: a Shell framing a Worker under Maintenance and an Account with Planned Maintenance ([ADR 0054](../../docs/adr/0054-planned-maintenance-is-announced-in-the-switch-under-its-own-key-and-never-starts-by-itself.md)), that Worker, the Worker in Isolation, a Shell with the whole suite under Maintenance, that Account, whose Bridge frames the first Shell, and Account in Isolation with that switch, which shows the banners itself (`maintenanceUrls` in `stub/config.ts`). The Shells are at the Shell's hostname, so `maintenance.spec.ts` signs in at the suite's Shell first and they share its Session; the stub has no client for their ports.
+**Maintenance has servers of its own** ([ADR 0048](../../docs/adr/0048-maintenance-is-a-runtime-switch-in-ssm-checked-before-sign-in-with-subscribers-paused-behind-sqs.md)), since each reads `POC_MAINTENANCE` as it starts: a Shell framing a Worker under Maintenance and an Account with Planned Maintenance ([ADR 0054](../../docs/adr/0054-planned-maintenance-is-announced-in-the-switch-under-its-own-key-and-never-starts-by-itself.md)), that Worker, the Worker in Isolation, a Shell with the whole suite under Maintenance, that Account, whose Bridge frames the first Shell, Account in Isolation with that switch, which shows the banners itself, and the Home the first Shell frames, whose own switch has every App it shows something of (`maintenanceUrls` in `stub/config.ts`). The Shells are at the Shell's hostname, so `maintenance.spec.ts` signs in at the suite's Shell first and they share its Session; the stub has no client for their ports.
 
 ## Users
 
 The stub's Users are in `stub/config.ts`'s `users`. **A User's key is their `sub`** (and their `user_id` in Access's directory), so `"bob"` is a Session lookup, not a search term: search by surname, as `trail.spec.ts` does. FGA decides what each sees ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)).
 
-| `sub`   | Name         | Sees, from the seed and FGA                            | Owned by                                                                                          |
-| ------- | ------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `alice` | Alice Martin | Every App: the `e2e` store's one Administrator         | shared; the default `user`                                                                        |
-| `bob`   | Bob Okafor   | Home, Inbox, Settings, until made an Account's Owner   | shared; `notifications.spec.ts`' Inbox tests make him an Owner; `trail.spec.ts` records his Trail |
-| `tom`   | Tom Hughes   | Account and Worker: Owns the Account Brightside Homes  | `who-sees-what.spec.ts`; `notifications.spec.ts` signs in as him to tell alice                    |
-| `sanne` | Sanne Visser | Worker: a seeded Worker                                | `who-sees-what.spec.ts`                                                                           |
-| `lucy`  | Lucy Fraser  | Home, Inbox, Settings only; no spec makes her an Owner | `who-sees-what.spec.ts`: the User who sees nothing                                                |
-| `carol` | Carol Diaz   | Made a Worker's Owner                                  | `block.spec.ts` (blocks her); `notifications.spec.ts` tells her                                   |
-| `dana`  | Dana Reyes   | Made an Account's then a Worker's Owner                | `settings.spec.ts`: her In-app preference                                                         |
-| `erin`  | Erin Walsh   | Made an Account's then a Worker's Owner                | `settings.spec.ts`: her Email preference                                                          |
-| `frank` | Frank Moss   | Home, Inbox, Settings                                  | `settings.spec.ts`: starts an Email change                                                        |
-| `gina`  | Gina Ford    | Home, Inbox, Settings                                  | `settings.spec.ts`: confirms an Email change                                                      |
-| `ivy`   | Ivy Lane     | Made a Worker's and an Account's Owner                 | `settings.spec.ts`: confirms an Email change alice asked for                                      |
-| `kit`   | Kit Moreno   | Made an Account's Owner                                | `settings.spec.ts`: alice gives her Account a New Owner                                           |
-| `nell`  | Nell Hart    | Made a Worker's Owner, at otto's Account               | `settings.spec.ts`: confirms an Email change otto asked for                                       |
-| `otto`  | Otto Berg    | Made an Account's Owner                                | `settings.spec.ts`: asks for nell's Email change from her Worker                                  |
-| `priya` | Priya Shah   | Owns Acme Construction and Granite & Co                | `impersonation.spec.ts`: the one User in `POC_IMPERSONATE`                                        |
-| `hana`  | Hana Sato    | Made an Administrator for a few seconds                | `administrators.spec.ts`                                                                          |
-| `paula` | Paula Grant  | Account: Acme Construction's seeded Payroll manager    | shared; no spec changes her membership                                                            |
-| `wendy` | Wendy Cole   | Account and Worker: Acme's seeded Workforce manager    | shared; no spec changes her membership; `workforce-managers.spec.ts` adds Workers to Acme         |
-| `quinn` | Quinn Reid   | Made an Account's Owner                                | `account-members.spec.ts`: adds and removes rhys                                                  |
-| `rhys`  | Rhys Owen    | Made a member of quinn's Account, then removed         | `account-members.spec.ts`                                                                         |
+| `sub`    | Name         | Sees, from the seed and FGA                            | Owned by                                                                                          |
+| -------- | ------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `alice`  | Alice Martin | Every App: the `e2e` store's one Administrator         | shared; the default `user`                                                                        |
+| `bob`    | Bob Okafor   | Home, Inbox, Settings, until made an Account's Owner   | shared; `notifications.spec.ts`' Inbox tests make him an Owner; `trail.spec.ts` records his Trail |
+| `tom`    | Tom Hughes   | Account and Worker: Owns the Account Brightside Homes  | `who-sees-what.spec.ts`; `notifications.spec.ts` signs in as him to tell alice                    |
+| `sanne`  | Sanne Visser | Worker: a seeded Worker                                | `who-sees-what.spec.ts`                                                                           |
+| `lucy`   | Lucy Fraser  | Home, Inbox, Settings only; no spec makes her an Owner | `who-sees-what.spec.ts`: the User who sees nothing                                                |
+| `carol`  | Carol Diaz   | Made a Worker's Owner                                  | `block.spec.ts` (blocks her); `notifications.spec.ts` tells her                                   |
+| `dana`   | Dana Reyes   | Made an Account's then a Worker's Owner                | `settings.spec.ts`: her In-app preference                                                         |
+| `erin`   | Erin Walsh   | Made an Account's then a Worker's Owner                | `settings.spec.ts`: her Email preference                                                          |
+| `frank`  | Frank Moss   | Home, Inbox, Settings                                  | `settings.spec.ts`: starts an Email change                                                        |
+| `gina`   | Gina Ford    | Home, Inbox, Settings                                  | `settings.spec.ts`: confirms an Email change                                                      |
+| `ivy`    | Ivy Lane     | Made a Worker's and an Account's Owner                 | `settings.spec.ts`: confirms an Email change alice asked for                                      |
+| `kit`    | Kit Moreno   | Made an Account's Owner                                | `settings.spec.ts`: alice gives her Account a New Owner                                           |
+| `nell`   | Nell Hart    | Made a Worker's Owner, at otto's Account               | `settings.spec.ts`: confirms an Email change otto asked for                                       |
+| `otto`   | Otto Berg    | Made an Account's Owner                                | `settings.spec.ts`: asks for nell's Email change from her Worker                                  |
+| `priya`  | Priya Shah   | Owns Acme Construction and Granite & Co                | `impersonation.spec.ts`: the one User in `POC_IMPERSONATE`                                        |
+| `hana`   | Hana Sato    | Made an Administrator for a few seconds                | `administrators.spec.ts`                                                                          |
+| `paula`  | Paula Grant  | Account: Acme Construction's seeded Payroll manager    | shared; no spec changes her membership                                                            |
+| `wendy`  | Wendy Cole   | Account and Worker: Acme's seeded Workforce manager    | shared; no spec changes her membership; `workforce-managers.spec.ts` adds Workers to Acme         |
+| `mei`    | Mei Tanaka   | Owns Evergreen Maintenance; given another and a Worker | `home.spec.ts`                                                                                    |
+| `callum` | Callum Reid  | Worker: a seeded Worker                                | `home.spec.ts`, which has Time fail for him                                                       |
+| `quinn`  | Quinn Reid   | Made an Account's Owner                                | `account-members.spec.ts`: adds and removes rhys                                                  |
+| `rhys`   | Rhys Owen    | Made a member of quinn's Account, then removed         | `account-members.spec.ts`                                                                         |
 
 Outside its owning spec, sign in only as `alice`, `bob`, `tom`, `sanne`, `lucy`, `paula` or `wendy`. Access's directory (`stub/management.ts`) holds alice, bob, carol and hana, plus 60 "Member" Users and a nameless one.
 
@@ -87,7 +89,7 @@ The stub fakes EventBridge (`stub/events.ts`), so an Event goes end to end with 
 
 - **Nothing retries, and no sweep runs.** A handler's error is logged in the stub's output and the Event dropped; an Event whose drain fails stays in the outbox.
 - **They run under plain Node**, which only strips types, so a module they import needs its relative imports' `.ts` extensions, `import type` for types, and no enums. Vitest doesn't mind, so `npm test` loads each handler, every `node <file>.ts` script and the stub in Node itself (`scripts/node-loads.test.ts`, at the root).
-- **Holidays doesn't run here**, so a test puts a hand-made Event on the stub's `PutEvents` itself, as `notifications.spec.ts` (`Sync finished`) and `email-changed.spec.ts` (`Email changed`) do.
+- **External Apps don't run here**, so a test puts a hand-made Event on the stub's `PutEvents` itself, as `notifications.spec.ts` (Holidays' `Sync finished`), `legal-entities.spec.ts` (Entities') and `home.spec.ts` (Track's `Pay run added`) do.
 - **A rule that names `detail-type`s** is honoured too: Settings' subscriber hears only `Email change requested`, and is linked to the stub's Bus, to announce `Email change refused`. It gets `POC_EMAIL_CHANGE_FOR`, as Worker's and Account's servers do, and runs outside Lambda, where it honours it, so it starts the Email changes they ask for.
 
 ## Nudges
@@ -110,7 +112,9 @@ The real local Novu, in an organisation of its own, `e2e` ([ADR 0022](../../docs
 
 The Shell's Assistant runs on DynamoDB Local and the fake model (`infra/local-assistant.ts`), and reaches Worker's and Account's Tools with the real credential: `stub/credential.ts` makes the suite's signing key on first use, beside the certificate, and links the private half to the Shell and the public half to Worker and Account ([ADR 0091](../../docs/adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)).
 
-**A stand-in Time** (`stub/time-app.ts`, served by `stub/time.ts` at Time's hostname, `timePort` in `stub/config.ts`) gives the Assistant a Tool that acts, `time_request_leave`, which takes `{"days": 2}` and proposes "Annual leave, 2 days". It's nothing but Time's two tool endpoints, which are the real ones: `@poc/tools`' handlers, `@poc/auth`'s check of the credential and the tool gate against the `e2e` FGA store. It has no pages, so the Shell's `/time` frames a 404. What it has requested it keeps in memory, by each call's key, until the suite's servers stop. Three more inputs let a journey steer it: a `ref` (make it unique to the test, since every browser's run shares the stand-in) counts the days requested under it, which later summaries say ("…, with 2 days already requested"), so a request confirmed under a ref puts a Proposal waiting under the same one out of date; `"flaky": true` makes the first Confirm fail before anything is done, as an App whose FGA didn't answer, so the card reads Not requested; and `"lost": true` makes it fail once the request is made, so the card can't tell. Either works on Try again, and the lost one isn't requested twice. Node can't load `@poc/auth`'s sign-in modules itself, so `stub/time.ts` loads the stand-in through Vite.
+**A stand-in Time** (`stub/time-app.ts`, served by `stub/stand-ins.ts` at Time's hostname, `timePort` in `stub/config.ts`) gives the Assistant a Tool that acts, `time_request_leave`, which takes `{"days": 2}` and proposes "Annual leave, 2 days". Its two tool endpoints are the real ones: `@poc/tools`' handlers, `@poc/auth`'s check of the credential and the tool gate against the `e2e` FGA store. It has no pages, so the Shell's `/time` frames a 404. What it has requested it keeps in memory, by each call's key, until the suite's servers stop. Three more inputs let a journey steer it: a `ref` (make it unique to the test, since every browser's run shares the stand-in) counts the days requested under it, which later summaries say ("…, with 2 days already requested"), so a request confirmed under a ref puts a Proposal waiting under the same one out of date; `"flaky": true` makes the first Confirm fail before anything is done, as an App whose FGA didn't answer, so the card reads Not requested; and `"lost": true` makes it fail once the request is made, so the card can't tell. Either works on Try again, and the lost one isn't requested twice. Node can't load `@poc/auth`'s sign-in modules itself, so `stub/stand-ins.ts` loads the stand-in through Vite.
+
+It answers [Home](#home) too.
 
 **The fake model reads a directive from the User's message.** Each line of the form
 
@@ -128,8 +132,16 @@ makes it ask for that Tool, by the name the model is offered (the App's slug, th
 - **Repeat `assistant.spec.ts` with one worker** (`--repeat-each=5 --workers=1`): its journeys are alice's, who may have one reply in flight, so repeats run side by side are refused with "The Assistant is replying in another tab."
 - **A directive for a Tool that isn't offered** (an App that isn't flagged `tools: true`) is answered "That tool is no longer offered."
 - **A directive for a Tool that acts** makes a Proposal: the reply reads `time_request_leave answered: {"proposed":"…"}`, what the Shell told the fake in place of a result, with the card under it. Nothing is requested until a journey presses the card's Confirm.
-- **A directive for a Tool of a flagged App with no known list** (it isn't running, has no address, or is under Maintenance) counts as that App not answering: "Worker isn't answering just now.", or "Worker is down for maintenance." at the Shell whose Worker is under Maintenance (`maintenanceUrls.shell`), with the alert under the reply. Holidays and Entities are flagged and, as every External App but the stand-in Time, have no address here, so `call holidays_<any name>` gives "Holidays didn’t answer." with Try again.
+- **A directive for a Tool of a flagged App with no known list** (it isn't running, has no address, or is under Maintenance) counts as that App not answering: "Worker isn't answering just now.", or "Worker is down for maintenance." at the Shell whose Worker is under Maintenance (`maintenanceUrls.shell`), with the alert under the reply. Holidays and Entities are flagged and, as every External App but the stand-in Time, have no address at the Shell here, so `call holidays_<any name>` gives "Holidays didn’t answer." with Try again.
 - **An App that lists a Tool and then fails the call** is the stand-in Time's `time_get_my_time_off`, which answers every call 500: "Time didn’t answer." with Try again.
+
+## Home
+
+Home's Copies come from its local seed and the Events above, so no Pay run or Legal Entity in them opens: neither Track nor Entities runs here. What it reads from Time and Entities as the page loads ([ADR 0107](../../docs/adr/0107-home-proves-the-user-to-an-app-it-reads-from-with-a-signing-key-of-its-own.md)) comes from stand-ins, which check the credential Home signs for real, by its own key from `stub/credential.ts`, and ask the `e2e` FGA store about its User:
+
+- **Time's** (`stub/time-app.ts`) gives a Worker's Owner `worker`, and whoever sees an Account's Workers `manager`, by Time's own rule for `?account=`. The figures are those of Home's own tests (`packages/home/app/test/time-answer.ts`), the same for every User, with every row of the first seeded Account in scope: an Account a test made has none. It fails for a User whom a test names at `timeTestUrl` (`stub/config.ts`), until told otherwise.
+- **Entities'** (`stub/entities-app.ts`, at `entitiesUrl`) tells an Administrator of 4 Draft Schedules, 1 Out of date. The Shell isn't given its address.
+- **`home.spec.ts` adds an Overdue Pay run** of mei's, so an Administrator's counts are one of two.
 
 ## The MCP gateway
 

@@ -507,6 +507,64 @@ describe("a subscriber's handler", () => {
   );
 
   it.each([
+    "Pay run added",
+    "Pay run changed",
+    "Milestone changed",
+    "Pay run announced",
+  ])("hands receive Track's %s, for Home's Copy of Pay runs", async (type) => {
+    const { received, receive } = recording();
+    const handler = subscriberHandler({ ...open, connection, receive });
+    const detail = {
+      id: "01KH00000000000000000000R8",
+      by,
+      payRunId: "01KH00000000000000000000R1",
+      payRun: {
+        id: "01KH00000000000000000000R1",
+        payGroupId: "01KH00000000000000000000G1",
+        cycleKind: "regular",
+        payDate: "2027-01-29",
+        status: "not-started",
+        cycleArchived: false,
+        milestones: [],
+        version: 1,
+      },
+    };
+
+    await handler(batch(envelope(type, detail, "poc.track")));
+
+    expect(received.map(({ event }) => event)).toEqual([
+      { source: "poc.track", detailType: type, detail },
+    ]);
+  });
+
+  it("acknowledges Track's Note added without receiving it, since no Copy is kept of a Note", async () => {
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { received, receive } = recording();
+    const handler = subscriberHandler({ ...open, connection, receive });
+
+    await expect(
+      handler(
+        batch(
+          envelope(
+            "Note added",
+            {
+              id: "01KH00000000000000000000N1",
+              by,
+              payRunId: "01KH00000000000000000000R1",
+            },
+            "poc.track",
+          ),
+        ),
+      ),
+    ).resolves.toEqual(acknowledged);
+
+    expect(received).toEqual([]);
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining("no Copy is kept of it"),
+    );
+  });
+
+  it.each([
     [
       "Worker note added",
       "poc.worker",

@@ -2,7 +2,6 @@ import { PlusIcon } from "@heroicons/react/16/solid";
 import { UsersIcon } from "@heroicons/react/20/solid";
 import { FgaUnavailable } from "@poc/fga";
 import { fgaContext, mayCreate } from "@poc/fga/react-router.server";
-import { Alert, AlertAction, AlertDescription } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { AppHeader } from "@poc/chrome/components/app-header";
 import { NotPermitted } from "@poc/chrome/components/not-permitted";
@@ -140,21 +139,19 @@ export function meta() {
 function Unavailable() {
   const revalidator = useRevalidator();
   return (
-    <Alert>
-      <AlertDescription>
+    <div role="alert" className="flex items-center gap-4">
+      <p className="text-sm text-muted-foreground">
         Worker couldn’t check which Workers you can see. Try again in a moment.
-      </AlertDescription>
-      <AlertAction>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={revalidator.state === "loading"}
-          onClick={() => void revalidator.revalidate()}
-        >
-          Try again
-        </Button>
-      </AlertAction>
-    </Alert>
+      </p>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={revalidator.state === "loading"}
+        onClick={() => void revalidator.revalidate()}
+      >
+        Try again
+      </Button>
+    </div>
   );
 }
 

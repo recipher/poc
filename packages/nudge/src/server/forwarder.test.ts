@@ -288,6 +288,16 @@ describe("forwardedNudge", () => {
     ).toBeUndefined();
   });
 
+  it("nudges nobody about a Pay run announced, which changes no Pay run", () => {
+    expect(
+      forwardedNudge({
+        source: "poc.track",
+        "detail-type": "Pay run announced",
+        detail: { id: "01JEVENT000000000000000010", by: trackBy, payRunId },
+      }),
+    ).toBeUndefined();
+  });
+
   it("nudges nobody about an Event from elsewhere", () => {
     expect(
       forwardedNudge({ source: "poc.other", "detail-type": "x", detail: {} }),

@@ -48,6 +48,15 @@ What an App offers the Assistant and External agents: its Tools, each one thing 
 - **An App that can't check a credential** (no public key or stage, or a record it couldn't read) answers 503, not 401: the User needn't sign in again. The refusal's reason is logged, never the credential.
 - **Each App adds two route tests**: one with the gateway's credential, accepted, refused, and refused a step (Worker's `app/routes/tools.gateway.test.ts`), and one (Worker's `app/routes/tools.test.ts`) showing both endpoints refuse a request without the credential, and that a credential gets nothing of the root's loader at another path under `/tools/`. `appServer`, from `@poc/tools/react-router.testing`, serves the App's root and endpoints for it as the built server does.
 
+## What Home reads
+
+[Home](../home)'s server reads what it shows a User of an App from that App's `GET /home`, with a credential of its own ([ADR 0107](../../docs/adr/0107-home-proves-the-user-to-an-app-it-reads-from-with-a-signing-key-of-its-own.md)). `homeEndpoint({ slug, checkHomeCredential, permitted, read })`, from `@poc/tools/react-router.server`, gives an App that endpoint: `read` says what it answers, and `permitted`, if given, who may ask. Time and Entities are the ones that have it.
+
+- **It's not a Tool.** It shares the Tools' header, their errors but for `no_such_tool`, and the code that checks a credential in place of sign-in (`src/endpoint.server.ts`), and nothing else: it isn't in the envelope, the listing or the tool gate.
+- **Neither takes the other's credential.** Each has its own check and its own mark on the request that one was checked, which only its own routes accept. So give `checkHomeCredential` to `homeEndpoint` alone, and `checkCredential` to `toolEndpoints` alone ([why](../auth/README.md#homes-credential)).
+- **It wraps the root's same three entries, around the Tools'**: `home.maintenance(tools.maintenance(…))`, `home.signIn(tools.signIn(…))` and `home.gate(tools.gate(…))`, at `/home` as the router matches it and nowhere else. `route("home", …)` exports `home.loader`, which answers 401 itself to a request that came any other way, `/home.data` included.
+- **What Time answers is a shape here**, `timeSummary` in `@poc/tools/time-home`: Time's types and its test of `GET /home` are by it, Home checks each answer by it, and Home's sample answers, which the e2e stand-in gives too, are typed by it. So one that no longer fits the others fails a check. Time runs the shape it last vendored, and a deploy apart from Home's, so change it by expand and contract (`src/time-home.ts` says how), and re-vendor Time.
+
 ## The keys table
 
 A Tool that acts does it once for a key, however often it's asked: a double click, a second tab or a retry after no answer all send the same one. `@poc/tools/keys` gives an App with a database the table and the two functions that keep it:

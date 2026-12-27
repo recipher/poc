@@ -2,8 +2,8 @@
 // tenant's settings, the `qa` custom domain and Change Password email, the
 // sign-out record, Impersonation's record and lookup client (ADR 0015, off
 // `qa`), Access's and Settings' Management API clients, the credential's
-// signing key pair (ADR 0091), the MCP gateway's own setup
-// (`gateway-auth.ts`) and its signing key (ADR 0101), on `qa` only, and the
+// signing key pair (ADR 0091), Home's own (ADR 0107), the MCP gateway's own
+// setup (`gateway-auth.ts`) and its signing key (ADR 0101), on `qa` only, and the
 // links that hand them to the packages. Only stages
 // with a Shell URL (`qa` and `sst dev`) get any of it; deployed stages without
 // a domain get nothing, and their packages refuse every page.
@@ -186,6 +186,7 @@ function declare() {
     credential,
     gatewayAuth,
     gatewayCredential,
+    homeCredential: declareHomeCredential(clients.home.client),
     auth0Link,
     clients,
     signOutRecord,
@@ -252,6 +253,31 @@ function declareCredential() {
     link: new sst.Linkable("Credential", {
       properties: { publicKeys: $jsonStringify([key.publicKeyPem]) },
     }),
+  };
+}
+
+/**
+ * Home's credential (ADR 0107): a signing key pair of its own, made and
+ * rotated as `declareCredential`'s is, so that neither Home nor the Shell
+ * can sign as the other. `signer`, `HomeCredentialSigner`, has the private
+ * half and is Home's alone. `properties` are the public halves and Home's
+ * Auth0 client id, which `infra/platform.ts` publishes for External Apps to
+ * rebuild as `HomeCredential`: only they answer Home, so no Platform App
+ * links it.
+ */
+function declareHomeCredential(client: auth0.Client) {
+  const key = new tls.PrivateKey("HomeCredentialKey", {
+    algorithm: "ECDSA",
+    ecdsaCurve: "P256",
+  });
+  return {
+    signer: new sst.Linkable("HomeCredentialSigner", {
+      properties: { privateKey: key.privateKeyPemPkcs8 },
+    }),
+    properties: {
+      publicKeys: $jsonStringify([key.publicKeyPem]),
+      clientId: client.clientId,
+    },
   };
 }
 
@@ -585,12 +611,19 @@ const declared = shellUrl() ? declare() : undefined;
  * an Email change (ADR 0031). For the credential (ADR 0091), the Shell
  * alone gets `CredentialSigner`, its private key, and every App
  * `Credential`, the public keys, and on a stage with the MCP gateway
- * `GatewayCredential` (ADR 0101). Nothing on deployed stages without a domain.
+ * `GatewayCredential` (ADR 0101). Home alone gets `HomeCredentialSigner`,
+ * the key it signs its own with (ADR 0107). Nothing on deployed stages
+ * without a domain.
  */
 export function authLinks(name: Package) {
   if (!declared) return [];
-  const { signOutRecord, impersonation, credential, gatewayCredential } =
-    declared;
+  const {
+    signOutRecord,
+    impersonation,
+    credential,
+    gatewayCredential,
+    homeCredential,
+  } = declared;
   const records = impersonation
     ? [signOutRecord, impersonation.record]
     : [signOutRecord];
@@ -605,6 +638,7 @@ export function authLinks(name: Package) {
     ...(impersonation ? [impersonation.lookup] : []),
     name === "shell" ? credential.signer : credential.link,
     ...(name !== "shell" && gatewayCredential ? [gatewayCredential.link] : []),
+    ...(name === "home" ? [homeCredential.signer] : []),
   ];
 }
 
@@ -626,7 +660,8 @@ export function gatewayLinks() {
 /**
  * The links' properties that every External App rebuilds its own from (ADR
  * 0025), which `infra/platform.ts` publishes: `Auth0`'s, `SignOutRecord`'s,
- * `Credential`'s (the public keys alone, ADR 0091), on a stage with the MCP
+ * `Credential`'s (the public keys alone, ADR 0091), `HomeCredential`'s
+ * (Home's public keys and client id, ADR 0107), on a stage with the MCP
  * gateway `GatewayCredential`'s (ADR 0101), and off `qa`
  * `ImpersonationRecord`'s and `ImpersonationLookup`'s.
  * Undefined on deployed stages without a domain.
@@ -639,11 +674,13 @@ export function sharedLinkProperties() {
     impersonation,
     credential,
     gatewayCredential,
+    homeCredential,
   } = declared;
   return {
     Auth0: auth0Link.properties,
     SignOutRecord: signOutRecord.reader.properties,
     Credential: credential.link.properties,
+    HomeCredential: homeCredential.properties,
     ...(gatewayCredential && {
       GatewayCredential: gatewayCredential.link.properties,
     }),

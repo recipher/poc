@@ -1,5 +1,5 @@
-// `HomeSubscriber`'s Lambda handler: applies Worker's and Account's Events from the
-// stage's Bus to Home's Copies, as `home_app`, and nudges Home's pages on the
+// `HomeSubscriber`'s Lambda handler: applies Worker's, Account's, Entities' and
+// Track's Events from the stage's Bus to Home's Copies, as `home_app`, and nudges Home's pages on the
 // stage's `Realtime` when a Copy changed. While Home, or the suite, is under
 // Maintenance (ADR 0048), it hands each batch back to its queue.
 import { writerPaused } from "@poc/auth/maintenance";

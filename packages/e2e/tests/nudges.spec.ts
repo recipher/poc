@@ -288,25 +288,36 @@ async function restore(app: AppScope, region: string) {
   await expect(pane.getByRole("button", { name: "Archive" })).toBeVisible();
 }
 
+/**
+ * Runs `journey`, from a record of its own, again if a figure didn't change:
+ * other tests' records count in it too, and one added just as this one is
+ * Archived leaves it as it was.
+ */
+async function despiteOthers(journey: () => Promise<void>) {
+  test.slow();
+  await expect(journey).toPass(within(75_000));
+}
+
 test.describe("Home's figures", () => {
   test("follow Workers added, Archived and restored in another page, without a reload", async ({
     page,
     context,
   }) => {
-    const name = unique("Nudgeworth Tres");
-
     const other = await context.newPage();
     const opened = await openHearing(other, "/home", homeApp);
     const card = figure(opened.app, "Active workers");
 
     const app = appIn(page);
-    await changes(card, async () => {
-      await page.goto(`${urls.shell}/worker/workers/new`);
-      await fillWorker(app, name);
-      await save(app, name, "Selected worker");
+    await despiteOthers(async () => {
+      const name = unique("Nudgeworth Tres");
+      await changes(card, async () => {
+        await page.goto(`${urls.shell}/worker/workers/new`);
+        await fillWorker(app, name);
+        await save(app, name, "Selected worker");
+      });
+      await changes(card, () => archive(app, "Selected worker"));
+      await changes(card, () => restore(app, "Selected worker"));
     });
-    await changes(card, () => archive(app, "Selected worker"));
-    await changes(card, () => restore(app, "Selected worker"));
 
     expect(await unreloaded(opened.frame)).toBe(true);
   });
@@ -315,20 +326,21 @@ test.describe("Home's figures", () => {
     page,
     context,
   }) => {
-    const name = unique("Nudgeworth Epsilon");
-
     const other = await context.newPage();
     const opened = await openHearing(other, "/home", homeApp);
     const card = figure(opened.app, "Open accounts");
 
     const app = appIn(page);
-    await changes(card, async () => {
-      await page.goto(`${urls.shell}/account/accounts/new`);
-      await fillAccount(app, name);
-      await save(app, name);
+    await despiteOthers(async () => {
+      const name = unique("Nudgeworth Epsilon");
+      await changes(card, async () => {
+        await page.goto(`${urls.shell}/account/accounts/new`);
+        await fillAccount(app, name);
+        await save(app, name);
+      });
+      await changes(card, () => archive(app, "Selected account"));
+      await changes(card, () => restore(app, "Selected account"));
     });
-    await changes(card, () => archive(app, "Selected account"));
-    await changes(card, () => restore(app, "Selected account"));
 
     expect(await unreloaded(opened.frame)).toBe(true);
   });

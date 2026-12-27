@@ -106,6 +106,59 @@ export function listedFor(
 }
 
 /**
+ * Whether the outer query's row is one the Account filter of `viewer`'s
+ * lists finds for the Account `accountId`: what `listedFor` lists for that
+ * Account alone, so its Employer of record's Pay groups too, as Home counts
+ * them (ADR 0108). Nothing for an Account that isn't one of theirs, or the
+ * filter would tell them whose Workers an Employer of record they share
+ * pays.
+ */
+export function ofAccount(
+  viewer: Viewer,
+  accountId: string,
+  columns: ListedColumns,
+): RawBuilder<boolean> {
+  return viewer.administrator || viewer.accounts.includes(accountId)
+    ? listedFor({ administrator: false, accounts: [accountId] }, columns)
+    : sql<boolean>`false`;
+}
+
+/**
+ * The Accounts, of those `viewer` sees, with a Worker, not Archived, in one
+ * of the Pay groups `payGroupIds`, as Track's Copies hold them now: whose
+ * Employer of record those of an Internal Legal Entity's are.
+ */
+export async function employedAccounts(
+  db: Kysely<DB>,
+  viewer: Viewer,
+  payGroupIds: readonly string[],
+): Promise<{ id: string; name: string }[]> {
+  const accounts = viewer.administrator ? undefined : [...viewer.accounts];
+  const rows = await db
+    .selectFrom("workerCopies")
+    .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
+    .select(["workerCopies.accountId", "accountCopies.name"])
+    .distinct()
+    .where("workerCopies.archived", "=", false)
+    .where(
+      "workerCopies.payGroupId",
+      "=",
+      sql<string>`any(${[...payGroupIds]}::text[])`,
+    )
+    .$if(accounts !== undefined, (q) =>
+      q.where(
+        "workerCopies.accountId",
+        "=",
+        sql<string>`any(${accounts}::text[])`,
+      ),
+    )
+    .execute();
+  return rows.flatMap(({ accountId, name }) =>
+    accountId === null ? [] : [{ id: accountId, name: name ?? accountId }],
+  );
+}
+
+/**
  * How `asker`'s User sees the Pay group `payGroupId`, of the Legal Entity
  * `legalEntity` as Track's Copies hold it (`undefined` while they don't),
  * and its Pay runs, or `undefined` if they may not, asked live: an

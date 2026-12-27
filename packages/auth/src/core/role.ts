@@ -35,12 +35,6 @@ export type Capabilities = {
    * Shell, which frames an App under its own entry), or its own too.
    */
   maintenance: "suite" | "own";
-  /**
-   * Its Session keeps its Auth0 ID token, to carry in the credential that
-   * proves the User to an App (ADR 0091): the Shell's alone, which signs
-   * them.
-   */
-  keepsIdToken: boolean;
 };
 
 /**
@@ -59,7 +53,6 @@ export type Capabilities = {
  *   on their own `/`; an App under the Shell only honours one.
  * - The suite's Maintenance shuts the Shell; an App's own shuts only the
  *   App, in Isolation or not, and the Shell frames it as usual.
- * - Only the Shell keeps its ID token: an App's Session has no use for one.
  */
 export function capabilities(role: AuthRole): Capabilities {
   switch (role.kind) {
@@ -70,7 +63,6 @@ export function capabilities(role: AuthRole): Capabilities {
         signOutAt: { client: "shell" },
         impersonation: "starts",
         maintenance: "suite",
-        keepsIdToken: true,
       };
     case "app":
       return {
@@ -79,7 +71,6 @@ export function capabilities(role: AuthRole): Capabilities {
         signOutAt: { client: "shell", to: role.shellUrl },
         impersonation: "honours",
         maintenance: "own",
-        keepsIdToken: false,
       };
     case "isolated-app":
       return {
@@ -87,7 +78,6 @@ export function capabilities(role: AuthRole): Capabilities {
         signOutAt: { client: "own" },
         impersonation: "starts",
         maintenance: "own",
-        keepsIdToken: false,
       };
   }
 }

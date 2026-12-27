@@ -1,5 +1,10 @@
 import { impersonationEnvironment } from "@poc/auth/infra";
-import { accountSource, workerSource } from "@poc/events";
+import {
+  accountSource,
+  entitiesSource,
+  trackSource,
+  workerSource,
+} from "@poc/events";
 
 import { authLinks } from "./auth";
 import { bus } from "./bus";
@@ -9,9 +14,11 @@ import {
   withRdsCertificates,
 } from "./database";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
+import { entities } from "./entities";
 import { fgaLinks } from "./fga";
 import { maintenanceServer } from "./maintenance";
 import { nudgeLinks } from "./realtime";
+import { time } from "./time";
 import { network } from "./vpc";
 
 const shell = shellUrl();
@@ -25,9 +32,10 @@ const url = hostUrl("home");
 const { database, migration } = declareAppDatabase("home", network);
 
 /**
- * `HomeSubscriber`: applies Worker's and Account's Events to Home's Copies of
- * Workers and Accounts, after Home's migrations, with failures kept in
- * `HomeFailedEvents`, and nudges Home's pages when a Copy changed.
+ * `HomeSubscriber`: applies Worker's, Account's, Entities' and Track's Events
+ * to Home's Copies of Workers, Accounts, Legal Entities, Pay groups and Pay
+ * runs, after Home's migrations, with failures kept in `HomeFailedEvents`,
+ * and nudges Home's pages when a Copy changed.
  */
 declareSubscriber("home", {
   database,
@@ -35,17 +43,21 @@ declareSubscriber("home", {
   network,
   migration,
   nudgeLinks: nudgeLinks.publisher,
-  sources: [workerSource, accountSource],
+  sources: [workerSource, accountSource, entitiesSource, trackSource],
 });
 
 export const home = new sst.aws.React("Home", {
   path: "packages/home",
-  // The Nudge links, for its pages to hear its Nudges.
+  // The Nudge links, for its pages to hear its Nudges. Entities' and Time's
+  // URLs, as the Shell has them, for its server to read from each with its
+  // own credential (ADR 0107).
   link: [
     ...authLinks("home"),
     ...fgaLinks("home"),
     database,
     ...nudgeLinks.server,
+    entities,
+    time,
   ],
   domain: domain("home"),
   // Reads the Maintenance switch (ADR 0048).

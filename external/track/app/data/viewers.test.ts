@@ -317,6 +317,67 @@ describe("an Employer of record's Accounts", () => {
     ).toBeUndefined();
   });
 
+  it("have them under their Account in either list's Account filter, which offers an Account with nothing else", async () => {
+    const own = await anAccountWithAPayRun();
+    // Its Workers are all EOR workers.
+    const employed = accountRecord({ name: "Brightwater Studios" });
+    await receive(db, accountEvent("Account added", employed));
+    const { paying } = await anInternalLegalEntity();
+    await receive(
+      db,
+      workerEvent(
+        "Worker added",
+        workerRecord({ accountId: employed.id, payGroupId: paying.payGroupId }),
+      ),
+    );
+
+    for (const user of [
+      as(viewerOf(own.account.id, employed.id)),
+      administrator,
+    ]) {
+      const payRunsOf = async (accountId: string) =>
+        (await user.listPayRuns({ accountId })).map(({ id }) => id);
+      expect(await payRunsOf(employed.id)).toEqual([paying.id]);
+      expect(await payRunsOf(own.account.id)).toEqual([own.id]);
+      const payGroupsOf = async (accountId: string) =>
+        (await user.listPayGroups({ accountId })).payGroups.map(({ id }) => id);
+      expect(await payGroupsOf(employed.id)).toEqual([paying.payGroupId]);
+      expect(await payGroupsOf(own.account.id)).toEqual([own.payGroupId]);
+
+      const offered = { id: employed.id, name: "Brightwater Studios" };
+      expect((await user.listPayRunFilterOptions()).accounts).toContainEqual(
+        offered,
+      );
+      expect((await user.listPayGroups()).accounts).toContainEqual(offered);
+    }
+  });
+
+  it("learn nothing, by the Account filter, of who else it employs for", async () => {
+    const mine = await anAccountWithAPayRun();
+    const theirs = await anAccountWithAPayRun("Cobalt Facilities");
+    const { paying } = await anInternalLegalEntity();
+    for (const { account } of [mine, theirs]) {
+      await receive(
+        db,
+        workerEvent(
+          "Worker added",
+          workerRecord({
+            accountId: account.id,
+            payGroupId: paying.payGroupId,
+          }),
+        ),
+      );
+    }
+    const viewer = as(viewerOf(mine.account.id));
+    const accountId = theirs.account.id;
+
+    expect(await viewer.listPayRuns({ accountId })).toEqual([]);
+    expect((await viewer.listPayGroups({ accountId })).payGroups).toEqual([]);
+    const offered = [{ id: mine.account.id, name: "Acme Construction" }];
+    expect((await viewer.listPayRunFilterOptions()).accounts).toEqual(offered);
+    expect((await viewer.listPayGroups()).accounts).toEqual(offered);
+  });
+
   it("see nothing of another Account's EOR workers' Pay groups", async () => {
     const mine = await anAccountWithAPayRun();
     const theirs = await anAccountWithAPayRun("Cobalt Facilities");

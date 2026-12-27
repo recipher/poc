@@ -17,6 +17,17 @@ import type { NudgeKind } from "./index.ts";
 let client: NudgeClient | undefined;
 /** The latest mounted `revalidate`, which revalidates every active loader. */
 let revalidate: (() => Promise<void>) | undefined;
+/** Whether a revalidation for a Nudge is being started right now. */
+let forNudge = false;
+
+/**
+ * Whether the revalidation now starting is for a Nudge, for a route's
+ * `shouldRevalidate`: a loader that reads nothing the App copies can sit it
+ * out. False for any other, a reconnect's included. React Router asks
+ * `shouldRevalidate` before `revalidate()` returns; if it ever asked later,
+ * this would say false and the loader would run, which is safe.
+ */
+export const revalidatingForNudge = () => forNudge;
 
 /**
  * Revalidates the page's loaders when its App nudges about a kind of record
@@ -45,7 +56,14 @@ export function useNudges({
     client ??= createNudgeClient({
       fetchGrant,
       connect: mqttConnect,
-      revalidate: () => revalidate?.(),
+      revalidate: (cause) => {
+        forNudge = cause === "nudge";
+        try {
+          return revalidate?.();
+        } finally {
+          forNudge = false;
+        }
+      },
       onStatus: (status) => {
         document.documentElement.dataset.nudges = status;
       },

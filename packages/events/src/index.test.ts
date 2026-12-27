@@ -56,7 +56,9 @@ import {
   scheduleDetail,
   trackSource,
   trackDetailTypes,
+  payRunAnnouncedDetailType,
   payRunDetail,
+  payRunRecord,
   milestoneChangedDetail,
   payRunNoteAddedDetail,
   operationsTeamDetail,
@@ -1951,7 +1953,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(74);
+    expect(Object.keys(detailSchemas)).toHaveLength(75);
   });
 });
 
@@ -2547,8 +2549,108 @@ describe("Track's Events", () => {
     }
   });
 
-  it("aren't record Events a Copy is kept of", () => {
-    for (const detailType of Object.values(trackDetailTypes)) {
+  const milestone = {
+    id: "01KH00000000000000000000M1",
+    name: "Payroll approved",
+    plannedDate: "2027-01-25",
+    state: "in-progress",
+    position: 0,
+  };
+  const payRun = {
+    id: payRunId,
+    payGroupId: "01KH00000000000000000000G1",
+    cycleKind: "regular",
+    payDate: "2027-01-29",
+    status: "in-progress",
+    cycleArchived: false,
+    milestones: [milestone],
+    version: 3,
+  };
+  const eventId = "01KH00000000000000000000EG";
+
+  it.each(["Pay run added", "Pay run changed", "Milestone changed"] as const)(
+    "%s may carry the Pay run whole, for a Copy, or leave it out",
+    (detailType) => {
+      const { schema } = detailSchemas[detailType];
+      const legacy = { id: eventId, by, payRunId };
+      expect(schema.parse(legacy)).toEqual(legacy);
+      const expanded = { ...legacy, payRun };
+      expect(schema.parse(expanded)).toEqual(expanded);
+      expect(
+        schema.safeParse({ ...legacy, payRun: { ...payRun, version: 0 } })
+          .success,
+      ).toBe(false);
+    },
+  );
+
+  it.each(["regular", "supplementary", "off-cycle"])(
+    "a Pay run is of a %s cycle, as Track keeps it",
+    (cycleKind) => {
+      expect(payRunRecord.parse({ ...payRun, cycleKind }).cycleKind).toBe(
+        cycleKind,
+      );
+    },
+  );
+
+  it("a Pay run may have no active Milestones", () => {
+    expect(
+      payRunRecord.parse({ ...payRun, milestones: [] }).milestones,
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["an id that isn't a ULID", { id: "run-1" }],
+    ["no Pay group", { payGroupId: undefined }],
+    ["a Cycle kind Track doesn't keep", { cycleKind: "Regular" }],
+    ["a Pay date that's a time", { payDate: "2027-01-29T00:00:00Z" }],
+    ["no status", { status: undefined }],
+    ["no word of whether its cycle is Archived", { cycleArchived: undefined }],
+    ["no Milestones", { milestones: undefined }],
+    ["a version that isn't whole", { version: 1.5 }],
+    ["a Milestone with no id", { milestones: [{ ...milestone, id: "" }] }],
+    [
+      "a Milestone with no planned date",
+      { milestones: [{ ...milestone, plannedDate: null }] },
+    ],
+    [
+      "a Milestone with no state",
+      { milestones: [{ ...milestone, state: undefined }] },
+    ],
+    [
+      "a Milestone before the first position",
+      { milestones: [{ ...milestone, position: -1 }] },
+    ],
+  ])("refuse a Pay run with %s", (_, wrong) => {
+    expect(
+      payRunDetail.safeParse({
+        id: eventId,
+        by,
+        payRunId,
+        payRun: { ...payRun, ...wrong },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("Pay run announced, from Track, always carries the Pay run whole", () => {
+    expect(payRunAnnouncedDetailType).toBe("Pay run announced");
+    const { source, schema } = detailSchemas["Pay run announced"];
+    expect(source).toBe("poc.track");
+    const announced = { id: eventId, by: system, payRunId, payRun };
+    expect(schema.parse(announced)).toEqual(announced);
+    expect(
+      schema.safeParse({ id: eventId, by: system, payRunId }).success,
+    ).toBe(false);
+    expect(
+      schema.safeParse({ ...announced, payRun: { ...payRun, status: null } })
+        .success,
+    ).toBe(false);
+  });
+
+  it("aren't record Events, Pay run announced included", () => {
+    for (const detailType of [
+      ...Object.values(trackDetailTypes),
+      payRunAnnouncedDetailType,
+    ]) {
       expect(
         isRecordEvent({
           source: trackSource,

@@ -30,6 +30,7 @@ import {
   stackOf,
   type StackWorker,
 } from "../lib/effective-policy.ts";
+import { groupedBy } from "../lib/grouped.ts";
 import { daysThatMayBeMissing, missingDays } from "../lib/missing-days.ts";
 import { type ExportRow, exportRowsOf } from "../lib/timesheet-export.ts";
 import type { Timesheet } from "../lib/policies.ts";
@@ -37,6 +38,7 @@ import {
   halvesOn,
   type StandingState,
   standingState,
+  standingStates,
 } from "../lib/time-off.ts";
 import {
   expectedOf,
@@ -48,10 +50,17 @@ import {
   stretchesProblem,
 } from "../lib/timesheet.ts";
 import { ulid } from "../lib/ulid.ts";
-import { dayLengthOf, dayOf, type Day } from "../lib/working-days.ts";
+import {
+  dayLengthOf,
+  dayOf,
+  type Day,
+  workingCalendarOf,
+} from "../lib/working-days.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
-import { calendarFor } from "./time-off-core.server.ts";
+import { reachOf, readTimeOffTouching } from "./standing-time-off.server.ts";
+import { calendarFor, yearsTouching } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
+import { workingCalendarInputs } from "./workers.server.ts";
 
 /** Who may see and write a Worker's Timesheet, and what it is. */
 export interface TimesheetAccess {
@@ -536,11 +545,51 @@ export function createTimesheetData(
         )
         .$if(own !== undefined, (qb) => qb.where("workerCopies.id", "!=", own!))
         .execute();
-      // A Worker at a time, so many Workers don't hold the pool.
+      const asked = (await withRequiredTimesheet(db, workers)).flatMap(
+        (worker) => {
+          const days = daysThatMayBeMissing({ ...worker, now, since });
+          return days
+            ? [{ worker, span: { workerId: worker.id, ...days } }]
+            : [];
+        },
+      );
+      if (asked.length === 0) return {};
+      const spans = asked.map(({ span }) => span);
+      const { ofWorkers, first, last } = reachOf(spans);
+      // In as many queries for many Workers as for one.
+      const [rows, calendars, standing] = await Promise.all([
+        db
+          .selectFrom("timesheetDays")
+          .select(["workerId", "date", "stretches", "notWorked"])
+          .where("workerId", "=", ofWorkers)
+          .where("date", ">=", first)
+          .where("date", "<=", last)
+          .execute(),
+        workingCalendarInputs(
+          db,
+          spans.map(({ workerId }) => workerId),
+          yearsTouching(first, last),
+        ),
+        readTimeOffTouching(db, spans, standingStates),
+      ]);
+      const recordedOf = groupedBy(
+        rows,
+        ({ workerId }) => workerId,
+        (row) => row,
+      );
       const counts: Record<string, number> = {};
-      for (const worker of await withRequiredTimesheet(db, workers)) {
-        const count = (await missingOf(worker, now, since)).length;
-        if (count > 0) counts[worker.id] = count;
+      for (const { worker } of asked) {
+        const input = calendars.get(worker.id);
+        if (!input) continue;
+        const { length } = missingDays({
+          ...worker,
+          calendar: workingCalendarOf(input),
+          timeOff: standing.get(worker.id) ?? [],
+          recorded: recordedOf.get(worker.id) ?? [],
+          now,
+          since,
+        });
+        if (length > 0) counts[worker.id] = length;
       }
       return counts;
     },

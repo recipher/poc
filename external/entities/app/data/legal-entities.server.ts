@@ -307,10 +307,13 @@ export interface EntitiesData
    * registration number contains `query`, ignoring case (and spaces, in a
    * registration number), by legal name and then id, `size` (`pageSize` by
    * default) to a page. Every one for a blank query. Only those belonging to
-   * `belongsTo`, if given, whether or not its Account is Archived, and only
-   * those in `country`, if given. Leaves
-   * Archived Legal Entities out, or, with `archived`, lists only them. Only
-   * those of the Accounts `viewable` names, if it names any (ADR 0062), and
+   * `belongsTo`, if given, whether or not its Account is Archived, and, with
+   * `employersOfRecord`, the Internal ones employing that Account's EOR
+   * workers too, as Home counts them (ADR 0108), but for an Account that's
+   * not one of `viewable`'s, or it would tell the User whom else an Employer
+   * of record they share employs for. Only those in `country`, if given.
+   * Leaves Archived Legal Entities out, or, with `archived`, lists only
+   * them. Only those of the Accounts `viewable` names, if it names any (ADR 0062), and
    * the Internal ones employing those Accounts' EOR workers, by Entities'
    * Copy of Workers, read live (ADR 0064): `all` by default. A page past
    * the end is the last.
@@ -319,6 +322,7 @@ export interface EntitiesData
     query: string,
     options?: {
       belongsTo?: BelongsTo;
+      employersOfRecord?: boolean;
       country?: Country;
       archived?: boolean;
       page?: number;
@@ -697,6 +701,7 @@ export function createEntitiesData(
       query,
       {
         belongsTo,
+        employersOfRecord = false,
         country,
         archived = false,
         page = 1,
@@ -713,7 +718,12 @@ export function createEntitiesData(
           qb.where("legalEntities.accountId", "is", null),
         )
         .$if(belongsTo !== undefined && belongsTo !== "internal", (qb) =>
-          qb.where("legalEntities.accountId", "=", belongsTo!),
+          qb.where(
+            employersOfRecord &&
+              (viewable === "all" || viewable.includes(belongsTo!))
+              ? legalEntityViewable([belongsTo!])
+              : (eb) => eb("legalEntities.accountId", "=", belongsTo!),
+          ),
         )
         .$if(country !== undefined, (qb) =>
           qb.where("legalEntities.country", "=", country!),

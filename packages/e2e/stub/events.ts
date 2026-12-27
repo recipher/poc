@@ -15,6 +15,7 @@ import {
   owningAppDetailTypes,
   settingsSource,
   shellSource,
+  trackSource,
   workerSource,
 } from "@poc/events";
 
@@ -39,7 +40,8 @@ import { forward } from "./nudges.ts";
  * the Inbox alone takes Holidays' `Sync finished` and Account its
  * Country-year snapshots (ADR 0063), Worker, Account and
  * the Inbox take Settings' (`Email changed`), Service alone takes the
- * Shell's (ADR 0037), and Account alone takes Entities' (ADR 0044). Access
+ * Shell's (ADR 0037), Account and Home take Entities' (ADR 0044), and Home
+ * alone Track's (ADR 0108). Access
  * takes Settings' too, to move an Administrator (ADR 0034), but not Worker's and Account's here: on a stage it makes their
  * Owners Users, which the stub's fake Management API doesn't keep. Settings
  * takes Worker's and Account's `Email change requested` alone ({@link
@@ -51,7 +53,8 @@ const subscriptions: Record<string, Receiver[]> = {
   [holidaysSource]: ["account", "inbox"],
   [settingsSource]: ["worker", "account", "inbox", "access"],
   [shellSource]: ["service"],
-  [entitiesSource]: ["account"],
+  [entitiesSource]: ["account", "home"],
+  [trackSource]: ["home"],
 };
 
 /**

@@ -3,7 +3,8 @@
 // ARN, which `platformBus()` reads; on the stages with sign-in (`qa` and
 // `sst dev`), its shared links' values, which `platformLinks()` rebuilds the
 // links from, the credential's public keys (ADR 0091) and what the MCP
-// gateway's is checked by (ADR 0101) among them, and the Contract floor; and
+// gateway's (ADR 0101) and Home's (ADR 0107) are checked by among them, and
+// the Contract floor; and
 // on deployed stages, its private
 // network under `/poc/<stage>/platform/network/…`, which `platformNetwork()`
 // reads; and on stages with Auth0 FGA, its store under

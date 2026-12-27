@@ -3,7 +3,6 @@ import { oneRecordOutlet } from "@poc/chrome/one-record";
 import { FgaUnavailable } from "@poc/fga";
 import { fgaContext, mayCreate } from "@poc/fga/react-router.server";
 import { AppHeader } from "@poc/chrome/components/app-header";
-import { Alert, AlertAction, AlertDescription } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
 import { Flag } from "@poc/ui/components/flag";
@@ -107,22 +106,20 @@ export function meta() {
 function Unavailable() {
   const revalidator = useRevalidator();
   return (
-    <Alert>
-      <AlertDescription>
+    <div role="alert" className="flex items-center gap-4">
+      <p className="text-sm text-muted-foreground">
         Account couldn’t check which Accounts you can see. Try again in a
         moment.
-      </AlertDescription>
-      <AlertAction>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={revalidator.state === "loading"}
-          onClick={() => void revalidator.revalidate()}
-        >
-          Try again
-        </Button>
-      </AlertAction>
-    </Alert>
+      </p>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={revalidator.state === "loading"}
+        onClick={() => void revalidator.revalidate()}
+      >
+        Try again
+      </Button>
+    </div>
   );
 }
 

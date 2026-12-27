@@ -16,6 +16,7 @@ import {
   type UserLookup,
 } from "./impersonation";
 import type { GatewayCredentialLink } from "./gateway-credential";
+import type { HomeCredentialLink } from "./home-credential";
 import {
   maintenanceReader,
   type MaintenanceReader,
@@ -81,6 +82,11 @@ export type AuthOptions = {
    */
   credentialSigner?: { privateKey: string };
   /**
+   * `Resource.HomeCredentialSigner`, when linked: the key Home signs its
+   * own credentials with (ADR 0107), linked to Home alone.
+   */
+  homeCredentialSigner?: { privateKey: string };
+  /**
    * `Resource.Credential`, when linked: the signing key's public halves, by
    * which an App checks a credential. Without it the App refuses every one.
    */
@@ -91,6 +97,12 @@ export type AuthOptions = {
    * gateway, the App refuses every one of those.
    */
   gatewayCredential?: GatewayCredentialLink;
+  /**
+   * `Resource.HomeCredential`, when linked: what an App checks Home's
+   * credential by (ADR 0107). Without it the App refuses every one of
+   * those.
+   */
+  homeCredential?: HomeCredentialLink;
   /** Stands in for Auth0 in unit tests. */
   customFetch?: typeof fetch;
   /** Stands in for the sign-out record's table in unit tests. */
@@ -173,20 +185,29 @@ type CredentialResources = {
   CredentialSigner?: { privateKey: string };
   Credential?: { publicKeys: string };
   GatewayCredential?: GatewayCredentialLink;
+  HomeCredentialSigner?: { privateKey: string };
+  HomeCredential?: HomeCredentialLink;
 };
 
 /**
  * The credential's options (ADR 0091), for a package to spread into its
  * sign-in's: the stage, from SST's own `App` link, whichever half of the
  * signing key the package links, the Shell `CredentialSigner` and an App
- * `Credential`, and an App's `GatewayCredential` (ADR 0101). Read from the package's own `Resource` as
- * `"X" in Resource`, so that an absent one is `undefined`.
+ * `Credential`, an App's `GatewayCredential` (ADR 0101), and whichever half
+ * of Home's it links, `HomeCredentialSigner` or `HomeCredential` (ADR 0107).
+ * Read from the package's own `Resource` as `"X" in Resource`, so that an
+ * absent one is `undefined`.
  */
 export function credentialOptions(
   links: object,
 ): Pick<
   AuthOptions,
-  "stage" | "credentialSigner" | "credential" | "gatewayCredential"
+  | "stage"
+  | "credentialSigner"
+  | "credential"
+  | "gatewayCredential"
+  | "homeCredentialSigner"
+  | "homeCredential"
 > {
   const resource = links as CredentialResources;
   return {
@@ -196,6 +217,12 @@ export function credentialOptions(
     credential: "Credential" in resource ? resource.Credential : undefined,
     gatewayCredential:
       "GatewayCredential" in resource ? resource.GatewayCredential : undefined,
+    homeCredentialSigner:
+      "HomeCredentialSigner" in resource
+        ? resource.HomeCredentialSigner
+        : undefined,
+    homeCredential:
+      "HomeCredential" in resource ? resource.HomeCredential : undefined,
   };
 }
 
@@ -296,6 +323,8 @@ export type AuthLinks = Pick<
   | "credentialSigner"
   | "credential"
   | "gatewayCredential"
+  | "homeCredentialSigner"
+  | "homeCredential"
   | "customFetch"
   | "record"
   | "onSessionEnded"

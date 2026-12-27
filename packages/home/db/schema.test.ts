@@ -24,7 +24,7 @@ describe("worker_copies and account_copies", () => {
           .selectAll()
           .where("id", "=", copy.id)
           .executeTakeFirst(),
-      ).toEqual(copy);
+      ).toMatchObject(copy);
     },
   );
 

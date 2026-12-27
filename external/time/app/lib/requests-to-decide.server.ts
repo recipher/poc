@@ -12,7 +12,11 @@ import {
   approvingInRolling,
   approvingOf,
 } from "./approving";
-import { askingInRolling, otherDaysOf } from "./rolling-asking";
+import {
+  askingInRolling,
+  otherDaysOf,
+  overRollingText,
+} from "./rolling-asking";
 import type { CarryOver } from "./carry-overs";
 import { clashOf, type Clash } from "./clash";
 import { type EffectivePolicy, proRateByOf } from "./effective-policy";
@@ -35,7 +39,11 @@ import { spanJudgedOver } from "./requirements";
 import { piecesOfType } from "./scheduling";
 import { outsideNotes, type TimeOffSpan } from "./time-off";
 import type { OfferedType } from "./time-off-forms";
-import { occasionsBeside, whatForOf } from "./occasion-figures";
+import {
+  occasionLeavesOf,
+  occasionsBeside,
+  whatForOf,
+} from "./occasion-figures";
 import type { OccasionShown } from "./occasions";
 import { uncountedText } from "./uncounted";
 import { countedText, dayInUnit } from "./units";
@@ -44,6 +52,17 @@ import { countsEveryDay, type Unit, workingUnitOf } from "./policies";
 import { todayContext } from "./today.server";
 import { withDaysGiven } from "./worker-year.server";
 import type { WorkingCalendar } from "./working-days";
+
+/**
+ * What a request is flagged for where there's no room for its card: it's
+ * part of a Block that breaks a Limit, or is asked for too late (`limit`),
+ * or it's more than what's left of what it counts against (`deficit`).
+ */
+export type RequestWarning = "limit" | "deficit";
+
+/** The warnings that hold, in one order. */
+const warningsOf = (holds: Partial<Record<RequestWarning, boolean>>) =>
+  (["limit", "deficit"] as const).filter((warning) => holds[warning]);
 
 /**
  * A Worker's Requested requests as Team's cards show them, each with what
@@ -57,7 +76,8 @@ import type { WorkingCalendar } from "./working-days";
  * Leave year shown it is. `colours` are each Type's place in the palette,
  * `adjustments` and `carryOvers` the Worker's Adjustments and Carry-overs,
  * and `floatingInto` the Type their Holidays float into, which their
- * Entitlements include.
+ * Entitlements include. With `only`, the requests with those ids alone,
+ * the others still counted in what's left.
  */
 export async function requestsToDecideOf(
   context: Readonly<RouterContextProvider>,
@@ -69,6 +89,7 @@ export async function requestsToDecideOf(
     adjustments,
     carryOvers,
     floatingInto,
+    only,
     view: { arrivals, occasions, calendar, offered: offeredTypes },
   }: {
     worker: TimeOffWorker;
@@ -78,6 +99,7 @@ export async function requestsToDecideOf(
     adjustments: readonly Adjustment[];
     carryOvers: readonly CarryOver[];
     floatingInto?: FloatingInto | undefined;
+    only?: readonly string[];
     /**
      * Their Arrivals and Occasions, their Working days, which join Blocks,
      * and the Types they may ask for, with their Scheduling rules and
@@ -93,7 +115,9 @@ export async function requestsToDecideOf(
 ) {
   const today = context.get(todayContext);
   const timeOffData = context.get(timeOffDataContext);
-  const requests = await timeOffData.requestsToDecide(worker.id);
+  const requests = (await timeOffData.requestsToDecide(worker.id)).filter(
+    ({ id }) => !only || only.includes(id),
+  );
   if (requests.length === 0) return [];
   // Every Leave year the requests fall in, and its Balances as they stand.
   const years = leaveYearsHolding(
@@ -207,6 +231,7 @@ export async function requestsToDecideOf(
             );
       if (arrival && fixed) {
         const asking = request.days ?? 0;
+        const allowance = fixedAllowanceOf(fixed, arrival.children);
         return {
           ...request,
           colour: colours[request.typeId] ?? 0,
@@ -216,7 +241,7 @@ export async function requestsToDecideOf(
           approving: approvingForArrival({
             typeName: request.typeName,
             unit: fixed.setting.unit,
-            allowance: fixedAllowanceOf(fixed, arrival.children),
+            allowance,
             mostBlocks: fixed.setting.mostBlocks,
             counted: fixed.counted - asking,
             asking,
@@ -242,6 +267,9 @@ export async function requestsToDecideOf(
               ...outside,
             ],
           }),
+          warnings: warningsOf({
+            deficit: allowance !== null && fixed.counted > allowance,
+          }),
           clash,
           itsFor: undefined,
         };
@@ -257,28 +285,29 @@ export async function requestsToDecideOf(
           today,
         };
         const beside = occasionsBeside(occasion, occasions, by);
+        const without = {
+          // Its own days are among those awaiting a decision already.
+          occasion: {
+            ...occasion,
+            awaiting: occasion.awaiting - asking,
+            standing: occasion.standing.filter(
+              (span) => !isSpanOf(span, request),
+            ),
+          },
+          asked: {
+            // Only Open Absence has no last day, and it's never Requested.
+            span: { ...request, lastDay: request.lastDay ?? request.firstDay },
+            days: counted,
+          },
+        };
+        const { after } = occasionLeavesOf(without.occasion, without.asked, by);
         return {
           ...request,
           colour: colours[request.typeId] ?? 0,
           daysText: inWords(request.unit),
           columns: columnsOf(request.unit),
           approving: approvingForOccasion({
-            // Its own days are among those awaiting a decision already.
-            occasion: {
-              ...occasion,
-              awaiting: occasion.awaiting - asking,
-              standing: occasion.standing.filter(
-                (span) => !isSpanOf(span, request),
-              ),
-            },
-            asked: {
-              // Only Open Absence has no last day, and it's never Requested.
-              span: {
-                ...request,
-                lastDay: request.lastDay ?? request.firstDay,
-              },
-              days: counted,
-            },
+            ...without,
             worker: by,
             sameAgain: beside.again,
             uncounted: asked?.uncounted
@@ -286,6 +315,7 @@ export async function requestsToDecideOf(
               : [],
             outside,
           }),
+          warnings: warningsOf({ deficit: (after.left ?? 0) < 0 }),
           itsFor: {
             ...whatForOf(occasion),
             version: occasion.version,
@@ -303,46 +333,43 @@ export async function requestsToDecideOf(
       );
       const unit = offered ? workingUnitOf(offered.settings) : request.unit;
       const scheduling = await schedulingAround(asked?.scheduling, request);
+      const asking =
+        asked?.rolling &&
+        askingInRolling({
+          // Its own days are among the Worker's Standing days already.
+          rolling: {
+            ...asked.rolling,
+            days: otherDaysOf(asked.rolling.days, counted),
+          },
+          asked: counted,
+          from: request.firstDay,
+          patterns: calendar.patterns ?? [],
+          today,
+        });
+      const leaves = counts
+        ? leavesOf(balances, request.typeId, counted, { awaiting: true })
+        : undefined;
+      // The Limits the Block it's part of breaks, never agreed while it's
+      // Requested (ADR 0099).
+      const brokenLimits = scheduling
+        ? brokenLimitsOf({
+            ...scheduling,
+            calendar,
+            requirements: { ...scheduling, today },
+          }).filter(({ timeOffIds }) => timeOffIds.includes(request.id))
+        : [];
       return {
         ...request,
         unit,
         colour: colours[request.typeId] ?? 0,
         daysText: inWords(unit),
         columns: columnsOf(unit),
-        approving: asked?.rolling
-          ? approvingInRolling({
-              asking: askingInRolling({
-                // Its own days are among the Worker's Standing days already.
-                rolling: {
-                  ...asked.rolling,
-                  days: otherDaysOf(asked.rolling.days, counted),
-                },
-                asked: counted,
-                from: request.firstDay,
-                patterns: calendar.patterns ?? [],
-                today,
-              }),
-              family: asked.family,
-              outside,
-            })
+        approving: asking
+          ? approvingInRolling({ asking, family: request.family, outside })
           : approvingOf({
               typeName: request.typeName,
-              leaves: counts
-                ? leavesOf(balances, request.typeId, counted, {
-                    awaiting: true,
-                  })
-                : undefined,
-              // The Limits the Block it's part of breaks, never agreed while
-              // it's Requested (ADR 0099).
-              brokenLimits: scheduling
-                ? brokenLimitsOf({
-                    ...scheduling,
-                    calendar,
-                    requirements: { ...scheduling, today },
-                  })
-                    .filter(({ timeOffIds }) => timeOffIds.includes(request.id))
-                    .map(({ line }) => line)
-                : [],
+              leaves,
+              brokenLimits: brokenLimits.map(({ line }) => line),
               outside,
               uncounted: asked?.occasion !== undefined,
               carriedUsed: carriedUsedText(
@@ -353,6 +380,12 @@ export async function requestsToDecideOf(
                 today,
               ),
             }),
+        warnings: warningsOf({
+          limit: brokenLimits.length > 0,
+          deficit: asking
+            ? overRollingText(asking, request.family).length > 0
+            : leaves?.some(({ more }) => more > 0),
+        }),
         clash,
         itsFor: undefined,
       };

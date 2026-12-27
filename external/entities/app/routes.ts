@@ -115,6 +115,8 @@ export default [
   // The two tool endpoints, for the Shell's server with the credential.
   route("tools", "routes/tools.ts"),
   route("tools/:name", "routes/tool.ts"),
+  // What Home's server reads, with Home's credential.
+  route("home", "routes/home-summary.ts"),
   route("auth/*", "routes/auth.ts"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

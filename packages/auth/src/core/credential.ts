@@ -4,7 +4,7 @@
  * assertion addressed to one App on one stage, carrying its own Auth0 ID
  * token; the App's check takes the User and `sid` from the ID token alone,
  * so Auth0 names the User and the Shell only addresses the call. The MCP
- * gateway's is in `./gateway-credential`.
+ * gateway's is in `./gateway-credential`, and Home's in `./home-credential`.
  *
  * Nothing here logs: a credential, or the ID token in it, never reaches a
  * log.
@@ -86,11 +86,11 @@ export function parsePublicKeys(publicKeys: string): string[] | undefined {
  * - `not-configured`: the App has no stage or sign-in, or lacks what it
  *   checks that kind of credential by, as for the gateway's on a stage
  *   without one.
- * - `assertion`: not signed by the key of the Shell or gateway, whichever it
- *   says it's from, not addressed to this App on this stage, expired, or
- *   malformed.
+ * - `assertion`: not signed by the key of the Shell, gateway or Home,
+ *   whichever it should be from, not addressed to this App on this stage,
+ *   expired, or malformed.
  * - `id-token`: not signed by Auth0, not this tenant's, not issued to the
- *   Shell's client, or without a `sid`.
+ *   signer's own client, the Shell's or Home's, or without a `sid`.
  * - `access-token`: the gateway's (ADR 0101) carries a token not signed by
  *   Auth0, not this tenant's, not meant for the tool endpoints, not issued
  *   to the gateway's client, expired, or without the User's email.
@@ -126,10 +126,10 @@ export type CheckedCredential =
   | { kind: "refused"; reason: CredentialRefusal };
 
 /**
- * What the Shell has for a call to an App: a credential, or why it has
- * none. `no-id-token` is a Session from before the Shell kept ID tokens,
- * which gets one by signing in again; `not-configured` is a Shell without
- * its signing key or stage.
+ * What the Shell, or Home, has for a call to an App: a credential, or why it
+ * has none. `no-id-token` is a Session from before it kept ID tokens, which
+ * gets one by signing in again; `not-configured` is one without its signing
+ * key or stage.
  */
 export type IssuedCredential =
   | { kind: "credential"; credential: string }
@@ -164,32 +164,58 @@ export const notConfiguredCheck: CredentialCheck = async () =>
  * Without `publicKeys` it refuses every credential.
  */
 export function credentialCheck({
-  app,
-  stage,
   publicKeys,
   auth0,
-  record,
-  impersonations,
-  customFetch,
-  now = () => new Date(),
-}: {
-  app: string;
-  stage: string;
+  ...checks
+}: Omit<SessionChecks, "auth0Domain"> & {
   publicKeys: string[] | undefined;
   auth0: { domain: string; shellClientId: string };
+}): CredentialCheck {
+  if (!publicKeys || publicKeys.length === 0) return notConfiguredCheck;
+  return sessionCredentialCheck({
+    ...checks,
+    assertion: shellAssertion,
+    publicKeys,
+    auth0Domain: auth0.domain,
+    clientId: auth0.shellClientId,
+  });
+}
+
+/** What the check of a Session's credential needs, whoever signs it. */
+export type SessionChecks = {
+  app: string;
+  stage: string;
+  auth0Domain: string;
   record: Pick<SignOutRecord, "hasEnded">;
   impersonations?: Pick<ImpersonationRecord, "read">;
   customFetch?: typeof fetch;
   now?: () => Date;
-}): CredentialCheck {
-  if (!publicKeys || publicKeys.length === 0) return notConfiguredCheck;
+};
 
-  const idTokenIn = assertionReader(shellAssertion, {
-    publicKeys,
-    stage,
-    app,
-  });
-  const auth0Issuer = `https://${auth0.domain}/`;
+/**
+ * The check behind {@link credentialCheck}, for either signer whose
+ * credential carries its own ID token for a Session, the Shell or Home (ADR
+ * 0107): the `assertion` it signs, by its `publicKeys`, and the `clientId`
+ * its ID token must be issued to.
+ */
+export function sessionCredentialCheck({
+  assertion,
+  publicKeys,
+  clientId,
+  app,
+  stage,
+  auth0Domain,
+  record,
+  impersonations,
+  customFetch,
+  now = () => new Date(),
+}: SessionChecks & {
+  assertion: AssertionKind;
+  publicKeys: string[];
+  clientId: string;
+}): CredentialCheck {
+  const idTokenIn = assertionReader(assertion, { publicKeys, stage, app });
+  const auth0Issuer = `https://${auth0Domain}/`;
   // Auth0's keys, fetched once and again when a token names one not held.
   const auth0Keys = createRemoteJWKSet(
     new URL(".well-known/jwks.json", auth0Issuer),
@@ -213,9 +239,9 @@ export function credentialCheck({
     const { sub, sid, iat } = claims;
     if (
       claims.iss !== auth0Issuer ||
-      !audiences.includes(auth0.shellClientId) ||
+      !audiences.includes(clientId) ||
       // With more than one audience, the client it was issued to is `azp`.
-      (audiences.length > 1 && claims.azp !== auth0.shellClientId) ||
+      (audiences.length > 1 && claims.azp !== clientId) ||
       typeof sub !== "string" ||
       !sub ||
       typeof sid !== "string" ||

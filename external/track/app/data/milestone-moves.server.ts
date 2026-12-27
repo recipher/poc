@@ -17,6 +17,7 @@ import {
   milestoneFields,
   payRunMilestoneRecord,
 } from "./pay-run-history.server.ts";
+import { bumpPayRun } from "./pay-run-snapshot.server.ts";
 import { announceMilestoneChanged } from "./track-events.server.ts";
 
 /** What moving a Milestone did: `ok`, or why it was refused. */
@@ -34,8 +35,8 @@ export type MilestoneMove =
 
 /**
  * Moves the Pay run `payRunId`'s live Milestone `milestoneId` to `state`
- * as `author`, as `TrackData`'s `moveMilestone` describes, then drains its
- * Event to `publisher`.
+ * as `author`, as `TrackData`'s `moveMilestone` describes, bumping the Pay
+ * run's `version`, then drains its Event to `publisher`.
  */
 export async function moveMilestone(
   db: Kysely<DB>,
@@ -52,6 +53,14 @@ export async function moveMilestone(
   const move = await db
     .transaction()
     .execute(async (trx): Promise<MilestoneMove> => {
+      // First, as a supersession does, so no other write to the Pay run
+      // comes between this move and the snapshot it announces.
+      await trx
+        .selectFrom("payRuns")
+        .select("id")
+        .where("id", "=", payRunId)
+        .forUpdate()
+        .executeTakeFirst();
       const before = await trx
         .selectFrom("payRunMilestones")
         .selectAll()
@@ -102,6 +111,7 @@ export async function moveMilestone(
         before: milestoneFields(before),
         after: milestoneFields(after),
       });
+      await bumpPayRun(trx, payRunId);
       await announceMilestoneChanged(trx, { by: author, payRunId });
       return { ok: true };
     });

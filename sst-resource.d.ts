@@ -155,6 +155,10 @@ declare module "sst" {
       cookieSecret: string;
       type: "sst.sst.Linkable";
     };
+    HomeCredentialSigner: {
+      privateKey: string;
+      type: "sst.sst.Linkable";
+    };
     HomeDatabase: {
       database: string;
       host: string;

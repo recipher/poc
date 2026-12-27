@@ -317,6 +317,25 @@ All three give Leave only: a Worker's Absence and their [Leave for an Arrival](#
 
 Run one by hand with `npm run tool` ([Running a Tool by hand](../../docs/development/local.md#running-a-tool-by-hand)), with `TIME_TODAY` as today when it's set.
 
+## What Home shows
+
+[Home](../../packages/home)'s server reads what it shows a User of Time from `GET /home`, in one round trip, with [Home's credential](../../packages/auth/README.md#homes-credential) in `X-Poc-Credential` ([ADR 0107](../../docs/adr/0107-home-proves-the-user-to-an-app-it-reads-from-with-a-signing-key-of-its-own.md)). It only reads, and takes no other credential, nor a Session: `@poc/tools`' [`homeEndpoint`](../../packages/tools/README.md#what-home-reads) serves it, apart from the [Tools](#tools), which never take Home's credential.
+
+It refuses as the Tools' endpoints do, except that it refuses no User: one with nothing in Time gets `{}`. Otherwise its answer has a part for each thing the User has in Time, each from a function of its own in `app/home/`. The shape, units included, is `@poc/tools/time-home`'s, which Home checks the answer by ([how to change it](../../packages/tools/README.md#what-home-reads)). `?account=<id>` narrows `manager` alone.
+
+**`worker`** is of the User's own Worker, the one [My time off](#my-time-off) is theirs for, and is left out when they own none or it's Archived (`app/home/worker-summary.server.ts`):
+
+- **It reads by what the pages and the reminders read by**, so Home says what they do: the [Balances](#balances) are My time off's cards', the Missing days My timesheet's, and a Carry-over or a Requirement counts from 28 days before, by [its reminder's](#requirement-reminders) own rule, until it's used, booked or too late, whether or not the reminder has gone out. Each part of a Carry-over with a use-by date of its own counts as one.
+- **Balances** are the Types counted per Leave year, in the Leave year today falls in.
+- **Coming up** is what touches today to 60 days on, the first 5 by first day: Standing Time off, what's already under way included, and the Fixed Holidays and Closures the Worker would have worked while employed, never a Worked or Floating Holiday. The Holidays' names are Holidays' data, so Home keeps none of it.
+
+**`manager`** is of the Workers of the Accounts the User manages, and is left out when they manage none in use (`app/home/manager-summary.server.ts`):
+
+- **Whose**: the Accounts FGA says the User may view the Workers of (`can_view_workers`, cached as Team's list is), so an Account Owner's and a Workforce manager's, never a Payroll manager's; and on them the Workers whose time they manage, as [Team](#teams-list) lists them. Archived Accounts and Workers are left out of all of it. With `?account=<id>`, that Account's alone; one that's unknown, Archived or not theirs is as if it weren't given. So the answer says which Account it's of, and Home shows none of it under another's name. With no Workers it's there, with nothing in it.
+- **Leave to decide** is what Team counts as to decide, whatever its Type. `limit` is a broken [Limit](#types-and-policies), and `deficit` more than is left of what the request counts against, every other request counted, both as its card in Team flags them (`app/lib/requests-to-decide.server.ts`).
+- **Who's off** goes by the days Team's does. `today`, never cut short, is the Time off that counts today, and `upcoming` the rest that counts any of the 14 days after, by the first day it does: Time off under way over a weekend is there, and Open Absence, which counts to today alone, never is.
+- **Its queries** don't grow with the Workers managed, but for each one's Open Absence and for the 5 requests listed, whose Workers' Leave years are read one at a time.
+
 ## Running it
 
 [Shell mode](../../docs/external-apps.md#shell-mode) and [Isolation](../../docs/external-apps.md#isolation) run as for every External App. Who may use Time is then whoever may use Worker in FGA's `dev` store. Under `sst dev` there's no Carry-over or Timesheet reminder job: run `npm run carry-over` and `npm run timesheet-reminders` by hand.

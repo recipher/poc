@@ -5,7 +5,7 @@
 // fails goes back on the queue to be retried, then lands in
 // `TrackFailedEvents`. Once each Event is applied, it drains Track's outbox
 // to the platform's Bus, for the `Pay run added` or `Pay run changed` a
-// Schedule left there (ADR 0068): a drain that fails is logged, and the
+// Schedule or an Off-cycle left there (ADR 0068): a drain that fails is logged, and the
 // sweep publishes them. While Track, or the suite, is under Maintenance (ADR
 // 0048), it hands each batch back, putting a copy of each record on its
 // queue, 15 minutes off.

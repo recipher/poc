@@ -58,6 +58,25 @@ export async function recalculateOffCycleDraft(
   return { versions, draft: { ...draft, outOfDate } };
 }
 
+/**
+ * The day the Off-cycle `offCycle`'s picked Pay date lands on, were it
+ * generated today, or `undefined` for an unknown one or one that can't be
+ * worked out, as for a Country-year Entities doesn't hold.
+ */
+export async function offCycleLandingOf(
+  db: Kysely<DB>,
+  offCycle: OffCycleKey,
+): Promise<string | undefined> {
+  const input = (await loadOffCycleScheduleInputs(db, offCycle))?.input;
+  if (!input) return undefined;
+  const outcome = calculateOffCycleSchedule(input);
+  if (outcome.kind === "unmade") return undefined;
+  const payDateAt = input.milestoneSetVersion.milestones.findIndex(
+    ({ side }) => side === "pay-date",
+  );
+  return outcome.schedule.dates[payDateAt]?.landed;
+}
+
 /** A Pay period's Schedules, its Draft, if any, recalculated. */
 export interface ReviewedPeriod extends Omit<PeriodSchedules, "draft"> {
   draft: ReviewedDraft | undefined;

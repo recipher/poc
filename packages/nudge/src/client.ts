@@ -54,12 +54,19 @@ function shows(listener: Listener, nudge: Nudge): boolean {
   );
 }
 
+/**
+ * Why the client revalidates the page: for Nudges it heard or may have
+ * missed, about records the App copies, or after a reconnect, when anything
+ * on the page may be out of date.
+ */
+export type RevalidationCause = "nudge" | "reconnect";
+
 export interface NudgeClientOptions {
   /** A token for the App's topic, or `undefined` if refused. */
   fetchGrant: () => Promise<NudgeGrant | undefined>;
   connect: Connect;
   /** Fetches the page's data again. */
-  revalidate: () => Promise<void> | void;
+  revalidate: (cause: RevalidationCause) => Promise<void> | void;
   onStatus?: (status: NudgeStatus) => void;
   /** Whether the tab is hidden, and when that changes: the document's. */
   visibility?: Visibility;
@@ -111,42 +118,45 @@ export function createNudgeClient({
 
   // At most one revalidation runs and one waits: a burst of Nudges while one
   // runs needs only one more after it, which sees all of them.
-  // A hidden tab defers it, and revalidates once on being shown.
+  // A hidden tab defers it, and revalidates once on being shown. One that
+  // stands for several is for a reconnect if any of them was.
   let running = false;
-  let waiting = false;
-  let deferred = false;
+  let waiting: RevalidationCause | undefined;
+  let deferred: RevalidationCause | undefined;
 
-  function requestRevalidation() {
+  function requestRevalidation(cause: RevalidationCause) {
     if (visibility.hidden) {
-      deferred = true;
+      if (deferred !== "reconnect") deferred = cause;
       return;
     }
     if (running) {
-      waiting = true;
+      if (waiting !== "reconnect") waiting = cause;
       return;
     }
-    void runRevalidation();
+    void runRevalidation(cause);
   }
 
-  async function runRevalidation() {
+  async function runRevalidation(cause: RevalidationCause) {
     running = true;
     try {
-      await revalidate();
+      await revalidate(cause);
     } catch {
       // The framework shows its own errors; the next Nudge tries again.
     } finally {
       running = false;
     }
     if (waiting) {
-      waiting = false;
-      requestRevalidation();
+      const next = waiting;
+      waiting = undefined;
+      requestRevalidation(next);
     }
   }
 
   const stopWatching = visibility.onChange(() => {
     if (visibility.hidden || !deferred) return;
-    deferred = false;
-    requestRevalidation();
+    const cause = deferred;
+    deferred = undefined;
+    requestRevalidation(cause);
   });
 
   // A connection drops when the network does, and when IoT ends it at an
@@ -174,8 +184,8 @@ export function createNudgeClient({
     clearTimeout(timer);
     connection?.close();
     connection = undefined;
-    waiting = false;
-    deferred = false;
+    waiting = undefined;
+    deferred = undefined;
     status("closed");
   }
 
@@ -208,13 +218,13 @@ export function createNudgeClient({
           ...[...listeners].map((listener) => listener.renderedAt),
         );
         if (reconnected || Date.now() - renderedAt > firstConnectGrace) {
-          requestRevalidation();
+          requestRevalidation(reconnected ? "reconnect" : "nudge");
         }
       },
       onNudge(nudge) {
         if (!live()) return;
         const shown = [...listeners].some((listener) => shows(listener, nudge));
-        if (shown) requestRevalidation();
+        if (shown) requestRevalidation("nudge");
       },
       onClose() {
         if (!live()) return;

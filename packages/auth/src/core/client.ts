@@ -25,6 +25,11 @@ import {
   type GatewayCredentialLink,
   saysGateway,
 } from "./gateway-credential";
+import {
+  homeCredentialCheck,
+  type HomeCredentialLink,
+  signHomeCredential,
+} from "./home-credential";
 import { sessionCookieSeconds } from "./lifetimes";
 import { createLoopGuard } from "./loop-guard";
 import { errorName } from "./pages";
@@ -48,9 +53,10 @@ const scope = "openid profile email";
  * took that to four 3 KB cookies, past the 10 KB of request headers the
  * CloudFront function in front of each package lets through (a 431).
  *
- * The Shell's also keeps the ID token itself (`keepsIdToken`), to carry in
- * the credential that proves the User to an App (ADR 0091): once, never its
- * claims a second time, nor the access token.
+ * A package that signs credentials, the Shell (ADR 0091) or Home (ADR
+ * 0107), also keeps the ID token itself (`keepsIdToken`), to carry in the
+ * credential that proves the User to an App: once, never its claims a second
+ * time, nor the access token.
  */
 class SessionStore extends StatelessStateStore<CookieJar> {
   readonly #keepsIdToken: boolean;
@@ -123,8 +129,12 @@ export type ClientOptions = {
   stage?: string;
   /** The Shell's signing key for credentials, PKCS8 in PEM. */
   credentialSigner?: { privateKey: string };
-  /** The signing key's public halves, a JSON list of SPKI PEMs. */
+  /** Home's own signing key for credentials (ADR 0107), PKCS8 in PEM. */
+  homeCredentialSigner?: { privateKey: string };
+  /** The Shell's signing key's public halves, a JSON list of SPKI PEMs. */
   credential?: { publicKeys: string };
+  /** What an App checks Home's credential by (ADR 0107). */
+  homeCredential?: HomeCredentialLink;
   /** What an App checks the gateway's credential by (ADR 0101). */
   gatewayCredential?: GatewayCredentialLink;
   customFetch?: typeof fetch;
@@ -152,8 +162,8 @@ export type StartingSetup = ImpersonationSetup & {
  * A signed-in Session: its `sid`, its own User (from its cookie), the
  * Impersonated User, if an Impersonation is running in it, when its own
  * User last signed in at Auth0, if its ID token said (`auth_time`), and, in
- * the Shell, its ID token, which a Session from before the Shell kept them
- * lacks.
+ * a package that signs credentials, its ID token, which a Session from
+ * before the package kept them lacks.
  */
 export type SignedIn = {
   sid: string;
@@ -246,6 +256,15 @@ export function createClient(options: ClientOptions) {
     new CookieTransactionStore({ secret: cookieSecret }, callbackCookies),
   );
 
+  const { stage } = options;
+  // How this package signs a credential, if it does: as the Shell or as Home.
+  const signer = options.credentialSigner
+    ? { sign: signCredential, ...options.credentialSigner }
+    : options.homeCredentialSigner && {
+        sign: signHomeCredential,
+        ...options.homeCredentialSigner,
+      };
+
   // A stateless, encrypted cookie, chunked by the library as
   // `poc_<name>_session.0`, `.1`, …
   const stateStore = new SessionStore(
@@ -256,7 +275,8 @@ export function createClient(options: ClientOptions) {
       cookie: { secure: own.protocol === "https:" },
     },
     cookieHandler,
-    can.keepsIdToken,
+    // The credential is the ID token's only use.
+    signer !== undefined,
   );
 
   const auth0 = new ServerClient<CookieJar>({
@@ -299,7 +319,6 @@ export function createClient(options: ClientOptions) {
       ? { ...setup, isAdministrator: setup.isAdministrator }
       : undefined;
 
-  const { stage, credentialSigner } = options;
   const checkShells = stage
     ? credentialCheck({
         app: options.name,
@@ -323,6 +342,18 @@ export function createClient(options: ClientOptions) {
       })
     : notConfiguredCheck;
 
+  const checkHomes = stage
+    ? homeCredentialCheck({
+        app: options.name,
+        stage,
+        link: options.homeCredential,
+        auth0Domain: options.auth0.domain,
+        record,
+        impersonations: setup?.record,
+        customFetch: options.customFetch,
+      })
+    : notConfiguredCheck;
+
   return {
     /**
      * Checks a credential signed for this App on this stage, by the Shell
@@ -337,24 +368,32 @@ export function createClient(options: ClientOptions) {
         : checkShells(credential),
 
     /**
+     * Checks a credential Home signed for this App on this stage (ADR
+     * 0107), as {@link checkCredential} does the Shell's. Apart from it, so
+     * an App takes Home's only where it asks for one.
+     */
+    checkHomeCredential: (credential: string): Promise<CheckedCredential> =>
+      checkHomes(credential),
+
+    /**
      * A credential that proves a signed-in Session's own User to `app` on
      * this stage (ADR 0091), good for a minute: one for each call. None
-     * without the signing key and the stage, which only the Shell has, or
-     * for a Session with no ID token, which began before the Shell kept
-     * them and gets one by signing in again.
+     * without the stage and a signing key, which only the Shell and Home
+     * have, or for a Session with no ID token, which began before the
+     * package kept them and gets one by signing in again.
      */
     async credentialFor(
       { idToken }: SignedIn,
       app: string,
     ): Promise<IssuedCredential> {
-      if (!stage || !credentialSigner) {
+      if (!stage || !signer) {
         return { kind: "unavailable", reason: "not-configured" };
       }
       if (!idToken) return { kind: "unavailable", reason: "no-id-token" };
       return {
         kind: "credential",
-        credential: await signCredential({
-          privateKey: credentialSigner.privateKey,
+        credential: await signer.sign({
+          privateKey: signer.privateKey,
           stage,
           app,
           idToken,

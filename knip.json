@@ -29,8 +29,9 @@
         "global-setup.ts",
         "stub/server.ts",
         "stub/gateway.ts",
-        "stub/time.ts",
+        "stub/stand-ins.ts",
         "stub/time-app.ts",
+        "stub/entities-app.ts",
         "stub/certificate.ts",
         "scripts/*.ts",
         "tests/**/*.ts"

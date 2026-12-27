@@ -3,7 +3,7 @@
 // way. `remindCarryOvers` reads its Workers through their Carry-overs, so
 // it takes only the columns and the Policies.
 import { SYSTEM } from "@poc/db";
-import type { ExpressionBuilder, Kysely } from "kysely";
+import { type ExpressionBuilder, type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
@@ -83,13 +83,16 @@ export interface WorkerWithPolicy extends PolicyWorker {
 
 /**
  * The Workers in use on `today`, by id: none Archived, and none who has
- * left before it unless `includingLeft`, each with their Effective Policy;
- * and every Type, as `effectivePolicies` read them.
+ * left before it unless `includingLeft`, only those with the ids `among`
+ * where given, each with their Effective Policy; and every Type, as `effectivePolicies` read them.
  */
 export async function workersWithPolicies(
   db: Kysely<DB>,
   today: string,
-  { includingLeft = false }: { includingLeft?: boolean } = {},
+  {
+    includingLeft = false,
+    among,
+  }: { includingLeft?: boolean; among?: readonly string[] } = {},
 ): Promise<{ workers: WorkerWithPolicy[]; types: Type[] }> {
   const [{ types, policyOf }, rows] = await Promise.all([
     effectivePolicies(db),
@@ -102,6 +105,13 @@ export async function workersWithPolicies(
         ...policyWorkerColumns(eb),
       ])
       .where("workerCopies.archived", "=", false)
+      .$if(among !== undefined, (qb) =>
+        qb.where(
+          "workerCopies.id",
+          "=",
+          sql<string>`any(${[...among!]}::text[])`,
+        ),
+      )
       .$if(!includingLeft, (qb) =>
         qb.where((eb) =>
           eb.or([

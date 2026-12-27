@@ -327,6 +327,27 @@ describe("the Nudge client", () => {
     }
   });
 
+  it("says why it revalidates: a reconnect, whatever Nudges it also stands for, or a Nudge", async () => {
+    const { client, revalidate, hear, nudge, drop, settle, visibility } =
+      setUp();
+    client.listen({ kinds: ["account"] });
+    await hear(account);
+    expect(revalidate).toHaveBeenLastCalledWith("nudge");
+    drop();
+    await vi.advanceTimersByTimeAsync(reconnectDelay);
+    // While the first still runs, so this waits for it.
+    await hear(account);
+    await settle();
+    expect(revalidate).toHaveBeenLastCalledWith("reconnect");
+    await settle();
+
+    visibility.set(true);
+    nudge(account);
+    visibility.set(false);
+    expect(revalidate).toHaveBeenLastCalledWith("nudge");
+    expect(revalidate).toHaveBeenCalledTimes(3);
+  });
+
   it("stops reconnecting once the token is refused, as after signing out", async () => {
     const { client, connect, fetchGrant, hear, drop, statuses } = setUp({
       grants: [grant, undefined],

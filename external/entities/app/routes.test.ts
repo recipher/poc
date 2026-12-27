@@ -304,6 +304,7 @@ describe("Entities' routes", () => {
         "routes/settings-changes.tsx",
       ],
     ],
+    ["/home", ["routes/home-summary.ts"]],
     ["/auth/callback", ["routes/auth.ts"]],
   ])("serve %s", (path, files) => {
     expect(filesAt(path)).toEqual(files);

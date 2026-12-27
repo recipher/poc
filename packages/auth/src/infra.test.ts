@@ -179,6 +179,10 @@ describe("platformParameters", () => {
         audience: "/poc/alice/platform/gateway-credential/audience",
         clientId: "/poc/alice/platform/gateway-credential/client-id",
       },
+      HomeCredential: {
+        publicKeys: "/poc/alice/platform/home-credential/public-keys",
+        clientId: "/poc/alice/platform/home-credential/client-id",
+      },
       contract: "/poc/alice/platform/contract",
     });
   });
@@ -327,6 +331,30 @@ describe("platformParameterValues", () => {
         "String",
         "gateway-client",
       ],
+    ]);
+  });
+
+  it("publishes what Home's credential is checked by, beside the Shell's", () => {
+    expect(
+      platformParameterValues("qa", {
+        HomeCredential: {
+          publicKeys: '["a-public-key"]',
+          clientId: "home-client",
+        },
+      }),
+    ).toEqual([
+      {
+        id: "HomeCredentialPublicKeys",
+        name: "/poc/qa/platform/home-credential/public-keys",
+        type: "String",
+        value: '["a-public-key"]',
+      },
+      {
+        id: "HomeCredentialClientId",
+        name: "/poc/qa/platform/home-credential/client-id",
+        type: "String",
+        value: "home-client",
+      },
     ]);
   });
 
@@ -493,6 +521,7 @@ describe("platformLinkProperties", () => {
       SignOutRecord: { name: "sign-out-table" },
       Credential: { publicKeys: '["a-public-key"]' },
       GatewayCredential: { publicKeys: "", audience: "", clientId: "" },
+      HomeCredential: { publicKeys: "", clientId: "" },
       ImpersonationRecord: { name: "impersonation-table" },
       ImpersonationLookup: {
         domain: "tenant.auth0.com",
@@ -543,6 +572,31 @@ describe("platformLinkProperties", () => {
     );
   });
 
+  // Added to the contract after the rest (ADR 0107): an App deploys against
+  // a platform from before it, and refuses Home's credential until then.
+  it.each([
+    [
+      "what Home's credential is checked by",
+      2,
+      { publicKeys: "keys", clientId: "home-client" },
+    ],
+    ["none of it, when part is missing", 1, { publicKeys: "", clientId: "" }],
+  ])("rebuilds %s", (_, count, rebuilt) => {
+    const home = "/poc/qa/platform/home-credential";
+    const parameters = [
+      { name: `${home}/public-keys`, value: "keys" },
+      { name: `${home}/client-id`, value: "home-client" },
+    ].slice(0, count);
+
+    expect(
+      platformLinkProperties({
+        stage: "qa",
+        level: 1,
+        parameters: [...published("qa", false), ...parameters],
+      }).HomeCredential,
+    ).toEqual(rebuilt);
+  });
+
   it("rebuilds no Impersonation links on qa", () => {
     expect(
       platformLinkProperties({
@@ -555,6 +609,7 @@ describe("platformLinkProperties", () => {
       SignOutRecord: { name: "sign-out-table" },
       Credential: { publicKeys: '["a-public-key"]' },
       GatewayCredential: { publicKeys: "", audience: "", clientId: "" },
+      HomeCredential: { publicKeys: "", clientId: "" },
     });
   });
 
@@ -571,6 +626,7 @@ describe("platformLinkProperties", () => {
       SignOutRecord: { name: "sign-out-table" },
       Credential: { publicKeys: '["a-public-key"]' },
       GatewayCredential: { publicKeys: "", audience: "", clientId: "" },
+      HomeCredential: { publicKeys: "", clientId: "" },
       Realtime: { endpoint: "iot.example.com", authorizer: "authoriser" },
       Nudges: { topicPrefix: "poc/qa" },
       NudgesSecret: { secret: "nudges-secret" },
@@ -586,7 +642,13 @@ describe("platformLinkProperties", () => {
           parameters: [...published("qa", false), ...publishedNudges("qa")],
         }),
       ),
-    ).toEqual(["Auth0", "SignOutRecord", "Credential", "GatewayCredential"]);
+    ).toEqual([
+      "Auth0",
+      "SignOutRecord",
+      "Credential",
+      "GatewayCredential",
+      "HomeCredential",
+    ]);
   });
 
   it("fails when Nudge links are asked for and the platform hasn't published them", () => {
@@ -656,6 +718,7 @@ describe("platformLinkGrants", () => {
       SignOutRecord: ["dynamodb:GetItem"],
       Credential: [],
       GatewayCredential: [],
+      HomeCredential: [],
       ImpersonationRecord: ["dynamodb:GetItem"],
       ImpersonationLookup: [],
     });
@@ -667,6 +730,7 @@ describe("platformLinkGrants", () => {
       SignOutRecord: ["dynamodb:GetItem"],
       Credential: [],
       GatewayCredential: [],
+      HomeCredential: [],
     });
   });
 
@@ -677,6 +741,7 @@ describe("platformLinkGrants", () => {
       SignOutRecord: ["dynamodb:GetItem"],
       Credential: [],
       GatewayCredential: [],
+      HomeCredential: [],
       Realtime: [],
       Nudges: [],
       NudgesSecret: [],
