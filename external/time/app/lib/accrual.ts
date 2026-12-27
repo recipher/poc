@@ -291,19 +291,6 @@ export const mayPause = (
   carryOvers.some(({ pausedBy }) => (pausedBy?.length ?? 0) > 0);
 
 /**
- * The Standing Time off that may pause Accrual in the Leave years from
- * `start` to `end`, read with `standingTimeOff`: none, and nothing read,
- * unless some may ({@link mayPause}).
- */
-export const pausingTimeOff = async <Piece>(
-  policy: Parameters<typeof mayPause>[0],
-  { start, end }: LeaveYearBounds,
-  standingTimeOff: (from: string, to: string) => Promise<Piece[]>,
-  carryOvers?: Parameters<typeof mayPause>[1],
-): Promise<Piece[]> =>
-  mayPause(policy, carryOvers) ? standingTimeOff(start, end) : [];
-
-/**
  * The first day after a Waiting period of `length` `unit`s from
  * `startDate`: the same date that many months on (the month's last day
  * where it has none), or that many weeks or days on. It ends the day

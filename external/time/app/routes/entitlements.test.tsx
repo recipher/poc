@@ -21,6 +21,7 @@ import {
   createEntitlementsData,
   entitlementsDataContext,
 } from "../data/entitlements.server";
+import { readAdjustments } from "../data/held-adjustments.server";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
@@ -314,7 +315,7 @@ describe("the Entitlements Section", () => {
         /^−1\.5 days?Tendai Moyo, Annual leave, Leave year from 1 Jan 2027“Taken in advance”, Alice, \d+ \w+ \d{4}$/,
       ),
     ]);
-    expect(await entitlements.adjustmentsOf([tendai.id])).toMatchObject([
+    expect(await readAdjustments(db, [tendai.id])).toMatchObject([
       { days: -1.5, leaveYearStart: "2027-01-01" },
     ]);
   });
@@ -745,7 +746,7 @@ describe("Carry-overs in the Entitlements Section", () => {
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
-    expect(await entitlements.adjustmentsOf([oliver.id])).toContainEqual(
+    expect(await readAdjustments(db, [oliver.id])).toContainEqual(
       expect.objectContaining({
         days: 2,
         leaveYearStart: "2026-01-01",
@@ -1334,7 +1335,7 @@ describe("who may make or list Adjustments", () => {
         params: {},
       } as unknown as Parameters<typeof action>[0]),
     ).rejects.toMatchObject({ init: { status: 403 } });
-    expect(await entitlements.adjustmentsOf([sanne.id])).toEqual([]);
+    expect(await readAdjustments(db, [sanne.id])).toEqual([]);
   });
 });
 

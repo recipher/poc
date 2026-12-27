@@ -11,6 +11,7 @@ import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
+import { readAdjustments } from "./held-adjustments.server.ts";
 import type { NewRollingAdjustment } from "./rolling-adjustments.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
@@ -117,7 +118,7 @@ describe("an Adjustment to a Rolling period", () => {
       changes: [{ on: "2027-06-15", left: 5, by: -1.5, because: "adjustment" }],
     });
     // A Leave year's Adjustments know nothing of it, nor it of them.
-    expect(await approver.adjustments(worker.id)).toEqual([]);
+    expect(await readAdjustments(db, [worker.id])).toEqual([]);
   });
 
   it("is countered on the same date, both kept", async () => {

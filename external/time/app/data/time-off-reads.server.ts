@@ -13,14 +13,12 @@ import { recordIdOfKey } from "@poc/tools/keys";
 import { sql, type Kysely, type SelectQueryBuilder } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { Adjustment, StandingDay } from "../lib/balances.ts";
-import type { CarryOver } from "../lib/carry-overs.ts";
+import type { StandingDay } from "../lib/balances.ts";
 import type { ArrivalUnit, OccasionUnit } from "../lib/policies.ts";
 import type { OccasionShown } from "../lib/occasions.ts";
 import type { RollingAdjustment } from "../lib/rolling-adjustments.ts";
 import type { OccasionChange } from "../lib/occasion-history.ts";
 import type { ClashingTimeOff } from "../lib/clash.ts";
-import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import {
   effectivePolicy,
   type EffectivePolicy,
@@ -38,9 +36,6 @@ import {
 } from "../lib/time-off.ts";
 import { ulid } from "../lib/ulid.ts";
 import { type Arrival, readArrivals } from "./arrivals.server.ts";
-import { readCarryOvers } from "./held-carry-overs.server.ts";
-import { readAdjustments } from "./held-adjustments.server.ts";
-import { readHeldHolidays } from "./held-holidays.server.ts";
 import {
   type FiguresAsked,
   leaveYearFigures,
@@ -293,26 +288,10 @@ export interface TimeOffReads {
     paging: { page: number; size: number },
   ): Promise<TeamLeavePage>;
   /**
-   * Every Adjustment to the Worker with `workerId`'s Entitlements, of every
-   * Type and Leave year, oldest first: what their Balances add up.
-   */
-  adjustments(workerId: string): Promise<Adjustment[]>;
-  /**
    * Every Adjustment to the Worker with `workerId`'s Rolling periods, of
    * every Type, by date, each in the unit it was made in.
    */
   rollingAdjustments(workerId: string): Promise<RollingAdjustment[]>;
-  /**
-   * Every Carry-over of the Worker with `workerId`, of every Type and
-   * Leave year, oldest first: what their Balances add, and what a closed
-   * Leave year reads its Allowance from (ADR 0073).
-   */
-  carryOvers(workerId: string): Promise<CarryOver[]>;
-  /**
-   * What the Worker with `workerId`'s Floating Holidays are counted from
-   * (ADR 0078), or none when the Copy doesn't hold them.
-   */
-  heldHolidays(workerId: string): Promise<HeldHolidays | undefined>;
   /**
    * The Time off the call with `key` of Time's Tool `tool` added, as it is
    * now, or none when the User has added nothing with it through that Tool
@@ -815,20 +794,8 @@ export function createTimeOffReads(
       return its && occasionHistory(db, id);
     },
 
-    async adjustments(workerId) {
-      return readAdjustments(db, [workerId]);
-    },
-
     async rollingAdjustments(workerId) {
       return readRollingAdjustments(db, [workerId]);
-    },
-
-    async carryOvers(workerId) {
-      return readCarryOvers(db, [workerId]);
-    },
-
-    async heldHolidays(workerId) {
-      return (await readHeldHolidays(db, [workerId])).get(workerId);
     },
   };
   return reads;

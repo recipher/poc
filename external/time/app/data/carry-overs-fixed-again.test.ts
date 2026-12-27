@@ -8,7 +8,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
-import { balancesOf } from "../lib/balances.ts";
 import {
   doesNotCount,
   noCarryOver,
@@ -480,15 +479,11 @@ describe("What doesn't fix a Carry-over again", () => {
     const before = await everything();
     const reads = timeOffFor(luka);
     const into2027 = async () => {
-      const found = await reads.workerPolicy(luka.id);
-      const balances = balancesOf({
-        leaveYear: leaveYearsNamed(found!.leaveYears, 2027)[0]!,
-        types: found!.policy.types,
-        startDate: luka.startDate,
-        days: [],
+      const figures = await reads.leaveYearFigures([luka.id], {
         today,
-        carryOvers: await reads.carryOvers(luka.id),
+        years: ({ leaveYears }) => leaveYearsNamed(leaveYears, 2027),
       });
+      const { balances } = figures.get(luka.id)!.years[0]!;
       return balances.find(({ type }) => type.id === annual.id)?.entitlement;
     };
     await policies.setPolicyType(defaultPolicy, annual.id, notCounting);

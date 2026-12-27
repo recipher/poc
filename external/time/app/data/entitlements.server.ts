@@ -46,11 +46,7 @@ import {
   extendCarryOver,
   type NewExtension,
 } from "./carry-over-extensions.server.ts";
-import {
-  adjustmentColumns,
-  adjustmentOf,
-  readAdjustments,
-} from "./held-adjustments.server.ts";
+import { adjustmentColumns, adjustmentOf } from "./held-adjustments.server.ts";
 import {
   type FiguresAsked,
   leaveYearFigures,
@@ -156,11 +152,8 @@ export interface EntitlementsWorker {
   country: Country;
   accountId: string | null;
   accountName: string | null;
-  accountArchived: boolean;
   /** Their first day employed, from which their Entitlements run. */
   startDate: string;
-  /** The day their Length of service counts from, if before the Start date. */
-  serviceDate: string | null;
   /** Their last day employed, if one is set: their Entitlements run to it. */
   leavingDate: string | null;
 }
@@ -207,10 +200,6 @@ export interface EntitlementsData {
     workerIds: readonly string[],
     asked: FiguresAsked,
   ): Promise<Map<string, WorkerFigures>>;
-  /** Every Adjustment of the Workers with `workerIds`, oldest first. */
-  adjustmentsOf(
-    workerIds: readonly string[],
-  ): Promise<(Adjustment & { workerId: string })[]>;
   /**
    * When each Carry-over with `ids` was made, and each time it was fixed
    * again, newest first, from its History (ADR 0073).
@@ -377,16 +366,14 @@ export function createEntitlementsData(
       const pages = pagesOf(Number(count), size);
       const shown = shownPage(page, pages);
       const workers = await found
-        .select((eb) => [
+        .select([
           "workerCopies.id",
           "workerCopies.name",
           "workerCopies.country",
           "workerCopies.accountId",
           "workerCopies.startDate",
-          "workerCopies.serviceDate",
           "workerCopies.leavingDate",
           "accountCopies.name as accountName",
-          accountArchived(eb),
         ])
         .orderBy(sql`lower(worker_copies.name)`)
         .orderBy("workerCopies.id")
@@ -400,9 +387,7 @@ export function createEntitlementsData(
           country: worker.country,
           accountId: worker.accountId,
           accountName: worker.accountName,
-          accountArchived: worker.accountArchived,
           startDate: worker.startDate,
-          serviceDate: worker.serviceDate,
           leavingDate: worker.leavingDate,
         })),
         page: shown,
@@ -412,10 +397,6 @@ export function createEntitlementsData(
 
     leaveYearFigures(workerIds, asked) {
       return leaveYearFigures(db, workerIds, asked);
-    },
-
-    adjustmentsOf(workerIds) {
-      return readAdjustments(db, workerIds);
     },
 
     async carryOverHistories(ids) {
