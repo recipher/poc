@@ -31,7 +31,7 @@ Where a **Transfer** stands: **Checking**, **Available**, **Refused**, **Recalle
 _Avoid_: Transfer state, delivery status
 
 **Checking**:
-The **Transfer status** of one just sent, while its files are scanned for malware. Its receiving side can't see it yet.
+The **Transfer status** of one just sent, while each of its files is scanned for malware and checked to be what it claims. Its receiving side can't see it yet, and nobody can download it, its sender included. It lasts minutes: one that gets no answer becomes **Refused**.
 _Avoid_: Pending, processing, scanning, quarantined
 
 **Available**:
@@ -39,11 +39,11 @@ The **Transfer status** of one whose files are all clean, so that either side ca
 _Avoid_: Sent, delivered, live, active
 
 **Refused**:
-The **Transfer status** of one with any file that was infected or couldn't be scanned. None of its files ever reach the receiving side, and its sender is told which file it was.
+The **Transfer status** of one with any file that was infected, couldn't be scanned, has a password, or isn't what it claims to be. None of its files ever reach the receiving side: all are deleted at once, the clean ones too, and its record is kept. Its sender is told which file it was and why. An **Operations team** also sees that one sent to it was Refused; a **Counterparty** never sees one of ours that was.
 _Avoid_: Rejected, blocked, failed, infected
 
 **Recalled**:
-The **Transfer status** of one its sending side has taken back, so that nobody can download it any more. Anyone on that side may do it, not only whoever sent it, and so may an **Administrator** when that side is ours. A copy already downloaded can't be taken back.
+The **Transfer status** of one its sending side has taken back, while **Checking** or **Available**, so that nobody can download it any more. Anyone on that side may do it, not only whoever sent it, and so may an **Administrator** when that side is ours. A copy already downloaded can't be taken back.
 _Avoid_: Withdrawn, revoked, cancelled, unsent
 
 **Expired**:
