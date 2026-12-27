@@ -4,6 +4,7 @@ import {
   ClockIcon,
   Cog6ToothIcon,
   CurrencyDollarIcon,
+  FolderArrowDownIcon,
   GlobeEuropeAfricaIcon,
   HomeIcon,
   IdentificationIcon,
@@ -29,7 +30,7 @@ import type { ComponentType } from "react";
  * An App with `tools` offers the Assistant Tools: the Shell asks it for them
  * at the start of each reply (ADR 0092), and one that serves none
  * counts as offering none.
- * An External App (Holidays, Entities, Time, Track) is listed like any other: only the infra
+ * An External App (Holidays, Entities, Time, Track, Files) is listed like any other: only the infra
  * differs, and adding it is its Admission (ADR 0023).
  */
 export const apps = [
@@ -57,6 +58,12 @@ export const apps = [
     gated: true,
     notifies: true,
     tools: true,
+  },
+  {
+    slug: "files",
+    label: "Files",
+    icon: FolderArrowDownIcon,
+    gated: true,
   },
   {
     slug: "holidays",
