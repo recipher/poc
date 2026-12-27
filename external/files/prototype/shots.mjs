@@ -220,6 +220,23 @@ run("D-unable-ops", "variant=D&as=worker", async (p) => {
   if (await p.getByText("forwarded it").count())
     throw new Error("ops sees the note");
 });
+run("D-settled", "variant=D&as=admin&view=transfer&id=t8", async (p) => {
+  await click(p, "Mark settled");
+  await p
+    .getByLabel("What was agreed?")
+    .fill("Phoned Ines on 27 Dec. She never kept a copy.");
+  await p
+    .getByRole("dialog")
+    .getByRole("button", { name: "Mark settled" })
+    .click();
+  await p.getByText("Settled outside Files", { exact: true }).waitFor();
+  await click(p, "Back");
+  if (await p.getByText("recalled 10 Dec").count())
+    throw new Error("still in to do");
+  await click(p, "Misdeliveries");
+  await p.getByRole("button", { name: "Details" }).last().click();
+  await p.getByText("All settled").waitFor();
+});
 await Promise.all(
   Array.from({ length: 6 }, async () => {
     for (let next; (next = queue.shift());) await shoot(...next);

@@ -381,7 +381,7 @@ export function DownloadsTable({ t }: { t: Transfer }) {
 
 /** Who downloaded a Misdelivery, whether they've confirmed, and whom to contact outside Files. */
 export function CopiesList({ t }: { t: Transfer }) {
-  const { me } = useStore();
+  const { me, setDialog } = useStore();
   const people = copies(t);
   if (!people.length)
     return (
@@ -404,13 +404,18 @@ export function CopiesList({ t }: { t: Transfer }) {
             >
               {p.email}
             </a>
-            {p.left && !p.confirmedAt && (
+            {p.settled && !p.confirmedAt && (
+              <span className="block text-muted-foreground">
+                Settled by {p.settled.by}: “{p.settled.note}”
+              </span>
+            )}
+            {p.left && !p.confirmedAt && !p.settled && (
               <span className="block text-destructive">
                 Has left {counterparty(t.counterpartyId).name}, so can't answer
                 in Files. Contact them yourself.
               </span>
             )}
-            {p.unable && !p.confirmedAt && (
+            {p.unable && !p.confirmedAt && !p.settled && (
               <span className="block text-destructive">
                 {me.administrator
                   ? `“${p.unable.note}”`
@@ -418,15 +423,32 @@ export function CopiesList({ t }: { t: Transfer }) {
               </span>
             )}
           </span>
-          {p.confirmedAt ? (
-            <Badge className={green}>Says deleted, {date(p.confirmedAt)}</Badge>
-          ) : p.left ? (
-            <Badge variant="destructive">Contact outside Files</Badge>
-          ) : p.unable ? (
-            <Badge variant="destructive">Can't confirm</Badge>
-          ) : (
-            <Badge className={amber}>Hasn't answered</Badge>
-          )}
+          <span className="flex flex-wrap items-center gap-2">
+            {p.confirmedAt ? (
+              <Badge className={green}>
+                Says deleted, {date(p.confirmedAt)}
+              </Badge>
+            ) : p.settled ? (
+              <Badge variant="secondary">Settled outside Files</Badge>
+            ) : p.left ? (
+              <Badge variant="destructive">Contact outside Files</Badge>
+            ) : p.unable ? (
+              <Badge variant="destructive">Can't confirm</Badge>
+            ) : (
+              <Badge className={amber}>Hasn't answered</Badge>
+            )}
+            {me.administrator && !p.confirmedAt && !p.settled && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  setDialog({ type: "settle", id: t.id, who: p.who })
+                }
+              >
+                Mark settled
+              </Button>
+            )}
+          </span>
         </li>
       ))}
     </ul>
@@ -470,6 +492,11 @@ export function events(t: Transfer, staff: boolean) {
     l.push({
       at: c.at,
       text: `${c.who} says they can't confirm they deleted their copies`,
+    });
+  for (const c of t.settled ?? [])
+    l.push({
+      at: c.at,
+      text: `Copies ${c.who} had were settled outside Files, says ${c.by}: ${c.note}`,
     });
   for (const c of t.confirmed)
     l.push({ at: c.at, text: `${c.who} says they deleted their copies` });

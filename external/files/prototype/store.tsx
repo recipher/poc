@@ -23,6 +23,7 @@ export type DialogState =
         "recall" | "report" | "answer" | "mark" | "erase" | "team" | "unable";
       id: string;
     }
+  | { type: "settle"; id: string; who: string }
   | { type: "request"; id?: string; counterpartyId?: string }
   | null;
 
@@ -178,6 +179,12 @@ function useStoreValue() {
         ],
       }));
       setToast("Thank you for telling us. An Administrator will contact you.");
+    },
+    settle(id: string, who: string, note: string) {
+      patch(id, (t) => ({
+        settled: [...(t.settled ?? []), { who, at: now, by: me.name, note }],
+      }));
+      setToast(`Settled for ${who}.`);
     },
     erase(id: string, reason: string) {
       patch(id, () => ({

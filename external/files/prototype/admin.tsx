@@ -52,7 +52,7 @@ export function Misdeliveries() {
         <TableBody>
           {list.map((t) => {
             const people = copies(t);
-            const waiting = people.filter((p) => !p.confirmedAt);
+            const waiting = people.filter((p) => !p.confirmedAt && !p.settled);
             const gone = waiting.filter((p) => p.left || p.unable).length;
             const open = openId === t.id;
             return (
@@ -68,12 +68,12 @@ export function Misdeliveries() {
                     {people.length === 0 ? (
                       "Never downloaded"
                     ) : waiting.length === 0 ? (
-                      "All say deleted"
+                      "All settled"
                     ) : (
                       <span className="flex flex-wrap gap-1">
                         <Badge variant="outline">
                           {people.length - waiting.length} of {people.length}{" "}
-                          confirmed
+                          settled
                         </Badge>
                         {gone > 0 && (
                           <Badge variant="destructive">{gone} to contact</Badge>

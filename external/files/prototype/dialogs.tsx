@@ -392,6 +392,53 @@ function RequestBody({
   );
 }
 
+/** An Administrator closing one person's copies, dealt with outside Files. */
+function Settle({
+  id,
+  who,
+  close,
+}: {
+  id: string;
+  who: string;
+  close: () => void;
+}) {
+  const { settle } = useStore();
+  const [note, setNote] = React.useState("");
+  return (
+    <DialogContent>
+      <DialogHeader>
+        <DialogTitle>Settled outside Files?</DialogTitle>
+        <DialogDescription>
+          Use this once you've dealt with {who}'s copies yourself. It goes in
+          the timeline.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="settled">What was agreed?</Label>
+        <Textarea
+          id="settled"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </div>
+      <DialogFooter>
+        <Button variant="outline" onClick={close}>
+          Cancel
+        </Button>
+        <Button
+          disabled={!note.trim()}
+          onClick={() => {
+            settle(id, who, note.trim());
+            close();
+          }}
+        >
+          Mark settled
+        </Button>
+      </DialogFooter>
+    </DialogContent>
+  );
+}
+
 export function Dialogs() {
   const { dialog, setDialog, all } = useStore();
   const close = () => setDialog(null);
@@ -408,7 +455,10 @@ export function Dialogs() {
           close={close}
         />
       )}
-      {dialog && dialog.type !== "request" && t && (
+      {dialog?.type === "settle" && (
+        <Settle id={dialog.id} who={dialog.who} close={close} />
+      )}
+      {dialog && dialog.type !== "request" && dialog.type !== "settle" && t && (
         <Body key={dialog.type + t.id} t={t} type={dialog.type} close={close} />
       )}
     </Dialog>

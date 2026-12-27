@@ -207,7 +207,7 @@ function Staff() {
           ];
         const left =
           each.misdelivery && (l.sending || me.administrator)
-            ? copies(each).filter((c) => !c.confirmedAt)
+            ? copies(each).filter((c) => !c.confirmedAt && !c.settled)
             : [];
         if (left.length)
           return [

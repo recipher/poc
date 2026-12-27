@@ -83,6 +83,8 @@ export interface Transfer {
   confirmed: { who: string; at: string }[];
   /** Who has said they can't confirm it, and why: the note is for Administrators. */
   unable?: { who: string; at: string; note: string }[];
+  /** Whose copies an Administrator has settled outside Files, and how. */
+  settled?: { who: string; at: string; by: string; note: string }[];
   downloads: Download[];
 }
 export interface FileRequest {
@@ -803,7 +805,8 @@ export function look(t: Transfer, me: Persona) {
       !sending &&
       !!t.misdelivery &&
       mine.length > 0 &&
-      !t.confirmed.some((c) => c.who === me.name),
+      !t.confirmed.some((c) => c.who === me.name) &&
+      !t.settled?.some((c) => c.who === me.name),
     unopened:
       !sending &&
       !adminOnly &&
@@ -831,6 +834,7 @@ export function copies(t: Transfer) {
     ...d,
     confirmedAt: t.confirmed.find((c) => c.who === d.who)?.at,
     unable: t.unable?.find((c) => c.who === d.who),
+    settled: t.settled?.find((c) => c.who === d.who),
   }));
 }
 
