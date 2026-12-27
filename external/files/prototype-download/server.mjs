@@ -4,8 +4,19 @@
 // LAN=1 listens to the whole network, so that an iPhone can open it.
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
+import { BlockList } from "node:net";
+import { networkInterfaces } from "node:os";
 
-const listenOn = process.env.LAN ? "0.0.0.0" : "127.0.0.1";
+const listenOn = process.env.LAN ? "::" : "127.0.0.1";
+// Only this machine and its own networks: a public IPv6 address could be reached from anywhere.
+const near = new BlockList();
+for (const { address, cidr, family } of Object.values(networkInterfaces()).flat())
+  if (cidr) near.addSubnet(address.split("%")[0], Number(cidr.split("/")[1]), family.toLowerCase());
+const guard = (server) =>
+  server.on("connection", (socket) => {
+    const address = (socket.remoteAddress ?? "").split("%")[0].replace(/^::ffff:(?=\d+\.)/, "");
+    if (!address || !near.check(address, address.includes(":") ? "ipv6" : "ipv4")) socket.destroy();
+  });
 const appPage = readFileSync(new URL("./app.html", import.meta.url), "utf8");
 const downloads = []; // what Files would record
 
@@ -25,7 +36,7 @@ const send = (response, status, type, body, headers = {}) => {
 };
 
 // ---- the Shell
-createServer((request, response) => {
+guard(createServer((request, response) => {
   const host = hostOf(request);
   if (request.url === "/favicon.ico") return send(response, 404, "text/plain", "");
   send(
@@ -35,14 +46,14 @@ createServer((request, response) => {
 <header>The Shell. Everything below is the Files frame.</header>
 <iframe title="Files" src="http://${host}:4801/"></iframe>`,
   );
-}).listen(4800, listenOn);
+})).listen(4800, listenOn);
 
 // ---- Files
 const refusals = {
   recalled: [409, "This Transfer is no longer available."],
   ended: [403, "You no longer have access to this file."],
 };
-createServer((request, response) => {
+guard(createServer((request, response) => {
   const url = new URL(request.url, "http://app");
   const host = hostOf(request);
   if (url.pathname === "/") return send(response, 200, "text/html; charset=utf-8", appPage);
@@ -70,12 +81,12 @@ createServer((request, response) => {
   const link = `http://${s3Host(host)}:${port}/bucket/${scenario}?X-Amz-Expires=60&X-Amz-Signature=fake`;
   if (wantsJson) return send(response, 200, "application/json", JSON.stringify({ link, name }));
   send(response, 303, "text/plain", "", { location: link });
-}).listen(4801, listenOn);
+})).listen(4801, listenOn);
 
 // ---- "S3": the statuses and XML bodies S3 itself answers with
 const s3Error = (code, message) =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<Error><Code>${code}</Code><Message>${message}</Message><RequestId>PROTOTYPE</RequestId></Error>`;
-createServer((request, response) => {
+guard(createServer((request, response) => {
   const cors = { "access-control-allow-origin": request.headers.origin ?? "*", vary: "Origin" };
   const scenario = new URL(request.url, "http://s3").pathname.split("/").pop();
   const fail = (status, code, message) => send(response, status, "application/xml", s3Error(code, message), cors);
@@ -104,6 +115,6 @@ createServer((request, response) => {
     return;
   }
   fail(404, "NoSuchKey", "The specified key does not exist.");
-}).listen(4802, listenOn);
+})).listen(4802, listenOn);
 
 console.log("Open http://localhost:4800");
