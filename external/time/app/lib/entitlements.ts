@@ -19,6 +19,7 @@ import {
 } from "./balances.ts";
 import {
   type CarryOver,
+  employedPast,
   forecastOf,
   forecastsFrom,
   ruleEnding,
@@ -81,9 +82,14 @@ export interface TypeEntitlement {
   /**
    * In the last three months of the Leave year today falls in, given the
    * Standing days, what its end would carry over and lapse as the Policy
-   * stands.
+   * stands, for a Worker still employed the day after it.
    */
   forecast?: YearEnd;
+  /**
+   * That its end makes no Carry-over, as the Worker leaves by then
+   * (`employedPast`).
+   */
+  endsCarryingNothing?: true;
 }
 
 /** A Worker's Entitlements, this Leave year and the next. */
@@ -102,7 +108,8 @@ export interface WorkerEntitlements {
  * `adjustments` and `carryOvers`, under the
  * Policies in use and the Types there are, on `today`. Given their
  * Standing `days`, each Carry-over's Lapse is taken off once it has
- * expired, and the year's end forecast in its last three months; given
+ * expired, and the year's end forecast in its last three months, unless
+ * they leave by then; given
  * the day carry-over went live (`goLive`), a Type with no Carry-over into
  * this Leave year says why. Given what their Holidays are counted from
  * (`holidays`), the Type they float into gains its Floating Holidays.
@@ -247,10 +254,12 @@ export function workerEntitlements({
           ({ yearFirstDay, yearLastDay }) =>
             yearFirstDay <= start && yearLastDay >= start,
         );
+      const carriesOver = employedPast(employment.leavingDate, current);
       const forecasting =
         use !== undefined &&
         today >= forecastsFrom(current) &&
-        today <= current.end;
+        today <= current.end &&
+        carriesOver;
       const used = (use?.days ?? [])
         .filter(({ date }) => date >= current.start && date <= current.end)
         .reduce((total, { amount }) => total + amount, 0);
@@ -273,6 +282,7 @@ export function workerEntitlements({
                 ),
               }
             : {}),
+          ...(!carriesOver && { endsCarryingNothing: true as const }),
           closed: { current: closedAt(current), next: closedAt(next) },
           ...(goLive !== undefined && !entitlement.carryOvers
             ? { none: noCarryOverText(current, employment, goLive) }

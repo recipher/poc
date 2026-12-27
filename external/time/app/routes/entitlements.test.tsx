@@ -1782,3 +1782,108 @@ describe("Protected days in the Entitlements Section", () => {
     );
   });
 });
+
+describe("the end of a Leave year a Worker isn't employed past", () => {
+  // Of 10 days of Study leave, up to 5 carry for 3 months, for a Worker
+  // still employed the day after the Leave year ends, 1 January 2027.
+  const leavers = [
+    { name: "Avery Leaver", leavingDate: "2026-08-31" },
+    { name: "Blair Leaver", leavingDate: "2026-11-30" },
+    { name: "Casey Leaver", leavingDate: "2026-12-31" },
+    { name: "Drew Leaver", leavingDate: "2027-01-01" },
+  ];
+
+  beforeAll(async () => {
+    const study = await policies.addType({
+      name: "Study leave",
+      family: "leave",
+    });
+    if (!study.ok) throw new Error("Study leave was refused");
+    const { id } = await policies.defaultPolicy();
+    await policies.setPolicyType(id, study.value.id, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 10,
+        carryOver: {
+          tiers: [{ cap: 5, expiryMonths: 3 }],
+          deficitCarries: false,
+          protectedBy: [],
+        },
+      },
+    });
+    await owner
+      .insertInto("workerCopies")
+      .values(
+        leavers.map(({ name, leavingDate }, index) => ({
+          id: `01KH0000000000000000WL000${index}`,
+          name,
+          role: "Apprentice",
+          status: "Active",
+          location: "Nukuʻalofa",
+          country: "TO" as const,
+          region: null,
+          email: `leaver${index}@example.com`,
+          startDate: "2020-01-06",
+          leavingDate,
+          accountId: null,
+          payGroupId: null,
+          archived: false,
+          version: 1,
+        })),
+      )
+      .execute();
+  });
+
+  it("isn't forecast in the Carry-overs view, as no Carry-over will be made", async () => {
+    open("/entitlements?q=leaver&view=carry-overs", "2026-11-01");
+    const forecast = within(
+      await screen.findByRole("table", {
+        name: "Ending in the next three months",
+      }),
+    );
+
+    expect(
+      forecast
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => row.getAttribute("aria-label"))
+        .filter((label) => label!.endsWith("Study leave")),
+    ).toEqual(["Drew Leaver, Study leave"]);
+  });
+
+  /** What the Adjustment dialog says of `name`'s next Leave year on `today`. */
+  async function nextYearOf(name: string, today: string) {
+    open("/entitlements?q=leaver", today);
+    fireEvent.click(await cell(name, "Study leave"));
+    const shown = await dialog();
+    fireEvent.click(shown.getByRole("radio", { name: /Next Leave year/ }));
+    expect(shown.getByText(/^Study leave Entitlement: /)).toBeVisible();
+    return shown;
+  }
+
+  it.each([
+    ["Blair Leaver", "2026-06-15"],
+    ["Blair Leaver", "2026-11-01"],
+    ["Casey Leaver", "2026-11-01"],
+  ])(
+    "isn't said to make a Carry-over in the Adjustment dialog, for %s on %s",
+    async (name, today) => {
+      const shown = await nextYearOf(name, today);
+
+      expect(shown.queryByText(/Carry-over is fixed/)).toBeNull();
+      expect(shown.queryByText(/will carry over/)).toBeNull();
+    },
+  );
+
+  it("is still said to in the Adjustment dialog for a Worker employed the day after", async () => {
+    const shown = await nextYearOf("Drew Leaver", "2026-11-01");
+
+    expect(
+      shown.getByText(
+        "Next Leave year’s Carry-over is fixed when this one ends, on 31 Dec 2026. On 31 Dec: 5 days will carry over · 5 days will lapse, usable to 31 Mar, as the Policy stands. An Adjustment made now is on top of it.",
+      ),
+    ).toBeVisible();
+  });
+});
