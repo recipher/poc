@@ -8,21 +8,19 @@ import { newId, type Result, SYSTEM } from "@poc/db";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { pausingTimeOff } from "../lib/accrual.ts";
-import { balancesOf } from "../lib/balances.ts";
-import { proRateByOf } from "../lib/effective-policy.ts";
-import { floatingOf } from "../lib/floating-holidays.ts";
-import { leaveYearHolding, leaveYearsBetween } from "../lib/leave-year.ts";
+import { leaveYearsBetween } from "../lib/leave-year.ts";
 import type { PatternEffect } from "../lib/pattern-effect.ts";
-import { standingState, standingStates } from "../lib/time-off.ts";
-import { announcesNothing, readCarryOvers } from "./carry-overs.server.ts";
-import { readAdjustments } from "./entitlements.server.ts";
-import { readHeldHolidays } from "./held-holidays.server.ts";
-import { readPatterns, workingPatternsOf } from "./held-patterns.server.ts";
+import {
+  countsAsItsType,
+  standingState,
+  standingStates,
+} from "../lib/time-off.ts";
+import { announcesNothing } from "./carry-overs.server.ts";
+import { workingPatternsOf } from "./held-patterns.server.ts";
+import { leaveYearFigures } from "./leave-year-figures.server.ts";
 import { writeOpenAbsence } from "./open-absence.server.ts";
 import { recountPatternSpan } from "./recount.server.ts";
 import { lockWorker, unitOf } from "./time-off-core.server.ts";
-import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
 import {
   type NewWorkingPattern,
@@ -186,80 +184,39 @@ async function figuresOf(
   today: string,
   now: Date,
 ) {
-  const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
   const timesheet = createTimesheetData(trx, SYSTEM, announcesNothing);
-  const [found, adjustments, carryOvers, held, patterns, totals, missing] =
-    await Promise.all([
-      reads.workerPolicy(workerId),
-      readAdjustments(trx, [workerId]),
-      readCarryOvers(trx, [workerId]),
-      readHeldHolidays(trx, [workerId]),
-      readPatterns(trx, [workerId]),
-      totalsOf(trx, workerId),
-      timesheet.missingDays(workerId, now),
-    ]);
-  if (!found) return { balances: [], timeOff: totals, missing };
-  const { worker, policy, leaveYears } = found;
-  const { bounds: first } = leaveYearHolding(leaveYears, from);
-  const days = await reads.standingDays(
-    workerId,
-    // The whole Leave year `from` falls in: its Balance counts all of it.
-    first.start,
-    "9999-12-31",
+  const [{ timeOff, lastDay }, missing] = await Promise.all([
+    totalsOf(trx, workerId, today),
+    timesheet.missingDays(workerId, now),
+  ]);
+  const figures = await leaveYearFigures(trx, [workerId], {
     today,
+    years: ({ leaveYears }) => leaveYearsBetween(leaveYears, from, lastDay),
+  });
+  const years = figures.get(workerId)?.years ?? [];
+  const balances = years.flatMap((figured) =>
+    figured.balances.map((balance) => ({
+      key: `${balance.type.id} ${balance.bounds.start}`,
+      typeId: balance.type.id,
+      typeName: balance.type.name,
+      unit: balance.unit,
+      bounds: balance.bounds,
+      figures: {
+        entitlement: balance.entitlement.days,
+        takenAndBooked: balance.taken + balance.booked + balance.awaiting,
+        left: balance.left,
+      },
+    })),
   );
-  const years = leaveYearsBetween(
-    leaveYears,
-    from,
-    days.reduce((last, { date }) => (date > last ? date : last), today),
-  );
-  const end = years.at(-1)?.bounds.end ?? first.end;
-  const holidays = held.get(workerId);
-  const floatingInto = holidays && floatingOf(policy, holidays);
-  // What pauses a Type's Accrual in those years (ADR 0097).
-  const pausing = await pausingTimeOff(
-    policy,
-    { start: first.start, end },
-    (from, to) => reads.standingTimeOff(workerId, from, to),
-  );
-  const balances = [];
-  for (const leaveYear of years) {
-    for (const balance of balancesOf({
-      leaveYear,
-      types: policy.types,
-      startDate: worker.startDate,
-      serviceDate: worker.serviceDate,
-      leavingDate: worker.leavingDate,
-      days,
-      pausing,
-      today,
-      adjustments,
-      carryOvers,
-      floatingInto,
-      standardDay: policy.standardDay.minutes,
-      ...(holidays
-        ? proRateByOf(policy, { workingWeek: holidays.workingWeek, patterns })
-        : { patterns }),
-    })) {
-      balances.push({
-        key: `${balance.type.id} ${balance.bounds.start}`,
-        typeId: balance.type.id,
-        typeName: balance.type.name,
-        unit: balance.unit,
-        bounds: balance.bounds,
-        figures: {
-          entitlement: balance.entitlement.days,
-          takenAndBooked: balance.taken + balance.booked + balance.awaiting,
-          left: balance.left,
-        },
-      });
-    }
-  }
-  return { balances, timeOff: totals, missing };
+  return { balances, timeOff, missing };
 }
 
-/** The total counted of each of the Worker's Standing Time off, by first day. */
-async function totalsOf(trx: Transaction<DB>, workerId: string) {
+/**
+ * The total counted of each of the Worker's Standing Time off, by first day,
+ * and the last day one that counts as its Type does counts, or `today` if
+ * that's later (`lastDay`): the last a Balance may hold.
+ */
+async function totalsOf(trx: Transaction<DB>, workerId: string, today: string) {
   const rows = await trx
     .selectFrom("timeOff")
     .innerJoin("types", "types.id", "timeOff.typeId")
@@ -275,6 +232,7 @@ async function totalsOf(trx: Transaction<DB>, workerId: string) {
       "timeOff.state",
       sql<string>`coalesce(sum(time_off_days.amount), 0)`.as("days"),
       sql<string>`coalesce(sum(time_off_days.minutes), 0)`.as("minutes"),
+      (eb) => eb.fn.max("timeOffDays.date").as("lastCounted"),
     ])
     .where("timeOff.workerId", "=", workerId)
     .where("timeOff.state", "in", standingStates)
@@ -282,18 +240,31 @@ async function totalsOf(trx: Transaction<DB>, workerId: string) {
     .orderBy("timeOff.firstDay")
     .orderBy("timeOff.id")
     .execute();
-  return Promise.all(
+  const lastDay = rows
+    .filter(countsAsItsType)
+    .reduce(
+      (last, { lastCounted }) =>
+        lastCounted !== null && lastCounted > last ? lastCounted : last,
+      today,
+    );
+  const timeOff = await Promise.all(
     rows.map(
       async ({
-        days,
-        minutes,
+        id,
+        typeName,
+        firstDay,
+        lastDay,
         state,
         typeId,
         arrivalId,
         occasionId,
-        ...timeOff
+        days,
+        minutes,
       }) => ({
-        ...timeOff,
+        id,
+        typeName,
+        firstDay,
+        lastDay,
         state: standingState(state),
         unit: await unitOf(trx, {
           workerId,
@@ -305,4 +276,5 @@ async function totalsOf(trx: Transaction<DB>, workerId: string) {
       }),
     ),
   );
+  return { timeOff, lastDay };
 }

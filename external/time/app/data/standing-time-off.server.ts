@@ -7,13 +7,25 @@ import { type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { StandingDay } from "../lib/balances.ts";
-import { standingStates, type TimeOffState } from "../lib/time-off.ts";
-import { openSinceOf } from "./open-absence.server.ts";
+import { addDays } from "../lib/days.ts";
+import type { ArrivalUnit, OccasionUnit } from "../lib/policies.ts";
 import {
+  type CountedDay,
+  countOpenAbsence,
+  standingState,
+  standingStates,
+  type TimeOffState,
+} from "../lib/time-off.ts";
+import { workingCalendarOf } from "../lib/working-days.ts";
+import {
+  type OverlappingTimeOff,
+  spansOf,
   type TimeOff,
   timeOffOf,
   timeOffQuery,
+  yearsTouching,
 } from "./time-off-core.server.ts";
+import { workingCalendarInputs } from "./workers.server.ts";
 import { groupedBy } from "../lib/grouped.ts";
 
 /** A Worker, and the days asked of them, `from` to `to`. */
@@ -86,74 +98,308 @@ export async function readTimeOffTouching<State extends TimeOffState>(
 }
 
 /**
+ * The Standing Open Absence of each Worker with `workerIds` who has some,
+ * by Worker, read in one go, with the days it counts
+ * since its last write through `today`, or through their Leaving date when
+ * that's earlier, as their Copy holds it: Open Absence counts nothing after
+ * it. By the calendar now, less the days of the Time off it runs into (ADR
+ * 0066), and what it runs into so far. For an Occasion, in the unit it
+ * fixed (`occasionUnit`).
+ */
+export async function openSinceOf(
+  on: Kysely<DB>,
+  workerIds: readonly string[],
+  today: string,
+) {
+  if (workerIds.length === 0) return new Map<string, never>();
+  const absences = await on
+    .selectFrom("timeOff")
+    .innerJoin("workerCopies", "workerCopies.id", "timeOff.workerId")
+    .leftJoin("occasions", "occasions.id", "timeOff.occasionId")
+    .select([
+      "timeOff.id",
+      "timeOff.workerId",
+      "timeOff.typeId",
+      "timeOff.occasionId",
+      "occasions.unit as occasionUnit",
+      "timeOff.firstDay",
+      "timeOff.startsAfternoon",
+      "timeOff.countedTo",
+      "workerCopies.leavingDate",
+      (eb) =>
+        eb
+          .selectFrom("timeOffDays")
+          .select((days) => days.fn.max("date").as("lastCounted"))
+          .whereRef("timeOffDays.timeOffId", "=", "timeOff.id")
+          .as("lastCounted"),
+    ])
+    .where("timeOff.workerId", "=", sql<string>`any(${[...workerIds]}::text[])`)
+    .where("timeOff.state", "=", "recorded")
+    .where("timeOff.lastDay", "is", null)
+    .execute();
+  // Only a Worker with Open Absence, one at most each, is read further.
+  const toCount = absences.map((open) => {
+    const since = open.countedTo ?? open.lastCounted;
+    return {
+      open,
+      from: since === null ? open.firstDay : addDays(since, 1),
+      through: countedThrough(today, open.leavingDate),
+    };
+  });
+  const counting = toCount.filter(({ from, through }) => from <= through);
+  const [touching, calendars] = await Promise.all([
+    readTimeOffTouching(
+      on,
+      absences.map(({ workerId, firstDay }) => ({
+        workerId,
+        from: firstDay,
+        to: today,
+      })),
+      standingStates,
+    ),
+    workingCalendarInputs(
+      on,
+      counting.map(({ open }) => open.workerId),
+      [
+        ...new Set(
+          counting.flatMap(({ open, through }) =>
+            yearsTouching(open.firstDay, through),
+          ),
+        ),
+      ],
+    ),
+  ]);
+  return new Map(
+    toCount.map(({ open, from, through }) => {
+      const runsInto = touching
+        .get(open.workerId)!
+        .filter(({ lastDay }) => lastDay !== null)
+        .map(overlappingOf);
+      const calendar = calendars.get(open.workerId);
+      const days: CountedDay[] = calendar
+        ? countOpenAbsence(
+            workingCalendarOf(calendar),
+            open,
+            through,
+            spansOf(runsInto),
+            open.occasionUnit ?? undefined,
+          ).days.filter(({ date }) => date >= from)
+        : [];
+      return [open.workerId, { open, runsInto, days }] as const;
+    }),
+  );
+}
+
+/** What Time off that Open Absence runs into is shown and counted by. */
+const overlappingOf = ({
+  id,
+  typeName,
+  state,
+  firstDay,
+  lastDay,
+  startsAfternoon,
+  endsMorning,
+}: TimeOff): OverlappingTimeOff => ({
+  id,
+  typeName,
+  state,
+  firstDay,
+  lastDay,
+  startsAfternoon,
+  endsMorning,
+});
+
+/** `openSinceOf` one Worker, or nothing where they have none. */
+export const openSince = async (
+  on: Kysely<DB>,
+  workerId: string,
+  today: string,
+) => (await openSinceOf(on, [workerId], today)).get(workerId);
+
+/**
+ * The last day Open Absence counts through on `today`: today, or the
+ * Leaving date `leavingDate` when that's earlier.
+ */
+export const countedThrough = (today: string, leavingDate: string | null) =>
+  leavingDate !== null && leavingDate < today ? leavingDate : today;
+
+/** Each Worker's Open Absence, as `openSinceOf` reads it. */
+type OpenSince = Awaited<ReturnType<typeof openSinceOf>>;
+
+/** `openSinceOf` the Workers of `spans`. */
+const openIn = (
+  db: Kysely<DB>,
+  spans: readonly WorkerSpan[],
+  today: string,
+): Promise<OpenSince> =>
+  openSinceOf(
+    db,
+    spans.map(({ workerId }) => workerId),
+    today,
+  );
+
+/** The counted days of the Standing Time off of the Workers of `spans`, by date, as a query. */
+function countedDaysQuery(db: Kysely<DB>, spans: readonly WorkerSpan[]) {
+  const { ofWorkers, first, last } = reachOf(spans);
+  return db
+    .selectFrom("timeOffDays")
+    .innerJoin("timeOff", "timeOff.id", "timeOffDays.timeOffId")
+    .select([
+      "timeOff.workerId",
+      "timeOff.typeId",
+      "timeOff.state",
+      "timeOffDays.date",
+      "timeOffDays.amount",
+      "timeOffDays.minutes",
+    ])
+    .where("timeOff.workerId", "=", ofWorkers)
+    .where("timeOff.state", "in", standingStates)
+    .where("timeOffDays.date", ">=", first)
+    .where("timeOffDays.date", "<=", last)
+    .orderBy("timeOffDays.date")
+    .orderBy("timeOff.id");
+}
+
+/** Whether a day falls in a span. */
+const inSpan = ({ date }: { date: string }, { from, to }: WorkerSpan) =>
+  date >= from && date <= to;
+
+/** A row of `countedDaysQuery` as the day it counts. */
+const standingDayOf = ({
+  typeId,
+  state,
+  date,
+  amount,
+  minutes,
+}: {
+  typeId: string;
+  state: string;
+  date: string;
+  amount: string;
+  minutes: number;
+}): StandingDay => ({
+  typeId,
+  state: standingState(state),
+  date,
+  amount: Number(amount),
+  minutes,
+});
+
+/** `days` with those of a Worker's Open Absence in `span` since its last write, by date. */
+const withOpen = <Day extends StandingDay>(
+  days: readonly Day[],
+  span: WorkerSpan,
+  worked: readonly Day[],
+): Day[] =>
+  [...days, ...worked.filter((day) => inSpan(day, span))].sort((a, b) =>
+    a.date.localeCompare(b.date),
+  );
+
+/**
  * Each counted day in each of `spans`, a span a Worker, of their Standing
  * Time off, as `TimeOffReads.standingDays` says. Open Absence's days since
- * its last write are read for those with some alone.
+ * its last write are read for those with some alone, unless `open` has them.
  */
 export async function readStandingDays(
   db: Kysely<DB>,
   spans: readonly WorkerSpan[],
   today: string,
+  open: OpenSince | Promise<OpenSince> = openIn(db, spans, today),
 ): Promise<Map<string, StandingDay[]>> {
   if (spans.length === 0) return new Map();
-  const { ofWorkers, first, last } = reachOf(spans);
-  const [rows, open] = await Promise.all([
-    db
-      .selectFrom("timeOffDays")
-      .innerJoin("timeOff", "timeOff.id", "timeOffDays.timeOffId")
-      .select([
-        "timeOff.workerId",
-        "timeOff.typeId",
-        "timeOff.state",
-        "timeOffDays.date",
-        "timeOffDays.amount",
-        "timeOffDays.minutes",
-      ])
-      .where("timeOff.workerId", "=", ofWorkers)
-      .where("timeOff.state", "in", standingStates)
+  const [rows, opens] = await Promise.all([
+    countedDaysQuery(db, spans)
       // Time off for an Arrival or an Occasion counts against it alone,
       // in its own unit.
       .where("timeOff.arrivalId", "is", null)
       .where("timeOff.occasionId", "is", null)
-      .where("timeOffDays.date", ">=", first)
-      .where("timeOffDays.date", "<=", last)
-      .orderBy("timeOffDays.date")
-      .orderBy("timeOff.id")
       .execute(),
-    openSinceOf(
-      db,
-      spans.map(({ workerId }) => workerId),
-      today,
-    ),
+    open,
   ]);
-  const within = ({ date }: { date: string }, { from, to }: WorkerSpan) =>
-    date >= from && date <= to;
-  const stored = bySpan(spans, rows, within);
+  const stored = bySpan(spans, rows, inSpan);
   return new Map(
     spans.map((span) => {
-      const days = stored.get(span.workerId)!.map((row) => ({
-        typeId: row.typeId,
-        state: row.state as StandingDay["state"],
-        date: row.date,
-        amount: Number(row.amount),
-        minutes: row.minutes,
-      }));
-      const since = open.get(span.workerId);
-      if (!since || since.open.occasionId !== null)
+      const days = stored.get(span.workerId)!.map(standingDayOf);
+      const since = opens.get(span.workerId);
+      if (!since || since.open.occasionId !== null) {
         return [span.workerId, days];
-      const workedOut = since.days
-        .filter((day) => within(day, span))
-        .map(({ date, amount, minutes }) => ({
-          typeId: since.open.typeId,
-          state: "recorded" as const,
-          date,
-          amount,
-          minutes,
-        }));
-      return [
-        span.workerId,
-        [...days, ...workedOut].sort((a, b) => a.date.localeCompare(b.date)),
-      ];
+      }
+      const { typeId } = since.open;
+      const worked = since.days.map((day): StandingDay => ({
+        ...day,
+        typeId,
+        state: "recorded",
+      }));
+      return [span.workerId, withOpen(days, span, worked)];
+    }),
+  );
+}
+
+/**
+ * Each counted day in each of `spans`, a span a Worker, of their Standing
+ * leave for an Arrival, as `TimeOffReads.arrivalDays` says.
+ */
+export async function readArrivalDays(
+  db: Kysely<DB>,
+  spans: readonly WorkerSpan[],
+): Promise<Map<string, (StandingDay & { unit: ArrivalUnit })[]>> {
+  if (spans.length === 0) return new Map();
+  const rows = await countedDaysQuery(db, spans)
+    .innerJoin("arrivalTypes", (join) =>
+      join
+        .onRef("arrivalTypes.arrivalId", "=", "timeOff.arrivalId")
+        .onRef("arrivalTypes.typeId", "=", "timeOff.typeId"),
+    )
+    .select("arrivalTypes.unit")
+    .execute();
+  const stored = bySpan(spans, rows, inSpan);
+  return new Map(
+    spans.map(({ workerId }) => [
+      workerId,
+      stored.get(workerId)!.map((row) => ({
+        ...standingDayOf(row),
+        unit: row.unit as ArrivalUnit,
+      })),
+    ]),
+  );
+}
+
+/**
+ * Each counted day in each of `spans`, a span a Worker, of their Standing
+ * Time off for an Occasion, as `TimeOffReads.occasionDays` says, its Open
+ * Absence as `readStandingDays` has it.
+ */
+export async function readOccasionDays(
+  db: Kysely<DB>,
+  spans: readonly WorkerSpan[],
+  today: string,
+  open: OpenSince | Promise<OpenSince> = openIn(db, spans, today),
+): Promise<Map<string, (StandingDay & { unit: OccasionUnit })[]>> {
+  if (spans.length === 0) return new Map();
+  const [rows, opens] = await Promise.all([
+    countedDaysQuery(db, spans)
+      .innerJoin("occasions", "occasions.id", "timeOff.occasionId")
+      .select("occasions.unit")
+      .execute(),
+    open,
+  ]);
+  const stored = bySpan(spans, rows, inSpan);
+  return new Map(
+    spans.map((span) => {
+      const days = stored
+        .get(span.workerId)!
+        .map((row) => ({ ...standingDayOf(row), unit: row.unit }));
+      const since = opens.get(span.workerId);
+      const unit = since?.open.occasionUnit ?? null;
+      if (!since || unit === null) return [span.workerId, days];
+      const { typeId } = since.open;
+      const worked = since.days.map((day) => ({
+        ...day,
+        typeId,
+        state: "recorded" as const,
+        unit,
+      }));
+      return [span.workerId, withOpen(days, span, worked)];
     }),
   );
 }

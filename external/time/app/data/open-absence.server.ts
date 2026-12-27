@@ -1,7 +1,8 @@
 /**
- * Open Absence: reporting it, counting it on read and writing it up to
- * today, giving it back the days other Time off frees, ending it, and an
- * Approver's correction of its first day (ADRs 0066, 0067).
+ * Open Absence: reporting it, writing it up to today, giving it back the
+ * days other Time off frees, ending it, and an Approver's correction of its
+ * first day (ADRs 0066, 0067). `standing-time-off.server.ts` counts it on
+ * read.
  */
 import { newId, type Author, type Result } from "@poc/db";
 import {
@@ -72,6 +73,7 @@ import {
   announceChanged,
   lockWorker,
 } from "./time-off-core.server.ts";
+import { countedThrough, openSince } from "./standing-time-off.server.ts";
 import type { TimeOffReads } from "./time-off-reads.server.ts";
 
 /**
@@ -166,97 +168,6 @@ export type CorrectOpenAbsenceResult =
     >
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
   | OutsideEmploymentFailure;
-
-/**
- * The Standing Open Absence of each Worker with `workerIds` who has some,
- * by Worker, read in one go, with the days it counts
- * since its last write through `today`, or through their Leaving date when
- * that's earlier, as their Copy holds it: Open Absence counts nothing after
- * it. By the calendar now, less the days of the Time off it runs into (ADR
- * 0066), and what it runs into so far. For an Occasion, in the unit it
- * fixed (`occasionUnit`).
- */
-export const openSinceOf = async (
-  on: Kysely<DB>,
-  workerIds: readonly string[],
-  today: string,
-) => {
-  const absences = await on
-    .selectFrom("timeOff")
-    .innerJoin("workerCopies", "workerCopies.id", "timeOff.workerId")
-    .leftJoin("occasions", "occasions.id", "timeOff.occasionId")
-    .select([
-      "timeOff.id",
-      "timeOff.workerId",
-      "timeOff.typeId",
-      "timeOff.occasionId",
-      "occasions.unit as occasionUnit",
-      "timeOff.firstDay",
-      "timeOff.startsAfternoon",
-      "timeOff.countedTo",
-      "workerCopies.leavingDate",
-      (eb) =>
-        eb
-          .selectFrom("timeOffDays")
-          .select((days) => days.fn.max("date").as("lastCounted"))
-          .whereRef("timeOffDays.timeOffId", "=", "timeOff.id")
-          .as("lastCounted"),
-    ])
-    .where("timeOff.workerId", "=", sql<string>`any(${[...workerIds]}::text[])`)
-    .where("timeOff.state", "=", "recorded")
-    .where("timeOff.lastDay", "is", null)
-    .execute();
-  // Only a Worker with Open Absence, one at most each, is read further.
-  const since = await Promise.all(
-    absences.map(async (open) => {
-      const { workerId } = open;
-      const runsInto = await standingWithin(
-        on,
-        workerId,
-        open.firstDay,
-        today,
-        open.id,
-      );
-      const through = countedThrough(today, open.leavingDate);
-      const since = open.countedTo ?? open.lastCounted;
-      const from = since === null ? open.firstDay : addDays(since, 1);
-      let days: CountedDay[] = [];
-      if (from <= through) {
-        const calendar = await calendarFor(
-          on,
-          workerId,
-          open.firstDay,
-          through,
-        );
-        days = calendar
-          ? countOpenAbsence(
-              calendar,
-              open,
-              through,
-              spansOf(runsInto),
-              open.occasionUnit ?? undefined,
-            ).days.filter(({ date }) => date >= from)
-          : [];
-      }
-      return [workerId, { open, runsInto, days }] as const;
-    }),
-  );
-  return new Map(since);
-};
-
-/** `openSinceOf` one Worker, or nothing where they have none. */
-export const openSince = async (
-  on: Kysely<DB>,
-  workerId: string,
-  today: string,
-) => (await openSinceOf(on, [workerId], today)).get(workerId);
-
-/**
- * The last day Open Absence counts through on `today`: today, or the
- * Leaving date `leavingDate` when that's earlier.
- */
-export const countedThrough = (today: string, leavingDate: string | null) =>
-  leavingDate !== null && leavingDate < today ? leavingDate : today;
 
 /**
  * Writes the Worker's Standing Open Absence, if any, up to `today` in

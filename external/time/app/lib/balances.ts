@@ -24,6 +24,7 @@ import {
   type CarriedUse,
   type CarryOver,
   carryOverIn,
+  employedPast,
   forecastOf,
   forecastsFrom,
   partsTotalOfCarryOver,
@@ -682,7 +683,7 @@ export interface NoneYet {
  * gives their Entitlement of the Type, counted by `counting`, in another of
  * their `leaveYears`, with its `service`.
  */
-export function noneYetOf({
+function noneYetOf({
   entitlement,
   bounds,
   leaveYears,
@@ -946,7 +947,7 @@ export function balancesOf({
       ? yearEndedOf(ended)
       : today >= forecastsFrom(bounds) &&
           today <= bounds.end &&
-          (leavingDate === null || leavingDate > bounds.end)
+          employedPast(leavingDate, bounds)
         ? forecastOf(
             left,
             proRatedRule(rule, entitlement, unit),
@@ -1019,7 +1020,7 @@ export function proRatedRule(
  * year `bounds`, of the Standing `days` given, what its end would newly
  * protect at most (ADR 0085).
  */
-export function coveredOf(
+function coveredOf(
   rule: CarryOverRule,
   bounds: LeaveYearBounds,
   days: readonly StandingDay[],
@@ -1045,7 +1046,7 @@ export function coveredOf(
  * ordinary rule that lapse by its end are counted among what does. None
  * without any.
  */
-export function protectedAtEndOf(
+function protectedAtEndOf(
   { carryOvers = [], uses, partUses }: Entitlement,
   { bounds, cutFrom }: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
   covered = 0,

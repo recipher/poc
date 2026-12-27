@@ -6,12 +6,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { noCarryOver } from "../lib/policies.ts";
-import {
-  entitlementsOfWorkers,
-  entitlementsPageData,
-} from "./entitlements-page.server.ts";
+import { entitlementsPageData } from "./entitlements-page.server.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
+import { policyPageData } from "./policy-page.server.ts";
 import { receive } from "./receive.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
@@ -108,18 +106,16 @@ describe("A Worker with a Service date", () => {
   });
 
   it("has it among a Policy's Workers", async () => {
-    const { workers } = await policies.workersUnder(
-      { country: null, accountId: null },
-      { page: 1, size: 200 },
-    );
-    const theirs = await entitlementsOfWorkers(policies, {
-      workers,
-      adjustments: [],
-      carryOvers: [],
-      held: new Map(),
+    const added = await policies.addPolicy(lotte.country, null);
+    if (!added.ok) throw new Error("Her Country's Policy was refused");
+    const { workers } = await policyPageData(
+      policies,
+      entitlements,
+      added.value,
+      { view: "settings", page: 1 },
       today,
-    });
-    expect(theirs.get(lotte.id)).toMatchObject({
+    );
+    expect(workers.find(({ id }) => id === lotte.id)).toMatchObject({
       leaveYear: { start: "2027-01-01", end: "2027-12-31" },
       entitlements: [{ entitlement: { allowance: 36 } }],
     });

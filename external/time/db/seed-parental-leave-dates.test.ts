@@ -4,7 +4,7 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { readCarryOvers } from "../app/data/carry-overs.server.ts";
+import { readCarryOvers } from "../app/data/held-carry-overs.server.ts";
 import { createTimeOffData } from "../app/data/time-off.server.ts";
 import { seededWorkers } from "./seeded-workers.ts";
 import { seedParentalLeave } from "./seed-parental-leave.ts";

@@ -86,6 +86,63 @@ describe("approving a request that counts per Leave year", () => {
   });
 });
 
+describe("approving a request in a Leave year with something to come", () => {
+  const approving = (leaves: Parameters<typeof approvingOf>[0]["leaves"]) =>
+    approvingOf({
+      ...nothing,
+      typeName: "Annual leave",
+      leaves,
+      carriedUsed: ["Uses 2 days carried over."],
+    });
+  const noneYet = { from: "2028-04-01", days: 10 };
+
+  it("says there's none yet, and from when there is, once for years that wait alike", () => {
+    expect(
+      approving([
+        { ...year(2026), days: 2, left: -2, more: 2, noneYet },
+        // Another request is over already.
+        { ...year(2027), days: 1, left: -4, more: 1, noneYet },
+      ]),
+    ).toEqual({
+      agrees: [
+        {
+          line: "That’s 2 days more Annual leave than is left in the Leave year to 31 Dec 2026.",
+        },
+        {
+          line: "That’s 1 day more Annual leave than is left in the Leave year to 31 Dec 2027.",
+        },
+      ],
+      left: [
+        "Left in the Leave year to 31 Dec 2026: None yet → 2 days over",
+        "Left in the Leave year to 31 Dec 2027: 3 days over → 4 days over",
+      ],
+      notes: [
+        "No Annual leave until 1 Apr 2028, when 10 days are theirs.",
+        "Uses 2 days carried over.",
+      ],
+    });
+  });
+
+  it("says the Step still to come the Allowance rests on, naming the Leave year", () => {
+    const stepToCome = {
+      months: 60,
+      allowance: 30,
+      reachedOn: "2027-07-01",
+      proRated: false,
+    };
+    expect(
+      approving([{ ...year(2027), days: 2, left: 28, more: 0, stepToCome }]),
+    ).toEqual({
+      agrees: [],
+      left: ["Left: 30 days → 28 days"],
+      notes: [
+        "The Leave year to 31 Dec 2027 has 30 days throughout, for the 5 years’ service reached on 1 Jul 2027.",
+        "Uses 2 days carried over.",
+      ],
+    });
+  });
+});
+
 describe("approving a request for an Arrival", () => {
   it("with no limit has nothing left to give, only its last day", () => {
     expect(

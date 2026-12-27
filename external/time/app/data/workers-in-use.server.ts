@@ -2,73 +2,16 @@
 // use, not Archived, each with their Effective Policy today, read the one
 // way. `remindCarryOvers` reads its Workers through their Carry-overs, so
 // it takes only the columns and the Policies.
-import { SYSTEM } from "@poc/db";
-import { type ExpressionBuilder, type Kysely, sql } from "kysely";
+import { type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import {
-  effectivePolicy,
-  type EffectivePolicy,
-} from "../lib/effective-policy.ts";
+import type { EffectivePolicy } from "../lib/effective-policy.ts";
 import type { Type } from "../lib/policies.ts";
-import { announcesNothing } from "./carry-overs.server.ts";
-import { createPoliciesData } from "./policies.server.ts";
-
-/**
- * What a Worker's Effective Policy and employment are read from, in a
- * query of `workerCopies` left-joined to `accountCopies`: their Account
- * counts as not Archived when they have none, or Time doesn't hold it.
- */
-export const policyWorkerColumns = (
-  eb: ExpressionBuilder<DB, "workerCopies" | "accountCopies">,
-) =>
-  [
-    "workerCopies.country",
-    "workerCopies.accountId",
-    "workerCopies.startDate",
-    "workerCopies.serviceDate",
-    "workerCopies.leavingDate",
-    eb.fn
-      .coalesce("accountCopies.archived", eb.val(false))
-      .as("accountArchived"),
-  ] as const;
-
-/** A Worker, as their Effective Policy is resolved for them. */
-export interface PolicyWorker {
-  country: string;
-  accountId: string | null;
-  accountArchived: boolean;
-}
-
-/** Every Type, Archived or not, and each Worker's Effective Policy by them. */
-export interface EffectivePolicies {
-  types: Type[];
-  policyOf: (worker: PolicyWorker) => EffectivePolicy;
-}
-
-/**
- * The Policies in use and every Type, read once from `db`: resolves to
- * the Types, and each Worker's Effective Policy by them.
- */
-export async function effectivePolicies(
-  db: Kysely<DB>,
-): Promise<EffectivePolicies> {
-  const policies = createPoliciesData(db, SYSTEM, announcesNothing);
-  const [inUse, types] = await Promise.all([
-    policies.policiesInUse(),
-    policies.listTypes(),
-  ]);
-  return {
-    types,
-    policyOf: (worker) =>
-      effectivePolicy({
-        policies: inUse,
-        types,
-        worker,
-        accountArchived: worker.accountArchived,
-      }),
-  };
-}
+import {
+  effectivePolicies,
+  policyWorkerColumns,
+  type PolicyWorker,
+} from "./effective-policies.server.ts";
 
 /** A Worker in use, with their Effective Policy today. */
 export interface WorkerWithPolicy extends PolicyWorker {

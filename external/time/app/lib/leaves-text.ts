@@ -20,7 +20,7 @@ import type { LeaveYearBounds } from "./leave-year.ts";
 import { amountText, type DayUnit } from "./policies.ts";
 import { yearUsesOf } from "./protected-days.ts";
 import { serviceOfText, serviceText } from "./steps-text.ts";
-import { dayInUnit, fromToAmounts } from "./units.ts";
+import { dayInUnit } from "./units.ts";
 
 /**
  * What the Time off form and `request_leave`'s card say of days asked for in
@@ -172,7 +172,7 @@ export function leavesText(
                   : `Leaves ${amountText(entry.left, unit)} of ${typeName}`
               }${inYearText(entry)}.`,
             ]),
-        ...stepToComeText(entry, leaves),
+        ...stepToComeText(entry, leaves.length > 1),
       ];
     }),
     warnings: [
@@ -184,6 +184,14 @@ export function leavesText(
     ],
   };
 }
+
+/** What's left, or how far over: "3 days", "2 days over". */
+const leftOrOverText = (left: number, unit: DayUnit = "days") =>
+  left < 0 ? overText(-left, unit) : amountText(left, unit);
+
+/** What's left of a Leave year before the request, or "None yet". */
+const beforeText = ({ left, days, noneYet, unit }: Leaves) =>
+  noneYet && left + days === 0 ? "None yet" : leftOrOverText(left + days, unit);
 
 /** A Leave year's row in the Time off form's table, in words. */
 export interface LeavesRow {
@@ -210,23 +218,19 @@ export function leavesTableOf(
   { forApprover = false }: { forApprover?: boolean } = {},
 ): { rows: LeavesRow[]; beneath: string[] } {
   return {
-    rows: leaves.map(
-      ({ bounds, days, left, stepToCome, noneYet, unit = "days" }) => {
-        const amount = (figure: number) =>
-          figure < 0 ? overText(-figure, unit) : amountText(figure, unit);
-        const before = left + days;
-        return {
-          leaveYear: leaveYearDatesText(bounds),
-          has: noneYet && before === 0 ? "None yet" : amount(before),
-          ...(stepToCome && {
-            stepToCome: `${serviceText(stepToCome.months)} on ${shortDayText(stepToCome.reachedOn)}`,
-          }),
-          takes: amount(days),
-          leaves: amount(left),
-          over: left < 0,
-        };
-      },
-    ),
+    rows: leaves.map((entry) => {
+      const { bounds, days, left, stepToCome, unit } = entry;
+      return {
+        leaveYear: leaveYearDatesText(bounds),
+        has: beforeText(entry),
+        ...(stepToCome && {
+          stepToCome: `${serviceText(stepToCome.months)} on ${shortDayText(stepToCome.reachedOn)}`,
+        }),
+        takes: leftOrOverText(days, unit),
+        leaves: leftOrOverText(left, unit),
+        over: left < 0,
+      };
+    }),
     beneath: leaves.flatMap(({ noneYet, pots, bounds, unit = "days" }) =>
       noneYet
         ? [noneUntilText(typeName, noneYet, unit, forApprover)]
@@ -238,21 +242,36 @@ export function leavesTableOf(
 }
 
 /**
+ * What's still to come of each Leave year a request falls in, for the
+ * Approver deciding it: from when there's any where it gives nothing yet
+ * (`noneUntilText`), said once of two that wait for the same day, or the
+ * Step its Allowance rests on (`stepToComeText`).
+ */
+export const toComeText = (typeName: string, leaves: readonly Leaves[]) => [
+  ...new Set(
+    leaves.flatMap((entry) =>
+      entry.noneYet
+        ? [noneUntilText(typeName, entry.noneYet, entry.unit ?? "days", true)]
+        : stepToComeText(entry, true),
+    ),
+  ),
+];
+
+/**
  * What `entry`'s Leave year has throughout, where that rests on a Step
- * still to come (ADR 0105), naming the year when `leaves` cross one: "That
- * Leave year has 30 days throughout, for the 5 years’ service reached on 1
- * Jul 2027." Of a year with only a part of it, that it's before pro-rating.
+ * still to come (ADR 0105), by its last day where it's `named`: "That Leave
+ * year has 30 days throughout, for the 5 years’ service reached on 1 Jul
+ * 2027." Of a year with only a part of it, that it's before pro-rating.
  */
 function stepToComeText(
   { stepToCome, bounds, unit = "days" }: Leaves,
-  leaves: readonly Leaves[],
+  named: boolean,
 ) {
   if (!stepToCome) return [];
   const { allowance, months, reachedOn, proRated } = stepToCome;
-  const year =
-    leaves.length > 1
-      ? `The Leave year to ${shortDayText(bounds.end)}`
-      : "That Leave year";
+  const year = named
+    ? `The Leave year to ${shortDayText(bounds.end)}`
+    : "That Leave year";
   return [
     `${year} has ${amountText(allowance, unit)} throughout${proRated ? ", before pro-rating" : ""}, for the ${serviceOfText(months)} reached on ${shortDayText(reachedOn)}.`,
   ];
@@ -296,12 +315,12 @@ export const moreThanLeftText = (typeName: string, leaves: readonly Leaves[]) =>
 
 /**
  * What's left of each Leave year's Balance without a request and with it:
- * "Left: 22 days → 8 days over".
+ * "Left: 22 days → 8 days over", or "Left: None yet → 2 days over".
  */
 export const beforeAndAfterText = (leaves: readonly Leaves[]) =>
   leaves.map(
     (entry) =>
-      `Left${whichYearText(entry, leaves)}: ${fromToAmounts(entry.left + entry.days, entry.left, entry.unit ?? "days")}`,
+      `Left${whichYearText(entry, leaves)}: ${beforeText(entry)} → ${leftOrOverText(entry.left, entry.unit)}`,
   );
 
 /** A pot's from and to: "3 → 1 left", "2 → 1 over", "5h → 0h left". */

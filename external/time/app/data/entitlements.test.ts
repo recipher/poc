@@ -9,6 +9,7 @@ import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { entitlementsPageData } from "./entitlements-page.server.ts";
+import { readAdjustments } from "./held-adjustments.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
@@ -130,7 +131,7 @@ describe("Making an Adjustment", () => {
       ok: false,
       failure: "noReason",
     });
-    expect(await data.adjustmentsOf([luka.id])).toEqual([]);
+    expect(await readAdjustments(db, [luka.id])).toEqual([]);
   });
 
   it("refuses a Type that doesn't count for the Worker, and a Worker Time doesn't hold", async () => {
@@ -182,7 +183,7 @@ describe("An Adjustment", () => {
     await expect(
       sql`delete from adjustments where id = ${id}`.execute(owner),
     ).rejects.toThrow(/never changed or removed/);
-    expect(await data.adjustmentsOf([catalina.id])).toMatchObject([
+    expect(await readAdjustments(db, [catalina.id])).toMatchObject([
       { id, days: 1 },
     ]);
   });
@@ -203,9 +204,7 @@ describe("The Entitlements Section", () => {
       country: "NL",
       accountId: seededAccount("Acme Construction"),
       accountName: "Acme Construction",
-      accountArchived: false,
       startDate: "2021-03-15",
-      serviceDate: null,
       leavingDate: null,
     });
 
@@ -314,7 +313,8 @@ describe("The Entitlements Section", () => {
 
   it("gives a Worker's Balances their Adjustments", async () => {
     const timeOff = createTimeOffData(db, alice, memoryPublisher());
-    expect(await timeOff.adjustments(sanne.id)).toMatchObject([
+    const figures = await timeOff.leaveYearFigures([sanne.id], { today });
+    expect(figures.get(sanne.id)!.adjustments).toMatchObject([
       { typeId: annual.id, days: 3, leaveYearStart: "2026-01-01" },
     ]);
   });

@@ -5,9 +5,8 @@ import { cn } from "@poc/ui/lib/utils";
 import { useId } from "react";
 import { Link } from "react-router";
 
-import { allThatsLeft } from "../lib/balance-text";
+import { allThatsLeft, potAmountText } from "../lib/balance-text";
 import { signedText } from "../lib/entitlement-text";
-import { type DayUnit, hoursText } from "../lib/policies";
 import {
   type CarriedUse,
   isTierPart,
@@ -22,7 +21,11 @@ import {
   type ComingYearEnd,
 } from "../lib/carry-overs-view";
 import { dayBesideText, shortDayText } from "../lib/days";
-import { carryOverText, protectedDaysText } from "../lib/policies";
+import {
+  carryOverText,
+  type DayUnit,
+  protectedDaysText,
+} from "../lib/policies";
 import type { AdjustedCell } from "./adjustment-dialog";
 import { countedText } from "../lib/units";
 import { WorkerPlace } from "./worker-place";
@@ -31,21 +34,17 @@ const th = "py-2 pr-4 font-medium whitespace-nowrap";
 const td = "py-2 pr-4 align-top tabular-nums";
 const amber = "text-amber-700 dark:text-amber-400";
 
-/** Days as a column shows them: "7.5", "1.5 over". */
-/** An amount as a cell says it: a bare number of days, or in hours "7h 30m". */
-const figure = (amount: number, unit: DayUnit = "days") =>
-  unit === "hours" ? hoursText(amount) : String(amount);
-
+/** What's left as a column shows it: "7.5", "1.5 over". */
 const leftCell = (left: number, unit: DayUnit = "days") =>
-  left < 0 ? `${figure(-left, unit)} over` : figure(left, unit);
+  left < 0 ? `${potAmountText(-left, unit)} over` : potAmountText(left, unit);
 
 /** What became of the days carried, by the use-by date: "3 unused", "all used". */
 function usedText(
   { lapse, unused, expired }: CarriedUse,
   unit: DayUnit = "days",
 ) {
-  if (lapse > 0) return `${figure(lapse, unit)} lapsed`;
-  if (unused > 0) return `${figure(unused, unit)} unused`;
+  if (lapse > 0) return `${potAmountText(lapse, unit)} lapsed`;
+  if (unused > 0) return `${potAmountText(unused, unit)} unused`;
   return expired ? "all used" : "all in use";
 }
 
@@ -265,8 +264,8 @@ function CarryOverTableRow({
       ? `${signedText(before.days, wasUnit)} carried`
       : before?.leftOver !== undefined
         ? before.leftOver < 0
-          ? `${figure(-before.leftOver, wasUnit)} over`
-          : `${figure(before.leftOver, wasUnit)} left`
+          ? `${potAmountText(-before.leftOver, wasUnit)} over`
+          : `${potAmountText(before.leftOver, wasUnit)} left`
         : undefined;
   return (
     <tr
@@ -325,11 +324,11 @@ function CarryOverTableRow({
       </td>
       <td className={cn(td, "whitespace-nowrap")}>
         {cappedOff > 0
-          ? `${figure(cappedOff, unit)} lapsed`
+          ? `${potAmountText(cappedOff, unit)} lapsed`
           : writtenOff > 0
-            ? `${figure(writtenOff, unit)} written off`
+            ? `${potAmountText(writtenOff, unit)} written off`
             : notCarried > 0
-              ? `${figure(notCarried, unit)} not carried`
+              ? `${potAmountText(notCarried, unit)} not carried`
               : "–"}
       </td>
       <td className={cn(td, "whitespace-nowrap")}>
@@ -510,9 +509,9 @@ function ComingYearEnds({
                     </td>
                     <td className={cn(td, "whitespace-nowrap")}>
                       {forecast.lapse > 0
-                        ? `${figure(forecast.lapse, unit)} would lapse`
+                        ? `${potAmountText(forecast.lapse, unit)} would lapse`
                         : forecast.left < 0 && forecast.carried === 0
-                          ? `${figure(-forecast.left, unit)} written off`
+                          ? `${potAmountText(-forecast.left, unit)} written off`
                           : "–"}
                     </td>
                   </tr>

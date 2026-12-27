@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import type { Tier, TypeSettings } from "../lib/policies.ts";
-import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
+import { makeCarryOvers } from "./carry-overs.server.ts";
+import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 
 // A run that catches up (ADR 0106): it closes every Leave year that has

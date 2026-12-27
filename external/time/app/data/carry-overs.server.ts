@@ -8,40 +8,39 @@ import { newId, SYSTEM } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import type { Publisher } from "@poc/events/server";
 import { addChange } from "@poc/history";
-import { sql, type Kysely, type Transaction } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { type Adjustment, balancesOf, proRatedRule } from "../lib/balances.ts";
+import { type Adjustment, proRatedRule } from "../lib/balances.ts";
 import {
-  type CarryOver,
   carryOverRecord,
   isTierPart,
   ruleEnding,
   type CarryOverPart,
   partsTotalOf,
 } from "../lib/carry-overs.ts";
-import { pausingTimeOff } from "../lib/accrual.ts";
 import { addDays } from "../lib/days.ts";
-import { type EffectivePolicy, proRateByOf } from "../lib/effective-policy.ts";
+import type { EffectivePolicy } from "../lib/effective-policy.ts";
 import { groupedBy } from "../lib/grouped.ts";
 import { floatingHolidaysCount, floatingOf } from "../lib/floating-holidays.ts";
 import {
   type AverageDayOn,
   averageWorkingDays,
 } from "../lib/average-working-day.ts";
-import { byCounting, type Type, waitingPeriodIn } from "../lib/policies.ts";
+import { byCounting, waitingPeriodIn } from "../lib/policies.ts";
 import { fillCarryOver } from "../lib/protected-days.ts";
 import { standardDayMinutes } from "../lib/working-days.ts";
-import { readAdjustments } from "./entitlements.server.ts";
+import { readAdjustments } from "./held-adjustments.server.ts";
 import { readCountingSince } from "./counting-since.server.ts";
-import { readHeldHolidays } from "./held-holidays.server.ts";
-import { readPatterns } from "./held-patterns.server.ts";
+import type { EffectivePolicies } from "./effective-policies.server.ts";
+import { leaveYearFigures } from "./leave-year-figures.server.ts";
 import {
   coveredBy,
   coveringOf,
   passingOf,
   writeParts,
 } from "./protected-days.server.ts";
+import { readOccasionDays } from "./standing-time-off.server.ts";
 import { stepColumns, writeCarryOverSteps } from "./step-columns.server.ts";
 import { writeTierParts } from "./tier-parts.server.ts";
 import {
@@ -51,7 +50,6 @@ import {
   columnsOf,
 } from "./carry-over-rows.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
-import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { workersWithPolicies } from "./workers-in-use.server.ts";
 import { waitingPeriodColumns } from "./waiting-period-columns.server.ts";
 import {
@@ -61,7 +59,6 @@ import {
   type ClosingWorker,
   type YearToClose,
 } from "./closed-years.server.ts";
-import { readHeldRows } from "./held-carry-overs.server.ts";
 
 /**
  * What the Carry-over job reads Policies and Time off with: making and
@@ -100,26 +97,6 @@ export async function eachApart<T>(
   }
   if (failed > 0) throw new Error(words.summary(failed, done));
   return done;
-}
-
-/**
- * Every Carry-over of the Workers with `workerIds` on `db`, of every Type
- * and Leave year, oldest Leave year first: what their Entitlements add,
- * and what a closed Leave year reads its Allowance from.
- */
-export async function readCarryOvers(
-  db: Kysely<DB>,
-  workerIds: readonly string[],
-): Promise<(CarryOver & { workerId: string })[]> {
-  if (workerIds.length === 0) return [];
-  const rows = await db
-    .selectFrom("carryOvers")
-    .select(carryOverColumns)
-    .where("workerId", "=", sql<string>`any(${[...workerIds]}::text[])`)
-    .orderBy("anchor")
-    .orderBy("typeId")
-    .execute();
-  return (await readHeldRows(db, rows)).map(({ carryOver }) => carryOver);
 }
 
 /**
@@ -234,17 +211,17 @@ export async function makeCarryOvers(
         closed.get(worker.id),
         await readAdjustments(trx, [worker.id]),
       );
+      // The Policy found before the lock, as the days its Types began to
+      // count were, even where the Worker has moved since: each year is
+      // drawn and worked out by the same one.
+      const policies = { types, policyOf: () => policy };
       let made = 0;
       // In turn: each reads the Carry-over the one before it made.
       for (const year of years) {
-        made += await makeWorkerCarryOvers(
-          trx,
-          worker,
-          policy,
-          year,
+        made += await makeWorkerCarryOvers(trx, worker.id, year, {
           today,
-          types,
-        );
+          policies,
+        });
       }
       return made;
     },
@@ -258,53 +235,30 @@ export async function makeCarryOvers(
 }
 
 /**
- * Makes the Worker's missing Carry-overs out of `leaveYear`, one of their
- * Leave years, of the Types with `typeIds`, by `policy`, in `trx`, already
- * under their lock: resolves to how many.
+ * Makes the missing Carry-overs of the Worker with `workerId` out of
+ * `leaveYear`, one of their Leave years, of the Types with `typeIds`, by
+ * `policies`, in `trx`, already under their lock: resolves to how many.
  */
 async function makeWorkerCarryOvers(
   trx: Transaction<DB>,
-  worker: ClosingWorker,
-  policy: EffectivePolicy,
+  workerId: string,
   { leaveYear, typeIds }: YearToClose,
-  today: string,
-  types: readonly Pick<Type, "id" | "name">[],
+  { today, policies }: { today: string; policies: EffectivePolicies },
 ): Promise<number> {
   const { bounds, cutFrom } = leaveYear;
-  const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
-  const [days, occasionDays, adjustments, carryOvers, held, patterns] =
-    await Promise.all([
-      reads.standingDays(worker.id, bounds.start, bounds.end, today),
-      reads.occasionDays(worker.id, bounds.start, bounds.end, today),
-      readAdjustments(trx, [worker.id]),
-      readCarryOvers(trx, [worker.id]),
-      readHeldHolidays(trx, [worker.id]),
-      readPatterns(trx, [worker.id]),
-    ]);
-  // What pauses a Type's Accrual in the year (ADR 0097).
-  const pausing = await pausingTimeOff(policy, bounds, (from, to) =>
-    reads.standingTimeOff(worker.id, from, to),
-  );
-  const holidays = held.get(worker.id);
-  const floatingInto = holidays && floatingOf(policy, holidays);
-  const balances = balancesOf({
-    leaveYear,
-    types: policy.types,
-    startDate: worker.startDate,
-    serviceDate: worker.serviceDate,
-    leavingDate: worker.leavingDate,
-    days,
-    pausing,
-    closes: true,
-    today,
-    adjustments,
-    carryOvers,
-    floatingInto,
-    standardDay: policy.standardDay.minutes,
-    ...(holidays
-      ? proRateByOf(policy, { workingWeek: holidays.workingWeek, patterns })
-      : { patterns }),
-  });
+  const span = { workerId, from: bounds.start, to: bounds.end };
+  const [figures, occasionDays] = await Promise.all([
+    leaveYearFigures(trx, [workerId], {
+      today,
+      closes: true,
+      policies,
+      years: () => [leaveYear],
+    }),
+    readOccasionDays(trx, [span], today),
+  ]);
+  const { worker, policy, holidays, years } = figures.get(workerId)!;
+  const { balances, days } = years[0]!;
+  const floatingInto = floatingOf(policy, holidays);
   const protectorIds = [
     ...new Set(
       policy.types.flatMap(({ settings }) =>
@@ -320,14 +274,14 @@ async function makeWorkerCarryOvers(
     ),
   ];
   const covered = await coveredBy(trx, {
-    workerId: worker.id,
+    workerId,
     bounds,
     typeIds: protectorIds,
     days,
-    occasionDays,
+    occasionDays: occasionDays.get(workerId)!,
   });
   const nameOf = (typeId: string) =>
-    types.find(({ id }) => id === typeId)?.name ?? typeId;
+    policies.types.find(({ id }) => id === typeId)?.name ?? typeId;
   let made = 0;
   for (const { type, settings } of policy.types) {
     if (!typeIds.has(type.id)) continue;
@@ -366,7 +320,7 @@ async function makeWorkerCarryOvers(
       .insertInto("carryOvers")
       .values({
         id: newId(),
-        workerId: worker.id,
+        workerId,
         typeId: type.id,
         yearFirstDay: bounds.start,
         yearLastDay: bounds.end,

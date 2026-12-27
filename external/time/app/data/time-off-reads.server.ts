@@ -13,14 +13,12 @@ import { recordIdOfKey } from "@poc/tools/keys";
 import { sql, type Kysely, type SelectQueryBuilder } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { Adjustment, Balance, StandingDay } from "../lib/balances.ts";
-import type { CarryOver } from "../lib/carry-overs.ts";
+import type { StandingDay } from "../lib/balances.ts";
 import type { ArrivalUnit, OccasionUnit } from "../lib/policies.ts";
 import type { OccasionShown } from "../lib/occasions.ts";
 import type { RollingAdjustment } from "../lib/rolling-adjustments.ts";
 import type { OccasionChange } from "../lib/occasion-history.ts";
 import type { ClashingTimeOff } from "../lib/clash.ts";
-import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import {
   effectivePolicy,
   type EffectivePolicy,
@@ -38,12 +36,12 @@ import {
 } from "../lib/time-off.ts";
 import { ulid } from "../lib/ulid.ts";
 import { type Arrival, readArrivals } from "./arrivals.server.ts";
-import { readCarryOvers } from "./carry-overs.server.ts";
-import { readAdjustments } from "./entitlements.server.ts";
-import { readFirstBalances } from "./first-balances.server.ts";
-import { readHeldHolidays } from "./held-holidays.server.ts";
+import {
+  type FiguresAsked,
+  leaveYearFigures,
+  type WorkerFigures,
+} from "./leave-year-figures.server.ts";
 import { occasionHistory, readOccasions } from "./occasions.server.ts";
-import { openSince } from "./open-absence.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { readRollingAdjustments } from "./rolling-adjustments.server.ts";
 import { type DaysGiven, readDaysGiven } from "./days-given.server.ts";
@@ -61,6 +59,9 @@ import {
 import { requestsOfOthers } from "./workers.server.ts";
 import { leaveYearsBy, readClosedYears } from "./closed-years.server.ts";
 import {
+  openSince,
+  readArrivalDays,
+  readOccasionDays,
   readStandingDays,
   readTimeOffTouching,
 } from "./standing-time-off.server.ts";
@@ -184,16 +185,11 @@ export interface TimeOffReads {
    * doesn't hold them.
    */
   workerPolicy(workerId: string): Promise<WorkerPolicy | undefined>;
-  /**
-   * The first Balance on the cards of each Worker with `workerIds`, in the
-   * Leave year `today` falls in, by Worker: of the first Type of their
-   * Effective Policy counted per Leave year, and none for a Worker with no
-   * such Type. All but what the year's end does to it, which isn't read.
-   */
-  firstBalances(
+  /** The Leave-year figures of each Worker with `workerIds`, as `leaveYearFigures` says. */
+  leaveYearFigures(
     workerIds: readonly string[],
-    today: string,
-  ): Promise<Map<string, Omit<Balance, "yearEnd">>>;
+    asked: FiguresAsked,
+  ): Promise<Map<string, WorkerFigures>>;
   /**
    * The Worker with `workerId`'s Standing Time off touching `from` to `to`,
    * by first day, with its Type: Open Absence too.
@@ -292,26 +288,10 @@ export interface TimeOffReads {
     paging: { page: number; size: number },
   ): Promise<TeamLeavePage>;
   /**
-   * Every Adjustment to the Worker with `workerId`'s Entitlements, of every
-   * Type and Leave year, oldest first: what their Balances add up.
-   */
-  adjustments(workerId: string): Promise<Adjustment[]>;
-  /**
    * Every Adjustment to the Worker with `workerId`'s Rolling periods, of
    * every Type, by date, each in the unit it was made in.
    */
   rollingAdjustments(workerId: string): Promise<RollingAdjustment[]>;
-  /**
-   * Every Carry-over of the Worker with `workerId`, of every Type and
-   * Leave year, oldest first: what their Balances add, and what a closed
-   * Leave year reads its Allowance from (ADR 0073).
-   */
-  carryOvers(workerId: string): Promise<CarryOver[]>;
-  /**
-   * What the Worker with `workerId`'s Floating Holidays are counted from
-   * (ADR 0078), or none when the Copy doesn't hold them.
-   */
-  heldHolidays(workerId: string): Promise<HeldHolidays | undefined>;
   /**
    * The Time off the call with `key` of Time's Tool `tool` added, as it is
    * now, or none when the User has added nothing with it through that Tool
@@ -432,8 +412,8 @@ export function createTimeOffReads(
       };
     },
 
-    firstBalances(workerIds, today) {
-      return readFirstBalances(db, policies, workerIds, today);
+    leaveYearFigures(workerIds, asked) {
+      return leaveYearFigures(db, workerIds, asked);
     },
 
     standingTimeOff(workerId, from, to) {
@@ -633,80 +613,13 @@ export function createTimeOffReads(
     },
 
     async arrivalDays(workerId, from, to) {
-      const rows = await db
-        .selectFrom("timeOffDays")
-        .innerJoin("timeOff", "timeOff.id", "timeOffDays.timeOffId")
-        .innerJoin("arrivalTypes", (join) =>
-          join
-            .onRef("arrivalTypes.arrivalId", "=", "timeOff.arrivalId")
-            .onRef("arrivalTypes.typeId", "=", "timeOff.typeId"),
-        )
-        .select([
-          "timeOff.typeId",
-          "timeOff.state",
-          "timeOffDays.date",
-          "timeOffDays.amount",
-          "timeOffDays.minutes",
-          "arrivalTypes.unit",
-        ])
-        .where("timeOff.workerId", "=", workerId)
-        .where("timeOff.state", "in", standingStates)
-        .where("timeOffDays.date", ">=", from)
-        .where("timeOffDays.date", "<=", to)
-        .orderBy("timeOffDays.date")
-        .orderBy("timeOff.id")
-        .execute();
-      return rows.map((row) => ({
-        typeId: row.typeId,
-        state: row.state as StandingDay["state"],
-        date: row.date,
-        amount: Number(row.amount),
-        minutes: row.minutes,
-        unit: row.unit as ArrivalUnit,
-      }));
+      const spans = [{ workerId, from, to }];
+      return (await readArrivalDays(db, spans)).get(workerId)!;
     },
 
     async occasionDays(workerId, from, to, today) {
-      const [rows, since] = await Promise.all([
-        db
-          .selectFrom("timeOffDays")
-          .innerJoin("timeOff", "timeOff.id", "timeOffDays.timeOffId")
-          .innerJoin("occasions", "occasions.id", "timeOff.occasionId")
-          .select([
-            "timeOff.typeId",
-            "timeOff.state",
-            "timeOffDays.date",
-            "timeOffDays.amount",
-            "timeOffDays.minutes",
-            "occasions.unit",
-          ])
-          .where("timeOff.workerId", "=", workerId)
-          .where("timeOff.state", "in", standingStates)
-          .where("timeOffDays.date", ">=", from)
-          .where("timeOffDays.date", "<=", to)
-          .orderBy("timeOffDays.date")
-          .orderBy("timeOff.id")
-          .execute(),
-        openSince(db, workerId, today),
-      ]);
-      const stored = rows.map(({ amount, state, ...row }) => ({
-        ...row,
-        state: standingState(state),
-        amount: Number(amount),
-      }));
-      const unit = since?.open.occasionUnit ?? null;
-      if (!since || unit === null) return stored;
-      return [
-        ...stored,
-        ...since.days
-          .filter(({ date }) => date >= from && date <= to)
-          .map((day) => ({
-            ...day,
-            typeId: since.open.typeId,
-            state: "recorded" as const,
-            unit,
-          })),
-      ].sort((a, b) => a.date.localeCompare(b.date));
+      const spans = [{ workerId, from, to }];
+      return (await readOccasionDays(db, spans, today)).get(workerId)!;
     },
 
     async offAmong(managed, from, to, today) {
@@ -881,20 +794,8 @@ export function createTimeOffReads(
       return its && occasionHistory(db, id);
     },
 
-    async adjustments(workerId) {
-      return readAdjustments(db, [workerId]);
-    },
-
     async rollingAdjustments(workerId) {
       return readRollingAdjustments(db, [workerId]);
-    },
-
-    async carryOvers(workerId) {
-      return readCarryOvers(db, [workerId]);
-    },
-
-    async heldHolidays(workerId) {
-      return (await readHeldHolidays(db, [workerId])).get(workerId);
     },
   };
   return reads;

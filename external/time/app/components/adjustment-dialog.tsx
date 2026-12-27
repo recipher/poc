@@ -14,7 +14,7 @@ import {
   signedText,
 } from "../lib/entitlement-text";
 import { proRatedDaysOf } from "../lib/balances";
-import { yearEndText } from "../lib/balance-text";
+import { potAmountText, yearEndText } from "../lib/balance-text";
 import {
   carryOverEntryText,
   carryOverFixesOf,
@@ -177,10 +177,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
         )}
       </div>
       <ul aria-label="How it’s made up" className="divide-y border-t">
-        <Entry
-          label="Allowance"
-          days={unit === "hours" ? hoursText(base) : String(base)}
-        >
+        <Entry label="Allowance" days={potAmountText(base, unit)}>
           {why.length > 0
             ? why.map((sentence) => (
                 <span key={sentence} className="block">
@@ -293,9 +290,13 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
   );
 }
 
-/** What next Leave year's Carry-over will be, as the dialog says it. */
+/**
+ * What next Leave year's Carry-over will be, as the dialog says it: nothing
+ * for a Worker who leaves by this one's end, who'll have none.
+ */
 function nextYearText({ entitlement, current }: AdjustedCell) {
-  const { forecast } = entitlement;
+  const { forecast, endsCarryingNothing } = entitlement;
+  if (endsCarryingNothing) return undefined;
   const fixed = `Next Leave year’s Carry-over is fixed when this one ends, on ${shortDayText(current.end)}.`;
   const end = forecast && yearEndText(forecast, entitlement.unit);
   const forecastText = end
@@ -347,6 +348,7 @@ function AdjustmentForm({
           carryOverFixesOf(carryOver, uses?.[index], partUses?.[index]),
         )
       : [];
+  const nextYear = nextYearText(cell);
   const typed = inHours
     ? (hoursAndMinutesOf(hours, minutes) ?? 0)
     : Number(days);
@@ -496,16 +498,14 @@ function AdjustmentForm({
                 </>
               )}
             </p>
-            {leaveYear === "next" ? (
-              <p className="text-xs">{nextYearText(cell)}</p>
-            ) : (
-              carriedIn && (
-                <p className="text-xs">
-                  It adds to this year’s own days and never expires. The
-                  Carry-over stays as the System fixed it.
-                </p>
-              )
-            )}
+            {leaveYear === "next"
+              ? nextYear && <p className="text-xs">{nextYear}</p>
+              : carriedIn && (
+                  <p className="text-xs">
+                    It adds to this year’s own days and never expires. The
+                    Carry-over stays as the System fixed it.
+                  </p>
+                )}
           </div>
           <FormError>{errors.form}</FormError>
           <Buttons saving={saving} label="Adjust" onCancel={close} />

@@ -19,7 +19,9 @@ import {
   carryOverCauses,
   fixCarryOversAgain,
 } from "./carry-overs-fixed-again.server.ts";
-import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
+import { makeCarryOvers } from "./carry-overs.server.ts";
+import { readAdjustments } from "./held-adjustments.server.ts";
+import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 
@@ -347,7 +349,7 @@ describe("An Adjustment, when the Start date is corrected", () => {
       update adjustments set leave_year_start = '2026-03-05' where id = ${own.id}
     `.execute(owner);
     await makeCarryOvers(db, "2026-03-16");
-    const before = await entitlements.adjustmentsOf([ada.id]);
+    const before = await readAdjustments(db, [ada.id]);
 
     await corrected(ada, "2025-03-01", june);
 
@@ -357,7 +359,7 @@ describe("An Adjustment, when the Start date is corrected", () => {
       [next.id]: "2027-03-01",
       [own.id]: "2026-03-05",
     };
-    expect(await entitlements.adjustmentsOf([ada.id])).toEqual(
+    expect(await readAdjustments(db, [ada.id])).toEqual(
       before.map((each) => ({ ...each, leaveYearStart: days[each.id] })),
     );
     // The closed year has its own 1, and the 4 are in the open one.
@@ -369,7 +371,7 @@ describe("An Adjustment, when the Start date is corrected", () => {
     const ada = await hired("2026-03-15");
     await adjusts(ada, annual, 1, "this", "2026-04-01");
     await corrected(ada, "2026-03-20", "2026-04-02");
-    expect(await entitlements.adjustmentsOf([ada.id])).toMatchObject([
+    expect(await readAdjustments(db, [ada.id])).toMatchObject([
       { leaveYearStart: "2026-03-20" },
     ]);
   });

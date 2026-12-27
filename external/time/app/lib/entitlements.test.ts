@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { workerEntitlements } from "./entitlements.ts";
-import { noCarryOver, type PerLeaveYear } from "./policies.ts";
+import { balancesOf } from "./balances.ts";
+import { effectivePolicy } from "./effective-policy.ts";
+import { thisYearAndNext, workerEntitlements } from "./entitlements.ts";
+import { leaveYearsOf } from "./leave-year.ts";
 import { type LeaveYear } from "./leave-year-setting.ts";
+import { noCarryOver, type PerLeaveYear, type Type } from "./policies.ts";
+
+const types: Type[] = [
+  { id: "annual", name: "Annual leave", family: "leave", archived: false },
+];
 
 /** What a Worker from `startDate` has of the one Type, counted by `counting`. */
-const entitled = ({
+function entitled({
   leaveYear = { day: 1, month: 1 },
   startDate,
   today,
@@ -14,8 +21,17 @@ const entitled = ({
   leaveYear?: LeaveYear;
   startDate: string;
   today: string;
-} & Pick<PerLeaveYear, "allowance" | "steps" | "waitingPeriod">) =>
-  workerEntitlements({
+} & Pick<PerLeaveYear, "allowance" | "steps" | "waitingPeriod">) {
+  const worker = {
+    id: "worker",
+    country: "GB" as const,
+    accountId: null,
+    archived: false,
+    startDate,
+    serviceDate: null,
+    leavingDate: null,
+  };
+  const policy = effectivePolicy({
     policies: [
       {
         id: "default",
@@ -35,18 +51,43 @@ const entitled = ({
         },
       },
     ],
-    types: [
-      { id: "annual", name: "Annual leave", family: "leave", archived: false },
-    ],
-    worker: {
-      country: "GB",
-      accountId: null,
-      accountArchived: false,
-      startDate,
+    types,
+    worker,
+    accountArchived: false,
+  });
+  const leaveYears = leaveYearsOf({
+    leaveYear: policy.leaveYear,
+    startDate,
+    carryOvers: [],
+  });
+  return workerEntitlements(
+    {
+      worker,
+      policy,
+      leaveYears,
+      adjustments: [],
+      carryOvers: [],
+      holidays: {
+        worker: { country: "GB", region: null },
+        countryYears: [],
+        workingWeek: [1, 2, 3, 4, 5],
+      },
+      years: thisYearAndNext(today)({ leaveYears }).map((leaveYear) => ({
+        leaveYear,
+        balances: balancesOf({
+          leaveYear,
+          leaveYears,
+          types: policy.types,
+          startDate,
+          days: [],
+          today,
+        }),
+        days: [],
+      })),
     },
-    adjustments: [],
-    today,
-  }).entitlements[0]!;
+    { types, goLive: "2025-01-01", today },
+  ).entitlements[0]!;
+}
 
 describe("A Worker's Entitlements", () => {
   it("take the Step that counts for this Leave year, and for the next", () => {
@@ -91,5 +132,18 @@ describe("A Worker's Entitlements", () => {
         today: "2026-06-15",
       }).noneYet,
     ).toMatchObject({ from: "2028-05-01", amountUntold: true });
+  });
+
+  it("forecast nothing carried where nothing's left, only in the year's last three months", () => {
+    const inHand = (today: string) =>
+      entitled({ allowance: 0, startDate: "2020-01-06", today });
+
+    expect(inHand("2027-10-01").forecast).toMatchObject({
+      lastDay: "2027-12-31",
+      left: 0,
+      carried: 0,
+      lapse: 0,
+    });
+    expect(inHand("2027-09-30")).not.toHaveProperty("forecast");
   });
 });

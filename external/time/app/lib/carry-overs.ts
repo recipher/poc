@@ -756,6 +756,16 @@ export const yearEndedOf = (carryOver: CarryOver): YearEnd => {
 };
 
 /**
+ * Whether a Worker leaving on `leavingDate`, if any, is still employed the
+ * day after the Leave year `bounds` ends: only then does its end make a
+ * Carry-over (ADR 0073).
+ */
+export const employedPast = (
+  leavingDate: string | null | undefined,
+  { end }: LeaveYearBounds,
+) => leavingDate == null || leavingDate > end;
+
+/**
  * The first day of the Leave year `bounds`' last three months, when its
  * Balances forecast its end: three months before the next year's first
  * day, clamped to a shorter month's last day.

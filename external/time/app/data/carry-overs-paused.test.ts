@@ -9,9 +9,15 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import type { CarryOverRule, TypeSettings } from "../lib/policies.ts";
-import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
+import { requestsToDecideOf } from "../lib/requests-to-decide.server.ts";
+import { workerYearOf } from "../lib/worker-year.server.ts";
+import { contextOf } from "../test/render.tsx";
+import { makeCarryOvers } from "./carry-overs.server.ts";
+import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
+import { createTimeData } from "./workers.server.ts";
+import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
 // Paused days outlast the Leave year (ADR 0097, ADR 0098): a closed
 // year's Entitlement, and the Carry-over fixed from it, stay cut by them,
@@ -278,6 +284,135 @@ describe("a Carry-over out of a Leave year with paused days", () => {
     expect(await carryOverOf(luka.id, annual.id)).toMatchObject({
       leftOver: 24,
       days: 24,
+    });
+  });
+});
+
+describe("a closed Leave year with paused days, once today's Policy pauses nothing", () => {
+  // Employed since 2020, in a Country with no Holidays. Parental leave all
+  // June 2026 leaves 23 of their 25 days of Annual leave. Then no Type is
+  // paused by any, and Annual leave needs approval.
+  const asking = {
+    id: "01KH0000000000000000WP0001",
+    name: "Asking Worker",
+    email: "asking@example.com",
+  };
+  const patterned = {
+    id: "01KH0000000000000000WP0002",
+    name: "Patterned Worker",
+    email: "patterned@example.com",
+  };
+
+  beforeAll(async () => {
+    await owner
+      .insertInto("workerCopies")
+      .values(
+        [asking, patterned].map((who) => ({
+          ...who,
+          role: "Apprentice",
+          status: "Active",
+          location: "Nukuʻalofa",
+          country: "TO" as const,
+          region: null,
+          startDate: "2020-01-06",
+          accountId: null,
+          payGroupId: null,
+          archived: false,
+          version: 1,
+        })),
+      )
+      .execute();
+    for (const who of [asking, patterned]) {
+      await records(who, parental.id, "2026-06-01", "2026-06-30");
+    }
+    await makeCarryOvers(db, madeOn);
+    await set(flexi.id, onAccrual({ unit: "hours", allowance: 12000 }, []));
+    await set(annual.id, {
+      ...onAccrual({ allowance: 25 }, []),
+      approval: true,
+    });
+  });
+
+  it("is judged by its stored list on the card of a request in it", async () => {
+    expect(await carryOverOf(asking.id, annual.id)).toMatchObject({
+      pausedBy: [parental.id],
+      leftOver: 23,
+    });
+    // 24 days asked for, of the 23.
+    const asked = await approver.addTimeOff(
+      {
+        workerId: asking.id,
+        typeId: annual.id,
+        firstDay: "2026-11-02",
+        lastDay: "2026-12-03",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      today,
+    );
+    expect(asked).toMatchObject({
+      ok: true,
+      value: { state: "requested", days: 24 },
+    });
+
+    const context = contextOf(createTimeData(db), {
+      policies,
+      timeOff: approver,
+      today,
+    });
+    const year = await workerYearOf(
+      context,
+      new Request("http://time.test/team/x/time-off/2026"),
+      { workerId: asking.id, year: "2026", path: "/team/x/time-off" },
+    );
+    // As the Balance beside the card has it.
+    expect(
+      year.view.balances.find(
+        ({ type, bounds }) =>
+          type.id === annual.id && bounds.start === "2026-01-01",
+      ),
+    ).toMatchObject({ entitlement: { days: 23 }, awaiting: 24, left: -1 });
+
+    const [request] = await requestsToDecideOf(context, year);
+
+    expect(request).toMatchObject({
+      approving: {
+        agrees: [{ line: "That’s 1 day more Annual leave than is left." }],
+        left: ["Left: 23 days → 1 day over"],
+      },
+      warnings: ["deficit"],
+    });
+  });
+
+  it("is judged by its stored list in the preview of a Working pattern reaching it, as saving it fixes it", async () => {
+    const patterns = createWorkingPatternsData(db, alice, memoryPublisher());
+    // Four days of five from 1 July.
+    const pattern = {
+      workerId: patterned.id,
+      from: "2026-07-01",
+      weeks: 1,
+      minutes: [480, 480, 480, 480, 0, 0, 0],
+    };
+    const preview = await patterns.previewChange(
+      { intent: "add", ...pattern },
+      today,
+    );
+    const saved = await patterns.addPattern(pattern, today);
+    expect(saved.ok).toBe(true);
+    // 25 × (181 + 184 × 0.8) / 365, up to 22.5, − 2.08, rounded up.
+    expect(await carryOverOf(patterned.id, annual.id)).toMatchObject({
+      leftOver: 20.5,
+    });
+
+    if (!preview.ok) throw new Error(`Refused: ${JSON.stringify(preview)}`);
+    expect(
+      preview.value.balances.find(
+        ({ typeId, bounds }) =>
+          typeId === annual.id && bounds.start === "2026-01-01",
+      ),
+    ).toMatchObject({
+      before: { entitlement: 23, left: 23 },
+      after: { entitlement: 20.5, left: 20.5 },
     });
   });
 });

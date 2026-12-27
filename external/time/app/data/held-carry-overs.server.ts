@@ -1,12 +1,16 @@
-// Carry-overs' rows with everything stored beside each (ADR 0085, ADR
+// Carry-overs, and their rows with everything stored beside each (ADR 0085, ADR
 // 0088, ADR 0105): the one place that reads their parts, Tier parts,
 // extensions and Steps together, so no reader leaves one out.
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { CarryOver, CarryOverExtension } from "../lib/carry-overs.ts";
 import { readExtensions } from "./carry-over-extensions.server.ts";
-import { carryOverOf, type CarryOverRow } from "./carry-over-rows.server.ts";
+import {
+  carryOverColumns,
+  carryOverOf,
+  type CarryOverRow,
+} from "./carry-over-rows.server.ts";
 import {
   readParts,
   type StoredCarryOverPart,
@@ -57,4 +61,24 @@ export async function readHeldRows<Row extends CarryOverRow>(
     };
     return { row, ...beside, carryOver: carryOverOf(row, beside) };
   });
+}
+
+/**
+ * Every Carry-over of the Workers with `workerIds` on `db`, of every Type
+ * and Leave year, oldest Leave year first: what their Entitlements add,
+ * and what a closed Leave year reads its Allowance from.
+ */
+export async function readCarryOvers(
+  db: Kysely<DB>,
+  workerIds: readonly string[],
+): Promise<(CarryOver & { workerId: string })[]> {
+  if (workerIds.length === 0) return [];
+  const rows = await db
+    .selectFrom("carryOvers")
+    .select(carryOverColumns)
+    .where("workerId", "=", sql<string>`any(${[...workerIds]}::text[])`)
+    .orderBy("anchor")
+    .orderBy("typeId")
+    .execute();
+  return (await readHeldRows(db, rows)).map(({ carryOver }) => carryOver);
 }

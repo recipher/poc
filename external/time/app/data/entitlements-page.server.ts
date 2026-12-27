@@ -1,7 +1,5 @@
 import type { Country } from "@poc/ui/lib/countries";
 
-import type { Adjustment } from "../lib/balances.ts";
-import type { CarryOver } from "../lib/carry-overs.ts";
 import type { CarryOverHistory } from "../lib/carry-overs-explained.ts";
 import {
   carryOverRowsOf,
@@ -13,7 +11,7 @@ import {
   arrivalEntitlementsOf,
   type ArrivalEntitlement,
 } from "../lib/arrivals.ts";
-import { addDays, partsOf } from "../lib/days.ts";
+import { partsOf } from "../lib/days.ts";
 import {
   occasionEntitlementsOf,
   type OccasionEntitlement,
@@ -24,11 +22,10 @@ import {
   type WorkingCalendarInput,
 } from "../lib/working-days.ts";
 import {
+  thisYearAndNext,
   workerEntitlements,
   type WorkerEntitlements,
 } from "../lib/entitlements.ts";
-import { effectivePolicy, type PolicyLayer } from "../lib/effective-policy.ts";
-import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import type { Type } from "../lib/policies.ts";
 import {
   type RollingEntitlement,
@@ -41,6 +38,7 @@ import type {
   EntitlementsWorker,
   MadeAdjustment,
 } from "./entitlements.server.ts";
+import type { WorkerFigures } from "./leave-year-figures.server.ts";
 import type { PoliciesData } from "./policies-data.ts";
 
 /** A Worker's row in the Entitlements Section. */
@@ -86,64 +84,38 @@ export interface EntitlementsPageData {
   made: { adjustments: MadeAdjustment[]; more: boolean };
 }
 
+/** Workers' Leave-year figures, by id. */
+type Figures = ReadonlyMap<string, WorkerFigures>;
+
+/** The figures of `workers` that their rows are read from, in one go. */
+const figuresOf = (
+  entitlements: EntitlementsData,
+  workers: readonly EntitlementsWorker[],
+  today: string,
+): Promise<Figures> =>
+  entitlements.leaveYearFigures(
+    workers.map(({ id }) => id),
+    { today, years: thisYearAndNext(today) },
+  );
+
 /**
  * The rows of `workers` on `today`: each with their Entitlements in the
- * Leave year they're in and the next, under the Policies in use and the
- * Types there are, Carry-overs and their Lapses included, with the
- * Histories of the Carry-overs into it.
+ * Leave year they're in and the next, Carry-overs and their Lapses included,
+ * from their `figures`, with the Histories of the Carry-overs into it.
  */
 async function entitledRowsOf(
   entitlements: EntitlementsData,
-  {
-    policies,
-    types,
-  }: { policies: readonly PolicyLayer[]; types: readonly Type[] },
+  { types, figures }: { types: readonly Type[]; figures: Figures },
   workers: readonly EntitlementsWorker[],
   today: string,
 ): Promise<Omit<EntitlementsRow, "arrivals" | "occasions" | "rolling">[]> {
-  const workerIds = workers.map(({ id }) => id);
-  // The Leave year today falls in, whenever it starts, is within a year of
-  // it, and the next, whose Entitlement pauses and carries days too, ends
-  // within two.
-  const [from, to] = [addDays(today, -366), addDays(today, 2 * 366)];
-  const [
-    adjustments,
-    carryOvers,
-    days,
-    protecting,
-    pausing,
-    goLive,
-    held,
-    patterns,
-  ] = await Promise.all([
-    entitlements.adjustmentsOf(workerIds),
-    entitlements.carryOversOf(workerIds),
-    entitlements.standingDaysOf(workerIds, from, to, today),
-    entitlements.protectingDaysOf(workerIds, from, to, today),
-    entitlements.standingTimeOffOf(workerIds, from, to),
-    entitlements.carryOverGoLive(),
-    entitlements.heldHolidaysOf(workerIds),
-    entitlements.patternsOf(workerIds),
-  ]);
-  const shown = workers.map((worker) => ({
-    worker,
-    ...workerEntitlements({
-      policies,
-      types,
-      worker,
-      adjustments: adjustments.filter(({ workerId }) => workerId === worker.id),
-      carryOvers: carryOvers.filter(({ workerId }) => workerId === worker.id),
-      days: days.filter(({ workerId }) => workerId === worker.id),
-      protectingDays: protecting.filter(
-        ({ workerId }) => workerId === worker.id,
-      ),
-      pausing: pausing.filter(({ workerId }) => workerId === worker.id),
-      goLive,
-      holidays: held.get(worker.id),
-      patterns: patterns.filter(({ workerId }) => workerId === worker.id),
-      today,
-    }),
-  }));
+  const goLive = await entitlements.carryOverGoLive();
+  const shown = workers.flatMap((worker) => {
+    const theirs = figures.get(worker.id);
+    return theirs
+      ? [{ worker, ...workerEntitlements(theirs, { types, goLive, today }) }]
+      : [];
+  });
   const histories = await entitlements.carryOverHistories(
     shown.flatMap(({ entitlements }) =>
       entitlements.flatMap(({ current }) =>
@@ -217,94 +189,58 @@ async function arrivalRowsOf(
 }
 
 /**
- * The Occasions of `workers` to adjust, by Worker, on `today`, each saying
- * so where its Type no longer counts per Occasion.
+ * The Occasions to adjust of the Workers of `figures`, by Worker, on
+ * `today`, each saying so where its Type no longer counts per Occasion.
  */
 async function occasionRowsOf(
   entitlements: EntitlementsData,
-  {
-    policies,
-    types,
-  }: { policies: readonly PolicyLayer[]; types: readonly Type[] },
-  workers: readonly EntitlementsWorker[],
+  figures: Figures,
   today: string,
 ) {
-  const workerIds = workers.map(({ id }) => id);
-  const [occasions, patterns] = await Promise.all([
-    entitlements.occasionsOf(workerIds, today),
-    entitlements.patternsOf(workerIds),
-  ]);
+  const occasions = await entitlements.occasionsOf([...figures.keys()], today);
   return new Map(
-    workers.map((worker) => {
-      const { id, startDate, accountArchived } = worker;
-      const policy = effectivePolicy({
-        policies,
-        types,
-        worker,
-        accountArchived,
-      });
-      return [
-        id,
-        occasionEntitlementsOf(
-          takingMoreBy(occasions.get(id) ?? [], policy.types),
-          {
-            startDate,
-            patterns: patterns.filter(({ workerId }) => workerId === id),
-            today,
-          },
-        ),
-      ];
-    }),
+    [...figures].map(([id, { worker, policy, holidays }]) => [
+      id,
+      occasionEntitlementsOf(
+        takingMoreBy(occasions.get(id) ?? [], policy.types),
+        {
+          startDate: worker.startDate,
+          patterns: holidays.patterns ?? [],
+          today,
+        },
+      ),
+    ]),
   );
 }
 
 /**
- * Each Type counted per Rolling period of `workers` to adjust, by Worker,
- * on `today`, from their Standing days in every Leave year: nothing is read
- * for one whose Policy counts none so.
+ * Each Type counted per Rolling period to adjust of the Workers of
+ * `figures`, by Worker, on `today`, from their Standing days in every Leave
+ * year: nothing is read for one whose Policy counts none so.
  */
 async function rollingRowsOf(
   entitlements: EntitlementsData,
-  {
-    policies,
-    types,
-  }: { policies: readonly PolicyLayer[]; types: readonly Type[] },
-  workers: readonly EntitlementsWorker[],
+  figures: Figures,
   today: string,
 ) {
-  const counted = workers.flatMap((worker) => {
-    const { id, accountArchived } = worker;
-    const policy = effectivePolicy({
-      policies,
-      types,
-      worker,
-      accountArchived,
-    });
-    return countsRolling(policy) ? [{ id, policy }] : [];
-  });
+  const counted = [...figures].filter(([, { policy }]) =>
+    countsRolling(policy),
+  );
   if (counted.length === 0) return new Map<string, RollingEntitlement[]>();
-  const workerIds = counted.map(({ id }) => id);
-  const [days, adjustments, held] = await Promise.all([
+  const workerIds = counted.map(([id]) => id);
+  const [days, adjustments] = await Promise.all([
     entitlements.standingDaysOf(workerIds, "0001-01-01", "9999-12-31", today),
     entitlements.rollingAdjustmentsOf(workerIds),
-    entitlements.heldHolidaysOf(workerIds),
   ]);
   return new Map(
-    counted.map(({ id, policy }) => {
-      const calendar = held.get(id);
-      return [
-        id,
-        calendar
-          ? rollingEntitlementsOf(policy, {
-              days: days.filter(({ workerId }) => workerId === id),
-              adjustments: adjustments.filter(
-                ({ workerId }) => workerId === id,
-              ),
-              calendar,
-            })
-          : [],
-      ];
-    }),
+    counted.map(([id, { policy, holidays }]) => [
+      id,
+      rollingEntitlementsOf(policy, {
+        days: days.filter(({ workerId }) => workerId === id),
+        adjustments: adjustments.filter(({ workerId }) => workerId === id),
+        calendar: holidays,
+      }),
+    ]),
   );
 }
 
@@ -331,14 +267,13 @@ export async function carryOversViewData(
   query: string,
   today: string,
 ): Promise<CarryOversViewData> {
-  const [found, inUse, types] = await Promise.all([
+  const [found, types] = await Promise.all([
     entitlements.searchWorkers(query, { page: 1, size: carryOverWorkersMost }),
-    policies.policiesInUse(),
     policies.listTypes(),
   ]);
   const rows = await entitledRowsOf(
     entitlements,
-    { policies: inUse, types },
+    { types, figures: await figuresOf(entitlements, found.workers, today) },
     found.workers,
     today,
   );
@@ -373,9 +308,8 @@ export async function entitlementsPageData(
   today: string,
   calendarInputOf: CalendarInputOf,
 ): Promise<EntitlementsPageData> {
-  const [found, inUse, types, made] = await Promise.all([
+  const [found, types, made] = await Promise.all([
     entitlements.searchWorkers(search.query, { page: search.page }),
-    policies.policiesInUse(),
     policies.listTypes(),
     entitlements.madeAdjustments({
       workerId: search.worker,
@@ -383,9 +317,10 @@ export async function entitlementsPageData(
       limit: search.adjustments,
     }),
   ]);
+  const figures = await figuresOf(entitlements, found.workers, today);
   const rows = await entitledRowsOf(
     entitlements,
-    { policies: inUse, types },
+    { types, figures },
     found.workers,
     today,
   );
@@ -399,18 +334,8 @@ export async function entitlementsPageData(
       rows.map(({ id }) => id),
       today,
     ),
-    occasionRowsOf(
-      entitlements,
-      { policies: inUse, types },
-      found.workers,
-      today,
-    ),
-    rollingRowsOf(
-      entitlements,
-      { policies: inUse, types },
-      found.workers,
-      today,
-    ),
+    occasionRowsOf(entitlements, figures, today),
+    rollingRowsOf(entitlements, figures, today),
   ]);
   const typeNames = new Map(types.map(({ id, name }) => [id, name]));
   const nameOf = (typeId: string) => typeNames.get(typeId) ?? "Time off";
@@ -438,72 +363,4 @@ export async function entitlementsPageData(
     pages: found.pages,
     made,
   };
-}
-
-/** What a Policy's page lists of a Worker, of what `workerEntitlements` gives. */
-const underPolicyOf = (input: Parameters<typeof workerEntitlements>[0]) => {
-  const { current: leaveYear, entitlements } = workerEntitlements(input);
-  return {
-    leaveYear,
-    entitlements: entitlements.map(({ type, unit, current, noneYet }) => ({
-      type,
-      unit,
-      entitlement: current,
-      ...(noneYet && { noneYet }),
-    })),
-  };
-};
-
-/**
- * The Leave year `today` falls in, and the Entitlements in it, of each of
- * `workers` under a Policy, from the Policies in use and their
- * `adjustments` and `carryOvers`, and Floating Holidays counted from what
- * `held` holds of them, with their Working patterns.
- */
-export async function entitlementsOfWorkers(
-  policies: PoliciesData,
-  {
-    workers,
-    adjustments,
-    carryOvers,
-    held,
-    today,
-  }: {
-    workers: readonly {
-      id: string;
-      country: string;
-      accountId: string | null;
-      accountArchived: boolean;
-      startDate: string;
-      serviceDate: string | null;
-      leavingDate: string | null;
-    }[];
-    adjustments: readonly (Adjustment & { workerId: string })[];
-    carryOvers: readonly (CarryOver & { workerId: string })[];
-    held: ReadonlyMap<string, HeldHolidays>;
-    today: string;
-  },
-) {
-  const [inUse, types] = await Promise.all([
-    policies.policiesInUse(),
-    policies.listTypes(),
-  ]);
-  return new Map(
-    workers.map((worker) => [
-      worker.id,
-      underPolicyOf({
-        policies: inUse,
-        types,
-        worker,
-        adjustments: adjustments.filter(
-          ({ workerId }) => workerId === worker.id,
-        ),
-        carryOvers: carryOvers.filter(({ workerId }) => workerId === worker.id),
-        holidays: held.get(worker.id),
-        // Amounts in the other unit convert at their average working day.
-        patterns: held.get(worker.id)?.patterns,
-        today,
-      }),
-    ]),
-  );
 }

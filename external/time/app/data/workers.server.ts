@@ -18,7 +18,7 @@ import { groupedBy } from "../lib/grouped.ts";
 import type { WorkingCalendarInput } from "../lib/working-days.ts";
 import { readPatterns } from "./held-patterns.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
-import { workingWeekOf } from "./working-weeks.server.ts";
+import { workingWeekOf } from "./held-working-weeks.server.ts";
 
 /** Which page of which Workers Team's list shows. */
 export interface TeamSearch {
