@@ -67,5 +67,5 @@ A **Transfer** that is **Available** or **Expired** and that someone on its rece
 _Avoid_: Disputed, rejected, flagged, returned
 
 **Misdelivery**:
-A **Transfer** that became **Available** and that its sending side, or an **Administrator** when that side is ours, says went to the wrong **Counterparty** or held the wrong file, whether or not it was **Collected**. They say so when recalling it, or later, when its **Transfer status** doesn't change. Its receiving side no longer sees its title, message or file names, and each person there who made a **Download** of it is asked to confirm that they have deleted their copies. **Administrators** see every one, as each may be a personal data breach.
+A **Transfer** that became **Available** and that its sending side, or an **Administrator** when that side is ours, says went to the wrong **Counterparty** or held the wrong file, whether or not it was **Collected**. They say so when recalling it, or later, when its **Transfer status** doesn't change. Its receiving side no longer sees its title, message or file names, and each person still there who made a **Download** of it is asked to confirm that they have deleted their copies. **Administrators** see every one, as each may be a personal data breach.
 _Avoid_: Breach (which is for whoever assesses it to decide), incident, misdirected file, wrong send

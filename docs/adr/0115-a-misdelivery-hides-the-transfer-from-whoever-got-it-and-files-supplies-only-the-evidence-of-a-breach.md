@@ -37,5 +37,5 @@ A file sent to the wrong person is a personal data breach. Every one must be doc
 - Someone who joined and left between two lists of who could open a Transfer is missing from both, but any Download they made is still kept.
 - The warning about names reads only file names, so it misses a file with a vague one.
 - When our team is the receiving side, what is hidden is hidden from its members in **History** too, and only Administrators still see it.
-- Hiding a title in Files doesn't take it out of a **Notification** already sent.
+- Hiding a title in Files couldn't take it out of a **Notification** already sent, so none carries one ([0116](./0116-files-tells-each-person-by-email-unless-they-turn-it-off-never-a-title-and-a-possible-breach-always.md)).
 - A runbook covers the assessment, the 72 hours and who to tell. It says to recall first: Erasing also removes the title and file names, which the report may need.
