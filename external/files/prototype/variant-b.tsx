@@ -484,7 +484,7 @@ function FilterHead({
           >
             {label}
             <FunnelIcon
-              className={cn("size-4", !on && "text-muted-foreground/60")}
+              className={cn("size-3", !on && "text-muted-foreground/60")}
             />
             {on && <span className="tabular-nums">{chosen.length}</span>}
           </Button>
