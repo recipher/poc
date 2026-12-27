@@ -54,6 +54,10 @@ _Avoid_: Deleted, archived, lapsed
 The **Transfer status** of one an **Administrator** has removed for good, whichever side sent it and whatever its status was, because it should never have been sent or someone has the right to have it gone. Its files, message, title and file names are deleted at once, and what is left shows who exchanged and downloaded what kinds of file, and when. Both sides see that it was Erased, but only our staff see the reason. An Administrator may also erase the title of a **Completed** or **Cancelled** **File request**, whose status doesn't change.
 _Avoid_: Deleted, purged, removed, redacted, **Recalled** (which its sending side does)
 
+**Download**:
+One **User** starting to download one file of a **Transfer**, once, as kept by Files: who, as which side, and when. Doing it again makes another, and the sending side's count too. It shows that the file was handed over, not that it arrived or was read. It alters nothing, so it is not a **Change**, and a file whose Download can't be recorded isn't handed over. An **Operations team member** sees every one of their teams' **Transfers**, an **Administrator** every one, and a **Counterparty** sees only its own people's. It is deleted with its Transfer's record.
+_Avoid_: Access log, view, open, receipt
+
 **Collected**:
-A **Transfer** from which someone on its receiving side has started to download at least one file. Each file also shows whether it has been. The sending side downloading its own files doesn't count.
+A **Transfer** with at least one **Download** by its receiving side. Each file also shows whether it has been, and when first. The sending side downloading its own files doesn't count.
 _Avoid_: Downloaded (say it of a file), opened, read, received

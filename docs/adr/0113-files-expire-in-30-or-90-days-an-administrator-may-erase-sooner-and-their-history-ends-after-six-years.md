@@ -12,7 +12,7 @@ UK and EU GDPR set no period for keeping a file, only that we choose one we can 
 
 **Only an Administrator may Erase**, whichever side sent the Transfer, and gives a reason only our staff see. It is for a file sent to us by mistake, or a **Worker**'s right to erasure, which expiry could answer too late. It also clears the title and file names, from History too, since they may name someone. It works on a Transfer already finished with, and clears the title of a closed **File request**. The Administrator still can't open the files.
 
-**Six years**, the limit for a contract claim in England and Wales, runs from when a Transfer was sent, or a File request was **Completed** or **Cancelled**. Until then the record keeps both sides, the File kinds, sizes, dates, History and the record of downloads.
+**Six years**, the limit for a contract claim in England and Wales, runs from when a Transfer was sent, or a File request was **Completed** or **Cancelled**. Until then the record keeps both sides, the File kinds, sizes, dates, History and the record of downloads, except each one's network address and browser, which go after a year ([0114](./0114-every-download-is-recorded-apart-from-history-or-refused-and-cloudtrail-watches-the-bucket.md)).
 
 ## Considered Options
 
