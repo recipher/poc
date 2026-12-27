@@ -13,6 +13,7 @@ One product made of separately built and deployed web apps, shown to the user in
 - [Assistant](docs/glossary/assistant.md): the **Assistant** a **User** talks to from the **Shell**, their **Conversations** with it, and the **External agents** they connect
 - [Time](docs/glossary/time.md): the **Leave** and **Absence** of **Workers**, their **Types**, and the **Policies** that decide them
 - [Track](docs/glossary/track.md): the **Pay runs** that track progress against **Live** **Schedules**, their **Milestones**, and whether they are **Overdue**
+- [Files](docs/glossary/files.md): the **Transfers** and **File requests** by which our **Operations teams** exchange files with **Counterparties**
 
 ## Relationships
 
@@ -38,3 +39,5 @@ One product made of separately built and deployed web apps, shown to the user in
 - **Entities → Time**: a **Worker**'s **Leave** and **Absence** are counted in their own **Working days**, from their **Country**'s **Working week** and **Holidays** and the **Closures** and **Worked Holidays** of the **Legal Entity** that pays them
 - **Entities → Track**: every **Live** **Schedule** becomes a **Pay run** in Track, carrying its **Milestones** and planned dates
 - **Identity → Track**: **Administrators** update **Pay runs** and add **Notes**; **Account Owners** and **Payroll managers** view them read-only; **Workers** have no access
+- **Entities → Files**: a **Transfer** or **File request** is about one **Legal Entity**, whose **Operations team** exchanges it, or has an **Operations team** of its own where there is none; a **Payroll provider** may be its **Counterparty**
+- **Records → Files**: a **Worker** or an **Account** may be the **Counterparty** of a **Transfer** or **File request**

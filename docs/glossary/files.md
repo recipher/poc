@@ -1,0 +1,55 @@
+# Files
+
+The files our operations staff exchange with **Payroll providers**, **Accounts** and **Workers**, as the Files **App** keeps them.
+
+Uses **App** from [Platform](platform.md), **User** and **Administrator** from [Identity](identity.md), **Worker**, **Account**, **Change** and **History** from [Records](records.md), **Notification** from [Notifications](notifications.md), and **Legal Entity**, **Pay group**, **Payroll provider** and **Operations team** from [Entities](entities.md).
+
+## Language
+
+**Transfer**:
+One sending of one or more files, in one direction, between an **Operations team** and one **Counterparty**, with a title and an optional message. It is about one **Legal Entity**, and stays with it if a **Worker** later moves to another's **Pay group**; one with no **Legal Entity** to be about is given an **Operations team** instead, by whoever on our side sends it, or by an **Administrator** when the **Counterparty** does. Once sent it is fixed: a mistake is put right by recalling it and sending another. It is kept after its files are gone.
+_Avoid_: Exchange, share, package, delivery, message, upload
+
+**Counterparty**:
+The one **Payroll provider**, **Account** or **Worker** on the other side of a **Transfer** or **File request** from our **Operations team**. Sending the same files to three makes three **Transfers**.
+_Avoid_: Party (whose **Country** decides a **Milestone**'s **Working days**), partner, customer, recipient (either side may be), external user
+
+**File request**:
+What an **Operations team** asks one **Counterparty** to send: the **File kinds** wanted, a title and, where it has one, a due date. Any number of **Transfers** may answer it, and a **Counterparty** may also send a **Transfer** nobody asked for, but never makes a File request. Our staff may change one while it is Open, each time as a **Change**.
+_Avoid_: Request (alone: in Time that is **Leave** not yet decided), ask, document request, task
+
+**File request status**:
+Where a **File request** stands: **Open**, until our staff make it **Completed** or **Cancelled**, both of which are final. A **Transfer** that answers it never completes it. One still Open after its due date is overdue, which is not a status.
+_Avoid_: Request state, fulfilled, closed
+
+**File kind**:
+What a file is, from a fixed list: payroll input, payroll result, payslip, contract, identity document, bank details or other. The sender picks it for each file, unless the **File request** it answers already has.
+_Avoid_: File type (its format, such as PDF), category, tag, document type
+
+**Transfer status**:
+Where a **Transfer** stands: **Checking**, **Available**, **Refused**, **Recalled** or **Expired**. The last three are final. Being **Collected** is not a status.
+_Avoid_: Transfer state, delivery status
+
+**Checking**:
+The **Transfer status** of one just sent, while its files are scanned for malware. Its receiving side can't see it yet.
+_Avoid_: Pending, processing, scanning, quarantined
+
+**Available**:
+The **Transfer status** of one whose files are all clean, so that its receiving side can download them, as often as they like, until it is **Recalled** or **Expired**.
+_Avoid_: Sent, delivered, live, active
+
+**Refused**:
+The **Transfer status** of one with any file that was infected or couldn't be scanned. None of its files ever reach the receiving side, and its sender is told which file it was.
+_Avoid_: Rejected, blocked, failed, infected
+
+**Recalled**:
+The **Transfer status** of one its sending side has taken back, so that nobody can download it any more. A copy already downloaded can't be taken back.
+_Avoid_: Withdrawn, revoked, cancelled, unsent
+
+**Expired**:
+The **Transfer status** of one whose time has run out and whose files are gone.
+_Avoid_: Deleted, archived, lapsed
+
+**Collected**:
+A **Transfer** from which someone on its receiving side has started to download at least one file. Each file also shows whether it has been.
+_Avoid_: Downloaded (say it of a file), opened, read, received
