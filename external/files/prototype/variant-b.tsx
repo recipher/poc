@@ -524,7 +524,7 @@ function FilterHead({
             ))}
             {!shown.length && (
               <p className="px-2 py-1.5 text-sm text-muted-foreground">
-                Nobody matches.
+                Nothing matches.
               </p>
             )}
           </div>
@@ -556,6 +556,7 @@ function Everything({
     filterable ? (params.get(key)?.split(",") ?? []) : [];
   const ways = chosen("f-way");
   const people = chosen("f-who");
+  const entities = chosen("f-le");
   const statuses = chosen("f-status");
   const set = (key: string) => (values: string[]) =>
     go({ [key]: values.join(",") || undefined }, true);
@@ -565,6 +566,7 @@ function Everything({
         "f-q": undefined,
         "f-way": undefined,
         "f-who": undefined,
+        "f-le": undefined,
         "f-status": undefined,
       },
       true,
@@ -610,11 +612,12 @@ function Everything({
   const passes = {
     way: (x: Row) => !ways.length || ways.includes(x.way),
     who: (x: Row) => !people.length || people.includes(x.cp),
+    le: (x: Row) => !entities.length || entities.includes(x.le),
     status: (x: Row) =>
       !statuses.length || x.statuses.some((s) => statuses.includes(s)),
   };
   const rows = all.filter(
-    (x) => passes.way(x) && passes.who(x) && passes.status(x),
+    (x) => passes.way(x) && passes.who(x) && passes.le(x) && passes.status(x),
   );
   /** A column's options, each with how many rows the other filters leave it. */
   const options = (
@@ -632,7 +635,12 @@ function Everything({
       count: left.filter((x) => values(x).includes(value)).length,
     }));
   };
-  const filtered = !!(ways.length || people.length || statuses.length);
+  const filtered = !!(
+    ways.length ||
+    people.length ||
+    entities.length ||
+    statuses.length
+  );
   return (
     <div className="flex flex-col gap-4">
       <Input
@@ -665,7 +673,7 @@ function Everything({
                 onChange={set("f-way")}
                 options={options(
                   (x) => [x.way],
-                  [passes.who, passes.status],
+                  [passes.who, passes.le, passes.status],
                   ways,
                   ["Received", "Sent", "Asked"],
                 )}
@@ -682,7 +690,7 @@ function Everything({
                 onChange={set("f-who")}
                 options={options(
                   (x) => [x.cp],
-                  [passes.way, passes.status],
+                  [passes.way, passes.le, passes.status],
                   people,
                 )
                   .map((o) => ({
@@ -695,7 +703,21 @@ function Everything({
             ) : (
               <TableHead>Who</TableHead>
             )}
-            <TableHead>Legal entity</TableHead>
+            {filterable ? (
+              <FilterHead
+                label="Legal entity"
+                search="Search by name"
+                chosen={entities}
+                onChange={set("f-le")}
+                options={options(
+                  (x) => [x.le],
+                  [passes.way, passes.who, passes.status],
+                  entities,
+                ).sort((a, b) => a.label.localeCompare(b.label))}
+              />
+            ) : (
+              <TableHead>Legal entity</TableHead>
+            )}
             {filterable ? (
               <FilterHead
                 label="Status"
@@ -703,7 +725,7 @@ function Everything({
                 onChange={set("f-status")}
                 options={options(
                   (x) => x.statuses,
-                  [passes.way, passes.who],
+                  [passes.way, passes.who, passes.le],
                   statuses,
                   [
                     "Checking",

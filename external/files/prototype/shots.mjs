@@ -174,6 +174,14 @@ run(
 run("D-filter-admin", "variant=D&as=admin&view=everything", (p) =>
   tick(p, "status", /Needs a team/),
 );
+run("D-filter-entity", "variant=D&view=everything", async (p) => {
+  await tick(p, "legal entity", /Recipher Employment/);
+  await count(p, 4);
+});
+run("D-filter-entity-none", "variant=D&as=admin&view=everything", async (p) => {
+  await tick(p, "legal entity", /None/);
+  await count(p, 1);
+});
 await Promise.all(
   Array.from({ length: 6 }, async () => {
     for (let next; (next = queue.shift());) await shoot(...next);
