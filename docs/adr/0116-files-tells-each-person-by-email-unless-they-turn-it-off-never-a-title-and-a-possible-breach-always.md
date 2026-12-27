@@ -49,7 +49,9 @@ A File request's two reminders are each sent once for each due date, so moving t
 - a team's other members, and the other Administrators, when an Administrator adds themselves ([0109](./0109-operations-team-members-are-kept-by-entities-and-only-they-open-its-files.md)).
 - Administrators, 14 days before memberships of a Payroll provider end, in one Notification for each provider ([0110](./0110-payroll-provider-members-are-kept-by-entities-lapse-unless-renewed-and-see-what-their-provider-runs.md)).
 
-The first two come from Entities' own Events for the team or provider, which carry its members before and after. The third is an Event of its own, one for each provider, saying how many end and when ([0074](./0074-a-reminder-is-an-event-the-owning-apps-job-announces-once-marking-the-record-it-reminded.md)).
+Administrators are also reminded 30 and 7 days before a Payroll provider's **Overseas basis** is due for review ([0118](./0118-files-go-to-a-payroll-provider-outside-the-uk-only-while-its-overseas-basis-is-in-force.md)).
+
+Of the three about membership, the first two come from Entities' own Events for the team or provider, which carry its members before and after. The third is an Event of its own, one for each provider, saying how many end and when ([0074](./0074-a-reminder-is-an-event-the-owning-apps-job-announces-once-marking-the-record-it-reminded.md)).
 
 Someone whose membership ends isn't told by us.
 

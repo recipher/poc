@@ -2,7 +2,7 @@
 
 The files our operations staff exchange with **Payroll providers**, **Accounts** and **Workers**, as the Files **App** keeps them.
 
-Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Payroll manager**, **Operations team member** and **Payroll provider member** from [Identity](identity.md), **Worker**, **EOR worker**, **Account**, **Owner**, **Archived**, **Change** and **History** from [Records](records.md), **Notification** from [Notifications](notifications.md), and **Legal Entity**, **Internal Legal Entity**, **Pay group**, **Payroll provider** and **Operations team** from [Entities](entities.md).
+Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Payroll manager**, **Operations team member** and **Payroll provider member** from [Identity](identity.md), **Worker**, **EOR worker**, **Account**, **Owner**, **Archived**, **Change** and **History** from [Records](records.md), **Notification** from [Notifications](notifications.md), and **Legal Entity**, **Internal Legal Entity**, **Pay group**, **Payroll provider**, **Overseas basis** and **Operations team** from [Entities](entities.md).
 
 ## Language
 
@@ -15,7 +15,7 @@ The one **Payroll provider**, **Account** or **Worker** on the other side of a *
 _Avoid_: Party (whose **Country** decides a **Milestone**'s **Working days**), partner, customer, recipient (either side may be), external user
 
 **Connected**:
-What a **Counterparty** is to each **Legal Entity** a new **Transfer** or **File request** with it may be about. A **Worker** is connected to the one whose **Pay group** they are in; a **Payroll provider** to each that names it or has a **Pay group** it runs; an **Account** to its own, and to each **Internal Legal Entity** that pays one of its **EOR workers**. A **Worker** or **Account** connected to none has an **Operations team** chosen instead; a **Payroll provider** connected to none can't be sent to or asked. Once either is **Archived**, nothing new passes between them but the answer to an Open **File request**, and what they already have stays.
+What a **Counterparty** is to each **Legal Entity** a new **Transfer** or **File request** with it may be about. A **Worker** is connected to the one whose **Pay group** they are in; a **Payroll provider** to each that names it or has a **Pay group** it runs; an **Account** to its own, and to each **Internal Legal Entity** that pays one of its **EOR workers**. A **Worker** or **Account** connected to none has an **Operations team** chosen instead; a **Payroll provider** connected to none can't be sent to or asked. One outside the UK can't be sent to without an **Overseas basis** in force either, though it can be asked, and can send. Once either is **Archived**, nothing new passes between them but the answer to an Open **File request**, and what they already have stays.
 _Avoid_: Linked, related, assigned
 
 **File request**:
@@ -39,7 +39,7 @@ The **Transfer status** of one just sent, while each of its files is scanned for
 _Avoid_: Pending, processing, scanning, quarantined
 
 **Available**:
-The **Transfer status** of one whose files are all clean, so that either side can download them, as often as they like, until it is **Recalled**, **Expired** or **Erased**. While it is **Reported**, its receiving side can't.
+The **Transfer status** of one whose files are all clean, so that either side can download them, as often as they like, until it is **Recalled**, **Expired** or **Erased**. While it is **Reported**, its receiving side can't, and nor can a **Payroll provider** outside the UK while it has no **Overseas basis** in force.
 _Avoid_: Sent, delivered, live, active
 
 **Refused**:
