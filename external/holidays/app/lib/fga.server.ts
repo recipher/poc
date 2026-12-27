@@ -1,11 +1,5 @@
-import {
-  administratorCheck,
-  type Asker,
-  type CheckClient,
-  fgaAsker,
-  fgaReader,
-  fgaReaderLink,
-} from "@poc/fga";
+import { administratorCheck, fgaReader, fgaReaderLink } from "@poc/fga";
+import { routerFga } from "@poc/fga/react-router.server";
 import { Resource } from "sst";
 
 /**
@@ -15,29 +9,22 @@ import { Resource } from "sst";
  */
 export { fgaContext } from "@poc/fga/react-router.server";
 
-let client: CheckClient | undefined;
+const link = fgaReaderLink(Resource, "HolidaysFga");
 
 /**
  * Holidays' own read-only FGA client, a reader of `HolidaysFga`
  * (`infra/fga.ts`): the `holidays` client's on a deployed stage, the local
  * OpenFGA's `dev` store under `sst dev`. Undefined without the link.
  */
-function holidaysClient(): CheckClient | undefined {
-  const link = fgaReaderLink(Resource, "HolidaysFga");
-  if (!link) return undefined;
-  client ??= fgaReader(link);
-  return client;
-}
+const client = link && fgaReader(link);
 
 /**
- * An asker for the User with `email`, through Holidays' own client. Make
- * one per request: it remembers its answers for the request.
+ * Holidays' FGA (ADR 0036), through its own client: the root's middleware
+ * puts `fga.asker(email)`, for the request's User, on the router context as
+ * `fgaContext`. Without `HolidaysFga`, every question throws
+ * `FgaUnavailable`.
  */
-export function holidaysAsker(email: string): Asker {
-  const client = holidaysClient();
-  if (!client) throw new Error("HolidaysFga isn't linked");
-  return fgaAsker({ client, email });
-}
+export const fga = routerFga(client);
 
 /**
  * Who may start an Impersonation, for `@poc/auth`'s `isAdministrator`: an
@@ -45,8 +32,4 @@ export function holidaysAsker(email: string): Asker {
  * as the platform's Apps ask through theirs. Missing without `HolidaysFga`,
  * so Holidays then starts none.
  */
-export function holidaysAdministratorCheck():
-  ((email: string) => Promise<boolean>) | undefined {
-  const client = holidaysClient();
-  return client && administratorCheck(client);
-}
+export const holidaysAdministratorCheck = client && administratorCheck(client);

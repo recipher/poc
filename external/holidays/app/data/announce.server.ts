@@ -7,14 +7,11 @@ import {
   holidaysSource,
   type CountryYearSnapshotEvent,
 } from "@poc/events";
-import { PublishError, type Publisher } from "@poc/events/server";
+import { publishInBatches, type Publisher } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { snapshotOf } from "./country-years.server.ts";
-
-/** At most this many Events to a `publish`, as PutEvents takes. */
-const batchSize = 10;
 
 /**
  * Publishes one `Holidays announced` to `publisher` for each Country-year
@@ -28,11 +25,9 @@ const batchSize = 10;
  * after the backfill ran, before its new server took over. So it's
  * announced, and its next write, version 2, replaces what this announces.
  *
- * It publishes 10 at a time, by Country then year. A batch that's refused,
- * in part or whole, doesn't stop the rest: once every batch has been tried,
- * it throws a `PublishError` naming every refused Event, and running it
- * again announces them. Any other error stops it at once. It returns how
- * many it announced.
+ * It publishes them by Country then year, with `publishInBatches`, so throws a
+ * `PublishError` naming every refused Event once it has tried them all,
+ * and running it again announces them. It returns how many it announced.
  */
 export async function announceCountryYears(
   db: Kysely<DB>,
@@ -70,17 +65,6 @@ export async function announceCountryYears(
       return events;
     });
 
-  const refused: string[] = [];
-  const reasons: string[] = [];
-  for (let start = 0; start < events.length; start += batchSize) {
-    try {
-      await publisher.publish(events.slice(start, start + batchSize));
-    } catch (error) {
-      if (!(error instanceof PublishError)) throw error;
-      refused.push(...error.refused);
-      reasons.push(error.message);
-    }
-  }
-  if (refused.length > 0) throw new PublishError(refused, reasons);
+  await publishInBatches(publisher, events);
   return events.length;
 }

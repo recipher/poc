@@ -37,15 +37,17 @@ vi.mock("../lib/db.server", async () => {
 // Alice and Sanne may view Time and use its Tools, and Sanne owns her Worker.
 vi.mock("../lib/fga.server", async (original) => ({
   ...(await original<typeof import("../lib/fga.server")>()),
-  timeAsker: (email: string) =>
-    fakeAsker({
-      ...(["alice@example.com", sanne.email].includes(email) && {
-        "app:time": ["can_view", "can_use_tools"],
+  fga: {
+    asker: (email: string) =>
+      fakeAsker({
+        ...(["alice@example.com", sanne.email].includes(email) && {
+          "app:time": ["can_view", "can_use_tools"],
+        }),
+        ...(email === sanne.email && {
+          [`worker:${sanne.id}`]: ["can_view", "owner"],
+        }),
       }),
-      ...(email === sanne.email && {
-        [`worker:${sanne.id}`]: ["can_view", "owner"],
-      }),
-    }),
+  },
 }));
 
 beforeAll(() => vi.stubGlobal("fetch", gateway.fetch));
