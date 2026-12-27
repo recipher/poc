@@ -54,7 +54,9 @@ function useStoreValue() {
   const go = (to: Record<string, string | undefined>, keep = false) => {
     setParams((prev) => {
       const params = keep ? new URLSearchParams(prev) : new URLSearchParams();
-      for (const key of ["variant", "as"]) {
+      // Everything's search and filters outlast opening a record from it.
+      const kept = ["f-q", "f-way", "f-who", "f-status"];
+      for (const key of ["variant", "as", ...("as" in to ? [] : kept)]) {
         const value = prev.get(key);
         if (value) params.set(key, value);
       }

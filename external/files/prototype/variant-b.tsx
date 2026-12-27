@@ -4,11 +4,17 @@
  * three steps with the review as the last. An outsider gets one page, in the
  * order they need it: what we want, what's for them, what they've sent.
  */
-import { ChevronRightIcon } from "@heroicons/react/16/solid";
+import { ChevronRightIcon, FunnelIcon } from "@heroicons/react/16/solid";
 import { AppHeader } from "@poc/chrome/components/app-header";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
+import { Checkbox } from "@poc/ui/components/checkbox";
 import { Input } from "@poc/ui/components/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@poc/ui/components/popover";
 import {
   Sheet,
   SheetContent,
@@ -413,14 +419,157 @@ function Staff() {
   );
 }
 
+/** What a Transfer's badges say, for the Status filter: as `TransferBadges`. */
+function transferStatuses(
+  t: Transfer,
+  l: ReturnType<typeof look>,
+  admin: boolean,
+) {
+  return [
+    t.reported
+      ? "Reported"
+      : t.status === "Available" && l.collected
+        ? "Collected"
+        : t.status,
+    ...(t.misdelivery && (l.sending || admin) ? ["Misdelivery"] : []),
+    ...(!l.team && admin ? ["Needs a team"] : []),
+  ];
+}
+
+interface FilterOption {
+  value: string;
+  label: string;
+  detail?: string;
+  count: number;
+}
+
+/** D's column heading that filters its column, by any of what's ticked. */
+function FilterHead({
+  label,
+  options,
+  chosen,
+  onChange,
+  search,
+}: {
+  label: string;
+  options: FilterOption[];
+  chosen: string[];
+  onChange: (chosen: string[]) => void;
+  search?: string;
+}) {
+  const [q, setQ] = React.useState("");
+  const on = chosen.length > 0;
+  const shown = options.filter((o) =>
+    `${o.label} ${o.detail ?? ""}`.toLowerCase().includes(q.toLowerCase()),
+  );
+  return (
+    <TableHead>
+      <Popover onOpenChange={() => setQ("")}>
+        <PopoverTrigger asChild>
+          <Button
+            size="sm"
+            variant={on ? "secondary" : "ghost"}
+            className="-ml-2.5"
+            aria-label={`Filter by ${label.toLowerCase()}${on ? `, ${chosen.length} chosen` : ""}`}
+          >
+            {label}
+            <FunnelIcon
+              className={cn("size-4", !on && "text-muted-foreground/60")}
+            />
+            {on && <span className="tabular-nums">{chosen.length}</span>}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-72 gap-1 p-2">
+          {search && (
+            <Input
+              aria-label={search}
+              placeholder={search}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              className="mb-1"
+            />
+          )}
+          <div
+            role="group"
+            aria-label={label}
+            className="flex max-h-72 flex-col overflow-y-auto"
+          >
+            {shown.map((o) => (
+              <label
+                key={o.value}
+                className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm font-normal hover:bg-muted"
+              >
+                <Checkbox
+                  checked={chosen.includes(o.value)}
+                  onCheckedChange={(ticked) =>
+                    onChange(
+                      ticked
+                        ? [...chosen, o.value]
+                        : chosen.filter((each) => each !== o.value),
+                    )
+                  }
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{o.label}</span>
+                  {o.detail && (
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {o.detail}
+                    </span>
+                  )}
+                </span>
+                <span className="text-muted-foreground tabular-nums">
+                  {o.count}
+                </span>
+              </label>
+            ))}
+            {!shown.length && (
+              <p className="px-2 py-1.5 text-sm text-muted-foreground">
+                Nobody matches.
+              </p>
+            )}
+          </div>
+          {on && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="justify-start"
+              onClick={() => onChange([])}
+            >
+              Clear
+            </Button>
+          )}
+        </PopoverContent>
+      </Popover>
+    </TableHead>
+  );
+}
+
 function Everything({
   open,
 }: {
   open: (kind: "transfer" | "request", id: string) => () => void;
 }) {
-  const { me, transfers, requests } = useStore();
-  const [q, setQ] = React.useState("");
-  const rows = [
+  const { me, transfers, requests, params, go } = useStore();
+  const filterable = React.use(NamesOpen);
+  const q = params.get("f-q") ?? "";
+  const chosen = (key: string) =>
+    filterable ? (params.get(key)?.split(",") ?? []) : [];
+  const ways = chosen("f-way");
+  const people = chosen("f-who");
+  const statuses = chosen("f-status");
+  const set = (key: string) => (values: string[]) =>
+    go({ [key]: values.join(",") || undefined }, true);
+  const clear = () =>
+    go(
+      {
+        "f-q": undefined,
+        "f-way": undefined,
+        "f-who": undefined,
+        "f-status": undefined,
+      },
+      true,
+    );
+  const all = [
     ...transfers.map((t) => {
       const l = look(t, me);
       return {
@@ -432,6 +581,7 @@ function Everything({
         who: l.cp.name,
         cp: l.cp.id,
         le: legalEntity(t.legalEntityId)?.name ?? "None",
+        statuses: transferStatuses(t, l, me.administrator),
         badges: <TransferBadges t={t} />,
       };
     }),
@@ -446,6 +596,7 @@ function Everything({
         who: counterparty(r.counterpartyId).name,
         cp: r.counterpartyId,
         le: legalEntity(r.legalEntityId)!.name,
+        statuses: [isOverdue(r) ? "Overdue" : r.status] as string[],
         badges: <RequestBadges r={r} />,
       })),
   ]
@@ -455,6 +606,33 @@ function Everything({
         .includes(q.toLowerCase()),
     )
     .sort((a, b) => b.at.localeCompare(a.at));
+  type Row = (typeof all)[number];
+  const passes = {
+    way: (x: Row) => !ways.length || ways.includes(x.way),
+    who: (x: Row) => !people.length || people.includes(x.cp),
+    status: (x: Row) =>
+      !statuses.length || x.statuses.some((s) => statuses.includes(s)),
+  };
+  const rows = all.filter(
+    (x) => passes.way(x) && passes.who(x) && passes.status(x),
+  );
+  /** A column's options, each with how many rows the other filters leave it. */
+  const options = (
+    values: (x: Row) => string[],
+    others: ((x: Row) => boolean)[],
+    ticked: string[],
+    order?: string[],
+  ) => {
+    const left = all.filter((x) => others.every((pass) => pass(x)));
+    const found = [...new Set([...all.flatMap(values), ...ticked])];
+    if (order) found.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    return found.map((value) => ({
+      value,
+      label: value,
+      count: left.filter((x) => values(x).includes(value)).length,
+    }));
+  };
+  const filtered = !!(ways.length || people.length || statuses.length);
   return (
     <div className="flex flex-col gap-4">
       <Input
@@ -462,17 +640,92 @@ function Everything({
         aria-label="Search"
         placeholder="Search by title, person or legal entity"
         value={q}
-        onChange={(e) => setQ(e.target.value)}
+        onChange={(e) => go({ "f-q": e.target.value || undefined }, true)}
       />
+      {filterable && (filtered || q) && (
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          {rows.length} found.{" "}
+          <button
+            type="button"
+            className="text-foreground underline underline-offset-4"
+            onClick={clear}
+          >
+            Clear filters
+          </button>
+        </p>
+      )}
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>Date</TableHead>
-            <TableHead />
+            {filterable ? (
+              <FilterHead
+                label="Type"
+                chosen={ways}
+                onChange={set("f-way")}
+                options={options(
+                  (x) => [x.way],
+                  [passes.who, passes.status],
+                  ways,
+                  ["Received", "Sent", "Asked"],
+                )}
+              />
+            ) : (
+              <TableHead />
+            )}
             <TableHead>Title</TableHead>
-            <TableHead>Who</TableHead>
+            {filterable ? (
+              <FilterHead
+                label="Who"
+                search="Search by name or email"
+                chosen={people}
+                onChange={set("f-who")}
+                options={options(
+                  (x) => [x.cp],
+                  [passes.way, passes.status],
+                  people,
+                )
+                  .map((o) => ({
+                    ...o,
+                    label: counterparty(o.value).name,
+                    detail: counterparty(o.value).detail,
+                  }))
+                  .sort((a, b) => a.label.localeCompare(b.label))}
+              />
+            ) : (
+              <TableHead>Who</TableHead>
+            )}
             <TableHead>Legal entity</TableHead>
-            <TableHead>Status</TableHead>
+            {filterable ? (
+              <FilterHead
+                label="Status"
+                chosen={statuses}
+                onChange={set("f-status")}
+                options={options(
+                  (x) => x.statuses,
+                  [passes.way, passes.who],
+                  statuses,
+                  [
+                    "Checking",
+                    "Available",
+                    "Collected",
+                    "Reported",
+                    "Refused",
+                    "Recalled",
+                    "Misdelivery",
+                    "Expired",
+                    "Erased",
+                    "Needs a team",
+                    "Open",
+                    "Overdue",
+                    "Completed",
+                    "Cancelled",
+                  ],
+                )}
+              />
+            ) : (
+              <TableHead>Status</TableHead>
+            )}
           </TableRow>
         </TableHeader>
         <TableBody>

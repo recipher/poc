@@ -130,6 +130,50 @@ run("D-answered", "variant=D", async (p) => {
   await p.locator("h3", { hasText: "Copies to be deleted" }).waitFor();
 });
 run("D-phone", "variant=D&view=transfer&id=t5", undefined, 390);
+const tick = async (p, column, ...names) => {
+  await p
+    .getByRole("button", { name: new RegExp(`^Filter by ${column}`) })
+    .click();
+  for (const name of names) await p.getByRole("checkbox", { name }).click();
+};
+const count = async (p, n) => {
+  await p.waitForTimeout(200);
+  const rows = await p.locator("tbody tr").count();
+  if (rows !== n) throw new Error(`expected ${n} rows, got ${rows}`);
+};
+run("D-filter-type", "variant=D&view=everything", async (p) => {
+  await tick(p, "type", /Received/);
+  await count(p, 3);
+});
+run("D-filter-who", "variant=D&view=everything", (p) =>
+  tick(p, "who", /Northway/),
+);
+run("D-filter-status", "variant=D&view=everything", async (p) => {
+  await tick(p, "status", /Recalled/, /Overdue/);
+  await count(p, 4);
+});
+run(
+  "D-filter-back",
+  "variant=D&view=everything&f-who=northway&f-way=Sent",
+  async (p) => {
+    await count(p, 3);
+    await click(p, "December payroll inputs");
+    await p.locator("h3", { hasText: "What happened" }).waitFor();
+    await click(p, "Back");
+    await count(p, 3);
+  },
+);
+run(
+  "D-filter-none",
+  "variant=D&view=everything&f-who=marcus&f-way=Received",
+  async (p) => {
+    await p.getByText("0 found").waitFor();
+    await p.waitForTimeout(200);
+  },
+);
+run("D-filter-admin", "variant=D&as=admin&view=everything", (p) =>
+  tick(p, "status", /Needs a team/),
+);
 await Promise.all(
   Array.from({ length: 6 }, async () => {
     for (let next; (next = queue.shift());) await shoot(...next);
