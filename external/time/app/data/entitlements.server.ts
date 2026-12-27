@@ -12,20 +12,17 @@ import {
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
-import type { PausingTimeOff } from "../lib/accrual.ts";
 import type { Adjustment, StandingDay } from "../lib/balances.ts";
-import { type CarryOver, carryOverRecord } from "../lib/carry-overs.ts";
+import { carryOverRecord } from "../lib/carry-overs.ts";
 import type { CarryOverHistory } from "../lib/carry-overs-explained.ts";
 import {
   countsPerLeaveYearIn,
   effectivePolicy,
   stackOf,
 } from "../lib/effective-policy.ts";
-import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import { leaveYearAfter, leaveYearHolding } from "../lib/leave-year.ts";
 import { byCounting, unitOf } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
-import { workingDaysOf } from "../lib/units.ts";
 import {
   type ArrivalAdjustment,
   type ArrivalKind,
@@ -49,14 +46,11 @@ import {
   extendCarryOver,
   type NewExtension,
 } from "./carry-over-extensions.server.ts";
-import { readCarryOvers } from "./held-carry-overs.server.ts";
 import {
   adjustmentColumns,
   adjustmentOf,
   readAdjustments,
 } from "./held-adjustments.server.ts";
-import { readHeldHolidays } from "./held-holidays.server.ts";
-import { type HeldPattern, readPatterns } from "./held-patterns.server.ts";
 import {
   type FiguresAsked,
   leaveYearFigures,
@@ -77,7 +71,7 @@ import {
   type NewRollingAdjustment,
   readRollingAdjustments,
 } from "./rolling-adjustments.server.ts";
-import { calendarFor, lockWorker } from "./time-off-core.server.ts";
+import { lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { readLeaveYears } from "./closed-years.server.ts";
 
@@ -217,19 +211,6 @@ export interface EntitlementsData {
   adjustmentsOf(
     workerIds: readonly string[],
   ): Promise<(Adjustment & { workerId: string })[]>;
-  /** Every Carry-over of the Workers with `workerIds`, oldest first. */
-  carryOversOf(
-    workerIds: readonly string[],
-  ): Promise<(CarryOver & { workerId: string })[]>;
-  /**
-   * What the Floating Holidays of the Workers with `workerIds` are counted
-   * from (ADR 0078), by id.
-   */
-  heldHolidaysOf(
-    workerIds: readonly string[],
-  ): Promise<Map<string, HeldHolidays>>;
-  /** The Working patterns of the Workers with `workerIds`, earliest first. */
-  patternsOf(workerIds: readonly string[]): Promise<HeldPattern[]>;
   /**
    * When each Carry-over with `ids` was made, and each time it was fixed
    * again, newest first, from its History (ADR 0073).
@@ -247,26 +228,6 @@ export interface EntitlementsData {
     to: string,
     today: string,
   ): Promise<(StandingDay & { workerId: string })[]>;
-  /**
-   * The Working days of their Standing leave for an Arrival or an
-   * Occasion, which `standingDaysOf` leaves out: they never use a Balance
-   * but may protect one (ADR 0085).
-   */
-  protectingDaysOf(
-    workerIds: readonly string[],
-    from: string,
-    to: string,
-    today: string,
-  ): Promise<(StandingDay & { workerId: string })[]>;
-  /**
-   * The Standing Time off of the Workers with `workerIds` touching `from`
-   * to `to`, which may pause a Type's Accrual (ADR 0097).
-   */
-  standingTimeOffOf(
-    workerIds: readonly string[],
-    from: string,
-    to: string,
-  ): Promise<(PausingTimeOff & { workerId: string })[]>;
   /**
    * The newest `limit` Adjustments, newest first: the Worker with
    * `workerId`'s, or else those of the Workers in use `query` matches as
@@ -457,18 +418,6 @@ export function createEntitlementsData(
       return readAdjustments(db, workerIds);
     },
 
-    carryOversOf(workerIds) {
-      return readCarryOvers(db, workerIds);
-    },
-
-    heldHolidaysOf(workerIds) {
-      return readHeldHolidays(db, workerIds);
-    },
-
-    patternsOf(workerIds) {
-      return readPatterns(db, workerIds);
-    },
-
     async carryOverHistories(ids) {
       if (ids.length === 0) return [];
       const [made, fixings] = await Promise.all([
@@ -552,38 +501,6 @@ export function createEntitlementsData(
         workerIds.map(async (workerId) =>
           (await reads.standingDays(workerId, from, to, today)).map((day) => ({
             ...day,
-            workerId,
-          })),
-        ),
-      );
-      return each.flat();
-    },
-
-    async protectingDaysOf(workerIds, from, to, today) {
-      const reads = createTimeOffReads(db, author, publisher);
-      const each = await Promise.all(
-        workerIds.map(async (workerId) => {
-          const [arrivalDays, occasionDays] = await Promise.all([
-            reads.arrivalDays(workerId, from, to),
-            reads.occasionDays(workerId, from, to, today),
-          ]);
-          const days = [...arrivalDays, ...occasionDays];
-          if (days.length === 0) return [];
-          const calendar = await calendarFor(db, workerId, from, to);
-          return calendar
-            ? workingDaysOf(days, calendar).map((day) => ({ ...day, workerId }))
-            : [];
-        }),
-      );
-      return each.flat();
-    },
-
-    async standingTimeOffOf(workerIds, from, to) {
-      const reads = createTimeOffReads(db, author, publisher);
-      const each = await Promise.all(
-        workerIds.map(async (workerId) =>
-          (await reads.standingTimeOff(workerId, from, to)).map((piece) => ({
-            ...piece,
             workerId,
           })),
         ),
