@@ -32,6 +32,7 @@ import {
   announceChanged,
   lockWorker,
 } from "./time-off-core.server.ts";
+import { giveBackToOpen } from "./open-absence.server.ts";
 import { lockedOccasion } from "./occasions.server.ts";
 import type { OutsideWindowFailure } from "./own-time-off.server.ts";
 import type { TimeOffReads } from "./time-off-reads.server.ts";
@@ -274,7 +275,14 @@ export function createApproverTimeOffWrites(
             .where("id", "=", before.id)
             .returning(writtenColumns)
             .executeTakeFirstOrThrow();
-          // Its counted days stay: a Declined request's frozen.
+          // Its counted days stay: a Declined request's frozen, and free
+          // again for the Open Absence that ran into them.
+          if (input.decision === "declined" && before.lastDay !== null) {
+            await giveBackToOpen(trx, input.workerId, {
+              ...before,
+              lastDay: before.lastDay,
+            });
+          }
           await fixCarryOversAgain(trx, {
             workerId: input.workerId,
             from: before.firstDay,

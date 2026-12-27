@@ -20,7 +20,7 @@ import {
   carryOverCauses,
   fixCarryOversAgain,
 } from "./carry-overs-fixed-again.server.ts";
-import { writeOpenAbsence } from "./open-absence.server.ts";
+import { giveBackToOpen, writeOpenAbsence } from "./open-absence.server.ts";
 import { countedThrough } from "./standing-time-off.server.ts";
 import {
   announceChanged,
@@ -214,8 +214,9 @@ export async function recountAround(
  * Cancels the Requested Time off of the Worker with `workerId`, who has
  * been Archived, in `trx`, by System with the cause `Worker archived`:
  * its counted days stay, frozen, each with its Edited Change and `Time off
- * changed` in the outbox, whose `before` holds its old state. Approved and
- * Recorded Time off stays. The Carry-overs of a closed Leave year it
+ * changed` in the outbox, whose `before` holds its old state, and its days
+ * given back to Open Absence that ran into them (`giveBackToOpen`).
+ * Approved and Recorded Time off stays. The Carry-overs of a closed Leave year it
  * cancels in are fixed again, on `today`. Takes the Worker's lock.
  * Resolves to how many it cancelled.
  */
@@ -248,6 +249,10 @@ export async function cancelRequested(
       .returning(writtenColumns)
       .executeTakeFirstOrThrow();
     // A Requested request always has a last day: only Recorded is Open.
+    await giveBackToOpen(trx, workerId, {
+      ...before,
+      lastDay: before.lastDay!,
+    });
     const days = totalOf(await countedOf(trx, before.id));
     await announceChanged(trx, SYSTEM, {
       before,

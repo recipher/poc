@@ -1197,6 +1197,58 @@ describe("a Worker Archived", () => {
     ]);
   });
 
+  it("gives the days of the Requested Time off it cancels back to their Open Absence", async () => {
+    const ada = await heldWorker({ country: "SI" });
+    const data = createTimeOffData(db, sanne, memoryPublisher<TimeEvent>());
+    // Wednesday 10 June, and Friday 12th, after their Leaving date.
+    for (const day of ["2026-06-10", "2026-06-12"]) {
+      const requested = await data.addTimeOff(
+        {
+          workerId: ada.id,
+          typeId: annual.id,
+          firstDay: day,
+          lastDay: day,
+          startsAfternoon: false,
+          endsMorning: false,
+        },
+        "2026-06-01",
+      );
+      if (!requested.ok) throw new Error("Refused");
+    }
+    const opened = await data.addOpenAbsence(
+      {
+        workerId: ada.id,
+        typeId: sickness.id,
+        firstDay: "2026-06-08",
+        startsAfternoon: false,
+      },
+      entered,
+    );
+    if (!opened.ok) throw new Error("Refused");
+    const { id } = opened.value;
+    expect((await daysOf(id)).map(([date]) => date)).toEqual([
+      "2026-06-08",
+      "2026-06-09",
+      "2026-06-11",
+      "2026-06-15",
+    ]);
+
+    await receiveWorker(
+      { ...ada, archived: true, leavingDate: "2026-06-11", version: 2 },
+      entered,
+      "Worker archived",
+    );
+
+    expect((await daysOf(id)).filter(([date]) => date! < "2026-06-15")).toEqual(
+      [
+        ["2026-06-08", 1],
+        ["2026-06-09", 1],
+        ["2026-06-10", 1],
+        ["2026-06-11", 1],
+      ],
+    );
+  });
+
   it("refuses them new Time off and Open Absence", async () => {
     const ada = await heldWorker({ country: "SI", archived: true });
     const data = createTimeOffData(db, sanne, memoryPublisher<TimeEvent>());
