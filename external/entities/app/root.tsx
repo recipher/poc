@@ -1,11 +1,4 @@
-import {
-  Links,
-  Meta,
-  Outlet,
-  Scripts,
-  ScrollRestoration,
-  useRevalidator,
-} from "react-router";
+import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
 import {
@@ -18,11 +11,10 @@ import {
   ChromeInIsolation,
   isolationData,
 } from "@poc/chrome/components/isolated-layout";
-import { isFgaUnavailable } from "@poc/chrome/components/fga-unavailable";
 import {
-  isNotPermitted,
-  NotPermitted,
-} from "@poc/chrome/components/not-permitted";
+  GateRefusal,
+  isGateRefusal,
+} from "@poc/chrome/components/gate-refusal";
 import { appsVisibleTo } from "@poc/fga";
 import { appGate } from "@poc/fga/react-router.server";
 import { StatusPage } from "@poc/chrome/components/status-page";
@@ -42,7 +34,6 @@ import {
 import { isolated } from "@poc/frame/isolation.server";
 
 import type { Route } from "./+types/root";
-import { Button } from "@poc/ui/components/button";
 import "@poc/ui/globals.css";
 import { Toasts } from "./components/toasts";
 import {
@@ -51,7 +42,7 @@ import {
 } from "./data/legal-entities.server";
 import { auth } from "./lib/auth.server";
 import { entitiesDb } from "./lib/db.server";
-import { fgaContext, entitiesAsker } from "./lib/fga.server";
+import { fga, fgaContext } from "./lib/fga.server";
 import { home } from "./lib/home-endpoint.server";
 import { slug } from "./lib/pages";
 import { publisher } from "./lib/publisher.server";
@@ -88,9 +79,7 @@ export const middleware: Route.MiddlewareFunction[] = [
   ),
   // Asks FGA as the request's User: the Impersonated one, while an
   // Impersonation runs (ADR 0036).
-  withUser((user, context) =>
-    context.set(fgaContext, entitiesAsker(user.email)),
-  ),
+  withUser((user, context) => context.set(fgaContext, fga.asker(user.email))),
   // Loaded at the top level, Entities shows itself inside the Shell; framed,
   // it lets only the Shell and its own bridge frame it. In Isolation there's
   // no Shell or bridge.
@@ -190,25 +179,18 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   // itself failed.
   const isolation = useRootData<typeof rootData>()?.isolation;
 
-  // Not permitted, a User sees the panel in place of any page, a path
-  // Entities has no page for included. The rest still get the frame wiring
-  // above, so the Shell hears from the frame and its theme still applies.
-  if (isNotPermitted(error)) {
+  // Not permitted, or FGA's silence, a User sees the panel in place of any
+  // page, a path Entities has no page for included. The rest still get the
+  // frame wiring above, so the Shell hears from the frame and its theme
+  // still applies.
+  if (isGateRefusal(error)) {
     return (
       <ChromeInIsolation slug={slug} isolation={isolation}>
-        <NotPermitted
+        <GateRefusal
+          error={error}
           app="Entities"
           reason="You don’t have access to this in Entities."
         />
-      </ChromeInIsolation>
-    );
-  }
-
-  // FGA didn't answer, so Entities can't tell whether the User may see it.
-  if (isFgaUnavailable(error)) {
-    return (
-      <ChromeInIsolation slug={slug} isolation={isolation}>
-        <FgaUnavailable />
       </ChromeInIsolation>
     );
   }
@@ -221,27 +203,5 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
         dev={import.meta.env.DEV}
       />
     </ChromeInIsolation>
-  );
-}
-
-/** In place of any page while FGA doesn't answer: never Not permitted. */
-function FgaUnavailable() {
-  const { revalidate, state } = useRevalidator();
-  return (
-    <main className="container mx-auto p-4 pt-16">
-      <title>Entities couldn’t check your access</title>
-      <h1>Entities couldn’t check your access</h1>
-      <p>
-        FGA, which decides who can use Entities, didn’t answer. Try again in a
-        moment.
-      </p>
-      <Button
-        className="mt-4"
-        disabled={state === "loading"}
-        onClick={() => void revalidate()}
-      >
-        Try again
-      </Button>
-    </main>
   );
 }

@@ -32,12 +32,14 @@ vi.mock("../lib/db.server", async () => {
 // of Holidays' Tools (ADR 0093), and may not view it.
 vi.mock("../lib/fga.server", async (original) => ({
   ...(await original<typeof import("../lib/fga.server")>()),
-  holidaysAsker: (email: string) =>
-    fakeAsker(
-      email === "alice@example.com"
-        ? { "app:holidays": ["can_view", "can_use_tools"] }
-        : { "app:holidays": ["can_use_tools"] },
-    ),
+  fga: {
+    asker: (email: string) =>
+      fakeAsker(
+        email === "alice@example.com"
+          ? { "app:holidays": ["can_view", "can_use_tools"] }
+          : { "app:holidays": ["can_use_tools"] },
+      ),
+  },
 }));
 
 /** A User who isn't an Administrator. */

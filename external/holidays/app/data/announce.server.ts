@@ -7,14 +7,11 @@ import {
   holidaysSource,
   type CountryYearSnapshotEvent,
 } from "@poc/events";
-import { PublishError, type Publisher } from "@poc/events/server";
+import { publishInBatches, type Publisher } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { snapshotOf } from "./country-years.server.ts";
-
-/** At most this many Events to a `publish`, as PutEvents takes. */
-const batchSize = 10;
 
 /**
  * Publishes one `Holidays announced` to `publisher` for each Country-year
@@ -70,17 +67,6 @@ export async function announceCountryYears(
       return events;
     });
 
-  const refused: string[] = [];
-  const reasons: string[] = [];
-  for (let start = 0; start < events.length; start += batchSize) {
-    try {
-      await publisher.publish(events.slice(start, start + batchSize));
-    } catch (error) {
-      if (!(error instanceof PublishError)) throw error;
-      refused.push(...error.refused);
-      reasons.push(error.message);
-    }
-  }
-  if (refused.length > 0) throw new PublishError(refused, reasons);
+  await publishInBatches(publisher, events);
   return events.length;
 }

@@ -16,7 +16,7 @@ import {
   workingWeekAnnouncedDetailType,
   type WorkingWeekAnnouncedEvent,
 } from "@poc/events";
-import { PublishError, type Publisher } from "@poc/events/server";
+import { publishInBatches, type Publisher } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -69,9 +69,6 @@ function isDay(value: string) {
   const day = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value);
 }
-
-/** At most this many Events to a `publish`, as PutEvents takes. */
-const batchSize = 10;
 
 /** An Event `npm run announce` publishes. */
 type AnnouncedEvent =
@@ -189,17 +186,6 @@ export async function announceEntities(
     })),
     ...more,
   ];
-  const refused: string[] = [];
-  const reasons: string[] = [];
-  for (let start = 0; start < events.length; start += batchSize) {
-    try {
-      await publisher.publish(events.slice(start, start + batchSize));
-    } catch (error) {
-      if (!(error instanceof PublishError)) throw error;
-      refused.push(...error.refused);
-      reasons.push(error.message);
-    }
-  }
-  if (refused.length > 0) throw new PublishError(refused, reasons);
+  await publishInBatches(publisher, events);
   return events.length;
 }
