@@ -21,6 +21,7 @@ import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
+import { lockWorker } from "./time-off-core.server.ts";
 
 // No Carry-over out of a Leave year that ended before the Type began
 // counting per Leave year for that Worker (ADR 0073, amended).
@@ -421,6 +422,90 @@ describe("Worker moves and late-arriving Worker copies", () => {
         .map(({ typeId }) => typeId)
         .sort(),
     ).toEqual([annual.id, study.id].sort());
+  });
+
+  it("goes by the Policy the run found a Worker with, and what it counted then, when they move Country before their turn", async () => {
+    const annual = await addType("Annual leave");
+    const study = await addType("Study leave");
+    const { id: defaultId } = await policies.defaultPolicy();
+    const fr = await policies.addPolicy("FR", null);
+    if (!fr.ok) throw new Error("FR was refused");
+    await policies.setPolicyType(
+      defaultId,
+      annual.id,
+      perYear(25),
+      "2026-01-01",
+    );
+    await policies.setPolicyType(
+      fr.value.id,
+      annual.id,
+      perYear(30),
+      "2026-01-01",
+    );
+    await policies.setPolicyType(
+      fr.value.id,
+      study.id,
+      perYear(10),
+      "2026-01-01",
+    );
+    const before: WorkerRecord = {
+      id: "01KH0000000000000000000M10",
+      name: "Bo Before",
+      role: "Engineer",
+      location: "London",
+      status: "Active",
+      email: "bo-before@example.com",
+      country: "GB",
+      region: null,
+      startDate: "2026-01-01",
+      accountId: null,
+      payGroupId: null,
+      archived: false,
+      version: 1,
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      updatedBy: alice,
+    };
+    const ada: WorkerRecord = {
+      ...before,
+      id: "01KH0000000000000000000M11",
+      name: "Ada Mover",
+      email: "ada-mover@example.com",
+    };
+    for (const its of [before, ada]) {
+      await receive(db, workerChanged(its, "Worker added"), "2026-01-01");
+    }
+
+    // The run waits at the Worker before Ada, having read them both.
+    let run = Promise.resolve(0);
+    await owner.transaction().execute(async (trx) => {
+      await lockWorker(trx, before.id);
+      run = makeCarryOvers(db, "2027-01-05");
+      await expect
+        .poll(async () => {
+          const { rows } = await sql`
+            select 1 from pg_locks
+            where locktype = 'advisory' and not granted
+              and database =
+                (select oid from pg_database where datname = current_database())
+          `.execute(trx);
+          return rows.length;
+        })
+        .toBe(1);
+      await receive(
+        db,
+        workerChanged({ ...ada, country: "FR", version: 2 }),
+        "2027-01-05",
+      );
+    });
+    await run;
+
+    // Not France's 30, nor its Study leave, counted for Ada since only today.
+    expect(
+      (await readCarryOvers(db, [ada.id])).map(({ typeId, allowance }) => ({
+        typeId,
+        allowance,
+      })),
+    ).toEqual([{ typeId: annual.id, allowance: 25 }]);
   });
 
   it("still makes a Carry-over for a late-arriving Worker copy whose Policy already counted the Type", async () => {
