@@ -13,7 +13,7 @@ import { countryName, isCountry } from "@poc/ui/lib/countries";
 import { Form, Link, useFetcher, useLocation } from "react-router";
 
 import type { PolicyPageData } from "../data/policy-page.server";
-import { noneYetText } from "../lib/balance-text";
+import { noneYetText, potAmountText } from "../lib/balance-text";
 import { sumText } from "../lib/entitlement-text";
 import { casesOf, casesText } from "../lib/cases";
 import { type Deadline, deadlineKinds } from "../lib/deadlines";
@@ -25,7 +25,6 @@ import {
   familyNames,
   fullTimeWeekText,
   holidaysText,
-  hoursText,
   isFamily,
   type OccasionAmount,
   occasionUnits,
@@ -633,9 +632,7 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
                               <strong className="font-medium tabular-nums">
                                 {noneYet
                                   ? "None yet"
-                                  : unit === "hours"
-                                    ? hoursText(entitlement.days)
-                                    : entitlement.days}
+                                  : potAmountText(entitlement.days, unit)}
                               </strong>
                               {sum && (
                                 <span className="text-muted-foreground">

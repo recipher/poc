@@ -10,7 +10,6 @@ import {
   policyName,
   type Type,
 } from "../lib/policies";
-import { entitlementsOfWorkers } from "./entitlements-page.server";
 import type { EntitlementsData } from "./entitlements.server";
 import type {
   ListedPolicy,
@@ -117,16 +116,12 @@ function shownChange(
 /**
  * What `policy`'s page shows, in `view`: its stack from `inUse`, the
  * Policies in use as listed, every Type, page `workersPage` of the Workers
- * under it with their Entitlements on `today`, Adjustments from
- * `entitlements` included, and in the Changes view page `page` of its
- * Changes.
+ * under it with their Entitlements on `today`, from `entitlements`, and in
+ * the Changes view page `page` of its Changes.
  */
 export async function policyPageData(
   policies: PoliciesData,
-  entitlements: Pick<
-    EntitlementsData,
-    "adjustmentsOf" | "carryOversOf" | "heldHolidaysOf"
-  >,
+  entitlements: Pick<EntitlementsData, "leaveYearFigures">,
   policy: Policy,
   {
     view,
@@ -141,23 +136,28 @@ export async function policyPageData(
     policies.workersUnder(policy, { page: workersPage }),
   ]);
   const { workers: under, ...workersPaging } = underPage;
-  const underIds = under.map(({ id }) => id);
-  const [adjustments, carryOvers, held] = await Promise.all([
-    entitlements.adjustmentsOf(underIds),
-    entitlements.carryOversOf(underIds),
-    entitlements.heldHolidaysOf(underIds),
-  ]);
-  const theirs = await entitlementsOfWorkers(policies, {
-    workers: under,
-    adjustments,
-    carryOvers,
-    held,
-    today,
+  const figures = await entitlements.leaveYearFigures(
+    under.map(({ id }) => id),
+    { today },
+  );
+  const workers = under.flatMap((worker) => {
+    const year = figures.get(worker.id)?.years[0];
+    if (!year) return [];
+    return [
+      {
+        ...worker,
+        leaveYear: year.leaveYear.bounds,
+        entitlements: year.balances.map(
+          ({ type: { id, name }, unit, entitlement, noneYet }) => ({
+            type: { id, name },
+            unit,
+            entitlement,
+            ...(noneYet && { noneYet }),
+          }),
+        ),
+      },
+    ];
   });
-  const workers = under.map((worker) => ({
-    ...worker,
-    ...theirs.get(worker.id)!,
-  }));
   const named = (layer: Policy): GridLayer => ({
     ...layer,
     name: policyName(layer, listedOf(listed, layer)?.accountName),

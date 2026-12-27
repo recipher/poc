@@ -58,6 +58,11 @@ import {
 import { readHeldHolidays } from "./held-holidays.server.ts";
 import { type HeldPattern, readPatterns } from "./held-patterns.server.ts";
 import {
+  type FiguresAsked,
+  leaveYearFigures,
+  type WorkerFigures,
+} from "./leave-year-figures.server.ts";
+import {
   addOccasionAdjustment,
   type AddOccasionAdjustmentResult,
   madeOccasionAdjustments,
@@ -203,6 +208,11 @@ export interface EntitlementsData {
     query: string,
     options: { page: number; size?: number },
   ): Promise<{ workers: EntitlementsWorker[]; page: number; pages: number }>;
+  /** The Leave-year figures of each Worker with `workerIds`, as `leaveYearFigures` says. */
+  leaveYearFigures(
+    workerIds: readonly string[],
+    asked: FiguresAsked,
+  ): Promise<Map<string, WorkerFigures>>;
   /** Every Adjustment of the Workers with `workerIds`, oldest first. */
   adjustmentsOf(
     workerIds: readonly string[],
@@ -437,6 +447,10 @@ export function createEntitlementsData(
         page: shown,
         pages,
       };
+    },
+
+    leaveYearFigures(workerIds, asked) {
+      return leaveYearFigures(db, workerIds, asked);
     },
 
     adjustmentsOf(workerIds) {
