@@ -1,5 +1,5 @@
 /**
- * PROTOTYPE (#1303), throwaway, never merged. Three variants of Files' main
+ * PROTOTYPE (#1303), throwaway, never merged. Four variants of Files' main
  * screens, for staff and outsiders, switchable via `?variant=` and `?as=`.
  */
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/16/solid";
@@ -13,13 +13,18 @@ import { notifications, personas } from "./model";
 import { StoreProvider, useStore } from "./store";
 import "./styles.css";
 import { VariantA } from "./variant-a";
-import { VariantB } from "./variant-b";
+import { VariantB, VariantD } from "./variant-b";
 import { VariantC } from "./variant-c";
 
 const variants = [
   { key: "A", name: "Suite pattern", Component: VariantA },
   { key: "B", name: "Worklist", Component: VariantB },
   { key: "C", name: "By counterparty", Component: VariantC },
+  {
+    key: "D",
+    name: "Worklist, with counterparty pages",
+    Component: VariantD,
+  },
 ];
 
 function Prototype() {

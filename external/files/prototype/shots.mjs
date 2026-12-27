@@ -32,7 +32,7 @@ const add = async (p) => {
   await p.getByLabel("Title").fill("December payslip");
 };
 await shoot("warm", "variant=A");
-for (const v of ["A", "B", "C"]) {
+for (const v of ["A", "B", "C", "D"]) {
   for (const as of ["ops", "admin", "provider", "worker"])
     run(`${v}-${as}`, `variant=${v}&as=${as}`);
   run(`${v}-ops-reported`, `variant=${v}&as=ops&view=transfer&id=t5`);
@@ -84,6 +84,36 @@ run("A-recall", "variant=A&view=transfer&id=t1", async (p) => {
 });
 run("A-ask", "variant=A&view=requests", (p) => click(p, "Ask for files"));
 run("B-worker-send", "variant=B&as=worker&view=send&request=r2");
+run("D-person", "variant=D", async (p) => {
+  await click(p, "Northway Payroll");
+  await p.getByRole("button", { name: "Back", exact: true }).waitFor();
+});
+run("D-person-from-panel", "variant=D&view=transfer&id=t3", async (p) => {
+  await p
+    .getByRole("dialog")
+    .getByRole("button", { name: "Elena Rossi" })
+    .click();
+  await p.getByRole("button", { name: "Back", exact: true }).waitFor();
+});
+run(
+  "D-person-send",
+  "variant=D&view=person&cp=elena2&from=everything",
+  async (p) => {
+    await click(p, "Send files");
+    await add(p);
+    await click(p, "Review");
+    await click(p, "Send to Elena Rossi");
+  },
+);
+run("D-person-back", "variant=D&view=person&cp=elena&from=everything", (p) =>
+  click(p, "Back"),
+);
+run("D-person-ask", "variant=D&view=person&cp=marcus", async (p) => {
+  await click(p, "Ask for files");
+  await p.getByLabel("contract", { exact: true }).click();
+  await p.getByLabel("Title").fill("New contract");
+  await click(p, "Ask Marcus Bell");
+});
 await Promise.all(
   Array.from({ length: 6 }, async () => {
     for (let next; (next = queue.shift());) await shoot(...next);

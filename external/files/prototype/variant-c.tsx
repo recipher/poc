@@ -182,7 +182,14 @@ export function VariantC() {
   );
 }
 
-function Stream({ cpId }: { cpId: string }) {
+export function Stream({
+  cpId,
+  back,
+}: {
+  cpId: string;
+  /** Where Back goes, at every width: C's own is only for a phone. */
+  back?: () => void;
+}) {
   const { me, transfers, requests, params, go, setDialog } = useStore();
   const id = params.get("id");
   const answering = params.get("request") ?? undefined;
@@ -211,10 +218,10 @@ function Stream({ cpId }: { cpId: string }) {
         <Button
           variant="ghost"
           size="sm"
-          className="self-start md:hidden"
-          onClick={() => go({})}
+          className={cn("self-start", !back && "md:hidden")}
+          onClick={back ?? (() => go({}))}
         >
-          Back to the list
+          {back ? "Back" : "Back to the list"}
         </Button>
       )}
       <header className="flex flex-wrap items-start justify-between gap-3">

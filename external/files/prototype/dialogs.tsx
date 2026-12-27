@@ -252,7 +252,7 @@ function RequestBody({
   counterpartyId?: string;
   close: () => void;
 }) {
-  const { me, requests, saveRequest, go } = useStore();
+  const { me, requests, saveRequest, go, params } = useStore();
   const r = requests.find((each) => each.id === id);
   const [cpId, setCp] = React.useState(
     r?.counterpartyId ?? counterpartyId ?? "",
@@ -368,7 +368,9 @@ function RequestBody({
               r?.id,
             );
             close();
-            go({ view: "request", id: saved });
+            // D's page for a Counterparty shows it already.
+            if (params.get("view") !== "person")
+              go({ view: "request", id: saved });
           }}
         >
           {r ? "Save" : `Ask ${cp?.name ?? ""}`}

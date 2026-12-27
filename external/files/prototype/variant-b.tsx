@@ -60,6 +60,40 @@ import {
   WordsFields,
 } from "./shared";
 import { useStore } from "./store";
+import { Stream } from "./variant-c";
+
+/**
+ * D, B with C's page for each Counterparty: wherever staff see one's name, it
+ * opens everything exchanged with them, with sending and asking from there.
+ */
+const NamesOpen = React.createContext(false);
+export function VariantD() {
+  return (
+    <NamesOpen value={true}>
+      <VariantB />
+    </NamesOpen>
+  );
+}
+
+/** A Counterparty's name, opening its page in D. */
+function Who({ id }: { id: string }) {
+  const { go, params } = useStore();
+  const { name } = counterparty(id);
+  if (!React.use(NamesOpen)) return name;
+  const view = params.get("view") ?? "todo";
+  const from =
+    params.get("under") ??
+    (view === "transfer" || view === "request" ? "todo" : view);
+  return (
+    <button
+      type="button"
+      className="text-left font-medium text-foreground underline decoration-muted-foreground/40 underline-offset-4 hover:decoration-current"
+      onClick={() => go({ view: "person", cp: id, from })}
+    >
+      {name}
+    </button>
+  );
+}
 
 export function VariantB() {
   const { me, params } = useStore();
@@ -93,6 +127,7 @@ function Page({ children }: { children: React.ReactNode }) {
 interface Todo {
   key: string;
   what: string;
+  /** The Counterparty's id. */
   who: string;
   when: string;
   urgent?: boolean;
@@ -125,6 +160,8 @@ function Staff() {
   const open = (kind: "transfer" | "request", at: string) => () =>
     go({ view: kind, id: at, under });
   const close = () => go({ view: under });
+  const person = view === "person" ? params.get("cp") : null;
+  const from = params.get("from") ?? "todo";
 
   const groups: { title: string; items: Todo[] }[] = [
     {
@@ -136,7 +173,7 @@ function Staff() {
             {
               key: each.id,
               what: "Says this isn't for them",
-              who: l.cp.name,
+              who: l.cp.id,
               when: `reported ${due(each.reported.at)}`,
               urgent: true,
               action: "Answer",
@@ -152,7 +189,7 @@ function Staff() {
             {
               key: each.id,
               what: `${left.length} ${left.length === 1 ? "person hasn't" : "people haven't"} confirmed they deleted copies`,
-              who: l.cp.name,
+              who: l.cp.id,
               when: `recalled ${due(each.misdelivery!.at)}`,
               action: "See who",
               open: open("transfer", each.id),
@@ -169,7 +206,7 @@ function Staff() {
             .map((each) => ({
               key: each.id,
               what: each.title,
-              who: counterparty(each.counterpartyId).name,
+              who: each.counterpartyId,
               when: `sent ${due(each.sentAt)}`,
               action: "Give to a team",
               open: () => setDialog({ type: "team", id: each.id }),
@@ -183,7 +220,7 @@ function Staff() {
         .map((each) => ({
           key: each.id,
           what: `${each.title} (${kindSummary(each.files)})`,
-          who: counterparty(each.counterpartyId).name,
+          who: each.counterpartyId,
           when: `sent ${due(each.sentAt)}`,
           action: "Open",
           open: open("transfer", each.id),
@@ -203,7 +240,7 @@ function Staff() {
                 {
                   key: each.id,
                   what: each.title,
-                  who: counterparty(each.counterpartyId).name,
+                  who: each.counterpartyId,
                   when: answered
                     ? "files received"
                     : `was due ${due(each.due!)}`,
@@ -230,7 +267,7 @@ function Staff() {
         .map((each) => ({
           key: each.id,
           what: each.title,
-          who: counterparty(each.counterpartyId).name,
+          who: each.counterpartyId,
           when: `expires ${due(each.expires)}`,
           action: "Open",
           open: open("transfer", each.id),
@@ -243,7 +280,8 @@ function Staff() {
       <AppHeader
         label="Files"
         action={
-          me.team ? (
+          // A Counterparty's page has its own, which know who it is.
+          me.team && !person ? (
             <div className="flex gap-2">
               <Button
                 variant="outline"
@@ -258,14 +296,22 @@ function Staff() {
         sections={tabs.map(([key, label]) => ({
           label,
           href: key,
-          current: key === under,
+          current: key === (person ? from : under),
         }))}
         renderLink={({ href, ...props }) => (
           <button type="button" {...props} onClick={() => go({ view: href })} />
         )}
       />
       <main className="p-6 pb-24">
-        {under === "misdeliveries" ? (
+        {person ? (
+          <div className="-mt-6">
+            <Stream
+              key={person}
+              cpId={person}
+              back={() => go({ view: from })}
+            />
+          </div>
+        ) : under === "misdeliveries" ? (
           <Misdeliveries />
         ) : under === "downloads" ? (
           <DownloadsLookup />
@@ -290,7 +336,9 @@ function Staff() {
                       key={i.key}
                       className="grid items-center gap-x-4 gap-y-1 px-4 py-3 text-sm sm:grid-cols-[12rem_1fr_auto_10rem]"
                     >
-                      <span className="font-medium">{i.who}</span>
+                      <span className="font-medium">
+                        <Who id={i.who} />
+                      </span>
                       <span>{i.what}</span>
                       <span
                         className={cn(
@@ -341,6 +389,7 @@ function Everything({
         way: l.sending ? "Sent" : t.dir === "out" ? "Sent" : "Received",
         title: l.title,
         who: l.cp.name,
+        cp: l.cp.id,
         le: legalEntity(t.legalEntityId)?.name ?? "None",
         badges: <TransferBadges t={t} />,
       };
@@ -354,6 +403,7 @@ function Everything({
         way: "Asked",
         title: r.title,
         who: counterparty(r.counterpartyId).name,
+        cp: r.counterpartyId,
         le: legalEntity(r.legalEntityId)!.name,
         badges: <RequestBadges r={r} />,
       })),
@@ -397,7 +447,9 @@ function Everything({
                   {x.title}
                 </button>
               </TableCell>
-              <TableCell>{x.who}</TableCell>
+              <TableCell>
+                <Who id={x.cp} />
+              </TableCell>
               <TableCell>{x.le}</TableCell>
               <TableCell>{x.badges}</TableCell>
             </TableRow>
@@ -417,7 +469,7 @@ function TransferPanel({ t }: { t: Transfer }) {
         <SheetTitle className="text-xl">{l.title}</SheetTitle>
         <SheetDescription>
           {l.sending ? "To" : t.dir === "out" ? `${l.from} to` : "From"}{" "}
-          {l.cp.name} ({l.cp.detail}).{" "}
+          <Who id={l.cp.id} /> ({l.cp.detail}).{" "}
           {legalEntity(t.legalEntityId)?.name ?? "No legal entity"}. Sent{" "}
           {date(t.sentAt)} by {t.sentBy}
           {t.status === "Available" && `, expires ${date(t.expires)}`}.
@@ -461,7 +513,7 @@ function RequestPanel({ r }: { r: FileRequest }) {
       <SheetHeader>
         <SheetTitle className="text-xl">{r.title}</SheetTitle>
         <SheetDescription>
-          Asked of {counterparty(r.counterpartyId).name} on {date(r.madeAt)} by{" "}
+          Asked of <Who id={r.counterpartyId} /> on {date(r.madeAt)} by{" "}
           {r.madeBy}, for {r.kinds.join(" and ")}
           {r.due && `. Due ${date(r.due)}`}.
         </SheetDescription>
