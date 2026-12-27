@@ -114,3 +114,37 @@ describe("expanding Home's Copies", () => {
     ]);
   });
 });
+
+describe("dropping the placeholder dashboard's tables", () => {
+  const tables = async () =>
+    (await owner.introspection.getTables()).map(({ name }) => name).sort();
+
+  it("drops them with their rows, and leaves the Copies as they were", async () => {
+    await downTo("2026122501_add_pay_run_copies_cycle_archived");
+    expect(await tables()).toEqual(
+      expect.arrayContaining(["activity", "stats", "week"]),
+    );
+    await sql`insert into stats values (3, 'Revenue', '£48,250', '')`.execute(
+      owner,
+    );
+    await sql`insert into week values (1, 58)`.execute(owner);
+    const workers = await owner
+      .selectFrom("workerCopies")
+      .selectAll()
+      .execute();
+
+    await migrate(owner, options);
+
+    expect(await tables()).toEqual([
+      "account_copies",
+      "legal_entity_copies",
+      "list_cache",
+      "pay_group_copies",
+      "pay_run_copies",
+      "worker_copies",
+    ]);
+    expect(
+      await owner.selectFrom("workerCopies").selectAll().execute(),
+    ).toEqual(workers);
+  });
+});

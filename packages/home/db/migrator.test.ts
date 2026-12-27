@@ -37,7 +37,7 @@ afterEach(() => {
 describe("Home's migrator", () => {
   it("migrates Home's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026122501_add_pay_run_copies_cycle_archived",
+      migration: "2026122600_drop_dashboard",
     });
   });
 
