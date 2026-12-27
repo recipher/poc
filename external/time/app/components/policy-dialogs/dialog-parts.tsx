@@ -12,18 +12,8 @@ import { Input } from "@poc/ui/components/input";
 import { cn } from "@poc/ui/lib/utils";
 import type { ReactNode } from "react";
 
-import {
-  amountText,
-  countsEveryDay,
-  protectorValues,
-  schedulingRulesValues,
-  type Protector,
-  type Unit,
-} from "../../lib/policies";
-import type { SchedulingRule } from "../../lib/scheduling";
-import type { Steps } from "../../lib/steps";
-import { stepsValues } from "../../lib/steps-form";
-import { sentProtectors, type Typed } from "./dialog-values";
+import { amountText, countsEveryDay, type Unit } from "../../lib/policies";
+import type { Typed } from "./dialog-values";
 
 /** A refusal that belongs to no one field, above the form's buttons. */
 export function FormError({ children }: { children?: string }) {
@@ -215,41 +205,11 @@ export function Suggestion({
   );
 }
 
-/**
- * The hidden fields that keep a Type's settings set in their own dialogs
- * as they are, in the Type settings dialog: its Protected days and its
- * Scheduling rules, as `values` sent them when refused, else as they
- * stand in `perYear`, and its `steps`, their Allowances in `unit`.
- */
-export function KeptFields({
-  values,
-  perYear,
-  steps,
-  unit,
-}: {
-  values: Record<string, string> | undefined;
-  perYear:
-    | {
-        carryOver: { protectedBy: readonly Protector[] };
-        schedulingRules?: readonly SchedulingRule[];
-      }
-    | undefined;
-  steps: Steps | undefined;
-  unit: Unit;
-}) {
-  const kept = {
-    ...(values
-      ? sentProtectors(values)
-      : protectorValues(perYear?.carryOver.protectedBy ?? [])),
-    ...(values?.schedulingRules !== undefined
-      ? { schedulingRules: values.schedulingRules }
-      : schedulingRulesValues(perYear?.schedulingRules ?? [])),
-    ...stepsValues(steps, unit),
-  };
-  return Object.entries(kept).map(([field, value]) => (
+/** A form's `fields` that nobody edits. */
+export const HiddenFields = ({ fields }: { fields: Record<string, string> }) =>
+  Object.entries(fields).map(([field, value]) => (
     <input key={field} type="hidden" name={field} value={value} />
   ));
-}
 
 /** What a dialog warns of before it's saved, in amber: a note, named by `label` where it's one of several. */
 export function AmberNote({

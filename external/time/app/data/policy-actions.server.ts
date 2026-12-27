@@ -3,7 +3,6 @@ import { data, type RouterContextProvider } from "react-router";
 import { z } from "zod";
 
 import {
-  byCounting,
   holidaysFields,
   policyMessages,
   timesheetFields,
@@ -13,17 +12,18 @@ import {
   typeFields,
   typeNameTaken,
   units,
-  type TypeSettings,
 } from "../lib/policies";
 import { rollingRuns } from "../lib/rolling-setting";
 import { type CountingEffects, countingPers } from "../lib/counting-change";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
+import { isPart } from "../lib/type-settings/parts";
 import { todayContext } from "../lib/today.server";
 import { policiesDataContext } from "./policies.server";
 import type {
   HolidaysFloatInto,
   UnitInherited,
+  PartRefused,
   PoliciesData,
   Policy,
 } from "./policies-data";
@@ -33,10 +33,11 @@ import {
   policySetupInput,
   renameTypeInput,
   settingsErrors,
+  draftedSettings,
   typeSettingsInput,
 } from "./policy-input.server";
-import { standingSettings } from "./policy-layers.server";
-import { withStandingSteps } from "./policy-steps.server";
+import { standingIn } from "./policy-layers.server";
+import { protectsItself, settingsWithPart } from "./policy-type-parts.server";
 import {
   holidaysInput,
   timesheetInput,
@@ -56,6 +57,8 @@ const countingWayInput = z.object({
 /** Why a write that names a Type or the Policy is refused, for its form. */
 const refusals = {
   notFound: "This Policy isn’t there any more",
+  changed:
+    "This Type’s settings have changed since you opened this: close it and open it again",
   typeNotFound: "That Type isn’t there any more",
   typeArchived: "That Type is Archived: restore it first",
   leaveYearRequired: "The Default Policy always has a Leave year",
@@ -146,36 +149,25 @@ function notFound(): never {
   throw data(null, { status: 404 });
 }
 
-/**
- * Whether `settings` name the Type with `typeId` among its protecting
- * Types, or among those pausing its Accrual.
- */
-const protectsItself = ({ counting }: TypeSettings, typeId: string) =>
-  byCounting(counting, {
-    none: () => false,
-    leaveYear: ({ carryOver, pausedBy = [] }) =>
-      carryOver.protectedBy.some((protector) => protector.typeId === typeId) ||
-      pausedBy.includes(typeId),
-    rolling: () => false,
-    occasion: () => false,
-    arrival: () => false,
-  });
+const isPartRefused = (
+  result: { ok: true } | { ok: false; failure: string },
+): result is PartRefused =>
+  !result.ok && ["changed", "malformed", "invalid"].includes(result.failure);
 
-/** What a Type's form at `layer` sends, with the Steps that stand if it sends none. */
-const settingsSent = async (
-  policies: PoliciesData,
-  layer: Pick<Policy, "country" | "accountId">,
-  typeId: string,
-  values: Record<string, string>,
-) =>
-  typeSettingsInput.safeParse(
-    values.steps === undefined
-      ? withStandingSteps(
-          values,
-          standingSettings(await policies.policiesInUse(), layer, typeId),
-        )
-      : values,
-  );
+/** A part of a Type's settings refused, as its form says it: `undefined` where it's malformed. */
+const partRefused = (refused: PartRefused): Answer | undefined =>
+  refused.failure === "invalid"
+    ? { errors: refused.errors }
+    : refused.failure === "changed"
+      ? { errors: { form: refusals.changed } }
+      : undefined;
+
+/**
+ * The settings a Policy being set up has drafted for a Type, checked as its
+ * form's fields would be: none where it has none, or they aren't any.
+ */
+const draftSent = (draft: string | undefined) =>
+  draft === undefined ? undefined : draftedSettings.safeParse(draft).data;
 
 /** What each of a Policy page's forms' `intent`s writes. */
 const writes: Record<string, Write> = {
@@ -212,9 +204,23 @@ const writes: Record<string, Write> = {
     const restored = await policies.setTypeArchived(typeId, false, today);
     return restored.ok ? { ok: true } : notFound();
   },
-  async "set-type"(policies, { typeId, ...values }, policyId, today, layer) {
+  // One `part` of a Type's settings, or, from a page open since before its
+  // dialogs each sent their own, all of them.
+  async "set-type"(policies, { typeId, part, ...values }, policyId, today) {
     if (!typeId) return undefined;
-    const parsed = await settingsSent(policies, layer, typeId, values);
+    if (part !== undefined) {
+      if (!isPart(part)) return undefined;
+      if (!policyId) return policyGone;
+      const put = await policies.setPolicyTypePart(
+        policyId,
+        typeId,
+        part,
+        values,
+        today,
+      );
+      return isPartRefused(put) ? partRefused(put) : answerOf(put);
+    }
+    const parsed = typeSettingsInput.safeParse(values);
     if (!parsed.success) {
       return { errors: settingsErrors(parsed.error) };
     }
@@ -252,14 +258,28 @@ const writes: Record<string, Write> = {
   },
   // Each `check-…` checks one part of a Policy set up in one go, as its
   // `set-…` would, writing nothing, and answers what it comes to.
-  async "check-type"(policies, { typeId, ...values }, _id, _today, layer) {
+  async "check-type"(policies, values, _id, _today, layer) {
+    const { typeId, part, draft, ...sent } = values;
     if (!typeId) return undefined;
-    const parsed = await settingsSent(policies, layer, typeId, values);
-    if (!parsed.success) {
-      return { errors: settingsErrors(parsed.error) };
+    if (part === undefined) {
+      const parsed = typeSettingsInput.safeParse(sent);
+      if (!parsed.success) return { errors: settingsErrors(parsed.error) };
+      if (protectsItself(parsed.data, typeId)) return undefined;
+      return { ok: true, checked: parsed.data };
     }
-    if (protectsItself(parsed.data, typeId)) return undefined;
-    return { ok: true, checked: parsed.data };
+    if (!isPart(part)) return undefined;
+    const put = settingsWithPart(
+      typeId,
+      part,
+      sent,
+      standingIn(
+        await policies.policiesInUse(),
+        layer,
+        typeId,
+        draftSent(draft),
+      ),
+    );
+    return put.ok ? { ok: true, checked: put.settings } : partRefused(put);
   },
   async "check-leave-year"(_policies, values) {
     const parsed = leaveYearInput.safeParse(values);

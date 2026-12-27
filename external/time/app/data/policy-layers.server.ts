@@ -4,7 +4,6 @@ import type { Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   countsPerLeaveYearIn,
-  isAtLayer,
   type PolicyLayer,
   resolveType,
   stackOf,
@@ -15,6 +14,7 @@ import {
   type DayUnit,
   type PolicyEntry,
 } from "../lib/policies.ts";
+import type { Standing } from "../lib/type-settings/parts.ts";
 import { ulid } from "../lib/ulid.ts";
 import { readPoliciesInUse, type PolicyRow } from "./policies-in-use.server.ts";
 import type {
@@ -42,6 +42,20 @@ const ownStack = <L extends PolicyLayer>(
         accountId: policy.accountId,
       });
 
+/** What the layers above `policy` in `policies` come to for the Type with `typeId`. */
+const settingsAbove = (
+  policies: readonly PolicyLayer[],
+  policy: Pick<PolicyLayer, "country" | "accountId">,
+  typeId: string,
+) => {
+  const depth = ({ country, accountId }: typeof policy) =>
+    country === null ? 0 : accountId === null ? 1 : 2;
+  const above = ownStack(policies, policy).filter(
+    (layer) => depth(layer) < depth(policy),
+  );
+  return resolveType(above, typeId)?.settings;
+};
+
 /**
  * The unit the layers above `policy` in `policies` come to for the Type
  * with `typeId`: hours, or days, where they count it in days or offer it
@@ -52,34 +66,28 @@ export const unitAbove = (
   policy: Pick<PolicyLayer, "country" | "accountId">,
   typeId: string,
 ): DayUnit => {
-  const depth = ({ country, accountId }: typeof policy) =>
-    country === null ? 0 : accountId === null ? 1 : 2;
-  const above = ownStack(policies, policy).filter(
-    (layer) => depth(layer) < depth(policy),
-  );
-  const resolved = resolveType(above, typeId);
-  return resolved && countsInHours(resolved.settings) ? "hours" : "days";
+  const above = settingsAbove(policies, policy, typeId);
+  return above && countsInHours(above) ? "hours" : "days";
 };
 
 /**
  * What a Type's dialogs start from in `policy`, among the Policies in use
- * `policies`: its own settings, or where it sets none, or withdraws the
- * Type, what the layers above come to.
+ * `policies`: `own`, what it says of the Type, or where it sets none, or
+ * withdraws the Type, what the layers above come to.
  */
-export const standingSettings = (
+export function standingIn(
   policies: readonly PolicyLayer[],
   policy: Pick<PolicyLayer, "country" | "accountId">,
   typeId: string,
-) => {
-  const stack = ownStack(policies, policy);
-  const own = stack.find(isAtLayer(policy));
-  return resolveType(
-    own?.entries[typeId] === "withdrawn"
-      ? stack.filter((layer) => layer !== own)
-      : stack,
-    typeId,
-  )?.settings;
-};
+  own: PolicyEntry | undefined,
+): Standing {
+  const above = settingsAbove(policies, policy, typeId);
+  return {
+    settings: own === undefined || own === "withdrawn" ? above : own,
+    above,
+    inherited: unitAbove(policies, policy, typeId),
+  };
+}
 
 /**
  * Whether `entry` counts per Leave year or per Rolling period with its

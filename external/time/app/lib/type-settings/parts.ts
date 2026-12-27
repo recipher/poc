@@ -8,6 +8,7 @@ import {
   type DayUnit,
   inheritUnit,
   type PerLeaveYear,
+  type PolicyEntry,
   perYearOf,
   protectorField,
   type TypeSettings,
@@ -37,10 +38,21 @@ export const isPart = (value: string | undefined): value is Part =>
   value === "settings" ||
   (value !== undefined && Object.hasOwn(ownParts, value));
 
-/** The fields that say which part a form sends, and `unit`, what its amounts are in. */
-export const partFields = (part: OwnPart, unit?: Unit) => ({
+/**
+ * The fields that say a form sends `part`, what its amounts are in, `unit`,
+ * where it has any, and, for a Policy being set up in one go, which has
+ * nothing stored, what it has `drafted` for the Type.
+ */
+export const partFields = (
+  part: Part,
+  {
+    unit,
+    drafted,
+  }: { unit?: Unit | undefined; drafted?: PolicyEntry | undefined } = {},
+): Record<string, string> => ({
   part,
   ...(unit && { partUnit: unit }),
+  ...(drafted && drafted !== "withdrawn" && { draft: JSON.stringify(drafted) }),
 });
 
 /** What a Type's settings are where a part is saved. */
@@ -77,10 +89,14 @@ export function keptParts(
   return { perYear, steps: perYear && from?.steps };
 }
 
-/** The parts that `settings`' own dialog drops, keeping `kept`. */
+/**
+ * The parts that the Type's own dialog drops, keeping `kept`: its Cases,
+ * where it has any, unless it `keepsCases`.
+ */
 export function droppedParts(
   settings: TypeSettings | undefined,
   kept: ReturnType<typeof keptParts>,
+  keepsCases: boolean,
 ): OwnPart[] {
   const was = settings && perYearOf(settings);
   return [
@@ -88,6 +104,7 @@ export function droppedParts(
     ...(was?.schedulingRules?.length && !kept.perYear
       ? (["schedulingRules"] as const)
       : []),
+    ...(casesIn(settings) && !keepsCases ? (["cases"] as const) : []),
   ];
 }
 
@@ -136,13 +153,12 @@ function withOwnDialog(sent: Fields, standing: Standing): Fields | "changed" {
     ? inherited
     : ((sent.unit as Unit | undefined) ?? "days");
   const kept = keptParts(standing, sent.counts, unit);
+  const byCase = sent.counts === "occasion" && sent.occasionGives === "cases";
+  const dropped = droppedParts(settings, kept, byCase);
   const said = (sent.drops ?? "").split(",");
-  if (droppedParts(settings, kept).some((part) => !said.includes(part))) {
-    return "changed";
-  }
-  if (sent.counts === "occasion" && sent.occasionGives === "cases") {
-    // Listed in the same go, or those that stand.
-    if (sent.cases !== undefined) return sent;
+  if (dropped.some((part) => !said.includes(part))) return "changed";
+  // Its Cases listed in the same go, or those that stand.
+  if (byCase && sent.cases === undefined) {
     const standingCases = [settings, standing.above].find(
       (one) => casesIn(one)?.unit === unit,
     );

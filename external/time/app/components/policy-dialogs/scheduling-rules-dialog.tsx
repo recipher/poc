@@ -14,13 +14,10 @@ import type { Resolved } from "../../lib/effective-policy";
 import {
   byCounting,
   countsInHours,
-  type DayUnit,
   type FullTimeWeek,
   type PolicyEntry,
   type Type,
-  type TypeSettings,
 } from "../../lib/policies";
-import { settingsValues } from "../../lib/type-settings/index";
 import { type LeaveYear, monthNames } from "../../lib/leave-year-setting";
 import {
   contradictionsOf,
@@ -211,11 +208,9 @@ export function SchedulingRulesDialog({
       title={`${type.name}’s Scheduling rules in ${titleName(policy)}`}
       description={`When and in what shape ${type.name} is taken. None is ever refused: each is shown to the Worker and their Approvers.`}
     >
-      {open && settings && perYear && (
+      {open && perYear && (
         <SchedulingRulesForm
           type={type}
-          settings={settings}
-          inherited={inherited}
           rules={perYear.schedulingRules ?? []}
           given={{
             allowance: perYear.allowance,
@@ -235,8 +230,6 @@ export function SchedulingRulesDialog({
 
 function SchedulingRulesForm({
   type,
-  settings,
-  inherited,
   rules,
   given,
   example,
@@ -244,11 +237,8 @@ function SchedulingRulesForm({
   close,
 }: {
   type: Type;
-  settings: TypeSettings;
   /** A Season in dates, for the Leave year open now. */
   example: (season: Season) => string;
-  /** The unit the layers above come to, which its amounts are in if it leaves its own to them. */
-  inherited: DayUnit;
   rules: readonly SchedulingRule[];
   /** What it gives a Leave year, to compare a total with. */
   given: GivenAllowance;
@@ -334,10 +324,6 @@ function SchedulingRulesForm({
     ...contradictionsOf(measured),
     ...totalOverAllowanceOf(measured, given),
   ];
-  // The Type's other settings, sent whole as they are.
-  const rest = Object.entries(settingsValues(settings, inherited)).filter(
-    ([field]) => field !== "schedulingRules",
-  );
   return (
     <fetcher.Form
       method="post"
@@ -348,9 +334,7 @@ function SchedulingRulesForm({
     >
       <input type="hidden" name="intent" value="set-type" />
       <input type="hidden" name="typeId" value={type.id} />
-      {rest.map(([field, value]) => (
-        <input key={field} type="hidden" name={field} value={value} />
-      ))}
+      <input type="hidden" name="part" value="schedulingRules" />
       <input
         type="hidden"
         name="schedulingRules"

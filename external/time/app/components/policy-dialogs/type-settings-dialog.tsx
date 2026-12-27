@@ -47,6 +47,12 @@ import {
 import { type LeaveYear } from "../../lib/leave-year-setting";
 import type { RollingRuns, RollingSetting } from "../../lib/rolling-setting";
 import { allowanceHintText } from "../../lib/steps-text";
+import {
+  droppedParts,
+  keptParts,
+  partFields,
+  type Standing,
+} from "../../lib/type-settings/parts";
 import { proRateExample } from "../../lib/pro-rating";
 import { waitingPeriodNoteOf } from "../../lib/waiting-period-note";
 import { cn } from "@poc/ui/lib/utils";
@@ -60,7 +66,7 @@ import {
   Buttons,
   FormDialog,
   FormError,
-  KeptFields,
+  HiddenFields,
   Suggestion,
 } from "./dialog-parts";
 import {
@@ -311,12 +317,14 @@ function TypeSettingsForm({
       : abovePerYear && unitOf(above!.settings) === inUnit
         ? abovePerYear
         : undefined;
-  /**
-   * Its Steps, set in their own dialog, kept here: none in a unit theirs
-   * aren't in, or where it doesn't count per Leave year.
-   */
-  const steps =
-    perYear && counts === "leaveYear" ? perYearIn(unit)?.steps : undefined;
+  /** What saving finds, if nobody changes it. */
+  const standing: Standing = {
+    settings: entry && entry !== "withdrawn" ? entry : above?.settings,
+    above: above?.settings,
+    inherited,
+  };
+  /** What's set in dialogs of their own, kept as saving it would. */
+  const kept = keptParts(standing, counts, unit);
   /** As `perYearIn`, for a Type counted per Arrival, and whether it's blank. */
   const arrivalIn = (
     inUnit: ArrivalUnit,
@@ -382,12 +390,11 @@ function TypeSettingsForm({
           undefined,
   );
   const cases = casesOf(occasion.setting.gives);
+  const keepsCases = counts === "occasion" && byCase;
   // Listed next, where there's no list yet, or not in this unit; and for a
   // Policy set up in one go, which has no Cases row, always.
   const listsNext =
-    counts === "occasion" &&
-    byCase &&
-    (check !== undefined || !cases || occasion.blank);
+    keepsCases && (check !== undefined || !cases || occasion.blank);
   /** The Tiers a rule in another unit starts from, each cap stated afresh. */
   const tiersAfresh = (perYear ?? abovePerYear)?.carryOver.tiers;
   const [allowance, setAllowance] = useState<Typed>(
@@ -490,13 +497,13 @@ function TypeSettingsForm({
       onSubmit={(event) => {
         if (!listsNext) return;
         event.preventDefault();
-        const rest = Object.fromEntries(
+        const sends = Object.fromEntries(
           [...new FormData(event.currentTarget)].filter(
             (field): field is [string, string] => typeof field[1] === "string",
           ),
         );
         onList({
-          rest,
+          sends,
           unit,
           cases: cases ?? [],
           blank: occasion.blank && cases !== undefined,
@@ -505,12 +512,14 @@ function TypeSettingsForm({
       aria-label={`${type.name}’s settings`}
       className="flex flex-col gap-4"
     >
-      <input
-        type="hidden"
-        name="intent"
-        value={check ? "check-type" : "set-type"}
+      <HiddenFields
+        fields={{
+          intent: check ? "check-type" : "set-type",
+          typeId: type.id,
+          ...partFields("settings", { drafted: check && entry }),
+          drops: droppedParts(standing.settings, kept, keepsCases).join(),
+        }}
       />
-      <input type="hidden" name="typeId" value={type.id} />
       <div className="-mx-1 flex max-h-[60vh] flex-col gap-4 overflow-y-auto px-1">
         {counts !== "arrival" && (
           <label className="flex items-center gap-2">
@@ -585,9 +594,11 @@ function TypeSettingsForm({
                     name="allowance"
                     id={`${id}-allowance`}
                     label={
-                      steps ? "Allowance before the first Step" : "Allowance"
+                      kept.steps
+                        ? "Allowance before the first Step"
+                        : "Allowance"
                     }
-                    hint={allowanceHintText(steps, unit)}
+                    hint={allowanceHintText(kept.steps, unit)}
                     error={errors.allowance}
                   >
                     {(control) => (
@@ -658,7 +669,7 @@ function TypeSettingsForm({
                   noteOf={(waitingPeriod) =>
                     waitingPeriodNoteOf(type.name, leaveYear, {
                       allowance: amountOf(allowance, unit),
-                      steps,
+                      steps: kept.steps,
                       waitingPeriod,
                     })
                   }
@@ -786,24 +797,16 @@ function TypeSettingsForm({
           </p>
         )}
       </div>
-      {/* Refused for a Type counted per Rolling period or per Occasion,
-          which has none. */}
-      {counts !== "rolling" && counts !== "occasion" && (
-        <KeptFields
-          values={values}
-          perYear={perYear}
-          steps={steps}
-          unit={unit}
-        />
-      )}
       {perYear && (
         <DroppedNote
           type={type}
           perYear={perYear}
           counts={counts}
           unit={unit}
-          keepsSteps={steps !== undefined}
-          takesFrom={steps && ownUnit !== unit ? above?.from.name : undefined}
+          keepsSteps={kept.steps !== undefined}
+          takesFrom={
+            kept.steps && ownUnit !== unit ? above?.from.name : undefined
+          }
         />
       )}
       {!check && entry !== undefined && countsPerYear(entry) && (

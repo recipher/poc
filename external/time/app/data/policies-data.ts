@@ -13,6 +13,8 @@ import type {
   TypeSettings,
 } from "../lib/policies.ts";
 import type { LeaveYear } from "../lib/leave-year-setting.ts";
+import type { Part } from "../lib/type-settings/parts.ts";
+import type { Fields } from "../lib/type-settings/setting.ts";
 
 /** A refusal because `holder`, Archived or not, already has the name. */
 export interface NameTaken {
@@ -46,6 +48,11 @@ export interface HolidaysFloatInto {
  * (`holidaysFloatInto`), named.
  */
 export type ArchiveTypeResult = Result<Type, "notFound"> | HolidaysFloatInto;
+
+/** Why a part of a Type's settings isn't put into those that stand. */
+export type PartRefused =
+  | { ok: false; failure: "changed" | "malformed" }
+  | { ok: false; failure: "invalid"; errors: Partial<Record<string, string>> };
 
 /**
  * What setting or clearing a Type in a Policy did: gave the Policy as it is
@@ -413,6 +420,21 @@ export interface PoliciesData {
     settings: TypeSettings,
     today?: string,
   ): Promise<SetPolicyTypeResult>;
+  /**
+   * As `setPolicyType`, of one `part` of the settings, the form's fields
+   * `sent` for it: the rest stay as they stand when it's written, the
+   * Policy locked, or where it sets none, as the layers above come to then.
+   * Refused, writing nothing, where the part no longer fits them
+   * (`changed`), a field is wrong (`invalid`), or the Type would protect or
+   * pause itself, which no form offers (`malformed`).
+   */
+  setPolicyTypePart(
+    policyId: string,
+    typeId: string,
+    part: Part,
+    sent: Fields,
+    today: string,
+  ): Promise<SetPolicyTypeResult | PartRefused>;
   /**
    * Takes the Type with `typeId` out of the Policy with `policyId`, its row
    * deleted, by the User: one Edited Change on the Policy, the Type's field

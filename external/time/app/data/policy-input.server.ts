@@ -97,6 +97,12 @@ function asSettingsValues(settings: unknown) {
   }
 }
 
+/** A Type's settings as JSON, checked as their form would send them. */
+const settingsAsSent = z.preprocess(asSettingsValues, typeSettingsInput);
+
+/** The settings a Policy being set up has drafted for a Type, as JSON. */
+export const draftedSettings = z.preprocess(json, settingsAsSent);
+
 /**
  * What an Administrator submits to add a Policy set up in one go: its
  * setup as JSON, each part checked as its own form's fields would be. A
@@ -132,10 +138,7 @@ export const policySetupInput = z.preprocess(
       .nullable(),
     entries: z.record(
       z.string(),
-      z.union([
-        z.literal("withdrawn"),
-        z.preprocess(asSettingsValues, typeSettingsInput),
-      ]),
+      z.union([z.literal("withdrawn"), settingsAsSent]),
     ),
   }),
 );
