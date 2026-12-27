@@ -114,6 +114,7 @@ export async function requestsToDecideOf(
   const figures = await timeOffData.leaveYearFigures([worker.id], {
     today,
     years: (theirs) => leaveYearsHolding(theirs.leaveYears, requestedDates),
+    policies: { policyOf: () => policy },
   });
   const years = figures.get(worker.id)?.years ?? [];
   const balances = years.flatMap((figured) => figured.balances);

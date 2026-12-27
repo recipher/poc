@@ -92,8 +92,12 @@ export interface FiguresAsked {
    * as a closed year's is (ADR 0097): only for making Carry-overs.
    */
   closes?: boolean;
-  /** The Policies, for a job that has read them already. */
-  policies?: EffectivePolicies;
+  /**
+   * How each Worker's Effective Policy is found, for a job that has read the
+   * Policies already, or a page or Tool that has resolved one Worker's, so
+   * all it says goes by the same reading.
+   */
+  policies?: Pick<EffectivePolicies, "policyOf">;
 }
 
 /**
@@ -179,7 +183,7 @@ export async function leaveYearFigures(
 async function readFacts(
   db: Kysely<DB>,
   workerIds: readonly string[],
-  policies: EffectivePolicies | undefined,
+  policies: FiguresAsked["policies"],
 ): Promise<WorkerFacts[]> {
   if (workerIds.length === 0) return [];
   const [workers, { policyOf }, adjustments, carryOvers, holidays] =

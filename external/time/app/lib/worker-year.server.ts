@@ -345,6 +345,7 @@ export async function readWorkerYear(
     timeOffData.leaveYearFigures([workerId], {
       today,
       years: () => [yearBefore, ...shown, yearAfter],
+      policies: { policyOf: () => policy },
     }),
     timeOffData.standingDays(
       workerId,
