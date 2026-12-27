@@ -6,7 +6,7 @@
 import type { Author, Result } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import { drainAfterWrite, type Publisher } from "@poc/events/server";
-import { sql, type Kysely } from "kysely";
+import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
@@ -18,21 +18,13 @@ import {
   type TimeOffState,
 } from "../lib/time-off.ts";
 import {
-  carryOverCauses,
-  fixCarryOversAgain,
-} from "./carry-overs-fixed-again.server.ts";
-import {
   type TimeOff,
   type OverlappingTimeOff,
   type OutsideEmploymentFailure,
-  writtenColumns,
   outsideFailure,
   calendarFor,
-  lockedRow,
-  announceChanged,
-  lockWorker,
+  spanOf,
 } from "./time-off-core.server.ts";
-import { giveBackToOpen } from "./open-absence.server.ts";
 import { lockedOccasion } from "./occasions.server.ts";
 import type { OutsideWindowFailure } from "./own-time-off.server.ts";
 import type { TimeOffReads } from "./time-off-reads.server.ts";
@@ -41,6 +33,7 @@ import {
   type CancelTimeOffResult,
   createTimeOffRewrites,
 } from "./time-off-rewrites.server.ts";
+import { changeTimeOff, lockedTimeOff } from "./time-off-change.server.ts";
 
 /**
  * What an Approver's correction of a Worker's Time off did: changed its
@@ -248,8 +241,7 @@ export function createApproverTimeOffWrites(
       const result = await db
         .transaction()
         .execute(async (trx): Promise<DecideTimeOffResult> => {
-          await lockWorker(trx, input.workerId);
-          const before = await lockedRow(trx, input);
+          const before = await lockedTimeOff(trx, input);
           if (!before) return { ok: false, failure: "notFound" };
           // Decided since it was read, perhaps: ask of the locked row.
           if (before.state !== "requested") {
@@ -264,42 +256,19 @@ export function createApproverTimeOffWrites(
               return { ok: false, failure: "occasionChanged" };
             }
           }
-          const after = await trx
-            .updateTable("timeOff")
-            .set({
-              state: input.decision,
-              version: sql<number>`version + 1`,
-              updatedAt: sql<Date>`now()`,
-              updatedBy: author,
-            })
-            .where("id", "=", before.id)
-            .returning(writtenColumns)
-            .executeTakeFirstOrThrow();
-          // Its counted days stay: a Declined request's frozen, and free
-          // again for the Open Absence that ran into them.
-          if (input.decision === "declined" && before.lastDay !== null) {
-            await giveBackToOpen(trx, input.workerId, {
-              ...before,
-              lastDay: before.lastDay,
-            });
-          }
-          await fixCarryOversAgain(trx, {
-            workerId: input.workerId,
-            from: before.firstDay,
-            to: before.lastDay ?? today,
-            cause: carryOverCauses.timeOffChanged,
-            today,
-          });
-          await announceChanged(trx, author, {
+          // Its counted days stay: a Declined request's are frozen.
+          const { row, days } = await changeTimeOff(
+            trx,
+            author,
             before,
-            beforeDays: was.days,
-            after,
-            afterDays: was.days,
-            typeName: was.typeName,
-            ...(reason ? { reason } : {}),
-          });
+            { state: input.decision },
+            { today, reason },
+          );
           announced = true;
-          return { ok: true, value: { ...was, state: after.state } };
+          return {
+            ok: true,
+            value: { ...was, ...spanOf(row), state: row.state, days },
+          };
         });
       if (announced) await drainAfterWrite(db, publisher);
       return result;

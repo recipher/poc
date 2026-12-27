@@ -22,10 +22,10 @@ import { createTimeOffData } from "./time-off.server.ts";
 // is: its days given, the days given back to an Open Absence that ran into
 // it, the Carry-overs of the closed Leave years it reaches, and its Change
 // and Event. Each case has its own Worker, in Tonga, which Time holds no
-// Holidays for, with Leave asked for Tuesday 29 and Wednesday 30 December
-// and Open Absence from Monday 28th, both entered on 11 January, once the
-// Carry-overs out of 2026 were made: 25 days of Annual leave and 10 of
-// Sickness.
+// Holidays for. Their Leave is Tuesday 29 and Wednesday 30 December and
+// their Open Absence from Monday 28th, whichever the case has, entered on 11
+// January, once the Carry-overs out of 2026 were made: 25 days of Annual
+// leave and 10 of Sickness.
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -46,6 +46,7 @@ const names = [
   "adds",
   "reports",
   "moves",
+  "crosses",
   "cancels",
   "declines",
   "approves",
@@ -158,7 +159,10 @@ async function reported(workerId: string) {
   return added.value.id;
 }
 
-/** Each Carry-over Change of `workerId`, oldest first, by its Type. */
+/**
+ * What each fixing again of `workerId`'s Carry-overs left over, by its
+ * Type: each one's in order, none for its making.
+ */
 async function carryOverChanges(workerId: string) {
   const changes = [];
   for (const { id, typeId } of await readCarryOvers(db, [workerId])) {
@@ -200,7 +204,7 @@ const givenOf = async (id: string) =>
 
 /**
  * What `write` leaves of the Time off with `id`, on `workerId`: its days,
- * its days given, its new Changes, each with its Event, and the
+ * its days given, its latest Change, the Events sent of it, and the
  * Carry-overs' new Changes.
  */
 async function after(
@@ -226,7 +230,7 @@ async function after(
       version: change.version,
       reason: change.reason ?? null,
       before: change.before,
-      after: change.kind === "added" ? undefined : change.after,
+      ...(change.kind === "added" ? {} : { after: change.after }),
     },
     events: mine.map(({ detailType, detail }) => {
       const { timeOff, ...rest } = detail as {
@@ -270,7 +274,6 @@ describe("What follows a write to Time off", () => {
           "Annual leave 23",
         ],
         "change": {
-          "after": undefined,
           "before": null,
           "kind": "added",
           "reason": null,
@@ -310,7 +313,6 @@ describe("What follows a write to Time off", () => {
           "Sickness 6",
         ],
         "change": {
-          "after": undefined,
           "before": null,
           "kind": "added",
           "reason": null,
@@ -406,6 +408,34 @@ describe("What follows a write to Time off", () => {
       "12-28",
       "12-30",
       "12-31",
+    ]);
+  });
+
+  it("fixes the closed Leave year's Carry-over whether its dates leave the year or come into it", async () => {
+    const { id: workerId } = workerOf("crosses");
+    const id = await asked(workerId, "2026-12-29", "2026-12-30");
+    const movedTo = async (firstDay: string, lastDay: string) =>
+      (
+        await after({ workerId, id: () => id }, () =>
+          data.changeOwnTimeOff(
+            {
+              id,
+              workerId,
+              firstDay,
+              lastDay,
+              startsAfternoon: false,
+              endsMorning: false,
+            },
+            today,
+          ),
+        )
+      ).carryOvers;
+
+    expect(await movedTo("2027-01-19", "2027-01-20")).toEqual([
+      "Annual leave 25",
+    ]);
+    expect(await movedTo("2026-12-29", "2026-12-30")).toEqual([
+      "Annual leave 23",
     ]);
   });
 
@@ -865,7 +895,8 @@ describe("A write that waits behind another for the Worker's lock", () => {
     const result = await waiting;
     const { days, minutes } = publisher.published
       .flatMap(({ detail }) => ("timeOff" in detail ? [detail.timeOff] : []))
-      .findLast((timeOff) => timeOff.id === id)!;
+      .filter((timeOff) => timeOff.id === id)
+      .at(-1)!;
     return { result, days, minutes };
   }
 

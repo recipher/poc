@@ -1,23 +1,13 @@
 /**
- * Open Absence: reporting it, writing it up to today, giving it back the
- * days other Time off frees, ending it, and an Approver's correction of its
- * first day (ADRs 0066, 0067). `standing-time-off.server.ts` counts it on
- * read.
+ * Open Absence: reporting it, writing it up to today, ending it, and an
+ * Approver's correction of its first day (ADRs 0066, 0067).
+ * `standing-time-off.server.ts` counts it on read, and
+ * `time-off-change.server.ts` gives it back the days other Time off frees.
  */
-import { newId, type Author, type Result } from "@poc/db";
-import {
-  type TimeEvent,
-  type TimeOffEvent,
-  timeOffDetailTypes,
-  timeSource,
-} from "@poc/events";
-import {
-  addToOutbox,
-  drainAfterWrite,
-  type Publisher,
-} from "@poc/events/server";
-import { addChange } from "@poc/history";
-import { sql, type Kysely, type Transaction } from "kysely";
+import type { Author, Result } from "@poc/db";
+import type { TimeEvent } from "@poc/events";
+import { drainAfterWrite, type Publisher } from "@poc/events/server";
+import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { addDays, dayNumber, isoOf } from "../lib/days.ts";
@@ -36,12 +26,7 @@ import {
   type TimeOffSpan,
   type TimeOffState,
 } from "../lib/time-off.ts";
-import {
-  carryOverCauses,
-  fixCarryOversAgain,
-} from "./carry-overs-fixed-again.server.ts";
 import { violates } from "./constraints.server.ts";
-import { giveNewDays, moveDaysGiven } from "./days-given.server.ts";
 import {
   type OccasionChoice,
   type OccasionFailure,
@@ -54,9 +39,6 @@ import {
   type OverlappingTimeOff,
   type OutsideEmploymentFailure,
   type RecordingOptions,
-  writtenColumns,
-  timeOffRecordOf,
-  changeFields,
   spanOf,
   totalOf,
   outsideFailure,
@@ -64,17 +46,19 @@ import {
   oneOpen,
   firstSlotOf,
   calendarFor,
-  countedOf,
   countedRows,
   standingWithin,
   spansOf,
   overlapping,
-  lockedRow,
-  announceChanged,
   lockWorker,
 } from "./time-off-core.server.ts";
 import { countedThrough, openSince } from "./standing-time-off.server.ts";
 import type { TimeOffReads } from "./time-off-reads.server.ts";
+import {
+  addNewTimeOff,
+  changeTimeOff,
+  lockedTimeOff,
+} from "./time-off-change.server.ts";
 
 /**
  * Open Absence a Worker reports: theirs, of a Type, from a first day,
@@ -198,83 +182,6 @@ export async function writeOpenAbsence(
   }
 }
 
-/**
- * Counts into the Worker's Open Absence, if any, the days of `freed`
- * through its last write that other Time off no longer holds, by the
- * calendar now, once that Time off is cut, cancelled or declined in `trx`: days it
- * ran into and didn't count, which are its own again (ADR 0067), up to
- * the Worker's Leaving date. Days since its last write are worked out on
- * read already.
- */
-export const giveBackToOpen = async (
-  trx: Transaction<DB>,
-  workerId: string,
-  freed: TimeOffSpan,
-) => {
-  const open = await trx
-    .selectFrom("timeOff")
-    .innerJoin("workerCopies", "workerCopies.id", "timeOff.workerId")
-    .leftJoin("occasions", "occasions.id", "timeOff.occasionId")
-    .select([
-      "timeOff.id",
-      "occasions.unit as occasionUnit",
-      "timeOff.firstDay",
-      "timeOff.startsAfternoon",
-      "timeOff.countedTo",
-      "workerCopies.leavingDate",
-      (eb) =>
-        eb
-          .selectFrom("timeOffDays")
-          .select((days) => days.fn.max("date").as("lastCounted"))
-          .whereRef("timeOffDays.timeOffId", "=", "timeOff.id")
-          .as("lastCounted"),
-    ])
-    .where("timeOff.workerId", "=", workerId)
-    .where("timeOff.state", "=", "recorded")
-    .where("timeOff.lastDay", "is", null)
-    .executeTakeFirst();
-  const writtenTo = open && (open.countedTo ?? open.lastCounted);
-  if (!open || !writtenTo) return;
-  const from = freed.firstDay > open.firstDay ? freed.firstDay : open.firstDay;
-  // Open Absence counts nothing after the Leaving date.
-  const through = countedThrough(writtenTo, open.leavingDate);
-  const to = freed.lastDay < through ? freed.lastDay : through;
-  if (from > to) return;
-  const calendar = await calendarFor(trx, workerId, open.firstDay, writtenTo);
-  if (!calendar) return;
-  const others = await standingWithin(
-    trx,
-    workerId,
-    open.firstDay,
-    writtenTo,
-    open.id,
-  );
-  const counted = new Map(
-    (await countedOf(trx, open.id)).map(({ date, amount }) => [date, amount]),
-  );
-  const owed = countOpenAbsence(
-    calendar,
-    open,
-    writtenTo,
-    spansOf(others),
-    open.occasionUnit ?? undefined,
-  ).days.filter(
-    ({ date, amount }) =>
-      date >= from && date <= to && (counted.get(date) ?? 0) < amount,
-  );
-  for (const row of countedRows(open.id, owed)) {
-    await trx
-      .insertInto("timeOffDays")
-      .values(row)
-      .onConflict((oc) =>
-        oc
-          .columns(["timeOffId", "date"])
-          .doUpdateSet({ amount: row.amount, minutes: row.minutes }),
-      )
-      .execute();
-  }
-};
-
 /** What `createTimeOffData` writes of Open Absence. */
 export interface OpenAbsenceWrites {
   /**
@@ -384,7 +291,7 @@ export function createOpenAbsenceWrites(
         result = await db
           .transaction()
           .execute(async (trx): Promise<AddOpenAbsenceResult> => {
-            await lockWorker(trx, worker.id);
+            const lock = await lockWorker(trx, worker.id);
             const found = await settingFor(
               trx,
               { workerId: worker.id, typeId: input.typeId },
@@ -417,56 +324,27 @@ export function createOpenAbsenceWrites(
             const occasionId = its
               ? await occasionFor(trx, author, worker.id, input, its)
               : null;
-            const row = await trx
-              .insertInto("timeOff")
-              .values({
-                id: newId(),
-                workerId: worker.id,
+            const { row } = await addNewTimeOff(
+              trx,
+              author,
+              lock,
+              {
                 typeId: input.typeId,
-                occasionId,
-                state: "recorded",
-                firstDay: input.firstDay,
-                lastDay: null,
-                startsAfternoon: input.startsAfternoon,
-                endsMorning: false,
-                countedTo: today,
-                createdBy: author,
-                updatedBy: author,
-              })
-              .returning(writtenColumns)
-              .executeTakeFirstOrThrow();
-            if (counted.days.length > 0) {
-              await trx
-                .insertInto("timeOffDays")
-                .values(countedRows(row.id, counted.days))
-                .execute();
-            }
-            await giveNewDays(trx, row.id, row, today);
-            await fixCarryOversAgain(trx, {
-              workerId: worker.id,
-              from: input.firstDay,
-              to: today,
-              cause: carryOverCauses.timeOffChanged,
-              today,
-            });
-            await addChange(trx, {
-              record: "time-off",
-              kind: "added",
-              by: author,
-              before: null,
-              after: changeFields(row, null, unit),
-            });
-            await addToOutbox(trx, {
-              source: timeSource,
-              detailType: timeOffDetailTypes.added,
-              detail: {
-                id: newId(),
-                by: author,
-                timeOff: timeOffRecordOf(row, null, null),
                 typeName: offered.type.name,
                 unit,
+                state: "recorded",
+                span: {
+                  firstDay: input.firstDay,
+                  lastDay: null,
+                  startsAfternoon: input.startsAfternoon,
+                  endsMorning: false,
+                },
+                counted: counted.days,
+                arrivalId: null,
+                occasionId,
               },
-            } satisfies TimeOffEvent);
+              { today },
+            );
             announced = true;
             return {
               ok: true,
@@ -552,20 +430,14 @@ export function createOpenAbsenceWrites(
         result = await db
           .transaction()
           .execute(async (trx): Promise<EndOpenAbsenceResult> => {
-            await lockWorker(trx, input.workerId);
-            const before = await lockedRow(trx, input);
+            const before = await lockedTimeOff(trx, input);
             if (!before) return { ok: false, failure: "notFound" };
             if (before.lastDay !== null || before.state !== "recorded") {
               return { ok: false, failure: "notAllowed" };
             }
             const overlap = await refusedOverlap(trx);
             if (overlap) return overlap;
-            const { countedTo } = await trx
-              .selectFrom("timeOff")
-              .select("countedTo")
-              .where("id", "=", before.id)
-              .executeTakeFirstOrThrow();
-            const counted = await countedOf(trx, before.id);
+            const { counted, countedTo } = before;
             // Rows written through its last write stay as they are; the
             // days since are counted now, as a read would; those past its
             // last day go (ADR 0066).
@@ -587,50 +459,29 @@ export function createOpenAbsenceWrites(
                 date <= leavingDate ||
                 written.has(date),
             );
-            const corrected = { days, total: totalOf(days) };
-            if (corrected.total === 0) {
+            if (totalOf(days) === 0) {
               return { ok: false, failure: "noWorkingDays" };
             }
-            const ended = await trx
-              .updateTable("timeOff")
-              .set({
-                lastDay: input.lastDay,
-                endsMorning: input.endsMorning,
-                countedTo: null,
-                version: sql<number>`version + 1`,
-                updatedAt: sql<Date>`now()`,
-                updatedBy: author,
-              })
-              .where("id", "=", before.id)
-              .returning(writtenColumns)
-              .executeTakeFirstOrThrow();
-            await trx
-              .deleteFrom("timeOffDays")
-              .where("timeOffId", "=", before.id)
-              .execute();
-            await trx
-              .insertInto("timeOffDays")
-              .values(countedRows(before.id, corrected.days))
-              .execute();
-            await moveDaysGiven(trx, before.id, before, ended, today);
-            await fixCarryOversAgain(trx, {
-              workerId: input.workerId,
-              from: before.firstDay,
-              to: input.lastDay > today ? input.lastDay : today,
-              cause: carryOverCauses.timeOffChanged,
-              today,
-            });
-            await announceChanged(trx, author, {
+            const ended = await changeTimeOff(
+              trx,
+              author,
               before,
-              beforeDays: null,
-              after: ended,
-              afterDays: corrected.total,
-              typeName: was.typeName,
-            });
+              {
+                dates: {
+                  span: {
+                    ...spanOf(before),
+                    lastDay: input.lastDay,
+                    endsMorning: input.endsMorning,
+                  },
+                  counted: days,
+                },
+              },
+              { today },
+            );
             announced = true;
             return {
               ok: true,
-              value: { ...was, ...spanOf(ended), days: corrected.total },
+              value: { ...was, ...spanOf(ended.row), days: ended.days },
             };
           });
       } catch (error) {
@@ -682,8 +533,7 @@ export function createOpenAbsenceWrites(
       const result = await db
         .transaction()
         .execute(async (trx): Promise<CorrectOpenAbsenceResult> => {
-          await lockWorker(trx, worker.id);
-          const before = await lockedRow(trx, input);
+          const before = await lockedTimeOff(trx, input);
           if (!before) return { ok: false, failure: "notFound" };
           // What it was may have changed since it was read: ask again.
           if (!isOpen(before)) return { ok: false, failure: "notAllowed" };
@@ -695,12 +545,7 @@ export function createOpenAbsenceWrites(
             before.id,
           );
           if (other) return { ok: false, failure: "overlaps", other };
-          const { countedTo } = await trx
-            .selectFrom("timeOff")
-            .select("countedTo")
-            .where("id", "=", before.id)
-            .executeTakeFirstOrThrow();
-          const counted = await countedOf(trx, before.id);
+          const { counted, countedTo } = before;
           // Rows are written through its last write; days since are
           // worked out on read, so only days up to it are rewritten: those
           // still covered with the same halves kept, those newly covered
@@ -751,48 +596,24 @@ export function createOpenAbsenceWrites(
               if (row !== undefined) days.push(row);
             }
           }
-          const after = await trx
-            .updateTable("timeOff")
-            .set({
-              firstDay: input.firstDay,
-              startsAfternoon: input.startsAfternoon,
-              version: sql<number>`version + 1`,
-              updatedAt: sql<Date>`now()`,
-              updatedBy: author,
-            })
-            .where("id", "=", before.id)
-            .returning(writtenColumns)
-            .executeTakeFirstOrThrow();
-          await trx
-            .deleteFrom("timeOffDays")
-            .where("timeOffId", "=", before.id)
-            .execute();
-          if (days.length > 0) {
-            await trx
-              .insertInto("timeOffDays")
-              .values(countedRows(before.id, days))
-              .execute();
-          }
-          await moveDaysGiven(trx, before.id, before, after, today);
-          await fixCarryOversAgain(trx, {
-            workerId: worker.id,
-            from:
-              input.firstDay < before.firstDay
-                ? input.firstDay
-                : before.firstDay,
-            to: today,
-            cause: carryOverCauses.timeOffChanged,
-            today,
-          });
-          await announceChanged(trx, author, {
+          const { row } = await changeTimeOff(
+            trx,
+            author,
             before,
-            beforeDays: null,
-            after,
-            afterDays: null,
-            typeName: was.typeName,
-          });
+            {
+              dates: {
+                span: {
+                  ...spanOf(before),
+                  firstDay: input.firstDay,
+                  startsAfternoon: input.startsAfternoon,
+                },
+                counted: days,
+              },
+            },
+            { today },
+          );
           announced = true;
-          return { ok: true, value: { ...was, ...spanOf(after), days: null } };
+          return { ok: true, value: { ...was, ...spanOf(row), days: null } };
         });
       if (announced) await drainAfterWrite(db, publisher);
       return result;

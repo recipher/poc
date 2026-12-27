@@ -3,19 +3,9 @@
  * recording it for them), changing its dates and cancelling it, as
  * `workerMay` (`app/lib/own-time-off.ts`) lets them.
  */
-import { newId, type Author, type Result } from "@poc/db";
-import {
-  type TimeEvent,
-  type TimeOffEvent,
-  timeOffDetailTypes,
-  timeSource,
-} from "@poc/events";
-import {
-  addToOutbox,
-  drainAfterWrite,
-  type Publisher,
-} from "@poc/events/server";
-import { addChange } from "@poc/history";
+import type { Author, Result } from "@poc/db";
+import type { TimeEvent } from "@poc/events";
+import { drainAfterWrite, type Publisher } from "@poc/events/server";
 import { storeKey } from "@poc/tools/keys";
 import type { Kysely, Transaction } from "kysely";
 
@@ -50,10 +40,6 @@ import {
 } from "../lib/time-off.ts";
 import { workingCalendarOf } from "../lib/working-days.ts";
 import {
-  carryOverCauses,
-  fixCarryOversAgain,
-} from "./carry-overs-fixed-again.server.ts";
-import {
   fixSetting,
   lockedArrival,
   type LockedArrival,
@@ -62,7 +48,6 @@ import {
   writeArrivalEdit,
 } from "./arrivals.server.ts";
 import { violates } from "./constraints.server.ts";
-import { giveNewDays } from "./days-given.server.ts";
 import {
   type OccasionChoice,
   type OccasionFailure,
@@ -78,17 +63,12 @@ import {
   type OverlappingTimeOff,
   type OutsideEmploymentFailure,
   type RecordingOptions,
-  writtenColumns,
-  minutesOf,
-  timeOffRecordOf,
-  changeFields,
   backdatingOf,
   outsideFailure,
   noOverlap,
   calendarFor,
   overlapping,
   lockWorker,
-  countedRows,
 } from "./time-off-core.server.ts";
 import {
   createTimeOffReads,
@@ -100,6 +80,7 @@ import {
   createTimeOffRewrites,
 } from "./time-off-rewrites.server.ts";
 import { createTimeData, type TimeData } from "./workers.server.ts";
+import { addNewTimeOff } from "./time-off-change.server.ts";
 
 /**
  * Time off a Worker asks for: theirs, of a Type, over a span; for a Type
@@ -447,7 +428,7 @@ export function createOwnTimeOffWrites(
       let dry = false;
       /** Adds it in `trx`, or says why it's refused. */
       const write = async (trx: Transaction<DB>): Promise<AddTimeOffResult> => {
-        await lockWorker(trx, worker.id);
+        const lock = await lockWorker(trx, worker.id);
         const arrival = await arrivalFor(trx);
         if (arrival && "failure" in arrival) {
           return { ok: false, failure: arrival.failure };
@@ -529,58 +510,27 @@ export function createOwnTimeOffWrites(
         const occasionId = its
           ? await occasionFor(trx, author, worker.id, input, its)
           : null;
-        const row = await trx
-          .insertInto("timeOff")
-          .values({
-            id: newId(),
-            workerId: worker.id,
+        const { row, days } = await addNewTimeOff(
+          trx,
+          author,
+          lock,
+          {
             typeId: input.typeId,
-            arrivalId,
-            occasionId,
-            state,
-            firstDay: input.firstDay,
-            lastDay: input.lastDay,
-            startsAfternoon: input.startsAfternoon,
-            endsMorning: input.endsMorning,
-            createdBy: author,
-            updatedBy: author,
-          })
-          .returning(writtenColumns)
-          .executeTakeFirstOrThrow();
-        await trx
-          .insertInto("timeOffDays")
-          .values(countedRows(row.id, counted.days))
-          .execute();
-        await giveNewDays(trx, row.id, row, today);
-        await fixCarryOversAgain(trx, {
-          workerId: worker.id,
-          from: input.firstDay,
-          to: input.lastDay,
-          cause: carryOverCauses.timeOffChanged,
-          today,
-        });
-        await addChange(trx, {
-          record: "time-off",
-          kind: "added",
-          by: author,
-          before: null,
-          after: changeFields(row, counted.total, unit),
-        });
-        await addToOutbox(trx, {
-          source: timeSource,
-          detailType: timeOffDetailTypes.added,
-          detail: {
-            id: newId(),
-            by: author,
-            timeOff: timeOffRecordOf(
-              row,
-              counted.total,
-              minutesOf(counted.days),
-            ),
             typeName: offered.type.name,
             unit,
+            state,
+            span: {
+              firstDay: input.firstDay,
+              lastDay: input.lastDay,
+              startsAfternoon: input.startsAfternoon,
+              endsMorning: input.endsMorning,
+            },
+            counted: counted.days,
+            arrivalId,
+            occasionId,
           },
-        } satisfies TimeOffEvent);
+          { today },
+        );
         if (toolKey) {
           await storeKey(trx, {
             ...toolKey,
@@ -602,7 +552,7 @@ export function createOwnTimeOffWrites(
             lastDay: row.lastDay,
             startsAfternoon: row.startsAfternoon,
             endsMorning: row.endsMorning,
-            days: counted.total,
+            days,
             unit,
             arrivalId,
             occasionId,

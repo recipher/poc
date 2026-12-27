@@ -532,22 +532,6 @@ export const timeOffOf = ({
 });
 
 /**
- * The row of the Worker's Time off with `id`, locked until `trx` ends,
- * or none when they have no such Time off.
- */
-export const lockedRow = (
-  trx: Transaction<DB>,
-  { id, workerId }: { id: string; workerId: string },
-) =>
-  trx
-    .selectFrom("timeOff")
-    .select(writtenColumns)
-    .where("id", "=", id)
-    .where("workerId", "=", workerId)
-    .forUpdate()
-    .executeTakeFirst();
-
-/**
  * Adds the Edited Change `by` made to Time off, from `before` to `after`,
  * with its `reason`, if any, and `Time off changed` in the outbox, whose
  * `before` holds what the Change's does (ADR 0019), and `unit` what its
@@ -611,14 +595,29 @@ export async function announceChanged(
   } satisfies TimeOffEvent);
 }
 
+declare const taken: unique symbol;
+
+/**
+ * Says `lockWorker` took the lock on the Worker with `workerId`'s Time off:
+ * only it makes one, for use in the transaction it was given.
+ */
+export interface WorkerLock {
+  readonly workerId: string;
+  readonly [taken]: true;
+}
+
 /**
  * Takes the advisory lock on the Worker with `workerId`'s Time off until
  * `trx` ends: every write to a Worker's Time off takes it (ADR 0067), so
  * Open Absence, which the constraint leaves out, is checked by one write
  * at a time.
  */
-export async function lockWorker(trx: Transaction<DB>, workerId: string) {
+export async function lockWorker(
+  trx: Transaction<DB>,
+  workerId: string,
+): Promise<WorkerLock> {
   await sql`select pg_advisory_xact_lock(hashtext(${`time_off:${workerId}`}))`.execute(
     trx,
   );
+  return { workerId } as WorkerLock;
 }
