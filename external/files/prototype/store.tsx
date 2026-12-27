@@ -19,7 +19,8 @@ import {
 
 export type DialogState =
   | {
-      type: "recall" | "report" | "answer" | "mark" | "erase" | "team";
+      type:
+        "recall" | "report" | "answer" | "mark" | "erase" | "team" | "unable";
       id: string;
     }
   | { type: "request"; id?: string; counterpartyId?: string }
@@ -168,6 +169,15 @@ function useStoreValue() {
         confirmed: [...t.confirmed, { who: me.name, at: now }],
       }));
       setToast("Thank you. We've recorded that you deleted your copies.");
+    },
+    cannotConfirm(id: string, note: string) {
+      patch(id, (t) => ({
+        unable: [
+          ...(t.unable ?? []).filter((c) => c.who !== me.name),
+          { who: me.name, at: now, note },
+        ],
+      }));
+      setToast("Thank you for telling us. An Administrator will contact you.");
     },
     erase(id: string, reason: string) {
       patch(id, () => ({

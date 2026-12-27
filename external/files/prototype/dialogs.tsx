@@ -72,7 +72,7 @@ function Body({
   close,
 }: {
   t: Transfer;
-  type: "recall" | "report" | "answer" | "mark" | "erase" | "team";
+  type: "recall" | "report" | "answer" | "mark" | "erase" | "team" | "unable";
   close: () => void;
 }) {
   const store = useStore();
@@ -154,6 +154,18 @@ function Body({
       noteField("What's wrong? (optional)"),
       <Button onClick={done(() => store.report(t.id, note || undefined))}>
         Report it
+      </Button>,
+    );
+  if (type === "unable")
+    return shell(
+      "Tell us what happened",
+      "For example, you passed a copy on, or can't delete one. An Administrator will read this and contact you.",
+      noteField("What happened to the copies?"),
+      <Button
+        disabled={!note.trim()}
+        onClick={done(() => store.cannotConfirm(t.id, note.trim()))}
+      >
+        Tell the Administrators
       </Button>,
     );
   if (type === "mark")

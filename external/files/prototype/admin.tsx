@@ -53,7 +53,7 @@ export function Misdeliveries() {
           {list.map((t) => {
             const people = copies(t);
             const waiting = people.filter((p) => !p.confirmedAt);
-            const gone = waiting.filter((p) => p.left).length;
+            const gone = waiting.filter((p) => p.left || p.unable).length;
             const open = openId === t.id;
             return (
               <React.Fragment key={t.id}>

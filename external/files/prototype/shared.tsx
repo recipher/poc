@@ -128,19 +128,44 @@ export function TransferNotice({ t }: { t: Transfer }) {
       </AlertDescription>
     </Alert>
   );
-  if (l.mustConfirm)
+  if (l.mustConfirm) {
+    const told = t.unable?.find((c) => c.who === me.name);
     return box(
-      "These files weren't meant for you",
-      `${l.from} sent them to you by mistake. Please delete every copy you downloaded, and tell us if you passed any on.`,
-      "red",
-      <Button
-        size="sm"
-        className="h-auto min-h-8 shrink py-1.5 text-left whitespace-normal"
-        onClick={() => confirmDeleted(t.id)}
-      >
-        I've deleted my copies and not passed them on
-      </Button>,
+      told
+        ? "You've told us you can't confirm this"
+        : "These files weren't meant for you",
+      told ? (
+        <>
+          <p>“{told.note}”</p>
+          <p>
+            An Administrator will contact you. If you've since deleted every
+            copy, tell us here.
+          </p>
+        </>
+      ) : (
+        `${l.from} sent them to you by mistake. Please delete every copy you downloaded, then tell us you have.`
+      ),
+      told ? "amber" : "red",
+      <>
+        <Button
+          size="sm"
+          className="h-auto min-h-8 shrink py-1.5 text-left whitespace-normal"
+          onClick={() => confirmDeleted(t.id)}
+        >
+          I've deleted my copies and not passed them on
+        </Button>
+        {!told && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setDialog({ type: "unable", id: t.id })}
+          >
+            I can't confirm this
+          </Button>
+        )}
+      </>,
     );
+  }
   if (t.reported)
     return l.canAnswer
       ? box(
@@ -356,6 +381,7 @@ export function DownloadsTable({ t }: { t: Transfer }) {
 
 /** Who downloaded a Misdelivery, whether they've confirmed, and whom to contact outside Files. */
 export function CopiesList({ t }: { t: Transfer }) {
+  const { me } = useStore();
   const people = copies(t);
   if (!people.length)
     return (
@@ -384,11 +410,20 @@ export function CopiesList({ t }: { t: Transfer }) {
                 in Files. Contact them yourself.
               </span>
             )}
+            {p.unable && !p.confirmedAt && (
+              <span className="block text-destructive">
+                {me.administrator
+                  ? `“${p.unable.note}”`
+                  : "Administrators have been told why, and will contact them."}
+              </span>
+            )}
           </span>
           {p.confirmedAt ? (
             <Badge className={green}>Says deleted, {date(p.confirmedAt)}</Badge>
           ) : p.left ? (
             <Badge variant="destructive">Contact outside Files</Badge>
+          ) : p.unable ? (
+            <Badge variant="destructive">Can't confirm</Badge>
           ) : (
             <Badge className={amber}>Hasn't answered</Badge>
           )}
@@ -431,6 +466,11 @@ export function events(t: Transfer, staff: boolean) {
     });
   if (t.status === "Expired")
     l.push({ at: t.expires + "T23:59", text: "Expired" });
+  for (const c of t.unable ?? [])
+    l.push({
+      at: c.at,
+      text: `${c.who} says they can't confirm they deleted their copies`,
+    });
   for (const c of t.confirmed)
     l.push({ at: c.at, text: `${c.who} says they deleted their copies` });
   return l.sort((a, b) => a.at.localeCompare(b.at));

@@ -81,6 +81,8 @@ export interface Transfer {
   answered?: { at: string; by: string; note?: string };
   misdelivery?: { at: string; by: string; reason: string };
   confirmed: { who: string; at: string }[];
+  /** Who has said they can't confirm it, and why: the note is for Administrators. */
+  unable?: { who: string; at: string; note: string }[];
   downloads: Download[];
 }
 export interface FileRequest {
@@ -828,6 +830,7 @@ export function copies(t: Transfer) {
   return [...people.values()].map((d) => ({
     ...d,
     confirmedAt: t.confirmed.find((c) => c.who === d.who)?.at,
+    unable: t.unable?.find((c) => c.who === d.who),
   }));
 }
 

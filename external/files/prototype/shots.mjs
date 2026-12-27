@@ -182,6 +182,44 @@ run("D-filter-entity-none", "variant=D&as=admin&view=everything", async (p) => {
   await tick(p, "legal entity", /None/);
   await count(p, 1);
 });
+const seeAs = (p, as) =>
+  p.getByRole("combobox", { name: "See it as" }).selectOption(as);
+const unable = async (p) => {
+  await click(p, "I can't confirm this");
+  await p
+    .getByLabel("What happened to the copies?")
+    .fill("I forwarded it to my accountant.");
+  await click(p, "Tell the Administrators");
+  await p.getByText("You've told us you can't confirm this").waitFor();
+};
+run("D-unable", "variant=D&as=worker", unable);
+run("D-unable-phone", "variant=D&as=worker", undefined, 390);
+run("D-unable-admin", "variant=D&as=worker", async (p) => {
+  await unable(p);
+  await seeAs(p, "admin");
+  await p.getByText("Can't confirm that copies were deleted").waitFor();
+  if (await p.getByText("Expiring before anyone").count())
+    throw new Error("admin sees expiring");
+});
+run("D-unable-misdeliveries", "variant=D&as=worker", async (p) => {
+  await unable(p);
+  await seeAs(p, "admin");
+  await click(p, "Misdeliveries");
+  await click(p, "Details");
+  await p.getByText("forwarded it").waitFor();
+});
+run("D-unable-ops", "variant=D&as=worker", async (p) => {
+  await unable(p);
+  await seeAs(p, "ops");
+  await p
+    .getByRole("listitem")
+    .filter({ hasText: "Can't confirm" })
+    .getByRole("button", { name: "See who" })
+    .click();
+  await p.getByText("Administrators have been told why").waitFor();
+  if (await p.getByText("forwarded it").count())
+    throw new Error("ops sees the note");
+});
 await Promise.all(
   Array.from({ length: 6 }, async () => {
     for (let next; (next = queue.shift());) await shoot(...next);

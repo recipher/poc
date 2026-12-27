@@ -209,7 +209,10 @@ function Staff() {
           return [
             {
               key: each.id,
-              what: `${left.length} ${left.length === 1 ? "person hasn't" : "people haven't"} confirmed they deleted copies`,
+              what: left.some((c) => c.unable)
+                ? "Can't confirm that copies were deleted"
+                : `${left.length} ${left.length === 1 ? "person hasn't" : "people haven't"} confirmed they deleted copies`,
+              urgent: left.some((c) => c.unable),
               who: l.cp.id,
               when: `recalled ${due(each.misdelivery!.at)}`,
               action: "See who",
@@ -279,6 +282,8 @@ function Staff() {
         .filter((each) => {
           const l = look(each, me);
           return (
+            // An Administrator outside the team sees only mistakes, and what needs a team.
+            !l.adminOnly &&
             l.sending &&
             each.status === "Available" &&
             !l.collected &&
