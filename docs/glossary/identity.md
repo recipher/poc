@@ -15,7 +15,7 @@ A **User** who may see and do anything: every **App**, and every **Worker** and 
 _Avoid_: admin, Access (that's the **App**), superuser, staff, role
 
 **Account Owner**:
-A **User** who is the **Owner** of at least one **Account**. They see and change those **Accounts** and their **Workers**, manage their **Account members**, and may do whatever any **Account role** allows on them, but nothing of any other **Account**. In the Time **App** they are an **Approver** of those **Accounts**' **Workers**.
+A **User** who is the **Owner** of at least one **Account**. They see and change those **Accounts** and their **Workers**, manage their **Account members**, and may do whatever any **Account role** allows on them, but nothing of any other **Account**, nor the files exchanged with their **Workers** in the Files **App**. In the Time **App** they are an **Approver** of those **Accounts**' **Workers**.
 _Avoid_: Customer, client admin, Owner (of one record)
 
 **Account member**:
@@ -27,7 +27,7 @@ What an **Account member** may do on their **Account**, beyond seeing it: **Payr
 _Avoid_: Role (alone: Administrators are not a role), permission, access level
 
 **Payroll manager**:
-An **Account role** that sees the **Account**'s **Legal Entities**, their **Pay groups** and their **Schedules** in the Entities **App**, and their **Pay runs** in the Track **App**, without changing them, and the Payroll **Unmigrated Application**. They see nothing of the **Account**'s **Workers**.
+An **Account role** that sees the **Account**'s **Legal Entities**, their **Pay groups** and their **Schedules** in the Entities **App**, and their **Pay runs** in the Track **App**, without changing them, and the Payroll **Unmigrated Application**. They exchange the **Account**'s files in the Files **App**, as its **Owner** does. They see nothing of the **Account**'s **Workers**, except where a file names them.
 _Avoid_: Payroll admin, payroll contact
 
 **Workforce manager**:
