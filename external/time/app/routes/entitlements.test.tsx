@@ -1944,10 +1944,12 @@ describe("a Type whose paused Accrual leaves a fraction of a day", () => {
   const name = "Emery Paused";
   const id = "01KH0000000000000000WP0000";
   let rest: { id: string };
+  let fijiId: string;
 
   beforeAll(async () => {
     const fiji = await policies.addPolicy("FJ", null);
     if (!fiji.ok) throw new Error("Fiji was refused");
+    fijiId = fiji.value.id;
     const added = await policies.addType({
       name: "Rest leave",
       family: "leave",
@@ -2022,6 +2024,36 @@ describe("a Type whose paused Accrual leaves a fraction of a day", () => {
       "PausedAccrual pauses on 30 days, while on Annual leave from 1 Apr 2026 to 30 Apr 2026, so it earns 2.08 days less.−2.08",
       expect.stringMatching(/^Carried over/),
       "Entitlement22.92 days",
+    ]);
+  });
+
+  it("has it as an entry in hours too, the entries adding up to the minute", async () => {
+    const added = await policies.addType({
+      name: "Rest hours",
+      family: "leave",
+    });
+    if (!added.ok) throw new Error("Rest hours was refused");
+    await policies.setPolicyType(fijiId, added.value.id, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        unit: "hours",
+        allowance: 11_250,
+        accrual: "monthly",
+        pausedBy: [annual.id],
+        carryOver: noCarryOver,
+      },
+    });
+    open("/entitlements?q=emery", "2026-11-01");
+
+    // A twelfth is 15h 37.5m, which leaves 171h 52.5m.
+    fireEvent.click(await cell(name, "Rest hours"));
+    expect(await madeUp()).toEqual([
+      "Allowance187h 30m",
+      expect.stringMatching(/, so it earns 15h 37m less\.−15h 37m$/),
+      expect.stringMatching(/^Carried over/),
+      "Entitlement171h 53m",
     ]);
   });
 

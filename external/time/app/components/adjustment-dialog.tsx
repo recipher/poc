@@ -150,6 +150,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
   const base = proRatedDaysOf(made);
   const { unit } = entitlement;
   const signed = (amount: number) => signedText(amount, unit);
+  const pausedDays = made.paused ? pausedOff(made.paused, base, unit) : 0;
   const { service } = made;
   const why = [
     ...(service
@@ -189,7 +190,10 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
             : undefined}
         </Entry>
         {made.paused && (
-          <Entry label="Paused" days={signed(-pausedOff(made.paused))}>
+          <Entry
+            label="Paused"
+            days={pausedDays === 0 ? "0" : signed(-pausedDays)}
+          >
             {pausedText(made.paused, unit, base)}
           </Entry>
         )}

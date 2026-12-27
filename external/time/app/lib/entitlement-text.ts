@@ -33,6 +33,7 @@ import {
   hoursText,
   sentenceCase,
   shownDays,
+  shownIn,
 } from "./policies.ts";
 
 /** Signed days as a sum shows them: "+3", "−2" (a real minus sign). */
@@ -44,13 +45,19 @@ export const signedText = (days: number, unit: DayUnit = "days") =>
       : `+${shownDays(days)}`;
 
 /**
- * What paused Accrual takes off an Entitlement in all: its cut, less what a
- * closed year rounds it back up by.
+ * What paused Accrual takes off `proRated`, what the Allowance came to, as
+ * it's shown: its cut, less what a closed year rounds back up, or 0 where
+ * that's all of it. Worked out between the two figures shown either side of
+ * it, so that they add up once each is rounded (ADR 0097).
  */
-export const pausedOff = ({
-  cut,
-  roundedUp = 0,
-}: NonNullable<Entitlement["paused"]>) => cut - roundedUp;
+export function pausedOff(
+  { cut, roundedUp = 0 }: NonNullable<Entitlement["paused"]>,
+  proRated: number,
+  unit: DayUnit,
+) {
+  const shown = shownIn(unit);
+  return shown(shown(proRated) - shown(proRated - cut + roundedUp));
+}
 
 /**
  * An Entitlement's sum, where it isn't simply the Allowance: the
@@ -75,6 +82,8 @@ export function sumText(
     carryOvers = [],
     lapse = 0,
   } = entitlement;
+  const base = proRatedDaysOf(entitlement);
+  const off = paused ? pausedOff(paused, base, unit) : 0;
   const carried = carryOvers.filter(({ days }) => days !== 0);
   const kept = carryOvers.flatMap((carryOver) =>
     (carryOver.parts ?? []).flatMap((part) =>
@@ -85,7 +94,7 @@ export function sumText(
   );
   if (
     !proRated &&
-    !paused &&
+    off === 0 &&
     floatingHolidays === 0 &&
     adjustments.length === 0 &&
     carried.length === 0 &&
@@ -95,11 +104,9 @@ export function sumText(
   }
   const parts = [figure(allowance)];
   if (proRated) {
-    parts.push(`→ ${figure(proRatedDaysOf(entitlement))} pro-rated`);
+    parts.push(`→ ${figure(base)} pro-rated`);
   }
-  if (paused) {
-    parts.push(`${signed(-pausedOff(paused))} paused`);
-  }
+  if (off !== 0) parts.push(`${signed(-off)} paused`);
   if (floatingHolidays > 0) {
     parts.push(`${signed(floatingHolidays)} Holidays`);
   }
@@ -191,10 +198,11 @@ export function madeUpText(
  * (`proRated`).
  */
 export function pausedText(
-  { runs, days, cut, roundedUp }: NonNullable<Entitlement["paused"]>,
-  unit: DayUnit = "days",
-  proRated = 0,
+  paused: NonNullable<Entitlement["paused"]>,
+  unit: DayUnit,
+  proRated: number,
 ) {
+  const { runs, days, cut, roundedUp } = paused;
   const each = runs.map(
     ({ from, to, typeName }) =>
       `${typeName} from ${shortDayText(from)} to ${shortDayText(to)}`,
@@ -204,7 +212,7 @@ export function pausedText(
       ? each[0]!
       : `${each.slice(0, -1).join(", ")} and ${each.at(-1)!}`;
   if (roundedUp === undefined) {
-    return `Accrual pauses on ${daysText(days)}, while on ${listed}, so it earns ${amountText(cut, unit)} less.`;
+    return `Accrual pauses on ${daysText(days)}, while on ${listed}, so it earns ${amountText(pausedOff(paused, proRated, unit), unit)} less.`;
   }
   const rounded = roundedUp > 1e-9;
   const figure = proRated - cut + roundedUp;
