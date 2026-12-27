@@ -1887,3 +1887,99 @@ describe("the end of a Leave year a Worker isn't employed past", () => {
     ).toBeVisible();
   });
 });
+
+describe("a Type whose paused Accrual leaves a fraction of a day", () => {
+  // 25 days of Rest leave, earned monthly but not while on Annual leave, as
+  // the Worker was all April: a twelfth of them, 2.08.
+  const name = "Emery Paused";
+  const id = "01KH0000000000000000WP0000";
+  let rest: { id: string };
+
+  beforeAll(async () => {
+    const fiji = await policies.addPolicy("FJ", null);
+    if (!fiji.ok) throw new Error("Fiji was refused");
+    const added = await policies.addType({
+      name: "Rest leave",
+      family: "leave",
+    });
+    if (!added.ok) throw new Error("Rest leave was refused");
+    rest = added.value;
+    await policies.setPolicyType(fiji.value.id, rest.id, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        accrual: "monthly",
+        pausedBy: [annual.id],
+        carryOver: noCarryOver,
+      },
+    });
+    await owner
+      .insertInto("workerCopies")
+      .values({
+        id,
+        name,
+        role: "Apprentice",
+        status: "Active",
+        location: "Suva",
+        country: "FJ",
+        region: null,
+        email: "paused@example.com",
+        startDate: "2020-01-06",
+        leavingDate: null,
+        accountId: null,
+        payGroupId: null,
+        archived: false,
+        version: 1,
+      })
+      .execute();
+    await recorded(id, "01KH0000000000000000WP0001", [
+      "2026-04-01",
+      "2026-04-30",
+    ]);
+  });
+
+  it("is shown to two places in its cell", async () => {
+    open("/entitlements?q=emery", "2026-11-01");
+
+    expect(await cell(name, "Rest leave")).toHaveTextContent(
+      /^22\.9225 −2\.08 paused$/,
+    );
+  });
+
+  it("is shown to two places in the Carry-overs view, of a Leave year ending in the next three months", async () => {
+    open("/entitlements?q=emery&view=carry-overs", "2026-11-01");
+    const forecast = within(
+      await screen.findByRole("table", {
+        name: "Ending in the next three months",
+      }),
+    );
+
+    expect(
+      within(forecast.getByRole("row", { name: `${name}, Rest leave` }))
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["Rest leave", "31 Dec 2026", "22.92", "0", "22.92 would lapse"]);
+  });
+  it("leaves none in the Allowance the dialog adds up from", async () => {
+    // 25.000000000000004, once the 10 days are taken off what it comes to.
+    const made = await entitlements.addAdjustment(
+      {
+        workerId: id,
+        typeId: rest.id,
+        days: 10,
+        reason: "Worked in May",
+        leaveYear: "this",
+      },
+      "2026-11-01",
+    );
+    if (!made.ok) throw new Error("The Adjustment was refused");
+    open("/entitlements?q=emery", "2026-11-01");
+
+    fireEvent.click(await cell(name, "Rest leave"));
+    const entries = await madeUp();
+    expect(entries[0]).toBe("Allowance25");
+    expect(entries.at(-1)).toBe("Entitlement32.92 days");
+  });
+});

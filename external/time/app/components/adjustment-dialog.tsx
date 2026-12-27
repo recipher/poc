@@ -14,7 +14,7 @@ import {
   signedText,
 } from "../lib/entitlement-text";
 import { proRatedDaysOf } from "../lib/balances";
-import { yearEndText } from "../lib/balance-text";
+import { potAmountText, yearEndText } from "../lib/balance-text";
 import {
   carryOverEntryText,
   carryOverFixesOf,
@@ -177,10 +177,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
         )}
       </div>
       <ul aria-label="How it’s made up" className="divide-y border-t">
-        <Entry
-          label="Allowance"
-          days={unit === "hours" ? hoursText(base) : String(base)}
-        >
+        <Entry label="Allowance" days={potAmountText(base, unit)}>
           {why.length > 0
             ? why.map((sentence) => (
                 <span key={sentence} className="block">

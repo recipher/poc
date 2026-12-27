@@ -32,7 +32,7 @@ import { entitlementsDataContext } from "../data/entitlements.server";
 import { policiesDataContext } from "../data/policies.server";
 import { timeDataContext } from "../data/workers.server";
 import type { Entitlement } from "../lib/balances";
-import { noneYetText } from "../lib/balance-text";
+import { noneYetText, potAmountText } from "../lib/balance-text";
 import { signedText, sumText } from "../lib/entitlement-text";
 import { carryOverStatusOf } from "../lib/carry-overs-explained";
 import { shortDayText } from "../lib/days";
@@ -50,7 +50,7 @@ import {
 import { requirePolicies } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
 import { countedText } from "../lib/units";
-import { type DayUnit, hoursText } from "../lib/policies";
+import type { DayUnit } from "../lib/policies";
 
 import type { Route } from "./+types/entitlements";
 
@@ -514,9 +514,10 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                                 <span className="block font-medium tabular-nums">
                                   {noneYet
                                     ? "None yet"
-                                    : entitlement.unit === "hours"
-                                      ? hoursText(entitlement.current.days)
-                                      : entitlement.current.days}
+                                    : potAmountText(
+                                        entitlement.current.days,
+                                        entitlement.unit,
+                                      )}
                                 </span>
                                 {sum && (
                                   <span className="block text-xs whitespace-nowrap text-muted-foreground tabular-nums">

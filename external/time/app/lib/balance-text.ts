@@ -149,5 +149,5 @@ export const allThatsLeft = (lapse: number) =>
   lapse > 0 ? "all that’s left of its own" : "all that’s left";
 
 /** An amount of a pot: a bare number of days, or in hours, "1h 30m". */
-export const potAmountText = (amount: number, unit: DayUnit) =>
+export const potAmountText = (amount: number, unit: DayUnit = "days") =>
   unit === "hours" ? hoursText(amount) : String(shownDays(amount));
