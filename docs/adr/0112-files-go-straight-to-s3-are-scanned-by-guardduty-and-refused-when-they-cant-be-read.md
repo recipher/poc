@@ -32,6 +32,7 @@ An App's server takes about 4.5 MB per upload, and the files in a **Transfer** m
 
 - Senders must remove passwords first. The send form says so, and spots what it can before uploading.
 - The sender keeps the page open while files upload, but not while they're Checking.
+- A Transfer stays Checking for at least 2 minutes, however fast its scan ([0115](./0115-a-misdelivery-hides-the-transfer-from-whoever-got-it-and-files-supplies-only-the-evidence-of-a-breach.md)).
 - A download link leaked within its 60 seconds works for whoever holds it.
 - S3 names only the role that signed a link, so the App's record is the only one of who downloaded.
 - GuardDuty's results arrive on the account's default EventBridge bus, not the platform's, and every stage shares it, so each stage's rule matches its own bucket.

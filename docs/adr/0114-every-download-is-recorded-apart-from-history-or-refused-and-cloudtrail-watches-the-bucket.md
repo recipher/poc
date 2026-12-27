@@ -4,7 +4,7 @@ Status: Proposed
 
 If a file goes to the wrong person, or someone's account is misused, the first question is who downloaded what. **History** can't answer it, because a download changes no record ([0018](./0018-each-app-keeps-an-insert-only-history-written-in-the-writes-transaction.md)), and nor can S3, which sees only the role that signed the link ([0112](./0112-files-go-straight-to-s3-are-scanned-by-guardduty-and-refused-when-they-cant-be-read.md)). So **Files keeps an insert-only record of each Download, gives nobody a link until it's saved, and on production has CloudTrail record every read of the bucket.**
 
-**Changes are only what alters a record.** For a **Transfer**: sent, **Available**, **Refused**, **Recalled**, **Expired**, **Erased**, and given to another **Operations team**. For a **File request**: made, edited, **Completed**, **Cancelled**, and its title erased. Answering a File request changes nothing on it, and **Collected** is worked out from the Downloads.
+**Changes are only what alters a record.** For a **Transfer**: sent, **Available**, **Refused**, **Recalled**, **Expired**, **Erased**, reported, answered, marked a **Misdelivery** ([0115](./0115-a-misdelivery-hides-the-transfer-from-whoever-got-it-and-files-supplies-only-the-evidence-of-a-breach.md)), and given to another **Operations team**. For a **File request**: made, edited, **Completed**, **Cancelled**, and its title erased. Answering a File request changes nothing on it, and **Collected** is worked out from the Downloads.
 
 **A Download holds two parts, with different lives:**
 
@@ -15,11 +15,11 @@ If a file goes to the wrong person, or someone's account is misused, the first q
 
 **Who sees them:**
 
-|                                                                                | Downloads                                                                                       | History                                                                    |
-| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Operations team member, for their teams' Transfers; any Administrator, for all | Every one, with names on both sides                                                             | All of it                                                                  |
-| **Counterparty**                                                               | Their own people's, with names; of ours, only that the team Collected each file, and when first | The dates of each status, never a change of team or the reason for erasing |
-| Network address and browser                                                    | Administrators only                                                                             |                                                                            |
+|                                                                                | Downloads                                                                                       | History                                                                                  |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Operations team member, for their teams' Transfers; any Administrator, for all | Every one, with names on both sides                                                             | All of it                                                                                |
+| **Counterparty**                                                               | Their own people's, with names; of ours, only that the team Collected each file, and when first | The dates of each status, never a change of team, or the reason for recalling or erasing |
+| Network address and browser                                                    | Administrators only                                                                             |                                                                                          |
 
 **Administrators can look up one person's Downloads** across every Transfer, on a page of its own, because a breach may have to be reported within 72 hours.
 

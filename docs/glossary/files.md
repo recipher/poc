@@ -27,15 +27,15 @@ What a file is, from a fixed list: payroll input, payroll result, payslip, contr
 _Avoid_: File type (its format, such as PDF), category, tag, document type
 
 **Transfer status**:
-Where a **Transfer** stands: **Checking**, **Available**, **Refused**, **Recalled**, **Expired** or **Erased**. The last four are final, except that any of them may still become Erased. Being **Collected** is not a status.
+Where a **Transfer** stands: **Checking**, **Available**, **Refused**, **Recalled**, **Expired** or **Erased**. The last four are final, except that any of them may still become Erased. Being **Collected**, **Reported** or a **Misdelivery** is not a status.
 _Avoid_: Transfer state, delivery status
 
 **Checking**:
-The **Transfer status** of one just sent, while each of its files is scanned for malware and checked to be what it claims. Its receiving side can't see it yet, and nobody can download it, its sender included. It lasts minutes: one that gets no answer becomes **Refused**.
+The **Transfer status** of one just sent, while each of its files is scanned for malware and checked to be what it claims. Its receiving side can't see it yet, and nobody can download it, its sender included. It lasts minutes, and never less than two, so that a mistake can be recalled before anyone sees it. One that gets no answer becomes **Refused**.
 _Avoid_: Pending, processing, scanning, quarantined
 
 **Available**:
-The **Transfer status** of one whose files are all clean, so that either side can download them, as often as they like, until it is **Recalled**, **Expired** or **Erased**.
+The **Transfer status** of one whose files are all clean, so that either side can download them, as often as they like, until it is **Recalled**, **Expired** or **Erased**. While it is **Reported**, its receiving side can't.
 _Avoid_: Sent, delivered, live, active
 
 **Refused**:
@@ -43,7 +43,7 @@ The **Transfer status** of one with any file that was infected, couldn't be scan
 _Avoid_: Rejected, blocked, failed, infected
 
 **Recalled**:
-The **Transfer status** of one its sending side has taken back, while **Checking** or **Available**, so that nobody can download it any more and its files are deleted at once. Anyone on that side may do it, not only whoever sent it, and so may an **Administrator** when that side is ours. A copy already downloaded can't be taken back.
+The **Transfer status** of one its sending side has taken back, while **Checking** or **Available**, so that nobody can download it any more and its files are deleted at once. Anyone on that side may do it, not only whoever sent it, and so may an **Administrator** when that side is ours. They give a reason, which the receiving side never sees: wrong recipient, wrong file or no longer needed. The receiving side no longer sees its title, message or file names, and never learns of one recalled while Checking. A copy already downloaded can't be taken back.
 _Avoid_: Withdrawn, revoked, cancelled, unsent
 
 **Expired**:
@@ -61,3 +61,11 @@ _Avoid_: Access log, view, open, receipt
 **Collected**:
 A **Transfer** with at least one **Download** by its receiving side. Each file also shows whether it has been, and when first. The sending side downloading its own files doesn't count.
 _Avoid_: Downloaded (say it of a file), opened, read, received
+
+**Reported**:
+A **Transfer** that is **Available** or **Expired** and that someone on its receiving side has said isn't for them. That side can't download it until the sending side, or an **Administrator** when that side is ours, says it was right. If they agree instead, it is a **Misdelivery**.
+_Avoid_: Disputed, rejected, flagged, returned
+
+**Misdelivery**:
+A **Transfer** that became **Available** and that its sending side, or an **Administrator** when that side is ours, says went to the wrong **Counterparty** or held the wrong file, whether or not it was **Collected**. They say so when recalling it, or later, when its **Transfer status** doesn't change. Its receiving side no longer sees its title, message or file names, and each person there who made a **Download** of it is asked to confirm that they have deleted their copies. **Administrators** see every one, as each may be a personal data breach.
+_Avoid_: Breach (which is for whoever assesses it to decide), incident, misdirected file, wrong send
