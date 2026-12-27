@@ -37,7 +37,7 @@ If a file goes to the wrong person, or someone's account is misused, the first q
 ## Consequences
 
 - A Download proves that we handed over a link, not that the file arrived or was read.
-- If files can ever be previewed, each preview is a Download.
+- Files has no previews ([0112](./0112-files-go-straight-to-s3-are-scanned-by-guardduty-and-refused-when-they-cant-be-read.md)). If it's ever given them, each preview is a Download.
 - The daily job also clears network addresses and browsers after a year, with the role that expires Transfers, as the App's own role can't change a Download.
 - The trail and its log bucket are two more AWS resources, on production only. **Nobody can empty that bucket early**, us included. The logs hold network addresses and random file keys, but no names or file contents.
 - Object Lock is on the logs only. The files' own bucket still has none, so erasing a file still works.

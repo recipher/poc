@@ -10,6 +10,8 @@ An App's server takes about 4.5 MB per upload, and the files in a **Transfer** m
 
 **The page then opens the link in a hidden frame.** A file is saved and never loads as a page, so a frame that does load one holds S3's error, and the App says that the file couldn't be downloaded. S3's error never replaces the App in the Shell's frame. Prototyped in Chrome's, Firefox's and Safari's engines, and by hand in Safari and on an iPhone.
 
+**A file is only ever saved, never displayed.** Every link is signed to answer with `Content-Disposition: attachment` and the type `application/octet-stream`, whatever the file's format, and its holder can't change either. So nothing uploaded can run in the browser, even if it got past both checks. The file keeps its name and extension. Files has no previews.
+
 **Two locks keep a file unread until it's clean.** The bucket's policy denies reading any file GuardDuty hasn't tagged `NO_THREATS_FOUND`, to everyone but GuardDuty, and only GuardDuty may set that tag. The App signs a link only while the Transfer is **Available**.
 
 **A clean scan isn't enough.** GuardDuty says it can't detect a password on every format, so Files then reads each file itself. It refuses one with a password, one whose contents don't match its type, and a ZIP that lists a program, script or macro-enabled file.
@@ -29,6 +31,7 @@ An App's server takes about 4.5 MB per upload, and the files in a **Transfer** m
 - **A quarantine bucket, copying clean files to a second**: the tag policy gives the same protection without the copy.
 - **Redirecting to the link**: in the App's own frame, S3's error replaces the App. In a new tab, it leaves raw XML there, and some browsers leave a blank tab after a download that worked. In a hidden frame it works, but the App can't tell someone that they're signed out.
 - **The page fetching the file from S3 and then saving it**: it would see every failure and show progress, but holds up to 100 MB in memory and saves nothing until the end.
+- **Previewing files in the browser**: leaves fewer copies behind, on a shared computer above all. But browsers reliably show only PDF, JPEG, PNG and plain text of the formats allowed, so people would still download the rest. S3 can't send `nosniff` or a `Content-Security-Policy`, so it would need CloudFront or a viewer of our own, and a preview discloses as much as a download does.
 - **Uploading as files are picked**: feels faster, but leaves sensitive files behind whenever someone gives up.
 - **A real bucket and GuardDuty under `sst dev`**, as Events use the stage's real Bus: closer to production, but every personal stage would pay for and clean up its own, wait on real scans, and couldn't make one fail or stay silent.
 - **Other stand-ins for S3**: SeaweedFS passed the same checks, with an image three times the size. VersityGW rejects a policy on a tag. S3Mock has no policies and doesn't check signed links.
