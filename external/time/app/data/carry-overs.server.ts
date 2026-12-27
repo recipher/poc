@@ -8,12 +8,11 @@ import { newId, SYSTEM } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import type { Publisher } from "@poc/events/server";
 import { addChange } from "@poc/history";
-import { sql, type Kysely, type Transaction } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { type Adjustment, balancesOf, proRatedRule } from "../lib/balances.ts";
 import {
-  type CarryOver,
   carryOverRecord,
   isTierPart,
   ruleEnding,
@@ -32,7 +31,7 @@ import {
 import { byCounting, type Type, waitingPeriodIn } from "../lib/policies.ts";
 import { fillCarryOver } from "../lib/protected-days.ts";
 import { standardDayMinutes } from "../lib/working-days.ts";
-import { readAdjustments } from "./entitlements.server.ts";
+import { readAdjustments } from "./held-adjustments.server.ts";
 import { readCountingSince } from "./counting-since.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
 import { readPatterns } from "./held-patterns.server.ts";
@@ -61,7 +60,7 @@ import {
   type ClosingWorker,
   type YearToClose,
 } from "./closed-years.server.ts";
-import { readHeldRows } from "./held-carry-overs.server.ts";
+import { readCarryOvers } from "./held-carry-overs.server.ts";
 
 /**
  * What the Carry-over job reads Policies and Time off with: making and
@@ -100,26 +99,6 @@ export async function eachApart<T>(
   }
   if (failed > 0) throw new Error(words.summary(failed, done));
   return done;
-}
-
-/**
- * Every Carry-over of the Workers with `workerIds` on `db`, of every Type
- * and Leave year, oldest Leave year first: what their Entitlements add,
- * and what a closed Leave year reads its Allowance from.
- */
-export async function readCarryOvers(
-  db: Kysely<DB>,
-  workerIds: readonly string[],
-): Promise<(CarryOver & { workerId: string })[]> {
-  if (workerIds.length === 0) return [];
-  const rows = await db
-    .selectFrom("carryOvers")
-    .select(carryOverColumns)
-    .where("workerId", "=", sql<string>`any(${[...workerIds]}::text[])`)
-    .orderBy("anchor")
-    .orderBy("typeId")
-    .execute();
-  return (await readHeldRows(db, rows)).map(({ carryOver }) => carryOver);
 }
 
 /**

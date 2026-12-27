@@ -6,7 +6,7 @@ import { sql, type Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import { readPatterns } from "./held-patterns.server.ts";
-import { workingWeekOf } from "./working-weeks.server.ts";
+import { workingWeekOf } from "./held-working-weeks.server.ts";
 
 /**
  * What each of the Workers with `workerIds` that the Copy holds has their

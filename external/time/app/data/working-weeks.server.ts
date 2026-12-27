@@ -14,23 +14,6 @@ import { heldWorkingWeek } from "../lib/working-days.ts";
 import { recountAround, systemCauses } from "./recount.server.ts";
 
 /**
- * The Working week of `country`, from the Copies (`heldWorkingWeek`): its
- * `days`, removed or not, else Monday to Friday.
- */
-export async function workingWeekOf(
-  on: Kysely<DB>,
-  country: string,
-): Promise<readonly IsoWeekday[]> {
-  return heldWorkingWeek(
-    await on
-      .selectFrom("workingWeekCopies")
-      .select(["id", "days", "version"])
-      .where("country", "=", country)
-      .execute(),
-  );
-}
-
-/**
  * Applies a `Working week added`, `changed` or `announced` Event to
  * `working_week_copies` with `applyToCopy`: a higher `version` wins, so a
  * repeat or a late, older one changes nothing, and a removed one is kept.

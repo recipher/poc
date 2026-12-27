@@ -39,7 +39,7 @@ import {
   averageDaysOf,
   tiersApart,
 } from "./carry-overs.server.ts";
-import { readAdjustments } from "./entitlements.server.ts";
+import { readAdjustments } from "./held-adjustments.server.ts";
 import { readHeldRows, readStepsOf } from "./held-carry-overs.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
 import {

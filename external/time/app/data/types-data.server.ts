@@ -76,6 +76,16 @@ const typeChangeFields = ({
   version,
 }: WrittenType) => ({ id, name, family, archived, version });
 
+/** Every Type on `db`, as `PoliciesData.listTypes` says. */
+export const readTypes = (db: Kysely<DB>): Promise<Type[]> =>
+  db
+    .selectFrom("types")
+    .select(typeColumns)
+    .orderBy(sql`family = 'absence'`)
+    .orderBy(sql`lower(name)`)
+    .orderBy("id")
+    .execute();
+
 /** The kind of Event each kind of Change to a Type is announced as. */
 const typeEventKinds = {
   added: "added",
@@ -183,13 +193,7 @@ export function createTypesData(
 
   return {
     async listTypes() {
-      return db
-        .selectFrom("types")
-        .select(typeColumns)
-        .orderBy(sql`family = 'absence'`)
-        .orderBy(sql`lower(name)`)
-        .orderBy("id")
-        .execute();
+      return readTypes(db);
     },
 
     addType({ name, family }) {
