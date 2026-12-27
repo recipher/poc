@@ -4,16 +4,13 @@ import type { Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   countsPerLeaveYearIn,
+  inheritsAmountsUnit,
   type PolicyLayer,
   resolveType,
   stackOf,
+  unitIn,
 } from "../lib/effective-policy.ts";
-import {
-  countsInHours,
-  policyName,
-  type DayUnit,
-  type PolicyEntry,
-} from "../lib/policies.ts";
+import { policyName, type DayUnit, type PolicyEntry } from "../lib/policies.ts";
 import type { Standing } from "../lib/type-settings/parts.ts";
 import { ulid } from "../lib/ulid.ts";
 import { readPoliciesInUse, type PolicyRow } from "./policies-in-use.server.ts";
@@ -42,33 +39,24 @@ const ownStack = <L extends PolicyLayer>(
         accountId: policy.accountId,
       });
 
-/** What the layers above `policy` in `policies` come to for the Type with `typeId`. */
-const settingsAbove = (
+/** The layers above `policy` in `policies`. */
+const layersAbove = (
   policies: readonly PolicyLayer[],
   policy: Pick<PolicyLayer, "country" | "accountId">,
-  typeId: string,
 ) => {
   const depth = ({ country, accountId }: typeof policy) =>
     country === null ? 0 : accountId === null ? 1 : 2;
-  const above = ownStack(policies, policy).filter(
+  return ownStack(policies, policy).filter(
     (layer) => depth(layer) < depth(policy),
   );
-  return resolveType(above, typeId)?.settings;
 };
 
-/**
- * The unit the layers above `policy` in `policies` come to for the Type
- * with `typeId`: hours, or days, where they count it in days or offer it
- * nowhere.
- */
+/** The unit the layers above `policy` in `policies` come to for the Type with `typeId`. */
 export const unitAbove = (
   policies: readonly PolicyLayer[],
   policy: Pick<PolicyLayer, "country" | "accountId">,
   typeId: string,
-): DayUnit => {
-  const above = settingsAbove(policies, policy, typeId);
-  return above && countsInHours(above) ? "hours" : "days";
-};
+): DayUnit => unitIn(layersAbove(policies, policy), typeId);
 
 /**
  * What a part of a Type's settings is put into in `policy`, among the
@@ -82,23 +70,14 @@ export function standingIn(
   typeId: string,
   own: PolicyEntry | undefined,
 ): Standing {
-  const above = settingsAbove(policies, policy, typeId);
+  const layers = layersAbove(policies, policy);
+  const above = resolveType(layers, typeId)?.settings;
   return {
     settings: own === undefined || own === "withdrawn" ? above : own,
     above,
-    inherited: unitAbove(policies, policy, typeId),
+    inherited: unitIn(layers, typeId),
   };
 }
-
-/**
- * Whether `entry` counts per Leave year or per Rolling period with its
- * unit left to the layers above, so has amounts in the unit they come to.
- */
-const inheritsAmountsUnit = (entry: PolicyEntry | undefined) =>
-  entry !== undefined &&
-  entry !== "withdrawn" &&
-  (entry.counting.per === "leaveYear" || entry.counting.per === "rolling") &&
-  entry.counting.unit == null;
 
 /** Whether `policy` makes Holidays float into the Type with `typeId`. */
 export const floatsInto = (policy: Pick<Policy, "holidays">, typeId: string) =>

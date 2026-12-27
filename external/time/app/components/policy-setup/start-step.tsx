@@ -5,23 +5,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
-import { countryName, isCountry } from "@poc/ui/lib/countries";
 import { useId } from "react";
 
-import type { ListedPolicy, PolicySetup } from "../../data/policies-data";
+import type { ListedPolicy } from "../../data/policies-data";
 import { tickClass } from "../../lib/dialog-form";
 import type { PolicyPageData } from "../../data/policy-page.server";
+import { listedName, type SetupDraft } from "./copied-policy";
 import { changeCount } from "./use-policy-setup";
-
-/** A Country's name, or its code for one the platform doesn't know. */
-const placeName = (country: string) =>
-  isCountry(country) ? countryName(country) : country;
-
-/** A listed Policy's name: "Netherlands", "Acme in Netherlands". */
-const listedName = (policy: ListedPolicy) =>
-  policy.accountId === null
-    ? placeName(policy.country ?? "")
-    : `${policy.accountName ?? "Unknown account"} in ${placeName(policy.country ?? "")}`;
 
 /**
  * The wizard's first step: start from nothing, or from a copy of what
@@ -44,7 +34,7 @@ export function StartStep({
   source: ListedPolicy | undefined;
   /** The copied Policy's layer, once loaded. */
   sourceLayer: PolicyPageData["stack"][number] | undefined;
-  setup: PolicySetup;
+  setup: SetupDraft;
   onSource: (sourceId: string | undefined) => void;
   onNothing: () => void;
 }) {

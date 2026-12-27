@@ -3,12 +3,19 @@ import { useFetcher } from "react-router";
 
 import type { ListedPolicy, PolicySetup } from "../../data/policies-data";
 import type { PolicyPageData } from "../../data/policy-page.server";
-import { policyHref, type Type } from "../../lib/policies";
+import { inheritsAmountsUnit, unitIn } from "../../lib/effective-policy";
+import { type PolicyEntry, policyHref } from "../../lib/policies";
 import type { PolicyFormResult } from "../../lib/policy-forms";
-import type { GridLayer } from "../policy-grid";
+import {
+  type CopiedUnits,
+  copied,
+  listedName,
+  type SetupDraft,
+  unitsAfter,
+} from "./copied-policy";
 
 /** A Policy set up with nothing: it inherits everything, as Add makes it. */
-const nothing: PolicySetup = {
+const nothing: SetupDraft = {
   leaveYear: null,
   holidays: null,
   timesheet: null,
@@ -49,33 +56,25 @@ function parentHref(
     : policyHref({ country: null, accountId: null });
 }
 
-/**
- * What `source`, another Policy, sets itself, as a setup for a new Policy
- * at an Account's layer or not: a Type it withdraws only a Country Policy
- * may withdraw, and an Archived Type no Policy newly sets.
- */
-function copied(source: GridLayer, types: Type[], account: boolean) {
-  const archived = new Set(
-    types.filter((type) => type.archived).map(({ id }) => id),
-  );
-  return {
-    leaveYear: source.leaveYear,
-    holidays: source.holidays,
-    timesheet: source.timesheet,
-    entries: Object.fromEntries(
-      Object.entries(source.entries).filter(
-        ([typeId, entry]) =>
-          !archived.has(typeId) && !(account && entry === "withdrawn"),
-      ),
-    ),
-  } satisfies PolicySetup;
-}
-
 /** The part of a setup that is the Steps of the Type with `typeId`. */
 export const stepsPart = (typeId: string) => `steps:${typeId}`;
 
+/**
+ * The unit each Type of `setup` with amounts that leaves it to the layers
+ * above, `parentStack`, is shown in: what they come to, by Type id.
+ */
+const inheritedUnitsOf = (
+  { entries }: SetupDraft,
+  parentStack: PolicyPageData["stack"],
+): PolicySetup["inheritedUnits"] =>
+  Object.fromEntries(
+    Object.entries(entries)
+      .filter(([, entry]) => inheritsAmountsUnit(entry))
+      .map(([typeId]) => [typeId, unitIn(parentStack, typeId)]),
+  );
+
 /** How many settings `setup` changes. */
-export const changeCount = (setup: PolicySetup) =>
+export const changeCount = (setup: SetupDraft) =>
   [setup.leaveYear, setup.holidays, setup.timesheet].filter(Boolean).length +
   Object.keys(setup.entries).length;
 
@@ -96,22 +95,36 @@ export function usePolicySetup({
   listed: ListedPolicy[];
   onClose: () => void;
 }) {
-  const page = usePolicyPage(parentHref(listed, country, accountId));
-  const [setup, setSetup] = useState<PolicySetup>(nothing);
+  // As first loaded: checking a dialog's fields loads it again, and what
+  // it came to is what the setup's amounts are shown in and added as.
+  const loaded = usePolicyPage(parentHref(listed, country, accountId));
+  const [page, setPage] = useState(loaded);
+  if (loaded && !page) setPage(loaded);
+  const [setup, setSetup] = useState<SetupDraft>(nothing);
+  const [copiedUnits, setCopiedUnits] = useState<CopiedUnits>();
   const [editing, setEditing] = useState<string>();
   const [sourceId, setSourceId] = useState<string>();
   const source = listed.find((policy) => policy.id === sourceId);
   const sourcePage = usePolicyPage(source && policyHref(source));
-  const sourceLayer = sourcePage?.stack.at(-1);
+  // Until another Policy chosen has loaded, the page is still the last one's.
+  const lastLayer = sourcePage?.stack.at(-1);
+  const sourceLayer = lastLayer?.id === sourceId ? lastLayer : undefined;
   const account = accountId !== null;
 
   // Choosing a Policy to start from copies what it sets itself, once loaded.
   const copiedFrom = useRef<string>(undefined);
   useEffect(() => {
-    if (!sourceLayer || !page || copiedFrom.current === sourceLayer.id) return;
+    if (!sourcePage || !sourceLayer || !page) return;
+    if (copiedFrom.current === sourceLayer.id) return;
     copiedFrom.current = sourceLayer.id;
-    setSetup(copied(sourceLayer, page.types, account));
-  }, [sourceLayer, page, account]);
+    const copy = copied(sourcePage.stack, page.stack, page.types, account);
+    const from = listed.find(({ id }) => id === sourceLayer.id);
+    setSetup(copy.setup);
+    setCopiedUnits({
+      from: from ? listedName(from) : sourceLayer.name,
+      units: copy.units,
+    });
+  }, [sourcePage, sourceLayer, page, account, listed]);
 
   const adder = useFetcher<PolicyFormResult>();
   const adding = adder.state !== "idle";
@@ -129,6 +142,8 @@ export function usePolicySetup({
   return {
     page,
     setup,
+    /** The units the copy set itself, of the Types still in them. */
+    copiedUnits,
     editing,
     /** Opens the dialog of `part`, a setting, a Type's id or its Steps (`stepsPart`). */
     edit: (part: string) => () => setEditing(part),
@@ -142,25 +157,30 @@ export function usePolicySetup({
       setSourceId(undefined);
       copiedFrom.current = undefined;
       setSetup(nothing);
+      setCopiedUnits(undefined);
     },
     /** Sets `patch` and closes the dialog that set it. */
-    set: (patch: Partial<PolicySetup>) => {
+    set: (patch: Partial<SetupDraft>) => {
       setSetup((current) => ({ ...current, ...patch }));
       setEditing(undefined);
     },
-    setEntry: (typeId: string, entry: PolicySetup["entries"][string]) =>
+    setEntry: (typeId: string, entry: PolicyEntry) => {
       setSetup((current) => ({
         ...current,
         entries: { ...current.entries, [typeId]: entry },
-      })),
+      }));
+      setCopiedUnits((current) => unitsAfter(current, typeId, entry));
+    },
     /** Keeps the Type with `typeId` as the Policy above gives it. */
-    keepEntry: (typeId: string) =>
+    keepEntry: (typeId: string) => {
       setSetup((current) => {
         const entries = Object.fromEntries(
           Object.entries(current.entries).filter(([kept]) => kept !== typeId),
         );
         return { ...current, entries };
-      }),
+      });
+      setCopiedUnits((current) => unitsAfter(current, typeId, undefined));
+    },
     /** The address the setup's dialogs check their fields against, and it's added at. */
     action,
     adding,
@@ -168,7 +188,13 @@ export function usePolicySetup({
     /** Adds the Policy with the whole setup. */
     submit: () =>
       void adder.submit(
-        { intent: "add-policy", setup: JSON.stringify(setup) },
+        {
+          intent: "add-policy",
+          setup: JSON.stringify({
+            ...setup,
+            inheritedUnits: inheritedUnitsOf(setup, page?.stack ?? []),
+          } satisfies PolicySetup),
+        },
         { method: "post", action },
       ),
   };

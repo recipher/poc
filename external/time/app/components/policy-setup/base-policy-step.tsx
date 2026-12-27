@@ -1,4 +1,3 @@
-import type { PolicySetup } from "../../data/policies-data";
 import {
   holidaysText,
   timesheetText,
@@ -6,6 +5,7 @@ import {
   type Timesheet,
 } from "../../lib/policies";
 import { leaveYearText, type LeaveYear } from "../../lib/leave-year-setting";
+import type { SetupDraft } from "./copied-policy";
 import { SettingRow } from "./setting-row";
 
 /**
@@ -20,7 +20,7 @@ export function BasePolicyStep({
   edit,
   set,
 }: {
-  setup: PolicySetup;
+  setup: SetupDraft;
   /** What the Policies above give. */
   inherited: {
     leaveYear: LeaveYear;
@@ -30,7 +30,7 @@ export function BasePolicyStep({
   typeName: (typeId: string) => string | undefined;
   parentName: string;
   edit: (part: string) => () => void;
-  set: (patch: Partial<PolicySetup>) => void;
+  set: (patch: Partial<SetupDraft>) => void;
 }) {
   return (
     <ul className="flex flex-col gap-2">

@@ -85,7 +85,10 @@ export function StepsDialog({
         <StepsForm
           type={type}
           unit={unit}
-          sends={partFields("steps", { unit, drafted: check && entry })}
+          sends={partFields("steps", {
+            unit,
+            setup: check && { entry, inherited },
+          })}
           allowance={counting.allowance}
           steps={counting.steps}
           above={

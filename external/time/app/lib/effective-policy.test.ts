@@ -4,10 +4,13 @@ import { describe, expect, it } from "vitest";
 import {
   effectivePolicy,
   floatingHolidaysTrouble,
+  inheritsAmountsUnit,
+  inOwnUnit,
   resolveHolidays,
   resolveLeaveYear,
   resolveTimesheet,
   resolveType,
+  unitIn,
   type PolicyLayer,
 } from "./effective-policy.ts";
 import {
@@ -599,5 +602,63 @@ describe("resolving the Timesheet down a stack", () => {
       timesheet: optional,
       from: optionalNetherlands,
     });
+  });
+});
+
+describe("the unit a Policy's amounts are in", () => {
+  const rolling: TypeSettings = {
+    approval: true,
+    backdating: "none",
+    counting: {
+      per: "rolling",
+      allowance: 5,
+      length: { count: 12, unit: "months" },
+      runs: "backward",
+      proRate: true,
+    },
+  };
+  const inHours: TypeSettings = {
+    ...days(10200),
+    counting: {
+      per: "leaveYear",
+      unit: "hours",
+      allowance: 10200,
+      carryOver: noCarryOver,
+    },
+  };
+
+  it("is left to the layers above only by an entry with amounts and no unit", () => {
+    expect(inheritsAmountsUnit(days(25))).toBe(true);
+    expect(inheritsAmountsUnit(rolling)).toBe(true);
+    expect(inheritsAmountsUnit(inHours)).toBe(false);
+    expect(inheritsAmountsUnit(sick)).toBe(false);
+    expect(inheritsAmountsUnit("withdrawn")).toBe(false);
+    expect(inheritsAmountsUnit(undefined)).toBe(false);
+  });
+
+  it("is what the layers above come to: days where they say none, or offer it nowhere", () => {
+    const hoursDefault = { ...defaultPolicy, entries: { annual: inHours } };
+    const leftToIt = { ...japan, entries: { annual: days(9600) } };
+    const withdrawing: PolicyLayer = {
+      ...japan,
+      entries: { annual: "withdrawn" },
+    };
+
+    expect(unitIn([hoursDefault], "annual")).toBe("hours");
+    expect(unitIn([hoursDefault, leftToIt], "annual")).toBe("hours");
+    expect(unitIn([hoursDefault, withdrawing], "annual")).toBe("days");
+    expect(unitIn([hoursDefault], "sickness")).toBe("days");
+    expect(unitIn([defaultPolicy], "annual")).toBe("days");
+  });
+
+  it("is set on an entry that leaves it to them, any other staying as it is", () => {
+    expect(inOwnUnit(days(10200), "hours")).toEqual(inHours);
+    expect(inOwnUnit(rolling, "hours")).toEqual({
+      ...rolling,
+      counting: { ...rolling.counting, unit: "hours" },
+    });
+    expect(inOwnUnit(inHours, "days")).toBe(inHours);
+    expect(inOwnUnit(sick, "hours")).toBe(sick);
+    expect(inOwnUnit("withdrawn", "hours")).toBe("withdrawn");
   });
 });

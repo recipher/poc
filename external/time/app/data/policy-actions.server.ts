@@ -26,6 +26,7 @@ import type {
   PartRefused,
   PoliciesData,
   Policy,
+  UnitChanged,
 } from "./policies-data";
 import {
   addTypeInput,
@@ -59,6 +60,8 @@ const refusals = {
   notFound: "This Policy isn’t there any more",
   changed:
     "This Type’s settings have changed since you opened this: close it and open it again",
+  changedAbove:
+    "The Policy above has changed since you started: close this setup and set the Policy up again",
   typeNotFound: "That Type isn’t there any more",
   typeArchived: "That Type is Archived: restore it first",
   leaveYearRequired: "The Default Policy always has a Leave year",
@@ -118,18 +121,25 @@ const unitInherited = ([first, ...more]: string[]) =>
     ? `The ${first} Policy takes that Type’s unit from here, its amounts in it: set its own unit there first`
     : `The ${first} Policy and ${more.length} more take that Type’s unit from here, their amounts in it: set their own unit there first`;
 
+/** Why a setup's amounts can't be added, the layers above now counting in `unit`. */
+const unitChanged = (unit: UnitChanged["unit"]) =>
+  `the Policy above now counts it in ${unit}. Close this and set the Policy up again`;
+
 /** Why a write was refused, as its form says it. */
 const refusalText = (
   result:
     | { ok: false; failure: keyof typeof refusals }
     | HolidaysFloatInto
-    | UnitInherited,
+    | UnitInherited
+    | UnitChanged,
 ) =>
   result.failure === "holidaysFloatInto"
     ? holidaysFloatInto(result.policies)
     : result.failure === "unitInherited"
       ? unitInherited(result.policies)
-      : refusals[result.failure];
+      : result.failure === "unitChanged"
+        ? unitChanged(result.unit)
+        : refusals[result.failure];
 
 /** A refusal for the form as a whole, or `ok`. */
 const answerOf = (
@@ -252,7 +262,7 @@ const writes: Record<string, Write> = {
   // Each `check-…` checks one part of a Policy set up in one go, as its
   // `set-…` would, writing nothing, and answers what it comes to.
   async "check-type"(policies, values, _id, _today, layer) {
-    const { typeId, part, draft, ...sent } = values;
+    const { typeId, part, draft, draftInherits, ...sent } = values;
     if (!typeId) return undefined;
     if (part === undefined) {
       const parsed = typeSettingsInput.safeParse(sent);
@@ -262,10 +272,15 @@ const writes: Record<string, Write> = {
     }
     if (!isPart(part)) return undefined;
     const inUse = await policies.policiesInUse();
+    const inherited = unitAbove(inUse, layer, typeId);
+    // Nothing here is stored, so only the layers above can have changed, and
+    // the setup goes on showing them as they were when it opened.
+    const changedAbove: Answer = { errors: { form: refusals.changedAbove } };
+    if (draftInherits !== undefined && draftInherits !== inherited) {
+      return changedAbove;
+    }
     const drafted =
-      draft === undefined
-        ? undefined
-        : draftedSettings(draft, unitAbove(inUse, layer, typeId));
+      draft === undefined ? undefined : draftedSettings(draft, inherited);
     if (draft !== undefined && !drafted) return undefined;
     const put = settingsWithPart(
       typeId,
@@ -273,7 +288,8 @@ const writes: Record<string, Write> = {
       sent,
       standingIn(inUse, layer, typeId, drafted),
     );
-    return put.ok ? { ok: true, checked: put.settings } : partRefused(put);
+    if (put.ok) return { ok: true, checked: put.settings };
+    return put.failure === "changed" ? changedAbove : partRefused(put);
   },
   async "check-leave-year"(_policies, values) {
     const parsed = leaveYearInput.safeParse(values);

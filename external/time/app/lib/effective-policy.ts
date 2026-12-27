@@ -10,6 +10,7 @@ import {
   byCounting,
   type Counting,
   countsInHours,
+  type DayUnit,
   fixedHolidays,
   type FullTimeWeek,
   type Holidays,
@@ -139,6 +140,41 @@ export function resolveType<L extends PolicyLayer>(
   }
   return resolved;
 }
+
+/**
+ * Whether `entry` counts per Leave year or per Rolling period with its
+ * unit left to the layers above, so has amounts in the unit they come to.
+ */
+export const inheritsAmountsUnit = (entry: PolicyEntry | undefined) =>
+  entry !== undefined &&
+  entry !== "withdrawn" &&
+  (entry.counting.per === "leaveYear" || entry.counting.per === "rolling") &&
+  entry.counting.unit == null;
+
+/**
+ * The unit `stack` comes to for the Type with `typeId`, as a layer under
+ * it that leaves its unit to it takes: hours, or days, where it counts the
+ * Type in days or offers it nowhere.
+ */
+export const unitIn = (
+  stack: readonly PolicyLayer[],
+  typeId: string,
+): DayUnit => {
+  const resolved = resolveType(stack, typeId);
+  return resolved && countsInHours(resolved.settings) ? "hours" : "days";
+};
+
+/**
+ * `entry` with `inherited`, the unit the layers above come to, as its own
+ * where it has amounts in it and says no unit; any other as it is.
+ */
+export const inOwnUnit = (entry: PolicyEntry, inherited: DayUnit) =>
+  inheritsAmountsUnit(entry) && entry !== "withdrawn"
+    ? ({
+        ...entry,
+        counting: { ...entry.counting, unit: inherited } as Counting,
+      } satisfies TypeSettings)
+    : entry;
 
 /**
  * When `stack`'s Leave year starts: the nearest layer to the bottom that

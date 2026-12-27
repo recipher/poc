@@ -1,11 +1,11 @@
 import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
 
-import type { PolicySetup } from "../../data/policies-data";
-import { resolveType } from "../../lib/effective-policy";
-import { countsInHours, entrySummary, type Type } from "../../lib/policies";
+import { inOwnUnit, resolveType, unitIn } from "../../lib/effective-policy";
+import { entrySummary, type PolicyEntry, type Type } from "../../lib/policies";
 import type { GridLayer } from "../policy-grid";
 import { stepsText } from "../../lib/steps-text";
+import type { SetupDraft } from "./copied-policy";
 import { SettingRow } from "./setting-row";
 import { stepsPart } from "./use-policy-setup";
 
@@ -21,6 +21,7 @@ export function TypesStep({
   parentStack,
   typeName,
   parentName,
+  unitNote,
   account,
   edit,
   keepEntry,
@@ -29,20 +30,25 @@ export function TypesStep({
   types: Type[];
   /** Whether they show in two columns. */
   twoColumns: boolean;
-  setup: PolicySetup;
+  setup: SetupDraft;
   parentStack: GridLayer[];
   typeName: (typeId: string) => string | undefined;
   parentName: string;
+  /** Says a Type's copy set its own unit, by the Type's id, if it did. */
+  unitNote: (typeId: string) => string | undefined;
   /** Whether the new Policy is an Account Policy, which can't withdraw. */
   account: boolean;
   edit: (part: string) => () => void;
   keepEntry: (typeId: string) => void;
-  setEntry: (typeId: string, entry: PolicySetup["entries"][string]) => void;
+  setEntry: (typeId: string, entry: PolicyEntry) => void;
 }) {
   return (
     <ul className={cn("grid gap-2", twoColumns && "sm:grid-cols-2")}>
       {types.map((type) => {
-        const entry = setup.entries[type.id];
+        const set = setup.entries[type.id];
+        // Its amounts said in the unit they're in, its own or not.
+        const entry = set && inOwnUnit(set, unitIn(parentStack, type.id));
+        const note = unitNote(type.id);
         const above = resolveType(parentStack, type.id);
         const settings = entry ?? above?.settings;
         return (
@@ -70,6 +76,7 @@ export function TypesStep({
                   : undefined
             }
           >
+            {note && <p className="text-xs text-muted-foreground">{note}</p>}
             {settings &&
               settings !== "withdrawn" &&
               settings.counting.per === "leaveYear" && (
@@ -82,10 +89,7 @@ export function TypesStep({
                   <span className="min-w-0 flex-1 py-1">
                     {stepsText(
                       settings.counting.steps,
-                      settings.counting.unit ??
-                        (above && countsInHours(above.settings)
-                          ? "hours"
-                          : "days"),
+                      settings.counting.unit ?? "days",
                     )}
                   </span>
                   <Button

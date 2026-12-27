@@ -74,6 +74,20 @@ export const lockedPolicy = (trx: Transaction<DB>, id: string) =>
         .executeTakeFirst()
     : Promise.resolve(undefined);
 
+/**
+ * Share-locks the Default Policy until `trx` ends, so a change of it waits
+ * for this write, and this for one being saved. Taken before any other
+ * Policy's lock, as a Country's is before its Accounts', so no two writes
+ * wait for each other.
+ */
+export const holdDefault = (trx: Transaction<DB>) =>
+  trx
+    .selectFrom("policies")
+    .select("id")
+    .where("country", "is", null)
+    .forShare()
+    .executeTakeFirstOrThrow();
+
 /** Whether each of `ids` is a Type's, Archived or not, read in `trx`. */
 export async function allTypes(trx: Transaction<DB>, ids: readonly string[]) {
   if (ids.length === 0) return true;

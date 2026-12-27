@@ -512,7 +512,7 @@ function TypeSettingsForm({
         fields={{
           intent: check ? "check-type" : "set-type",
           typeId: type.id,
-          ...partFields("settings", { drafted: check && entry }),
+          ...partFields("settings", { setup: check && { entry, inherited } }),
           drops: kept.drops.join(),
           takes: kept.takes.join(),
         }}

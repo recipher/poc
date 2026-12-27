@@ -17,7 +17,7 @@ import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData, policiesDataContext } from "./policies.server.ts";
 import { policySetupInput } from "./policy-input.server.ts";
-import { policyAction } from "./policy-actions.server.ts";
+import { addPolicySetUp, policyAction } from "./policy-actions.server.ts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -265,5 +265,69 @@ describe("policyAction asked which Workers a Leave year would move", () => {
 
     expect(await asks()).toMatchObject({ ok: true });
     await expect(asks({})).rejects.toMatchObject({ init: { status: 403 } });
+  });
+});
+
+describe("addPolicySetUp", () => {
+  const today = "2026-12-15";
+  /** Submits a setup for France's Policy, as an Administrator. */
+  const add = (setup: object) =>
+    addPolicySetUp(
+      contextOn(today),
+      {
+        setup: JSON.stringify({
+          leaveYear: null,
+          holidays: null,
+          timesheet: null,
+          ...setup,
+        }),
+      },
+      "FR",
+      null,
+    );
+
+  it.each([
+    ["hours", "days"],
+    ["days", "hours"],
+  ] as const)(
+    "says the Type the layers above now count in %s, and what to do, adding nothing",
+    async (now, shown) => {
+      const leave = await addType("Annual leave");
+      const { id } = await policies.defaultPolicy();
+      const { counting, ...rest } = perYear(20);
+      await policies.setPolicyType(id, leave.id, {
+        ...rest,
+        counting: { ...counting, unit: now } as TypeSettings["counting"],
+      });
+
+      expect(
+        await add({
+          entries: { [leave.id]: perYear(25) },
+          inheritedUnits: { [leave.id]: shown },
+        }),
+      ).toMatchObject({
+        intent: "add-policy",
+        errors: {
+          form: `${leave.name}: the Policy above now counts it in ${now}. Close this and set the Policy up again`,
+        },
+      });
+      expect(await policies.policyAt("FR", null)).toBeUndefined();
+    },
+  );
+
+  it("refuses a setup from an older page only where a Type's amounts say no unit", async () => {
+    const leave = await addType("Annual leave");
+
+    expect(await add({ entries: { [leave.id]: perYear(25) } })).toMatchObject({
+      errors: {
+        form: "Something in the setup isn’t right any more: check each step again",
+      },
+    });
+    expect(await policies.policyAt("FR", null)).toBeUndefined();
+
+    expect(await add({ entries: { [leave.id]: "withdrawn" } })).toEqual({
+      intent: "add-policy",
+      ok: true,
+    });
   });
 });
