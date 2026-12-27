@@ -135,7 +135,7 @@ export function TransferNotice({ t }: { t: Transfer }) {
       "red",
       <Button
         size="sm"
-        className="h-auto min-h-8 py-1.5 text-left whitespace-normal"
+        className="h-auto min-h-8 shrink py-1.5 text-left whitespace-normal"
         onClick={() => confirmDeleted(t.id)}
       >
         I've deleted my copies and not passed them on
