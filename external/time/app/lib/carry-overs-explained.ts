@@ -5,6 +5,7 @@
  * Carry-over is editable: an Adjustment in the Leave year the Worker is
  * in is how one is put right. Pure and client-safe.
  */
+import { potAmountText } from "./balance-text.ts";
 import {
   amountsTextOf,
   carriedOf,
@@ -115,6 +116,7 @@ export function carryOverStatusOf(
 ): CarryOverStatus | undefined {
   // Its amounts in its unit: in hours, minutes.
   const daysText = amountsTextOf(carryOver);
+  const unusedText = use && potAmountText(use.unused, carryOver.unit);
   const { cappedOff, writtenOff, notCarried } = missedOf(carryOver);
   if (use && use.lapse > 0 && use.expiryDate !== null) {
     return {
@@ -124,7 +126,7 @@ export function carryOverStatusOf(
   }
   if (use && use.unused > 0 && use.expiryDate !== null && !use.expired) {
     return {
-      text: `${use.unused} unused, use by ${dayMonthText(use.expiryDate)}`,
+      text: `${unusedText} unused, use by ${dayMonthText(use.expiryDate)}`,
       amber: unusedExpiring(use, today),
     };
   }
@@ -150,7 +152,7 @@ export function carryOverStatusOf(
     if (use.expiryDate === null) {
       return {
         text:
-          use.unused > 0 ? `${use.unused} unused, never expire` : "all in use",
+          use.unused > 0 ? `${unusedText} unused, never expire` : "all in use",
         amber: false,
       };
     }

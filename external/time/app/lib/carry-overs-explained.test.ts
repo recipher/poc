@@ -86,6 +86,46 @@ describe("A Carry-over in hours, in words", () => {
     );
   });
 
+  it.each([
+    ["to use by a day", "2027-03-31", 450, "7h 30m unused, use by 31 Mar"],
+    ["that never expire", null, 450, "7h 30m unused, never expire"],
+  ])(
+    "says those unused %s in hours and minutes",
+    (_, expiryDate, unused, text) => {
+      expect(
+        carryOverStatusOf(
+          { ...inHours, leftOver: 510, days: 510 },
+          { expiryDate, used: 60, unused, expired: false, lapse: 0 },
+          "2027-01-04",
+        ),
+      ).toEqual({ text, amber: false });
+    },
+  );
+
+  it.each([
+    [{ leftOver: 450, days: 300 }, "2h 30m over the cap lapsed"],
+    [{ leftOver: 450, days: 0 }, "7h 30m left lapsed"],
+    [{ leftOver: -90, days: 0 }, "1h 30m over, written off"],
+    [{ leftOver: -90, days: -90 }, "1h 30m over, carried"],
+  ])("says what else became of %o in hours and minutes", (figures, text) => {
+    expect(
+      carryOverStatusOf({ ...inHours, ...figures }, undefined, "2027-01-04"),
+    ).toMatchObject({ text });
+  });
+
+  it("says days unused as a bare number, a fraction to two places", () => {
+    const inDays: CarryOver = { ...inHours, unit: "days" };
+    const unusedText = (unused: number) =>
+      carryOverStatusOf(
+        { ...inDays, leftOver: 5, days: 5 },
+        { ...use, used: 5 - unused, unused, expired: false, lapse: 0 },
+        "2027-01-04",
+      )?.text;
+
+    expect(unusedText(4.5)).toBe("4.5 unused, use by 31 Mar");
+    expect(unusedText(2.916666666666668)).toBe("2.92 unused, use by 31 Mar");
+  });
+
   it("says the Allowance before and after where its Steps gave the year another", () => {
     expect(
       carryOverEntryText(inHours, use, inHours.rule, {
