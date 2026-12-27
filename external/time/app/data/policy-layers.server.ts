@@ -71,9 +71,10 @@ export const unitAbove = (
 };
 
 /**
- * What a Type's dialogs start from in `policy`, among the Policies in use
- * `policies`: `own`, what it says of the Type, or where it sets none, or
- * withdraws the Type, what the layers above come to.
+ * What a part of a Type's settings is put into in `policy`, among the
+ * Policies in use `policies`: `own`, what it says of the Type, or where it
+ * sets none, or withdraws the Type, what the layers above come to; with
+ * what they come to whichever it is.
  */
 export function standingIn(
   policies: readonly PolicyLayer[],

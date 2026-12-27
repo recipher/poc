@@ -158,8 +158,3 @@ it.each([
   form.read({ steps }, { unit: "days", allowance: 20, newId }, issue);
   expect(issue.mock.calls).toEqual(said);
 });
-
-it("owns the errors of its lines, not the Allowance's", () => {
-  expect(["steps", "stepsCountFrom", "steps.0"].every(form.owns)).toBe(true);
-  expect(form.owns("allowance")).toBe(false);
-});

@@ -916,26 +916,6 @@ export const pauserValues = (
 ): Record<string, string> =>
   Object.fromEntries(pausedBy.map((typeId) => [pauserField(typeId), "on"]));
 
-/** The form's fields for each of `protectedBy`, as `protectorField` names them. */
-export const protectorValues = (
-  protectedBy: readonly Protector[],
-): Record<string, string> =>
-  Object.fromEntries(
-    protectedBy.map(({ typeId, expiryMonths }) => [
-      protectorField(typeId),
-      expiryMonths === null ? "never" : String(expiryMonths),
-    ]),
-  );
-
-/**
- * The form's field for a Type's Scheduling rules: JSON, the list in order,
- * absent for none.
- */
-export const schedulingRulesValues = (
-  rules: readonly SchedulingRule[],
-): Record<string, string> =>
-  rules.length === 0 ? {} : { schedulingRules: JSON.stringify(rules) };
-
 /** The fields of the form that adds or renames a Type. */
 export const typeFields = ["typeName", "family"] as const;
 

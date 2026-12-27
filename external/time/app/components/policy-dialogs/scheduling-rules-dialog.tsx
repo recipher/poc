@@ -152,9 +152,8 @@ const anyTimeOff = "any";
  * following the
  * month, shown in dates for the Leave year open `today` on `leaveYear`.
  * Contradictions, and a total more than the Allowance, draw an amber note
- * and still save. The rules are part of the Type's whole set of settings, so
- * saving sets all of them in `policy`, copied from the layer above where
- * it sets none, which it says. An empty list saves, overriding the layer
+ * and still save. Where `policy` sets none of the Type's settings, saving
+ * copies the rest from the layer above, which it says. An empty list saves, overriding the layer
  * above.
  */
 export function SchedulingRulesDialog({

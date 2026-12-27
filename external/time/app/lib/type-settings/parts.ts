@@ -7,29 +7,26 @@ import { casesIn } from "../cases.ts";
 import {
   type DayUnit,
   inheritUnit,
-  type PerLeaveYear,
   type PolicyEntry,
   perYearOf,
   protectorField,
   type TypeSettings,
   type Unit,
 } from "../policies.ts";
-import type { Steps } from "../steps.ts";
 import { settingsValues } from "./index.ts";
-import { schedulingRulesSetting } from "./scheduling-rules.ts";
 import type { Fields } from "./setting.ts";
 import { stepsSetting } from "./steps.ts";
 
 /** Those set in dialogs of their own, by the fields each sends. */
 const ownParts = {
-  steps: stepsSetting.form.owns,
+  steps: (field: string) => field === "steps" || field === "stepsCountFrom",
   protectedDays: (field: string) => field.startsWith(protectorField("")),
-  schedulingRules: schedulingRulesSetting.form.owns,
+  schedulingRules: (field: string) => field === "schedulingRules",
   cases: (field: string) => field === "occasionGives" || field === "cases",
 };
 
 /** One set in a dialog of its own. */
-export type OwnPart = keyof typeof ownParts;
+type OwnPart = keyof typeof ownParts;
 
 /** A part of a Type's settings: `settings`, the rest, is the Type's own dialog's. */
 export type Part = OwnPart | "settings";
@@ -65,47 +62,59 @@ export interface Standing {
   inherited: DayUnit;
 }
 
-/**
- * What the Type's own dialog keeps of the parts set in dialogs of their
- * own, once the Type `counts` so in `unit`: its Protected days and
- * Scheduling rules where it still counts per Leave year, and its Steps in
- * the same unit, as an amount is never carried across units. In a unit only
- * the layer above has it in, it takes that layer's.
- */
-export function keptParts(
-  { settings, above, inherited }: Standing,
-  counts: string | undefined,
-  unit: Unit,
-): { perYear: PerLeaveYear | undefined; steps: Steps | undefined } {
-  const perYear =
-    counts === "leaveYear" && settings ? perYearOf(settings) : undefined;
-  const abovePerYear = above && perYearOf(above);
-  const from =
-    perYear && (perYear.unit ?? inherited) === unit
-      ? perYear
-      : inherited === unit
-        ? abovePerYear
-        : undefined;
-  return { perYear, steps: perYear && from?.steps };
+/** How the Type's own dialog has it count. */
+export interface OwnDialogChoice {
+  counts: string | undefined;
+  unit: Unit;
+  /** Whether it's by Case, per Occasion. */
+  byCase: boolean;
 }
 
 /**
- * The parts that the Type's own dialog drops, keeping `kept`: its Cases,
- * where it has any, unless it `keepsCases`.
+ * What the Type's own dialog, with its `choice`, does with the parts set in
+ * dialogs of their own. It keeps its Protected days and Scheduling rules
+ * where it still counts per Leave year (`perYear`), and its `steps` and
+ * Cases (`listing`) in the same unit, as an amount is never carried across
+ * units. In a unit only the layer above has those in, it takes that
+ * layer's. `drops` and `takes` name what it so loses and gains, which the
+ * dialog sends, so a save that would lose or gain anything else is refused.
  */
-export function droppedParts(
-  settings: TypeSettings | undefined,
-  kept: ReturnType<typeof keptParts>,
-  keepsCases: boolean,
-): OwnPart[] {
+export function ownDialogParts(
+  { settings, above, inherited }: Standing,
+  { counts, unit, byCase }: OwnDialogChoice,
+) {
   const was = settings && perYearOf(settings);
-  return [
-    ...(was?.steps && was.steps !== kept.steps ? (["steps"] as const) : []),
-    ...(was?.schedulingRules?.length && !kept.perYear
-      ? (["schedulingRules"] as const)
-      : []),
-    ...(casesIn(settings) && !keepsCases ? (["cases"] as const) : []),
-  ];
+  const perYear = counts === "leaveYear" ? was : undefined;
+  const abovePerYear = above && perYearOf(above);
+  const ownUnit = perYear && (perYear.unit ?? inherited) === unit;
+  const from = ownUnit
+    ? perYear
+    : inherited === unit
+      ? abovePerYear
+      : undefined;
+  const steps = perYear && from?.steps;
+  const cases = casesIn(settings);
+  const keepsCases = counts === "occasion" && byCase;
+  const listing = keepsCases
+    ? [settings, above].find((one) => casesIn(one)?.unit === unit)
+    : undefined;
+  const named = (parts: Partial<Record<OwnPart, unknown>>) =>
+    Object.entries(parts).flatMap(([part, does]) => (does ? [part] : []));
+  return {
+    perYear,
+    steps,
+    listing,
+    drops: named({
+      steps: was?.steps && was.steps !== steps,
+      protectedDays: was?.carryOver.protectedBy.length && !perYear,
+      schedulingRules: was?.schedulingRules?.length && !perYear,
+      cases: cases && !keepsCases,
+    }),
+    takes: named({
+      steps: steps && !ownUnit,
+      cases: listing && cases?.unit !== unit,
+    }),
+  };
 }
 
 /** The fields of `values` that are, or aren't, `part`'s. */
@@ -117,8 +126,8 @@ const fieldsOf = (part: OwnPart, values: Fields, own: boolean) =>
 /**
  * The fields of all a Type's settings, those `sent` for `part` put into
  * those that stand. `changed` where it no longer fits them: its amounts are
- * in another unit, the Type stopped counting the way the part is for, or it
- * would drop a part its dialog didn't say, in `drops`, that it does.
+ * in another unit, the Type stopped counting the way the part is for, or the
+ * Type's own dialog would drop or take a part it didn't say it does.
  */
 export function withPart(
   part: Part,
@@ -152,26 +161,28 @@ function withOwnDialog(sent: Fields, standing: Standing): Fields | "changed" {
   const unit = inherits
     ? inherited
     : ((sent.unit as Unit | undefined) ?? "days");
-  const kept = keptParts(standing, sent.counts, unit);
-  const byCase = sent.counts === "occasion" && sent.occasionGives === "cases";
-  const dropped = droppedParts(settings, kept, byCase);
-  const said = (sent.drops ?? "").split(",");
-  if (dropped.some((part) => !said.includes(part))) return "changed";
-  // Its Cases listed in the same go, or those that stand.
-  if (byCase && sent.cases === undefined) {
-    const standingCases = [settings, standing.above].find(
-      (one) => casesIn(one)?.unit === unit,
-    );
-    return standingCases
-      ? { ...sent, ...fieldsOf("cases", settingsValues(standingCases), true) }
+  const { perYear, steps, listing, drops, takes } = ownDialogParts(standing, {
+    counts: sent.counts,
+    unit,
+    byCase: sent.occasionGives === "cases",
+  });
+  const unsaid = (does: readonly string[], said = "") =>
+    does.some((part) => !said.split(",").includes(part));
+  // Cases listed in the same go are its own.
+  const lists = sent.cases !== undefined;
+  if (unsaid(drops, sent.drops)) return "changed";
+  if (!lists && unsaid(takes, sent.takes)) return "changed";
+  if (sent.counts === "occasion" && sent.occasionGives === "cases" && !lists) {
+    return listing
+      ? { ...sent, ...fieldsOf("cases", settingsValues(listing), true) }
       : "changed";
   }
-  if (!kept.perYear || !settings) return sent;
+  if (!perYear || !settings) return sent;
   const values = settingsValues(settings, inherited);
   return {
     ...sent,
     ...fieldsOf("protectedDays", values, true),
     ...fieldsOf("schedulingRules", values, true),
-    ...stepsSetting.form.write({ steps: kept.steps }, unit),
+    ...stepsSetting.form.write({ steps }, unit),
   };
 }

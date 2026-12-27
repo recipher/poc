@@ -33,8 +33,6 @@ export interface FormContext {
  */
 export interface Setting<Slice, Row> {
   form: {
-    /** Whether `field` is one of this setting's. */
-    owns: (field: string) => boolean;
     write: (slice: Slice, unit: Unit) => Record<string, string>;
     /** What `sent` comes to. Worth using only where nothing's said to `issue`. */
     read: (sent: Fields, context: FormContext, issue: Issue) => Slice;
@@ -52,9 +50,3 @@ export interface Setting<Slice, Row> {
     read: (change: Readonly<Record<string, unknown>>) => Slice;
   };
 }
-
-/** Whether a field is one of `names`, for a setting's `owns`. */
-export const oneOf = (names: readonly string[]) => {
-  const known = new Set(names);
-  return (field: string) => known.has(field);
-};

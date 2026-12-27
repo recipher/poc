@@ -24,9 +24,9 @@ import { sentProtectors, titleName, type NamedPolicy } from "./dialog-values";
 /**
  * Sets the Types that protect `type`'s unused days in `policy` (ADR 0085),
  * each ticked with how long it keeps them, 1 to 60 months or for good:
- * any of `types` but `type` itself, whether or not it counts. They're part
- * of the Type's whole set of settings, so saving sets all of them in
- * `policy`, copied from the layer above where it sets none, which it says.
+ * any of `types` but `type` itself, whether or not it counts. Where `policy`
+ * sets none of the Type's settings, saving copies the rest from the layer
+ * above, which it says.
  */
 export function ProtectedDaysDialog({
   type,

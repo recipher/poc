@@ -1,6 +1,10 @@
 /** How a form's fields are read, each as a browser sends it. Client-safe. */
-import type { Unit } from "../policies.ts";
-import { minutesTyped } from "./amounts.ts";
+import {
+  mostBlocksLimit,
+  policyMessages as messages,
+  type Unit,
+} from "../policies.ts";
+import { minutesTyped, wholeIn } from "./amounts.ts";
 import type { Fields, Issue } from "./setting.ts";
 
 /** Whether `field` was sent, as a ticked checkbox is. */
@@ -42,4 +46,17 @@ export function chosen<Choice extends string>(
   const choice = choices.find((known) => known === value);
   if (choice === undefined) issue(field, message);
   return choice;
+}
+
+/**
+ * The most Blocks sent, `null` for any number, those that aren't a whole
+ * number of them said to `issue`.
+ */
+export function blocksSent(sent: Fields, issue: Issue) {
+  if (!ticked(sent, "blocksLimited")) return null;
+  const mostBlocks = typedNumber(sent, "mostBlocks");
+  if (!wholeIn(mostBlocks, 1, mostBlocksLimit)) {
+    issue("mostBlocks", messages.mostBlocks);
+  }
+  return mostBlocks!;
 }

@@ -4,7 +4,7 @@
  */
 import type { PerLeaveYear } from "../policies.ts";
 import { ticked } from "./sent.ts";
-import { oneOf, type Setting } from "./setting.ts";
+import type { Setting } from "./setting.ts";
 
 export type ProRatingSlice = Pick<PerLeaveYear, "proRate">;
 
@@ -17,7 +17,6 @@ const said = (proRate: boolean | null | undefined) =>
 
 export const proRatingSetting: Setting<ProRatingSlice, ProRatingRow> = {
   form: {
-    owns: oneOf(["proRate", "proRateShown"]),
     write: ({ proRate }) => ({
       ...(proRate != null && { proRateShown: "on" }),
       ...(proRate && { proRate: "on" }),

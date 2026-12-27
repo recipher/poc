@@ -42,10 +42,6 @@ const said = (
 
 export const accrualSetting: Setting<AccrualSlice, AccrualRow> = {
   form: {
-    owns: (field) =>
-      field === "accrual" ||
-      field === "pausedBy" ||
-      field.startsWith(pauserPrefix),
     write: ({ accrual, pausedBy = [] }) => ({
       ...(accrual && { accrual }),
       ...pauserValues(pausedBy),

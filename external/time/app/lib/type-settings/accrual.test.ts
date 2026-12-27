@@ -39,8 +39,3 @@ it("refuses another Accrual", () => {
   form.read({ accrual: "yearly" }, context, issue);
   expect(issue.mock.calls).toEqual([["accrual", "Choose upfront or monthly"]]);
 });
-
-it("owns each pausing Type's field", () => {
-  expect(form.owns("pausedBy.a")).toBe(true);
-  expect(form.owns("protectedBy.a")).toBe(false);
-});

@@ -14,7 +14,7 @@ import {
 } from "../policies.ts";
 import { wholeIn } from "./amounts.ts";
 import { chosen, typedNumber } from "./sent.ts";
-import { oneOf, type Setting } from "./setting.ts";
+import type { Setting } from "./setting.ts";
 
 export type WaitingPeriodSlice = Pick<PerLeaveYear, "waitingPeriod">;
 
@@ -35,11 +35,6 @@ export const waitingPeriodSetting: Setting<
   WaitingPeriodRow
 > = {
   form: {
-    owns: oneOf([
-      "waitingPeriod",
-      "waitingPeriodLength",
-      "waitingPeriodVariant",
-    ]),
     write: ({ waitingPeriod }): Record<string, string> =>
       !waitingPeriod
         ? {}

@@ -2,6 +2,7 @@ import { newId } from "@poc/db";
 import { z } from "zod";
 
 import {
+  type DayUnit,
   families,
   type Holidays,
   mostTypeNameCharacters,
@@ -89,19 +90,21 @@ function json(text: unknown) {
 }
 
 /** A Type's settings as their form's fields, or none when they're malformed. */
-function asSettingsValues(settings: unknown) {
+function asSettingsValues(settings: unknown, inherited?: DayUnit) {
   try {
-    return settingsValues(settings as TypeSettings);
+    return settingsValues(settings as TypeSettings, inherited);
   } catch {
     return {};
   }
 }
 
-/** A Type's settings as JSON, checked as their form would send them. */
-const settingsAsSent = z.preprocess(asSettingsValues, typeSettingsInput);
-
-/** The settings a Policy being set up has drafted for a Type, as JSON. */
-export const draftedSettings = z.preprocess(json, settingsAsSent);
+/**
+ * The settings a Policy being set up has drafted for a Type, as JSON,
+ * checked as its form would send them, its amounts in `inherited` where its
+ * unit is left to the layers above: nothing where they aren't any.
+ */
+export const draftedSettings = (draft: string, inherited: DayUnit) =>
+  typeSettingsInput.safeParse(asSettingsValues(json(draft), inherited)).data;
 
 /**
  * What an Administrator submits to add a Policy set up in one go: its
@@ -138,7 +141,10 @@ export const policySetupInput = z.preprocess(
       .nullable(),
     entries: z.record(
       z.string(),
-      z.union([z.literal("withdrawn"), settingsAsSent]),
+      z.union([
+        z.literal("withdrawn"),
+        z.preprocess((entry) => asSettingsValues(entry), typeSettingsInput),
+      ]),
     ),
   }),
 );

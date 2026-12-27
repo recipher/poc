@@ -83,8 +83,12 @@ export const storedAmount = (unit: Unit, value: number | null) =>
     : { days: value === null ? null : String(value), minutes: null };
 
 /** An amount in `unit` read back from its pair of columns. */
-export const amountStored = (
+export const amountRead = (
   unit: Unit,
   days: string | null,
   minutes: number | null,
 ) => (unit === "hours" ? minutes : days === null ? null : Number(days));
+
+/** A number a Change holds, or `null`. */
+export const numberOrNull = (value: unknown) =>
+  value === null ? null : Number(value);

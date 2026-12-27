@@ -1,6 +1,6 @@
 /**
  * A Type's Steps (ADR 0105), their Allowances in the Type's unit. A form
- * sends them as JSON in `steps`, each as typed (`stepsValues`), with an
+ * sends them as JSON in `steps`, each as typed, with an
  * error of one said under its line (`stepField`).
  */
 import {
@@ -8,20 +8,22 @@ import {
   type DayUnit,
   type PerLeaveYear,
   policyMessages as messages,
+  type Unit,
 } from "../policies.ts";
 import {
   defaultStepsCountFrom,
   inOrderOfService,
   type Step,
+  type Steps,
   type StepsCountFrom,
   stepsCountFrom,
   stepsProblem,
 } from "../steps.ts";
-import { stepField, stepsValues } from "../steps-form.ts";
+import { stepField, stepValuesOf } from "../steps-form.ts";
 import { serviceText } from "../steps-text.ts";
 import {
   amountMessage,
-  amountStored,
+  amountRead,
   isAmount,
   storedAmount,
 } from "./amounts.ts";
@@ -39,6 +41,24 @@ export interface StepsRow {
     allowanceMinutes: number | null;
   }[];
 }
+
+/**
+ * The form's fields for a Type's Steps, their Allowances in `unit`: JSON,
+ * each as typed, and which Leave year they count from; an empty list for
+ * none.
+ */
+const stepsValues = (
+  steps: Steps | undefined,
+  unit: Unit,
+): Record<string, string> =>
+  steps
+    ? {
+        steps: JSON.stringify(
+          steps.list.map((step) => stepValuesOf(step, unit)),
+        ),
+        stepsCountFrom: steps.countFrom,
+      }
+    : { steps: "[]" };
 
 const stepFields = ["years", "months", "allowance", "allowanceMinutes"];
 
@@ -119,10 +139,6 @@ function stepsIssues(
 
 export const stepsSetting: Setting<StepsSlice, StepsRow> = {
   form: {
-    owns: (field) =>
-      field === "steps" ||
-      field === "stepsCountFrom" ||
-      field.startsWith("steps."),
     write: ({ steps }, unit) => stepsValues(steps, unit),
     read(sent, { unit, allowance }, issue) {
       const countFrom = chosen(
@@ -175,7 +191,7 @@ export const stepsSetting: Setting<StepsSlice, StepsRow> = {
      */
     read(row, unit) {
       const list = row.steps.flatMap((step): Step[] => {
-        const allowance = amountStored(
+        const allowance = amountRead(
           unit,
           step.allowance,
           step.allowanceMinutes,

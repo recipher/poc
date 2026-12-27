@@ -8,7 +8,7 @@ import {
 } from "../policies.ts";
 import { wholeIn } from "./amounts.ts";
 import { chosen, ticked, typedNumber } from "./sent.ts";
-import { oneOf, type Setting } from "./setting.ts";
+import type { Setting } from "./setting.ts";
 
 const kinds = ["none", "days", "unlimited"] as const;
 
@@ -44,7 +44,6 @@ export const approvalAndBackdating: Setting<
   ApprovalAndBackdatingRow
 > = {
   form: {
-    owns: oneOf(["approval", "backdating", "backdatingDays"]),
     write: ({ approval, backdating }) => ({
       ...(approval && { approval: "on" }),
       ...(typeof backdating === "number"

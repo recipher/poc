@@ -14,7 +14,7 @@ import {
 import { amountValues } from "../amount-values.ts";
 import { amountMessage, isAmount, storedAmount, wholeIn } from "./amounts.ts";
 import { chosen, ticked, typedAmount, typedNumber } from "./sent.ts";
-import { oneOf, type Setting } from "./setting.ts";
+import type { Setting } from "./setting.ts";
 
 export type PerRolling = Extract<Counting, { per: "rolling" }>;
 
@@ -34,14 +34,6 @@ export interface RollingRow {
  */
 export const rolling: Setting<PerRolling, RollingRow> = {
   form: {
-    owns: oneOf([
-      "rollingAllowance",
-      "rollingAllowanceMinutes",
-      "rollingLength",
-      "rollingLengthUnit",
-      "rollingRuns",
-      "proRate",
-    ]),
     write: ({ allowance, length, runs, proRate }, unit) => ({
       ...amountValues("rollingAllowance", allowance, unit),
       rollingLength: String(length.count),

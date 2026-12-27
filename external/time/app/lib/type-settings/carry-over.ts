@@ -13,16 +13,15 @@ import {
   policyMessages as messages,
   type Protector,
   protectorField,
-  protectorValues,
   type Tier,
   type TierNumber,
   tiersFrom,
   type Unit,
   unlimited,
 } from "../policies.ts";
-import { amountStored, inHalves, inMinutes, storedAmount } from "./amounts.ts";
+import { amountRead, inHalves, inMinutes, storedAmount } from "./amounts.ts";
 import { ticked, typedAmount } from "./sent.ts";
-import { type Fields, type Issue, oneOf, type Setting } from "./setting.ts";
+import type { Fields, Issue, Setting } from "./setting.ts";
 
 export type CarryOverSlice = Pick<PerLeaveYear, "carryOver">;
 
@@ -89,6 +88,17 @@ function protectedMonthsOf(value: string) {
 }
 
 const protectorPrefix = protectorField("");
+
+/** The form's fields for each of `protectedBy`, as `protectorField` names them. */
+const protectorValues = (
+  protectedBy: readonly Protector[],
+): Record<string, string> =>
+  Object.fromEntries(
+    protectedBy.map(({ typeId, expiryMonths }) => [
+      protectorField(typeId),
+      expiryMonths === null ? "never" : String(expiryMonths),
+    ]),
+  );
 
 /** The protecting Types a form ticks, each with how long it keeps the days. */
 const protectorsSent = (sent: Fields) =>
@@ -168,7 +178,7 @@ const tierOf = (
   { cap, capMinutes, noLimit, expiryMonths }: Omit<TierRow, "tier">,
   unit: Unit,
 ): Tier => ({
-  cap: noLimit ? unlimited : amountStored(unit, cap, capMinutes),
+  cap: noLimit ? unlimited : amountRead(unit, cap, capMinutes),
   expiryMonths,
 });
 
@@ -193,24 +203,8 @@ const tierChanged = ({
   };
 };
 
-const ownsField = oneOf([
-  "carriesOver",
-  "carryOverNoLimit",
-  "carryOverCap",
-  "carryOverCapMinutes",
-  "carryOverExpiry",
-  "secondTier",
-  "secondTierNoLimit",
-  "secondTierCap",
-  "secondTierCapMinutes",
-  "secondTierExpiry",
-  "deficitCarries",
-  "protectedBy",
-]);
-
 export const carryOverSetting: Setting<CarryOverSlice, CarryOverRow> = {
   form: {
-    owns: (field) => ownsField(field) || field.startsWith(protectorPrefix),
     write({ carryOver: { tiers, deficitCarries, protectedBy } }, unit) {
       const [first, second] = tiers;
       return {

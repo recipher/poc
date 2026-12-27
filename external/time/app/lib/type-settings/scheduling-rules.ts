@@ -3,7 +3,7 @@
  * in `schedulingRules`. Notice tied to a Requirement that isn't among them
  * goes with it.
  */
-import { type PerLeaveYear, schedulingRulesValues } from "../policies.ts";
+import type { PerLeaveYear } from "../policies.ts";
 import {
   isBlockRequirement,
   isNotice,
@@ -40,6 +40,15 @@ export interface SchedulingRulesRow {
     tiedTo?: string | null;
   }[];
 }
+
+/**
+ * The form's field for a Type's Scheduling rules: JSON, the list in order,
+ * absent for none.
+ */
+const schedulingRulesValues = (
+  rules: readonly SchedulingRule[],
+): Record<string, string> =>
+  rules.length === 0 ? {} : { schedulingRules: JSON.stringify(rules) };
 
 /**
  * A Requirement's Season as a form sends it: none when it sends none,
@@ -124,7 +133,6 @@ export const schedulingRulesSetting: Setting<
   SchedulingRulesRow
 > = {
   form: {
-    owns: (field) => field === "schedulingRules",
     write: ({ schedulingRules = [] }) => schedulingRulesValues(schedulingRules),
     read(sent, { newId }, issue) {
       const schedulingRules = rulesSent(sent, newId);

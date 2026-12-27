@@ -274,8 +274,3 @@ it.each([
   form.read(sent, { unit, newId }, issue);
   expect(issue.mock.calls).toEqual(said);
 });
-
-it("owns each protecting Type's field", () => {
-  expect(form.owns("protectedBy.a")).toBe(true);
-  expect(form.owns("pausedBy.a")).toBe(false);
-});

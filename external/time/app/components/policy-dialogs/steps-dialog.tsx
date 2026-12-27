@@ -43,9 +43,8 @@ import { StepsRule } from "./steps-rule";
 
 /**
  * Sets the Steps of `type`, counted per Leave year, in `policy` (ADR 0105).
- * The list is part of the Type's whole set of settings, so saving sets all
- * of them here, copied from the layer above where the Policy sets none,
- * which it says. An empty list saves, overriding the layer above.
+ * Where the Policy sets none of the Type's settings, saving copies the rest
+ * from the layer above, which it says. An empty list saves, overriding the layer above.
  */
 export function StepsDialog({
   type,

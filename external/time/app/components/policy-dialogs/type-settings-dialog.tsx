@@ -47,12 +47,7 @@ import {
 import { type LeaveYear } from "../../lib/leave-year-setting";
 import type { RollingRuns, RollingSetting } from "../../lib/rolling-setting";
 import { allowanceHintText } from "../../lib/steps-text";
-import {
-  droppedParts,
-  keptParts,
-  partFields,
-  type Standing,
-} from "../../lib/type-settings/parts";
+import { ownDialogParts, partFields } from "../../lib/type-settings/parts";
 import { proRateExample } from "../../lib/pro-rating";
 import { waitingPeriodNoteOf } from "../../lib/waiting-period-note";
 import { cn } from "@poc/ui/lib/utils";
@@ -98,7 +93,8 @@ import { RollingFields } from "./rolling-fields";
 import { WaitingPeriodFields } from "./waiting-period-fields";
 
 /**
- * Sets all of `type`'s settings in `policy` together: approval in
+ * Sets `type`'s settings in `policy` but for those with dialogs of their
+ * own, which it keeps: approval in
  * advance, backdating and whether it counts, with its Allowance. It starts
  * from what the Policy sets, or else what the layer above gives, or else
  * the Type's Family's settings, and says what the layer above gives. A Type
@@ -317,14 +313,11 @@ function TypeSettingsForm({
       : abovePerYear && unitOf(above!.settings) === inUnit
         ? abovePerYear
         : undefined;
-  /** What saving finds, if nobody changes it. */
-  const standing: Standing = {
+  const standing = {
     settings: entry && entry !== "withdrawn" ? entry : above?.settings,
     above: above?.settings,
     inherited,
   };
-  /** What's set in dialogs of their own, kept as saving it would. */
-  const kept = keptParts(standing, counts, unit);
   /** As `perYearIn`, for a Type counted per Arrival, and whether it's blank. */
   const arrivalIn = (
     inUnit: ArrivalUnit,
@@ -390,11 +383,14 @@ function TypeSettingsForm({
           undefined,
   );
   const cases = casesOf(occasion.setting.gives);
-  const keepsCases = counts === "occasion" && byCase;
+  /** What's set in dialogs of their own, as saving this would leave it. */
+  const kept = ownDialogParts(standing, { counts, unit, byCase });
   // Listed next, where there's no list yet, or not in this unit; and for a
   // Policy set up in one go, which has no Cases row, always.
   const listsNext =
-    keepsCases && (check !== undefined || !cases || occasion.blank);
+    counts === "occasion" &&
+    byCase &&
+    (check !== undefined || !cases || occasion.blank);
   /** The Tiers a rule in another unit starts from, each cap stated afresh. */
   const tiersAfresh = (perYear ?? abovePerYear)?.carryOver.tiers;
   const [allowance, setAllowance] = useState<Typed>(
@@ -517,7 +513,8 @@ function TypeSettingsForm({
           intent: check ? "check-type" : "set-type",
           typeId: type.id,
           ...partFields("settings", { drafted: check && entry }),
-          drops: droppedParts(standing.settings, kept, keepsCases).join(),
+          drops: kept.drops.join(),
+          takes: kept.takes.join(),
         }}
       />
       <div className="-mx-1 flex max-h-[60vh] flex-col gap-4 overflow-y-auto px-1">

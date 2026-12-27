@@ -1,7 +1,8 @@
 /**
  * A Type's settings in a Policy whole, put together from each setting's own
  * file beside this: as a form sends them, as rows store them and as a
- * Policy's Change holds them. Everything else goes through here. What
+ * Policy's Change holds them. Everything else goes through here, or, for one dialog's part of them,
+ * `parts.ts`. What
  * belongs to no one setting is here too: how the Type counts, and in what
  * unit, its own or left to the layers above. Client-safe.
  */
@@ -46,7 +47,7 @@ import {
   type SchedulingRulesRow,
 } from "./scheduling-rules.ts";
 import { chosen, typedAmount } from "./sent.ts";
-import type { Fields, FormContext, Issue } from "./setting.ts";
+import type { Fields, Issue, Setting } from "./setting.ts";
 import { stepsSetting, type StepsRow } from "./steps.ts";
 import {
   waitingPeriodSetting,
@@ -84,67 +85,27 @@ export interface TypeRows {
   beside: BesideRows;
 }
 
-/** The settings a Type has only where it counts per Leave year, side by side. */
-const yearly = {
-  write: (counting: PerLeaveYear, unit: Unit): Record<string, string> => ({
-    ...allowanceSetting.form.write(counting, unit),
-    ...proRatingSetting.form.write(counting, unit),
-    ...accrualSetting.form.write(counting, unit),
-    ...waitingPeriodSetting.form.write(counting, unit),
-    ...carryOverSetting.form.write(counting, unit),
-    ...schedulingRulesSetting.form.write(counting, unit),
-    ...stepsSetting.form.write(counting, unit),
-  }),
-  read: (sent: Fields, context: FormContext, issue: Issue) => ({
-    ...allowanceSetting.form.read(sent, context, issue),
-    ...stepsSetting.form.read(
-      sent,
-      { ...context, allowance: typedAmount(sent, "allowance", context.unit) },
-      issue,
-    ),
-    ...proRatingSetting.form.read(sent, context, issue),
-    ...accrualSetting.form.read(sent, context, issue),
-    ...schedulingRulesSetting.form.read(sent, context, issue),
-    ...waitingPeriodSetting.form.read(sent, context, issue),
-    ...carryOverSetting.form.read(sent, context, issue),
-  }),
-  toRow: (counting: PerLeaveYear, unit: Unit): YearlyRow => ({
-    ...allowanceSetting.rows.write(counting, unit),
-    ...stepsSetting.rows.write(counting, unit),
-    ...proRatingSetting.rows.write(counting, unit),
-    ...accrualSetting.rows.write(counting, unit),
-    ...schedulingRulesSetting.rows.write(counting, unit),
-    ...waitingPeriodSetting.rows.write(counting, unit),
-    ...carryOverSetting.rows.write(counting, unit),
-  }),
-  fromRow: (row: YearlyRow, unit: Unit) => ({
-    ...allowanceSetting.rows.read(row, unit),
-    ...stepsSetting.rows.read(row, unit),
-    ...proRatingSetting.rows.read(row, unit),
-    ...accrualSetting.rows.read(row, unit),
-    ...schedulingRulesSetting.rows.read(row, unit),
-    ...waitingPeriodSetting.rows.read(row, unit),
-    ...carryOverSetting.rows.read(row, unit),
-  }),
-  toChange: (counting: PerLeaveYear, unit: Unit) => ({
-    ...allowanceSetting.change.write(counting, unit),
-    ...stepsSetting.change.write(counting, unit),
-    ...proRatingSetting.change.write(counting, unit),
-    ...accrualSetting.change.write(counting, unit),
-    ...schedulingRulesSetting.change.write(counting, unit),
-    ...waitingPeriodSetting.change.write(counting, unit),
-    ...carryOverSetting.change.write(counting, unit),
-  }),
-  fromChange: (change: Readonly<Record<string, unknown>>) => ({
-    ...allowanceSetting.change.read(change),
-    ...stepsSetting.change.read(change),
-    ...proRatingSetting.change.read(change),
-    ...accrualSetting.change.read(change),
-    ...schedulingRulesSetting.change.read(change),
-    ...waitingPeriodSetting.change.read(change),
-    ...carryOverSetting.change.read(change),
-  }),
-};
+/**
+ * The settings a Type has only where it counts per Leave year. Each reads
+ * and writes its own slice, so side by side they make the whole.
+ */
+const yearlySettings = [
+  allowanceSetting,
+  stepsSetting,
+  proRatingSetting,
+  accrualSetting,
+  schedulingRulesSetting,
+  waitingPeriodSetting,
+  carryOverSetting,
+] as unknown as readonly Setting<PerLeaveYear, YearlyRow>[];
+
+/** What each of a Leave year's settings `says` of its own, put together. */
+const yearly = <Whole>(
+  says: (setting: Setting<PerLeaveYear, YearlyRow>) => object,
+) => Object.assign({}, ...yearlySettings.map(says)) as Whole;
+
+/** How a Type counts per Leave year, but for its unit. */
+type YearlySlices = Omit<PerLeaveYear, "per" | "unit">;
 
 /**
  * The form's fields that set `settings` whole, as the settings form sends
@@ -169,7 +130,7 @@ export function settingsValues(
         }),
     ...byCounting<Record<string, string>>(counting, {
       none: () => ({}),
-      leaveYear: (counting) => yearly.write(counting, unit),
+      leaveYear: (counting) => yearly(({ form }) => form.write(counting, unit)),
       rolling: (counting) => rolling.form.write(counting, unit),
       occasion: (counting) => occasion.form.write(counting, unit),
       arrival: (counting) => arrival.form.write(counting, unit),
@@ -178,7 +139,7 @@ export function settingsValues(
 }
 
 /** What a form's fields come to, or each wrong field's first error. */
-export type SettingsRead =
+type SettingsRead =
   | { ok: true; settings: TypeSettings }
   | { ok: false; errors: Partial<Record<string, string>> };
 
@@ -240,7 +201,13 @@ function countingSent(
     per,
     // One that sends none is in days.
     ...(!inherits && { unit: own ?? "days" }),
-    ...yearly.read(sent, context, issue),
+    ...yearly<YearlySlices>(({ form }) =>
+      form.read(
+        sent,
+        { ...context, allowance: typedAmount(sent, "allowance", unit) },
+        issue,
+      ),
+    ),
   };
 }
 
@@ -273,13 +240,7 @@ export function readSettings(sent: Fields, newId: () => string): SettingsRead {
 /** What a Type with none of the settings stores of them. */
 const noRow = {
   ...approvalAndBackdating.rows.none,
-  ...allowanceSetting.rows.none,
-  ...stepsSetting.rows.none,
-  ...proRatingSetting.rows.none,
-  ...accrualSetting.rows.none,
-  ...schedulingRulesSetting.rows.none,
-  ...waitingPeriodSetting.rows.none,
-  ...carryOverSetting.rows.none,
+  ...yearly<YearlyRow>(({ rows }) => rows.none),
   ...rolling.rows.none,
   ...occasion.rows.none,
   ...arrival.rows.none,
@@ -311,7 +272,7 @@ export function rowsOfEntry(
     ),
     ...byCounting<object>(counting, {
       none: () => ({}),
-      leaveYear: (counting) => yearly.toRow(counting, unit),
+      leaveYear: (counting) => yearly(({ rows }) => rows.write(counting, unit)),
       rolling: (counting) => rolling.rows.write(counting, unit),
       occasion: (counting) => occasion.rows.write(counting, unit),
       arrival: (counting) => arrival.rows.write(counting, unit),
@@ -363,7 +324,7 @@ function countingOfRow(row: TypeColumns & BesideRows): Counting {
   return {
     per: "leaveYear",
     ...(unit !== null && { unit: dayUnit }),
-    ...yearly.fromRow(row, storedUnitOf(row)),
+    ...yearly<YearlySlices>(({ rows }) => rows.read(row, storedUnitOf(row))),
   };
 }
 
@@ -394,7 +355,7 @@ export function changeValueOf(
       none: ({ unit }) => ({ ...(unit && { unit }) }),
       leaveYear: (counting) => ({
         ...(counting.unit && { unit: counting.unit }),
-        ...yearly.toChange(counting, unit),
+        ...yearly<object>(({ change }) => change.write(counting, unit)),
       }),
       rolling: (counting) => rolling.change.write(counting, unit),
       occasion: (counting) => occasion.change.write(counting, unit),
@@ -434,7 +395,7 @@ export function settingsOfChange(value: unknown): TypeSettings | undefined {
                 ...(typeof value.allowanceMinutes === "number" && {
                   unit: "hours" as const,
                 }),
-                ...yearly.fromChange(value),
+                ...yearly<YearlySlices>(({ change }) => change.read(value)),
               }
             : doesNotCount,
   };

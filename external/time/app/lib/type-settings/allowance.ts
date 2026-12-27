@@ -5,9 +5,9 @@ import {
   policyMessages as messages,
   type Unit,
 } from "../policies.ts";
-import { amountStored, inHalves, inMinutes, storedAmount } from "./amounts.ts";
+import { amountRead, inHalves, inMinutes, storedAmount } from "./amounts.ts";
 import { typedAmount } from "./sent.ts";
-import { oneOf, type Setting } from "./setting.ts";
+import type { Setting } from "./setting.ts";
 
 export type AllowanceSlice = Pick<PerLeaveYear, "allowance">;
 
@@ -32,7 +32,6 @@ export const storedUnitOf = ({
 
 export const allowanceSetting: Setting<AllowanceSlice, AllowanceRow> = {
   form: {
-    owns: oneOf(["allowance", "allowanceMinutes"]),
     write: ({ allowance }, unit) => amountValues("allowance", allowance, unit),
     read(sent, { unit }, issue) {
       const allowance = typedAmount(sent, "allowance", unit);
@@ -53,7 +52,7 @@ export const allowanceSetting: Setting<AllowanceSlice, AllowanceRow> = {
       return { allowance: days, allowanceMinutes: minutes };
     },
     read: ({ allowance, allowanceMinutes }, unit) => ({
-      allowance: amountStored(unit, allowance, allowanceMinutes)!,
+      allowance: amountRead(unit, allowance, allowanceMinutes)!,
     }),
   },
   change: {

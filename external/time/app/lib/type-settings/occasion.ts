@@ -20,7 +20,6 @@ import {
 import {
   countsEveryDay,
   type Counting,
-  mostBlocksLimit,
   mostCaseNameCharacters,
   mostCases,
   mostWindowClose,
@@ -35,12 +34,19 @@ import {
 } from "../policies.ts";
 import {
   amountMessage,
-  amountStored,
+  amountRead,
   isAmount,
+  numberOrNull,
   storedAmount,
   wholeIn,
 } from "./amounts.ts";
-import { chosen, ticked, typedAmount, typedNumber } from "./sent.ts";
+import {
+  blocksSent,
+  chosen,
+  ticked,
+  typedAmount,
+  typedNumber,
+} from "./sent.ts";
 import type { Fields, Issue, Setting } from "./setting.ts";
 
 export type PerOccasion = Extract<Counting, { per: "occasion" }>;
@@ -72,24 +78,7 @@ export interface OccasionRow {
   cases: readonly CaseColumns[];
 }
 
-/** A number a Change holds, or `null`. */
-export const numberOrNull = (value: unknown) =>
-  value === null ? null : Number(value);
-
-/**
- * The most Blocks sent, `null` for any number, those that aren't a whole
- * number of them said to `issue`.
- */
-export function blocksSent(sent: Fields, issue: Issue) {
-  if (!ticked(sent, "blocksLimited")) return null;
-  const mostBlocks = typedNumber(sent, "mostBlocks");
-  if (!wholeIn(mostBlocks, 1, mostBlocksLimit)) {
-    issue("mostBlocks", messages.mostBlocks);
-  }
-  return mostBlocks!;
-}
-
-const amountFields = new Set([
+const amountFields = [
   "noFixedAmount",
   "occasionAllowance",
   "occasionAllowanceMinutes",
@@ -98,7 +87,7 @@ const amountFields = new Set([
   "deadlineUnit",
   "blocksLimited",
   "mostBlocks",
-]);
+];
 
 /** The Deadline sent, `null` where none is, what's wrong with it said to `issue`. */
 function deadlineSent(sent: Fields, issue: Issue): Deadline | null {
@@ -152,7 +141,7 @@ function isCaseSent(one: unknown): one is CaseValues {
   const sent = one as Record<string, unknown>;
   if (
     typeof sent.name !== "string" ||
-    [...amountFields].some(
+    amountFields.some(
       (field) => sent[field] !== undefined && typeof sent[field] !== "string",
     )
   ) {
@@ -267,12 +256,6 @@ const none: OccasionRow = {
 /** Never pro-rated in weeks or calendar days, where every day counts. */
 export const occasion: Setting<PerOccasion, OccasionRow> = {
   form: {
-    owns: (field) =>
-      amountFields.has(field) ||
-      field === "occasionGives" ||
-      field === "cases" ||
-      field.startsWith("cases.") ||
-      field === "proRate",
     write: ({ proRate, gives }, unit) => ({
       ...(listsCases(gives)
         ? casesValues(
@@ -357,7 +340,7 @@ export const occasion: Setting<PerOccasion, OccasionRow> = {
               .sort((a, b) => a.position - b.position)
               .map((one) => ({
                 name: one.name,
-                allowance: amountStored(
+                allowance: amountRead(
                   unit,
                   one.allowance,
                   one.allowanceMinutes,
@@ -371,7 +354,7 @@ export const occasion: Setting<PerOccasion, OccasionRow> = {
               })),
           }
         : {
-            allowance: amountStored(
+            allowance: amountRead(
               unit,
               row.occasionAllowance,
               row.occasionAllowanceMinutes,

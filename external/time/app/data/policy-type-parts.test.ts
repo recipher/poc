@@ -367,7 +367,9 @@ describe("a part that no longer fits", () => {
       };
       await set(kept);
       await expectRefused(uncounted, changedSince);
-      expect(await submit({ ...uncounted, drops: named })).toEqual(saved);
+      expect(
+        await submit({ ...uncounted, drops: `${named},protectedDays` }),
+      ).toEqual(saved);
       expect(await entry()).toEqual({
         approval: false,
         backdating: "none",
@@ -391,6 +393,47 @@ describe("a part that no longer fits", () => {
 });
 
 describe("the Type's own dialog", () => {
+  it("is refused where it would drop Protected days it didn't say it drops", async () => {
+    await set(yearly({ steps: undefined, schedulingRules: undefined }));
+    const uncounted = {
+      part: "settings",
+      drops: "",
+      backdating: "none",
+      counts: "none",
+      unit: "days",
+    };
+    await expectRefused(uncounted, changedSince);
+    expect(await submit({ ...uncounted, drops: "protectedDays" })).toEqual(
+      saved,
+    );
+  });
+
+  it("is refused where it would take the layer above's Steps unsaid", async () => {
+    await setAbove(yearly());
+    // In days with none when the page loaded, in hours since.
+    await set(inHours);
+    await expectRefused(settingsPart, changedSince);
+  });
+
+  it("is refused where it would take the layer above's Cases unsaid", async () => {
+    await setAbove(occasion());
+    // By Case when the page loaded, one amount since.
+    await set(
+      occasion({ gives: { allowance: 3, deadline: null, mostBlocks: null } }),
+    );
+    const byCase = {
+      part: "settings",
+      drops: "",
+      backdating: "none",
+      counts: "occasion",
+      unit: "days",
+      occasionGives: "cases",
+    };
+    await expectRefused(byCase, changedSince);
+    expect(await submit({ ...byCase, takes: "cases" })).toEqual(saved);
+    expect(await entry()).toEqual({ ...occasion(), approval: false });
+  });
+
   it("takes the Steps of the layer above in its unit, where only that has them in it", async () => {
     await setAbove(yearly());
     await set(
@@ -399,7 +442,9 @@ describe("the Type's own dialog", () => {
         steps: { countFrom: "next", list: [{ months: 6, allowance: 9900 }] },
       }),
     );
-    expect(await submit({ ...settingsPart, drops: "steps" })).toEqual(saved);
+    expect(
+      await submit({ ...settingsPart, drops: "steps", takes: "steps" }),
+    ).toEqual(saved);
     expect(await entry()).toEqual(yearly({ allowance: 21 }));
   });
 
@@ -465,6 +510,42 @@ it("a form that names no part replaces the whole set, as one open since before t
 });
 
 describe("checking a part, for a Policy set up in one go", () => {
+  it("keeps a draft whose unit is left to the layers above, in hours", async () => {
+    await setAbove(inHours);
+    const drafted = yearly({
+      ...(inHours.counting as PerLeaveYear),
+      unit: undefined,
+      allowance: 12000,
+      schedulingRules,
+    });
+    const hourly = {
+      ...stepsPart,
+      partUnit: "hours",
+      steps: JSON.stringify([
+        { years: "2", months: "0", allowance: "210", allowanceMinutes: "30" },
+      ]),
+      intent: "check-type",
+    };
+    const answer = await submit({ ...hourly, draft: JSON.stringify(drafted) });
+    expect((answer as { checked?: unknown }).checked).toEqual({
+      ...drafted,
+      counting: {
+        ...drafted.counting,
+        steps: {
+          countFrom: "reachedIn",
+          list: [{ months: 24, allowance: 12630 }],
+        },
+      },
+    });
+  });
+
+  it("refuses a draft it can't read, rather than leave it out", async () => {
+    await setAbove(yearly());
+    await expect(
+      submit({ ...stepsPart, intent: "check-type", draft: "{}" }),
+    ).rejects.toMatchObject({ init: { status: 400 } });
+  });
+
   it("answers the whole set, the part put into the draft, or the layer above where there's none, writing nothing", async () => {
     await setAbove(without);
     const before = await changes();

@@ -12,14 +12,20 @@ import {
 } from "../policies.ts";
 import {
   amountMessage,
-  amountStored,
+  amountRead,
   isAmount,
+  numberOrNull,
   storedAmount,
   wholeIn,
 } from "./amounts.ts";
-import { blocksSent, numberOrNull } from "./occasion.ts";
-import { chosen, ticked, typedAmount, typedNumber } from "./sent.ts";
-import { oneOf, type Setting } from "./setting.ts";
+import {
+  blocksSent,
+  chosen,
+  ticked,
+  typedAmount,
+  typedNumber,
+} from "./sent.ts";
+import type { Setting } from "./setting.ts";
 
 export type PerArrival = Extract<Counting, { per: "arrival" }>;
 
@@ -37,20 +43,6 @@ export interface ArrivalRow {
 
 export const arrival: Setting<PerArrival, ArrivalRow> = {
   form: {
-    owns: oneOf([
-      "arrivalUnit",
-      "noLimit",
-      "arrivalAllowance",
-      "arrivalAllowanceMinutes",
-      "several",
-      "arrivalAllowanceForSeveral",
-      "arrivalAllowanceForSeveralMinutes",
-      "windowOpensWeeks",
-      "windowCloses",
-      "windowClosesUnit",
-      "blocksLimited",
-      "mostBlocks",
-    ]),
     write: ({ allowance, allowanceForSeveral, window, mostBlocks }, unit) => ({
       arrivalUnit: unit,
       ...(allowance === null
@@ -159,12 +151,12 @@ export const arrival: Setting<PerArrival, ArrivalRow> = {
     read: (row, unit) => ({
       per: "arrival",
       unit: unit as ArrivalUnit,
-      allowance: amountStored(
+      allowance: amountRead(
         unit,
         row.arrivalAllowance,
         row.arrivalAllowanceMinutes,
       ),
-      allowanceForSeveral: amountStored(
+      allowanceForSeveral: amountRead(
         unit,
         row.arrivalAllowanceSeveral,
         row.arrivalAllowanceSeveralMinutes,

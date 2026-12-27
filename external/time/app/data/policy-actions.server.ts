@@ -36,7 +36,7 @@ import {
   draftedSettings,
   typeSettingsInput,
 } from "./policy-input.server";
-import { standingIn } from "./policy-layers.server";
+import { standingIn, unitAbove } from "./policy-layers.server";
 import { protectsItself, settingsWithPart } from "./policy-type-parts.server";
 import {
   holidaysInput,
@@ -162,13 +162,6 @@ const partRefused = (refused: PartRefused): Answer | undefined =>
       ? { errors: { form: refusals.changed } }
       : undefined;
 
-/**
- * The settings a Policy being set up has drafted for a Type, checked as its
- * form's fields would be: none where it has none, or they aren't any.
- */
-const draftSent = (draft: string | undefined) =>
-  draft === undefined ? undefined : draftedSettings.safeParse(draft).data;
-
 /** What each of a Policy page's forms' `intent`s writes. */
 const writes: Record<string, Write> = {
   async "add-type"(policies, values) {
@@ -268,16 +261,17 @@ const writes: Record<string, Write> = {
       return { ok: true, checked: parsed.data };
     }
     if (!isPart(part)) return undefined;
+    const inUse = await policies.policiesInUse();
+    const drafted =
+      draft === undefined
+        ? undefined
+        : draftedSettings(draft, unitAbove(inUse, layer, typeId));
+    if (draft !== undefined && !drafted) return undefined;
     const put = settingsWithPart(
       typeId,
       part,
       sent,
-      standingIn(
-        await policies.policiesInUse(),
-        layer,
-        typeId,
-        draftSent(draft),
-      ),
+      standingIn(inUse, layer, typeId, drafted),
     );
     return put.ok ? { ok: true, checked: put.settings } : partRefused(put);
   },

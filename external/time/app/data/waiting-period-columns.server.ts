@@ -1,19 +1,11 @@
-// A Waiting period's three columns (ADR 0097, ADR 0098), as
-// `policy_types` and `carry_overs` both hold them: its length, unit and
+// The three columns a Carry-over stores its Policy's Waiting period in
+// (ADR 0097, ADR 0098), as `policy_types` has them: its length, unit and
 // variant, all null for none.
-
-import type {
-  WaitingPeriod,
-  WaitingPeriodUnit,
-  WaitingPeriodVariant,
-} from "../lib/policies.ts";
+import type { WaitingPeriod } from "../lib/policies.ts";
+import type { WaitingPeriodRow } from "../lib/type-settings/waiting-period.ts";
 
 /** The columns that hold a Waiting period. */
-export interface WaitingPeriodColumns {
-  waitingPeriodLength: number | null;
-  waitingPeriodUnit: WaitingPeriodUnit | null;
-  waitingPeriodVariant: WaitingPeriodVariant | null;
-}
+export type WaitingPeriodColumns = WaitingPeriodRow;
 
 /** The Waiting period `columns` hold, `null` where they hold none. */
 export const waitingPeriodFrom = ({

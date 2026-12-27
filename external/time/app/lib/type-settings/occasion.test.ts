@@ -235,7 +235,7 @@ describe("Cases", () => {
       },
     ));
 
-  it("says what's wrong with one under its own field, which it owns", () => {
+  it("says what's wrong with one under its own field", () => {
     const cases = JSON.stringify([
       { name: " Marriage ", occasionAllowance: "5" },
       { name: "marriage", occasionAllowance: "" },
@@ -251,8 +251,6 @@ describe("Cases", () => {
       ["cases.2.name", "Give the Case a name"],
       ["cases.3.name", "Keep the name to 80 characters"],
     ]);
-    expect(occasion.form.owns("cases.1.name")).toBe(true);
-    expect(occasion.form.owns("steps.1")).toBe(false);
   });
 
   it.each([

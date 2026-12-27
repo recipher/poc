@@ -38,9 +38,8 @@ import type { NamedPolicy } from "./dialog-values";
 
 /**
  * Sets the Cases of `type`, counted per Occasion, in `policy` (ADR 0103).
- * The list is part of the Type's whole set of settings, so saving sets all
- * of them here, copied from the layer above where the Policy sets none,
- * which it says.
+ * Where the Policy sets none of the Type's settings, saving copies the rest
+ * from the layer above, which it says.
  */
 export function CasesDialog({
   type,
