@@ -11,6 +11,8 @@ import {
   proRatedText,
   cutDownYearText,
   cutWhileEmployed,
+  pausedOff,
+  pausedText,
   signedText,
 } from "../lib/entitlement-text";
 import { proRatedDaysOf } from "../lib/balances";
@@ -134,8 +136,8 @@ export function Entry({
 /**
  * How `cell`'s Entitlement this Leave year is made up: the Allowance, with
  * the Length of service behind it on `today` and the next Step where its
- * Type has Steps (ADR 0105), and its pro-rating, its Floating Holidays
- * where they float into its Type,
+ * Type has Steps (ADR 0105), and its pro-rating, what paused Accrual takes
+ * off it, its Floating Holidays where they float into its Type,
  * each Carry-over into it and its Lapse, or why there's
  * none, each Adjustment, and the total. A badge tells the System's
  * Carry-over from an Administrator's Adjustment.
@@ -186,6 +188,11 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
               ))
             : undefined}
         </Entry>
+        {made.paused && (
+          <Entry label="Paused" days={signed(-pausedOff(made.paused))}>
+            {pausedText(made.paused, unit, base)}
+          </Entry>
+        )}
         {made.floatingHolidays !== undefined && (
           <Entry label="Floating Holidays" days={signed(made.floatingHolidays)}>
             {floatingText(

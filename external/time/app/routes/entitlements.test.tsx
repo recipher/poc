@@ -1963,6 +1963,19 @@ describe("a Type whose paused Accrual leaves a fraction of a day", () => {
         .map((cell) => cell.textContent),
     ).toEqual(["Rest leave", "31 Dec 2026", "22.92", "0", "22.92 would lapse"]);
   });
+
+  it("has what it took off as an entry of its own in the dialog, so that they add up", async () => {
+    open("/entitlements?q=emery", "2026-11-01");
+
+    fireEvent.click(await cell(name, "Rest leave"));
+    expect(await madeUp()).toEqual([
+      "Allowance25",
+      "PausedAccrual pauses on 30 days, while on Annual leave from 1 Apr 2026 to 30 Apr 2026, so it earns 2.08 days less.−2.08",
+      expect.stringMatching(/^Carried over/),
+      "Entitlement22.92 days",
+    ]);
+  });
+
   it("leaves none in the Allowance the dialog adds up from", async () => {
     // 25.000000000000004, once the 10 days are taken off what it comes to.
     const made = await entitlements.addAdjustment(

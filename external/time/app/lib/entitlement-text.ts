@@ -44,6 +44,15 @@ export const signedText = (days: number, unit: DayUnit = "days") =>
       : `+${shownDays(days)}`;
 
 /**
+ * What paused Accrual takes off an Entitlement in all: its cut, less what a
+ * closed year rounds it back up by.
+ */
+export const pausedOff = ({
+  cut,
+  roundedUp = 0,
+}: NonNullable<Entitlement["paused"]>) => cut - roundedUp;
+
+/**
  * An Entitlement's sum, where it isn't simply the Allowance: the
  * Allowance, what pro-rating brings it to, the days carried over into it
  * and any of them lapsed, then each Adjustment, signed: "30 → 27.5
@@ -89,7 +98,7 @@ export function sumText(
     parts.push(`→ ${figure(proRatedDaysOf(entitlement))} pro-rated`);
   }
   if (paused) {
-    parts.push(`${signed(-(paused.cut - (paused.roundedUp ?? 0)))} paused`);
+    parts.push(`${signed(-pausedOff(paused))} paused`);
   }
   if (floatingHolidays > 0) {
     parts.push(`${signed(floatingHolidays)} Holidays`);
