@@ -28,11 +28,17 @@ const covers = coverage({
 });
 
 /**
+ * What a result by an Account says when it has an Internal Legal Entity, so
+ * that `total` never passes for a count of the Account's own.
+ */
+const employersOfRecord =
+  "`total` counts every Legal Entity here. One whose `account` is null doesn't belong to the Account: it's an Internal one, ours, that pays some of its Workers as their Employer of record. Say so of each, and never count it as the Account's own.";
+
+/**
  * Searches and counts the Legal Entities the User may see, as Entities'
  * list does: by the same data function, the same FGA list (ADRs 0035 and
  * 0062) and the same rule for what Belongs to offers, so it finds no Legal
- * Entity the list wouldn't. By an Account, it finds only those belonging to
- * it, where the list has its Employer of record too. A legal name is matched here and nowhere else:
+ * Entity the list wouldn't. A legal name is matched here and nowhere else:
  * every other Tool and filter takes the id this returns.
  */
 export const findLegalEntities = defineTool({
@@ -42,6 +48,7 @@ export const findLegalEntities = defineTool({
     "`total` is the exact number that match, however many rows are returned: use it to answer how many.",
     `Returns at most ${listSize} Legal Entities a page, by legal name, each with its id and a link to its page.`,
     "`account` is null for an Internal Legal Entity, one of our own, which belongs to no Account.",
+    "Filtered by an Account, it finds the Legal Entities belonging to it and any Internal one that pays its Workers as their Employer of record.",
     "Use it to find a Legal Entity's id from its name, which other tools take. To filter by an Account, find the Account's id first.",
   ].join(" "),
   kind: "reads",
@@ -52,7 +59,7 @@ export const findLegalEntities = defineTool({
     account: recordId
       .optional()
       .describe(
-        "An Account's id, for the Legal Entities belonging to it only, or `internal` for the Internal ones only.",
+        "An Account's id, for the Legal Entities belonging to it and its Workers' Employers of record only, or `internal` for the Internal ones only.",
       ),
     country: z
       .string()
@@ -98,7 +105,12 @@ export const findLegalEntities = defineTool({
     return {
       // An Account's, and the Internal ones, are all there are of them to
       // whoever may filter by them.
-      ...(account === undefined ? { note: covers(viewable) } : {}),
+      ...(account === undefined
+        ? { note: covers(viewable) }
+        : account !== "internal" &&
+            found.legalEntities.some(({ belongsTo }) => belongsTo === null)
+          ? { note: employersOfRecord }
+          : {}),
       total: found.total,
       page: found.page,
       pages: found.pages,

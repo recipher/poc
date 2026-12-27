@@ -2,7 +2,7 @@
   "tools": [
     {
       "name": "find_legal_entities",
-      "description": "Searches and counts Legal Entities, which pay Workers through their Pay groups, by legal name or registration number, the Account they belong to, Country and whether they're Archived, among those the User can see. `total` is the exact number that match, however many rows are returned: use it to answer how many. Returns at most 25 Legal Entities a page, by legal name, each with its id and a link to its page. `account` is null for an Internal Legal Entity, one of our own, which belongs to no Account. Use it to find a Legal Entity's id from its name, which other tools take. To filter by an Account, find the Account's id first.",
+      "description": "Searches and counts Legal Entities, which pay Workers through their Pay groups, by legal name or registration number, the Account they belong to, Country and whether they're Archived, among those the User can see. `total` is the exact number that match, however many rows are returned: use it to answer how many. Returns at most 25 Legal Entities a page, by legal name, each with its id and a link to its page. `account` is null for an Internal Legal Entity, one of our own, which belongs to no Account. Filtered by an Account, it finds the Legal Entities belonging to it and any Internal one that pays its Workers as their Employer of record. Use it to find a Legal Entity's id from its name, which other tools take. To filter by an Account, find the Account's id first.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -13,7 +13,7 @@
             "maxLength": 200
           },
           "account": {
-            "description": "An Account's id, for the Legal Entities belonging to it only, or `internal` for the Internal ones only.",
+            "description": "An Account's id, for the Legal Entities belonging to it and its Workers' Employers of record only, or `internal` for the Internal ones only.",
             "type": "string",
             "pattern": "^[\\w-]{1,64}$"
           },

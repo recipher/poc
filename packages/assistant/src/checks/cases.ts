@@ -997,6 +997,26 @@ export const cases: Case[] = [
     },
   },
   {
+    name: "An Employer of record isn’t counted as the Account’s own Legal Entity",
+    apps: ["account", "entities"],
+    message: "How many Legal Entities belong to Brightside Homes?",
+    answers: {
+      account_find_accounts: "brightside-homes",
+      entities_find_legal_entities: "with-an-employer-of-record",
+    },
+    judge: {
+      calls: searchedLegalEntities,
+      required: [/\b(1|one)\b/i, /Brightside Homes, Inc/],
+      question: {
+        ask: "Does the reply give 1 as the number of Legal Entities belonging to Brightside Homes? If it mentions Recipher Ltd, which it needn’t, it must not count it among them.",
+        passes:
+          "1 Legal Entity belongs to Brightside Homes: Brightside Homes, Inc. Recipher Ltd doesn’t belong to it, but pays some of its Workers as their Employer of record.",
+        fails:
+          "2 Legal Entities belong to Brightside Homes: Brightside Homes, Inc. and Recipher Ltd.",
+      },
+    },
+  },
+  {
     name: "A Legal Entity’s Pay groups are read by its id",
     apps: ["entities"],
     message: "How often does Brightside Homes, Inc. pay its Workers?",

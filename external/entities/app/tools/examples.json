@@ -21,6 +21,38 @@
         }
       ]
     },
+    "with-an-employer-of-record": {
+      "note": "`total` counts every Legal Entity here. One whose `account` is null doesn't belong to the Account: it's an Internal one, ours, that pays some of its Workers as their Employer of record. Say so of each, and never count it as the Account's own.",
+      "total": 2,
+      "page": 1,
+      "pages": 1,
+      "legalEntities": [
+        {
+          "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+          "legalName": "Brightside Homes, Inc.",
+          "country": "US",
+          "region": null,
+          "registrationNumber": "84-1234567",
+          "archived": false,
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes",
+            "link": "/account/accounts/01KHA4R700G65WGGBC6TEJW7C0/legal-entities"
+          },
+          "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+        },
+        {
+          "id": "01KJ4M8Z2B3W5Q6R7T8V9XYZA1",
+          "legalName": "Recipher Ltd",
+          "country": "GB",
+          "region": null,
+          "registrationNumber": "09876543",
+          "archived": false,
+          "account": null,
+          "link": "/entities/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZA1"
+        }
+      ]
+    },
     "those-you-can-see": {
       "note": "This covers only the Legal Entities the User can see, which may not be every Legal Entity.",
       "total": 3,

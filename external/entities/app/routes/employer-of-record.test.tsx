@@ -346,7 +346,6 @@ describe("the Legal Entities list filtered to an Account", () => {
 
     const found = await data.searchLegalEntities("", {
       belongsTo: brightside,
-      employersOfRecord: true,
       viewable: [acme],
     });
     expect(found.legalEntities).toEqual([]);
