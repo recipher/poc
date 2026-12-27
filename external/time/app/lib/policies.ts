@@ -5,12 +5,7 @@
  */
 import { countryName, isCountry } from "@poc/ui/lib/countries";
 
-import {
-  caseCountText,
-  casesValues,
-  occasionAmountValues,
-  type OccasionCases,
-} from "./cases.ts";
+import { caseCountText, type OccasionCases } from "./cases.ts";
 import { monthsText, shortDayText } from "./days.ts";
 import {
   blocksText,
@@ -25,8 +20,6 @@ import {
 } from "./rolling-setting.ts";
 import type { SchedulingRule } from "./scheduling.ts";
 import { mostStepYears, type Steps } from "./steps.ts";
-import { stepsValues } from "./steps-form.ts";
-import { amountValues } from "./amount-values.ts";
 import { mostLeaveYearDay } from "./leave-year-setting.ts";
 
 /** The longest a Standard day may be, in minutes: 24h. */
@@ -923,62 +916,6 @@ export const pauserValues = (
 ): Record<string, string> =>
   Object.fromEntries(pausedBy.map((typeId) => [pauserField(typeId), "on"]));
 
-/** The fields of the form that sets a Type's settings in a Policy. */
-export const settingsFields = [
-  "counts",
-  "unit",
-  "inheritedUnit",
-  "approval",
-  "backdating",
-  "backdatingDays",
-  "allowance",
-  "allowanceMinutes",
-  "accrual",
-  "waitingPeriod",
-  "waitingPeriodLength",
-  "waitingPeriodVariant",
-  "carriesOver",
-  "carryOverNoLimit",
-  "carryOverCap",
-  "carryOverCapMinutes",
-  "carryOverExpiry",
-  "secondTier",
-  "secondTierNoLimit",
-  "secondTierCap",
-  "secondTierCapMinutes",
-  "secondTierExpiry",
-  "deficitCarries",
-  "protectedBy",
-  "schedulingRules",
-  "steps",
-  "stepsCountFrom",
-  "rollingAllowance",
-  "rollingAllowanceMinutes",
-  "rollingLength",
-  "rollingLengthUnit",
-  "rollingRuns",
-  "occasionGives",
-  "cases",
-  "noFixedAmount",
-  "occasionAllowance",
-  "occasionAllowanceMinutes",
-  "deadlineBy",
-  "deadlineCount",
-  "deadlineUnit",
-  "arrivalUnit",
-  "noLimit",
-  "arrivalAllowance",
-  "arrivalAllowanceMinutes",
-  "several",
-  "arrivalAllowanceForSeveral",
-  "arrivalAllowanceForSeveralMinutes",
-  "windowOpensWeeks",
-  "windowCloses",
-  "windowClosesUnit",
-  "blocksLimited",
-  "mostBlocks",
-] as const;
-
 /** The form's fields for each of `protectedBy`, as `protectorField` names them. */
 export const protectorValues = (
   protectedBy: readonly Protector[],
@@ -991,137 +928,6 @@ export const protectorValues = (
   );
 
 /**
- * The form's fields that set `settings` whole, as the settings form sends
- * them: a field ticked is present, one not ticked absent. Counting per
- * Leave year or per Rolling period with its unit left to the layers above, its amounts are in
- * `inherited`, the unit they come to.
- */
-export function settingsValues(
-  { approval, backdating, counting }: TypeSettings,
-  inherited: DayUnit = "days",
-): Record<string, string> {
-  const unit = counting.unit ?? undefined;
-  return {
-    ...(approval && { approval: "on" }),
-    backdating: typeof backdating === "number" ? "days" : backdating,
-    ...(typeof backdating === "number" && {
-      backdatingDays: String(backdating),
-    }),
-    counts: counting.per,
-    ...(unit && { unit }),
-    ...byCounting<Record<string, string>>(counting, {
-      none: () => ({}),
-      leaveYear: ({
-        unit = inherited,
-        allowance,
-        steps,
-        carryOver,
-        proRate,
-        accrual,
-        pausedBy = [],
-        waitingPeriod,
-        schedulingRules = [],
-      }) => {
-        const [first, second] = carryOver.tiers;
-        return {
-          ...(counting.unit === undefined && {
-            unit: inheritUnit,
-            inheritedUnit: inherited,
-          }),
-          ...amountValues("allowance", allowance, unit),
-          // Sent as unticked, or not at all where it's left to the layer above.
-          ...(proRate != null && {
-            proRateShown: "on",
-            ...(proRate && { proRate: "on" }),
-          }),
-          ...(accrual && { accrual }),
-          ...(waitingPeriod &&
-            (waitingPeriod === "none"
-              ? { waitingPeriod }
-              : {
-                  waitingPeriod: waitingPeriod.unit,
-                  waitingPeriodLength: String(waitingPeriod.length),
-                  waitingPeriodVariant: waitingPeriod.variant,
-                })),
-          ...(first.cap !== null && {
-            carriesOver: "on",
-            ...(first.cap === unlimited
-              ? { carryOverNoLimit: "on" }
-              : amountValues("carryOverCap", first.cap, unit)),
-            carryOverExpiry: expiryValue(first.expiryMonths),
-          }),
-          ...(first.cap !== null &&
-            second && {
-              secondTier: "on",
-              ...(second.cap === unlimited
-                ? { secondTierNoLimit: "on" }
-                : second.cap === null
-                  ? {}
-                  : amountValues("secondTierCap", second.cap, unit)),
-              secondTierExpiry: expiryValue(second.expiryMonths),
-            }),
-          ...(carryOver.deficitCarries && { deficitCarries: "on" }),
-          ...protectorValues(carryOver.protectedBy),
-          ...pauserValues(pausedBy),
-          ...schedulingRulesValues(schedulingRules),
-          ...stepsValues(steps, unit),
-        };
-      },
-      rolling: ({ unit, allowance, length, runs, proRate }) => ({
-        ...(unit === undefined && {
-          unit: inheritUnit,
-          inheritedUnit: inherited,
-        }),
-        ...amountValues("rollingAllowance", allowance, unit ?? inherited),
-        rollingLength: String(length.count),
-        rollingLengthUnit: length.unit,
-        rollingRuns: runs,
-        ...(proRate && { proRate: "on" }),
-      }),
-      occasion: ({ unit, proRate, gives }) => ({
-        ...("cases" in gives
-          ? casesValues(
-              gives.cases.map((one) => ({
-                name: one.name,
-                ...occasionAmountValues(one, unit),
-              })),
-            )
-          : occasionAmountValues(gives, unit)),
-        ...(proRate && { proRate: "on" }),
-      }),
-      arrival: ({
-        unit,
-        allowance,
-        allowanceForSeveral,
-        window,
-        mostBlocks,
-      }) => ({
-        arrivalUnit: unit,
-        ...(allowance === null
-          ? { noLimit: "on" }
-          : amountValues("arrivalAllowance", allowance, unit)),
-        ...(allowance !== null &&
-          allowanceForSeveral !== null && {
-            several: "on",
-            ...amountValues(
-              "arrivalAllowanceForSeveral",
-              allowanceForSeveral,
-              unit,
-            ),
-          }),
-        windowOpensWeeks: String(window.opensWeeksBefore),
-        windowCloses: String(window.closes.count),
-        windowClosesUnit: window.closes.unit,
-        ...(mostBlocks !== null && {
-          blocksLimited: "on",
-          mostBlocks: String(mostBlocks),
-        }),
-      }),
-    }),
-  };
-}
-
-/**
  * The form's field for a Type's Scheduling rules: JSON, the list in order,
  * absent for none.
  */
@@ -1129,10 +935,6 @@ export const schedulingRulesValues = (
   rules: readonly SchedulingRule[],
 ): Record<string, string> =>
   rules.length === 0 ? {} : { schedulingRules: JSON.stringify(rules) };
-
-/** How long a Tier's days last, as the form sends it: `never` for good. */
-const expiryValue = (months: number | null) =>
-  months === null ? "never" : String(months);
 
 /** The fields of the form that adds or renames a Type. */
 export const typeFields = ["typeName", "family"] as const;

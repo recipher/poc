@@ -15,11 +15,11 @@ import {
   type DayUnit,
   perYearOf,
   type PolicyEntry,
-  settingsValues,
   type Type,
   type TypeSettings,
   unitNames,
 } from "../../lib/policies";
+import { settingsValues } from "../../lib/type-settings/index";
 import { stepDifferences, stepsGiveLess } from "../../lib/step-differences";
 import {
   defaultStepsCountFrom,

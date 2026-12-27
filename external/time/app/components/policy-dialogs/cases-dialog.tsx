@@ -18,11 +18,11 @@ import {
   mostCases,
   type OccasionUnit,
   type PolicyEntry,
-  settingsValues,
   type Type,
   type TypeSettings,
   unitNames,
 } from "../../lib/policies";
+import { settingsValues } from "../../lib/type-settings/index";
 import { AboveGives, AddedTag } from "../case-marks";
 import { CaseLine } from "./case-line";
 import {

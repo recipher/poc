@@ -15,44 +15,22 @@ import { Form, Link, useFetcher, useLocation } from "react-router";
 import type { PolicyPageData } from "../data/policy-page.server";
 import { noneYetText, potAmountText } from "../lib/balance-text";
 import { sumText } from "../lib/entitlement-text";
-import { casesOf, casesText } from "../lib/cases";
-import { type Deadline, deadlineKinds } from "../lib/deadlines";
+import { casesIn, casesText } from "../lib/cases";
 import { leaveYearsText } from "../lib/leave-year-names";
 import {
-  type Counting,
-  doesNotCount,
   entrySummary,
   familyNames,
   fullTimeWeekText,
   holidaysText,
   isFamily,
-  type OccasionAmount,
-  occasionUnits,
-  type Protector,
-  type Tier,
-  tiersFrom,
   timesheetText,
-  unlimited,
-  type WaitingPeriodSetting,
-  type WaitingPeriodUnit,
-  waitingPeriodUnits,
-  type WaitingPeriodVariant,
-  waitingPeriodVariants,
-  type WindowCloseUnit,
-  windowCloseUnits,
 } from "../lib/policies";
 import { leaveYearText, monthNames } from "../lib/leave-year-setting";
-import { rollingLengthUnits, rollingRuns } from "../lib/rolling-setting";
 import type { PolicyFormResult } from "../lib/policy-forms";
-import type { SchedulingRule } from "../lib/scheduling";
-import {
-  defaultStepsCountFrom,
-  type Steps,
-  stepsCountFrom,
-} from "../lib/steps";
 import { allowanceInFullText } from "../lib/steps-text";
 import { sectionPaths } from "../lib/sections";
 import { durationText } from "../lib/timesheet";
+import { settingsOfChange } from "../lib/type-settings/index";
 import { PolicyGrid } from "./policy-grid";
 
 /** Below `md`, a way back from a Policy to the list of them. */
@@ -68,53 +46,6 @@ export function BackToPolicies() {
   );
 }
 
-/** A stored number, or `null`. */
-const numberOrNull = (value: unknown) =>
-  value === null ? null : Number(value);
-
-/** Whether `value` is what a Window's close is counted in. */
-const isWindowCloseUnit = (value: unknown): value is WindowCloseUnit =>
-  (windowCloseUnits as readonly unknown[]).includes(value);
-
-/**
- * The protecting Types a Policy Change holds of a Type: none in a Change
- * made before Protected days, or of a Type without them.
- */
-function changedProtectorsOf(value: unknown): Protector[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((protector: unknown) => {
-    const { typeId, expiryMonths } = (protector ?? {}) as Record<
-      string,
-      unknown
-    >;
-    return typeof typeId === "string"
-      ? [
-          {
-            typeId,
-            expiryMonths:
-              typeof expiryMonths === "number" ? expiryMonths : null,
-          },
-        ]
-      : [];
-  });
-}
-
-/**
- * A Tier as a Policy Change holds it: its cap, a number or no limit, in
- * minutes where it's in hours (`capMinutes`), and expiry.
- */
-const changedTierOf = ({
-  cap: capDays = null,
-  capMinutes = null,
-  expiryMonths = null,
-}: Record<string, unknown>): Tier => {
-  const cap = capMinutes ?? capDays;
-  return {
-    cap: cap === null ? null : cap === unlimited ? unlimited : Number(cap),
-    expiryMonths: expiryMonths === null ? null : Number(expiryMonths),
-  };
-};
-
 /**
  * What a Policy Change holds of a Type, as the Changes view says it: its
  * settings, its protecting Types named by `typeNames`, "Withdrawn", or
@@ -123,251 +54,19 @@ const changedTierOf = ({
 function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
   if (value === null) return "Not set here";
   if (value === "withdrawn") return "Withdrawn";
-  if (typeof value !== "object") return rawValue(value);
-  const {
-    approval,
-    backdating,
-    backdatingDays,
-    counts,
-    allowance,
-    allowanceMinutes,
-    steps,
-    carryOverCap = null,
-    carryOverCapMinutes = null,
-    carryOverExpiryMonths = null,
-    carryOverDeficit = false,
-    carryOverSecondTier = null,
-    arrivalUnit = null,
-    arrivalAllowance = null,
-    // No default: absent, it isn't in hours, where null is no limit.
-    arrivalAllowanceMinutes,
-    arrivalAllowanceForSeveral = null,
-    arrivalAllowanceForSeveralMinutes = null,
-    windowOpensWeeks = null,
-    windowCloses = null,
-    windowClosesUnit = null,
-    mostBlocks = null,
-    protectedBy,
-    proRate,
-    accrual,
-    pausedBy,
-    waitingPeriod,
-    schedulingRules,
-    occasion,
-    rolling,
-  } = value as Record<string, unknown>;
-  if (
-    typeof approval !== "boolean" ||
-    typeof counts !== "boolean" ||
-    !["none", "days", "unlimited"].includes(backdating as string)
-  ) {
-    return rawValue(value);
-  }
-  const perOccasion = changedOccasionOf(occasion);
-  const cases = perOccasion && casesOf(perOccasion.gives);
+  const settings = settingsOfChange(value);
+  if (!settings) return rawValue(value);
   const summary = entrySummary(
-    {
-      approval,
-      backdating:
-        backdating === "days"
-          ? Number(backdatingDays)
-          : (backdating as "none" | "unlimited"),
-      // Only a Change of a Type counted per Rolling period, per Occasion or
-      // per Arrival has its settings.
-      counting:
-        perOccasion ??
-        changedRollingOf(rolling) ??
-        (arrivalUnit !== null
-          ? {
-              per: "arrival",
-              // Only a Change of one in hours has the minutes, its unit
-              // written as days.
-              ...(arrivalAllowanceMinutes !== undefined
-                ? {
-                    unit: "hours" as const,
-                    allowance: numberOrNull(arrivalAllowanceMinutes),
-                    allowanceForSeveral: numberOrNull(
-                      arrivalAllowanceForSeveralMinutes,
-                    ),
-                  }
-                : {
-                    unit: arrivalUnit === "days" ? "days" : "weeks",
-                    allowance: numberOrNull(arrivalAllowance),
-                    allowanceForSeveral: numberOrNull(
-                      arrivalAllowanceForSeveral,
-                    ),
-                  }),
-              window: {
-                opensWeeksBefore: Number(windowOpensWeeks),
-                closes: {
-                  count: Number(windowCloses),
-                  unit: isWindowCloseUnit(windowClosesUnit)
-                    ? windowClosesUnit
-                    : "years",
-                },
-              },
-              mostBlocks: numberOrNull(mostBlocks),
-            }
-          : counts
-            ? {
-                per: "leaveYear",
-                ...(typeof allowanceMinutes === "number"
-                  ? { unit: "hours" as const, allowance: allowanceMinutes }
-                  : { allowance: Number(allowance) }),
-                ...(changedStepsOf(steps) && { steps: changedStepsOf(steps) }),
-                // A Change made before carry-over has none of the rule's fields:
-                // the Type carried nothing and wrote a deficit off.
-                carryOver: {
-                  // Only a Change of a rule with two Tiers has the second:
-                  // one from before reads as one Tier.
-                  tiers: tiersFrom(
-                    changedTierOf({
-                      cap: carryOverCap,
-                      capMinutes: carryOverCapMinutes,
-                      expiryMonths: carryOverExpiryMonths,
-                    }),
-                    typeof carryOverSecondTier === "object" &&
-                      carryOverSecondTier !== null
-                      ? changedTierOf(
-                          carryOverSecondTier as Record<string, unknown>,
-                        )
-                      : undefined,
-                  ),
-                  deficitCarries: carryOverDeficit === true,
-                  protectedBy: changedProtectorsOf(protectedBy),
-                },
-                ...(proRate === false && { proRate }),
-                ...((accrual === "monthly" || accrual === "upfront") && {
-                  accrual,
-                }),
-                ...(Array.isArray(pausedBy) && {
-                  pausedBy: pausedBy.filter(
-                    (id): id is string => typeof id === "string",
-                  ),
-                }),
-                ...(changedWaitingPeriodOf(waitingPeriod) && {
-                  waitingPeriod: changedWaitingPeriodOf(waitingPeriod),
-                }),
-                // Only counted, so a kind it doesn't know still counts.
-                ...(Array.isArray(schedulingRules) &&
-                  schedulingRules.length > 0 && {
-                    schedulingRules: schedulingRules as SchedulingRule[],
-                  }),
-              }
-            : doesNotCount),
-    },
+    settings,
     (id) => typeNames[id],
     // Its Steps too, as the old figures show nowhere else.
     allowanceInFullText,
   );
   // Each Case in full, in order, as a change to one, or their order, is.
-  return cases ? `${summary}: ${casesText(cases, perOccasion.unit)}` : summary;
-}
-
-/**
- * A Type's Steps as a Change holds them, their Allowances in the unit it was
- * in when made, or nothing where it had none.
- */
-function changedStepsOf(value: unknown): Steps | undefined {
-  if (typeof value !== "object" || value === null) return undefined;
-  const { countFrom, list } = value as Record<string, unknown>;
-  if (!Array.isArray(list)) return undefined;
-  return {
-    countFrom:
-      stepsCountFrom.find((known) => known === countFrom) ??
-      defaultStepsCountFrom,
-    list: list.map((step: Record<string, unknown> | null) => ({
-      months: Number(step?.months),
-      allowance: Number(step?.allowanceMinutes ?? step?.allowance),
-    })),
-  };
-}
-
-/** How a Change says a Type counts per Occasion, or nothing where it doesn't. */
-function changedOccasionOf(
-  value: unknown,
-): Extract<Counting, { per: "occasion" }> | undefined {
-  if (typeof value !== "object" || value === null) return undefined;
-  const { unit, proRate, gives } = value as Record<string, unknown>;
-  const { cases } = (gives ?? {}) as Record<string, unknown>;
-  return {
-    per: "occasion",
-    unit: occasionUnits.find((known) => known === unit) ?? "days",
-    proRate: proRate === true,
-    gives: Array.isArray(cases)
-      ? {
-          cases: cases.map((one: { name?: unknown } | null) => ({
-            name: typeof one?.name === "string" ? one.name : "",
-            ...amountFromChange(one),
-          })),
-        }
-      : amountFromChange(gives),
-  };
-}
-
-/** What a Change says an Occasion, or one of its Cases, is given. */
-function amountFromChange(value: unknown): OccasionAmount {
-  const {
-    allowance = null,
-    deadline = null,
-    mostBlocks = null,
-  } = (value ?? {}) as Record<string, unknown>;
-  return {
-    allowance: numberOrNull(allowance),
-    deadline: changedDeadlineOf(deadline),
-    mostBlocks: numberOrNull(mostBlocks),
-  };
-}
-
-/** A Deadline as a Change holds it, or `null` for none. */
-function changedDeadlineOf(value: unknown): Deadline | null {
-  if (typeof value !== "object" || value === null) return null;
-  const { by, count, unit } = value as Record<string, unknown>;
-  const kind = deadlineKinds.find((known) => known === by);
-  return kind && isWindowCloseUnit(unit)
-    ? { by: kind, count: Number(count), unit }
-    : null;
-}
-
-/**
- * How a Change says a Type counts per Rolling period, its amount in the
- * unit it was in when made, or nothing where it doesn't.
- */
-function changedRollingOf(value: unknown): Counting | undefined {
-  if (typeof value !== "object" || value === null) return undefined;
-  const { allowance, allowanceMinutes, length, runs, proRate } =
-    value as Record<string, unknown>;
-  const { count, unit } = (length ?? {}) as Record<string, unknown>;
-  const inHours = typeof allowanceMinutes === "number";
-  return {
-    per: "rolling",
-    unit: inHours ? "hours" : "days",
-    allowance: Number(inHours ? allowanceMinutes : allowance),
-    length: {
-      count: Number(count),
-      unit: rollingLengthUnits.find((known) => known === unit) ?? "months",
-    },
-    runs: rollingRuns.find((known) => known === runs) ?? "backward",
-    proRate: proRate === true,
-  };
-}
-
-/** A Waiting period as a Change holds it, or nothing for anything else. */
-function changedWaitingPeriodOf(
-  value: unknown,
-): WaitingPeriodSetting | undefined {
-  if (value === "none") return "none";
-  if (typeof value !== "object" || value === null) return undefined;
-  const { length, unit, variant } = value as Record<string, unknown>;
-  return typeof length === "number" &&
-    waitingPeriodUnits.includes(unit as WaitingPeriodUnit) &&
-    waitingPeriodVariants.includes(variant as WaitingPeriodVariant)
-    ? {
-        length,
-        unit: unit as WaitingPeriodUnit,
-        variant: variant as WaitingPeriodVariant,
-      }
-    : undefined;
+  const listed = casesIn(settings);
+  return listed
+    ? `${summary}: ${casesText(listed.cases, listed.unit)}`
+    : summary;
 }
 
 /**

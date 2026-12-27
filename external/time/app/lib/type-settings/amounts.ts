@@ -75,3 +75,16 @@ export const amountMessage = (unit: Unit | undefined) =>
       : unit === "hours"
         ? messages.allowanceHours
         : messages.allowance;
+
+/** An amount as a pair of columns holds it: whole minutes in hours, else `numeric` days. */
+export const storedAmount = (unit: Unit, value: number | null) =>
+  unit === "hours"
+    ? { days: null, minutes: value }
+    : { days: value === null ? null : String(value), minutes: null };
+
+/** An amount in `unit` read back from its pair of columns. */
+export const amountStored = (
+  unit: Unit,
+  days: string | null,
+  minutes: number | null,
+) => (unit === "hours" ? minutes : days === null ? null : Number(days));

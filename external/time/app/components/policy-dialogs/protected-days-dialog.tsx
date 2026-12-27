@@ -12,7 +12,6 @@ import {
   byCounting,
   protectedExpiryMonths,
   protectorField,
-  settingsValues,
   type PolicyEntry,
   type Protector,
   type TypeSettings,
@@ -20,6 +19,7 @@ import {
   countsInHours,
   type DayUnit,
 } from "../../lib/policies";
+import { settingsValues } from "../../lib/type-settings/index";
 import { monthsText } from "../../lib/days";
 import { tickClass, useDialogForm } from "../../lib/dialog-form";
 import { Buttons, FormDialog, FormError } from "./dialog-parts";

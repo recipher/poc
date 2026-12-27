@@ -4,7 +4,6 @@
 
 import type {
   WaitingPeriod,
-  WaitingPeriodSetting,
   WaitingPeriodUnit,
   WaitingPeriodVariant,
 } from "../lib/policies.ts";
@@ -34,25 +33,3 @@ export const waitingPeriodColumns = (
   waitingPeriodUnit: waitingPeriod?.unit ?? null,
   waitingPeriodVariant: waitingPeriod?.variant ?? null,
 });
-
-/**
- * A Policy layer's Waiting period setting from its row's `columns`: none
- * over the layer above where its length is 0, and `null`, left to the
- * layer above, where it has no length.
- */
-export const waitingPeriodSettingFrom = (
-  columns: WaitingPeriodColumns,
-): WaitingPeriodSetting | null =>
-  columns.waitingPeriodLength === 0 ? "none" : waitingPeriodFrom(columns);
-
-/**
- * The columns that hold a Policy layer's Waiting period `setting`: none
- * over the layer above as a length of 0, and one left to the layer above
- * as all null.
- */
-export const waitingPeriodSettingColumns = (
-  setting: WaitingPeriodSetting | null,
-): WaitingPeriodColumns =>
-  setting === "none"
-    ? { ...waitingPeriodColumns(null), waitingPeriodLength: 0 }
-    : waitingPeriodColumns(setting);

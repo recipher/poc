@@ -14,13 +14,13 @@ import type { Resolved } from "../../lib/effective-policy";
 import {
   byCounting,
   countsInHours,
-  settingsValues,
   type DayUnit,
   type FullTimeWeek,
   type PolicyEntry,
   type Type,
   type TypeSettings,
 } from "../../lib/policies";
+import { settingsValues } from "../../lib/type-settings/index";
 import { type LeaveYear, monthNames } from "../../lib/leave-year-setting";
 import {
   contradictionsOf,

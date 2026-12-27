@@ -5,6 +5,7 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { isFullTimeWeek, type PolicyEntry } from "../lib/policies.ts";
+import { changeValueOf } from "../lib/type-settings/index.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
   readPoliciesInUse,
@@ -16,7 +17,7 @@ import type {
   SetPolicyTypeResult,
   WithdrawPolicyTypeResult,
 } from "./policies-data.ts";
-import { changeValueOf, lockedPolicy } from "./policy-rows.server.ts";
+import { lockedPolicy } from "./policy-rows.server.ts";
 import { entryRefusal, unitAbove } from "./policy-layers.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { recordPolicyStartedCounting } from "./counting-since.server.ts";
