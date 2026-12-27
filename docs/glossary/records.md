@@ -2,7 +2,7 @@
 
 The business records the **Apps** keep, **Workers** and **Accounts**, the **Notes** written about them, and how their changes are kept and shared between **Apps**. The **History** of a **Holiday**, of a **Legal Entity** and of Time's **Time off**, **Types**, **Policies** and **Working patterns** is kept the same way, and **Legal Entities**, **Time off** and **Types** are shared the same way.
 
-Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session**, **Administrator**, **Account role**, **Settings** and **Email change** from [Identity](identity.md), **Holiday**, **Sync** and **Country** from [Holidays](holidays.md), and **Legal Entity**, **Internal Legal Entity**, **Employer of record**, **Pay group**, **Closure** and **Worked Holiday** from [Entities](entities.md), and **Time off**, **Type**, **Policy**, **Adjustment**, **Working pattern** and **Length of service** from [Time](time.md).
+Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session**, **Administrator**, **Account role**, **Settings** and **Email change** from [Identity](identity.md), **Holiday**, **Sync** and **Country** from [Holidays](holidays.md), **Legal Entity**, **Internal Legal Entity**, **Employer of record**, **Pay group**, **Closure** and **Worked Holiday** from [Entities](entities.md), **Time off**, **Type**, **Policy**, **Adjustment**, **Working pattern** and **Length of service** from [Time](time.md), and **Transfer** and **File request** from [Files](files.md).
 
 ## Language
 
@@ -62,7 +62,7 @@ One write to a **Worker**, **Account**, **Holiday**, **Legal Entity**, **Time of
 _Avoid_: Audit entry, audit log, revision, version, Event
 
 **History**:
-Every **Change** to one **Worker**, **Account**, **Holiday**, **Legal Entity**, **Time off**, **Type**, **Policy**, **Carry-over**, **Working pattern**, day of a **Timesheet**, **Pay run** or **Milestone** of a **Pay run**, which can never be altered or removed. A record that existed before **History** was kept starts with a **Change** by **System** that holds its state at that moment.
+Every **Change** to one **Worker**, **Account**, **Holiday**, **Legal Entity**, **Time off**, **Type**, **Policy**, **Carry-over**, **Working pattern**, day of a **Timesheet**, **Pay run** or **Milestone** of a **Pay run**, which can never be altered or removed. A record that existed before **History** was kept starts with a **Change** by **System** that holds its state at that moment. The one exception is Files: the History of a **Transfer** or **File request** is deleted with it after six years, and loses its title and file names if an **Administrator** erases it.
 _Avoid_: Audit log, audit trail, changelog
 
 **Copy**:
