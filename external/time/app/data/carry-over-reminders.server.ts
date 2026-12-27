@@ -21,50 +21,30 @@ import {
 } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { entitlementOf } from "../lib/balances.ts";
 import { type CarryOver, reminderLead } from "../lib/carry-overs.ts";
 import { addDays, partsOf } from "../lib/days.ts";
-import { type EffectivePolicy, proRateByOf } from "../lib/effective-policy.ts";
-import { floatingOf } from "../lib/floating-holidays.ts";
 import {
-  leaveYearAfter,
   type LeaveYearBounds,
   leaveYearHolding,
-  leaveYearsOf,
+  leaveYearsHolding,
 } from "../lib/leave-year.ts";
 import { carriedYearOf } from "../lib/leave-year-names.ts";
-import {
-  byCounting,
-  type DayUnit,
-  type TierNumber,
-  waitingPeriodIn,
-} from "../lib/policies.ts";
+import { byCounting, type DayUnit, type TierNumber } from "../lib/policies.ts";
 import { yearUsesOf } from "../lib/protected-days.ts";
+import { eachApart } from "./carry-overs.server.ts";
 import {
-  announcesNothing,
-  averageDaysOf,
-  eachApart,
-} from "./carry-overs.server.ts";
-import { readCarryOvers } from "./held-carry-overs.server.ts";
-import { readAdjustments } from "./held-adjustments.server.ts";
-import { readHeldHolidays } from "./held-holidays.server.ts";
+  leaveYearFigures,
+  type WorkerFacts,
+  type WorkerFigures,
+} from "./leave-year-figures.server.ts";
 import { carriedToOf, passingOf } from "./protected-days.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
-import { createTimeOffReads } from "./time-off-reads.server.ts";
 import {
+  type EffectivePolicies,
   effectivePolicies,
   policyWorkerColumns,
 } from "./effective-policies.server.ts";
 import { dayInUnit } from "../lib/units.ts";
-
-/** A Worker as a reminder reads them, with their Effective Policy today. */
-interface RemindedWorker {
-  workerId: string;
-  startDate: string;
-  serviceDate: string | null;
-  leavingDate: string | null;
-  policy: EffectivePolicy;
-}
 
 /**
  * What may be due a reminder, with its Type's name: a Tier part of a
@@ -72,7 +52,8 @@ interface RemindedWorker {
  * its Protected days, or days carried by the ordinary rule passing through
  * it, the one in the latest Carry-over its days have passed into.
  */
-type Candidate = RemindedWorker & {
+interface Candidate {
+  workerId: string;
   carryOverId: string;
   typeId: string;
   typeName: string;
@@ -88,7 +69,7 @@ type Candidate = RemindedWorker & {
   protector: { id: string; name: string } | null;
   /** Whether it has been reminded of. */
   reminded: boolean;
-};
+}
 
 /** A Tier part or a part beyond it, as the candidates' queries read it. */
 interface PartRow {
@@ -144,14 +125,13 @@ export async function remindCarryOvers(
   db: Kysely<DB>,
   today: string,
 ): Promise<number> {
-  const due = (await nearingUseBy(db, today)).filter(
-    ({ reminded }) => !reminded,
-  );
+  const { nearing, policies } = await nearingUseBy(db, today);
+  const due = nearing.filter(({ reminded }) => !reminded);
   return eachApart(
     db,
     due,
     async (trx, candidate) =>
-      (await remindCarryOver(trx, candidate, today)) ? 1 : 0,
+      (await remindCarryOver(trx, candidate, { today, policies })) ? 1 : 0,
     {
       failure: (candidate) =>
         candidate.protector
@@ -174,25 +154,30 @@ export async function countExpiringCarryOvers(
   workerId: string,
   today: string,
 ): Promise<number> {
-  let expiring = 0;
-  for (const candidate of await nearingUseBy(db, today, workerId)) {
-    const { unused } = await unusedOf(db, candidate, today);
-    if (unused > 0) expiring += 1;
-  }
-  return expiring;
+  const { nearing, policies } = await nearingUseBy(db, today, workerId);
+  if (nearing.length === 0) return 0;
+  const figures = await leaveYearFigures(db, [workerId], {
+    today,
+    years: yearsOf(nearing),
+    policies,
+  });
+  return nearing.filter(
+    (candidate) => unusedOf(figures.get(workerId), candidate, today).unused > 0,
+  ).length;
 }
 
 /**
  * Every part of a Carry-over within `reminderLead` days of its use-by date
  * on `today`, not yet expired, as `remindCarryOvers` says of its Worker and
  * its Type, reminded of or not: of the Worker with `workerId` alone, if
- * given. Whether any of its days are unused is `unusedOf`'s to say.
+ * given, with the Policies it read. Whether any of its days are unused is
+ * `unusedOf`'s to say.
  */
 async function nearingUseBy(
   db: Kysely<DB>,
   today: string,
   workerId?: string,
-): Promise<Candidate[]> {
+): Promise<{ nearing: Candidate[]; policies: EffectivePolicies }> {
   // Every Tier part and every part beyond them near its use-by date in a
   // Carry-over into a year begun, reminded or not: days pass from one
   // Carry-over into the next, and are reminded once, as the latest.
@@ -242,15 +227,14 @@ async function nearingUseBy(
       ]),
     )
     .execute();
-  const { policyOf } = await effectivePolicies(db);
+  const policies = await effectivePolicies(db);
   /**
-   * The Worker of `row` with their Effective Policy today, where the
-   * Type counts against an Entitlement in it: days carried of a Type
-   * that no longer counts add to nothing.
+   * Whether the Type of `row` counts against an Entitlement in its Worker's
+   * Effective Policy today: days carried of one that no longer does add to
+   * nothing.
    */
-  const counting = (row: PartRow) => {
-    const policy = policyOf(row);
-    const counts = policy.types.some(
+  const counts = (row: PartRow) =>
+    policies.policyOf(row).types.some(
       ({ type, settings }) =>
         type.id === row.typeId &&
         byCounting(settings.counting, {
@@ -261,16 +245,6 @@ async function nearingUseBy(
           arrival: () => false,
         }),
     );
-    return counts
-      ? {
-          workerId: row.workerId,
-          startDate: row.startDate,
-          serviceDate: row.serviceDate,
-          leavingDate: row.leavingDate,
-          policy,
-        }
-      : undefined;
-  };
   // Each part by what it is however many Carry-overs it has passed into:
   // its Worker, Type, protecting Type (none for ordinary days), use-by
   // date and the year it came from, the Carry-over it began in first. The
@@ -291,10 +265,9 @@ async function nearingUseBy(
   for (const chain of chains.values()) {
     const latest = chain.at(-1)!;
     if (Number(latest.days ?? latest.minutes ?? 0) <= 0) continue;
-    const worker = counting(latest);
-    if (!worker) continue;
+    if (!counts(latest)) continue;
     nearing.push({
-      ...worker,
+      workerId: latest.workerId,
       carryOverId: latest.carryOverId,
       typeId: latest.typeId,
       typeName: latest.typeName,
@@ -315,7 +288,7 @@ async function nearingUseBy(
       reminded: chain.some(({ remindedAt }) => remindedAt !== null),
     });
   }
-  return nearing;
+  return { nearing, policies };
 }
 
 /**
@@ -402,7 +375,7 @@ const chainKeyOf = (
 async function remindCarryOver(
   trx: Transaction<DB>,
   candidate: Candidate,
-  today: string,
+  { today, policies }: { today: string; policies: EffectivePolicies },
 ): Promise<boolean> {
   await lockWorker(trx, candidate.workerId);
   // As it is now, under the lock: another run may have reminded it, or a
@@ -431,7 +404,13 @@ async function remindCarryOver(
   // None where a corrected Start date has moved its dates since (ADR 0104).
   if (chain.length === 0) return false;
   if (chain.some(({ remindedAt }) => remindedAt !== null)) return false;
-  const { unit, unused } = await unusedOf(trx, candidate, today);
+  const { workerId } = candidate;
+  const figures = await leaveYearFigures(trx, [workerId], {
+    today,
+    years: yearsOf([candidate]),
+    policies,
+  });
+  const { unit, unused } = unusedOf(figures.get(workerId), candidate, today);
   if (unused <= 0) return false;
   await addToOutbox(trx, {
     source: timeSource,
@@ -476,97 +455,59 @@ async function remindCarryOver(
 }
 
 /**
+ * The Leave years `unusedOf` reads of the Worker of `candidates`: the one
+ * each one's Carry-over counts in, and the one after it.
+ */
+const yearsOf =
+  (candidates: readonly Candidate[]) =>
+  ({ leaveYears, carryOvers }: WorkerFacts) =>
+    leaveYearsHolding(
+      leaveYears,
+      carryOvers
+        .filter(({ id }) =>
+          candidates.some(({ carryOverId }) => carryOverId === id),
+        )
+        .flatMap(({ anchor }) => [
+          anchor,
+          addDays(leaveYearHolding(leaveYears, anchor).bounds.end, 1),
+        ]),
+    );
+
+/**
  * How many of `candidate`'s days are unused on its last day, as the
  * Entitlement of the Leave year its Carry-over counts in uses them on
- * `today`: soonest to lapse first (ADR 0085), a first Tier part's days as
- * its Carry-over's days carried, a second's as its part beside its
- * Protected days. A part that outlasts that
+ * `today`, by its Worker's `figures` in `yearsOf` it: soonest to lapse first
+ * (ADR 0085), a first Tier part's days as its Carry-over's days carried, a
+ * second's as its part beside its Protected days. A part that outlasts that
  * year passes into the next unused, and is used there before its date by
  * the next year's Standing Time off, soonest to lapse first, as a part
  * passing through. None where it can't be found, or has passed already.
  * In the unit the Type counts in today, minutes in hours, a Carry-over
  * fixed in the other converted at the average working day.
  */
-async function unusedOf(
-  db: Kysely<DB>,
+function unusedOf(
+  figures: WorkerFigures | undefined,
   candidate: Candidate,
   today: string,
-): Promise<{ unit: DayUnit; unused: number }> {
-  const { workerId, typeId, policy, protector, lastDay } = candidate;
-  const counting = policy.types.flatMap(({ type, settings }) =>
-    type.id === typeId
-      ? byCounting(settings.counting, {
-          none: () => [],
-          leaveYear: (perYear) => [perYear],
-          rolling: () => [],
-          occasion: () => [],
-          arrival: () => [],
-        })
-      : [],
-  )[0];
-  const unit = counting?.unit ?? "days";
-  const none = { unit, unused: 0 };
-  const allowance = counting?.allowance;
-  const everyCarryOver = await readCarryOvers(db, [workerId]);
-  const carryOvers = everyCarryOver.filter(
-    (carryOver) => carryOver.typeId === typeId,
+): { unit: DayUnit; unused: number } {
+  const { typeId, protector, lastDay } = candidate;
+  const carryOver = figures?.carryOvers.find(
+    ({ id }) => id === candidate.carryOverId,
   );
-  const carryOver = carryOvers.find(({ id }) => id === candidate.carryOverId);
-  if (allowance === undefined || !carryOver) return none;
-  const leaveYears = leaveYearsOf({
-    leaveYear: policy.leaveYear,
-    startDate: candidate.startDate,
-    carryOvers: everyCarryOver,
-  });
-  const leaveYear = leaveYearHolding(leaveYears, carryOver.anchor);
+  if (!figures || !carryOver) return { unit: "days", unused: 0 };
+  /** The figures of the Leave year holding `day`, one of those asked for. */
+  const yearHolding = (day: string) => {
+    const { start } = leaveYearHolding(figures.leaveYears, day).bounds;
+    return figures.years.find(
+      ({ leaveYear }) => leaveYear.bounds.start === start,
+    )!;
+  };
+  const { leaveYear, balances } = yearHolding(carryOver.anchor);
   const { bounds } = leaveYear;
-  const { bounds: next } = leaveYearAfter(leaveYears, bounds);
-  const reads = createTimeOffReads(db, SYSTEM, announcesNothing);
-  const [days, pausing, adjustments, held, { standardDay, averageOn }] =
-    await Promise.all([
-      reads.standingDays(
-        workerId,
-        bounds.start,
-        lastDay > bounds.end ? lastDay : bounds.end,
-        today,
-      ),
-      // What pauses its Accrual, a closed year's by the list its
-      // Carry-over stored (ADR 0097, ADR 0098).
-      reads.standingTimeOff(workerId, bounds.start, bounds.end),
-      readAdjustments(db, [workerId]),
-      readHeldHolidays(db, [workerId]),
-      averageDaysOf(db, workerId, today),
-    ]);
-  const ofType = days
-    .filter((day) => day.typeId === typeId)
-    .map(dayInUnit(unit));
-  const holidays = held.get(workerId);
-  const floatingInto = holidays && floatingOf(policy, holidays);
-  const entitlement = entitlementOf({
-    allowance,
-    steps: counting?.steps,
-    accrual: counting?.accrual ?? null,
-    paused: { by: counting?.pausedBy ?? [], pieces: pausing },
-    waitingPeriod: waitingPeriodIn(counting?.waitingPeriod),
-    bounds,
-    cutFrom: leaveYear.cutFrom,
-    employment: {
-      startDate: candidate.startDate,
-      serviceDate: candidate.serviceDate,
-      leavingDate: candidate.leavingDate,
-    },
-    adjustments: adjustments.filter((made) => made.typeId === typeId),
-    carryOvers,
-    use: { days: ofType, today },
-    held: floatingInto?.typeId === typeId ? floatingInto.held : undefined,
-    unit,
-    standardDay,
-    averageOn,
-    ...(holidays &&
-      counting?.proRate !== false && {
-        proRateBy: proRateByOf(policy, holidays),
-      }),
-  });
+  const balance = balances.find(({ type }) => type.id === typeId);
+  if (!balance) return { unit: "days", unused: 0 };
+  const { unit, entitlement } = balance;
+  const none = { unit, unused: 0 };
   const index = (entitlement.carryOvers ?? []).findIndex(
     ({ id }) => id === carryOver.id,
   );
@@ -599,6 +540,8 @@ async function unusedOf(
     entitlement,
     leaveYear,
   );
+  const { leaveYear: after, days } = yearHolding(addDays(bounds.end, 1));
+  const next = after.bounds;
   const into: CarryOver = {
     ...inUnit,
     id: "next",
@@ -615,7 +558,7 @@ async function unusedOf(
   const { partUses } = yearUsesOf({
     carryOvers: [into],
     own: 0,
-    days: ofType.filter(({ date }) => date >= next.start && date <= next.end),
+    days: days.filter((day) => day.typeId === typeId).map(dayInUnit(unit)),
     bounds: next,
     today,
   });

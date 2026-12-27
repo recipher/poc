@@ -9,6 +9,7 @@ import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { expiryDateOf } from "../lib/carry-overs.ts";
 import { doesNotCount } from "../lib/policies.ts";
+import { countQueries } from "../test/count-queries.ts";
 import { extendCarryOver } from "./carry-over-extensions.server.ts";
 import {
   countExpiringCarryOvers,
@@ -953,5 +954,20 @@ describe("Reminding of days that outlast a Leave year with paused days (ADR 0097
     );
     await remindCarryOvers(db, "2028-01-03");
     expect(await unusedToldTo(usingAll)).toEqual([]);
+  });
+
+  it("counts a Worker's in as many queries for two Types as for one", async () => {
+    const sanne = worker("Sanne Visser");
+    const counted = () =>
+      countQueries(db, (on) =>
+        countExpiringCarryOvers(on, sanne.id, "2027-03-10"),
+      );
+    await carried(sanne);
+    const one = await counted();
+    await carried(sanne, { typeId: accrued });
+    const two = await counted();
+
+    expect([one.value, two.value]).toEqual([1, 2]);
+    expect(two.queries).toBe(one.queries);
   });
 });
