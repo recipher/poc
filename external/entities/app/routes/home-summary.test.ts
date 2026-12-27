@@ -46,14 +46,16 @@ vi.mock("../lib/db.server", () => ({ entitiesDb: () => db.current }));
 const fga = vi.hoisted(() => ({ unavailable: false }));
 vi.mock("../lib/fga.server", async (original) => ({
   ...(await original<typeof import("../lib/fga.server")>()),
-  entitiesAsker: (email: string): FakeAsker =>
-    fakeAsker(
-      {
-        "app:entities": ["can_view", "can_use_tools"],
-        ...(email === alice.email && { "platform:poc": ["administrator"] }),
-      },
-      fga,
-    ),
+  fga: {
+    asker: (email: string): FakeAsker =>
+      fakeAsker(
+        {
+          "app:entities": ["can_view", "can_use_tools"],
+          ...(email === alice.email && { "platform:poc": ["administrator"] }),
+        },
+        fga,
+      ),
+  },
 }));
 
 const entitiesDatabase = await testDb<DB>();

@@ -34,25 +34,59 @@ vi.mock("@poc/fga", async (importOriginal) => {
   };
 });
 
-const { entitiesAdministratorCheck } = await import("./fga.server");
+/** The module as a server with `resource`'s links loads it. */
+async function loadWith(resource: Record<string, unknown>) {
+  sst.Resource = resource;
+  vi.resetModules();
+  return import("./fga.server");
+}
 
 const link = { apiUrl: "http://fga.test", storeId: "s", modelId: "m" };
 
-describe("entitiesAdministratorCheck", () => {
-  beforeEach(() => {
-    sst.Resource = {};
-    fga.links = [];
-    fga.checks = [];
-    fga.administrators = new Set(["user:alice@example.com"]);
+beforeEach(() => {
+  fga.links = [];
+  fga.checks = [];
+  fga.administrators = new Set(["user:alice@example.com"]);
+});
+
+describe("fga", () => {
+  it("reads as unavailable without Entities' FGA link, never as a no", async () => {
+    // Before the module loads, which takes console.error as it is then.
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { fga: entitiesFga } = await loadWith({});
+
+    await expect(
+      entitiesFga.asker("alice@example.com").check("app:entities", "can_view"),
+    ).rejects.toThrow(/isn't configured/);
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 
-  it("is missing without Entities' FGA link, so Entities starts no Impersonation", () => {
-    expect(entitiesAdministratorCheck()).toBeUndefined();
+  it("asks Entities' own FGA client as the User", async () => {
+    const { fga: entitiesFga } = await loadWith({ EntitiesFga: link });
+
+    await entitiesFga
+      .asker("bob@example.com")
+      .check("app:entities", "can_view");
+    expect(fga.links).toEqual([link]);
+    expect(fga.checks[0]?.body).toEqual({
+      user: "user:bob@example.com",
+      relation: "can_view",
+      object: "app:entities",
+    });
+  });
+});
+
+describe("entitiesAdministratorCheck", () => {
+  it("is missing without Entities' FGA link, so Entities starts no Impersonation", async () => {
+    const { entitiesAdministratorCheck } = await loadWith({});
+    expect(entitiesAdministratorCheck).toBeUndefined();
   });
 
   it("asks Entities' own FGA client whether the User is an Administrator, with HIGHER_CONSISTENCY", async () => {
-    sst.Resource = { EntitiesFga: link };
-    const isAdministrator = entitiesAdministratorCheck();
+    const { entitiesAdministratorCheck: isAdministrator } = await loadWith({
+      EntitiesFga: link,
+    });
 
     expect(await isAdministrator?.("alice@example.com")).toBe(true);
     expect(await isAdministrator?.("bob@example.com")).toBe(false);

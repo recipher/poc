@@ -34,25 +34,59 @@ vi.mock("@poc/fga", async (importOriginal) => {
   };
 });
 
-const { holidaysAdministratorCheck } = await import("./fga.server");
+/** The module as a server with `resource`'s links loads it. */
+async function loadWith(resource: Record<string, unknown>) {
+  sst.Resource = resource;
+  vi.resetModules();
+  return import("./fga.server");
+}
 
 const link = { apiUrl: "http://fga.test", storeId: "s", modelId: "m" };
 
-describe("holidaysAdministratorCheck", () => {
-  beforeEach(() => {
-    sst.Resource = {};
-    fga.links = [];
-    fga.checks = [];
-    fga.administrators = new Set(["user:alice@example.com"]);
+beforeEach(() => {
+  fga.links = [];
+  fga.checks = [];
+  fga.administrators = new Set(["user:alice@example.com"]);
+});
+
+describe("fga", () => {
+  it("reads as unavailable without Holidays' FGA link, never as a no", async () => {
+    // Before the module loads, which takes console.error as it is then.
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { fga: holidaysFga } = await loadWith({});
+
+    await expect(
+      holidaysFga.asker("alice@example.com").check("app:holidays", "can_view"),
+    ).rejects.toThrow(/isn't configured/);
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 
-  it("is missing without Holidays' FGA link, so Holidays starts no Impersonation", () => {
-    expect(holidaysAdministratorCheck()).toBeUndefined();
+  it("asks Holidays' own FGA client as the User", async () => {
+    const { fga: holidaysFga } = await loadWith({ HolidaysFga: link });
+
+    await holidaysFga
+      .asker("bob@example.com")
+      .check("app:holidays", "can_view");
+    expect(fga.links).toEqual([link]);
+    expect(fga.checks[0]?.body).toEqual({
+      user: "user:bob@example.com",
+      relation: "can_view",
+      object: "app:holidays",
+    });
+  });
+});
+
+describe("holidaysAdministratorCheck", () => {
+  it("is missing without Holidays' FGA link, so Holidays starts no Impersonation", async () => {
+    const { holidaysAdministratorCheck } = await loadWith({});
+    expect(holidaysAdministratorCheck).toBeUndefined();
   });
 
   it("asks Holidays' own FGA client whether the User is an Administrator, with HIGHER_CONSISTENCY", async () => {
-    sst.Resource = { HolidaysFga: link };
-    const isAdministrator = holidaysAdministratorCheck();
+    const { holidaysAdministratorCheck: isAdministrator } = await loadWith({
+      HolidaysFga: link,
+    });
 
     expect(await isAdministrator?.("alice@example.com")).toBe(true);
     expect(await isAdministrator?.("bob@example.com")).toBe(false);

@@ -13,7 +13,7 @@ import { createDb } from "@poc/db";
 import { appConnection } from "@poc/db/local/constants";
 import { memoryPublisher } from "@poc/events/server";
 import { fgaAsker, fgaReader, fgaReaderLink } from "@poc/fga";
-import { runToolScript } from "@poc/tools/script";
+import { toolScript } from "@poc/tools/script";
 
 import { createEntitiesData } from "../app/data/legal-entities.server.ts";
 import { slug } from "../app/lib/pages.ts";
@@ -26,31 +26,21 @@ const db = createDb<DB>(appConnection(slug), { max: 1 });
 /** The platform's checkout, two levels up, where its keys file is. */
 const platform = fileURLToPath(new URL("../../..", import.meta.url));
 
-try {
-  process.exitCode = await runToolScript({
-    slug,
-    tools: entitiesTools,
-    argv: process.argv.slice(2),
-    // Read once a Tool is run, so the usage needs no keys file.
-    asker: (email) =>
-      fgaAsker({
-        client: fgaReader(
-          fgaReaderLink(
-            { EntitiesFga: localFgaLink(platform) },
-            "EntitiesFga",
-          )!,
-        ),
-        email,
-      }),
-    context: (user, asker) => ({
-      // Tools only read: nothing is published.
-      entities: createEntitiesData(db, user, memoryPublisher()),
-      asker,
+await toolScript({
+  slug,
+  tools: entitiesTools,
+  // Read once a Tool is run, so the usage needs no keys file.
+  asker: (email) =>
+    fgaAsker({
+      client: fgaReader(
+        fgaReaderLink({ EntitiesFga: localFgaLink(platform) }, "EntitiesFga")!,
+      ),
+      email,
     }),
-  });
-} catch (error) {
-  console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
-} finally {
-  await db.destroy();
-}
+  context: (user, asker) => ({
+    // Tools only read: nothing is published.
+    entities: createEntitiesData(db, user, memoryPublisher()),
+    asker,
+  }),
+  close: () => db.destroy(),
+});

@@ -11,6 +11,8 @@
  * into a temporary directory, so a refused pack leaves `vendor/` as it was.
  * Then it replaces the tarballs in `vendor/`, points the `file:vendor/…`
  * specifiers at the new ones, runs `npm install`, and runs Time's checks.
+ * Last, it lists what the packages share that the old snapshot didn't: check
+ * whether Time has a copy of its own to drop.
  * Commit `vendor/`, `package.json` and the lockfile together.
  */
 import { execFileSync } from "node:child_process";
@@ -28,7 +30,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** A packed tarball's name: `poc-<name>-0.1.0-<sha>.tgz`. */
-const TARBALL = /^poc-([a-z-]+)-0\.1\.0-[0-9a-f]+\.tgz$/;
+const TARBALL = /^poc-([a-z-]+)-0\.1\.0-([0-9a-f]+)\.tgz$/;
 
 /** The vendored packages only the e2e needs, so dev dependencies. */
 const DEV_PACKAGES = ["stub"];
@@ -48,10 +50,22 @@ function fail(message: string): never {
   process.exit(1);
 }
 
+/** The commit the snapshot being replaced names, if there is one. */
+const since = (await readdir(VENDOR).catch(() => []))
+  .map((file) => TARBALL.exec(file)?.[2])
+  .find(Boolean);
+
+/** What `pack:poc` says is newly shared since then, or why it can't tell. */
+let shared: string;
+
 const packed = await mkdtemp(join(tmpdir(), "time-vendor-"));
 try {
   try {
-    run("npm", ["run", "pack:poc", "--", packed], platform);
+    run(
+      "npm",
+      ["run", "pack:poc", "--", packed, ...(since ? ["--since", since] : [])],
+      platform,
+    );
   } catch {
     fail(`the platform's pack:poc failed in ${platform}`);
   }
@@ -63,6 +77,11 @@ try {
     if (name) tarballs.set(name, file);
   }
   if (tarballs.size === 0) fail(`pack:poc packed nothing into ${packed}`);
+
+  // Not there if nothing is, or if the platform's checkout predates it.
+  shared = await readFile(join(packed, "newly-shared.txt"), "utf8").catch(
+    () => "",
+  );
 
   await rm(VENDOR, { recursive: true, force: true });
   await mkdir(VENDOR);
@@ -83,5 +102,10 @@ try {
   await rm(packed, { recursive: true, force: true });
 }
 
-run("npm", ["install"], ROOT);
-for (const check of CHECKS) run("npm", ["run", check], ROOT);
+try {
+  run("npm", ["install"], ROOT);
+  for (const check of CHECKS) run("npm", ["run", check], ROOT);
+} finally {
+  // Last, so the checks' output doesn't bury it, and even if one fails.
+  if (shared) console.log(`\n${shared}`);
+}

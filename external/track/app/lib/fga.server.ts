@@ -1,11 +1,5 @@
-import {
-  administratorCheck,
-  type Asker,
-  type CheckClient,
-  fgaAsker,
-  fgaReader,
-  fgaReaderLink,
-} from "@poc/fga";
+import { administratorCheck, fgaReader, fgaReaderLink } from "@poc/fga";
+import { routerFga } from "@poc/fga/react-router.server";
 import { Resource } from "sst";
 
 /**
@@ -15,29 +9,21 @@ import { Resource } from "sst";
  */
 export { fgaContext } from "@poc/fga/react-router.server";
 
-let client: CheckClient | undefined;
+const link = fgaReaderLink(Resource, "TrackFga");
 
 /**
- * Track's own read-only FGA client, a reader of `TrackFga`
- * (`infra/fga.ts`): the `track` client's on a deployed stage, the local
- * OpenFGA's `dev` store under `sst dev`. Undefined without the link.
+ * Track's own read-only FGA client, a reader of `TrackFga` (`infra/fga.ts`):
+ * the `track` client's on a deployed stage, the local OpenFGA's `dev`
+ * store under `sst dev`. Undefined without the link.
  */
-function trackClient(): CheckClient | undefined {
-  const link = fgaReaderLink(Resource, "TrackFga");
-  if (!link) return undefined;
-  client ??= fgaReader(link);
-  return client;
-}
+const client = link && fgaReader(link);
 
 /**
- * An asker for the User with `email`, through Track's own client. Make
- * one per request: it remembers its answers for the request.
+ * Track's FGA (ADR 0036), through its own client: the root's middleware puts
+ * `fga.asker(email)`, for the request's User, on the router context as
+ * `fgaContext`. Without `TrackFga`, every question throws `FgaUnavailable`.
  */
-export function trackAsker(email: string): Asker {
-  const client = trackClient();
-  if (!client) throw new Error("TrackFga isn't linked");
-  return fgaAsker({ client, email });
-}
+export const fga = routerFga(client);
 
 /**
  * Who may start an Impersonation, for `@poc/auth`'s `isAdministrator`: an
@@ -45,8 +31,4 @@ export function trackAsker(email: string): Asker {
  * as the platform's Apps ask through theirs. Missing without `TrackFga`,
  * so Track then starts none.
  */
-export function trackAdministratorCheck():
-  ((email: string) => Promise<boolean>) | undefined {
-  const client = trackClient();
-  return client && administratorCheck(client);
-}
+export const trackAdministratorCheck = client && administratorCheck(client);
