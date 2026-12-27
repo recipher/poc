@@ -4,6 +4,7 @@
  * inside it, so the recipient is settled before a file is chosen. An outsider
  * has one stream, with us, and nothing else.
  */
+import { ArrowLeftIcon } from "@heroicons/react/16/solid";
 import { AppHeader } from "@poc/chrome/components/app-header";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
@@ -221,6 +222,7 @@ export function Stream({
           className={cn("self-start", !back && "md:hidden")}
           onClick={back ?? (() => go({}))}
         >
+          <ArrowLeftIcon className="size-4" />
           {back ? "Back" : "Back to the list"}
         </Button>
       )}

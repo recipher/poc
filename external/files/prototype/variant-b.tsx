@@ -4,7 +4,11 @@
  * three steps with the review as the last. An outsider gets one page, in the
  * order they need it: what we want, what's for them, what they've sent.
  */
-import { ChevronRightIcon, FunnelIcon } from "@heroicons/react/16/solid";
+import {
+  ArrowLeftIcon,
+  ChevronRightIcon,
+  FunnelIcon,
+} from "@heroicons/react/16/solid";
 import { AppHeader } from "@poc/chrome/components/app-header";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
@@ -356,6 +360,7 @@ function Staff() {
               className="self-start"
               onClick={close}
             >
+              <ArrowLeftIcon className="size-4" />
               Back
             </Button>
             {t ? <TransferPage t={t} /> : r && <RequestPage r={r} />}
