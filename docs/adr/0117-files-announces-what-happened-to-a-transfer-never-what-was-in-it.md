@@ -31,7 +31,7 @@ Everything else goes out as `Transfer updated` or `File request updated`, which 
 
 ## Consequences
 
-- No App can keep a Copy of Transfers from these Events. One that needs to, such as Home, needs a decision of its own.
+- No App can keep a Copy of Transfers from these Events. One that needs to needs a decision of its own. Home doesn't: it asks Files for counts as its page loads ([0108](./0108-home-reads-copies-first-and-streams-only-what-another-app-must-work-out.md)).
 - Anyone with Files open could notice that some record changed, a Transfer still **Checking** included, but not whose or what. Opening its id says Not found.
 - An Event does hold the names of its two sides, and sometimes one email. A **Worker**'s name in a failed Event outlasts an Erase, as it does in the record.
 - Someone who has never opened Files is shown by email alone, unless they're a Worker: **Accounts**, **Operations teams** and **Payroll providers** keep their people by email. So who can open a Transfer often shows as emails.
