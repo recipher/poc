@@ -299,7 +299,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
 
 /**
  * What next Leave year's Carry-over will be, as the dialog says it: nothing
- * for a Worker who leaves by this one's end, who'll have none.
+ * where this one's end makes none.
  */
 function nextYearText({ entitlement, current }: AdjustedCell) {
   const { forecast, endsCarryingNothing } = entitlement;

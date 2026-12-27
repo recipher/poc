@@ -766,6 +766,30 @@ export const employedPast = (
 ) => leavingDate == null || leavingDate > end;
 
 /**
+ * Whether the end of the Leave year `bounds` makes a Carry-over of the Type
+ * with `typeId` for a Worker with these dates (ADR 0073): they're employed
+ * the day after it, and on a day in it or with one of `adjustments` made
+ * for it.
+ */
+export const makesCarryOver = (
+  { startDate, leavingDate }: { startDate: string; leavingDate: string | null },
+  typeId: string,
+  bounds: LeaveYearBounds,
+  adjustments: readonly { typeId: string; leaveYearStart: string }[],
+) =>
+  startDate <= addDays(bounds.end, 1) &&
+  employedPast(leavingDate, bounds) &&
+  // Before they started, it holds nothing to carry but an Adjustment, and
+  // closed, would cut down the next Leave year were its start to move.
+  (startDate <= bounds.end ||
+    adjustments.some(
+      (adjustment) =>
+        adjustment.typeId === typeId &&
+        adjustment.leaveYearStart >= bounds.start &&
+        adjustment.leaveYearStart <= bounds.end,
+    ));
+
+/**
  * The first day of the Leave year `bounds`' last three months, when its
  * Balances forecast its end: three months before the next year's first
  * day, clamped to a shorter month's last day.

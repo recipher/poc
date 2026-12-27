@@ -1793,6 +1793,15 @@ describe("the end of a Leave year a Worker isn't employed past", () => {
     { name: "Casey Leaver", leavingDate: "2026-12-31" },
     { name: "Drew Leaver", leavingDate: "2027-01-01" },
   ];
+  // Ones yet to start on that day, or on it: only with an Adjustment made
+  // for the Leave year does its end make the second kind a Carry-over.
+  const starters = [
+    { name: "Ellis Starter", startDate: "2027-02-01", adjusted: false },
+    { name: "Finley Starter", startDate: "2027-02-01", adjusted: true },
+    { name: "Gray Starter", startDate: "2027-01-01", adjusted: false },
+    { name: "Harper Starter", startDate: "2027-01-01", adjusted: true },
+    { name: "Indigo Starter", startDate: "2026-12-31", adjusted: false },
+  ];
 
   beforeAll(async () => {
     const study = await policies.addType({
@@ -1817,8 +1826,15 @@ describe("the end of a Leave year a Worker isn't employed past", () => {
     await owner
       .insertInto("workerCopies")
       .values(
-        leavers.map(({ name, leavingDate }, index) => ({
-          id: `01KH0000000000000000WL000${index}`,
+        [
+          ...leavers.map((leaver) => ({ startDate: "2020-01-06", ...leaver })),
+          ...starters.map(({ name, startDate }) => ({
+            name,
+            startDate,
+            leavingDate: null,
+          })),
+        ].map(({ name, startDate, leavingDate }, index) => ({
+          id: `01KH0000000000000000WK000${index}`,
           name,
           role: "Apprentice",
           status: "Active",
@@ -1826,7 +1842,7 @@ describe("the end of a Leave year a Worker isn't employed past", () => {
           country: "TO" as const,
           region: null,
           email: `leaver${index}@example.com`,
-          startDate: "2020-01-06",
+          startDate,
           leavingDate,
           accountId: null,
           payGroupId: null,
@@ -1835,6 +1851,20 @@ describe("the end of a Leave year a Worker isn't employed past", () => {
         })),
       )
       .execute();
+    for (const [index, { name, adjusted }] of starters.entries()) {
+      if (!adjusted) continue;
+      const made = await entitlements.addAdjustment(
+        {
+          workerId: `01KH0000000000000000WK000${leavers.length + index}`,
+          typeId: study.value.id,
+          days: 2,
+          reason: "Agreed before they start",
+          leaveYear: "this",
+        },
+        "2026-06-15",
+      );
+      if (!made.ok) throw new Error(`${name}'s Adjustment was refused`);
+    }
   });
 
   it("isn't forecast in the Carry-overs view, as no Carry-over will be made", async () => {
@@ -1856,7 +1886,7 @@ describe("the end of a Leave year a Worker isn't employed past", () => {
 
   /** What the Adjustment dialog says of `name`'s next Leave year on `today`. */
   async function nextYearOf(name: string, today: string) {
-    open("/entitlements?q=leaver", today);
+    open(`/entitlements?q=${encodeURIComponent(name)}`, today);
     fireEvent.click(await cell(name, "Study leave"));
     const shown = await dialog();
     fireEvent.click(shown.getByRole("radio", { name: /Next Leave year/ }));
@@ -1868,6 +1898,12 @@ describe("the end of a Leave year a Worker isn't employed past", () => {
     ["Blair Leaver", "2026-06-15"],
     ["Blair Leaver", "2026-11-01"],
     ["Casey Leaver", "2026-11-01"],
+    ["Ellis Starter", "2026-06-15"],
+    ["Ellis Starter", "2026-11-01"],
+    ["Finley Starter", "2026-06-15"],
+    ["Finley Starter", "2026-11-01"],
+    ["Gray Starter", "2026-06-15"],
+    ["Gray Starter", "2026-11-01"],
   ])(
     "isn't said to make a Carry-over in the Adjustment dialog, for %s on %s",
     async (name, today) => {
@@ -1875,6 +1911,19 @@ describe("the end of a Leave year a Worker isn't employed past", () => {
 
       expect(shown.queryByText(/Carry-over is fixed/)).toBeNull();
       expect(shown.queryByText(/will carry over/)).toBeNull();
+    },
+  );
+
+  it.each(["Harper Starter", "Indigo Starter"])(
+    "is still said to in the Adjustment dialog for %s, whose Carry-over will be made",
+    async (name) => {
+      const shown = await nextYearOf(name, "2026-06-15");
+
+      expect(
+        shown.getByText(
+          "Next Leave year’s Carry-over is fixed when this one ends, on 31 Dec 2026. An Adjustment made now is on top of it.",
+        ),
+      ).toBeVisible();
     },
   );
 
