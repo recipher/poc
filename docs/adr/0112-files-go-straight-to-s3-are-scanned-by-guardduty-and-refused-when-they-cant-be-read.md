@@ -30,6 +30,8 @@ An App's server takes about 4.5 MB per upload, and the files in a **Transfer** m
 - **Redirecting to the link**: in the App's own frame, S3's error replaces the App. In a new tab, it leaves raw XML there, and some browsers leave a blank tab after a download that worked. In a hidden frame it works, but the App can't tell someone that they're signed out.
 - **The page fetching the file from S3 and then saving it**: it would see every failure and show progress, but holds up to 100 MB in memory and saves nothing until the end.
 - **Uploading as files are picked**: feels faster, but leaves sensitive files behind whenever someone gives up.
+- **A real bucket and GuardDuty under `sst dev`**, as Events use the stage's real Bus: closer to production, but every personal stage would pay for and clean up its own, wait on real scans, and couldn't make one fail or stay silent.
+- **Other stand-ins for S3**: SeaweedFS passed the same checks, with an image three times the size. VersityGW rejects a policy on a tag. S3Mock has no policies and doesn't check signed links.
 - **S3's own encryption, SSE-S3**: free, but with no second permission and no way to cut every file off.
 
 ## Consequences
@@ -42,5 +44,7 @@ An App's server takes about 4.5 MB per upload, and the files in a **Transfer** m
 - The Shell's frame has no `sandbox` attribute. If it's ever given one, it needs `allow-downloads`.
 - S3 names only the role that signed a link, so the App's record is the only one of who downloaded.
 - GuardDuty's results arrive on the account's default EventBridge bus, not the platform's, and every stage shares it, so each stage's rule matches its own bucket.
-- Nothing runs GuardDuty locally, so local development and the e2e suite need a stand-in, and only a deployed stage proves the bucket's policy.
+- **No personal stage has a bucket, key or scanner.** `sst dev`, Isolation, tests and the e2e suite use RustFS, in a container of Files' own, which checks signed links, checksums and CORS and enforces the policy on GuardDuty's tag. So the AWS parts first run on `qa`.
+- **A stand-in scanner answers for GuardDuty** everywhere but `npm test`, calling Files' real handler with the message GuardDuty would send. It goes by a file's contents, since GuardDuty never sees its name. It also holds the delayed checks, with shorter times, which a deployed stage never takes.
+- Only `qa` proves GuardDuty's scan times, the password-protected formats it spots, its second scan, the policy as AWS applies it, KMS and the rule on the default bus. A script run by hand checks them, and a short list is checked in a browser, before Files is first released and whenever its storage or scanning changes. Production's CloudTrail is checked at launch.
 - SST's `Bucket` opens CORS to every origin, grants `s3:*` when linked, and lets `sst remove` delete its files. The first two are narrowed on every stage and the third turned off on production. Other stages must never hold real files.
