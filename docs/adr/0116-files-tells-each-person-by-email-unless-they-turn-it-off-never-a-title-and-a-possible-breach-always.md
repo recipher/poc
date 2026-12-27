@@ -4,27 +4,28 @@ Status: Proposed
 
 Most people on the other side of a **Transfer** rarely open the **Shell**, and its files go after 30 or 90 days ([0113](./0113-files-expire-in-30-or-90-days-an-administrator-may-erase-sooner-and-their-history-ends-after-six-years.md)). An **In-app** **Notification** alone could reach them too late. But an email can't be taken back when its Transfer is **Recalled**, and what it says may be about someone's pay. So **Files' Notifications go by email as well unless a User turns that off, never say what was sent, and can't be turned off at all when they are about a possible breach.**
 
-**No Notification carries a title, message, file name or File kind**, on either **Channel**. It says who sent or asked, how many files, the **Legal Entity** when it's for our staff, and any due date: "UK Operations sent you 2 files." It opens the record as it is now, so an old one may open a Recalled Transfer with no title.
+**No Notification carries a title, message, file name or File kind**, on either **Channel**. It says who sent or asked, how many files, the **Legal Entity** when it's for our staff, and any due date: "UK Operations sent you 2 files." It opens the record as it is now, so an old one may open a Recalled Transfer with no title. Our staff land on the record's own page, or, for an **Administrator** told of a **Misdelivery**, on it in the list of them. A **Counterparty** lands at the record on the one page that holds all of theirs.
 
 **Email is on by default for Files**, where [0032](./0032-notification-preferences-live-in-novu-one-workflow-per-app.md) has it off for every other **App**. A User may still turn off either Channel.
 
-**Three kinds ignore preferences**, as the messages about an **Email change** do ([0031](./0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)): a Transfer being **Reported**, one becoming a **Misdelivery**, and being asked to delete copies. Their follow-ups ignore them too.
+**Three kinds ignore preferences**, as the messages about an **Email change** do ([0031](./0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)): a Transfer being **Reported**, one becoming a **Misdelivery**, and being asked to delete copies. What follows from them, such as someone saying they can't confirm, and their follow-ups ignore them too.
 
 **A whole side is told one person at a time.** The Inbox asks FGA who is on that side when it handles the Event ([0072](./0072-the-inbox-finds-an-apps-recipients-by-asking-fgas-listusers.md)), and leaves out whoever acted. An **Operations team** with no members has **Administrators** told instead.
 
-| Event                                          | Told                                                                                                                |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Transfer becomes **Available**                 | Receiving side, saying if it answers a **File request**                                                             |
-| Transfer **Refused**                           | Its sender, or the rest of their side if they've left it                                                            |
-| **Recalled** once Available                    | Receiving side, without the reason, and the sender if someone else recalled it                                      |
-| **Erased** while Available                     | Both sides                                                                                                          |
-| File request made, edited or **Cancelled**     | The **Counterparty**. An edit says only that it changed, and the new due date if that moved                         |
-| Given to another Operations team               | The new team                                                                                                        |
-| A Counterparty's Transfer arrives with no team | Administrators, as nobody else can see it                                                                           |
-| Reported                                       | Sending side and Administrators                                                                                     |
-| Sending side says it was right                 | Receiving side and Administrators                                                                                   |
-| Becomes a Misdelivery                          | Administrators                                                                                                      |
-| Asked to delete copies                         | Each person still on the receiving side who made a **Download** of it, in place of the message that it was Recalled |
+| Event                                               | Told                                                                                                                |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Transfer becomes **Available**                      | Receiving side, saying if it answers a **File request**                                                             |
+| Transfer **Refused**                                | Its sender, or the rest of their side if they've left it                                                            |
+| **Recalled** once Available                         | Receiving side, without the reason, and the sender if someone else recalled it                                      |
+| **Erased** while Available                          | Both sides                                                                                                          |
+| File request made, edited or **Cancelled**          | The **Counterparty**. An edit says only that it changed, and the new due date if that moved                         |
+| Given to another Operations team                    | The new team                                                                                                        |
+| A Counterparty's Transfer arrives with no team      | Administrators, as nobody else can see it                                                                           |
+| Reported                                            | Sending side and Administrators                                                                                     |
+| Sending side says it was right                      | Receiving side and Administrators                                                                                   |
+| Becomes a Misdelivery                               | Administrators                                                                                                      |
+| Someone says they can't confirm they deleted copies | Administrators, without the note                                                                                    |
+| Asked to delete copies                              | Each person still on the receiving side who made a **Download** of it, in place of the message that it was Recalled |
 
 Nobody is told of a Transfer being **Collected**, **Expired** or Recalled while **Checking**, nor of a File request being **Completed**.
 
@@ -36,7 +37,7 @@ Nobody is told of a Transfer being **Collected**, **Expired** or Recalled while 
 | The day after it was due, still Open      | The Operations team, and the Counterparty if nothing has answered it |                                                                                 |
 | 7 days before a Transfer expires          | Receiving side and the sender                                        | It has been Collected, or is Reported                                           |
 | 24 hours after a Report                   | Sending side and Administrators                                      | The sending side has answered                                                   |
-| 2 days after being asked to delete copies | Each person who hasn't confirmed                                     | They have left that side                                                        |
+| 2 days after being asked to delete copies | Each person who hasn't answered                                      | They have left that side, or an Administrator has settled their copies          |
 
 A File request's two reminders are each sent once for each due date, so moving the date allows them again.
 

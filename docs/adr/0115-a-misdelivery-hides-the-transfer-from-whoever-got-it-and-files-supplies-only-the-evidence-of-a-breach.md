@@ -21,7 +21,11 @@ A file sent to the wrong person is a personal data breach. Every one must be doc
 
 **A Transfer is a Misdelivery once the sending side says so**, by its reason for recalling it or by marking one that has already finished. It counts even if nobody downloaded it, but not if it never became Available. It is not a **Transfer status**. Each person on the receiving side who downloaded a file is asked to confirm that they've deleted their copies and not passed them on.
 
-**Administrators get** a list of every Misdelivery, and a timeline of each to download: when it was sent, became Available, was reported and was recalled, every Download, the confirmations, and who could have opened it. Access follows who someone is now, so Files keeps the names of those who could open a Transfer when it becomes Available, and again when it is reported, recalled or marked. They are deleted with its record ([0113](./0113-files-expire-in-30-or-90-days-an-administrator-may-erase-sooner-and-their-history-ends-after-six-years.md)).
+**Someone who can't confirm says so instead**, with a note of what happened, such as having forwarded a file. Only Administrators read the note: the sending side sees that they can't confirm. They may still confirm later.
+
+**An Administrator may mark one person's copies as settled outside Files**, with a required note, once they've dealt with them another way: that person has left, can't confirm or never answered. Until every person has confirmed or been settled, the Misdelivery stays on the to-do lists of the sending side, when that is ours, and of Administrators.
+
+**Administrators get** a list of every Misdelivery, and a timeline of each to download: when it was sent, became Available, was reported and was recalled, every Download, the confirmations, who couldn't confirm, what was settled outside Files, and who could have opened it. Access follows who someone is now, so Files keeps the names of those who could open a Transfer when it becomes Available, and again when it is reported, recalled or marked. They are deleted with its record ([0113](./0113-files-expire-in-30-or-90-days-an-administrator-may-erase-sooner-and-their-history-ends-after-six-years.md)).
 
 ## Considered Options
 
@@ -33,7 +37,7 @@ A file sent to the wrong person is a personal data breach. Every one must be doc
 
 ## Consequences
 
-- A confirmation is what someone said, not proof. Someone who has since lost access can't give one in Files, and is asked outside it.
+- A confirmation is what someone said, not proof. Someone who has since lost access can't give one in Files, and is asked outside it. An Administrator's note that it was settled is no more than that either.
 - Someone who joined and left between two lists of who could open a Transfer is missing from both, but any Download they made is still kept.
 - The warning about names reads only file names, so it misses a file with a vague one.
 - When our team is the receiving side, what is hidden is hidden from its members in **History** too, and only Administrators still see it.
