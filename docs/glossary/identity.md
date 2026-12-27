@@ -2,7 +2,7 @@
 
 Who the people using the product are, how they sign in, and what they may do.
 
-Uses **Shell**, **App** and **Unmigrated Application** from [Platform](platform.md), **Author**, **Owner**, **Worker**, **Account**, **Change**, **Note**, **Archived** and **System** from [Records](records.md), **Notification** and **Notification preference** from [Notifications](notifications.md), **Legal Entity**, **Pay group**, **Schedule** and **Operations team** from [Entities](entities.md), **Connection** from [Assistant](assistant.md), **Pay run** from [Track](track.md), and **Transfer** and **File request** from [Files](files.md).
+Uses **Shell**, **App** and **Unmigrated Application** from [Platform](platform.md), **Author**, **Owner**, **Worker**, **Account**, **Change**, **Note**, **Archived** and **System** from [Records](records.md), **Notification** and **Notification preference** from [Notifications](notifications.md), **Legal Entity**, **Pay group**, **Schedule**, **Live**, **Operations team**, **Payroll provider**, **Internal payroll provider** and **External payroll provider** from [Entities](entities.md), **Connection** from [Assistant](assistant.md), **Pay run** from [Track](track.md), and **Transfer** and **File request** from [Files](files.md).
 
 ## Language
 
@@ -37,6 +37,10 @@ _Avoid_: Team manager (an **Operations team** is ours, not an **Account**'s), pe
 **Operations team member**:
 A **User** an **Administrator** has added to one of our **Operations teams**, who sees and exchanges its files in the Files **App**, and gains nothing in any other. Every member of a team may do the same, and a **User** may be a member of any number. Their email must be at one of our own domains, so an **Email change** to any other ends it. An **Administrator** may add themselves.
 _Avoid_: Member (alone), Account member (an **Account**'s, not ours), staff, operator, team lead
+
+**Payroll provider member**:
+A **User** an **Administrator** has added to one **Payroll provider**, who exchanges its files in the Files **App** and, in the Entities **App**, sees without changing them the **Pay groups** it runs now, their **Live** **Schedules**, and the **Legal Entities** they belong to or that name it. They see nothing there of **Workers**, or of a **Pay group** another **Payroll provider** runs. Their email must be at one of the domains listed for an **External payroll provider**, or at one of our own for an **Internal payroll provider**, so an **Email change** to any other ends it. It also ends after 6 months unless an **Administrator** renews it, and gives nothing while the **Payroll provider** is **Archived**. A **User** may be a member of any number.
+_Avoid_: Member (alone), provider user, provider contact, external user, Payroll manager (an **Account role**)
 
 **Session**:
 A **User**'s time signed in, begun by a successful **Sign-in**: one, shared by the **Shell** and every **App**. Signing out anywhere ends it everywhere.
