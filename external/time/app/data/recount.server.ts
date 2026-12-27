@@ -20,7 +20,7 @@ import {
   carryOverCauses,
   fixCarryOversAgain,
 } from "./carry-overs-fixed-again.server.ts";
-import { giveBackToOpen, writeOpenAbsence } from "./open-absence.server.ts";
+import { writeOpenAbsence } from "./open-absence.server.ts";
 import { countedThrough } from "./standing-time-off.server.ts";
 import {
   announceChanged,
@@ -34,6 +34,7 @@ import {
   standingWithin,
   writtenColumns,
 } from "./time-off-core.server.ts";
+import { cancelRequests } from "./time-off-change.server.ts";
 
 /**
  * The causes System gives for what it does to Time off, as its Changes'
@@ -215,7 +216,7 @@ export async function recountAround(
  * been Archived, in `trx`, by System with the cause `Worker archived`:
  * its counted days stay, frozen, each with its Edited Change and `Time off
  * changed` in the outbox, whose `before` holds its old state, and its days
- * given back to Open Absence that ran into them (`giveBackToOpen`).
+ * given back to Open Absence that ran into them (`cancelRequests`).
  * Approved and Recorded Time off stays. The Carry-overs of a closed Leave year it
  * cancels in are fixed again, on `today`. Takes the Worker's lock.
  * Resolves to how many it cancelled.
@@ -225,58 +226,10 @@ export async function cancelRequested(
   workerId: string,
   today: string,
 ): Promise<number> {
-  await lockWorker(trx, workerId);
-  const rows = await trx
-    .selectFrom("timeOff")
-    .innerJoin("types", "types.id", "timeOff.typeId")
-    .select(writtenColumns.map((column) => `timeOff.${column}` as const))
-    .select("types.name as typeName")
-    .where("timeOff.workerId", "=", workerId)
-    .where("timeOff.state", "=", "requested")
-    .orderBy("timeOff.id")
-    .forUpdate()
-    .execute();
-  for (const { typeName, ...before } of rows) {
-    const after = await trx
-      .updateTable("timeOff")
-      .set({
-        state: "cancelled",
-        version: sql<number>`version + 1`,
-        updatedAt: sql<Date>`now()`,
-        updatedBy: SYSTEM,
-      })
-      .where("id", "=", before.id)
-      .returning(writtenColumns)
-      .executeTakeFirstOrThrow();
-    // A Requested request always has a last day: only Recorded is Open.
-    await giveBackToOpen(trx, workerId, {
-      ...before,
-      lastDay: before.lastDay!,
-    });
-    const days = totalOf(await countedOf(trx, before.id));
-    await announceChanged(trx, SYSTEM, {
-      before,
-      beforeDays: days,
-      after,
-      afterDays: days,
-      typeName,
-      reason: systemCauses.workerArchived,
-    });
-  }
-  if (rows.length > 0) {
-    await fixCarryOversAgain(trx, {
-      workerId,
-      from: rows.map(({ firstDay }) => firstDay).sort()[0]!,
-      // A Requested request always has a last day.
-      to: rows
-        .map(({ lastDay }) => lastDay!)
-        .sort()
-        .at(-1)!,
-      cause: carryOverCauses.timeOffChanged,
-      today,
-    });
-  }
-  return rows.length;
+  return cancelRequests(trx, SYSTEM, workerId, {
+    today,
+    reason: systemCauses.workerArchived,
+  });
 }
 
 /** The total minutes of counted days. */

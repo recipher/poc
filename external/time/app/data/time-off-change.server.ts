@@ -1,0 +1,402 @@
+/**
+ * Adding Time off, and changing Time off that stands: its row, its counted
+ * days and everything that follows, worked out from what it was and what it
+ * is, so a write says only what it changes and what it refuses. What
+ * follows is whichever apply of the days given for notice (ADR 0100), the
+ * days given back to an Open Absence that ran into it (ADR 0067) and the
+ * Carry-overs of the closed Leave years it reaches (ADR 0073), then its
+ * Change and Event.
+ *
+ * A Recount isn't one of these writes (`recount.server.ts`): it announces
+ * only what changes a total.
+ */
+import { newId, type Author } from "@poc/db";
+import { type TimeOffEvent, timeOffDetailTypes, timeSource } from "@poc/events";
+import { addToOutbox } from "@poc/events/server";
+import { addChange } from "@poc/history";
+import { sql, type Transaction } from "kysely";
+
+import type { DB } from "../../db/types.ts";
+import type { Unit } from "../lib/policies.ts";
+import {
+  type CountedDay,
+  countOpenAbsence,
+  standingStates,
+  type TimeOffSpan,
+  type TimeOffState,
+} from "../lib/time-off.ts";
+import {
+  carryOverCauses,
+  fixCarryOversAgain,
+} from "./carry-overs-fixed-again.server.ts";
+import { giveNewDays, moveDaysGiven } from "./days-given.server.ts";
+import { countedThrough } from "./standing-time-off.server.ts";
+import {
+  announceChanged,
+  calendarFor,
+  changeFields,
+  countedOf,
+  countedRows,
+  lockWorker,
+  minutesOf,
+  spansOf,
+  standingWithin,
+  timeOffRecordOf,
+  totalOf,
+  type WorkerLock,
+  writtenColumns,
+  type WrittenTimeOff,
+} from "./time-off-core.server.ts";
+
+/**
+ * A Worker's Time off read under their lock, so it stays as it says until
+ * the transaction ends: the only Time off `changeTimeOff` takes.
+ */
+export interface LockedTimeOff extends WrittenTimeOff {
+  lock: WorkerLock;
+  typeName: string;
+  /** The days it has rows for: Open Absence's, through its last write. */
+  counted: readonly CountedDay[];
+  /**
+   * The day of Open Absence's last write: `null` for any other, and for Open
+   * Absence with none stored, written through the last of `counted`.
+   */
+  countedTo: string | null;
+}
+
+/** The Time off `lock`'s Worker has, its row locked too. */
+const lockedQuery = (trx: Transaction<DB>, { workerId }: WorkerLock) =>
+  trx
+    .selectFrom("timeOff")
+    .innerJoin("types", "types.id", "timeOff.typeId")
+    .select(writtenColumns.map((column) => `timeOff.${column}` as const))
+    .select(["timeOff.countedTo", "types.name as typeName"])
+    .where("timeOff.workerId", "=", workerId)
+    .orderBy("timeOff.id")
+    .forUpdate("timeOff");
+
+/**
+ * The Worker's Time off with `id`, once their lock is taken (`lockWorker`),
+ * or none when they have no such Time off.
+ */
+export async function lockedTimeOff(
+  trx: Transaction<DB>,
+  { id, workerId }: { id: string; workerId: string },
+): Promise<LockedTimeOff | undefined> {
+  const lock = await lockWorker(trx, workerId);
+  const row = await lockedQuery(trx, lock)
+    .where("timeOff.id", "=", id)
+    .executeTakeFirst();
+  return row && { ...row, lock, counted: await countedOf(trx, id) };
+}
+
+/** Time off's dates and Half days: with no last day, Open Absence's. */
+type AnySpan = Omit<TimeOffSpan, "lastDay"> & { lastDay: string | null };
+
+/** What a write changes of Time off: whatever it leaves out stays. */
+export interface TimeOffChange {
+  state?: TimeOffState;
+  /**
+   * Its new dates and Half days, with every day it now counts: through its
+   * last write for Open Absence, as it stays with no last day.
+   */
+  dates?: { span: AnySpan; counted: readonly CountedDay[] };
+}
+
+/** Time off as a write leaves it, with its days, `null` while it's Open. */
+export interface ChangedTimeOff {
+  row: WrittenTimeOff;
+  days: number | null;
+}
+
+/** What Time off says it counts: nothing while it has no last day. */
+const daysShown = (
+  { lastDay }: { lastDay: string | null },
+  counted: readonly CountedDay[],
+) => (lastDay === null ? null : totalOf(counted));
+
+/**
+ * Makes `change` to the Time off `before`, on `today`, in `trx`, by `by`,
+ * with its `reason`, if any, and everything that follows, as this module
+ * says. Whether it may is the caller's to ask, of `before`.
+ */
+export async function changeTimeOff(
+  trx: Transaction<DB>,
+  by: Author,
+  before: LockedTimeOff,
+  change: TimeOffChange,
+  { today, reason }: { today: string; reason?: string },
+): Promise<ChangedTimeOff> {
+  const changed = await writeChange(trx, by, before, change, { today, reason });
+  await fixCarryOversOver(trx, before.lock, [before, changed.row], today);
+  return changed;
+}
+
+/**
+ * Cancels all the Requested Time off of the Worker with `workerId`, once
+ * their lock is taken (`lockWorker`), as `changeTimeOff` would each, but
+ * fixes the Carry-overs they reach again once. Resolves to how many it
+ * cancelled.
+ */
+export async function cancelRequests(
+  trx: Transaction<DB>,
+  by: Author,
+  workerId: string,
+  at: { today: string; reason: string },
+): Promise<number> {
+  const lock = await lockWorker(trx, workerId);
+  const requests = await lockedQuery(trx, lock)
+    .where("timeOff.state", "=", "requested")
+    .execute();
+  for (const row of requests) {
+    const request = { ...row, lock, counted: await countedOf(trx, row.id) };
+    await writeChange(trx, by, request, { state: "cancelled" }, at);
+  }
+  if (requests.length > 0) {
+    await fixCarryOversOver(trx, lock, requests, at.today);
+  }
+  return requests.length;
+}
+
+/** All `changeTimeOff` does but fix Carry-overs again. */
+async function writeChange(
+  trx: Transaction<DB>,
+  by: Author,
+  before: LockedTimeOff,
+  { state = before.state, dates }: TimeOffChange,
+  { today, reason }: { today: string; reason?: string },
+): Promise<ChangedTimeOff> {
+  const span = dates?.span ?? before;
+  const counted = dates?.counted ?? before.counted;
+  const row = await trx
+    .updateTable("timeOff")
+    .set({
+      state,
+      firstDay: span.firstDay,
+      lastDay: span.lastDay,
+      startsAfternoon: span.startsAfternoon,
+      endsMorning: span.endsMorning,
+      // Only Open Absence has a last write.
+      ...(span.lastDay === null ? {} : { countedTo: null }),
+      version: sql<number>`version + 1`,
+      updatedAt: sql<Date>`now()`,
+      updatedBy: by,
+    })
+    .where("id", "=", before.id)
+    .returning(writtenColumns)
+    .executeTakeFirstOrThrow();
+  if (dates) {
+    await trx
+      .deleteFrom("timeOffDays")
+      .where("timeOffId", "=", before.id)
+      .execute();
+    await insertDays(trx, before.id, counted);
+  }
+  if (row.firstDay !== before.firstDay || row.lastDay !== before.lastDay) {
+    await moveDaysGiven(trx, before.id, before, row, today);
+  }
+  // Cut, or no longer Standing: only then may it free a day. Open Absence
+  // has none to give, as a Worker has one at most.
+  const frees =
+    dates !== undefined ||
+    !(standingStates as readonly TimeOffState[]).includes(row.state);
+  if (frees && before.lastDay !== null) {
+    await giveBackToOpen(trx, before.workerId, {
+      ...before,
+      lastDay: before.lastDay,
+    });
+  }
+  const days = daysShown(row, counted);
+  await announceChanged(trx, by, {
+    before,
+    beforeDays: daysShown(before, before.counted),
+    after: row,
+    afterDays: days,
+    typeName: before.typeName,
+    ...(reason ? { reason } : {}),
+  });
+  return { row, days };
+}
+
+/** Time off to add: its row's own columns, and what it counts. */
+export interface TimeOffToAdd {
+  typeId: string;
+  typeName: string;
+  /** What its days count: its Arrival's or Occasion's unit, or its Type's. */
+  unit: Unit;
+  state: TimeOffState;
+  span: AnySpan;
+  /** The days it counts: Open Absence's, through today. */
+  counted: readonly CountedDay[];
+  arrivalId: string | null;
+  occasionId: string | null;
+}
+
+/**
+ * Adds Time off for the Worker `lock` is of, on `today`, in `trx`, by `by`,
+ * with everything that follows, as this module says. Whether it may be
+ * added is the caller's to ask, under the lock.
+ */
+export async function addNewTimeOff(
+  trx: Transaction<DB>,
+  by: Author,
+  lock: WorkerLock,
+  { typeName, unit, span, counted, ...its }: TimeOffToAdd,
+  { today }: { today: string },
+): Promise<ChangedTimeOff> {
+  const row = await trx
+    .insertInto("timeOff")
+    .values({
+      ...its,
+      id: newId(),
+      workerId: lock.workerId,
+      firstDay: span.firstDay,
+      lastDay: span.lastDay,
+      startsAfternoon: span.startsAfternoon,
+      endsMorning: span.endsMorning,
+      ...(span.lastDay === null ? { countedTo: today } : {}),
+      createdBy: by,
+      updatedBy: by,
+    })
+    .returning(writtenColumns)
+    .executeTakeFirstOrThrow();
+  await insertDays(trx, row.id, counted);
+  await giveNewDays(trx, row.id, row, today);
+  await fixCarryOversOver(trx, lock, [row], today);
+  const days = daysShown(row, counted);
+  await addChange(trx, {
+    record: "time-off",
+    kind: "added",
+    by,
+    before: null,
+    after: changeFields(row, days, unit),
+  });
+  await addToOutbox(trx, {
+    source: timeSource,
+    detailType: timeOffDetailTypes.added,
+    detail: {
+      id: newId(),
+      by,
+      timeOff: timeOffRecordOf(
+        row,
+        days,
+        days === null ? null : minutesOf(counted),
+      ),
+      typeName,
+      unit,
+    },
+  } satisfies TimeOffEvent);
+  return { row, days };
+}
+
+/** Writes the rows of the `counted` days of the Time off with `id`. */
+async function insertDays(
+  trx: Transaction<DB>,
+  id: string,
+  counted: readonly CountedDay[],
+) {
+  if (counted.length === 0) return;
+  await trx
+    .insertInto("timeOffDays")
+    .values(countedRows(id, counted))
+    .execute();
+}
+
+/**
+ * Fixes again the Carry-overs of the closed Leave years `spans` reach, from
+ * the first day of any to the last, Open Absence reaching `today`.
+ */
+async function fixCarryOversOver(
+  trx: Transaction<DB>,
+  { workerId }: WorkerLock,
+  spans: readonly { firstDay: string; lastDay: string | null }[],
+  today: string,
+) {
+  await fixCarryOversAgain(trx, {
+    workerId,
+    from: spans.map(({ firstDay }) => firstDay).sort()[0]!,
+    to: spans
+      .map(({ lastDay }) => lastDay ?? today)
+      .sort()
+      .at(-1)!,
+    cause: carryOverCauses.timeOffChanged,
+    today,
+  });
+}
+
+/**
+ * Counts into the Worker's Open Absence, if any, the days of `freed`
+ * through its last write that other Time off no longer holds, by the
+ * calendar now, once that Time off is cut, cancelled or declined in `trx`:
+ * days it ran into and didn't count, which are its own again (ADR 0067), up
+ * to the Worker's Leaving date. Days since its last write are worked out on
+ * read already.
+ */
+async function giveBackToOpen(
+  trx: Transaction<DB>,
+  workerId: string,
+  freed: TimeOffSpan,
+) {
+  const open = await trx
+    .selectFrom("timeOff")
+    .innerJoin("workerCopies", "workerCopies.id", "timeOff.workerId")
+    .leftJoin("occasions", "occasions.id", "timeOff.occasionId")
+    .select([
+      "timeOff.id",
+      "occasions.unit as occasionUnit",
+      "timeOff.firstDay",
+      "timeOff.startsAfternoon",
+      "timeOff.countedTo",
+      "workerCopies.leavingDate",
+      (eb) =>
+        eb
+          .selectFrom("timeOffDays")
+          .select((days) => days.fn.max("date").as("lastCounted"))
+          .whereRef("timeOffDays.timeOffId", "=", "timeOff.id")
+          .as("lastCounted"),
+    ])
+    .where("timeOff.workerId", "=", workerId)
+    .where("timeOff.state", "=", "recorded")
+    .where("timeOff.lastDay", "is", null)
+    .executeTakeFirst();
+  const writtenTo = open && (open.countedTo ?? open.lastCounted);
+  if (!open || !writtenTo) return;
+  const from = freed.firstDay > open.firstDay ? freed.firstDay : open.firstDay;
+  // Open Absence counts nothing after the Leaving date.
+  const through = countedThrough(writtenTo, open.leavingDate);
+  const to = freed.lastDay < through ? freed.lastDay : through;
+  if (from > to) return;
+  const calendar = await calendarFor(trx, workerId, open.firstDay, writtenTo);
+  if (!calendar) return;
+  const others = await standingWithin(
+    trx,
+    workerId,
+    open.firstDay,
+    writtenTo,
+    open.id,
+  );
+  const counted = new Map(
+    (await countedOf(trx, open.id)).map(({ date, amount }) => [date, amount]),
+  );
+  const owed = countOpenAbsence(
+    calendar,
+    open,
+    writtenTo,
+    spansOf(others),
+    open.occasionUnit ?? undefined,
+  ).days.filter(
+    ({ date, amount }) =>
+      date >= from && date <= to && (counted.get(date) ?? 0) < amount,
+  );
+  for (const row of countedRows(open.id, owed)) {
+    await trx
+      .insertInto("timeOffDays")
+      .values(row)
+      .onConflict((oc) =>
+        oc
+          .columns(["timeOffId", "date"])
+          .doUpdateSet({ amount: row.amount, minutes: row.minutes }),
+      )
+      .execute();
+  }
+}
