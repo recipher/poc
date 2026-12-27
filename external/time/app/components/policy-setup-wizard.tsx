@@ -31,6 +31,7 @@ import { TypeSettingsDialog } from "./policy-dialogs/type-settings-dialog";
 import { WaitingPeriodNotes } from "./policy-dialogs/waiting-period-notes";
 import type { GridLayer } from "./policy-grid";
 import { BasePolicyStep } from "./policy-setup/base-policy-step";
+import { copiedUnitNote } from "./policy-setup/copied-policy";
 import { ReviewStep } from "./policy-setup/review-step";
 import { StartStep } from "./policy-setup/start-step";
 import { TypesStep } from "./policy-setup/types-step";
@@ -82,6 +83,7 @@ export function PolicySetupWizard({
   const {
     page,
     setup,
+    copiedUnits,
     editing,
     edit,
     stopEditing,
@@ -106,6 +108,8 @@ export function PolicySetupWizard({
   const types = (page?.types ?? []).filter((type) => !type.archived);
   const typeName = (typeId: string) =>
     page?.types.find((type) => type.id === typeId)?.name;
+  const unitNote = (typeId: string) =>
+    copiedUnitNote(copiedUnits, typeId, parentStack, parentName);
   const policy: GridLayer = {
     id: "new",
     version: 0,
@@ -246,6 +250,7 @@ export function PolicySetupWizard({
                 parentStack={parentStack}
                 typeName={typeName}
                 parentName={parentName}
+                unitNote={unitNote}
                 account={account}
                 edit={edit}
                 keepEntry={keepEntry}
@@ -267,6 +272,7 @@ export function PolicySetupWizard({
                 parentStack={parentStack}
                 typeName={typeName}
                 parentName={parentName}
+                unitNote={unitNote}
                 refusal={refusal}
               />
             )}

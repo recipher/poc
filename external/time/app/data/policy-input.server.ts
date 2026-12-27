@@ -1,11 +1,14 @@
 import { newId } from "@poc/db";
 import { z } from "zod";
 
+import { inheritsAmountsUnit } from "../lib/effective-policy";
 import {
   type DayUnit,
+  dayUnits,
   families,
   type Holidays,
   mostTypeNameCharacters,
+  type PolicyEntry,
   policyMessages as messages,
   type Timesheet,
   type TypeSettings,
@@ -99,52 +102,73 @@ function asSettingsValues(settings: unknown, inherited?: DayUnit) {
 }
 
 /**
+ * `settings`, malformed or not, checked as their form would send them, its
+ * amounts in `inherited` where its unit is left to the layers above: nothing
+ * where they aren't any.
+ */
+const checkedSettings = (settings: unknown, inherited?: DayUnit) =>
+  typeSettingsInput.safeParse(asSettingsValues(settings, inherited)).data;
+
+/**
  * The settings a Policy being set up has drafted for a Type, as JSON,
- * checked as its form would send them, its amounts in `inherited` where its
- * unit is left to the layers above: nothing where they aren't any.
+ * checked as `checkedSettings` does.
  */
 export const draftedSettings = (draft: string, inherited: DayUnit) =>
-  typeSettingsInput.safeParse(asSettingsValues(json(draft), inherited)).data;
+  checkedSettings(json(draft), inherited);
 
 /**
  * What an Administrator submits to add a Policy set up in one go: its
  * setup as JSON, each part checked as its own form's fields would be. A
- * Type's settings are checked as their form would send them.
+ * Type's settings are checked as their form would send them, its amounts in
+ * its `inheritedUnits` unit where it leaves its unit to the layers above:
+ * refused where that isn't given, as a page from before it was sent doesn't.
  */
 export const policySetupInput = z.preprocess(
   json,
-  z.object({
-    leaveYear: leaveYearInput.nullable(),
-    holidays: z
-      .preprocess(
-        (holidays) =>
-          holidays === null
-            ? null
-            : {
-                holidays: (holidays as Partial<Holidays>)?.kind,
-                holidaysTypeId: (holidays as { typeId?: string })?.typeId,
-              },
-        holidaysInput.nullable(),
-      )
-      .nullable(),
-    timesheet: z
-      .preprocess(
-        (timesheet) =>
-          timesheet === null
-            ? null
-            : {
-                timesheet: (timesheet as Partial<Timesheet>)?.state,
-                timesheetFrom: (timesheet as { from?: string })?.from,
-              },
-        timesheetInput.nullable(),
-      )
-      .nullable(),
-    entries: z.record(
-      z.string(),
-      z.union([
-        z.literal("withdrawn"),
-        z.preprocess((entry) => asSettingsValues(entry), typeSettingsInput),
-      ]),
-    ),
-  }),
+  z
+    .object({
+      leaveYear: leaveYearInput.nullable(),
+      holidays: z
+        .preprocess(
+          (holidays) =>
+            holidays === null
+              ? null
+              : {
+                  holidays: (holidays as Partial<Holidays>)?.kind,
+                  holidaysTypeId: (holidays as { typeId?: string })?.typeId,
+                },
+          holidaysInput.nullable(),
+        )
+        .nullable(),
+      timesheet: z
+        .preprocess(
+          (timesheet) =>
+            timesheet === null
+              ? null
+              : {
+                  timesheet: (timesheet as Partial<Timesheet>)?.state,
+                  timesheetFrom: (timesheet as { from?: string })?.from,
+                },
+          timesheetInput.nullable(),
+        )
+        .nullable(),
+      entries: z.record(z.string(), z.unknown()),
+      inheritedUnits: z.record(z.string(), z.enum(dayUnits)).default({}),
+    })
+    .transform(({ entries: sent, inheritedUnits, ...setup }, ctx) => {
+      const units = new Map(Object.entries(inheritedUnits));
+      const entries: Record<string, PolicyEntry> = {};
+      for (const [typeId, entry] of Object.entries(sent)) {
+        const checked =
+          entry === "withdrawn"
+            ? entry
+            : checkedSettings(entry, units.get(typeId));
+        if (!checked || (inheritsAmountsUnit(checked) && !units.has(typeId))) {
+          ctx.addIssue({ code: "custom", path: ["entries", typeId] });
+          return z.NEVER;
+        }
+        entries[typeId] = checked;
+      }
+      return { ...setup, entries, inheritedUnits };
+    }),
 );

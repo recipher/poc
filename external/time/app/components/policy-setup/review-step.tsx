@@ -1,5 +1,4 @@
-import type { PolicySetup } from "../../data/policies-data";
-import { resolveType } from "../../lib/effective-policy";
+import { inOwnUnit, resolveType, unitIn } from "../../lib/effective-policy";
 import {
   entrySummary,
   holidaysText,
@@ -14,6 +13,7 @@ import { FormError } from "../policy-dialogs/dialog-parts";
 import { LeaveYearsMovingNote } from "../policy-dialogs/leave-years-moving-note";
 import type { GridLayer } from "../policy-grid";
 import type { LeaveYearsMoving } from "../../lib/use-leave-years-moving";
+import type { SetupDraft } from "./copied-policy";
 
 /**
  * The wizard's last step: every change `setup` makes, with what it
@@ -29,11 +29,12 @@ export function ReviewStep({
   parentStack,
   typeName,
   parentName,
+  unitNote,
   refusal,
 }: {
   /** The new Policy's name. */
   title: string;
-  setup: PolicySetup;
+  setup: SetupDraft;
   /** What the Policies above give, the Leave year once loaded. */
   inherited: {
     leaveYear: LeaveYear | undefined;
@@ -47,6 +48,8 @@ export function ReviewStep({
   parentStack: GridLayer[];
   typeName: (typeId: string) => string | undefined;
   parentName: string;
+  /** Says a Type's copy set its own unit, by the Type's id, if it did. */
+  unitNote: (typeId: string) => string | undefined;
   refusal: string | undefined;
 }) {
   /** Every change, with what it replaces. */
@@ -67,13 +70,14 @@ export function ReviewStep({
       now: timesheetText(setup.timesheet),
       was: timesheetText(inherited.timesheet),
     },
-    ...types
-      .filter((type) => setup.entries[type.id] !== undefined)
-      .map((type) => ({
+    ...types.flatMap((type) => {
+      const entry = setup.entries[type.id];
+      if (entry === undefined) return [];
+      return {
         what: type.name,
         // With its Steps in full, as they may be all that changes.
         now: entrySummary(
-          setup.entries[type.id],
+          inOwnUnit(entry, unitIn(parentStack, type.id)),
           typeName,
           allowanceInFullText,
         ),
@@ -82,7 +86,9 @@ export function ReviewStep({
           typeName,
           allowanceInFullText,
         ),
-      })),
+        note: unitNote(type.id),
+      };
+    }),
   ].filter((change) => !!change);
 
   return (
@@ -105,6 +111,11 @@ export function ReviewStep({
               <span className="text-xs text-muted-foreground line-through">
                 {change.was}
               </span>
+              {"note" in change && change.note && (
+                <span className="text-xs text-muted-foreground">
+                  {change.note}
+                </span>
+              )}
             </li>
           ))}
         </ul>

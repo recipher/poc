@@ -5,6 +5,7 @@ import type { Kysely } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
+import { inheritsAmountsUnit } from "../lib/effective-policy.ts";
 import { ulid } from "../lib/ulid.ts";
 import type {
   AddPolicyResult,
@@ -14,8 +15,13 @@ import type {
   SetupPart,
   SetupRefusal,
 } from "./policies-data.ts";
-import { leaveYearIn, readPolicy } from "./policies-in-use.server.ts";
-import { lockedPolicy } from "./policy-rows.server.ts";
+import {
+  leaveYearIn,
+  readPoliciesInUse,
+  readPolicy,
+} from "./policies-in-use.server.ts";
+import { unitAbove } from "./policy-layers.server.ts";
+import { holdDefault, lockedPolicy } from "./policy-rows.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { createTypesData } from "./types-data.server.ts";
 import { createPolicyReads } from "./policy-reads.server.ts";
@@ -101,6 +107,11 @@ export function createPoliciesData(
               .where("removed", "=", false)
               .executeTakeFirst();
             if (inUse) return { ok: false, failure: "inUse" };
+            // Held as the Country Policy is by `policyInUse`, so the units
+            // compared below stay as they are until this commits.
+            if (Object.values(setup.entries).some(inheritsAmountsUnit)) {
+              await holdDefault(trx);
+            }
             const countryId = await policyInUse(trx, country, null);
             const id =
               accountId === null
@@ -114,7 +125,15 @@ export function createPoliciesData(
                 refusal,
               });
             };
+            const inUseNow = await readPoliciesInUse(trx, country);
             for (const [typeId, entry] of Object.entries(setup.entries)) {
+              const unit = unitAbove(inUseNow, { country, accountId }, typeId);
+              if (
+                inheritsAmountsUnit(entry) &&
+                setup.inheritedUnits[typeId] !== unit
+              ) {
+                refuse(typeId, { ok: false, failure: "unitChanged", unit });
+              }
               const set = await writeEntryIn(trx, id, typeId, entry, today);
               if (!set.ok) refuse(typeId, set);
             }

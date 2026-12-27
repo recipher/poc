@@ -37,19 +37,25 @@ export const isPart = (value: string | undefined): value is Part =>
 
 /**
  * The fields that say a form sends `part`, what its amounts are in, `unit`,
- * where it has any, and, for a Policy being set up in one go, which has
- * nothing stored, what it has `drafted` for the Type.
+ * where it has any, and, in the `setup` of a Policy in one go, which has
+ * nothing stored, what it drafts for the Type and the unit it shows the
+ * layers above come to.
  */
 export const partFields = (
   part: Part,
   {
     unit,
-    drafted,
-  }: { unit?: Unit | undefined; drafted?: PolicyEntry | undefined } = {},
+    setup,
+  }: {
+    unit?: Unit | undefined;
+    setup?: { entry: PolicyEntry | undefined; inherited: DayUnit } | undefined;
+  } = {},
 ): Record<string, string> => ({
   part,
   ...(unit && { partUnit: unit }),
-  ...(drafted && drafted !== "withdrawn" && { draft: JSON.stringify(drafted) }),
+  ...(setup && { draftInherits: setup.inherited }),
+  ...(setup?.entry &&
+    setup.entry !== "withdrawn" && { draft: JSON.stringify(setup.entry) }),
 });
 
 /** What a Type's settings are where a part is saved. */

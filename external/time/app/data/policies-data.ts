@@ -4,6 +4,7 @@ import type { Country } from "@poc/ui/lib/countries";
 
 import type { CountingEffects, CountingWay } from "../lib/counting-change.ts";
 import type {
+  DayUnit,
   Family,
   FullTimeWeek,
   Holidays,
@@ -169,17 +170,33 @@ export interface PolicySetup {
   holidays: Holidays | null;
   timesheet: Timesheet | null;
   entries: Record<string, PolicyEntry>;
+  /**
+   * The unit the amounts of each Type that leaves its unit to the layers
+   * above are in, by Type id: what those layers came to as it was set up.
+   */
+  inheritedUnits: Record<string, DayUnit>;
+}
+
+/** The layers above count the Type in `unit`, not the one a setup's amounts are in. */
+export interface UnitChanged {
+  ok: false;
+  failure: "unitChanged";
+  unit: DayUnit;
 }
 
 /** One of a Policy setup's parts: a Type's id, or one of the Policy's own settings. */
 export type SetupPart = "leaveYear" | "holidays" | "timesheet" | (string & {});
 
-/** Why setting one part of a Policy setup was refused, as setting it alone would be. */
+/**
+ * Why setting one part of a Policy setup was refused: as setting it alone
+ * would be, or for amounts in a unit the layers above don't count in.
+ */
 export type SetupRefusal = Exclude<
   | WithdrawPolicyTypeResult
   | SetLeaveYearResult
   | SetHolidaysResult
-  | SetTimesheetResult,
+  | SetTimesheetResult
+  | UnitChanged,
   { ok: true }
 >;
 
@@ -187,7 +204,7 @@ export type SetupRefusal = Exclude<
  * What adding a Policy set up in one go did: gave it, or refused it, adding
  * nothing, for an Account Time holds no Copy of (`accountNotFound`), a
  * Policy already in use there (`inUse`), or a part of its setup refused
- * (`refused`), named, with the refusal setting it alone would give.
+ * (`refused`), named, with why.
  */
 export type AddPolicyWithResult =
   | Result<Policy, "accountNotFound" | "inUse">
@@ -358,7 +375,9 @@ export interface PoliciesData {
    * first, so its Holidays may float into one it sets counting, then its
    * Leave year, Timesheet and Holidays, each as its own setter writes it,
    * a Change apiece, on `today`. Refused, adding nothing, for a Policy
-   * already in use there, or for any part its own setter would refuse.
+   * already in use there, for any part its own setter would refuse, or
+   * where the layers above no longer count a Type in its `inheritedUnits`
+   * unit.
    */
   addPolicyWith(
     country: Country,
