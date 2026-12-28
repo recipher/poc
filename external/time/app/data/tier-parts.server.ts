@@ -12,7 +12,7 @@ import { groupedBy } from "../lib/grouped.ts";
 import {
   type Cap,
   type CarryOverRule,
-  type DayUnit,
+  type LeaveYearUnit,
   type TierNumber,
   unlimited,
 } from "../lib/policies.ts";
@@ -78,7 +78,7 @@ export async function readTierParts(
 
 /** A stored part's cap as pro-rated, where it has one: no limit as its whole cap. */
 function proRatedCapOf(row: {
-  unit: DayUnit;
+  unit: LeaveYearUnit;
   noLimit: boolean;
   proRatedCap: string | null;
   proRatedCapMinutes: number | null;
@@ -113,7 +113,7 @@ export async function writeTierParts(
     days,
     second = 0,
   }: {
-    unit: DayUnit;
+    unit: LeaveYearUnit;
     rule: CarryOverRule;
     proRated: CarryOverRule;
     anchor: string;

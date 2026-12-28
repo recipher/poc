@@ -3,9 +3,10 @@ import { useId } from "react";
 import { tickClass } from "../../lib/dialog-form";
 import {
   type CountingPer,
-  type DayUnit,
   dayUnits,
   inheritUnit,
+  type LeaveYearUnit,
+  leaveYearUnits,
   occasionUnitHints,
   occasionUnits,
   setsOwnUnit,
@@ -34,8 +35,9 @@ const countingChoices = [
 /**
  * How a Type counts and what it's counted in, as the Type dialog asks
  * them: days, hours or, per Occasion or per Arrival, weeks, and per Occasion
- * alone, calendar days; or, counted
- * neither way, below the Default, as the layers above have it.
+ * or per Leave year, calendar days; or, counted per neither of the first
+ * two, below the Default, as the layers above have it, where that's a unit
+ * it may count in.
  */
 export function CountingFields({
   counts,
@@ -54,11 +56,22 @@ export function CountingFields({
   /** Whether the unit is left to the layers above. */
   inherits: boolean;
   /** The unit they come to, where it may be left to them. */
-  inherited: DayUnit | undefined;
+  inherited: LeaveYearUnit | undefined;
   errors: Partial<Record<string, string>>;
 }) {
   const id = useId();
-  const ownUnit = setsOwnUnit(counts);
+  const offered = {
+    none: dayUnits,
+    leaveYear: leaveYearUnits,
+    rolling: dayUnits,
+    occasion: occasionUnits,
+    arrival: ["days", "hours", "weeks"] as const,
+  }[counts] satisfies readonly Unit[];
+  // Never a unit it couldn't set itself.
+  const inheritable =
+    inherited !== undefined &&
+    !setsOwnUnit(counts) &&
+    offered.some((unit) => unit === inherited);
   return (
     <>
       <fieldset
@@ -101,7 +114,7 @@ export function CountingFields({
         <legend id={`${id}-unit`} className="mb-1.5 text-sm font-medium">
           Counted in
         </legend>
-        {inherited && !ownUnit && (
+        {inheritable && (
           <label className="flex items-center gap-2">
             <input
               type="radio"
@@ -117,22 +130,17 @@ export function CountingFields({
             </span>
           </label>
         )}
-        {inherits && !ownUnit && (
+        {inherits && inheritable && (
           <input type="hidden" name="inheritedUnit" value={inherited} />
         )}
-        {(counts === "occasion"
-          ? occasionUnits
-          : ownUnit
-            ? (["days", "hours", "weeks"] as const)
-            : dayUnits
-        ).map((value) => (
+        {offered.map((value) => (
           <label key={value} className="flex items-center gap-2">
             <input
               type="radio"
               name="unit"
               value={value}
               className={tickClass}
-              checked={unit === value && !(inherits && !ownUnit)}
+              checked={unit === value && !(inherits && inheritable)}
               onChange={() => onUnit(value)}
             />
             {unitNames[value]}

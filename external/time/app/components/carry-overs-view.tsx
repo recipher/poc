@@ -23,7 +23,7 @@ import {
 import { dayBesideText, shortDayText } from "../lib/days";
 import {
   carryOverText,
-  type DayUnit,
+  type LeaveYearUnit,
   protectedDaysText,
 } from "../lib/policies";
 import type { AdjustedCell } from "./adjustment-dialog";
@@ -35,11 +35,11 @@ const td = "py-2 pr-4 align-top tabular-nums";
 const amber = "text-amber-700 dark:text-amber-400";
 
 /** What's left as a column shows it: "7.5", "1.5 over". */
-const leftCell = (left: number, unit: DayUnit) =>
+const leftCell = (left: number, unit: LeaveYearUnit) =>
   left < 0 ? `${potAmountText(-left, unit)} over` : potAmountText(left, unit);
 
 /** What became of the days carried, by the use-by date: "3 unused", "all used". */
-function usedText({ lapse, unused, expired }: CarriedUse, unit: DayUnit) {
+function usedText({ lapse, unused, expired }: CarriedUse, unit: LeaveYearUnit) {
   if (lapse > 0) return `${potAmountText(lapse, unit)} lapsed`;
   if (unused > 0) return `${potAmountText(unused, unit)} unused`;
   return expired ? "all used" : "all in use";

@@ -142,8 +142,8 @@ export const createHomeData = (db: Kysely<DB>): HomeData => ({
     ]);
     return {
       count: Number(count),
-      soonest: rows.map(({ minutes, ...row }) => ({
-        ...timeOffOf(row),
+      soonest: (await timeOffOf(db, rows)).map(({ minutes, ...row }) => ({
+        ...row,
         minutes: Number(minutes ?? 0),
       })),
     };
@@ -167,7 +167,7 @@ export const createHomeData = (db: Kysely<DB>): HomeData => ({
     const rows = await timeOffQuery(db)
       .where("timeOff.id", "=", anyOf(ids))
       .execute();
-    return new Map(rows.map((row) => [row.id, timeOffOf(row)]));
+    return new Map((await timeOffOf(db, rows)).map((row) => [row.id, row]));
   },
 
   unbookedRequirementsAmong: (workerIds, today) =>

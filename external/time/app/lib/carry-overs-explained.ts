@@ -27,7 +27,7 @@ import {
   amountText,
   carryOverText,
   daysText,
-  type DayUnit,
+  type LeaveYearUnit,
   protectedDaysText,
   type CarryOverRule,
   secondTierOf,
@@ -42,7 +42,7 @@ export interface CarryOverFixing {
   at: string;
   cause: string;
   /** Its figures before, in their own unit, days where it names none. */
-  before: { leftOver?: number; days?: number; unit?: DayUnit };
+  before: { leftOver?: number; days?: number; unit?: LeaveYearUnit };
   /**
    * The Allowance before and after, in the Carry-over's unit, where its
    * Steps gave its year another (ADR 0105).

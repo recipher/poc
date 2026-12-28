@@ -34,27 +34,29 @@ import { casesIn, listsCases } from "../lib/cases";
 import { blocksText, deadlineAndBlocksText } from "../lib/deadlines";
 import { floatingHolidaysWarning } from "../lib/floating-holidays";
 import {
-  byCounting,
-  countsInHours,
   allowanceText,
   approvalText,
   backdatingText,
+  byCounting,
   carryOverText,
-  fullTimeWeekText,
-  type OccasionAmount,
-  proRateText,
-  windowText,
+  countsInHours,
   entrySummary,
-  familyNames,
   families,
+  familyNames,
+  fullTimeWeekText,
   holidaysText,
-  timesheetText,
+  type OccasionAmount,
+  partsTakerOf,
   policyHref,
+  proRateText,
   protectedDaysText,
-  protectorText,
   type Protector,
+  protectorText,
+  takesYearlyParts,
+  timesheetText,
   type Type,
   waitingPeriodLengthText,
+  windowText,
 } from "../lib/policies";
 import { leaveYearText } from "../lib/leave-year-setting";
 import { previewedTypesIn } from "../lib/leave-year-preview";
@@ -125,7 +127,13 @@ function EntryCell({
       </span>
       {byCounting<ReactNode>(resolved.settings.counting, {
         none: () => <ApprovalLine resolved={resolved} setHere={setHere} />,
-        leaveYear: ({ carryOver, unit, proRate, accrual, waitingPeriod }) => (
+        leaveYear: ({
+          carryOver,
+          unit = "days",
+          proRate,
+          accrual,
+          waitingPeriod,
+        }) => (
           <>
             <ApprovalLine resolved={resolved} setHere={setHere} />
             <span
@@ -134,20 +142,26 @@ function EntryCell({
                 setHere && "text-muted-foreground",
               )}
             >
-              {proRateText(proRate)}
-              {accrual === "monthly" && " · Earned monthly"}
-              {waitingPeriod &&
-                waitingPeriod !== "none" &&
-                ` · Waiting period of ${waitingPeriodLengthText(waitingPeriod)}`}
+              {[
+                ...(takesYearlyParts(unit) ? [proRateText(proRate)] : []),
+                ...(accrual === "monthly" ? ["Earned monthly"] : []),
+                ...(waitingPeriod && waitingPeriod !== "none"
+                  ? [
+                      `Waiting period of ${waitingPeriodLengthText(waitingPeriod)}`,
+                    ]
+                  : []),
+              ].join(" · ")}
             </span>
-            <span
-              className={cn(
-                "block text-xs",
-                setHere && "text-muted-foreground",
-              )}
-            >
-              {carryOverText(carryOver, " · ", unit ?? "days")}
-            </span>
+            {takesYearlyParts(unit) && (
+              <span
+                className={cn(
+                  "block text-xs",
+                  setHere && "text-muted-foreground",
+                )}
+              >
+                {carryOverText(carryOver, " · ", unit)}
+              </span>
+            )}
           </>
         ),
         rolling: ({ proRate }) => (
@@ -388,16 +402,9 @@ function ProtectedDaysCell({
   );
 }
 
-/** What protects a resolved Type's days: none if it isn't per Leave year. */
+/** What protects a resolved Type's days: none where it can't have any. */
 const protectedByIn = (resolved: Resolved | undefined) =>
-  resolved &&
-  byCounting<readonly Protector[] | undefined>(resolved.settings.counting, {
-    none: () => undefined,
-    leaveYear: ({ carryOver }) => carryOver.protectedBy,
-    rolling: () => undefined,
-    occasion: () => undefined,
-    arrival: () => undefined,
-  });
+  partsTakerOf(resolved?.settings)?.carryOver.protectedBy;
 
 /** Which of the grid's dialogs is open, and for which Type. */
 type Open =
@@ -468,11 +475,11 @@ function ProtectedDaysRow({
               own && "bg-primary/5",
             )}
           >
-            {own && !type.archived ? (
+            {own && !type.archived && protectedBy ? (
               <button
                 type="button"
                 className={cn(cell, "hover:bg-muted")}
-                aria-label={`${type.name}’s Protected days: ${protectedDaysText(protectedBy ?? [], typeName)}`}
+                aria-label={`${type.name}’s Protected days: ${protectedDaysText(protectedBy, typeName)}`}
                 onClick={onOpen}
               >
                 {content}
@@ -487,19 +494,13 @@ function ProtectedDaysRow({
   );
 }
 
-/** A resolved Type's Scheduling rules: none if it isn't per Leave year. */
-const schedulingRulesIn = (resolved: Resolved | undefined) =>
-  resolved &&
-  byCounting<readonly SchedulingRule[] | undefined>(
-    resolved.settings.counting,
-    {
-      none: () => undefined,
-      leaveYear: ({ schedulingRules = [] }) => schedulingRules,
-      rolling: () => undefined,
-      occasion: () => undefined,
-      arrival: () => undefined,
-    },
-  );
+/** A resolved Type's Scheduling rules: none where it can't have any. */
+const schedulingRulesIn = (
+  resolved: Resolved | undefined,
+): readonly SchedulingRule[] | undefined => {
+  const counting = partsTakerOf(resolved?.settings);
+  return counting && (counting.schedulingRules ?? []);
+};
 
 /** A rule's key among a Type's Scheduling rules: there's one of each. */
 const ruleKey = (rule: SchedulingRule) =>
@@ -976,7 +977,7 @@ export function PolicyGrid({
                       );
                     })}
                   </tr>,
-                  ...(countsPerLeaveYearIn(stack, type.id)
+                  ...(partsTakerOf(resolveType(stack, type.id)?.settings)
                     ? [
                         <StepsRow
                           key={`${type.id}-steps`}

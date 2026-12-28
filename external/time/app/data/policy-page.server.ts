@@ -5,7 +5,7 @@ import type { GridLayer } from "../components/policy-grid";
 import type { Entitlement, NoneYet } from "../lib/balances";
 import type { LeaveYearBounds } from "../lib/leave-year";
 import {
-  type DayUnit,
+  type LeaveYearUnit,
   policyHref,
   policyName,
   type Type,
@@ -35,7 +35,7 @@ export interface PolicyPageData {
     entitlements: {
       type: Pick<Type, "id" | "name">;
       /** What it's counted in: in hours, its figures are minutes. */
-      unit: DayUnit;
+      unit: LeaveYearUnit;
       entitlement: Entitlement;
       /** What's to come and when, where it's nothing. */
       noneYet?: NoneYet;

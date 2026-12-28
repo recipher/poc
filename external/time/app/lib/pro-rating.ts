@@ -14,6 +14,7 @@ import {
   type FullTimeWeek,
   fullTimeWeekText,
   hoursText,
+  type LeaveYearUnit,
   partsOfOne,
 } from "./policies.ts";
 import {
@@ -55,7 +56,7 @@ export interface ProRatedPeriod {
 const uncappedRatioOf = (
   pattern: Pick<WorkingPattern, "weeks" | "minutes">,
   fullTimeWeek: FullTimeWeek,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
 ): number =>
   byUnit(unit, {
     days: () =>
@@ -63,6 +64,8 @@ const uncappedRatioOf = (
       (pattern.weeks * fullTimeWeek.days),
     hours: () =>
       totalOf(pattern.minutes) / (pattern.weeks * fullTimeWeek.minutes),
+    // A part-timer's days off count too (ADR 0119).
+    calendarDays: () => 1,
   });
 
 /** As `uncappedRatioOf`, never above 1: what a Leave year pro-rates by. */
@@ -78,7 +81,7 @@ export function allowanceOn(
   day: string,
   allowance: number,
   { patterns, fullTimeWeek }: ProRateBy,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
 ): number {
   const pattern = patternOn(patterns, day);
   return pattern
@@ -99,7 +102,7 @@ export function periodsOf(
   from: string,
   to: string,
   { patterns, fullTimeWeek }: ProRateBy,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
 ): ProRatedPeriod[] {
   if (to < from) return [];
   const starts = [
@@ -141,7 +144,11 @@ export function ratioOver(periods: readonly ProRatedPeriod[]): number {
  * half day, or in hours to a whole minute. A hair under a whole part is
  * taken as it, so a ratio's float error never adds one.
  */
-export function proRatedAmount(amount: number, ratio: number, unit: DayUnit) {
+export function proRatedAmount(
+  amount: number,
+  ratio: number,
+  unit: LeaveYearUnit,
+) {
   const parts = partsOfOne(unit);
   return Math.ceil(amount * parts * ratio - 1e-9) / parts;
 }
@@ -198,7 +205,7 @@ export function proRateExample({
 }: {
   proRate: boolean;
   allowance: number | undefined;
-  unit: DayUnit;
+  unit: LeaveYearUnit;
   fullTimeWeek: FullTimeWeek | null;
   standardDay: number;
 }) {
@@ -211,6 +218,7 @@ export function proRateExample({
     byUnit(unit, {
       days: () => partTimer.days / week.days,
       hours: () => partTimer.minutes / week.minutes,
+      calendarDays: () => 1,
     }),
   );
   const share = proRatedAmount(allowance, ratio, unit);

@@ -5,7 +5,7 @@ import { type Kysely, sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { groupedBy } from "../lib/grouped.ts";
-import type { DayUnit } from "../lib/policies.ts";
+import type { LeaveYearUnit } from "../lib/policies.ts";
 import {
   defaultStepsCountFrom,
   inOrderOfService,
@@ -29,7 +29,7 @@ export interface StepColumns {
 /** The columns that hold each of `steps`, in `unit`. */
 export const stepColumns = (
   steps: readonly Step[],
-  unit: DayUnit,
+  unit: LeaveYearUnit,
 ): StepColumns[] =>
   steps.map(({ months, allowance }) => ({
     months,
@@ -45,7 +45,7 @@ export const stepColumns = (
  */
 export function stepsFromRows(
   rows: readonly StepColumns[],
-  unit: DayUnit,
+  unit: LeaveYearUnit,
   countFrom: StepsCountFrom | null,
 ): Steps | undefined {
   const list = rows.flatMap((row): Step[] => {

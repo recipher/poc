@@ -13,7 +13,7 @@ import {
 } from "../lib/carry-overs.ts";
 import {
   type CarryOverRule,
-  type DayUnit,
+  type LeaveYearUnit,
   heldInMinutes,
   tiersFrom,
 } from "../lib/policies.ts";
@@ -77,7 +77,7 @@ export interface CarryOverRow extends WaitingPeriodColumns {
   leftOver: string | null;
   deficit: string | null;
   protectedDays: string | null;
-  unit: DayUnit;
+  unit: LeaveYearUnit;
   allowanceMinutes: number | null;
   leftOverMinutes: number | null;
   deficitMinutes: number | null;
@@ -105,7 +105,7 @@ interface Amounts {
 }
 
 /** A row's amounts in its unit: in hours, its minutes columns. */
-const amountsOf = (row: CarryOverRow): Amounts & { unit: DayUnit } =>
+const amountsOf = (row: CarryOverRow): Amounts & { unit: LeaveYearUnit } =>
   heldInMinutes(row.unit)
     ? {
         unit: row.unit,
@@ -129,7 +129,7 @@ export const allowanceOf = (row: CarryOverRow) => amountsOf(row).allowance;
  * The columns that hold `amounts` in `unit`, the other unit's null: those
  * given, so an update sets only what it changes.
  */
-export function columnsOf(unit: DayUnit, amounts: Partial<Amounts>) {
+export function columnsOf(unit: LeaveYearUnit, amounts: Partial<Amounts>) {
   const inHours = heldInMinutes(unit);
   const pick = (value: number | null | undefined, inThisUnit: boolean) =>
     value === undefined ? undefined : inThisUnit ? value : null;
@@ -325,7 +325,7 @@ const stepsFieldOf = (...of: Parameters<typeof closedStepsOf>) => {
 
 /** The columns that hold `steps` in `unit`, beside their rows, all null for none. */
 export const closedStepsColumns = (
-  unit: DayUnit,
+  unit: LeaveYearUnit,
   steps: ClosedSteps | undefined,
 ) => ({
   stepsCountFrom: steps?.countFrom ?? null,

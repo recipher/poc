@@ -22,7 +22,7 @@ import type { CoveringProtector, PassingPart } from "../lib/protected-days.ts";
 import { countTimeOff } from "../lib/time-off.ts";
 import {
   countsEveryDay,
-  type DayUnit,
+  type LeaveYearUnit,
   heldInMinutes,
   type Unit,
 } from "../lib/policies.ts";
@@ -366,7 +366,7 @@ export function coveringOf(
   protectors: readonly { typeId: string; expiryMonths: number | null }[],
   names: (typeId: string) => string,
   covered: Map<string, Covered>,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
   storedInWeeks?: (typeId: string) => number,
 ): CoveringProtector[] {
   return protectors.map(({ typeId, expiryMonths }) => {
@@ -410,7 +410,7 @@ export const partKeyOf = (
 export async function writeParts(
   trx: Transaction<DB>,
   { id: carryOverId, yearFirstDay }: { id: string; yearFirstDay: string },
-  unit: DayUnit,
+  unit: LeaveYearUnit,
   parts: readonly CarryOverPart[],
   stored: readonly StoredCarryOverPart[] = [],
 ): Promise<CarryOverPart[]> {

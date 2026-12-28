@@ -11,7 +11,7 @@ import {
 import type { Resolved } from "../../lib/effective-policy";
 import {
   amountText,
-  type DayUnit,
+  type LeaveYearUnit,
   heldInMinutes,
   perYearOf,
   type PolicyEntry,
@@ -120,7 +120,7 @@ type Editing = StepValues & { key: number };
 /** What the layer above gives of a Type counted per Leave year, and its name. */
 interface Above {
   name: string;
-  unit: DayUnit;
+  unit: LeaveYearUnit;
   allowance: number;
   steps: Steps | undefined;
 }
@@ -130,13 +130,13 @@ const monthsOf = ({ years, months }: StepValues) =>
   (Number(years) || 0) * 12 + (Number(months) || 0);
 
 /** No Allowance typed yet, in `unit`. */
-const blankAllowance = (unit: DayUnit) => ({
+const blankAllowance = (unit: LeaveYearUnit) => ({
   allowance: "",
   ...(heldInMinutes(unit) && { allowanceMinutes: "" }),
 });
 
 /** `one` as a Step in `unit`, its Allowance not a number while it isn't said. */
-const typedStepOf = (one: Editing, unit: DayUnit): Step => ({
+const typedStepOf = (one: Editing, unit: LeaveYearUnit): Step => ({
   months: monthsOf(one),
   allowance:
     givenOf(
@@ -175,7 +175,7 @@ function StepsForm({
   check,
 }: {
   type: Type;
-  unit: DayUnit;
+  unit: LeaveYearUnit;
   /** The fields that say it sends its Steps alone (`partFields`). */
   sends: Record<string, string>;
   /** The Type's own, before the first Step. */
@@ -334,12 +334,9 @@ function StepsForm({
                       })
                     }
                   />
-                  {
-                    {
-                      days: <span className="text-muted-foreground">days</span>,
-                      hours: null,
-                    }[unit]
-                  }
+                  {!heldInMinutes(unit) && (
+                    <span className="text-muted-foreground">days</span>
+                  )}
                   <Button
                     type="button"
                     variant="ghost"

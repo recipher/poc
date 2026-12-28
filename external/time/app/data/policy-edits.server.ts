@@ -6,13 +6,14 @@ import type { Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { resolveTimesheet, stackOf } from "../lib/effective-policy.ts";
 import {
-  isStandardDay,
-  perYearOf,
-  timesheetLower,
+  hasPartsNotTaken,
   type Holidays,
   type HolidaysKind,
+  isStandardDay,
+  perYearOf,
   type PolicyEntry,
   type Timesheet,
+  timesheetLower,
   type TimesheetState,
 } from "../lib/policies.ts";
 import { type LeaveYear } from "../lib/leave-year-setting.ts";
@@ -50,11 +51,13 @@ import {
   entryRefusal,
   floatingRefusal,
   unitAbove,
+  withEntry,
 } from "./policy-layers.server.ts";
 import {
   workersSwitched,
   workersWhoseStandardDayChanges,
 } from "./affected-workers.server.ts";
+import { switchRefusal } from "./calendar-day-switches.server.ts";
 import { recordPolicyStartedCounting } from "./counting-since.server.ts";
 
 /**
@@ -199,10 +202,22 @@ export function createPolicyEdits(author: Author) {
     }
     const before = await readPoliciesInUse(trx);
     const inherited = unitAbove(before, current, typeId);
+    if (perYear && hasPartsNotTaken(perYear, perYear.unit ?? inherited)) {
+      return { ok: false, failure: "notInCalendarDays" };
+    }
     const was = changeValueOf(await entryIn(trx, policyId, typeId), inherited);
     const now = changeValueOf(entry, inherited);
     if (JSON.stringify(was) !== JSON.stringify(now)) {
-      const refusal = await entryRefusal(trx, before, current, typeId, entry);
+      const refusal =
+        (await entryRefusal(trx, before, current, typeId, entry)) ??
+        (await switchRefusal(
+          trx,
+          before,
+          withEntry(before, current, typeId, entry),
+          current,
+          typeId,
+          today,
+        ));
       if (refusal) return refusal;
       await storeEntry(
         trx,

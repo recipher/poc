@@ -25,7 +25,7 @@ import {
 import { patternToneOf } from "../lib/pattern-tones";
 import {
   amountText,
-  type DayUnit,
+  type LeaveYearUnit,
   figureText,
   unitWord,
 } from "../lib/policies";
@@ -509,7 +509,13 @@ function SplitRows({
  * What the year's end does to a Balance, in a row: a forecast, as the
  * Policy stands, or, once ended, what did.
  */
-function YearEndRow({ yearEnd, unit }: { yearEnd: YearEnd; unit: DayUnit }) {
+function YearEndRow({
+  yearEnd,
+  unit,
+}: {
+  yearEnd: YearEnd;
+  unit: LeaveYearUnit;
+}) {
   const { when, what, detail } = yearEndText(yearEnd, unit);
   return (
     <span className="text-xs">

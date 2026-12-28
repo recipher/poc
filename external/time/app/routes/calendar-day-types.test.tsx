@@ -1,0 +1,182 @@
+import { memoryPublisher } from "@poc/events/server";
+import type { Grants } from "@poc/fga/testing";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+
+import { seededWorkers } from "../../db/seeded-workers.ts";
+import { createTimeOffData } from "../data/time-off.server";
+import { noCarryOver, type TypeSettings } from "../lib/policies";
+import { dialog, grid, policyPages } from "../test/policy-page";
+import { renderAt } from "../test/render";
+
+// A Type counted per Leave year in calendar days (ADR 0119), wherever it's
+// set, asked for and read.
+
+const calendarDays = (allowance: number): TypeSettings => ({
+  approval: true,
+  backdating: "unlimited",
+  counting: {
+    per: "leaveYear",
+    unit: "calendarDays",
+    allowance,
+    carryOver: noCarryOver,
+  },
+});
+
+const { db, data, alice, policies, entitlements, open, offered } =
+  await policyPages();
+
+describe("in a Policy", async () => {
+  const { id: policyId } = await policies.defaultPolicy();
+  const opened = async (name: string) => {
+    open("/policies/default");
+    const table = await grid("Default");
+    fireEvent.click(
+      await table.findByRole("button", { name: new RegExp(`^${name}: `) }),
+    );
+    return dialog();
+  };
+  const saved = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  };
+
+  it("is chosen per Leave year, asking for nothing it doesn't take, and its cell and rows say only what it has", async () => {
+    const { id } = await offered("Congés");
+    const form = await opened("Congés");
+
+    fireEvent.click(form.getByRole("radio", { name: /^Calendar days/ }));
+
+    expect(form.queryByLabelText("Accrual")).toBeNull();
+    expect(form.queryByRole("checkbox", { name: /^Pro-rate/ })).toBeNull();
+    expect(form.queryByRole("checkbox", { name: /carry over/ })).toBeNull();
+    expect(
+      form.getByText("Whole calendar days a Leave year; 0 for none"),
+    ).toBeVisible();
+    fireEvent.change(form.getByLabelText("Allowance"), {
+      target: { value: "30" },
+    });
+    await saved();
+
+    expect((await policies.defaultPolicy()).entries[id]).toMatchObject({
+      counting: calendarDays(30).counting,
+    });
+    const table = await grid("Default");
+    const cell = await table.findByRole("button", { name: /^Congés: / });
+    expect(cell).toHaveTextContent("30 calendar days");
+    expect(cell).not.toHaveTextContent(/carr|ro-rated/);
+    expect(cell).not.toHaveAccessibleName(/carr/);
+    for (const row of ["Steps", "Protected days", "Scheduling rules"]) {
+      expect(
+        table.queryByRole("button", { name: new RegExp(`^Congés’s ${row}`) }),
+      ).toBeNull();
+    }
+    cleanup();
+  });
+
+  it("goes back to days where it's counted a way that isn't in calendar days yet", async () => {
+    const { id } = await offered("Congés roulants");
+    await policies.setPolicyType(policyId, id, calendarDays(30));
+    const form = await opened("Congés roulants");
+    expect(form.getByRole("radio", { name: /^Calendar days/ })).toBeChecked();
+
+    fireEvent.click(form.getByRole("radio", { name: /^Per Rolling period/ }));
+
+    expect(form.queryByRole("radio", { name: /^Calendar days/ })).toBeNull();
+    expect(form.getByRole("radio", { name: /^Days/ })).toBeChecked();
+    cleanup();
+  });
+
+  it("says the Steps and Scheduling rules it drops", async () => {
+    const { id } = await offered("Congés échelonnés");
+    await policies.setPolicyType(policyId, id, {
+      ...calendarDays(20),
+      counting: {
+        per: "leaveYear",
+        unit: "days",
+        allowance: 20,
+        carryOver: noCarryOver,
+        steps: {
+          countFrom: "reachedIn",
+          list: [{ months: 12, allowance: 25 }],
+        },
+        schedulingRules: [
+          { kind: "mostInOneBlock", length: { amount: 10, unit: "days" } },
+        ],
+      },
+    });
+    const form = await opened("Congés échelonnés");
+
+    fireEvent.click(form.getByRole("radio", { name: /^Calendar days/ }));
+
+    expect(
+      form.getByText(
+        "Counted in calendar days now, Congés échelonnés drops its Steps and Scheduling rules here.",
+      ),
+    ).toBeVisible();
+    cleanup();
+  });
+});
+
+describe("for a Worker", () => {
+  const timeOff = createTimeOffData(db, alice, memoryPublisher());
+  const oliver = seededWorkers.find(({ name }) => name === "Oliver Bennett")!;
+  const today = "2026-06-15";
+
+  beforeAll(async () => {
+    const added = await policies.addType({
+      name: "Congés payés",
+      family: "leave",
+    });
+    if (!added.ok) throw new Error("Congés was refused");
+    const { id } = await policies.defaultPolicy();
+    await policies.setPolicyType(id, added.value.id, calendarDays(12));
+  });
+
+  it("says how many days the leave costs, weekend and Holiday included, and its Balance in calendar days", async () => {
+    renderAt("/my-time-off/2026", data, {
+      email: oliver.email,
+      grants: { [`worker:${oliver.id}`]: ["can_view", "owner"] } as Grants,
+      policies,
+      timeOff,
+      today,
+    });
+    const card = within(
+      await screen
+        .findByRole("region", { name: "Balances" })
+        .then((balances) =>
+          within(balances).getByText("Congés payés").closest("li")!,
+        ),
+    );
+    expect(card.getByText("in calendar days")).toBeVisible();
+    expect(card.getByText("12 calendar days left")).toBeVisible();
+
+    // Friday 28 to Monday 31 August 2026, the Summer Bank Holiday.
+    await screen.findByRole("region", { name: "August 2026" });
+    fireEvent.click(screen.getByLabelText(/^Friday 28 August 2026:/));
+    fireEvent.click(screen.getByLabelText(/^Monday 31 August 2026:/));
+    const form = within(
+      within(
+        await screen.findByRole("dialog", { name: "Request time off" }),
+      ).getByRole("form", { name: "Time off" }),
+    );
+    expect(form.getAllByText(/\b4 calendar days\b/)[0]).toBeVisible();
+    expect(form.queryByLabelText(/afternoon|midday/i)).toBeNull();
+    cleanup();
+  });
+
+  it("shows in Entitlements in calendar days, with nothing to adjust", async () => {
+    renderAt(`/entitlements?q=Oliver`, data, {
+      email: alice.email,
+      policies,
+      entitlements,
+      today,
+    });
+    const table = within(
+      await screen.findByRole("table", { name: "Entitlements" }),
+    );
+    expect(table.getByText(/^12 calendar days$/)).toBeVisible();
+    expect(table.queryByRole("button", { name: /Congés payés/ })).toBeNull();
+    cleanup();
+  });
+});

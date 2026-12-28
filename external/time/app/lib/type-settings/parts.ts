@@ -5,11 +5,12 @@
  */
 import { casesIn } from "../cases.ts";
 import {
-  type DayUnit,
   inheritUnit,
-  type PolicyEntry,
+  type LeaveYearUnit,
   perYearOf,
+  type PolicyEntry,
   protectorField,
+  takesYearlyParts,
   type TypeSettings,
   type Unit,
 } from "../policies.ts";
@@ -48,7 +49,8 @@ export const partFields = (
     setup,
   }: {
     unit?: Unit | undefined;
-    setup?: { entry: PolicyEntry | undefined; inherited: DayUnit } | undefined;
+    setup?:
+      { entry: PolicyEntry | undefined; inherited: LeaveYearUnit } | undefined;
   } = {},
 ): Record<string, string> => ({
   part,
@@ -65,7 +67,7 @@ export interface Standing {
   /** What the layers above come to. */
   above: TypeSettings | undefined;
   /** The unit they come to. */
-  inherited: DayUnit;
+  inherited: LeaveYearUnit;
 }
 
 /** How the Type's own dialog has it count. */
@@ -79,7 +81,8 @@ export interface OwnDialogChoice {
 /**
  * What the Type's own dialog, with its `choice`, does with the parts set in
  * dialogs of their own. It keeps its Protected days and Scheduling rules
- * where it still counts per Leave year (`perYear`), and its `steps` and
+ * where it still counts per Leave year in a unit that takes them
+ * (`perYear`), and its `steps` and
  * Cases (`listing`) in the same unit, as an amount is never carried across
  * units. In a unit only the layer above has those in, it takes that
  * layer's. `drops` and `takes` name what it so loses and gains, which the
@@ -90,7 +93,8 @@ export function ownDialogParts(
   { counts, unit, byCase }: OwnDialogChoice,
 ) {
   const was = settings && perYearOf(settings);
-  const perYear = counts === "leaveYear" ? was : undefined;
+  const perYear =
+    counts === "leaveYear" && takesYearlyParts(unit) ? was : undefined;
   const abovePerYear = above && perYearOf(above);
   const ownUnit = perYear && (perYear.unit ?? inherited) === unit;
   const from = ownUnit
@@ -147,7 +151,8 @@ export function withPart(
   const fits =
     part === "cases"
       ? casesIn(settings) !== undefined
-      : counting.per === "leaveYear";
+      : counting.per === "leaveYear" &&
+        takesYearlyParts(counting.unit ?? inherited);
   const inUnit =
     (part !== "steps" && part !== "cases") ||
     sent.partUnit === (counting.unit ?? inherited);

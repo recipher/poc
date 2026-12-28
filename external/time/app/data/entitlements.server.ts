@@ -26,7 +26,8 @@ import {
   heldInMinutes,
   isDayUnit,
   partsOfOne,
-  unitOf,
+  takesYearlyParts,
+  workingUnitOf,
 } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
@@ -98,7 +99,8 @@ export interface NewAdjustment {
  * (`wrongUnit`), it has no reason
  * (`noReason`), Time holds no such Worker in use (`workerNotFound`), or the
  * Type doesn't count against an Entitlement in their Effective Policy
- * (`typeNotCounted`), or the Leave year it's for starts inside one that
+ * (`typeNotCounted`), or counts in calendar days, which takes none yet
+ * (`inCalendarDays`), or the Leave year it's for starts inside one that
  * has a Carry-over of the Type, which takes no new Adjustment
  * (`yearClosed`, ADR 0073).
  */
@@ -110,6 +112,7 @@ export type AddAdjustmentResult = Result<
   | "noReason"
   | "workerNotFound"
   | "typeNotCounted"
+  | "inCalendarDays"
   | "yearClosed"
 >;
 
@@ -682,7 +685,11 @@ export function createEntitlementsData(
         if (!counted) {
           return { ok: false, failure: "typeNotCounted" };
         }
-        const inHours = heldInMinutes(unitOf(offered.settings));
+        const unit = workingUnitOf(offered.settings);
+        if (!takesYearlyParts(unit)) {
+          return { ok: false, failure: "inCalendarDays" };
+        }
+        const inHours = heldInMinutes(unit);
         if (inHours !== (minutes !== undefined)) {
           return { ok: false, failure: "wrongUnit" };
         }

@@ -50,7 +50,12 @@ import {
 import { requirePolicies } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
 import { countedText } from "../lib/units";
-import { byUnit, type DayUnit } from "../lib/policies";
+import {
+  amountText,
+  byUnit,
+  type LeaveYearUnit,
+  takesYearlyParts,
+} from "../lib/policies";
 
 import type { Route } from "./+types/entitlements";
 
@@ -99,11 +104,13 @@ export function meta() {
  * An Adjustment's amount, signed, with its unit: "+3 days", "−0.5 days",
  * "+1 day", or in hours "+1h 30m".
  */
-const signedDays = (days: number, unit: DayUnit) =>
+const signedDays = (days: number, unit: LeaveYearUnit) =>
   byUnit(unit, {
     days: () =>
       `${signedText(days, unit)} ${Math.abs(days) === 1 ? "day" : "days"}`,
     hours: () => signedText(days, unit),
+    calendarDays: () =>
+      `${signedText(days, unit)} calendar ${Math.abs(days) === 1 ? "day" : "days"}`,
   });
 
 type MadeAdjustment =
@@ -492,6 +499,38 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                             ? noneYetText(noneYet, entitlement.unit)
                             : sumText(entitlement.current, entitlement.unit);
                           const status = statusOf(entitlement.current, today);
+                          const figures = (
+                            <>
+                              {" "}
+                              <span className="block font-medium tabular-nums">
+                                {noneYet
+                                  ? "None yet"
+                                  : (takesYearlyParts(entitlement.unit)
+                                      ? potAmountText
+                                      : amountText)(
+                                      entitlement.current.days,
+                                      entitlement.unit,
+                                    )}
+                              </span>
+                              {sum && (
+                                <span className="block text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                                  {sum}
+                                </span>
+                              )}
+                              {status && (
+                                <span
+                                  className={cn(
+                                    "block text-xs whitespace-nowrap",
+                                    status.amber
+                                      ? "text-amber-700 dark:text-amber-400"
+                                      : "text-muted-foreground",
+                                  )}
+                                >
+                                  {status.text}
+                                </span>
+                              )}
+                            </>
+                          );
                           return (
                             // A cell 1px high grows to its row's height, and
                             // lets its button fill it, so the hover fills the
@@ -500,46 +539,26 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                               key={type.id}
                               className="h-px p-0.5 pr-4 align-top"
                             >
-                              <button
-                                type="button"
-                                aria-label={`Adjust ${row.name}’s ${type.name}`}
-                                className="block h-full w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                onClick={() =>
-                                  setCell({
-                                    worker: { id: row.id, name: row.name },
-                                    entitlement,
-                                    current: row.current,
-                                    next: row.next,
-                                    histories: row.histories,
-                                  })
-                                }
-                              >
-                                <span className="block font-medium tabular-nums">
-                                  {noneYet
-                                    ? "None yet"
-                                    : potAmountText(
-                                        entitlement.current.days,
-                                        entitlement.unit,
-                                      )}
-                                </span>
-                                {sum && (
-                                  <span className="block text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                                    {sum}
-                                  </span>
-                                )}
-                                {status && (
-                                  <span
-                                    className={cn(
-                                      "block text-xs whitespace-nowrap",
-                                      status.amber
-                                        ? "text-amber-700 dark:text-amber-400"
-                                        : "text-muted-foreground",
-                                    )}
-                                  >
-                                    {status.text}
-                                  </span>
-                                )}
-                              </button>
+                              {takesYearlyParts(entitlement.unit) ? (
+                                <button
+                                  type="button"
+                                  aria-label={`Adjust ${row.name}’s ${type.name}`}
+                                  className="block h-full w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                  onClick={() =>
+                                    setCell({
+                                      worker: { id: row.id, name: row.name },
+                                      entitlement,
+                                      current: row.current,
+                                      next: row.next,
+                                      histories: row.histories,
+                                    })
+                                  }
+                                >
+                                  {figures}
+                                </button>
+                              ) : (
+                                <div className="px-2 py-1.5">{figures}</div>
+                              )}
                             </td>
                           );
                         })}
@@ -606,7 +625,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
           <p className="text-xs text-muted-foreground">
             Each Worker’s Entitlement for the Leave year they’re in, with what
             carried over into it. Click one to see how it’s made up, and adjust
-            it.
+            it, unless it’s in calendar days, which take no Adjustments yet.
           </p>
           <section
             aria-labelledby="adjustments-made"

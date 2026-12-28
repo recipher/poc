@@ -10,7 +10,7 @@ import {
   amountText,
   byUnit,
   daysText,
-  type DayUnit,
+  type LeaveYearUnit,
   hoursText,
 } from "./policies.ts";
 import {
@@ -48,10 +48,11 @@ export interface StripPart {
 const percentText = (share: number) => `${Math.round(share * 1000) / 10}%`;
 
 /** A week's worth in `unit`: "28h/wk", "4 days/wk". */
-const weekText = (days: number, minutes: number, unit: DayUnit) =>
+const weekText = (days: number, minutes: number, unit: LeaveYearUnit) =>
   `${byUnit(unit, {
     days: () => daysText(days),
     hours: () => hoursText(Math.round(minutes)),
+    calendarDays: () => daysText(days),
   })}/wk`;
 
 /**
@@ -137,7 +138,7 @@ export function allowanceStripOf(
  * brings it to, then what's added to it or taken off, each signed:
  * "187h 30m full-time, pro-rated to 163h 34m, + 4h Long service".
  */
-export function allowanceLineOf(entitlement: Entitlement, unit: DayUnit) {
+export function allowanceLineOf(entitlement: Entitlement, unit: LeaveYearUnit) {
   const {
     allowance,
     proRated,

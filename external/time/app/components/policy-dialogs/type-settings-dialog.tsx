@@ -1,12 +1,5 @@
 import { Button } from "@poc/ui/components/button";
 import { FormField } from "@poc/ui/components/form-field";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@poc/ui/components/select";
 import { useId, useState } from "react";
 
 import { conversionText, convertedAmount } from "../../lib/conversions";
@@ -19,13 +12,13 @@ import {
   type ArrivalUnit,
   type CountingPer,
   countsEveryDay,
-  type DayUnit,
   dayUnitOf,
   entrySummary,
   familyDefaults,
   familyNames,
   type FullTimeWeek,
   inheritUnit,
+  type LeaveYearUnit,
   noCarryOver,
   occasionAmountText,
   type OccasionSetting,
@@ -35,6 +28,7 @@ import {
   type PolicyEntry,
   rollingAmountText,
   setsOwnUnit,
+  takesYearlyParts,
   tiersFrom,
   type Type,
   type TypeSettings,
@@ -87,6 +81,7 @@ import { CountingEffectsNote } from "./counting-effects-note";
 import { casesDescription, casesTitle } from "./case-values";
 import { CasesForm } from "./cases-dialog";
 import { CountingFields } from "./counting-fields";
+import { AccrualField } from "./accrual-field";
 import { DroppedNote } from "./dropped-note";
 import { freshArrival, freshOccasion, freshRolling } from "./fresh-settings";
 import { OccasionFields } from "./occasion-fields";
@@ -280,7 +275,9 @@ function TypeSettingsForm({
   // its amounts then in the one they come to; one set up in one go says
   // its own.
   const inheritable = policy.country !== null && !check;
-  const inherited: DayUnit = above ? workingUnitOf(above.settings) : "days";
+  const inherited: LeaveYearUnit = above
+    ? workingUnitOf(above.settings)
+    : "days";
   const ownInherits =
     entry !== undefined && entry !== "withdrawn" && entry.counting.unit == null;
   /** The unit the Policy's own amounts, or the layer above's, are in. */
@@ -294,10 +291,12 @@ function TypeSettingsForm({
   );
   const [unit, setUnit] = useState<Unit>(
     values?.unit === inheritUnit
-      ? ((values.inheritedUnit as DayUnit | undefined) ?? inherited)
+      ? ((values.inheritedUnit as LeaveYearUnit | undefined) ?? inherited)
       : ((values?.unit as Unit | undefined) ?? ownUnit),
   );
-  const dayUnit: DayUnit = dayUnitOf(unit);
+  const dayUnit = dayUnitOf(unit);
+  /** Whether it may be earned monthly, carry over and the like. */
+  const takesParts = takesYearlyParts(unit);
   const arrivalUnit = arrivalUnitOf(unit);
   const abovePerYear = above && perYearOf(above.settings);
   const aboveRolling = above && perRollingOf(above.settings);
@@ -348,7 +347,7 @@ function TypeSettingsForm({
    * carries across units.
    */
   const rollingIn = (
-    inUnit: DayUnit,
+    inUnit: LeaveYearUnit,
   ): { setting: RollingSetting; blank: boolean } => {
     const from =
       perRolling && ownUnit === inUnit
@@ -420,8 +419,11 @@ function TypeSettingsForm({
     } else if (next === "occasion") {
       setInherits(false);
       setUnit((perOccasion ?? aboveOccasion ?? freshOccasion).unit);
-    } else if (setsOwnUnit(counts)) {
-      changeUnit(countsEveryDay(unit) ? "days" : unit);
+    } else if (setsOwnUnit(counts) || next !== "leaveYear") {
+      // Only per Leave year may it keep to every day.
+      if (setsOwnUnit(counts) || countsEveryDay(unit)) {
+        changeUnit(countsEveryDay(unit) ? "days" : unit);
+      }
     }
   };
   // Where the layers above count it the same way in another unit, or with
@@ -579,7 +581,7 @@ function TypeSettingsForm({
                         : `${amountText(referenceArrival!.allowance, aboveUnit)} an Arrival`}
                 . Counted in {unitNames[unit].toLowerCase()},{" "}
                 {above ? "this Policy says its own " : "it says its "}
-                {counts === "leaveYear"
+                {counts === "leaveYear" && takesParts
                   ? "Allowance and Carry-over cap"
                   : "Allowance"}
                 {above ? "" : " afresh"}.
@@ -618,46 +620,29 @@ function TypeSettingsForm({
                     />
                   )}
                 </div>
-                <FormField
-                  name="accrual"
-                  id={`${id}-accrual`}
-                  label="Accrual"
-                  hint="Earn the Allowance upfront or at the end of each month. Changes apply to the whole open Leave year."
-                  error={errors.accrual}
-                >
-                  {(control) => (
-                    <>
-                      {setsAccrual && (
-                        <input type="hidden" name="accrual" value={accrual} />
-                      )}
-                      <Select value={accrual} onValueChange={setAccrual}>
-                        <SelectTrigger
-                          id={control.id}
-                          aria-describedby={control["aria-describedby"]}
-                          aria-invalid={control["aria-invalid"]}
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {policy.country !== null && (
-                            <SelectItem value="inherit">
-                              As above ({abovePerYear?.accrual ?? "upfront"})
-                            </SelectItem>
-                          )}
-                          <SelectItem value="upfront">Upfront</SelectItem>
-                          <SelectItem value="monthly">Monthly</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </>
-                  )}
-                </FormField>
-                <PausedByFields
-                  type={type}
-                  types={types}
-                  monthly={monthly}
-                  pausers={pausers}
-                  onPausers={setPausers}
-                />
+                {takesParts && (
+                  <>
+                    <AccrualField
+                      id={`${id}-accrual`}
+                      above={
+                        policy.country === null
+                          ? undefined
+                          : (abovePerYear?.accrual ?? "upfront")
+                      }
+                      accrual={accrual}
+                      onAccrual={setAccrual}
+                      sent={setsAccrual}
+                      error={errors.accrual}
+                    />
+                    <PausedByFields
+                      type={type}
+                      types={types}
+                      monthly={monthly}
+                      pausers={pausers}
+                      onPausers={setPausers}
+                    />
+                  </>
+                )}
                 <WaitingPeriodFields
                   isDefault={policy.country === null}
                   own={ownPerYear?.waitingPeriod}
@@ -672,62 +657,73 @@ function TypeSettingsForm({
                     })
                   }
                 />
-                <div className="flex flex-col gap-1">
-                  <input type="hidden" name="proRateShown" value="on" />
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      name="proRate"
-                      className={tickClass}
-                      checked={proRate}
-                      onChange={(event) => setProRate(event.target.checked)}
+                {takesParts && (
+                  <>
+                    <div className="flex flex-col gap-1">
+                      <input type="hidden" name="proRateShown" value="on" />
+                      <label className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          name="proRate"
+                          className={tickClass}
+                          checked={proRate}
+                          onChange={(event) => setProRate(event.target.checked)}
+                        />
+                        Pro-rate by Working pattern
+                      </label>
+                      <p className="pl-6 text-xs text-muted-foreground">
+                        {proRateExample({
+                          proRate,
+                          allowance: Number.isFinite(amountOf(allowance, unit))
+                            ? amountOf(allowance, unit)
+                            : undefined,
+                          unit: dayUnit,
+                          fullTimeWeek,
+                          standardDay,
+                        })}
+                      </p>
+                    </div>
+                    <CarryOverFields
+                      key={unit}
+                      initial={
+                        perYearIn(unit)?.carryOver ?? {
+                          ...(perYear?.carryOver ?? noCarryOver),
+                          // No limit is the same in any unit.
+                          tiers: withCaps(
+                            tiersFrom(
+                              {
+                                ...(perYear?.carryOver ?? noCarryOver).tiers[0],
+                                cap: tiersAfresh?.[0].cap ?? null,
+                              },
+                              tiersAfresh?.[1],
+                            ),
+                            ({ cap }) => (cap === unlimited ? unlimited : null),
+                          ),
+                        }
+                      }
+                      blankCap={
+                        perYearIn(unit) === undefined &&
+                        typeof tiersAfresh?.[0].cap === "number"
+                      }
+                      values={values}
+                      errors={errors}
+                      allowance={amountOf(allowance, unit)}
+                      unit={dayUnit}
+                      suggestion={suggest(
+                        typeof referencePerYear?.carryOver.tiers[0].cap ===
+                          "number"
+                          ? referencePerYear.carryOver.tiers[0].cap
+                          : undefined,
+                      )}
                     />
-                    Pro-rate by Working pattern
-                  </label>
-                  <p className="pl-6 text-xs text-muted-foreground">
-                    {proRateExample({
-                      proRate,
-                      allowance: Number.isFinite(amountOf(allowance, unit))
-                        ? amountOf(allowance, unit)
-                        : undefined,
-                      unit: dayUnit,
-                      fullTimeWeek,
-                      standardDay,
-                    })}
+                  </>
+                )}
+                {!takesParts && (
+                  <p className="text-xs text-muted-foreground">
+                    Given upfront, whatever a Worker’s Working pattern, with
+                    nothing carried over.
                   </p>
-                </div>
-                <CarryOverFields
-                  key={unit}
-                  initial={
-                    perYearIn(unit)?.carryOver ?? {
-                      ...(perYear?.carryOver ?? noCarryOver),
-                      // No limit is the same in any unit.
-                      tiers: withCaps(
-                        tiersFrom(
-                          {
-                            ...(perYear?.carryOver ?? noCarryOver).tiers[0],
-                            cap: tiersAfresh?.[0].cap ?? null,
-                          },
-                          tiersAfresh?.[1],
-                        ),
-                        ({ cap }) => (cap === unlimited ? unlimited : null),
-                      ),
-                    }
-                  }
-                  blankCap={
-                    perYearIn(unit) === undefined &&
-                    typeof tiersAfresh?.[0].cap === "number"
-                  }
-                  values={values}
-                  errors={errors}
-                  allowance={amountOf(allowance, unit)}
-                  unit={dayUnit}
-                  suggestion={suggest(
-                    typeof referencePerYear?.carryOver.tiers[0].cap === "number"
-                      ? referencePerYear.carryOver.tiers[0].cap
-                      : undefined,
-                  )}
-                />
+                )}
               </>
             )}
             {counts === "rolling" && (

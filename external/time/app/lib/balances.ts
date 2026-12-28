@@ -53,8 +53,9 @@ import {
   byCounting,
   byUnit,
   type CarryOverRule,
-  type DayUnit,
+  countsEveryDay,
   type FullTimeWeek,
+  type LeaveYearUnit,
   partsOfOne,
   roundedUpIn,
   shownIn,
@@ -133,7 +134,7 @@ export interface Adjustment {
   id: string;
   typeId: string;
   /** What it was made in, days where absent. */
-  unit?: DayUnit;
+  unit?: LeaveYearUnit;
   /** Its amount in `unit`: signed days, or in hours, minutes. */
   days: number;
   reason: string;
@@ -151,7 +152,7 @@ export interface Adjustment {
  */
 export function adjustmentIn<T extends Adjustment>(
   adjustment: T,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
   averageOn: AverageDayOn,
 ): T {
   const from = adjustment.unit ?? "days";
@@ -256,6 +257,21 @@ const closing = (carryOvers: readonly CarryOver[], bounds: LeaveYearBounds) =>
 const sumOf = (adjustments: readonly Pick<Adjustment, "days">[]) =>
   adjustments.reduce((total, { days }) => total + days, 0);
 
+/**
+ * What a Leave year's Balance is in, of a Type counted in `unit` today: the
+ * unit its Carry-over `closed` was fixed in, where the Type has come into or
+ * out of calendar days since, as a closed year's Time off is never counted
+ * again (ADR 0119).
+ */
+const unitOfYear = (
+  unit: LeaveYearUnit,
+  closed: CarryOver | undefined,
+): LeaveYearUnit => {
+  if (!closed) return unit;
+  const { unit: was = "days" } = closed;
+  return countsEveryDay(was) === countsEveryDay(unit) ? unit : was;
+};
+
 /** The Protected days `carryOvers` hold, in all. */
 const carriedProtectedOf = (carryOvers: readonly CarryOver[]) =>
   carryOvers.reduce(
@@ -342,7 +358,7 @@ export function entitlementOf({
    * rounding up to a whole minute, and each Floating Holiday its length on
    * the day, `standardDay` long without a Working pattern.
    */
-  unit?: DayUnit;
+  unit?: LeaveYearUnit;
   standardDay?: number;
   /**
    * The Working patterns and Full-time week it's pro-rated by, where its
@@ -462,6 +478,8 @@ export function entitlementOf({
         days: () => floatingHolidaysCount(held, bounds, employment),
         hours: () =>
           floatingHolidaysMinutes(held, bounds, employment, standardDay),
+        // They're Working days, never added to calendar days (ADR 0119).
+        calendarDays: () => undefined,
       });
   const proRated: Entitlement =
     floatingHolidays === undefined
@@ -541,23 +559,25 @@ function waitingIn(
  * `entitlementOf` says, a share of the `whole` it was cut from, in `unit`,
  * and by Working pattern where `proRateBy` is given and a pattern is in force
  * in them: the Allowance × each period's ratio × its share of the year's
- * days, summed, rounded up once to a half day, or in hours to a minute.
+ * days, summed, rounded up once to a half day, in hours to a minute, or in
+ * calendar days, which no pattern pro-rates, to a whole one.
  */
 function proRatedOf(
   allowance: number,
   { bounds, whole }: { bounds: LeaveYearBounds; whole: LeaveYearBounds },
   { day, reason }: ReturnType<typeof employedFrom>,
   leavingDate: string | null | undefined,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
   proRateBy?: ProRateBy,
 ): Entitlement {
   const from = reason && day > whole.start ? { day, reason } : undefined;
   const firstDay = from?.day ?? bounds.start;
   const to =
     leavingDate != null && leavingDate < bounds.end ? leavingDate : undefined;
-  const periods = proRateBy
-    ? periodsOf(firstDay, to ?? bounds.end, proRateBy, unit)
-    : [];
+  const periods =
+    proRateBy && !countsEveryDay(unit)
+      ? periodsOf(firstDay, to ?? bounds.end, proRateBy, unit)
+      : [];
   const patterned = periods.some(({ patternId }) => patternId !== null);
   if (from === undefined && to === undefined && !patterned) {
     return { allowance, days: allowance };
@@ -611,10 +631,10 @@ export interface StandingDay {
 export interface Balance {
   type: Pick<Type, "id" | "name" | "family">;
   /**
-   * What its figures are in: days, or in hours, minutes, the counted
-   * days' minutes summed.
+   * What its figures are in: days, calendar days, or in hours, minutes,
+   * the counted days' minutes summed.
    */
-  unit: DayUnit;
+  unit: LeaveYearUnit;
   /** The calendar year the Leave year starts in. */
   year: number;
   bounds: LeaveYearBounds;
@@ -836,7 +856,11 @@ export function balancesOf({
   fullTimeWeek?: FullTimeWeek;
 }): Balance[] {
   const { year, bounds, cutFrom } = leaveYear;
-  const averageOn = averageWorkingDays(patterns, standardDay);
+  const averageOn = averageWorkingDays(
+    patterns,
+    standardDay,
+    fullTimeWeek?.days,
+  );
   const proRateBy: ProRateBy | undefined = fullTimeWeek && {
     patterns,
     fullTimeWeek,
@@ -850,7 +874,13 @@ export function balancesOf({
       arrival: () => undefined,
     });
     if (!counting) return [];
-    const unit = counting.unit ?? "days";
+    const unit = unitOfYear(
+      counting.unit ?? "days",
+      closing(
+        carryOvers.filter(({ typeId }) => typeId === type.id),
+        bounds,
+      ),
+    );
     // Each day as its unit counts it.
     const counted = dayInUnit(unit);
     const own = days.filter(({ typeId }) => typeId === type.id).map(counted);
@@ -1003,7 +1033,7 @@ export function balancesOf({
 export function proRatedRule(
   rule: CarryOverRule,
   { proRated }: Pick<Entitlement, "proRated">,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
   partYear = true,
 ): CarryOverRule {
   if (proRated === undefined) return rule;

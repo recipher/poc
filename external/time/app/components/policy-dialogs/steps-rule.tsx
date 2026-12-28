@@ -2,7 +2,11 @@ import { Button } from "@poc/ui/components/button";
 import { Input } from "@poc/ui/components/input";
 import { type ReactNode, useId, useState } from "react";
 
-import { amountText, type DayUnit } from "../../lib/policies";
+import {
+  amountText,
+  heldInMinutes,
+  type LeaveYearUnit,
+} from "../../lib/policies";
 import { mostStepYears, type Step, stepsFromRule } from "../../lib/steps";
 import { AmountInput, FormError } from "./dialog-parts";
 import { givenOf, typedOf } from "./dialog-values";
@@ -20,7 +24,7 @@ export function StepsRule({
   onFill,
 }: {
   allowance: number;
-  unit: DayUnit;
+  unit: LeaveYearUnit;
   /** Whether there are Steps that it would replace. */
   replaces: boolean;
   onFill: (steps: Step[]) => void;
@@ -57,14 +61,14 @@ function RuleFields({
   onCancel,
 }: {
   allowance: number;
-  unit: DayUnit;
+  unit: LeaveYearUnit;
   replaces: boolean;
   onFill: (steps: Step[]) => void;
   onCancel: () => void;
 }) {
   const id = useId();
   const inDays = (amount: number) =>
-    typedOf({ days: amount, hours: undefined }[unit], unit);
+    typedOf(heldInMinutes(unit) ? undefined : amount, unit);
   const [more, setMore] = useState(() => inDays(1));
   const [every, setEvery] = useState("1");
   const [from, setFrom] = useState("1");
@@ -121,7 +125,7 @@ function RuleFields({
           typed={upTo}
           onChange={setUpTo}
         />
-        {{ days: said("days"), hours: null }[unit]}
+        {!heldInMinutes(unit) && said("days")}
       </div>
       <FormError>
         {refused

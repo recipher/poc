@@ -14,6 +14,7 @@ import {
   type CountedDay,
   countOpenAbsence,
   countTimeOff,
+  countTimeOffIn,
   standingStates,
 } from "../lib/time-off.ts";
 import {
@@ -28,6 +29,7 @@ import {
   countedOf,
   countedRows,
   countsWorkingDays,
+  everyDayTypesOf,
   fixedUnit,
   lockWorker,
   spansOf,
@@ -127,6 +129,7 @@ export async function recount(
     .orderBy("timeOff.id")
     .forUpdate()
     .execute();
+  const everyDay = await everyDayTypesOf(trx, workerIds);
   const tomorrow = addDays(today, 1);
   let announced = 0;
   for (const { typeName, ...before } of rows) {
@@ -140,10 +143,21 @@ export async function recount(
     if (!calendar) continue;
     const counted = await countedOf(trx, before.id);
     const toCome = counted.filter(({ date }) => date > today);
-    const fresh = countTimeOff(calendar, { ...before, lastDay }).days.filter(
-      ({ date }) => date > today,
-    );
-    if (JSON.stringify(fresh) === JSON.stringify(toCome)) continue;
+    const inCalendarDays = everyDay(before.workerId, before.typeId);
+    const fresh = countTimeOffIn(
+      inCalendarDays ? "calendarDays" : "days",
+      calendar,
+      { ...before, lastDay },
+    ).days.filter(({ date }) => date > today);
+    // In calendar days only a Worker's move from a Policy counting it
+    // otherwise changes any: a day's length means nothing to them.
+    if (
+      inCalendarDays
+        ? sameDays(fresh, toCome)
+        : JSON.stringify(fresh) === JSON.stringify(toCome)
+    ) {
+      continue;
+    }
     await trx
       .deleteFrom("timeOffDays")
       .where("timeOffId", "=", before.id)
@@ -232,6 +246,14 @@ export async function cancelRequested(
   });
 }
 
+/** Whether `days` and `others`, each by date, count the same, whatever each day's length. */
+const sameDays = (days: readonly CountedDay[], others: readonly CountedDay[]) =>
+  days.length === others.length &&
+  days.every(
+    ({ date, amount }, index) =>
+      date === others[index]!.date && amount === others[index]!.amount,
+  );
+
 /** The total minutes of counted days. */
 const minutesOf = (days: readonly { minutes: number }[]) =>
   days.reduce((total, { minutes }) => total + minutes, 0);
@@ -287,9 +309,12 @@ export async function recountPatternSpan(
     .orderBy("timeOff.id")
     .forUpdate()
     .execute();
+  const everyDay = await everyDayTypesOf(trx, [workerId]);
   let announced = 0;
   let latest: string | undefined;
   for (const { typeName, leavingDate, ...before } of rows) {
+    // No pattern changes what counts every day.
+    if (everyDay(workerId, before.typeId)) continue;
     const through = before.lastDay ?? countedThrough(today, leavingDate);
     if (through < before.firstDay) continue;
     const calendar = await calendarFor(trx, workerId, before.firstDay, through);

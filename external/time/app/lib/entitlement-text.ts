@@ -29,19 +29,19 @@ import {
   amountText,
   capAmount,
   daysText,
-  type DayUnit,
+  type LeaveYearUnit,
   figureText,
   sentenceCase,
   shownIn,
 } from "./policies.ts";
 
 /** Signed days as a sum shows them: "+3", "−2" (a real minus sign). */
-export const signedText = (days: number, unit: DayUnit) =>
+export const signedText = (days: number, unit: LeaveYearUnit) =>
   `${days < 0 ? "−" : "+"}${figureText(Math.abs(days), unit)}`;
 
 /** What an amount in `unit` is rounded up to, as a sentence says it. */
-const roundedToText = (unit: DayUnit) =>
-  ({ days: "half day", hours: "minute" })[unit];
+const roundedToText = (unit: LeaveYearUnit) =>
+  ({ days: "half day", hours: "minute", calendarDays: "calendar day" })[unit];
 
 /**
  * What paused Accrual takes off `proRated`, what the Allowance came to, as
@@ -52,7 +52,7 @@ const roundedToText = (unit: DayUnit) =>
 export function pausedOff(
   { cut, roundedUp = 0 }: NonNullable<Entitlement["paused"]>,
   proRated: number,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
 ) {
   const shown = shownIn(unit);
   return shown(shown(proRated) - shown(proRated - cut + roundedUp));
@@ -67,7 +67,7 @@ export function pausedOff(
  */
 export function sumText(
   entitlement: Entitlement,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
 ): string | undefined {
   const figure = (amount: number) => figureText(amount, unit);
   const signed = (amount: number) => signedText(amount, unit);
@@ -139,7 +139,7 @@ const adjustmentText = (adjustment: Adjustment) =>
 export function madeUpText(
   typeName: string,
   entitlement: Entitlement,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
   leaveYear?: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
 ) {
   const {
@@ -197,7 +197,7 @@ export function madeUpText(
  */
 export function pausedText(
   paused: NonNullable<Entitlement["paused"]>,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
   proRated: number,
 ) {
   const { runs, days, cut, roundedUp } = paused;
@@ -356,7 +356,7 @@ export const cutDownYearText = (start: string, forApprover: boolean) =>
 export function proRatedText(
   { from, to, days: of_, of, periods }: ProRating,
   days: number,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
 ) {
   if (periods && periods.length > 0) {
     const rates = periods.map(

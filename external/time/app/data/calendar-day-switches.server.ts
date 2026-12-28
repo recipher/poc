@@ -1,0 +1,199 @@
+import type { Transaction } from "kysely";
+import { sql } from "kysely";
+
+import type { DB } from "../../db/types.ts";
+import type { Adjustment } from "../lib/balances.ts";
+import { type CarryOver, partsTotalOfCarryOver } from "../lib/carry-overs.ts";
+import { stackOf, unitIn } from "../lib/effective-policy.ts";
+import { leaveYearHolding, leaveYearsOf } from "../lib/leave-year.ts";
+import { countsEveryDay } from "../lib/policies.ts";
+import { standingStates } from "../lib/time-off.ts";
+import { workersUnder } from "./affected-workers.server.ts";
+import { type ClosingWorker, yearsToClose } from "./closed-years.server.ts";
+import { readCountingSince } from "./counting-since.server.ts";
+import {
+  type EffectivePolicies,
+  effectivePolicies,
+} from "./effective-policies.server.ts";
+import { readAdjustments } from "./held-adjustments.server.ts";
+import { readCarryOvers } from "./held-carry-overs.server.ts";
+import type { CountsInOpenYear, Policy } from "./policies-data.ts";
+
+/**
+ * Why making the Policies in use `before` into `after`, `policy` alone
+ * changed and not yet stored, is refused for the Type with `typeId`, read in
+ * `trx` on `today`: it would come into or out of calendar days for Workers
+ * under it with Time off, an Adjustment or a Carry-over of it in a Leave
+ * year still open, all counted in the unit it has now (ADR 0119). How many,
+ * or nothing where there are none. Without `today`, every year is open.
+ */
+export async function switchRefusal(
+  trx: Transaction<DB>,
+  before: readonly Policy[],
+  after: readonly Policy[],
+  policy: Pick<Policy, "country" | "accountId">,
+  typeId: string,
+  today: string | undefined,
+): Promise<CountsInOpenYear | undefined> {
+  const everyDayIn = (
+    policies: readonly Policy[],
+    worker: Parameters<typeof stackOf>[1],
+  ) => countsEveryDay(unitIn(stackOf(policies, worker), typeId));
+  const switched = (await workersUnder(trx, policy)).filter(
+    (worker) => everyDayIn(before, worker) !== everyDayIn(after, worker),
+  );
+  if (switched.length === 0) return undefined;
+  const lastUses = await lastUsesOf(
+    trx,
+    switched.map(({ id }) => id),
+    typeId,
+  );
+  if (lastUses.size === 0) return undefined;
+  const openFrom =
+    today === undefined
+      ? () => ""
+      : await openYearsFrom(trx, [...lastUses.keys()], typeId, today);
+  const workers = [...lastUses].filter(
+    ([workerId, last]) => last >= openFrom(workerId),
+  ).length;
+  return workers === 0
+    ? undefined
+    : { ok: false, failure: "countsInOpenYear", workers };
+}
+
+/** Whether `carryOver` carries anything, or a deficit, into its year. */
+const carriesSome = (carryOver: CarryOver) =>
+  carryOver.days !== 0 || partsTotalOfCarryOver(carryOver) !== 0;
+
+/**
+ * The last day that anything counted of the Type with `typeId` reaches, of
+ * each of `workerIds` with some: their Standing Time off for no Arrival or
+ * Occasion, `9999-12-31` for Open Absence, and the Leave years of their
+ * Adjustments and of the Carry-overs that carry something, by first day.
+ */
+async function lastUsesOf(
+  trx: Transaction<DB>,
+  workerIds: readonly string[],
+  typeId: string,
+): Promise<Map<string, string>> {
+  const timeOff = await trx
+    .selectFrom("timeOff")
+    .select(["workerId", "lastDay"])
+    .where("workerId", "=", sql<string>`any(${[...workerIds]}::text[])`)
+    .where("typeId", "=", typeId)
+    .where("state", "in", standingStates)
+    .where("arrivalId", "is", null)
+    .where("occasionId", "is", null)
+    .execute();
+  const adjustments = await readAdjustments(trx, workerIds);
+  const carryOvers = await readCarryOvers(trx, workerIds);
+  const lastUses = new Map<string, string>();
+  for (const { workerId, day } of [
+    ...timeOff.map(({ workerId, lastDay }) => ({
+      workerId,
+      day: lastDay ?? "9999-12-31",
+    })),
+    ...adjustments
+      .filter((adjustment) => adjustment.typeId === typeId)
+      .map(({ workerId, leaveYearStart }) => ({
+        workerId,
+        day: leaveYearStart,
+      })),
+    ...carryOvers
+      .filter((carryOver) => carryOver.typeId === typeId)
+      .filter(carriesSome)
+      .map(({ workerId, anchor }) => ({ workerId, day: anchor })),
+  ]) {
+    if (day > (lastUses.get(workerId) ?? "")) lastUses.set(workerId, day);
+  }
+  return lastUses;
+}
+
+/**
+ * The first day of each of `workerIds`' Leave years still open on `today`,
+ * for the Type with `typeId`: the one holding it, or one before it whose
+ * Carry-over is still to be made, by their Policies as stored in `trx`.
+ */
+async function openYearsFrom(
+  trx: Transaction<DB>,
+  workerIds: readonly string[],
+  typeId: string,
+  today: string,
+): Promise<(workerId: string) => string> {
+  const { goLive } = await trx
+    .selectFrom("carryOverGoLive")
+    .select("goLive")
+    .executeTakeFirstOrThrow();
+  const countingSinceOf = await readCountingSince(trx);
+  const { policyOf } = await effectivePolicies(trx);
+  const adjustments = await readAdjustments(trx, workerIds);
+  const carryOvers = await readCarryOvers(trx, workerIds);
+  const rows = await trx
+    .selectFrom("workerCopies")
+    .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
+    .select((eb) => [
+      "workerCopies.id",
+      "workerCopies.country",
+      "workerCopies.accountId",
+      "workerCopies.startDate",
+      "workerCopies.serviceDate",
+      "workerCopies.leavingDate",
+      eb.fn
+        .coalesce("accountCopies.archived", eb.val(false))
+        .as("accountArchived"),
+    ])
+    .where("workerCopies.id", "=", sql<string>`any(${[...workerIds]}::text[])`)
+    .execute();
+  const theirs = <Of extends { workerId: string }>(
+    of: readonly Of[],
+    id: string,
+  ) => of.filter(({ workerId }) => workerId === id);
+  const from = new Map(
+    rows.map((worker) => [
+      worker.id,
+      openFromOf(worker, policyOf(worker), {
+        typeId,
+        carryOvers: theirs(carryOvers, worker.id),
+        adjustments: theirs(adjustments, worker.id),
+        goLive,
+        countingSinceOf,
+        today,
+      }),
+    ]),
+  );
+  return (workerId) => from.get(workerId) ?? "";
+}
+
+/** `openYearsFrom` of one Worker, by their Effective Policy. */
+function openFromOf(
+  worker: ClosingWorker,
+  policy: ReturnType<EffectivePolicies["policyOf"]>,
+  {
+    typeId,
+    carryOvers,
+    ...closing
+  }: {
+    typeId: string;
+    carryOvers: readonly CarryOver[];
+    adjustments: readonly Adjustment[];
+    goLive: string;
+    countingSinceOf: Awaited<ReturnType<typeof readCountingSince>>;
+    today: string;
+  },
+): string {
+  const leaveYears = leaveYearsOf({
+    leaveYear: policy.leaveYear,
+    startDate: worker.startDate,
+    carryOvers,
+  });
+  // Oldest first.
+  const due = yearsToClose({
+    worker,
+    policy,
+    closed: carryOvers,
+    ...closing,
+  }).find(({ typeIds }) => typeIds.has(typeId));
+  const { bounds } =
+    due?.leaveYear ?? leaveYearHolding(leaveYears, closing.today);
+  return bounds.start;
+}

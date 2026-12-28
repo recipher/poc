@@ -5,9 +5,9 @@
  */
 import {
   amountText,
-  type DayUnit,
-  dayUnitOf,
   heldInMinutes,
+  type LeaveYearUnit,
+  leaveYearUnitOf,
   type PerLeaveYear,
   policyMessages as messages,
   type Unit,
@@ -109,7 +109,7 @@ function monthsTyped(step: Fields) {
 function stepsIssues(
   steps: readonly Step[],
   allowance: number | undefined,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
   issue: Issue,
 ) {
   const wrong = steps.flatMap((step, index) =>
@@ -155,12 +155,12 @@ export const stepsSetting: Setting<StepsSlice, StepsRow> = {
         issue("steps", messages.steps);
         return {};
       }
-      const dayUnit = dayUnitOf(unit ?? "days");
+      const own = leaveYearUnitOf(unit ?? "days");
       const steps = lines.map((line) => ({
         months: monthsTyped(line),
-        allowance: typedAmount(line, "allowance", dayUnit) ?? Number.NaN,
+        allowance: typedAmount(line, "allowance", own) ?? Number.NaN,
       }));
-      stepsIssues(steps, allowance, dayUnit, issue);
+      stepsIssues(steps, allowance, own, issue);
       return steps.length === 0
         ? {}
         : {

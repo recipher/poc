@@ -3,13 +3,13 @@
  * marks in the grid and the Steps dialog, and where they give less. Notes,
  * never refusals. Pure and client-safe.
  */
-import { amountText, type DayUnit } from "./policies.ts";
+import { amountText, type LeaveYearUnit } from "./policies.ts";
 import { type Step, inOrderOfService } from "./steps.ts";
 import { serviceOfText } from "./steps-text.ts";
 
 /** A list of Steps, in any order, and the unit their Allowances are in. */
 interface StepList<S extends Step = Step> {
-  unit: DayUnit;
+  unit: LeaveYearUnit;
   list: readonly S[];
 }
 

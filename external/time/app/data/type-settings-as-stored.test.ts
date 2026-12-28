@@ -1287,7 +1287,7 @@ const refused: {
   {
     name: "per Leave year in weeks",
     form: { ...forms.leaveYear, unit: "weeks" },
-    errors: { unit: "Choose days or hours" },
+    errors: { unit: "Choose days, hours or calendar days" },
   },
   {
     name: "per Rolling period, too long, with carry-over",

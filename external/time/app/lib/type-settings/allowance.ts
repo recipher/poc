@@ -1,8 +1,8 @@
 /** A Type's own Allowance per Leave year, what's given before any Step. */
 import { amountValues } from "../amount-values.ts";
 import {
-  dayUnitOf,
   heldInMinutes,
+  leaveYearUnitOf,
   type PerLeaveYear,
   type Unit,
 } from "../policies.ts";
@@ -38,14 +38,14 @@ export const storedUnitOf = ({
     ? allowance === null
       ? ("hours" as const)
       : ("days" as const)
-    : dayUnitOf(unit);
+    : leaveYearUnitOf(unit);
 
 export const allowanceSetting: Setting<AllowanceSlice, AllowanceRow> = {
   form: {
     write: ({ allowance }, unit) => amountValues("allowance", allowance, unit),
     read(sent, { unit }, issue) {
       const allowance = typedAmount(sent, "allowance", unit);
-      const counted = dayUnitOf(unit ?? "days");
+      const counted = leaveYearUnitOf(unit ?? "days");
       if (!isAmount(allowance, counted)) {
         issue("allowance", amountMessage(counted));
       }

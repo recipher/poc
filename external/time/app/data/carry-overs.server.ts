@@ -344,6 +344,7 @@ async function makeWorkerCarryOvers(
                 days: () => balance.entitlement.floatingHolidays ?? null,
                 hours: () =>
                   floatingHolidaysCount(floatingInto.held, bounds, worker),
+                calendarDays: () => null,
               })
             : (balance.entitlement.floatingHolidays ?? null),
         unit: balance.unit,

@@ -7,7 +7,7 @@ import { type Balance, moreThanEarned, type NoneYet } from "./balances.ts";
 import { isKeptForGood, isTierPart, ownDaysLastTo } from "./carry-overs.ts";
 import { carriedYearOf } from "./leave-year-names.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
-import type { DayUnit } from "./policies.ts";
+import type { LeaveYearUnit } from "./policies.ts";
 import type { ReachedStep } from "./steps.ts";
 import { dayInUnit } from "./units.ts";
 
@@ -16,7 +16,7 @@ export interface Leaves {
   year: number;
   bounds: LeaveYearBounds;
   /** What its figures are in: its Balance's unit, days where not given. */
-  unit?: DayUnit;
+  unit?: LeaveYearUnit;
   /** The days it counts in that Leave year, in hours their minutes. */
   days: number;
   /** What the Balance comes to with them, below nothing when overdrawn. */

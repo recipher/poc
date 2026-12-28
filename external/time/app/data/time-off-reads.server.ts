@@ -443,7 +443,7 @@ export function createTimeOffReads(
       const row = await timeOffQuery(db)
         .where("timeOff.id", "=", id)
         .executeTakeFirst();
-      return row && timeOffOf(row);
+      return row && (await timeOffOf(db, [row]))[0];
     },
 
     async ownTimeOff(workerId, id, today) {
@@ -458,7 +458,7 @@ export function createTimeOffReads(
         id,
         size: 100,
       });
-      const timeOff = timeOffOf(row);
+      const [timeOff] = (await timeOffOf(db, [row])) as [TimeOff];
       const counted = await countedOf(db, id);
       const since =
         timeOff.lastDay === null && timeOff.state === "recorded"
@@ -489,14 +489,15 @@ export function createTimeOffReads(
     },
 
     async requestsToDecide(workerId) {
-      const rows = (
+      const rows = await timeOffOf(
+        db,
         await timeOffQuery(db)
           .where("timeOff.workerId", "=", workerId)
           .where("timeOff.state", "=", "requested")
           .orderBy("timeOff.firstDay")
           .orderBy("timeOff.id")
-          .execute()
-      ).map(timeOffOf);
+          .execute(),
+      );
       if (rows.length === 0) return [];
       const days = await db
         .selectFrom("timeOffDays")
@@ -745,9 +746,9 @@ export function createTimeOffReads(
         .offset(offsetOf(shown, size))
         .execute();
       return {
-        leave: rows.flatMap(({ workerName, workerArchived, ...row }) => {
+        leave: (await timeOffOf(db, rows)).flatMap((row) => {
           // The query keeps to it, so this leaves out nothing.
-          const { occasionId, ...piece } = timeOffOf(row);
+          const { workerName, workerArchived, occasionId, ...piece } = row;
           void occasionId;
           const leave = asTeamLeave(piece);
           return leave

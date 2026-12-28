@@ -18,13 +18,15 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { dayNumber, partsOf } from "../lib/days.ts";
 import {
+  type EffectivePolicy,
   resolveType,
   stackOf,
-  type EffectivePolicy,
+  unitIn,
 } from "../lib/effective-policy.ts";
 import {
   countsEveryDay,
   type Family,
+  leaveYearUnits,
   type Unit,
   units,
   workingUnitOf,
@@ -212,6 +214,52 @@ export async function policyUnitOf(
   const policies = await readPoliciesInUse(on, worker.country);
   const resolved = resolveType(stackOf(policies, worker), typeId);
   return resolved ? workingUnitOf(resolved.settings) : "days";
+}
+
+/** Whether a Worker's Time off of a Type counts every calendar day. */
+export type CountsEveryDayFor = (workerId: string, typeId: string) => boolean;
+
+/**
+ * Whether each of `workerIds`' Effective Policies counts Time off for no
+ * Arrival or Occasion of a Type in calendar days, as `policyUnitOf` says of
+ * one, read on `on` in as many queries for many Workers as for one: a
+ * single one while no Policy counts any Type so.
+ */
+export async function everyDayTypesOf(
+  on: Kysely<DB>,
+  workerIds: readonly string[],
+): Promise<CountsEveryDayFor> {
+  const some = await on
+    .selectFrom("policyTypes")
+    .select("typeId")
+    .where("counts", "=", true)
+    .where("unit", "in", leaveYearUnits.filter(countsEveryDay))
+    .limit(1)
+    .executeTakeFirst();
+  if (!some) return () => false;
+  const workers = await on
+    .selectFrom("workerCopies")
+    .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
+    .select((eb) => [
+      "workerCopies.id",
+      "workerCopies.country",
+      "workerCopies.accountId",
+      eb.fn
+        .coalesce("accountCopies.archived", eb.val(false))
+        .as("accountArchived"),
+    ])
+    .where(
+      "workerCopies.id",
+      "=",
+      sql<string>`any(${[...new Set(workerIds)]}::text[])`,
+    )
+    .execute();
+  const policies = await readPoliciesInUse(on);
+  const stacks = new Map(
+    workers.map((worker) => [worker.id, stackOf(policies, worker)]),
+  );
+  return (workerId, typeId) =>
+    countsEveryDay(unitIn(stacks.get(workerId) ?? [], typeId));
 }
 
 /**
@@ -523,19 +571,33 @@ export const timeOffQuery = (on: Kysely<DB>) =>
         .as("days"),
     ]);
 
-/** A row of `timeOffQuery` as a `TimeOff`. */
-export const timeOffOf = ({
-  days,
-  unit,
-  ...row
-}: {
+/** A row of `timeOffQuery`. */
+type TimeOffRow = {
   days: string | null;
   unit: Unit | null;
-} & Omit<TimeOff, "days" | "unit">): TimeOff => ({
-  ...row,
-  days: row.lastDay === null ? null : Number(days ?? 0),
-  unit: unit ?? "days",
-});
+} & Omit<TimeOff, "days" | "unit">;
+
+/**
+ * Rows of `timeOffQuery` as `TimeOff`, in their order, each with whatever
+ * else it was read with: its unit the one its Arrival or its Occasion fixed,
+ * else calendar days where its Worker's Policy counts its Type so today,
+ * read on `on`, and otherwise days.
+ */
+export async function timeOffOf<Row extends TimeOffRow>(
+  on: Kysely<DB>,
+  rows: readonly Row[],
+): Promise<(Omit<Row, "days" | "unit"> & Pick<TimeOff, "days" | "unit">)[]> {
+  const everyDay = await everyDayTypesOf(
+    on,
+    rows.filter(({ unit }) => unit === null).map(({ workerId }) => workerId),
+  );
+  return rows.map(({ days, unit, ...row }) => ({
+    ...row,
+    days: row.lastDay === null ? null : Number(days ?? 0),
+    unit:
+      unit ?? (everyDay(row.workerId, row.typeId) ? "calendarDays" : "days"),
+  }));
+}
 
 /**
  * Adds the Edited Change `by` made to Time off, from `before` to `after`,

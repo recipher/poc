@@ -277,7 +277,7 @@ describe("setting a Type per Occasion", () => {
     await refused({ occasionMostBlocks: 0 }, /occasion_most_blocks/);
   });
 
-  it("alone may be in calendar days, whole and not pro-rated, by the check", async () => {
+  it("may be in calendar days, as one per Leave year may, whole and not pro-rated, by the check", async () => {
     const type = await added("Checked annual leave");
     const { id } = await data.defaultPolicy();
 
@@ -287,7 +287,8 @@ describe("setting a Type per Occasion", () => {
       proRate: false,
     } as const;
     for (const values of [
-      { counts: true, allowance: "15" },
+      { counts: true, allowance: "15.5" },
+      { counts: true, allowance: "15", proRate: true },
       { counts: false },
       { ...perOccasion, occasionAllowance: "15", proRate: true },
       { ...perOccasion, occasionAllowance: "1.5" },
@@ -436,9 +437,8 @@ describe("a Deadline and most Blocks the form may send", () => {
 });
 
 describe("calendar days", () => {
-  it("are refused for a Type counted any other way", () => {
+  it("are refused for a Type counted any way but per Leave year", () => {
     for (const counting of [
-      annual.counting,
       doesNotCount,
       {
         per: "rolling",

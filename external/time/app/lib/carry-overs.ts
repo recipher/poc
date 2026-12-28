@@ -16,7 +16,7 @@ import {
   amountText,
   capAmount,
   type CarryOverRule,
-  type DayUnit,
+  type LeaveYearUnit,
   fillingOrderOf,
   secondTierOf,
   sentenceCase,
@@ -103,7 +103,7 @@ export interface CarryOver {
    * Allowance, what was left, the days carried and its Protected days'
    * are all minutes.
    */
-  unit?: DayUnit;
+  unit?: LeaveYearUnit;
   /** The rule it was fixed by. */
   rule: CarryOverRule;
   /**
@@ -379,7 +379,7 @@ export const partLabelOf = (
  */
 export function carryOverIn<T extends CarryOver>(
   carryOver: T,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
   averageOn: AverageDayOn,
 ): T {
   const from = carryOver.unit ?? "days";

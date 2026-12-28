@@ -13,7 +13,7 @@ import {
   amountText,
   carryOverExpiryMonths,
   type CarryOverRule,
-  type DayUnit,
+  type LeaveYearUnit,
   mostCarriedMonths,
   type Tier,
   unitWord,
@@ -48,7 +48,7 @@ export function CarryOverFields({
   errors: Partial<Record<string, string>>;
   /** The Allowance typed, in `unit`. */
   allowance: number;
-  unit: DayUnit;
+  unit: LeaveYearUnit;
   /** Whether it carries over with its cap blank, to be said in `unit`. */
   blankCap?: boolean;
   /** The cap converted from the layer above's, where it's in another unit. */
@@ -59,10 +59,12 @@ export function CarryOverFields({
   const capLabel = {
     days: "Most days carried over",
     hours: "Most carried over",
+    calendarDays: "Most days carried over",
   }[unit];
   const capHint = {
     days: "In half days, from 0.5",
     hours: "Hours and minutes",
+    calendarDays: "In whole calendar days, from 1",
   }[unit];
   const [carries, setCarries] = useState(
     values ? values.carriesOver !== undefined : blankCap || first.cap !== null,
@@ -83,7 +85,7 @@ export function CarryOverFields({
         : typedOf(
             typeof first.cap === "number"
               ? first.cap
-              : { days: 5, hours: 5 * 60 }[unit],
+              : { days: 5, hours: 5 * 60, calendarDays: 5 }[unit],
             unit,
           ),
   );

@@ -2,7 +2,12 @@ import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
 
 import { inOwnUnit, resolveType, unitIn } from "../../lib/effective-policy";
-import { entrySummary, type PolicyEntry, type Type } from "../../lib/policies";
+import {
+  entrySummary,
+  partsTakerOf,
+  type PolicyEntry,
+  type Type,
+} from "../../lib/policies";
 import type { GridLayer } from "../policy-grid";
 import { stepsText } from "../../lib/steps-text";
 import type { SetupDraft } from "./copied-policy";
@@ -79,7 +84,8 @@ export function TypesStep({
             {note && <p className="text-xs text-muted-foreground">{note}</p>}
             {settings &&
               settings !== "withdrawn" &&
-              settings.counting.per === "leaveYear" && (
+              settings.counting.per === "leaveYear" &&
+              partsTakerOf(settings) && (
                 <div
                   role="group"
                   aria-label={`${type.name}’s Steps`}

@@ -2600,3 +2600,49 @@ describe("Leave years by the Start date, stored", () => {
     ).rejects.toThrow(/never changed or removed/);
   });
 });
+
+describe("counting Leave years in calendar days", () => {
+  const migration =
+    migrations["2026123590_count_leave_years_in_calendar_days"]!;
+
+  it("lets a whole Allowance be in them and leaves the Types there are, down to Working days again", async () => {
+    const typeId = "01KH00000000000000000000CD";
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Leave in calendar days",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    const read = async () =>
+      (
+        await sql<{ typeId: string; unit: string; allowance: string }>`
+          select * from policy_types order by policy_id, type_id
+        `.execute(owner)
+      ).rows;
+    const add = (allowance: number) =>
+      sql`
+        insert into policy_types (policy_id, type_id, approval, backdating, counts, unit, allowance)
+        select id, ${typeId}, true, 'none', true, 'calendarDays', ${allowance}
+        from policies where country is null
+      `.execute(app);
+
+    await migration.down!(owner);
+    const before = await read();
+    await expect(add(30)).rejects.toThrow(/calendar_days_check/);
+    await migration.up(owner);
+    expect(await read()).toEqual(before);
+    await expect(add(30.5)).rejects.toThrow(/calendar_days_check/);
+    await add(30);
+
+    await migration.down!(owner);
+    expect((await read()).find((row) => row.typeId === typeId)).toMatchObject({
+      unit: "days",
+      allowance: "21.5",
+    });
+    await migration.up(owner);
+  });
+});

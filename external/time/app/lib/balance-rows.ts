@@ -28,7 +28,7 @@ import {
   amountText,
   byUnit,
   daysText,
-  type DayUnit,
+  type LeaveYearUnit,
   figureText,
   hoursText,
   shownIn,
@@ -306,7 +306,7 @@ export function balanceRowsOf(
       left: days - usedThisYear,
       ...(deficit > 0
         ? {
-            deficit: `${byUnit(balance.unit, { days: () => String(days + deficit), hours: () => hoursText(days + deficit) })} less ${amountText(deficit, balance.unit)} over last year`,
+            deficit: `${byUnit(balance.unit, { days: () => String(days + deficit), hours: () => hoursText(days + deficit), calendarDays: () => String(days + deficit) })} less ${amountText(deficit, balance.unit)} over last year`,
           }
         : {}),
     },
@@ -318,7 +318,7 @@ function carriedDateOf(
   { expiryDate, unused, expired }: CarriedUse,
   today: string,
   dateText: (iso: string) => string,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
 ): Pick<CarriedRow, "date" | "warn"> {
   if (expiryDate === null) return { date: "never expire", warn: false };
   const day = dateText(expiryDate);

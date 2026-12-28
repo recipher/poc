@@ -18,7 +18,13 @@ import type {
   WithdrawPolicyTypeResult,
 } from "./policies-data.ts";
 import { lockedPolicy } from "./policy-rows.server.ts";
-import { entryRefusal, standingIn, unitAbove } from "./policy-layers.server.ts";
+import {
+  entryRefusal,
+  standingIn,
+  unitAbove,
+  withEntry,
+} from "./policy-layers.server.ts";
+import { switchRefusal } from "./calendar-day-switches.server.ts";
 import { settingsWithPart } from "./policy-type-parts.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { recordPolicyStartedCounting } from "./counting-since.server.ts";
@@ -103,8 +109,8 @@ export function createPolicySettingsData(
       });
     },
 
-    async withdrawPolicyType(policyId, typeId) {
-      return writeEntry(policyId, typeId, "withdrawn");
+    async withdrawPolicyType(policyId, typeId, today) {
+      return writeEntry(policyId, typeId, "withdrawn", today);
     },
 
     clearPolicyType(policyId, typeId, today) {
@@ -125,13 +131,16 @@ export function createPolicySettingsData(
               .forShare()
               .execute();
             const before = await readPoliciesInUse(trx);
-            const refusal = await entryRefusal(
-              trx,
-              before,
-              current,
-              typeId,
-              undefined,
-            );
+            const refusal =
+              (await entryRefusal(trx, before, current, typeId, undefined)) ??
+              (await switchRefusal(
+                trx,
+                before,
+                withEntry(before, current, typeId, undefined),
+                current,
+                typeId,
+                today,
+              ));
             if (refusal) return refusal;
             await trx
               .deleteFrom("policyTypes")

@@ -21,7 +21,7 @@ import {
   leaveYearHolding,
   type WorkerLeaveYear,
 } from "./leave-year.ts";
-import type { CarryOverRule, DayUnit, Type } from "./policies.ts";
+import type { CarryOverRule, LeaveYearUnit, Type } from "./policies.ts";
 
 /** One Type's Entitlement, this Leave year and the next. */
 export interface TypeEntitlement {
@@ -30,7 +30,7 @@ export interface TypeEntitlement {
    * What its figures are in, the Type's unit: days, or in hours, minutes.
    * Adjustments and Carry-overs in the other are converted into it.
    */
-  unit: DayUnit;
+  unit: LeaveYearUnit;
   /** In the Leave year today falls in. */
   current: Entitlement;
   /** What's to come and when, where that gives nothing (`noneYetOf`). */

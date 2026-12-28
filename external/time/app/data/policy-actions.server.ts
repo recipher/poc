@@ -3,15 +3,16 @@ import { data, type RouterContextProvider } from "react-router";
 import { z } from "zod";
 
 import {
-  holidaysFields,
-  policyMessages,
-  timesheetFields,
-  leaveYearFields,
-  standardDayFields,
   fullTimeWeekFields,
+  holidaysFields,
+  leaveYearFields,
+  policyMessages,
+  standardDayFields,
+  timesheetFields,
   typeFields,
   typeNameTaken,
   units,
+  unitWord,
 } from "../lib/policies";
 import { rollingRuns } from "../lib/rolling-setting";
 import { type CountingEffects, countingPers } from "../lib/counting-change";
@@ -20,13 +21,14 @@ import { requireAdministratorToWrite } from "../lib/sections.server";
 import { isPart } from "../lib/type-settings/parts";
 import { todayContext } from "../lib/today.server";
 import { policiesDataContext } from "./policies.server";
-import type {
-  HolidaysFloatInto,
-  UnitInherited,
-  PartRefused,
-  PoliciesData,
-  Policy,
-  UnitChanged,
+import {
+  type CountsInOpenYear,
+  type HolidaysFloatInto,
+  type PartRefused,
+  type PoliciesData,
+  type Policy,
+  type UnitChanged,
+  type UnitInherited,
 } from "./policies-data";
 import {
   addTypeInput,
@@ -69,6 +71,7 @@ const refusals = {
   schedulingRulesRefused:
     "Its Scheduling rules have a second Limit of a kind, a length that isn’t whole or half days or whole weeks, or a Season that isn’t shorter than a year between real days",
   stepsRefused: `Its Steps must each give more than the one before, the first more than the Allowance, at 1 month to ${mostStepYears} years’ service, each used once`,
+  notInCalendarDays: policyMessages.notInCalendarDays,
   notCountryPolicy: "Only a Country Policy can withdraw a Type",
   timesheetRequired: "The Default Policy always has a Timesheet",
   belowCountry:
@@ -121,9 +124,13 @@ const unitInherited = ([first, ...more]: string[]) =>
     ? `The ${first} Policy takes that Type’s unit from here, its amounts in it: set its own unit there first`
     : `The ${first} Policy and ${more.length} more take that Type’s unit from here, their amounts in it: set their own unit there first`;
 
+/** Why a Type can't come into or out of calendar days while `workers` have some of it counted. */
+const countsInOpenYear = (workers: number) =>
+  `${workers === 1 ? "1 Worker has" : `${workers} Workers have`} Time off, an Adjustment or a Carry-over of that Type in a Leave year still open, so it can’t change into or out of calendar days`;
+
 /** Why a setup's amounts can't be added, the layers above now counting in `unit`. */
 const unitChanged = (unit: UnitChanged["unit"]) =>
-  `the Policy above now counts it in ${unit}. Close this and set the Policy up again`;
+  `the Policy above now counts it in ${unitWord(unit)}. Close this and set the Policy up again`;
 
 /** Why a write was refused, as its form says it. */
 const refusalText = (
@@ -131,6 +138,7 @@ const refusalText = (
     | { ok: false; failure: keyof typeof refusals }
     | HolidaysFloatInto
     | UnitInherited
+    | CountsInOpenYear
     | UnitChanged,
 ) =>
   result.failure === "holidaysFloatInto"
@@ -139,7 +147,9 @@ const refusalText = (
       ? unitInherited(result.policies)
       : result.failure === "unitChanged"
         ? unitChanged(result.unit)
-        : refusals[result.failure];
+        : result.failure === "countsInOpenYear"
+          ? countsInOpenYear(result.workers)
+          : refusals[result.failure];
 
 /** A refusal for the form as a whole, or `ok`. */
 const answerOf = (
@@ -147,7 +157,8 @@ const answerOf = (
     | { ok: true }
     | { ok: false; failure: keyof typeof refusals }
     | HolidaysFloatInto
-    | UnitInherited,
+    | UnitInherited
+    | CountsInOpenYear,
 ): Answer =>
   result.ok ? { ok: true } : { errors: { form: refusalText(result) } };
 
@@ -254,10 +265,10 @@ const writes: Record<string, Write> = {
     if (!policyId) return policyGone;
     return answerOf(await policies.clearPolicyType(policyId, typeId, today));
   },
-  async "withdraw-type"(policies, { typeId }, policyId) {
+  async "withdraw-type"(policies, { typeId }, policyId, today) {
     if (!typeId) return undefined;
     if (!policyId) return policyGone;
-    return answerOf(await policies.withdrawPolicyType(policyId, typeId));
+    return answerOf(await policies.withdrawPolicyType(policyId, typeId, today));
   },
   // Each `check-…` checks one part of a Policy set up in one go, as its
   // `set-…` would, writing nothing, and answers what it comes to.

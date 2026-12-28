@@ -13,6 +13,7 @@ import { type ReactNode, useId, useRef, useState } from "react";
 import type { Resolved } from "../../lib/effective-policy";
 import {
   byCounting,
+  dayUnitOf,
   type FullTimeWeek,
   type PolicyEntry,
   type Type,
@@ -214,7 +215,7 @@ export function SchedulingRulesDialog({
           given={{
             allowance: perYear.allowance,
             steps: perYear.steps,
-            unit: perYear.unit ?? inherited,
+            unit: dayUnitOf(perYear.unit ?? inherited),
             standardDay,
             fullTimeWeek,
           }}

@@ -12,7 +12,7 @@ import {
   unitIn,
 } from "../../lib/effective-policy";
 import {
-  type DayUnit,
+  type LeaveYearUnit,
   type PolicyEntry,
   type Type,
   unitOf,
@@ -32,7 +32,7 @@ export type SetupDraft = Omit<PolicySetup, "inheritedUnits">;
  */
 export interface CopiedUnits {
   from: string;
-  units: Record<string, DayUnit>;
+  units: Record<string, LeaveYearUnit>;
 }
 
 /** A Country's name, or its code for one the platform doesn't know. */

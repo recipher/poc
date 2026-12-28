@@ -39,6 +39,7 @@ import {
   countedRows,
   lockWorker,
   minutesOf,
+  policyUnitOf,
   spansOf,
   standingWithin,
   timeOffRecordOf,
@@ -343,6 +344,7 @@ async function giveBackToOpen(
     .leftJoin("occasions", "occasions.id", "timeOff.occasionId")
     .select([
       "timeOff.id",
+      "timeOff.typeId",
       "occasions.unit as occasionUnit",
       "timeOff.firstDay",
       "timeOff.startsAfternoon",
@@ -383,7 +385,7 @@ async function giveBackToOpen(
     open,
     writtenTo,
     spansOf(others),
-    open.occasionUnit ?? "days",
+    open.occasionUnit ?? (await policyUnitOf(trx, workerId, open.typeId)),
   ).days.filter(
     ({ date, amount }) =>
       date >= from && date <= to && (counted.get(date) ?? 0) < amount,

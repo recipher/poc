@@ -18,6 +18,7 @@ import {
 } from "../lib/time-off.ts";
 import { workingCalendarOf } from "../lib/working-days.ts";
 import {
+  everyDayTypesOf,
   type OverlappingTimeOff,
   spansOf,
   type TimeOff,
@@ -91,7 +92,7 @@ export async function readTimeOffTouching<State extends TimeOffState>(
   return bySpan(
     spans,
     // The query keeps only rows in `states`.
-    rows.map(timeOffOf) as (TimeOff & { state: State })[],
+    (await timeOffOf(db, rows)) as (TimeOff & { state: State })[],
     ({ firstDay, lastDay }, { from, to }) =>
       firstDay <= to && (lastDay === null || lastDay >= from),
   );
@@ -137,6 +138,10 @@ export async function openSinceOf(
     .where("timeOff.state", "=", "recorded")
     .where("timeOff.lastDay", "is", null)
     .execute();
+  const everyDay = await everyDayTypesOf(
+    on,
+    absences.map(({ workerId }) => workerId),
+  );
   // Only a Worker with Open Absence, one at most each, is read further.
   const toCount = absences.map((open) => {
     const since = open.countedTo ?? open.lastCounted;
@@ -182,7 +187,8 @@ export async function openSinceOf(
             open,
             through,
             spansOf(runsInto),
-            open.occasionUnit ?? "days",
+            open.occasionUnit ??
+              (everyDay(open.workerId, open.typeId) ? "calendarDays" : "days"),
           ).days.filter(({ date }) => date >= from)
         : [];
       return [open.workerId, { open, runsInto, days }] as const;

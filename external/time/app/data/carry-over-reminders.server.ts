@@ -31,7 +31,7 @@ import {
 import { carriedYearOf } from "../lib/leave-year-names.ts";
 import {
   byCounting,
-  type DayUnit,
+  type LeaveYearUnit,
   heldInMinutes,
   roundedUpIn,
   type TierNumber,
@@ -495,7 +495,7 @@ function unusedOf(
   figures: WorkerFigures | undefined,
   candidate: Candidate,
   today: string,
-): { unit: DayUnit; unused: number } {
+): { unit: LeaveYearUnit; unused: number } {
   const { typeId, protector, lastDay } = candidate;
   const carryOver = figures?.carryOvers.find(
     ({ id }) => id === candidate.carryOverId,

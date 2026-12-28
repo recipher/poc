@@ -14,6 +14,7 @@ import type {
   DayUnit,
   Family,
   HolidaysKind,
+  LeaveYearUnit,
   OccasionGives,
   OccasionUnit,
   TierNumber,
@@ -157,7 +158,7 @@ export interface CarryOverProtectedDays {
   passing: boolean;
   protectorTypeId: string | null;
   remindedAt: Timestamp | null;
-  unit: Generated<DayUnit>;
+  unit: Generated<LeaveYearUnit>;
   useBy: string | null;
 }
 
@@ -185,7 +186,7 @@ export interface CarryOvers {
   protectedMinutes: number | null;
   stepsCountFrom: StepsCountFrom | null;
   typeId: string;
-  unit: Generated<DayUnit>;
+  unit: Generated<LeaveYearUnit>;
   version: Generated<number>;
   waitingPeriodLength: number | null;
   waitingPeriodUnit: WaitingPeriodUnit | null;
@@ -215,7 +216,7 @@ export interface CarryOverTierParts {
   proRatedCapMinutes: number | null;
   remindedAt: Timestamp | null;
   tier: TierNumber;
-  unit: Generated<DayUnit>;
+  unit: Generated<LeaveYearUnit>;
   useBy: string | null;
 }
 

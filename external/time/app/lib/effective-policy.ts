@@ -9,12 +9,15 @@ import type { FloatingHolidaysTrouble } from "./floating-holidays.ts";
 import {
   byCounting,
   type Counting,
-  type DayUnit,
+  countsEveryDay,
+  dayUnitOf,
   fixedHolidays,
   type FullTimeWeek,
   type Holidays,
+  type LeaveYearUnit,
   type PolicyEntry,
   setsOwnUnit,
+  takesYearlyParts,
   type Timesheet,
   timesheetLower,
   timesheetOff,
@@ -95,10 +98,12 @@ export function resolveType<L extends PolicyLayer>(
     // none: a Policy's amounts are in it, as writing it keeps them
     // (`setPolicyType` refuses to leave one in another).
     const { counting } = entry;
-    const unitAbove =
+    // Only a Type counted per Leave year may take calendar days from them.
+    const given =
       !setsOwnUnit(counting.per) && counting.unit == null && resolved
         ? workingUnitOf(resolved.settings)
         : "days";
+    const unitAbove = counting.per === "leaveYear" ? given : dayUnitOf(given);
     // Days go unsaid, as they do where no layer sets a unit.
     const inheritsUnit = unitAbove !== "days";
     // Leaving Pro-rate to the layer above takes only its "off": on is
@@ -108,8 +113,10 @@ export function resolveType<L extends PolicyLayer>(
       counting.proRate == null &&
       resolved?.settings.counting.per === "leaveYear" &&
       resolved.settings.counting.proRate === false;
+    // Always upfront in calendar days, whatever's above.
     const accrualAbove =
       counting.per === "leaveYear" &&
+      takesYearlyParts(counting.unit ?? unitAbove) &&
       counting.accrual == null &&
       resolved?.settings.counting.per === "leaveYear"
         ? resolved.settings.counting.accrual
@@ -160,7 +167,7 @@ export const inheritsAmountsUnit = (entry: PolicyEntry | undefined) =>
 export const unitIn = (
   stack: readonly PolicyLayer[],
   typeId: string,
-): DayUnit => {
+): LeaveYearUnit => {
   const resolved = resolveType(stack, typeId);
   return resolved ? workingUnitOf(resolved.settings) : "days";
 };
@@ -169,7 +176,7 @@ export const unitIn = (
  * `entry` with `inherited`, the unit the layers above come to, as its own
  * where it has amounts in it and says no unit; any other as it is.
  */
-export const inOwnUnit = (entry: PolicyEntry, inherited: DayUnit) =>
+export const inOwnUnit = (entry: PolicyEntry, inherited: LeaveYearUnit) =>
   inheritsAmountsUnit(entry) && entry !== "withdrawn"
     ? ({
         ...entry,
@@ -300,7 +307,8 @@ export function resolveTimesheet<L extends PolicyLayer>(
 /**
  * Why Floating Holidays add nothing in `stack`: the Type they float into
  * is withdrawn by a layer, doesn't count against an Entitlement, counts
- * per Occasion or per Arrival, or is offered by no layer. Nothing when they're Fixed, or float into a Type
+ * per Occasion or per Arrival, or per Leave year in calendar days, or is
+ * offered by no layer. Nothing when they're Fixed, or float into a Type
  * that counts. A Type they float into is never Archived: Archiving it is
  * refused.
  */
@@ -318,7 +326,8 @@ export function floatingHolidaysTrouble(
     resolveType(stack, holidays.typeId)!.settings.counting,
     {
       none: () => "notCounting",
-      leaveYear: () => undefined,
+      leaveYear: ({ unit }) =>
+        countsEveryDay(unit) ? "countsCalendarDays" : undefined,
       rolling: () => "countsPerRollingPeriod",
       occasion: () => "countsPerOccasion",
       arrival: () => "countsPerArrival",

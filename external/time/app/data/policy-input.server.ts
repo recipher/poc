@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { inheritsAmountsUnit } from "../lib/effective-policy";
 import {
-  type DayUnit,
+  type LeaveYearUnit,
   dayUnits,
   families,
   type Holidays,
@@ -93,7 +93,7 @@ function json(text: unknown) {
 }
 
 /** A Type's settings as their form's fields, or none when they're malformed. */
-function asSettingsValues(settings: unknown, inherited?: DayUnit) {
+function asSettingsValues(settings: unknown, inherited?: LeaveYearUnit) {
   try {
     return settingsValues(settings as TypeSettings, inherited ?? "days");
   } catch {
@@ -106,14 +106,14 @@ function asSettingsValues(settings: unknown, inherited?: DayUnit) {
  * amounts in `inherited` where its unit is left to the layers above: nothing
  * where they aren't any.
  */
-const checkedSettings = (settings: unknown, inherited?: DayUnit) =>
+const checkedSettings = (settings: unknown, inherited?: LeaveYearUnit) =>
   typeSettingsInput.safeParse(asSettingsValues(settings, inherited)).data;
 
 /**
  * The settings a Policy being set up has drafted for a Type, as JSON,
  * checked as `checkedSettings` does.
  */
-export const draftedSettings = (draft: string, inherited: DayUnit) =>
+export const draftedSettings = (draft: string, inherited: LeaveYearUnit) =>
   checkedSettings(json(draft), inherited);
 
 /**

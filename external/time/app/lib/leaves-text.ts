@@ -17,7 +17,7 @@ import {
 import { dayBesideText, dayMonthText, shortDayText } from "./days.ts";
 import { leaveYearDatesText } from "./leave-year-names.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
-import { amountText, type DayUnit } from "./policies.ts";
+import { amountText, type LeaveYearUnit } from "./policies.ts";
 import { yearUsesOf } from "./protected-days.ts";
 import { serviceOfText, serviceText } from "./steps-text.ts";
 import { dayInUnit, isOne } from "./units.ts";
@@ -30,7 +30,7 @@ import { dayInUnit, isOne } from "./units.ts";
 function noneUntilText(
   typeName: string,
   { from, days, earnedMonthly, amountUntold }: NoneYet,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
   forApprover: boolean,
 ) {
   const amount = amountText(days, unit);
@@ -186,7 +186,7 @@ export function leavesText(
 }
 
 /** What's left, or how far over: "3 days", "2 days over". */
-const leftOrOverText = (left: number, unit: DayUnit) =>
+const leftOrOverText = (left: number, unit: LeaveYearUnit) =>
   left < 0 ? overText(-left, unit) : amountText(left, unit);
 
 /** What's left of a Leave year before the request, or "None yet". */
@@ -324,7 +324,7 @@ export const beforeAndAfterText = (leaves: readonly Leaves[]) =>
   );
 
 /** A pot's from and to: "3 → 1 left", "2 → 1 over", "5h → 0h left". */
-const fromToText = ({ from, to }: Pot, unit: DayUnit) =>
+const fromToText = ({ from, to }: Pot, unit: LeaveYearUnit) =>
   `${potAmountText(from, unit)} → ${potAmountText(Math.abs(to), unit)} ${to < 0 ? "over" : "left"}`;
 
 /** Where a pot of carried days comes from, as `carriedSourceText` says it. */
@@ -346,7 +346,7 @@ const takenFromText = (pot: CarriedPot) =>
 const potsText = (
   { carried, thisYears, outlasting = [] }: Pots,
   bounds: LeaveYearBounds,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
 ) => {
   const potText = (pot: CarriedPot) =>
     `${potAmountText(pot.days, unit)} ${takenFromText(pot)} (${
@@ -372,7 +372,7 @@ const potsText = (
  * request, saying where it has days after the expiry date that those
  * can't come from it.
  */
-const lapsingText = ({ carried }: Pots, unit: DayUnit) =>
+const lapsingText = ({ carried }: Pots, unit: LeaveYearUnit) =>
   carried.flatMap((pot) => {
     const { expiryDate, to, afterExpiry } = pot;
     if (expiryDate === null || to <= 0) return [];

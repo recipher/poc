@@ -4,7 +4,7 @@ import type { Country } from "@poc/ui/lib/countries";
 
 import type { CountingEffects, CountingWay } from "../lib/counting-change.ts";
 import type {
-  DayUnit,
+  LeaveYearUnit,
   Family,
   FullTimeWeek,
   Holidays,
@@ -65,7 +65,10 @@ export type PartRefused =
  * (`unitInherited`), named, or its Scheduling rules hold a second Limit
  * of a kind or a malformed length (`schedulingRulesRefused`), or its
  * Steps aren't each more than the one before (`stepsRefused`, as
- * `stepsProblem` says).
+ * `stepsProblem` says), or it has what a Type in calendar days doesn't
+ * take (`notInCalendarDays`, as `hasPartsNotTaken` says), or it would come
+ * into or out of calendar days for Workers with some of it counted in a
+ * Leave year still open (`countsInOpenYear`).
  */
 export type SetPolicyTypeResult =
   | Result<
@@ -75,9 +78,11 @@ export type SetPolicyTypeResult =
       | "typeArchived"
       | "schedulingRulesRefused"
       | "stepsRefused"
+      | "notInCalendarDays"
     >
   | HolidaysFloatInto
-  | UnitInherited;
+  | UnitInherited
+  | CountsInOpenYear;
 
 /**
  * A refusal to change the unit Policies below come to for a Type, named,
@@ -88,6 +93,17 @@ export interface UnitInherited {
   ok: false;
   failure: "unitInherited";
   policies: string[];
+}
+
+/**
+ * A refusal to bring a Type into or out of calendar days (ADR 0119) while
+ * `workers` have Time off, an Adjustment or a Carry-over of it in a Leave
+ * year still open, all counted in the unit it has now.
+ */
+export interface CountsInOpenYear {
+  ok: false;
+  failure: "countsInOpenYear";
+  workers: number;
 }
 
 /**
@@ -174,14 +190,14 @@ export interface PolicySetup {
    * The unit the amounts of each Type that leaves its unit to the layers
    * above are in, by Type id: what those layers came to as it was set up.
    */
-  inheritedUnits: Record<string, DayUnit>;
+  inheritedUnits: Record<string, LeaveYearUnit>;
 }
 
 /** The layers above count the Type in `unit`, not the one a setup's amounts are in. */
 export interface UnitChanged {
   ok: false;
   failure: "unitChanged";
-  unit: DayUnit;
+  unit: LeaveYearUnit;
 }
 
 /** One of a Policy setup's parts: a Type's id, or one of the Policy's own settings. */
@@ -399,6 +415,7 @@ export interface PoliciesData {
   withdrawPolicyType(
     policyId: string,
     typeId: string,
+    today?: string,
   ): Promise<WithdrawPolicyTypeResult>;
   /**
    * Adds a Type with a new id, by the User, with its Added Change. It's
