@@ -290,7 +290,7 @@ function Mistake({
 /** How many of our people downloaded a mistake of theirs, and deleted it. */
 function CopiesLeft({ copies }: Pick<OwnTransferRecord, "copies">) {
   if (!copies) return null;
-  const { people, confirmed, cannotConfirm } = copies;
+  const { people, confirmed, settled, cannotConfirm } = copies;
   return (
     <p>
       {people === 0
@@ -298,6 +298,7 @@ function CopiesLeft({ copies }: Pick<OwnTransferRecord, "copies">) {
         : [
             `${people} ${people === 1 ? "person" : "people"} downloaded it.`,
             `${confirmed} confirmed they deleted their copies.`,
+            settled > 0 && `We’ve dealt with ${settled} another way.`,
             cannotConfirm > 0 && `${cannotConfirm} can’t confirm it.`,
           ]
             .filter(Boolean)

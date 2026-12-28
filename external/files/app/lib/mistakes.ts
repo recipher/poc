@@ -53,6 +53,14 @@ export const mistakeRequestSchema = z.discriminatedUnion("act", [
     side,
     note: note.pipe(z.string().min(1)),
   }),
+  // An Administrator, who is on neither side, has dealt with one person's
+  // copies another way, and says how.
+  z.object({
+    act: z.literal("settle"),
+    /** Whose, by their Auth0 id. */
+    personId: z.string().min(1),
+    note: note.pipe(z.string().min(1)),
+  }),
 ]);
 
 export type MistakeRequest = z.infer<typeof mistakeRequestSchema>;
@@ -74,6 +82,7 @@ export const mistakeRefusals = {
   notReported: "This has already been answered.",
   alreadyMistake: "This has already been marked as a misdelivery.",
   alreadyConfirmed: "You’ve already told us you deleted your copies.",
+  alreadySettled: "These copies have already been confirmed or settled.",
 } as const;
 
 export type MistakeRefusal = keyof typeof mistakeRefusals;

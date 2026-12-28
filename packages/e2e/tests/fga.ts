@@ -50,6 +50,22 @@ export const letUseExternalAgents = (email: string) =>
   write([externalAgentTuple(userObject(email))], []);
 
 /**
+ * Lets `email` use Files alone, in the e2e store, as Entities does a Payroll
+ * provider member (ADR 0110).
+ */
+export const letUseFiles = (email: string) =>
+  write(
+    [
+      {
+        user: userObject(email),
+        relation: "payroll_provider_member",
+        object: "app:files",
+      },
+    ],
+    [],
+  );
+
+/**
  * Whether FGA says the User with `email` can see `app`, asked at higher
  * consistency, past the local OpenFGA's check cache.
  */

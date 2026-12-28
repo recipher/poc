@@ -75,6 +75,7 @@ describe("files_app", () => {
       { table: "payroll_provider_copies", deletes: false },
       { table: "people", deletes: false },
       { table: "transfer_copy_answers", deletes: false },
+      { table: "transfer_copy_settlements", deletes: false },
       { table: "transfer_files", deletes: false },
       { table: "transfer_openers", deletes: false },
       { table: "transfer_reports", deletes: false },
@@ -117,6 +118,7 @@ describe("files_retention", () => {
       history: ["delete", "insert", "select record_id, record_kind"],
       outbox: ["insert"],
       transfer_copy_answers: ["delete", "select transfer_id"],
+      transfer_copy_settlements: ["delete", "select transfer_id"],
       transfer_files: ["delete", "select id, storage_key, transfer_id"],
       transfer_openers: ["delete", "select transfer_id"],
       transfer_reports: ["delete", "select transfer_id"],
@@ -163,6 +165,7 @@ describe("files_erasure", () => {
       ],
       outbox: ["insert"],
       transfer_copy_answers: ["select transfer_id", "update note"],
+      transfer_copy_settlements: ["select transfer_id", "update note"],
       transfer_files: ["select transfer_id", "update name, sha256"],
       transfer_reports: ["select transfer_id", "update answer_note, note"],
       transfers: [

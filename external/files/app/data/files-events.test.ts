@@ -403,6 +403,17 @@ describe("taking one back", () => {
         transfer: said("in", { status: "expired" }),
       }),
     ]);
+    // Settled for noah by an Administrator, whose note goes no further.
+    expect(
+      await administrator.sayOf(transfer.id, {
+        act: "settle",
+        personId: person("Noah").id,
+        note: "Secret note",
+      }),
+    ).toEqual(yes);
+    expect(announced()).toEqual([
+      event("Transfer updated", person("Alice"), transfer.id),
+    ]);
     await olivia.sayOf(transfer.id, { act: "deleted", side: ours });
     expect(announced()).toEqual([
       event("Transfer updated", testUser, transfer.id),

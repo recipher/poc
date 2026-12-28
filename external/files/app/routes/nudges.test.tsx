@@ -1,4 +1,5 @@
 import { testDb } from "@poc/db/testing";
+import { administratorGrants } from "@poc/fga/testing";
 import { useNudges } from "@poc/nudge/react-router";
 import {
   act,
@@ -85,6 +86,14 @@ describe("which Nudges a page listens for", () => {
     renderAt(url, as);
 
     await waitFor(() => expect(useNudges).toHaveBeenCalledWith(any));
+  });
+
+  it("is any Transfer's, on an Administrator's Misdeliveries", async () => {
+    renderAt("/misdeliveries", { ...staff, grants: administratorGrants() });
+
+    await waitFor(() =>
+      expect(useNudges).toHaveBeenCalledWith({ kinds: ["transfer"] }),
+    );
   });
 
   it("is its own alone, on a record's page", async () => {

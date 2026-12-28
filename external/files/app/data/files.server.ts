@@ -1,6 +1,7 @@
 // Files' data (the seam every loader and action reads and writes through):
 // `createFilesData`, for one request's User, set on `filesDataContext` by the
 // root's middleware. Each area's own module does the work.
+import type { FilesSummary } from "@poc/tools/files-home";
 import { type Author, authorOf, type Result } from "@poc/db";
 import type { FilesEvent } from "@poc/events";
 import { drainAfterWrite, type Publisher } from "@poc/events/server";
@@ -68,6 +69,7 @@ import {
 import type { FileStorage, SignedUpload } from "./file-storage.server.ts";
 import { giveTransferTeam } from "./giving-team.server.ts";
 import { listOwnCopies, type OwnCopies } from "./own-copies.server.ts";
+import { countForHome } from "./home-counts.server.ts";
 import {
   listOwnFileRequests,
   type OwnFileRequest,
@@ -101,7 +103,16 @@ import {
 } from "./send-choices.server.ts";
 import { listToUsChoices, type ToUsChoice } from "./sending-to-us.server.ts";
 import { sendTransfer, signUpload } from "./sending.server.ts";
-import type { CopiesAnswer } from "./deleting-copies.server.ts";
+import type {
+  CopiesAnswer,
+  ReachableHolder,
+} from "./deleting-copies.server.ts";
+import {
+  listMisdeliveries,
+  type Misdelivery,
+  type MisdeliveryPage,
+  readMisdelivery,
+} from "./misdeliveries.server.ts";
 import { sayOf } from "./mistakes.server.ts";
 import type { StoredFiles } from "./stored-files.server.ts";
 import { type Mistake, readToDo, type ToDo } from "./to-do.server.ts";
@@ -122,6 +133,8 @@ export type {
   FoundFileRequest,
   FoundTransfer,
   RequestedFrom,
+  Misdelivery,
+  MisdeliveryPage,
   Mistake,
   Named,
   OwnCopies,
@@ -131,6 +144,7 @@ export type {
   OwnTransfer,
   OwnTransferPage,
   PersonDownloads,
+  ReachableHolder,
   Review,
   SignedUpload,
   ToDo,
@@ -181,6 +195,11 @@ export interface FilesData {
    * Operations teams' work, and what only an Administrator can do.
    */
   readToDo(pages?: Partial<Record<ToDoGroup, number>>): Promise<ToDo>;
+  /**
+   * What waits for the User, as numbers alone, for Home: of the Accounts they
+   * exchange files for, only `account`'s files and File requests, if given.
+   */
+  countForHome(account: string | null): Promise<FilesSummary>;
   /**
    * A page of the Transfers and File requests the User may see, newest
    * first: their Operations teams', or every one for an Administrator.
@@ -298,7 +317,8 @@ export interface FilesData {
   /**
    * Puts a mistake right about the Transfer `id`, as one side of it: says it
    * isn't for them, answers that it was right, or was a mistake, which hides
-   * what it held, or says what became of copies the User downloaded.
+   * what it held, or says what became of copies the User downloaded. An
+   * Administrator settles someone else's copies as themselves.
    */
   sayOf(
     id: string,
@@ -313,6 +333,20 @@ export interface FilesData {
     request: DownloadRequest,
     from: RequestedFrom,
   ): Promise<Result<string, DownloadRefusal>>;
+  /**
+   * Page `page` of every Misdelivery, whichever side sent it, the latest
+   * first, for an Administrator alone.
+   */
+  listMisdeliveries(
+    page?: number,
+  ): Promise<Result<MisdeliveryPage, "notPermitted">>;
+  /**
+   * What's known of the Misdelivery `id`, for a report of the breach, or
+   * `undefined` when it isn't one: for an Administrator alone.
+   */
+  readMisdelivery(
+    id: string,
+  ): Promise<Result<Misdelivery | undefined, "notPermitted">>;
   /** Whether the User is an Administrator, who may look someone up. */
   isAdministrator(): Promise<boolean>;
   /**
@@ -395,6 +429,12 @@ export function createFilesData(
       readOwnFileRequest(db, await ownCounterparties(), id),
     listToUsChoices: async () => listToUsChoices(db, await ownCounterparties()),
     readToDo: (pages = {}) => readToDo(db, asker, user.id, pages),
+    countForHome: async (account) =>
+      countForHome(db, asker, {
+        userId: user.id,
+        own: await ownCounterparties(),
+        account,
+      }),
     listEverything: (asked = {}) => listEverything(db, asker, asked),
     findTransfers: async (asked = {}) =>
       findTransfers(db, asker, await ownCounterparties(), asked),
@@ -402,7 +442,7 @@ export function createFilesData(
       findFileRequests(db, asker, await ownCounterparties(), asked),
     readCounterparty: (counterparty, page = 1) =>
       readCounterparty(sender, counterparty, page),
-    readTransfer: (id) => readTransfer(db, asker, user.id, id),
+    readTransfer: (id) => readTransfer(sender, user.id, id),
     readFileRequest: (id) => readFileRequest(db, asker, id),
     askForFiles: (request) => announced(askForFiles(sender, request)),
     editFileRequest: (id, wanted) =>
@@ -429,6 +469,8 @@ export function createFilesData(
       announced(sayOf({ ...sender, stored }, id, request)),
     download: (request, from) =>
       downloadFile({ ...sender, publisher }, request, from),
+    listMisdeliveries: (page = 1) => listMisdeliveries(sender, page),
+    readMisdelivery: (id) => readMisdelivery(sender, user.id, id),
     isAdministrator: () => isAdministrator(asker),
     findPeople: (email) => findPeople(db, asker, email),
     personDownloads: (request) => personDownloads(db, asker, request),

@@ -11,6 +11,7 @@ import {
   keptByEverything,
 } from "../lib/everything";
 import { newFileRequestPath } from "../lib/file-requests";
+import { misdeliveriesPath } from "../lib/misdeliveries";
 import type { PageContext } from "../lib/staff-pages";
 import { takesRealFiles } from "../lib/stage.server";
 import { sendToUsPath, yourFilesPath } from "../lib/your-files";
@@ -26,6 +27,7 @@ const sections = [
     has: "staff",
     keep: keptByEverything,
   },
+  { label: "Misdeliveries", path: misdeliveriesPath, has: "administrator" },
   { label: "Downloads", path: "/downloads", has: "administrator" },
   { label: "Your files", path: yourFilesPath, has: "counterparty" },
 ] as const;

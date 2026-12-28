@@ -7,13 +7,13 @@ import { shutApps } from "./maintenance.server.ts";
 import { todayUtc } from "./today.server.ts";
 
 /**
- * What Home shows anyone but an Administrator: their `sections`, what those
- * Accounts' records in the Copies say (ADR 0108), as they stand today in
- * UTC, and the Apps under Maintenance.
+ * What Home shows anyone but an Administrator: their `sections`, whether
+ * they use Files, what those Accounts' records in the Copies say (ADR 0108),
+ * as they stand today in UTC, and the Apps under Maintenance.
  */
 export async function loadSectionsHome(
   context: Readonly<RouterContextProvider>,
-  sections: Sections,
+  { sections, usesFiles }: { sections: Sections; usesFiles: boolean },
 ) {
   const { accounts } = sections;
   const today = todayUtc();
@@ -25,7 +25,13 @@ export async function loadSectionsHome(
           .getAccountsPulse(accounts.hats, today),
     shutApps(),
   ]);
-  return { name: getUser(context).name, sections, pulse, maintenance };
+  return {
+    name: getUser(context).name,
+    sections,
+    usesFiles,
+    pulse,
+    maintenance,
+  };
 }
 
 export type SectionsHomeData = Awaited<ReturnType<typeof loadSectionsHome>>;

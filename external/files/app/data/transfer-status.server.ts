@@ -482,6 +482,11 @@ export async function erase(
     .set({ note: null })
     .where("transferId", "=", id)
     .execute();
+  await trx
+    .updateTable("transferCopySettlements")
+    .set({ note: null })
+    .where("transferId", "=", id)
+    .execute();
   await addChange(trx, {
     record: transferRecord,
     kind: "edited",

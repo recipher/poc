@@ -5,6 +5,7 @@ import { offsetOf, pageSize, pagesOf, shownPage } from "@poc/db";
 import type { ExpressionBuilder, Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { receivingSide } from "../lib/downloads.ts";
 import type { FileKind } from "../lib/file-kinds.ts";
 import { isRecallable } from "../lib/recalling.ts";
 import type {
@@ -12,7 +13,12 @@ import type {
   TransferDirection,
   TransferStatus,
 } from "../lib/transfers.ts";
-import { type CopiesAnswer, copyHolders } from "./deleting-copies.server.ts";
+import {
+  type CopiesAnswer,
+  copyHolders,
+  isAsked,
+  isDone,
+} from "./deleting-copies.server.ts";
 import { downloadRefusal } from "./download-access.server.ts";
 import { collectedAt, readDownloads } from "./downloads.server.ts";
 import type { OwnCounterparty } from "./own-side.server.ts";
@@ -81,7 +87,13 @@ export interface OwnTransfer {
    * How many of our people downloaded a mistake of theirs, and what those
    * have said of their copies: never who they are.
    */
-  copies: { people: number; confirmed: number; cannotConfirm: number } | null;
+  copies: {
+    people: number;
+    confirmed: number;
+    /** Those an Administrator settled instead. */
+    settled: number;
+    cannotConfirm: number;
+  } | null;
   /** What the User has said of their own copies, if they've any to delete. */
   ownCopies: { answer: CopiesAnswer | null } | null;
   /** Each status it has moved to since, and when, but never by whom. */
@@ -128,6 +140,42 @@ export async function listOwnTransfers(
 ): Promise<OwnTransferPage> {
   if (own.length === 0) return { transfers: [], page: 1, pages: 1 };
   return snapshot(db, (trx) => readPage(trx, own, userId, direction, page));
+}
+
+/**
+ * How many files `own`, the User's Counterparties, may download now that
+ * nobody on their side has: by the side, as Collected is, not the person.
+ */
+export async function countFilesToDownload(
+  db: Kysely<DB>,
+  own: readonly OwnCounterparty[],
+): Promise<number> {
+  if (own.length === 0) return 0;
+  const rows = await transferRows(db)
+    .select((eb) =>
+      eb
+        .selectFrom("transferFiles")
+        .select((each) => each.fn.countAll<string>().as("count"))
+        .whereRef("transferFiles.transferId", "=", "transfers.id")
+        .where(({ not, exists, selectFrom }) =>
+          not(
+            exists(
+              selectFrom("downloads")
+                .select("downloads.id")
+                .whereRef("downloads.fileId", "=", "transferFiles.id")
+                .where("downloads.side", "=", receivingSide("out")),
+            ),
+          ),
+        )
+        .as("left"),
+    )
+    .where("transfers.direction", "=", "out")
+    .where("transfers.status", "=", "available")
+    .where(isWith(own))
+    .execute();
+  return rows
+    .filter((row) => !downloadRefusal(row, "counterparty", true))
+    .reduce((sum, { left }) => sum + Number(left), 0);
 }
 
 /** Whether a Transfer is with one of `own`, for a query of `transfers`. */
@@ -231,12 +279,15 @@ async function readPage(
               people: holding.length,
               confirmed: holding.filter(({ answer }) => answer?.confirmed)
                 .length,
+              settled: holding.filter(
+                ({ answer, settled }) => settled && !answer?.confirmed,
+              ).length,
               cannotConfirm: holding.filter(
-                ({ answer }) => answer && !answer.confirmed,
+                (holder) => holder.answer && !isDone(holder),
               ).length,
             }
           : null,
-      ownCopies: mine ? { answer: mine.answer } : null,
+      ownCopies: mine && isAsked(mine) ? { answer: mine.answer } : null,
       moves: moves
         .filter(({ recordId }) => recordId === row.id)
         .map(({ status, at }) => ({ status, at })),

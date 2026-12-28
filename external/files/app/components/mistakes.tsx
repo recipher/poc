@@ -1,5 +1,6 @@
 // What either side does about a possible mistake, on its own page: says a
-// Transfer isn't for them, answers that, or says what became of copies.
+// Transfer isn't for them, answers that, or says what became of copies. An
+// Administrator settles those of someone who won't.
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import {
@@ -54,12 +55,15 @@ type Saying = ReturnType<typeof useMistake>;
 /** A button, and the question it opens. */
 function Ask({
   button,
+  label,
   variant,
   title,
   description,
   children,
 }: {
   button: string;
+  /** The button's name, where its words alone don't say of what. */
+  label?: string;
   variant: "default" | "outline";
   title: string;
   description: ReactNode;
@@ -68,7 +72,7 @@ function Ask({
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button size="sm" variant={variant}>
+        <Button size="sm" variant={variant} aria-label={label}>
           {button}
         </Button>
       </DialogTrigger>
@@ -382,5 +386,39 @@ export function DeleteCopies({
         <p role="status">{deleted.problem}</p>
       </AlertDescription>
     </Alert>
+  );
+}
+
+/** Says that `person`'s copies of the Misdelivery `id` were dealt with. */
+export function SettleCopies({
+  id,
+  person,
+}: {
+  id: string;
+  person: { id: string; name: string };
+}) {
+  const saying = useMistake(id);
+  return (
+    <Ask
+      button="Mark settled"
+      label={`Mark ${person.name}’s copies settled`}
+      variant="outline"
+      title="Settled outside Files?"
+      description={`Files stops waiting for ${person.name}. You can’t undo it.`}
+    >
+      <NoteForm
+        name="Mark settled"
+        note={{
+          label: "What was agreed?",
+          hint: "It goes in the timeline. Only Administrators will read it.",
+          required: true,
+        }}
+        submit={{ label: "Mark settled" }}
+        saying={saying}
+        onSay={(note) =>
+          saying.say({ act: "settle", personId: person.id, note })
+        }
+      />
+    </Ask>
   );
 }

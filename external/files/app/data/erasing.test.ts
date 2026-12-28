@@ -52,6 +52,7 @@ const tables = [
   "transferOpeners",
   "transferReports",
   "transferCopyAnswers",
+  "transferCopySettlements",
   "fileScans",
   "transferFiles",
   "transfers",
@@ -304,6 +305,14 @@ describe("erasing a Transfer", () => {
           { act: "mistake", side, reason: "wrong_file", note: "Secret why" },
         ],
         [to, { act: "cannotConfirm", side: other, note: "Secret copy" }],
+        [
+          administrator,
+          {
+            act: "settle",
+            personId: direction === "out" ? person("Oliver").id : testUser.id,
+            note: "Secret settling",
+          },
+        ],
         [to, { act: "deleted", side: other }],
       ] as const) {
         expect(await files.sayOf(id, request)).toEqual(yes);
@@ -320,11 +329,16 @@ describe("erasing a Transfer", () => {
           .selectAll()
           .orderBy("id")
           .execute(),
+        settlements: await owner
+          .selectFrom("transferCopySettlements")
+          .selectAll()
+          .execute(),
       });
       const before = await said();
       expect(before.row.misdeliveryNote).toBe("Secret why");
       expect(before.reports).toHaveLength(2);
       expect(before.answers).toHaveLength(2);
+      expect(before.settlements).toHaveLength(1);
 
       expect(await administrator.eraseTransfer(id, why)).toEqual(yes);
 
@@ -344,6 +358,9 @@ describe("erasing a Transfer", () => {
       );
       expect(after.answers).toEqual(
         before.answers.map((each) => ({ ...each, note: null })),
+      );
+      expect(after.settlements).toEqual(
+        before.settlements.map((each) => ({ ...each, note: null })),
       );
     },
   );

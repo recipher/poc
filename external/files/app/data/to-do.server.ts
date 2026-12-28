@@ -7,7 +7,7 @@ import type { DB } from "../../db/types.ts";
 import type { MistakeAsk } from "../lib/to-do.ts";
 import { daysAfter, ukDateOf } from "../lib/file-kinds.ts";
 import { expiringWithin, type ToDoGroup } from "../lib/to-do.ts";
-import { copiesLeft, copyHolders } from "./deleting-copies.server.ts";
+import { copiesLeft, copyHolders, isDone } from "./deleting-copies.server.ts";
 import {
   type Entry,
   type EntryPage,
@@ -23,7 +23,7 @@ export interface Mistake extends Entry {
   asks: MistakeAsk;
   /** When it was Reported, or became a Misdelivery. */
   since: Date;
-  /** How many haven't confirmed they deleted their copies. */
+  /** How many have neither confirmed they deleted their copies nor been settled. */
   left: number;
   /** How many of those have said that they can't. */
   cannotConfirm: number;
@@ -77,9 +77,7 @@ async function mistakesOf(
       const { reportedAt, misdeliveryAt } = kept.find(
         ({ id }) => id === entry.id,
       )!;
-      const left = holders
-        .get(entry.id)!
-        .filter(({ answer }) => !answer?.confirmed);
+      const left = holders.get(entry.id)!.filter((holder) => !isDone(holder));
       const theirs = left.some(({ person }) => person.id === userId);
       return {
         ...entry,
@@ -94,6 +92,28 @@ async function mistakesOf(
       };
     }),
   };
+}
+
+/**
+ * How many Misdeliveries to `asker`'s User's own teams they downloaded, and
+ * haven't confirmed they deleted: each is among their possible mistakes too.
+ */
+export async function countStaffCopies(
+  db: Kysely<DB>,
+  asker: Asker,
+  userId: string,
+): Promise<number> {
+  const { found } = await pageOfEntries(
+    db,
+    await memberTeams(db, asker),
+    (eb) =>
+      eb.and([
+        eb("type", "=", "received"),
+        eb("id", "in", copiesLeft(db, userId)),
+      ]),
+    { page: 1 },
+  );
+  return found;
 }
 
 /** What needs doing by `asker`'s User, each group at the page asked for. */

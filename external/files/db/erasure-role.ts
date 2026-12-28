@@ -33,6 +33,7 @@ export const erasureRole: DeleteRole = {
       update: ["note", "answer_note"],
     },
     transfer_copy_answers: { select: ["transfer_id"], update: ["note"] },
+    transfer_copy_settlements: { select: ["transfer_id"], update: ["note"] },
     file_requests: {
       select: ["id", "version", "status", "title"],
       update: ["version", "title", "erase_reason"],

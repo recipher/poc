@@ -50,6 +50,7 @@ const tables = [
   "transferOpeners",
   "transferReports",
   "transferCopyAnswers",
+  "transferCopySettlements",
   "fileScans",
   "transferFiles",
   "transfers",
@@ -706,10 +707,16 @@ describe("deleting a Transfer's record", () => {
       note: "",
     });
     await oliverToo.sayOf(id, { act: "cannotConfirm", side, note: "Sent on" });
+    await administrator.sayOf(id, {
+      act: "settle",
+      personId: person("Oliver").id,
+      note: "He showed us",
+    });
     await oliverToo.sayOf(id, { act: "deleted", side });
     expect(await rows()).toMatchObject({
       transferReports: 1,
       transferCopyAnswers: 2,
+      transferCopySettlements: 1,
     });
     await set(id, old);
 
@@ -726,6 +733,7 @@ describe("deleting a Transfer's record", () => {
     expect(hanging).toEqual([
       { from: "downloads", to: "transfer_files" },
       { from: "transfer_copy_answers", to: "transfers" },
+      { from: "transfer_copy_settlements", to: "transfers" },
       { from: "transfer_files", to: "transfers" },
       { from: "transfer_openers", to: "transfers" },
       { from: "transfer_reports", to: "transfers" },

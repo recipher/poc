@@ -39,6 +39,7 @@ import { auth } from "./lib/auth.server";
 import { filesChecks } from "./lib/checks.server";
 import { filesDb, filesErasureDb } from "./lib/db.server";
 import { fga, fgaContext, filesUserLister } from "./lib/fga.server";
+import { home } from "./lib/home-endpoint.server";
 import { logsRefusedDownloads } from "./lib/logs-refused-downloads.server";
 import { publisher } from "./lib/publisher.server";
 import { recordsUse } from "./lib/records-use.server";
@@ -59,15 +60,16 @@ const frame = {
 export const middleware: Route.MiddlewareFunction[] = [
   // Under Maintenance (ADR 0048), every request gets the maintenance page,
   // before anything else runs, Isolation's redirect included. A tool
-  // endpoint gets the envelope's marked 503 in place of the page.
-  tools.maintenance(auth.maintenanceMiddleware),
+  // endpoint, and Home's (`/home`), gets a marked 503 in place of the page.
+  home.maintenance(tools.maintenance(auth.maintenanceMiddleware)),
   // In Isolation, nothing may frame any response, sign-in's own included.
   isolationMiddleware(),
   // Every page requires sign-in, before anything else runs but these: at
   // the top level before the bridge is served, silently when framed. A tool
   // endpoint takes the credential in place of sign-in, and no Session (ADR
-  // 0091): the middleware below serves its User as they would a page's.
-  tools.signIn(auth.middleware),
+  // 0091): the middleware below serves its User as they would a page's. So
+  // does `/home`, with Home's own credential (ADR 0107).
+  home.signIn(tools.signIn(auth.middleware)),
   // Asks FGA as the request's User: the Impersonated one, while an
   // Impersonation runs (ADR 0036), through Files' own read-only client.
   withUser((user, context) => context.set(fgaContext, fga.asker(user.email))),
@@ -100,8 +102,9 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Anyone else gets Not permitted, and FGA's silence a 503, never a "no",
   // each carrying the root's data for the error boundary. After the frame,
   // so a top-level load still gets the Bridge and every answer the frame's
-  // headers. A tool endpoint asks the tool gate in its place.
-  tools.gate(appGate(slug, rootData)),
+  // headers. A tool endpoint asks the tool gate in its place, and
+  // `/home` asks FGA only of what it counts.
+  home.gate(tools.gate(appGate(slug, rootData))),
   // Keeps the name and email now of whoever the gate lets in (ADR 0117).
   recordsUse(),
 ];
