@@ -4,6 +4,7 @@
  * own use-by date. How what's left fills a Carry-over. Pure and
  * client-safe.
  */
+import type { PausingTimeOff } from "./accrual.ts";
 import type { StandingDay } from "./balances.ts";
 import {
   type CarriedUse,
@@ -17,7 +18,15 @@ import {
   type CarryOverPart,
 } from "./carry-overs.ts";
 import type { CutFrom, LeaveYearBounds } from "./leave-year.ts";
-import { capAmount, type CarryOverRule, fillingOrderOf } from "./policies.ts";
+import { dayNumber } from "./days.ts";
+import {
+  capAmount,
+  type CarryOverRule,
+  type Counting,
+  countsEveryDay,
+  fillingOrderOf,
+  roundedUpIn,
+} from "./policies.ts";
 
 /**
  * A part passing through from the Carry-over before, Protected or carried
@@ -35,7 +44,7 @@ export interface PassingPart extends Pick<
   unused: number;
 }
 
-/** A protecting Type of the rule, with the Working days its Time off covered. */
+/** A protecting Type of the rule, with what its Time off covered, in the protected Type's unit. */
 export interface CoveringProtector {
   typeId: string;
   name: string;
@@ -323,3 +332,90 @@ export function coveredOf(
   }
   return covered;
 }
+
+/** Standing Time off by its dates, whatever its own days count: `lastDay` is `null` while Open. */
+type CoveringTimeOff = Pick<
+  PausingTimeOff,
+  "typeId" | "firstDay" | "lastDay" | "startsAfternoon" | "endsMorning"
+>;
+
+/**
+ * The calendar days of `piece` in the Leave year `bounds`, a Half day at
+ * either end half of one, and of Open Absence those to `openTo`.
+ */
+function calendarDaysOf(
+  { firstDay, lastDay, startsAfternoon, endsMorning }: CoveringTimeOff,
+  bounds: LeaveYearBounds,
+  openTo: string,
+) {
+  const last = lastDay ?? openTo;
+  const from = firstDay > bounds.start ? firstDay : bounds.start;
+  const to = last < bounds.end ? last : bounds.end;
+  if (to < from) return 0;
+  return (
+    dayNumber(to) -
+    dayNumber(from) +
+    1 -
+    (startsAfternoon && from === firstDay ? 0.5 : 0) -
+    (endsMorning && to === lastDay ? 0.5 : 0)
+  );
+}
+
+/**
+ * The calendar days that the Type with `typeId` covered in the Leave year
+ * `bounds`, of a Worker's Standing Time off (`pieces`, of every Type): what
+ * its end protects at most of a Type in calendar days (ADR 0085, ADR 0119).
+ * Every day from the first to the last of each, Working days or not, and
+ * together rounded up to a whole one. Open Absence covers to `openTo`, less
+ * the Time off it runs into, which has those days.
+ */
+export function calendarDaysCovered(
+  typeId: string,
+  bounds: LeaveYearBounds,
+  pieces: readonly CoveringTimeOff[],
+  openTo: string,
+) {
+  const daysOf = (piece: CoveringTimeOff, within: LeaveYearBounds) =>
+    calendarDaysOf(piece, within, openTo);
+  let covered = 0;
+  for (const piece of pieces) {
+    if (piece.typeId !== typeId) continue;
+    covered += daysOf(piece, bounds);
+    if (piece.lastDay !== null) continue;
+    const open = {
+      start: piece.firstDay > bounds.start ? piece.firstDay : bounds.start,
+      end: openTo < bounds.end ? openTo : bounds.end,
+    };
+    for (const other of pieces) {
+      if (other.lastDay !== null) covered -= daysOf(other, open);
+    }
+  }
+  return roundedUpIn("calendarDays", covered);
+}
+
+/** What all of `rule`'s protecting Types so covered ({@link calendarDaysCovered}). */
+export const calendarDaysProtected = (
+  rule: CarryOverRule,
+  bounds: LeaveYearBounds,
+  pieces: readonly CoveringTimeOff[],
+  openTo: string,
+) =>
+  rule.protectedBy.reduce(
+    (total, { typeId }) =>
+      total + calendarDaysCovered(typeId, bounds, pieces, openTo),
+    0,
+  );
+
+/**
+ * Whether one of `types` in calendar days has Protected days, which the
+ * dates of a Worker's Time off are read for (`calendarDaysCovered`).
+ */
+export const protectsCalendarDays = (
+  types: readonly { settings: { counting: Counting } }[],
+) =>
+  types.some(
+    ({ settings: { counting } }) =>
+      counting.per === "leaveYear" &&
+      countsEveryDay(counting.unit) &&
+      counting.carryOver.protectedBy.length > 0,
+  );

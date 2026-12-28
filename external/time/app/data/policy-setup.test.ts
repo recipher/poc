@@ -468,6 +468,19 @@ describe("a Policy's setup as it's sent", () => {
     expect(parsed(setup)).toEqual({ success: true, data: setup });
   });
 
+  it("has a Type's amounts left to calendar days checked in them", () => {
+    const setup = {
+      ...older,
+      entries: { leave: counting(28) },
+      inheritedUnits: { leave: "calendarDays" },
+    };
+
+    expect(parsed(setup)).toEqual({ success: true, data: setup });
+    expect(
+      parsed({ ...setup, entries: { leave: counting(28.5) } }),
+    ).toMatchObject({ success: false });
+  });
+
   it("from an older page, is taken where no Type's amounts leave their unit to the layers above", () => {
     const entries = {
       own: counting(10_200, "hours"),

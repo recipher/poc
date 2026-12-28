@@ -83,7 +83,7 @@ export interface Adjustments {
   minutes: number | null;
   reason: string;
   typeId: string;
-  unit: Generated<DayUnit>;
+  unit: Generated<LeaveYearUnit>;
   workerId: string;
 }
 

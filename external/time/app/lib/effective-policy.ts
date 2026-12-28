@@ -17,7 +17,6 @@ import {
   type LeaveYearUnit,
   type PolicyEntry,
   setsOwnUnit,
-  takesYearlyParts,
   type Timesheet,
   timesheetLower,
   timesheetOff,
@@ -115,10 +114,8 @@ export function resolveType<L extends PolicyLayer>(
       counting.proRate == null &&
       resolved?.settings.counting.per === "leaveYear" &&
       resolved.settings.counting.proRate === false;
-    // Always upfront in calendar days, whatever's above.
     const accrualAbove =
       counting.per === "leaveYear" &&
-      takesYearlyParts(counting.unit ?? unitAbove) &&
       counting.accrual == null &&
       resolved?.settings.counting.per === "leaveYear"
         ? resolved.settings.counting.accrual

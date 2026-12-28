@@ -6,7 +6,7 @@ import type { Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { resolveTimesheet, stackOf } from "../lib/effective-policy.ts";
 import {
-  hasPartsNotTaken,
+  hasRulesNotTaken,
   type Holidays,
   type HolidaysKind,
   isStandardDay,
@@ -203,7 +203,7 @@ export function createPolicyEdits(author: Author) {
     }
     const before = await readPoliciesInUse(trx);
     const inherited = unitAbove(before, current, typeId);
-    if (perYear && hasPartsNotTaken(perYear, perYear.unit ?? inherited)) {
+    if (perYear && hasRulesNotTaken(perYear, perYear.unit ?? inherited)) {
       return { ok: false, failure: "notInCalendarDays" };
     }
     // One a layer above made monthly since keeps it, as its other parts, which

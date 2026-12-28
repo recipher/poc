@@ -76,7 +76,11 @@ import {
   type ProRatedPeriod,
   ratioOver,
 } from "./pro-rating.ts";
-import { coveredOf, yearUsesOf } from "./protected-days.ts";
+import {
+  calendarDaysProtected,
+  coveredOf,
+  yearUsesOf,
+} from "./protected-days.ts";
 import {
   allowanceBySteps,
   lastStepTold,
@@ -840,7 +844,8 @@ export function balancesOf({
   /**
    * Their Time off that may pause a Type on Accrual, of any Type, Leave
    * for an Arrival included: what of it is Standing and of a Type its
-   * Policy pauses it by takes those days out of its year (ADR 0097).
+   * Policy pauses it by takes those days out of its year (ADR 0097), and
+   * all of it Standing may protect a Type in calendar days, by its dates.
    */
   pausing?: readonly PausingTimeOff[];
   /**
@@ -1007,11 +1012,13 @@ export function balancesOf({
             protectedAtEndOf(
               entitlement,
               { bounds, cutFrom },
-              coveredOf(
-                rule,
-                bounds,
-                [...days, ...protectingDays].map(counted),
-              ),
+              countsEveryDay(unit)
+                ? calendarDaysProtected(rule, bounds, pausing, today)
+                : coveredOf(
+                    rule,
+                    bounds,
+                    [...days, ...protectingDays].map(counted),
+                  ),
             ),
           )
         : undefined;
@@ -1071,7 +1078,7 @@ export function proRatedRule(
  * What the Protected days of an Entitlement in the Leave year `bounds`
  * come to at its end, as Standing Time off uses them: the unused days of
  * parts that lapse by then and haven't yet, and of those that outlast it,
- * with the Working days its protecting Types `covered` in it, and the
+ * with the days its protecting Types `covered` in it, and the
  * unused days carried by the ordinary rule that outlast it, those kept for
  * good among them only out of a cut-down year (`cutFrom`), as `passingOf`
  * has it. A cut-down year's Tiers cap nothing, so those carried by the

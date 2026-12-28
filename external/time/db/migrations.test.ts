@@ -2669,3 +2669,54 @@ describe("the whole first Leave year, stored", () => {
     expect(rows).toEqual([{ columnDefault: "false", isNullable: "NO" }]);
   });
 });
+
+describe("an Adjustment in calendar days, stored", () => {
+  const migration =
+    migrations["2026123680_let_adjustments_be_in_calendar_days"]!;
+
+  it("is a whole number of them, down to Working days again", async () => {
+    const typeId = "01KH00000000000000000000CE";
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Leave adjusted in calendar days",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    const add = (id: string, days: number) =>
+      sql`
+        insert into adjustments (id, worker_id, type_id, unit, days, reason, leave_year_start, made_by)
+        values (${id}, 'a-worker', ${typeId}, 'calendarDays', ${days}, 'Agreed', '2026-01-01', ${JSON.stringify(SYSTEM)}::jsonb)
+      `.execute(app);
+    const read = async () =>
+      (
+        await sql<{ unit: string; days: string }>`
+          select unit, days from adjustments where type_id = ${typeId} order by id
+        `.execute(owner)
+      ).rows;
+
+    await migration.down!(owner);
+    await expect(add("01KH00000000000000000000A1", 3)).rejects.toThrow(
+      /unit_check/,
+    );
+    await migration.up(owner);
+    await expect(add("01KH00000000000000000000A1", 1.5)).rejects.toThrow(
+      /calendar_days_check/,
+    );
+    await add("01KH00000000000000000000A1", 3);
+    await add("01KH00000000000000000000A2", -1);
+
+    await migration.down!(owner);
+    expect(await read()).toEqual([
+      { unit: "days", days: "2.5" },
+      { unit: "days", days: "-0.5" },
+    ]);
+    await migration.up(owner);
+    await expect(
+      owner.deleteFrom("adjustments").where("typeId", "=", typeId).execute(),
+    ).rejects.toThrow(/never changed or removed/);
+  });
+});

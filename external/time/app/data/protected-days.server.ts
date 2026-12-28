@@ -18,8 +18,12 @@ import {
 } from "../lib/carry-overs.ts";
 import { mondayToFriday } from "../lib/days.ts";
 import type { LeaveYearBounds, WorkerLeaveYear } from "../lib/leave-year.ts";
-import type { CoveringProtector, PassingPart } from "../lib/protected-days.ts";
-import { countTimeOff } from "../lib/time-off.ts";
+import {
+  calendarDaysCovered,
+  type CoveringProtector,
+  type PassingPart,
+} from "../lib/protected-days.ts";
+import { countTimeOff, standingStates } from "../lib/time-off.ts";
 import {
   countsEveryDay,
   type LeaveYearUnit,
@@ -28,6 +32,7 @@ import {
 } from "../lib/policies.ts";
 import { type WorkingCalendar } from "../lib/working-days.ts";
 import { groupedBy } from "../lib/grouped.ts";
+import { readTimeOffTouching } from "./standing-time-off.server.ts";
 import { calendarFor } from "./time-off-core.server.ts";
 import {
   amountFromColumns,
@@ -226,12 +231,14 @@ const plainWeek: WorkingCalendar = {
   floatingHolidays: {},
 };
 
-/** What a protecting Type's Standing Time off covered, in days and in minutes. */
+/** What a protecting Type's Standing Time off covered, in Working days, in minutes and in calendar days. */
 export interface Covered {
   inDays: number;
   inWeeks: number;
   /** The minutes those days stored: what it covered in hours. */
   minutes: { inDays: number; inWeeks: number };
+  /** Every day of it by its dates: what it covered of a Type in calendar days. */
+  calendarDays: number;
 }
 
 /**
@@ -242,7 +249,9 @@ export interface Covered {
  * isn't in) plus that in Working days, from its counted days (`inDays`);
  * and that in weeks or calendar days, counted now by the Worker's Working days, Monday to
  * Friday where Time holds none (`inWeeks`, ADR 0084). An Occasion's comes
- * in `occasionDays`, Open Absence's days so far among them.
+ * in `occasionDays`, Open Absence's days so far among them. And, for a Type
+ * in calendar days, every day of all of it by its dates (`calendarDays`), to
+ * the year's end while it's Open, as the year has closed.
  */
 export async function coveredBy(
   trx: Transaction<DB>,
@@ -260,13 +269,28 @@ export async function coveredBy(
     occasionDays: readonly (StandingDay & { unit: Unit })[];
   },
 ): Promise<Map<string, Covered>> {
+  if (typeIds.length === 0) return new Map();
+  const touching = await readTimeOffTouching(
+    trx,
+    [{ workerId, from: bounds.start, to: bounds.end }],
+    standingStates,
+  );
   const covered = new Map(
     typeIds.map((typeId): [string, Covered] => [
       typeId,
-      { inDays: 0, inWeeks: 0, minutes: { inDays: 0, inWeeks: 0 } },
+      {
+        inDays: 0,
+        inWeeks: 0,
+        minutes: { inDays: 0, inWeeks: 0 },
+        calendarDays: calendarDaysCovered(
+          typeId,
+          bounds,
+          touching.get(workerId) ?? [],
+          bounds.end,
+        ),
+      },
     ]),
   );
-  if (typeIds.length === 0) return covered;
   const inBounds = ({ date }: StandingDay) =>
     date >= bounds.start && date <= bounds.end;
   const itsInWeeks = occasionDays.filter(
@@ -361,7 +385,8 @@ export async function coveredBy(
  * The protecting Types of a rule, each with what it covered in `unit`:
  * `covered`'s count, or in hours its minutes, where given, else, for a
  * Carry-over fixed again for another cause, what its `stored` parts
- * counted inside leave in weeks or calendar days.
+ * counted inside leave in weeks or calendar days. In calendar days, every
+ * day it covered, which no calendar counts.
  */
 export function coveringOf(
   protectors: readonly { typeId: string; expiryMonths: number | null }[],
@@ -372,6 +397,15 @@ export function coveringOf(
 ): CoveringProtector[] {
   return protectors.map(({ typeId, expiryMonths }) => {
     const found = covered.get(typeId);
+    if (countsEveryDay(unit)) {
+      return {
+        typeId,
+        name: names(typeId),
+        expiryMonths,
+        covered: found?.calendarDays ?? 0,
+        coveredInWeeks: 0,
+      };
+    }
     const count = !found
       ? { inDays: 0, inWeeks: 0 }
       : heldInMinutes(unit)
