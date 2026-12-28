@@ -124,6 +124,13 @@ export async function listMisdeliveries(
           .as("misdeliveries"),
         eb.fn.countAll<string>().filterWhere(reported(eb)).as("waiting"),
       ])
+      // Which `transfers_mistakes_idx` holds.
+      .where((eb) =>
+        eb.or([
+          eb("reportedAt", "is not", null),
+          eb("misdeliveryAt", "is not", null),
+        ]),
+      )
       .executeTakeFirstOrThrow();
     const pages = pagesOf(Number(misdeliveries), pageSize);
     const shown = shownPage(page, pages);
