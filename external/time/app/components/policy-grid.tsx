@@ -56,6 +56,7 @@ import {
   timesheetText,
   type Type,
   waitingPeriodLengthText,
+  givesWholeFirstYear,
   wholeFirstYearText,
   windowText,
 } from "../lib/policies";
@@ -152,7 +153,9 @@ function EntryCell({
                       `Waiting period of ${waitingPeriodLengthText(waitingPeriod)}`,
                     ]
                   : []),
-                ...(wholeFirstYear ? [wholeFirstYearText(true)] : []),
+                ...(givesWholeFirstYear({ wholeFirstYear, accrual })
+                  ? [wholeFirstYearText(true)]
+                  : []),
               ].join(" · ")}
             </span>
             {takesYearlyParts(unit) && (

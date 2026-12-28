@@ -16,6 +16,7 @@ import {
 } from "./leave-year.ts";
 import {
   amountText,
+  givesWholeFirstYear,
   type PerLeaveYear,
   perYearOf,
   type Type,
@@ -88,7 +89,7 @@ export function previewedYearsOf({
         steps: counting.steps,
         accrual: counting.accrual ?? null,
         waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
-        wholeFirstYear: counting.wholeFirstYear === true,
+        wholeFirstYear: givesWholeFirstYear(counting),
         unit: counting.unit ?? "days",
         bounds,
         employment: { startDate },

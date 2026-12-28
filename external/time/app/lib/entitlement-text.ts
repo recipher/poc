@@ -145,7 +145,6 @@ export function madeUpText(
   const {
     allowance,
     proRated,
-    wholeFrom,
     paused,
     floatingHolidays,
     adjustments = [],
@@ -159,14 +158,15 @@ export function madeUpText(
       ? `The Policy gives no ${typeName} a Leave year.`
       : `The Policy gives ${amountText(allowance, unit)} of ${typeName} a Leave year.`,
   ];
+  const whole = wholeFromText(entitlement);
+  if (whole) sentences.push(whole);
   const { waitingPeriod } = entitlement;
   if (waitingPeriod?.cutShortBy && allowance > 0) {
     sentences.push(
       `The Leaving date, ${shortDayText(waitingPeriod.cutShortBy)}, comes before the Waiting period is over on ${shortDayText(addDays(waitingPeriod.yoursFrom, -1))}, so none of it became theirs.`,
     );
-  } else if (allowance > 0) {
-    if (wholeFrom !== undefined) sentences.push(wholeFromText(wholeFrom));
-    if (proRated) sentences.push(proRatedText(proRated, days, unit));
+  } else if (proRated && allowance > 0) {
+    sentences.push(proRatedText(proRated, days, unit));
   }
   if (paused) sentences.push(pausedText(paused, unit, days));
   if (floatingHolidays !== undefined) {
@@ -233,9 +233,18 @@ export const employedInPart = ({
     ((proRated.from !== undefined && proRated.from.reason !== "cutDown") ||
       proRated.to !== undefined));
 
-/** Why a joiner's Leave year isn't cut down at their Start date, `startDate`. */
-export const wholeFromText = (startDate: string) =>
-  `The Policy gives joiners the whole first Leave year, so the Start date, ${shortDayText(startDate)}, doesn’t cut it down.`;
+/**
+ * Why a joiner's Leave year isn't cut down at their Start date, where it
+ * isn't and it gives anything.
+ */
+export const wholeFromText = ({
+  allowance,
+  waitingPeriod,
+  wholeFrom,
+}: Entitlement) =>
+  wholeFrom === undefined || waitingPeriod?.cutShortBy || allowance === 0
+    ? undefined
+    : `The Policy gives joiners the whole first Leave year, so the Start date, ${shortDayText(wholeFrom)}, doesn’t cut it down.`;
 
 /**
  * An Entitlement's Floating Holidays in a sentence: how many Holidays fall

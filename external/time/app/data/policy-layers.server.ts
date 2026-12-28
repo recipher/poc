@@ -5,6 +5,7 @@ import type { DB } from "../../db/types.ts";
 import {
   countsPerLeaveYearIn,
   inheritsAmountsUnit,
+  isAtLayer,
   type PolicyLayer,
   resolveType,
   stackOf,
@@ -13,10 +14,8 @@ import {
 import {
   policyName,
   type LeaveYearUnit,
-  type PerLeaveYear,
   perYearOf,
   type PolicyEntry,
-  takesYearlyParts,
 } from "../lib/policies.ts";
 import type { Standing } from "../lib/type-settings/parts.ts";
 import { ulid } from "../lib/ulid.ts";
@@ -66,24 +65,24 @@ export const unitAbove = (
 ): LeaveYearUnit => unitIn(layersAbove(policies, policy), typeId);
 
 /**
- * Whether the Type with `typeId`, counted by `perYear` in `policy` among the
- * Policies in use `policies`, is earned monthly: as it says, or where it
- * leaves it to the layers above, as they come to. Never in calendar days,
- * which are always given upfront.
+ * Whether `policy`, among the Policies in use `policies`, itself gives
+ * joiners the whole first Leave year of the Type with `typeId` where it
+ * comes to monthly Accrual, by its own setting or the layers above.
  */
-export function earnedMonthlyIn(
+export function wholeFirstYearMonthlyIn(
   policies: readonly PolicyLayer[],
   policy: Pick<PolicyLayer, "country" | "accountId">,
   typeId: string,
-  { accrual, unit }: Pick<PerLeaveYear, "accrual" | "unit">,
 ) {
-  if (accrual) return accrual === "monthly";
-  const layers = layersAbove(policies, policy);
-  const above = resolveType(layers, typeId)?.settings;
+  const stack = ownStack(policies, policy);
+  const own = stack.find(isAtLayer(policy))?.entries[typeId];
+  const resolved = resolveType(stack, typeId)?.settings;
   return (
-    takesYearlyParts(unit ?? unitIn(layers, typeId)) &&
-    above !== undefined &&
-    perYearOf(above)?.accrual === "monthly"
+    own !== undefined &&
+    own !== "withdrawn" &&
+    perYearOf(own)?.wholeFirstYear === true &&
+    resolved !== undefined &&
+    perYearOf(resolved)?.accrual === "monthly"
   );
 }
 

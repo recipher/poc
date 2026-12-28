@@ -57,7 +57,7 @@ describe("the whole first Leave year in a Policy", () => {
     fireEvent.click(box);
     expect(
       form.getByText(
-        "Someone who starts partway through a Leave year gets all 25 days. A Leaving date still cuts it down.",
+        "Someone who starts partway through a Leave year gets all 25 days. Only the Start date stops cutting it down: a Leaving date, a Waiting period that earns nothing and pro-rating still do.",
       ),
     ).toBeVisible();
     await press(form, "Save");

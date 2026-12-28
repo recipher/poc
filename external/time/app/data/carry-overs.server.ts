@@ -27,7 +27,12 @@ import {
   type AverageDayOn,
   averageWorkingDays,
 } from "../lib/average-working-day.ts";
-import { byCounting, byUnit, waitingPeriodIn } from "../lib/policies.ts";
+import {
+  byCounting,
+  byUnit,
+  givesWholeFirstYear,
+  waitingPeriodIn,
+} from "../lib/policies.ts";
 import { fillCarryOver } from "../lib/protected-days.ts";
 import { standardDayMinutes } from "../lib/working-days.ts";
 import { readAdjustments } from "./held-adjustments.server.ts";
@@ -335,7 +340,7 @@ async function makeWorkerCarryOvers(
         capsProRatedPartYear: true,
         // Its Policy's, whether or not it reached into the year (ADR 0098).
         ...waitingPeriodColumns(waitingPeriodIn(counting.waitingPeriod)),
-        wholeFirstYear: counting.wholeFirstYear === true,
+        wholeFirstYear: givesWholeFirstYear(counting),
         // Only on monthly Accrual, the one way a Type is paused (ADR 0097).
         pausedBy:
           counting.accrual === "monthly" ? [...(counting.pausedBy ?? [])] : [],

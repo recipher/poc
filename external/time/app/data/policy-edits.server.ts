@@ -48,10 +48,10 @@ import {
   updatedByOf,
 } from "./policy-rows.server.ts";
 import {
-  earnedMonthlyIn,
   entryRefusal,
   floatingRefusal,
   unitAbove,
+  wholeFirstYearMonthlyIn,
   withEntry,
 } from "./policy-layers.server.ts";
 import {
@@ -206,9 +206,15 @@ export function createPolicyEdits(author: Author) {
     if (perYear && hasPartsNotTaken(perYear, perYear.unit ?? inherited)) {
       return { ok: false, failure: "notInCalendarDays" };
     }
+    // One a layer above made monthly since keeps it, as its other parts, which
+    // each save the rest as it stands, are still saved.
     if (
-      perYear?.wholeFirstYear &&
-      earnedMonthlyIn(before, current, typeId, perYear)
+      wholeFirstYearMonthlyIn(
+        withEntry(before, current, typeId, entry),
+        current,
+        typeId,
+      ) &&
+      !wholeFirstYearMonthlyIn(before, current, typeId)
     ) {
       return { ok: false, failure: "wholeFirstYearMonthly" };
     }

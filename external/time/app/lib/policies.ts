@@ -493,7 +493,7 @@ export type Counting =
        * Whether a joiner has the whole Allowance in their first Leave year,
        * not cut down at their Start date: `null` or missing leaves it to the
        * layer above, and is off where none says. Only where the Allowance is
-       * given upfront (`resolveType`).
+       * given upfront (`givesWholeFirstYear`).
        */
       wholeFirstYear?: boolean | null;
       /** Missing or null inherits the layer above, upfront where none says. */
@@ -1051,7 +1051,7 @@ export function entrySummary(
           ? ""
           : `, paused by ${pausedBy.map((typeId) => typeName(typeId) ?? typeId).join(", ")}`
       }${waitingPeriod ? `, ${waitingPeriodText(waitingPeriod)}` : ""}${
-        wholeFirstYear == null
+        wholeFirstYear == null || accrual === "monthly"
           ? ""
           : `, ${wholeFirstYearText(wholeFirstYear).toLowerCase()}`
       }${
@@ -1142,6 +1142,16 @@ export const fullTimeWeekText = (
 /** Whether a Type's Allowance is pro-rated, as its cell says it. */
 export const proRateText = (proRate: boolean | null | undefined) =>
   proRate === false ? "Not pro-rated" : "Pro-rated by Working pattern";
+
+/**
+ * Whether a Type counted by `counting`, resolved, gives joiners the whole
+ * first Leave year: only where its Allowance is given upfront.
+ */
+export const givesWholeFirstYear = ({
+  wholeFirstYear,
+  accrual,
+}: Pick<PerLeaveYear, "wholeFirstYear" | "accrual">) =>
+  wholeFirstYear === true && accrual !== "monthly";
 
 /** Whether joiners get the whole first Leave year, as a cell and a Change say it. */
 export const wholeFirstYearText = (wholeFirstYear: boolean) =>

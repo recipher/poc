@@ -8,7 +8,6 @@
  */
 import {
   countedFrom,
-  type employedFrom,
   type LateStart,
   monthlyAccrualOf,
   type Paused,
@@ -57,6 +56,7 @@ import {
   type CarryOverRule,
   countsEveryDay,
   type FullTimeWeek,
+  givesWholeFirstYear,
   type LeaveYearUnit,
   partsOfOne,
   roundedUpIn,
@@ -401,7 +401,7 @@ export function entitlementOf({
     closed?.allowance ??
     allowanceBySteps({ allowance, steps, bounds, employment }).allowance;
   // By the days employed, a Waiting period that earns nothing left out.
-  const { wholeFrom, ...counted } = countedFrom(
+  const counted = countedFrom(
     employment.startDate,
     waiting && waitedBy,
     { bounds, cutFrom: cut },
@@ -414,9 +414,7 @@ export function entitlementOf({
     employment.leavingDate,
     unit,
     proRateBy,
-    wholeFrom,
   );
-  if (wholeFrom !== undefined) allowed.wholeFrom = wholeFrom;
   if (yearHolding) {
     // A closed year by the Steps its Carry-over stored, with no next: that's
     // for the year after, by whatever its own Policy says.
@@ -566,24 +564,24 @@ function waitingIn(
 
 /**
  * An Allowance pro-rated to the days of the Leave year `bounds` from the first
- * a Worker counts as employed (`employedFrom`) to their Leaving date, as
+ * a Worker counts as employed (`countedFrom`) to their Leaving date, as
  * `entitlementOf` says, a share of the `whole` it was cut from, in `unit`,
  * and by Working pattern where `proRateBy` is given and a pattern is in force
  * in them: the Allowance × each period's ratio × its share of the year's
  * days, summed, rounded up once to a half day, in hours to a minute, or in
  * calendar days, which no pattern pro-rates, to a whole one. For a joiner
- * given the whole first year, the days before they started, on `joinedOn`,
+ * given the whole first year, the days before they started, on `wholeFrom`,
  * go by the pattern in force then.
  */
 function proRatedOf(
   allowance: number,
   { bounds, whole }: { bounds: LeaveYearBounds; whole: LeaveYearBounds },
-  { day, reason }: ReturnType<typeof employedFrom>,
+  { day, reason, wholeFrom }: ReturnType<typeof countedFrom>,
   leavingDate: string | null | undefined,
   unit: LeaveYearUnit,
   proRateBy?: ProRateBy,
-  joinedOn?: string,
 ): Entitlement {
+  const given = wholeFrom === undefined ? {} : { wholeFrom };
   const from = reason && day > whole.start ? { day, reason } : undefined;
   const firstDay = from?.day ?? bounds.start;
   const to =
@@ -592,12 +590,12 @@ function proRatedOf(
     proRateBy && !countsEveryDay(unit)
       ? periodsBackTo(
           firstDay,
-          periodsOf(joinedOn ?? firstDay, to ?? bounds.end, proRateBy, unit),
+          periodsOf(wholeFrom ?? firstDay, to ?? bounds.end, proRateBy, unit),
         )
       : [];
   const patterned = periods.some(({ patternId }) => patternId !== null);
   if (from === undefined && to === undefined && !patterned) {
-    return { allowance, days: allowance };
+    return { allowance, days: allowance, ...given };
   }
   const of = dayNumber(whole.end) - dayNumber(whole.start) + 1;
   const days = Math.max(
@@ -618,6 +616,7 @@ function proRatedOf(
   return {
     allowance,
     days: rounded / parts,
+    ...given,
     proRated: {
       ...(from !== undefined ? { from } : {}),
       ...(to !== undefined ? { to } : {}),
@@ -918,7 +917,7 @@ export function balancesOf({
         }),
         closes,
         waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
-        wholeFirstYear: counting.wholeFirstYear === true,
+        wholeFirstYear: givesWholeFirstYear(counting),
         bounds,
         cutFrom,
         employment: { startDate, leavingDate, serviceDate },

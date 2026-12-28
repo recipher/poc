@@ -217,12 +217,41 @@ describe("a Policy that gives joiners the whole first Leave year", () => {
     const typeId = await typeNamed("Later monthly leave");
     const { id: byDefault } = await policies.defaultPolicy();
     await set(byDefault, typeId, annual());
-    await set(await policyAt("LV"), typeId, annual({ wholeFirstYear: true }));
+    const latvia = await policyAt("LV");
+    await set(latvia, typeId, annual({ wholeFirstYear: true }));
     const { id } = await received("LV");
     expect((await entitled(id, typeId))?.days).toBe(25);
 
     await set(byDefault, typeId, annual({ accrual: "monthly" }));
     expect((await entitled(id, typeId))?.days).toBe(17);
+
+    // Its Steps, saved with the rest as it stands, are still taken.
+    const stepped = {
+      wholeFirstYear: true,
+      steps: { countFrom: "reachedIn", list: [{ months: 60, allowance: 28 }] },
+    } as const;
+    await set(latvia, typeId, annual(stepped));
+    await set(byDefault, typeId, annual());
+    expect((await entitled(id, typeId))?.days).toBe(25);
+  });
+
+  it("passes through a layer that earns it monthly, as pro-rating does", async () => {
+    const typeId = await typeNamed("Passed-on leave");
+    const { id: byDefault } = await policies.defaultPolicy();
+    await set(byDefault, typeId, annual({ wholeFirstYear: true }));
+    await set(await policyAt("EE"), typeId, annual({ accrual: "monthly" }));
+    const { rows } = await sql<{ id: string }>`
+      select id from account_copies limit 1
+    `.execute(owner);
+    const accountId = rows[0]!.id;
+    const added = await policies.addPolicy("EE", accountId);
+    if (!added.ok) throw new Error("The Account Policy was refused");
+    await set(added.value.id, typeId, annual({ accrual: "upfront" }));
+
+    const other = await received("EE");
+    const theirs = await received("EE", { accountId });
+    expect((await entitled(other.id, typeId))?.days).toBe(17);
+    expect((await entitled(theirs.id, typeId))?.days).toBe(25);
   });
 });
 

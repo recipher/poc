@@ -487,6 +487,12 @@ function TypeSettingsForm({
       ? values.proRate !== undefined
       : (perYear ?? abovePerYear)?.proRate !== false,
   );
+  const [wholeFirstYear, setWholeFirstYear] = useState(
+    values
+      ? values.wholeFirstYear !== undefined
+      : (ownPerYear?.wholeFirstYear ?? abovePerYear?.wholeFirstYear) === true,
+  );
+  const upfront = !(takesParts && monthly);
 
   return (
     <fetcher.Form
@@ -655,14 +661,16 @@ function TypeSettingsForm({
                       allowance: amountOf(allowance, unit),
                       steps: kept.steps,
                       waitingPeriod,
+                      wholeFirstYear: upfront && wholeFirstYear,
                     })
                   }
                 />
-                {!(takesParts && monthly) && (
+                {upfront && (
                   <WholeFirstYearField
                     own={ownPerYear?.wholeFirstYear}
                     above={abovePerYear?.wholeFirstYear}
-                    values={values}
+                    checked={wholeFirstYear}
+                    onChecked={setWholeFirstYear}
                     allowance={amountOf(allowance, unit)}
                     unit={unit}
                     error={errors.wholeFirstYear}

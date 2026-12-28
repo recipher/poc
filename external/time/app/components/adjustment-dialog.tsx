@@ -168,11 +168,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
           nextStepText(service, unit),
         ]
       : []),
-    made.wholeFrom !== undefined &&
-    !made.waitingPeriod?.cutShortBy &&
-    made.allowance > 0
-      ? wholeFromText(made.wholeFrom)
-      : undefined,
+    wholeFromText(made),
     made.proRated && made.allowance > 0
       ? `${figureText(made.allowance, unit)} a Leave year. ${proRatedText(made.proRated, base, unit)}`
       : undefined,

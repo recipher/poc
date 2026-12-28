@@ -1,5 +1,3 @@
-import { useState } from "react";
-
 import { tickClass } from "../../lib/dialog-form";
 import { amountText, type Unit } from "../../lib/policies";
 
@@ -11,7 +9,8 @@ import { amountText, type Unit } from "../../lib/policies";
 export function WholeFirstYearField({
   own,
   above,
-  values,
+  checked,
+  onChecked,
   allowance,
   unit,
   error,
@@ -20,16 +19,13 @@ export function WholeFirstYearField({
   own: boolean | null | undefined;
   /** What the layers above come to. */
   above: boolean | null | undefined;
-  /** What was last sent, if anything was. */
-  values: Record<string, string> | undefined;
+  checked: boolean;
+  onChecked: (checked: boolean) => void;
   /** `NaN` until one's typed. */
   allowance: number;
   unit: Unit;
   error: string | undefined;
 }) {
-  const [checked, setChecked] = useState(
-    values ? values.wholeFirstYear !== undefined : (own ?? above) === true,
-  );
   // Left off, it goes unsaid unless there's something it turns off.
   const sent = checked || above === true || own != null;
   const all = Number.isFinite(allowance)
@@ -44,13 +40,13 @@ export function WholeFirstYearField({
           name="wholeFirstYear"
           className={tickClass}
           checked={checked}
-          onChange={(event) => setChecked(event.target.checked)}
+          onChange={(event) => onChecked(event.target.checked)}
         />
         Give joiners the whole first Leave year
       </label>
       <p className="pl-6 text-xs text-muted-foreground">
         {checked
-          ? `Someone who starts partway through a Leave year gets ${all}. A Leaving date still cuts it down.`
+          ? `Someone who starts partway through a Leave year gets ${all}. Only the Start date stops cutting it down: a Leaving date, a Waiting period that earns nothing and pro-rating still do.`
           : "Someone who starts partway through a Leave year gets a share of the Allowance."}
       </p>
       {error && (

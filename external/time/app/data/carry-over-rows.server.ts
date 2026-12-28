@@ -378,7 +378,7 @@ const floatingHolidaysOf = ({
  * Leave year was cut from, the months after the Start date it started on,
  * its Steps, with the
  * Type's own Allowance as `ownAllowance`, its Waiting period, its Paused by
- * list and that it gave joiners the whole first year only where it has them, with its `parts`
+ * list and whether it gave joiners the whole first year, each only where it has them, with its `parts`
  * beyond its Tiers only where it has some (as `protectedDays`, the name
  * Changes from before use), and its second Tier's part only where its
  * rule has one (`tierParts`), so Changes from before keep their shape.
