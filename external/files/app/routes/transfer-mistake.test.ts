@@ -50,6 +50,9 @@ it("takes JSON alone, and all that each thing needs", async () => {
     { ...why, note: "a".repeat(1001) },
     { act: "cannotConfirm", side },
     { act: "cannotConfirm", side, note: "  " },
+    { act: "settle", personId: "auth0|x" },
+    { act: "settle", personId: "auth0|x", note: "  " },
+    { act: "settle", note: "Phoned her" },
   ]) {
     await expect(post(body)).rejects.toMatchObject(refused(400));
   }

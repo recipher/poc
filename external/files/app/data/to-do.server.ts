@@ -7,7 +7,7 @@ import type { DB } from "../../db/types.ts";
 import type { MistakeAsk } from "../lib/to-do.ts";
 import { daysAfter, ukDateOf } from "../lib/file-kinds.ts";
 import { expiringWithin, type ToDoGroup } from "../lib/to-do.ts";
-import { copiesLeft, copyHolders } from "./deleting-copies.server.ts";
+import { copiesLeft, copyHolders, isDone } from "./deleting-copies.server.ts";
 import {
   type Entry,
   type EntryPage,
@@ -23,7 +23,7 @@ export interface Mistake extends Entry {
   asks: MistakeAsk;
   /** When it was Reported, or became a Misdelivery. */
   since: Date;
-  /** How many haven't confirmed they deleted their copies. */
+  /** How many have neither confirmed they deleted their copies nor been settled. */
   left: number;
   /** How many of those have said that they can't. */
   cannotConfirm: number;
@@ -77,9 +77,7 @@ async function mistakesOf(
       const { reportedAt, misdeliveryAt } = kept.find(
         ({ id }) => id === entry.id,
       )!;
-      const left = holders
-        .get(entry.id)!
-        .filter(({ answer }) => !answer?.confirmed);
+      const left = holders.get(entry.id)!.filter((holder) => !isDone(holder));
       const theirs = left.some(({ person }) => person.id === userId);
       return {
         ...entry,

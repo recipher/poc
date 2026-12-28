@@ -68,6 +68,12 @@ const deleted = (side: TransferSide) =>
   ({ act: "deleted", side }) satisfies MistakeRequest;
 const cannot = (side: TransferSide, note = "Secret: I forwarded it") =>
   ({ act: "cannotConfirm", side, note }) satisfies MistakeRequest;
+const settle = (name: string, note = "Secret: she shredded it") =>
+  ({
+    act: "settle",
+    personId: person(name).id,
+    note,
+  }) satisfies MistakeRequest;
 
 /** What each test's Transfer holds: nothing here may outlast its hiding. */
 const secret = {
@@ -171,6 +177,7 @@ beforeEach(async () => {
     "transferOpeners",
     "transferReports",
     "transferCopyAnswers",
+    "transferCopySettlements",
     "transferFiles",
     "transfers",
     "fileRequests",
@@ -890,6 +897,136 @@ describe("deleting copies", () => {
     ]);
     expect(both).toContainEqual(yes);
     expect(both).toContainEqual(no("alreadyConfirmed"));
+  });
+});
+
+describe("settling copies outside Files", () => {
+  /** A Misdelivery of ours that Oliver and Olga downloaded. */
+  async function misdelivered() {
+    const transfer = await made("out");
+    await download(worker, transfer, theirs);
+    await download(colleague, transfer, theirs);
+    await olivia.recall(transfer.id, {
+      side: ours,
+      reason: "wrong_file",
+      note: "",
+    });
+    return transfer.id;
+  }
+
+  it("takes a Misdelivery off every list once each person has confirmed or been settled", async () => {
+    const id = await misdelivered();
+    await worker.sayOf(id, cannot(theirs));
+
+    expect(await administrator.sayOf(id, settle("Oliver"))).toEqual(yes);
+
+    // Nobody waits for him, but for Olga still.
+    expect(await worker.listOwnCopies()).toEqual([]);
+    expect((await ofTheirs(worker, "out", id))!.ownCopies).toBeNull();
+    for (const files of [olivia, noah, administrator]) {
+      expect((await files.readToDo()).mistakes.entries).toMatchObject([
+        { id, asks: "copies", left: 1, cannotConfirm: 0 },
+      ]);
+    }
+    await colleague.sayOf(id, deleted(theirs));
+    for (const files of [olivia, noah, administrator]) {
+      expect(await mistakesFor(files, id)).toBeUndefined();
+    }
+    expect(await colleague.listOwnCopies()).toEqual([]);
+  });
+
+  it("takes one off our own members' lists too, whichever of them it is", async () => {
+    const received = await made("in");
+    await download(olivia, received, ours);
+    await worker.recall(received.id, {
+      side: theirs,
+      reason: "wrong_file",
+      note: "",
+    });
+    expect(await mistakesFor(olivia, received.id)).toBe("delete");
+
+    await administrator.sayOf(received.id, {
+      act: "settle",
+      personId: testUser.id,
+      note: "Secret: she showed us",
+    });
+
+    expect(await mistakesFor(olivia, received.id)).toBeUndefined();
+    expect(await mistakesFor(administrator, received.id)).toBeUndefined();
+    expect((await olivia.readTransfer(received.id))!.ownCopies).toBeNull();
+    const seen = await ofTheirs(worker, "in", received.id);
+    expect(seen).toMatchObject({
+      copies: { people: 1, confirmed: 0, settled: 1, cannotConfirm: 0 },
+    });
+    expect(JSON.stringify(seen)).not.toMatch(/Alice|Olivia|showed us/);
+  });
+
+  it("is an Administrator's alone, of someone who has copies of a Misdelivery", async () => {
+    const id = await misdelivered();
+    for (const files of [olivia, worker, colleague, them("Lea", {})]) {
+      expect(await files.sayOf(id, settle("Oliver"))).toEqual(
+        no("notPermitted"),
+      );
+    }
+    const live = await made("out");
+    await download(worker, live, theirs);
+    for (const [transfer, name] of [
+      [id, "Orla"],
+      [live.id, "Oliver"],
+      ["nothing", "Oliver"],
+    ] as const) {
+      expect(await administrator.sayOf(transfer, settle(name))).toEqual(
+        no("notPermitted"),
+      );
+    }
+    expect(await mistakesFor(administrator, id)).toBe("copies");
+  });
+
+  it("is once, and not of what they've confirmed, though they may confirm after", async () => {
+    const id = await misdelivered();
+    await colleague.sayOf(id, deleted(theirs));
+    expect(await administrator.sayOf(id, settle("Olga"))).toEqual(
+      no("alreadySettled"),
+    );
+    const both = await Promise.all([
+      administrator.sayOf(id, settle("Oliver")),
+      administrator.sayOf(id, settle("Oliver")),
+    ]);
+    expect(both).toContainEqual(yes);
+    expect(both).toContainEqual(no("alreadySettled"));
+
+    expect(await worker.sayOf(id, deleted(theirs))).toEqual(yes);
+    expect((await administrator.readTransfer(id))!.copies).toMatchObject([
+      { person: person("Olga"), settled: null },
+      {
+        person: person("Oliver"),
+        answer: { confirmed: true },
+        settled: { by: person("Alice"), note: "Secret: she shredded it" },
+      },
+    ]);
+  });
+
+  it("shows the sending side that it was settled, and only Administrators how", async () => {
+    const id = await misdelivered();
+    await administrator.sayOf(id, settle("Olga"));
+
+    expect((await olivia.readTransfer(id))!.copies).toMatchObject([
+      { settled: { by: person("Alice"), note: null } },
+      { settled: null },
+    ]);
+    expect(await told(olivia, id)).not.toContain("shredded");
+    expect(await told(administrator, id)).toContain("shredded");
+  });
+
+  it("keeps what was settled out of History", async () => {
+    const id = await misdelivered();
+    await administrator.sayOf(id, settle("Olga"));
+    const kept = await db
+      .selectFrom("history")
+      .selectAll()
+      .where("recordId", "=", id)
+      .execute();
+    expect(JSON.stringify(kept)).not.toContain("shredded");
   });
 });
 

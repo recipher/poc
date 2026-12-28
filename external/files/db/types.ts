@@ -172,6 +172,17 @@ export interface TransferCopyAnswers {
   userName: string;
 }
 
+export interface TransferCopySettlements {
+  at: Timestamp;
+  id: string;
+  note: string | null;
+  settledBy: Author;
+  transferId: string;
+  userEmail: string;
+  userId: string;
+  userName: string;
+}
+
 export interface TransferFiles {
   format: FileFormat;
   id: string;
@@ -259,6 +270,7 @@ export interface DB {
   payrollProviderCopies: PayrollProviderCopies;
   people: People;
   transferCopyAnswers: TransferCopyAnswers;
+  transferCopySettlements: TransferCopySettlements;
   transferFiles: TransferFiles;
   transferOpeners: TransferOpeners;
   transferReports: TransferReports;

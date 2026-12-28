@@ -2,7 +2,7 @@
 // teams', and an Administrator every one, but opening one, its message
 // included, is the team's members' alone (ADR 0109).
 import type { Author } from "@poc/db";
-import { type Asker, platform } from "@poc/fga";
+import { type Asker, platform, type UserLister } from "@poc/fga";
 import { listCache } from "@poc/fga/server";
 import { type Change, type ChangeFields, readHistory } from "@poc/history";
 import type { Kysely } from "kysely";
@@ -20,8 +20,10 @@ import type {
 } from "../lib/transfers.ts";
 import {
   type CopiesAnswer,
-  type CopyHolder,
   copyHolders,
+  isAsked,
+  reachable,
+  type ReachableHolder,
 } from "./deleting-copies.server.ts";
 import { downloadRefusal } from "./download-access.server.ts";
 import {
@@ -122,10 +124,12 @@ export interface Transfer {
   /** What's known of it as a Misdelivery, if it is one and the User may know. */
   misdelivery: Misdelivery | null;
   /**
-   * Who downloaded a Misdelivery, and what they've said of their copies, for
-   * its sending side and Administrators. Only an Administrator has the note.
+   * Who downloaded a Misdelivery, and what's become of their copies, for its
+   * sending side and Administrators. Only an Administrator has the notes.
    */
-  copies: CopyHolder[] | null;
+  copies: ReachableHolder[] | null;
+  /** Whether the User may settle someone's copies: an Administrator. */
+  settles: boolean;
   /** What the User has said of their own copies, if they've any to delete. */
   ownCopies: { answer: CopiesAnswer | null } | null;
   /** Why it was Erased, if it was: for our staff alone. */
@@ -307,8 +311,7 @@ export async function isStaff(db: Kysely<DB>, asker: Asker): Promise<boolean> {
  * not see it.
  */
 export async function readTransfer(
-  db: Kysely<DB>,
-  asker: Asker,
+  { db, asker, lister }: { db: Kysely<DB>; asker: Asker; lister: UserLister },
   userId: string,
   id: string,
 ): Promise<Transfer | undefined> {
@@ -334,7 +337,7 @@ export async function readTransfer(
         can_recall_files: administrator,
       };
   if (!sees) return undefined;
-  return snapshot(db, (trx) =>
+  const transfer = await snapshot(db, (trx) =>
     readSeen(trx, id, {
       userId,
       teamId: asked.teamId,
@@ -343,6 +346,13 @@ export async function readTransfer(
       recalls,
     }),
   );
+  if (!transfer?.copies) return transfer;
+  // Asked once nothing is held in the database, as FGA may take a while.
+  const { direction, counterparty, copies: holders } = transfer;
+  const [copies] = await reachable(db, lister, [
+    { sides: { direction, teamId: asked.teamId, counterparty }, holders },
+  ]);
+  return { ...transfer, copies: copies! };
 }
 
 /**
@@ -426,15 +436,22 @@ async function readSeen(
     misdelivery: hidden ? null : misdeliveryOf(row),
     copies:
       holders && (ours || administrator)
-        ? holders.map(({ person, answer }) => ({
+        ? holders.map(({ person, answer, settled }) => ({
             person,
             answer: answer && {
               ...answer,
               note: administrator ? answer.note : null,
             },
+            settled: settled && {
+              ...settled,
+              note: administrator ? settled.note : null,
+            },
+            // Until `readTransfer` asks FGA.
+            contact: null,
           }))
         : null,
-    ownCopies: own ? { answer: own.answer } : null,
+    settles: administrator,
+    ownCopies: own && isAsked(own) ? { answer: own.answer } : null,
     eraseReason: row.eraseReason,
     erasable: administrator && row.status !== "erased",
     files: files.map((file) => ({

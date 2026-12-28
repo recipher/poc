@@ -13,7 +13,12 @@ import type {
   TransferDirection,
   TransferStatus,
 } from "../lib/transfers.ts";
-import { type CopiesAnswer, copyHolders } from "./deleting-copies.server.ts";
+import {
+  type CopiesAnswer,
+  copyHolders,
+  isAsked,
+  isDone,
+} from "./deleting-copies.server.ts";
 import { downloadRefusal } from "./download-access.server.ts";
 import { collectedAt, readDownloads } from "./downloads.server.ts";
 import type { OwnCounterparty } from "./own-side.server.ts";
@@ -82,7 +87,13 @@ export interface OwnTransfer {
    * How many of our people downloaded a mistake of theirs, and what those
    * have said of their copies: never who they are.
    */
-  copies: { people: number; confirmed: number; cannotConfirm: number } | null;
+  copies: {
+    people: number;
+    confirmed: number;
+    /** Those an Administrator settled instead. */
+    settled: number;
+    cannotConfirm: number;
+  } | null;
   /** What the User has said of their own copies, if they've any to delete. */
   ownCopies: { answer: CopiesAnswer | null } | null;
   /** Each status it has moved to since, and when, but never by whom. */
@@ -268,12 +279,15 @@ async function readPage(
               people: holding.length,
               confirmed: holding.filter(({ answer }) => answer?.confirmed)
                 .length,
+              settled: holding.filter(
+                ({ answer, settled }) => settled && !answer?.confirmed,
+              ).length,
               cannotConfirm: holding.filter(
-                ({ answer }) => answer && !answer.confirmed,
+                (holder) => holder.answer && !isDone(holder),
               ).length,
             }
           : null,
-      ownCopies: mine ? { answer: mine.answer } : null,
+      ownCopies: mine && isAsked(mine) ? { answer: mine.answer } : null,
       moves: moves
         .filter(({ recordId }) => recordId === row.id)
         .map(({ status, at }) => ({ status, at })),
