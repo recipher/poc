@@ -15,6 +15,7 @@ import {
   type AdoptableTemplate,
   type CountryTemplate,
   isTemplateTypeKey,
+  templateCode,
   type TemplateTypeKey,
   templateTypeKeys,
   templateTypes,
@@ -186,7 +187,7 @@ export function adoptable(
       // Every template sets each Type's own unit, so none is left to say.
       inheritedUnits: {},
       newTypes,
-      template: { code: country, version },
+      template: { code: templateCode(template), version },
     },
   };
 }

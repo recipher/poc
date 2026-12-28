@@ -96,6 +96,7 @@ export function createPolicyEdits(author: Author) {
       fullTimeWeekMinutes?: number | null;
       templateCode?: string | null;
       templateVersion?: number | null;
+      templateDealtWith?: number | null;
       removed?: boolean;
     } = {},
   ) {
@@ -129,6 +130,7 @@ export function createPolicyEdits(author: Author) {
     const from = {
       templateCode: template?.code ?? null,
       templateVersion: template?.version ?? null,
+      templateDealtWith: null,
     };
     const current = await trx
       .selectFrom("policies")

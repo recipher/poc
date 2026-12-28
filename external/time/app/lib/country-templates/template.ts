@@ -47,7 +47,11 @@ export interface TemplateSource {
 /** A Country's template. */
 export interface CountryTemplate {
   country: Country;
-  /** 1, then one more each time anything in it changes. */
+  /**
+   * 1, then one more each time anything in it changes, a source's date
+   * included, with the one before kept in `earlier/`. A test holds each to
+   * what `npm run templates:record` recorded of it.
+   */
   version: number;
   /** The ISO date it gives the law as of. */
   lawAsOf: string;
@@ -76,6 +80,17 @@ export interface CountryTemplate {
   /** What to do for each Worker it's true of, so nobody gets less than the law. */
   forEachWorker: readonly string[];
 }
+
+/** The code a template goes by, as a Policy keeps it: its Country's. */
+export const templateCode = ({ country }: Pick<CountryTemplate, "country">) =>
+  country as string;
+
+/** How well a template holds the law, as an Administrator is told. */
+export const gradeTexts = {
+  fits: "It holds the law’s main rules for a full-time Worker.",
+  workaround:
+    "It holds the law’s main rules for a full-time Worker only with a workaround, given below.",
+} as const satisfies Record<CountryTemplate["grade"], string>;
 
 /**
  * A template ready to adopt among the Types there are: its settings by

@@ -3,8 +3,12 @@ import type { ChangeEntry } from "@poc/ui/components/changes-tab";
 
 import type { GridLayer } from "../components/policy-grid";
 import type { Entitlement, NoneYet } from "../lib/balances";
-import { templateToCompare } from "../lib/country-templates/comparing";
-import { templateFor } from "../lib/country-templates/index";
+import {
+  templateToCompare,
+  wordsDifferences,
+  type WordsDifference,
+} from "../lib/country-templates/comparing";
+import { newerTemplate, templateFor } from "../lib/country-templates/index";
 import type { AdoptableTemplate } from "../lib/country-templates/template";
 import type { LeaveYearBounds } from "../lib/leave-year";
 import {
@@ -30,6 +34,20 @@ import type {
  * differs from its Country's template.
  */
 export type PolicyView = "settings" | "changes" | "template";
+
+/** What changed in a Policy's template since the version it's at. */
+export interface NewerTemplate {
+  /** Its newest version. */
+  version: number;
+  /** The version it's compared with: the one last dealt with, or adopted. */
+  since: { version: number; dealtWith: boolean };
+  /** How the newest's settings differ from that one's. */
+  differences: PolicyDifference[];
+  /** What else it says that differs. */
+  words: WordsDifference[];
+  /** The Types not compared as they're Archived, by name. */
+  archived: string[];
+}
 
 /** What a Policy's page shows, whichever layer it's at. */
 export interface PolicyPageData {
@@ -67,6 +85,8 @@ export interface PolicyPageData {
     template: AdoptableTemplate;
     differences: PolicyDifference[];
   };
+  /** What changed in its template since, where there's a version nobody has dealt with. */
+  newer?: NewerTemplate;
   /** In the Changes view, a page of its History and every Type's. */
   changes?: {
     changes: ChangeEntry[];
@@ -227,6 +247,8 @@ export async function policyPageData(
     };
   }
 
+  const newer = newerSince(policy, above, types);
+
   let changes: PolicyPageData["changes"];
   if (view === "changes") {
     const typeNames = Object.fromEntries(
@@ -259,7 +281,40 @@ export async function policyPageData(
     view,
     comparable: template !== undefined,
     ...(comparison && { comparison }),
+    ...(newer && { newer }),
     changes,
+  };
+}
+
+/**
+ * What changed in the template `policy` was adopted from, each version
+ * compared as it would be under the layers `above`, if there's a newer one
+ * than it has dealt with.
+ */
+function newerSince(
+  policy: Policy,
+  above: readonly Policy[],
+  types: readonly Type[],
+): NewerTemplate | undefined {
+  const versions = newerTemplate(policy);
+  if (!versions) return undefined;
+  const newest = templateToCompare(versions.newest, types);
+  const since = templateToCompare(versions.since, types);
+  return {
+    version: versions.newest.version,
+    since: {
+      version: versions.since.version,
+      dealtWith: versions.since.version > policy.template!.version,
+    },
+    differences: policyDifferences(
+      [...above, newest.layer],
+      [...above, since.layer],
+      newest.types,
+    ),
+    words: wordsDifferences(newest.template, since.template),
+    archived: [
+      ...new Set([...newest.template.archived, ...since.template.archived]),
+    ],
   };
 }
 

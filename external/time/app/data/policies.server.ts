@@ -9,6 +9,7 @@ import {
   setupWithTypes,
   typesNamedIn,
 } from "../lib/country-templates/adopting.ts";
+import { templateAt } from "../lib/country-templates/index.ts";
 import {
   inheritsAmountsUnit,
   takesUnitAbove,
@@ -17,6 +18,7 @@ import { ulid } from "../lib/ulid.ts";
 import type {
   AddPolicyResult,
   AddPolicyWithResult,
+  DealWithTemplateResult,
   PoliciesData,
   PolicySetup,
   RemovePolicyResult,
@@ -244,6 +246,33 @@ export function createPoliciesData(
           return { ok: true, value: undefined };
         },
       );
+    },
+
+    dealWithTemplate(id, version) {
+      return db
+        .transaction()
+        .execute(async (trx): Promise<DealWithTemplateResult> => {
+          const current = await lockedPolicy(trx, id);
+          if (!current) return { ok: false, failure: "notFound" };
+          const {
+            templateCode: code,
+            templateVersion,
+            templateDealtWith,
+          } = current;
+          if (code === null || !templateAt(code, version)) {
+            return { ok: false, failure: "noSuchVersion" };
+          }
+          if (version > Math.max(templateVersion!, templateDealtWith ?? 0)) {
+            await recordPolicyEdit(
+              trx,
+              current,
+              {},
+              {},
+              { templateDealtWith: version },
+            );
+          }
+          return { ok: true, value: await readPolicy(trx, id) };
+        });
     },
     ...createPolicySettingsData(db, author, publisher),
   };
