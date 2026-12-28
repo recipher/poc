@@ -2,7 +2,7 @@
 
 Files is the fifth **External App**: a React Router App the Shell frames at `/files`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)), as [Holidays](../holidays/README.md), [Entities](../entities/README.md), [Time](../time/README.md) and [Track](../track/README.md) are. It's where our **Operations teams** exchange files with **Payroll providers**, **Accounts** and **Workers** ([the glossary](../../docs/glossary/files.md), ADRs 0109 to 0118). It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks.
 
-**So far it only sends**: an **Operations team member** sends a **Transfer** to a **Counterparty**, and it stays **Checking**. `/` lists the Transfers the User may see, `/transfers/new` sends one, and each has a page of its own. It has no scanning, downloads, **File requests**, Events, **Tools**, **Notifications** or Nudges, and no storage on a deployed stage.
+**So far it sends and checks**: an **Operations team member** sends a **Transfer** to a **Counterparty**, and once it's checked it becomes **Available** or **Refused**. `/` lists the Transfers the User may see, `/transfers/new` sends one, and each has a page of its own. It has no downloads, **File requests**, Events, **Tools**, **Notifications** or Nudges, and no storage on a deployed stage.
 
 What every External App shares, its setup, running it, its database, its checks and its vendored `@poc/*`, is in [docs/external-apps.md](../../docs/external-apps.md): this README holds what is Files' own.
 
@@ -13,10 +13,12 @@ What every External App shares, its setup, running it, its database, its checks 
   - `transfer-status.server.ts`, the moves from one **Transfer status** to the next, each with its **Change**, and `transfer-history.server.ts`, what a Change holds.
   - `sending.server.ts`, what Send checks, and `send-choices.server.ts`, what its form offers.
   - `connected.server.ts`, who is **Connected** to a **Legal Entity**.
-  - `file-storage.server.ts`, the storage client.
+  - `file-storage.server.ts`, how files get into storage, and `stored-files.server.ts`, those that are there.
+  - `scan-results.server.ts`, what ends **Checking** ([Checking](#checking)), with `guardduty.server.ts`, the scanner's message, `file-scans.server.ts`, what it has said of each file, and `checks.server.ts`, the delayed checks and their times.
+  - `openers.server.ts`, who can open a Transfer now.
   - `transfer-reads.server.ts`, the list and the page.
 - **The send form**: `app/components/send-form.tsx`, its recipient (`recipient-fields.tsx`) and files (`files-field.tsx`), and what Send does (`app/lib/use-send.ts`, `app/lib/upload.ts`).
-- **The local storage**: `storage/`, its container, bucket rules and scripts.
+- **The local storage**: `storage/`, its container, bucket rules and scripts, and `scanner/`, the stand-in for GuardDuty.
 - **The receiver**: `app/data/receive.server.ts` hands each Event on by its `source`, and does nothing else.
 - **Copies**: `app/data/copies.server.ts`, and whose cached lists a change clears, `app/data/cached-lists.server.ts`.
 - **People**: `app/data/people.server.ts`, called by the receiver and, through `app/lib/records-use.server.ts`, by the root's middleware.
@@ -44,6 +46,47 @@ Then it hands Files every receipt. Files checks everything again, asks the bucke
 - **Page titles** are “Transfer” and “Send files”, never a Transfer's own, as the Shell passes them on.
 - **On every stage but production**, each page warns never to send real files (`app/lib/stage.server.ts`).
 
+## Checking
+
+`scanResultsHandler` (`app/data/scan-results.server.ts`) ends a Transfer's **Checking**. It takes two messages, both from one queue on a deployed stage: GuardDuty's answer about one file, as [AWS documents it](https://docs.aws.amazon.com/guardduty/latest/ug/monitor-with-eventbridge-s3-malware-protection.html), and a **delayed check** of a Transfer. Either may come twice, late or out of order. So each only adds to what's kept and then works out afresh where the Transfer stands, and a move locks its row first.
+
+| GuardDuty's answer                      | Means                                |
+| --------------------------------------- | ------------------------------------ |
+| `NO_THREATS_FOUND`                      | Clean                                |
+| `THREATS_FOUND`                         | Refused, keeping the malware's name  |
+| `UNSUPPORTED`, for `PASSWORD_PROTECTED` | Refused: it has a password           |
+| `UNSUPPORTED`, for anything else        | Refused: we couldn't look inside it  |
+| `FAILED` or `ACCESS_DENIED`             | No answer, so it's scanned once more |
+
+- **Its times**: a Transfer is Checking for at least 2 minutes, whatever the answers. A file that failed, or has no answer at 15 minutes, is scanned once more. At 30 minutes a Transfer still Checking is Refused, and an answer after that is ignored. `deployedTimes` holds them, and no setting changes them on a deployed stage.
+- **The first delayed check** is asked for in the transaction that makes the Transfer, so none is made that nothing would end. Each asks for the next before doing anything else.
+- **`file_scans`** keeps the worst answer about each file, by its key in the bucket and not by its Transfer: a scan starts as a file arrives, and often ends before anyone presses Send.
+- **Available** needs FGA: `transfer_openers` keeps everyone who could open the Transfer, on both sides, by email, and by name if Files knows it. While FGA doesn't answer, the message is tried again, until 30 minutes.
+- **Refused** keeps why on each file that caused it (`fileRefusals`, in `app/lib/transfers.ts`), then deletes every file, clean ones too. `files_deleted_at` says that it did. If deleting fails, the next message does it.
+- **Files' own check** of a file goes in as `ownCheck`, asked once every file is clean. There is none.
+
+`db/scan-results.ts` is the Lambda handler for a deployed stage's queue, named by `FILES_SCAN_RESULTS_QUEUE_URL`. `infra/` declares neither.
+
+### The stand-in scanner
+
+Off deployed stages, `scanner/` plays GuardDuty and the queue. `scanner/run.ts` runs it beside Files' dev server, so `npm run dev`, Isolation and e2e all have it. It finds each Transfer that's Checking, those from before it started included, reads its files, tags each as GuardDuty does, and calls the real handler with GuardDuty's message. It goes by a file's contents, never its name:
+
+| The file                                                      | Its answer           |
+| ------------------------------------------------------------- | -------------------- |
+| Holds [EICAR](https://www.eicar.org), the harmless test virus | Infected             |
+| Its first line is `Scan: can't scan`                          | `UNSUPPORTED`        |
+| Its first line is `Scan: failed`                              | `FAILED`, both times |
+| Its first line is `Scan: no answer`                           | None, both times     |
+| Its first line is `Scan: failed then clean`, say              | One for each scan    |
+| Anything else                                                 | Clean                |
+
+It takes shorter times, which are its own (`scanner/scanner.ts`):
+
+|             | At least | Second scan | Refused |
+| ----------- | -------- | ----------- | ------- |
+| Development | 10 s     | 30 s        | 60 s    |
+| e2e         | 2 s      | 5 s         | 10 s    |
+
 ## Storage
 
 `FilesStorage` links the bucket. Under `sst dev`, and so in Isolation, in `npm test` and in e2e, it's in [RustFS](https://rustfs.com), pinned in `storage/compose.yaml`, in a container of Files' own: Compose project `poc-files-storage`, on port 9186 of this machine alone. `npm run dev` starts it in its `Storage` pane. A deployed stage has no `FilesStorage`, so sending there fails.
@@ -54,7 +97,7 @@ Then it hands Files every receipt. Files checks everything again, asks the bucke
 | `files-e2e`    | e2e                     | `e2e/storage.ts`, afresh each run               |
 | `files-test-…` | one test file           | `testStorage()`, which drops it after the tests |
 
-`storage/bucket.ts` holds each one's rules: CORS for Files' own pages, and the policy that nobody reads a file not tagged clean. `npm run storage:down` stops the container, and with `-- -v` deletes its files too. Neither touches the platform's containers.
+`storage/bucket.ts` holds each one's rules: CORS for Files' own pages, and the policy that nobody reads a file not tagged clean, but the stand-in scanner, which the local policy knows by its user agent. Run `npm run storage:up` again if the scanner says Access Denied: a bucket made before the scanner has the older policy. `npm run storage:down` stops the container, and with `-- -v` deletes its files too. Neither touches the platform's containers.
 
 ## Copies
 
@@ -108,7 +151,7 @@ Every step is by hand: nothing deploys for you.
 
 ## The database
 
-Files' database is laid out as [every External App's](../../docs/external-apps.md#the-database): its six Copies, its `list_cache`, `people`, its `outbox`, `transfers` and `transfer_files`, and its `history`. Files connects as `files_app`, which reads, inserts and updates, deletes only from the outbox, and only adds to its History (`db/roles.test.ts`).
+Files' database is laid out as [every External App's](../../docs/external-apps.md#the-database): its six Copies, its `list_cache`, `people`, its `outbox`, `transfers`, `transfer_files`, `file_scans` and `transfer_openers`, and its `history`. Files connects as `files_app`, which reads, inserts and updates, deletes only from the outbox, and only adds to its History (`db/roles.test.ts`).
 
 **Its seed** fills the Copies on a local database, and so for the tests, Isolation and e2e (`localSeed`). They're the Accounts, Legal Entities, Pay groups, Payroll providers and Operations teams the platform seeds, and seven of its Workers, so every kind of **Counterparty** is there:
 
@@ -133,4 +176,4 @@ Files' suite runs as [every External App's](../../docs/external-apps.md#e2e) doe
 - **Its servers**: the stub at `https://localhost:5389`, and Files at `http://files.poc.localhost:5388`.
 - **Its database** is `files_e2e`, seeded with `localSeed`, and **its bucket and FGA store** are both `files-e2e`.
 - **Its Users**: `alice`, an Administrator in no Operations team, signs in by default, `olivia` is a member of the UK Payroll Team, and `will`, a Worker, is refused.
-- **Its specs**, in `e2e/tests/`: `sign-in.spec.ts`, where alice signs in and out, and will sees Not permitted, and `send.spec.ts`, where olivia sends a Transfer, and alice sees that it exists but not its message.
+- **Its specs**, in `e2e/tests/`: `sign-in.spec.ts`, where alice signs in and out, and will sees Not permitted, `send.spec.ts`, where olivia sends a Transfer, and alice sees that it exists but not its message, and `checking.spec.ts`, where the stand-in scanner makes one Available and has others Refused.
