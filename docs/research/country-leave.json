@@ -373,7 +373,7 @@
     "marriage": "3 working days, unpaid",
     "otherLeave": "Childcare to age 3; up to 30 working days a year unpaid to care for a sick relative; 4 working days for national or religious days",
     "regionalVariation": "none found",
-    "recentChanges": "The text read includes the amendments of 4 December 2024.",
+    "recentChanges": "The text read includes amendments up to 22 January 2025. From 10 July 2026 a paid parental hour (Art 207.1); summaries of the 2026 changes name none to leave.",
     "grade": "fits",
     "suggestedPolicy": "Annual: 20 Working days per Leave year from the Start date, 6-month Waiting period, Carry-over of everything for 18 months, Requirement of one Block of 10 days. A six-day week needs 24. Sickness: not counted. Maternity: 20 weeks per Arrival (26 for 2 or more). Paternity: 5 Working days, Window to 5 weeks after. Bereavement and marriage: 3 Working days per Occasion.",
     "gaps": [
@@ -404,6 +404,12 @@
     ],
     "sources": [
       {
+        "url": "https://gratanet.com/news/armenia-modernizes-labor-law-key-amendments-to-the-labor-code-effective-january-2026",
+        "what": "The changes of January 2026",
+        "checked": "2026-12-28",
+        "kind": "secondary"
+      },
+      {
         "url": "https://arlis.am/en/acts/224991",
         "what": "Labour Code, official English translation: Arts 158, 159, 172, 176, 176.1",
         "checked": "2026-12-28",
@@ -417,7 +423,7 @@
       }
     ],
     "unverified": [
-      "Any amendment after 4 December 2024",
+      "The Code's own text since January 2025: later changes were read in summaries only",
       "The absence of a sick leave maximum is from not finding one"
     ],
     "decided": {
@@ -793,7 +799,7 @@
           "amount": 27
         }
       ],
-      "waiting": "First year after 6 months (unverified)",
+      "waiting": "First year after 6 months (Art 131)",
       "earning": "upfront",
       "leaveYear": "anniversary (working year)",
       "carryOver": "Unused leave may be added to the next year's by agreement",
@@ -837,6 +843,12 @@
     ],
     "sources": [
       {
+        "url": "https://www.family.gov.az/store/media/%C6%8Fm%C9%99k%20M%C9%99c.doc",
+        "what": "Labour Code in Azerbaijani, with changes to 2018: Arts 114 to 117, 125, 130, 131",
+        "checked": "2026-12-28",
+        "kind": "statute"
+      },
+      {
         "url": "https://www.family.gov.az/store/media/NewFolder/Labor%20Code%20of%20the%20Republic%20of%20%20Azerbaijan.doc",
         "what": "Labour Code, English, an older consolidation: Arts 114, 116, 117, 125, 130",
         "checked": "2026-12-28",
@@ -856,7 +868,6 @@
       }
     ],
     "unverified": [
-      "The 6-month first-year wait (Art 131 not read)",
       "The Labour Code text read is an older consolidation",
       "That no sick leave maximum applies",
       "Study and creative leave, from memory"
@@ -3500,10 +3511,7 @@
         "kind": "statute"
       }
     ],
-    "unverified": [
-      "That the text read is the latest publication",
-      "That the leave year is the working year"
-    ],
+    "unverified": ["That the leave year is the working year"],
     "decided": {
       "grade": "fits",
       "sicknessPolicy": "Recorded, not counted."
@@ -4249,12 +4257,12 @@
       ],
       "waiting": "none found; pro rata by days worked in a part year",
       "earning": "monthly",
-      "leaveYear": "calendar, unverified",
+      "leaveYear": "calendar: the year of work is 12 months from 1 January (Annual Leave Law s 1)",
       "carryOver": "With consent, take at least 7 days and add the rest to the next 2 years",
       "blocksAndTiming": "At least 7 days in a row; the employer sets the dates"
     },
     "sickness": "1.5 days for each full month (18 a year), accumulating to 90 days, partly paid at first. Rest days and holidays count for monthly-paid Workers, not for those paid by the day or hour (ss 2, 4).",
-    "maternity": "26 weeks after 12 months' service (15 paid, the rest unpaid), some before the birth; longer for multiples and for a baby in hospital",
+    "maternity": "26 weeks after 12 months' service (15 paid, the rest unpaid), some before the birth; 3 weeks more for each child after the first, and up to 20 for a baby in hospital; 15 weeks in all under 12 months' service",
     "paternity": "Up to 5 days after the birth, charged to vacation and sick leave",
     "bereavement": "No general statutory amount confirmed; 7 days' mourning is customary and in extension orders",
     "marriage": "None in statute; commonly 2 or 3 days by sector extension order",
@@ -4278,6 +4286,12 @@
       }
     ],
     "sources": [
+      {
+        "url": "https://he.wikisource.org/wiki/חוק_עבודת_נשים",
+        "what": "Employment of Women Law 1954, consolidated: ss 6 and 7",
+        "checked": "2026-12-28",
+        "kind": "statute"
+      },
       {
         "url": "https://www.btl.gov.il/Laws1/00_0082_000000.pdf",
         "what": "Annual Leave Law, section 3",
@@ -4317,9 +4331,7 @@
     ],
     "unverified": [
       "The net working days are from one secondary table, whose top years (12 to 14) all show 20",
-      "Mourning and marriage days: extension orders were seen for some sectors only",
-      "The length of the maternity extensions for multiples",
-      "That the leave year is the calendar year"
+      "Mourning and marriage days: extension orders were seen for some sectors only"
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
@@ -4467,7 +4479,7 @@
         }
       ],
       "waiting": "After 1 year; pro rata for part of a year",
-      "earning": "upfront",
+      "earning": "monthly",
       "leaveYear": "anniversary (year of work)",
       "carryOver": "The rest may be taken within the following work year",
       "blocksAndTiming": "In one go, or split by agreement with one part of at least 14 days in a row"
@@ -4476,7 +4488,7 @@
     "maternity": "At least 14 weeks, starting up to 8 weeks before and with at least 6 weeks after, paid; up to 9 months for a difficult or multiple birth, by medical decision",
     "paternity": "none",
     "bereavement": "5 days for a spouse, parent, child, sibling or spouse's parent; a widow 130 days; paid",
-    "marriage": "5 days for the worker's own (secondary source); 1 day for a child's",
+    "marriage": "5 days for the worker's own; 1 day for a child's",
     "otherLeave": "Childcare up to 1 year unpaid, with consent",
     "regionalVariation": "Kurdistan still applies Law 71 of 1987: 20 days' annual leave, and sick leave of 30 days a year up to 180. A new law with 24 days has been drafted; no sign that it was enacted.",
     "recentChanges": "none found",
@@ -4525,7 +4537,6 @@
     "unverified": [
       "That the service additions add up, 21 then 23, 25 and 28: my reading of Art 75",
       "That weekly rest days count",
-      "The 5 days for marriage: the number was lost in the copy read",
       "Kurdistan's maternity leave"
     ],
     "decided": {
@@ -4570,7 +4581,7 @@
     },
     "sickness": "No maximum in the Labour Code; certified and paid under Social Security",
     "maternity": "9 months (12 for twins or more), up to 2 months of it before the birth on request, paid by Social Security",
-    "paternity": "Reported as 3 days or 2 weeks; not confirmed for the private sector",
+    "paternity": "2 weeks under the 2013 population law, as an Iranian guide quotes it; another guide says private-sector fathers have none",
     "bereavement": "3 days for a spouse, parent or child, paid",
     "marriage": "3 days, paid",
     "otherLeave": "Hajj 1 month once, from annual or unpaid leave",
@@ -4606,6 +4617,12 @@
     ],
     "sources": [
       {
+        "url": "https://davoudabadi.ir/page/7194230/ماده-17-قانون-حمایت-خانواده-جوانی-جمعیت",
+        "what": "Art 17 of the 2021 family and youth law: 9 months, 12 for multiples",
+        "checked": "2026-12-28",
+        "kind": "secondary"
+      },
+      {
         "url": "https://www.vertic.org/media/National%20Legislation/Iran/IR_Labor_Code.pdf",
         "what": "Labour Code: ss.62 to 74",
         "checked": "2026-12-28",
@@ -4625,8 +4642,7 @@
       }
     ],
     "unverified": [
-      "Paternity leave for private-sector fathers",
-      "The maternity figures, from search results on the 2021 population law",
+      "Whether fathers' 2 weeks bind private employers: sources disagree",
       "How Thursdays are charged on a five-day week",
       "The leave year"
     ],
@@ -5480,7 +5496,7 @@
       "fiveDayConversion": "unclear",
       "serviceSteps": [],
       "waiting": "6 months (9 before the amendment, and some guides still say 9)",
-      "earning": "monthly",
+      "earning": "upfront",
       "leaveYear": "anniversary (year of service)",
       "carryOver": "Up to 2 years' leave may accumulate",
       "blocksAndTiming": "The employer sets the dates; may be split after the first 14 days with consent"
@@ -5494,7 +5510,7 @@
     "regionalVariation": "none",
     "recentChanges": "A bill for 35 days was proposed; no sign that it was enacted.",
     "grade": "fits",
-    "suggestedPolicy": "Annual: 30 Working days, monthly Accrual, Leave year from the Start date, 6-month Waiting period, Carry-over for 24 months. Sickness: 75 calendar days per Leave year. Maternity: 10 weeks per Arrival (28 with the unpaid part). Bereavement: Cases of 3, 21 and 130 calendar days. Paternity and marriage: none.",
+    "suggestedPolicy": "Annual: 30 Working days, upfront once the wait is over, Leave year from the Start date, 6-month Waiting period, Carry-over for 24 months. Sickness: 75 calendar days per Leave year. Maternity: 10 weeks per Arrival (28 with the unpaid part). Bereavement: Cases of 3, 21 and 133 calendar days (4 months and 10 days). Paternity and marriage: none.",
     "gaps": [
       {
         "gap": "Unpaid extension of maternity leave",
@@ -5510,6 +5526,12 @@
       }
     ],
     "sources": [
+      {
+        "url": "https://www.mohamah.net/law/?p=150794",
+        "what": "Art 70 quoted in Arabic as amended: 30 working days, after 6 months",
+        "checked": "2026-12-28",
+        "kind": "secondary"
+      },
       {
         "url": "https://www.migrant-rights.org/wp-content/uploads/2023/09/Know-Your-Rights_Kuwait_Labour-Law-as-of-Oct-9.pdf",
         "what": "Annual, sick, maternity and other leave",
@@ -5536,8 +5558,8 @@
       }
     ],
     "unverified": [
-      "The official Arabic text of Law 85/2017 was not read",
-      "6 or 9 months before the first leave"
+      "The gazette's text of Law 85/2017 was not read; an Arabic legal site quotes Art 70 as it now is",
+      "6 months before the first leave: quoted by that site, while some guides still say 9"
     ],
     "decided": {
       "grade": "fits",
@@ -7607,7 +7629,7 @@
       "fiveDayConversion": "unclear",
       "serviceSteps": [],
       "waiting": "Not taken before 6 months",
-      "earning": "monthly",
+      "earning": "upfront",
       "leaveYear": "calendar or year of service, unclear",
       "carryOver": "Up to 30 days, more if work prevented the leave",
       "blocksAndTiming": "At least 30 days every 2 years; may be split; the employer may postpone by up to 6 months"
@@ -7621,7 +7643,7 @@
     "regionalVariation": "Free zones may differ (unverified)",
     "recentChanges": "July 2026: insurance for sick and special leave extended to expatriates. The Labour Law is shown as amended up to Royal Decree 66/2026; its effect on leave was not checked.",
     "grade": "fitsWithCalendarDays",
-    "suggestedPolicy": "Annual: 30 calendar days with public holidays not counting (the safer reading), monthly Accrual, 6-month Waiting period, Carry-over up to 30 days. Sickness: 182 calendar days per Leave year. Maternity: 14 weeks per Arrival, Window from 2 weeks before. Paternity: 1 week per Arrival, Window to 14 weeks after. Bereavement: Cases in calendar days. Marriage: 3 calendar days per Occasion.",
+    "suggestedPolicy": "Annual: 30 calendar days with public holidays not counting (the safer reading), upfront once the wait is over, 6-month Waiting period, Carry-over up to 30 days. Sickness: 182 calendar days per Leave year. Maternity: 14 weeks per Arrival, Window from 2 weeks before. Paternity: 1 week per Arrival, Window to 14 weeks after. Bereavement: Cases in calendar days. Marriage: 3 calendar days per Occasion.",
     "gaps": [
       {
         "gap": "Leave given once in an employment",
@@ -7631,6 +7653,12 @@
       }
     ],
     "sources": [
+      {
+        "url": "https://blog.decree.om/2026/leave-under-omans-labour-law-a-complete-breakdown/",
+        "what": "Every kind of leave as it stood in 2026",
+        "checked": "2026-12-28",
+        "kind": "secondary"
+      },
       {
         "url": "https://decree.om/2023/rd20230053/",
         "what": "Labour Law: Arts 77 to 84",
@@ -7658,7 +7686,7 @@
     ],
     "unverified": [
       "Whether rest days and public holidays inside the leave count",
-      "The 2026 amendments to the Labour Law"
+      "The 2026 amendments to the Labour Law: their text was not read, but an account of leave in 2026 gives the same amounts"
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
@@ -8420,7 +8448,7 @@
         }
       ],
       "waiting": "After 1 continuous year; pro rata for part of a year",
-      "earning": "upfront",
+      "earning": "monthly",
       "leaveYear": "anniversary (year of service)",
       "carryOver": "Up to half may be postponed to the next year at the worker's written request",
       "blocksAndTiming": "At most 2 parts; the employer sets the dates"
@@ -8861,7 +8889,7 @@
     ],
     "decided": {
       "grade": "fits",
-      "annualPolicy": "Annual: 21 Working days, 30 from 5 years, marked for legal review: the law names no unit, and reported ministry guidance reads calendar days.",
+      "annualPolicy": "Annual: 21 Working days, 30 from 5 years, marked for legal review: the law names no unit, and a law firm reads calendar days in it, while the ministry is reported to read working days.",
       "sicknessPolicy": "120 Working days per forward Rolling period of 12 months, not pro-rated by Working pattern."
     },
     "sicknessLimit": {
@@ -9857,6 +9885,12 @@
     ],
     "sources": [
       {
+        "url": "https://gratanet.com/publications/gils-employment-law-turkmenistan",
+        "what": "Maternity: 56 and 56 days, 16 more for a complicated birth, 40 for multiples",
+        "checked": "2026-12-28",
+        "kind": "secondary"
+      },
+      {
         "url": "https://prg.kz/m/amp/document/31348675/5/970000",
         "what": "Labour Code Arts 86 to 103",
         "checked": "2026-12-28",
@@ -9869,11 +9903,7 @@
         "kind": "official"
       }
     ],
-    "unverified": [
-      "Maternity days: the figures are from 2018",
-      "Childcare to age 3, from memory",
-      "The absence of a sick leave maximum"
-    ],
+    "unverified": ["The absence of a sick leave maximum"],
     "decided": {
       "grade": "fitsOnceBuilt",
       "needs": "Calendar days, except Holidays",
@@ -10587,7 +10617,7 @@
       },
       {
         "gap": "Extra annual leave by job, hazard, age, disability or children",
-        "affects": "under-18s, disabled people and hazardous work",
+        "affects": "under-18s and people with a disability of group 1 or 2 (30 days, Art 218), and hazardous work",
         "workaround": "a second Policy for the group, or an Adjustment",
         "severity": "edge"
       }
@@ -10606,9 +10636,7 @@
         "kind": "secondary"
       }
     ],
-    "unverified": [
-      "The amounts for under-18s, disabled people and hazardous work"
-    ],
+    "unverified": ["The amounts for hazardous work"],
     "decided": {
       "grade": "fitsOnceBuilt",
       "needs": "Calendar days, except Holidays",
@@ -11105,7 +11133,7 @@
       "unitEvidence": "Labour Law 5/1995 Art 79: at least 30 days a year, 2.5 a month; official holidays that fall in the leave aren't counted. Weekly rest days aren't mentioned, so they are read as counting.",
       "fiveDayConversion": "n/a",
       "serviceSteps": [],
-      "waiting": "After 1 year (secondary)",
+      "waiting": "none in the law (Art 79); one guide says after 1 year",
       "earning": "monthly",
       "leaveYear": "anniversary, unverified",
       "carryOver": "Up to half may be postponed to the next year",
@@ -11115,12 +11143,12 @@
     "maternity": "70 days, paid (60 before a 2008 amendment); 20 more for a difficult birth or twins",
     "paternity": "none",
     "bereavement": "No general right; a widow 40 days, and up to 90 more unpaid",
-    "marriage": "1 month for a first marriage, paid (2008 amendment)",
+    "marriage": "1 month for a first marriage, paid (Art 84 bis, added in 2008)",
     "otherLeave": "Hajj 20 days once after 4 years; casual leave up to 10 days a year at the employer's discretion",
     "regionalVariation": "Rules in the areas under the de facto authorities may differ (unverified)",
     "recentChanges": "none found",
     "grade": "fitsWithCalendarDays",
-    "suggestedPolicy": "Annual: 30 calendar days, public holidays not counting, monthly Accrual, Leave year from the Start date, 12-month Waiting period, shortest Block 2 days, Carry-over capped at 15 days for 12 months. Sickness: 240 calendar days per Leave year (the law counts a month as 30 days). Maternity: 10 weeks per Arrival (13 for 2 or more). Bereavement: a Case of 40 calendar days for a widow. Marriage: 30 calendar days per Occasion.",
+    "suggestedPolicy": "Annual: 30 calendar days, public holidays not counting, monthly Accrual, Leave year from the Start date, no Waiting period, shortest Block 2 days, Carry-over capped at 15 days for 12 months. Sickness: 240 calendar days per Leave year (the law counts a month as 30 days). Maternity: 10 weeks per Arrival (13 for 2 or more). Bereavement: a Case of 40 calendar days for a widow. Marriage: 30 calendar days per Occasion.",
     "gaps": [
       {
         "gap": "Arrival leave in calendar days",
@@ -11142,6 +11170,12 @@
       }
     ],
     "sources": [
+      {
+        "url": "https://mithaq-ye.netlify.app/guides/work/",
+        "what": "Labour Law 5/1995 in Arabic with the 2008 changes marked: Arts 45, 79 to 87",
+        "checked": "2026-12-28",
+        "kind": "statute"
+      },
       {
         "url": "https://www.mohamah.net/law/?p=55461",
         "what": "Labour Law 5/1995 in Arabic: Arts 45, 79 to 80",
@@ -11167,11 +11201,7 @@
         "kind": "statute"
       }
     ],
-    "unverified": [
-      "70 days' maternity and the marriage month: seen only in a summary of the 2008 amendment",
-      "That the 20 extra days still apply on top of 70",
-      "That weekly rest days count"
-    ],
+    "unverified": ["That weekly rest days count"],
     "decided": {
       "grade": "fitsOnceBuilt",
       "needs": "Calendar days, except Holidays",
