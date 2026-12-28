@@ -27,6 +27,7 @@ import {
   type CountingPer,
   countsDaysText,
   countsEveryDay,
+  dayCountSetBy,
   fullTimeWeekText,
   givesWholeFirstYear,
   holidaysText,
@@ -142,8 +143,17 @@ const line = (part: Part, text: string | undefined | null | false): Line[] =>
 const allowanceLine = (counting: Counting) =>
   line("Allowance", allowanceText({ counting }));
 
-const unitLine = (counting: Counting) =>
-  line("Counts in", unitNames[unitOf({ counting })]);
+/** What it counts in, and in calendar days, which of them. */
+const unitLine = (counting: Counting) => {
+  const unit = unitOf({ counting });
+  const dayCount = dayCountSetBy({ counting });
+  return line(
+    "Counts in",
+    [unitNames[unit], countsDaysText({ unit, dayCount })]
+      .filter(Boolean)
+      .join(", "),
+  );
+};
 
 const blocksLine = (setting: { mostBlocks: number | null }) =>
   line("Blocks", setting.mostBlocks !== null && blocksText(setting));
@@ -158,6 +168,11 @@ const ruleKey = (rule: SchedulingRule, rules: readonly SchedulingRule[]) => {
     isNotice(rule) &&
     rules.find((one) => isRequirement(one) && one.id === rule.tiedTo);
   return tied ? `${rule.kind}: ${ruleText(tied)}` : rule.kind;
+};
+
+const notCounting: SaysOf<"none"> = {
+  unit: (counting) => [...allowanceLine(counting), ...unitLine(counting)],
+  dayCount: saidElsewhere,
 };
 
 const perLeaveYear: SaysOf<"leaveYear"> = {
@@ -181,13 +196,7 @@ const perLeaveYear: SaysOf<"leaveYear"> = {
           },
         ]
       : [],
-  unit: ({ unit, dayCount }) =>
-    line(
-      "Counts in",
-      [unitNames[unit ?? "days"], countsDaysText({ unit, dayCount })]
-        .filter(Boolean)
-        .join(", "),
-    ),
+  unit: unitLine,
   dayCount: saidElsewhere,
   proRate: ({ proRate, unit }) =>
     line("Pro-rating", !countsEveryDay(unit) && proRateText(proRate)),
@@ -237,7 +246,9 @@ const perRollingPeriod: SaysOf<"rolling"> = {
   length: saidElsewhere,
   runs: saidElsewhere,
   unit: unitLine,
-  proRate: ({ proRate }) => line("Pro-rating", proRateText(proRate)),
+  dayCount: saidElsewhere,
+  proRate: ({ proRate, unit }) =>
+    line("Pro-rating", !countsEveryDay(unit) && proRateText(proRate)),
 };
 
 const perOccasion: SaysOf<"occasion"> = {
@@ -289,7 +300,7 @@ function linesOf(settings: TypeSettings, typeName: NameOf): Line[] {
       : settings;
   return [
     ...byCounting(settings.counting, {
-      none: (counting) => [...allowanceLine(counting), ...unitLine(counting)],
+      none: (counting) => said(notCounting, counting),
       leaveYear: (counting) => said(perLeaveYear, counting),
       rolling: (counting) => said(perRollingPeriod, counting),
       occasion: (counting) => said(perOccasion, counting),

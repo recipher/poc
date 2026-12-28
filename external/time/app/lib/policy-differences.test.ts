@@ -4,6 +4,7 @@ import { templateToCompare } from "./country-templates/comparing.ts";
 import { countryTemplates, templateFor } from "./country-templates/index.ts";
 import type { PolicyLayer } from "./effective-policy.ts";
 import {
+  type Counting,
   noCarryOver,
   type PerLeaveYear,
   type PolicyEntry,
@@ -228,6 +229,37 @@ describe("how two Policies differ", () => {
       },
       { part: "Accrual", kind: "added", own: "Upfront" },
       { part: "Carry-over", kind: "added", own: "Nothing carries over" },
+    ]);
+  });
+
+  it.each<[string, Counting]>([
+    ["doesn't count", { per: "none", unit: "calendarDays" }],
+    [
+      "counts per Rolling period",
+      {
+        per: "rolling",
+        unit: "calendarDays",
+        allowance: 5,
+        length: { count: 12, unit: "months" },
+        runs: "backward",
+        proRate: false,
+      },
+    ],
+    ["counts per Leave year", yearly({ unit: "calendarDays" }).counting],
+  ])("says which calendar days count where a Type %s", (_, counting) => {
+    const counted = { ...yearly(), counting };
+    const except = {
+      ...counted,
+      counting: { ...counting, dayCount: { days: "exceptHolidays" } },
+    } as TypeSettings;
+
+    expect(parts(counted, except)).toEqual([
+      {
+        part: "Counts in",
+        kind: "different",
+        own: "Calendar days, counting every day",
+        other: "Calendar days, counting every day except Holidays",
+      },
     ]);
   });
 
