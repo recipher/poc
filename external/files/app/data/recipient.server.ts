@@ -6,6 +6,7 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { Recipient, SendRefusal } from "../lib/sending.ts";
+import type { Checks } from "./checks.server.ts";
 import { connectionProblem } from "./connected.server.ts";
 import type { FileStorage } from "./file-storage.server.ts";
 import { whoCanOpen } from "./openers.server.ts";
@@ -17,6 +18,8 @@ export interface Sender {
   asker: Asker;
   lister: UserLister;
   storage: FileStorage;
+  /** What has a Transfer checked. */
+  checks: Checks;
 }
 
 /** Why the User can't send to `recipient` now, or `undefined` if they can. */

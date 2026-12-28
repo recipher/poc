@@ -6,6 +6,8 @@ import * as createOutbox from "./2026122803_1334_create_outbox.ts";
 import * as createHistory from "./2026122804_1340_create_history.ts";
 import * as addHistoryReason from "./2026122805_1340_add_history_reason.ts";
 import * as createTransfers from "./2026122806_1340_create_transfers.ts";
+import * as createFileScans from "./2026122807_1341_create_file_scans.ts";
+import * as createTransferOpeners from "./2026122809_1341_create_transfer_openers.ts";
 
 /** Files' migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -16,4 +18,6 @@ export const migrations: Migrations = {
   "2026122804_1340_create_history": createHistory,
   "2026122805_1340_add_history_reason": addHistoryReason,
   "2026122806_1340_create_transfers": createTransfers,
+  "2026122807_1341_create_file_scans": createFileScans,
+  "2026122809_1341_create_transfer_openers": createTransferOpeners,
 };

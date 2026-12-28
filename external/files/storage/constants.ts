@@ -11,6 +11,9 @@ export const storageCredentials = {
   secretAccessKey: "files-secret",
 };
 
+/** What the stand-in scanner calls itself, to read what isn't clean. */
+export const scannerUserAgent = "poc-files-scanner";
+
 /** The bucket `sst dev` and Isolation use. */
 export const devBucket = "files";
 

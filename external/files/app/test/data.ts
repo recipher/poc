@@ -11,6 +11,7 @@ import {
   seededWorkers,
 } from "../../db/seeded-copies.ts";
 import type { DB } from "../../db/types.ts";
+import type { Checks } from "../data/checks.server.ts";
 import type { FileStorage } from "../data/file-storage.server.ts";
 import { createFilesData, type FilesData } from "../data/files.server.ts";
 import type { FileKind } from "../lib/file-kinds.ts";
@@ -88,9 +89,13 @@ export interface FilesDataOptions {
   /** Whether FGA doesn't answer. */
   unavailable?: boolean;
   asker?: Asker;
+  checks?: Checks;
   /** Who can exchange each Counterparty's files, by its FGA object. */
   openers?: Record<string, string[]>;
 }
+
+/** Checks nothing: a Transfer sent with it stays Checking. */
+const noChecks: Checks = { schedule: async () => {} };
 
 /** Files' data over `db` and `storage`, for a User. */
 export function filesDataOf(
@@ -102,6 +107,7 @@ export function filesDataOf(
     unavailable = false,
     asker = fakeAsker(grants, { unavailable }),
     openers,
+    checks = noChecks,
   }: FilesDataOptions = {},
 ) {
   return createFilesData(db, {
@@ -109,6 +115,7 @@ export function filesDataOf(
     asker,
     lister: fakeLister(openers, { unavailable }),
     storage,
+    checks,
   });
 }
 

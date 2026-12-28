@@ -117,8 +117,11 @@ export default $config({
       // A paused cluster takes about 15 s to resume.
       server: { timeout: "30 seconds" },
       transform: { server: withRdsCertificates },
-      // `npm run dev` is `sst dev` itself.
-      dev: { command: "npx react-router dev", url: devUrl("files") },
+      // `npm run dev` is `sst dev` itself. The stand-in scanner runs beside it.
+      dev: {
+        command: "npx tsx scanner/run.ts react-router dev",
+        url: devUrl("files"),
+      },
     });
 
     return { files: files.url };

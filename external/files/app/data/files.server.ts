@@ -13,6 +13,7 @@ import type {
   SendRequest,
   UploadRequest,
 } from "../lib/sending.ts";
+import type { Checks } from "./checks.server.ts";
 import type { Counterparty } from "./connected.server.ts";
 import type { FileStorage, SignedUpload } from "./file-storage.server.ts";
 import type { Sender } from "./recipient.server.ts";
@@ -91,8 +92,9 @@ export const filesDataContext = createContext<FilesData>();
 
 /**
  * Files' data, read and written as `user` and asked of FGA through `asker`,
- * the request's User's (ADR 0036), with its files in `storage`, and who holds
- * a relation asked of `lister`. Each throws `FgaUnavailable` when FGA doesn't answer, never a "no".
+ * the request's User's (ADR 0036), with its files in `storage`, who holds a
+ * relation asked of `lister`, and what's sent checked through `checks`. Each
+ * throws `FgaUnavailable` when FGA doesn't answer, never a "no".
  */
 export function createFilesData(
   db: Kysely<DB>,
@@ -101,7 +103,14 @@ export function createFilesData(
     asker,
     lister,
     storage,
-  }: { user: Author; asker: Asker; lister: UserLister; storage: FileStorage },
+    checks,
+  }: {
+    user: Author;
+    asker: Asker;
+    lister: UserLister;
+    storage: FileStorage;
+    checks: Checks;
+  },
 ): FilesData {
   const sender: Sender = {
     db,
@@ -109,6 +118,7 @@ export function createFilesData(
     asker,
     lister,
     storage,
+    checks,
   };
   return {
     listTransfers: (page = 1) => listTransfers(db, asker, page),

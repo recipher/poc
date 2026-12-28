@@ -122,6 +122,21 @@ describe("sending a Transfer", () => {
     });
   });
 
+  it("has it checked in 2 minutes, or doesn't send it", async () => {
+    const schedule = vi
+      .fn<(transferId: string, delay: number) => Promise<void>>()
+      .mockResolvedValue();
+    const id = await sent(filesDataOf(db, storage, { checks: { schedule } }));
+    expect(schedule.mock.calls).toEqual([[id, 2 * 60 * 1000]]);
+
+    const before = await transfers();
+    schedule.mockRejectedValue(new Error("The queue is down"));
+    await expect(
+      sent(filesDataOf(db, storage, { checks: { schedule } })),
+    ).rejects.toThrow("The queue is down");
+    expect(await transfers()).toBe(before);
+  });
+
   it("refuses a file renamed to another format after its upload", async () => {
     const receipt = await upload(files, "payslip.pdf");
 

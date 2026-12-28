@@ -7,7 +7,10 @@ import type { FileFormat } from "../app/lib/file-formats.ts";
 import type { FileKind } from "../app/lib/file-kinds.ts";
 import type {
   CounterpartyType,
+  FileRefusal,
+  ScanResult,
   TransferDirection,
+  TransferSide,
   TransferStatus,
 } from "../app/lib/transfers.ts";
 import type { Author } from "@poc/db";
@@ -40,6 +43,13 @@ export interface AccountCopies {
   name: string;
   ownerEmail: string | null;
   version: number;
+}
+
+export interface FileScans {
+  askedAgainAt: Timestamp | null;
+  malware: string | null;
+  result: ScanResult | null;
+  storageKey: string;
 }
 
 export interface History {
@@ -122,12 +132,22 @@ export interface TransferFiles {
   format: FileFormat;
   id: string;
   kind: FileKind;
+  malware: string | null;
   name: string;
   position: number;
+  refusal: FileRefusal | null;
   sha256: string;
   size: number;
   storageKey: string;
   transferId: string;
+}
+
+export interface TransferOpeners {
+  email: string;
+  name: string | null;
+  side: TransferSide;
+  transferId: string;
+  version: number;
 }
 
 export interface Transfers {
@@ -135,6 +155,7 @@ export interface Transfers {
   counterpartyType: CounterpartyType;
   direction: TransferDirection;
   expiresOn: string;
+  filesDeletedAt: Timestamp | null;
   id: string;
   legalEntityId: string | null;
   message: string | null;
@@ -159,6 +180,7 @@ export interface WorkerCopies {
 
 export interface DB {
   accountCopies: AccountCopies;
+  fileScans: FileScans;
   history: History;
   legalEntityCopies: LegalEntityCopies;
   listCache: ListCache;
@@ -168,6 +190,7 @@ export interface DB {
   payrollProviderCopies: PayrollProviderCopies;
   people: People;
   transferFiles: TransferFiles;
+  transferOpeners: TransferOpeners;
   transfers: Transfers;
   workerCopies: WorkerCopies;
 }
