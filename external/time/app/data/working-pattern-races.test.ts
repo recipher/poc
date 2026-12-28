@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
+import { workerDetailTypes, workerSource } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
 import { describe, expect, it } from "vitest";
@@ -8,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
-import { atWorkers, waitingForLocks } from "../test/lock-waits.ts";
+import { queued } from "../test/lock-waits.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
@@ -78,25 +79,6 @@ const addPattern = (workerId: string, from: string) =>
     today,
   );
 
-/**
- * What `first` and `second` come to, `second` begun while `first` waits for
- * the Worker's lock, and each holding what it locks before it.
- */
-async function queued<A, B>(
-  workerId: string,
-  first: () => Promise<A>,
-  second: () => Promise<B>,
-) {
-  const both = await atWorkers(owner, [workerId], async () => {
-    const one = first();
-    await waitingForLocks(owner, 1);
-    const other = second();
-    await waitingForLocks(owner, 2);
-    return { one, other };
-  });
-  return Promise.all([both.one, both.other]);
-}
-
 describe("a Working pattern added beside a Policy's write", () => {
   it("is added, as is a Policy set up with a Type the Worker has Time off of", async () => {
     const { id: workerId } = workerIn("NL");
@@ -105,6 +87,7 @@ describe("a Working pattern added beside a Policy's write", () => {
     await timeOffOf(workerId, typeId, "2027-02-01", "2027-02-02");
 
     const [pattern, policy] = await queued(
+      owner,
       workerId,
       () => addPattern(workerId, "2027-01-04"),
       () =>
@@ -135,6 +118,7 @@ describe("a Working pattern added beside a Policy's write", () => {
     await timeOffOf(workerId, typeId, "2027-02-01", "2027-02-02");
 
     const [pattern, holidays] = await queued(
+      owner,
       workerId,
       () => addPattern(workerId, "2027-01-04"),
       () =>
@@ -156,8 +140,8 @@ describe("a Working pattern added beside a Worker's Leaving date changing", () =
     receive(
       db,
       {
-        source: "poc.worker",
-        detailType: "Worker changed",
+        source: workerSource,
+        detailType: workerDetailTypes.changed,
         detail: {
           id: newId(),
           by: alice,
@@ -208,6 +192,7 @@ describe("a Working pattern added beside a Worker's Leaving date changing", () =
     const id = await timeOffOf(worker.id, typeId, "2026-12-07", null);
 
     const [pattern] = await queued(
+      owner,
       worker.id,
       () => addPattern(worker.id, "2026-12-07"),
       () => leaves(worker),
@@ -231,6 +216,7 @@ describe("a Working pattern added beside a Worker's Leaving date changing", () =
     const id = await timeOffOf(worker.id, typeId, "2026-12-07", null);
 
     const [, pattern] = await queued(
+      owner,
       worker.id,
       () => leaves(worker),
       () => addPattern(worker.id, "2026-12-07"),

@@ -27,3 +27,23 @@ export const atWorkers = <R>(
     for (const id of workerIds) await lockWorker(trx, id);
     return begin();
   });
+
+/**
+ * What `first` and `second` come to, `second` begun while `first` waits for
+ * the Worker's lock, held through `db`, each holding what it locks before it.
+ */
+export async function queued<A, B>(
+  db: Kysely<DB>,
+  workerId: string,
+  first: () => Promise<A>,
+  second: () => Promise<B>,
+) {
+  const both = await atWorkers(db, [workerId], async () => {
+    const one = first();
+    await waitingForLocks(db, 1);
+    const other = second();
+    await waitingForLocks(db, 2);
+    return { one, other };
+  });
+  return Promise.all([both.one, both.other]);
+}

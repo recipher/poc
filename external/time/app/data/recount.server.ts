@@ -287,7 +287,7 @@ export async function recountPatternSpan(
     .where(countsWorkingDays)
     .orderBy("timeOff.id")
     // Not the Types' or the Copy's, which a write waiting for the Worker's
-    // lock may hold. Their Leaving date only changes under that lock.
+    // lock may hold: a Worker's Leaving date only changes under it.
     .forUpdate("timeOff")
     .execute();
   let announced = 0;

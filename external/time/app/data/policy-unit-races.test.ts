@@ -16,7 +16,7 @@ import {
   type TypeSettings,
 } from "../lib/policies.ts";
 import { settingsValues } from "../lib/type-settings/index.ts";
-import { atWorkers, waitingForLocks } from "../test/lock-waits.ts";
+import { atWorkers, queued, waitingForLocks } from "../test/lock-waits.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
@@ -473,25 +473,25 @@ describe("Policies set up in one go, their Holidays floating into a Type", () =>
     const workerId = workerIn("BE");
     const timeOff = createTimeOffData(db, alice, memoryPublisher());
 
-    const both = await atWorkers(owner, [workerId], async () => {
-      const taking = timeOff.addTimeOff(
-        {
-          workerId,
-          typeId,
-          firstDay: "2027-02-01",
-          lastDay: "2027-02-02",
-          startsAfternoon: false,
-          endsMorning: false,
-        },
-        today,
-      );
-      await waiting(1);
-      const adding = setUp("BE", typeId, {});
-      await waiting(2);
-      return { taking, adding };
-    });
+    const [taken, added] = await queued(
+      owner,
+      workerId,
+      () =>
+        timeOff.addTimeOff(
+          {
+            workerId,
+            typeId,
+            firstDay: "2027-02-01",
+            lastDay: "2027-02-02",
+            startsAfternoon: false,
+            endsMorning: false,
+          },
+          today,
+        ),
+      () => setUp("BE", typeId, {}),
+    );
 
-    expect(await both.taking).toMatchObject({ ok: true });
-    expect(await both.adding).toMatchObject({ ok: true });
+    expect(taken).toMatchObject({ ok: true });
+    expect(added).toMatchObject({ ok: true });
   });
 });
