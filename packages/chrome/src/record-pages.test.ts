@@ -50,7 +50,7 @@ describe("record pages", () => {
     [payGroupPage("P1"), { app: "entities", to: "/schedules/P1" }],
     [
       operationsTeamMembersPage("T1"),
-      { app: "entities", to: "/settings/operations-teams/T1/members" },
+      { app: "entities", to: "/teams/T1/members" },
     ],
     [payrollProviderPage("P1"), { app: "entities", to: "/providers/P1" }],
     [

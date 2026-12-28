@@ -36,7 +36,7 @@ So where the ticket says "Files is deployed first", it means before the announce
      Answer `y`. It takes a few minutes, or up to an hour if scans don't come. Paste its output in the issue. It must exit without a failure. If it doesn't, see [if the storage check fails](#if-the-storage-check-fails).
 
 7. - [ ] **Send one file in the browser.** The script runs as you, so only this shows that Files' own server and Lambda have the access they need.
-     1. In **Legal Entities**, **Settings**, **Operations teams**, open a team that operates a **Legal Entity**. On **Members**, add yourself. You already see Files, so this shows it to nobody new.
+     1. In **Legal Entities**, **Operations Teams**, open a team that operates a **Legal Entity**. On **Members**, add yourself. You already see Files, so this shows it to nobody new.
      2. In Files, press **Send files** and send a made-up PDF to a made-up **Worker** whose email is yours.
      3. After 2 minutes or so it goes from **Checking** to **Available**. Download it and open it.
      4. Under **Downloads** on its page, check that the network address is yours.
@@ -55,7 +55,7 @@ So where the ticket says "Files is deployed first", it means before the announce
      Then look, as each: a Worker, an Account Owner and a Payroll manager see Files in the sidebar, and it opens. A **Workforce manager** who is nothing else doesn't see it.
 
 10. - [ ] **Add the members**, in **Legal Entities**. This comes after the platform's deploy in step 2, or they'd get no User and no way to sign in.
-      - **Operations teams**: **Settings**, **Operations teams**, the team, **Members**. Only our own domains are taken.
+      - **Operations teams**: **Operations Teams**, the team, **Members**. Only our own domains are taken.
       - **Payroll providers**: **Payroll Providers**, the provider, **Members**. An External one needs its domain under **Email domains** first.
       - Each is told in the **Inbox**, and by email, that they now have access, and the message opens Files. Add yourself to a team that has a member: they and the other Administrators are told instead of you.
       - One provider outside the UK too, with [an Overseas basis](files-runbooks.md#recording-an-overseas-basis), marked as made up.

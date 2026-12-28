@@ -282,10 +282,7 @@ describe("blocking a User", () => {
     ).toHaveTextContent("Blocking doesn’t remove them");
     expect(
       dialog.getByRole("link", { name: "Operations team 2" }),
-    ).toHaveAttribute(
-      "href",
-      "https://shell.test/entities/settings/operations-teams/t2/members",
-    );
+    ).toHaveAttribute("href", "https://shell.test/entities/teams/t2/members");
   });
 
   it("says nothing of Operations teams to someone in none", async () => {
