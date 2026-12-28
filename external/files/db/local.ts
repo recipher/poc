@@ -34,6 +34,7 @@ export const files: LocalApp = {
       "transfers.recall_reason": "RecallReason | null",
       "transfers.erased_from": "TransferStatus | null",
       "transfers.sent_by": "Author",
+      "transfer_copy_settlements.settled_by": "Author",
       "transfer_files.kind": "FileKind",
       "transfer_files.format": "FileFormat",
       "transfer_files.refusal": "FileRefusal | null",

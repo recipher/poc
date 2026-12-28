@@ -30,6 +30,7 @@ export const retentionRole: DeleteRole = {
     transfer_openers: { select: ["transfer_id"], delete: true },
     transfer_reports: { select: ["transfer_id"], delete: true },
     transfer_copy_answers: { select: ["transfer_id"], delete: true },
+    transfer_copy_settlements: { select: ["transfer_id"], delete: true },
     file_scans: { select: ["storage_key"], delete: true },
     downloads: {
       select: ["file_id", "at", "network_address", "browser"],

@@ -19,8 +19,11 @@ export default [
     // A Counterparty's own: everything with it, and sending us files.
     route("your-files", "routes/your-files.tsx"),
     route("your-files/send", "routes/send-to-us.tsx"),
+    route("misdeliveries", "routes/misdeliveries.tsx"),
     route("downloads", "routes/person-downloads.tsx"),
   ]),
+  // What an Administrator saves as evidence of one.
+  route("misdeliveries/:transferId/timeline", "routes/misdelivery-timeline.ts"),
   // What the send form asks: what to look at before sending, and a link
   // before each upload.
   route("transfers/review", "routes/transfer-review.ts"),

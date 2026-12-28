@@ -14,6 +14,7 @@ import { Textarea } from "@poc/ui/components/textarea";
 import { type ReactNode, useId, useState } from "react";
 import { useFetcher } from "react-router";
 
+import { DownloadTimeline } from "./download-timeline";
 import {
   type EraseAnswer,
   eraseFileRequestTitlePath,
@@ -26,10 +27,13 @@ import {
 export function EraseTransfer({
   id,
   answers,
+  misdelivery,
 }: {
   id: string;
   /** Whether it answers a File request, whose title is erased apart. */
   answers: boolean;
+  /** Whether it's a Misdelivery, whose report may need what goes. */
+  misdelivery: boolean;
 }) {
   return (
     <Erase
@@ -43,11 +47,25 @@ export function EraseTransfer({
         what kinds of file, and when, stays. A copy already downloaded can’t be
         taken back.
       </p>
-      <p>
-        <strong>Did it go to the wrong person?</strong> A report of the breach
-        may need its title and file names, so note them first. To stop downloads
-        straight away, have it recalled.
-      </p>
+      {misdelivery ? (
+        <>
+          <p>
+            <strong>This is a misdelivery.</strong> A report of the breach may
+            need its title, file names and what anyone wrote, so download its
+            timeline first.
+          </p>
+          <div>
+            <DownloadTimeline id={id} />
+          </div>
+        </>
+      ) : (
+        <p>
+          <strong>Did it go to the wrong person?</strong> A report of the breach
+          may need its title and file names. Have it recalled or marked as a
+          misdelivery first, which stops downloads straight away, then download
+          its timeline.
+        </p>
+      )}
       {answers && (
         <p>
           It answers a file request, whose title stays. Erase that from the

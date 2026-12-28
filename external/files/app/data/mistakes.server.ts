@@ -15,7 +15,7 @@ import {
 import { isRecallable } from "../lib/recalling.ts";
 import type { TransferSide } from "../lib/transfers.ts";
 import type { Checks } from "./checks.server.ts";
-import { answerOfCopies } from "./deleting-copies.server.ts";
+import { answerOfCopies, settleCopies } from "./deleting-copies.server.ts";
 import { isOnSide } from "./download-access.server.ts";
 import {
   sidesOf,
@@ -155,6 +155,8 @@ export function sayOf(
   id: string,
   request: MistakeRequest,
 ): Promise<Said> {
+  // By an Administrator as themselves, on neither side.
+  if (request.act === "settle") return settleCopies(by, id, request);
   const { side } = request;
   switch (request.act) {
     case "report":

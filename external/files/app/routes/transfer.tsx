@@ -7,10 +7,10 @@ import {
   TrashIcon,
 } from "@heroicons/react/16/solid";
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
-import { Badge } from "@poc/ui/components/badge";
 import { formatDate } from "@poc/ui/lib/date";
 import { data } from "react-router";
 
+import { CopiesList } from "../components/copies-list";
 import { EraseTransfer } from "../components/erase";
 import {
   AnswerReport,
@@ -98,6 +98,7 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
             <EraseTransfer
               id={transfer.id}
               answers={transfer.fileRequest !== null}
+              misdelivery={transfer.misdelivery !== null}
             />
           )}
           {transfer.recallable && (
@@ -310,7 +311,7 @@ const Written = ({ note }: { note: string | null }) =>
 
 /** Who downloaded a Misdelivery, and what they've said of their copies. */
 function CopiesToDelete({
-  transfer: { copies },
+  transfer: { id, copies, settles },
 }: {
   transfer: TransferRecord;
 }) {
@@ -320,47 +321,7 @@ function CopiesToDelete({
       <h3 id="copies" className="font-medium">
         Copies to be deleted
       </h3>
-      {copies.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Nobody downloaded it, but they could have seen its title and file
-          names.
-        </p>
-      ) : (
-        <ul className="divide-y rounded-md border text-sm">
-          {copies.map(({ person, answer }) => (
-            <li
-              key={person.id}
-              className="flex flex-wrap items-center gap-3 px-3 py-2.5"
-            >
-              <span className="min-w-0 flex-1 break-words">
-                <span className="block font-medium">{person.name}</span>
-                <span className="block text-muted-foreground">
-                  {person.email}
-                </span>
-                {answer?.note && (
-                  <span className="block whitespace-pre-wrap">
-                    {answer.note}
-                  </span>
-                )}
-              </span>
-              {!answer ? (
-                <Badge variant="outline">Hasn’t answered</Badge>
-              ) : (
-                <>
-                  <span className="text-muted-foreground">
-                    {ukTimeText(answer.at)}
-                  </span>
-                  {answer.confirmed ? (
-                    <Badge variant="secondary">Says deleted</Badge>
-                  ) : (
-                    <Badge variant="destructive">Can’t confirm</Badge>
-                  )}
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      <CopiesList id={id} copies={copies} settles={settles} />
     </section>
   );
 }

@@ -35,6 +35,8 @@ describe("Files' routes", () => {
     ["/requests/01KX", ["routes/sections.tsx", "routes/file-request.tsx"]],
     ["/your-files", ["routes/sections.tsx", "routes/your-files.tsx"]],
     ["/your-files/send", ["routes/sections.tsx", "routes/send-to-us.tsx"]],
+    ["/misdeliveries", ["routes/sections.tsx", "routes/misdeliveries.tsx"]],
+    ["/misdeliveries/01KX/timeline", ["routes/misdelivery-timeline.ts"]],
     ["/downloads", ["routes/sections.tsx", "routes/person-downloads.tsx"]],
     ["/auth/callback", ["routes/auth.ts"]],
     ["/workers", ["routes/not-found.tsx"]],

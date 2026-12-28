@@ -22,6 +22,10 @@ import FileRequest, {
   meta as fileRequestMeta,
 } from "../routes/file-request";
 import { action as eraseFileRequestAction } from "../routes/file-request-erase";
+import Misdeliveries, {
+  loader as misdeliveriesLoader,
+  meta as misdeliveriesMeta,
+} from "../routes/misdeliveries";
 import NewFileRequest, {
   action as newFileRequestAction,
   loader as newFileRequestLoader,
@@ -192,6 +196,12 @@ export function renderAt(
               {
                 path: "requests/:fileRequestId/erase",
                 action: eraseFileRequestAction,
+              },
+              {
+                path: "misdeliveries",
+                Component: Misdeliveries,
+                loader: misdeliveriesLoader,
+                meta: misdeliveriesMeta,
               },
               {
                 path: "downloads",

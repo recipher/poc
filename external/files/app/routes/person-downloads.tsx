@@ -1,9 +1,4 @@
 import { ArrowDownTrayIcon } from "@heroicons/react/20/solid";
-import type { Result } from "@poc/db";
-import {
-  notPermittedStatus,
-  notPermittedStatusText,
-} from "@poc/fga/react-router.server";
 import { Button } from "@poc/ui/components/button";
 import { DatePicker } from "@poc/ui/components/date-picker";
 import { EmptyState } from "@poc/ui/components/empty-state";
@@ -22,6 +17,7 @@ import { useId } from "react";
 import { data, Form, Link, redirect, useNavigate } from "react-router";
 
 import type { PersonDownloads as Found } from "../data/files.server";
+import { permitted, refuse } from "../lib/administrators.server";
 import { askFiles } from "../lib/files-data.server";
 import {
   askedOf,
@@ -32,18 +28,6 @@ import { counterpartyTypes } from "../lib/transfers";
 import { ukTimeText } from "../lib/uk-time";
 
 import type { Route } from "./+types/person-downloads";
-
-/** Not permitted, as the App gate refuses, for anyone but an Administrator. */
-function refuse(): never {
-  throw data(null, {
-    status: notPermittedStatus,
-    statusText: notPermittedStatusText,
-  });
-}
-
-function permitted<T>(answer: Result<T, "notPermitted">): T {
-  return answer.ok ? answer.value : refuse();
-}
 
 /** The Downloads of the person the address names, if it names one. */
 export async function loader({ url, context }: Route.LoaderArgs) {

@@ -90,7 +90,16 @@ import {
 } from "./send-choices.server.ts";
 import { listToUsChoices, type ToUsChoice } from "./sending-to-us.server.ts";
 import { sendTransfer, signUpload } from "./sending.server.ts";
-import type { CopiesAnswer } from "./deleting-copies.server.ts";
+import type {
+  CopiesAnswer,
+  ReachableHolder,
+} from "./deleting-copies.server.ts";
+import {
+  listMisdeliveries,
+  type Misdelivery,
+  type MisdeliveryPage,
+  readMisdelivery,
+} from "./misdeliveries.server.ts";
 import { sayOf } from "./mistakes.server.ts";
 import type { StoredFiles } from "./stored-files.server.ts";
 import { type Mistake, readToDo, type ToDo } from "./to-do.server.ts";
@@ -109,6 +118,8 @@ export type {
   Everything,
   FileRequest,
   RequestedFrom,
+  Misdelivery,
+  MisdeliveryPage,
   Mistake,
   Named,
   OwnCopies,
@@ -118,6 +129,7 @@ export type {
   OwnTransfer,
   OwnTransferPage,
   PersonDownloads,
+  ReachableHolder,
   Review,
   SignedUpload,
   ToDo,
@@ -275,7 +287,8 @@ export interface FilesData {
   /**
    * Puts a mistake right about the Transfer `id`, as one side of it: says it
    * isn't for them, answers that it was right, or was a mistake, which hides
-   * what it held, or says what became of copies the User downloaded.
+   * what it held, or says what became of copies the User downloaded. An
+   * Administrator settles someone else's copies as themselves.
    */
   sayOf(
     id: string,
@@ -290,6 +303,20 @@ export interface FilesData {
     request: DownloadRequest,
     from: RequestedFrom,
   ): Promise<Result<string, DownloadRefusal>>;
+  /**
+   * Page `page` of every Misdelivery, whichever side sent it, the latest
+   * first, for an Administrator alone.
+   */
+  listMisdeliveries(
+    page?: number,
+  ): Promise<Result<MisdeliveryPage, "notPermitted">>;
+  /**
+   * What's known of the Misdelivery `id`, for a report of the breach, or
+   * `undefined` when it isn't one: for an Administrator alone.
+   */
+  readMisdelivery(
+    id: string,
+  ): Promise<Result<Misdelivery | undefined, "notPermitted">>;
   /** Whether the User is an Administrator, who may look someone up. */
   isAdministrator(): Promise<boolean>;
   /**
@@ -364,7 +391,7 @@ export function createFilesData(
     listEverything: (asked = {}) => listEverything(db, asker, asked),
     readCounterparty: (counterparty, page = 1) =>
       readCounterparty(sender, counterparty, page),
-    readTransfer: (id) => readTransfer(db, asker, user.id, id),
+    readTransfer: (id) => readTransfer(sender, user.id, id),
     readFileRequest: (id) => readFileRequest(db, asker, id),
     askForFiles: (request) => askForFiles(sender, request),
     editFileRequest: (id, wanted) => updateFileRequest(sender, id, wanted),
@@ -387,6 +414,8 @@ export function createFilesData(
       eraseFileRequestTitle({ ...sender, erasureDb }, id, reason),
     sayOf: (id, request) => sayOf({ ...sender, stored }, id, request),
     download: (request, from) => downloadFile(sender, request, from),
+    listMisdeliveries: (page = 1) => listMisdeliveries(sender, page),
+    readMisdelivery: (id) => readMisdelivery(sender, user.id, id),
     isAdministrator: () => isAdministrator(asker),
     findPeople: (email) => findPeople(db, asker, email),
     personDownloads: (request) => personDownloads(db, asker, request),

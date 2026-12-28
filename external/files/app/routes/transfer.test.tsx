@@ -368,6 +368,24 @@ describe("erasing", () => {
     expect(theirs).not.toHaveTextContent(/secret|The Account asked|Alice/i);
   });
 
+  it("has a Misdelivery's timeline downloaded first", async () => {
+    const { id } = await available(db, storage);
+    await filesDataOf(db, storage).recall(id, {
+      side: "operations_team",
+      reason: "wrong_file",
+      note: "",
+    });
+    renderAt(`/transfers/${id}`, administrator);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Erase" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("download its timeline first");
+    expect(
+      within(dialog).getByRole("link", { name: "Download timeline" }),
+    ).toHaveAttribute("href", `/misdeliveries/${id}/timeline`);
+  });
+
   it("isn't offered to its team's members", async () => {
     const { id } = await available(db, storage);
     renderAt(`/transfers/${id}`, { db, storage });
@@ -501,20 +519,24 @@ describe("a possible mistake", () => {
       reason: "wrong_file",
       note: "",
     });
+    const openers = {
+      [`worker:${oliver.counterparty.id}`]: [person("Oliver").email],
+    };
     const copies = () =>
       screen.findByRole("region", { name: "Copies to be deleted" });
 
-    renderAt(`/transfers/${id}`, { db, storage });
+    renderAt(`/transfers/${id}`, { db, storage, openers });
     expect(await copies()).toHaveTextContent(/Oliver.*Hasn’t answered/);
     cleanup();
     await theirs.sayOf(id, { act: "cannotConfirm", side, note: "Sent it on" });
-    renderAt(`/transfers/${id}`, { db, storage });
+    renderAt(`/transfers/${id}`, { db, storage, openers });
     expect(await copies()).toHaveTextContent(/Can’t confirm/);
     expect(document.body).not.toHaveTextContent("Sent it on");
     cleanup();
     renderAt(`/transfers/${id}`, {
       db,
       storage,
+      openers,
       grants: administratorGrants(),
     });
     expect(await copies()).toHaveTextContent("Sent it on");
