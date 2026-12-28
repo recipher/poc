@@ -501,7 +501,6 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                           const status = statusOf(entitlement.current, today);
                           const figures = (
                             <>
-                              {" "}
                               <span className="block font-medium tabular-nums">
                                 {noneYet
                                   ? "None yet"
