@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
-
-import { entitiesUrl, fgaFile, stubUrl, users } from "../config.ts";
+import { entitiesUrl, stubUrl, users } from "../config.ts";
+import { may } from "../fga-check.ts";
 import { expect, open, test } from "../test.ts";
 
 /** Next year, whose Country-years the seeded Copy holds for GB and IE. */
@@ -132,24 +131,6 @@ test("an Administrator adds an Operations team, gives it a Legal Entity and a Mi
     `Moved from ${stPatricks} (Saint Patrick's Day: Dublin Journey Payroll Team, IE)`,
   );
 });
-
-/** Whether the suite's FGA store, asked live, gives `email` `relation` on `object`. */
-async function may(email: string, relation: string, object: string) {
-  const { apiUrl, storeId, modelId } = JSON.parse(
-    readFileSync(fgaFile, "utf8"),
-  ) as Record<string, string>;
-  const response = await fetch(`${apiUrl}/stores/${storeId}/check`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      authorization_model_id: modelId,
-      tuple_key: { user: `user:${email}`, relation, object },
-      consistency: "HIGHER_CONSISTENCY",
-    }),
-  });
-  if (!response.ok) throw new Error(`FGA check: ${response.status}`);
-  return ((await response.json()) as { allowed: boolean }).allowed;
-}
 
 test("an Administrator adds themselves and a colleague to an Operations team and removes one, and FGA follows, giving nothing in Entities", async ({
   page,

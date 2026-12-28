@@ -49,6 +49,7 @@ export default [
       // Changes.
       route(":id", "routes/payroll-provider.tsx", [
         index("routes/payroll-provider-used-by.tsx"),
+        route("members", "routes/payroll-provider-members.tsx"),
         route("holidays/:year?", "routes/payroll-provider-holidays.tsx"),
         route("changes", "routes/payroll-provider-changes.tsx"),
       ]),

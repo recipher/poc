@@ -33,6 +33,15 @@ const verbs = {
   save: { failed: "save", done: (name) => `Saved ${name}` },
   add: { failed: "save", done: (name) => `Added ${name}` },
   remove: { failed: "remove", done: (name) => `Removed ${name}` },
+  // A Payroll provider's email domain, listed or taken off its list.
+  "add-domain": { failed: "save", done: (name) => `Added ${name}` },
+  "remove-domain": { failed: "remove", done: (name) => `Removed ${name}` },
+  // One membership of a Payroll provider's, by email, or all of them.
+  renew: { failed: "renew", done: (name) => `Renewed ${name}` },
+  "renew-all": {
+    failed: "renew the members of",
+    done: (name) => `Renewed every member of ${name}`,
+  },
   archive: { failed: "archive", done: (name) => `Archived ${name}` },
   restore: { failed: "restore", done: (name) => `Restored ${name}` },
   "make-default": {

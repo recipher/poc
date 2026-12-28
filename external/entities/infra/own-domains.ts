@@ -12,8 +12,9 @@ const byStage: Record<string, readonly string[]> = {
 
 /**
  * `OWN_EMAIL_DOMAINS` on `stage`: the domains an email must be at to join
- * an Operations team (ADR 0109), comma-separated, for the site, which adds
- * members, and the subscriber, which moves or ends a membership on an Email
+ * an Operations team (ADR 0109) or an Internal payroll provider, and may not
+ * be listed on an External one (ADR 0110), comma-separated, for the site,
+ * which adds members, and the subscriber, which moves or ends a membership on an Email
  * change. Each is matched whole: a subdomain is another domain. Taking one
  * off ends nobody's membership by itself.
  */

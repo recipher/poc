@@ -36,6 +36,7 @@ import * as addScheduleSupplementaryCycles from "./2026121225_add_schedule_suppl
 import * as createOffCycles from "./2026121226_create_off_cycles.ts";
 import * as addScheduleOffCycles from "./2026121227_add_schedule_off_cycles.ts";
 import * as createOperationsTeamMembers from "./2026122800_create_operations_team_members.ts";
+import * as createPayrollProviderMembers from "./2026122801_create_payroll_provider_members.ts";
 
 /**
  * Entities' migrations, by their timestamp-prefixed names, run in order on
@@ -84,4 +85,5 @@ export const migrations: Migrations = {
   "2026121226_create_off_cycles": createOffCycles,
   "2026121227_add_schedule_off_cycles": addScheduleOffCycles,
   "2026122800_create_operations_team_members": createOperationsTeamMembers,
+  "2026122801_create_payroll_provider_members": createPayrollProviderMembers,
 };

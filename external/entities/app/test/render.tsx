@@ -138,6 +138,11 @@ import PayrollProviderHolidays, {
   clientAction as payrollProviderHolidaysClientAction,
   loader as payrollProviderHolidaysLoader,
 } from "../routes/payroll-provider-holidays";
+import PayrollProviderMembers, {
+  action as payrollProviderMembersAction,
+  clientAction as payrollProviderMembersClientAction,
+  loader as payrollProviderMembersLoader,
+} from "../routes/payroll-provider-members";
 import PayrollProviderNew, {
   action as payrollProviderNewAction,
   clientAction as payrollProviderNewClientAction,
@@ -404,6 +409,15 @@ export function renderAt(
                         index: true,
                         Component: PayrollProviderUsedBy,
                         loader: payrollProviderUsedByLoader,
+                      },
+                      {
+                        path: "members",
+                        Component: PayrollProviderMembers,
+                        loader: payrollProviderMembersLoader,
+                        action: withServer(
+                          payrollProviderMembersClientAction,
+                          server ?? payrollProviderMembersAction,
+                        ),
                       },
                       {
                         path: "holidays/:year?",

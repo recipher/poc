@@ -20,7 +20,14 @@ export type MemberFormErrors = {
  * already, its error showing the same way, with what was typed kept. Key it
  * to start again, empty, once one is added.
  */
-export function AddMemberForm({ invalid }: { invalid?: MemberFormErrors }) {
+export function AddMemberForm({
+  invalid,
+  hint,
+}: {
+  invalid?: MemberFormErrors;
+  /** A line of help under the email. */
+  hint?: string;
+}) {
   const navigation = useNavigation();
   const adding =
     navigation.state === "submitting" &&
@@ -39,7 +46,7 @@ export function AddMemberForm({ invalid }: { invalid?: MemberFormErrors }) {
       className="flex max-w-md flex-col gap-2"
       {...checks.form}
     >
-      <FormField {...checks.field("email")} label="Add a member">
+      <FormField {...checks.field("email")} label="Add a member" hint={hint}>
         {(control) => (
           <Input
             {...control}
