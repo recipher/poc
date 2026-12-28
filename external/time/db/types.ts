@@ -331,6 +331,7 @@ export interface Policies {
   removed: Generated<boolean>;
   standardDayMinutes: number | null;
   templateCode: string | null;
+  templateDealtWith: number | null;
   templateVersion: number | null;
   timesheet: TimesheetState | null;
   timesheetFrom: string | null;
