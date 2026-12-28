@@ -316,6 +316,7 @@ describe("/settings/operations-teams, the old addresses", () => {
     [`/${ukPayrollTeam}`, `/${ukPayrollTeam}`],
     [`/${ukPayrollTeam}/members`, `/${ukPayrollTeam}/members`],
     [`/${ukPayrollTeam}/used-by`, `/${ukPayrollTeam}`],
+    [`/${ukPayrollTeam}/used-by?q=uk&other=x`, `/${ukPayrollTeam}?q=uk`],
     [
       `/${ukPayrollTeam}/changes?changes-page=2`,
       `/${ukPayrollTeam}/changes?changes-page=2`,
@@ -723,6 +724,38 @@ describe("/teams/:id/edit", () => {
   );
 });
 
+describe("/teams/:id/edit for an Archived team", () => {
+  it("shows the team's page instead, keeping the list's search", async () => {
+    const id = await addArchived("Closed Payroll Team");
+    renderAt(`/teams/${id}/edit?q=closed&archived`, data);
+
+    const page = await teamPage("Closed Payroll Team");
+    expect(location()).toBe(`/teams/${id}?q=closed&archived`);
+    expect(within(page).queryByRole("link", { name: "Edit" })).toBeNull();
+  });
+
+  it("goes to its page with an error toast if it was Archived since the form opened, saving nothing", async () => {
+    const id = await add("Closing Payroll Team");
+    renderAt(`/teams/${id}/edit?q=closing`, data);
+    await screen.findByRole("heading", { name: "Edit Closing Payroll Team" });
+    type("Name", "Closing Payroll Team Two");
+    await data.archiveOperationsTeam(id);
+
+    save();
+
+    expect(
+      await screen.findByText(
+        "Couldn’t save Closing Payroll Team: it was archived by someone else",
+      ),
+    ).toBeVisible();
+    await teamPage("Closing Payroll Team");
+    expect(location()).toBe(`/teams/${id}?q=closing`);
+    expect(await data.findOperationsTeam(id)).toMatchObject({
+      name: "Closing Payroll Team",
+    });
+  });
+});
+
 describe("/teams/:id/edit's warning on a new Country or Region", () => {
   /** The form's warning, if it shows. */
   const warning = () =>
@@ -819,15 +852,6 @@ describe("/teams/:id's Used by", () => {
   });
 });
 
-describe("/teams/:id/used-by, Used by's old address", () => {
-  it("sends on to the team's page, keeping the list's search", async () => {
-    renderAt(`/teams/${ukPayrollTeam}/used-by?q=uk`, data);
-
-    await teamPage("UK Payroll Team");
-    expect(location()).toBe(`/teams/${ukPayrollTeam}?q=uk`);
-  });
-});
-
 describe("/teams/:id's Archive", () => {
   /** The team's header, once its page shows. */
   async function header(name: string) {
@@ -898,5 +922,85 @@ describe("/teams/:id's Archive", () => {
     expect(await data.findOperationsTeam(id)).toMatchObject({
       archived: false,
     });
+  });
+});
+
+describe("/teams/:id's Restore", () => {
+  /** The team's header, once its page shows. */
+  async function header(name: string) {
+    return within((await teamPage(name)).querySelector("header")!);
+  }
+
+  it("is all an Archived team offers", async () => {
+    const id = await addArchived("Dormant Payroll Team");
+    renderAt(`/teams/${id}`, data);
+    const archived = await header("Dormant Payroll Team");
+    expect(archived.getByRole("button", { name: "Restore" })).toBeVisible();
+    expect(archived.queryByRole("button", { name: "Archive" })).toBeNull();
+    expect(archived.queryByRole("link", { name: "Edit" })).toBeNull();
+  });
+
+  it("isn't offered for an open team", async () => {
+    renderAt(`/teams/${ukPayrollTeam}`, data);
+    expect(
+      (await header("UK Payroll Team")).queryByRole("button", {
+        name: "Restore",
+      }),
+    ).toBeNull();
+  });
+
+  it("restores the team without asking, back into the list, with a toast, and its Changes say so", async () => {
+    const id = await addArchived("Revived Payroll Team");
+    renderAt(`/teams/${id}?q=payroll`, data);
+
+    fireEvent.click(
+      (await header("Revived Payroll Team")).getByRole("button", {
+        name: "Restore",
+      }),
+    );
+
+    expect(
+      await screen.findByText("Restored Revived Payroll Team"),
+    ).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const restored = await header("Revived Payroll Team");
+    expect(
+      await restored.findByRole("button", { name: "Archive" }),
+    ).toBeVisible();
+    expect(restored.queryByText("Archived")).toBeNull();
+    expect(location()).toBe(`/teams/${id}?q=payroll`);
+    await waitFor(async () =>
+      expect(await shownNames()).toContain("Revived Payroll Team"),
+    );
+
+    fireEvent.click(
+      within(screen.getByRole("article")).getByRole("link", {
+        name: "Changes",
+      }),
+    );
+    const [change] = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(change).toHaveTextContent(/^Restored\s*Alice/);
+  });
+
+  it("keeps the page as it was when the server fails, with an error toast", async () => {
+    const id = await addArchived("Stuck Payroll Team");
+    renderAt(`/teams/${id}`, data, { server: serverError });
+
+    fireEvent.click(
+      (await header("Stuck Payroll Team")).getByRole("button", {
+        name: "Restore",
+      }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Couldn’t restore Stuck Payroll Team: something went wrong. Try again.",
+      ),
+    ).toBeVisible();
+    expect(
+      (await header("Stuck Payroll Team")).getByText("Archived"),
+    ).toBeVisible();
   });
 });

@@ -319,14 +319,6 @@ describe("Entities' routes", () => {
       ],
     ],
     [
-      "/teams/01KJ4M8Z2B3W5Q6R7T8V9TM001/used-by",
-      [
-        "routes/sections.tsx",
-        "routes/operations-teams.tsx",
-        "routes/operations-team-used-by-redirect.tsx",
-      ],
-    ],
-    [
       "/teams/01KJ4M8Z2B3W5Q6R7T8V9TM001/members",
       [
         "routes/sections.tsx",
@@ -363,6 +355,7 @@ describe("Entities' routes", () => {
     "/schedules/x/generations/y/z",
     "/settings/changes/2",
     "/teams/x/details",
+    "/teams/x/used-by",
     "/teams/x/changes/2",
     "/entities/x/details",
     "/entities/x/changes/2",

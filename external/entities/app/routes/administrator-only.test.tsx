@@ -146,7 +146,10 @@ describe("a User who isn't an Administrator", () => {
     ["an Operations team", `/teams/${ukPayrollTeam}`],
     ["an Operations team's Members", `/teams/${ukPayrollTeam}/members`],
     ["Edit operations team", `/teams/${ukPayrollTeam}/edit`],
-    ["Used by's old address", `/teams/${ukPayrollTeam}/used-by`],
+    [
+      "Used by's old address",
+      `/settings/operations-teams/${ukPayrollTeam}/used-by`,
+    ],
     ["an Operations team's Changes", `/teams/${ukPayrollTeam}/changes`],
     ["the Working weeks", "/settings/working-weeks"],
     ["Settings' Changes", "/settings/changes"],

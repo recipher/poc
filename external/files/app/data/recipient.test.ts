@@ -265,6 +265,30 @@ describe("sending to someone with no Legal Entity", () => {
       theirs,
     );
   });
+
+  it.each(["Operations team restored", "Operations team changed"] as const)(
+    "is offered an Archived team again on %s",
+    async (reopened) => {
+      const team = operationsTeamRecord({ name: "Returning team" });
+      await receive(
+        db,
+        operationsTeamEvent("Operations team archived", {
+          ...team,
+          ...archived,
+        }),
+      );
+      const theirs = filesDataOf(db, storage, {
+        grants: { [`operations_team:${team.id}`]: ["can_exchange_files"] },
+      });
+      expect(await theirs.listOperationsTeams()).toEqual([]);
+
+      await receive(db, operationsTeamEvent(reopened, { ...team, version: 3 }));
+
+      expect(await theirs.listOperationsTeams()).toEqual([
+        { id: team.id, name: "Returning team" },
+      ]);
+    },
+  );
 });
 
 describe("the review", () => {

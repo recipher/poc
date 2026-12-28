@@ -337,6 +337,23 @@ describe("editOperationsTeam", () => {
     expect(await kindsOf(id)).toEqual([["added", 1]]);
   });
 
+  it("refuses an Archived team, changing nothing", async () => {
+    const input = { name: "Gone Team", country: "FR", region: null } as const;
+    const id = await add(input);
+    await data.archiveOperationsTeam(id);
+
+    expect(
+      await data.editOperationsTeam(id, { ...input, name: "Back Team" }),
+    ).toEqual({ ok: false, failure: "archived" });
+    expect(await data.findOperationsTeam(id)).toMatchObject({
+      name: "Gone Team",
+    });
+    expect(await kindsOf(id)).toEqual([
+      ["archived", 2],
+      ["added", 1],
+    ]);
+  });
+
   it("lets a team change the case of its own name", async () => {
     const id = await add({ name: "case team", country: "GB", region: null });
 
