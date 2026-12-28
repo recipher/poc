@@ -80,6 +80,10 @@ _Avoid_: Client policy, company policy, custom policy
 The **Country Policy** we suggest for a **Country**, from its statutory minimum on a date, with its sources and what it can't hold. It is in force for nobody: an **Administrator** adopts it, which makes an ordinary **Country Policy** of their own that no later version changes. A newer version is shown beside that Policy, with what differs. No template has been legally reviewed unless it says so.
 _Avoid_: Statutory policy, default policy, starter policy, preset, catalogue
 
+**Region template**:
+The **Region Policy** we suggest for a **Region**, as a **Country template** is for a **Country**, setting only what the **Region**'s law adds to its **Country**'s.
+_Avoid_: State policy, state template
+
 **Effective Policy**:
 What a **Worker** may take: their **Account Policies**, **Region Policy**, **Country Policy** and the **Default Policy** taken together, for the **Worker**'s own **Country** and **Region**. An **Unallocated** **Worker**'s has no **Account Policy**, and one with no **Region** has no **Region Policy**.
 _Avoid_: Assigned policy, resolved policy, applicable policy

@@ -212,7 +212,8 @@ export interface PolicySetup {
 export type NewType = Omit<Type, "archived">;
 
 /**
- * The template a Policy was adopted from (ADR 0120): its Country's code, and
+ * The template a Policy was adopted from (ADR 0120): its Country's or Region's
+ * code, and
  * which version of it.
  */
 export interface TemplateOrigin {

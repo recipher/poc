@@ -8,6 +8,7 @@ import { adoptable } from "./adopting.ts";
 import {
   type AdoptableTemplate,
   type CountryTemplate,
+  templateCode,
   templateTypeKeys,
   templateTypes,
 } from "./template.ts";
@@ -55,9 +56,9 @@ export function templateToCompare(
   return {
     template: ready,
     layer: {
-      id: `template-${template.country}-${template.version}`,
+      id: `template-${templateCode(template)}-${template.version}`,
       country: template.country,
-      region: null,
+      region: template.region ?? null,
       accountId: null,
       leaveYear,
       holidays,

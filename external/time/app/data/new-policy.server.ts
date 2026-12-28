@@ -3,7 +3,7 @@ import type { Country } from "@poc/ui/lib/countries";
 
 import type { GridLayer } from "../components/policy-grid";
 import { adoptable } from "../lib/country-templates/adopting";
-import { templateFor } from "../lib/country-templates/index";
+import { templateForLayer } from "../lib/country-templates/index";
 import type { AdoptableTemplate } from "../lib/country-templates/template";
 import type { Type } from "../lib/policies";
 import type { ListedPolicy, PoliciesData, PolicyPlace } from "./policies-data";
@@ -23,7 +23,7 @@ export interface NewPolicyData {
   today: string;
   /** How many Workers, Archived ones aside, it would be a layer of. */
   reaches: number;
-  /** Its Country's template, ready to adopt, for a Country Policy whose Country has one. */
+  /** Its Country's or Region's template, ready to adopt, where that has one and it isn't an Account's. */
   template?: AdoptableTemplate;
 }
 
@@ -33,10 +33,7 @@ export async function newPolicyData(
   layer: PolicyPlace & { country: Country },
   today: string,
 ): Promise<NewPolicyData> {
-  const template =
-    layer.region === null && layer.accountId === null
-      ? templateFor(layer.country)
-      : undefined;
+  const template = templateForLayer(layer);
   const [{ total: reaches }, types, listed, inUse] = await Promise.all([
     policies.workersUnder(layer, { size: 1 }),
     policies.listTypes(),

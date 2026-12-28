@@ -15,4 +15,5 @@ We have researched the statutory minimum leave of 114 **Countries** ([the report
 - A change in the law reaches nobody until an Administrator acts on it. A template's page can only say so.
 - A Policy keeps which template and version it was adopted from, to know what is newer.
 - The report's tables are generated from the templates once they exist, so the two can't disagree.
+- A **Region** has a template too, adopted the same way into a **Region Policy**. It sets only what the Region's law adds to its Country's.
 - Several templates are right only with something done for each Worker, such as an earlier **Service date** in Poland. Adopting one lists these; nothing checks that they're done.

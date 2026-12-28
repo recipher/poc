@@ -4,7 +4,7 @@ import type { ChangeEntry } from "@poc/ui/components/changes-tab";
 import type { GridLayer } from "../components/policy-grid";
 import type { Entitlement, NoneYet } from "../lib/balances";
 import { templateToCompare } from "../lib/country-templates/comparing";
-import { templateFor } from "../lib/country-templates/index";
+import { templateForLayer } from "../lib/country-templates/index";
 import type { AdoptableTemplate } from "../lib/country-templates/template";
 import type { LeaveYearBounds } from "../lib/leave-year";
 import {
@@ -30,7 +30,7 @@ import { layersAbove } from "./policy-layers.server";
 
 /**
  * Which of a Policy page's views shows: its grid, its Changes, or how it
- * differs from its Country's template.
+ * differs from its Country's or Region's template.
  */
 export type PolicyView = "settings" | "changes" | "template";
 
@@ -77,7 +77,7 @@ export interface PolicyPageData {
   /** Whether it's empty, so it can be removed. */
   removable: boolean;
   view: PolicyView;
-  /** Whether it's a Country Policy whose Country has a template to compare it with. */
+  /** Whether its Country or Region has a template to compare it with. */
   comparable: boolean;
   /** In the template view, how it differs from that, and what to know of it. */
   comparison?: {
@@ -233,16 +233,12 @@ export async function policyPageData(
         (entry) => entry.country === policy.country && depthOf(entry) > 1,
       ));
 
-  // Only a Country's Policy has one to be compared with.
-  const template =
-    policy.country !== null && depthOf(policy) === 1
-      ? templateFor(policy.country)
-      : undefined;
+  const above = layersAbove(inUse, policy);
+  const template = templateForLayer(policy);
   const view = asked === "template" && !template ? "settings" : asked;
   let comparison: PolicyPageData["comparison"];
   if (view === "template" && template) {
     const compared = templateToCompare(template, types);
-    const above = [await policies.defaultPolicy()];
     comparison = {
       template: compared.template,
       differences: policyDifferences(
@@ -275,7 +271,7 @@ export async function policyPageData(
   }
 
   return {
-    stack: [...layersAbove(inUse, policy), policy].map(namedIn(listed)),
+    stack: [...above, policy].map(namedIn(listed)),
     types,
     workers,
     workersPaging,

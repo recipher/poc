@@ -14,7 +14,8 @@ import {
   units,
   unitWord,
 } from "../lib/policies";
-import { templateFor } from "../lib/country-templates/index";
+import { templateForLayer } from "../lib/country-templates/index";
+import { templateCode } from "../lib/country-templates/template";
 import { rollingRuns } from "../lib/rolling-setting";
 import { type CountingEffects, countingPers } from "../lib/counting-change";
 import type { PolicyFormResult } from "../lib/policy-forms";
@@ -483,11 +484,12 @@ export async function addPolicySetUp(
     );
   }
   const { template, newTypes = [] } = parsed.data;
-  const newest =
-    accountId === null && region === null ? templateFor(country) : undefined;
+  const newest = templateForLayer({ country, region, accountId });
   if (
     template &&
-    (template.code !== newest?.country || template.version > newest.version)
+    (!newest ||
+      template.code !== templateCode(newest) ||
+      template.version > newest.version)
   ) {
     return refused(
       "That template isn’t there any more: close this and set the Policy up again",

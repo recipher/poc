@@ -4,7 +4,7 @@ import { PolicyDifferences } from "./policy-differences";
 import { TemplateNotes } from "./policy-setup/template-notes";
 
 /**
- * How the Country Policy `name` differs from its Country's template (ADR
+ * How the Policy `name` differs from its Country's or Region's template (ADR
  * 0120), with the template's sources and what to do for each Worker. It only
  * reads: an Administrator changes the Policy in its grid.
  */

@@ -23,7 +23,7 @@ function Listed({ title, items }: { title: string; items: ReactNode[] }) {
 const named = new Intl.ListFormat("en-GB");
 
 /**
- * What an Administrator is told of a Country's template before relying on
+ * What an Administrator is told of a Country's or Region's template before relying on
  * it (ADR 0120): that nobody has reviewed it legally, a Type it leaves out
  * as it's Archived, what it can't hold, what to do for each Worker, what to
  * know of its Types, and its sources with the date each was checked.
@@ -61,7 +61,11 @@ export function TemplateNotes({
           ? "It holds the law’s main rules for a full-time Worker."
           : "It holds the law’s main rules for a full-time Worker only with a workaround, given below."}
         {notGiven.length > 0 &&
-          ` It sets nothing for ${named.format(notGiven)}, as the law gives none.`}
+          (template.region
+            ? ` It leaves ${named.format(notGiven)} as the layers above have ${notGiven.length === 1 ? "it" : "them"}, as the Region’s law adds nothing.`
+            : ` It sets nothing for ${named.format(notGiven)}, as the law gives none.`)}
+        {template.region &&
+          " What it says of a Type replaces all the layers above say of it."}
       </p>
       <Listed title="What the Policy can’t hold" items={[...cannotHold]} />
       <Listed title="What to do for each Worker" items={[...forEachWorker]} />

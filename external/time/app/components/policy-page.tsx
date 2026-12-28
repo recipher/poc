@@ -129,7 +129,7 @@ function templateChangeValue(value: unknown) {
   if (value === null || value === undefined) return "No template";
   const { code, version } = value as Record<string, unknown>;
   return typeof code === "string" && typeof version === "number"
-    ? `${isCountry(code) ? countryName(code) : code}’s template, version ${version}`
+    ? `${isCountry(code) ? countryName(code) : regionName(code)}’s template, version ${version}`
     : rawValue(value);
 }
 
@@ -274,7 +274,7 @@ function HiddenNote({
 /**
  * A Policy's page, at whichever layer: its heading, how many Workers it's
  * a layer of, then its grid, its Changes or how it differs from its
- * Country's template, where it has one, and under the grid a Country
+ * Country's or Region's template, where that has one, and under the grid a Country
  * or Region Policy's Account Policies and the Workers under it, a page at a time, with
  * the Leave year each is in and their Entitlements, each opening that Worker
  * in Entitlements. An empty one can be removed.

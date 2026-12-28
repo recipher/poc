@@ -17,7 +17,7 @@ import { TemplateNotes } from "./template-notes";
 import { changeCount } from "./use-policy-setup";
 
 /**
- * The wizard's first step: start from nothing, from the Country's template
+ * The wizard's first step: start from nothing, from the Country's or Region's template
  * where it has one, with what it rests on, or from a copy of what another
  * Policy, one of `sources`, sets itself.
  */
@@ -38,7 +38,7 @@ export function StartStep({
   parentName: string;
   /** The new Policy's name. */
   title: string;
-  /** The Country's template, once loaded, if it has one. */
+  /** The Country's or Region's template, once loaded, if it has one. */
   template: AdoptableTemplate | undefined;
   /** Whether the setup was started from it. */
   adopting: boolean;

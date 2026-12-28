@@ -172,7 +172,7 @@ export function usePolicySetup({
     fresh,
     /** The template it was started from, if it was. */
     template,
-    /** Starts from the Country's template, its settings copied, dropping any copy. */
+    /** Starts from the Country's or Region's template, its settings copied, dropping any copy. */
     startFromTemplate: () => {
       if (!fresh?.template) return;
       const { leaveYear, holidays, timesheet, entries } = fresh.template.setup;

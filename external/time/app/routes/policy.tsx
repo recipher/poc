@@ -56,7 +56,7 @@ async function layerOf(
  * The page of a Country's, a Region's or an Account's Policy, by its layer, in the
  * view its address asks for, or that there's none there yet, with what
  * setting one up starts from: how many Workers it would reach, and its
- * Country's template, if there is one and it's a Country Policy. A Country's
+ * Country's or Region's template, if there is one and it's no Account's. A Country's
  * or Region's code in lower case goes to its address in capitals.
  */
 export async function loader({ request, context, params }: Route.LoaderArgs) {
