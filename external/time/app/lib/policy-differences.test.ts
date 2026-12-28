@@ -247,6 +247,26 @@ describe("how two Policies differ", () => {
       },
     ],
     ["counts per Leave year", yearly({ unit: "calendarDays" }).counting],
+    [
+      "counts per Occasion",
+      {
+        per: "occasion",
+        unit: "calendarDays",
+        proRate: false,
+        gives: { allowance: 5, deadline: null, mostBlocks: null },
+      },
+    ],
+    [
+      "counts per Arrival",
+      {
+        per: "arrival",
+        unit: "calendarDays",
+        allowance: 5,
+        allowanceForSeveral: null,
+        window: { opensWeeksBefore: 0, closes: { count: 1, unit: "years" } },
+        mostBlocks: null,
+      },
+    ],
   ])("says which calendar days count where a Type %s", (_, counting) => {
     const counted = { ...yearly(), counting };
     const except = {

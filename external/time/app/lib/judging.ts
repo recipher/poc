@@ -6,6 +6,7 @@
  * always an argument.
  */
 import { employedFrom } from "./accrual.ts";
+import type { DayCount } from "./day-counts.ts";
 import { dayNumber } from "./days.ts";
 import { leavesOfYearText } from "./late-start-text.ts";
 import type { CutFrom, LeaveYearBounds } from "./leave-year.ts";
@@ -68,8 +69,9 @@ const cutDownText = (
   rule: Requirement,
   length: RuleLength,
   share: Parameters<typeof leavesOfYearText>[0],
+  dayCount: DayCount | undefined,
 ) =>
-  `${leavesOfYearText(share)} ${ruleText(rule)} is cut down to ${ruleText({ ...rule, length })}, rounded down to the nearest half day.`;
+  `${leavesOfYearText(share)} ${ruleText(rule)} is cut down to ${ruleText({ ...rule, length })}, rounded down to the nearest ${dayCount ? "whole" : "half"} day.`;
 
 /** One of a Worker's Leave years, and what says which of it they're employed. */
 export interface EmployedYear {
@@ -77,6 +79,12 @@ export interface EmployedYear {
   bounds: LeaveYearBounds;
   cutFrom?: CutFrom | undefined;
   employed: RuleEmployment;
+  /**
+   * Which days a Type in calendar days counts, by which its Blocks and its
+   * rules' days and weeks are measured: none for one in Working days or
+   * hours, measured in Working days.
+   */
+  dayCount?: DayCount | undefined;
 }
 
 /**
@@ -107,14 +115,16 @@ export interface AppliedLength {
  * to the half day, a week as many days as the Worker works one on the first
  * day, with why. A Block's is then in days; a total's in weeks is still in
  * weeks, that many days as their share of one on the first day, as each of
- * its days counts as its own share. None where they're employed on no day
- * of it.
+ * its days counts as its own share. By a `dayCount`, it's rounded down to
+ * the whole day, calendar days having no halves. None where they're employed
+ * on no day of it.
  */
 export function employedPartOf({
   calendar,
   bounds,
   cutFrom,
   employed,
+  dayCount,
 }: EmployedYear) {
   const { day: from, reason } = employedFrom(
     employed.startDate,
@@ -127,17 +137,18 @@ export function employedPartOf({
       : bounds.end;
   if (from > to) return undefined;
   const wholeYear = cutFrom ?? bounds;
-  const dayCount = dayNumber(to) - dayNumber(from) + 1;
+  const daysEmployed = dayNumber(to) - dayNumber(from) + 1;
   const of = dayNumber(wholeYear.end) - dayNumber(wholeYear.start) + 1;
-  const share = dayCount / of;
+  const share = daysEmployed / of;
   return {
     from,
     to,
     lengthOf: (rule: Requirement): AppliedLength => {
       if (share >= 1) return { length: rule.length };
-      const aWeek = daysAWeekOn(calendar, from);
+      const aWeek = daysAWeekOn(calendar, from, dayCount);
       const whole = inDays(rule.length, aWeek);
-      const days = Math.floor(whole * 2 * share + epsilon) / 2;
+      const parts = dayCount ? 1 : 2;
+      const days = Math.floor(whole * parts * share + epsilon) / parts;
       const length: RuleLength =
         isTotal(rule) && rule.length.unit === "weeks"
           ? { amount: days / aWeek, unit: "weeks" }
@@ -145,12 +156,17 @@ export function employedPartOf({
       return {
         length,
         cutDownFrom: rule.length,
-        madeUp: cutDownText(rule, length, {
-          from: reason && { day: from, reason },
-          to: to < bounds.end ? to : undefined,
-          days: dayCount,
-          of,
-        }),
+        madeUp: cutDownText(
+          rule,
+          length,
+          {
+            from: reason && { day: from, reason },
+            to: to < bounds.end ? to : undefined,
+            days: daysEmployed,
+            of,
+          },
+          dayCount,
+        ),
       };
     },
   };

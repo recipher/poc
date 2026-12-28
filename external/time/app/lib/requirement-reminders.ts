@@ -5,8 +5,9 @@
  * fit in its Leave year, and which Requirements are due their reminder on
  * a day. Pure and client-safe: today is always an argument.
  */
-import { blocksOf } from "./blocks.ts";
+import { coveredBy } from "./blocks.ts";
 import { reminderLead } from "./carry-overs.ts";
+import { chargedDaysBetween, type DayCount } from "./day-counts.ts";
 import { addDays } from "./days.ts";
 import { type EmployedYear, employedPartOf } from "./judging.ts";
 import {
@@ -33,34 +34,37 @@ import {
 } from "./requirements.ts";
 import type { TimeOffSpan } from "./time-off.ts";
 import { type AppliedTotal, countsTowards } from "./totals.ts";
-import { type WorkingCalendar, workingDaysBetween } from "./working-days.ts";
+import type { WorkingCalendar } from "./working-days.ts";
 
 /**
  * The last day a Block of `requirement`'s length could start and still
  * meet it, running to the end of its Season, or with none of the Leave
  * year `bounds`: the latest Working day with enough Working days from it
- * to that end, a week as many as the Worker works one on that day. None
- * where no day has.
+ * to that end, a week as many as the Worker works one on that day; for a
+ * Type in calendar days, the latest day its `dayCount` counts with enough
+ * of those. None where no day has.
  */
 export function lastStartOf({
   requirement,
   calendar,
   bounds,
+  dayCount,
 }: {
   requirement: Pick<AppliedBlockRequirement, "length" | "season">;
   calendar: WorkingCalendar;
   bounds: LeaveYearBounds;
+  dayCount?: DayCount | undefined;
 }): string | undefined {
   const { firstDay, lastDay } = requirement.season ?? {
     firstDay: bounds.start,
     lastDay: bounds.end,
   };
-  return workingDaysBetween(calendar, firstDay, lastDay)
+  return chargedDaysBetween(calendar, firstDay, lastDay, dayCount)
     .reverse()
     .find(
       (day, later) =>
         later + 1 + epsilon >=
-        inDays(requirement.length, daysAWeekOn(calendar, day)),
+        inDays(requirement.length, daysAWeekOn(calendar, day, dayCount)),
     );
 }
 
@@ -75,7 +79,8 @@ export type StandingDays = Pick<
  * part of its Leave year `bounds` the Worker is employed, around
  * `standing`, their Standing Time off, of any Type: the latest Working day
  * with enough left free from it to that part's end, each day counting its share
- * as it would booked (`countsTowards`), one with a Half day taken half. An
+ * as it would booked (`countsTowards`), one with a Half day taken half, or
+ * for a Type in calendar days not at all, as it has no Half days. An
  * open piece takes up its days to `today` alone. None where no day has, so
  * that it no longer fits; one before `today` has passed, so neither does it.
  * Asked only of a total not yet booked.
@@ -90,29 +95,21 @@ export function lastFitOf({
   standing: readonly StandingDays[];
   today: string;
 }): string | undefined {
-  const { calendar } = year;
+  const { calendar, dayCount } = year;
   const part = employedPartOf(year);
   if (!part) return undefined;
-  // As Blocks, no two of which share a Working day.
-  const blocks = blocksOf(
+  const taken = coveredBy(
     standing.map((piece) => ({ ...piece, lastDay: lastDayBy(piece, today) })),
-    calendar,
   );
   const freeOn = (day: string) => {
-    const block = blocks.find(
-      ({ firstDay, lastDay }) => firstDay <= day && day <= lastDay,
-    );
-    if (!block) return 1;
-    return (
-      (block.startsAfternoon && day === block.firstDay ? 0.5 : 0) +
-      (block.endsMorning && day === block.lastDay ? 0.5 : 0)
-    );
+    const free = (taken.get(day) ?? [false, false]).filter((half) => !half);
+    return dayCount ? Math.floor(free.length / 2) : free.length / 2;
   };
   let fits = 0;
-  return workingDaysBetween(calendar, part.from, part.to)
+  return chargedDaysBetween(calendar, part.from, part.to, dayCount)
     .reverse()
     .find((day) => {
-      fits += freeOn(day) * countsTowards(total, calendar, day);
+      fits += freeOn(day) * countsTowards(total, calendar, day, dayCount);
       return fits + epsilon >= total.toBook;
     });
 }
@@ -167,6 +164,7 @@ export function requirementRemindersDue({
   calendar,
   leaveYears,
   employed,
+  dayCount,
   today,
 }: {
   rules: readonly SchedulingRule[];
@@ -175,6 +173,7 @@ export function requirementRemindersDue({
   calendar: WorkingCalendar;
   leaveYears: WorkerLeaveYears;
   employed: RuleEmployment;
+  dayCount?: DayCount | undefined;
   today: string;
 }): DueRequirement[] {
   const current = leaveYearHolding(leaveYears, today);
@@ -183,7 +182,7 @@ export function requirementRemindersDue({
     current,
     leaveYearAfter(leaveYears, current.bounds),
   ].flatMap(({ bounds, cutFrom }) => {
-    const year = { calendar, bounds, cutFrom, employed };
+    const year = { calendar, bounds, cutFrom, employed, dayCount };
     return requirementsOf({ rules, pieces, today, ...year }).flatMap(
       (requirement): DueRequirement[] => {
         const lastDayToStart = lastDayToStartOf({

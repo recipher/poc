@@ -31,7 +31,8 @@ import {
   type WorkerLeaveYears,
   yearOf,
 } from "./leave-year";
-import { countedInOf, type Unit, unitOf, workingUnitOf } from "./policies";
+import { dayCountField, dayCountOf } from "./day-counts";
+import { dayCountSetBy, type Unit, unitOf, workingUnitOf } from "./policies";
 import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
 import { occasionCardsIn, whatForOf } from "./occasion-figures";
@@ -425,14 +426,20 @@ export async function readWorkerYear(
           family: type.family,
           approval: settings.approval,
           backdating: settings.backdating,
-          // Its Day count too, in calendar days.
-          ...countedInOf({ counting }),
           unit: unitOf({ counting }),
+          // Its Day count too, in calendar days.
+          ...dayCountField(
+            dayCountOf({
+              unit: unitOf({ counting }),
+              dayCount: dayCountSetBy({ counting }),
+            }),
+          ),
           colour: colours[type.id] ?? 0,
           ...(counting.per === "arrival"
             ? {
                 arrival: {
                   unit: counting.unit,
+                  ...dayCountField(counting.dayCount),
                   allowance: counting.allowance,
                   allowanceForSeveral: counting.allowanceForSeveral,
                   window: counting.window,
@@ -457,6 +464,7 @@ export async function readWorkerYear(
                   pieces: piecesOfType(ruledPieces, type.id, today),
                   leaveYears,
                   employed: rulesFor.employed,
+                  dayCount: rulesFor.dayCount,
                 },
               }
             : {}),
@@ -503,7 +511,7 @@ export async function readWorkerYear(
     // The Requirements that apply to them, by Type, on the Leave year's
     // card: the year before's too while its Season runs on.
     requirements: ruled.flatMap(
-      ({ typeId, rules, employed }): TypeRequirement[] =>
+      ({ typeId, rules, employed, dayCount }): TypeRequirement[] =>
         shown.flatMap((leaveYear) =>
           cardRequirementsOf({
             rules,
@@ -512,6 +520,7 @@ export async function readWorkerYear(
             leaveYears,
             leaveYear,
             employed,
+            dayCount,
             today,
           }).map((requirement) => ({
             ...requirement,

@@ -430,32 +430,6 @@ describe("a Policy below one in calendar days", () => {
     expect(balance?.entitlement.days).toBe(30);
     expect(earnedBy(balance!, "2027-01-31")).toBe(2.5);
   });
-
-  it("is refused Scheduling rules, even in the unit it inherits", async () => {
-    const typeId = await addedType("Leave with rules");
-    const { id: base } = await policies.defaultPolicy();
-    const { id: brazil } = await policyOf("BR");
-    await policies.setPolicyType(base, typeId, thirtyDays, today);
-
-    expect(
-      await policies.setPolicyType(
-        brazil,
-        typeId,
-        {
-          ...thirtyDays,
-          counting: {
-            per: "leaveYear",
-            allowance: 28,
-            carryOver: noCarryOver,
-            schedulingRules: [
-              { kind: "mostInOneBlock", length: { amount: 10, unit: "days" } },
-            ],
-          },
-        },
-        today,
-      ),
-    ).toEqual({ ok: false, failure: "notInCalendarDays" });
-  });
 });
 
 describe("an Adjustment of a Type in calendar days", () => {

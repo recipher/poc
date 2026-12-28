@@ -197,8 +197,8 @@ export const noCarryOver = {
  * and a Half day 0.5; hours, each Working day costing its length and a
  * Half day half of it, amounts held in whole minutes; only for a Type
  * counted per Arrival or per Occasion, weeks, where every calendar day
- * counts and seven make a week (ADR 0084); or, only per Occasion, calendar
- * days, where every day counts one (ADR 0103).
+ * counts and seven make a week (ADR 0084); or calendar days, where every
+ * day its Day count doesn't leave out counts one (ADR 0119).
  */
 export const units = ["days", "hours", "weeks", "calendarDays"] as const;
 
@@ -321,7 +321,7 @@ export const isLeaveYearUnit = (unit: unknown): unit is LeaveYearUnit =>
   leaveYearUnits.some((known) => known === unit);
 
 /** The units a Type counted per Arrival may count in, weeks first. */
-export const arrivalUnits = ["weeks", "days", "hours"] as const;
+export const arrivalUnits = ["weeks", "days", "hours", "calendarDays"] as const;
 
 /** The unit a Type counted per Arrival counts in. */
 export type ArrivalUnit = (typeof arrivalUnits)[number];
@@ -372,15 +372,17 @@ export interface WindowSetting {
 }
 
 /**
- * A Type's per-Arrival setting (ADR 0083): its unit; its Allowance for one
- * Arrival, in whole weeks, whole and half Working days or whole minutes,
- * 0 allowed, or
+ * A Type's per-Arrival setting (ADR 0083): its unit, and in calendar days
+ * its Day count, every day where missing; its Allowance for one
+ * Arrival, in whole weeks, whole and half Working days, whole calendar days
+ * or whole minutes, 0 allowed, or
  * `null`, no limit but the Window; another for two or more children, or
  * `null`, the same; its Window; and the most Blocks it's usually taken
  * in, or `null`, any number. An Arrival stores it whole for each Type.
  */
 export interface ArrivalSetting {
   unit: ArrivalUnit;
+  dayCount?: DayCount;
   allowance: number | null;
   allowanceForSeveral: number | null;
   window: WindowSetting;
@@ -402,13 +404,15 @@ export interface OccasionAmount {
 }
 
 /**
- * A Type's per-Occasion setting (ADR 0103): its unit, whether its
+ * A Type's per-Occasion setting (ADR 0103): its unit, and in calendar days
+ * its Day count, every day where missing; whether its
  * Allowances are pro-rated by a Working pattern, never in weeks or calendar
  * days, where every day counts, and what it gives for each Occasion: one
  * amount, or a list of Cases each with its own.
  */
 export interface OccasionSetting {
   unit: OccasionUnit;
+  dayCount?: DayCount;
   proRate: boolean;
   gives: OccasionAmount | OccasionCases;
 }
@@ -490,9 +494,8 @@ export const waitingPeriodLengthMessage = (unit: WaitingPeriodUnit) =>
  * Arrival has a `unit`, or leaves it to the layers above, days where they
  * set none (`resolveType`): missing, or for one that doesn't count `null`. The Allowance and cap are in whole and half days, whole
  * minutes in hours, or whole calendar days.
- * One in calendar days has a Day count (`dayCount`) unless it counts per
- * Occasion or per Arrival: which days count, every one where missing,
- * whatever the layers above say (ADR 0119).
+ * One in calendar days has a Day count (`dayCount`): which days count,
+ * every one where missing, whatever the layers above say (ADR 0119).
  * One that counts per Leave year is pro-rated by a Worker's Working
  * patterns (`proRate`) unless it says `false`; `null` or missing leaves it
  * to the layer above, and pro-rates where none says. One in calendar days
@@ -620,9 +623,9 @@ export const workingUnitOf = (
     ? dayUnitOf(unitOf(settings))
     : leaveYearUnitOf(unitOf(settings));
 
-/** The Day count `settings` say, nothing where every day counts or they take none. */
+/** The Day count `settings` say, nothing where every day counts. */
 export const dayCountSetBy = ({ counting }: Pick<TypeSettings, "counting">) =>
-  "dayCount" in counting ? counting.dayCount : undefined;
+  counting.dayCount;
 
 /**
  * What Time off for no Arrival or Occasion counts in, where its Type has
@@ -668,7 +671,6 @@ export const unitHints = {
 export const occasionUnitHints = {
   ...unitHints,
   weeks: "Every calendar day counting, seven to a week",
-  calendarDays: "Every day costs 1, Working day or not",
 } as const satisfies Record<OccasionUnit, string>;
 
 /**
@@ -947,27 +949,6 @@ export const perYearOf = ({ counting }: Pick<TypeSettings, "counting">) =>
   counting.per === "leaveYear" ? counting : undefined;
 
 /**
- * Whether a Type counted per Leave year in `unit` may have Scheduling
- * rules: not in calendar days, which a Block isn't measured in yet.
- */
-export const takesSchedulingRules = (unit: Unit) =>
-  byUnit(unit, {
-    days: () => true,
-    hours: () => true,
-    weeks: () => false,
-    calendarDays: () => false,
-  });
-
-/**
- * Whether `perYear`, its amounts in `unit`, has Scheduling rules that unit
- * doesn't take (`takesSchedulingRules`).
- */
-export const hasRulesNotTaken = (
-  { schedulingRules = [] }: Pick<PerLeaveYear, "schedulingRules">,
-  unit: Unit,
-) => !takesSchedulingRules(unit) && schedulingRules.length > 0;
-
-/**
  * What a Leave year's Time off and Balance of a Type counted in `unit` today
  * are in: the unit its Carry-over fixed as it `closed`, where the Type has
  * come into or out of calendar days since, as a closed year's Time off is
@@ -1104,7 +1085,7 @@ export function entrySummary(
       }`,
     rolling: ({ proRate }) =>
       `${settings}${countedText || `, ${proRatedText(proRate)}`}`,
-    occasion: ({ proRate, gives }) =>
+    occasion: ({ proRate, dayCount, gives }) =>
       [
         allowance,
         ...("cases" in gives
@@ -1112,10 +1093,11 @@ export function entrySummary(
           : deadlineAndBlocksText(gives)),
         ordinary,
         proRatedText(proRate),
+        ...(dayCount && daysCounted ? [daysCounted] : []),
       ].join(", "),
     // Approval and backdating are fixed for it, so go unsaid.
     arrival: (setting) =>
-      `${allowanceText(entry)}, ${windowText(setting.window).toLowerCase()}, ${blocksText(setting)}`,
+      `${allowanceText(entry)}, ${windowText(setting.window).toLowerCase()}, ${blocksText(setting)}${countedText}`,
   });
 }
 
@@ -1257,11 +1239,9 @@ export const policyMessages = {
   accrual: "Choose upfront or monthly",
   waitingPeriod: "Choose none, months, weeks or days",
   waitingPeriodVariant: "Choose what happens during the Waiting period",
-  arrivalUnit: "Choose weeks, Working days or hours",
+  arrivalUnit: "Choose weeks, Working days, calendar days or hours",
   unit: "Choose days or hours",
   leaveYearUnit: "Choose days, hours or calendar days",
-  notInCalendarDays:
-    "A Type counted per Leave year in calendar days takes no Scheduling rules",
   dayCount: "Choose which days count",
   restDay: "Choose the weekly rest day",
   wholeFirstYearMonthly:

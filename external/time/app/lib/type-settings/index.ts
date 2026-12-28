@@ -11,7 +11,6 @@ import {
   byCounting,
   type Counting,
   doesNotCount,
-  hasRulesNotTaken,
   inheritUnit,
   type LeaveYearUnit,
   leaveYearUnitOf,
@@ -97,7 +96,7 @@ export interface TypeRows {
 
 /**
  * The settings a Type has where it counts per Leave year, and, but for its
- * Day count, only there. Each reads and writes its own slice, so side by
+ * Day count, which any way takes, only there. Each reads and writes its own slice, so side by
  * side they make the whole.
  */
 const yearlySettings = [
@@ -146,8 +145,14 @@ export function settingsValues(
         ...rolling.form.write(counting, unit),
         ...dayCountSetting.form.write(counting, unit),
       }),
-      occasion: (counting) => occasion.form.write(counting, unit),
-      arrival: (counting) => arrival.form.write(counting, unit),
+      occasion: (counting) => ({
+        ...occasion.form.write(counting, unit),
+        ...dayCountSetting.form.write(counting, unit),
+      }),
+      arrival: (counting) => ({
+        ...arrival.form.write(counting, unit),
+        ...dayCountSetting.form.write(counting, unit),
+      }),
     }),
   };
 }
@@ -202,12 +207,18 @@ function countingSent(
   const context = { unit, newId };
   if (per === "arrival") {
     if (inherits) issue("unit", messages.unit);
-    return arrival.form.read(sent, context, issue);
+    return {
+      ...arrival.form.read(sent, context, issue),
+      ...dayCountSetting.form.read(sent, context, issue),
+    };
   }
   if (per === "occasion") {
     if (inherits) issue("unit", messages.occasionUnit);
     if (sendsYearly(sent)) issue("counts", messages.notPerOccasion);
-    return occasion.form.read(sent, context, issue);
+    return {
+      ...occasion.form.read(sent, context, issue),
+      ...dayCountSetting.form.read(sent, context, issue),
+    };
   }
   if (per === "none") {
     if (unit === "weeks") issue("unit", messages.leaveYearUnit);
@@ -241,9 +252,6 @@ function countingSent(
       ),
     ),
   };
-  if (hasRulesNotTaken(read, unit ?? "days")) {
-    issue("unit", messages.notInCalendarDays);
-  }
   return read;
 }
 
@@ -313,8 +321,14 @@ export function rowsOfEntry(
         ...rolling.rows.write(counting, unit),
         ...dayCountSetting.rows.write(counting, unit),
       }),
-      occasion: (counting) => occasion.rows.write(counting, unit),
-      arrival: (counting) => arrival.rows.write(counting, unit),
+      occasion: (counting) => ({
+        ...occasion.rows.write(counting, unit),
+        ...dayCountSetting.rows.write(counting, unit),
+      }),
+      arrival: (counting) => ({
+        ...arrival.rows.write(counting, unit),
+        ...dayCountSetting.rows.write(counting, unit),
+      }),
     }),
   });
 }
@@ -346,9 +360,17 @@ export function entryOfRows({ columns, beside }: TypeRows): PolicyEntry {
 
 function countingOfRow(row: TypeColumns & BesideRows): Counting {
   const { unit } = row;
-  if (row.windowOpensWeeks !== null) return arrival.rows.read(row, unit!);
+  if (row.windowOpensWeeks !== null) {
+    return {
+      ...arrival.rows.read(row, unit!),
+      ...dayCountSetting.rows.read(row, unit!),
+    };
+  }
   if (row.occasionByCase || row.occasionGives !== null) {
-    return occasion.rows.read(row, unit!);
+    return {
+      ...occasion.rows.read(row, unit!),
+      ...dayCountSetting.rows.read(row, unit!),
+    };
   }
   if (row.rollingRuns !== null) {
     const { unit: read, ...setting } = rolling.rows.read(row, unit ?? "days");
@@ -423,8 +445,14 @@ export function changeValueOf(
         ...rolling.change.write(counting, unit),
         ...dayCountSetting.change.write(counting, unit),
       }),
-      occasion: (counting) => occasion.change.write(counting, unit),
-      arrival: (counting) => arrival.change.write(counting, unit),
+      occasion: (counting) => ({
+        ...occasion.change.write(counting, unit),
+        ...dayCountSetting.change.write(counting, unit),
+      }),
+      arrival: (counting) => ({
+        ...arrival.change.write(counting, unit),
+        ...dayCountSetting.change.write(counting, unit),
+      }),
     }),
   };
 }
@@ -448,14 +476,20 @@ export function settingsOfChange(value: unknown): TypeSettings | undefined {
   return {
     ...approvalAndBackdating.change.read(value),
     counting: isRecord(value.occasion)
-      ? occasion.change.read(value)
+      ? {
+          ...occasion.change.read(value),
+          ...dayCountSetting.change.read(value),
+        }
       : isRecord(value.rolling)
         ? {
             ...rolling.change.read(value),
             ...dayCountSetting.change.read(value),
           }
         : (value.arrivalUnit ?? null) !== null
-          ? arrival.change.read(value)
+          ? {
+              ...arrival.change.read(value),
+              ...dayCountSetting.change.read(value),
+            }
           : value.counts
             ? {
                 per: "leaveYear",

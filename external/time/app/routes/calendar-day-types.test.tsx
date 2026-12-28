@@ -83,8 +83,8 @@ describe("in a Policy", async () => {
       ).toBeVisible();
     }
     expect(
-      table.queryByRole("button", { name: /^Congés’s Scheduling rules/ }),
-    ).toBeNull();
+      table.getByRole("button", { name: "Congés’s Scheduling rules: None" }),
+    ).toBeVisible();
     cleanup();
   });
 
@@ -213,7 +213,83 @@ describe("in a Policy", async () => {
     cleanup();
   });
 
-  it("says the Steps and Scheduling rules it drops, keeping its Protected days", async () => {
+  it("is chosen per Arrival, whole, with its Day count, as its cell and its Changes say", async () => {
+    const { id } = await offered("Licença-paternidade");
+    let form = await opened("Licença-paternidade");
+
+    fireEvent.click(form.getByRole("radio", { name: /^Per Arrival/ }));
+    expect(form.queryByRole("group", { name: "Which days count" })).toBeNull();
+    fireEvent.click(form.getByRole("radio", { name: /^Calendar days/ }));
+    expect(form.getByText("Whole calendar days; 0 for none")).toBeVisible();
+    fireEvent.click(
+      form.getByRole("radio", { name: /^Every day except Holidays(?! and)/ }),
+    );
+    fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
+      target: { value: "10" },
+    });
+    await saved();
+
+    expect((await policies.defaultPolicy()).entries[id]).toMatchObject({
+      counting: {
+        per: "arrival",
+        unit: "calendarDays",
+        allowance: 10,
+        dayCount: { days: "exceptHolidays" },
+      },
+    });
+    const cell = await (
+      await grid("Default")
+    ).findByRole("button", { name: /^Licença-paternidade: / });
+    expect(cell).toHaveTextContent("10 calendar days an Arrival");
+    expect(cell).toHaveTextContent("Counting every day except Holidays");
+    cleanup();
+
+    open("/policies/default?view=changes");
+    expect(
+      (
+        await screen.findAllByText(
+          /10 calendar days an Arrival.*counting every day except Holidays/,
+        )
+      )[0],
+    ).toBeVisible();
+    cleanup();
+
+    form = await opened("Licença-paternidade");
+    expect(
+      form.getByRole("radio", { name: /^Every day except Holidays(?! and)/ }),
+    ).toBeChecked();
+    cleanup();
+  });
+
+  it("is chosen per Occasion with its Day count, which its cell says beside that it's not pro-rated", async () => {
+    await offered("Licença-casamento");
+    const form = await opened("Licença-casamento");
+
+    fireEvent.click(form.getByRole("radio", { name: /^Per Occasion/ }));
+    fireEvent.click(form.getByRole("radio", { name: /^Calendar days/ }));
+    fireEvent.click(
+      form.getByRole("radio", { name: /^Every day except Holidays and/ }),
+    );
+    fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
+      target: { value: "3" },
+    });
+    await saved();
+
+    const cell = await (
+      await grid("Default")
+    ).findByRole("button", { name: /^Licença-casamento: / });
+    expect(cell).toHaveTextContent("3 calendar days an Occasion");
+    expect(cell).toHaveTextContent("Not pro-rated");
+    expect(cell).toHaveTextContent(
+      "Counting every day except Holidays and Sundays",
+    );
+    expect(cell).toHaveAccessibleName(
+      /not pro-rated, counting every day except Holidays and Sundays/,
+    );
+    cleanup();
+  });
+
+  it("says the Steps it drops, and keeps its Scheduling rules", async () => {
     const { id } = await offered("Congés échelonnés");
     await policies.setPolicyType(policyId, id, {
       ...calendarDays(20),
@@ -237,9 +313,21 @@ describe("in a Policy", async () => {
 
     expect(
       form.getByText(
-        "Counted in calendar days now, Congés échelonnés drops its Steps and Scheduling rules here.",
+        "Counted in calendar days now, Congés échelonnés drops its Steps here: set them again in their own row.",
       ),
     ).toBeVisible();
+    fireEvent.change(form.getByLabelText("Allowance"), {
+      target: { value: "28" },
+    });
+    await saved();
+    expect((await policies.defaultPolicy()).entries[id]).toMatchObject({
+      counting: {
+        unit: "calendarDays",
+        schedulingRules: [
+          { kind: "mostInOneBlock", length: { amount: 10, unit: "days" } },
+        ],
+      },
+    });
     cleanup();
   });
 });
@@ -335,6 +423,75 @@ describe("for a Worker", () => {
     );
     cleanup();
   });
+
+  it.each([
+    [
+      "an Arrival",
+      {
+        per: "arrival",
+        unit: "calendarDays",
+        dayCount: { days: "exceptHolidays" },
+        allowance: 10,
+        allowanceForSeveral: null,
+        window: { opensWeeksBefore: 0, closes: { count: 1, unit: "years" } },
+        mostBlocks: null,
+      },
+    ],
+    [
+      "an Occasion",
+      {
+        per: "occasion",
+        unit: "calendarDays",
+        dayCount: { days: "exceptHolidays" },
+        proRate: false,
+        gives: { allowance: 10, deadline: null, mostBlocks: null },
+      },
+    ],
+  ] as const satisfies [string, TypeSettings["counting"]][])(
+    "says which days inside leave for %s don't count",
+    async (what, counting) => {
+      const { id: typeId } = await offered(`Leave for ${what}`);
+      const { id } = await policies.defaultPolicy();
+      await policies.setPolicyType(id, typeId, {
+        approval: true,
+        backdating: "unlimited",
+        counting,
+      });
+      renderAt("/my-time-off/2026", data, {
+        email: oliver.email,
+        grants: { [`worker:${oliver.id}`]: ["can_view", "owner"] } as Grants,
+        policies,
+        timeOff,
+        today,
+      });
+
+      await screen.findByRole("region", { name: "August 2026" });
+      fireEvent.click(screen.getByLabelText(/^Friday 28 August 2026:/));
+      fireEvent.click(screen.getByLabelText(/^Monday 31 August 2026:/));
+      const form = within(
+        within(
+          await screen.findByRole("dialog", { name: "Request time off" }),
+        ).getByRole("form", { name: "Time off" }),
+      );
+      fireEvent.keyDown(form.getByLabelText("Type"), { key: "Enter" });
+      fireEvent.click(
+        await screen.findByRole("option", {
+          name: new RegExp(`^Leave for ${what}`),
+        }),
+      );
+
+      const counts = within(
+        form.getByRole("region", { name: "What it counts" }),
+      );
+      expect(counts.getByText(/^Counts/)).toHaveTextContent(
+        "Counts 3 calendar days, every day except Holidays",
+      );
+      expect(counts.getByText(/^Not counted:/)).toHaveTextContent(
+        /^Not counted: .*Bank Holiday \(Holiday\)$/,
+      );
+      cleanup();
+    },
+  );
 
   it("shows in Entitlements in calendar days, adjusted by a whole number of them", async () => {
     renderAt(`/entitlements?q=Oliver`, data, {

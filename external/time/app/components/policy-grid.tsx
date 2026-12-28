@@ -54,7 +54,6 @@ import {
   protectedDaysText,
   type Protector,
   protectorText,
-  takesSchedulingRules,
   timesheetText,
   type Type,
   waitingPeriodLengthText,
@@ -207,7 +206,7 @@ function EntryCell({
             ))}
           </>
         ),
-        occasion: ({ proRate, gives }) => (
+        occasion: ({ proRate, dayCount, gives }) => (
           <>
             {/* With a list, each Case's are in the row below. */}
             {!listsCases(gives) && (
@@ -215,15 +214,24 @@ function EntryCell({
             )}
             <ApprovalLine resolved={resolved} setHere={setHere} />
             <ProRateLine proRate={proRate} setHere={setHere} />
+            {dayCount && (
+              <DaysCountedLine resolved={resolved} setHere={setHere} />
+            )}
           </>
         ),
         // Approval and backdating are fixed for it, so go unsaid.
         arrival: (setting) => (
-          <span
-            className={cn("block text-xs", setHere && "text-muted-foreground")}
-          >
-            {windowText(setting.window)} · {blocksText(setting)}
-          </span>
+          <>
+            <span
+              className={cn(
+                "block text-xs",
+                setHere && "text-muted-foreground",
+              )}
+            >
+              {windowText(setting.window)} · {blocksText(setting)}
+            </span>
+            <DaysCountedLine resolved={resolved} setHere={setHere} />
+          </>
         ),
       })}
     </span>
@@ -544,14 +552,12 @@ function ProtectedDaysRow({
   );
 }
 
-/** A resolved Type's Scheduling rules: nothing where it can't have any, as in calendar days. */
+/** A resolved Type's Scheduling rules: nothing where it isn't counted per Leave year. */
 const schedulingRulesIn = (
   resolved: Resolved | undefined,
 ): readonly SchedulingRule[] | undefined => {
   const counting = resolved && perYearOf(resolved.settings);
-  return counting && takesSchedulingRules(counting.unit ?? "days")
-    ? (counting.schedulingRules ?? [])
-    : undefined;
+  return counting && (counting.schedulingRules ?? []);
 };
 
 /** A rule's key among a Type's Scheduling rules: there's one of each. */

@@ -15,6 +15,13 @@ import type {
   OccasionShown,
 } from "../lib/occasions.ts";
 import { casesOf, listsCases } from "../lib/cases.ts";
+import {
+  countedInFrom,
+  dayCountColumns,
+  type DayCountColumns,
+  dayCountField,
+  dayCountOf,
+} from "../lib/day-counts.ts";
 import { type DeadlineKind, deadlineFrom } from "../lib/deadlines.ts";
 import {
   type Counting,
@@ -80,6 +87,8 @@ const occasionColumns = [
   "typeId",
   "date",
   "unit",
+  "dayCount",
+  "restDay",
   "allowance",
   "allowanceMinutes",
   "proRate",
@@ -93,21 +102,23 @@ const occasionColumns = [
 ] as const;
 
 /** The setting an Occasion fixed, its Allowance in hours in minutes. */
-const settingOf = (row: {
-  unit: FixedOccasionSetting["unit"];
-  allowance: string | null;
-  allowanceMinutes: number | null;
-  proRate: boolean;
-  fullTimeWeekDays: number;
-  fullTimeWeekMinutes: number;
-  deadlineBy: DeadlineKind | null;
-  deadlineCount: number | null;
-  deadlineUnit: WindowCloseUnit | null;
-  mostBlocks: number | null;
-  caseName: string | null;
-}): FixedOccasionSetting => ({
+const settingOf = (
+  row: {
+    unit: FixedOccasionSetting["unit"];
+    allowance: string | null;
+    allowanceMinutes: number | null;
+    proRate: boolean;
+    fullTimeWeekDays: number;
+    fullTimeWeekMinutes: number;
+    deadlineBy: DeadlineKind | null;
+    deadlineCount: number | null;
+    deadlineUnit: WindowCloseUnit | null;
+    mostBlocks: number | null;
+    caseName: string | null;
+  } & DayCountColumns,
+): FixedOccasionSetting => ({
   ...(row.caseName !== null && { caseName: row.caseName }),
-  unit: row.unit,
+  ...countedInFrom(row),
   proRate: row.proRate,
   gives: {
     allowance: heldInMinutes(row.unit)
@@ -132,12 +143,13 @@ const settingOf = (row: {
  * `workingWeek` at its Standard day.
  */
 export function settingsToFix(
-  { unit, proRate, gives }: OccasionSetting,
+  { unit, dayCount, proRate, gives }: OccasionSetting,
   { fullTimeWeek, standardDay }: EffectivePolicy,
   workingWeek: readonly IsoWeekday[],
 ): FixedOccasionSetting[] {
   const shared = {
     unit,
+    ...dayCountField(dayCountOf({ unit, dayCount })),
     proRate: proRate && !countsEveryDay(unit),
     fullTimeWeek: fullTimeWeekOf(
       fullTimeWeek.fullTimeWeek,
@@ -253,12 +265,14 @@ export async function settingFor(
 /** The columns that hold a `setting` an Occasion fixes. */
 const settingColumns = ({
   unit,
+  dayCount,
   proRate,
   gives,
   fullTimeWeek,
   caseName,
 }: FixedOccasionSetting) => ({
   unit,
+  ...dayCountColumns(dayCountOf({ unit, dayCount })),
   allowance:
     heldInMinutes(unit) || gives.allowance === null
       ? null
