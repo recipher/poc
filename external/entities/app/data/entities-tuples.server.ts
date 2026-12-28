@@ -5,7 +5,7 @@
 // `app:files` and `app:entities`. An Archived team's members keep theirs,
 // and an Archived provider's don't. One outbox and this source serve both: a
 // state says which kind it is.
-import { userObject } from "@poc/fga";
+import { knownUserObject } from "@poc/fga";
 import { listCache, type AppGrant, type TupleSource } from "@poc/fga/server";
 import type { Kysely } from "kysely";
 
@@ -26,15 +26,6 @@ export type MemberedType = "operations_team" | "payroll_provider";
 export interface MemberedState {
   type: MemberedType;
   members: string[];
-}
-
-/** The User `email` is to FGA, or undefined if FGA can't know them. */
-function knowable(email: string): string | undefined {
-  try {
-    return userObject(email);
-  } catch {
-    return undefined;
-  }
 }
 
 /** Each kind's records in `ids` there are, by id, with who has access. */
@@ -137,7 +128,7 @@ export const entitiesTuples: TupleSource<DB, MemberedState> = {
 
   related: (id, { type, members }) =>
     members.flatMap((email) => {
-      const user = knowable(email);
+      const user = knownUserObject(email);
       return user
         ? [{ user, relation: "member", object: `${type}:${id}` }]
         : [];
