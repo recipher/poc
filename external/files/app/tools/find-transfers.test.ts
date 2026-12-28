@@ -129,8 +129,8 @@ describe("find_transfers", () => {
         {
           link: pageOf(id),
           direction: "sent",
-          operationsTeam: "UK Payroll Team",
-          counterparty: "Oliver Bennett",
+          from: "UK Payroll Team",
+          to: "Oliver Bennett",
           legalEntity: "Acme Construction Ltd",
           status: "available",
           fileCount: 3,
@@ -154,15 +154,17 @@ describe("find_transfers", () => {
       {
         link: "/files/your-files",
         direction: "sent",
-        operationsTeam: "UK Payroll Team",
-        counterparty: "Oliver Bennett",
+        from: "Oliver Bennett",
+        to: "UK Payroll Team",
         status: "checking",
         canDownload: false,
-        whyNot: "not_available",
+        whyNot: expect.stringContaining("still being checked, or has ended"),
       },
       {
         link: "/files/your-files",
         direction: "received",
+        from: "UK Payroll Team",
+        to: "Oliver Bennett",
         legalEntity: "Acme Construction Ltd",
         status: "available",
         canDownload: true,
@@ -231,7 +233,11 @@ describe("whether they can download it", () => {
 
     for (const who of ["oliver", "alice"] as const) {
       expect((await found(who)).transfers).toMatchObject([
-        { status: "available", canDownload: false, whyNot: "reported" },
+        {
+          status: "available",
+          canDownload: false,
+          whyNot: expect.stringContaining("said it isn't for them"),
+        },
       ]);
     }
     // Its sender still can.
@@ -266,7 +272,9 @@ describe("whether they can download it", () => {
         {
           status: "available",
           canDownload: false,
-          whyNot: "no_overseas_basis",
+          whyNot: expect.stringContaining(
+            "no Overseas basis on record in force",
+          ),
         },
       ]);
     }
@@ -276,7 +284,7 @@ describe("whether they can download it", () => {
     await available(db, storage);
 
     expect((await found("alice")).transfers).toMatchObject([
-      { canDownload: false, whyNot: "not_on_either_side" },
+      { canDownload: false, whyNot: expect.stringContaining("on neither") },
     ]);
     const joined = filesToolsAs(db, storage, {
       grants: administratorIn("UK Payroll Team"),
@@ -295,7 +303,11 @@ describe("whether they can download it", () => {
       .execute();
 
     expect((await found("oliver")).transfers).toMatchObject([
-      { status: "available", canDownload: false, whyNot: "not_available" },
+      {
+        status: "available",
+        canDownload: false,
+        whyNot: expect.stringContaining("still being checked, or has ended"),
+      },
     ]);
   });
 });
@@ -505,6 +517,6 @@ it("fits a full page of the longest names in a result, with its exact total", as
 
   expect(first).toMatchObject({ total: 11, page: 1, pages: 2 });
   expect(first.transfers).toHaveLength(10);
-  expect(first.transfers[0]!.counterparty).toMatch(/^é+…$/);
+  expect(first.transfers[0]!.to).toMatch(/^é+…$/);
   expect(first.bytes).toBeLessThan(resultLimitBytes);
 });

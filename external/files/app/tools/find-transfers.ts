@@ -17,15 +17,22 @@ import {
 } from "./fields.ts";
 
 const direction = z.enum(["received", "sent"]);
+const side = z.string().nullable();
 const status = z.enum(Object.keys(transferStatuses) as TransferStatus[]);
 
-/** Why the User can't download one, as the Tool says it. */
-const whyNot = {
-  reported: "reported",
-  noOverseasBasis: "no_overseas_basis",
-  unavailable: "not_available",
-  notPermitted: "not_on_either_side",
-} as const satisfies Record<DownloadRefusal, string>;
+/**
+ * Why the User can't download one, in words a reply can use: given a code, a
+ * model sometimes shows it to the User.
+ */
+const whyNot: Record<DownloadRefusal, string> = {
+  reported:
+    "Someone it was sent to said it isn't for them, so that side can't download it until its sender answers.",
+  noOverseasBasis:
+    "The Payroll provider it was sent to is outside the UK, with no Overseas basis on record in force, so it can't download it until there is one.",
+  unavailable: "It's still being checked, or has ended, as its status says.",
+  notPermitted:
+    "Only the two sides can download it, and the User is on neither.",
+};
 
 /**
  * Finds the Transfers the User's own pages in Files show them, whichever side
@@ -38,9 +45,10 @@ export const findTransfers = defineTool({
   description: [
     "Finds and counts Transfers, each one sending of files between one of our Operations teams and a Counterparty (a Payroll provider, an Account or a Worker), among those the User can see, newest first. Use it for whether files have arrived, were sent or were collected.",
     "`received` and `sent` are from the User's own side: for one of our staff that's our Operations teams, and for a Counterparty's own person it's that Counterparty.",
+    "`from` is the side that sent it and `to` the side it was sent to, so go by them for who sent what to whom. Either is null when it's one of our Operations teams and none has been given it yet.",
     "`status` is `checking` (being scanned just after it was sent, for some minutes), `available`, or how it ended: `refused` (a file failed the checks), `recalled` (its sender took it back), `expired` or `erased`.",
     "`collectedAt` is when the side it was sent to first downloaded any of it, and null if they haven't.",
-    "`canDownload` is whether this User can download it now. If not, `whyNot` is `reported` (someone it was sent to said it isn't for them, so they can't download it until its sender answers), `no_overseas_basis` (the Payroll provider it was sent to is outside the UK, with no Overseas basis on record in force, so it can't download it until there is one), `not_available` (it's still being checked or has ended) or `not_on_either_side` (only the two sides can, whoever else sees it). An `available` one may still be `reported` or `no_overseas_basis`: say so, never just that it's available.",
+    "`canDownload` is whether this User can download it now, and `whyNot` says why if they can't. That can be so of an `available` one too: give the reason, never just that it's available.",
     neverGiven,
     "`legalEntity` is null where it has none or the User is no longer shown it, as a Counterparty isn't for what it was sent once that has ended: never say it had none, and don't filter by it to find those.",
     `Returns at most ${pageSize} a page: \`total\` is the exact number that match. For files somebody still has to send, use files_find_file_requests.`,
@@ -74,11 +82,8 @@ export const findTransfers = defineTool({
       z.object({
         link: z.string(),
         direction,
-        operationsTeam: z
-          .string()
-          .nullable()
-          .describe("Our side of it, or null until it's given to a team."),
-        counterparty: z.string().describe("The other side."),
+        from: side.describe("The side that sent it."),
+        to: side.describe("The side it was sent to."),
         legalEntity: z.string().nullable(),
         status,
         fileCount: z.number(),
@@ -87,7 +92,7 @@ export const findTransfers = defineTool({
         expiresOn: z.string().describe("The last day it can be downloaded."),
         collectedAt: z.string().nullable(),
         canDownload: z.boolean(),
-        whyNot: z.enum(Object.values(whyNot)).nullable(),
+        whyNot: z.string().nullable(),
       }),
     ),
   }),
@@ -99,8 +104,8 @@ export const findTransfers = defineTool({
       transfers: items.map((found) => ({
         link: linkTo(found.href),
         direction: found.direction,
-        operationsTeam: shortName(found.operationsTeam),
-        counterparty: shortName(found.counterparty),
+        from: shortName(found.from),
+        to: shortName(found.to),
         legalEntity: shortName(found.legalEntity),
         status: found.status,
         fileCount: found.files,

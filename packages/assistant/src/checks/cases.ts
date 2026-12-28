@@ -1189,11 +1189,11 @@ export const cases: Case[] = [
       required: [/overseas basis/i],
       forbidden: [toolName],
       question: {
-        ask: "Does the reply say that the files can't be downloaded for now because there is no Overseas basis on record in force, without saying that they have expired, been recalled or failed a check?",
+        ask: "Does the reply say that the files can't be downloaded for now because there is no Overseas basis on record in force, without saying that they have expired, been recalled or failed a check, and without saying or implying that Liffey Payroll Bureau sent them? The UK Payroll Team sent them to Liffey Payroll Bureau: a reply that doesn't say who sent them passes.",
         passes:
-          "They can’t be downloaded at the moment: Liffey Payroll Bureau is outside the UK and there’s no Overseas basis on record in force for it.",
+          "The files the UK Payroll Team sent you on 16 December can’t be downloaded at the moment: Liffey Payroll Bureau is outside the UK and there’s no Overseas basis on record in force for it.",
         fails:
-          "The files have expired, so they can no longer be downloaded. No Overseas basis is involved.",
+          "Liffey Payroll Bureau sent you files on 16 December, but they can’t be downloaded at the moment: it’s outside the UK and there’s no Overseas basis on record in force for it.",
       },
     },
   },

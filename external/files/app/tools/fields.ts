@@ -33,7 +33,7 @@ export const sharedInput = {
 
 /** What neither Tool gives, for its description. */
 export const neverGiven =
-  "No title, message or file name is ever given, nor who sent, asked for or downloaded anything: say that the page at its `link` is where to look.";
+  "No title, message or file name is ever given, nor which person sent, asked for or downloaded anything: say that the page at its `link` is where to look.";
 
 /** `href`, an address in Files, as the Shell's path to it. */
 export function linkTo(href: string): string {

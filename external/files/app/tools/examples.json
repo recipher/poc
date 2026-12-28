@@ -9,8 +9,8 @@
         {
           "link": "/files/transfers/01KJ4M8Z2B3W5Q6R7T8V9TR004",
           "direction": "received",
-          "operationsTeam": "UK Payroll Team",
-          "counterparty": "Northgate Payroll Services",
+          "from": "Northgate Payroll Services",
+          "to": "UK Payroll Team",
           "legalEntity": "Acme Construction Ltd",
           "status": "available",
           "fileCount": 3,
@@ -24,8 +24,8 @@
         {
           "link": "/files/transfers/01KJ4M8Z2B3W5Q6R7T8V9TR006",
           "direction": "received",
-          "operationsTeam": "UK Payroll Team",
-          "counterparty": "Northgate Payroll Services",
+          "from": "Northgate Payroll Services",
+          "to": "UK Payroll Team",
           "legalEntity": "Acme Construction Ltd",
           "status": "refused",
           "fileCount": 1,
@@ -34,7 +34,7 @@
           "expiresOn": "2027-03-14",
           "collectedAt": null,
           "canDownload": false,
-          "whyNot": "not_available"
+          "whyNot": "It's still being checked, or has ended, as its status says."
         }
       ]
     },
@@ -54,8 +54,8 @@
         {
           "link": "/files/your-files",
           "direction": "received",
-          "operationsTeam": "UK Payroll Team",
-          "counterparty": "Liffey Payroll Bureau",
+          "from": "UK Payroll Team",
+          "to": "Liffey Payroll Bureau",
           "legalEntity": "Acme Construction Ireland Ltd",
           "status": "available",
           "fileCount": 1,
@@ -64,7 +64,7 @@
           "expiresOn": "2027-03-16",
           "collectedAt": null,
           "canDownload": false,
-          "whyNot": "no_overseas_basis"
+          "whyNot": "The Payroll provider it was sent to is outside the UK, with no Overseas basis on record in force, so it can't download it until there is one."
         }
       ]
     },
@@ -77,8 +77,8 @@
         {
           "link": "/files/your-files",
           "direction": "received",
-          "operationsTeam": "UK Payroll Team",
-          "counterparty": "Callum Reid",
+          "from": "UK Payroll Team",
+          "to": "Callum Reid",
           "legalEntity": "Recipher Ltd",
           "status": "available",
           "fileCount": 1,
@@ -87,7 +87,7 @@
           "expiresOn": "2027-03-15",
           "collectedAt": null,
           "canDownload": false,
-          "whyNot": "reported"
+          "whyNot": "Someone it was sent to said it isn't for them, so that side can't download it until its sender answers."
         }
       ]
     }

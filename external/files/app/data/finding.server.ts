@@ -69,9 +69,12 @@ export interface Found<Item> {
 /** A Transfer the User may know of, and nothing of what it held. */
 export interface FoundTransfer {
   direction: FoundDirection;
-  counterparty: string;
-  /** Its Operations team's name now, or `null` until it has one. */
-  operationsTeam: string | null;
+  /**
+   * The names of the side that sent it and the one it's to: ours is its
+   * Operations team's now, or `null` until it has one.
+   */
+  from: string | null;
+  to: string | null;
   /** Its legal name: `null` for none, or once it's hidden from the User. */
   legalEntity: string | null;
   status: TransferStatus;
@@ -238,8 +241,9 @@ export async function findTransfers(
     items: await Promise.all(
       found.items.map(async ({ row, kinds, collectedAt }) => ({
         direction: row.way,
-        counterparty: row.who,
-        operationsTeam: row.operationsTeamName,
+        ...(row.direction === "out"
+          ? { from: row.operationsTeamName, to: row.who }
+          : { from: row.who, to: row.operationsTeamName }),
         legalEntity: row.about,
         status: row.status,
         files: kinds.length,
