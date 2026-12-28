@@ -1,6 +1,6 @@
 # Sample files
 
-Made-up files from real programs, for the tests of Files' own check (`app/lib/file-check`). The password is `password`.
+Made-up files from real programs, for the tests of Files' own check (`app/lib/file-check`). The password is `password`, or `Vq7-rimpled-Oboe-41zx` for the `strong` ones, which no scanner will guess.
 
 | Files                                                             | Written by                                                                |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -11,4 +11,7 @@ Made-up files from real programs, for the tests of Files' own check (`app/lib/fi
 | `valid.zip`, `protected.zip`                                      | Info-ZIP                                                                  |
 | `protected-aes.zip`                                               | 7-Zip, with AES-256                                                       |
 | `valid-mac.doc`, `valid-mac.docx`, `valid.jpg`, `valid.heic`      | macOS, by `textutil` and `sips`                                           |
+| `strong.pdf`                                                      | pypdf, with AES-256                                                       |
+| `strong.xlsx`, `strong.docx`                                      | msoffcrypto-tool                                                          |
+| `strong.zip`, `strong-aes.zip`                                    | Info-ZIP, and pyzipper with AES-256                                       |
 | `valid.png`                                                       | A script                                                                  |

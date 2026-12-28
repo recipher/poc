@@ -20,7 +20,7 @@ Locally (`sst dev`, Isolation, tests and e2e) nothing in AWS is made for the dat
 
 ## 2026-12-05: inside the account's default VPC
 
-The AWS account's policy denies `ec2:CreateVpc`, so a stage can't create a VPC of its own (SST's `Vpc` component creates one). Each deployed stage instead builds its network inside the account's existing default VPC, in `infra/vpc.ts`: two private subnets in two AZs with their own route table, one fck-nat instance in a default public subnet, the DynamoDB gateway endpoint on the private route table only, and a security group that the clusters, migrators and App servers share. The default VPC's own subnets and main route table are left alone.
+The AWS account's policy denies `ec2:CreateVpc`, so a stage can't create a VPC of its own (SST's `Vpc` component creates one). Each deployed stage instead builds its network inside the account's existing default VPC, in `infra/vpc.ts`: two private subnets in two AZs with their own route table, one fck-nat instance in a default public subnet, the gateway endpoints for DynamoDB and S3 on the private route table only, and a security group that the clusters, migrators and App servers share. The default VPC's own subnets and main route table are left alone.
 
 - **Each stage's subnet ranges are listed by hand.** `infra/vpc.ts` maps each deployed stage to two CIDRs inside the default VPC, above its default subnets and clear of every other stage's. Deploying a stage that isn't in the map fails until it's added.
 - **One NAT instance per stage**, in one AZ, as above.

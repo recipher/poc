@@ -2,7 +2,7 @@
 
 Files is the fifth **External App**: a React Router App the Shell frames at `/files`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)), as [Holidays](../holidays/README.md), [Entities](../entities/README.md), [Time](../time/README.md) and [Track](../track/README.md) are. It's where our **Operations teams** exchange files with **Payroll providers**, **Accounts** and **Workers** ([the glossary](../../docs/glossary/files.md), ADRs 0109 to 0118). It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks.
 
-**So far it sends, checks, downloads, recalls, erases, asks and lists**: an **Operations team member** sends a **Transfer** to a **Counterparty**, and once it's checked it becomes **Available**, when its files can be downloaded, or **Refused**. A Counterparty's people do the same the other way. For our staff, `/` is [To do](#to-do), `/everything` lists every Transfer and **File request** they may see, `/transfers/new` sends one, and each has a page of its own, as each [Counterparty](#a-counterpartys-page-for-our-staff) does. A Counterparty has one page, `/your-files`, and sends from `/your-files/send`. At `/downloads` an **Administrator** looks up one person's **Downloads**. A team asks for files with a **File request**, at `/requests/new`. It has no Events, **Tools**, **Notifications** or Nudges, and no storage on a deployed stage.
+**So far it sends, checks, downloads, recalls, erases, asks and lists**: an **Operations team member** sends a **Transfer** to a **Counterparty**, and once it's checked it becomes **Available**, when its files can be downloaded, or **Refused**. A Counterparty's people do the same the other way. For our staff, `/` is [To do](#to-do), `/everything` lists every Transfer and **File request** they may see, `/transfers/new` sends one, and each has a page of its own, as each [Counterparty](#a-counterpartys-page-for-our-staff) does. A Counterparty has one page, `/your-files`, and sends from `/your-files/send`. At `/downloads` an **Administrator** looks up one person's **Downloads**. A team asks for files with a **File request**, at `/requests/new`. It has no Events, **Tools**, **Notifications** or Nudges.
 
 What every External App shares, its setup, running it, its database, its checks and its vendored `@poc/*`, is in [docs/external-apps.md](../../docs/external-apps.md): this README holds what is Files' own.
 
@@ -162,7 +162,7 @@ A clean scan isn't enough: the scanner can't say that every protected file has a
 - **A PDF that opens freely but limits printing or editing** is encrypted too, and is refused: only decrypting it would tell the two apart.
 - **What it lets through**: a ZIP inside a ZIP, which it doesn't open, and old macros in an `xls` or `doc`, which are the scanner's to judge. Of a CSV, text or XML file over 2 MB it reads eight pieces, from the first to the last.
 
-`db/scan-results.ts` is the Lambda handler for a deployed stage's queue, named by `FILES_SCAN_RESULTS_QUEUE_URL`. `infra/` declares neither.
+On a deployed stage, `FilesScanResultsSubscriber` (`db/scan-results.ts`, declared in `infra/scan-results.ts`) takes both messages from `FilesScanResults`, one at a time. GuardDuty puts its answers on the AWS account's default bus, which every stage shares, so a rule takes those about this stage's bucket alone. A message that fails five times, or an answer the rule can't deliver, goes to `FilesFailedScanResults`, kept 14 days. **Nothing raises an alarm when one does.** A Transfer whose last delayed check is there stays Checking until it's redriven. The Lambda logs each answer, by the file's random key. It keeps none about a file Files didn't name, such as GuardDuty's own test object.
 
 ### The stand-in scanner
 
@@ -279,7 +279,7 @@ An Operations team member asks a Counterparty for certain File kinds, with a tit
 
 ## Storage
 
-`FilesStorage` links the bucket. Under `sst dev`, and so in Isolation, in `npm test` and in e2e, it's in [RustFS](https://rustfs.com), pinned in `storage/compose.yaml`, in a container of Files' own: Compose project `poc-files-storage`, on port 9186 of this machine alone. `npm run dev` starts it in its `Storage` pane. A deployed stage has no `FilesStorage`, so sending there fails, and so does each run of the hourly job.
+`FilesStorage` links the bucket. Under `sst dev`, and so in Isolation, in `npm test` and in e2e, it's in [RustFS](https://rustfs.com), pinned in `storage/compose.yaml`, in a container of Files' own: Compose project `poc-files-storage`, on port 9186 of this machine alone. `npm run dev` starts it in its `Storage` pane.
 
 | Bucket         | For                     | Made by                                         |
 | -------------- | ----------------------- | ----------------------------------------------- |
@@ -287,7 +287,39 @@ An Operations team member asks a Counterparty for certain File kinds, with a tit
 | `files-e2e`    | e2e                     | `e2e/storage.ts`, afresh each run               |
 | `files-test-…` | one test file           | `testStorage()`, which drops it after the tests |
 
-`storage/bucket.ts` holds each one's rules: CORS for Files' own pages, and the policy that nobody reads a file not tagged clean, but the stand-in scanner, which the local policy knows by its user agent. Run `npm run storage:up` again if the scanner says Access Denied: a bucket made before the scanner has the older policy. Both `storage:up` and e2e put the seeded Transfers' files there (`storage/seeded-files.ts`). Until they're there, downloading one says that it couldn't be. The seeded Checking ones last only until the stand-in scanner runs: they become Available, or Refused if it starts too late for them or their files aren't there. `npm run storage:down` stops the container, and with `-- -v` deletes its files too. Neither touches the platform's containers.
+`storage/bucket.ts` holds each local one's rules: CORS for Files' own pages, and the policy that nobody reads a file not tagged clean, but the stand-in scanner, which the local policy knows by its user agent. Run `npm run storage:up` again if the scanner says Access Denied: a bucket made before the scanner has the older policy. Both `storage:up` and e2e put the seeded Transfers' files there (`storage/seeded-files.ts`). Until they're there, downloading one says that it couldn't be. The seeded Checking ones last only until the stand-in scanner runs: they become Available, or Refused if it starts too late for them or their files aren't there. `npm run storage:down` stops the container, and with `-- -v` deletes its files too. Neither touches the platform's containers.
+
+### On a deployed stage
+
+`infra/storage.ts` declares a private S3 bucket of the stage's own, encrypted with its own KMS key, `FilesKey`, and scanned by GuardDuty ([ADR 0112](../../docs/adr/0112-files-go-straight-to-s3-are-scanned-by-guardduty-and-refused-when-they-cant-be-read.md)). A personal stage has none of it.
+
+- **Its policy** (`deployedBucketPolicy`) refuses everyone what isn't over HTTPS, reading a file GuardDuty hasn't tagged clean, and tagging a file at all, but for GuardDuty's role. Whoever runs the AWS account is refused too, though they could change the policy.
+- **Nothing brings a deleted file back**: no versioning, Object Lock or backup. The hourly job deletes files, and a lifecycle rule deletes any over 95 days old.
+- **`FilesStorage` grants nothing.** Each Lambda is given only its own actions, in `infra/storage-access.ts`.
+- **To cut off every file at once**, disable `FilesKey`. Enabling it brings them back.
+- **Production** keeps the bucket, its rules and its key if the stage is removed. Any other stage's are deleted with their files, so no other stage may hold a real one. Production also has `FilesTrail` (`infra/trail.ts`), CloudTrail's record of every request for a file, in a bucket where each log is locked for a year. **Nobody can empty that bucket early**, or delete it until its last log is a year old ([ADR 0114](../../docs/adr/0114-every-download-is-recorded-apart-from-history-or-refused-and-cloudtrail-watches-the-bucket.md)).
+
+### Checking a deployed stage's storage
+
+`npm run storage:check` (`storage/check.ts`) tries what only AWS can prove, with made-up files, on `qa` alone: it refuses production and every other stage. **Run it before Files is first released, and again whenever its storage or scanning changes**: `infra/storage.ts`, `infra/scan-results.ts`, `storage/bucket.ts`, how links are signed, the formats or sizes Files takes, or the AWS provider's version. Run it from `external/files/`, with the AWS credentials you deploy with:
+
+```sh
+npx sst shell --stage qa -- npm run storage:check
+```
+
+It says what it will do and asks before doing it. It then checks:
+
+- **A signed upload**: S3 takes the file signed for, once, and nothing with another SHA-256, size or type.
+- **Scans**: how long each takes, up to a file of 100 MB, that each file is tagged, and that each answer reaches the Lambda.
+- **Answers**: the EICAR test virus is found, and a file of each format isn't refused for nothing.
+- **Files with a password**: which GuardDuty spots, and that Files' own check refuses the rest. GuardDuty [tries common passwords](https://docs.aws.amazon.com/guardduty/latest/ug/s3-malware-protection-capability.html), so it may open the `protected` ones and call them clean. The `strong` ones say what it spots.
+- **A second scan** of a file scanned already, asked for as you, not as the Lambda.
+- **The policy, KMS and the bucket's settings**, and that the stage's rule takes its own bucket's answers alone.
+
+It takes a few minutes, or up to an hour if scans don't come, and exits with 1 if anything failed. Its files are all under `storage-check/`, belong to no Transfer, and are deleted at the end, after Ctrl-C too. If it's killed, the next run deletes them once they're an hour old. Files mustn't be under Maintenance, which holds the answers back.
+
+- **If GuardDuty itself is on in the AWS account**, the test virus raises a finding for each of its two files. Tell whoever watches them first.
+- **It signs links and reads as you**, so it can't show that Files' server and Lambda have the permissions they need. Sending a Transfer in the browser, seeing it become Available and downloading it does.
 
 ## Copies
 
@@ -321,7 +353,7 @@ Set up as [every External App is](../../docs/external-apps.md#setup), with `file
 - **Its Auth0 deploy client**, `poc-files-deploy`, on each Auth0 tenant ([The deploy client](../../docs/external-apps.md#the-deploy-client)). Its secrets are `Auth0Domain`, `Auth0ClientId` and `Auth0ClientSecret`.
 - **Its FGA client**, `files`, on `qa`'s and production's stores, with only the “Read and query” permission ([FGA](../../docs/external-apps.md#fga)). Its secrets are `FgaFilesClientId` and `FgaFilesClientSecret`. Personal stages need none.
 
-The AWS resources a deploy creates are Files' server (the `Files` site's Lambda and its assets, in the platform's private subnets), its database (`FilesSecurityGroup`, `FilesCluster`, its database `filesdb`, `FilesMigrator` and its invocation, `FilesMigration`: [On deployed stages](../../docs/external-apps.md#on-deployed-stages)), its subscriber (`FilesSubscriber`, its queues `FilesEvents` and `FilesFailedEvents`, its rule on the platform's Bus and `FilesEventSourceMapping`), its outbox's sweep, `FilesOutboxSweep`, its hourly job, `FilesHourlyJob`, their IAM roles and, on `qa`, its certificate, DNS record and CloudFront distribution. In Auth0 it creates Files' client, its credentials and its enablement on the database connection. The subscriber, the sweep and the hourly job make its row in the platform's `infra/writers.ts`.
+The AWS resources a deploy creates are Files' server (the `Files` site's Lambda and its assets, in the platform's private subnets), its database (`FilesSecurityGroup`, `FilesCluster`, its database `filesdb`, `FilesMigrator` and its invocation, `FilesMigration`: [On deployed stages](../../docs/external-apps.md#on-deployed-stages)), its subscriber (`FilesSubscriber`, its queues `FilesEvents` and `FilesFailedEvents`, its rule on the platform's Bus and `FilesEventSourceMapping`), its outbox's sweep, `FilesOutboxSweep`, its hourly job, `FilesHourlyJob`, its storage ([On a deployed stage](#on-a-deployed-stage): `FilesBucket`, `FilesKey`, GuardDuty's plan `FilesMalwareProtection` and its role `FilesScannerRole`, and on production `FilesTrail` and its log bucket), its scan results (`FilesScanResultsSubscriber`, its queues `FilesScanResults` and `FilesFailedScanResults`, its rule on the account's default bus and `FilesScanResultsEventSourceMapping`), their IAM roles and, on `qa`, its certificate, DNS record and CloudFront distribution. In Auth0 it creates Files' client, its credentials and its enablement on the database connection. The two subscribers, the sweep and the hourly job make its row in the platform's `infra/writers.ts`.
 
 The migrator and the sweep link the platform's Bus (`platformBus()`, `events:PutEvents` only). Nothing in Files announces an Event yet, so the outbox stays empty, and neither the server nor the subscriber links the Bus.
 
@@ -334,8 +366,9 @@ The migrator and the sweep link the platform's Bus (`platformBus()`, `events:Put
 Every step is by hand: nothing deploys for you.
 
 1. Make both clients above, and set their five secrets for the stage.
-2. Deploy the platform, from a commit with Files' Admission, then Files.
+2. Deploy the platform, from a commit with Files' Admission and the S3 endpoint in `infra/vpc.ts`, then Files.
 3. Once every one of Files' Lambdas is up, so it's listening, run Account's, Worker's and Entities' `npm run announce` on the stage ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)), which fill its Copies. Run one again whenever a Copy of its App's records is stale.
+4. On `qa`, [check its storage](#checking-a-deployed-stages-storage), before anyone but an Administrator sees Files.
 
 **Removing a stage** goes the other way: remove Files' stage before the platform's, since its cluster sits in the platform's subnets.
 
@@ -353,7 +386,7 @@ They go in at `version` 0, so any Event replaces one. The Workers' Pay groups ar
 
 ## Maintenance
 
-Files honours Maintenance [as every External App does](../../docs/external-apps.md#maintenance): its server shows the maintenance page, `FilesOutboxSweep` and `FilesHourlyJob` skip their runs, and `FilesSubscriber` is paused, its Events waiting on `FilesEvents`.
+Files honours Maintenance [as every External App does](../../docs/external-apps.md#maintenance): its server shows the maintenance page, `FilesOutboxSweep` and `FilesHourlyJob` skip their runs, and `FilesSubscriber` and `FilesScanResultsSubscriber` are paused, their messages waiting on `FilesEvents` and `FilesScanResults`. So a Transfer stays Checking meanwhile, and one sent over 30 minutes before Files reopens may be Refused.
 
 ## Checks
 

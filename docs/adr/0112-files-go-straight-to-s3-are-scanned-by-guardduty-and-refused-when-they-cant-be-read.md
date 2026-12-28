@@ -12,9 +12,9 @@ An App's server takes about 4.5 MB per upload, and the files in a **Transfer** m
 
 **A file is only ever saved, never displayed.** Every link is signed to answer with `Content-Disposition: attachment` and the type `application/octet-stream`, whatever the file's format, and its holder can't change either. So nothing uploaded can run in the browser, even if it got past both checks. The file keeps its name and extension. Files has no previews.
 
-**Two locks keep a file unread until it's clean.** The bucket's policy denies reading any file GuardDuty hasn't tagged `NO_THREATS_FOUND`, to everyone but GuardDuty, and only GuardDuty may set that tag. The App signs a link only while the Transfer is **Available**.
+**Two locks keep a file unread until it's clean.** The bucket's policy denies reading any file GuardDuty hasn't tagged `NO_THREATS_FOUND`, to everyone but GuardDuty, and only GuardDuty may tag a file at all. The App signs a link only while the Transfer is **Available**.
 
-**A clean scan isn't enough.** GuardDuty says it can't detect a password on every format, so Files then reads each file itself. It refuses one with a password, one whose contents don't match its type, and a ZIP that lists a program, script or macro-enabled file. It reads only the headers that say so, within limits, and refuses a file it can't parse safely.
+**A clean scan isn't enough.** GuardDuty tries common passwords, and says it can't detect a password on every format, so Files then reads each file itself. It refuses one with a password, one whose contents don't match its type, and a ZIP that lists a program, script or macro-enabled file. It reads only the headers that say so, within limits, and refuses a file it can't parse safely.
 
 **No answer is a refusal.** AWS publishes no scan time, and a result may never come. A failed scan, or 15 minutes' silence, asks for one more. A Transfer still Checking 30 minutes after it was sent is Refused, and a later answer is ignored. Delayed messages on the queue of scan results do the timing, so nothing polls the database and it can still pause.
 
