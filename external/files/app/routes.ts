@@ -11,6 +11,7 @@ export default [
     index("routes/home.tsx"),
     route("transfers/new", "routes/new-transfer.tsx"),
     route("transfers/:transferId", "routes/transfer.tsx"),
+    route("downloads", "routes/person-downloads.tsx"),
   ]),
   // What the send form asks: what to look at before sending, and a link
   // before each upload.

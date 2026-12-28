@@ -23,6 +23,13 @@ import {
   type RequestedFrom,
 } from "./downloads.server.ts";
 import type { FileStorage, SignedUpload } from "./file-storage.server.ts";
+import {
+  findPeople,
+  isAdministrator,
+  type PersonDownloads,
+  personDownloads,
+  type PersonDownloadsRequest,
+} from "./person-downloads.server.ts";
 import type { Sender } from "./recipient.server.ts";
 import { type Review, reviewTransfer } from "./review.server.ts";
 import {
@@ -45,6 +52,7 @@ export type {
   Download,
   RequestedFrom,
   Named,
+  PersonDownloads,
   Review,
   SignedUpload,
   Transfer,
@@ -103,6 +111,20 @@ export interface FilesData {
     request: DownloadRequest,
     from: RequestedFrom,
   ): Promise<Result<string, DownloadRefusal>>;
+  /** Whether the User is an Administrator, who may look someone up. */
+  isAdministrator(): Promise<boolean>;
+  /**
+   * Everyone who has used Files under `email`, now or before, by their name
+   * and email now: usually one, as an email can pass to someone else.
+   */
+  findPeople(email: string): Promise<Result<Author[], "notPermitted">>;
+  /**
+   * A page of one person's Downloads, of any Transfer, or `undefined` when
+   * Files knows nobody by that id.
+   */
+  personDownloads(
+    request: PersonDownloadsRequest,
+  ): Promise<Result<PersonDownloads | undefined, "notPermitted">>;
 }
 
 /** The request's Files data, set by the root's middleware. */
@@ -150,5 +172,8 @@ export function createFilesData(
     signUpload: (request) => signUpload(sender, request),
     send: (request) => sendTransfer(sender, request),
     download: (request, from) => downloadFile(sender, request, from),
+    isAdministrator: () => isAdministrator(asker),
+    findPeople: (email) => findPeople(db, asker, email),
+    personDownloads: (request) => personDownloads(db, asker, request),
   };
 }

@@ -2,7 +2,7 @@
 
 Files is the fifth **External App**: a React Router App the Shell frames at `/files`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)), as [Holidays](../holidays/README.md), [Entities](../entities/README.md), [Time](../time/README.md) and [Track](../track/README.md) are. It's where our **Operations teams** exchange files with **Payroll providers**, **Accounts** and **Workers** ([the glossary](../../docs/glossary/files.md), ADRs 0109 to 0118). It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks.
 
-**So far it sends, checks and downloads**: an **Operations team member** sends a **Transfer** to a **Counterparty**, and once it's checked it becomes **Available**, when its files can be downloaded, or **Refused**. `/` lists the Transfers the User may see, `/transfers/new` sends one, and each has a page of its own. It has no pages for a Counterparty, **File requests**, Events, **Tools**, **Notifications** or Nudges, and no storage on a deployed stage.
+**So far it sends, checks and downloads**: an **Operations team member** sends a **Transfer** to a **Counterparty**, and once it's checked it becomes **Available**, when its files can be downloaded, or **Refused**. `/` lists the Transfers the User may see, `/transfers/new` sends one, and each has a page of its own. At `/downloads` an **Administrator** looks up one person's **Downloads**. It has no pages for a Counterparty, **File requests**, Events, **Tools**, **Notifications** or Nudges, and no storage on a deployed stage.
 
 What every External App shares, its setup, running it, its database, its checks and its vendored `@poc/*`, is in [docs/external-apps.md](../../docs/external-apps.md): this README holds what is Files' own.
 
@@ -17,6 +17,7 @@ What every External App shares, its setup, running it, its database, its checks 
   - `file-storage.server.ts`, how files get into storage, and `stored-files.server.ts`, those that are there.
   - `scan-results.server.ts`, what ends **Checking** ([Checking](#checking)), with `guardduty.server.ts`, the scanner's message, `file-scans.server.ts`, what it has said of each file, and `checks.server.ts`, the delayed checks and their times.
   - `downloads.server.ts`, handing a file over and what's kept of it, and `download-access.server.ts`, whether someone may have it now ([Downloading](#downloading)).
+  - `person-downloads.server.ts`, one person's Downloads across every Transfer ([Looking someone up](#looking-someone-up)).
   - `transfer-reads.server.ts`, the list and the page.
 - **The send form**: `app/components/send-form.tsx`, its three steps: the recipient (`recipient-fields.tsx`, `counterparty-picker.tsx`), the files and words (`files-field.tsx`, `words-fields.tsx`) and the review (`send-review.tsx`, `review-warnings.tsx`), what it asks as it goes (`app/lib/use-review.ts`), and what Send does (`app/lib/use-send.ts`, `app/lib/upload.ts`).
 - **Files' own check** of what's in a file: `app/lib/file-check/`, in the browser (`app/lib/problem-inside.ts`) and on the server alike ([Files' own check](#files-own-check)).
@@ -146,6 +147,14 @@ The page opens the link in a hidden frame. A file never loads as a page, so a fr
 - **Collected** is worked out from them, and counts only the side a Transfer is to.
 - **A refusal** is only a line in the server's log, with the file's id, the User's and why. `logsRefusedDownloads`, before the App gate, logs those the gate refuses.
 
+### Looking someone up
+
+At `/downloads`, the Downloads Section, an **Administrator** looks up one person's Downloads in every Transfer, newest first, between two days in UK time ([ADR 0114](../../docs/adr/0114-every-download-is-recorded-apart-from-history-or-refused-and-cloudtrail-watches-the-bucket.md)). Nobody else sees the Section, and the page and its data refuse them, whoever they are in FGA (`isAdministrator`).
+
+- **By any email they've had**: `findPeople` looks in `people.known_emails`, and at the emails Downloads were made under, then reads by Auth0 id. An email that has been several people's asks which. One they had only before they first used Files, and that no Download holds, finds nobody, since Files keeps nothing about anyone who hasn't used it.
+- **The email is posted**, never in the address, which holds the person's Auth0 id and the dates: the Shell gives a page's address to the Assistant and to Trails ([ADR 0117](../../docs/adr/0117-files-announces-what-happened-to-a-transfer-never-what-was-in-it.md)).
+- **An Erased Transfer** shows neither its title nor its file's name.
+
 ## Storage
 
 `FilesStorage` links the bucket. Under `sst dev`, and so in Isolation, in `npm test` and in e2e, it's in [RustFS](https://rustfs.com), pinned in `storage/compose.yaml`, in a container of Files' own: Compose project `poc-files-storage`, on port 9186 of this machine alone. `npm run dev` starts it in its `Storage` pane. A deployed stage has no `FilesStorage`, so sending there fails.
@@ -177,10 +186,10 @@ The page opens the link in a hidden frame. A file never loads as a page, so a fr
 
 ## People
 
-`people` holds a row for each person who has used Files, by their Auth0 id, with their name and email now, so Files can reach someone whose record of a **Download**, say, holds an old email.
+`people` holds a row for each person who has used Files, by their Auth0 id, with their name and email now, and every email Files knows they've had (`known_emails`), so Files can reach someone whose record of a **Download**, say, holds an old email, and an Administrator can find them under one.
 
 - **As they use Files**: once the App gate lets a request in, its User's row is added, or updated if their name or email differs. Nobody the gate refuses is kept.
-- **On Settings' `Email changed`**: the row moves to the new email, and both emails' cached lists are cleared. It applies by when the change was confirmed, so a repeat or an older one changes nothing, and it adds nobody who hasn't used Files.
+- **On Settings' `Email changed`**: the row moves to the new email, and both emails' cached lists are cleared. It applies by when the change was confirmed, so a repeat or an older one changes nothing but the emails they've had, and it adds nobody who hasn't used Files.
 - **A Session from before an Email change**, on another device, still carries the old email, so using Files with the email a person was last moved from doesn't put it back.
 
 ## Setup
@@ -235,4 +244,4 @@ Files' suite runs as [every External App's](../../docs/external-apps.md#e2e) doe
 - **Its servers**: the stub at `https://localhost:5389`, and Files at `http://files.poc.localhost:5388`.
 - **Its database** is `files_e2e`, seeded with `localSeed`, and **its bucket and FGA store** are both `files-e2e`.
 - **Its Users**: `alice`, an Administrator in no Operations team, signs in by default, `olivia` is a member of the UK Payroll Team and sends to Oliver Bennett, a seeded Worker, and `will`, a Worker, is refused.
-- **Its specs**, in `e2e/tests/`: `sign-in.spec.ts`, where alice signs in and out, and will sees Not permitted, `send.spec.ts`, where olivia sends a Transfer, alice sees that it exists but not its message, and olivia hears which files have a password before uploading them, `checking.spec.ts`, where the stand-in scanner makes one Available and has others Refused, and `download.spec.ts`, where olivia downloads a file, storage refuses one, and one is asked for once her Session has ended. The last two send to an Account (`e2e/send.ts`), so that olivia has never sent Oliver Bennett anything in `send.spec.ts`.
+- **Its specs**, in `e2e/tests/`: `sign-in.spec.ts`, where alice signs in and out, and will sees Not permitted, `send.spec.ts`, where olivia sends a Transfer, alice sees that it exists but not its message, and olivia hears which files have a password before uploading them, `checking.spec.ts`, where the stand-in scanner makes one Available and has others Refused, `download.spec.ts`, where olivia downloads a file, storage refuses one, and one is asked for once her Session has ended, and `person-downloads.spec.ts`, where alice looks up what olivia downloaded, and olivia can't. The last three send to an Account (`e2e/send.ts`), so that olivia has never sent Oliver Bennett anything in `send.spec.ts`.

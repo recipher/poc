@@ -14,6 +14,11 @@ import NewTransfer, {
   loader as newTransferLoader,
   meta as newTransferMeta,
 } from "../routes/new-transfer";
+import PersonDownloads, {
+  action as personDownloadsAction,
+  loader as personDownloadsLoader,
+  meta as personDownloadsMeta,
+} from "../routes/person-downloads";
 import Sections, { loader as sectionsLoader } from "../routes/sections";
 import Transfer, {
   loader as transferLoader,
@@ -90,6 +95,13 @@ export function renderAt(url: string, options: RenderOptions) {
                 Component: Transfer,
                 loader: transferLoader,
                 meta: transferMeta,
+              },
+              {
+                path: "downloads",
+                Component: PersonDownloads,
+                loader: personDownloadsLoader,
+                action: personDownloadsAction,
+                meta: personDownloadsMeta,
               },
             ],
           },
