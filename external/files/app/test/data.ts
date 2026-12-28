@@ -1,10 +1,11 @@
 // Files' data seam for tests: `createFilesData` over a test database and
 // bucket, as a User FGA grants `grants`.
-import type { Asker } from "@poc/fga";
+import { type Asker, FgaUnavailable, type UserLister } from "@poc/fga";
 import { administratorGrants, fakeAsker, type Grants } from "@poc/fga/testing";
 import type { Kysely } from "kysely";
 
 import {
+  seededAccounts,
   seededLegalEntities,
   seededOperationsTeams,
   seededWorkers,
@@ -54,6 +55,31 @@ export function administratorIn(...teams: string[]): Grants {
   });
 }
 
+/**
+ * A lister that answers from `openers`, each object's emails, and otherwise
+ * that a seeded Worker or Account's own people can open its files, and one
+ * member of anything else.
+ */
+export function fakeLister(
+  openers: Record<string, string[]> = {},
+  { unavailable = false }: { unavailable?: boolean } = {},
+): UserLister {
+  const seeded = Object.fromEntries([
+    ...seededWorkers.map(({ id, email }) => [`worker:${id}`, [email]]),
+    ...seededAccounts.map(({ id, ownerEmail, memberEmails }) => [
+      `account:${id}`,
+      [ownerEmail, ...memberEmails],
+    ]),
+  ]) as Record<string, string[]>;
+  return {
+    async usersOf(object, relation) {
+      if (unavailable) throw new FgaUnavailable("unavailable (fakeLister)");
+      if (relation !== "can_exchange_files") return [];
+      return openers[object] ?? seeded[object] ?? ["pat@provider.example"];
+    },
+  };
+}
+
 /** What `filesDataOf` takes. */
 export interface FilesDataOptions {
   user?: typeof testUser;
@@ -62,6 +88,8 @@ export interface FilesDataOptions {
   /** Whether FGA doesn't answer. */
   unavailable?: boolean;
   asker?: Asker;
+  /** Who can exchange each Counterparty's files, by its FGA object. */
+  openers?: Record<string, string[]>;
 }
 
 /** Files' data over `db` and `storage`, for a User. */
@@ -73,25 +101,31 @@ export function filesDataOf(
     grants = memberGrants("UK Payroll Team"),
     unavailable = false,
     asker = fakeAsker(grants, { unavailable }),
+    openers,
   }: FilesDataOptions = {},
 ) {
-  return createFilesData(db, { user, asker, storage });
+  return createFilesData(db, {
+    user,
+    asker,
+    lister: fakeLister(openers, { unavailable }),
+    storage,
+  });
 }
 
 /** Oliver Bennett, about the Legal Entity that employs him: the UK team's. */
-export const oliver: Recipient = {
+export const oliver = {
   legalEntityId: legalEntityId("Acme Construction Ltd"),
   counterparty: {
     type: "worker",
     id: seededWorkers.find(({ name }) => name === "Oliver Bennett")!.id,
   },
-};
+} satisfies Recipient;
 
 /** Uploads a made-up file named `name` for `recipient`: its receipt. */
 export async function upload(
   files: FilesData,
   name: string,
-  recipient = oliver,
+  recipient: Recipient = oliver,
   contents = `Made up: ${name}`,
 ) {
   const { size, sha256 } = declared(contents);

@@ -12,14 +12,10 @@ import { formatDate } from "@poc/ui/lib/date";
 import { useId, useRef } from "react";
 
 import { acceptedFiles } from "../lib/file-formats";
-import {
-  expiryDateOf,
-  type FileKind,
-  fileKindLabel,
-  fileKinds,
-} from "../lib/file-kinds";
+import { expiryDateOf, type FileKind, fileKindLabel } from "../lib/file-kinds";
 import { maxFiles, sizeText } from "../lib/transfers";
 import type { ChosenFile } from "../lib/use-send";
+import { UploadProgress } from "./upload-progress";
 
 /**
  * A Transfer's files: chosen or dropped, each given its File kind, or
@@ -28,12 +24,15 @@ import type { ChosenFile } from "../lib/use-send";
  */
 export function FilesField({
   files,
+  kinds,
   onAdd,
   onRemove,
   onKind,
   sending,
 }: {
   files: readonly ChosenFile[];
+  /** Those a file may be given, which depend on who it's for. */
+  kinds: readonly FileKind[];
   onAdd: (files: Iterable<File>) => void;
   onRemove: (id: number) => void;
   onKind: (id: number, kind: FileKind) => void;
@@ -83,6 +82,7 @@ export function FilesField({
             <FileRow
               key={each.id}
               chosen={each}
+              kinds={kinds}
               sending={sending}
               onRemove={() => onRemove(each.id)}
               onKind={(kind) => onKind(each.id, kind)}
@@ -107,16 +107,19 @@ export function FilesField({
 }
 
 function FileRow({
-  chosen: { file, kind, problem, sent },
+  chosen,
+  kinds,
   sending,
   onRemove,
   onKind,
 }: {
   chosen: ChosenFile;
+  kinds: readonly FileKind[];
   sending: boolean;
   onRemove: () => void;
   onKind: (kind: FileKind) => void;
 }) {
+  const { file, kind, problem } = chosen;
   return (
     <li className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
       <span className="min-w-40 flex-1">
@@ -128,12 +131,7 @@ function FileRow({
         )}
       </span>
       {sending ? (
-        <progress
-          aria-label={`${file.name} uploaded`}
-          max={1}
-          value={sent}
-          className="h-2 w-44 accent-primary"
-        />
+        <UploadProgress {...chosen} />
       ) : (
         <>
           <Select
@@ -148,7 +146,7 @@ function FileRow({
               <SelectValue placeholder="What is it?" />
             </SelectTrigger>
             <SelectContent>
-              {fileKinds.map((each) => (
+              {kinds.map((each) => (
                 <SelectItem key={each} value={each}>
                   {fileKindLabel(each)}
                 </SelectItem>

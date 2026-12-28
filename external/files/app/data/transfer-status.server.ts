@@ -15,7 +15,9 @@ import { transferFields, transferRecord } from "./transfer-history.server.ts";
 export interface NewTransfer {
   direction: TransferDirection;
   counterparty: CounterpartyRef;
-  legalEntityId: string;
+  /** The Legal Entity it's about, or the Operations team it's given instead. */
+  legalEntityId?: string;
+  operationsTeamId?: string;
   title: string;
   message: string | null;
   files: readonly [NewFile, ...NewFile[]];
@@ -48,6 +50,7 @@ export async function startChecking(
       counterpartyType: counterparty.type,
       counterpartyId: counterparty.id,
       legalEntityId: transfer.legalEntityId,
+      operationsTeamId: transfer.operationsTeamId,
       title: transfer.title,
       message: transfer.message,
       status: "checking",
