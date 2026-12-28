@@ -7,6 +7,7 @@ import {
   clients,
   emailChangeFlag,
   entitiesUrl,
+  filesUrl,
   gatewayReadyUrl,
   gatewayUrl,
   isolatedAccessPort,
@@ -223,12 +224,13 @@ function appEnv(
     ...(app === "worker" || app === "account"
       ? { ...credentialLink(), ...gatewayCredentialLink() }
       : {}),
-    // Home reads Time and Entities, at their stand-ins, with a credential it
+    // Home reads Time, Entities and Files, at their stand-ins, with a credential it
     // signs itself (ADR 0107).
     ...(app === "home"
       ? {
           SST_RESOURCE_Time: resource(timeUrl),
           SST_RESOURCE_Entities: resource(entitiesUrl),
+          SST_RESOURCE_Files: resource(filesUrl),
           ...homeCredentialSignerLink(),
         }
       : {}),

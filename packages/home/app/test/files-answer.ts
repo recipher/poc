@@ -1,6 +1,4 @@
-// What Files' `GET /home` may answer, of the shape Files answers by: for
-// Home's own tests, and for the stand-in Files Home asks in e2e
-// (`packages/e2e/stub/files-app.ts`).
+// What Files' `GET /home` may answer, of the shape Files answers by.
 import type { FilesSummary } from "@poc/tools/files-home";
 
 /** With something of every kind to say, on both sides. */

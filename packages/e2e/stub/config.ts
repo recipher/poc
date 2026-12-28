@@ -163,6 +163,7 @@ export const maintenance = {
       },
       account: { since: "2026-12-10T09:00:00Z" },
       entities: { since: "2026-12-10T09:00:00Z" },
+      files: { since: "2026-12-10T09:00:00Z" },
       track: { since: "2026-12-10T09:00:00Z" },
     },
   },
@@ -190,6 +191,14 @@ export const timeReadyUrl = `http://localhost:${timePort}/tools`;
  */
 export const entitiesPort = 5296;
 export const entitiesUrl = `http://entities.poc.localhost:${entitiesPort}`;
+
+/**
+ * And one standing in for Files (`files-app.ts`), as Entities' does, with
+ * where a test tells it to fail for a User, as Time's.
+ */
+export const filesPort = 5297;
+export const filesUrl = `http://files.poc.localhost:${filesPort}`;
+export const filesTestUrl = `http://localhost:${filesPort}/__test/home`;
 
 /**
  * And the MCP gateway (ADR 0101), as a stage runs it (`gateway.ts`). At plain
@@ -307,7 +316,9 @@ export const serviceManagementClient = {
  * Maintenance, and `home.spec.ts` gives her another and a Worker of her own,
  * so no other spec signs her in or changes her Accounts. callum (Callum
  * Reid) is a seeded Worker, at Brightside Homes, for whom `home.spec.ts` has
- * Time fail, so no other spec signs him in. Of these, Access's directory
+ * Time fail, so no other spec signs him in. nora (Nora Lind) can use
+ * Files and nothing else, once `home.spec.ts` has made her a Payroll provider
+ * member, and it has Files fail for her, so no other spec signs her in. Of these, Access's directory
  * (`stub/management.ts`) has only alice, bob, carol and hana.
  */
 export const users = {
@@ -335,6 +346,7 @@ export const users = {
   wendy: { name: "Wendy Cole", email: "wendycole@recipher.co.uk" },
   mei: { name: "Mei Tanaka", email: "meitanaka@recipher.co.uk" },
   callum: { name: "Callum Reid", email: "callumreid@recipher.co.uk" },
+  nora: { name: "Nora Lind", email: "nora@bureau.test" },
   quinn: { name: "Quinn Reid", email: "quinn@quillco.test" },
   rhys: { name: "Rhys Owen", email: "rhys@quillco.test" },
 } as const;

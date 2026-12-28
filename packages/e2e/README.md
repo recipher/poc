@@ -48,6 +48,7 @@ The stub's Users are in `stub/config.ts`'s `users`. **A User's key is their `sub
 | `wendy`  | Wendy Cole   | Account and Worker: Acme's seeded Workforce manager    | shared; no spec changes her membership; `workforce-managers.spec.ts` adds Workers to Acme         |
 | `mei`    | Mei Tanaka   | Owns Evergreen Maintenance; given another and a Worker | `home.spec.ts`                                                                                    |
 | `callum` | Callum Reid  | Worker: a seeded Worker                                | `home.spec.ts`, which has Time fail for him                                                       |
+| `nora`   | Nora Lind    | Files alone, once made a Payroll provider member       | `home.spec.ts`, which has Files fail for her                                                      |
 | `quinn`  | Quinn Reid   | Made an Account's Owner                                | `account-members.spec.ts`: adds and removes rhys                                                  |
 | `rhys`   | Rhys Owen    | Made a member of quinn's Account, then removed         | `account-members.spec.ts`                                                                         |
 
@@ -137,10 +138,11 @@ makes it ask for that Tool, by the name the model is offered (the App's slug, th
 
 ## Home
 
-Home's Copies come from its local seed and the Events above, so no Pay run or Legal Entity in them opens: neither Track nor Entities runs here. What it reads from Time and Entities as the page loads ([ADR 0107](../../docs/adr/0107-home-proves-the-user-to-an-app-it-reads-from-with-a-signing-key-of-its-own.md)) comes from stand-ins, which check the credential Home signs for real, by its own key from `stub/credential.ts`, and ask the `e2e` FGA store about its User:
+Home's Copies come from its local seed and the Events above, so no Pay run or Legal Entity in them opens: none of Track, Entities and Files runs here. What it reads from Time, Entities and Files as the page loads ([ADR 0107](../../docs/adr/0107-home-proves-the-user-to-an-app-it-reads-from-with-a-signing-key-of-its-own.md)) comes from stand-ins, which check the credential Home signs for real, by its own key from `stub/credential.ts`, and ask the `e2e` FGA store about its User:
 
 - **Time's** (`stub/time-app.ts`) gives a Worker's Owner `worker`, and whoever sees an Account's Workers `manager`, by Time's own rule for `?account=`. The figures are those of Home's own tests (`packages/home/app/test/time-answer.ts`), the same for every User, with every row of the first seeded Account in scope: an Account a test made has none. It fails for a User whom a test names at `timeTestUrl` (`stub/config.ts`), until told otherwise.
 - **Entities'** (`stub/entities-app.ts`, at `entitiesUrl`) tells an Administrator of 4 Draft Schedules, 1 Out of date. The Shell isn't given its address.
+- **Files'** (`stub/files-app.ts`, at `filesUrl`) counts what waits for a Payroll provider member, and for an Administrator, the same for each. It fails for a User whom a test names at `filesTestUrl`. The Shell isn't given its address either.
 - **`home.spec.ts` adds an Overdue Pay run** of mei's, so an Administrator's counts are one of two.
 
 ## The MCP gateway

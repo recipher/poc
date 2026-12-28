@@ -1,6 +1,6 @@
 # Home proves the User to an App it reads from with a signing key of its own
 
-**Home** shows each **User** what other **Apps** know. Most of it comes from **Copies** in Home's own database, but some is worked out only by the App that owns it, so Home's server asks **Time**'s and **Entities**' servers, for the signed-in User. No browser makes that call, so the App has to learn the User another way. The **Shell** already has one: a signed assertion that carries its Auth0 ID token ([0091](./0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)).
+**Home** shows each **User** what other **Apps** know. Most of it comes from **Copies** in Home's own database, but some is worked out only by the App that owns it, so Home's server asks **Time**'s, **Entities**' and **Files**' servers, for the signed-in User. No browser makes that call, so the App has to learn the User another way. The **Shell** already has one: a signed assertion that carries its Auth0 ID token ([0091](./0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)).
 
 So Home sends a credential of the same kind, signed with a key pair of its own. **Auth0 still names the User and Home only addresses the call**: the assertion says nothing about the User, and the App takes them from the ID token alone.
 

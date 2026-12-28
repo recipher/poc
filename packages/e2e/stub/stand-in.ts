@@ -1,5 +1,5 @@
 // What the suite's stand-ins for External Apps share (`time-app.ts`,
-// `entities-app.ts`): the credential's checks and FGA, wired as an App's
+// `entities-app.ts`, `files-app.ts`): the credential's checks and FGA, wired as an App's
 // root wires them, and an answer to a request from their routes. Loaded
 // through Vite (`stand-ins.ts`).
 
@@ -12,6 +12,8 @@ import {
   RouterContextProvider,
   type RouteObject,
 } from "react-router";
+
+import { z } from "zod";
 
 import { auth0, signOutRecordName, urls } from "./config.ts";
 import { appCredential } from "./credential.ts";
@@ -65,5 +67,40 @@ export function answering(routes: RouteObject[]) {
       if (typeof status === "number") return new Response(null, { status });
       throw error;
     }
+  };
+}
+
+/**
+ * Whom a stand-in's `GET /home` fails for, in memory for the run, as an App
+ * that has gone wrong does: `POST testUrl` with `{ email, fails }` says, from
+ * then on.
+ */
+export function homeFailures(testUrl: string) {
+  const emails = new Set<string>();
+  const { pathname } = new URL(testUrl);
+  return {
+    /** Throws if it's to fail for the User with `email`. */
+    check(email: string) {
+      if (emails.has(email)) {
+        throw new Error("The stand-in fails for this User, as asked.");
+      }
+    },
+    /** `answer`, but for a test's own request, which is unsigned. */
+    setBefore:
+      (answer: (request: Request) => Promise<Response>) =>
+      async (request: Request): Promise<Response> => {
+        if (
+          request.method !== "POST" ||
+          new URL(request.url).pathname !== pathname
+        ) {
+          return answer(request);
+        }
+        const { email, fails } = z
+          .object({ email: z.string(), fails: z.boolean() })
+          .parse(await request.json());
+        if (fails) emails.add(email);
+        else emails.delete(email);
+        return new Response(null, { status: 204 });
+      },
   };
 }
