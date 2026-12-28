@@ -2,7 +2,7 @@
 
 Files is the fifth **External App**: a React Router App the Shell frames at `/files`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)), as [Holidays](../holidays/README.md), [Entities](../entities/README.md), [Time](../time/README.md) and [Track](../track/README.md) are. It's where our **Operations teams** exchange files with **Payroll providers**, **Accounts** and **Workers** ([the glossary](../../docs/glossary/files.md), ADRs 0109 to 0118). It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks.
 
-**So far it sends, checks, downloads, recalls and asks**: an **Operations team member** sends a **Transfer** to a **Counterparty**, and once it's checked it becomes **Available**, when its files can be downloaded, or **Refused**. A Counterparty's people do the same the other way. For our staff, `/` lists the Transfers they may see, `/transfers/new` sends one, and each has a page of its own. A Counterparty has one page, `/your-files`, and sends from `/your-files/send`. At `/downloads` an **Administrator** looks up one person's **Downloads**. A team asks for files with a **File request**, at `/requests`. It has no Events, **Tools**, **Notifications** or Nudges, and no storage on a deployed stage.
+**So far it sends, checks, downloads, recalls, asks and lists**: an **Operations team member** sends a **Transfer** to a **Counterparty**, and once it's checked it becomes **Available**, when its files can be downloaded, or **Refused**. A Counterparty's people do the same the other way. For our staff, `/` is [To do](#to-do), `/everything` lists every Transfer and **File request** they may see, `/transfers/new` sends one, and each has a page of its own, as each [Counterparty](#a-counterpartys-page-for-our-staff) does. A Counterparty has one page, `/your-files`, and sends from `/your-files/send`. At `/downloads` an **Administrator** looks up one person's **Downloads**. A team asks for files with a **File request**, at `/requests/new`. It has no Events, **Tools**, **Notifications** or Nudges, and no storage on a deployed stage.
 
 What every External App shares, its setup, running it, its database, its checks and its vendored `@poc/*`, is in [docs/external-apps.md](../../docs/external-apps.md): this README holds what is Files' own.
 
@@ -19,10 +19,11 @@ What every External App shares, its setup, running it, its database, its checks 
   - `downloads.server.ts`, handing a file over and what's kept of it, and `download-access.server.ts`, whether someone may have it now ([Downloading](#downloading)).
   - `person-downloads.server.ts`, one person's Downloads across every Transfer ([Looking someone up](#looking-someone-up)).
   - `recalling.server.ts`, taking a Transfer back, and `deleting-files.server.ts`, deleting the files of one that has ended ([Recalling](#recalling)).
-  - `transfer-reads.server.ts`, our staff's list and page.
+  - `transfer-reads.server.ts`, a Transfer's page for our staff.
+  - `entries.server.ts`, Transfers and File requests as one list with what's hidden taken out, which `to-do.server.ts`, `everything.server.ts` and `counterparty-page.server.ts` read ([To do](#to-do), [Everything](#everything)).
   - `own-side.server.ts`, which Counterparties someone is one of, `own-transfers.server.ts`, what those see, and `visibility.server.ts`, what of a Transfer each side sees ([A Counterparty's page](#a-counterpartys-page)).
   - `sending-to-us.server.ts`, what a Counterparty may send about, and whom it refuses, and `giving-team.server.ts`, an Administrator giving a Transfer to a team ([Sending to us](#sending-to-us)).
-  - `file-requests.server.ts`, asking for files and our staff's list and page, `file-request-status.server.ts`, what's written to a File request, `own-file-requests.server.ts`, what a Counterparty sees of one, and `answers.server.ts`, the Transfers that answer it ([File requests](#file-requests)).
+  - `file-requests.server.ts`, asking for files and a File request's page for our staff, `file-request-status.server.ts`, what's written to a File request, `own-file-requests.server.ts`, what a Counterparty sees of one, and `answers.server.ts`, the Transfers that answer it ([File requests](#file-requests)).
 - **The send form**: `app/components/send-form.tsx`, its three steps: the recipient (`recipient-fields.tsx`, `counterparty-picker.tsx`), the files and words (`files-field.tsx`, `words-fields.tsx`) and the review (`send-review.tsx`, `review-warnings.tsx`), what it asks as it goes (`app/lib/use-review.ts`), and what Send does (`app/lib/use-send.ts`, `app/lib/upload.ts`).
 - **Reading a Transfer**: `app/data/snapshot.server.ts` reads its status, files and History as of one moment, since the scanner may move it meanwhile.
 - **Files' own check** of what's in a file: `app/lib/file-check/`, in the browser (`app/lib/problem-inside.ts`) and on the server alike ([Files' own check](#files-own-check)).
@@ -31,7 +32,7 @@ What every External App shares, its setup, running it, its database, its checks 
 - **The receiver**: `app/data/receive.server.ts` hands each Event on by its `source`, and does nothing else.
 - **Copies**: `app/data/copies.server.ts`, and whose cached lists a change clears, `app/data/cached-lists.server.ts`.
 - **People**: `app/data/people.server.ts`, called by the receiver and, through `app/lib/records-use.server.ts`, by the root's middleware.
-- **The seed**: `db/seed.ts` runs one module for each area, `db/seed-copies.ts`, whose records are in `db/seeded-copies.ts`, then `db/seed-file-requests.ts`, locally alone.
+- **The seed**: `db/seed.ts` runs one module for each area, `db/seed-copies.ts`, whose records are in `db/seeded-copies.ts`, then `db/seed-file-requests.ts` and `db/seed-transfers.ts`, whose records are in `db/seeded-transfers.ts`, locally alone.
 
 ## Who may use it
 
@@ -52,6 +53,33 @@ Someone is one of a Counterparty's people while they hold `can_exchange_files` o
 - **Only the File kinds** of one of ours that's **Recalled** or **Erased**: no title, message, file name, size or Legal Entity.
 
 Someone on both sides has a Section for each. Which one they're in decides which side they send or download as, and History and the Download keep it.
+
+## To do
+
+`/` is what needs doing by our staff (`readToDo`), in groups that each have their own pages, and that show only while they hold something (`app/lib/to-do.ts`):
+
+- **Possible mistakes**: empty until Files keeps **Reported** and **Misdeliveries**.
+- **Transfers that need a team**, for an Administrator: Checking or Available, with neither a Legal Entity nor a team.
+- **New files**: Available, sent to us, and not yet Collected.
+- **File requests to complete or chase**: answered, or overdue.
+- **Files about to expire uncollected**: sent by us, and within 7 days of their last day.
+
+All but the first two are the work of the teams the User is a member of (`listHeld`), so an Administrator in no team has only those two. Everyone else is sent on to `/your-files`.
+
+## Everything
+
+`/everything` is every Transfer and File request the User may see, newest first, ten to a page. Its headings filter by type, who, Legal Entity and status, several at once, and say how many each choice would leave.
+
+- **A status is the badge shown**: Available leaves out Collected, and Open leaves out overdue.
+- **The filters and page are in the address**, and in the address of each record opened from there (`carriedSearch`), so that the Everything Section leads back to them.
+- **The words of a search are posted**, never in the address ([ADR 0117](../../docs/adr/0117-files-announces-what-happened-to-a-transfer-never-what-was-in-it.md)), so they go when the page does. Each word has to be in the title, who it's with or its Legal Entity. File names aren't searched.
+- **What's hidden is taken out before anything searches or counts** (`entriesOf`): a title `isHiddenFrom` the User is null there, and a Transfer they may not know of isn't there, so neither a search, a count nor a filter's choices tell of it. `hiddenFrom` and `seenBy` are `isHiddenFrom` and `isSeenBy` for a query: change each pair together.
+
+### A Counterparty's page, for our staff
+
+`/counterparties/:type/:id` shows who there can open files, and everything exchanged with it that the User may see. It's Not found to someone who may see nothing that was. Ask for files and Send files open their forms with the recipient filled in, asking first which Legal Entity it's about if there are several.
+
+Names of records other Apps keep, on this page and on a Transfer's and File request's, open them there for Administrators alone.
 
 ## Sending
 
@@ -224,7 +252,7 @@ An Operations team member asks a Counterparty for certain File kinds, with a tit
 | `files-e2e`    | e2e                     | `e2e/storage.ts`, afresh each run               |
 | `files-test-…` | one test file           | `testStorage()`, which drops it after the tests |
 
-`storage/bucket.ts` holds each one's rules: CORS for Files' own pages, and the policy that nobody reads a file not tagged clean, but the stand-in scanner, which the local policy knows by its user agent. Run `npm run storage:up` again if the scanner says Access Denied: a bucket made before the scanner has the older policy. `npm run storage:down` stops the container, and with `-- -v` deletes its files too. Neither touches the platform's containers.
+`storage/bucket.ts` holds each one's rules: CORS for Files' own pages, and the policy that nobody reads a file not tagged clean, but the stand-in scanner, which the local policy knows by its user agent. Run `npm run storage:up` again if the scanner says Access Denied: a bucket made before the scanner has the older policy. Both `storage:up` and e2e put the seeded Transfers' files there (`storage/seeded-files.ts`). Until they're there, downloading one says that it couldn't be. The seeded Checking ones last only until the stand-in scanner runs: they become Available, or Refused if it starts too late for them or their files aren't there. `npm run storage:down` stops the container, and with `-- -v` deletes its files too. Neither touches the platform's containers.
 
 ## Copies
 
@@ -280,7 +308,7 @@ Every step is by hand: nothing deploys for you.
 
 Files' database is laid out as [every External App's](../../docs/external-apps.md#the-database): its six Copies, its `list_cache`, `people`, its `outbox`, `transfers`, `transfer_files`, `file_scans`, `transfer_openers` and `downloads`, and its `history`. Files connects as `files_app`, which reads, inserts and updates, deletes only from the outbox, and only adds to its History and its Downloads (`db/roles.test.ts`).
 
-**Its seed** fills the Copies on a local database, and so for the tests, Isolation and e2e (`localSeed`). They're the Accounts, Legal Entities, Pay groups, Payroll providers and Operations teams the platform seeds, and seven of its Workers, so every kind of **Counterparty** is there:
+**Its seed** fills the Copies on a local database, and so for the tests, Isolation and e2e (`localSeed`). With them go a File request in every status, and a Transfer in every status sent each way for each kind of Counterparty, and one that needs a team (`seedTransfers`). The tests have no Transfers but their own (`testSeed`). The Copies are the Accounts, Legal Entities, Pay groups, Payroll providers and Operations teams the platform seeds, and seven of its Workers, so every kind of **Counterparty** is there:
 
 - **Workers** in their Account's own Legal Entity, **EOR workers** in an Internal one, and Workers in none, with and without an Account.
 - **Accounts** with a Legal Entity, and Cobalt Facilities, with none.
@@ -303,4 +331,4 @@ Files' suite runs as [every External App's](../../docs/external-apps.md#e2e) doe
 - **Its servers**: the stub at `https://localhost:5389`, and Files at `http://files.poc.localhost:5388`.
 - **Its database** is `files_e2e`, seeded with `localSeed`, and **its bucket and FGA store** are both `files-e2e`.
 - **Its Users**: `alice`, an Administrator in no Operations team, signs in by default, `olivia` is a member of the UK and Netherlands Payroll Teams and sends to `oliver`, Oliver Bennett, a seeded Worker, `paula` is a Payroll manager of Acme Construction, `pat` is a member of Liffey Payroll Bureau, and `will`, in nobody's records, is refused. `e2e/fga.ts` lets oliver, paula and pat in.
-- **Its specs**, in `e2e/tests/`: `sign-in.spec.ts`, where alice signs in and out, and will sees Not permitted, `send.spec.ts`, where olivia sends a Transfer, alice sees that it exists but not its message, and olivia hears which files have a password before uploading them, `checking.spec.ts`, where the stand-in scanner makes one Available and has others Refused, `download.spec.ts`, where olivia downloads a file, storage refuses one, and one is asked for once her Session has ended, `person-downloads.spec.ts`, where alice looks up what olivia downloaded, and olivia can't, `file-request.spec.ts`, where oliver answers what olivia asks for, and she completes it, `counterparty.spec.ts`, where paula downloads what olivia sent, and oliver sends us files, one lot of them Refused, which paula never sees, `recall.spec.ts`, where olivia recalls one while it's Checking and one that paula has seen, and oliver recalls what he sent us, and `overseas-basis.spec.ts`, where pat downloads what olivia sent abroad, and olivia is refused a Payroll provider with no Overseas basis. Those that send, but for `send.spec.ts`, never send to a Worker (`e2e/send.ts`), so that olivia has never sent Oliver Bennett anything in `send.spec.ts`.
+- **Its specs**, in `e2e/tests/`: `sign-in.spec.ts`, where alice signs in and out, and will sees Not permitted, `send.spec.ts`, where olivia sends a Transfer, alice sees that it exists but not its message, and olivia hears which files have a password before uploading them, `checking.spec.ts`, where the stand-in scanner makes one Available and has others Refused, `download.spec.ts`, where olivia downloads a file, storage refuses one, and one is asked for once her Session has ended, `person-downloads.spec.ts`, where alice looks up what olivia downloaded, and olivia can't, `file-request.spec.ts`, where oliver answers what olivia asks for, and she completes it, `everything.spec.ts`, where olivia finds what oliver sent in To do and Everything, and sends to him from his page, `counterparty.spec.ts`, where paula downloads what olivia sent, and oliver sends us files, one lot of them Refused, which paula never sees, `recall.spec.ts`, where olivia recalls one while it's Checking and one that paula has seen, and oliver recalls what he sent us, and `overseas-basis.spec.ts`, where pat downloads what olivia sent abroad, and olivia is refused a Payroll provider with no Overseas basis. Those that send, but for `send.spec.ts`, never send to a Worker (`e2e/send.ts`), so that olivia has never sent Oliver Bennett anything in `send.spec.ts`.
