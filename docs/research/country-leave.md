@@ -90,6 +90,71 @@ Four causes account for most of these: leave earned in one year and taken in the
 | United States | Only the FMLA: 12 unpaid weeks shared by sickness, birth and family care                                                    | Each Type gets 12 weeks, with a negative Adjustment as another is used. State laws wait for Region Policies                                           |
 | Uruguay       | Earned in one calendar year, taken in the next                                                                              | Monthly Accrual, with carry-over for 12 months. Saturdays count, which needs the rest-day form                                                        |
 
+## Sickness: what is counted
+
+**36 Countries have a limit a template may count**, each read in a statute or on an official page on 28 December 2026. **The other 78 record sickness without counting it**, each with its reason in the JSON; where no statute was read for one, the reason says so or rests on the first pass. In the JSON, `sicknessLimit` holds each finding with its sources and the date, and `decided.sicknessPolicy` says what the template sets; both win over `suggestedPolicy`.
+
+A limit is counted only where the law gives a number of days, weeks or months of leave over a year or another stated period. What an employer or insurer pays, how long a job is protected, and an amount for each illness aren't limits on the leave.
+
+Four rules settle what the sources leave open, each giving a Worker no less than the law:
+
+- **Days with no kind named** are counted as Working days, not pro-rated by Working pattern. 19 of the 36 don't say whether Holidays and rest days count. An employer who reads them as calendar days, as most would for Oman's 182 or Syria's 180, sets that instead.
+- **Joiners get the whole first year**, unless the law gives them a share, as Hungary, Malta and Nepal do. A Waiting period is earned from the Start date, except New Zealand's.
+- **More days for a hospital stay** (Brunei, Jordan, Malaysia and Singapore) are given to everyone, as Time can't tell the stays apart. An Administrator who wants the count exact sets the smaller amount and adds an Adjustment.
+- **A law's year that isn't the Policy's Leave year** needs an Adjustment when the law's year turns: Bangladesh, Macau, Malaysia, Pakistan and Sri Lanka.
+
+| Country              | By law                                        | Over                                | Waiting period | The template counts                                              |
+| -------------------- | --------------------------------------------- | ----------------------------------- | -------------- | ---------------------------------------------------------------- |
+| Australia            | 10 Working days, shared with caring           | Builds up, no cap                   | None           | 10 Working days, all carried over                                |
+| Bahrain              | 55 days                                       | Year of service; 240 build up       | 3 months       | 55 Working days, 205 carried over                                |
+| Bangladesh           | 14 days                                       | Calendar year                       | None           | 14 Working days                                                  |
+| Brunei               | 14 Working days, 60 with hospital             | Year                                | 6 months       | 60 Working days                                                  |
+| Canada               | 10 Working days                               | Calendar or vacation year           | 30 days        | 10 Working days                                                  |
+| Hong Kong            | 2 days a month, then 4                        | Builds up to 120                    | None           | 24, then 48 Working days, 120 carried over                       |
+| Hungary              | 15 Working days                               | Calendar year                       | None           | 15 Working days                                                  |
+| Iraq                 | 30 calendar days                              | Year of service; 180 build up       | None           | 30 calendar days, except Holidays, 150 carried over              |
+| Ireland              | 5 Working days                                | Calendar year                       | 13 weeks       | 5 Working days                                                   |
+| Israel               | 1.5 calendar days a month                     | Builds up to 90                     | None           | 18 calendar days, except Holidays and Saturdays, 90 carried over |
+| Jordan               | 14 days, 28 with hospital                     | Year                                | None           | 28 Working days                                                  |
+| Kosovo               | 20 Working days                               | Year                                | None           | 20 Working days                                                  |
+| Kuwait               | 75 days                                       | Year                                | None           | 75 Working days                                                  |
+| Laos                 | 30 days                                       | Year                                | None           | 30 Working days                                                  |
+| Lebanon              | 1 to 5 months by service                      | Year                                | 3 months       | 31 to 153 calendar days, every day                               |
+| Macau                | 30 Working days in a row or 45 separate       | Calendar year                       | None           | 45 Working days                                                  |
+| Malaysia             | 14 to 22 days by service, and 60 for hospital | Calendar year                       | None           | 74, 78, 82 Working days                                          |
+| Maldives             | 30 days                                       | Year of employment                  | None           | 30 Working days                                                  |
+| Malta                | 80 hours                                      | Calendar year                       | None           | 80 hours                                                         |
+| Myanmar              | 30 days                                       | Year                                | 6 months       | 30 Working days                                                  |
+| Nepal                | 12 days                                       | Year; 45 build up                   | None           | 12 Working days, 45 carried over                                 |
+| New Zealand          | 10 Working days, shared with caring           | 12 months from month 6; 20 build up | 6 months       | 10 Working days, 10 carried over                                 |
+| Oman                 | 182 days                                      | Year                                | None           | 182 Working days                                                 |
+| Pakistan             | 16 days (factories), 8 (shops)                | Year; shops build up to 16          | None           | 16 Working days                                                  |
+| Palestine            | 28 days                                       | Year                                | None           | 28 Working days                                                  |
+| Qatar                | 12 weeks                                      | Year of service                     | 3 months       | 84 calendar days, every day                                      |
+| Saudi Arabia         | 120 days                                      | 12 months from the first sick day   | None           | 120 Working days, Rolling period                                 |
+| Singapore            | 14 Working days, 60 with hospital             | Year                                | 3 months       | 60 Working days                                                  |
+| South Africa         | 6 weeks' Working days (30)                    | 36 months of service                | 6 months       | 30 Working days a year                                           |
+| Sri Lanka            | 7 days, shared with casual leave              | Year of employment                  | None           | 7 Working days                                                   |
+| Syria                | 180 days                                      | Contract year                       | None           | 180 Working days                                                 |
+| Taiwan               | 30 days, hospital apart                       | Year                                | None           | 30 Working days                                                  |
+| Timor-Leste          | 12 days                                       | Year                                | None           | 12 Working days                                                  |
+| United Arab Emirates | 90 days                                       | Year of service                     | Probation      | 90 Working days                                                  |
+| United States        | 12 weeks, shared with family leave            | 12 months                           | 12 months      | 60 Working days, Rolling period                                  |
+| Vietnam              | 30 to 60 Working days by years insured        | Calendar year                       | None           | 30, 40, 60 Working days                                          |
+
+What Time can't hold, beyond those rules:
+
+- **South Africa**: 30 days over 36 months. The template gives 30 every year, which never gives less.
+- **Taiwan**: hospital stays have a limit of a year within two years. Add an Adjustment for the days in hospital.
+- **Hong Kong**: only absences of 4 days or more in a row use paid sickness days. Add an Adjustment for shorter ones.
+- **Vietnam**: the amount grows by years insured, with any employer. Set the Service date back, or add an Adjustment.
+- **United States**: one amount shared by several Types, and no Waiting period on a Rolling period. Leave it out, which gives more.
+- **Australia, New Zealand and Sri Lanka**: one amount shared with caring or casual leave, so one Type for both.
+
+Five earlier suggestions to count are dropped. **Thailand's** leave has no limit, and only pay stops at 30 days. **Peru's** 20 days is the employer's share of pay. **Yemen's** 8 months name no year, and unpaid leave follows until recovery. **Afghanistan's** 20 days and **Bhutan's** 5 rest on sources that aren't the law or an official page of theirs.
+
+Two carry-over caps suggested before gave less than the law: Bahrain's is 205 days, not 185, and Israel's 90, not 72.
+
 ## Not offered
 
 - **North Korea**: no statute was found, and there is no ordinary private sector. Its figures in the JSON are a guess.
@@ -110,11 +175,11 @@ The regional figures found are in the JSON (`regionalVariation`). They are summa
 
 ## Before any template is used
 
-- **Sickness is the weakest part.** 42 Countries have something unverified about it. A template records sickness without counting it unless a source that was opened gives a yearly or rolling limit.
+- **Sickness has had its second pass** ([above](#sickness-what-is-counted)). Several statutes were read in translations or unofficial copies, and Pakistan's provinces, Punjab's new Labour Code among them, weren't checked.
 - **Saudi Arabia** gives "21 days" without saying which kind. The template takes Working days, the generous reading. Reported ministry guidance says calendar days, so it needs local counsel.
 - **The Dominican Republic**: whether Saturdays count, and whether the step after five years is 18 days off or 14 paid as 18. The template takes the generous reading of both.
-- **Secondary sources only**: Afghanistan, Cyprus, Greece, Indonesia, Jordan, Kuwait, North Korea, Thailand.
-- **Other weak entries**: Afghanistan (nobody could read the law), Bhutan (one guide), San Marino (is the act still in force?), Pakistan (is Punjab's new code?), Guyana (sickness and maternity rest on one vendor), and Portugal's 2027 parental leave (promulgated, publication unconfirmed).
+- **Secondary sources only**: Afghanistan, Cyprus, Greece, Indonesia, Jordan, Kuwait, North Korea, Thailand. For Jordan, Kuwait and Thailand, the statute has since been read for sickness alone.
+- **Other weak entries**: Afghanistan (nobody could read the law), Bhutan (one guide), San Marino (is the act still in force?), Pakistan (is Punjab's new code?), Guyana (maternity rests on one vendor), and Portugal's 2027 parental leave (promulgated, publication unconfirmed).
 
 Changes already enacted, which will need new versions of a template:
 
@@ -126,9 +191,9 @@ Changes already enacted, which will need new versions of a template:
 
 ## How it was done
 
-Agents researched the Countries by region, to one brief, on 28 December 2026. Six claims that decide a feature or a figure were then checked again by another agent, trying to disprove them: Saturdays in Finland and Uruguay, joiners in Norway and Sweden, Brazil's changes, and Saudi Arabia's unit. All held but Saudi Arabia's, which stays unsettled; Brazil's five-day week is in force, but capped at 42 hours until late 2027, not yet 40. Everything else has been read once.
+Agents researched the Countries by region, to one brief, on 28 December 2026. Six claims that decide a feature or a figure were then checked again by another agent, trying to disprove them: Saturdays in Finland and Uruguay, joiners in Norway and Sweden, Brazil's changes, and Saudi Arabia's unit. All held but Saudi Arabia's, which stays unsettled; Brazil's five-day week is in force, but capped at 42 hours until late 2027, not yet 40. The 36 sickness limits a template counts have since been checked too. Everything else has been read once.
 
-In the JSON, `grade` and `suggestedPolicy` are as each agent gave them, before the decisions above. `decided` is what stands: its `grade` is the one used here, and its `annualPolicy`, where there is one, replaces the annual leave in `suggestedPolicy`.
+In the JSON, `grade` and `suggestedPolicy` are as each agent gave them, before the decisions above. `decided` is what stands: its `grade` is the one used here, its `annualPolicy`, where there is one, replaces the annual leave in `suggestedPolicy`, and its `sicknessPolicy` replaces the sickness.
 
 ## Every Country
 
