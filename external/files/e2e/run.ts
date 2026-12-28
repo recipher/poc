@@ -89,6 +89,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 const steps: [string, string[]][] = [
   ["tsx", ["e2e/certificate.ts"]],
   ["tsx", ["e2e/fga.ts"]],
+  ["tsx", ["e2e/storage.ts"]],
   ["playwright", ["test", ...process.argv.slice(2)]],
 ];
 

@@ -41,14 +41,21 @@ export const shellClientId = "poc-e2e-shell";
 
 /**
  * The stub's Users, who sign in without a password: alice is an
- * Administrator, in the suite's FGA store, and will a Worker, who may not
- * use Files yet. Keyed by id, their ID tokens' `sub`. FGA alone decides who
+ * Administrator, in the suite's FGA store, in no Operations team, olivia a
+ * member of `operationsTeam`, and will a Worker, who may not use Files. Keyed by id, their ID tokens' `sub`. FGA alone decides who
  * may use Files, and the Isolated navigation.
  */
 export const users = {
   alice: { name: "Alice Martin", email: "alice@example.com" },
+  olivia: { name: "Olivia Marsh", email: "olivia@example.com" },
   will: { name: "Will Turner", email: "will@example.com" },
 } as const;
+
+/** olivia's Operations team, one Files seeds (`db/seeded-copies.ts`). */
+export const operationsTeam = {
+  id: "01KJ4M8Z2B3W5Q6R7T8V9TM001",
+  name: "UK Payroll Team",
+};
 
 export type UserName = keyof typeof users;
 

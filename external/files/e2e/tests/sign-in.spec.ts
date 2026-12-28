@@ -1,7 +1,7 @@
 import { filesUrl, stubUrl, users } from "../config.ts";
 import { expect, open, test } from "../test.ts";
 
-test("an Administrator, as FGA says, signs in and sees Files, empty", async ({
+test("an Administrator, as FGA says, signs in and sees Files", async ({
   page,
 }) => {
   await page.goto(filesUrl);
@@ -9,7 +9,6 @@ test("an Administrator, as FGA says, signs in and sees Files, empty", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: "Files" }),
   ).toBeVisible();
-  await expect(page.getByText("No transfers yet.")).toBeVisible();
   // In Isolation, Files draws the header itself, with the User's name, and
   // the sidebar.
   await expect(page.getByText(users.alice.name)).toBeVisible();

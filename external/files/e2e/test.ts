@@ -5,7 +5,7 @@ import { stubUrl, type UserName } from "./config.ts";
 export { expect } from "@playwright/test";
 
 /** Signs `context` in at the stub as `user`, with a stub session of its own. */
-async function signIn(context: BrowserContext, user: UserName) {
+export async function signIn(context: BrowserContext, user: UserName) {
   const response = await context.request.post(`${stubUrl}/__test/session`, {
     data: { user },
   });

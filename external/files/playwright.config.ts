@@ -16,6 +16,7 @@ import {
   stubHost,
   stubUrl,
 } from "./e2e/config.ts";
+import { e2eBucket, localStorageLink } from "./storage/constants.ts";
 
 /**
  * The suite's FGA store, `files-e2e`, as `e2e/fga.ts` left it for this
@@ -33,9 +34,9 @@ function fgaLink(): object {
 /**
  * Files' e2e (ADR 0029): Files in Isolation, as `dev:isolated` runs it,
  * with its links at the vendored `@poc/stub` standing in for Auth0 and the
- * sign-out record, and its database and FGA store the suite's own, with no
+ * sign-out record, and its database, bucket and FGA store the suite's own, with no
  * AWS and no Auth0. Chromium only, on ports of its own (`e2e/config.ts`).
- * `npm run e2e` makes the stub's certificate and resets the FGA store first.
+ * `npm run e2e` makes the stub's certificate and resets the FGA store and the bucket first.
  */
 export default defineConfig({
   testDir: "e2e/tests",
@@ -67,6 +68,8 @@ export default defineConfig({
         SST_RESOURCE_FilesAuth: link(filesClient),
         SST_RESOURCE_SignOutRecord: link({ name: "poc-e2e-SignOutRecord" }),
         SST_RESOURCE_FilesDatabase: link(e2eConnection),
+        // Its own bucket in Files' local storage, made by `e2e/storage.ts`.
+        SST_RESOURCE_FilesStorage: link(localStorageLink(e2eBucket)),
         // The local OpenFGA's `files-e2e` store, with no credentials.
         SST_RESOURCE_FilesFga: link(fgaLink()),
         // The sign-out record's DynamoDB client, at the stub, which ignores
