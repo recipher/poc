@@ -1,40 +1,21 @@
 "use client";
 
 import { operationsTeamMembersPage } from "@poc/chrome/record-pages";
-import { ShellLink } from "@poc/frame/next";
 import { useQuery } from "@tanstack/react-query";
 
 import { permissionsQuery } from "../lib/queries";
-import { useShellOrigin } from "./signed-in";
-
-/** "1 Operations team", "2 Operations teams". */
-function count(n: number) {
-  return `${n} Operations team${n === 1 ? "" : "s"}`;
-}
+import { count, numbered } from "../lib/record-links";
+import { RecordLinks } from "./record-links";
 
 /**
- * Each of the Operations teams `ids`, an unnamed link to its Members tab in
- * Entities, where a member is removed: Access has no Copies to name them
- * from (ADR 0017).
+ * Each of the Operations teams `ids`, a link to its Members tab in Entities,
+ * where a member is removed.
  */
-function TeamLinks({ ids }: { ids: string[] }) {
-  const shellOrigin = useShellOrigin();
-  return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-      {ids.map((id, index) => (
-        <li key={id}>
-          <ShellLink
-            shellOrigin={shellOrigin}
-            {...operationsTeamMembersPage(id)}
-            className="underline underline-offset-2"
-          >
-            {`Operations team ${index + 1}`}
-          </ShellLink>
-        </li>
-      ))}
-    </ul>
-  );
-}
+const TeamLinks = ({ ids }: { ids: string[] }) => (
+  <RecordLinks
+    links={numbered("Operations team", ids.map(operationsTeamMembersPage))}
+  />
+);
 
 /** On a User's Permissions tab: the Operations teams they're a member of. */
 export function OperationsTeams({ ids }: { ids: string[] }) {
@@ -53,7 +34,7 @@ export function OperationsTeams({ ids }: { ids: string[] }) {
       ) : (
         <>
           <p className="text-sm">
-            {count(ids.length)}, whose files they can open
+            {count(ids.length, "Operations team")}, whose files they can open
           </p>
           <TeamLinks ids={ids} />
         </>
@@ -93,8 +74,8 @@ export function StillInOperationsTeams({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm">
-        They’re still in {count(ids.length)}. Blocking doesn’t remove them: do
-        that on each team’s page.
+        They’re still in {count(ids.length, "Operations team")}. Blocking
+        doesn’t remove them: do that on each team’s page.
       </p>
       <TeamLinks ids={ids} />
     </div>
