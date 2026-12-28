@@ -49,4 +49,18 @@ describe("files_app", () => {
       { table: "worker_copies", deletes: false },
     ]);
   });
+
+  it("can only add to its History", async () => {
+    const { rows } = await sql<{
+      inserts: boolean;
+      updates: boolean;
+      deletes: boolean;
+    }>`
+      select has_table_privilege('files_app', 'history', 'insert') as inserts,
+        has_table_privilege('files_app', 'history', 'update') as updates,
+        has_table_privilege('files_app', 'history', 'delete') as deletes
+    `.execute(owner);
+
+    expect(rows).toEqual([{ inserts: true, updates: false, deletes: false }]);
+  });
 });

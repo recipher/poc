@@ -1,0 +1,121 @@
+import { useEffect, useRef, useState } from "react";
+import { useFetcher } from "react-router";
+
+import type { FileKind } from "./file-kinds";
+import { type Recipient, sendRefusals, type SendRefusal } from "./sending";
+import { fileProblem } from "./transfers";
+import { uploadFile, UploadFailed } from "./upload";
+
+/** A file someone has added to the send form. */
+export interface ChosenFile {
+  /** Tells it from another of the same name. */
+  id: number;
+  file: File;
+  kind?: FileKind;
+  /** Why it can't be sent, if it can't. */
+  problem?: string;
+  /** How much of it has been uploaded, from 0 to 1. */
+  sent: number;
+  /** Its upload's receipt, once it has arrived. */
+  receipt?: string;
+}
+
+/** What Send's action answers when it refuses. */
+export interface SendAnswer {
+  failure: SendRefusal;
+}
+
+/** Whom it's to and its words: what the form has besides its files. */
+export interface Details {
+  recipient: Recipient;
+  title: string;
+  message: string;
+}
+
+/**
+ * The send form's files, and Send: it uploads each file in turn, straight to
+ * storage, then asks the page's action to make a Transfer of them, which
+ * opens it. A file that has arrived isn't uploaded again if a later step
+ * fails. Leaving the page stops it, and nothing is kept.
+ */
+export function useSend() {
+  const [files, setFiles] = useState<ChosenFile[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const nextId = useRef(0);
+  const stop = useRef<AbortController>(undefined);
+  const fetcher = useFetcher<SendAnswer>();
+
+  useEffect(() => () => stop.current?.abort(), []);
+
+  // Asks before the tab closes on files still uploading.
+  useEffect(() => {
+    if (!uploading) return;
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [uploading]);
+
+  const change = (id: number, changes: Partial<ChosenFile>) =>
+    setFiles((all) =>
+      all.map((each) => (each.id === id ? { ...each, ...changes } : each)),
+    );
+
+  const send = async ({ recipient, title, message }: Details) => {
+    const controller = new AbortController();
+    stop.current = controller;
+    setProblem(undefined);
+    setUploading(true);
+    // Refused for the uploads themselves, so they're no good again.
+    const failure = fetcher.data?.failure;
+    const again = failure === "notArrived" || failure === "alreadySent";
+    try {
+      const uploaded = [];
+      for (const { id, file, kind, receipt: held } of files) {
+        let receipt = again ? undefined : held;
+        if (!receipt) {
+          change(id, { sent: 0, receipt: undefined });
+          receipt = await uploadFile(file, recipient, {
+            signal: controller.signal,
+            onProgress: (sent) => change(id, { sent }),
+          });
+          change(id, { sent: 1, receipt });
+        }
+        uploaded.push({ name: file.name, kind: kind!, receipt });
+      }
+      void fetcher.submit(
+        { ...recipient, title, message, files: uploaded },
+        { method: "post", encType: "application/json" },
+      );
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (!(error instanceof UploadFailed)) throw error;
+      setProblem(error.message);
+    } finally {
+      if (!controller.signal.aborted) setUploading(false);
+    }
+  };
+
+  const refused = fetcher.data && sendRefusals[fetcher.data.failure];
+  const sending = uploading || fetcher.state !== "idle";
+  return {
+    files,
+    add: (added: Iterable<File>) =>
+      setFiles((all) => [
+        ...all,
+        ...Array.from(added, (file) => ({
+          id: nextId.current++,
+          file,
+          problem: fileProblem(file),
+          sent: 0,
+        })),
+      ]),
+    remove: (id: number) =>
+      setFiles((all) => all.filter((each) => each.id !== id)),
+    setKind: (id: number, kind: FileKind) => change(id, { kind }),
+    send,
+    sending,
+    /** What went wrong with the last try, if anything did. */
+    problem: problem ?? (sending ? undefined : refused),
+  };
+}

@@ -34,10 +34,13 @@ import { isolated } from "@poc/frame/isolation.server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
+import { createFilesData, filesDataContext } from "./data/files.server";
 import { auth } from "./lib/auth.server";
+import { filesDb } from "./lib/db.server";
 import { fga, fgaContext } from "./lib/fga.server";
 import { recordsUse } from "./lib/records-use.server";
 import { slug } from "./lib/slug";
+import { filesStorage } from "./lib/storage.server";
 
 /** Why a User FGA refuses is turned away. */
 const notPermittedReason = "You don’t have access to this in Files.";
@@ -61,6 +64,18 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Asks FGA as the request's User: the Impersonated one, while an
   // Impersonation runs (ADR 0036), through Files' own read-only client.
   withUser((user, context) => context.set(fgaContext, fga.asker(user.email))),
+  // Loaders and actions reach Files' database and storage only through its
+  // data, for the request's User, asking FGA through the asker above.
+  withUser((user, context) =>
+    context.set(
+      filesDataContext,
+      createFilesData(filesDb(), {
+        user,
+        asker: context.get(fgaContext),
+        storage: filesStorage,
+      }),
+    ),
+  ),
   // Loaded at the top level, Files shows itself inside the Shell; framed,
   // it lets only the Shell and its own bridge frame it. In Isolation there's
   // no Shell or bridge.

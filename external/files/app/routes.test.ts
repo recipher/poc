@@ -15,7 +15,10 @@ function filesAt(path: string) {
 
 describe("Files' routes", () => {
   it.each([
-    ["/", ["routes/home.tsx"]],
+    ["/", ["routes/sections.tsx", "routes/home.tsx"]],
+    ["/transfers/new", ["routes/sections.tsx", "routes/new-transfer.tsx"]],
+    ["/transfers/uploads", ["routes/transfer-uploads.ts"]],
+    ["/transfers/01KX", ["routes/sections.tsx", "routes/transfer.tsx"]],
     ["/auth/callback", ["routes/auth.ts"]],
     ["/workers", ["routes/not-found.tsx"]],
   ])("serve %s", (path, files) => {

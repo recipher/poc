@@ -29,6 +29,7 @@
     "e2e",
     "scripts",
     "db",
+    "storage",
     "sst-resource.d.ts",
     "**/.server/**/*",
     "**/.client/**/*",

@@ -44,6 +44,7 @@ export default $config({
       withRdsCertificates,
     } = await import("./infra/database");
     const { devUrl, domain, hostUrl } = await import("./infra/domain");
+    const { declareStorage } = await import("./infra/storage");
     const { declareSubscriber } = await import("./infra/subscriber");
 
     const url = hostUrl("files");
@@ -87,6 +88,8 @@ export default $config({
         filesAuth(url),
         // Its Copies, cached lists and own records, as `files_app`.
         database,
+        // Where its files go: under `sst dev` alone, in the local container.
+        ...declareStorage(),
         // Where it asks FGA who may see it, as its own read-only client.
         filesFga(),
         // `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and

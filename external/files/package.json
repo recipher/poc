@@ -28,7 +28,9 @@
     "db:migrate:down": "tsx db/scripts.ts migrate:down",
     "db:seed": "tsx db/scripts.ts seed",
     "db:reset": "tsx db/scripts.ts reset",
-    "db:types": "tsx db/scripts.ts types"
+    "db:types": "tsx db/scripts.ts types",
+    "storage:up": "tsx storage/scripts.ts up",
+    "storage:down": "tsx storage/scripts.ts down"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1197.0",

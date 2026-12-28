@@ -1,0 +1,101 @@
+import { userContext } from "@poc/auth/react-router.server";
+import { fgaContext } from "@poc/fga/react-router.server";
+import { fakeAsker } from "@poc/fga/testing";
+import { render, screen } from "@testing-library/react";
+import type { Kysely } from "kysely";
+import { createRoutesStub, RouterContextProvider } from "react-router";
+
+import type { DB } from "../../db/types.ts";
+import type { FileStorage } from "../data/file-storage.server";
+import { filesDataContext } from "../data/files.server";
+import Home, { loader as homeLoader, meta as homeMeta } from "../routes/home";
+import NewTransfer, {
+  action as newTransferAction,
+  loader as newTransferLoader,
+  meta as newTransferMeta,
+} from "../routes/new-transfer";
+import Sections, { loader as sectionsLoader } from "../routes/sections";
+import Transfer, {
+  loader as transferLoader,
+  meta as transferMeta,
+} from "../routes/transfer";
+import {
+  type FilesDataOptions,
+  filesDataOf,
+  memberGrants,
+  testUser,
+} from "./data";
+import { TestRoot, TestRootError } from "./test-root";
+
+export interface RenderOptions extends Omit<FilesDataOptions, "asker"> {
+  db: Kysely<DB>;
+  storage: FileStorage;
+}
+
+/**
+ * The router context Files' root middleware leaves a request, for the User
+ * `options` describe: for calling a loader or action directly.
+ */
+export function contextOf({
+  db,
+  storage,
+  user = testUser,
+  grants = memberGrants("UK Payroll Team"),
+  unavailable = false,
+}: RenderOptions) {
+  const context = new RouterContextProvider();
+  const asker = fakeAsker(grants, { unavailable });
+  context.set(userContext, user);
+  context.set(fgaContext, asker);
+  context.set(filesDataContext, filesDataOf(db, storage, { user, asker }));
+  return context;
+}
+
+/**
+ * Renders Files' pages at `url`, as `app/routes.ts` lays them out, for the
+ * User `options` describe.
+ */
+export function renderAt(url: string, options: RenderOptions) {
+  const Stub = createRoutesStub(
+    [
+      {
+        HydrateFallback: () => null,
+        id: "root",
+        Component: TestRoot,
+        ErrorBoundary: TestRootError,
+        children: [
+          {
+            Component: Sections,
+            loader: sectionsLoader,
+            children: [
+              {
+                index: true,
+                Component: Home,
+                loader: homeLoader,
+                meta: homeMeta,
+              },
+              {
+                path: "transfers/new",
+                Component: NewTransfer,
+                loader: newTransferLoader,
+                action: newTransferAction,
+                meta: newTransferMeta,
+              },
+              {
+                path: "transfers/:transferId",
+                Component: Transfer,
+                loader: transferLoader,
+                meta: transferMeta,
+              },
+            ],
+          },
+        ],
+      },
+    ] as Parameters<typeof createRoutesStub>[0],
+    contextOf(options),
+  );
+  render(<Stub initialEntries={[url]} />);
+}
+
+/** The address the page is at. */
+export const location = () => screen.getByTestId("location").textContent;

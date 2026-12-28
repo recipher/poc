@@ -61,6 +61,13 @@ declare module "sst" {
       storeId: string;
       type: "sst.sst.Linkable";
     };
+    FilesStorage: {
+      bucket: string;
+      credentials?: { accessKeyId: string; secretAccessKey: string };
+      endpoint?: string;
+      region: string;
+      type: "sst.sst.Linkable";
+    };
     GatewayCredential: {
       audience: string;
       clientId: string;
