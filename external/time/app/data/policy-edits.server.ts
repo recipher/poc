@@ -38,6 +38,7 @@ import type {
   SetLeaveYearResult,
   SetStandardDayResult,
   SetTimesheetResult,
+  TemplateOrigin,
   WithdrawPolicyTypeResult,
 } from "./policies-data.ts";
 import {
@@ -89,6 +90,8 @@ export function createPolicyEdits(author: Author) {
       standardDayMinutes?: number | null;
       fullTimeWeekDays?: number | null;
       fullTimeWeekMinutes?: number | null;
+      templateCode?: string | null;
+      templateVersion?: number | null;
       removed?: boolean;
     } = {},
   ) {
@@ -110,13 +113,19 @@ export function createPolicyEdits(author: Author) {
   /**
    * The id of the Policy at `country`'s layer, or `accountId`'s in it, in
    * use: as it is, revived from removed by the User with an Edited Change,
-   * or added, empty, with its Added Change. Locked until `trx` ends.
+   * or added, empty, with its Added Change. One revived or added is from
+   * `template`, if any, whatever it was before. Locked until `trx` ends.
    */
   async function policyInUse(
     trx: Transaction<DB>,
     country: Country,
     accountId: string | null,
+    template?: TemplateOrigin,
   ): Promise<string> {
+    const from = {
+      templateCode: template?.code ?? null,
+      templateVersion: template?.version ?? null,
+    };
     const current = await trx
       .selectFrom("policies")
       .select(policyColumns)
@@ -126,7 +135,13 @@ export function createPolicyEdits(author: Author) {
       .executeTakeFirst();
     if (current) {
       if (current.removed) {
-        await recordPolicyEdit(trx, current, {}, {}, { removed: false });
+        await recordPolicyEdit(
+          trx,
+          current,
+          {},
+          {},
+          { ...from, removed: false },
+        );
       }
       return current.id;
     }
@@ -136,6 +151,7 @@ export function createPolicyEdits(author: Author) {
         id: newId(),
         country,
         accountId,
+        ...from,
         createdBy: author,
         updatedBy: author,
       })

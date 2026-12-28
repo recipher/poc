@@ -14,6 +14,7 @@ import {
   units,
   unitWord,
 } from "../lib/policies";
+import { templateFor } from "../lib/country-templates/index";
 import { rollingRuns } from "../lib/rolling-setting";
 import { type CountingEffects, countingPers } from "../lib/counting-change";
 import type { PolicyFormResult } from "../lib/policy-forms";
@@ -470,6 +471,16 @@ export async function addPolicySetUp(
       "Something in the setup isn’t right any more: check each step again",
     );
   }
+  const { template, newTypes = [] } = parsed.data;
+  const newest = accountId === null ? templateFor(country) : undefined;
+  if (
+    template &&
+    (template.code !== newest?.country || template.version > newest.version)
+  ) {
+    return refused(
+      "That template isn’t there any more: close this and set the Policy up again",
+    );
+  }
   const policies = context.get(policiesDataContext);
   const added = await policies.addPolicyWith(
     country,
@@ -485,7 +496,9 @@ export async function addPolicySetUp(
   }
   const part =
     setupPartNames[added.part] ??
-    (await policies.listTypes()).find(({ id }) => id === added.part)?.name ??
+    [...(await policies.listTypes()), ...newTypes].find(
+      ({ id }) => id === added.part,
+    )?.name ??
     "A Type";
   return refused(`${part}: ${refusalText(added.refusal)}`);
 }

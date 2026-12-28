@@ -325,6 +325,8 @@ export interface Policies {
   leaveYearMonthsAfterStart: number | null;
   removed: Generated<boolean>;
   standardDayMinutes: number | null;
+  templateCode: string | null;
+  templateVersion: number | null;
   timesheet: TimesheetState | null;
   timesheetFrom: string | null;
   updatedAt: Generated<Timestamp>;

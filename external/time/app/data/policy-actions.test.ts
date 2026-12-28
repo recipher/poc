@@ -287,6 +287,19 @@ describe("addPolicySetUp", () => {
     );
 
   it.each([
+    ["another Country's", { code: "CL", version: 1 }],
+    ["a version there has never been", { code: "FR", version: 999 }],
+  ])(
+    "refuses to say it's from a template that isn't there: %s",
+    async (_, template) => {
+      expect(await add({ entries: {}, template })).toMatchObject({
+        errors: { form: expect.stringMatching(/^That template isn’t there/) },
+      });
+      expect(await policies.policyAt("FR", null)).toBeUndefined();
+    },
+  );
+
+  it.each([
     ["hours", "days"],
     ["days", "hours"],
   ] as const)(

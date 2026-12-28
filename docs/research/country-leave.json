@@ -1837,6 +1837,18 @@
         {
           "afterMonths": 480,
           "amount": 25
+        },
+        {
+          "afterMonths": 516,
+          "amount": 26
+        },
+        {
+          "afterMonths": 552,
+          "amount": 27
+        },
+        {
+          "afterMonths": 588,
+          "amount": 28
         }
       ],
       "waiting": "12 months",
@@ -1850,11 +1862,11 @@
     "paternity": "5 working days, straight from the birth or spread over the first month (art. 195)",
     "bereavement": "Art. 66: 10 calendar days for a child; 7 calendar days for a spouse or civil partner; 7 working days for an unborn child; 4 working days for a parent or sibling. From the day of the death. For these, Saturday counts as a working day.",
     "marriage": "5 consecutive working days, including the wedding day or next to it; 30 days' notice (art. 207 bis). Also for a civil union.",
-    "otherLeave": "Leave for a child's serious illness; half a day a year for health checks.",
+    "otherLeave": "Leave for a child's serious illness; half a day a year for health checks (art. 66 bis).",
     "regionalVariation": "20 working days instead of 15 in Magallanes, Aysén and the province of Palena (art. 67)",
-    "recentChanges": "Week cut to 42h on 26 April 2026 (Ley 21.561). Ley 21.755 of 2025 gives extra days to a special group (art. 25 bis). A bill for longer postnatal leave is pending.",
+    "recentChanges": "Week cut to 42h on 26 April 2026 (Ley 21.561). Ley 21.755 of 2025 rewrote art. 25 bis, which gives interurban lorry drivers on 180 hours a month 6 more days of rest a year. A bill for longer postnatal leave is pending.",
     "grade": "fits",
-    "suggestedPolicy": "Annual: 15 Working days, Leave year on the Start date, Waiting period 12 months with nothing earned until it ends, then the whole Allowance upfront each anniversary, Steps of 1 day at 156 months and every 36 after, carry-over Tier of 15 for 12 months, Requirement of a 10-day Block. A Region Policy of 20 days for Magallanes, Aysén and Palena. Put up to 10 years with earlier employers into the Service date. Sickness: not counted. Maternity: per Arrival, 30 weeks (6 + 12 + 12), 31 for 2+, Window from 6 weeks before. Paternity: per Arrival, 5 Working days, Window 1 month. Bereavement: per Occasion with Cases; the Type has one Unit, so use calendar days 10 / 7 / 11 / 6, the last two covering 7 and 4 Mon-Sat days with a Sunday or two and a holiday. Marriage: per Occasion, 5 Working days.",
+    "suggestedPolicy": "Annual: 15 Working days, Leave year on the Start date, Waiting period 12 months with nothing earned until it ends, then the whole Allowance upfront each anniversary, Steps of 1 day at 156 months and every 36 after, with no most, a carry-over Tier with no cap for 12 months (two years' leave at most, extra days included), Requirement of a 10-day Block. A Region Policy of 20 days for Magallanes, Aysén and Palena. Put up to 10 years with earlier employers into the Service date. Sickness: not counted. Maternity: per Arrival, 30 weeks (6 + 12 + 12), 31 for 2+, Window from 6 weeks before. Paternity: per Arrival, 5 Working days, Window 1 month. Bereavement: per Occasion with Cases; the Type has one Unit, so use calendar days 10 / 7 / 11 / 6, the last two covering 7 and 4 Mon-Sat days with a Sunday or two and a holiday; more holidays in a row, as over Easter or 18 September, need an Adjustment. Marriage: per Occasion, 5 Working days.",
     "gaps": [
       {
         "gap": "Saturday never counts, even if worked",
@@ -1883,14 +1895,20 @@
     ],
     "sources": [
       {
-        "url": "https://www.dt.gob.cl/portal/1626/articles-95516_recurso_2.pdf",
-        "what": "Código del Trabajo, Dirección del Trabajo edition of January 2019",
+        "url": "https://www.dt.gob.cl/legislacion/1624/articles-95516_recurso_1.pdf",
+        "what": "Código del Trabajo, Dirección del Trabajo edition of November 2026: arts. 25 bis, 66, 66 bis, 67-70, 195-197 bis and 207 bis",
         "checked": "2026-12-28",
         "kind": "statute"
       },
       {
         "url": "https://dt.gob.cl/portal/1628/w3-article-94883.html",
         "what": "Dirección del Trabajo: leave for a child's death",
+        "checked": "2026-12-28",
+        "kind": "official"
+      },
+      {
+        "url": "https://dt.gob.cl/portal/1628/w3-article-94885.html",
+        "what": "Dirección del Trabajo: leave for a parent's or sibling's death, 4 working days counted Monday to Saturday",
         "checked": "2026-12-28",
         "kind": "official"
       },
@@ -1907,12 +1925,7 @@
         "kind": "official"
       }
     ],
-    "unverified": [
-      "The Code read is the January 2019 edition; arts. 67-70 are repeated by later secondary sources, but arts. 195-197 bis and 207 bis weren't re-read in a 2026 text",
-      "Mon-Sat counting of the 4 bereavement days comes from a search summary of a DT opinion (0886/019)",
-      "Ley 21.755 and art. 25 bis weren't read",
-      "Half a day for health checks is from memory"
-    ],
+    "unverified": [],
     "decided": {
       "grade": "fits"
     }
@@ -2359,7 +2372,7 @@
       "blocksAndTiming": "Main holiday of 15 days in a row between 1 May and 30 September; notice of 3 months for it and 1 month for the rest. At least 4 weeks must be taken."
     },
     "sickness": "No cap on time off (pay and benefits have their own limits).",
-    "maternity": "4 weeks before the due date; after the birth 2 compulsory weeks and 8 more. Then each parent has 32 weeks of parental leave.",
+    "maternity": "4 weeks before the due date; after the birth 2 compulsory weeks and 8 more. Then each parent has 32 weeks of parental leave, and 13 more each for twins or more (§ 14 a).",
     "paternity": "2 weeks in a row within the first 10 weeks of the birth (split by agreement), then 32 weeks' parental leave.",
     "bereavement": "Only for a child: 26 weeks for each parent whose child dies under 18 or is stillborn. Otherwise none in statute.",
     "marriage": "none",
@@ -2378,8 +2391,8 @@
     ],
     "sources": [
       {
-        "url": "https://www.retsinformation.dk/eli/lta/2024/152",
-        "what": "Holiday Act, consolidated (taken from the earlier study; not reopened for this one)",
+        "url": "https://www.retsinformation.dk/eli/lta/2024/152/pdf",
+        "what": "Holiday Act, consolidated: §§ 4-9, 12, 21 and 22",
         "checked": "2026-12-28",
         "kind": "statute"
       },
@@ -2388,10 +2401,16 @@
         "what": "Parental leave act, consolidated 22 January 2026",
         "checked": "2026-12-28",
         "kind": "statute"
+      },
+      {
+        "url": "https://www.borger.dk/familie-og-boern/barsel-oversigt/sorgorlov/sorgorlov-ved-anden-foraelders-doed",
+        "what": "12 weeks for a surviving parent, for a death on 1 January 2027 or later, running from the day after it",
+        "checked": "2026-12-28",
+        "kind": "official"
       }
     ],
     "unverified": [
-      "12-week leave from 2027: read in an employers' federation news item, not the act",
+      "12-week leave from 2027: read on borger.dk, not in the amending act, which wasn't found",
       "Carer's leave amount"
     ],
     "decided": {
@@ -6670,7 +6689,7 @@
     "regionalVariation": "No differences in leave amounts. Each region has its own anniversary day as a public holiday, so the Holidays differ by region.",
     "recentChanges": "ENACTED, NOT IN FORCE: the Employment Leave Act 2026 (Royal assent 6 August 2026) replaces the Holidays Act 2003 on 6 August 2028, from each Worker's first pay period on or after that date (state schooling up to 10 years after assent). Annual and sick leave accrue in hours from day one; sick leave capped at 160h; bereavement and family violence leave from day one; both keep accruing during parental leave; casual and additional hours get 12.5% pay instead. The Holidays Act stays the law until then. The Policy needs a new version for August 2028, not before.",
     "grade": "fits",
-    "suggestedPolicy": "NOW. Leave year: each Worker's Start date PLUS 6 MONTHS. That one choice makes both core Types right. Sickness: 10 Working days upfront, Waiting period 6 months with nothing earned until it ends, one Tier of 10 days lasting 12 months, not pro-rated by Working pattern: 10 at month 6, topped up at 18, 30..., never above 20. Annual: 20 Working days, monthly Accrual, Waiting period 12 months earned from the Start date and credited when it ends, one Tier with no cap and no expiry: 20 at month 12, 40 in total by month 24, then never behind the statute, though it shows year 2 leave earlier than the law requires. (Upfront with nothing earned in the wait would cut a leaver's vested weeks.) Maternity: per Arrival, 52 weeks, Window 6 weeks before to 13 months after. Paternity: per Arrival, 2 weeks, 1 Block, Window 3 weeks before to 5 weeks after. Bereavement: per Occasion, Cases 3 days and 1 day, no Deadline. Marriage: not offered. FROM 6 AUGUST 2028. Hours: annual 160 (20 days), monthly Accrual, no wait, uncapped Tier; sickness 80 hours, monthly Accrual, no wait, Tier of 160 hours, now pro-rated.",
+    "suggestedPolicy": "NOW. Leave year: each Worker's Start date PLUS 6 MONTHS. That one choice makes both core Types right. Sickness: 10 Working days upfront, Waiting period 6 months with nothing earned until it ends, one Tier of 10 days lasting 12 months, not pro-rated by Working pattern: 10 at month 6, topped up at 18, 30..., never above 20. Annual: 20 Working days, monthly Accrual, Waiting period 12 months earned from the Start date and credited when it ends, one Tier with no cap and no expiry: 20 at month 12, 40 in total by month 24, then never behind the statute, though it shows year 2 leave earlier than the law requires. (Upfront with nothing earned in the wait would cut a leaver's vested weeks.) Maternity: per Arrival, 52 weeks, Window 6 weeks before to 1 year after, as extended leave ends by the first birthday. Paternity: per Arrival, 2 weeks, 1 Block, Window 3 weeks before to 5 weeks after. Bereavement: per Occasion, Cases 3 days and 1 day, no Deadline. Marriage: not offered. FROM 6 AUGUST 2028. Hours: annual 160 (20 days), monthly Accrual, no wait, uncapped Tier; sickness 80 hours, monthly Accrual, no wait, Tier of 160 hours, now pro-rated.",
     "gaps": [
       {
         "gap": "Annual leave earned in one year for use in the next",
@@ -6787,10 +6806,9 @@
       "Neither Act's own text was read: legislation.govt.nz and NZLII refuse automated reading. Current law is from the regulator's pages; the 2028 figures are from three agreeing secondary guides",
       "Assent is given as 6 August 2026 by most sources, 5 August by Parliament's bill tracker",
       "How balances convert to hours in August 2028",
-      "10 days' unpaid special leave for pregnancy appointments, and extended leave ending by the first birthday: from memory",
+      "10 days' unpaid special leave for pregnancy appointments: from memory",
       "Whether a multiple birth changes parental leave: nothing found",
-      "The 40-hour usual week: from memory",
-      "That Time's Accrual and Waiting period behave as the glossary says with a Start date plus 6 months: reasoned, not tried"
+      "The 40-hour usual week: from memory"
     ],
     "decided": {
       "grade": "fits"

@@ -1,16 +1,21 @@
 import type { Author } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import { type Publisher, writeThenDrain } from "@poc/events/server";
-import type { Kysely } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 import { inheritsAmountsUnit } from "../lib/effective-policy.ts";
+import {
+  setupWithTypes,
+  typesNamedIn,
+} from "../lib/country-templates/adopting.ts";
 import { ulid } from "../lib/ulid.ts";
 import type {
   AddPolicyResult,
   AddPolicyWithResult,
   PoliciesData,
+  PolicySetup,
   RemovePolicyResult,
   SetupPart,
   SetupRefusal,
@@ -23,7 +28,7 @@ import {
 import { unitAbove } from "./policy-layers.server.ts";
 import { holdDefault, lockedPolicy } from "./policy-rows.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
-import { createTypesData } from "./types-data.server.ts";
+import { createTypesData, createTypeWrites } from "./types-data.server.ts";
 import { createPolicyReads } from "./policy-reads.server.ts";
 import { createPolicySettingsData } from "./policy-settings.server.ts";
 
@@ -59,6 +64,26 @@ export function createPoliciesData(
     setTimesheetIn,
     setHolidaysIn,
   } = createPolicyEdits(author);
+  const { typeNamed } = createTypeWrites(author);
+
+  /**
+   * `setup` once the Types it adds are there, in `trx`: each `newTypes` it
+   * names added, or, where another Type has come to have its name, that one
+   * in its place.
+   */
+  async function withNewTypes(
+    trx: Transaction<DB>,
+    setup: PolicySetup,
+  ): Promise<PolicySetup> {
+    const named = typesNamedIn(setup);
+    const ids = new Map<string, string>();
+    for (const type of setup.newTypes ?? []) {
+      if (named.has(type.id)) ids.set(type.id, await typeNamed(trx, type));
+    }
+    return ids.size === 0
+      ? setup
+      : setupWithTypes(setup, (typeId) => ids.get(typeId) ?? typeId);
+  }
 
   /** Whether `accountId` is an Account Time holds a Copy of, or none is named. */
   async function accountKnown(accountId: string | null) {
@@ -94,7 +119,7 @@ export function createPoliciesData(
       );
     },
 
-    async addPolicyWith(country, accountId, setup, today) {
+    async addPolicyWith(country, accountId, asked, today) {
       if (!(await accountKnown(accountId))) {
         return { ok: false, failure: "accountNotFound" };
       }
@@ -111,12 +136,18 @@ export function createPoliciesData(
               .where("removed", "=", false)
               .executeTakeFirst();
             if (inUse) return { ok: false, failure: "inUse" };
+            const setup = await withNewTypes(trx, asked);
             // Held as the Country Policy is by `policyInUse`, so the units
             // compared below stay as they are until this commits.
             if (Object.values(setup.entries).some(inheritsAmountsUnit)) {
               await holdDefault(trx);
             }
-            const countryId = await policyInUse(trx, country, null);
+            const countryId = await policyInUse(
+              trx,
+              country,
+              null,
+              accountId === null ? setup.template : undefined,
+            );
             const id =
               accountId === null
                 ? countryId

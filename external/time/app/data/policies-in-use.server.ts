@@ -18,7 +18,7 @@ import {
   type TypeColumns,
   type TypeRows,
 } from "../lib/type-settings/index.ts";
-import type { Policy } from "./policies-data.ts";
+import type { Policy, TemplateOrigin } from "./policies-data.ts";
 
 /** Whose a row is. */
 interface OfType {
@@ -115,6 +115,8 @@ export const policyColumns = [
   "standardDayMinutes",
   "fullTimeWeekDays",
   "fullTimeWeekMinutes",
+  "templateCode",
+  "templateVersion",
   "removed",
 ] as const;
 
@@ -133,6 +135,8 @@ export type PolicyRow = {
   standardDayMinutes: number | null;
   fullTimeWeekDays: number | null;
   fullTimeWeekMinutes: number | null;
+  templateCode: string | null;
+  templateVersion: number | null;
   removed: boolean;
 };
 
@@ -161,6 +165,16 @@ export const fullTimeWeekOf = ({
   fullTimeWeekDays === null || fullTimeWeekMinutes === null
     ? null
     : { days: fullTimeWeekDays, minutes: fullTimeWeekMinutes };
+
+/** The template a Policy was adopted from, from its row: `null` for none. */
+export const templateOf = ({
+  templateCode: code,
+  templateVersion: version,
+}: Pick<
+  PolicyRow,
+  "templateCode" | "templateVersion"
+>): TemplateOrigin | null =>
+  code === null || version === null ? null : { code, version };
 
 /** A Policy's Holidays, from its row: `null` when it leaves them unset. */
 export function holidaysOf({
@@ -211,6 +225,7 @@ const policyOf = (
   timesheet: timesheetOf(row),
   standardDay: row.standardDayMinutes,
   fullTimeWeek: fullTimeWeekOf(row),
+  template: templateOf(row),
 });
 
 /** The Policy with `id` as its page shows it, removed or not, on `db`. */

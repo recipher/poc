@@ -9,6 +9,7 @@ import {
   leaveYearIn,
   policyColumns,
   type PolicyRow,
+  templateOf,
   timesheetOf,
 } from "./policies-in-use.server.ts";
 
@@ -28,6 +29,8 @@ export const policyChangeFields = ({
   standardDayMinutes,
   fullTimeWeekDays,
   fullTimeWeekMinutes,
+  templateCode,
+  templateVersion,
   removed,
 }: PolicyRow) => ({
   id,
@@ -47,6 +50,9 @@ export const policyChangeFields = ({
   // Only where it's set, so a Change that leaves it reads as it did before.
   ...(fullTimeWeekDays !== null && {
     fullTimeWeek: { days: fullTimeWeekDays, minutes: fullTimeWeekMinutes },
+  }),
+  ...(templateCode !== null && {
+    template: templateOf({ templateCode, templateVersion }),
   }),
   removed,
 });

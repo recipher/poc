@@ -2669,3 +2669,31 @@ describe("the whole first Leave year, stored", () => {
     expect(rows).toEqual([{ columnDefault: "false", isNullable: "NO" }]);
   });
 });
+
+describe("the template a Policy was adopted from, stored", () => {
+  const migration = migrations["2026123650_add_policies_template"]!;
+
+  it("leaves each Policy there is from none, takes a Country's or a Region's with its version, and goes down again", async () => {
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    const setTo = (code: string | null, version: number | null) =>
+      sql`
+        update policies set template_code = ${code}, template_version = ${version}
+        where country is null
+      `.execute(owner);
+    expect(
+      await owner
+        .selectFrom("policies")
+        .select("id")
+        .where("templateCode", "is not", null)
+        .execute(),
+    ).toEqual([]);
+    await setTo("US", 1);
+    await setTo("US-CA", 2);
+    await expect(setTo("CA", null)).rejects.toThrow(/policies_template_check/);
+    await expect(setTo("California", 1)).rejects.toThrow(/template_code_check/);
+    await expect(setTo("US", 0)).rejects.toThrow(/template_version_check/);
+    await setTo(null, null);
+  });
+});
