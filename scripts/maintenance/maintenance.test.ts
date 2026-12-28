@@ -62,6 +62,7 @@ const buffered = [
   "TimeSubscriber",
   "TrackSubscriber",
   "FilesSubscriber",
+  "FilesScanResultsSubscriber",
 ];
 
 type MappingState = "Enabled" | "Disabled" | "Enabling" | "Disabling";
@@ -388,6 +389,7 @@ describe("status with the writers", () => {
         "  TimeSubscriber: enabled",
         "  TrackSubscriber: enabled",
         "  FilesSubscriber: enabled",
+        "  FilesScanResultsSubscriber: enabled",
       ].join("\n"),
     );
   });
