@@ -74,8 +74,10 @@ describe("files_app", () => {
       { table: "pay_group_copies", deletes: false },
       { table: "payroll_provider_copies", deletes: false },
       { table: "people", deletes: false },
+      { table: "transfer_copy_answers", deletes: false },
       { table: "transfer_files", deletes: false },
       { table: "transfer_openers", deletes: false },
+      { table: "transfer_reports", deletes: false },
       { table: "transfers", deletes: false },
       { table: "worker_copies", deletes: false },
     ]);
@@ -113,8 +115,10 @@ describe("files_retention", () => {
       file_requests: ["delete", "select closed_at, id"],
       file_scans: ["delete", "select storage_key"],
       history: ["delete", "insert", "select record_id, record_kind"],
+      transfer_copy_answers: ["delete", "select transfer_id"],
       transfer_files: ["delete", "select id, storage_key, transfer_id"],
       transfer_openers: ["delete", "select transfer_id"],
+      transfer_reports: ["delete", "select transfer_id"],
       transfers: [
         "delete",
         "select expires_on, file_request_id, files_deleted_at, id, sent_at, status, version",
@@ -155,10 +159,12 @@ describe("files_erasure", () => {
         "select after, before, id, record_id, record_kind",
         "update after, before",
       ],
+      transfer_copy_answers: ["select transfer_id", "update note"],
       transfer_files: ["select transfer_id", "update name, sha256"],
+      transfer_reports: ["select transfer_id", "update answer_note, note"],
       transfers: [
         "select id, status, version",
-        "update erase_reason, erased_from, message, recall_note, status, title, version",
+        "update erase_reason, erased_from, message, misdelivery_note, recall_note, status, title, version",
       ],
     });
   });

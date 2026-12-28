@@ -72,6 +72,12 @@ async function add(trx: Transaction<DB>, seeded: SeededTransfer, now: number) {
       availableAt: timeOf("available"),
       filesDeletedAt: over ? times.at(-1) : null,
       recallReason: status === "recalled" ? "wrong_file" : null,
+      // Which makes it a Misdelivery, as they had all become Available.
+      ...(status === "recalled" && {
+        misdeliveryAt: timeOf("recalled"),
+        misdeliveryBy: sentBy,
+        misdeliveryReason: "wrong_file" as const,
+      }),
       // As `erase` leaves one, in the title and names it has none of too.
       eraseReason: erased ? "Made up, as somebody’s request might be." : null,
       erasedFrom: erased ? moves.at(-2)![0] : null,
@@ -94,14 +100,24 @@ async function add(trx: Transaction<DB>, seeded: SeededTransfer, now: number) {
   } satisfies Insertable<TransferFiles>;
   await trx.insertInto("transferFiles").values(fileRow).execute();
 
-  const asOf = (i: number) =>
-    transferFields({ ...row, status: moves[i]![0], version: i + 1 }, [
+  const asOf = (i: number) => {
+    const [status] = moves[i]!;
+    return transferFields(
       {
-        ...fileRow,
-        refusal: moves[i]![0] === "refused" ? fileRow.refusal : null,
-        malware: null,
+        ...row,
+        status,
+        version: i + 1,
+        misdeliveryAt: status === "recalled" ? row.misdeliveryAt : null,
       },
-    ]);
+      [
+        {
+          ...fileRow,
+          refusal: status === "refused" ? fileRow.refusal : null,
+          malware: null,
+        },
+      ],
+    );
+  };
   for (const [i, [move]] of moves.entries()) {
     await addChange(trx, {
       record: transferRecord,

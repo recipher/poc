@@ -2,7 +2,7 @@
 // what ADRs 0111, 0114 and 0115 let it know. Everything here reaches an
 // outsider's browser, whether or not their page shows it.
 import { offsetOf, pageSize, pagesOf, shownPage } from "@poc/db";
-import type { Kysely } from "kysely";
+import type { ExpressionBuilder, Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { FileKind } from "../lib/file-kinds.ts";
@@ -12,17 +12,23 @@ import type {
   TransferDirection,
   TransferStatus,
 } from "../lib/transfers.ts";
+import { type CopiesAnswer, copyHolders } from "./deleting-copies.server.ts";
 import { downloadRefusal } from "./download-access.server.ts";
 import { collectedAt, readDownloads } from "./downloads.server.ts";
 import type { OwnCounterparty } from "./own-side.server.ts";
+import { type Report, reportsOf } from "./reports.server.ts";
 import { snapshot } from "./snapshot.server.ts";
 import { transferRecord } from "./transfer-history.server.ts";
 import {
+  canMark,
+  canReport,
+  type Misdelivery,
+  misdeliveryOf,
   type Recall,
   recallOf,
   transferRows,
 } from "./transfer-reads.server.ts";
-import { isHiddenFrom, seenBy } from "./visibility.server.ts";
+import { isHiddenFrom, isReported, seenBy } from "./visibility.server.ts";
 
 /** One of its files, as the Counterparty sees it. */
 export interface OwnFile {
@@ -57,8 +63,27 @@ export interface OwnTransfer {
   sentBy: string | null;
   /** Why they took back what they sent, if they did: never why we did. */
   recall: Recall | null;
-  /** Whether the User may recall it now. */
+  /** Whether the User may recall it now: one that's Reported is answered. */
   recallable: boolean;
+  /** Whether it's Reported, and so waits for its sending side. */
+  reported: boolean;
+  /** Whether the User may say it isn't for them. */
+  reportable: boolean;
+  /** Whether the User may answer that it was right, or a mistake. */
+  answerable: boolean;
+  /** Whether the User may say that it was a mistake, now that it has ended. */
+  markable: boolean;
+  /** The last time its receiving side said it isn't for them, if it did. */
+  report: OwnReport | null;
+  /** What they said of a mistake of their own: never that we made one. */
+  misdelivery: Omit<Misdelivery, "by"> | null;
+  /**
+   * How many of our people downloaded a mistake of theirs, and what those
+   * have said of their copies: never who they are.
+   */
+  copies: { people: number; confirmed: number; cannotConfirm: number } | null;
+  /** What the User has said of their own copies, if they've any to delete. */
+  ownCopies: { answer: CopiesAnswer | null } | null;
   /** Each status it has moved to since, and when, but never by whom. */
   moves: { status: TransferStatus; at: Date }[];
   /** The last day it can be downloaded, `YYYY-MM-DD`. */
@@ -71,6 +96,16 @@ export interface OwnTransfer {
   needsOverseasBasis: boolean;
   /** Their own people's Downloads, newest first. */
   downloads: { id: string; fileId: string; at: Date; by: string }[];
+}
+
+/** That a Transfer isn't for whoever it's to, as a Counterparty sees it. */
+export interface OwnReport {
+  at: Date;
+  /** Which of their own people said so, or `null` for one of ours. */
+  by: string | null;
+  note: string | null;
+  /** When its sending side said that it was right, if it did. */
+  right: { at: Date; note: string | null } | null;
 }
 
 export interface OwnTransferPage {
@@ -87,31 +122,37 @@ export interface OwnTransferPage {
 export async function listOwnTransfers(
   db: Kysely<DB>,
   own: readonly OwnCounterparty[],
+  userId: string,
   direction: TransferDirection,
   page: number,
 ): Promise<OwnTransferPage> {
   if (own.length === 0) return { transfers: [], page: 1, pages: 1 };
-  return snapshot(db, (trx) => readPage(trx, own, direction, page));
+  return snapshot(db, (trx) => readPage(trx, own, userId, direction, page));
 }
+
+/** Whether a Transfer is with one of `own`, for a query of `transfers`. */
+export const isWith =
+  (own: readonly OwnCounterparty[]) =>
+  (eb: ExpressionBuilder<DB, "transfers">) =>
+    eb.or(
+      own.map(({ type, id }) =>
+        eb.and([
+          eb("transfers.counterpartyType", "=", type),
+          eb("transfers.counterpartyId", "=", id),
+        ]),
+      ),
+    );
 
 async function readPage(
   db: Kysely<DB>,
   own: readonly OwnCounterparty[],
+  userId: string,
   direction: TransferDirection,
   page: number,
 ): Promise<OwnTransferPage> {
   const theirs = transferRows(db)
     .where("transfers.direction", "=", direction)
-    .where((eb) =>
-      eb.or(
-        own.map(({ type, id }) =>
-          eb.and([
-            eb("transfers.counterpartyType", "=", type),
-            eb("transfers.counterpartyId", "=", id),
-          ]),
-        ),
-      ),
-    )
+    .where(isWith(own))
     .where(seenBy("counterparty"));
   const { count } = await db
     .selectFrom(theirs.as("transfer"))
@@ -128,11 +169,21 @@ async function readPage(
   const ids = rows.map(({ id }) => id);
   const moves = await movesOf(db, ids);
   const files = await filesOf(db, ids);
+  const reports = await reportsOf(db, ids);
+  const holders = await copyHolders(
+    db,
+    rows.flatMap(({ id, misdeliveryAt }) => (misdeliveryAt ? [id] : [])),
+  );
   const transfers: OwnTransfer[] = [];
   for (const row of rows) {
     const hidden = isHiddenFrom(row, "counterparty");
     // Everything in `own` is a side they're on.
     const refusal = downloadRefusal(row, "counterparty", true);
+    const reported = isReported(row);
+    const sent = direction === "in";
+    const holding = holders.get(row.id);
+    const mine = !sent && holding?.find(({ person }) => person.id === userId);
+    const misdelivery = sent && misdeliveryOf(row);
     const collected = await collectedAt(db, row);
     const downloads = await readDownloads(db, row.id, {
       side: "counterparty",
@@ -149,9 +200,33 @@ async function readPage(
       message: hidden ? null : row.message,
       legalEntity: hidden ? null : row.legalName,
       sentAt: row.sentAt,
-      sentBy: direction === "in" ? row.sentBy.name : null,
-      recall: direction === "in" ? recallOf(row) : null,
-      recallable: direction === "in" && isRecallable(row.status),
+      sentBy: sent ? row.sentBy.name : null,
+      recall: sent ? recallOf(row) : null,
+      recallable: sent && isRecallable(row.status) && !reported,
+      reported,
+      reportable: !sent && canReport(row),
+      answerable: sent && reported,
+      markable: sent && canMark(row),
+      report: hidden ? null : reportOf(reports.get(row.id)![0], sent),
+      misdelivery: misdelivery
+        ? {
+            reason: misdelivery.reason,
+            note: misdelivery.note,
+            at: misdelivery.at,
+          }
+        : null,
+      copies:
+        sent && holding
+          ? {
+              people: holding.length,
+              confirmed: holding.filter(({ answer }) => answer?.confirmed)
+                .length,
+              cannotConfirm: holding.filter(
+                ({ answer }) => answer && !answer.confirmed,
+              ).length,
+            }
+          : null,
+      ownCopies: mine ? { answer: mine.answer } : null,
       moves: moves
         .filter(({ recordId }) => recordId === row.id)
         .map(({ status, at }) => ({ status, at })),
@@ -179,6 +254,23 @@ async function readPage(
   }
   return { transfers, page: shown, pages };
 }
+
+/** The last report of a Transfer, without who of ours said anything. */
+const reportOf = (
+  report: Report | undefined,
+  sent: boolean,
+): OwnReport | null =>
+  report
+    ? {
+        at: report.at,
+        by: sent ? null : report.by.name,
+        note: report.note,
+        right:
+          report.answer?.said === "right"
+            ? { at: report.answer.at, note: report.answer.note }
+            : null,
+      }
+    : null;
 
 /** The statuses each Transfer moved to after it was sent, oldest first. */
 async function movesOf(

@@ -1,6 +1,7 @@
 import { Pager } from "@poc/ui/components/pager";
 import { Link, useSearchParams } from "react-router";
 
+import { OwnCopies } from "../components/own-copies";
 import { OwnFileRequests } from "../components/own-file-requests";
 import { OwnTransfer } from "../components/own-transfer";
 import type { OwnTransferPage } from "../data/files.server";
@@ -11,11 +12,13 @@ import { listParams, requestsParam, yourFilesPath } from "../lib/your-files";
 import type { Route } from "./+types/your-files";
 
 /**
- * What the User's Counterparties are asked for, were sent, and sent us.
+ * What the User has to delete, and what their Counterparties are asked for,
+ * were sent, and sent us.
  */
 export function loader({ url, context }: Route.LoaderArgs) {
   const pageIn = (list: string) => askedPageOf(url.searchParams, list);
   return askFiles(context, async (files) => ({
+    copies: await files.listOwnCopies(),
     counterparties: await files.listOwnCounterparties(),
     weNeed: await files.listOwnFileRequests(pageIn(requestsParam)),
     forYou: await files.listOwnTransfers("out", pageIn(listParams.out)),
@@ -26,12 +29,12 @@ export function loader({ url, context }: Route.LoaderArgs) {
 export const meta = () => [{ title: "Your files" }];
 
 /**
- * The one page a Counterparty's people have: what we need from them, what's
- * for them, then what they sent.
+ * The one page a Counterparty's people have: copies to delete, if any, what we
+ * need from them, what's for them, then what they sent.
  */
 export default function YourFiles({ loaderData }: Route.ComponentProps) {
   const [search] = useSearchParams();
-  const { counterparties, weNeed, forYou, youSent } = loaderData;
+  const { copies, counterparties, weNeed, forYou, youSent } = loaderData;
   if (counterparties.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -42,6 +45,7 @@ export default function YourFiles({ loaderData }: Route.ComponentProps) {
   const named = counterparties.length > 1;
   return (
     <div className="flex max-w-3xl flex-col gap-10">
+      <OwnCopies copies={copies} named={named} />
       <OwnFileRequests
         shown={weNeed}
         pageHref={(to) =>

@@ -48,6 +48,8 @@ const administrator = filesDataOf(db, storage, {
 const tables = [
   "downloads",
   "transferOpeners",
+  "transferReports",
+  "transferCopyAnswers",
   "fileScans",
   "transferFiles",
   "transfers",
@@ -689,6 +691,32 @@ describe("deleting a Transfer's record", () => {
     expect(await rows()).toEqual({});
   });
 
+  it("goes with what was said of a mistake, and of its copies", async () => {
+    const id = await downloaded();
+    const oliverToo = filesDataOf(db, storage, {
+      user: person("Oliver"),
+      grants: ownGrants("Oliver Bennett"),
+    });
+    const side = "counterparty";
+    await oliverToo.sayOf(id, { act: "report", side, note: "Not mine" });
+    await olivia.sayOf(id, {
+      act: "mistake",
+      side: "operations_team",
+      reason: "wrong_file",
+      note: "",
+    });
+    await oliverToo.sayOf(id, { act: "cannotConfirm", side, note: "Sent on" });
+    await oliverToo.sayOf(id, { act: "deleted", side });
+    expect(await rows()).toMatchObject({
+      transferReports: 1,
+      transferCopyAnswers: 2,
+    });
+    await set(id, old);
+
+    expect(await deleteTransferRecords(job, stored, now)).toBe(1);
+    expect(await rows()).toEqual({});
+  });
+
   it("knows every table that hangs from a record: add yours to it", async () => {
     const { rows: hanging } = await sql<{ from: string; to: string }>`
       select conrelid::regclass::text as from, confrelid::regclass::text as to
@@ -697,8 +725,10 @@ describe("deleting a Transfer's record", () => {
 
     expect(hanging).toEqual([
       { from: "downloads", to: "transfer_files" },
+      { from: "transfer_copy_answers", to: "transfers" },
       { from: "transfer_files", to: "transfers" },
       { from: "transfer_openers", to: "transfers" },
+      { from: "transfer_reports", to: "transfers" },
       { from: "transfers", to: "file_requests" },
     ]);
   });

@@ -29,6 +29,8 @@ export default [
   route("transfers/files/:fileId/download", "routes/file-download.ts"),
   // What either side's page asks to take a Transfer back.
   route("transfers/:transferId/recall", "routes/transfer-recall.ts"),
+  // What either side's page asks to put a mistake right.
+  route("transfers/:transferId/mistake", "routes/transfer-mistake.ts"),
   // What an Administrator's page asks to erase one, or a File request's title.
   route("transfers/:transferId/erase", "routes/transfer-erase.ts"),
   route("requests/:fileRequestId/erase", "routes/file-request-erase.ts"),

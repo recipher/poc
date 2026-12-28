@@ -8,6 +8,11 @@ import type { Selectable, Transaction, Updateable } from "kysely";
 import type { DB, TransferFiles, Transfers } from "../../db/types.ts";
 import type { EraseRefusal } from "../lib/erasing.ts";
 import { expiryDateOf, type FileKind } from "../lib/file-kinds.ts";
+import {
+  isMistake,
+  type MistakeReason,
+  type ReportAnswer,
+} from "../lib/mistakes.ts";
 import type { RecallReason } from "../lib/recalling.ts";
 import type {
   CounterpartyRef,
@@ -145,6 +150,11 @@ async function change(
     | "message"
     | "recallReason"
     | "recallNote"
+    | "reportedAt"
+    | "misdeliveryAt"
+    | "misdeliveryBy"
+    | "misdeliveryReason"
+    | "misdeliveryNote"
   >,
   filesAfter = files,
 ) {
@@ -276,8 +286,10 @@ export async function expire(
 
 /**
  * Checking or Available to Recalled by `by`, for a reason, taking its
- * message away and keeping `openers`, who could open it until now. Its files
- * are for the caller to delete, once this commits.
+ * message away and keeping `openers`, who could open it until now. Once it
+ * has been Available, a reason that's a mistake makes it a Misdelivery too,
+ * and answers whoever Reported it. Its files are for the caller to delete,
+ * once this commits.
  */
 export async function recall(
   trx: Transaction<DB>,
@@ -291,7 +303,94 @@ export async function recall(
     message: null,
     recallReason: reason,
     recallNote: note,
+    ...(isMistake(reason) &&
+      transfer.row.availableAt && {
+        reportedAt: null,
+        ...misdeliveredBy(by, reason),
+      }),
   });
+  await answerReport(trx, by, transfer, "mistake");
+  await keepOpeners(trx, after, openers);
+}
+
+const misdeliveredBy = (by: Author, reason: MistakeReason) => ({
+  misdeliveryAt: new Date(),
+  misdeliveryBy: by,
+  misdeliveryReason: reason,
+});
+
+/**
+ * Makes an Available or Expired Transfer Reported by `by`, who is on its
+ * receiving side, keeping `openers`, who could open it until then. Its
+ * status stays.
+ */
+export async function report(
+  trx: Transaction<DB>,
+  by: Author,
+  transfer: LockedTransfer,
+  note: string | null,
+  openers: readonly TransferOpener[],
+): Promise<void> {
+  const reportedAt = new Date();
+  const after = await change(trx, by, transfer, { reportedAt });
+  await trx
+    .insertInto("transferReports")
+    .values({
+      id: newId(),
+      transferId: transfer.row.id,
+      reportedBy: by,
+      reportedAt,
+      note,
+    })
+    .execute();
+  await keepOpeners(trx, after, openers);
+}
+
+/** No longer Reported, as `by`, on its sending side, says it was right. */
+export async function sayRight(
+  trx: Transaction<DB>,
+  by: Author,
+  transfer: LockedTransfer,
+  note: string | null,
+): Promise<void> {
+  await change(trx, by, transfer, { reportedAt: null });
+  await answerReport(trx, by, transfer, "right", note);
+}
+
+/** Answers what's unanswered of what its receiving side has said, if any. */
+async function answerReport(
+  trx: Transaction<DB>,
+  by: Author,
+  { row }: LockedTransfer,
+  answer: ReportAnswer,
+  answerNote: string | null = null,
+): Promise<void> {
+  await trx
+    .updateTable("transferReports")
+    .set({ answer, answeredBy: by, answeredAt: new Date(), answerNote })
+    .where("transferId", "=", row.id)
+    .where("answer", "is", null)
+    .execute();
+}
+
+/**
+ * Makes a finished Transfer that was once Available a Misdelivery, as `by`,
+ * on its sending side, says, keeping `openers`, who could open it until now.
+ * Its status stays.
+ */
+export async function markMisdelivery(
+  trx: Transaction<DB>,
+  by: Author,
+  transfer: LockedTransfer,
+  { reason, note }: { reason: MistakeReason; note: string | null },
+  openers: readonly TransferOpener[],
+): Promise<void> {
+  const after = await change(trx, by, transfer, {
+    ...misdeliveredBy(by, reason),
+    misdeliveryNote: note,
+    reportedAt: null,
+  });
+  await answerReport(trx, by, transfer, "mistake");
   await keepOpeners(trx, after, openers);
 }
 
@@ -323,6 +422,7 @@ export async function erase(
       title: null,
       message: null,
       recallNote: null,
+      misdeliveryNote: null,
       eraseReason: reason,
       erasedFrom: row.status,
     })
@@ -332,6 +432,17 @@ export async function erase(
     .updateTable("transferFiles")
     // The hash too: it would prove that a copy, or a guess, is that file.
     .set({ name: null, sha256: null })
+    .where("transferId", "=", id)
+    .execute();
+  // Who said what stays, without what they wrote, which may name someone.
+  await trx
+    .updateTable("transferReports")
+    .set({ note: null, answerNote: null })
+    .where("transferId", "=", id)
+    .execute();
+  await trx
+    .updateTable("transferCopyAnswers")
+    .set({ note: null })
     .where("transferId", "=", id)
     .execute();
   await addChange(trx, {

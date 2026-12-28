@@ -1,6 +1,6 @@
 import { testDb } from "@poc/db/testing";
 import { administratorGrants } from "@poc/fga/testing";
-import { screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -120,4 +120,46 @@ it("lists nothing of another team's", async () => {
   });
 
   expect(await screen.findByText("Nothing needs you now.")).toBeVisible();
+});
+
+it("puts possible mistakes first, and says what each needs", async () => {
+  const theirs = filesDataOf(db, storage, {
+    user: person("Oliver"),
+    grants: ownGrants("Oliver Bennett"),
+  });
+  const side = "counterparty" as const;
+  const reported = await available(db, storage, { title: "Whose is it?" });
+  await theirs.sayOf(reported.id, { act: "report", side, note: "" });
+  const copied = await available(db, storage, { title: "Oh no" });
+  await theirs.download(
+    { fileId: copied.files["payslip.pdf"]!, side },
+    { networkAddress: null, browser: null },
+  );
+  await filesDataOf(db, storage).recall(copied.id, {
+    side: "operations_team",
+    reason: "wrong_file",
+    note: "",
+  });
+
+  const group = async () => {
+    renderAt("/", { db, storage });
+    return screen.findByRole("region", { name: "Possible mistakes 2" });
+  };
+  const listed = await group();
+  expect(screen.getAllByRole("heading", { level: 2 })[0]!.textContent).toBe(
+    "Possible mistakes 2",
+  );
+  expect(
+    within(listed).getByRole("link", { name: "Answer: Whose is it?" }),
+  ).toBeVisible();
+  expect(listed).toHaveTextContent(
+    "1 person still to confirm they deleted their copies",
+  );
+  cleanup();
+
+  await theirs.sayOf(copied.id, { act: "cannotConfirm", side, note: "Oh" });
+  expect(await group()).toHaveTextContent(
+    "1 person can’t confirm they deleted their copies",
+  );
+  expect(screen.getByRole("link", { name: "See who: Oh no" })).toBeVisible();
 });

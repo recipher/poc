@@ -10,6 +10,7 @@ import { fileRefusals, sizeText, transferStatuses } from "../lib/transfers";
 import { ukTimeText } from "../lib/uk-time";
 import { ourName } from "../lib/your-files";
 import { FileDownload } from "./file-download";
+import { AnswerReport, MarkMisdelivery, ReportTransfer } from "./mistakes";
 import { RecallTransfer } from "./recall-transfer";
 import { TransferStatusBadge } from "./transfer-status-badge";
 
@@ -54,7 +55,12 @@ export function OwnTransfer({
             </p>
           )}
         </div>
-        <TransferStatusBadge status={status} collected={transfer.collected} />
+        <TransferStatusBadge
+          status={status}
+          collected={transfer.collected}
+          reported={transfer.reported}
+          misdelivery={transfer.misdelivery !== null}
+        />
       </header>
       {status === "checking" && (
         <Alert>
@@ -104,9 +110,13 @@ export function OwnTransfer({
                 {transfer.recall.note}
               </p>
             )}
+            {transfer.recall.reason === transfer.misdelivery?.reason && (
+              <CopiesLeft copies={transfer.copies} />
+            )}
           </AlertDescription>
         </Alert>
       )}
+      <Mistake transfer={transfer} us={us} />
       {transfer.needsOverseasBasis && (
         <Alert>
           <AlertTitle>You can’t download these files for now</AlertTitle>
@@ -171,11 +181,127 @@ export function OwnTransfer({
           <p>Available until {formatDate(transfer.expiresOn)}</p>
         )}
       </div>
-      {transfer.recallable && (
+      {(transfer.recallable || transfer.reportable || transfer.markable) && (
         <div>
-          <RecallTransfer id={transfer.id} side="counterparty" to={us} />
+          {transfer.recallable && (
+            <RecallTransfer id={transfer.id} side="counterparty" to={us} />
+          )}
+          {transfer.reportable && (
+            <ReportTransfer id={transfer.id} side="counterparty" from={us} />
+          )}
+          {transfer.markable && (
+            <MarkMisdelivery id={transfer.id} side="counterparty" to={us} />
+          )}
         </div>
       )}
     </article>
+  );
+}
+
+/** What has been said of it as a possible mistake, by either side. */
+function Mistake({
+  transfer: {
+    id,
+    status,
+    title,
+    sentBy,
+    report,
+    reported,
+    answerable,
+    recall,
+    misdelivery,
+    copies,
+    ownCopies,
+  },
+  us,
+}: {
+  transfer: OwnTransferRecord;
+  us: string;
+}) {
+  const note = (text: string | null) =>
+    text && <p className="break-words whitespace-pre-wrap">{text}</p>;
+  return (
+    <>
+      {reported && report && (
+        <Alert variant={answerable ? "destructive" : "default"}>
+          <AlertTitle>
+            {answerable
+              ? `Someone at ${us} says this isn’t for them`
+              : "Reported as not for you"}
+          </AlertTitle>
+          <AlertDescription>
+            {note(report.note)}
+            <p>
+              {answerable
+                ? `Reported ${ukTimeText(report.at)}. They can’t download it until you answer.`
+                : `${report.by} reported it ${ukTimeText(report.at)}. Nobody on your side can download it until ${us} answers.`}
+            </p>
+            {answerable && (
+              <div className="mt-2 text-foreground">
+                <AnswerReport
+                  id={id}
+                  side="counterparty"
+                  to={us}
+                  ended={status !== "available"}
+                />
+              </div>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+      {!reported && report?.right && (
+        <Alert>
+          <AlertTitle>
+            {sentBy === null
+              ? `${us} says this is right`
+              : "Your side said this is right"}
+          </AlertTitle>
+          <AlertDescription>
+            {note(report.right.note)}
+            <p>Answered {ukTimeText(report.right.at)}.</p>
+          </AlertDescription>
+        </Alert>
+      )}
+      {sentBy === null && title === null && status !== "erased" && (
+        <Alert>
+          <AlertTitle>The sender has taken this back</AlertTitle>
+          <AlertDescription>
+            You can’t download it.
+            {ownCopies?.answer?.confirmed &&
+              " You’ve told us you deleted your copies."}
+          </AlertDescription>
+        </Alert>
+      )}
+      {/* The notice of its recall says all this, if that was why. */}
+      {misdelivery && recall?.reason !== misdelivery.reason && (
+        <Alert>
+          <AlertTitle>This was a mistake</AlertTitle>
+          <AlertDescription>
+            <p>{recallReasons[misdelivery.reason]}</p>
+            {note(misdelivery.note)}
+            <CopiesLeft copies={copies} />
+          </AlertDescription>
+        </Alert>
+      )}
+    </>
+  );
+}
+
+/** How many of our people downloaded a mistake of theirs, and deleted it. */
+function CopiesLeft({ copies }: Pick<OwnTransferRecord, "copies">) {
+  if (!copies) return null;
+  const { people, confirmed, cannotConfirm } = copies;
+  return (
+    <p>
+      {people === 0
+        ? "Nobody downloaded it."
+        : [
+            `${people} ${people === 1 ? "person" : "people"} downloaded it.`,
+            `${confirmed} confirmed they deleted their copies.`,
+            cannotConfirm > 0 && `${cannotConfirm} can’t confirm it.`,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+    </p>
   );
 }

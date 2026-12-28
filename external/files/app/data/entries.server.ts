@@ -20,7 +20,7 @@ import { isAnswered } from "./answers.server.ts";
 import { counterparties } from "./connected.server.ts";
 import { fileRequestRows } from "./file-requests.server.ts";
 import { type Named, transferRows } from "./transfer-reads.server.ts";
-import { hiddenFrom, seenBy } from "./visibility.server.ts";
+import { hiddenFrom, reported, seenBy } from "./visibility.server.ts";
 
 /** A Transfer or File request, as a list shows it. */
 export interface Entry {
@@ -93,12 +93,21 @@ const transfersOf = (db: Kysely<DB>, teams: Teams) =>
   db
     .selectFrom(
       transferRows(db)
-        .select((eb) =>
+        .select((eb) => [
           (teams === "all"
             ? eb.lit(false)
             : hiddenFrom("operations_team")(eb)
           ).as("hidden"),
-        )
+          reported(eb).as("reported"),
+          // Its receiving side isn't told, as it says why it was recalled.
+          (teams === "all"
+            ? eb("transfers.misdeliveryAt", "is not", null)
+            : eb.and([
+                eb("transfers.misdeliveryAt", "is not", null),
+                eb("transfers.direction", "=", "out"),
+              ])
+          ).as("misdelivery"),
+        ])
         // Nobody on our side learns of one sent to us until it's Available,
         // or Refused.
         .$if(teams !== "all", (q) => q.where(seenBy("operations_team")))
@@ -119,9 +128,13 @@ const transfersOf = (db: Kysely<DB>, teams: Teams) =>
         where transfer_id = transfer.id order by position
       )`.as("kinds"),
       sql`array[
-        case when status = 'available' and collected then 'collected'
+        case when status = 'available' and reported then 'reported'
+          when status = 'available' and collected then 'collected'
           else status end
-      ] || case when team_id is null and legal_entity_id is null
+      ] || case when status <> 'available' and reported
+        then array['reported'] else '{}' end
+      || case when misdelivery then array['misdelivery'] else '{}' end
+      || case when team_id is null and legal_entity_id is null
         then array['needs_team'] else '{}' end`.as("shown"),
       "counterpartyType",
       "counterpartyId",

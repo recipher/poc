@@ -6,6 +6,7 @@
 import type { FileFormat } from "../app/lib/file-formats.ts";
 import type { FileKind } from "../app/lib/file-kinds.ts";
 import type { FileRequestStatus } from "../app/lib/file-requests.ts";
+import type { MistakeReason, ReportAnswer } from "../app/lib/mistakes.ts";
 import type { RecallReason } from "../app/lib/recalling.ts";
 import type {
   CounterpartyType,
@@ -160,6 +161,17 @@ export interface People {
   previousEmail: string | null;
 }
 
+export interface TransferCopyAnswers {
+  at: Timestamp;
+  confirmed: boolean;
+  id: string;
+  note: string | null;
+  transferId: string;
+  userEmail: string;
+  userId: string;
+  userName: string;
+}
+
 export interface TransferFiles {
   format: FileFormat;
   id: string;
@@ -182,6 +194,18 @@ export interface TransferOpeners {
   version: number;
 }
 
+export interface TransferReports {
+  answer: ReportAnswer | null;
+  answeredAt: Timestamp | null;
+  answeredBy: Author | null;
+  answerNote: string | null;
+  id: string;
+  note: string | null;
+  reportedAt: Timestamp;
+  reportedBy: Author;
+  transferId: string;
+}
+
 export interface Transfers {
   availableAt: Timestamp | null;
   counterpartyId: string;
@@ -195,9 +219,14 @@ export interface Transfers {
   id: string;
   legalEntityId: string | null;
   message: string | null;
+  misdeliveryAt: Timestamp | null;
+  misdeliveryBy: Author | null;
+  misdeliveryNote: string | null;
+  misdeliveryReason: MistakeReason | null;
   operationsTeamId: string | null;
   recallNote: string | null;
   recallReason: RecallReason | null;
+  reportedAt: Timestamp | null;
   sentAt: Timestamp;
   sentBy: Author;
   status: TransferStatus;
@@ -229,8 +258,10 @@ export interface DB {
   payGroupCopies: PayGroupCopies;
   payrollProviderCopies: PayrollProviderCopies;
   people: People;
+  transferCopyAnswers: TransferCopyAnswers;
   transferFiles: TransferFiles;
   transferOpeners: TransferOpeners;
+  transferReports: TransferReports;
   transfers: Transfers;
   workerCopies: WorkerCopies;
 }

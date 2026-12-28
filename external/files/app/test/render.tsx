@@ -50,6 +50,7 @@ import Transfer, {
   meta as transferMeta,
 } from "../routes/transfer";
 import { action as eraseTransferAction } from "../routes/transfer-erase";
+import { action as mistakeAction } from "../routes/transfer-mistake";
 import { action as recallAction } from "../routes/transfer-recall";
 import YourFiles, {
   loader as yourFilesLoader,
@@ -179,6 +180,10 @@ export function renderAt(
               {
                 path: "transfers/:transferId/recall",
                 action: recallAction,
+              },
+              {
+                path: "transfers/:transferId/mistake",
+                action: mistakeAction,
               },
               {
                 path: "transfers/:transferId/erase",

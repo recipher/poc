@@ -11,6 +11,7 @@ import {
   type RecallRefusal,
   type RecallRequest,
 } from "../lib/recalling.ts";
+import { isMistake } from "../lib/mistakes.ts";
 import type { Checks } from "./checks.server.ts";
 import {
   askForFilesLeft,
@@ -22,11 +23,15 @@ import {
   transferOpeners,
   type TransferSides,
 } from "./openers.server.ts";
+import { isReported } from "./visibility.server.ts";
 import type { StoredFiles } from "./stored-files.server.ts";
 import { lockTransfer, recall } from "./transfer-status.server.ts";
 
-/** Whether `asker`'s User may recall what `side` sent between `sides`, now. */
-function mayRecall(
+/**
+ * Whether `asker`'s User may recall what `side` sent between `sides`, now,
+ * and so say whether it was a mistake.
+ */
+export function mayRecall(
   asker: Asker,
   sides: TransferSides,
   side: RecallRequest["side"],
@@ -41,7 +46,9 @@ function mayRecall(
 
 /**
  * Recalls the Transfer `id` as `author`: from then on nobody downloads it,
- * and its message and files are gone. Should deleting the files fail it's
+ * and its message and files are gone. For a reason that's a mistake it's a
+ * Misdelivery too, if it ever became Available, which answers whoever
+ * Reported it. Should deleting the files fail it's
  * still Recalled, and the check it asked for deletes them later.
  */
 export async function recallTransfer(
@@ -73,14 +80,16 @@ export async function recallTransfer(
   }
   // Asked before the row is locked, as FGA may take a while.
   const openers = await transferOpeners(db, lister, sides);
-  const recalled = await db.transaction().execute(async (trx) => {
+  const failure = await db.transaction().execute(async (trx) => {
     const locked = await lockTransfer(trx, id);
-    if (!locked || !isRecallable(locked.row.status)) return false;
+    if (!locked || !isRecallable(locked.row.status)) return "finished";
+    // Its receiving side is waiting to hear whether it was a mistake.
+    if (isReported(locked.row) && !isMistake(reason)) return "reported";
     await recall(trx, author, locked, { reason, note: note || null }, openers);
     await askForFilesLeft(checks, id);
-    return true;
+    return undefined;
   });
-  if (!recalled) return { ok: false, failure: "finished" };
+  if (failure) return { ok: false, failure };
   await deleteEndedFilesNow(db, stored, id);
   return { ok: true, value: undefined };
 }

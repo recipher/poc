@@ -10,6 +10,7 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { receivingSide } from "../lib/downloads.ts";
 import type { FileKind } from "../lib/file-kinds.ts";
+import { isReportable, type MistakeReason } from "../lib/mistakes.ts";
 import { isRecallable, type RecallReason } from "../lib/recalling.ts";
 import type {
   CounterpartyRef,
@@ -17,6 +18,11 @@ import type {
   TransferDirection,
   TransferStatus,
 } from "../lib/transfers.ts";
+import {
+  type CopiesAnswer,
+  type CopyHolder,
+  copyHolders,
+} from "./deleting-copies.server.ts";
 import { downloadRefusal } from "./download-access.server.ts";
 import {
   collectedAt,
@@ -24,9 +30,10 @@ import {
   readDownloads,
 } from "./downloads.server.ts";
 import { openTeams } from "./giving-team.server.ts";
+import { type Report, reportsOf } from "./reports.server.ts";
 import { snapshot } from "./snapshot.server.ts";
 import { transferRecord } from "./transfer-history.server.ts";
-import { isHiddenFrom, isSeenBy } from "./visibility.server.ts";
+import { isHiddenFrom, isReported, isSeenBy } from "./visibility.server.ts";
 
 /** Another App's record a Transfer names, by its name in Files' Copy. */
 export interface Named {
@@ -60,6 +67,15 @@ export interface Recall {
   note: string | null;
 }
 
+/** That a sending side said it was a mistake, and why. */
+export interface Misdelivery {
+  reason: MistakeReason;
+  /** Only on one marked after it had ended: a recall has its own. */
+  note: string | null;
+  at: Date;
+  by: Author;
+}
+
 /** A Transfer as its page shows it. */
 export interface Transfer {
   id: string;
@@ -88,8 +104,30 @@ export interface Transfer {
   fileRequest: { id: string; title: string | null } | null;
   /** Why it was recalled, if it was and the User may know. */
   recall: Recall | null;
-  /** Whether the User may recall it now. */
+  /** Whether the User may recall it now: one that's Reported is answered. */
   recallable: boolean;
+  /** Whether it's Reported, and so waits for its sending side. */
+  reported: boolean;
+  /** Whether the User may say it isn't for them. */
+  reportable: boolean;
+  /** Whether the User may answer that it was right, or a mistake. */
+  answerable: boolean;
+  /** Whether the User may say that it was a mistake, now that it has ended. */
+  markable: boolean;
+  /**
+   * Each time its receiving side has said it isn't for them, newest first:
+   * none once it's hidden, as what they wrote may say what it held.
+   */
+  reports: Report[];
+  /** What's known of it as a Misdelivery, if it is one and the User may know. */
+  misdelivery: Misdelivery | null;
+  /**
+   * Who downloaded a Misdelivery, and what they've said of their copies, for
+   * its sending side and Administrators. Only an Administrator has the note.
+   */
+  copies: CopyHolder[] | null;
+  /** What the User has said of their own copies, if they've any to delete. */
+  ownCopies: { answer: CopiesAnswer | null } | null;
   /** Why it was Erased, if it was: for our staff alone. */
   eraseReason: string | null;
   /** Whether the User may Erase it: an Administrator, unless it is already. */
@@ -152,6 +190,11 @@ export const transferRows = (db: Kysely<DB>) =>
       "transfers.fileRequestId",
       "transfers.recallReason",
       "transfers.recallNote",
+      "transfers.reportedAt",
+      "transfers.misdeliveryAt",
+      "transfers.misdeliveryBy",
+      "transfers.misdeliveryReason",
+      "transfers.misdeliveryNote",
       "transfers.eraseReason",
       "transfers.erasedFrom",
       "legalEntityCopies.legalName",
@@ -221,6 +264,35 @@ export const recallOf = ({
 }: Pick<TransferRow, "recallReason" | "recallNote">): Recall | null =>
   reason && { reason, note };
 
+/** That `row` is a Misdelivery, if it is: for those `recallOf` is for. */
+export const misdeliveryOf = ({
+  misdeliveryAt: at,
+  misdeliveryBy: by,
+  misdeliveryReason: reason,
+  misdeliveryNote: note,
+}: Pick<
+  TransferRow,
+  "misdeliveryAt" | "misdeliveryBy" | "misdeliveryReason" | "misdeliveryNote"
+>): Misdelivery | null => at && { reason: reason!, note, at, by: by! };
+
+/** Whether someone on its receiving side may say `row` isn't for them. */
+export const canReport = (
+  row: Pick<TransferRow, "status" | "reportedAt" | "misdeliveryAt">,
+): boolean =>
+  isReportable(row.status) && !isReported(row) && row.misdeliveryAt === null;
+
+/** Whether someone who may recall `row` may still say it was a mistake. */
+export const canMark = (
+  row: Pick<
+    TransferRow,
+    "status" | "reportedAt" | "availableAt" | "misdeliveryAt"
+  >,
+): boolean =>
+  row.availableAt !== null &&
+  row.misdeliveryAt === null &&
+  !isRecallable(row.status) &&
+  !isReported(row);
+
 /**
  * Whether the User is our staff to Files: an Administrator, or a member of
  * any Operations team.
@@ -237,6 +309,7 @@ export async function isStaff(db: Kysely<DB>, asker: Asker): Promise<boolean> {
 export async function readTransfer(
   db: Kysely<DB>,
   asker: Asker,
+  userId: string,
   id: string,
 ): Promise<Transfer | undefined> {
   const asked = await db
@@ -263,6 +336,7 @@ export async function readTransfer(
   if (!sees) return undefined;
   return snapshot(db, (trx) =>
     readSeen(trx, id, {
+      userId,
       teamId: asked.teamId,
       administrator,
       opens,
@@ -279,11 +353,13 @@ async function readSeen(
   db: Kysely<DB>,
   id: string,
   {
+    userId,
     teamId,
     administrator,
     opens,
     recalls,
   }: {
+    userId: string;
     teamId: string | null;
     administrator: boolean;
     opens: boolean;
@@ -314,6 +390,13 @@ async function readSeen(
     administrator,
   });
   const told = await withTeams(db, changes);
+  const reported = isReported(row);
+  const ours = row.direction === "out";
+  const holders = row.misdeliveryAt
+    ? (await copyHolders(db, [id])).get(id)!
+    : null;
+  const own =
+    !ours && opens && holders?.find(({ person }) => person.id === userId);
   return {
     id: row.id,
     direction: row.direction,
@@ -334,7 +417,24 @@ async function readSeen(
     fileRequest: await answeredBy(db, row, administrator),
     message: opens && !hidden ? row.message : null,
     recall: hidden ? null : recallOf(row),
-    recallable: recalls && row.direction === "out" && isRecallable(row.status),
+    recallable: recalls && ours && isRecallable(row.status) && !reported,
+    reported,
+    reportable: opens && !ours && canReport(row),
+    answerable: recalls && ours && reported,
+    markable: recalls && ours && canMark(row),
+    reports: hidden ? [] : (await reportsOf(db, [id])).get(id)!,
+    misdelivery: hidden ? null : misdeliveryOf(row),
+    copies:
+      holders && (ours || administrator)
+        ? holders.map(({ person, answer }) => ({
+            person,
+            answer: answer && {
+              ...answer,
+              note: administrator ? answer.note : null,
+            },
+          }))
+        : null,
+    ownCopies: own ? { answer: own.answer } : null,
     eraseReason: row.eraseReason,
     erasable: administrator && row.status !== "erased",
     files: files.map((file) => ({
@@ -346,7 +446,7 @@ async function readSeen(
     downloads: hidden
       ? downloads.filter(({ side }) => side === "operations_team")
       : downloads,
-    changes: hidden ? told.map(withoutWhatItHeld) : told,
+    changes: hidden ? told.flatMap(withoutWhatItHeld) : told,
     teamChoices:
       administrator && row.legalEntityId === null ? await openTeams(db) : null,
   };
@@ -387,26 +487,33 @@ async function answeredBy(
 }
 
 /** What a Change still tells the side a Transfer is hidden from. */
-const toldWhenHidden = ["status", "direction", "operationsTeamId"];
+const toldWhenHidden = ["status", "direction", "operationsTeamId", "reported"];
 
 /**
  * `change` without the title and file names it holds, or a reason. It keeps
  * what's listed, so that nothing a Change holds later is told by mistake.
+ * That it's a Misdelivery would tell why it was recalled, so that is never
+ * said: a Change that says nothing else isn't there.
  */
-function withoutWhatItHeld(change: TransferChange): TransferChange {
+function withoutWhatItHeld(change: TransferChange): TransferChange[] {
   const { before, after } = change;
+  // Its answer, that it was a mistake, would say so too.
+  const told = after.misdelivery
+    ? toldWhenHidden.filter((field) => field !== "reported")
+    : toldWhenHidden;
   const left = (fields: ChangeFields) =>
     Object.fromEntries(
-      Object.entries(fields).filter(([field]) =>
-        toldWhenHidden.includes(field),
-      ),
+      Object.entries(fields).filter(([field]) => told.includes(field)),
     );
-  return {
-    ...change,
-    before: before && left(before),
-    after: left(after),
-    reason: undefined,
-  };
+  if (Object.keys(left(after)).length === 0) return [];
+  return [
+    {
+      ...change,
+      before: before && left(before),
+      after: left(after),
+      reason: undefined,
+    },
+  ];
 }
 
 /** `changes`, each that gave it to a team with that team's name now. */

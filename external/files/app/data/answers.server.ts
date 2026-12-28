@@ -12,14 +12,18 @@ import { isOnSide } from "./download-access.server.ts";
 import type { Sender } from "./recipient.server.ts";
 import type { KeptEnds } from "./sending.server.ts";
 import { transferRows } from "./transfer-reads.server.ts";
-import { isHiddenFrom, seenBy } from "./visibility.server.ts";
+import { isHiddenFrom, isReported, seenBy } from "./visibility.server.ts";
 
 /**
  * Whether a Transfer sent in answer to a File request counts as one: the one
- * place that says so. One Refused, Recalled or Erased left us with nothing.
+ * place that says so. One Refused, Recalled or Erased left us with nothing,
+ * and a Misdelivery with what was meant for someone else.
  */
 const isAnswer = (eb: ExpressionBuilder<DB, "transfers">) =>
-  eb("transfers.status", "not in", ["refused", "recalled", "erased"]);
+  eb.and([
+    eb("transfers.status", "not in", ["refused", "recalled", "erased"]),
+    eb("transfers.misdeliveryAt", "is", null),
+  ]);
 
 /**
  * Whether anything that counts has been sent in answer to the File request a
@@ -47,6 +51,9 @@ export interface Answer {
   /** Whether it counts, by `isAnswer`. */
   counts: boolean;
   collected: boolean;
+  reported: boolean;
+  /** Only for an Administrator: a Misdelivery's receiving side isn't told. */
+  misdelivery: boolean;
   /** Its title, or `null` once that's Erased or hidden from the User. */
   title: string | null;
   kinds: FileKind[];
@@ -91,6 +98,8 @@ export async function answersTo(
       status: row.status,
       counts: Boolean(row.counts),
       collected: Boolean(row.collected),
+      reported: isReported(row),
+      misdelivery: side === "administrator" && row.misdeliveryAt !== null,
       title:
         side !== "administrator" && isHiddenFrom(row, "operations_team")
           ? null

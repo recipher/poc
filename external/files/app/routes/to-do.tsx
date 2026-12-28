@@ -7,7 +7,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { Link, redirect, useSearchParams } from "react-router";
 
 import { CounterpartyLink } from "../components/record-link";
-import type { Entry, ToDo as ToDoLists } from "../data/files.server";
+import type { Entry, Mistake, ToDo as ToDoLists } from "../data/files.server";
 import { entryName, entryPath } from "../lib/everything";
 import { kindsText } from "../lib/file-kinds";
 import { askFiles } from "../lib/files-data.server";
@@ -73,7 +73,13 @@ function Group({
       </h2>
       <ul className="divide-y rounded-md border">
         {entries.map((entry) => (
-          <Item key={entry.id} entry={entry} {...saysOf[group](entry)} />
+          <Item
+            key={entry.id}
+            entry={entry}
+            {...("asks" in entry
+              ? saysOfMistake(entry)
+              : saysOf[group as keyof typeof saysOf](entry))}
+          />
         ))}
       </ul>
       {pages > 1 && (
@@ -100,8 +106,38 @@ interface Says {
 
 const sent = ({ at }: Entry) => `Sent ${ukTimeText(at)}`;
 
-const saysOf: Record<ToDoGroup, (entry: Entry) => Says> = {
-  mistakes: (entry) => ({ when: sent(entry), action: "Open", urgent: true }),
+/** What's been said of a possible mistake, or hasn't yet. */
+function saysOfMistake({ asks, since, left, cannotConfirm }: Mistake): Says {
+  const when = ukTimeText(since);
+  switch (asks) {
+    case "answer":
+      return {
+        when: `Reported as not for them ${when}`,
+        action: "Answer",
+        urgent: true,
+      };
+    case "delete":
+      return {
+        when: `Not meant for you, since ${when}`,
+        action: "Delete your copies",
+        urgent: true,
+      };
+    case "copies":
+      return {
+        when:
+          cannotConfirm > 0
+            ? `${people(cannotConfirm)} can’t confirm they deleted their copies`
+            : `${people(left)} still to confirm they deleted their copies`,
+        action: "See who",
+        urgent: cannotConfirm > 0,
+      };
+  }
+}
+
+const people = (count: number) =>
+  count === 1 ? "1 person" : `${count} people`;
+
+const saysOf: Record<Exclude<ToDoGroup, "mistakes">, (entry: Entry) => Says> = {
   needTeam: (entry) => ({ when: sent(entry), action: "Give to a team" }),
   newFiles: (entry) => ({ when: sent(entry), action: "Open" }),
   fileRequests: ({ shown, lastDay }) =>

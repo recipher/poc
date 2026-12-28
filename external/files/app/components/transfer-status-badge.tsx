@@ -1,20 +1,33 @@
 import type { TransferStatus } from "../lib/transfers";
-import { StatusBadge } from "./status-badge";
+import { StatusBadges } from "./status-badge";
 
 /**
- * A Transfer's status, as a badge: an Available one that has been Collected
- * says that instead.
+ * A Transfer's status, as a badge: an Available one that's Reported, or has
+ * been Collected, says that instead. A Misdelivery says so beside it, to
+ * those who may know.
  */
 export function TransferStatusBadge({
   status,
   collected,
+  reported,
+  misdelivery,
 }: {
   status: TransferStatus;
   collected: boolean;
+  reported: boolean;
+  misdelivery: boolean;
 }) {
   return (
-    <StatusBadge
-      shown={status === "available" && collected ? "collected" : status}
+    <StatusBadges
+      shown={[
+        ...(status !== "available"
+          ? [status]
+          : reported
+            ? []
+            : ([collected ? "collected" : status] as const)),
+        ...(reported ? (["reported"] as const) : []),
+        ...(misdelivery ? (["misdelivery"] as const) : []),
+      ]}
     />
   );
 }

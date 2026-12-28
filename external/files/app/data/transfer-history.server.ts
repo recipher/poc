@@ -10,8 +10,10 @@ export const transferRecord = "transfer";
 /**
  * A Transfer as its History holds it, with its id and `version`. Its message
  * is left out: an Administrator who isn't in its team reads its History, and
- * mustn't read that. So are a recall's reason and note, which its receiving
- * side mustn't, and an Erase's reason, which only our staff may.
+ * mustn't read that. So are the reason and note of a recall or Misdelivery,
+ * which its receiving side mustn't, the notes of a report and its answer, and
+ * an Erase's reason, which only our staff may: all that anyone typed is kept
+ * where it can be cleared.
  */
 export function transferFields(
   row: Omit<
@@ -23,6 +25,9 @@ export function transferFields(
     | "filesDeletedAt"
     | "recallReason"
     | "recallNote"
+    | "misdeliveryBy"
+    | "misdeliveryReason"
+    | "misdeliveryNote"
     | "eraseReason"
     | "erasedFrom"
   >,
@@ -33,6 +38,8 @@ export function transferFields(
     id: row.id,
     version: row.version,
     status: row.status,
+    reported: row.reportedAt !== null,
+    misdelivery: row.misdeliveryAt !== null,
     direction: row.direction,
     counterpartyType: row.counterpartyType,
     counterpartyId: row.counterpartyId,

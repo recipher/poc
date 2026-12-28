@@ -120,6 +120,7 @@ export async function downloadFile(
         "transfers.status",
         "transfers.expiresOn",
         "transfers.availableAt",
+        "transfers.reportedAt",
         "transfers.erasedFrom",
         "transfers.counterpartyType",
         "payrollProviderCopies.country as providerCountry",

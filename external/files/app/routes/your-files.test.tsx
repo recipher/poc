@@ -1,5 +1,5 @@
 import { testDb } from "@poc/db/testing";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -355,4 +355,105 @@ it("says it couldn't check when FGA doesn't answer", async () => {
   renderAt("/your-files", { ...own, unavailable: true });
 
   expect(await screen.findByRole("heading", { name: "503" })).toBeVisible();
+});
+
+describe("a possible mistake", () => {
+  const olivia = filesDataOf(db, storage);
+  const headings = () =>
+    screen
+      .getAllByRole("heading", { level: 2 })
+      .map((each) => each.textContent);
+
+  it("is Reported, then taken back, and its copies come first until they're deleted", async () => {
+    const { id, files } = await available(db, storage, { title: "Not yours" });
+    await asOliver.download(
+      { fileId: files["payslip.pdf"]!, side: "counterparty" },
+      { networkAddress: null, browser: null },
+    );
+    renderAt("/your-files", own);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "This isn’t for us" }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Report it" }));
+    expect(await screen.findByText("Reported as not for you")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Download/ })).toBeNull();
+    cleanup();
+
+    await olivia.sayOf(id, {
+      act: "mistake",
+      side: "operations_team",
+      reason: "wrong_recipient",
+      note: "Secret note",
+    });
+    renderAt("/your-files", own);
+    const copies = within(await list("Copies to delete"));
+    expect(headings()).toEqual([
+      "Copies to delete",
+      "We need from you",
+      "For you",
+      "You sent",
+    ]);
+    expect(document.body).not.toHaveTextContent(/secret|not yours|wrong/i);
+    expect(copies.getByText(/^From UK Payroll Team ·/)).toBeVisible();
+
+    fireEvent.click(
+      copies.getByRole("button", { name: "I can’t confirm this" }),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    const tell = dialog.getByRole("button", {
+      name: "Tell the Administrators",
+    });
+    expect(tell).toBeDisabled();
+    fireEvent.change(dialog.getByLabelText("What happened to the copies?"), {
+      target: { value: "I sent it on" },
+    });
+    fireEvent.click(tell);
+    expect(
+      await screen.findByText("You’ve told us you can’t confirm this"),
+    ).toBeVisible();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /^I’ve deleted my copies/ }),
+    );
+    await vi.waitFor(() => expect(headings()).toHaveLength(3));
+    expect(
+      screen.getByText(/You’ve told us you deleted your copies/),
+    ).toBeVisible();
+  });
+
+  it("is answered by whoever sent it, and says how many of us have copies", async () => {
+    const { id, files } = await available(db, storage, {
+      as: asOliver,
+      recipient: fromOliver,
+      title: "My passport",
+    });
+    await olivia.download(
+      { fileId: files["payslip.pdf"]!, side: "operations_team" },
+      { networkAddress: null, browser: null },
+    );
+    await olivia.sayOf(id, {
+      act: "report",
+      side: "operations_team",
+      note: "Not one of ours",
+    });
+    renderAt("/your-files", own);
+    const article = within(
+      await screen.findByRole("article", { name: "My passport" }),
+    );
+    expect(article.getByRole("alert")).toHaveTextContent(
+      /Someone at UK Payroll Team says this isn’t for them.*Not one of ours/,
+    );
+    fireEvent.click(article.getByRole("button", { name: "Answer" }));
+    fireEvent.click(
+      await screen.findByRole("radio", { name: "No, it has the wrong file" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Recall transfer" }));
+
+    expect(
+      await screen.findByText(
+        "1 person downloaded it. 0 confirmed they deleted their copies.",
+      ),
+    ).toBeVisible();
+    expect(document.body).not.toHaveTextContent(testUser.name);
+  });
 });

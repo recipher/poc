@@ -12,7 +12,7 @@ import {
   type ProviderBasis,
 } from "../lib/overseas-basis.ts";
 import type { CounterpartyRef, TransferSide } from "../lib/transfers.ts";
-import { isSeenBy } from "./visibility.server.ts";
+import { isReported, isSeenBy } from "./visibility.server.ts";
 
 /**
  * Whether `asker`'s User is on `side` of a Transfer between the Operations
@@ -50,6 +50,7 @@ export function downloadRefusal(
     | "status"
     | "expiresOn"
     | "availableAt"
+    | "reportedAt"
     | "erasedFrom"
     | "counterpartyType"
   > &
@@ -64,6 +65,10 @@ export function downloadRefusal(
   const { direction, status, expiresOn, counterpartyType } = transfer;
   // Its last day ends downloads, whether or not it's been made Expired since.
   if (status !== "available" || ukDateOf(now) > expiresOn) return "unavailable";
+  // Before a basis, which nobody should be told to wait for.
+  if (receivingSide(direction) === side && isReported(transfer)) {
+    return "reported";
+  }
   // Only what we sent goes abroad: a provider keeps what it sent us itself.
   return counterpartyType === "payroll_provider" &&
     side === "counterparty" &&

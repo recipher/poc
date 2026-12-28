@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { type Filters, noFilters } from "../lib/everything.ts";
-import type { TransferDirection, TransferStatus } from "../lib/transfers.ts";
+import type { TransferStatus } from "../lib/transfers.ts";
 import { transferStatuses } from "../lib/transfers.ts";
 import { available } from "../test/checked.ts";
 import {
@@ -17,6 +17,7 @@ import {
   ownGrants,
   person,
   sent,
+  testUser,
 } from "../test/data.ts";
 import { testStorage } from "../test/storage.ts";
 import type { FilesData } from "./files.server.ts";
@@ -409,27 +410,40 @@ describe("what's hidden", () => {
   it("is the same as on a Transfer's own page, whatever its status", async () => {
     const cases = (["out", "in"] as const).flatMap((direction) =>
       (Object.keys(transferStatuses) as TransferStatus[]).flatMap((status) =>
-        [null, new Date()].map(
-          (availableAt): [TransferDirection, TransferStatus, Date | null] => [
-            direction,
-            status,
-            availableAt,
-          ],
+        (
+          [
+            [null, null],
+            [new Date(), null],
+            // Only one that became Available can be a Misdelivery.
+            [new Date(), new Date()],
+          ] as const
+        ).map(
+          ([availableAt, misdeliveryAt]) =>
+            [direction, status, availableAt, misdeliveryAt] as const,
         ),
       ),
     );
     const id = await sent(member, secret);
-    for (const [direction, status, availableAt] of cases) {
+    for (const [direction, status, availableAt, misdeliveryAt] of cases) {
       await db
         .updateTable("transfers")
-        .set({ direction, status, availableAt })
+        .set({
+          direction,
+          status,
+          availableAt,
+          misdeliveryAt,
+          misdeliveryBy: misdeliveryAt && testUser,
+          misdeliveryReason: misdeliveryAt && "wrong_file",
+        })
         .where("id", "=", id)
         .execute();
 
       const page = await member.readTransfer(id);
       const listed = await member.listEverything({ words: "secret" });
       const title = status === "erased" ? null : page?.title;
-      expect(listed.found, `${direction} ${status}`).toBe(title ? 1 : 0);
+      expect(listed.found, `${direction} ${status} ${misdeliveryAt}`).toBe(
+        title ? 1 : 0,
+      );
       expect((await member.listEverything()).found).toBe(page ? 1 : 0);
     }
   });

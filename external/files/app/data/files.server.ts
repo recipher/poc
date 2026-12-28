@@ -16,6 +16,7 @@ import type {
   Wanted,
 } from "../lib/file-requests.ts";
 import type { GiveTeamRefusal } from "../lib/giving-team.ts";
+import type { MistakeRefusal, MistakeRequest } from "../lib/mistakes.ts";
 import type { RecallRefusal, RecallRequest } from "../lib/recalling.ts";
 import type {
   ReviewRequest,
@@ -55,6 +56,7 @@ import {
 } from "./file-requests.server.ts";
 import type { FileStorage, SignedUpload } from "./file-storage.server.ts";
 import { giveTransferTeam } from "./giving-team.server.ts";
+import { listOwnCopies, type OwnCopies } from "./own-copies.server.ts";
 import {
   listOwnFileRequests,
   type OwnFileRequest,
@@ -88,8 +90,10 @@ import {
 } from "./send-choices.server.ts";
 import { listToUsChoices, type ToUsChoice } from "./sending-to-us.server.ts";
 import { sendTransfer, signUpload } from "./sending.server.ts";
+import type { CopiesAnswer } from "./deleting-copies.server.ts";
+import { sayOf } from "./mistakes.server.ts";
 import type { StoredFiles } from "./stored-files.server.ts";
-import { readToDo, type ToDo } from "./to-do.server.ts";
+import { type Mistake, readToDo, type ToDo } from "./to-do.server.ts";
 import {
   isStaff,
   type Named,
@@ -98,13 +102,16 @@ import {
 } from "./transfer-reads.server.ts";
 
 export type {
+  CopiesAnswer,
   Counterparty,
   CounterpartyPage,
   Download,
   Everything,
   FileRequest,
   RequestedFrom,
+  Mistake,
   Named,
+  OwnCopies,
   OwnCounterparty,
   OwnFileRequest,
   OwnFileRequestPage,
@@ -139,6 +146,11 @@ export interface FilesData {
     direction: TransferDirection,
     page?: number,
   ): Promise<OwnTransferPage>;
+  /**
+   * What those Counterparties were sent by mistake that the User downloaded,
+   * and hasn't yet confirmed they deleted, the latest first.
+   */
+  listOwnCopies(): Promise<OwnCopies[]>;
   /**
    * Page `page` of the Open File requests asked of those Counterparties, the
    * soonest due first.
@@ -261,6 +273,15 @@ export interface FilesData {
     reason: string,
   ): Promise<Result<undefined, EraseRefusal>>;
   /**
+   * Puts a mistake right about the Transfer `id`, as one side of it: says it
+   * isn't for them, answers that it was right, or was a mistake, which hides
+   * what it held, or says what became of copies the User downloaded.
+   */
+  sayOf(
+    id: string,
+    request: MistakeRequest,
+  ): Promise<Result<undefined, MistakeRefusal>>;
+  /**
    * Hands the User one file, as a side they're on: keeps the Download, asked
    * for `from` there, then resolves to a 60-second link that saves it. Never
    * log, keep or show the link. Throws when the Download can't be kept.
@@ -331,17 +352,19 @@ export function createFilesData(
     isStaff: () => isStaff(db, asker),
     listOwnCounterparties: ownCounterparties,
     listOwnTransfers: async (direction, page = 1) =>
-      listOwnTransfers(db, await ownCounterparties(), direction, page),
+      listOwnTransfers(db, await ownCounterparties(), user.id, direction, page),
+    listOwnCopies: async () =>
+      listOwnCopies(db, await ownCounterparties(), user.id),
     listOwnFileRequests: async (page = 1) =>
       listOwnFileRequests(db, await ownCounterparties(), page),
     readOwnFileRequest: async (id) =>
       readOwnFileRequest(db, await ownCounterparties(), id),
     listToUsChoices: async () => listToUsChoices(db, await ownCounterparties()),
-    readToDo: (pages = {}) => readToDo(db, asker, pages),
+    readToDo: (pages = {}) => readToDo(db, asker, user.id, pages),
     listEverything: (asked = {}) => listEverything(db, asker, asked),
     readCounterparty: (counterparty, page = 1) =>
       readCounterparty(sender, counterparty, page),
-    readTransfer: (id) => readTransfer(db, asker, id),
+    readTransfer: (id) => readTransfer(db, asker, user.id, id),
     readFileRequest: (id) => readFileRequest(db, asker, id),
     askForFiles: (request) => askForFiles(sender, request),
     editFileRequest: (id, wanted) => updateFileRequest(sender, id, wanted),
@@ -362,6 +385,7 @@ export function createFilesData(
       eraseTransfer({ ...sender, erasureDb, stored }, id, reason),
     eraseFileRequestTitle: (id, reason) =>
       eraseFileRequestTitle({ ...sender, erasureDb }, id, reason),
+    sayOf: (id, request) => sayOf({ ...sender, stored }, id, request),
     download: (request, from) => downloadFile(sender, request, from),
     isAdministrator: () => isAdministrator(asker),
     findPeople: (email) => findPeople(db, asker, email),

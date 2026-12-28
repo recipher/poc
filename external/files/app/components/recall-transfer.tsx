@@ -23,6 +23,7 @@ import {
   recallRefusals,
 } from "../lib/recalling";
 import type { TransferSide } from "../lib/transfers";
+import { Reasons } from "./reasons";
 
 /**
  * Takes the Transfer `id` back as `side`, which sent it to `to`, for a
@@ -81,21 +82,13 @@ function RecallForm({ id, side }: { id: string; side: TransferSide }) {
         });
       }}
     >
-      <fieldset disabled={recalling} className="flex flex-col gap-2">
-        <legend className="mb-2 font-medium">Why?</legend>
-        {Object.entries(recallReasons).map(([value, label]) => (
-          <label key={value} className="flex items-center gap-3">
-            <input
-              type="radio"
-              name={`${field}-reason`}
-              className="accent-primary"
-              checked={reason === value}
-              onChange={() => setReason(value as RecallReason)}
-            />
-            {label}
-          </label>
-        ))}
-      </fieldset>
+      <Reasons
+        legend="Why?"
+        labels={recallReasons}
+        value={reason}
+        onChange={setReason}
+        disabled={recalling}
+      />
       <FormField
         name="note"
         id={`${field}-note`}

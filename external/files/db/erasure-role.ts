@@ -18,6 +18,7 @@ export const erasureRole: DeleteRole = {
         "title",
         "message",
         "recall_note",
+        "misdelivery_note",
         "erase_reason",
         "erased_from",
       ],
@@ -26,6 +27,12 @@ export const erasureRole: DeleteRole = {
       select: ["transfer_id"],
       update: ["name", "sha256"],
     },
+    // What anyone wrote, never who did or when.
+    transfer_reports: {
+      select: ["transfer_id"],
+      update: ["note", "answer_note"],
+    },
+    transfer_copy_answers: { select: ["transfer_id"], update: ["note"] },
     file_requests: {
       select: ["id", "version", "status", "title"],
       update: ["version", "title", "erase_reason"],

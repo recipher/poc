@@ -178,6 +178,8 @@ function Received({
               <TransferStatusBadge
                 status={answer.status}
                 collected={answer.collected}
+                reported={answer.reported}
+                misdelivery={answer.misdelivery}
               />
             </li>
           ))}

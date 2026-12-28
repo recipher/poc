@@ -1,15 +1,23 @@
 import {
   ArrowUturnLeftIcon,
+  CheckCircleIcon,
   ClockIcon,
   DocumentIcon,
   ExclamationTriangleIcon,
   TrashIcon,
 } from "@heroicons/react/16/solid";
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
+import { Badge } from "@poc/ui/components/badge";
 import { formatDate } from "@poc/ui/lib/date";
 import { data } from "react-router";
 
 import { EraseTransfer } from "../components/erase";
+import {
+  AnswerReport,
+  DeleteCopies,
+  MarkMisdelivery,
+  ReportTransfer,
+} from "../components/mistakes";
 import { Fact } from "../components/fact";
 import { FileDownload } from "../components/file-download";
 import { GiveTeam } from "../components/give-team";
@@ -82,6 +90,8 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
         <TransferStatusBadge
           status={transfer.status}
           collected={transfer.collected}
+          reported={transfer.reported}
+          misdelivery={transfer.misdelivery !== null}
         />
         <div className="ml-auto flex flex-wrap gap-2">
           {transfer.erasable && (
@@ -97,17 +107,41 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
               to={counterparty.name}
             />
           )}
+          {transfer.reportable && (
+            <ReportTransfer
+              id={transfer.id}
+              side="operations_team"
+              from={counterparty.name}
+            />
+          )}
+          {transfer.markable && (
+            <MarkMisdelivery
+              id={transfer.id}
+              side="operations_team"
+              to={counterparty.name}
+            />
+          )}
         </div>
       </header>
       <div className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-w-0 flex-col gap-6">
+          {transfer.ownCopies && (
+            <DeleteCopies
+              id={transfer.id}
+              side="operations_team"
+              answer={transfer.ownCopies.answer}
+            />
+          )}
+          <Reported transfer={transfer} />
           <Notice transfer={transfer} />
+          <Marked transfer={transfer} />
           {transfer.message && (
             <blockquote className="border-l-2 pl-3 text-sm whitespace-pre-wrap">
               {transfer.message}
             </blockquote>
           )}
           <FileList transfer={transfer} />
+          <CopiesToDelete transfer={transfer} />
           <Downloads transfer={transfer} />
           <WhatHappened transfer={transfer} />
         </div>
@@ -175,6 +209,160 @@ function Notice({ transfer }: { transfer: TransferRecord }) {
     default:
       return null;
   }
+}
+
+/** That its receiving side says it isn't for them, or what was answered. */
+function Reported({
+  transfer: { id, status, direction, counterparty, reported, ...transfer },
+}: {
+  transfer: TransferRecord;
+}) {
+  const [report] = transfer.reports;
+  if (!report) return null;
+  if (reported) {
+    const { answerable } = transfer;
+    return (
+      <Alert variant={answerable ? "destructive" : "default"}>
+        <ExclamationTriangleIcon aria-hidden className="size-4" />
+        <AlertTitle>
+          {direction === "out"
+            ? `${report.by.name} says this isn’t for them`
+            : "Reported as not for this team"}
+        </AlertTitle>
+        <AlertDescription>
+          <Written note={report.note} />
+          <p>
+            {direction === "out"
+              ? `Reported ${ukTimeText(report.at)}. ${counterparty.name} can’t download it until it’s answered. A mistake may have to be reported within 72 hours.`
+              : `${report.by.name} reported it ${ukTimeText(report.at)}. Our side can’t download it until ${counterparty.name} answers.`}
+          </p>
+          {answerable && (
+            <div className="mt-2 text-foreground">
+              <AnswerReport
+                id={id}
+                side="operations_team"
+                to={counterparty.name}
+                ended={status !== "available"}
+              />
+            </div>
+          )}
+        </AlertDescription>
+      </Alert>
+    );
+  }
+  if (report.answer?.said !== "right") return null;
+  return (
+    <Alert>
+      <CheckCircleIcon aria-hidden className="size-4" />
+      <AlertTitle>{report.answer.by.name} says this is right</AlertTitle>
+      <AlertDescription>
+        <Written note={report.answer.note} />
+        <p>
+          {report.by.name} had reported it {ukTimeText(report.at)}.
+        </p>
+        <Written note={report.note} />
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+/** That one which had ended was a mistake: a recall says so by itself. */
+function Marked({
+  transfer: { status, direction, title, counterparty, recall, misdelivery },
+}: {
+  transfer: TransferRecord;
+}) {
+  // Hidden from its receiving side, and not by a recall.
+  if (title === null && status === "expired") {
+    return (
+      <Alert>
+        <ArrowUturnLeftIcon aria-hidden className="size-4" />
+        <AlertTitle>{counterparty.name} has taken this back</AlertTitle>
+        <AlertDescription>
+          Its title and file names are hidden.
+        </AlertDescription>
+      </Alert>
+    );
+  }
+  // One recalled as no longer needed may be marked since.
+  if (!misdelivery || recall?.reason === misdelivery.reason) return null;
+  return (
+    <Alert>
+      <ExclamationTriangleIcon aria-hidden className="size-4" />
+      <AlertTitle>
+        {direction === "out"
+          ? "This was a mistake"
+          : `${counterparty.name} says this was a mistake`}
+      </AlertTitle>
+      <AlertDescription>
+        <p>{recallReasons[misdelivery.reason]}</p>
+        <Written note={misdelivery.note} />
+        <p>
+          Marked {ukTimeText(misdelivery.at)} by {misdelivery.by.name}.
+        </p>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+const Written = ({ note }: { note: string | null }) =>
+  note && <p className="break-words whitespace-pre-wrap">{note}</p>;
+
+/** Who downloaded a Misdelivery, and what they've said of their copies. */
+function CopiesToDelete({
+  transfer: { copies },
+}: {
+  transfer: TransferRecord;
+}) {
+  if (!copies) return null;
+  return (
+    <section aria-labelledby="copies" className="flex flex-col gap-2">
+      <h3 id="copies" className="font-medium">
+        Copies to be deleted
+      </h3>
+      {copies.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Nobody downloaded it, but they could have seen its title and file
+          names.
+        </p>
+      ) : (
+        <ul className="divide-y rounded-md border text-sm">
+          {copies.map(({ person, answer }) => (
+            <li
+              key={person.id}
+              className="flex flex-wrap items-center gap-3 px-3 py-2.5"
+            >
+              <span className="min-w-0 flex-1 break-words">
+                <span className="block font-medium">{person.name}</span>
+                <span className="block text-muted-foreground">
+                  {person.email}
+                </span>
+                {answer?.note && (
+                  <span className="block whitespace-pre-wrap">
+                    {answer.note}
+                  </span>
+                )}
+              </span>
+              {!answer ? (
+                <Badge variant="outline">Hasn’t answered</Badge>
+              ) : (
+                <>
+                  <span className="text-muted-foreground">
+                    {ukTimeText(answer.at)}
+                  </span>
+                  {answer.confirmed ? (
+                    <Badge variant="secondary">Says deleted</Badge>
+                  ) : (
+                    <Badge variant="destructive">Can’t confirm</Badge>
+                  )}
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 }
 
 /** Why it was taken back, or, to those it was to, what is left to see. */
@@ -411,6 +599,13 @@ function whatChanged({
   if (kind === "added") return `Sent by ${by.name}`;
   if (givenTo) return `Given to ${givenTo} by ${by.name}`;
   const status = after.status as TransferStatus | undefined;
+  if (after.reported) return `Reported by ${by.name}`;
+  if (after.reported === false && !after.misdelivery && !status) {
+    return `Said to be right by ${by.name}`;
+  }
+  if (after.misdelivery && !status) {
+    return `Marked as a misdelivery by ${by.name}`;
+  }
   if (status === "available" || status === "refused" || status === "expired") {
     return transferStatuses[status];
   }

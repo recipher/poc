@@ -1,11 +1,13 @@
 // What each side of a Transfer may know of it. A sending side always sees
 // what it sent. The receiving side learns of one only once it has been
-// Available, and loses what was in it after a recall or an Erase (ADR 0115).
+// Available, and loses what was in it after a recall or an Erase, or once
+// it's a Misdelivery (ADR 0115).
 // An Administrator sees every one, but as themselves, never as a side.
 import { type ExpressionBuilder, type Selectable } from "kysely";
 
 import type { DB, Transfers } from "../../db/types.ts";
 import { receivingSide } from "../lib/downloads.ts";
+import { isReportable, reportableStatuses } from "../lib/mistakes.ts";
 import type { TransferSide, TransferStatus } from "../lib/transfers.ts";
 
 /**
@@ -53,11 +55,16 @@ const hiddenOnce = ["recalled", "erased"] as const satisfies TransferStatus[];
  * side's own Downloads.
  */
 export const isHiddenFrom = (
-  { direction, status }: Pick<Selectable<Transfers>, "direction" | "status">,
+  {
+    direction,
+    status,
+    misdeliveryAt,
+  }: Pick<Selectable<Transfers>, "direction" | "status" | "misdeliveryAt">,
   side: TransferSide,
 ): boolean =>
   receivingSide(direction) === side &&
-  (hiddenOnce as readonly TransferStatus[]).includes(status);
+  (misdeliveryAt !== null ||
+    (hiddenOnce as readonly TransferStatus[]).includes(status));
 
 /**
  * `isHiddenFrom`, for a query of `transfers`, so that a search never matches
@@ -67,5 +74,26 @@ export const hiddenFrom =
   (side: TransferSide) => (eb: ExpressionBuilder<DB, "transfers">) =>
     eb.and([
       eb("transfers.direction", "=", side === "operations_team" ? "in" : "out"),
-      eb("transfers.status", "in", hiddenOnce),
+      eb.or([
+        eb("transfers.misdeliveryAt", "is not", null),
+        eb("transfers.status", "in", hiddenOnce),
+      ]),
     ]);
+
+/**
+ * Whether `transfer` is Reported: its receiving side has said that it isn't
+ * for them, and nobody has answered. One Erased since no longer is, as there
+ * is nothing left to open again.
+ */
+export const isReported = ({
+  status,
+  reportedAt,
+}: Pick<Selectable<Transfers>, "status" | "reportedAt">): boolean =>
+  reportedAt !== null && isReportable(status);
+
+/** `isReported`, for a query of `transfers`: change the two together. */
+export const reported = (eb: ExpressionBuilder<DB, "transfers">) =>
+  eb.and([
+    eb("transfers.reportedAt", "is not", null),
+    eb("transfers.status", "in", reportableStatuses),
+  ]);

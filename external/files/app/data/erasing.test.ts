@@ -49,6 +49,8 @@ const administrator = them("Alice", administratorGrants());
 const tables = [
   "downloads",
   "transferOpeners",
+  "transferReports",
+  "transferCopyAnswers",
   "fileScans",
   "transferFiles",
   "transfers",
@@ -266,6 +268,82 @@ describe("erasing a Transfer", () => {
       for (const hash of hashes) expect(after).not.toContain(hash);
       expect(await keysIn(storage.link)).toEqual([]);
       expect((await transferRow(id)).filesDeletedAt).toEqual(expect.any(Date));
+    },
+  );
+
+  it.each(["out", "in"] as const)(
+    "clears all that was written of a mistake, never who said what or when: %s",
+    async (direction) => {
+      const { id, by } = await send(direction);
+      await pass(id);
+      const [side, other] =
+        direction === "out"
+          ? (["operations_team", "counterparty"] as const)
+          : (["counterparty", "operations_team"] as const);
+      const to = direction === "out" ? worker : olivia;
+      const [file] = await fileRows(id);
+      expect(await download(to, file!.id)).toMatchObject({ ok: true });
+      for (const [files, request] of [
+        [to, { act: "report", side: other, note: "Secret report" }],
+        [by, { act: "right", side, note: "Secret answer" }],
+        [to, { act: "report", side: other, note: "Secret again" }],
+      ] as const) {
+        expect(await files.sayOf(id, request)).toEqual(yes);
+      }
+      // Ended before they answer, so that it's marked, with a note of its own.
+      await db
+        .updateTable("transfers")
+        .set({ expiresOn: "2026-01-01" })
+        .where("id", "=", id)
+        .execute();
+      await expireTransfers(job, new Date());
+      for (const [files, request] of [
+        [
+          by,
+          { act: "mistake", side, reason: "wrong_file", note: "Secret why" },
+        ],
+        [to, { act: "cannotConfirm", side: other, note: "Secret copy" }],
+        [to, { act: "deleted", side: other }],
+      ] as const) {
+        expect(await files.sayOf(id, request)).toEqual(yes);
+      }
+      const said = async () => ({
+        row: await transferRow(id),
+        reports: await owner
+          .selectFrom("transferReports")
+          .selectAll()
+          .orderBy("id")
+          .execute(),
+        answers: await owner
+          .selectFrom("transferCopyAnswers")
+          .selectAll()
+          .orderBy("id")
+          .execute(),
+      });
+      const before = await said();
+      expect(before.row.misdeliveryNote).toBe("Secret why");
+      expect(before.reports).toHaveLength(2);
+      expect(before.answers).toHaveLength(2);
+
+      expect(await administrator.eraseTransfer(id, why)).toEqual(yes);
+
+      expect(await everything()).not.toMatch(anythingSecret);
+      const after = await said();
+      expect(after.row).toMatchObject({
+        misdeliveryAt: before.row.misdeliveryAt,
+        misdeliveryBy: before.row.misdeliveryBy,
+        misdeliveryReason: "wrong_file",
+      });
+      expect(after.reports).toEqual(
+        before.reports.map((each) => ({
+          ...each,
+          note: null,
+          answerNote: null,
+        })),
+      );
+      expect(after.answers).toEqual(
+        before.answers.map((each) => ({ ...each, note: null })),
+      );
     },
   );
 

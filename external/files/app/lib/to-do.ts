@@ -16,6 +16,12 @@ export const toDoGroups = {
   },
 } as const;
 
+/**
+ * What a possible mistake asks of our staff: whether it was one, to see who
+ * hasn't confirmed they deleted their copies, or to delete their own.
+ */
+export type MistakeAsk = "answer" | "copies" | "delete";
+
 export type ToDoGroup = keyof typeof toDoGroups;
 
 /** How many days before it expires an uncollected Transfer is on the list. */

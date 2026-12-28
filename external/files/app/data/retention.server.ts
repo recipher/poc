@@ -184,10 +184,13 @@ export async function deleteTransferRecords(
         .deleteFrom("transferFiles")
         .where("transferId", "=", id)
         .execute();
-      await trx
-        .deleteFrom("transferOpeners")
-        .where("transferId", "=", id)
-        .execute();
+      for (const kept of [
+        "transferOpeners",
+        "transferReports",
+        "transferCopyAnswers",
+      ] as const) {
+        await trx.deleteFrom(kept).where("transferId", "=", id).execute();
+      }
       await trx
         .deleteFrom("history")
         .where("recordKind", "=", transferRecord)

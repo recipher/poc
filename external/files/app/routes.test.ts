@@ -26,6 +26,7 @@ describe("Files' routes", () => {
     ["/transfers/uploads", ["routes/transfer-uploads.ts"]],
     ["/transfers/files/01KX/download", ["routes/file-download.ts"]],
     ["/transfers/01KX/recall", ["routes/transfer-recall.ts"]],
+    ["/transfers/01KX/mistake", ["routes/transfer-mistake.ts"]],
     ["/transfers/01KX/erase", ["routes/transfer-erase.ts"]],
     ["/requests/01KX/erase", ["routes/file-request-erase.ts"]],
     ["/transfers/01KX", ["routes/sections.tsx", "routes/transfer.tsx"]],

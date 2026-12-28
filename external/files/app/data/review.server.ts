@@ -46,8 +46,8 @@ export async function reviewTransfer(
 
 /**
  * Whether no Transfer of ours to `counterparty` has reached them, or is
- * about to. One Refused, Recalled or Erased doesn't count: a mistake taken
- * back mustn't silence the warning the next time.
+ * about to. One Refused, Recalled or Erased doesn't count, nor a Misdelivery:
+ * a mistake taken back mustn't silence the warning the next time.
  */
 async function isFirstSend(
   db: Kysely<DB>,
@@ -60,6 +60,7 @@ async function isFirstSend(
     .where("counterpartyType", "=", type)
     .where("counterpartyId", "=", id)
     .where("status", "in", ["checking", "available", "expired"])
+    .where("misdeliveryAt", "is", null)
     .limit(1)
     .executeTakeFirst();
   return before === undefined;

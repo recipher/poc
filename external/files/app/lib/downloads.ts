@@ -26,6 +26,8 @@ export type DownloadRefusal =
   | "notPermitted"
   // Recalled, Expired or otherwise over.
   | "unavailable"
+  // Reported by the side that asks: it may open again.
+  | "reported"
   // To a Payroll provider with no Overseas basis in force: it may open again.
   | "noOverseasBasis";
 
@@ -41,6 +43,8 @@ export const downloadMessages: Record<DownloadOutcome, string> = {
   started: "Your download should have started. If it hasn’t, try again.",
   failed: "The file couldn’t be downloaded. Try again.",
   unavailable: "This Transfer is no longer available.",
+  reported:
+    "Someone on your side said this isn’t for you, so it can’t be downloaded until the sender answers.",
   noOverseasBasis:
     "You can’t download this for now, as we have no current legal basis on record for sending files to your country. Ask the operations team that sent it.",
   notPermitted: "You no longer have access to this file.",

@@ -31,16 +31,18 @@ export type EntryType = keyof typeof entryTypes;
 /**
  * What an entry's badges say, in the order they're offered: its status, or
  * what is said in place of it or beside it. A filter goes by these, so
- * Available leaves out what's Collected, and Open what's overdue.
+ * Available leaves out what's Collected or Reported, and Open what's overdue.
  */
 export const shownStatuses = {
   checking: "Checking",
   available: "Available",
   collected: "Collected",
+  reported: "Reported",
   refused: "Refused",
   recalled: "Recalled",
   expired: "Expired",
   erased: "Erased",
+  misdelivery: "Misdelivery",
   needs_team: "Needs a team",
   open: "Open",
   overdue: "Overdue",

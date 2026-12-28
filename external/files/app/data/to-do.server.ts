@@ -4,24 +4,103 @@ import type { Asker } from "@poc/fga";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import type { MistakeAsk } from "../lib/to-do.ts";
 import { daysAfter, ukDateOf } from "../lib/file-kinds.ts";
 import { expiringWithin, type ToDoGroup } from "../lib/to-do.ts";
+import { copiesLeft, copyHolders } from "./deleting-copies.server.ts";
 import {
+  type Entry,
   type EntryPage,
   memberTeams,
   pageOfEntries,
   seenTeams,
   shows,
+  type Teams,
 } from "./entries.server.ts";
 
-export type ToDo = Record<ToDoGroup, EntryPage>;
+/** A possible mistake, and what the User has to do about it. */
+export interface Mistake extends Entry {
+  asks: MistakeAsk;
+  /** When it was Reported, or became a Misdelivery. */
+  since: Date;
+  /** How many haven't confirmed they deleted their copies. */
+  left: number;
+  /** How many of those have said that they can't. */
+  cannotConfirm: number;
+}
 
-const nothing: EntryPage = { entries: [], found: 0, page: 1, pages: 1 };
+export type ToDo = Record<Exclude<ToDoGroup, "mistakes">, EntryPage> & {
+  mistakes: Omit<EntryPage, "entries"> & { entries: Mistake[] };
+};
+
+const nothing = { entries: [], found: 0, page: 1, pages: 1 };
+
+/**
+ * What's Reported and waits for our side's answer, and each Misdelivery that
+ * someone still has to delete copies of: every team's for an Administrator.
+ * A member of its receiving side has only one they downloaded themselves.
+ */
+async function mistakesOf(
+  db: Kysely<DB>,
+  teams: Teams,
+  userId: string,
+  page: number,
+): Promise<ToDo["mistakes"]> {
+  const listed = await pageOfEntries(
+    db,
+    teams,
+    (eb) =>
+      eb.or([
+        eb.and([eb("type", "=", "sent"), shows("reported")]),
+        eb.and([
+          eb("id", "in", copiesLeft(db)),
+          teams === "all" ? eb.lit(true) : eb("type", "=", "sent"),
+        ]),
+        eb.and([
+          eb("type", "=", "received"),
+          eb("id", "in", copiesLeft(db, userId)),
+        ]),
+      ]),
+    { page, order: "oldest" },
+  );
+  const ids = listed.entries.map(({ id }) => id);
+  if (ids.length === 0) return { ...listed, entries: [] };
+  const holders = await copyHolders(db, ids);
+  const kept = await db
+    .selectFrom("transfers")
+    .select(["id", "reportedAt", "misdeliveryAt"])
+    .where("id", "in", ids)
+    .execute();
+  return {
+    ...listed,
+    entries: listed.entries.map((entry) => {
+      const { reportedAt, misdeliveryAt } = kept.find(
+        ({ id }) => id === entry.id,
+      )!;
+      const left = holders
+        .get(entry.id)!
+        .filter(({ answer }) => !answer?.confirmed);
+      const theirs = left.some(({ person }) => person.id === userId);
+      return {
+        ...entry,
+        asks: !misdeliveryAt
+          ? "answer"
+          : entry.type === "received" && theirs
+            ? "delete"
+            : "copies",
+        since: misdeliveryAt ?? reportedAt!,
+        left: left.length,
+        cannotConfirm: left.filter(({ answer }) => answer).length,
+      };
+    }),
+  };
+}
 
 /** What needs doing by `asker`'s User, each group at the page asked for. */
 export async function readToDo(
   db: Kysely<DB>,
   asker: Asker,
+  userId: string,
   pages: Partial<Record<ToDoGroup, number>>,
 ): Promise<ToDo> {
   const administrator = (await seenTeams(db, asker)) === "all";
@@ -29,10 +108,12 @@ export async function readToDo(
   const today = ukDateOf(new Date());
   const asked = (group: ToDoGroup) => pages[group] ?? 1;
   return {
-    // What's Reported and waits for our side's answer, and each Misdelivery
-    // with copies to settle, once Files keeps them (ADR 0115): an
-    // Administrator's are every team's.
-    mistakes: nothing,
+    mistakes: await mistakesOf(
+      db,
+      administrator ? "all" : mine,
+      userId,
+      asked("mistakes"),
+    ),
     // Nobody can be given one that has ended.
     needTeam: administrator
       ? await pageOfEntries(
