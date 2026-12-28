@@ -3,6 +3,7 @@ import {
   accountSource,
   carryOverExpiringDetailType,
   fileRequestDetailTypes,
+  filesReminderDetailTypes,
   filesSource,
   holidaysDetailTypes,
   holidaysSource,
@@ -82,6 +83,7 @@ if (novu.length > 0) {
       [filesSource]: [
         ...Object.values(transferDetailTypes),
         ...Object.values(fileRequestDetailTypes),
+        ...Object.values(filesReminderDetailTypes),
       ].filter(
         (each) =>
           each !== transferDetailTypes.updated &&

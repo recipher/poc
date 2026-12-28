@@ -9,6 +9,7 @@
 
 import {
   type AppPage,
+  fileRequestPage,
   transferPage,
   yourFilesPage,
 } from "@poc/chrome/record-pages";
@@ -17,6 +18,7 @@ import {
   type FileRequestDetail,
   fileRequestDetailTypes,
   type FilesEvent,
+  filesReminderDetailTypes,
   type TransferDetail,
   transferDetailTypes,
 } from "@poc/events";
@@ -390,6 +392,66 @@ const tellings: {
     body: `${team} cancelled a File request it made to you. You don’t need to send anything for it.`,
   })),
   [fileRequestDetailTypes.updated]: nobody,
+  [filesReminderDetailTypes.fileRequestDueSoon]: ofFileRequest(
+    (team, { fileRequest }) => ({
+      subject: `Files for ${team} are due soon`,
+      body: `The files ${team} asked you for are due ${day(fileRequest.dueOn!)}.`,
+    }),
+  ),
+  // Our staff are chased for it as well, to complete it or ask again.
+  [filesReminderDetailTypes.fileRequestOverdue]: {
+    workflow: filesChanged,
+    whom: async ({ fileRequest, answered }, find) => [
+      ...(await find.everyoneOn("operations_team", fileRequest)),
+      ...(answered ? [] : await find.everyoneOn("counterparty", fileRequest)),
+    ],
+    say: ({ fileRequest }, { as }) => {
+      const team = nameOf("operations_team", fileRequest);
+      const counterparty = nameOf("counterparty", fileRequest);
+      const [subject, asked] =
+        as === "counterparty"
+          ? [`Files for ${team} are overdue`, "you"]
+          : [`A File request to ${counterparty} is overdue`, counterparty];
+      return {
+        subject,
+        body: `The files ${team} asked ${asked} for were due ${day(fileRequest.dueOn!)}.`,
+      };
+    },
+    opens: ({ fileRequestId }, { as }) =>
+      as === "counterparty" ? yourFilesPage : fileRequestPage(fileRequestId),
+  },
+  [filesReminderDetailTypes.transferExpiring]: ofTransfer({
+    workflow: filesChanged,
+    whom: async (detail, find) => [
+      ...(await receivingSide(detail, find)),
+      ...(await senderOf(detail, detail.sender, find)),
+    ],
+    say: ({ sent, number }, { transfer }) => ({
+      subject: "Files about to expire",
+      body: `Nobody has collected ${sent}. ${number("It", "They")} can be downloaded until ${day(transfer.expiresOn)}.`,
+    }),
+  }),
+  [filesReminderDetailTypes.reportUnanswered]: ofTransfer({
+    workflow: filesCritical,
+    whom: async (detail, find) => [
+      ...(await sendingSide(detail, find)),
+      ...(await find.administrators()),
+    ],
+    say: ({ from, to, theFiles, number }) => ({
+      subject: "Files that may be a mistake need an answer",
+      body: `${to} said ${theFiles} ${from} sent them ${number("isn’t", "aren’t")} for them, and nobody has answered. ${from === "you" ? "Say" : `${from} should say`} in Files whether ${number("it was", "they were")}.`,
+    }),
+  }),
+  [filesReminderDetailTypes.copiesUnanswered]: ofTransfer({
+    workflow: filesCritical,
+    // Files asked who was still on that side as it announced it.
+    whom: async ({ person, transfer }, find) =>
+      find.person(person.email, transferSides(transfer.direction).to),
+    say: ({ sent, number }) => ({
+      subject: "Have you deleted your copies?",
+      body: `We asked you to delete every copy you have of ${sent}, and you haven’t said whether you did. Please delete them, and don’t pass ${number("it", "any")} on. Then say so in Files.`,
+    }),
+  }),
 };
 
 const capitalised = (text: string) => text[0]!.toUpperCase() + text.slice(1);

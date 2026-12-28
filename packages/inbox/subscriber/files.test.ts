@@ -4,6 +4,7 @@ import {
   type FileRequestDetail,
   fileRequestDetailTypes,
   type FilesEvent,
+  filesReminderDetailTypes,
   filesSource,
   type TransferDetail,
   transferDetailTypes,
@@ -66,9 +67,19 @@ const sides = {
 
 type Transfer = TransferDetail["transfer"];
 
+const { fileRequestDueSoon, fileRequestOverdue, ...transferReminders } =
+  filesReminderDetailTypes;
+/** What's announced of a Transfer, and of a File request, reminders too. */
+const transferKinds = { ...transferDetailTypes, ...transferReminders };
+const fileRequestKinds = {
+  ...fileRequestDetailTypes,
+  fileRequestDueSoon,
+  fileRequestOverdue,
+};
+
 /** An Event about a Transfer of two files, ours to Acme unless said. */
 function about(
-  kind: keyof typeof transferDetailTypes,
+  kind: keyof typeof transferKinds,
   {
     by = system,
     transfer = {},
@@ -80,7 +91,7 @@ function about(
 ) {
   return {
     source: filesSource,
-    detailType: transferDetailTypes[kind],
+    detailType: transferKinds[kind],
     detail: {
       id: eventId,
       by,
@@ -101,13 +112,13 @@ function about(
 }
 
 function request(
-  kind: keyof typeof fileRequestDetailTypes,
+  kind: keyof typeof fileRequestKinds,
   fileRequest: Partial<FileRequestDetail["fileRequest"]> = {},
   more: Record<string, unknown> = {},
 ) {
   return {
     source: filesSource,
-    detailType: fileRequestDetailTypes[kind],
+    detailType: fileRequestKinds[kind],
     detail: {
       id: eventId,
       by: priya,
@@ -406,8 +417,8 @@ describe("a possible breach's Notifications, which nobody can turn off", () => {
   it("sends each of them, and nothing else, by files-critical", async () => {
     const critical = [];
     for (const kind of Object.keys(
-      transferDetailTypes,
-    ) as (keyof typeof transferDetailTypes)[]) {
+      transferKinds,
+    ) as (keyof typeof transferKinds)[]) {
       const notifications = await filesNotifications(
         about(kind, { ...sentBy(priya), ...toDelete(sam), toldApart: [] }),
         fga(everyone).users,
@@ -422,6 +433,8 @@ describe("a possible breach's Notifications, which nobody can turn off", () => {
       "misdelivered",
       "copiesToDelete",
       "copiesNotConfirmed",
+      "reportUnanswered",
+      "copiesUnanswered",
     ]);
   });
 
@@ -429,8 +442,8 @@ describe("a possible breach's Notifications, which nobody can turn off", () => {
     "never says that one sent %s is a Misdelivery to anyone but Administrators",
     async (direction) => {
       for (const kind of Object.keys(
-        transferDetailTypes,
-      ) as (keyof typeof transferDetailTypes)[]) {
+        transferKinds,
+      ) as (keyof typeof transferKinds)[]) {
         const notifications = await filesNotifications(
           about(kind, {
             transfer: { direction },
@@ -492,6 +505,89 @@ describe("a File request's Notifications", () => {
     ],
   ])("says when one is %s", async (_, event, body) => {
     expect(await told(event)).toEqual({ nia: body, sam: body });
+  });
+});
+
+describe("reminders", () => {
+  it("reminds the Counterparty alone of a File request due soon", async () => {
+    expect(
+      await filesNotifications(
+        request("fileRequestDueSoon", {}, { by: system }),
+        fga(everyone).users,
+      ),
+    ).toEqual(
+      ["nia@example.com", "sam@example.com"].map((to) => ({
+        workflow: "files-changed",
+        to,
+        subject: "Files for UK Operations are due soon",
+        body: "The files UK Operations asked you for are due 3 March 2027.",
+        data: { app: "files", path: "/your-files" },
+      })),
+    );
+  });
+
+  it("reminds our team of one overdue, on its page, and the Counterparty if nothing has answered it", async () => {
+    const overdue = (answered: boolean) =>
+      filesNotifications(
+        request("fileRequestOverdue", {}, { by: system, answered }),
+        fga(everyone).users,
+      );
+    const ours = ["priya@example.com", "tom@example.com"].map((to) => ({
+      workflow: "files-changed",
+      to,
+      subject: "A File request to Acme is overdue",
+      body: `The files UK Operations asked Acme for were due 3 March 2027.${inAcme}`,
+      data: { app: "files", path: `/requests/${fileRequestId}` },
+    }));
+
+    expect(await overdue(true)).toEqual(ours);
+    expect(await overdue(false)).toEqual([
+      ...ours,
+      ...["nia@example.com", "sam@example.com"].map((to) => ({
+        workflow: "files-changed",
+        to,
+        subject: "Files for UK Operations are overdue",
+        body: "The files UK Operations asked you for were due 3 March 2027.",
+        data: { app: "files", path: "/your-files" },
+      })),
+    ]);
+  });
+
+  it("reminds the receiving side and the sender of one about to expire", async () => {
+    expect(await told(about("transferExpiring", sentBy(priya)))).toEqual({
+      nia: "Nobody has collected the 2 files UK Operations sent you. They can be downloaded until 4 January 2027.",
+      sam: expect.any(String),
+      priya: `Nobody has collected the 2 files UK Operations sent Acme. They can be downloaded until 4 January 2027.${inAcme}`,
+    });
+  });
+
+  it("reminds the sending side and Administrators of a Report nobody has answered", async () => {
+    expect(
+      await told(
+        about("reportUnanswered", { transfer: { ...incoming, fileCount: 1 } }),
+      ),
+    ).toEqual({
+      nia: "UK Operations said the file you sent them isn’t for them, and nobody has answered. Say in Files whether it was.",
+      sam: expect.any(String),
+      alice: `UK Operations said the file Acme sent them isn’t for them, and nobody has answered. Acme should say in Files whether it was.${inAcme}`,
+      bob: expect.any(String),
+    });
+  });
+
+  it("reminds the one person who hasn't answered for their copies, asking FGA nothing", async () => {
+    const { users, asked } = fga(everyone);
+
+    expect(
+      await filesNotifications(about("copiesUnanswered", toDelete(sam)), users),
+    ).toMatchObject([
+      {
+        to: "sam@example.com",
+        subject: "Have you deleted your copies?",
+        body: "We asked you to delete every copy you have of the 2 files UK Operations sent you, and you haven’t said whether you did. Please delete them, and don’t pass any on. Then say so in Files.",
+        data: { path: "/your-files" },
+      },
+    ]);
+    expect(asked).toEqual([]);
   });
 });
 
