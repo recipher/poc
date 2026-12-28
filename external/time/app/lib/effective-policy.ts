@@ -104,7 +104,7 @@ export function resolveType<L extends PolicyLayer>(
     // (`setPolicyType` refuses to leave one in another).
     const { counting } = entry;
     const unitAbove =
-      !setsOwnUnit(counting.per) && counting.unit == null && resolved
+      takesUnitAbove(entry) && resolved
         ? workingUnitOf(resolved.settings)
         : "days";
     // Days go unsaid, as they do where no layer sets a unit.
@@ -178,6 +178,15 @@ export const scalesUpIn = (
     const counting = resolveType(stack, id)?.settings.counting;
     return counting?.per === "leaveYear" && isScaledUp(counting);
   });
+
+/**
+ * Whether `entry` leaves its unit to the layers above, whether or not it
+ * has amounts in it: one that doesn't count passes theirs on to those below.
+ */
+export const takesUnitAbove = (entry: PolicyEntry) =>
+  entry !== "withdrawn" &&
+  !setsOwnUnit(entry.counting.per) &&
+  entry.counting.unit == null;
 
 /**
  * Whether `entry` counts per Leave year or per Rolling period with its

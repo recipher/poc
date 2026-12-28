@@ -1,6 +1,6 @@
 # Holidays
 
-The public holidays of every **Country** and **Region** in the world, as the Holidays **App** keeps them: taken from an outside source by **Sync**, then corrected by hand.
+The public holidays of every **Country** and **Region** in the world, as the Holidays **App** keeps them: taken from an outside source by **Sync**, then corrected by hand. And each **Country**'s **Working week**, which **Sync** never touches.
 
 Uses **App** from [Platform](platform.md), and **Administrator** from [Identity](identity.md).
 
@@ -17,6 +17,10 @@ _Avoid_: Subdivision, state, province, area
 **Holiday**:
 A public holiday on one date in one year, in one **Country**, kept either for the whole **Country** or for some of its **Regions**. The same holiday in another year is another **Holiday**.
 _Avoid_: Bank holiday, public holiday, day off, event
+
+**Working week**:
+The days of the week a **Country** works, at least one of them, the same in all its **Regions**. Every **Country**'s is Monday to Friday unless an **Administrator** sets another. It has no dates: a change to it holds for every day, past and future.
+_Avoid_: Work week, weekend, business week
 
 **Observed date**:
 The date a **Holiday** is actually taken, when that isn't its date, such as the Monday after a **Holiday** that falls on a Sunday.
