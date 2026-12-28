@@ -277,7 +277,7 @@ describe("setting a Type per Occasion", () => {
     await refused({ occasionMostBlocks: 0 }, /occasion_most_blocks/);
   });
 
-  it("may be in calendar days, as one per Leave year may, whole and not pro-rated, by the check", async () => {
+  it("may be in calendar days, as one counted any way but per Arrival may, whole and not pro-rated, by the check", async () => {
     const type = await added("Checked annual leave");
     const { id } = await data.defaultPolicy();
 
@@ -289,7 +289,6 @@ describe("setting a Type per Occasion", () => {
     for (const values of [
       { counts: true, allowance: "15.5" },
       { counts: true, allowance: "15", proRate: true },
-      { counts: false },
       { ...perOccasion, occasionAllowance: "15", proRate: true },
       { ...perOccasion, occasionAllowance: "1.5" },
     ]) {
@@ -437,25 +436,7 @@ describe("a Deadline and most Blocks the form may send", () => {
 });
 
 describe("calendar days", () => {
-  it("are refused for a Type counted any way but per Leave year", () => {
-    for (const counting of [
-      doesNotCount,
-      {
-        per: "rolling",
-        unit: "days",
-        allowance: 5,
-        length: { count: 12, unit: "months" },
-        runs: "backward",
-        proRate: false,
-      },
-    ] satisfies TypeSettings["counting"][]) {
-      const values = settingsValues({ ...annual, counting }, "days");
-      expect(
-        typeSettingsInput
-          .safeParse({ ...values, unit: "calendarDays" })
-          .error?.issues.map(({ path }) => path[0]),
-      ).toContain("unit");
-    }
+  it("are refused for a Type counted per Arrival", () => {
     expect(
       typeSettingsInput
         .safeParse({

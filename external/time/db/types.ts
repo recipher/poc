@@ -463,7 +463,7 @@ export interface RollingAdjustments {
   madeBy: Author;
   reason: string;
   typeId: string;
-  unit: DayUnit;
+  unit: LeaveYearUnit;
   workerId: string;
 }
 

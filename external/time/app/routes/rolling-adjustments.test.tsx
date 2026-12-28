@@ -254,6 +254,37 @@ describe("Adjustments to a Rolling period", () => {
     ]);
   });
 
+  it("is in whole calendar days for a Type in them", async () => {
+    const { id: typeId } = await team.offered(
+      "Sick leave",
+      "leave",
+      settings({ unit: "calendarDays", allowance: 120 }),
+    );
+    const worker = await team.aWorker();
+    opened(worker);
+
+    const dialog = await dialogFor(worker, "Sick leave");
+    expect(
+      dialog.getByText("In whole calendar days, or negative to take away"),
+    ).toBeVisible();
+    type(dialog, "Days", "1.5");
+    fireEvent.click(dialog.getByRole("button", { name: "Adjust" }));
+    expect(
+      await dialog.findByText(
+        "Whole calendar days, added or taken away, never 0",
+      ),
+    ).toBeVisible();
+    type(dialog, "Days", "10");
+    expect(dialog.getByText(/^Left today/)).toHaveTextContent(
+      "Left today: 120 calendar days → 130 calendar days",
+    );
+    await sends(dialog, "A long illness");
+
+    expect(await entitlements.rollingAdjustmentsOf([worker.id])).toMatchObject([
+      { typeId, unit: "calendarDays", amount: 10 },
+    ]);
+  });
+
   it("refuses no amount, no reason and a date before they started, keeping the dialog open", async () => {
     const worker = await team.aWorker();
     opened(worker);

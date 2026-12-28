@@ -130,16 +130,53 @@ describe("in a Policy", async () => {
     cleanup();
   });
 
-  it("goes back to days where it's counted a way that isn't in calendar days yet", async () => {
+  it("stays in calendar days per Rolling period, whole and never pro-rated, with its Day count, as its cell says", async () => {
     const { id } = await offered("Congés roulants");
     await policies.setPolicyType(policyId, id, calendarDays(30));
     const form = await opened("Congés roulants");
-    expect(form.getByRole("radio", { name: /^Calendar days/ })).toBeChecked();
 
     fireEvent.click(form.getByRole("radio", { name: /^Per Rolling period/ }));
 
-    expect(form.queryByRole("radio", { name: /^Calendar days/ })).toBeNull();
-    expect(form.getByRole("radio", { name: /^Days/ })).toBeChecked();
+    expect(form.getByRole("radio", { name: /^Calendar days/ })).toBeChecked();
+    expect(form.queryByRole("checkbox", { name: /^Pro-rate/ })).toBeNull();
+    expect(
+      form.getByText("Given whole, whatever a Worker’s Working pattern."),
+    ).toBeVisible();
+    fireEvent.click(
+      form.getByRole("radio", { name: /^Every day except Holidays and/ }),
+    );
+    fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
+      target: { value: "120" },
+    });
+    await saved();
+
+    const cell = await (
+      await grid("Default")
+    ).findByRole("button", { name: /^Congés roulants: / });
+    expect(cell).toHaveTextContent("120 calendar days in any 12 months");
+    expect(cell).toHaveTextContent(
+      "Counting every day except Holidays and Sundays",
+    );
+    expect(cell).not.toHaveTextContent(/pro-rated/i);
+    cleanup();
+  });
+
+  it("is chosen for a Type that doesn't count, with its Day count, as its cell says", async () => {
+    await offered("Congés non comptés");
+    const form = await opened("Congés non comptés");
+
+    fireEvent.click(form.getByRole("radio", { name: /^Doesn’t count/ }));
+    fireEvent.click(form.getByRole("radio", { name: /^Calendar days/ }));
+    fireEvent.click(
+      form.getByRole("radio", { name: /^Every day except Holidays(?! and)/ }),
+    );
+    await saved();
+
+    const cell = await (
+      await grid("Default")
+    ).findByRole("button", { name: /^Congés non comptés: / });
+    expect(cell).toHaveTextContent("Doesn’t count, in calendar days");
+    expect(cell).toHaveTextContent("Counting every day except Holidays");
     cleanup();
   });
 

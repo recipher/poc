@@ -142,14 +142,93 @@ describe("a Type per Leave year in calendar days", () => {
       errors: { unit: expect.stringContaining("calendar days") as string },
     });
   });
+});
 
-  it("isn't taken for a Type that doesn't count or counts per Rolling period", () => {
-    const sent = settingsValues(settings, "days");
-    for (const counts of ["none", "rolling"]) {
-      expect(readSettings({ ...sent, counts }, newId)).toMatchObject({
-        ok: false,
-        errors: { unit: expect.any(String) as string },
-      });
-    }
+const perRolling: TypeSettings = {
+  ...settings,
+  counting: {
+    per: "rolling",
+    unit: "calendarDays",
+    allowance: 120,
+    length: { count: 12, unit: "months" },
+    runs: "forward",
+    proRate: false,
+  },
+};
+const uncounted: TypeSettings = {
+  ...settings,
+  counting: { per: "none", unit: "calendarDays" },
+};
+
+describe.each([
+  ["per Rolling period", perRolling],
+  ["that doesn't count", uncounted],
+])("a Type %s in calendar days", (_, of) => {
+  const having = (counting: object) =>
+    ({ ...of, counting: { ...of.counting, ...counting } }) as TypeSettings;
+
+  it.each<{ dayCount?: DayCount }>([
+    {},
+    { dayCount: { days: "exceptHolidays" } },
+    { dayCount: { days: "exceptHolidaysAndRestDay", restDay: 5 } },
+  ])("comes back as it was set, with its Day count: %o", (dayCount) => {
+    const set = having(dayCount);
+
+    expect(readSettings(settingsValues(set, "days"), newId)).toEqual({
+      ok: true,
+      settings: set,
+    });
+    expect(entryOfRows(rowsOfEntry(set, "days"))).toEqual(set);
+    expect(settingsOfChange(changeValueOf(set, "days"))).toEqual(set);
+  });
+
+  it("keeps its Day count where its unit is left to the layers above", () => {
+    const set = having({ dayCount: { days: "exceptHolidays" } });
+    delete (set.counting as { unit?: unknown }).unit;
+
+    expect(readSettings(settingsValues(set, "calendarDays"), newId)).toEqual({
+      ok: true,
+      settings: set,
+    });
+    expect(entryOfRows(rowsOfEntry(set, "calendarDays"))).toEqual(set);
+    expect(
+      entrySummary(settingsOfChange(changeValueOf(set, "calendarDays"))),
+    ).toMatch(/calendar days.*counting every day except Holidays/);
+  });
+
+  it("goes without the Day count it had once it's in Working days", () => {
+    const set = having({ unit: "days", dayCount: { days: "exceptHolidays" } });
+
+    expect(rowsOfEntry(set, "days").columns.dayCount).toBeNull();
+    expect(readSettings(settingsValues(set, "days"), newId)).toEqual({
+      ok: true,
+      settings: having({ unit: "days" }),
+    });
+  });
+});
+
+describe("what a Type in calendar days says", () => {
+  it("is its Day count beside what it gives, and nothing of pro-rating", () => {
+    expect(entrySummary(perRolling)).toBe(
+      "120 calendar days in 12 months from the first day taken, approval in advance, no backdating, counting every day",
+    );
+    expect(entrySummary(uncounted)).toBe(
+      "Doesn’t count, in calendar days, approval in advance, no backdating, counting every day",
+    );
+  });
+
+  it("is whole days per Rolling period, never pro-rated, whatever's sent", () => {
+    const sent = settingsValues(perRolling, "days");
+
+    expect(
+      readSettings({ ...sent, rollingAllowance: "7.5" }, newId),
+    ).toMatchObject({
+      ok: false,
+      errors: { rollingAllowance: expect.any(String) as string },
+    });
+    expect(readSettings({ ...sent, proRate: "on" }, newId)).toEqual({
+      ok: true,
+      settings: perRolling,
+    });
   });
 });

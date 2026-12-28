@@ -286,7 +286,10 @@ export const roundedUpIn = (unit: Unit, amount: number) => {
   return Math.ceil(amount * parts - 1e-9) / parts || 0;
 };
 
-/** The units a Type that doesn't count per Arrival may count in. */
+/**
+ * The units that count Working days: what a Type may have in calendar days
+ * too is in `leaveYearUnits`.
+ */
 export const dayUnits = ["days", "hours"] as const;
 
 /**
@@ -295,18 +298,26 @@ export const dayUnits = ["days", "hours"] as const;
  */
 export const inheritUnit = "inherit";
 
-/** The unit a Type that doesn't count per Arrival counts in. */
+/** A unit that counts Working days. */
 export type DayUnit = (typeof dayUnits)[number];
 
 /** Whether `unit`, as a form or a Change holds it, is one of `dayUnits`. */
 export const isDayUnit = (unit: unknown): unit is DayUnit =>
   dayUnits.some((known) => known === unit);
 
-/** The units a Type counted per Leave year may count in. */
+/**
+ * The units a Type may count in per Leave year, per Rolling period or
+ * where it doesn't count: any way that may leave its unit to the layers
+ * above.
+ */
 export const leaveYearUnits = ["days", "hours", "calendarDays"] as const;
 
-/** The unit a Type counted per Leave year counts in, and so a Balance. */
+/** One of `leaveYearUnits`, and so what a Balance is in. */
 export type LeaveYearUnit = (typeof leaveYearUnits)[number];
+
+/** Whether `unit`, as a form holds it, is one of `leaveYearUnits`. */
+export const isLeaveYearUnit = (unit: unknown): unit is LeaveYearUnit =>
+  leaveYearUnits.some((known) => known === unit);
 
 /** The units a Type counted per Arrival may count in, weeks first. */
 export const arrivalUnits = ["weeks", "days", "hours"] as const;
@@ -478,6 +489,9 @@ export const waitingPeriodLengthMessage = (unit: WaitingPeriodUnit) =>
  * Arrival has a `unit`, or leaves it to the layers above, days where they
  * set none (`resolveType`): missing, or for one that doesn't count `null`. The Allowance and cap are in whole and half days, whole
  * minutes in hours, or whole calendar days.
+ * One in calendar days has a Day count (`dayCount`) unless it counts per
+ * Occasion or per Arrival: which days count, every one where missing,
+ * whatever the layers above say (ADR 0119).
  * One that counts per Leave year is pro-rated by a Worker's Working
  * patterns (`proRate`) unless it says `false`; `null` or missing leaves it
  * to the layer above, and pro-rates where none says. One in calendar days
@@ -486,7 +500,7 @@ export const waitingPeriodLengthMessage = (unit: WaitingPeriodUnit) =>
  * say.
  */
 export type Counting =
-  | { per: "none"; unit?: DayUnit | null }
+  | { per: "none"; unit?: LeaveYearUnit | null; dayCount?: DayCount }
   | {
       per: "leaveYear";
       unit?: LeaveYearUnit;
@@ -579,7 +593,7 @@ export type PolicyEntry = TypeSettings | "withdrawn";
 export const unitOf = ({ counting }: Pick<TypeSettings, "counting">): Unit =>
   counting.unit ?? "days";
 
-/** `unit` where a Type counting neither per Arrival nor per Occasion may be in it, else Working days. */
+/** `unit` where it counts Working days, else days. */
 export const dayUnitOf = (unit: Unit): DayUnit =>
   ({
     days: "days" as const,
@@ -588,23 +602,26 @@ export const dayUnitOf = (unit: Unit): DayUnit =>
     calendarDays: "days" as const,
   })[unit];
 
-/** `unit` where a Type counted per Leave year may be in it, else Working days. */
+/** `unit` where a Type counting neither per Arrival nor per Occasion may be in it, else Working days. */
 export const leaveYearUnitOf = (unit: Unit): LeaveYearUnit =>
   unit === "calendarDays" ? unit : dayUnitOf(unit);
 
 /**
  * What Time off for no Arrival or Occasion counts in, where its Type has
- * resolved `settings`: calendar days only where it counts per Leave year in
- * them, otherwise hours or Working days. Entered before its Type came to
+ * resolved `settings`: the unit they set. Entered before its Type came to
  * count per Arrival or per Occasion, in weeks or calendar days, it keeps
  * the Working days it was counted in.
  */
 export const workingUnitOf = (
   settings: Pick<TypeSettings, "counting">,
 ): LeaveYearUnit =>
-  settings.counting.per === "leaveYear"
-    ? (settings.counting.unit ?? "days")
-    : dayUnitOf(unitOf(settings));
+  setsOwnUnit(settings.counting.per)
+    ? dayUnitOf(unitOf(settings))
+    : leaveYearUnitOf(unitOf(settings));
+
+/** The Day count `settings` say, nothing where every day counts or they take none. */
+export const dayCountSetBy = ({ counting }: Pick<TypeSettings, "counting">) =>
+  "dayCount" in counting ? counting.dayCount : undefined;
 
 /**
  * What Time off for no Arrival or Occasion counts in, where its Type has
@@ -615,8 +632,7 @@ export const countedInOf = (
   settings: Pick<TypeSettings, "counting">,
 ): CountedIn => {
   const unit = workingUnitOf(settings);
-  const { counting } = settings;
-  const dayCount = "dayCount" in counting ? counting.dayCount : undefined;
+  const dayCount = dayCountSetBy(settings);
   return { unit, ...dayCountField(dayCountOf({ unit, dayCount })) };
 };
 
@@ -903,6 +919,7 @@ export const allowanceText = ({ counting }: Pick<TypeSettings, "counting">) =>
       byUnit(unit ?? "days", {
         days: () => "Doesn’t count",
         hours: () => "Doesn’t count, in hours",
+        calendarDays: () => "Doesn’t count, in calendar days",
       }),
     leaveYear: ({ allowance, steps, unit = "days" }) =>
       steps
@@ -1058,11 +1075,15 @@ export function entrySummary(
   const allowance = allowanceOf(entry);
   const ordinary = `${approvalText(entry).toLowerCase()}, ${backdatingText(entry).toLowerCase()}`;
   const settings = `${allowance}, ${ordinary}`;
-  const daysCounted = countsDaysText(entry.counting);
+  const daysCounted = countsDaysText({
+    unit: unitOf(entry),
+    dayCount: dayCountSetBy(entry),
+  });
+  const countedText = daysCounted ? `, ${daysCounted}` : "";
   const proRatedText = (proRate: boolean) =>
     proRate ? "pro-rated by Working pattern" : "not pro-rated";
   return byCounting(entry.counting, {
-    none: () => settings,
+    none: () => `${settings}${countedText}`,
     leaveYear: ({
       carryOver,
       unit = "days",
@@ -1074,7 +1095,7 @@ export function entrySummary(
       wholeFirstYear,
       schedulingRules = [],
     }) =>
-      `${settings}${daysCounted ? `, ${daysCounted}` : ""}${takesYearlyParts(unit) ? `, ${carryOverText(carryOver, ", ", unit).toLowerCase()}` : ""}${
+      `${settings}${countedText}${takesYearlyParts(unit) ? `, ${carryOverText(carryOver, ", ", unit).toLowerCase()}` : ""}${
         carryOver.protectedBy.length === 0
           ? ""
           : `, its Protected days kept by ${protectedDaysText(carryOver.protectedBy, typeName)}`
@@ -1095,7 +1116,8 @@ export function entrySummary(
           ? ""
           : `, ${schedulingRules.length} ${schedulingRules.length === 1 ? "Scheduling rule" : "Scheduling rules"}`
       }`,
-    rolling: ({ proRate }) => `${settings}, ${proRatedText(proRate)}`,
+    rolling: ({ proRate }) =>
+      `${settings}${countedText || `, ${proRatedText(proRate)}`}`,
     occasion: ({ proRate, gives }) =>
       [
         allowance,

@@ -6,9 +6,15 @@
  * client-safe.
  */
 import type { StandingDay } from "./balances.ts";
+import { countsAlike, dayCountOf, dayCountText } from "./day-counts.ts";
 import { addDays, addMonths, dayNumber, shortDayText } from "./days.ts";
 import { type EffectivePolicy, proRateByOf } from "./effective-policy.ts";
-import { amountText, type DayUnit, type Family } from "./policies.ts";
+import {
+  amountText,
+  countsEveryDay,
+  type Family,
+  type LeaveYearUnit,
+} from "./policies.ts";
 import {
   type RollingAdjustment,
   rollingAdjustmentsIn,
@@ -122,7 +128,7 @@ export interface DatedAmount {
 /** Everything a Rolling period's Type comes to for a Worker. */
 export interface RollingLeave {
   /** What every figure is in. */
-  unit: DayUnit;
+  unit: LeaveYearUnit;
   /** Each day it counts, in date order, and how much of it is over. */
   days: RollingDay[];
   /** Forward, each period its leave opens, in date order; none backward. */
@@ -543,7 +549,7 @@ export type RollingCard = RollingBalance & {
   typeName: string;
   family: Family;
   length: RollingSetting["length"];
-  unit: DayUnit;
+  unit: LeaveYearUnit;
   adjusted: string[];
   changes: RollingChange[];
 } & (
@@ -584,7 +590,7 @@ export const rollingCardsOf = (
   }));
 
 /** "1 day added stops counting", "2 days taken away start counting". */
-const adjustmentPhrase = (amount: number, does: string, unit: DayUnit) =>
+const adjustmentPhrase = (amount: number, does: string, unit: LeaveYearUnit) =>
   `${countedText(amount, unit)} ${amount < 0 ? "taken away" : "added"} ${does}${isOne(Math.abs(amount), unit) ? "s" : ""} counting`;
 
 /**
@@ -598,7 +604,7 @@ export function rollingChangeText(
     starts = 0,
     stops = 0,
   }: Pick<RollingChange, "by" | "because" | "starts" | "stops">,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
 ) {
   const rest = because === "adjustment" ? 0 : by - starts + stops;
   const amount = countedText(rest, unit);
@@ -614,7 +620,7 @@ export function rollingChangeText(
 }
 
 /** What's left, or how far over, in `unit`: "2 days left", "1 day over". */
-export const rollingLeftText = (left: number, unit: DayUnit) =>
+export const rollingLeftText = (left: number, unit: LeaveYearUnit) =>
   `${countedText(left, unit)} ${left < 0 ? "over" : "left"}`;
 
 /** One period of `length` after "the" or "a new": "12 months", "week". */
@@ -665,6 +671,20 @@ export const rollingProRateExample = ({
 const amountPhrase = (own: RollingSetting, above: RollingSetting) =>
   `${amountText(own.allowance, own.unit ?? "days")}, not ${amountText(above.allowance, above.unit ?? "days")}`;
 
+/** What `setting` counts in, its unit resolved. */
+const countedIn = ({ unit = "days", dayCount }: RollingSetting) => ({
+  unit,
+  dayCount,
+});
+
+/** Which calendar days `own` counts against `above`, where both are in them. */
+function daysCountedPhrase(own: RollingSetting, above: RollingSetting) {
+  const [ours, theirs] = [own, above].map((of) => dayCountOf(of));
+  return ours && theirs
+    ? [`${dayCountText(ours)}, not ${dayCountText(theirs)}`]
+    : [];
+}
+
 /** `own`'s length against `above`'s. */
 const lengthPhrase = (own: RollingSetting, above: RollingSetting) =>
   `${own.runs === "forward" ? "in" : "in any"} ${rollingLengthText(own.length)}, not ${rollingLengthText(above.length)}`;
@@ -686,12 +706,15 @@ export const rollingDifferences = (
   (own.unit ?? "days") !== (above.unit ?? "days")
     ? [amountPhrase(own, above)]
     : []),
+  ...(countsAlike(countedIn(own), countedIn(above))
+    ? []
+    : daysCountedPhrase(own, above)),
   ...(own.length.count !== above.length.count ||
   own.length.unit !== above.length.unit
     ? [lengthPhrase(own, above)]
     : []),
   ...(own.runs !== above.runs ? [runsPhrase(own, above)] : []),
-  ...(own.proRate !== above.proRate
+  ...(own.proRate !== above.proRate && !countsEveryDay(own.unit)
     ? [own.proRate ? "pro-rated" : "not pro-rated"]
     : []),
 ];

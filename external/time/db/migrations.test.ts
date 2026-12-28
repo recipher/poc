@@ -2647,6 +2647,93 @@ describe("counting Leave years in calendar days", () => {
   });
 });
 
+describe("counting Rolling periods, and Types that don't count, in calendar days", () => {
+  const migration =
+    migrations["2026123620_count_rolling_periods_in_calendar_days"]!;
+  const by = JSON.stringify(SYSTEM);
+  const rolling = "01KH00000000000000000000RD";
+  const uncounted = "01KH00000000000000000000ND";
+
+  it("lets whole ones be, leaves what there is, and goes down to Working days again", async () => {
+    await owner
+      .insertInto("types")
+      .values(
+        [rolling, uncounted].map((id) => ({
+          id,
+          name: `Leave ${id}`,
+          family: "leave" as const,
+          createdBy: SYSTEM,
+          updatedBy: SYSTEM,
+        })),
+      )
+      .execute();
+    const read = async () =>
+      (
+        await sql<{ typeId: string }>`
+          select * from policy_types order by policy_id, type_id
+        `.execute(owner)
+      ).rows;
+    const add = (allowance: number, proRate = false) =>
+      sql`
+        insert into policy_types (policy_id, type_id, approval, backdating,
+          counts, unit, pro_rate, rolling_runs, rolling_length,
+          rolling_length_unit, rolling_allowance)
+        select id, ${rolling}, true, 'none', false, 'calendarDays', ${proRate},
+          'forward', 12, 'months', ${allowance}
+        from policies where country is null
+      `.execute(app);
+    const addUncounted = () =>
+      sql`
+        insert into policy_types (policy_id, type_id, approval, backdating, counts, unit)
+        select id, ${uncounted}, true, 'none', false, 'calendarDays'
+        from policies where country is null
+      `.execute(app);
+    const adjust = (id: string, amount: number) =>
+      sql`
+        insert into rolling_adjustments (id, worker_id, type_id, date, unit, amount, reason, made_by)
+        values (${id}, 'a-worker', ${rolling}, '2026-06-15', 'calendarDays',
+          ${amount}, 'Illness', ${by})
+      `.execute(app);
+    const made = "01KH00000000000000000000RA";
+
+    await migration.down!(owner);
+    const before = await read();
+    await expect(add(120)).rejects.toThrow(/_check/);
+    await expect(addUncounted()).rejects.toThrow(/calendar_days_check/);
+    await expect(adjust(made, 2)).rejects.toThrow(/unit_amount_check/);
+    await migration.up(owner);
+    expect(await read()).toEqual(before);
+
+    await expect(add(7.5)).rejects.toThrow(/calendar_days_check/);
+    await expect(add(120, true)).rejects.toThrow(/calendar_days_check/);
+    await expect(adjust(made, 1.5)).rejects.toThrow(/unit_amount_check/);
+    await add(120);
+    await addUncounted();
+    await adjust(made, 2);
+
+    await migration.down!(owner);
+    const after = await read();
+    expect(after.find(({ typeId }) => typeId === rolling)).toMatchObject({
+      unit: "days",
+      rollingAllowance: "86.0",
+    });
+    expect(after.find(({ typeId }) => typeId === uncounted)).toMatchObject({
+      unit: "days",
+    });
+    expect(
+      await owner
+        .selectFrom("rollingAdjustments")
+        .select(["unit", "amount"])
+        .where("id", "=", made)
+        .execute(),
+    ).toEqual([{ unit: "days", amount: "1.5" }]);
+    await expect(
+      owner.deleteFrom("rollingAdjustments").where("id", "=", made).execute(),
+    ).rejects.toThrow(/never changed or removed/);
+    await migration.up(owner);
+  });
+});
+
 describe("the whole first Leave year, stored", () => {
   const migration = migrations["2026123600_add_whole_first_year"]!;
 

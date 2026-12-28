@@ -12,6 +12,7 @@ import {
   type ArrivalUnit,
   type CountingPer,
   countsEveryDay,
+  dayCountSetBy,
   dayUnitOf,
   entrySummary,
   familyDefaults,
@@ -19,6 +20,7 @@ import {
   type FullTimeWeek,
   inheritUnit,
   type LeaveYearUnit,
+  leaveYearUnitOf,
   noCarryOver,
   occasionAmountText,
   type OccasionSetting,
@@ -427,11 +429,8 @@ function TypeSettingsForm({
     } else if (next === "occasion") {
       setInherits(false);
       setUnit((perOccasion ?? aboveOccasion ?? freshOccasion).unit);
-    } else if (setsOwnUnit(counts) || next !== "leaveYear") {
-      // Only per Leave year may it keep to every day.
-      if (setsOwnUnit(counts) || countsEveryDay(unit)) {
-        changeUnit(countsEveryDay(unit) ? "days" : unit);
-      }
+    } else if (setsOwnUnit(counts)) {
+      changeUnit(countsEveryDay(unit) ? "days" : unit);
     }
   };
   // Where the layers above count it the same way in another unit, or with
@@ -549,7 +548,7 @@ function TypeSettingsForm({
           onUnit={changeUnit}
           inherits={inherits}
           inherited={inheritable ? inherited : undefined}
-          dayCount={(perYear ?? abovePerYear)?.dayCount}
+          dayCount={dayCountSetBy(initial)}
           values={values}
           errors={errors}
         />
@@ -584,7 +583,7 @@ function TypeSettingsForm({
                   : referenceRolling && counts === "rolling"
                     ? rollingAmountText({
                         ...referenceRolling,
-                        unit: dayUnitOf(aboveUnit),
+                        unit: leaveYearUnitOf(aboveUnit),
                       })
                     : referenceOccasion && counts === "occasion"
                       ? lowerFirst(occasionAmountText(referenceOccasion))
@@ -736,9 +735,9 @@ function TypeSettingsForm({
             {counts === "rolling" && (
               <RollingFields
                 key={unit}
-                unit={dayUnit}
-                initial={rollingIn(dayUnit).setting}
-                blank={rollingIn(dayUnit).blank}
+                unit={leaveYearUnitOf(unit)}
+                initial={rollingIn(leaveYearUnitOf(unit)).setting}
+                blank={rollingIn(leaveYearUnitOf(unit)).blank}
                 runs={runs}
                 onRuns={setRuns}
                 values={values}
