@@ -6,6 +6,7 @@ import { fakeNovu } from "../testing/novu.ts";
 import {
   accountChanged,
   type EmailIntegration,
+  filesChanged,
   holidaysSyncFinished,
   setUpNovu,
   timeOff,
@@ -207,6 +208,57 @@ describe("setUpNovu", () => {
       });
     },
   );
+
+  // Files' two workflows (ADR 0116): both Channels on until a User chooses,
+  // and, for a possible breach, whatever they choose.
+  it.each([
+    ["files-changed", false],
+    ["files-critical", true],
+  ])(
+    "creates %s, active, on both Channels by default, readOnly %s, handing the browser only where it opens",
+    async (workflowId, readOnly) => {
+      const novu = fakeNovu({ apiUrl, secretKey });
+
+      await setUp();
+
+      const workflow = novu.workflows.find(
+        (each) => each.workflowId === workflowId,
+      );
+      expect(workflow).toMatchObject({ active: true });
+      expect(workflow?.preferences).toEqual({
+        user: {
+          all: { enabled: true, readOnly },
+          channels: { in_app: { enabled: true }, email: { enabled: true } },
+        },
+      });
+      expect(workflow?.steps).toEqual([
+        expect.objectContaining({
+          type: "in_app",
+          controlValues: {
+            subject: "{{payload.subject}}",
+            body: "{{payload.body}}",
+            data: {
+              app: "{{payload.data.app}}",
+              path: "{{payload.data.path}}",
+            },
+            disableOutputSanitization: true,
+          },
+        }),
+        emailStep,
+      ]);
+    },
+  );
+
+  it("names nothing of a Misdelivery in files-critical, which a receiving side's browser is given", async () => {
+    const novu = fakeNovu({ apiUrl, secretKey });
+
+    await setUp();
+
+    const workflow = novu.workflows.find(
+      (each) => each.workflowId === "files-critical",
+    );
+    expect(JSON.stringify(workflow)).not.toMatch(/misdeliver|mistake|breach/i);
+  });
 
   // An Email change's security email to the old address (ADR 0031): no
   // Notification preference may turn it off, so Novu never offers it as one.
@@ -511,6 +563,8 @@ describe("setUpNovu", () => {
       "email-change-refused",
       "email-change-started",
       "email-changed",
+      "files-changed",
+      "files-critical",
       "holidays-sync-finished",
       "time-off",
       "worker-changed",
@@ -546,15 +600,17 @@ describe("setUpNovu", () => {
       "email-change-refused",
       "email-change-started",
       "email-changed",
+      "files-changed",
+      "files-critical",
       "holidays-sync-finished",
       "time-off",
       "worker-changed",
     ]);
-    // The first run makes each of the eight (PUT, a 404, then POST), and
+    // The first run makes each of the ten (PUT, a 404, then POST), and
     // finds no record-changed to delete.
     const secondRun = novu.requests
       .filter((request) => request.includes("/v2/workflows"))
-      .slice(17);
+      .slice(21);
     expect(secondRun.sort()).toEqual([
       "DELETE /v2/workflows/record-changed",
       "PUT /v2/workflows/account-changed",
@@ -562,6 +618,8 @@ describe("setUpNovu", () => {
       "PUT /v2/workflows/email-change-refused",
       "PUT /v2/workflows/email-change-started",
       "PUT /v2/workflows/email-changed",
+      "PUT /v2/workflows/files-changed",
+      "PUT /v2/workflows/files-critical",
       "PUT /v2/workflows/holidays-sync-finished",
       "PUT /v2/workflows/time-off",
       "PUT /v2/workflows/worker-changed",
@@ -629,6 +687,7 @@ describe("the workflows, one per App", () => {
       account: accountChanged,
       holidays: holidaysSyncFinished,
       time: timeOff,
+      files: filesChanged,
     });
   });
 });

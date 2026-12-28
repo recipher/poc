@@ -1,10 +1,10 @@
 // Sets a Novu environment up for Notifications (ADRs 0020, 0022, 0032): HMAC
 // on for its in-app integration, its email integration (SES on a stage
 // that sends email, SMTP to Mailpit locally), the
-// `holidays-sync-finished`, `worker-changed`, `account-changed` and
-// `time-off` workflows, and the critical `email-changed` and
-// `email-change-confirmation` (ADR 0031) and `email-change-started` and
-// `email-change-refused` (ADR 0042). It deletes `record-changed`,
+// `holidays-sync-finished`, `worker-changed`, `account-changed`,
+// `time-off` and `files-changed` workflows, and the critical `email-changed`
+// and `email-change-confirmation` (ADR 0031), `email-change-started` and
+// `email-change-refused` (ADR 0042), and `files-critical` (ADR 0116). It deletes `record-changed`,
 // which they replaced (ADR 0032). Idempotent,
 // so `novu:dev` runs it on every start and each deploy of a stage with Novu
 // runs it too: Novu's API can switch HMAC on but, with an API key, can't
@@ -250,7 +250,7 @@ const emailStep = {
 
 /**
  * A User's Notification preferences for a workflow until they choose (ADR
- * 0032): In-app on and Email off. Novu stores every Channel left out as on,
+ * 0032): In-app on and Email off, for every App but Files. Novu stores every Channel left out as on,
  * and `readOnly: false` lets a User change them.
  */
 const defaultPreferences = {
@@ -318,6 +318,57 @@ const syncFinishedWorkflow = {
     },
     emailStep,
   ],
+};
+
+/**
+ * The workflow Files' Events are triggered on (ADR 0116), but for those about
+ * a possible breach.
+ */
+export const filesChanged = "files-changed";
+
+/**
+ * The workflow Files' Events about a possible breach are triggered on: a
+ * Transfer Reported, a Misdelivery, copies to delete, and what follows from
+ * them (ADR 0116). The browser is given a Notification's workflow, so its
+ * name says nothing of a Misdelivery, which a receiving side is never told.
+ */
+export const filesCritical = "files-critical";
+
+/**
+ * Files' in-app step: as a record Event's, but its `data` is only `app` and
+ * `path`, where it opens.
+ */
+const filesInAppStep = {
+  stepId: "in-app",
+  name: "In-app",
+  type: "in_app",
+  controlValues: {
+    subject: "{{payload.subject}}",
+    body: "{{payload.body}}",
+    data: {
+      app: "{{payload.data.app}}",
+      path: "{{payload.data.path}}",
+    },
+    disableOutputSanitization: true,
+  },
+};
+
+/**
+ * `files-changed`: In-app and Email both on until a User chooses, unlike
+ * every other App's, as a Counterparty may rarely open the Shell (ADR 0116).
+ */
+const filesChangedWorkflow = {
+  workflowId: filesChanged,
+  name: "Files",
+  active: true,
+  validatePayload: false,
+  preferences: {
+    user: {
+      all: { enabled: true, readOnly: false },
+      channels: { in_app: { enabled: true }, email: { enabled: true } },
+    },
+  },
+  steps: [filesInAppStep, emailStep],
 };
 
 /** The workflow Time's Time off Events are triggered on (ADR 0072). */
@@ -388,6 +439,14 @@ const criticalPreferences = {
   user: {
     all: { enabled: true, readOnly: true },
     channels: { email: { enabled: true } },
+  },
+};
+
+/** `criticalPreferences`, for a workflow that goes In-app as well. */
+const alwaysInAppAndEmail = {
+  user: {
+    all: { enabled: true, readOnly: true },
+    channels: { in_app: { enabled: true }, email: { enabled: true } },
   },
 };
 
@@ -499,12 +558,7 @@ const emailChangeRefusedWorkflow = {
   name: "Email change refused",
   active: true,
   validatePayload: false,
-  preferences: {
-    user: {
-      all: { enabled: true, readOnly: true },
-      channels: { in_app: { enabled: true }, email: { enabled: true } },
-    },
-  },
+  preferences: alwaysInAppAndEmail,
   steps: [
     {
       stepId: "in-app",
@@ -523,6 +577,16 @@ const emailChangeRefusedWorkflow = {
     },
     emailStep,
   ],
+};
+
+/** `files-critical`: always on both Channels, whatever a User chose. */
+const filesCriticalWorkflow = {
+  workflowId: filesCritical,
+  name: "Files, always sent",
+  active: true,
+  validatePayload: false,
+  preferences: alwaysInAppAndEmail,
+  steps: [filesInAppStep, emailStep],
 };
 
 /**
@@ -575,6 +639,8 @@ export async function setUpNovu({
   await putWorkflow(environment, workerChangedWorkflow);
   await putWorkflow(environment, accountChangedWorkflow);
   await putWorkflow(environment, timeOffWorkflow);
+  await putWorkflow(environment, filesChangedWorkflow);
+  await putWorkflow(environment, filesCriticalWorkflow);
   await putWorkflow(environment, emailChangedWorkflow);
   await putWorkflow(environment, emailChangeConfirmationWorkflow);
   await putWorkflow(environment, emailChangeStartedWorkflow);

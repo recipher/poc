@@ -84,16 +84,17 @@ describe("apps", () => {
     expect(notifyingApps).toContain(time);
   });
 
-  it("shows Files after Account, gated, with the folder icon, its Tools and no Inbox folder yet", () => {
+  it("shows Files after Account, gated, with the folder icon, an Inbox folder and its Tools", () => {
     const files = findApp("files");
     expect(files).toEqual({
       slug: "files",
       label: "Files",
       icon: FolderArrowDownIcon,
       gated: true,
+      notifies: true,
       tools: true,
     });
-    expect(notifyingApps).not.toContain(files);
+    expect(notifyingApps).toContain(files);
   });
 
   it("reaches Settings from the Shell header, with the user icon", () => {
@@ -146,6 +147,7 @@ describe("notifyingApps", () => {
       "worker",
       "time",
       "account",
+      "files",
       "holidays",
     ]);
   });
@@ -157,6 +159,7 @@ describe("notifyingApps", () => {
       ["worker", "worker-changed"],
       ["time", "time-off"],
       ["account", "account-changed"],
+      ["files", "files-changed"],
       ["holidays", "holidays-sync-finished"],
     ]);
   });

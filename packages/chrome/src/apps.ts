@@ -64,6 +64,7 @@ export const apps = [
     label: "Files",
     icon: FolderArrowDownIcon,
     gated: true,
+    notifies: true,
     tools: true,
   },
   {
@@ -172,7 +173,8 @@ export const notifyingApps: readonly NotifyingApp[] = apps.filter(
 
 /**
  * The Novu workflow each App's Notifications are triggered on (ADR 0032):
- * Novu keeps a Notification preference per workflow, so one per App.
+ * Novu keeps a Notification preference per workflow, so one per App. A
+ * workflow nobody can turn off, such as `files-critical`, isn't here.
  * `@poc/inbox`'s `setUpNovu` makes them, and `InboxSubscriber` triggers them,
  * by its own constants: its `novu/setup.test.ts` checks they agree.
  */
@@ -181,6 +183,7 @@ export const notificationWorkflows = {
   account: "account-changed",
   holidays: "holidays-sync-finished",
   time: "time-off",
+  files: "files-changed",
 } as const satisfies Record<NotifyingAppSlug, string>;
 
 /**

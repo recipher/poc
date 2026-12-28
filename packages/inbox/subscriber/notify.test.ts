@@ -1264,6 +1264,94 @@ const miasTeam = fga({
   [`account_approver worker:${workerId}`]: ["tom@example.com"],
 });
 
+describe("InboxSubscriber, on Files' Events (ADR 0116)", () => {
+  const eventId = "01KH0000000000000000000EF1";
+  const transferId = "01KH00000000000000000000X1";
+  const teamId = "01KH00000000000000000000P1";
+
+  /** Two files Mia sent UK Operations, of which Tom is the only member. */
+  function filesEvent(detailType: string, by = system) {
+    return envelope(detailType, "poc.files", {
+      id: eventId,
+      by,
+      transferId,
+      transfer: {
+        direction: "in",
+        counterparty: { type: "worker", id: workerId, name: "Mia Novak" },
+        operationsTeam: { id: teamId, name: "UK Operations" },
+        legalEntity: null,
+        fileRequestId: null,
+        fileCount: 2,
+        status: "available",
+        sentAt: "2026-12-05T10:00:00.000Z",
+        expiresOn: "2027-01-04",
+      },
+    });
+  }
+
+  const both = fga({
+    [`can_exchange_files operations_team:${teamId}`]: ["tom@example.com"],
+    [`can_exchange_files worker:${workerId}`]: ["mia@example.com"],
+  });
+
+  it("tells our team by files-changed, opening the Transfer", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler({ users: both })(filesEvent("Transfer available"));
+
+    expect(fake.triggers).toEqual([
+      {
+        name: "files-changed",
+        to: { subscriberId: "tom@example.com", email: "tom@example.com" },
+        transactionId: `${eventId}:tom@example.com`,
+        payload: {
+          subject: "Files from Mia Novak",
+          body: "Mia Novak sent UK Operations 2 files.",
+          url: `https://platform.example/files/transfers/${transferId}`,
+          data: { app: "files", path: `/transfers/${transferId}` },
+        },
+      },
+    ]);
+  });
+
+  it("tells a Worker of a possible mistake by files-critical, opening their one page", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler({ users: both })(filesEvent("Transfer reported", jane));
+
+    expect(fake.triggers).toEqual([
+      expect.objectContaining({
+        name: "files-critical",
+        to: { subscriberId: "mia@example.com", email: "mia@example.com" },
+        payload: expect.objectContaining({
+          url: "https://platform.example/files/your-files",
+        }),
+      }),
+    ]);
+  });
+
+  it("acknowledges one it doesn't know yet, telling nobody", async () => {
+    const fake = fakeNovu(novu);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    expect(
+      await handler({ users: both })(filesEvent("Transfer framed")),
+    ).toEqual(acknowledged);
+    expect(fake.triggers).toEqual([]);
+  });
+
+  it("fails the Event, for SQS to retry, when FGA doesn't answer", async () => {
+    fakeNovu(novu);
+    const down: UserLister = {
+      usersOf: () => Promise.reject(new FgaUnavailable("FGA is down")),
+    };
+
+    await expect(
+      failed(handler({ users: down })(filesEvent("Transfer available"))),
+    ).rejects.toThrow(FgaUnavailable);
+  });
+});
+
 describe("InboxSubscriber, on Time's Time off Events (ADR 0072)", () => {
   it("tells the Approvers FGA names of a request, by time-off, opening it on the Worker's page in Team", async () => {
     const fake = fakeNovu(novu);
@@ -2287,6 +2375,7 @@ describe("InboxSubscriber, on Settings' Email changed (ADR 0031)", () => {
       ["worker-changed", { in_app: true, email: true }],
       ["account-changed", { in_app: false, email: false }],
       ["time-off", { in_app: false, email: false }],
+      ["files-changed", { in_app: false, email: true }],
     ]);
   });
 
@@ -2462,6 +2551,7 @@ describe("InboxSubscriber, on Settings' Email changed (ADR 0031)", () => {
       ["worker-changed", { in_app: true, email: false }],
       ["account-changed", { in_app: true, email: false }],
       ["time-off", { in_app: true, email: false }],
+      ["files-changed", { in_app: true, email: true }],
     ]);
   });
 });

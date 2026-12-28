@@ -14,6 +14,7 @@ import {
   payRunPage,
   scheduledPayRunPage,
   trackPayGroupPage,
+  transferPage,
   workerChangesPage,
   workerPage,
   yourFilesPage,
@@ -50,6 +51,7 @@ describe("record pages", () => {
     [payRunPage("R1"), { app: "track", to: "/pay-runs/R1" }],
     [trackPayGroupPage("P1"), { app: "track", to: "/pay-groups/P1" }],
     [scheduledPayRunPage("S1"), { app: "track", to: "/schedules/S1" }],
+    [transferPage("F1"), { app: "files", to: "/transfers/F1" }],
     [filesToDoPage, { app: "files", to: "/" }],
     [yourFilesPage, { app: "files", to: "/your-files" }],
   ])("addresses %o", (page, expected) => {

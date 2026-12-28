@@ -21,7 +21,10 @@
  * else made the change (`working-pattern.ts`), and Time's `Timesheet day changed`, for which it
  * triggers `time-off` for the Worker when someone else saved the day
  * (`timesheet.ts`), and Time's `Timesheet missing`, for which it triggers
- * `time-off` for the Worker alone (ADR 0079, `timesheet.ts`).
+ * `time-off` for the Worker alone (ADR 0079, `timesheet.ts`); and Files'
+ * Events, for which it triggers `files-changed` or `files-critical` for those
+ * on either side of a Transfer or File request and Administrators (ADR 0116,
+ * `files.ts`).
  */
 
 import { writerPaused } from "@poc/auth/maintenance";
@@ -30,6 +33,7 @@ import {
   carryOverExpiringDetailType,
   type CarryOverExpiringEvent,
   type Event,
+  filesSource,
   holidaysDetailTypes,
   type HolidaysEvent,
   owningAppDetailTypes,
@@ -72,6 +76,7 @@ import { type Trigger, trigger } from "../novu/trigger.ts";
 import { carryOverNotifications } from "./carry-over.ts";
 import { emailChangedTrigger, moveSubscriber } from "./email-change.ts";
 import { emailChangeRefusedNotification } from "./email-change-refused.ts";
+import { filesNotifications } from "./files.ts";
 import { requirementNotifications } from "./requirement.ts";
 import { syncNotification } from "./sync.ts";
 import { timeOffNotifications } from "./time-off.ts";
@@ -98,7 +103,7 @@ export interface NotificationsHandlerOptions extends Partial<BufferedOptions> {
   sendsEmail: () => boolean;
   /**
    * FGA's ListUsers, through the Inbox's own read-only client, read when
-   * the first Time off Event arrives: who to tell of Time off (ADR 0072).
+   * the first of Time's or Files' Events arrives: who to tell (ADR 0072).
    */
   users: () => UserLister;
 }
@@ -278,6 +283,19 @@ export function notificationsHandler({
         for (const { to, ...told } of notifications) {
           await trigger(novu(), {
             workflow: timeOff,
+            to,
+            transactionId: `${event.detail.id}:${to}`,
+            payload: notificationPayload(shellUrl(), told),
+          });
+        }
+        return;
+      }
+      // Files': to those on either side, or Administrators (ADR 0116).
+      if (event.source === filesSource) {
+        const notifications = await filesNotifications(event, users());
+        for (const { workflow, to, ...told } of notifications) {
+          await trigger(novu(), {
+            workflow,
             to,
             transactionId: `${event.detail.id}:${to}`,
             payload: notificationPayload(shellUrl(), told),

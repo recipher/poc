@@ -100,10 +100,10 @@ describe("the Inbox", () => {
     expect(list().getAllByRole("link")).toHaveLength(1);
   });
 
-  it("says the Inbox keeps the last 30 days", () => {
+  it("says the Inbox keeps the last 90 days", () => {
     renderPage(<InboxPage />);
 
-    expect(screen.getByText("The Inbox keeps the last 30 days.")).toBeVisible();
+    expect(screen.getByText("The Inbox keeps the last 90 days.")).toBeVisible();
   });
 });
 
@@ -176,6 +176,19 @@ describe("choosing an App", () => {
     expect(rail().getByRole("link", { name: /^Holidays/ })).toHaveAttribute(
       "href",
       "/?app=holidays",
+    );
+  });
+
+  it("offers whoever sees Files a Files folder", () => {
+    renderPage(<InboxPage />, {
+      settings,
+      shellOrigin,
+      visibleApps: ["files"],
+    });
+
+    expect(rail().getByRole("link", { name: /^Files/ })).toHaveAttribute(
+      "href",
+      "/?app=files",
     );
   });
 

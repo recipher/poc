@@ -100,6 +100,29 @@ describe("the Notifications tab", () => {
     expect(inApp("Holidays")).toBeChecked();
   });
 
+  it("has a row for Files, for whoever sees it, whose Email is on until turned off (ADR 0116)", async () => {
+    novu.fake = fakeNotifications([], {
+      "files-changed": { inApp: true, email: true },
+    });
+    const user = userEvent.setup();
+    renderPage(
+      "/notifications",
+      {},
+      { notifications, visibleApps: ["files"], sendsEmail: true },
+    );
+    await waitFor(() => expect(email("Files")).toBeEnabled());
+
+    expect(rows()).toEqual(["Files"]);
+    expect(inApp("Files")).toBeChecked();
+    expect(email("Files")).toBeChecked();
+
+    await user.click(email("Files"));
+
+    expect(novu.fake.calls.updatePreference).toEqual([
+      { workflow: "files-changed", channel: "email", enabled: false },
+    ]);
+  });
+
   it("has a row only for each App the User sees: a Worker's, Worker", async () => {
     await renderLoaded(["worker"]);
 

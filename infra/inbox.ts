@@ -2,6 +2,8 @@ import { impersonationEnvironment } from "@poc/auth/infra";
 import {
   accountSource,
   carryOverExpiringDetailType,
+  fileRequestDetailTypes,
+  filesSource,
   holidaysDetailTypes,
   holidaysSource,
   requirementNotYetBookedDetailType,
@@ -10,6 +12,7 @@ import {
   timesheetDayChangedDetailType,
   timesheetMissingDetailType,
   timeSource,
+  transferDetailTypes,
   workerSource,
   workingPatternDetailTypes,
 } from "@poc/events";
@@ -47,9 +50,11 @@ const shell = shellUrl();
  * newly Missing (ADR 0079), and from Time's `Working pattern added`,
  * `changed` and `removed`, tells the Worker alone of a change someone
  * else made to their Working pattern, so its
- * rule never takes Time off announced or a Type's Events. Failures are kept in
+ * rule never takes Time off announced or a Type's Events; and, from Files'
+ * Events, tells those on either side of a Transfer or File request, and
+ * Administrators, found by ListUsers too (ADR 0116). Failures are kept in
  * `InboxFailedEvents` after its queue's retries (`infra/subscriber.ts`). Only on stages with the `Novu` link. One at a time,
- * so every stage sharing a Novu environment stays far below its 60
+ * so every stage sharing a Novu environment stays far below its 600
  * triggers a second, even when a reseed announces dozens of Changes.
  */
 if (novu.length > 0) {
@@ -61,6 +66,7 @@ if (novu.length > 0) {
       holidaysSource,
       settingsSource,
       timeSource,
+      filesSource,
     ],
     detailTypesOf: {
       [holidaysSource]: [holidaysDetailTypes.syncFinished],
@@ -72,6 +78,15 @@ if (novu.length > 0) {
         timesheetDayChangedDetailType,
         timesheetMissingDetailType,
       ],
+      // All but the two that only Files' own pages hear.
+      [filesSource]: [
+        ...Object.values(transferDetailTypes),
+        ...Object.values(fileRequestDetailTypes),
+      ].filter(
+        (each) =>
+          each !== transferDetailTypes.updated &&
+          each !== fileRequestDetailTypes.updated,
+      ),
     },
     handler: "packages/inbox/subscriber/handler.handler",
     link: [...novu, ...inboxFgaLinks()],

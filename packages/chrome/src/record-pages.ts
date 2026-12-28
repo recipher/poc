@@ -93,6 +93,10 @@ export const scheduledPayRunPage = (scheduleId: string): AppPage =>
 export const trackPayGroupPage = (id: string): AppPage =>
   page("track", `/pay-groups/${segment(id)}`);
 
+/** A Transfer's page, in Files, for our staff alone. */
+export const transferPage = (id: string): AppPage =>
+  page("files", `/transfers/${segment(id)}`);
+
 /** Where Files opens for our staff: their To do. */
 export const filesToDoPage: AppPage = page("files", "/");
 
