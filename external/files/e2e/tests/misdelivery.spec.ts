@@ -8,6 +8,8 @@ import { expect, open, test } from "../test.ts";
 test("one that isn't for them is Reported, agreed to be a mistake, and its copies are deleted", async ({
   browser,
 }) => {
+  // Three people, one after the other: 20 seconds even on a quiet machine.
+  test.slow();
   const title = "Whose hours are these";
   const olivia = await pageOf(browser, "olivia");
   const paula = await pageOf(browser, "paula");
