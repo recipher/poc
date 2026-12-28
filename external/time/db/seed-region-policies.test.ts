@@ -12,6 +12,7 @@ import type { DB } from "./types.ts";
 
 // Each part of the seed after Time's records goes once, by a guard that looks
 // for a Policy like those it writes. One for a Region is no such Policy.
+// Parental leave's, which goes with the records, is in its guard's own test.
 
 const today = "2026-06-15";
 const { owner } = await seededOn(today);

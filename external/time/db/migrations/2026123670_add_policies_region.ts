@@ -9,10 +9,7 @@ export async function up(db: Kysely<any>): Promise<void> {
   // 0012): the server a deploy behind doesn't know the column and would read
   // a Region's Policy as its Country's, so nothing writes one until every
   // read leaves them out.
-  await db.schema
-    .alterTable("policies")
-    .addColumn("region", "text")
-    .execute();
+  await db.schema.alterTable("policies").addColumn("region", "text").execute();
   await db.schema
     .alterTable("policies")
     .addCheckConstraint(
