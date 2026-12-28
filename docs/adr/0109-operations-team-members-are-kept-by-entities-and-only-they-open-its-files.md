@@ -13,7 +13,7 @@ type operations_team
 
 **An Administrator may add themselves to a team.** This isn't a technical bar. It makes opening files a deliberate act, kept in the team's **History** with its **Author**. With `can_view` they see each **Transfer** and **File request**, its title, **Counterparty**, **File kinds** and status, and can give one an Operations team. Reading its message, downloading, sending and asking all need `can_exchange_files`.
 
-**Entities writes the tuples**, because the team is its record ([0034](./0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md)), as Account writes its **Account roles** ([0062](./0062-account-roles-are-relations-on-the-account-and-entities-filters-by-account.md)): from an outbox, by the row's current state, with a relation of its own, `operations_team_member`, on `app:files` kept while a **User** is a member of any team. Members don't gain the Entities App.
+**Entities writes the tuples**, because the team is its record ([0034](./0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md)), as Account writes its **Account roles** ([0062](./0062-account-roles-are-relations-on-the-account-and-entities-filters-by-account.md)): from an outbox, by the row's current state, with a relation of its own, `operations_member`, on `app:files` kept while a **User** is a member of any team. Members don't gain the Entities App.
 
 **Files asks about the team, never the Legal Entity.** It finds a record's team through its Copy of the Legal Entity, or on the record where there is no Legal Entity. So when a Legal Entity changes team, the new one sees everything, past records included, and the old one nothing, with no tuple to move.
 

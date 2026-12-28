@@ -19,8 +19,8 @@ type app
     define payroll_provider_member: [user]
     # Everyone an App shares with the one that names it in viewers_of.
     define shared_view: member or member from viewer_app or account_member or payroll_manager or workforce_manager or shared_view from viewers_of or administrator from platform
-    # operations_team_member is ADR 0109's.
-    define can_view: shared_view or operations_team_member or payroll_provider_member
+    # operations_member is ADR 0109's.
+    define can_view: shared_view or operations_member or payroll_provider_member
 ```
 
 **Only Administrators add, renew and remove members**, on the provider's page, each time as a **Change** in its **History**. The end is a Change by **System**, made by a job that also takes the tuples away.
