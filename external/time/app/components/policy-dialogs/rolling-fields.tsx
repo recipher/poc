@@ -9,7 +9,11 @@ import {
 import { useId, useState } from "react";
 
 import { tickClass } from "../../lib/dialog-form";
-import type { DayUnit, FullTimeWeek } from "../../lib/policies";
+import {
+  countsEveryDay,
+  type FullTimeWeek,
+  type LeaveYearUnit,
+} from "../../lib/policies";
 import {
   mostRollingLength,
   type RollingLengthUnit,
@@ -31,7 +35,8 @@ import { givenOf, typedOf, type Typed } from "./dialog-values";
  * The settings of a Type counted per Rolling period (ADR 0103), its unit
  * chosen above them, as a sentence: its Allowance, in so many months or
  * weeks, from the first day taken or back from each day taken, with an example in dates; and whether
- * it's pro-rated, up as well as down, with another. Where the layer above
+ * it's pro-rated, up as well as down, with another, but in calendar days,
+ * which never are (ADR 0119). Where the layer above
  * counts it so too, in the same unit, and this gives less, a note says
  * how, never a refusal.
  */
@@ -49,7 +54,7 @@ export function RollingFields({
   standardDay,
   yearsScaleUp,
 }: {
-  unit: DayUnit;
+  unit: LeaveYearUnit;
   initial: RollingSetting;
   /** Whether its Allowance starts blank, to be said in `unit`. */
   blank?: boolean;
@@ -130,7 +135,7 @@ export function RollingFields({
             onChange={setAllowance}
           />
           <span>
-            {{ days: "days ", hours: "" }[unit]}
+            {{ days: "days ", hours: "", calendarDays: "calendar days " }[unit]}
             {runs === "forward" ? "in" : "in any"}
           </span>
           <Input
@@ -199,29 +204,35 @@ export function RollingFields({
           Days beyond the Allowance are shown, never refused.
         </p>
       </fieldset>
-      <div className="flex flex-col gap-1">
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            name="proRate"
-            className={tickClass}
-            checked={proRate}
-            onChange={(event) => setProRate(event.target.checked)}
-          />
-          Pro-rate by Working pattern, up as well as down
-        </label>
-        <p className="pl-6 text-xs text-muted-foreground">
-          {rollingProRateExample({
-            runs,
-            proRate,
-            allowance: given,
-            unit,
-            fullTimeWeek,
-            standardDay,
-            yearsScaleUp,
-          })}
+      {countsEveryDay(unit) ? (
+        <p className="text-xs text-muted-foreground">
+          Given whole, whatever a Worker’s Working pattern.
         </p>
-      </div>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              name="proRate"
+              className={tickClass}
+              checked={proRate}
+              onChange={(event) => setProRate(event.target.checked)}
+            />
+            Pro-rate by Working pattern, up as well as down
+          </label>
+          <p className="pl-6 text-xs text-muted-foreground">
+            {rollingProRateExample({
+              runs,
+              proRate,
+              allowance: given,
+              unit,
+              fullTimeWeek,
+              standardDay,
+              yearsScaleUp,
+            })}
+          </p>
+        </div>
+      )}
       {above && <LessThanNote name={above.name} less={less} />}
     </>
   );

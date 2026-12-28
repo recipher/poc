@@ -106,7 +106,7 @@ it("says what's wrong with each field", () => {
     rolling.form.read(sent, { unit, newId }, (...issue) => issues.push(issue));
   read({});
   expect(issues).toEqual([
-    ["unit", "Choose days or hours"],
+    ["unit", "Choose days, hours or calendar days"],
     [
       "rollingAllowance",
       "Give an Allowance in whole or half days, from 0 to 366",

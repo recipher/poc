@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 
 import { isIsoDate } from "../lib/days";
 import { useDialogForm } from "../lib/dialog-form";
-import { heldInMinutes } from "../lib/policies";
+import { heldInMinutes, partsOfOne } from "../lib/policies";
 import {
   type RollingAdjustment,
   rollingAdjustmentText,
@@ -161,9 +161,10 @@ function RollingAdjustmentForm({
   const { setting } = rolling.rolling;
   const leave = rollingLeaveWith(rolling, today);
   const { unit } = leave;
+  const whole = partsOfOne(unit) === 1;
   const amount = heldInMinutes(unit)
     ? hoursAndMinutesOf(hours[0], minutes[0])
-    : weeksAndDaysOf("", days[0], false);
+    : weeksAndDaysOf("", days[0], whole);
   const dated = isIsoDate(date);
   const adjusted =
     dated && amount
@@ -211,8 +212,8 @@ function RollingAdjustmentForm({
           legend="Amount"
           name="amount"
           days={days}
-          step={0.5}
-          hint="In half days, or negative to take away"
+          step={whole ? 1 : 0.5}
+          hint={`In ${whole ? "whole calendar" : "half"} days, or negative to take away`}
           error={errors.amount}
         />
       )}

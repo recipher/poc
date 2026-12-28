@@ -605,6 +605,26 @@ describe("a per-Rolling-period setting in words", () => {
     ).toEqual(["in 6 months, not 12 months"]);
   });
 
+  it("says which calendar days it counts where that differs, and nothing of pro-rating", () => {
+    const every: RollingSetting = {
+      ...fiveInTwelve,
+      unit: "calendarDays",
+      proRate: false,
+    };
+    const own: RollingSetting = {
+      ...every,
+      dayCount: { days: "exceptHolidays" },
+    };
+
+    expect(rollingDifferences(own, every)).toEqual([
+      "every day except Holidays, not every day",
+    ]);
+    expect(rollingDifferences(own, own)).toEqual([]);
+    expect(rollingDifferences(own, fiveInTwelve)).toEqual([
+      "5 calendar days, not 5 days",
+    ]);
+  });
+
   it("gives less with a smaller amount, or the same in a longer period", () => {
     const months = (allowance: number, count: number): RollingSetting => ({
       ...fiveInTwelve,

@@ -12,7 +12,9 @@ import {
   type ArrivalUnit,
   type CountingPer,
   countsEveryDay,
+  dayCountSetBy,
   dayUnitOf,
+  leaveYearUnitOf,
   entrySummary,
   familyDefaults,
   familyNames,
@@ -28,7 +30,6 @@ import {
   type PolicyEntry,
   rollingAmountText,
   setsOwnUnit,
-  takesYearlyParts,
   tiersFrom,
   type Type,
   type TypeSettings,
@@ -303,8 +304,6 @@ function TypeSettingsForm({
       : ((values?.unit as Unit | undefined) ?? ownUnit),
   );
   const dayUnit = dayUnitOf(unit);
-  /** Whether it may be earned monthly, carry over and the like. */
-  const takesParts = takesYearlyParts(unit);
   const arrivalUnit = arrivalUnitOf(unit);
   const abovePerYear = above && perYearOf(above.settings);
   const aboveRolling = above && perRollingOf(above.settings);
@@ -427,11 +426,8 @@ function TypeSettingsForm({
     } else if (next === "occasion") {
       setInherits(false);
       setUnit((perOccasion ?? aboveOccasion ?? freshOccasion).unit);
-    } else if (setsOwnUnit(counts) || next !== "leaveYear") {
-      // Only per Leave year may it keep to every day.
-      if (setsOwnUnit(counts) || countsEveryDay(unit)) {
-        changeUnit(countsEveryDay(unit) ? "days" : unit);
-      }
+    } else if (setsOwnUnit(counts)) {
+      changeUnit(countsEveryDay(unit) ? "days" : unit);
     }
   };
   // Where the layers above count it the same way in another unit, or with
@@ -495,7 +491,7 @@ function TypeSettingsForm({
       ? values.wholeFirstYear !== undefined
       : (ownPerYear?.wholeFirstYear ?? abovePerYear?.wholeFirstYear) === true,
   );
-  const upfront = !(takesParts && monthly);
+  const upfront = !monthly;
 
   return (
     <fetcher.Form
@@ -549,7 +545,7 @@ function TypeSettingsForm({
           onUnit={changeUnit}
           inherits={inherits}
           inherited={inheritable ? inherited : undefined}
-          dayCount={(perYear ?? abovePerYear)?.dayCount}
+          dayCount={dayCountSetBy(initial)}
           values={values}
           errors={errors}
         />
@@ -584,7 +580,7 @@ function TypeSettingsForm({
                   : referenceRolling && counts === "rolling"
                     ? rollingAmountText({
                         ...referenceRolling,
-                        unit: dayUnitOf(aboveUnit),
+                        unit: leaveYearUnitOf(aboveUnit),
                       })
                     : referenceOccasion && counts === "occasion"
                       ? lowerFirst(occasionAmountText(referenceOccasion))
@@ -593,7 +589,7 @@ function TypeSettingsForm({
                         : `${amountText(referenceArrival!.allowance, aboveUnit)} an Arrival`}
                 . Counted in {unitNames[unit].toLowerCase()},{" "}
                 {above ? "this Policy says its own " : "it says its "}
-                {counts === "leaveYear" && takesParts
+                {counts === "leaveYear"
                   ? "Allowance and Carry-over cap"
                   : "Allowance"}
                 {above ? "" : " afresh"}.
@@ -632,29 +628,25 @@ function TypeSettingsForm({
                     />
                   )}
                 </div>
-                {takesParts && (
-                  <>
-                    <AccrualField
-                      id={`${id}-accrual`}
-                      above={
-                        policy.country === null
-                          ? undefined
-                          : (abovePerYear?.accrual ?? "upfront")
-                      }
-                      accrual={accrual}
-                      onAccrual={setAccrual}
-                      sent={setsAccrual}
-                      error={errors.accrual}
-                    />
-                    <PausedByFields
-                      type={type}
-                      types={types}
-                      monthly={monthly}
-                      pausers={pausers}
-                      onPausers={setPausers}
-                    />
-                  </>
-                )}
+                <AccrualField
+                  id={`${id}-accrual`}
+                  above={
+                    policy.country === null
+                      ? undefined
+                      : (abovePerYear?.accrual ?? "upfront")
+                  }
+                  accrual={accrual}
+                  onAccrual={setAccrual}
+                  sent={setsAccrual}
+                  error={errors.accrual}
+                />
+                <PausedByFields
+                  type={type}
+                  types={types}
+                  monthly={monthly}
+                  pausers={pausers}
+                  onPausers={setPausers}
+                />
                 <WaitingPeriodFields
                   isDefault={policy.country === null}
                   own={ownPerYear?.waitingPeriod}
@@ -681,64 +673,60 @@ function TypeSettingsForm({
                     error={errors.wholeFirstYear}
                   />
                 )}
-                {takesParts && (
-                  <>
-                    <ProRateField
-                      {...proRating}
-                      allowance={amountOf(allowance, unit)}
-                      unit={dayUnit}
-                      fullTimeWeek={fullTimeWeek}
-                      standardDay={standardDay}
-                    />
-                    <CarryOverFields
-                      key={unit}
-                      initial={
-                        perYearIn(unit)?.carryOver ?? {
-                          ...(perYear?.carryOver ?? noCarryOver),
-                          // No limit is the same in any unit.
-                          tiers: withCaps(
-                            tiersFrom(
-                              {
-                                ...(perYear?.carryOver ?? noCarryOver).tiers[0],
-                                cap: tiersAfresh?.[0].cap ?? null,
-                              },
-                              tiersAfresh?.[1],
-                            ),
-                            ({ cap }) => (cap === unlimited ? unlimited : null),
-                          ),
-                        }
-                      }
-                      blankCap={
-                        perYearIn(unit) === undefined &&
-                        typeof tiersAfresh?.[0].cap === "number"
-                      }
-                      values={values}
-                      errors={errors}
-                      allowance={amountOf(allowance, unit)}
-                      unit={dayUnit}
-                      suggestion={suggest(
-                        typeof referencePerYear?.carryOver.tiers[0].cap ===
-                          "number"
-                          ? referencePerYear.carryOver.tiers[0].cap
-                          : undefined,
-                      )}
-                    />
-                  </>
-                )}
-                {!takesParts && (
+                {countsEveryDay(unit) ? (
                   <p className="text-xs text-muted-foreground">
-                    Given upfront, whatever a Worker’s Working pattern, with
-                    nothing carried over.
+                    The same whatever a Worker’s Working pattern, as their days
+                    off count too.
                   </p>
+                ) : (
+                  <ProRateField
+                    {...proRating}
+                    allowance={amountOf(allowance, unit)}
+                    unit={dayUnit}
+                    fullTimeWeek={fullTimeWeek}
+                    standardDay={standardDay}
+                  />
                 )}
+                <CarryOverFields
+                  key={unit}
+                  initial={
+                    perYearIn(unit)?.carryOver ?? {
+                      ...(perYear?.carryOver ?? noCarryOver),
+                      // No limit is the same in any unit.
+                      tiers: withCaps(
+                        tiersFrom(
+                          {
+                            ...(perYear?.carryOver ?? noCarryOver).tiers[0],
+                            cap: tiersAfresh?.[0].cap ?? null,
+                          },
+                          tiersAfresh?.[1],
+                        ),
+                        ({ cap }) => (cap === unlimited ? unlimited : null),
+                      ),
+                    }
+                  }
+                  blankCap={
+                    perYearIn(unit) === undefined &&
+                    typeof tiersAfresh?.[0].cap === "number"
+                  }
+                  values={values}
+                  errors={errors}
+                  allowance={amountOf(allowance, unit)}
+                  unit={leaveYearUnitOf(unit)}
+                  suggestion={suggest(
+                    typeof referencePerYear?.carryOver.tiers[0].cap === "number"
+                      ? referencePerYear.carryOver.tiers[0].cap
+                      : undefined,
+                  )}
+                />
               </>
             )}
             {counts === "rolling" && (
               <RollingFields
                 key={unit}
-                unit={dayUnit}
-                initial={rollingIn(dayUnit).setting}
-                blank={rollingIn(dayUnit).blank}
+                unit={leaveYearUnitOf(unit)}
+                initial={rollingIn(leaveYearUnitOf(unit)).setting}
+                blank={rollingIn(leaveYearUnitOf(unit)).blank}
                 runs={runs}
                 onRuns={setRuns}
                 values={values}

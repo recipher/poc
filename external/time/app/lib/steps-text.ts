@@ -7,7 +7,6 @@ import {
   amountText,
   figureText,
   type LeaveYearUnit,
-  takesYearlyParts,
   type TypeSettings,
   type Unit,
 } from "./policies.ts";
@@ -75,7 +74,6 @@ export function allowanceHintText(steps: Steps | undefined, unit: Unit) {
     weeks: inHalves,
     calendarDays: "Whole calendar days a Leave year; 0 for none",
   }[unit];
-  if (!takesYearlyParts(unit)) return amount;
   const count = steps?.list.length ?? 0;
   return `${amount}. ${
     count === 0

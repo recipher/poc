@@ -6,7 +6,7 @@
 import { amountIn, averageWorkingDays } from "./average-working-day.ts";
 import { shortDayText } from "./days.ts";
 import type { EffectivePolicy } from "./effective-policy.ts";
-import type { DayUnit } from "./policies.ts";
+import type { LeaveYearUnit } from "./policies.ts";
 import { countedText } from "./units.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
 
@@ -16,8 +16,8 @@ export interface RollingAdjustment {
   typeId: string;
   /** The day it counts by. */
   date: string;
-  unit: DayUnit;
-  /** Signed, never 0: halves of Working days, or whole minutes for hours. */
+  unit: LeaveYearUnit;
+  /** Signed, never 0: halves of Working days, whole calendar days, or whole minutes for hours. */
   amount: number;
   reason: string;
   /** When it was made, an ISO timestamp. */
@@ -28,14 +28,14 @@ export interface RollingAdjustment {
 
 /**
  * Those of `adjustments` to the Type with `typeId`, in `unit`, what it
- * counts in today: one made in the other is converted at the Worker's
- * average working day on its date, by their `patterns` and `policy`'s
+ * counts in today: one made in another is converted at the Worker's
+ * average working day and days a week on its date, by their `patterns` and `policy`'s
  * Standard day.
  */
 export function rollingAdjustmentsIn(
   adjustments: readonly RollingAdjustment[],
   typeId: string,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
   {
     policy,
     patterns = [],

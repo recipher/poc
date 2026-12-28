@@ -152,6 +152,92 @@ const cases: Stored[] = [
     },
   },
   {
+    name: "per Rolling period in calendar days, but Holidays",
+    set: {
+      approval: false,
+      backdating: "none",
+      counting: {
+        per: "rolling",
+        unit: "calendarDays",
+        dayCount: { days: "exceptHolidays" },
+        allowance: 120,
+        length: { count: 12, unit: "months" },
+        runs: "forward",
+        proRate: false,
+      },
+    },
+    rows: {
+      policyTypes: [
+        {
+          approval: false,
+          backdating: "none",
+          counts: false,
+          unit: "calendarDays",
+          dayCount: "exceptHolidays",
+          proRate: false,
+          rollingAllowance: "120.0",
+          rollingLength: 12,
+          rollingLengthUnit: "months",
+          rollingRuns: "forward",
+        },
+      ],
+    },
+    change: {
+      counts: false,
+      approval: false,
+      dayCount: { days: "exceptHolidays" },
+      rolling: {
+        unit: "calendarDays",
+        allowance: 120,
+        length: { count: 12, unit: "months" },
+        runs: "forward",
+        proRate: false,
+      },
+      allowance: null,
+      backdating: "none",
+      carryOverCap: null,
+      backdatingDays: null,
+      carryOverDeficit: false,
+      carryOverExpiryMonths: null,
+    },
+  },
+  {
+    name: "not counted, in calendar days but Holidays and Sundays",
+    set: {
+      approval: false,
+      backdating: "none",
+      counting: {
+        per: "none",
+        unit: "calendarDays",
+        dayCount: { days: "exceptHolidaysAndRestDay", restDay: 7 },
+      },
+    },
+    rows: {
+      policyTypes: [
+        {
+          approval: false,
+          backdating: "none",
+          counts: false,
+          unit: "calendarDays",
+          dayCount: "exceptHolidaysAndRestDay",
+          restDay: 7,
+        },
+      ],
+    },
+    change: {
+      counts: false,
+      approval: false,
+      unit: "calendarDays",
+      dayCount: { days: "exceptHolidaysAndRestDay", restDay: 7 },
+      allowance: null,
+      backdating: "none",
+      carryOverCap: null,
+      backdatingDays: null,
+      carryOverDeficit: false,
+      carryOverExpiryMonths: null,
+    },
+  },
+  {
     name: "per Leave year, scaled up above full-time",
     set: {
       approval: false,

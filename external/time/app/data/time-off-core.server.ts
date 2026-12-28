@@ -298,8 +298,11 @@ export async function daysCountedIn(
             eb
               .selectFrom("policyTypes")
               .select("typeId")
-              .where("counts", "=", true)
-              .where("unit", "in", inCalendarDays),
+              .where("unit", "in", inCalendarDays)
+              // One of these has a unit of its own, for its own Time off.
+              .where("windowOpensWeeks", "is", null)
+              .where("occasionGives", "is", null)
+              .where("occasionByCase", "=", false),
           ),
           eb.exists(
             eb

@@ -4,7 +4,8 @@
  * for a Worker is `rolling-periods.ts`'s. Pure and client-safe.
  */
 import { lengthText } from "./deadlines.ts";
-import type { DayUnit } from "./policies.ts";
+import type { DayCount } from "./day-counts.ts";
+import type { LeaveYearUnit } from "./policies.ts";
 
 /** What a Rolling period's length is counted in, months first. */
 export const rollingLengthUnits = ["months", "weeks"] as const;
@@ -35,13 +36,15 @@ export const rollingRunsTexts = {
 
 /**
  * A Type's per-Rolling-period setting (ADR 0103): its unit, or missing to
- * leave it to the layers above; its Allowance in any one period, in whole
- * and half Working days or whole minutes, 0 allowed; how long a period is
+ * leave it to the layers above; in calendar days, its Day count, every day
+ * where missing (ADR 0119); its Allowance in any one period, in whole and
+ * half Working days, whole calendar days or whole minutes, 0 allowed; how long a period is
  * and which way it runs; and whether the Allowance is pro-rated by a
- * Working pattern, up as well as down.
+ * Working pattern, up as well as down, never in calendar days.
  */
 export interface RollingSetting {
-  unit?: DayUnit;
+  unit?: LeaveYearUnit;
+  dayCount?: DayCount;
   allowance: number;
   length: { count: number; unit: RollingLengthUnit };
   runs: RollingRuns;

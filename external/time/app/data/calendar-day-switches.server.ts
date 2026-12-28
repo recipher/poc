@@ -5,9 +5,11 @@ import type { DB } from "../../db/types.ts";
 import type { Adjustment } from "../lib/balances.ts";
 import { type CarryOver, partsTotalOfCarryOver } from "../lib/carry-overs.ts";
 import { countsAlike } from "../lib/day-counts.ts";
-import { countedInBy, stackOf } from "../lib/effective-policy.ts";
+import { countedInBy, resolveType, stackOf } from "../lib/effective-policy.ts";
 import { leaveYearHolding, leaveYearsOf } from "../lib/leave-year.ts";
 import { countsEveryDay } from "../lib/policies.ts";
+import { backwardPeriodOf } from "../lib/rolling-periods.ts";
+import { mostRollingLength } from "../lib/rolling-setting.ts";
 import { standingStates } from "../lib/time-off.ts";
 import { workersUnder } from "./affected-workers.server.ts";
 import { type ClosingWorker, yearsToClose } from "./closed-years.server.ts";
@@ -28,7 +30,8 @@ import type { CountsInOpenYear, Policy } from "./policies-data.ts";
  * `trx` on `today`: it would come into or out of calendar days for Workers
  * under it with Time off, an Adjustment or a Carry-over of it in a Leave
  * year still open, all counted in the unit it has now, which nothing counts
- * again; or it would count other calendar days for those with Time off
+ * again; or in the last 12 months, where it would count per Rolling period,
+ * which may reach that far back; or it would count other calendar days for those with Time off
  * of it there, its Adjustments and Carry-overs staying as they are. How
  * many, or nothing where there are none. Without `today`, every year is open.
  */
@@ -51,6 +54,9 @@ export async function switchRefusal(
             id: worker.id,
             unitSwitched:
               countsEveryDay(was!.unit) !== countsEveryDay(is!.unit),
+            rolls:
+              resolveType(stackOf(after, worker), typeId)?.settings.counting
+                .per === "rolling",
           },
         ];
   });
@@ -74,13 +80,24 @@ export async function switchRefusal(
     today === undefined
       ? () => ""
       : await openYearsFrom(trx, [...lastUses.keys()], typeId, today);
+  const rolling = new Set(
+    switched.filter(({ rolls }) => rolls).map(({ id }) => id),
+  );
+  const rollingFrom = today === undefined ? "" : longestPeriodFrom(today);
   const workers = [...lastUses].filter(
-    ([workerId, last]) => last >= openFrom(workerId),
+    ([workerId, last]) =>
+      last >= openFrom(workerId) ||
+      (rolling.has(workerId) && last >= rollingFrom),
   ).length;
   return workers === 0
     ? undefined
     : { ok: false, failure: "countsInOpenYear", workers };
 }
+
+/** The first day the longest Rolling period may hold that holds `today`. */
+const longestPeriodFrom = (today: string) =>
+  backwardPeriodOf(today, { count: mostRollingLength.months, unit: "months" })
+    .start;
 
 /** Whether `carryOver` carries anything, or a deficit, into its year. */
 const carriesSome = (carryOver: CarryOver) =>

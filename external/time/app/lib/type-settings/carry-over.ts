@@ -7,6 +7,7 @@ import { amountValues } from "../amount-values.ts";
 import {
   type Cap,
   carryOverExpiryMonths,
+  countsEveryDay,
   heldInMinutes,
   lastsLonger,
   mostProtectedMonths,
@@ -20,7 +21,7 @@ import {
   type Unit,
   unlimited,
 } from "../policies.ts";
-import { amountRead, inHalves, inMinutes, storedAmount } from "./amounts.ts";
+import { amountRead, isAmount, storedAmount } from "./amounts.ts";
 import { ticked, typedAmount } from "./sent.ts";
 import type { Fields, Issue, Setting } from "./setting.ts";
 
@@ -135,13 +136,16 @@ function tierSent(
   unit: Unit | undefined,
   issue: Issue,
 ): Tier & { lasts: number | null | undefined } {
-  const hours = heldInMinutes(unit);
   const noLimit = ticked(sent, `${field}NoLimit`);
   const cap = typedAmount(sent, `${field}Cap`, unit);
-  if (!noLimit && !(hours ? inMinutes(cap, 1) : inHalves(cap) && cap! >= 0.5)) {
+  if (!noLimit && !(isAmount(cap, unit) && cap! > 0)) {
     issue(
       `${field}Cap`,
-      hours ? messages.carryOverCapHours : messages.carryOverCap,
+      countsEveryDay(unit)
+        ? messages.carryOverCapCalendarDays
+        : heldInMinutes(unit)
+          ? messages.carryOverCapHours
+          : messages.carryOverCap,
     );
   }
   const lasts = expiryMonthsOf(sent[`${field}Expiry`]);

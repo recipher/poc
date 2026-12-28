@@ -20,9 +20,8 @@ import { leaveYearAfter, leaveYearHolding } from "../lib/leave-year.ts";
 import {
   byCounting,
   heldInMinutes,
-  isDayUnit,
+  isLeaveYearUnit,
   partsOfOne,
-  takesYearlyParts,
   workingUnitOf,
 } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
@@ -37,7 +36,11 @@ import type {
   WhatFor,
 } from "../lib/occasions.ts";
 import type { RollingAdjustment } from "../lib/rolling-adjustments.ts";
-import type { ArrivalUnit, OccasionUnit } from "../lib/policies.ts";
+import type {
+  ArrivalUnit,
+  LeaveYearUnit,
+  OccasionUnit,
+} from "../lib/policies.ts";
 import {
   type Arrival,
   arrivalAdjustmentColumns,
@@ -79,7 +82,12 @@ import { readLeaveYears } from "./closed-years.server.ts";
 export interface NewAdjustment {
   workerId: string;
   typeId: string;
-  /** Signed days, in halves, never 0, for a Type counted in days. */
+  /** What `days` are, Working days where absent: the unit its Type counts in. */
+  unit?: Exclude<LeaveYearUnit, "hours">;
+  /**
+   * Signed days, never 0, in halves for a Type counted in days or whole for
+   * one in calendar days.
+   */
   days?: number;
   /** Signed whole minutes, never 0, for a Type counted in hours. */
   minutes?: number;
@@ -90,26 +98,26 @@ export interface NewAdjustment {
 
 /**
  * What making an Adjustment did: made it, or refused it, because its days
- * aren't a non-zero number of halves (`notHalves`), its minutes aren't a
- * non-zero whole number (`notWholeMinutes`), it's in days for a Type
- * counted in hours or the other way round, or in both or neither
+ * aren't a non-zero number of halves (`notHalves`), or in calendar days a
+ * whole number (`notWholeDays`), its minutes aren't a
+ * non-zero whole number (`notWholeMinutes`), it's in another unit than its
+ * Type counts in, or in both days and minutes or neither
  * (`wrongUnit`), it has no reason
  * (`noReason`), Time holds no such Worker in use (`workerNotFound`), or the
  * Type doesn't count against an Entitlement in their Effective Policy
- * (`typeNotCounted`), or counts in calendar days, which take none
- * (`inCalendarDays`), or the Leave year it's for starts inside one that
+ * (`typeNotCounted`), or the Leave year it's for starts inside one that
  * has a Carry-over of the Type, which takes no new Adjustment
  * (`yearClosed`, ADR 0073).
  */
 export type AddAdjustmentResult = Result<
   Adjustment & { workerId: string; madeBy: Author },
   | "notHalves"
+  | "notWholeDays"
   | "notWholeMinutes"
   | "wrongUnit"
   | "noReason"
   | "workerNotFound"
   | "typeNotCounted"
-  | "inCalendarDays"
   | "yearClosed"
 >;
 
@@ -458,7 +466,7 @@ export function createEntitlementsData(
                     ? { leftOver: Number(was.leftOver) }
                     : {}),
                   ...(was.days != null ? { days: Number(was.days) } : {}),
-                  ...(isDayUnit(was.unit) &&
+                  ...(isLeaveYearUnit(was.unit) &&
                     was.unit !== "days" && { unit: was.unit }),
                 },
                 ...(was.allowance != null &&
@@ -619,11 +627,16 @@ export function createEntitlementsData(
       if ((days === undefined) === (minutes === undefined)) {
         return { ok: false, failure: "wrongUnit" };
       }
+      const madeIn: LeaveYearUnit =
+        minutes !== undefined ? "hours" : (input.unit ?? "days");
       if (
         days !== undefined &&
-        (!Number.isFinite(days) || days === 0 || !Number.isInteger(days * 2))
+        (days === 0 || !Number.isInteger(days * partsOfOne(madeIn)))
       ) {
-        return { ok: false, failure: "notHalves" };
+        return {
+          ok: false,
+          failure: madeIn === "calendarDays" ? "notWholeDays" : "notHalves",
+        };
       }
       if (
         minutes !== undefined &&
@@ -675,12 +688,7 @@ export function createEntitlementsData(
         if (!counted) {
           return { ok: false, failure: "typeNotCounted" };
         }
-        const unit = workingUnitOf(offered.settings);
-        if (!takesYearlyParts(unit)) {
-          return { ok: false, failure: "inCalendarDays" };
-        }
-        const inHours = heldInMinutes(unit);
-        if (inHours !== (minutes !== undefined)) {
+        if (workingUnitOf(offered.settings) !== madeIn) {
           return { ok: false, failure: "wrongUnit" };
         }
         const leaveYears = await readLeaveYears(
@@ -709,9 +717,9 @@ export function createEntitlementsData(
             id: newId(),
             workerId: input.workerId,
             typeId: input.typeId,
-            ...(minutes !== undefined
-              ? { unit: "hours", days: null, minutes }
-              : { days: days! }),
+            unit: madeIn,
+            days: days ?? null,
+            minutes: minutes ?? null,
             reason,
             leaveYearStart,
             madeBy: author,
