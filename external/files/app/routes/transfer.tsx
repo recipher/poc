@@ -3,11 +3,13 @@ import {
   ClockIcon,
   DocumentIcon,
   ExclamationTriangleIcon,
+  TrashIcon,
 } from "@heroicons/react/16/solid";
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { formatDate } from "@poc/ui/lib/date";
 import { data } from "react-router";
 
+import { EraseTransfer } from "../components/erase";
 import { Fact } from "../components/fact";
 import { FileDownload } from "../components/file-download";
 import { GiveTeam } from "../components/give-team";
@@ -81,15 +83,21 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
           status={transfer.status}
           collected={transfer.collected}
         />
-        {transfer.recallable && (
-          <div className="ml-auto">
+        <div className="ml-auto flex flex-wrap gap-2">
+          {transfer.erasable && (
+            <EraseTransfer
+              id={transfer.id}
+              answers={transfer.fileRequest !== null}
+            />
+          )}
+          {transfer.recallable && (
             <RecallTransfer
               id={transfer.id}
               side="operations_team"
               to={counterparty.name}
             />
-          </div>
-        )}
+          )}
+        </div>
       </header>
       <div className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-w-0 flex-col gap-6">
@@ -116,7 +124,7 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
           {transfer.fileRequest && (
             <Fact label="Answers">
               <RecordLink to={fileRequestPath(transfer.fileRequest.id)}>
-                {transfer.fileRequest.title}
+                {transfer.fileRequest.title ?? "A file request"}
               </RecordLink>
             </Fact>
           )}
@@ -162,6 +170,8 @@ function Notice({ transfer }: { transfer: TransferRecord }) {
       return <Refused transfer={transfer} />;
     case "recalled":
       return <Recalled transfer={transfer} />;
+    case "erased":
+      return <Erased transfer={transfer} />;
     default:
       return null;
   }
@@ -203,6 +213,30 @@ function Recalled({
                 ? `${counterparty.name} can see that it was recalled, but not its title, file names or why.`
                 : `${counterparty.name} never saw it.`}
         </p>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+/** What an Administrator took away, and why. */
+function Erased({
+  transfer: { eraseReason, recall },
+}: {
+  transfer: TransferRecord;
+}) {
+  return (
+    <Alert>
+      <TrashIcon aria-hidden className="size-4" />
+      <AlertTitle>This transfer was erased</AlertTitle>
+      <AlertDescription>
+        <p className="break-words whitespace-pre-wrap">{eraseReason}</p>
+        <p>
+          An Administrator removed its files, message, title and file names for
+          good. Only our staff can see why.
+        </p>
+        {recall && (
+          <p>It had been recalled first: {recallReasons[recall.reason]}.</p>
+        )}
       </AlertDescription>
     </Alert>
   );
@@ -259,7 +293,10 @@ function FileList({ transfer }: { transfer: TransferRecord }) {
             />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">
-                {file.name ?? "File name hidden"}
+                {file.name ??
+                  (transfer.status === "erased"
+                    ? "File name erased"
+                    : "File name hidden")}
               </span>
               <span className="text-muted-foreground">
                 {fileKindLabel(file.kind)}
@@ -277,13 +314,15 @@ function FileList({ transfer }: { transfer: TransferRecord }) {
           </li>
         ))}
       </ul>
-      {!transfer.opens && transfer.status !== "recalled" && (
-        <p className="text-sm text-muted-foreground">
-          {transfer.operationsTeam
-            ? `Only members of ${transfer.operationsTeam.name} can read the message or download the files.`
-            : "Nobody on our side can read the message or download the files until it has an operations team."}
-        </p>
-      )}
+      {!transfer.opens &&
+        transfer.status !== "recalled" &&
+        transfer.status !== "erased" && (
+          <p className="text-sm text-muted-foreground">
+            {transfer.operationsTeam
+              ? `Only members of ${transfer.operationsTeam.name} can read the message or download the files.`
+              : "Nobody on our side can read the message or download the files until it has an operations team."}
+          </p>
+        )}
     </section>
   );
 }

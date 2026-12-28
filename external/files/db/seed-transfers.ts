@@ -52,6 +52,7 @@ async function add(trx: Transaction<DB>, seeded: SeededTransfer, now: number) {
     times[moves.findIndex(([each]) => each === wanted)] ?? null;
   const sentAt = times[0]!;
   const over = ended.includes(status);
+  const erased = status === "erased";
 
   const row = await trx
     .insertInto("transfers")
@@ -71,6 +72,9 @@ async function add(trx: Transaction<DB>, seeded: SeededTransfer, now: number) {
       availableAt: timeOf("available"),
       filesDeletedAt: over ? times.at(-1) : null,
       recallReason: status === "recalled" ? "wrong_file" : null,
+      // As `erase` leaves one, in the title and names it has none of too.
+      eraseReason: erased ? "Made up, as somebody’s request might be." : null,
+      erasedFrom: erased ? moves.at(-2)![0] : null,
     })
     .returningAll()
     .executeTakeFirstOrThrow();
@@ -82,7 +86,9 @@ async function add(trx: Transaction<DB>, seeded: SeededTransfer, now: number) {
     kind: file.kind,
     format: "txt",
     size: Buffer.byteLength(file.contents),
-    sha256: createHash("sha256").update(file.contents).digest("base64"),
+    sha256: erased
+      ? null
+      : createHash("sha256").update(file.contents).digest("base64"),
     storageKey: file.storageKey,
     refusal: status === "refused" ? "unreadable" : null,
   } satisfies Insertable<TransferFiles>;

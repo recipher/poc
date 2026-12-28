@@ -1,6 +1,7 @@
 import type { LocalApp } from "@poc/db/local";
 import { fileURLToPath } from "node:url";
 
+import { erasureRole } from "./erasure-role.ts";
 import { migrations } from "./migrations/index.ts";
 import { retentionRole } from "./retention-role.ts";
 import { localSeed } from "./seed.ts";
@@ -8,13 +9,14 @@ import { localSeed } from "./seed.ts";
 /**
  * Files' database in the platform's shared `poc` container, for the `db:*`
  * scripts and the test harness: `files`, owned by the `files` role, which
- * Files connects to as `files_app`, and its hourly job as `files_retention`.
+ * Files connects to as `files_app`, its hourly job as
+ * `files_retention`, and whatever Erases as `files_erasure`.
  */
 export const files: LocalApp = {
   app: "files",
   migrations,
   seed: localSeed,
-  deleteRoles: [retentionRole],
+  deleteRoles: [retentionRole, erasureRole],
   types: {
     outFile: fileURLToPath(new URL("./types.ts", import.meta.url)),
     columns: {
@@ -28,6 +30,7 @@ export const files: LocalApp = {
       "transfers.counterparty_type": "CounterpartyType",
       "transfers.status": "TransferStatus",
       "transfers.recall_reason": "RecallReason | null",
+      "transfers.erased_from": "TransferStatus | null",
       "transfers.sent_by": "Author",
       "transfer_files.kind": "FileKind",
       "transfer_files.format": "FileFormat",

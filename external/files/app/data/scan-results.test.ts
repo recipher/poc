@@ -91,7 +91,7 @@ async function checking(id: string, options: Partial<ScanResultsOptions> = {}) {
       },
     },
     scanAgain: async (key) => {
-      scannedAgain.push(rows.find((row) => row.storageKey === key)!.name);
+      scannedAgain.push(rows.find((row) => row.storageKey === key)!.name!);
     },
     now: () => now,
     ...options,

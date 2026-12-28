@@ -46,7 +46,12 @@ export async function isOnSide(
 export function downloadRefusal(
   transfer: Pick<
     Selectable<Transfers>,
-    "direction" | "status" | "expiresOn" | "availableAt" | "counterpartyType"
+    | "direction"
+    | "status"
+    | "expiresOn"
+    | "availableAt"
+    | "erasedFrom"
+    | "counterpartyType"
   > &
     ProviderBasis,
   side: TransferSide,

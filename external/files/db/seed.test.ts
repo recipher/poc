@@ -231,6 +231,50 @@ describe("Files' local seed", () => {
     expect(rows).toEqual(expect.arrayContaining(each));
   });
 
+  it("leaves of an Erased one only what erasing it would", async () => {
+    await localSeed(db);
+
+    const erased = await db
+      .selectFrom("transfers")
+      .innerJoin("transferFiles", "transferFiles.transferId", "transfers.id")
+      .select([
+        "transfers.id",
+        "title",
+        "message",
+        "name",
+        "sha256",
+        "erasedFrom",
+        "eraseReason",
+      ])
+      .where("status", "=", "erased")
+      .execute();
+    expect(erased).toHaveLength(6);
+    for (const { id, ...left } of erased) {
+      expect(left).toEqual({
+        title: null,
+        message: null,
+        name: null,
+        sha256: null,
+        erasedFrom: "available",
+        eraseReason: expect.any(String) as string,
+      });
+      const [sent, , last] = await db
+        .selectFrom("history")
+        .select(["before", "after"])
+        .where("recordId", "=", id)
+        .orderBy("version")
+        .execute();
+      expect(sent!.after).toMatchObject({
+        title: null,
+        files: [{ name: null }],
+      });
+      expect(last).toEqual({
+        before: { status: "available" },
+        after: { status: "erased" },
+      });
+    }
+  });
+
   it("gives everyone something to do, and nothing breaks for want of a file", async () => {
     await localSeed(db);
     const storage = await testStorage();

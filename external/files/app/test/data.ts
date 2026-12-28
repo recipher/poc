@@ -102,6 +102,11 @@ export interface FilesDataOptions {
   stored?: Pick<StoredFiles, "delete">;
   /** Who can exchange each Counterparty's files, by its FGA object. */
   openers?: Record<string, string[]>;
+  /**
+   * The database as `files_erasure`, for a test that erases. Unless given,
+   * it's `db`, whose role Postgres refuses to let change History.
+   */
+  erasure?: Kysely<DB>;
 }
 
 /** Checks nothing: a Transfer sent with it stays Checking. */
@@ -119,6 +124,7 @@ export function filesDataOf(
     openers,
     checks = noChecks,
     stored = storedFiles(storage.link),
+    erasure = db,
   }: FilesDataOptions = {},
 ) {
   return createFilesData(db, {
@@ -128,6 +134,7 @@ export function filesDataOf(
     storage,
     stored,
     checks,
+    erasureDb: () => erasure,
   });
 }
 

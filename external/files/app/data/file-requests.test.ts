@@ -576,7 +576,7 @@ describe("a list of them", () => {
     await make("Later", "2099-02-01");
     await make("Sooner", "2099-01-01");
 
-    const titles = (requests: { title: string }[]) =>
+    const titles = (requests: { title: string | null }[]) =>
       requests.map(({ title }) => title);
     const theirs = await own("Acme Construction").listOwnFileRequests();
     expect(titles(theirs.fileRequests)).toEqual(["Sooner", "Later", "No date"]);

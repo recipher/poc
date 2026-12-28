@@ -17,8 +17,8 @@ const owner = await testDb<DB>({ owner: true });
 
 /**
  * The links `FilesMigrator` gets when deployed, pointed at this file's
- * copy: `FilesCluster` (the master user, here the owner), `FilesDatabase`
- * and `FilesRetentionDatabase`.
+ * copy: `FilesCluster` (the master user, here the owner), `FilesDatabase`,
+ * `FilesRetentionDatabase` and `FilesErasureDatabase`.
  */
 beforeAll(async () => {
   const {
@@ -39,6 +39,10 @@ beforeAll(async () => {
     ...roleConnection("files_retention", database),
     ssl: false,
   });
+  process.env.SST_RESOURCE_FilesErasureDatabase = JSON.stringify({
+    ...roleConnection("files_erasure", database),
+    ssl: false,
+  });
 });
 
 describe("Files' migrator", { timeout: 30_000 }, () => {
@@ -51,6 +55,7 @@ describe("Files' migrator", { timeout: 30_000 }, () => {
   it.each([
     ["files_app", "FilesDatabase"],
     ["files_retention", "FilesRetentionDatabase"],
+    ["files_erasure", "FilesErasureDatabase"],
   ])("sets %s's password, so %s's holder can connect", async (role, link) => {
     await handler();
 

@@ -23,6 +23,7 @@ import { testStorage } from "../test/storage";
 import { meta } from "./transfer";
 
 const db = await testDb<DB>();
+const erasure = await testDb<DB>({ role: "files_erasure" });
 const storage = await testStorage();
 const id = await sent(filesDataOf(db, storage), {
   title: "November pay",
@@ -297,5 +298,78 @@ describe("recalling", () => {
     expect(
       await screen.findByRole("link", { name: "1 payslip" }),
     ).toHaveAttribute("href", `/transfers/${id}?in=everything`);
+  });
+});
+
+describe("erasing", () => {
+  const administrator = {
+    db,
+    erasure,
+    storage,
+    user: person("Alice"),
+    grants: administratorGrants(),
+  };
+
+  it("warns of a misdelivery's report, needs a reason, and leaves nothing to see", async () => {
+    const { id } = await available(db, storage, {
+      title: "Secret title",
+      message: "Secret message",
+      holding: { "secret.pdf": "payslip" },
+    });
+    renderAt(`/transfers/${id}`, administrator);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Erase" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "A report of the breach may need its title and file names",
+    );
+    const submit = dialog.getByRole("button", { name: "Erase for good" });
+    expect(submit).toBeDisabled();
+    const reason = dialog.getByLabelText("Reason");
+    fireEvent.change(reason, { target: { value: "  " } });
+    expect(submit).toBeDisabled();
+    fireEvent.change(reason, { target: { value: "The Account asked" } });
+    fireEvent.click(submit);
+
+    expect(
+      await screen.findByRole("heading", { name: "1 payslip" }),
+    ).toBeVisible();
+    const notice = screen.getByRole("alert");
+    expect(notice).toHaveTextContent("This transfer was erased");
+    expect(notice).toHaveTextContent("The Account asked");
+    expect(screen.getByText("File name erased")).toBeVisible();
+    expect(screen.getByText("Erased by Alice")).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(document.body).not.toHaveTextContent(/secret/i);
+    cleanup();
+
+    // Our members too, why included.
+    renderAt(`/transfers/${id}`, { db, storage });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The Account asked",
+    );
+    cleanup();
+
+    // Its Counterparty only that it was.
+    renderAt("/your-files", {
+      db,
+      storage,
+      user: person("Oliver"),
+      grants: ownGrants("Oliver Bennett"),
+    });
+    const theirs = (
+      await screen.findByText("This transfer was erased")
+    ).closest("article");
+    expect(theirs).toHaveTextContent("1 payslip");
+    expect(theirs).not.toHaveTextContent(/secret|The Account asked|Alice/i);
+  });
+
+  it("isn't offered to its team's members", async () => {
+    const { id } = await available(db, storage);
+    renderAt(`/transfers/${id}`, { db, storage });
+
+    await screen.findByRole("button", { name: "Recall" });
+    expect(screen.queryByRole("button", { name: "Erase" })).toBeNull();
   });
 });

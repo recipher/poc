@@ -69,10 +69,8 @@ export default $config({
     // what drains Files' outbox and nothing else: the migrator and the
     // sweep (ADR 0044).
     const bus = platformBus({ stage: $app.stage });
-    const { database, retentionDatabase, migration } = declareDatabase(
-      bus,
-      network,
-    );
+    const { database, erasureDatabase, retentionDatabase, migration } =
+      declareDatabase(bus, network);
 
     // The platform's Maintenance switch (ADR 0048), which the server, the
     // sweep and the subscriber read, with `ssm:GetParameter` on it alone.
@@ -123,6 +121,8 @@ export default $config({
         filesAuth(url),
         // Its Copies, cached lists and own records, as `files_app`.
         database,
+        // To Erase, as `files_erasure`, and for nothing else (ADR 0113).
+        erasureDatabase,
         storage.link,
         fga,
         // `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and

@@ -20,6 +20,7 @@ import { testStorage } from "../test/storage";
 import { action, meta } from "./file-request";
 
 const db = await testDb<DB>();
+const erasure = await testDb<DB>({ role: "files_erasure" });
 const storage = await testStorage();
 const staff = { db, storage };
 const administrator = { ...staff, grants: administratorGrants() };
@@ -186,6 +187,34 @@ describe("a File request's page", () => {
     await screen.findByRole("heading", { name: "November hours" });
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("link", { name: "Send them files" })).toBeNull();
+  });
+
+  it("has its title erased by an Administrator, once it's closed", async () => {
+    const id = await asked(files, request);
+    const { kinds, dueOn } = request;
+    await files.editFileRequest(id, { title: "Hours again", kinds, dueOn });
+    await files.closeFileRequest(id, "completed");
+    renderAt(`/requests/${id}`, {
+      ...administrator,
+      erasure,
+      user: person("Alice"),
+    });
+
+    await press("Erase title");
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Reason"), {
+      target: { value: "It named someone" },
+    });
+    await press("Erase for good", dialog);
+
+    expect(
+      await screen.findByRole("heading", { name: "Payroll input" }),
+    ).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent("It named someone");
+    expect(screen.getByText("Title erased by Alice")).toBeVisible();
+    expect(screen.getByText("Completed")).toBeVisible();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(document.body).not.toHaveTextContent(/hours/i);
   });
 
   it("isn't there for the Counterparty it asks", async () => {

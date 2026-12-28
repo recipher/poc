@@ -28,7 +28,7 @@ import { isHiddenFrom, seenBy } from "./visibility.server.ts";
 export interface OwnFile {
   id: string;
   kind: FileKind;
-  /** Its name and size in bytes: `null` once they're hidden. */
+  /** Its name, `null` once it's Erased, and size in bytes, both once hidden. */
   name: string | null;
   size: number | null;
   /** Why it had what they sent Refused, if it did. */
@@ -45,7 +45,10 @@ export interface OwnTransfer {
   counterparty: OwnCounterparty;
   /** Its Operations team's name now, or `null` until it has one. */
   operationsTeam: string | null;
-  /** Its title, message and Legal Entity: `null` once they're hidden. */
+  /**
+   * Its title, message and Legal Entity: `null` once they're hidden, and the
+   * first two once it's Erased.
+   */
   title: string | null;
   message: string | null;
   legalEntity: string | null;

@@ -55,7 +55,8 @@ export interface ScanMessage {
 /** A file the scanner found clean, for Files' own check to read. */
 export interface CleanFile {
   id: string;
-  name: string;
+  /** `null` if its Transfer was Erased meanwhile. */
+  name: string | null;
   format: FileFormat;
   /** In bytes. */
   size: number;
@@ -279,7 +280,7 @@ export function scanResultsHandler({
     await deleteFiles(transferId);
   }
 
-  /** Deletes the files of one that was Refused or Recalled, if they're left. */
+  /** Deletes the files of one that has ended, if they're left. */
   const deleteFiles = (transferId: string) =>
     deleteEndedFiles(db, files, transferId, now());
 

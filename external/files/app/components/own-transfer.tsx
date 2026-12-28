@@ -86,6 +86,14 @@ export function OwnTransfer({
           </AlertDescription>
         </Alert>
       )}
+      {status === "erased" && (
+        <Alert>
+          <AlertTitle>This transfer was erased</AlertTitle>
+          <AlertDescription>
+            We removed its files, message, title and file names for good.
+          </AlertDescription>
+        </Alert>
+      )}
       {transfer.recall && (
         <Alert>
           <AlertTitle>This transfer was recalled</AlertTitle>
@@ -124,7 +132,10 @@ export function OwnTransfer({
             />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">
-                {name ?? "File name hidden"}
+                {name ??
+                  (status === "erased"
+                    ? "File name erased"
+                    : "File name hidden")}
               </span>
               <span className="text-muted-foreground">
                 {[

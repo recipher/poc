@@ -47,7 +47,7 @@ export interface Answer {
   /** Whether it counts, by `isAnswer`. */
   counts: boolean;
   collected: boolean;
-  /** Its title, or `null` once that's hidden from the User. */
+  /** Its title, or `null` once that's Erased or hidden from the User. */
   title: string | null;
   kinds: FileKind[];
   sentAt: Date;

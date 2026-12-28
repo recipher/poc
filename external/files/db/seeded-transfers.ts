@@ -20,7 +20,8 @@ import {
 /** One made-up file, which is a line of text. */
 interface SeededFile {
   id: string;
-  name: string;
+  /** `null` in one that's Erased, as its Transfer's title is. */
+  name: string | null;
   kind: FileKind;
   storageKey: string;
   contents: string;
@@ -34,7 +35,7 @@ export interface SeededTransfer {
   legalEntityId: string | null;
   /** One of the Counterparty's people: who sent it, or could open it. */
   person: Author;
-  title: string;
+  title: string | null;
   /** Each status it has had, and how many days ago. */
   moves: [TransferStatus, number][];
   /** Whether the side it's to has downloaded it. */
@@ -163,7 +164,7 @@ const lives: Record<
 };
 
 /** The `n`th file: its key names nobody, as a real one's doesn't. */
-function fileOf(n: string, name: string, kind: FileKind): SeededFile {
+function fileOf(n: string, name: string | null, kind: FileKind): SeededFile {
   return {
     id: `01KJ4M8Z2B3W5Q6R7T8V9TF${n}`,
     name,
@@ -198,12 +199,12 @@ export const seededTransfers: SeededTransfer[] = [
       counterparty,
       legalEntityId,
       person,
-      title: erased ? "Erased" : title,
+      title: erased ? null : title,
       moves: lives[status][direction],
       collected: status === "expired" || status === "erased",
       file: fileOf(
         n,
-        erased ? "Erased" : `${title.toLowerCase().replaceAll(" ", "-")}.txt`,
+        erased ? null : `${title.toLowerCase().replaceAll(" ", "-")}.txt`,
         kind,
       ),
     };

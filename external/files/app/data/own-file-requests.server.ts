@@ -68,7 +68,8 @@ async function seen(
     )!,
     operationsTeam: row.operationsTeamName,
     legalEntity: row.legalName,
-    title: row.title,
+    // Only a closed one's can be erased.
+    title: row.title!,
     kinds: row.kinds,
     dueOn: row.dueOn,
     overdue: isOverdue(row),

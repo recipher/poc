@@ -12,7 +12,10 @@ import {
   type RecallRequest,
 } from "../lib/recalling.ts";
 import type { Checks } from "./checks.server.ts";
-import { deleteEndedFiles } from "./deleting-files.server.ts";
+import {
+  askForFilesLeft,
+  deleteEndedFilesNow,
+} from "./deleting-files.server.ts";
 import { isOnSide } from "./download-access.server.ts";
 import {
   sidesOf,
@@ -21,12 +24,6 @@ import {
 } from "./openers.server.ts";
 import type { StoredFiles } from "./stored-files.server.ts";
 import { lockTransfer, recall } from "./transfer-status.server.ts";
-
-/**
- * How long after a recall its files are looked for again, in milliseconds,
- * in case deleting them failed: long enough for the recall to have committed.
- */
-const deletingAgain = 60 * 1000;
 
 /** Whether `asker`'s User may recall what `side` sent between `sides`, now. */
 function mayRecall(
@@ -80,27 +77,10 @@ export async function recallTransfer(
     const locked = await lockTransfer(trx, id);
     if (!locked || !isRecallable(locked.row.status)) return false;
     await recall(trx, author, locked, { reason, note: note || null }, openers);
-    // Asked for before it's kept, so that a server that stops here still
-    // has its files deleted. Not being able to ask never stops a recall:
-    // that no more is disclosed matters most.
-    try {
-      await checks.schedule(id, deletingAgain);
-    } catch (error) {
-      console.error(
-        `Couldn't ask for the files of recalled Transfer ${id} to be checked for`,
-        error,
-      );
-    }
+    await askForFilesLeft(checks, id);
     return true;
   });
   if (!recalled) return { ok: false, failure: "finished" };
-  try {
-    await deleteEndedFiles(db, stored, id);
-  } catch (error) {
-    console.error(
-      `Couldn't delete the files of recalled Transfer ${id} yet`,
-      error,
-    );
-  }
+  await deleteEndedFilesNow(db, stored, id);
   return { ok: true, value: undefined };
 }

@@ -11,7 +11,7 @@ export const transferRecord = "transfer";
  * A Transfer as its History holds it, with its id and `version`. Its message
  * is left out: an Administrator who isn't in its team reads its History, and
  * mustn't read that. So are a recall's reason and note, which its receiving
- * side mustn't.
+ * side mustn't, and an Erase's reason, which only our staff may.
  */
 export function transferFields(
   row: Omit<
@@ -23,6 +23,8 @@ export function transferFields(
     | "filesDeletedAt"
     | "recallReason"
     | "recallNote"
+    | "eraseReason"
+    | "erasedFrom"
   >,
   files: (Pick<Selectable<TransferFiles>, "name" | "kind"> &
     Partial<Pick<Selectable<TransferFiles>, "refusal" | "malware">>)[],

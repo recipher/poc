@@ -10,7 +10,7 @@ UK and EU GDPR set no period for keeping a file, only that we choose one we can 
 
 **Refused, Recalled and Erased delete the files and message at once.**
 
-**Only an Administrator may Erase**, whichever side sent the Transfer, and gives a reason only our staff see. It is for a file sent to us by mistake, or a **Worker**'s right to erasure, which expiry could answer too late. It also clears the title and file names, from History too, since they may name someone. It works on a Transfer already finished with, and clears the title of a closed **File request**. The Administrator still can't open the files.
+**Only an Administrator may Erase**, whichever side sent the Transfer, and gives a reason only our staff see. It is for a file sent to us by mistake, or a **Worker**'s right to erasure, which expiry could answer too late. It also clears the title and file names, from History too, since they may name someone. It works on a Transfer already finished with, and clears the title of a closed **File request**. It clears each file's SHA-256 too, which would prove that a copy is that file. The Administrator still can't open the files.
 
 **Six years**, the limit for a contract claim in England and Wales, runs from when a Transfer was sent, or a File request was **Completed** or **Cancelled**. Until then the record keeps both sides, the File kinds, sizes, dates, History and the record of downloads, except each one's network address and browser, which go after a year, each ending as an expiry date does, with the last day in UK time ([0114](./0114-every-download-is-recorded-apart-from-history-or-refused-and-cloudtrail-watches-the-bucket.md)).
 
@@ -28,7 +28,7 @@ UK and EU GDPR set no period for keeping a file, only that we choose one we can 
 
 - A lawyer should confirm the periods, the six years and the lack of a hold before launch. What the other side recalls before we download it can't be kept for a dispute.
 - Whoever must keep a document by law has to save it elsewhere before it expires.
-- The App's own role still can't change or delete History. Expiry and Erase use a role of their own, as Service's retention does ([0037](./0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)), which must also be able to clear a title and file names.
+- The App's own role still can't change or delete History. Expiry and Erase each use a role of their own, as Service's retention does ([0037](./0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)). Only Erase's can clear a title and file names from History, and it can't delete a record. Files' server uses it only to Erase.
 - Aurora's backups on production keep what was deleted for 35 days more. The files have no backup ([0112](./0112-files-go-straight-to-s3-are-scanned-by-guardduty-and-refused-when-they-cant-be-read.md)).
 - Erasing can't reach a copy already downloaded. The record of downloads shows who else to tell.
 - Files about a Worker inside somebody else's Transfer can't be searched for. The Operations team has to identify them.

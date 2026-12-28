@@ -373,6 +373,10 @@ describe("our staff's own data", () => {
         note: "",
       }),
     ).toEqual(no);
+    expect(await files.eraseTransfer(id, "Why")).toEqual(no);
+    for (const request of requests) {
+      expect(await files.eraseFileRequestTitle(request, "Why")).toEqual(no);
+    }
     expect(await files.isAdministrator()).toBe(false);
     expect(await files.findPeople(testUser.email)).toEqual(no);
     expect(await files.personDownloads({ personId: testUser.id })).toEqual(no);

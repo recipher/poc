@@ -37,7 +37,7 @@ export interface Named {
 /** One of a Transfer's files, as its page shows it. */
 export interface TransferFile {
   id: string;
-  /** Its name and size in bytes: `null` once they're hidden. */
+  /** Its name, `null` once it's Erased, and size in bytes, both once hidden. */
   name: string | null;
   size: number | null;
   kind: FileKind;
@@ -82,14 +82,18 @@ export interface Transfer {
   /** Its message, if it has one and the User may open it. */
   message: string | null;
   /**
-   * The File request it answers, by its title, if there is one that whoever
-   * sees this Transfer sees too.
+   * The File request it answers, by its title unless that was erased, if
+   * there is one that whoever sees this Transfer sees too.
    */
-  fileRequest: { id: string; title: string } | null;
+  fileRequest: { id: string; title: string | null } | null;
   /** Why it was recalled, if it was and the User may know. */
   recall: Recall | null;
   /** Whether the User may recall it now. */
   recallable: boolean;
+  /** Why it was Erased, if it was: for our staff alone. */
+  eraseReason: string | null;
+  /** Whether the User may Erase it: an Administrator, unless it is already. */
+  erasable: boolean;
   files: TransferFile[];
   /** Whether the User may download them now. */
   downloadable: boolean;
@@ -148,6 +152,8 @@ export const transferRows = (db: Kysely<DB>) =>
       "transfers.fileRequestId",
       "transfers.recallReason",
       "transfers.recallNote",
+      "transfers.eraseReason",
+      "transfers.erasedFrom",
       "legalEntityCopies.legalName",
       "operationsTeamCopies.name as operationsTeamName",
       "payrollProviderCopies.country as providerCountry",
@@ -329,6 +335,8 @@ async function readSeen(
     message: opens && !hidden ? row.message : null,
     recall: hidden ? null : recallOf(row),
     recallable: recalls && row.direction === "out" && isRecallable(row.status),
+    eraseReason: row.eraseReason,
+    erasable: administrator && row.status !== "erased",
     files: files.map((file) => ({
       ...file,
       ...(hidden && { name: null, size: null, malware: null }),

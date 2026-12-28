@@ -6,6 +6,7 @@ import { addChange } from "@poc/history";
 import type { Selectable, Transaction, Updateable } from "kysely";
 
 import type { DB, TransferFiles, Transfers } from "../../db/types.ts";
+import type { EraseRefusal } from "../lib/erasing.ts";
 import { expiryDateOf, type FileKind } from "../lib/file-kinds.ts";
 import type { RecallReason } from "../lib/recalling.ts";
 import type {
@@ -212,8 +213,8 @@ export interface RefusedFile {
 }
 
 /**
- * Checking to Refused, keeping why on each of `refused`. Its files are for
- * the caller to delete, once this commits.
+ * Checking to Refused, keeping why on each of `refused` and taking its
+ * message away. Its files are for the caller to delete, once this commits.
  */
 export async function refuse(
   trx: Transaction<DB>,
@@ -232,7 +233,7 @@ export async function refuse(
     trx,
     SYSTEM,
     transfer,
-    { status: "refused" },
+    { status: "refused", message: null },
     transfer.files.map((file) => ({ ...file, ...reasons.get(file.id) })),
   );
 }
@@ -292,4 +293,53 @@ export async function recall(
     recallNote: note,
   });
   await keepOpeners(trx, after, openers);
+}
+
+/**
+ * Any status to Erased by `by`, for a reason, taking away everything of what
+ * was sent but in its History, which is the caller's to clear: why not, if it
+ * wasn't. Its files are for the caller to delete, once this commits. It reads
+ * and writes only what `files_erasure` may.
+ */
+export async function erase(
+  trx: Transaction<DB>,
+  by: Author,
+  id: string,
+  reason: string,
+): Promise<EraseRefusal | undefined> {
+  const row = await trx
+    .selectFrom("transfers")
+    .select(["version", "status"])
+    .where("id", "=", id)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!row) return "notPermitted";
+  if (row.status === "erased") return "alreadyErased";
+  const after = { status: "erased", version: row.version + 1 } as const;
+  await trx
+    .updateTable("transfers")
+    .set({
+      ...after,
+      title: null,
+      message: null,
+      recallNote: null,
+      eraseReason: reason,
+      erasedFrom: row.status,
+    })
+    .where("id", "=", id)
+    .execute();
+  await trx
+    .updateTable("transferFiles")
+    // The hash too: it would prove that a copy, or a guess, is that file.
+    .set({ name: null, sha256: null })
+    .where("transferId", "=", id)
+    .execute();
+  await addChange(trx, {
+    record: transferRecord,
+    kind: "edited",
+    by,
+    before: { id, ...row },
+    after: { id, ...after },
+  });
+  return undefined;
 }
