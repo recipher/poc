@@ -1,6 +1,3 @@
-import { ArrowPathIcon } from "@heroicons/react/16/solid";
-import { AppHeader } from "@poc/chrome/components/app-header";
-import { Button } from "@poc/ui/components/button";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
@@ -48,91 +45,77 @@ export default function Countries({ loaderData }: Route.ComponentProps) {
   const year = Number(useParams().year) || undefined;
 
   return (
-    <div className="flex min-h-svh flex-col">
-      <AppHeader
-        label="Holidays"
-        action={
-          <Button size="sm" asChild>
-            <Link to={{ pathname: "/sync", search }}>
-              <ArrowPathIcon aria-hidden className="size-4" />
-              Sync
-            </Link>
-          </Button>
-        }
-      />
-      {/* The column starts at the line, its divider running from it down. */}
-      <main className="flex flex-1 gap-6 px-6">
-        <section
-          aria-label="Holidays"
-          className={cn(
-            "min-w-0 flex-1 flex-col gap-4 py-6 md:w-list-column md:flex-none md:shrink-0 md:border-r md:pr-6",
-            columnClasses(1, depth),
+    // The column starts at the header's line, its divider running from it down.
+    <main className="flex flex-1 gap-6 px-6">
+      <section
+        aria-label="Holidays"
+        className={cn(
+          "min-w-0 flex-1 flex-col gap-4 py-6 md:w-list-column md:flex-none md:shrink-0 md:border-r md:pr-6",
+          columnClasses(1, depth),
+        )}
+      >
+        <SearchInput
+          label="Search countries"
+          placeholder="Name or code"
+          value={query}
+          onSearch={onSearch}
+        />
+        {countries.length > 0 ? (
+          <ul className="flex flex-col gap-1">
+            {countries.map(({ country, name }) => (
+              <li key={country}>
+                <NavLink
+                  to={{
+                    pathname: year
+                      ? countryYearPath(country, year)
+                      : countryPath(country),
+                    search,
+                  }}
+                  className={({ isActive }) =>
+                    cn(
+                      "flex items-center gap-3 rounded-md px-3 py-2 hover:bg-muted",
+                      isActive && "bg-muted",
+                    )
+                  }
+                >
+                  <Flag
+                    country={country}
+                    decorative
+                    className="h-4 w-auto shrink-0"
+                  />
+                  <span className="font-medium">{name}</span>
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            No countries match{" "}
+            <strong className="font-semibold text-foreground">{query}</strong>.
+          </p>
+        )}
+        {/* Previous and Next keep the path, so the Country stays open, with its Region. */}
+        <Pager
+          page={page}
+          pages={pages}
+          href={(to) =>
+            pathname + searchFor({ query, page: to, size, region, removed })
+          }
+          renderLink={({ href, ...props }) => (
+            <Link to={href} preventScrollReset {...props} />
           )}
-        >
-          <SearchInput
-            label="Search countries"
-            placeholder="Name or code"
-            value={query}
-            onSearch={onSearch}
-          />
-          {countries.length > 0 ? (
-            <ul className="flex flex-col gap-1">
-              {countries.map(({ country, name }) => (
-                <li key={country}>
-                  <NavLink
-                    to={{
-                      pathname: year
-                        ? countryYearPath(country, year)
-                        : countryPath(country),
-                      search,
-                    }}
-                    className={({ isActive }) =>
-                      cn(
-                        "flex items-center gap-3 rounded-md px-3 py-2 hover:bg-muted",
-                        isActive && "bg-muted",
-                      )
-                    }
-                  >
-                    <Flag
-                      country={country}
-                      decorative
-                      className="h-4 w-auto shrink-0"
-                    />
-                    <span className="font-medium">{name}</span>
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              No countries match{" "}
-              <strong className="font-semibold text-foreground">{query}</strong>
-              .
-            </p>
-          )}
-          {/* Previous and Next keep the path, so the Country stays open, with its Region. */}
-          <Pager
-            page={page}
-            pages={pages}
-            href={(to) =>
-              pathname + searchFor({ query, page: to, size, region, removed })
-            }
-            renderLink={({ href, ...props }) => (
-              <Link to={href} preventScrollReset {...props} />
-            )}
-          />
-        </section>
-        {/* The Country's year and its Holiday, or, from `md`, Pick a Country. */}
-        <div
-          data-column
-          className={cn(
-            "min-w-0 flex-1 flex-col",
-            depth === 1 ? "hidden md:flex" : "flex",
-          )}
-        >
-          <Outlet />
-        </div>
-      </main>
-    </div>
+        />
+      </section>
+      {/* The Country's year and its Holiday, or, from `md`, Pick a Country. */}
+      <div
+        data-column
+        className={cn(
+          "min-w-0 flex-1 flex-col",
+          depth === 1 ? "hidden md:flex" : "flex",
+        )}
+      >
+        <Outlet />
+      </div>
+    </main>
   );
 }

@@ -40,6 +40,10 @@ import {
   type LaunchSync,
   type SyncsData,
 } from "./syncs.server.ts";
+import {
+  createWorkingWeeksData,
+  type WorkingWeeksData,
+} from "./working-weeks.server.ts";
 
 /** A Country as the Countries column lists one. */
 export interface CountryListing {
@@ -157,7 +161,7 @@ export type Written = { ok: true; holiday: Holiday };
  * reach Holidays' data only through it, from the router context, never
  * through Kysely.
  */
-export interface HolidaysData extends SyncsData {
+export interface HolidaysData extends SyncsData, WorkingWeeksData {
   /**
    * Page `page`, `size` to a page, of the Countries whose English name
    * contains `query` (ignoring case and accents) or whose alpha-2 code is
@@ -348,8 +352,9 @@ const keptIn = (region: string) => (eb: ExpressionBuilder<DB, "holidays">) =>
  * Countries aren't a table: they're `@poc/ui`'s 249, named by `countryName`.
  * `launch` runs each Sync started; by default none runs, for tests.
  *
- * Each write adds exactly one Change to the Holiday's History, and its
- * Country-year's snapshot to the outbox, in its own transaction (ADR 0018,
+ * Each write adds exactly one Change to its Holiday's or Working week's
+ * History, and its Country-year's snapshot or Working week's Event to the
+ * outbox, in its own transaction (ADR 0018,
  * ADR 0055). Once it commits, the outbox is drained to `publisher`; with
  * none, for tests, its Events stay there.
  */
@@ -368,6 +373,7 @@ export function createHolidaysData(
 
   return {
     ...createSyncsData(db, author, launch),
+    ...createWorkingWeeksData(db, author, publisher),
 
     async searchCountries(query, { page = 1, size = pageSize } = {}) {
       const q = folded(query.trim());

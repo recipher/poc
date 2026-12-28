@@ -1,5 +1,6 @@
-// `npm run announce`: publishes one `Holidays announced` per Country-year to
-// the stage's Bus (ADR 0045, ADR 0055), under `sst shell`, which gives it
+// `npm run announce`: publishes one `Holidays announced` per Country-year
+// and one `Working week announced` per Working week to the stage's Bus (ADR
+// 0045, ADR 0055, ADR 0122), under `sst shell`, which gives it
 // the stage's `HolidaysDatabase` and `Bus` links and AWS credentials. It
 // connects as `holidays_app`. `PGHOST` (and `PGPORT`, 5432 by default)
 // point it at a Session Manager port forward to a deployed stage's private
@@ -9,7 +10,7 @@ import { createDb } from "@poc/db";
 import { eventBridgePublisher } from "@poc/events/server";
 import { Resource } from "sst";
 
-import { announceCountryYears } from "../app/data/announce.server.ts";
+import { announceHolidays } from "../app/data/announce.server.ts";
 import type { DB } from "./types.ts";
 
 const { PGHOST: host, PGPORT: port = "5432" } = process.env;
@@ -21,17 +22,17 @@ const db = createDb<DB>(
 const bus = Resource.Bus.name;
 
 try {
-  const announced = await announceCountryYears(
+  const { countryYears, workingWeeks } = await announceHolidays(
     db,
     eventBridgePublisher(() => bus),
   );
   console.log(
-    `Announced ${announced} Country-years on ${bus}, from ${database.database} on ${host ?? database.host}.`,
+    `Announced ${countryYears} Country-years and ${workingWeeks} Working weeks on ${bus}, from ${database.database} on ${host ?? database.host}.`,
   );
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   console.error(
-    "Run it again: a Country-year announced twice changes nothing.",
+    "Run it again: a Country-year or Working week announced twice changes nothing.",
   );
   process.exitCode = 1;
 } finally {
