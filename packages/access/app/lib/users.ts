@@ -99,6 +99,8 @@ export interface Permissions {
   canManageAdministrators: boolean;
   /** The ids of the Workers and Accounts they own. */
   owns: { workers: string[]; accounts: string[] };
+  /** The ids of the Operations teams they're a member of (ADR 0109). */
+  operationsTeams: string[];
 }
 
 /** `PATCH /api/users/<id>/permissions`'s body: make or remove them. */
