@@ -44,6 +44,8 @@ describe("files_app", () => {
       { table: "pay_group_copies", deletes: false },
       { table: "payroll_provider_copies", deletes: false },
       { table: "people", deletes: false },
+      { table: "transfer_files", deletes: false },
+      { table: "transfers", deletes: false },
       { table: "worker_copies", deletes: false },
     ]);
   });

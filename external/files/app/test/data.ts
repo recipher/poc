@@ -1,0 +1,145 @@
+// Files' data seam for tests: `createFilesData` over a test database and
+// bucket, as a User FGA grants `grants`.
+import type { Asker } from "@poc/fga";
+import { administratorGrants, fakeAsker, type Grants } from "@poc/fga/testing";
+import type { Kysely } from "kysely";
+
+import {
+  seededLegalEntities,
+  seededOperationsTeams,
+  seededWorkers,
+} from "../../db/seeded-copies.ts";
+import type { DB } from "../../db/types.ts";
+import type { FileStorage } from "../data/file-storage.server.ts";
+import { createFilesData, type FilesData } from "../data/files.server.ts";
+import type { FileKind } from "../lib/file-kinds.ts";
+import type { Recipient, SendRequest } from "../lib/sending.ts";
+import { declared, put } from "./storage.ts";
+
+/** The User a test's data reads and writes as. */
+export const testUser = {
+  id: "auth0|olivia",
+  name: "Olivia Marsh",
+  email: "olivia@example.com",
+};
+
+/** The seeded Operations team `name`'s id. */
+export const teamId = (name: string) =>
+  seededOperationsTeams.find((team) => team.name === name)!.id;
+
+/** The seeded Legal Entity `name`'s id. */
+export const legalEntityId = (name: string) =>
+  seededLegalEntities.find(({ legalName }) => legalName === name)!.id;
+
+/** What FGA grants a member of each of the seeded Operations `teams`. */
+export const memberGrants = (...teams: string[]): Grants =>
+  Object.fromEntries(
+    teams.map((name) => [
+      `operations_team:${teamId(name)}`,
+      ["can_view", "can_exchange_files", "can_recall_files"],
+    ]),
+  );
+
+/**
+ * An Administrator's grants, who is a member of the seeded Operations
+ * `teams` too, if any.
+ */
+export function administratorIn(...teams: string[]): Grants {
+  const member = memberGrants(...teams);
+  return new Proxy(administratorGrants(), {
+    get: (grants, object) =>
+      typeof object === "string" && object in member
+        ? member[object]
+        : Reflect.get(grants, object),
+  });
+}
+
+/** What `filesDataOf` takes. */
+export interface FilesDataOptions {
+  user?: typeof testUser;
+  /** A member of the UK Payroll Team's unless given. */
+  grants?: Grants;
+  /** Whether FGA doesn't answer. */
+  unavailable?: boolean;
+  asker?: Asker;
+}
+
+/** Files' data over `db` and `storage`, for a User. */
+export function filesDataOf(
+  db: Kysely<DB>,
+  storage: FileStorage,
+  {
+    user = testUser,
+    grants = memberGrants("UK Payroll Team"),
+    unavailable = false,
+    asker = fakeAsker(grants, { unavailable }),
+  }: FilesDataOptions = {},
+) {
+  return createFilesData(db, { user, asker, storage });
+}
+
+/** Oliver Bennett, about the Legal Entity that employs him: the UK team's. */
+export const oliver: Recipient = {
+  legalEntityId: legalEntityId("Acme Construction Ltd"),
+  counterparty: {
+    type: "worker",
+    id: seededWorkers.find(({ name }) => name === "Oliver Bennett")!.id,
+  },
+};
+
+/** Uploads a made-up file named `name` for `recipient`: its receipt. */
+export async function upload(
+  files: FilesData,
+  name: string,
+  recipient = oliver,
+  contents = `Made up: ${name}`,
+) {
+  const { size, sha256 } = declared(contents);
+  const signed = await files.signUpload({
+    ...recipient,
+    file: { name, size, sha256 },
+  });
+  if (!signed.ok) throw new Error(`${name} was refused: ${signed.failure}`);
+  await put(signed.value, contents);
+  return signed.value.receipt;
+}
+
+/** What a test sends, each part as given: one payslip to Oliver by default. */
+export async function sendRequest(
+  files: FilesData,
+  {
+    recipient = oliver,
+    title = "November payslip",
+    message = "",
+    holding = { "payslip.pdf": "payslip" },
+  }: {
+    recipient?: Recipient;
+    title?: string;
+    message?: string;
+    /** Each file's kind, by its name. */
+    holding?: Record<string, FileKind>;
+  } = {},
+): Promise<SendRequest> {
+  return {
+    ...recipient,
+    title,
+    message,
+    files: await Promise.all(
+      Object.entries(holding).map(async ([name, kind]) => ({
+        name,
+        kind,
+        receipt: await upload(files, name, recipient),
+      })),
+    ),
+  };
+}
+
+/** Uploads and sends a Transfer, as `sendRequest` says: its id. */
+export async function sent(
+  files: FilesData,
+  parts?: Parameters<typeof sendRequest>[1],
+): Promise<string> {
+  const result = await files.send(await sendRequest(files, parts));
+  if (!result.ok) throw new Error(`Not sent: ${result.failure}`);
+  return result.value;
+}

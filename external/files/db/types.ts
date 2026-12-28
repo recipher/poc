@@ -3,6 +3,14 @@
  * Please do not edit it manually.
  */
 
+import type { FileFormat } from "../app/lib/file-formats.ts";
+import type { FileKind } from "../app/lib/file-kinds.ts";
+import type {
+  CounterpartyType,
+  TransferDirection,
+  TransferStatus,
+} from "../app/lib/transfers.ts";
+import type { Author } from "@poc/db";
 import type { ColumnType } from "kysely";
 
 export type Generated<T> =
@@ -31,6 +39,19 @@ export interface AccountCopies {
   memberEmails: Generated<string[]>;
   name: string;
   ownerEmail: string | null;
+  version: number;
+}
+
+export interface History {
+  after: Json;
+  at: Generated<Timestamp>;
+  author: Json;
+  before: Json | null;
+  id: string;
+  kind: string;
+  reason: string | null;
+  recordId: string;
+  recordKind: string;
   version: number;
 }
 
@@ -97,6 +118,34 @@ export interface People {
   previousEmail: string | null;
 }
 
+export interface TransferFiles {
+  format: FileFormat;
+  id: string;
+  kind: FileKind;
+  name: string;
+  position: number;
+  sha256: string;
+  size: number;
+  storageKey: string;
+  transferId: string;
+}
+
+export interface Transfers {
+  counterpartyId: string;
+  counterpartyType: CounterpartyType;
+  direction: TransferDirection;
+  expiresOn: string;
+  id: string;
+  legalEntityId: string | null;
+  message: string | null;
+  operationsTeamId: string | null;
+  sentAt: Timestamp;
+  sentBy: Author;
+  status: TransferStatus;
+  title: string;
+  version: number;
+}
+
 export interface WorkerCopies {
   accountId: string | null;
   archived: boolean;
@@ -110,6 +159,7 @@ export interface WorkerCopies {
 
 export interface DB {
   accountCopies: AccountCopies;
+  history: History;
   legalEntityCopies: LegalEntityCopies;
   listCache: ListCache;
   operationsTeamCopies: OperationsTeamCopies;
@@ -117,5 +167,7 @@ export interface DB {
   payGroupCopies: PayGroupCopies;
   payrollProviderCopies: PayrollProviderCopies;
   people: People;
+  transferFiles: TransferFiles;
+  transfers: Transfers;
   workerCopies: WorkerCopies;
 }

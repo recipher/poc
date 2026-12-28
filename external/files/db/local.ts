@@ -15,5 +15,21 @@ export const files: LocalApp = {
   seed: localSeed,
   types: {
     outFile: fileURLToPath(new URL("./types.ts", import.meta.url)),
+    columns: {
+      "transfers.direction": "TransferDirection",
+      "transfers.counterparty_type": "CounterpartyType",
+      "transfers.status": "TransferStatus",
+      "transfers.sent_by": "Author",
+      "transfer_files.kind": "FileKind",
+      "transfer_files.format": "FileFormat",
+    },
+    imports: {
+      Author: "@poc/db#Author",
+      CounterpartyType: "../app/lib/transfers.ts#CounterpartyType",
+      FileFormat: "../app/lib/file-formats.ts#FileFormat",
+      FileKind: "../app/lib/file-kinds.ts#FileKind",
+      TransferDirection: "../app/lib/transfers.ts#TransferDirection",
+      TransferStatus: "../app/lib/transfers.ts#TransferStatus",
+    },
   },
 };
