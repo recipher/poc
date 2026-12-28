@@ -18,7 +18,7 @@ import {
 } from "../lib/time-off.ts";
 import { workingCalendarOf } from "../lib/working-days.ts";
 import {
-  everyDayTypesOf,
+  daysCountedIn,
   type OverlappingTimeOff,
   spansOf,
   type TimeOff,
@@ -138,7 +138,7 @@ export async function openSinceOf(
     .where("timeOff.state", "=", "recorded")
     .where("timeOff.lastDay", "is", null)
     .execute();
-  const everyDay = await everyDayTypesOf(
+  const countedIn = await daysCountedIn(
     on,
     absences.map(({ workerId }) => workerId),
   );
@@ -187,8 +187,7 @@ export async function openSinceOf(
             open,
             through,
             spansOf(runsInto),
-            open.occasionUnit ??
-              (everyDay(open.workerId, open.typeId) ? "calendarDays" : "days"),
+            open.occasionUnit ?? countedIn(open),
           ).days.filter(({ date }) => date >= from)
         : [];
       return [open.workerId, { open, runsInto, days }] as const;

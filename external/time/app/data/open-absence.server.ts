@@ -11,7 +11,7 @@ import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { addDays, dayNumber, isoOf } from "../lib/days.ts";
-import { countsEveryDay, unitOf } from "../lib/policies.ts";
+import { countsEveryDay } from "../lib/policies.ts";
 import {
   correctedDays,
   countOpenAbsence,
@@ -35,22 +35,23 @@ import {
   settingFor,
 } from "./occasions.server.ts";
 import {
-  type TimeOff,
-  type OverlappingTimeOff,
-  type OutsideEmploymentFailure,
-  type RecordingOptions,
-  spanOf,
-  totalOf,
-  outsideFailure,
-  noOverlap,
-  oneOpen,
-  firstSlotOf,
   calendarFor,
   countedRows,
-  standingWithin,
-  spansOf,
-  overlapping,
+  firstSlotOf,
   lockWorker,
+  noOverlap,
+  oneOpen,
+  type OutsideEmploymentFailure,
+  outsideFailure,
+  overlapping,
+  type OverlappingTimeOff,
+  policyUnitOf,
+  type RecordingOptions,
+  spanOf,
+  spansOf,
+  standingWithin,
+  type TimeOff,
+  totalOf,
 } from "./time-off-core.server.ts";
 import { countedThrough, openSince } from "./standing-time-off.server.ts";
 import type { TimeOffReads } from "./time-off-reads.server.ts";
@@ -301,7 +302,9 @@ export function createOpenAbsenceWrites(
             );
             if (!found.ok) return found;
             const its = found.value;
-            const unit = its?.unit ?? unitOf(offered.settings);
+            const unit =
+              its?.unit ??
+              (await policyUnitOf(trx, { ...input, workerId: worker.id }));
             if (countsEveryDay(unit) && input.startsAfternoon) {
               return { ok: false, failure: "noHalfDays" };
             }

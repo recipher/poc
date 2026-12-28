@@ -23,7 +23,6 @@ import type { EffectivePolicy } from "../lib/effective-policy.ts";
 import type { WorkerLeaveYears } from "../lib/leave-year.ts";
 import {
   countsEveryDay,
-  unitOf,
   type ArrivalSetting,
   type Unit,
 } from "../lib/policies.ts";
@@ -58,17 +57,18 @@ import {
 import { createPoliciesData } from "./policies.server.ts";
 import type { PoliciesData } from "./policies-data.ts";
 import {
+  backdatingOf,
+  calendarFor,
+  lockWorker,
+  noOverlap,
+  type OutsideEmploymentFailure,
+  outsideFailure,
+  overlapping,
+  type OverlappingTimeOff,
+  policyUnitOf,
+  type RecordingOptions,
   type TimeOff,
   type TimeOffWorker,
-  type OverlappingTimeOff,
-  type OutsideEmploymentFailure,
-  type RecordingOptions,
-  backdatingOf,
-  outsideFailure,
-  noOverlap,
-  calendarFor,
-  overlapping,
-  lockWorker,
 } from "./time-off-core.server.ts";
 import {
   createTimeOffReads,
@@ -443,7 +443,11 @@ export function createOwnTimeOffWrites(
         if (!found.ok) return found;
         const its = found.value;
         const unit =
-          arrival?.setting.unit ?? its?.unit ?? unitOf(offered.settings);
+          arrival?.setting.unit ??
+          its?.unit ??
+          // Under the lock, as a switch into or out of calendar days takes
+          // it too, so what's counted is what that sees.
+          (await policyUnitOf(trx, { ...input, workerId: worker.id }));
         if (
           countsEveryDay(unit) &&
           (input.startsAfternoon || input.endsMorning)

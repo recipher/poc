@@ -14,9 +14,11 @@ import { readCountingSince } from "./counting-since.server.ts";
 import {
   type EffectivePolicies,
   effectivePolicies,
+  policyWorkerColumns,
 } from "./effective-policies.server.ts";
 import { readAdjustments } from "./held-adjustments.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
+import { lockWorker } from "./time-off-core.server.ts";
 import type { CountsInOpenYear, Policy } from "./policies-data.ts";
 
 /**
@@ -24,8 +26,8 @@ import type { CountsInOpenYear, Policy } from "./policies-data.ts";
  * changed and not yet stored, is refused for the Type with `typeId`, read in
  * `trx` on `today`: it would come into or out of calendar days for Workers
  * under it with Time off, an Adjustment or a Carry-over of it in a Leave
- * year still open, all counted in the unit it has now (ADR 0119). How many,
- * or nothing where there are none. Without `today`, every year is open.
+ * year still open, all counted in the unit it has now, which nothing counts
+ * again. How many, or nothing where there are none. Without `today`, every year is open.
  */
 export async function switchRefusal(
   trx: Transaction<DB>,
@@ -43,6 +45,10 @@ export async function switchRefusal(
     (worker) => everyDayIn(before, worker) !== everyDayIn(after, worker),
   );
   if (switched.length === 0) return undefined;
+  // Every write of what's looked for takes it, and reads the Policy after.
+  for (const id of switched.map(({ id }) => id).sort()) {
+    await lockWorker(trx, id);
+  }
   const lastUses = await lastUsesOf(
     trx,
     switched.map(({ id }) => id),
@@ -131,17 +137,7 @@ async function openYearsFrom(
   const rows = await trx
     .selectFrom("workerCopies")
     .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
-    .select((eb) => [
-      "workerCopies.id",
-      "workerCopies.country",
-      "workerCopies.accountId",
-      "workerCopies.startDate",
-      "workerCopies.serviceDate",
-      "workerCopies.leavingDate",
-      eb.fn
-        .coalesce("accountCopies.archived", eb.val(false))
-        .as("accountArchived"),
-    ])
+    .select((eb) => ["workerCopies.id", ...policyWorkerColumns(eb)])
     .where("workerCopies.id", "=", sql<string>`any(${[...workerIds]}::text[])`)
     .execute();
   const theirs = <Of extends { workerId: string }>(

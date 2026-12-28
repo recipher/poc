@@ -625,7 +625,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
           <p className="text-xs text-muted-foreground">
             Each Worker’s Entitlement for the Leave year they’re in, with what
             carried over into it. Click one to see how it’s made up, and adjust
-            it, unless it’s in calendar days, which take no Adjustments yet.
+            it, unless it’s in calendar days, which take no Adjustments.
           </p>
           <section
             aria-labelledby="adjustments-made"

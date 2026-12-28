@@ -277,7 +277,8 @@ export async function coveredBy(
     ...days,
     ...occasionDays.filter(({ unit }) => !countsEveryDay(unit)),
   ]) {
-    if (!inBounds(day)) continue;
+    // In calendar days, one that isn't a Working day has no length.
+    if (!inBounds(day) || day.minutes === 0) continue;
     const entry = covered.get(day.typeId);
     if (!entry) continue;
     entry.inDays += day.amount;

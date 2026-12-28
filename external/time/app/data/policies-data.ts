@@ -96,7 +96,7 @@ export interface UnitInherited {
 }
 
 /**
- * A refusal to bring a Type into or out of calendar days (ADR 0119) while
+ * A refusal to bring a Type into or out of calendar days while
  * `workers` have Time off, an Adjustment or a Carry-over of it in a Leave
  * year still open, all counted in the unit it has now.
  */

@@ -387,7 +387,7 @@ async function giveBackToOpen(
     open,
     writtenTo,
     spansOf(others),
-    open.occasionUnit ?? (await policyUnitOf(trx, workerId, open.typeId)),
+    open.occasionUnit ?? (await policyUnitOf(trx, { ...open, workerId })),
   ).days.filter(
     ({ date, amount }) =>
       date >= from && date <= to && (counted.get(date) ?? 0) < amount,

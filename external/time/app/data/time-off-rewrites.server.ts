@@ -21,12 +21,13 @@ import { lockedArrival } from "./arrivals.server.ts";
 import { violates } from "./constraints.server.ts";
 import { openSince } from "./standing-time-off.server.ts";
 import {
-  type TimeOff,
-  type OverlappingTimeOff,
-  type WrittenTimeOff,
-  spanOf,
+  daysCountedIn,
   noOverlap,
   overlapping,
+  type OverlappingTimeOff,
+  spanOf,
+  type TimeOff,
+  type WrittenTimeOff,
 } from "./time-off-core.server.ts";
 import {
   changeTimeOff,
@@ -117,7 +118,14 @@ export function createTimeOffRewrites(
           if (before.lastDay === null) {
             return { ok: false, failure: "notAllowed" };
           }
-          const unit = was.unit;
+          // Under the lock, by the year it's moved to.
+          const unit =
+            before.arrivalId !== null || before.occasionId !== null
+              ? was.unit
+              : (await daysCountedIn(trx, [before.workerId]))({
+                  ...before,
+                  firstDay: input.firstDay,
+                });
           if (
             countsEveryDay(unit) &&
             (input.startsAfternoon || input.endsMorning)
@@ -180,7 +188,7 @@ export function createTimeOffRewrites(
           );
           return {
             ok: true,
-            value: { ...was, ...spanOf(row), days },
+            value: { ...was, ...spanOf(row), days, unit },
           };
         },
       );

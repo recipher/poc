@@ -101,7 +101,7 @@ async function balancesNow(
     .map(({ type, unit, left, booked, awaiting }) => ({
       typeId: type.id,
       typeName: type.name,
-      // Home says days for calendar days until it can name them.
+      // Home has no name for calendar days, so says days.
       unit: dayUnitOf(unit),
       remaining: left,
       booked,

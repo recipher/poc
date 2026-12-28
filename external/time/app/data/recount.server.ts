@@ -17,6 +17,7 @@ import {
   countTimeOffIn,
   standingStates,
 } from "../lib/time-off.ts";
+import { countsEveryDay } from "../lib/policies.ts";
 import {
   carryOverCauses,
   fixCarryOversAgain,
@@ -29,7 +30,7 @@ import {
   countedOf,
   countedRows,
   countsWorkingDays,
-  everyDayTypesOf,
+  daysCountedIn,
   fixedUnit,
   lockWorker,
   spansOf,
@@ -89,7 +90,8 @@ export async function beforeCalendarChange(
 
 /**
  * Recounts the Standing Time off of `workerIds` with days after `today`,
- * but leave counted in weeks or calendar days,
+ * but leave for an Arrival or an Occasion in weeks or calendar days, by the
+ * unit their Policies count it in now (`daysCountedIn`) and
  * by the calendar as it now stands in `trx`: rows of days up to today
  * stay, those after are rewritten. Time off whose total changes gets
  * its version bumped, an Edited Change by System with `cause`, and `Time
@@ -129,7 +131,7 @@ export async function recount(
     .orderBy("timeOff.id")
     .forUpdate()
     .execute();
-  const everyDay = await everyDayTypesOf(trx, workerIds);
+  const countedIn = await daysCountedIn(trx, workerIds);
   const tomorrow = addDays(today, 1);
   let announced = 0;
   for (const { typeName, ...before } of rows) {
@@ -143,16 +145,15 @@ export async function recount(
     if (!calendar) continue;
     const counted = await countedOf(trx, before.id);
     const toCome = counted.filter(({ date }) => date > today);
-    const inCalendarDays = everyDay(before.workerId, before.typeId);
-    const fresh = countTimeOffIn(
-      inCalendarDays ? "calendarDays" : "days",
-      calendar,
-      { ...before, lastDay },
-    ).days.filter(({ date }) => date > today);
+    const unit = countedIn(before);
+    const fresh = countTimeOffIn(unit, calendar, {
+      ...before,
+      lastDay,
+    }).days.filter(({ date }) => date > today);
     // In calendar days only a Worker's move from a Policy counting it
     // otherwise changes any: a day's length means nothing to them.
     if (
-      inCalendarDays
+      countsEveryDay(unit)
         ? sameDays(fresh, toCome)
         : JSON.stringify(fresh) === JSON.stringify(toCome)
     ) {
@@ -309,12 +310,12 @@ export async function recountPatternSpan(
     .orderBy("timeOff.id")
     .forUpdate()
     .execute();
-  const everyDay = await everyDayTypesOf(trx, [workerId]);
+  const countedIn = await daysCountedIn(trx, [workerId]);
   let announced = 0;
   let latest: string | undefined;
   for (const { typeName, leavingDate, ...before } of rows) {
     // No pattern changes what counts every day.
-    if (everyDay(workerId, before.typeId)) continue;
+    if (countsEveryDay(countedIn(before))) continue;
     const through = before.lastDay ?? countedThrough(today, leavingDate);
     if (through < before.firstDay) continue;
     const calendar = await calendarFor(trx, workerId, before.firstDay, through);

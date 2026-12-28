@@ -15,11 +15,7 @@ import type { DB } from "../../db/types.ts";
 import type { Adjustment, StandingDay } from "../lib/balances.ts";
 import { carryOverRecord } from "../lib/carry-overs.ts";
 import type { CarryOverHistory } from "../lib/carry-overs-explained.ts";
-import {
-  countsPerLeaveYearIn,
-  effectivePolicy,
-  stackOf,
-} from "../lib/effective-policy.ts";
+import { countsPerLeaveYearIn, stackOf } from "../lib/effective-policy.ts";
 import { leaveYearAfter, leaveYearHolding } from "../lib/leave-year.ts";
 import {
   byCounting,
@@ -74,6 +70,7 @@ import {
   type NewRollingAdjustment,
   readRollingAdjustments,
 } from "./rolling-adjustments.server.ts";
+import { effectivePolicies } from "./effective-policies.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { readLeaveYears } from "./closed-years.server.ts";
@@ -99,7 +96,7 @@ export interface NewAdjustment {
  * (`wrongUnit`), it has no reason
  * (`noReason`), Time holds no such Worker in use (`workerNotFound`), or the
  * Type doesn't count against an Entitlement in their Effective Policy
- * (`typeNotCounted`), or counts in calendar days, which takes none yet
+ * (`typeNotCounted`), or counts in calendar days, which take none
  * (`inCalendarDays`), or the Leave year it's for starts inside one that
  * has a Carry-over of the Type, which takes no new Adjustment
  * (`yearClosed`, ADR 0073).
@@ -639,14 +636,12 @@ export function createEntitlementsData(
       if (!ulid.test(input.workerId)) {
         return { ok: false, failure: "workerNotFound" };
       }
-      const [inUse, types] = await Promise.all([
-        policies.policiesInUse(),
-        policies.listTypes(),
-      ]);
       return writeThenDrain(db, undefined, async (trx) => {
         // So that a corrected Start date can't be moving the Leave year
-        // it's for, which would leave it behind (ADR 0104).
+        // it's for, which would leave it behind (ADR 0104), nor its Type be
+        // coming into calendar days, read after it.
         await lockWorker(trx, input.workerId);
+        const { policyOf } = await effectivePolicies(trx);
         const worker = await trx
           .selectFrom("workerCopies")
           .leftJoin(
@@ -664,12 +659,7 @@ export function createEntitlementsData(
           .where("workerCopies.archived", "=", false)
           .executeTakeFirst();
         if (!worker) return { ok: false, failure: "workerNotFound" };
-        const policy = effectivePolicy({
-          policies: inUse,
-          types,
-          worker,
-          accountArchived: worker.accountArchived,
-        });
+        const policy = policyOf(worker);
         const offered = policy.types.find(
           ({ type }) => type.id === input.typeId,
         );

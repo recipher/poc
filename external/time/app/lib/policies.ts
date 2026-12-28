@@ -300,10 +300,6 @@ export const leaveYearUnits = ["days", "hours", "calendarDays"] as const;
 /** The unit a Type counted per Leave year counts in, and so a Balance. */
 export type LeaveYearUnit = (typeof leaveYearUnits)[number];
 
-/** Whether `unit`, as a form or a Change holds it, is one of `leaveYearUnits`. */
-export const isLeaveYearUnit = (unit: unknown): unit is LeaveYearUnit =>
-  leaveYearUnits.some((known) => known === unit);
-
 /** The units a Type counted per Arrival may count in, weeks first. */
 export const arrivalUnits = ["weeks", "days", "hours"] as const;
 
@@ -922,6 +918,20 @@ export const hasPartsNotTaken = (
     carryOver.deficitCarries ||
     carryOver.protectedBy.length > 0 ||
     schedulingRules.length > 0);
+
+/**
+ * What a Leave year's Time off and Balance of a Type counted in `unit` today
+ * are in: the unit its Carry-over fixed as it `closed`, where the Type has
+ * come into or out of calendar days since, as a closed year's Time off is
+ * never counted again (ADR 0119).
+ */
+export const unitOfYear = <Of extends Unit>(
+  unit: Of,
+  closed: LeaveYearUnit | undefined,
+): Of | LeaveYearUnit =>
+  closed === undefined || countsEveryDay(closed) === countsEveryDay(unit)
+    ? unit
+    : closed;
 
 /** `resolved`'s way of counting per Leave year, where it may have Steps and the like. */
 export const partsTakerOf = (

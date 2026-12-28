@@ -44,7 +44,7 @@ async function carryOversTake(db: Kysely<any>, units: string) {
 export async function up(db: Kysely<any>): Promise<void> {
   // A Type counted per Leave year may be in calendar days (ADR 0119), and
   // so may the Carry-over fixed when such a year ends, though it carries
-  // nothing yet. Expand only (ADR 0012): each check takes all it took
+  // nothing. Expand only (ADR 0012): each check takes all it took
   // before, so no row changes. The server a deploy behind reads such a
   // Type as in Working days, and its write over one sets a unit it knows.
   await calendarDaysTake(db, `((${perOccasion}) or ${perLeaveYear})`);

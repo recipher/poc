@@ -49,6 +49,7 @@ import {
   yearHoldingIn,
 } from "./leave-year.ts";
 import {
+  unitOfYear,
   type Accrual,
   byCounting,
   byUnit,
@@ -257,20 +258,9 @@ const closing = (carryOvers: readonly CarryOver[], bounds: LeaveYearBounds) =>
 const sumOf = (adjustments: readonly Pick<Adjustment, "days">[]) =>
   adjustments.reduce((total, { days }) => total + days, 0);
 
-/**
- * What a Leave year's Balance is in, of a Type counted in `unit` today: the
- * unit its Carry-over `closed` was fixed in, where the Type has come into or
- * out of calendar days since, as a closed year's Time off is never counted
- * again (ADR 0119).
- */
-const unitOfYear = (
-  unit: LeaveYearUnit,
-  closed: CarryOver | undefined,
-): LeaveYearUnit => {
-  if (!closed) return unit;
-  const { unit: was = "days" } = closed;
-  return countsEveryDay(was) === countsEveryDay(unit) ? unit : was;
-};
+/** The unit `closed` was fixed in, if there is one. */
+const unitClosedIn = (closed: CarryOver | undefined) =>
+  closed && (closed.unit ?? "days");
 
 /** The Protected days `carryOvers` hold, in all. */
 const carriedProtectedOf = (carryOvers: readonly CarryOver[]) =>
@@ -876,9 +866,11 @@ export function balancesOf({
     if (!counting) return [];
     const unit = unitOfYear(
       counting.unit ?? "days",
-      closing(
-        carryOvers.filter(({ typeId }) => typeId === type.id),
-        bounds,
+      unitClosedIn(
+        closing(
+          carryOvers.filter(({ typeId }) => typeId === type.id),
+          bounds,
+        ),
       ),
     );
     // Each day as its unit counts it.
@@ -1063,6 +1055,8 @@ function coveredOf(
   for (const day of days) {
     if (!protectors.has(day.typeId)) continue;
     if (day.date < bounds.start || day.date > bounds.end) continue;
+    // In calendar days, one that isn't a Working day has no length.
+    if (day.minutes === 0) continue;
     covered += day.amount;
   }
   return covered;
