@@ -1,6 +1,7 @@
 import type { Seed } from "@poc/db";
 
 import { seedCopies } from "./seed-copies.ts";
+import { seedFileRequests } from "./seed-file-requests.ts";
 import type { DB } from "./types.ts";
 
 /**
@@ -16,4 +17,5 @@ export const seed: Seed<DB> = async () => {};
  */
 export const localSeed: Seed<DB> = async (db) => {
   await seedCopies(db);
+  await seedFileRequests(db);
 };

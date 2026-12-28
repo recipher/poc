@@ -2,7 +2,11 @@
 import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
 
+import { administratorGrants } from "@poc/fga/testing";
+
 import { receive } from "../app/data/receive.server.ts";
+import { filesDataOf } from "../app/test/data.ts";
+import { testStorage } from "../app/test/storage.ts";
 import { workerEvent, workerRecord } from "../app/test/events.ts";
 import { localSeed } from "./seed.ts";
 import type { DB } from "./types.ts";
@@ -152,6 +156,19 @@ describe("Files' local seed", () => {
 
     expect(legalEntities).toHaveLength(12);
     expect(legalEntities.every(({ name }) => name !== null)).toBe(true);
+  });
+
+  it("holds File requests Open, overdue, Completed and Cancelled, once each", async () => {
+    await localSeed(db);
+    const files = filesDataOf(db, await testStorage(), {
+      grants: administratorGrants(),
+    });
+
+    const { fileRequests } = await files.listFileRequests();
+
+    expect(
+      fileRequests.map(({ status, overdue }) => (overdue ? "overdue" : status)),
+    ).toEqual(["overdue", "open", "cancelled", "completed"]);
   });
 
   it("gives way to any Event, and never rolls one back", async () => {
