@@ -35,7 +35,7 @@ export interface OwnFileRequestPage {
 }
 
 /** The Open ones asked of `own`, the User's Counterparties. */
-const openTo = (db: Kysely<DB>, own: readonly OwnCounterparty[]) =>
+export const openTo = (db: Kysely<DB>, own: readonly OwnCounterparty[]) =>
   fileRequestRows(db)
     .where("fileRequests.status", "=", "open")
     .where((eb) =>

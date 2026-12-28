@@ -16,9 +16,9 @@ import { slug } from "./slug";
  * this reads them as a Platform App does. Impersonation (ADR 0015) is on only
  * on a dev server with `POC_IMPERSONATE` set and both its links, which `qa`
  * lacks: in Shell mode Files honours the one the Shell started, and in
- * Isolation it starts and ends them itself. With the platform's
- * `HomeCredential` link it checks the credential Home proves the User with, at
- * `/home` alone (ADR 0107).
+ * Isolation it starts and ends them itself. With the platform's `Credential`
+ * link it checks the credential the Shell proves the User with (ADR 0091), and
+ * with `HomeCredential` Home's, at `/home` alone (ADR 0107).
  */
 export const auth = appAuth(slug, {
   // In Isolation, it signs in and out as an Isolated App (ADR 0006).

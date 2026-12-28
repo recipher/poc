@@ -180,6 +180,15 @@ export const isWith =
       ),
     );
 
+/**
+ * Every Transfer the people of `own` may know of, whichever side sent it.
+ * Give it only what `listOwnCounterparties` answers.
+ */
+export const ownTransferRows = (
+  db: Kysely<DB>,
+  own: readonly OwnCounterparty[],
+) => transferRows(db).where(isWith(own)).where(seenBy("counterparty"));
+
 async function readPage(
   db: Kysely<DB>,
   own: readonly OwnCounterparty[],
@@ -187,10 +196,11 @@ async function readPage(
   direction: TransferDirection,
   page: number,
 ): Promise<OwnTransferPage> {
-  const theirs = transferRows(db)
-    .where("transfers.direction", "=", direction)
-    .where(isWith(own))
-    .where(seenBy("counterparty"));
+  const theirs = ownTransferRows(db, own).where(
+    "transfers.direction",
+    "=",
+    direction,
+  );
   const { count } = await db
     .selectFrom(theirs.as("transfer"))
     .select((eb) => eb.fn.countAll<string>().as("count"))

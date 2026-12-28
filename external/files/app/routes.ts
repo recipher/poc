@@ -36,6 +36,10 @@ export default [
   route("requests/:fileRequestId/erase", "routes/file-request-erase.ts"),
   // What Home's server reads.
   route("home", "routes/home-summary.ts"),
+  // Files' Tools, for the Shell's server and the MCP gateway alone: listed,
+  // and run by name (ADRs 0091 and 0101).
+  route("tools", "routes/tools.ts"),
+  route("tools/:name", "routes/tool.ts"),
   route("auth/*", "routes/auth.ts"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

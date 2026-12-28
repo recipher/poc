@@ -55,6 +55,15 @@ import {
   readFileRequest,
   updateFileRequest,
 } from "./file-requests.server.ts";
+import {
+  findFileRequests,
+  findTransfers,
+  type FileRequestsAsked,
+  type Found,
+  type FoundFileRequest,
+  type FoundTransfer,
+  type TransfersAsked,
+} from "./finding.server.ts";
 import type { FileStorage, SignedUpload } from "./file-storage.server.ts";
 import { giveTransferTeam } from "./giving-team.server.ts";
 import { listOwnCopies, type OwnCopies } from "./own-copies.server.ts";
@@ -110,6 +119,8 @@ export type {
   Download,
   Everything,
   FileRequest,
+  FoundFileRequest,
+  FoundTransfer,
   RequestedFrom,
   Mistake,
   Named,
@@ -180,6 +191,16 @@ export interface FilesData {
    * first: their Operations teams', or every one for an Administrator.
    */
   listEverything(asked?: EverythingAsked): Promise<Everything>;
+  /**
+   * A page of every Transfer the User's own pages show them, whichever side
+   * of it they're on, newest first, with nothing of what was in one: for
+   * the Tools.
+   */
+  findTransfers(asked?: TransfersAsked): Promise<Found<FoundTransfer>>;
+  /**
+   * The same of File requests, the Open ones first and then the soonest due.
+   */
+  findFileRequests(asked?: FileRequestsAsked): Promise<Found<FoundFileRequest>>;
   /**
    * One Counterparty and page `page` of everything exchanged with it, or
    * `undefined` when the User may see nothing that was.
@@ -375,6 +396,10 @@ export function createFilesData(
         account,
       }),
     listEverything: (asked = {}) => listEverything(db, asker, asked),
+    findTransfers: async (asked = {}) =>
+      findTransfers(db, asker, await ownCounterparties(), asked),
+    findFileRequests: async (asked = {}) =>
+      findFileRequests(db, asker, await ownCounterparties(), asked),
     readCounterparty: (counterparty, page = 1) =>
       readCounterparty(sender, counterparty, page),
     readTransfer: (id) => readTransfer(db, asker, user.id, id),

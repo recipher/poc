@@ -24,6 +24,7 @@ import {
   type Teams,
 } from "./entries.server.ts";
 import { snapshot } from "./snapshot.server.ts";
+import { eachWordIn } from "./words.server.ts";
 
 /** What someone may filter a column by. */
 export interface FilterOption {
@@ -53,15 +54,7 @@ const legalEntityKey = sql<string>`coalesce(legal_entity_id, ${noLegalEntity})`;
 /** Whether an entry has every one of `words`, in no order. */
 const matches = (eb: NamedEb, words: string) =>
   eb.and(
-    words
-      .split(/\s+/)
-      .filter(Boolean)
-      .map(
-        (word) =>
-          sql<boolean>`position(lower(${word}::text) in lower(
-            concat_ws(chr(10), title, who, legal_name)
-          )) > 0`,
-      ),
+    eachWordIn(sql<string>`concat_ws(chr(10), title, who, legal_name)`, words),
   );
 
 /** Whether an entry passes each column's filter. */

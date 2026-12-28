@@ -64,6 +64,7 @@ export const apps = [
     label: "Files",
     icon: FolderArrowDownIcon,
     gated: true,
+    tools: true,
   },
   {
     slug: "holidays",
