@@ -110,6 +110,59 @@ describe("in a Policy", async () => {
     cleanup();
   });
 
+  it("says which days count, the rest day Sunday unless another is chosen, in its cell and its Changes", async () => {
+    const { id } = await offered("Vacaciones");
+    const form = await opened("Vacaciones");
+    expect(form.queryByRole("group", { name: "Which days count" })).toBeNull();
+
+    fireEvent.click(form.getByRole("radio", { name: /^Calendar days/ }));
+    const days = within(form.getByRole("group", { name: "Which days count" }));
+    expect(
+      days.getByRole("radio", { name: /^Every day\s?Weekends/ }),
+    ).toBeChecked();
+    expect(days.queryByLabelText("Weekly rest day")).toBeNull();
+    fireEvent.click(days.getByRole("radio", { name: /weekly rest day/ }));
+    expect(days.getByLabelText("Weekly rest day")).toHaveTextContent("Sunday");
+    fireEvent.change(form.getByLabelText("Allowance"), {
+      target: { value: "20" },
+    });
+    await saved();
+
+    expect((await policies.defaultPolicy()).entries[id]).toMatchObject({
+      counting: { dayCount: { days: "exceptHolidaysAndRestDay", restDay: 7 } },
+    });
+    const table = await grid("Default");
+    const cell = await table.findByRole("button", { name: /^Vacaciones: / });
+    expect(cell).toHaveTextContent(
+      "Counting every day except Holidays and Sundays",
+    );
+    expect(cell).toHaveAccessibleName(
+      /counting every day except Holidays and Sundays/,
+    );
+    cleanup();
+
+    open("/policies/default?view=changes");
+    expect(
+      (
+        await screen.findAllByText(
+          /20 calendar days a year.*counting every day except Holidays and Sundays/,
+        )
+      )[0],
+    ).toBeVisible();
+    cleanup();
+
+    const again = await opened("Vacaciones");
+    expect(again.getByRole("radio", { name: /weekly rest day/ })).toBeChecked();
+    fireEvent.click(
+      again.getByRole("radio", { name: /^Every day\s?Weekends/ }),
+    );
+    await saved();
+    expect((await policies.defaultPolicy()).entries[id]).not.toHaveProperty(
+      "counting.dayCount",
+    );
+    cleanup();
+  });
+
   it("goes back to days where it's counted a way that isn't in calendar days yet", async () => {
     const { id } = await offered("Congés roulants");
     await policies.setPolicyType(policyId, id, calendarDays(30));
@@ -198,6 +251,51 @@ describe("for a Worker", () => {
     );
     expect(form.getAllByText(/\b4 calendar days\b/)[0]).toBeVisible();
     expect(form.queryByLabelText(/afternoon|midday/i)).toBeNull();
+    cleanup();
+  });
+
+  it("says which days inside the leave don't count", async () => {
+    const added = await policies.addType({
+      name: "Licencia",
+      family: "leave",
+    });
+    if (!added.ok) throw new Error("Licencia was refused");
+    const settings = calendarDays(20);
+    const { id } = await policies.defaultPolicy();
+    await policies.setPolicyType(id, added.value.id, {
+      ...settings,
+      counting: {
+        ...settings.counting,
+        dayCount: { days: "exceptHolidaysAndRestDay", restDay: 7 },
+      } as TypeSettings["counting"],
+    });
+    renderAt("/my-time-off/2026", data, {
+      email: oliver.email,
+      grants: { [`worker:${oliver.id}`]: ["can_view", "owner"] } as Grants,
+      policies,
+      timeOff,
+      today,
+    });
+
+    // Friday 28 to Monday 31 August 2026, the Summer Bank Holiday.
+    await screen.findByRole("region", { name: "August 2026" });
+    fireEvent.click(screen.getByLabelText(/^Friday 28 August 2026:/));
+    fireEvent.click(screen.getByLabelText(/^Monday 31 August 2026:/));
+    const form = within(
+      within(
+        await screen.findByRole("dialog", { name: "Request time off" }),
+      ).getByRole("form", { name: "Time off" }),
+    );
+    fireEvent.keyDown(form.getByLabelText("Type"), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("option", { name: /^Licencia/ }));
+
+    const counts = within(form.getByRole("region", { name: "What it counts" }));
+    expect(counts.getByText(/^Counts/)).toHaveTextContent(
+      "Counts 2 calendar days, every day except Holidays and Sundays",
+    );
+    expect(counts.getByText(/^Not counted:/)).toHaveTextContent(
+      /^Not counted: 1 Sunday, .*Bank Holiday \(Holiday\)$/,
+    );
     cleanup();
   });
 

@@ -116,6 +116,18 @@ function timesheetChangeValue(value: unknown) {
   return rawValue(value);
 }
 
+/**
+ * What a Policy Change holds of the template it was adopted from, as the
+ * Changes view says it: "Chile’s template, version 1".
+ */
+function templateChangeValue(value: unknown) {
+  if (value === null || value === undefined) return "No template";
+  const { code, version } = value as Record<string, unknown>;
+  return typeof code === "string" && typeof version === "number"
+    ? `${isCountry(code) ? countryName(code) : code}’s template, version ${version}`
+    : rawValue(value);
+}
+
 /** How the Changes view shows each field of a Policy's and a Type's Changes. */
 function fieldsOf({
   typeNames,
@@ -170,6 +182,7 @@ function fieldsOf({
           : rawValue(value);
       },
     },
+    template: { label: "Adopted from", format: templateChangeValue },
     name: { label: "Name" },
     family: {
       label: "Family",

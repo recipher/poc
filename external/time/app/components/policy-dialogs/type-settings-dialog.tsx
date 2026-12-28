@@ -544,6 +544,8 @@ function TypeSettingsForm({
           onUnit={changeUnit}
           inherits={inherits}
           inherited={inheritable ? inherited : undefined}
+          dayCount={(perYear ?? abovePerYear)?.dayCount}
+          values={values}
           errors={errors}
         />
         {counts !== "arrival" && (

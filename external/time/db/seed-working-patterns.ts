@@ -9,6 +9,7 @@ import { createWorkingPatternsData } from "../app/data/working-patterns.server.t
 import { addDays, partsOf } from "../app/lib/days.ts";
 import { noCarryOver } from "../app/lib/policies.ts";
 import { mondayOf } from "../app/lib/timesheet.ts";
+import { ofNoRegion } from "./seed-policies.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import {
   dateCarryOverChanges,
@@ -69,6 +70,7 @@ async function nothingSetYet(db: Kysely<DB>) {
   const standardDay = await db
     .selectFrom("policies")
     .select("id")
+    .where("region", "is", null)
     .where("country", "is not", null)
     .where("standardDayMinutes", "is not", null)
     .limit(1)
@@ -77,6 +79,7 @@ async function nothingSetYet(db: Kysely<DB>) {
   const hours = await db
     .selectFrom("policyTypes")
     .select("policyId")
+    .where("policyId", "in", ofNoRegion(db))
     .where("unit", "=", "hours")
     .limit(1)
     .executeTakeFirst();

@@ -10,15 +10,23 @@ import { useId } from "react";
 import type { ListedPolicy } from "../../data/policies-data";
 import { tickClass } from "../../lib/dialog-form";
 import type { PolicyPageData } from "../../data/policy-page.server";
+import type { AdoptableTemplate } from "../../lib/country-templates/template";
+import { shortDayText } from "../../lib/days";
 import { listedName, type SetupDraft } from "./copied-policy";
+import { TemplateNotes } from "./template-notes";
 import { changeCount } from "./use-policy-setup";
 
 /**
- * The wizard's first step: start from nothing, or from a copy of what
- * another Policy, one of `sources`, sets itself.
+ * The wizard's first step: start from nothing, from the Country's template
+ * where it has one, with what it rests on, or from a copy of what another
+ * Policy, one of `sources`, sets itself.
  */
 export function StartStep({
   parentName,
+  title,
+  template,
+  adopting,
+  onTemplate,
   sources,
   sourceId,
   source,
@@ -28,6 +36,13 @@ export function StartStep({
   onNothing,
 }: {
   parentName: string;
+  /** The new Policy's name. */
+  title: string;
+  /** The Country's template, once loaded, if it has one. */
+  template: AdoptableTemplate | undefined;
+  /** Whether the setup was started from it. */
+  adopting: boolean;
+  onTemplate: () => void;
   /** The Policies that may be copied. */
   sources: ListedPolicy[];
   sourceId: string | undefined;
@@ -47,11 +62,24 @@ export function StartStep({
           type="radio"
           name={`${id}-start`}
           className={tickClass}
-          checked={sourceId === undefined}
+          checked={sourceId === undefined && !adopting}
           onChange={onNothing}
         />
         Nothing: everything as {parentName}’s
       </label>
+      {template && (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="radio"
+            name={`${id}-start`}
+            className={tickClass}
+            checked={adopting}
+            onChange={onTemplate}
+          />
+          {title}’s template: the least its law gives, as of{" "}
+          {shortDayText(template.lawAsOf)}
+        </label>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -88,6 +116,7 @@ export function StartStep({
               : `Copies ${changeCount(setup)} ${changeCount(setup) === 1 ? "setting" : "settings"} from ${listedName(source)}. Change or drop any of them in the next steps.`}
         </p>
       )}
+      {template && adopting && <TemplateNotes template={template} />}
     </fieldset>
   );
 }

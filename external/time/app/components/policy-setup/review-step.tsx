@@ -17,12 +17,13 @@ import type { SetupDraft } from "./copied-policy";
 
 /**
  * The wizard's last step: every change `setup` makes, with what it
- * replaces, how many Workers' Leave years it moves, which one copied from
+ * replaces, how many Workers it reaches and whose Leave years it moves, which one copied from
  * another Policy says only here, and why the action refused to add the Policy, if it did.
  */
 export function ReviewStep({
   title,
   setup,
+  reaches,
   inherited,
   moving,
   types,
@@ -35,6 +36,8 @@ export function ReviewStep({
   /** The new Policy's name. */
   title: string;
   setup: SetupDraft;
+  /** How many Workers it will be a layer of, once loaded. */
+  reaches: number | undefined;
   /** What the Policies above give, the Leave year once loaded. */
   inherited: {
     leaveYear: LeaveYear | undefined;
@@ -98,6 +101,11 @@ export function ReviewStep({
         {changes.length === 0
           ? "changing nothing: it inherits everything, as Add makes it."
           : "with:"}
+      </p>
+      <p className="text-sm">
+        {reaches === undefined
+          ? "Counting the Workers it reaches…"
+          : `It reaches ${reaches === 1 ? "1 Worker" : `${reaches} Workers`} as soon as it’s added.`}
       </p>
       {changes.length > 0 && (
         <ul

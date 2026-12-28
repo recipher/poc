@@ -44,6 +44,7 @@ export function createPolicyReads(
         .select("id")
         .where("country", "=", country)
         .where("accountId", accountId === null ? "is" : "=", accountId)
+        .where("region", "is", null)
         .where("removed", "=", false)
         .executeTakeFirst();
       return row && readPolicy(db, row.id);
@@ -91,6 +92,7 @@ export function createPolicyReads(
             .as("workers"),
         ])
         .where("policies.removed", "=", false)
+        .where("policies.region", "is", null)
         .execute();
       const listed = rows.map((row) => ({
         ...row,

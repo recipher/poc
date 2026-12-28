@@ -62,6 +62,7 @@ async function nothingSetYet(db: Kysely<DB>) {
   const setting = await db
     .selectFrom("policies")
     .select("id")
+    .where("region", "is", null)
     .where((eb) =>
       eb.or([
         eb.and([

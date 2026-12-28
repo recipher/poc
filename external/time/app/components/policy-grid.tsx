@@ -57,6 +57,7 @@ import {
   timesheetText,
   type Type,
   waitingPeriodLengthText,
+  countsDaysText,
   givesWholeFirstYear,
   wholeFirstYearText,
   windowText,
@@ -131,6 +132,7 @@ function EntryCell({
       {byCounting<ReactNode>(resolved.settings.counting, {
         none: () => <ApprovalLine resolved={resolved} setHere={setHere} />,
         leaveYear: ({
+          dayCount,
           carryOver,
           unit = "days",
           proRate,
@@ -147,6 +149,9 @@ function EntryCell({
               )}
             >
               {[
+                ...(unit === "calendarDays"
+                  ? [upperFirst(countsDaysText({ unit, dayCount })!)]
+                  : []),
                 ...(countsEveryDay(unit) ? [] : [proRateText(proRate)]),
                 ...(accrual === "monthly" ? ["Earned monthly"] : []),
                 ...(waitingPeriod && waitingPeriod !== "none"

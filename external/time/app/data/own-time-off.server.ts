@@ -10,6 +10,7 @@ import { storeKey } from "@poc/tools/keys";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import type { CountedIn } from "../lib/day-counts.ts";
 import {
   arrivalEditProblem,
   type ArrivalFacts,
@@ -65,7 +66,8 @@ import {
   outsideFailure,
   overlapping,
   type OverlappingTimeOff,
-  policyUnitOf,
+  countsNothing,
+  policyCountedIn,
   type RecordingOptions,
   type TimeOff,
   type TimeOffWorker,
@@ -146,6 +148,7 @@ export type AddTimeOffResult =
       | "noHalfDays"
       | "notASpan"
       | "noWorkingDays"
+      | "noDaysCounted"
       | OccasionFailure
     >
   | { ok: false; failure: "tooFarBack"; earliest: string }
@@ -176,6 +179,7 @@ export type ChangeTimeOffResult =
       | "unchanged"
       | "notGivingBack"
       | "noWorkingDays"
+      | "noDaysCounted"
       | "noHalfDays"
     >
   | { ok: false; failure: "tooFarBack"; earliest: string }
@@ -442,12 +446,13 @@ export function createOwnTimeOffWrites(
         );
         if (!found.ok) return found;
         const its = found.value;
-        const unit =
-          arrival?.setting.unit ??
-          its?.unit ??
+        const counts: CountedIn =
+          arrival?.setting ??
+          its ??
           // Under the lock, as a switch into or out of calendar days takes
           // it too, so what's counted is what that sees.
-          (await policyUnitOf(trx, { ...input, workerId: worker.id }));
+          (await policyCountedIn(trx, { ...input, workerId: worker.id }));
+        const { unit } = counts;
         if (
           countsEveryDay(unit) &&
           (input.startsAfternoon || input.endsMorning)
@@ -469,9 +474,9 @@ export function createOwnTimeOffWrites(
             };
           }
         }
-        const counted = countTimeOffIn(unit, calendar, input);
+        const counted = countTimeOffIn(counts, calendar, input);
         if (counted.total === 0) {
-          return { ok: false, failure: "noWorkingDays" };
+          return countsNothing(counts);
         }
         const overlap = await refusedOverlap(trx);
         if (overlap) return overlap;

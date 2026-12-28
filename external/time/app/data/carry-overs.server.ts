@@ -19,6 +19,7 @@ import {
   type CarryOverPart,
   partsTotalOf,
 } from "../lib/carry-overs.ts";
+import { dayCountColumns, dayCountOf } from "../lib/day-counts.ts";
 import { addDays } from "../lib/days.ts";
 import type { EffectivePolicy } from "../lib/effective-policy.ts";
 import { groupedBy } from "../lib/grouped.ts";
@@ -341,6 +342,9 @@ async function makeWorkerCarryOvers(
         // Its Policy's, whether or not it reached into the year (ADR 0098).
         ...waitingPeriodColumns(waitingPeriodIn(counting.waitingPeriod)),
         wholeFirstYear: givesWholeFirstYear(counting),
+        ...dayCountColumns(
+          dayCountOf({ unit: balance.unit, dayCount: counting.dayCount }),
+        ),
         // Only on monthly Accrual, the one way a Type is paused (ADR 0097).
         pausedBy:
           counting.accrual === "monthly" ? [...(counting.pausedBy ?? [])] : [],

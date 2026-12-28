@@ -58,6 +58,7 @@ export type CorrectTimeOffResult =
       | "notASpan"
       | "unchanged"
       | "noWorkingDays"
+      | "noDaysCounted"
       | "noHalfDays"
     >
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }

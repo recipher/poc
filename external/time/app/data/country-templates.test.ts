@@ -1,0 +1,375 @@
+// @vitest-environment node
+import { readdirSync } from "node:fs";
+
+import { newId } from "@poc/db";
+import { testDb } from "@poc/db/testing";
+import type { TimeEvent, TimeTypeEvent, WorkerRecord } from "@poc/events";
+import { memoryPublisher } from "@poc/events/server";
+import { readHistory } from "@poc/history";
+import { countryName, type Country } from "@poc/ui/lib/countries";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import type { DB } from "../../db/types.ts";
+import { adoptable, typesNamedIn } from "../lib/country-templates/adopting.ts";
+import {
+  countryTemplates,
+  templateFor,
+} from "../lib/country-templates/index.ts";
+import {
+  type CountryTemplate,
+  isTemplateTypeKey,
+  templateTypeKeys,
+  templateTypes,
+} from "../lib/country-templates/template.ts";
+import { isIsoDate } from "../lib/days.ts";
+import { earnedBy } from "../lib/balances.ts";
+import { makeCarryOvers } from "./carry-overs.server.ts";
+import { createEntitlementsData } from "./entitlements.server.ts";
+import { createPoliciesData } from "./policies.server.ts";
+import type { PolicySetup } from "./policies-data.ts";
+import { policySetupInput } from "./policy-input.server.ts";
+import { receive } from "./receive.server.ts";
+
+// Country templates (ADR 0120): every one is held to what a saved Policy is,
+// then adopted into an ordinary Country Policy that reads back the same.
+
+const db = await testDb<DB>();
+const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
+const publisher = memoryPublisher<TimeEvent>();
+const policies = createPoliciesData(db, alice, publisher);
+const today = "2026-12-28";
+
+/** `template` among the Types there are now, ready to adopt. */
+const ready = async (template: CountryTemplate) =>
+  adoptable(template, await policies.listTypes(), newId);
+
+/** `setup` as the wizard sends it and the action reads it, or a failure. */
+function sent(setup: PolicySetup) {
+  const read = policySetupInput.safeParse(JSON.stringify(setup));
+  if (!read.success) throw read.error;
+  return read.data;
+}
+
+/** Adopts `country`'s template as it stands, or fails the case. */
+async function adopted(country: Country) {
+  const { setup } = await ready(templateFor(country)!);
+  const added = await policies.addPolicyWith(country, null, sent(setup), today);
+  if (!added.ok) throw new Error(`${country}: ${JSON.stringify(added)}`);
+  return { setup, policy: added.value };
+}
+
+const history = async (id: string) =>
+  (await readHistory(db, { record: "policy", id })).changes;
+
+// Each case starts with no Type and no Country Policy.
+beforeEach(async () => {
+  const owner = await testDb<DB>({ owner: true });
+  for (const table of ["policyTypeCountingSince", "policyTypes"] as const) {
+    await owner
+      .deleteFrom(table)
+      .where("policyId", "in", (eb) =>
+        eb.selectFrom("policies").select("id").where("country", "is not", null),
+      )
+      .execute();
+  }
+  await owner.deleteFrom("policies").where("country", "is not", null).execute();
+  publisher.published.length = 0;
+});
+
+describe("the list of templates", () => {
+  it("has every file in countries/, once, named by its Country's code", () => {
+    const files = readdirSync(
+      new URL("../lib/country-templates/countries/", import.meta.url),
+    ).map((file) => file.replace(/\.ts$/, "").toUpperCase());
+
+    expect(countryTemplates.map(({ country }) => country).sort()).toEqual(
+      files.sort(),
+    );
+  });
+});
+
+describe.each(countryTemplates.map((template) => [template.country, template]))(
+  "%s's template",
+  (country, template) => {
+    it("says what it rests on: its version, and sources opened on a date", () => {
+      expect(countryName(country)).toBeTruthy();
+      expect(template.version).toSatisfy(
+        (version: number) => Number.isInteger(version) && version >= 1,
+      );
+      expect(isIsoDate(template.lawAsOf)).toBe(true);
+      expect(template.sources.length).toBeGreaterThan(0);
+      for (const { url, what, checked } of template.sources) {
+        expect(url).toMatch(/^https?:\/\/\S+$/);
+        expect(what.trim()).not.toBe("");
+        expect(isIsoDate(checked), `${url} has a date checked`).toBe(true);
+      }
+    });
+
+    it("names only the six Types, and leaves nothing it counts to the layers above", () => {
+      const { entries, holidays } = template.setup;
+      expect(Object.keys(entries).sort()).toEqual([...templateTypeKeys].sort());
+      const set = Object.fromEntries(
+        Object.entries(entries).flatMap(([key, entry]) =>
+          entry === "none" ? [] : [[key, entry]],
+        ),
+      );
+      for (const key of typesNamedIn({ holidays, entries: set })) {
+        expect(isTemplateTypeKey(key) && entries[key], key).toBeTypeOf(
+          "object",
+        );
+      }
+      for (const [key, { counting }] of Object.entries(set)) {
+        if (counting.per === "none") continue;
+        expect(counting.unit, `${key} sets its Unit`).toBeTruthy();
+        if (counting.per !== "leaveYear") continue;
+        expect(counting.accrual, `${key} sets its Accrual`).toBeTruthy();
+        expect(counting.waitingPeriod, `${key} sets one or none`).toBeTruthy();
+        if (counting.unit !== "calendarDays") {
+          expect(counting.proRate, `${key} says`).toBeTypeOf("boolean");
+        }
+        if (counting.accrual === "upfront") {
+          expect(counting.wholeFirstYear, `${key} says`).toBeTypeOf("boolean");
+        }
+      }
+    });
+
+    it("passes what a saved Policy does, and is adopted as it's written", async () => {
+      const { setup, policy } = await adopted(country);
+
+      expect(sent(setup).entries).toEqual(setup.entries);
+      expect(policy).toMatchObject({
+        country,
+        accountId: null,
+        leaveYear: setup.leaveYear,
+        holidays: setup.holidays,
+        timesheet: setup.timesheet,
+        template: { code: country, version: template.version },
+      });
+      expect(policy.entries).toEqual(setup.entries);
+    });
+  },
+);
+
+describe("adopting a template", () => {
+  it("says which template and version it's from in its Added Change, and adds its Types with their Events", async () => {
+    // The first case to adopt may not be this one, so its Types may be there.
+    const before = await policies.listTypes();
+    const { policy } = await adopted("CL");
+
+    const changes = await history(policy.id);
+    expect(changes.at(-1)).toMatchObject({
+      kind: "added",
+      after: { country: "CL", template: { code: "CL", version: 1 } },
+    });
+    const types = await policies.listTypes();
+    expect(types.map(({ name }) => name)).toEqual(
+      expect.arrayContaining(
+        Object.values(templateTypes).map(({ name }) => name),
+      ),
+    );
+    expect(
+      publisher.published
+        .filter(({ detailType }) => detailType === "Type added")
+        .map((event) => (event as TimeTypeEvent).detail.type.id)
+        .sort(),
+    ).toEqual(
+      types
+        .filter(({ id }) => !before.some((type) => type.id === id))
+        .map(({ id }) => id)
+        .sort(),
+    );
+  });
+
+  it("uses a Type of the same name, ignoring case, and adds none it doesn't set", async () => {
+    await adopted("CL");
+    const annual = (await policies.listTypes()).find(
+      ({ name }) => name === "Annual leave",
+    )!;
+    await policies.renameType(annual.id, "ANNUAL Leave");
+
+    const { setup, policy } = await adopted("DK");
+
+    expect(setup.newTypes).toEqual([]);
+    expect(policy.entries).toHaveProperty(annual.id);
+    await policies.renameType(annual.id, "Annual leave");
+  });
+
+  it("takes a Type added meanwhile under one of its names, rather than fail", async () => {
+    const marriage = async () =>
+      (await policies.listTypes()).find(
+        ({ name }) => name.toLowerCase() === "marriage leave",
+      );
+    const there = await marriage();
+    if (there) await policies.renameType(there.id, "Weddings");
+    const { setup } = await ready(templateFor("CL")!);
+    const meanwhile = await policies.addType({
+      name: "MARRIAGE leave",
+      family: "leave",
+    });
+    if (!meanwhile.ok) throw new Error("The Type was refused");
+
+    const added = await policies.addPolicyWith("CL", null, sent(setup), today);
+
+    expect(added).toMatchObject({ ok: true });
+    expect((await policies.policyAt("CL", null))!.entries).toMatchObject({
+      [meanwhile.value.id]: { counting: { per: "occasion", unit: "days" } },
+    });
+  });
+
+  it("adds no new Type the setup no longer sets", async () => {
+    const { setup } = await ready(templateFor("NZ")!);
+    const extra = { id: newId(), name: "Unwanted leave", family: "leave" };
+
+    await policies.addPolicyWith(
+      "NZ",
+      null,
+      sent({ ...setup, newTypes: [...setup.newTypes, extra] } as PolicySetup),
+      today,
+    );
+
+    expect((await policies.listTypes()).map(({ name }) => name)).not.toContain(
+      "Unwanted leave",
+    );
+  });
+
+  it("points out a Type that's Archived, leaving it and what others say of it out", async () => {
+    await adopted("DK");
+    const sickness = (await policies.listTypes()).find(
+      ({ name }) => name === "Sickness",
+    )!;
+    await policies.setTypeArchived(sickness.id, true);
+
+    const { archived, setup } = await ready(templateFor("DK")!);
+
+    expect(archived).toEqual(["Sickness"]);
+    expect(typesNamedIn(setup)).not.toContain(sickness.id);
+    await policies.setTypeArchived(sickness.id, false);
+  });
+
+  it("leaves an ordinary Policy, which forgets it once removed and added again from nothing", async () => {
+    const { policy } = await adopted("NZ");
+    for (const typeId of Object.keys(policy.entries)) {
+      expect(await policies.clearPolicyType(policy.id, typeId)).toMatchObject({
+        ok: true,
+      });
+    }
+    await policies.setLeaveYear(policy.id, null);
+    await policies.setHolidays(policy.id, null, today);
+    expect(await policies.removePolicy(policy.id)).toMatchObject({ ok: true });
+
+    await policies.addPolicy("NZ", null);
+
+    expect(await policies.policyAt("NZ", null)).toMatchObject({
+      id: policy.id,
+      template: null,
+    });
+  });
+});
+
+describe("the law, as a Worker has it", () => {
+  let ids = 0;
+  const idOf = (tag: string) =>
+    `01KH000000000000000000${tag}${String((ids += 1)).padStart(3, "0")}`;
+
+  /** Receives a Worker in `country`, on its template, employed from `startDate`. */
+  async function received(
+    country: Country,
+    startDate: string,
+    serviceDate: string | null = null,
+  ) {
+    if (!(await policies.policyAt(country, null))) await adopted(country);
+    const worker = {
+      id: idOf("W"),
+      name: "Ada Lovelace",
+      role: "Engineer",
+      location: "Somewhere",
+      status: "Active",
+      email: `ada${ids}@example.com`,
+      country,
+      region: null,
+      startDate,
+      serviceDate,
+      accountId: null,
+      payGroupId: null,
+      archived: false,
+      version: 1,
+      updatedAt: "2027-01-01T10:00:00.000Z",
+      updatedBy: alice,
+    } as WorkerRecord;
+    await receive(
+      db,
+      {
+        source: "poc.worker",
+        detailType: "Worker changed",
+        detail: { id: idOf("E"), by: alice, worker },
+      } as Parameters<typeof receive>[1],
+      startDate,
+    );
+    return worker.id;
+  }
+
+  const entitlements = createEntitlementsData(db, alice, publisher);
+
+  /** What the Worker has of the Type `name` on `on`, taking nothing, carried days too. */
+  async function theirs(workerId: string, name: string, on: string) {
+    await makeCarryOvers(db, on);
+    const figures = await entitlements.leaveYearFigures([workerId], {
+      today: on,
+    });
+    const balance = figures
+      .get(workerId)!
+      .years[0]!.balances.find(({ type }) => type.name === name)!;
+    return earnedBy(balance, on);
+  }
+
+  it("Chile: nothing in the first year, 15 days on the anniversary, 16 after 13 years with earlier employers", async () => {
+    const joiner = await received("CL", "2027-01-04");
+    const experienced = await received("CL", "2027-01-04", "2017-01-04");
+
+    expect(await theirs(joiner, "Annual leave", "2027-12-31")).toBe(0);
+    expect(await theirs(joiner, "Annual leave", "2028-01-04")).toBe(15);
+    expect(await theirs(experienced, "Annual leave", "2028-01-04")).toBe(15);
+    // Two years' leave at most, the second with its extra day.
+    expect(await theirs(experienced, "Annual leave", "2030-01-04")).toBe(31);
+  });
+
+  it("New Zealand: 4 weeks after each 12 months, never behind", async () => {
+    const early = await received("NZ", "2027-01-04");
+    const late = await received("NZ", "2027-01-31");
+
+    expect(await theirs(early, "Annual leave", "2028-01-03")).toBe(0);
+    for (const [worker, day] of [
+      [early, "01-04"],
+      [late, "01-31"],
+    ] as const) {
+      for (const [year, weeks] of [
+        ["2028", 4],
+        ["2029", 8],
+        ["2030", 12],
+      ] as const) {
+        expect(
+          await theirs(worker, "Annual leave", `${year}-${day}`),
+        ).toBeGreaterThanOrEqual(weeks * 5);
+      }
+    }
+  });
+
+  it("New Zealand: 10 days' sick leave after 6 months, 20 at most", async () => {
+    const worker = await received("NZ", "2027-01-04");
+
+    expect(await theirs(worker, "Sickness", "2027-07-03")).toBe(0);
+    expect(await theirs(worker, "Sickness", "2027-07-04")).toBe(10);
+    expect(await theirs(worker, "Sickness", "2028-07-04")).toBe(20);
+    expect(await theirs(worker, "Sickness", "2029-07-04")).toBe(20);
+  });
+
+  it("Denmark: 2.08 days a month from 1 September, each year's to take by 31 December of the next", async () => {
+    const worker = await received("DK", "2027-09-01");
+
+    expect(await theirs(worker, "Annual leave", "2027-10-31")).toBeCloseTo(
+      4.17,
+      2,
+    );
+    expect(await theirs(worker, "Annual leave", "2028-09-01")).toBe(25);
+  });
+});

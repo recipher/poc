@@ -4,7 +4,8 @@ import { sql } from "kysely";
 import type { DB } from "../../db/types.ts";
 import type { Adjustment } from "../lib/balances.ts";
 import { type CarryOver, partsTotalOfCarryOver } from "../lib/carry-overs.ts";
-import { stackOf, unitIn } from "../lib/effective-policy.ts";
+import { countsAlike } from "../lib/day-counts.ts";
+import { countedInBy, stackOf } from "../lib/effective-policy.ts";
 import { leaveYearHolding, leaveYearsOf } from "../lib/leave-year.ts";
 import { countsEveryDay } from "../lib/policies.ts";
 import { standingStates } from "../lib/time-off.ts";
@@ -27,7 +28,9 @@ import type { CountsInOpenYear, Policy } from "./policies-data.ts";
  * `trx` on `today`: it would come into or out of calendar days for Workers
  * under it with Time off, an Adjustment or a Carry-over of it in a Leave
  * year still open, all counted in the unit it has now, which nothing counts
- * again. How many, or nothing where there are none. Without `today`, every year is open.
+ * again; or it would count other calendar days for those with Time off
+ * of it there, its Adjustments and Carry-overs staying as they are. How
+ * many, or nothing where there are none. Without `today`, every year is open.
  */
 export async function switchRefusal(
   trx: Transaction<DB>,
@@ -37,13 +40,20 @@ export async function switchRefusal(
   typeId: string,
   today: string | undefined,
 ): Promise<CountsInOpenYear | undefined> {
-  const everyDayIn = (
-    policies: readonly Policy[],
-    worker: Parameters<typeof stackOf>[1],
-  ) => countsEveryDay(unitIn(stackOf(policies, worker), typeId));
-  const switched = (await workersUnder(trx, policy)).filter(
-    (worker) => everyDayIn(before, worker) !== everyDayIn(after, worker),
-  );
+  const switched = (await workersUnder(trx, policy)).flatMap((worker) => {
+    const [was, is] = [before, after].map((policies) =>
+      countedInBy(stackOf(policies, worker), typeId),
+    );
+    return countsAlike(was!, is!)
+      ? []
+      : [
+          {
+            id: worker.id,
+            unitSwitched:
+              countsEveryDay(was!.unit) !== countsEveryDay(is!.unit),
+          },
+        ];
+  });
   if (switched.length === 0) return undefined;
   // Every write of what's looked for takes it, and reads the Policy after.
   for (const id of switched.map(({ id }) => id).sort()) {
@@ -51,7 +61,12 @@ export async function switchRefusal(
   }
   const lastUses = await lastUsesOf(
     trx,
-    switched.map(({ id }) => id),
+    {
+      ofTimeOff: switched.map(({ id }) => id),
+      ofAmounts: switched
+        .filter(({ unitSwitched }) => unitSwitched)
+        .map(({ id }) => id),
+    },
     typeId,
   );
   if (lastUses.size === 0) return undefined;
@@ -73,26 +88,30 @@ const carriesSome = (carryOver: CarryOver) =>
 
 /**
  * The last day that anything counted of the Type with `typeId` reaches, of
- * each of `workerIds` with some: their Standing Time off for no Arrival or
- * Occasion, `9999-12-31` for Open Absence, and the Leave years of their
- * Adjustments and of the Carry-overs that carry something, by first day.
+ * each Worker with some: for those `ofTimeOff`, their Standing Time off for
+ * no Arrival or Occasion, `9999-12-31` for Open Absence, and for those
+ * `ofAmounts`, the Leave years of their Adjustments and of the Carry-overs
+ * that carry something, by first day.
  */
 async function lastUsesOf(
   trx: Transaction<DB>,
-  workerIds: readonly string[],
+  {
+    ofTimeOff,
+    ofAmounts,
+  }: { ofTimeOff: readonly string[]; ofAmounts: readonly string[] },
   typeId: string,
 ): Promise<Map<string, string>> {
   const timeOff = await trx
     .selectFrom("timeOff")
     .select(["workerId", "lastDay"])
-    .where("workerId", "=", sql<string>`any(${[...workerIds]}::text[])`)
+    .where("workerId", "=", sql<string>`any(${[...ofTimeOff]}::text[])`)
     .where("typeId", "=", typeId)
     .where("state", "in", standingStates)
     .where("arrivalId", "is", null)
     .where("occasionId", "is", null)
     .execute();
-  const adjustments = await readAdjustments(trx, workerIds);
-  const carryOvers = await readCarryOvers(trx, workerIds);
+  const adjustments = await readAdjustments(trx, ofAmounts);
+  const carryOvers = await readCarryOvers(trx, ofAmounts);
   const lastUses = new Map<string, string>();
   for (const { workerId, day } of [
     ...timeOff.map(({ workerId, lastDay }) => ({

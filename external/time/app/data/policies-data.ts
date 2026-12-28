@@ -69,7 +69,8 @@ export type PartRefused =
  * take (`notInCalendarDays`, as `hasRulesNotTaken` says), or it gives
  * joiners the whole first Leave year while it's earned monthly
  * (`wholeFirstYearMonthly`), or it would come
- * into or out of calendar days for Workers with some of it counted in a
+ * into or out of calendar days, or count others of them, for Workers with
+ * some of it counted in a
  * Leave year still open (`countsInOpenYear`).
  */
 export type SetPolicyTypeResult =
@@ -99,7 +100,8 @@ export interface UnitInherited {
 }
 
 /**
- * A refusal to bring a Type into or out of calendar days while
+ * A refusal to bring a Type into or out of calendar days, or to change which
+ * of them it counts, for which only Time off matters, while
  * `workers` have Time off, an Adjustment or a Carry-over of it in a Leave
  * year still open, all counted in the unit it has now.
  */
@@ -194,6 +196,26 @@ export interface PolicySetup {
    * above are in, by Type id: what those layers came to as it was set up.
    */
   inheritedUnits: Record<string, LeaveYearUnit>;
+  /**
+   * Types to add with it, each with the id the setup names it by: only those
+   * it does name, and one whose name another Type has by then, ignoring
+   * case, is that Type instead.
+   */
+  newTypes?: readonly NewType[];
+  /** The template it was started from, whatever was changed since. */
+  template?: TemplateOrigin;
+}
+
+/** A Type a Policy setup adds, with the id it's to have. */
+export type NewType = Omit<Type, "archived">;
+
+/**
+ * The template a Policy was adopted from (ADR 0120): its Country's code, and
+ * which version of it.
+ */
+export interface TemplateOrigin {
+  code: string;
+  version: number;
 }
 
 /** The layers above count the Type in `unit`, not the one a setup's amounts are in. */
@@ -264,6 +286,8 @@ export interface Policy {
    * pattern, or `null` to leave it to the layer above.
    */
   fullTimeWeek: FullTimeWeek | null;
+  /** The template it was adopted from, or `null` for one that wasn't. */
+  template: TemplateOrigin | null;
 }
 
 /** A Policy as the list of Policies shows it. */
@@ -396,7 +420,9 @@ export interface PoliciesData {
    * a Change apiece, on `today`. Refused, adding nothing, for a Policy
    * already in use there, for any part its own setter would refuse, or
    * where the layers above no longer count a Type in its `inheritedUnits`
-   * unit.
+   * unit. Its `newTypes` are added in the same transaction, each with its
+   * Change and Event, and the Policy keeps the `template` it was started
+   * from, which its Added Change says.
    */
   addPolicyWith(
     country: Country,

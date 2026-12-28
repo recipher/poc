@@ -112,6 +112,46 @@ interface Stored {
 
 const cases: Stored[] = [
   {
+    name: "per Leave year in calendar days, but Holidays and Fridays",
+    set: {
+      approval: false,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        unit: "calendarDays",
+        dayCount: { days: "exceptHolidaysAndRestDay", restDay: 5 },
+        allowance: 20,
+        carryOver: noCarryOver,
+      },
+    },
+    rows: {
+      policyTypes: [
+        {
+          approval: false,
+          backdating: "none",
+          counts: true,
+          unit: "calendarDays",
+          dayCount: "exceptHolidaysAndRestDay",
+          restDay: 5,
+          allowance: "20.0",
+        },
+      ],
+      policyTypeTiers: [{ tier: 1 }],
+    },
+    change: {
+      counts: true,
+      approval: false,
+      unit: "calendarDays",
+      dayCount: { days: "exceptHolidaysAndRestDay", restDay: 5 },
+      allowance: 20,
+      backdating: "none",
+      carryOverCap: null,
+      backdatingDays: null,
+      carryOverDeficit: false,
+      carryOverExpiryMonths: null,
+    },
+  },
+  {
     name: "per Leave year, the whole first for joiners",
     set: {
       approval: false,

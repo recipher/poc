@@ -13,6 +13,7 @@ import { mondayOf } from "../app/lib/timesheet.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import {
   leaveTypesNamed,
+  ofNoRegion,
   type SeededPolicy,
   writeOnSeededPolicies,
   writeStories,
@@ -56,6 +57,7 @@ async function noRollingLeaveYet(db: Kysely<DB>) {
   const perRolling = await db
     .selectFrom("policyTypes")
     .select("policyId")
+    .where("policyId", "in", ofNoRegion(db))
     .where("rollingRuns", "is not", null)
     .limit(1)
     .executeTakeFirst();

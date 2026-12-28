@@ -17,6 +17,9 @@ export const overlaps = (a: DaySpan, b: DaySpan) =>
 /** An ISO weekday: Monday 1 to Sunday 7. */
 export type IsoWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
+/** Every ISO weekday, Monday first. */
+export const isoWeekdays: readonly IsoWeekday[] = [1, 2, 3, 4, 5, 6, 7];
+
 /**
  * The Working week of a Country Time holds no Working week Copy of
  * (ADR 0053): Monday to Friday.

@@ -9,6 +9,7 @@ import {
   leaveYearIn,
   policyColumns,
   type PolicyRow,
+  templateOf,
   timesheetOf,
 } from "./policies-in-use.server.ts";
 
@@ -28,6 +29,8 @@ export const policyChangeFields = ({
   standardDayMinutes,
   fullTimeWeekDays,
   fullTimeWeekMinutes,
+  templateCode,
+  templateVersion,
   removed,
 }: PolicyRow) => ({
   id,
@@ -48,6 +51,9 @@ export const policyChangeFields = ({
   ...(fullTimeWeekDays !== null && {
     fullTimeWeek: { days: fullTimeWeekDays, minutes: fullTimeWeekMinutes },
   }),
+  ...(templateCode !== null && {
+    template: templateOf({ templateCode, templateVersion }),
+  }),
   removed,
 });
 
@@ -61,7 +67,7 @@ export const updatedByOf = (author: Author) => ({
 /**
  * The Policy with `id`'s row, locked until `trx` ends, or none if there's
  * no such Policy in use: a removed one is written to only by adding it
- * again.
+ * again, and one for a Region not at all yet.
  */
 export const lockedPolicy = (trx: Transaction<DB>, id: string) =>
   ulid.test(id)
@@ -70,6 +76,7 @@ export const lockedPolicy = (trx: Transaction<DB>, id: string) =>
         .select(policyColumns)
         .where("id", "=", id)
         .where("removed", "=", false)
+        .where("region", "is", null)
         .forUpdate()
         .executeTakeFirst()
     : Promise.resolve(undefined);

@@ -14,6 +14,7 @@ import {
   type TypeSettings,
 } from "../lib/policies";
 import { readSettings, settingsValues } from "../lib/type-settings/index";
+import { ulid } from "../lib/ulid";
 import {
   leaveYearInput,
   holidaysInput,
@@ -116,6 +117,21 @@ const checkedSettings = (settings: unknown, inherited?: LeaveYearUnit) =>
 export const draftedSettings = (draft: string, inherited: LeaveYearUnit) =>
   checkedSettings(json(draft), inherited);
 
+/** The Types a setup adds, each with its id and, as `addTypeInput` has it, a name. */
+const newTypesInput = z.array(
+  z.object({
+    id: z.string().regex(ulid),
+    name: typeName,
+    family: z.enum(families),
+  }),
+);
+
+/** The template a setup was started from. */
+const templateInput = z.object({
+  code: z.string(),
+  version: z.number().int().min(1),
+});
+
 /**
  * What an Administrator submits to add a Policy set up in one go: its
  * setup as JSON, each part checked as its own form's fields would be. A
@@ -154,6 +170,8 @@ export const policySetupInput = z.preprocess(
         .nullable(),
       entries: z.record(z.string(), z.unknown()),
       inheritedUnits: z.record(z.string(), z.enum(leaveYearUnits)).default({}),
+      newTypes: newTypesInput.optional(),
+      template: templateInput.optional(),
     })
     .transform(({ entries: sent, inheritedUnits, ...setup }, ctx) => {
       const units = new Map(Object.entries(inheritedUnits));

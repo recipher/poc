@@ -583,7 +583,7 @@ function ChangeDates({
         };
   const problem = span && spanProblem(span);
   const counted =
-    span && !problem ? countTimeOffIn(timeOff.unit, calendar, span) : undefined;
+    span && !problem ? countTimeOffIn(timeOff, calendar, span) : undefined;
   // The Limits of its Scheduling rules the change would break: notice
   // only for the days it adds.
   const brokenLimits =
@@ -830,7 +830,7 @@ function EndAbsence({
     : undefined;
   const problem = span && spanProblem(span);
   const counted =
-    span && !problem ? countTimeOffIn(timeOff.unit, calendar, span) : undefined;
+    span && !problem ? countTimeOffIn(timeOff, calendar, span) : undefined;
 
   return (
     <fetcher.Form

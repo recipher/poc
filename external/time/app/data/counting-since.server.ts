@@ -217,6 +217,7 @@ export async function readCountingSince(db: Kysely<DB>) {
         "policyTypeCountingSince.typeId",
         "policyTypeCountingSince.since",
       ])
+      .where("policies.region", "is", null)
       .execute(),
     db
       .selectFrom("workerTypeCountingSince")

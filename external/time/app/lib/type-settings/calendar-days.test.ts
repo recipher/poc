@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { noCarryOver, type PerLeaveYear, type TypeSettings } from "../policies";
+import type { DayCount } from "../day-counts";
+import {
+  entrySummary,
+  noCarryOver,
+  type PerLeaveYear,
+  type TypeSettings,
+} from "../policies";
 import {
   changeValueOf,
   entryOfRows,
@@ -36,6 +42,79 @@ describe("a Type per Leave year in calendar days", () => {
     expect(read({})).toEqual({ ok: true, settings });
     expect(entryOfRows(rowsOfEntry(settings, "days"))).toEqual(settings);
     expect(settingsOfChange(changeValueOf(settings, "days"))).toEqual(settings);
+  });
+
+  it.each<DayCount>([
+    { days: "exceptHolidays" },
+    { days: "exceptHolidaysAndRestDay", restDay: 5 },
+  ])("comes back with its Day count: %o", (dayCount) => {
+    const set: TypeSettings = {
+      ...settings,
+      counting: { ...counting, dayCount },
+    };
+
+    expect(read({ dayCount })).toEqual({ ok: true, settings: set });
+    expect(entryOfRows(rowsOfEntry(set, "days"))).toEqual(set);
+    expect(settingsOfChange(changeValueOf(set, "days"))).toEqual(set);
+  });
+
+  it("goes without the Day count it had once it's in Working days", () => {
+    const set: TypeSettings = {
+      ...settings,
+      counting: {
+        ...counting,
+        unit: "days",
+        dayCount: { days: "exceptHolidays" },
+      },
+    };
+
+    expect(rowsOfEntry(set, "days").columns.dayCount).toBeNull();
+    expect(
+      read({ unit: "days", dayCount: { days: "exceptHolidays" } }),
+    ).toEqual({
+      ok: true,
+      settings: { ...settings, counting: { ...counting, unit: "days" } },
+    });
+  });
+
+  it("counts every day where every day is sent, and Sunday is its rest day where none is", () => {
+    const sent = settingsValues(settings, "days");
+    const said = (fields: Record<string, string>) => {
+      const result = readSettings({ ...sent, ...fields }, newId);
+      return result.ok
+        ? (result.settings.counting as PerLeaveYear).dayCount
+        : result.errors;
+    };
+
+    expect(said({ dayCount: "every" })).toBeUndefined();
+    expect(said({ dayCount: "exceptHolidaysAndRestDay" })).toEqual({
+      days: "exceptHolidaysAndRestDay",
+      restDay: 7,
+    });
+    expect(said({ dayCount: "weekdays" })).toHaveProperty("dayCount");
+    expect(
+      said({ dayCount: "exceptHolidaysAndRestDay", restDay: "8" }),
+    ).toHaveProperty("restDay");
+  });
+
+  it("is said in a sentence with the days it counts, its unit left to the layers above or not", () => {
+    const dayCount: DayCount = { days: "exceptHolidaysAndRestDay", restDay: 7 };
+    const inherits: PerLeaveYear = {
+      per: "leaveYear",
+      allowance: 30,
+      carryOver: noCarryOver,
+    };
+    for (const own of [counting, inherits]) {
+      const change = changeValueOf(
+        { ...settings, counting: { ...own, dayCount } },
+        "calendarDays",
+      );
+
+      expect(entrySummary(settingsOfChange(change))).toContain(
+        "30 calendar days a year, approval in advance, no backdating, counting every day except Holidays and Sundays",
+      );
+    }
+    expect(entrySummary(settings)).toContain("counting every day");
   });
 
   it("takes whole days alone", () => {

@@ -2670,6 +2670,145 @@ describe("the whole first Leave year, stored", () => {
   });
 });
 
+describe("a Policy for a Region, stored", () => {
+  const migration = migrations["2026123670_add_policies_region"]!;
+  const by = JSON.stringify(SYSTEM);
+  let made = 0;
+  const add = (
+    country: string | null,
+    region: string | null,
+    accountId: string | null = null,
+  ) =>
+    sql`
+      insert into policies (id, country, region, account_id, created_by, updated_by,
+        leave_year_month, leave_year_day, standard_day_minutes)
+      values (${`01KH00000000000000000RG${String(++made).padStart(3, "0")}`},
+        ${country}, ${region}, ${accountId}, ${by}, ${by}, 1, 1, 480)
+    `.execute(app);
+
+  afterEach(async () => {
+    await sql`delete from policies where id like '01KH00000000000000000RG%'`.execute(
+      owner,
+    );
+  });
+
+  it("is only for a Region of its Country", async () => {
+    await add("US", "US-CA");
+    await add("GB", "GB-ENG");
+    for (const [country, region] of [
+      [null, "US-CA"],
+      ["CA", "US-CA"],
+      ["US", "US"],
+      ["US", "US-"],
+      ["US", "California"],
+      ["US", "US-ca"],
+    ] as const) {
+      await expect(add(country, region)).rejects.toThrow(
+        /policies_region_check/,
+      );
+    }
+  });
+
+  it("is one for each Region, and one for each Account in it, beside the Country's own", async () => {
+    await add("US", null);
+    await add("US", null, "an-account");
+    await add("US", "US-CA");
+    await add("US", "US-NY");
+    await add("US", "US-CA", "an-account");
+    await add("US", "US-NY", "an-account");
+    await add("US", "US-CA", "another-account");
+
+    await expect(add("US", null)).rejects.toThrow(/policies_country_key/);
+    await expect(add("US", null, "an-account")).rejects.toThrow(
+      /policies_account_key/,
+    );
+    await expect(add("US", "US-CA")).rejects.toThrow(/policies_region_key/);
+    await expect(add("US", "US-CA", "an-account")).rejects.toThrow(
+      /policies_region_account_key/,
+    );
+  });
+
+  it("goes down only while there's none, which would turn into its Country's", async () => {
+    await add("US", "US-CA");
+    await expect(
+      owner.transaction().execute((trx) => migration.down!(trx)),
+    ).rejects.toThrow(/policies_no_region_check/);
+
+    await sql`delete from policies where region is not null`.execute(owner);
+    await migration.down!(owner);
+    await migration.up(owner);
+    await add("US", "US-CA");
+  });
+});
+
+describe("Day counts, stored", () => {
+  const migration = migrations["2026123610_add_day_counts"]!;
+
+  it("leaves every Type and closed year there is counting every day, takes a rest day only with its Day count, and goes down again", async () => {
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    const {
+      rows: [types],
+    } = await sql<{ said: number; types: number }>`
+      select count(day_count)::int as said, count(*)::int as types
+      from policy_types
+    `.execute(owner);
+    expect(types!.types).toBeGreaterThan(0);
+    expect(types!.said).toBe(0);
+
+    const says = (dayCount: string | null, restDay: number | null) =>
+      owner
+        .transaction()
+        .execute(async (trx) => {
+          await sql`
+            update policy_types set day_count = ${dayCount}, rest_day = ${restDay}
+          `.execute(trx);
+          throw new Error("Taken");
+        })
+        .catch((error: Error) => error.message);
+    expect(await says("exceptHolidays", null)).toBe("Taken");
+    expect(await says("exceptHolidaysAndRestDay", 5)).toBe("Taken");
+    for (const [dayCount, restDay] of [
+      ["exceptHolidaysAndRestDay", null],
+      ["exceptHolidays", 7],
+      [null, 7],
+      ["exceptHolidaysAndRestDay", 8],
+      ["every", null],
+    ] as const) {
+      expect(await says(dayCount, restDay)).toMatch(/check/);
+    }
+  });
+});
+
+describe("the template a Policy was adopted from, stored", () => {
+  const migration = migrations["2026123650_add_policies_template"]!;
+
+  it("leaves each Policy there is from none, takes a Country's or a Region's with its version, and goes down again", async () => {
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    const setTo = (code: string | null, version: number | null) =>
+      sql`
+        update policies set template_code = ${code}, template_version = ${version}
+        where country is null
+      `.execute(owner);
+    expect(
+      await owner
+        .selectFrom("policies")
+        .select("id")
+        .where("templateCode", "is not", null)
+        .execute(),
+    ).toEqual([]);
+    await setTo("US", 1);
+    await setTo("US-CA", 2);
+    await expect(setTo("CA", null)).rejects.toThrow(/policies_template_check/);
+    await expect(setTo("California", 1)).rejects.toThrow(/template_code_check/);
+    await expect(setTo("US", 0)).rejects.toThrow(/template_version_check/);
+    await setTo(null, null);
+  });
+});
+
 describe("an Adjustment in calendar days, stored", () => {
   const migration =
     migrations["2026123680_let_adjustments_be_in_calendar_days"]!;
