@@ -60,7 +60,7 @@ export const france: CountryTemplate = {
           unit: "weeks",
           allowance: 16,
           allowanceForSeveral: 34,
-          window: { opensWeeksBefore: 24, closes: { count: 1, unit: "years" } },
+          window: { opensWeeksBefore: 26, closes: { count: 1, unit: "years" } },
           mostBlocks: null,
         },
       },

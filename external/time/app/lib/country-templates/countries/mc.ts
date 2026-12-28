@@ -55,7 +55,7 @@ export const monaco: CountryTemplate = {
           unit: "weeks",
           allowance: 18,
           allowanceForSeveral: 34,
-          window: { opensWeeksBefore: 20, closes: { count: 1, unit: "years" } },
+          window: { opensWeeksBefore: 26, closes: { count: 1, unit: "years" } },
           mostBlocks: null,
         },
       },

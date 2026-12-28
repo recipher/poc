@@ -40,7 +40,11 @@ export const finland: CountryTemplate = {
               length: { amount: 12, unit: "days" },
               season: { from: { day: 2, month: 5 }, to: { day: 30, month: 9 } },
             },
-            { kind: "total", length: { amount: 24, unit: "days" } },
+            {
+              kind: "total",
+              id: "summer-leave",
+              length: { amount: 24, unit: "days" },
+            },
           ],
         },
       },
