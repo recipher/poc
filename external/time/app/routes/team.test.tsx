@@ -20,6 +20,7 @@ import { createEntitlementsData } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
+import { dialogClosed, dialogOpened } from "../test/dialog";
 import { contextOf, location, renderAt as renderPage } from "../test/render";
 import { chooseOption } from "../test/select";
 import { action as teamWorkerAction } from "./team-worker-time-off";
@@ -201,6 +202,10 @@ const agreesTo = (card: HTMLElement) =>
   within(card).getByRole("group", {
     name: /approving it agrees to$|^Within what they have$/,
   });
+
+/** Waits for a decided request's `card` to go, for the reason `dialogClosed` gives. */
+const cardGone = (card: HTMLElement) =>
+  waitFor(() => expect(card).not.toBeInTheDocument());
 
 describe("Team's list", () => {
   it("lists an Approver's Workers under their Account, by name", async () => {
@@ -1378,6 +1383,7 @@ describe("deciding requests", () => {
 
     const [card] = await cards();
     fireEvent.click(within(card!).getByRole("button", { name: "Approve" }));
+    await cardGone(card!);
 
     expect(
       await screen.findByLabelText(
@@ -1407,6 +1413,7 @@ describe("deciding requests", () => {
       { target: { value: "We're short that week" } },
     );
     fireEvent.click(within(card!).getByRole("button", { name: "Decline it" }));
+    await cardGone(card!);
 
     const list = within(
       await (
@@ -1416,6 +1423,7 @@ describe("deciding requests", () => {
     fireEvent.click(
       await list.findByRole("link", { name: /Annual leave, 13 Jul 2026/ }),
     );
+    await dialogOpened();
     const opened = within(
       await screen.findByRole("region", { name: "Opened time off" }),
     );
@@ -1432,6 +1440,7 @@ describe("deciding requests", () => {
 
     const [card] = await cards();
     fireEvent.click(within(card!).getByRole("button", { name: "Approve" }));
+    await cardGone(card!);
 
     expect(
       await screen.findByLabelText(
@@ -1870,6 +1879,7 @@ describe("recording, correcting, cancelling and ending", () => {
     );
     expect(counts).toHaveTextContent("Approved as recorded.");
     fireEvent.click(form.getByRole("button", { name: "Record leave" }));
+    await dialogClosed();
 
     expect(
       await screen.findByLabelText(
@@ -1916,6 +1926,7 @@ describe("recording, correcting, cancelling and ending", () => {
       form.getByLabelText("They don’t know when they’ll be back"),
     );
     fireEvent.click(form.getByRole("button", { name: "Record absence" }));
+    await dialogClosed();
 
     expect(
       await screen.findByLabelText(
@@ -2253,6 +2264,7 @@ describe("deciding a request for an Arrival", () => {
       within(card).queryByRole("button", { name: "Approve all" }),
     ).not.toBeInTheDocument();
     fireEvent.click(within(card).getByRole("button", { name: "Approve" }));
+    await cardGone(card);
 
     expect(
       await screen.findByLabelText(
@@ -2392,6 +2404,7 @@ describe("deciding a request for an Arrival", () => {
     fireEvent.click(
       within(cards[0]!).getByRole("button", { name: "Approve all" }),
     );
+    await cardGone(cards[0]!);
 
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Paternity leave, 12 Oct 2026 – 13 Oct 2026 wasn’t decided: it was Cancelled meanwhile.",
@@ -2619,11 +2632,13 @@ describe("putting an Arrival right as an Approver", () => {
       "Maternity leave may then be taken from 8 Jun 2026 to 5 Jul 2027.",
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await dialogClosed();
 
     const after = await card("Maternity leave, Birth, due 6 Jul 2026");
     fireEvent.click(
       within(after).getByRole("button", { name: "Edit Arrival" }),
     );
+    await dialogOpened();
     const reopened = await screen.findByRole("dialog", {
       name: "Edit Arrival",
     });
