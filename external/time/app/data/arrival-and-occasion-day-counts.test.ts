@@ -488,10 +488,23 @@ describe("the Working days leave with a Day count protects", () => {
       expect(await forecast(worker, annual)).toMatchObject({ protected: 10 });
 
       await makeCarryOvers(db, "2027-01-05");
-      const carryOver = (await readCarryOvers(db, [worker.id])).find(
-        (made) => made.typeId === annual,
+      const parts = async () =>
+        (await readCarryOvers(db, [worker.id])).find(
+          (made) => made.typeId === annual,
+        )?.parts;
+      expect(await parts()).toMatchObject([{ covered: 10, days: 10 }]);
+
+      // Fixed again, for a week more of it: Monday 15 to Friday 19 June.
+      const same =
+        per === "arrival"
+          ? { arrivalId: (await arrivalOf(worker)).id }
+          : { occasionId: (await occasionOf(worker)).id };
+      await team.added(
+        worker,
+        { typeId, firstDay: "2026-06-15", lastDay: "2026-06-19", ...same },
+        "2027-01-05",
       );
-      expect(carryOver?.parts).toMatchObject([{ covered: 10, days: 10 }]);
+      expect(await parts()).toMatchObject([{ covered: 15, days: 15 }]);
     },
   );
 

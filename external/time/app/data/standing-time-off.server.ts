@@ -502,10 +502,5 @@ export async function readLeftOutDays(
         unit: "calendarDays" as const,
       }));
   });
-  return new Map(
-    [...bySpan(spans, leftOut, inSpan)].map(([workerId, days]) => [
-      workerId,
-      days,
-    ]),
-  );
+  return bySpan(spans, leftOut, inSpan);
 }
