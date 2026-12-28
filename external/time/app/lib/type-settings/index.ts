@@ -58,6 +58,7 @@ import {
   waitingPeriodSetting,
   type WaitingPeriodRow,
 } from "./waiting-period.ts";
+import { type ScalingUpRow, scalingUpSetting } from "./scaling-up.ts";
 import {
   type WholeFirstYearRow,
   wholeFirstYearSetting,
@@ -65,6 +66,7 @@ import {
 
 type YearlyRow = WholeFirstYearRow &
   DayCountRow &
+  ScalingUpRow &
   AllowanceRow &
   StepsRow &
   CarryOverRow &
@@ -105,6 +107,7 @@ const yearlySettings = [
   allowanceSetting,
   stepsSetting,
   proRatingSetting,
+  scalingUpSetting,
   accrualSetting,
   schedulingRulesSetting,
   waitingPeriodSetting,
@@ -166,12 +169,17 @@ const sendsYearly = (sent: Fields) =>
     "accrual",
     "waitingPeriod",
     "wholeFirstYear",
+    "scalesUp",
     "carriesOver",
     "deficitCarries",
   ].some((field) => sent[field] !== undefined) ||
   Object.keys(sent).some((field) => /^(protectedBy|pausedBy)\./.test(field)) ||
   saysAny(sent.steps) ||
   saysAny(sent.schedulingRules);
+
+/** The unit a form's amounts were typed in, where it leaves its unit to the layers above. */
+export const inheritedUnitSent = (sent: Fields): LeaveYearUnit =>
+  leaveYearUnits.find((known) => known === sent.inheritedUnit) ?? "days";
 
 /** How a form says a Type counts, what's wrong with it said to `issue`. */
 function countingSent(
@@ -192,9 +200,7 @@ function countingSent(
     issue,
   );
   const inherits = said === inheritUnit;
-  const unit = inherits
-    ? (leaveYearUnits.find((known) => known === sent.inheritedUnit) ?? "days")
-    : said;
+  const unit = inherits ? inheritedUnitSent(sent) : said;
   const context = { unit, newId };
   if (per === "arrival") {
     if (inherits) issue("unit", messages.unit);
