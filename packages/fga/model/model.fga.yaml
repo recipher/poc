@@ -1775,7 +1775,6 @@ tests:
   # Worker App as its viewer_app, and those Entities and Account keep.
   - name: Everyone who may exchange a file views the Files App, and creates nothing there
     tuples:
-      - { user: platform:poc, relation: platform, object: app:files }
       - { user: app:worker, relation: viewer_app, object: app:files }
       - {
           user: user:opal@example.com,

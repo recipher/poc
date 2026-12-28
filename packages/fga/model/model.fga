@@ -13,8 +13,8 @@ type platform
     # Asked by the MCP gateway on every call.
     define can_use_external_agents: external_agent_user
 
-# The gated Apps (Account, Worker, Access, Service, Holidays, Entities, Time and Track) and the gated
-# Unmigrated Applications (Payroll) only.
+# The gated Apps (Account, Worker, Access, Service, Holidays, Entities, Time,
+# Track and Files) and the gated Unmigrated Applications (Payroll) only.
 type app
   relations
     define platform: [platform]
