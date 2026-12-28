@@ -203,7 +203,7 @@ const agreesTo = (card: HTMLElement) =>
     name: /approving it agrees to$|^Within what they have$/,
   });
 
-/** Waits for a request's `card` to go once it's decided, as `dialogClosed` does a dialog. */
+/** Waits for a decided request's `card` to go, for the reason `dialogClosed` gives. */
 const cardGone = (card: HTMLElement) =>
   waitFor(() => expect(card).not.toBeInTheDocument());
 
@@ -1423,6 +1423,7 @@ describe("deciding requests", () => {
     fireEvent.click(
       await list.findByRole("link", { name: /Annual leave, 13 Jul 2026/ }),
     );
+    await dialogOpened();
     const opened = within(
       await screen.findByRole("region", { name: "Opened time off" }),
     );

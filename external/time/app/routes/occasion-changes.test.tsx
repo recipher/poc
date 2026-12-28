@@ -335,7 +335,8 @@ describe("approving", () => {
 
       await approve();
 
-      // Within it, as looking over the whole page holds the answer up.
+      // Within the card's section or the dialog: looking over the whole page
+      // each time holds up the action it waits for.
       expect(await within(await place()).findByText(changed)).toBeVisible();
       expect(await occasionOf(worker)).toMatchObject({ approved: false });
       await waitFor(async () =>
