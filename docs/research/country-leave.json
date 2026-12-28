@@ -18,7 +18,7 @@
     },
     "sickness": "Contract suspended for as long as the medical certificate runs; no yearly cap in days.",
     "maternity": "20 weeks, plus 2 weeks for each extra child (or for a disability). May start up to 4 weeks before the birth. Part can pass to the other parent after the 6th week.",
-    "paternity": "Birth permit of 4 calendar days (5 for a caesarean), then paternity rest rising by Llei 6/2026 (in force 4 June 2026): 6 weeks in 2026, 10 in 2027, 14 in 2028, 17 in 2029, 20 in 2030. The first 2 weeks are compulsory, straight after the birth permit. Up to 2 weeks more for a disability.",
+    "paternity": "Birth permit of 4 calendar days (5 for a caesarean), then paternity rest rising by Llei 6/2026 (in force 4 June 2026): 6 weeks in 2026, 10 in 2027, 14 in 2028, 17 in 2029, 20 in 2030. The first 2 weeks are compulsory, straight after the birth permit. Up to 2 weeks more for a disability, and 2 weeks for each extra child in a multiple birth.",
     "bereavement": "3 calendar days for a spouse, partner or relative to the 2nd degree, including the partner's; 4 where the burial is abroad, more than 250 km away. 2 further unpaid days.",
     "marriage": "10 calendar days from the day of the ceremony; 5 further unpaid. 45 days' notice.",
     "otherLeave": "Leave of absence for childcare; permits for relatives' hospitalisation and medical visits.",
@@ -64,11 +64,16 @@
         "what": "Date Llei 6/2026 came into force",
         "checked": "2026-12-28",
         "kind": "official"
+      },
+      {
+        "url": "https://www.cass.ad/sites/default/files/arxius/CASS_prestaci%C3%B3%20econ%C3%B2mica%20per%20paternitat_persona%20assalariada_fitxa%2004-08-2026_0.pdf",
+        "what": "Paternity leaflet: 2 weeks more for each extra child",
+        "checked": "2026-12-28",
+        "kind": "official"
       }
     ],
     "unverified": [
-      "Text of Llei 6/2026 in the BOPA not read; the schedule comes from CASS's own form",
-      "Whether extra weeks for multiples apply to paternity leave"
+      "Text of Llei 6/2026 in the BOPA not read; the schedule comes from CASS's own form"
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
@@ -613,10 +618,15 @@
         "what": "MSchG § 5: time after the birth",
         "checked": "2026-12-28",
         "kind": "statute"
+      },
+      {
+        "url": "https://www.jusline.at/gesetz/mschg/paragraf/3",
+        "what": "MSchG § 3: 8 weeks before the birth",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
     "unverified": [
-      "8 weeks before the birth (MSchG § 3) from memory",
       "Typical collective agreement days for a death or a wedding",
       "Care leave amounts"
     ],
@@ -3115,9 +3125,7 @@
         "kind": "statute"
       }
     ],
-    "unverified": [
-      "Extra weeks for multiples under the 20-week version applied at one a child"
-    ],
+    "unverified": [],
     "decided": {
       "grade": "fitsOnceBuilt",
       "needs": "Calendar days, every day",
@@ -3152,7 +3160,7 @@
       "blocksAndTiming": "24 days in the summer season, continuous unless work needs a split, with at least 12 in a row; the rest continuous in winter."
     },
     "sickness": "No cap on time off; pay by service (up to about 9 days after a month).",
-    "maternity": "Pregnancy leave of 40 weekdays (Monday-Saturday, about 7 weeks), starting 30 to 14 weekdays before the due date. Then parental leave: 320 weekdays between two parents, 160 each, up to 63 transferable, until the child is 2. 84 more weekdays for each extra child.",
+    "maternity": "Pregnancy leave of 40 weekdays (Monday-Saturday, about 7 weeks), starting 30 to 14 weekdays before the due date. Then parental leave: 320 weekdays between two parents, 160 each, up to 63 transferable, until the child is 2. 84 more weekdays for each extra child, 42 for each parent.",
     "paternity": "No separate leave; the 160 weekdays of parental leave (about 27 weeks) each.",
     "bereavement": "none in statute (only absence for compelling family reasons, with no figure); agreements usually give the funeral day.",
     "marriage": "none in statute",
@@ -3217,13 +3225,15 @@
         "what": "Pregnancy and parental leave",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://www.kela.fi/vanhempainvapaalla",
+        "what": "202 days each with twins, 244 with triplets",
+        "checked": "2026-12-28",
+        "kind": "official"
       }
     ],
-    "unverified": [
-      "Sick pay length",
-      "Amounts in otherLeave",
-      "Whether the 84 extra weekdays split evenly between parents (Kela's figures suggest so)"
-    ],
+    "unverified": ["Sick pay length", "Amounts in otherLeave"],
     "decided": {
       "grade": "workaround",
       "gap": "Earned from 1 April to 31 March, taken from the next summer",
@@ -3338,12 +3348,21 @@
         "what": "Additional birth leave",
         "checked": "2026-12-28",
         "kind": "official"
+      },
+      {
+        "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2278",
+        "what": "Leave after a death, counted in jours ouvrables",
+        "checked": "2026-12-28",
+        "kind": "official"
+      },
+      {
+        "url": "https://code.travail.gouv.fr/code-du-travail/l3142-1-1",
+        "what": "8 days' mourning leave within a year",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
-    "unverified": [
-      "Whether the days in L3142-4 count as jours ouvrables or ouvrés: kept unconverted to be safe",
-      "Child-illness days"
-    ],
+    "unverified": ["Child-illness days"],
     "decided": {
       "grade": "workaround",
       "gap": "Earned from 1 June to 31 May, taken in the next year",
@@ -3434,10 +3453,15 @@
         "what": "Bereavement leave due April 2027, 56 weeks, single days",
         "checked": "2026-12-28",
         "kind": "official"
+      },
+      {
+        "url": "https://www.gov.uk/bank-holidays.json",
+        "what": "Bank holidays in 2027: 8 in England and Wales, 9 in Scotland, 10 in Northern Ireland",
+        "checked": "2026-12-28",
+        "kind": "official"
       }
     ],
     "unverified": [
-      "Bank holiday counts for Scotland and Northern Ireland",
       "April 2027 bereavement regulations not found; the date may slip",
       "Amounts in otherLeave"
     ],
@@ -4681,15 +4705,15 @@
       "blocksAndTiming": "Taken 2 May-15 September, at least 14 days of it in that season; days taken outside it at the employer's request grow by a quarter. A month's notice of dates."
     },
     "sickness": "No cap on time off itself. Pay (Act 19/1979): 2 days for each month worked in the first year; one month after 1 year; a further month at reduced pay after 3 years, two after 5.",
-    "maternity": "Each parent has 6 months, 6 weeks of which can pass to the other. The mother must take the first 2 weeks after the birth and may start up to a month before the due date. Ends when the child is 24 months.",
+    "maternity": "Each parent has 6 months, 6 weeks of which can pass to the other. The mother must take the first 2 weeks after the birth and may start up to a month before the due date. Ends when the child is 24 months. Two or more babies add 6 months for each after the first, shared by the parents (act of June 2025).",
     "paternity": "The same 6 months as the mother.",
-    "bereavement": "Parents only: up to 6 months for a child under 18 or a stillbirth after 22 weeks, 3 months for a miscarriage after 18 weeks; in parts of at least 2 weeks, within 24 months. Nothing for other relatives.",
+    "bereavement": "Up to 6 months for a child under 18 or a stillbirth after 22 weeks and, since 1 January 2026, for the spouse or cohabiting partner of a parent with a child under 18; 3 months for a miscarriage after 18 weeks; in parts of at least 2 weeks, within 24 months. Nothing for other relatives.",
     "marriage": "none",
     "otherLeave": "Unpaid parental leave 4 months a child to age 8; force majeure absence; carer's days.",
     "regionalVariation": "none",
     "recentChanges": "None found for annual leave.",
     "grade": "workaround",
-    "suggestedPolicy": "Annual: 24 Working days, Leave year 1 May, monthly Accrual (2 a month, as the act earns it), uncapped 12-month Tier, Requirement of a 2-week Block 2 May-15 September. Sickness: not counted. Maternity and paternity: per Arrival, 27 weeks, Window from 5 weeks before to 24 months after. Bereavement: per Occasion in weeks, Cases 27 and 14, Deadline to finish within 24 months. Marriage: leave out.",
+    "suggestedPolicy": "Annual: 24 Working days, Leave year 1 May, monthly Accrual (2 a month, as the act earns it), uncapped 12-month Tier, Requirement of a 2-week Block 2 May-15 September. Sickness: not counted. Maternity and paternity: per Arrival, 27 weeks, 54 for 2+, Window from 5 weeks before to 24 months after. Bereavement: per Occasion in weeks, Cases 27 and 14, Deadline to finish within 24 months. Marriage: leave out.",
     "gaps": [
       {
         "gap": "Earned in one year, taken in the next",
@@ -4740,13 +4764,28 @@
         "what": "Bereavement leave",
         "checked": "2026-12-28",
         "kind": "official"
+      },
+      {
+        "url": "https://www.stjornarradid.is/efst-a-baugi/frettir/stok-frett/2025-06-30-Ny-log-Lengra-faedingarorlof-fyrir-fjolburaforeldra-og-vegna-veikinda-a-medgongu",
+        "what": "The 2025 act: 6 months more for each extra child",
+        "checked": "2026-12-28",
+        "kind": "official"
+      },
+      {
+        "url": "https://island.is/sorgarleyfi",
+        "what": "Bereavement leave: 6 and 3 months, a partner's death too",
+        "checked": "2026-12-28",
+        "kind": "official"
+      },
+      {
+        "url": "https://island.is/s/vinnumalastofnun/frett/breytingar-a-loegum-um-sorgarleyfi",
+        "what": "Bereavement leave widened from 1 January 2026",
+        "checked": "2026-12-28",
+        "kind": "official"
       }
     ],
     "unverified": [
       "Amendments to Act 30/1987 after 2011 (English text is old)",
-      "Extra months for multiple births",
-      "Whether bereavement leave has been widened to a spouse's death",
-      "The bereavement 24-month limit",
       "Unpaid parental leave amounts"
     ],
     "decided": {
@@ -4782,7 +4821,7 @@
     "maternity": "5 months: 2 before the birth and 3 after, or 1 and 4, or all 5 after with a doctor's certificate. The same for multiples.",
     "paternity": "10 working days, compulsory, from 2 months before to 5 months after the birth, in single days if wanted; 20 for multiples.",
     "bereavement": "3 working days a YEAR (not per death) for a spouse, relative to the 2nd degree or registered partner (L. 53/2000 art. 4); same pool covers grave illness.",
-    "marriage": "15 calendar days: law for white-collar staff (RDL 1334/1937), by collective agreement for the rest.",
+    "marriage": "Usually 15 calendar days, by collective agreement. RDL 1334/1937 gave it to white-collar staff; whether it's still in force wasn't confirmed.",
     "otherLeave": "Parental leave 10-11 months a couple; disability care 3 days a month (L. 104/1992) and up to 2 years; child illness.",
     "regionalVariation": "Local patron saint's day; Bolzano's own public holiday.",
     "recentChanges": "No change to amounts of time off found for 2026-27; the 2027 budget concerns parental pay. Parental leave usable to age 14 from January 2026. 4 October is a public holiday again from 2026.",
@@ -4838,14 +4877,30 @@
         "what": "Marriage leave, seen in search results",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2001-03-26;151~art16",
+        "what": "Maternity: 2 months before and 3 after, or all 5 after",
+        "checked": "2026-12-28",
+        "kind": "statute"
+      },
+      {
+        "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2001-03-26;151~art27bis",
+        "what": "Paternity: 10 working days, 20 for multiples",
+        "checked": "2026-12-28",
+        "kind": "statute"
+      },
+      {
+        "url": "https://www.randstad.it/blog-e-news/diritti-dei-lavoratori/congedo-matrimoniale/",
+        "what": "Marriage leave: usually 15 calendar days, by collective agreement",
+        "checked": "2026-12-28",
+        "kind": "secondary"
       }
     ],
     "unverified": [
-      "Maternity split (D.Lgs. 151/2001) from memory",
-      "Marriage leave's legal force for blue-collar staff",
+      "Whether RDL 1334/1937 on marriage leave is still in force, for any staff",
       "Public holidays outside the count: no text found",
-      "4 October holiday from 2026",
-      "20 days' paternity leave for multiples"
+      "4 October holiday from 2026"
     ],
     "decided": {
       "grade": "fits",
@@ -6106,7 +6161,7 @@
       "earning": "monthly",
       "leaveYear": "calendar",
       "carryOver": "To 31 March where the business or other Workers' wishes stopped it; the first year's leave to 31 December of the next year at the Worker's request.",
-      "blocksAndTiming": "One unbroken part of two weeks as a rule. Ask a month ahead."
+      "blocksAndTiming": "One unbroken part of at least two calendar weeks. Ask a month ahead."
     },
     "sickness": "No yearly cap; protected from dismissal for 26 weeks.",
     "maternity": "20 weeks: 8 before and 12 after the birth. Days before the birth not used move to after; a late birth doesn't cut the 12.",
@@ -6158,10 +6213,7 @@
         "kind": "official"
       }
     ],
-    "unverified": [
-      "Length of parental leave",
-      "Whether the unbroken part is 2 weeks or 12 days"
-    ],
+    "unverified": ["Length of parental leave"],
     "decided": {
       "grade": "fits",
       "sicknessPolicy": "Recorded, not counted."
@@ -6273,10 +6325,10 @@
       "earning": "priorYear",
       "leaveYear": "fixed date: 1 May-30 April",
       "carryOver": "No general right found.",
-      "blocksAndTiming": "Up to 24 working days are taken in a row between 1 May and 31 October, unless split by agreement; the rest any time. A month's notice of dates."
+      "blocksAndTiming": "Up to 24 working days are taken in a row between 1 May and 31 October, unless split by agreement; the rest any time. A month's notice of dates. Mothers have a day more for each child under 16, 5 at most."
     },
     "sickness": "No cap on time off found; benefits by social security.",
-    "maternity": "18 weeks (8 before, 10 after) for a first or second child; 26 from the third; 34 for twins; 46 for more. Some weeks before may move to after (4 or 6, sources differ).",
+    "maternity": "18 weeks (8 before, 10 after) for a first or second child; 26 from the third; 34 for twins; 46 for more. Up to 4 of the weeks before may move to after, if the doctor agrees.",
     "paternity": "21 calendar days in a row; 28 for multiples or where the household already has two or more children. Must start within 4 months. Plus 2 days' birth leave.",
     "bereavement": "2 working days for a spouse, child, parent, sibling, grandparent or grandchild; 1 for a parent-in-law, after 3 months' service.",
     "marriage": "Own wedding 4 working days; a child's 1.",
@@ -6347,7 +6399,6 @@
       "Act 619's own text not read (site didn't answer)",
       "Whether converting to 25 is accepted",
       "Whether family-event days come from statute or the national collective agreement",
-      "Split of weeks for a third child or twins; 4 or 6 movable weeks",
       "Carry-over"
     ],
     "decided": {
@@ -6990,12 +7041,15 @@
         "what": "L.N. 144/2026",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://legislation.mt/eli/cap/252/eng/pdf",
+        "what": "National Holidays Act: 14 holidays, of which 3 fall on a weekend in 2026 and 3 in 2027",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
-    "unverified": [
-      "Count of 3 weekend holidays in 2026",
-      "Parental and carer's leave amounts"
-    ],
+    "unverified": ["Parental and carer's leave amounts"],
     "decided": {
       "grade": "workaround",
       "gap": "An extra day for each public holiday that falls on a weekend",
@@ -7291,7 +7345,7 @@
       "waiting": "none",
       "earning": "upfront",
       "leaveYear": "calendar",
-      "carryOver": "Up to 12 virkedager by written agreement; leave blocked by sickness, parental leave or the employer's breach moves in full.",
+      "carryOver": "Up to 12 virkedager by written agreement; and under § 7(3) any leave not taken by the end of the year, whatever the reason, moves to the next.",
       "blocksAndTiming": "18 virkedager (3 weeks) in a row 1 June-30 September; the other 7 together. Two months' notice."
     },
     "sickness": "No cap on time off; protected from dismissal for 12 months.",
@@ -7303,7 +7357,7 @@
     "regionalVariation": "none",
     "recentChanges": "None found for 2026-27.",
     "grade": "workaround",
-    "suggestedPolicy": "Annual: 21 Working days, upfront, Leave year 1 January, 12-month Tier of 10 days where agreed, Protected days for sickness and parental leave, Requirement of a 3-week Block 1 June-30 September. Joiners by 30 September: Adjustment up to the whole 21; later, up to 5 (one week). Sickness: not counted. Maternity: per Arrival, 53 weeks, Window from 12 weeks before to 3 years. Paternity: per Arrival, 2 weeks, Window a few weeks either side. Bereavement and marriage: leave out or no fixed amount.",
+    "suggestedPolicy": "Annual: 21 Working days, upfront, Leave year 1 January, uncapped 12-month Tier, Protected days for sickness and parental leave, Requirement of a 3-week Block 1 June-30 September. Joiners by 30 September: Adjustment up to the whole 21; later, up to 5 (one week). Sickness: not counted. Maternity: per Arrival, 53 weeks, Window from 12 weeks before to 3 years. Paternity: per Arrival, 2 weeks, Window a few weeks either side. Bereavement and marriage: leave out or no fixed amount.",
     "gaps": [
       {
         "gap": "Joining-year amount isn't pro rata",
@@ -8242,12 +8296,12 @@
     },
     "sickness": "No yearly cap on absence; the contract is suspended after a month; benefit up to 1,095 days.",
     "maternity": "Initial parental leave shared by the parents: 120 or 150 days, or 30 more if shared (180), up to 30 before the birth, 42 compulsory for the mother after it; 30 more for each extra child. A new law raises it from 1 January 2027 (see recentChanges).",
-    "paternity": "28 days compulsory, together or in parts of at least 7 days, within 42 days of the birth, the first 7 straight after it; 7 more optional; 2 more on each for every extra child.",
+    "paternity": "28 days compulsory, together or in parts of at least 7 days, within 42 days of the birth, the first 7 straight after it; 7 more optional; 2 more on each for every extra child. For leave from 1 January 2027 the new law makes the optional part 14.",
     "bereavement": "20 days in a row for a spouse, partner, child or stepchild; 5 for a parent, parent-in-law or child's spouse; 2 for a sibling, grandparent, grandchild and similar. Pregnancy loss 3. The Supreme Court (25 June 2025) counts calendar days; the labour inspectorate's note says working days.",
     "marriage": "15 days in a row.",
     "otherLeave": "Family care 15 days a year; sick child under 12, 30 days a year; extended parental leave 3 months; carer's leave.",
     "regionalVariation": "Azores and Madeira have their own public holidays; municipal holiday.",
-    "recentChanges": "A parental leave law was promulgated on 21-22 December 2026 for leave from 1 January 2027: up to 180 days at full pay when shared, up to 210 in all. Publication in the Diário da República not confirmed. The wider 'Trabalho XXI' labour reform wasn't adopted.",
+    "recentChanges": "A parental leave law was promulgated on 21-22 December 2026 for leave from 1 January 2027: up to 180 days at full pay when shared, 150, 180 or 210 days in all, and 28 + 14 for the father. Publication in the Diário da República not confirmed. The wider 'Trabalho XXI' labour reform wasn't adopted.",
     "grade": "workaround",
     "suggestedPolicy": "Annual: 22 Working days upfront, Leave year 1 January, 6-month Waiting period crediting what was earned, uncapped 4-month Tier, Requirement of a 10-day Block. Joiners: Adjustment to 2 days a month. Sickness: not counted. Maternity: per Arrival, 30 weeks (210 days), 35 for 2+, Window from 5 weeks before. Paternity: per Arrival, 5 weeks (28 + 7 days), 6 for 2+, Window 6 weeks. Bereavement: per Occasion, Cases 20, 5, 2, 3 in calendar days, following the Supreme Court; in Working days if the inspectorate's view is preferred. Marriage: per Occasion, 15 calendar days.",
     "gaps": [
@@ -8300,10 +8354,16 @@
         "what": "2027 parental leave law",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://portugal.gov.pt/gc25/comunicacao/noticias/parlamento-aprova-alargamento-da-licenca-parental-e-jornada-continua-no-setor-privado",
+        "what": "The 2027 parental law as passed: up to 210 days, and 28 + 14 for the father",
+        "checked": "2026-12-28",
+        "kind": "official"
       }
     ],
     "unverified": [
-      "Final text of the 2027 parental law, including its lengths",
+      "Final text of the 2027 parental law, not found in the Diário da República",
       "Current text of art. 251 not read in the official gazette",
       "Sickness limits"
     ],
