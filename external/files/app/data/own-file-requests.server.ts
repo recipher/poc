@@ -7,7 +7,7 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import type { FileKind } from "../lib/file-kinds.ts";
 import { type AnswerState, isOverdue } from "../lib/file-requests.ts";
-import { answersTo, answerState } from "./answers.server.ts";
+import { answersTo, answerState, isAnswered } from "./answers.server.ts";
 import { fileRequestRows } from "./file-requests.server.ts";
 import type { OwnCounterparty } from "./own-side.server.ts";
 import { snapshot } from "./snapshot.server.ts";
@@ -104,6 +104,24 @@ export async function listOwnFileRequests(
       .execute();
     return { fileRequests: await seen(trx, own, rows), page: shown, pages };
   });
+}
+
+/**
+ * How many of those nothing sent answers yet, and how many are past their due
+ * date.
+ */
+export async function countUnanswered(
+  db: Kysely<DB>,
+  own: readonly OwnCounterparty[],
+): Promise<{ count: number; overdue: number }> {
+  if (own.length === 0) return { count: 0, overdue: 0 };
+  const rows = await openTo(db, own)
+    .where((eb) => eb.not(isAnswered("counterparty")(eb)))
+    .execute();
+  return {
+    count: rows.length,
+    overdue: rows.filter((row) => isOverdue(row)).length,
+  };
 }
 
 /**

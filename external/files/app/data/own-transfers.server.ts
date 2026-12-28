@@ -5,6 +5,7 @@ import { offsetOf, pageSize, pagesOf, shownPage } from "@poc/db";
 import type { ExpressionBuilder, Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { receivingSide } from "../lib/downloads.ts";
 import type { FileKind } from "../lib/file-kinds.ts";
 import { isRecallable } from "../lib/recalling.ts";
 import type {
@@ -128,6 +129,42 @@ export async function listOwnTransfers(
 ): Promise<OwnTransferPage> {
   if (own.length === 0) return { transfers: [], page: 1, pages: 1 };
   return snapshot(db, (trx) => readPage(trx, own, userId, direction, page));
+}
+
+/**
+ * How many files `own`, the User's Counterparties, may download now that
+ * nobody on their side has: by the side, as Collected is, not the person.
+ */
+export async function countFilesToDownload(
+  db: Kysely<DB>,
+  own: readonly OwnCounterparty[],
+): Promise<number> {
+  if (own.length === 0) return 0;
+  const rows = await transferRows(db)
+    .select((eb) =>
+      eb
+        .selectFrom("transferFiles")
+        .select((each) => each.fn.countAll<string>().as("count"))
+        .whereRef("transferFiles.transferId", "=", "transfers.id")
+        .where(({ not, exists, selectFrom }) =>
+          not(
+            exists(
+              selectFrom("downloads")
+                .select("downloads.id")
+                .whereRef("downloads.fileId", "=", "transferFiles.id")
+                .where("downloads.side", "=", receivingSide("out")),
+            ),
+          ),
+        )
+        .as("left"),
+    )
+    .where("transfers.direction", "=", "out")
+    .where("transfers.status", "=", "available")
+    .where(isWith(own))
+    .execute();
+  return rows
+    .filter((row) => !downloadRefusal(row, "counterparty", true))
+    .reduce((sum, { left }) => sum + Number(left), 0);
 }
 
 /** Whether a Transfer is with one of `own`, for a query of `transfers`. */

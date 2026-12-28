@@ -34,6 +34,8 @@ export default [
   // What an Administrator's page asks to erase one, or a File request's title.
   route("transfers/:transferId/erase", "routes/transfer-erase.ts"),
   route("requests/:fileRequestId/erase", "routes/file-request-erase.ts"),
+  // What Home's server reads.
+  route("home", "routes/home-summary.ts"),
   route("auth/*", "routes/auth.ts"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

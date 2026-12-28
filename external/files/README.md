@@ -24,6 +24,7 @@ What every External App shares, its setup, running it, its database, its checks 
   - `retention.server.ts`, deleting for good what's had its time ([When things end](#when-things-end)).
   - `transfer-reads.server.ts`, a Transfer's page for our staff.
   - `entries.server.ts`, Transfers and File requests as one list with what's hidden taken out, which `to-do.server.ts`, `everything.server.ts` and `counterparty-page.server.ts` read ([To do](#to-do), [Everything](#everything)).
+  - `home-counts.server.ts`, how much waits for someone, for Home ([What Home reads](#what-home-reads)).
   - `own-side.server.ts`, which Counterparties someone is one of, `own-transfers.server.ts`, what those see, and `visibility.server.ts`, what of a Transfer each side sees ([A Counterparty's page](#a-counterpartys-page)).
   - `sending-to-us.server.ts`, what a Counterparty may send about, and whom it refuses, and `giving-team.server.ts`, an Administrator giving a Transfer to a team ([Sending to us](#sending-to-us)).
   - `file-requests.server.ts`, asking for files and a File request's page for our staff, `file-request-status.server.ts`, what's written to a File request, `own-file-requests.server.ts`, what a Counterparty sees of one, and `answers.server.ts`, the Transfers that answer it ([File requests](#file-requests)).
@@ -68,6 +69,15 @@ Someone on both sides has a Section for each. Which one they're in decides which
 - **Files about to expire uncollected**: sent by us, and within 7 days of their last day.
 
 All but the first two are the work of the teams the User is a member of (`listHeld`), so an Administrator in no team has only those two. Everyone else is sent on to `/your-files`.
+
+## What Home reads
+
+Home's server asks `GET /home` for how much waits for its User here ([ADR 0108](../../docs/adr/0108-home-reads-copies-first-and-streams-only-what-another-app-must-work-out.md)), and shows a line for each count under Needs attention. **It answers with numbers alone**, never a title, File kind or name, in the shape of `@poc/tools/files-home` (`app/data/home-counts.server.ts`). Each is counted by what the page it opens lists, so the two never disagree:
+
+- **`counterparty`**, for someone with any Counterparty: the files their side may download now and hasn't (`downloadRefusal`, so none that's Reported or waits for an Overseas basis), the Open File requests nothing sent answers yet, with how many are overdue, and the Misdeliveries they have copies of themselves. All their Counterparties are added together. `?account=<id>` leaves out every other Account's files and File requests, and nothing else.
+- **`staff`**, for our staff: the possible mistakes on their [To do](#to-do), everything else on it, and the Misdeliveries to their teams that they have copies of themselves, which are among the possible mistakes too.
+
+Someone who has said they can't confirm is still counted, as they're still asked. The endpoint takes [Home's credential](../../packages/auth/README.md#homes-credential) alone, through [`homeEndpoint`](../../packages/tools/README.md#what-home-reads) (`app/lib/home-endpoint.server.ts`), and refuses no User: one with nothing here gets `{}`. Being asked by Home isn't using Files, so it adds nobody to [`people`](#people). It answers 503 while the `HomeCredential` link is empty: Files reads that link only as it deploys, so deploy Files again once the platform first publishes it.
 
 ## Everything
 

@@ -116,6 +116,19 @@ describe("Files under Maintenance", () => {
     expect(response.status).toBe(503);
   });
 
+  it("answers Home's server a marked 503 at `/home`, not the page", async () => {
+    const middleware = await rootMiddleware({ apps: { files: { since } } });
+
+    const { response, ran } = await respond(middleware, page("empty", "/home"));
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error: "maintenance",
+      maintenance: true,
+    });
+    expect(ran).not.toHaveBeenCalled();
+  });
+
   it("isn't shut while only another App is under Maintenance", async () => {
     const middleware = await rootMiddleware({ apps: { holidays: { since } } });
 

@@ -1,6 +1,7 @@
 // Files' data (the seam every loader and action reads and writes through):
 // `createFilesData`, for one request's User, set on `filesDataContext` by the
 // root's middleware. Each area's own module does the work.
+import type { FilesSummary } from "@poc/tools/files-home";
 import { type Author, authorOf, type Result } from "@poc/db";
 import type { Asker, UserLister } from "@poc/fga";
 import type { Kysely } from "kysely";
@@ -57,6 +58,7 @@ import {
 import type { FileStorage, SignedUpload } from "./file-storage.server.ts";
 import { giveTransferTeam } from "./giving-team.server.ts";
 import { listOwnCopies, type OwnCopies } from "./own-copies.server.ts";
+import { countForHome } from "./home-counts.server.ts";
 import {
   listOwnFileRequests,
   type OwnFileRequest,
@@ -168,6 +170,11 @@ export interface FilesData {
    * Operations teams' work, and what only an Administrator can do.
    */
   readToDo(pages?: Partial<Record<ToDoGroup, number>>): Promise<ToDo>;
+  /**
+   * What waits for the User, as numbers alone, for Home: of the Accounts they
+   * exchange files for, only `account`'s files and File requests, if given.
+   */
+  countForHome(account: string | null): Promise<FilesSummary>;
   /**
    * A page of the Transfers and File requests the User may see, newest
    * first: their Operations teams', or every one for an Administrator.
@@ -361,6 +368,12 @@ export function createFilesData(
       readOwnFileRequest(db, await ownCounterparties(), id),
     listToUsChoices: async () => listToUsChoices(db, await ownCounterparties()),
     readToDo: (pages = {}) => readToDo(db, asker, user.id, pages),
+    countForHome: async (account) =>
+      countForHome(db, asker, {
+        userId: user.id,
+        own: await ownCounterparties(),
+        account,
+      }),
     listEverything: (asked = {}) => listEverything(db, asker, asked),
     readCounterparty: (counterparty, page = 1) =>
       readCounterparty(sender, counterparty, page),
