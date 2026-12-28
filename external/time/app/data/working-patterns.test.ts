@@ -650,7 +650,7 @@ describe("a Working week change", () => {
     await receive(
       db,
       {
-        source: "poc.entities",
+        source: "poc.holidays",
         detailType: "Working week changed",
         detail: {
           id: eventId(),

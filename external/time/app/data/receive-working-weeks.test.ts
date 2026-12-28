@@ -19,8 +19,7 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
 
-// Time's Copy of Holidays' Working weeks, and Entities' before them (ADR
-// 0122): kept by
+// Time's Copy of Holidays' Working weeks (ADR 0122): kept by
 // `Working week added`, `changed` and `announced` by version, read as the
 // Country's `days` whether or not removed, else Monday to Friday. A change
 // Recounts the Standing Time off of the Country's Workers (ADR 0066). Each
@@ -92,14 +91,14 @@ const workingWeek = (
   ...overrides,
 });
 
-/** Receives a Working week Event from Entities carrying `week`, on `today`. */
+/** Receives a Working week Event from Holidays carrying `week`, on `today`. */
 const receiveWeek = (
   week: WorkingWeekRecord,
   today = entered,
   detailType:
     | WorkingWeekEvent["detailType"]
     | WorkingWeekAnnouncedEvent["detailType"] = "Working week changed",
-  source: WorkingWeekEvent["source"] = "poc.entities",
+  source: WorkingWeekEvent["source"] = "poc.holidays",
 ) =>
   receive(
     db,
@@ -201,7 +200,7 @@ async function announced() {
   return publisher.published;
 }
 
-describe("receiving Entities' Working weeks into Time's Copy", () => {
+describe("receiving Holidays' Working weeks into Time's Copy", () => {
   it("holds a Working week it hasn't seen, from added, changed or announced", async () => {
     const added = workingWeek("AD", sundayToThursday);
     const changed = workingWeek("LI", [1, 2, 3, 4], { version: 2 });
@@ -273,12 +272,12 @@ describe("counting by a Country's Working week", () => {
     await receiveWeek(week, entered, "Working week added");
     expect(await weekOf(ada.id)).toEqual(sundayToThursday);
 
-    // Removed, as Entities would never send it, with days of its own.
+    // Removed, as Holidays would never send it, with days of its own.
     await receiveWeek({ ...week, days: [2, 3], removed: true, version: 2 });
     expect(await weekOf(ada.id)).toEqual([2, 3]);
   });
 
-  it("reads the Copy at the highest version when the local seed's sits beside Entities'", async () => {
+  it("reads the Copy at the highest version when the local seed's sits beside Holidays'", async () => {
     const ada = await heldWorker("CY");
     await db
       .insertInto("workingWeekCopies")
@@ -485,14 +484,23 @@ describe("a changed Working week Recounts", () => {
 });
 
 describe("Holidays' Working weeks, once Entities' are at version 0", () => {
+  /** Holds a Working week as Entities announced it before Holidays did. */
+  const heldFromEntities = async (country: string, days: number[]) => {
+    const { id } = workingWeek(country, days);
+    await db
+      .insertInto("workingWeekCopies")
+      .values({ id, country, days, removed: false, version: 7 })
+      .execute();
+    return id;
+  };
   const fromHolidays = (week: WorkingWeekRecord) =>
-    receiveWeek(week, entered, "Working week announced", "poc.holidays");
+    receiveWeek(week, entered, "Working week announced");
   const migrateToZero = () =>
     migrations["2026123585_let_holidays_working_weeks_win"]!.up(db);
 
   it("replace what was held from Entities, whatever its version, and Recount", async () => {
     const ada = await heldWorker("GR");
-    await receiveWeek(workingWeek("GR", [1, 2, 3, 4, 5], { version: 7 }));
+    await heldFromEntities("GR", [1, 2, 3, 4, 5]);
     const leave = await asked(ada.id, "2026-07-06", "2026-07-10");
     await migrateToZero();
 
@@ -510,7 +518,7 @@ describe("Holidays' Working weeks, once Entities' are at version 0", () => {
 
   it("Recount nobody when they move no day", async () => {
     const ada = await heldWorker("HU");
-    await receiveWeek(workingWeek("HU", sundayToThursday, { version: 7 }));
+    await heldFromEntities("HU", sundayToThursday);
     const leave = await asked(ada.id, "2026-07-05", "2026-07-11");
     await migrateToZero();
     await announced();
@@ -524,12 +532,58 @@ describe("Holidays' Working weeks, once Entities' are at version 0", () => {
 
   it("leave a Country not yet announced its Working week", async () => {
     const ada = await heldWorker("IS");
-    const week = workingWeek("IS", sundayToThursday, { version: 7 });
-    await receiveWeek(week);
+    const id = await heldFromEntities("IS", sundayToThursday);
 
     await migrateToZero();
 
-    expect(await held(week.id)).toMatchObject({ version: 0 });
+    expect(await held(id)).toMatchObject({ version: 0 });
     expect(await weekOf(ada.id)).toEqual(sundayToThursday);
+  });
+});
+
+describe("a Working week from Entities, which no longer keeps them", () => {
+  /** Receives each of Entities' Events for `week`, at versions 1 and up. */
+  const fromEntities = async (week: WorkingWeekRecord) => {
+    for (const [detailType, version] of [
+      ["Working week added", 1],
+      ["Working week changed", 2],
+      ["Working week announced", 9],
+    ] as const) {
+      await receiveWeek(
+        { ...week, version },
+        entered,
+        detailType,
+        "poc.entities",
+      );
+    }
+  };
+
+  it("changes nothing and Recounts nobody before Holidays announces its Country", async () => {
+    const ada = await heldWorker("NO");
+    const leave = await asked(ada.id, "2026-07-06", "2026-07-10");
+    await announced();
+    const week = workingWeek("NO", sundayToThursday);
+
+    await fromEntities(week);
+
+    expect(await held(week.id)).toBeUndefined();
+    expect(await weekOf(ada.id)).toEqual([1, 2, 3, 4, 5]);
+    expect(await changesOf(leave.id)).toHaveLength(1);
+    expect(await announced()).toEqual([]);
+  });
+
+  it("changes nothing and Recounts nobody once Holidays has", async () => {
+    const ada = await heldWorker("DK");
+    await receiveWeek(workingWeek("DK", sundayToThursday));
+    const leave = await asked(ada.id, "2026-07-05", "2026-07-11");
+    await announced();
+    const week = workingWeek("DK", [1, 2, 3]);
+
+    await fromEntities(week);
+
+    expect(await held(week.id)).toBeUndefined();
+    expect(await weekOf(ada.id)).toEqual(sundayToThursday);
+    expect(await changesOf(leave.id)).toHaveLength(1);
+    expect(await announced()).toEqual([]);
   });
 });

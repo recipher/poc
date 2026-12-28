@@ -2,7 +2,7 @@
 // read-only Copies of Legal Entities and Pay groups, which name a Worker's
 // Pay group on their page and give a Worker's Working days their Legal
 // Entity's Closures and Worked Holidays (ADR 0082). `receive`
-// (`receive.server.ts`) hands it Entities' Events, but Working weeks'. Worker's
+// (`receive.server.ts`) hands it Entities' Events. Worker's
 // `receiveEntities` is the prior art.
 import {
   type EntitiesEvent,
@@ -183,7 +183,7 @@ async function receivePayGroup(
  * nothing. The four kinds and the
  * announced one apply alike, Archived rows stay, Internal Legal Entities
  * are kept with no Account, and it never deletes. Any other Event from
- * Entities is ignored.
+ * Entities is ignored, a Working week's included (ADR 0122).
  *
  * It clears no cached list: who may see a Worker doesn't hang on their
  * Pay group, and the page reads the Copies afresh on
