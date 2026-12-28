@@ -78,25 +78,29 @@ describe("the role step", () => {
     expect(await outbox.selectFrom("outbox").selectAll().execute()).toEqual([]);
   });
 
-  it("lets <app>_app only add to and read its downloads", async () => {
-    await owner.schema
-      .createTable("downloads")
-      .addColumn("id", "text")
-      .execute();
+  it.each([
+    "history",
+    "tool_keys",
+    "downloads",
+    "transfer_openers",
+    "transfer_copy_answers",
+    "transfer_copy_settlements",
+  ])("lets <app>_app only add to and read its %s", async (name) => {
+    await owner.schema.createTable(name).addColumn("id", "text").execute();
     await grantAppRole(owner, "fixture", "fixture_app");
-    const downloads = app.withTables<{ downloads: { id: string } }>();
+    const table = sql.table(name);
 
-    await downloads.insertInto("downloads").values({ id: "1" }).execute();
+    await sql`insert into ${table} values ('1')`.execute(app);
 
     await expect(
-      downloads.updateTable("downloads").set({ id: "2" }).execute(),
+      sql`update ${table} set id = '2'`.execute(app),
     ).rejects.toThrow(/permission denied/);
-    await expect(downloads.deleteFrom("downloads").execute()).rejects.toThrow(
+    await expect(sql`delete from ${table}`.execute(app)).rejects.toThrow(
       /permission denied/,
     );
-    expect(
-      await downloads.selectFrom("downloads").selectAll().execute(),
-    ).toEqual([{ id: "1" }]);
+    expect((await sql`select * from ${table}`.execute(app)).rows).toEqual([
+      { id: "1" },
+    ]);
   });
 
   it("lets <app>_app read tables the owner creates later", async () => {
