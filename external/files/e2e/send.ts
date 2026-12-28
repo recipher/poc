@@ -1,10 +1,10 @@
 import type { Page } from "@playwright/test";
 
-import { filesUrl, recipient } from "./config.ts";
-import { open } from "./test.ts";
+import { filesUrl, otherRecipient } from "./config.ts";
+import { expect, open } from "./test.ts";
 
 /**
- * Sends Oliver Bennett one text file holding `contents`, as whoever `page` is
+ * Sends Acme Construction one text file holding `contents`, as whoever `page` is
  * signed in as, and waits for the Transfer's page.
  */
 export async function sendTextFile(
@@ -14,7 +14,10 @@ export async function sendTextFile(
   await open(page, `${filesUrl}/transfers/new`);
   await page.getByRole("combobox", { name: "Legal entity" }).click();
   await page.getByRole("option", { name: "Acme Construction Ltd" }).click();
-  await page.getByRole("radio", { name: recipient.name }).check();
+  // A Worker's choice names their Account too, but after their own name.
+  await page
+    .getByRole("radio", { name: new RegExp(`^${otherRecipient.name}`) })
+    .check();
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByLabel("Files", { exact: true }).setInputFiles({
     name: "hours.txt",
@@ -25,6 +28,17 @@ export async function sendTextFile(
   await page.getByRole("option", { name: "Other" }).click();
   await page.getByLabel("Title").fill(title);
   await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: `Send to ${recipient.name}` }).click();
+  await page
+    .getByRole("button", { name: `Send to ${otherRecipient.name}` })
+    .click();
   await page.waitForURL(/\/transfers\/[0-9A-Z]{26}$/);
 }
+
+/** Reloads the page until the Transfer has left Checking for `status`. */
+export const becomes = (page: Page, status: string) =>
+  expect(async () => {
+    await page.reload();
+    await expect(
+      page.getByRole("region", { name: "What happened" }).getByText(status),
+    ).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 20_000 });

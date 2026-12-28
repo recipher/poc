@@ -64,6 +64,12 @@ export const recipient = {
   email: "oliverbennett@recipher.co.uk",
 };
 
+/**
+ * Whom `sendTextFile` sends to instead, an Account Files seeds: `send.spec.ts`
+ * is warned that nothing was ever sent to `recipient`, whatever runs beside it.
+ */
+export const otherRecipient = { name: "Acme Construction" };
+
 export type UserName = keyof typeof users;
 
 /** The suite's own database, beside Files' dev one. */

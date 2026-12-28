@@ -1,0 +1,79 @@
+// Transfers whose Checking has ended, as the scanner's answers end it.
+import type { Kysely } from "kysely";
+
+import type { DB } from "../../db/types.ts";
+import { guardDutyMessage } from "../../scanner/guardduty-message.ts";
+import type { FileStorage, StorageLink } from "../data/file-storage.server.ts";
+import type { GuardDutyResult } from "../data/guardduty.server.ts";
+import { scanResultsHandler } from "../data/scan-results.server.ts";
+import { storedFiles } from "../data/stored-files.server.ts";
+import { filesDataOf, sent } from "./data.ts";
+import { tagClean } from "./storage.ts";
+
+/** A test file's own bucket, as `testStorage` makes it. */
+type TestStorage = FileStorage & { link: StorageLink };
+
+const filesOf = (db: Kysely<DB>, transferId: string) =>
+  db
+    .selectFrom("transferFiles")
+    .select(["id", "name", "storageKey"])
+    .where("transferId", "=", transferId)
+    .orderBy("position")
+    .execute();
+
+/** Ends a Transfer's Checking by what the scanner says of its file `name`. */
+export async function end(
+  db: Kysely<DB>,
+  { link }: TestStorage,
+  transferId: string,
+  status: GuardDutyResult,
+  name: string,
+) {
+  const { storageKey: key } = (await filesOf(db, transferId)).find(
+    (file) => file.name === name,
+  )!;
+  await scanResultsHandler({
+    db,
+    files: storedFiles(link),
+    lister: { usersOf: async () => [] },
+    checks: { schedule: async () => {} },
+    scanAgain: async () => {},
+    now: () => new Date(Date.now() + 5 * 60 * 1000),
+  })(
+    guardDutyMessage(
+      { bucket: link.bucket, key },
+      { status, malware: status === "THREATS_FOUND" ? "Eicar" : undefined },
+    ),
+  );
+}
+
+/**
+ * An Available Transfer from the UK Payroll Team, as `sent` makes it, or,
+ * `received`, one to the team: its id, and its files' by name.
+ */
+export async function available(
+  db: Kysely<DB>,
+  storage: TestStorage,
+  {
+    received = false,
+    ...parts
+  }: Parameters<typeof sent>[1] & { received?: boolean } = {},
+) {
+  const id = await sent(filesDataOf(db, storage), parts);
+  if (received) {
+    await db
+      .updateTable("transfers")
+      .set({ direction: "in" })
+      .where("id", "=", id)
+      .execute();
+  }
+  const files = await filesOf(db, id);
+  for (const { name, storageKey } of files) {
+    await tagClean(storage.link, storageKey);
+    await end(db, storage, id, "NO_THREATS_FOUND", name);
+  }
+  return {
+    id,
+    files: Object.fromEntries(files.map((file) => [file.name, file.id])),
+  };
+}

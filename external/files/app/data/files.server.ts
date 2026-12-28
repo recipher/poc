@@ -7,6 +7,7 @@ import type { Kysely } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
+import type { DownloadRefusal } from "../lib/downloads.ts";
 import type {
   ReviewRequest,
   SendRefusal,
@@ -15,6 +16,12 @@ import type {
 } from "../lib/sending.ts";
 import type { Checks } from "./checks.server.ts";
 import type { Counterparty } from "./connected.server.ts";
+import {
+  type Download,
+  downloadFile,
+  type DownloadRequest,
+  type RequestedFrom,
+} from "./downloads.server.ts";
 import type { FileStorage, SignedUpload } from "./file-storage.server.ts";
 import type { Sender } from "./recipient.server.ts";
 import { type Review, reviewTransfer } from "./review.server.ts";
@@ -35,6 +42,8 @@ import {
 
 export type {
   Counterparty,
+  Download,
+  RequestedFrom,
   Named,
   Review,
   SignedUpload,
@@ -85,6 +94,15 @@ export interface FilesData {
    * everything again, makes it, Checking, and resolves to its id.
    */
   send(request: SendRequest): Promise<Result<string, SendRefusal>>;
+  /**
+   * Hands the User one file, as a side they're on: keeps the Download, asked
+   * for `from` there, then resolves to a 60-second link that saves it. Never
+   * log, keep or show the link. Throws when the Download can't be kept.
+   */
+  download(
+    request: DownloadRequest,
+    from: RequestedFrom,
+  ): Promise<Result<string, DownloadRefusal>>;
 }
 
 /** The request's Files data, set by the root's middleware. */
@@ -131,5 +149,6 @@ export function createFilesData(
     review: (request) => reviewTransfer(sender, request),
     signUpload: (request) => signUpload(sender, request),
     send: (request) => sendTransfer(sender, request),
+    download: (request, from) => downloadFile(sender, request, from),
   };
 }

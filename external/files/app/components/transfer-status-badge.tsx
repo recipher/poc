@@ -11,7 +11,19 @@ const variants = {
   erased: "secondary",
 } as const satisfies Record<TransferStatus, string>;
 
-/** A Transfer's status, as a badge. */
-export function TransferStatusBadge({ status }: { status: TransferStatus }) {
+/**
+ * A Transfer's status, as a badge: an Available one that has been Collected
+ * says that instead.
+ */
+export function TransferStatusBadge({
+  status,
+  collected,
+}: {
+  status: TransferStatus;
+  collected: boolean;
+}) {
+  if (status === "available" && collected) {
+    return <Badge variant="secondary">Collected</Badge>;
+  }
   return <Badge variant={variants[status]}>{transferStatuses[status]}</Badge>;
 }

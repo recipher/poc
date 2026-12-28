@@ -1,0 +1,60 @@
+// Whether someone may download a Transfer's files now: every rule on it is
+// `downloadRefusal`'s, which the page asks to offer a download, and
+// `downloadFile` again, of the locked Transfer, before it hands a file over.
+import type { Asker, AskOptions } from "@poc/fga";
+import type { Selectable } from "kysely";
+
+import type { Transfers } from "../../db/types.ts";
+import { type DownloadRefusal, receivingSide } from "../lib/downloads.ts";
+import { ukDateOf } from "../lib/file-kinds.ts";
+import type { CounterpartyRef, TransferSide } from "../lib/transfers.ts";
+
+/**
+ * Whether `asker`'s User is on `side` of a Transfer between the Operations
+ * team `teamId` and `counterparty` now, as FGA says (ADR 0111). A Transfer
+ * with no team has nobody on ours, Administrators included.
+ */
+export async function isOnSide(
+  asker: Asker,
+  {
+    teamId,
+    counterparty,
+  }: { teamId: string | null; counterparty: CounterpartyRef },
+  side: TransferSide,
+  options?: AskOptions,
+): Promise<boolean> {
+  if (side === "counterparty") {
+    const { type, id } = counterparty;
+    return asker.check(`${type}:${id}`, "can_exchange_files", options);
+  }
+  return (
+    teamId !== null &&
+    asker.check(`operations_team:${teamId}`, "can_exchange_files", options)
+  );
+}
+
+/**
+ * Why someone acting as `side` can't download `transfer`'s files now, or
+ * `undefined` if they can. `onSide` is `isOnSide`'s answer about them.
+ */
+export function downloadRefusal(
+  transfer: Pick<Selectable<Transfers>, "direction" | "status" | "expiresOn">,
+  side: TransferSide,
+  onSide: boolean,
+  now = new Date(),
+): DownloadRefusal | undefined {
+  if (!onSide) return "notPermitted";
+  const { direction, status, expiresOn } = transfer;
+  // A Counterparty never learns of one of ours that's Checking or Refused.
+  if (
+    (status === "checking" || status === "refused") &&
+    side === "counterparty" &&
+    receivingSide(direction) === side
+  ) {
+    return "notPermitted";
+  }
+  // Its last day ends downloads, whether or not it's been made Expired since.
+  return status === "available" && ukDateOf(now) <= expiresOn
+    ? undefined
+    : "unavailable";
+}

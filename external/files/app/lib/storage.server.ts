@@ -24,4 +24,5 @@ function storage(): FileStorage {
 export const filesStorage: FileStorage = {
   signUpload: async (...asked) => storage().signUpload(...asked),
   arrived: async (...asked) => storage().arrived(...asked),
+  signDownload: async (...asked) => storage().signDownload(...asked),
 };

@@ -39,6 +39,7 @@ import { auth } from "./lib/auth.server";
 import { filesChecks } from "./lib/checks.server";
 import { filesDb } from "./lib/db.server";
 import { fga, fgaContext, filesUserLister } from "./lib/fga.server";
+import { logsRefusedDownloads } from "./lib/logs-refused-downloads.server";
 import { recordsUse } from "./lib/records-use.server";
 import { slug } from "./lib/slug";
 import { filesStorage } from "./lib/storage.server";
@@ -83,6 +84,8 @@ export const middleware: Route.MiddlewareFunction[] = [
   // it lets only the Shell and its own bridge frame it. In Isolation there's
   // no Shell or bridge.
   frameMiddleware(frame),
+  // A file asked for by someone the gate below refuses is logged (ADR 0114).
+  logsRefusedDownloads(),
   // Only a User FGA says may view Files gets any loader or action run (ADR
   // 0036), asked live: the Shell hides Files from the rest, but a framed
   // page, its data or its actions can be asked for by its own address.

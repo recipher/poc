@@ -16,6 +16,8 @@ export default [
   // before each upload.
   route("transfers/review", "routes/transfer-review.ts"),
   route("transfers/uploads", "routes/transfer-uploads.ts"),
+  // What a Transfer's page asks for each file it downloads.
+  route("transfers/files/:fileId/download", "routes/file-download.ts"),
   route("auth/*", "routes/auth.ts"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

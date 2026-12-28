@@ -45,6 +45,18 @@ export interface AccountCopies {
   version: number;
 }
 
+export interface Downloads {
+  at: Timestamp;
+  browser: string | null;
+  fileId: string;
+  id: string;
+  networkAddress: string | null;
+  side: TransferSide;
+  userEmail: string;
+  userId: string;
+  userName: string;
+}
+
 export interface FileScans {
   askedAgainAt: Timestamp | null;
   malware: string | null;
@@ -180,6 +192,7 @@ export interface WorkerCopies {
 
 export interface DB {
   accountCopies: AccountCopies;
+  downloads: Downloads;
   fileScans: FileScans;
   history: History;
   legalEntityCopies: LegalEntityCopies;

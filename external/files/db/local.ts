@@ -16,6 +16,7 @@ export const files: LocalApp = {
   types: {
     outFile: fileURLToPath(new URL("./types.ts", import.meta.url)),
     columns: {
+      "downloads.side": "TransferSide",
       "file_scans.result": "ScanResult | null",
       "transfers.direction": "TransferDirection",
       "transfers.counterparty_type": "CounterpartyType",

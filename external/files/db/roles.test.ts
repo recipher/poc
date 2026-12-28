@@ -52,15 +52,15 @@ describe("files_app", () => {
     ]);
   });
 
-  it("can only add to its History", async () => {
+  it.each(["history", "downloads"])("can only add to its %s", async (table) => {
     const { rows } = await sql<{
       inserts: boolean;
       updates: boolean;
       deletes: boolean;
     }>`
-      select has_table_privilege('files_app', 'history', 'insert') as inserts,
-        has_table_privilege('files_app', 'history', 'update') as updates,
-        has_table_privilege('files_app', 'history', 'delete') as deletes
+      select has_table_privilege('files_app', ${table}, 'insert') as inserts,
+        has_table_privilege('files_app', ${table}, 'update') as updates,
+        has_table_privilege('files_app', ${table}, 'delete') as deletes
     `.execute(owner);
 
     expect(rows).toEqual([{ inserts: true, updates: false, deletes: false }]);

@@ -1,19 +1,8 @@
-import type { Page } from "@playwright/test";
-
 import { eicar } from "../../scanner/answers.ts";
-import { sendTextFile } from "../send.ts";
+import { becomes, sendTextFile } from "../send.ts";
 import { expect, test } from "../test.ts";
 
 test.use({ user: "olivia" });
-
-/** Reloads the page until the Transfer has left Checking for `status`. */
-const becomes = (page: Page, status: string) =>
-  expect(async () => {
-    await page.reload();
-    await expect(
-      page.getByRole("region", { name: "What happened" }).getByText(status),
-    ).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
 
 test("a Transfer whose files are clean becomes Available", async ({ page }) => {
   await sendTextFile(page, { title: "Hours", contents: "Made up hours" });

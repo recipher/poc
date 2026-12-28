@@ -8,6 +8,7 @@ import { formatDate } from "@poc/ui/lib/date";
 import type { ReactNode } from "react";
 import { data } from "react-router";
 
+import { FileDownload } from "../components/file-download";
 import { TransferStatusBadge } from "../components/transfer-status-badge";
 import type { Transfer as TransferRecord } from "../data/files.server";
 import { fileKindLabel } from "../lib/file-kinds";
@@ -49,7 +50,10 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
     <article className="flex flex-col gap-6">
       <header className="flex flex-wrap items-center gap-2">
         <h2 className="text-xl font-semibold">{transfer.title}</h2>
-        <TransferStatusBadge status={transfer.status} />
+        <TransferStatusBadge
+          status={transfer.status}
+          collected={transfer.collected}
+        />
       </header>
       <div className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-w-0 flex-col gap-6">
@@ -60,6 +64,7 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
             </blockquote>
           )}
           <FileList transfer={transfer} />
+          <Downloads transfer={transfer} />
           <WhatHappened transfer={transfer} />
         </div>
         <dl className="flex flex-col gap-4 text-sm lg:border-l lg:pl-6">
@@ -159,7 +164,7 @@ function FileList({ transfer }: { transfer: TransferRecord }) {
         {transfer.files.map((file) => (
           <li
             key={file.id}
-            className="flex items-center gap-3 px-3 py-2.5 text-sm"
+            className="flex flex-wrap items-center gap-3 px-3 py-2.5 text-sm"
           >
             <DocumentIcon
               aria-hidden
@@ -169,8 +174,16 @@ function FileList({ transfer }: { transfer: TransferRecord }) {
               <span className="block truncate font-medium">{file.name}</span>
               <span className="text-muted-foreground">
                 {fileKindLabel(file.kind)} · {sizeText(file.size)}
+                {collectedText(transfer, file)}
               </span>
             </span>
+            {/* This page is our staff's: they act as the team, whoever else
+                they are. */}
+            <FileDownload
+              file={file}
+              side="operations_team"
+              offered={transfer.downloadable}
+            />
           </li>
         ))}
       </ul>
@@ -180,6 +193,59 @@ function FileList({ transfer }: { transfer: TransferRecord }) {
           {transfer.operationsTeam?.name ?? "its operations team"} can read the
           message or download the files.
         </p>
+      )}
+    </section>
+  );
+}
+
+/** When the side it's to first downloaded a file, once it could. */
+function collectedText(
+  { status }: TransferRecord,
+  { collectedAt }: TransferRecord["files"][number],
+) {
+  if (collectedAt) return ` · Collected ${ukTimeText(collectedAt)}`;
+  return status === "available" || status === "expired"
+    ? " · Not collected"
+    : "";
+}
+
+/** Who has downloaded which file, newest first, once anyone could. */
+function Downloads({ transfer }: { transfer: TransferRecord }) {
+  const { status, files, downloads, operationsTeam, counterparty } = transfer;
+  if (downloads.length === 0 && status !== "available") return null;
+  const names = new Map(files.map(({ id, name }) => [id, name]));
+  return (
+    <section aria-labelledby="downloads" className="flex flex-col gap-2">
+      <h3 id="downloads" className="font-medium">
+        Downloads
+      </h3>
+      {downloads.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No downloads yet.</p>
+      ) : (
+        <ul className="divide-y rounded-md border text-sm">
+          {downloads.map(({ id, fileId, at, side, by, from }) => (
+            <li key={id} className="px-3 py-2.5">
+              <span className="flex flex-wrap justify-between gap-x-3">
+                <span className="min-w-0 break-words">
+                  {by.name} downloaded {names.get(fileId)}
+                </span>
+                <span className="text-muted-foreground">{ukTimeText(at)}</span>
+              </span>
+              <span className="block text-muted-foreground">
+                {by.email} ·{" "}
+                {side === "operations_team"
+                  ? (operationsTeam?.name ?? "Operations team")
+                  : counterparty.name}
+              </span>
+              {from && (
+                <span className="block break-words text-muted-foreground">
+                  {from.networkAddress ?? "No network address"} ·{" "}
+                  {from.browser ?? "No browser"}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );
