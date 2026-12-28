@@ -222,7 +222,7 @@ describe("setting a Type per Rolling period", () => {
 });
 
 describe("what the form may send of a Type counted per Rolling period", () => {
-  const sent = settingsValues(perRolling());
+  const sent = settingsValues(perRolling(), "days");
   const errorsOf = (values: Record<string, string>) =>
     typeSettingsInput
       .safeParse(values)
@@ -235,7 +235,7 @@ describe("what the form may send of a Type counted per Rolling period", () => {
       inheriting({ length: { count: 1, unit: "weeks" } }),
       perRolling({ runs: "forward" }),
     ]) {
-      expect(typeSettingsInput.parse(settingsValues(settings))).toEqual(
+      expect(typeSettingsInput.parse(settingsValues(settings, "days"))).toEqual(
         settings,
       );
     }

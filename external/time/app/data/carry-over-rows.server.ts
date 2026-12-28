@@ -14,6 +14,7 @@ import {
 import {
   type CarryOverRule,
   type DayUnit,
+  heldInMinutes,
   tiersFrom,
 } from "../lib/policies.ts";
 import type { StepsCountFrom } from "../lib/steps.ts";
@@ -76,7 +77,7 @@ export interface CarryOverRow extends WaitingPeriodColumns {
   leftOver: string | null;
   deficit: string | null;
   protectedDays: string | null;
-  unit: string;
+  unit: DayUnit;
   allowanceMinutes: number | null;
   leftOverMinutes: number | null;
   deficitMinutes: number | null;
@@ -105,16 +106,16 @@ interface Amounts {
 
 /** A row's amounts in its unit: in hours, its minutes columns. */
 const amountsOf = (row: CarryOverRow): Amounts & { unit: DayUnit } =>
-  row.unit === "hours"
+  heldInMinutes(row.unit)
     ? {
-        unit: "hours",
+        unit: row.unit,
         allowance: row.allowanceMinutes!,
         leftOver: row.leftOverMinutes!,
         deficit: row.deficitMinutes!,
         protectedDays: row.protectedMinutes!,
       }
     : {
-        unit: "days",
+        unit: row.unit,
         allowance: Number(row.allowance),
         leftOver: Number(row.leftOver),
         deficit: Number(row.deficit),
@@ -129,7 +130,7 @@ export const allowanceOf = (row: CarryOverRow) => amountsOf(row).allowance;
  * given, so an update sets only what it changes.
  */
 export function columnsOf(unit: DayUnit, amounts: Partial<Amounts>) {
-  const inHours = unit === "hours";
+  const inHours = heldInMinutes(unit);
   const pick = (value: number | null | undefined, inThisUnit: boolean) =>
     value === undefined ? undefined : inThisUnit ? value : null;
   const columns = {
@@ -213,7 +214,7 @@ export const carryOverOf = (
       anchor: row.anchor,
       ...(cutFrom && { cutFrom: { ...cutFrom, ...leftUsableTo } }),
       ...monthsAfterStartOf(row),
-      ...(amounts.unit === "hours" ? { unit: amounts.unit } : {}),
+      ...(amounts.unit !== "days" && { unit: amounts.unit }),
       rule,
       allowance: amounts.allowance,
       ...stepsFieldOf(row, steps),
@@ -283,7 +284,7 @@ export function closedStepsOf(
   rows: readonly StepColumns[] = [],
 ): ClosedSteps | undefined {
   if (row.stepsCountFrom === null) return undefined;
-  const unit = row.unit === "hours" ? "hours" : "days";
+  const { unit } = row;
   const steps = stepsFromRows(rows, unit, row.stepsCountFrom);
   return (
     steps && {
@@ -390,7 +391,7 @@ export const changeFieldsOf = (
     anchor: row.anchor,
     ...cutDown,
     ...monthsAfterStartOf(row),
-    ...(amounts.unit === "hours" ? { unit: amounts.unit } : {}),
+    ...(amounts.unit !== "days" && { unit: amounts.unit }),
     cap: first.cap,
     expiryMonths: first.expiryMonths,
     deficitCarries: row.deficitCarries,

@@ -78,7 +78,7 @@ export async function readTierParts(
 
 /** A stored part's cap as pro-rated, where it has one: no limit as its whole cap. */
 function proRatedCapOf(row: {
-  unit: string;
+  unit: DayUnit;
   noLimit: boolean;
   proRatedCap: string | null;
   proRatedCapMinutes: number | null;

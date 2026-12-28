@@ -117,7 +117,7 @@ describe("a Requirement of a total in a Policy", () => {
   it("is refused as a second, with a Season, or with notice tied to it, by the action", async () => {
     const sent = (rules: readonly object[]) => {
       const parsed = typeSettingsInput.safeParse({
-        ...settingsValues(annual([])),
+        ...settingsValues(annual([]), "days"),
         schedulingRules: JSON.stringify(rules),
       });
       return parsed.success

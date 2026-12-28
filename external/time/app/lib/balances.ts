@@ -51,9 +51,12 @@ import {
 import {
   type Accrual,
   byCounting,
+  byUnit,
   type CarryOverRule,
   type DayUnit,
   type FullTimeWeek,
+  partsOfOne,
+  roundedUpIn,
   shownIn,
   type Type,
   type TypeSettings,
@@ -157,7 +160,7 @@ export function adjustmentIn<T extends Adjustment>(
   delete rest.unit;
   return {
     ...rest,
-    ...(unit === "hours" ? { unit } : {}),
+    ...(unit !== "days" && { unit }),
     days: amountIn(
       adjustment.days,
       from,
@@ -429,9 +432,7 @@ export function entitlementOf({
     if (monthly.paused) {
       const earned = allowed.days - monthly.paused.cut;
       if (closed || closes) {
-        // Rounded up as pro-rating rounds, a hair under a part taken as it.
-        const parts = unit === "hours" ? 1 : 2;
-        const rounded = Math.max(0, Math.ceil(earned * parts - 1e-9) / parts);
+        const rounded = Math.max(0, roundedUpIn(unit, earned));
         allowed.days = rounded;
         allowed.paused = { ...monthly.paused, roundedUp: rounded - earned };
       } else {
@@ -453,18 +454,15 @@ export function entitlementOf({
   // Carry-over stored their count, in hours at the average working day
   // on its last day.
   const floatingHolidays = closed
-    ? closed.floatingHolidays === undefined || unit === "days"
-      ? closed.floatingHolidays
-      : amountIn(
-          closed.floatingHolidays,
-          "days",
-          "hours",
-          averageOn(bounds.end),
-        )
+    ? closed.floatingHolidays === undefined
+      ? undefined
+      : amountIn(closed.floatingHolidays, "days", unit, averageOn(bounds.end))
     : held &&
-      (unit === "hours"
-        ? floatingHolidaysMinutes(held, bounds, employment, standardDay)
-        : floatingHolidaysCount(held, bounds, employment));
+      byUnit(unit, {
+        days: () => floatingHolidaysCount(held, bounds, employment),
+        hours: () =>
+          floatingHolidaysMinutes(held, bounds, employment, standardDay),
+      });
   const proRated: Entitlement =
     floatingHolidays === undefined
       ? allowed
@@ -575,7 +573,7 @@ function proRatedOf(
   // Rounded up in half days (or minutes), whole numbers, so nothing else
   // is rounded. A hair under a whole part is taken as it, so a ratio's
   // float error never adds one.
-  const parts = unit === "hours" ? 1 : 2;
+  const parts = partsOfOne(unit);
   const rounded = Math.max(
     0,
     Math.ceil((allowance * parts * worked) / of - 1e-9),
@@ -1005,7 +1003,7 @@ export function balancesOf({
 export function proRatedRule(
   rule: CarryOverRule,
   { proRated }: Pick<Entitlement, "proRated">,
-  unit: DayUnit = "days",
+  unit: DayUnit,
   partYear = true,
 ): CarryOverRule {
   if (proRated === undefined) return rule;

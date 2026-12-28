@@ -27,7 +27,7 @@ import {
   type AverageDayOn,
   averageWorkingDays,
 } from "../lib/average-working-day.ts";
-import { byCounting, waitingPeriodIn } from "../lib/policies.ts";
+import { byCounting, byUnit, waitingPeriodIn } from "../lib/policies.ts";
 import { fillCarryOver } from "../lib/protected-days.ts";
 import { standardDayMinutes } from "../lib/working-days.ts";
 import { readAdjustments } from "./held-adjustments.server.ts";
@@ -339,8 +339,12 @@ async function makeWorkerCarryOvers(
           counting.accrual === "monthly" ? [...(counting.pausedBy ?? [])] : [],
         // A count of Holidays, in either unit.
         floatingHolidays:
-          balance.unit === "hours" && floatingInto?.typeId === type.id
-            ? floatingHolidaysCount(floatingInto.held, bounds, worker)
+          floatingInto?.typeId === type.id
+            ? byUnit(balance.unit, {
+                days: () => balance.entitlement.floatingHolidays ?? null,
+                hours: () =>
+                  floatingHolidaysCount(floatingInto.held, bounds, worker),
+              })
             : (balance.entitlement.floatingHolidays ?? null),
         unit: balance.unit,
         ...closedStepsColumns(balance.unit, closedSteps),

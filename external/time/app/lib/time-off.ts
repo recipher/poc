@@ -15,6 +15,7 @@ import {
   type Backdating,
   countsEveryDay,
   type Family,
+  heldInMinutes,
   type Unit,
 } from "./policies.ts";
 import { countedText, isOne } from "./units.ts";
@@ -308,7 +309,7 @@ export const countedTotal = (
   unit: Unit,
   counted: { total: number; days: readonly { minutes: number }[] },
 ) =>
-  unit === "hours"
+  heldInMinutes(unit)
     ? counted.days.reduce((sum, { minutes }) => sum + minutes, 0)
     : counted.total;
 
@@ -499,7 +500,7 @@ export function correctedDays(
   counted: readonly CountedDay[],
   after: TimeOffSpan,
   calendar: WorkingCalendar,
-  unit: Unit = "days",
+  unit: Unit,
 ) {
   const kept = new Map(counted.map((day) => [day.date, day]));
   const fresh = new Map(
@@ -545,7 +546,7 @@ export function countOpenAbsence(
   open: OpenStart,
   through: string,
   others: readonly TimeOffSpan[],
-  unit: Unit = "days",
+  unit: Unit,
 ) {
   const days: CountedDay[] = [];
   if (through >= open.firstDay) {

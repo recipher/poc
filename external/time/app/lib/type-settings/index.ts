@@ -9,9 +9,10 @@
 import { countingPers } from "../counting-change.ts";
 import {
   byCounting,
-  countsEveryDay,
   type Counting,
+  countsEveryDay,
   type DayUnit,
+  dayUnitOf,
   dayUnits,
   doesNotCount,
   inheritUnit,
@@ -115,7 +116,7 @@ type YearlySlices = Omit<PerLeaveYear, "per" | "unit">;
  */
 export function settingsValues(
   settings: TypeSettings,
-  inherited: DayUnit = "days",
+  inherited: DayUnit,
 ): Record<string, string> {
   const { counting } = settings;
   const unit = counting.unit ?? inherited;
@@ -252,10 +253,7 @@ const noRow = {
  * layers above come to, and its rows `beside` that. The row says it counts
  * only where that's per Leave year.
  */
-export function rowsOfEntry(
-  entry: PolicyEntry,
-  inherited: DayUnit = "days",
-): TypeRows {
+export function rowsOfEntry(entry: PolicyEntry, inherited: DayUnit): TypeRows {
   if (entry === "withdrawn") {
     return split({ ...noRow, withdrawn: true, counts: null, unit: null });
   }
@@ -307,7 +305,7 @@ export function entryOfRows({ columns, beside }: TypeRows): PolicyEntry {
 
 function countingOfRow(row: TypeColumns & BesideRows): Counting {
   const { unit } = row;
-  const dayUnit = unit === "hours" ? "hours" : "days";
+  const dayUnit = dayUnitOf(unit ?? "days");
   if (row.windowOpensWeeks !== null) return arrival.rows.read(row, unit!);
   if (row.occasionByCase || row.occasionGives !== null) {
     return occasion.rows.read(row, unit!);
@@ -337,7 +335,7 @@ function countingOfRow(row: TypeColumns & BesideRows): Counting {
  */
 export function changeValueOf(
   entry: PolicyEntry | undefined,
-  inherited: DayUnit = "days",
+  inherited: DayUnit,
 ) {
   if (entry === undefined) return null;
   if (entry === "withdrawn") return "withdrawn";

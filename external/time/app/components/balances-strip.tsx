@@ -26,8 +26,8 @@ import { patternToneOf } from "../lib/pattern-tones";
 import {
   amountText,
   type DayUnit,
-  hoursText,
-  shownDays,
+  figureText,
+  unitWord,
 } from "../lib/policies";
 import type { TypeBrokenLimit } from "../lib/limits";
 import type { TypeRequirement } from "../lib/requirements";
@@ -196,8 +196,7 @@ function BalanceCard({
     balance;
   const { noneYet } = balance;
   /** A figure as the card says it: a number of days, or hours and minutes. */
-  const figure = (amount: number) =>
-    unit === "hours" ? hoursText(amount) : shownDays(amount);
+  const figure = (amount: number) => figureText(amount, unit);
   const colour = typeColour(balance.colour);
   const { allowance, service } = entitlement;
   const line = service && serviceLineOf(service, allowance, unit);
@@ -225,7 +224,7 @@ function BalanceCard({
                 <span>{type.name}</span>
               </span>
               <span className="text-xs text-muted-foreground">
-                {unit === "hours" ? "in hours" : "in days"}
+                in {unitWord(unit)}
               </span>
             </span>
             <span className="tabular-nums">

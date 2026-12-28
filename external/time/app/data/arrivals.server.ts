@@ -16,7 +16,7 @@ import {
   type ArrivalKind,
   type ArrivalShown,
 } from "../lib/arrivals.ts";
-import type { ArrivalSetting } from "../lib/policies.ts";
+import { type ArrivalSetting, heldInMinutes } from "../lib/policies.ts";
 import { standingStates } from "../lib/time-off.ts";
 
 /** The record kind of an Arrival's History. */
@@ -47,18 +47,16 @@ type ArrivalTypeRow = {
 /** The setting an Arrival fixed, its amounts in minutes in hours. */
 const settingOf = (row: ArrivalTypeRow): ArrivalSetting => ({
   unit: row.unit,
-  allowance:
-    row.unit === "hours"
-      ? row.allowanceMinutes
-      : row.allowance === null
-        ? null
-        : Number(row.allowance),
-  allowanceForSeveral:
-    row.unit === "hours"
-      ? row.allowanceSeveralMinutes
-      : row.allowanceSeveral === null
-        ? null
-        : Number(row.allowanceSeveral),
+  allowance: heldInMinutes(row.unit)
+    ? row.allowanceMinutes
+    : row.allowance === null
+      ? null
+      : Number(row.allowance),
+  allowanceForSeveral: heldInMinutes(row.unit)
+    ? row.allowanceSeveralMinutes
+    : row.allowanceSeveral === null
+      ? null
+      : Number(row.allowanceSeveral),
   window: {
     opensWeeksBefore: row.windowOpensWeeks,
     closes: { count: row.windowCloses, unit: row.windowClosesUnit },
@@ -170,7 +168,7 @@ export async function readArrivals(
         let booked = 0;
         let awaiting = 0;
         // In hours, what its days count is their minutes.
-        const inHours = type.unit === "hours";
+        const inHours = heldInMinutes(type.unit);
         for (const sum of sums.filter(its)) {
           const amount = Number(inHours ? sum.minutes : sum.amount);
           if (sum.state === "requested") awaiting += amount;
@@ -345,7 +343,7 @@ export async function fixSetting(
       arrivalId,
       typeId,
       unit: setting.unit,
-      ...(setting.unit === "hours"
+      ...(heldInMinutes(setting.unit)
         ? {
             allowanceMinutes: setting.allowance,
             allowanceSeveralMinutes: setting.allowanceForSeveral,

@@ -50,7 +50,7 @@ import {
 import { requirePolicies } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
 import { countedText } from "../lib/units";
-import type { DayUnit } from "../lib/policies";
+import { byUnit, type DayUnit } from "../lib/policies";
 
 import type { Route } from "./+types/entitlements";
 
@@ -99,17 +99,20 @@ export function meta() {
  * An Adjustment's amount, signed, with its unit: "+3 days", "−0.5 days",
  * "+1 day", or in hours "+1h 30m".
  */
-const signedDays = (days: number, unit: DayUnit = "days") =>
-  unit === "hours"
-    ? signedText(days, unit)
-    : `${signedText(days)} ${Math.abs(days) === 1 ? "day" : "days"}`;
+const signedDays = (days: number, unit: DayUnit) =>
+  byUnit(unit, {
+    days: () =>
+      `${signedText(days, unit)} ${Math.abs(days) === 1 ? "day" : "days"}`,
+    hours: () => signedText(days, unit),
+  });
 
 type MadeAdjustment =
   Route.ComponentProps["loaderData"]["made"]["adjustments"][number];
 
 /** What an Adjustment listed as made added or took away, in its unit. */
 const madeAmountText = (made: MadeAdjustment) => {
-  if ("leaveYearStart" in made) return signedDays(made.days, made.unit);
+  if ("leaveYearStart" in made)
+    return signedDays(made.days, made.unit ?? "days");
   if (made.amount === null) return "–";
   return `${made.amount < 0 ? "−" : "+"}${countedText(made.amount, made.unit)}`;
 };

@@ -2,6 +2,8 @@
 import {
   type Counting,
   type DayUnit,
+  dayUnitOf,
+  heldInMinutes,
   policyMessages as messages,
 } from "../policies.ts";
 import {
@@ -104,7 +106,7 @@ export const rolling: Setting<PerRolling, RollingRow> = {
       const { rollingAllowance: days, rollingAllowanceMinutes: minutes } = row;
       return {
         per: "rolling",
-        unit: unit === "hours" ? "hours" : "days",
+        unit: dayUnitOf(unit),
         allowance: days === null ? minutes! : Number(days),
         length: { count: row.rollingLength!, unit: row.rollingLengthUnit! },
         runs: row.rollingRuns!,
@@ -117,7 +119,7 @@ export const rolling: Setting<PerRolling, RollingRow> = {
     write: (setting, unit) => ({
       rolling: {
         ...(setting.unit && { unit: setting.unit }),
-        ...(unit === "hours"
+        ...(heldInMinutes(unit)
           ? { allowanceMinutes: setting.allowance }
           : { allowance: setting.allowance }),
         length: { count: setting.length.count, unit: setting.length.unit },

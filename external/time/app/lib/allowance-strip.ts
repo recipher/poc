@@ -6,7 +6,13 @@
  */
 import { type Balance, type Entitlement, proRatedDaysOf } from "./balances.ts";
 import { dayMonthText, dayNumber, type IsoWeekday } from "./days.ts";
-import { amountText, type DayUnit, daysText, hoursText } from "./policies.ts";
+import {
+  amountText,
+  byUnit,
+  daysText,
+  type DayUnit,
+  hoursText,
+} from "./policies.ts";
 import {
   byDate,
   patternOn,
@@ -43,7 +49,10 @@ const percentText = (share: number) => `${Math.round(share * 1000) / 10}%`;
 
 /** A week's worth in `unit`: "28h/wk", "4 days/wk". */
 const weekText = (days: number, minutes: number, unit: DayUnit) =>
-  `${unit === "hours" ? hoursText(Math.round(minutes)) : daysText(days)}/wk`;
+  `${byUnit(unit, {
+    days: () => daysText(days),
+    hours: () => hoursText(Math.round(minutes)),
+  })}/wk`;
 
 /**
  * `balance`'s Allowance across its Leave year, split at each Working

@@ -18,6 +18,7 @@ import {
 } from "../lib/units";
 import { addDays, shortDayText } from "../lib/days";
 import { useDialogForm } from "../lib/dialog-form";
+import { heldInMinutes } from "../lib/policies";
 import { Entry } from "./adjustment-dialog";
 import { AdjustmentEntry } from "./adjustment-entry";
 import { HoursAndMinutes } from "./hours-and-minutes";
@@ -179,7 +180,7 @@ function ArrivalAdjustmentForm({
   const { worker, arrival } = adjusted;
   const { unit, allowance } = arrival;
   const inWeeks = unit === "weeks";
-  const inHours = unit === "hours";
+  const inHours = heldInMinutes(unit);
   const amountWeeks = useState(values?.amountWeeks ?? "");
   const amountDays = useState(values?.amountDays ?? "");
   const amountHours = useState(values?.amountHours ?? "");

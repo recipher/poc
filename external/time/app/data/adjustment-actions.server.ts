@@ -1,6 +1,15 @@
 import { data, type RouterContextProvider } from "react-router";
 
-import { type OccasionUnit, occasionUnits } from "../lib/policies";
+import {
+  arrivalUnits,
+  byUnit,
+  type DayUnit,
+  heldInMinutes,
+  isDayUnit,
+  type OccasionUnit,
+  occasionUnits,
+  partsOfOne,
+} from "../lib/policies";
 import { isIsoDate } from "../lib/days";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
@@ -138,22 +147,25 @@ async function arrivalAdjustmentAction(
     data({ intent, errors, values } satisfies PolicyFormResult, {
       status: 400,
     });
-  const inDays = values.unit === "days";
-  const inHours = values.unit === "hours";
-  const amount = inHours
+  const unit = arrivalUnits.find((known) => known === values.unit) ?? "weeks";
+  const amount = heldInMinutes(unit)
     ? hoursAndMinutesOf(values.amountHours, values.amountMinutes)
-    : weeksAndDaysOf(values.amountWeeks, values.amountDays, !inDays);
+    : weeksAndDaysOf(
+        values.amountWeeks,
+        values.amountDays,
+        partsOfOne(unit) === 1,
+      );
   const extension = weeksAndDaysOf(
     values.extensionWeeks,
     values.extensionDays,
     true,
   );
   const errors: Partial<Record<string, string>> = {};
-  const amountMessage = inHours
-    ? arrivalAdjustmentMessages.amountHours
-    : inDays
-      ? arrivalAdjustmentMessages.amountDays
-      : arrivalAdjustmentMessages.amount;
+  const amountMessage = {
+    weeks: arrivalAdjustmentMessages.amount,
+    days: arrivalAdjustmentMessages.amountDays,
+    hours: arrivalAdjustmentMessages.amountHours,
+  }[unit];
   if (amount === undefined) errors.amount = amountMessage;
   if (extension === undefined) {
     errors.extension = arrivalAdjustmentMessages.extension;
@@ -212,10 +224,13 @@ async function occasionAdjustmentAction(
     data({ intent, errors, values } satisfies PolicyFormResult, {
       status: 400,
     });
-  const amount =
-    unit === "hours"
-      ? hoursAndMinutesOf(values.amountHours, values.amountMinutes)
-      : weeksAndDaysOf(values.amountWeeks, values.amountDays, unit !== "days");
+  const amount = heldInMinutes(unit)
+    ? hoursAndMinutesOf(values.amountHours, values.amountMinutes)
+    : weeksAndDaysOf(
+        values.amountWeeks,
+        values.amountDays,
+        partsOfOne(unit) === 1,
+      );
   const errors: Partial<Record<string, string>> = {};
   if (!amount) errors.amount = occasionAdjustmentMessages[unit];
   if (reason.trim() === "") errors.reason = occasionAdjustmentMessages.reason;
@@ -257,17 +272,17 @@ async function rollingAdjustmentAction(
     date = "",
     reason = "",
   } = values;
-  if (!workerId || !typeId || (unit !== "days" && unit !== "hours")) {
+  if (!workerId || !typeId || !isDayUnit(unit)) {
     throw data(null, { status: 400 });
   }
   const refused = (errors: Partial<Record<string, string>>) =>
     data({ intent, errors, values } satisfies PolicyFormResult, {
       status: 400,
     });
-  const amount =
-    unit === "hours"
-      ? minutesOf(values.amountHours, values.amountMinutes)
-      : daysOf(values.amountDays);
+  const amount = byUnit(unit, {
+    days: () => daysOf(values.amountDays),
+    hours: () => minutesOf(values.amountHours, values.amountMinutes),
+  });
   const errors: Partial<Record<string, string>> = {};
   if (amount === undefined) errors.amount = rollingAdjustmentMessages[unit];
   if (reason.trim() === "") errors.reason = rollingAdjustmentMessages.reason;
@@ -355,15 +370,13 @@ export async function adjustmentAction(
       status: 400,
     });
   // In hours and minutes for a Type counted in hours, else in days.
-  const inHours = values.unit === "hours";
-  const amount = inHours
-    ? minutesOf(values.hours, values.minutes)
-    : daysOf(values.days);
+  const unit = isDayUnit(values.unit) ? values.unit : "days";
+  const amount = byUnit(unit, {
+    days: () => daysOf(values.days),
+    hours: () => minutesOf(values.hours, values.minutes),
+  });
   const errors: Partial<Record<string, string>> = {};
-  if (amount === undefined) {
-    if (inHours) errors.hours = adjustmentMessages.hours;
-    else errors.days = adjustmentMessages.days;
-  }
+  if (amount === undefined) errors[unit] = adjustmentMessages[unit];
   if (reason.trim() === "") errors.reason = adjustmentMessages.reason;
   if (amount === undefined || errors.reason) return refused(errors);
 
@@ -371,7 +384,10 @@ export async function adjustmentAction(
     {
       workerId,
       typeId,
-      ...(inHours ? { minutes: amount } : { days: amount }),
+      ...byUnit<DayUnit, { minutes: number } | { days: number }>(unit, {
+        days: () => ({ days: amount }),
+        hours: () => ({ minutes: amount }),
+      }),
       reason,
       leaveYear,
     },

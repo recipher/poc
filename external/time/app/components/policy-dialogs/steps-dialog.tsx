@@ -11,13 +11,14 @@ import {
 import type { Resolved } from "../../lib/effective-policy";
 import {
   amountText,
-  countsInHours,
   type DayUnit,
+  heldInMinutes,
   perYearOf,
   type PolicyEntry,
   type Type,
   type TypeSettings,
   unitNames,
+  workingUnitOf,
 } from "../../lib/policies";
 import { partFields } from "../../lib/type-settings/parts";
 import { stepDifferences, stepsGiveLess } from "../../lib/step-differences";
@@ -68,7 +69,7 @@ export function StepsDialog({
 }) {
   const settings = entry && entry !== "withdrawn" ? entry : above?.settings;
   const counting = settings && perYearOf(settings);
-  const inherited = above && countsInHours(above.settings) ? "hours" : "days";
+  const inherited = above ? workingUnitOf(above.settings) : "days";
   const unit = counting?.unit ?? inherited;
   const abovePerYear = above && perYearOf(above.settings);
   return (
@@ -131,7 +132,7 @@ const monthsOf = ({ years, months }: StepValues) =>
 /** No Allowance typed yet, in `unit`. */
 const blankAllowance = (unit: DayUnit) => ({
   allowance: "",
-  ...(unit === "hours" && { allowanceMinutes: "" }),
+  ...(heldInMinutes(unit) && { allowanceMinutes: "" }),
 });
 
 /** `one` as a Step in `unit`, its Allowance not a number while it isn't said. */
@@ -327,13 +328,18 @@ function StepsForm({
                     onChange={({ value, minutes }) =>
                       change(one.key, {
                         allowance: value,
-                        ...(unit === "hours" && { allowanceMinutes: minutes }),
+                        ...(heldInMinutes(unit) && {
+                          allowanceMinutes: minutes,
+                        }),
                       })
                     }
                   />
-                  {unit === "days" && (
-                    <span className="text-muted-foreground">days</span>
-                  )}
+                  {
+                    {
+                      days: <span className="text-muted-foreground">days</span>,
+                      hours: null,
+                    }[unit]
+                  }
                   <Button
                     type="button"
                     variant="ghost"

@@ -95,7 +95,7 @@ function json(text: unknown) {
 /** A Type's settings as their form's fields, or none when they're malformed. */
 function asSettingsValues(settings: unknown, inherited?: DayUnit) {
   try {
-    return settingsValues(settings as TypeSettings, inherited);
+    return settingsValues(settings as TypeSettings, inherited ?? "days");
   } catch {
     return {};
   }

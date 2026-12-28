@@ -29,7 +29,13 @@ import {
   leaveYearsHolding,
 } from "../lib/leave-year.ts";
 import { carriedYearOf } from "../lib/leave-year-names.ts";
-import { byCounting, type DayUnit, type TierNumber } from "../lib/policies.ts";
+import {
+  byCounting,
+  type DayUnit,
+  heldInMinutes,
+  roundedUpIn,
+  type TierNumber,
+} from "../lib/policies.ts";
 import { yearUsesOf } from "../lib/protected-days.ts";
 import { eachApart } from "./carry-overs.server.ts";
 import {
@@ -422,7 +428,7 @@ async function remindCarryOver(
       workerId: candidate.workerId,
       typeId: candidate.typeId,
       typeName: candidate.typeName,
-      ...(unit === "hours"
+      ...(heldInMinutes(unit)
         ? { unit, unusedMinutes: unused }
         : { unusedDays: unused }),
       lastDay,
@@ -567,6 +573,5 @@ function unusedOf(
     passedIndex < 0 ? 0 : (partUses[0]?.[passedIndex]?.unused ?? 0);
   // Paused days cut an open year's own by a fraction, which its end rounds
   // up to the half day or minute (ADR 0098), and so what passes on.
-  const parts = unit === "hours" ? 1 : 2;
-  return { unit, unused: Math.ceil(unused * parts - 1e-9) / parts };
+  return { unit, unused: roundedUpIn(unit, unused) };
 }

@@ -22,7 +22,13 @@ import {
   stackOf,
   type EffectivePolicy,
 } from "../lib/effective-policy.ts";
-import { workingUnitOf, type Family, type Unit } from "../lib/policies.ts";
+import {
+  countsEveryDay,
+  type Family,
+  type Unit,
+  units,
+  workingUnitOf,
+} from "../lib/policies.ts";
 import {
   type CountedDay,
   type OutsideEmployment,
@@ -243,7 +249,7 @@ export function timeOffRecordOf(
 export const changeFields = (
   row: WrittenTimeOff,
   days: number | null,
-  unit: Unit = "days",
+  unit: Unit,
 ) => ({
   id: row.id,
   version: row.version,
@@ -489,7 +495,7 @@ export const fixedUnit = sql<Unit | null>`coalesce(
  * calendar days, which count every day (`countsEveryDay`).
  */
 export const countsWorkingDays = sql<boolean>`
-  coalesce(${fixedUnit}, 'days') not in ('weeks', 'calendarDays')`;
+  coalesce(${fixedUnit}, 'days') <> all(${units.filter(countsEveryDay)}::text[])`;
 
 /** Time off as the pages show it, with its Type and counted days. */
 export const timeOffQuery = (on: Kysely<DB>) =>

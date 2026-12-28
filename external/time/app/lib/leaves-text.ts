@@ -20,7 +20,7 @@ import type { LeaveYearBounds } from "./leave-year.ts";
 import { amountText, type DayUnit } from "./policies.ts";
 import { yearUsesOf } from "./protected-days.ts";
 import { serviceOfText, serviceText } from "./steps-text.ts";
-import { dayInUnit } from "./units.ts";
+import { dayInUnit, isOne } from "./units.ts";
 
 /**
  * What the Time off form and `request_leave`'s card say of days asked for in
@@ -34,7 +34,7 @@ function noneUntilText(
   forApprover: boolean,
 ) {
   const amount = amountText(days, unit);
-  const are = days === 1 && unit === "days" ? "is" : "are";
+  const are = isOne(days, unit) ? "is" : "are";
   const when = amountUntold
     ? ""
     : earnedMonthly
@@ -186,11 +186,11 @@ export function leavesText(
 }
 
 /** What's left, or how far over: "3 days", "2 days over". */
-const leftOrOverText = (left: number, unit: DayUnit = "days") =>
+const leftOrOverText = (left: number, unit: DayUnit) =>
   left < 0 ? overText(-left, unit) : amountText(left, unit);
 
 /** What's left of a Leave year before the request, or "None yet". */
-const beforeText = ({ left, days, noneYet, unit }: Leaves) =>
+const beforeText = ({ left, days, noneYet, unit = "days" }: Leaves) =>
   noneYet && left + days === 0 ? "None yet" : leftOrOverText(left + days, unit);
 
 /** A Leave year's row in the Time off form's table, in words. */
@@ -219,7 +219,7 @@ export function leavesTableOf(
 ): { rows: LeavesRow[]; beneath: string[] } {
   return {
     rows: leaves.map((entry) => {
-      const { bounds, days, left, stepToCome, unit } = entry;
+      const { bounds, days, left, stepToCome, unit = "days" } = entry;
       return {
         leaveYear: leaveYearDatesText(bounds),
         has: beforeText(entry),
@@ -320,7 +320,7 @@ export const moreThanLeftText = (typeName: string, leaves: readonly Leaves[]) =>
 export const beforeAndAfterText = (leaves: readonly Leaves[]) =>
   leaves.map(
     (entry) =>
-      `Left${whichYearText(entry, leaves)}: ${beforeText(entry)} → ${leftOrOverText(entry.left, entry.unit)}`,
+      `Left${whichYearText(entry, leaves)}: ${beforeText(entry)} → ${leftOrOverText(entry.left, entry.unit ?? "days")}`,
   );
 
 /** A pot's from and to: "3 → 1 left", "2 → 1 over", "5h → 0h left". */

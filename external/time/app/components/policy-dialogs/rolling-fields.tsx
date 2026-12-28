@@ -128,7 +128,7 @@ export function RollingFields({
             onChange={setAllowance}
           />
           <span>
-            {unit === "days" ? "days " : ""}
+            {{ days: "days ", hours: "" }[unit]}
             {runs === "forward" ? "in" : "in any"}
           </span>
           <Input

@@ -8,11 +8,13 @@ import type { IsoWeekday } from "./days.ts";
 import { addDays, dayNumber } from "./days.ts";
 import {
   amountText,
+  byUnit,
   daysText,
   type DayUnit,
   type FullTimeWeek,
   fullTimeWeekText,
   hoursText,
+  partsOfOne,
 } from "./policies.ts";
 import {
   byDate,
@@ -55,10 +57,13 @@ const uncappedRatioOf = (
   fullTimeWeek: FullTimeWeek,
   unit: DayUnit,
 ): number =>
-  unit === "hours"
-    ? totalOf(pattern.minutes) / (pattern.weeks * fullTimeWeek.minutes)
-    : pattern.minutes.filter((minutes) => minutes > 0).length /
-      (pattern.weeks * fullTimeWeek.days);
+  byUnit(unit, {
+    days: () =>
+      pattern.minutes.filter((minutes) => minutes > 0).length /
+      (pattern.weeks * fullTimeWeek.days),
+    hours: () =>
+      totalOf(pattern.minutes) / (pattern.weeks * fullTimeWeek.minutes),
+  });
 
 /** As `uncappedRatioOf`, never above 1: what a Leave year pro-rates by. */
 export const ratioOf = (...of: Parameters<typeof uncappedRatioOf>): number =>
@@ -137,7 +142,7 @@ export function ratioOver(periods: readonly ProRatedPeriod[]): number {
  * taken as it, so a ratio's float error never adds one.
  */
 export function proRatedAmount(amount: number, ratio: number, unit: DayUnit) {
-  const parts = unit === "hours" ? 1 : 2;
+  const parts = partsOfOne(unit);
   return Math.ceil(amount * parts * ratio - 1e-9) / parts;
 }
 
@@ -203,12 +208,12 @@ export function proRateExample({
   const { week, where } = exampleWeekOf(fullTimeWeek, standardDay);
   const ratio = Math.min(
     1,
-    unit === "hours"
-      ? partTimer.minutes / week.minutes
-      : partTimer.days / week.days,
+    byUnit(unit, {
+      days: () => partTimer.days / week.days,
+      hours: () => partTimer.minutes / week.minutes,
+    }),
   );
-  const parts = unit === "hours" ? 1 : 2;
-  const share = Math.ceil(allowance * parts * ratio - 1e-9) / parts;
+  const share = proRatedAmount(allowance, ratio, unit);
   return `${against}: a Worker on ${partTimer.text}${where}, gets ${amountText(share, unit)} of ${amountText(allowance, unit)}.`;
 }
 
@@ -245,10 +250,11 @@ export function oneDayProRateExample({
   if (allowance === undefined) return `${against} ${uncapped}`;
   const { week, where } = exampleWeekOf(fullTimeWeek, standardDay);
   const [fewer, more] = exampleDays.map((days) => ({
-    week:
-      unit === "hours"
-        ? `${daysText(days)} (${hoursText((days * week.minutes) / week.days)})`
-        : daysText(days),
+    week: byUnit(unit, {
+      days: () => daysText(days),
+      hours: () =>
+        `${daysText(days)} (${hoursText((days * week.minutes) / week.days)})`,
+    }),
     share: amountText(proRatedAmount(allowance, days / week.days, unit), unit),
   }));
   return `${against} Of ${amountText(allowance, unit)}, a Worker on ${fewer!.week} gets ${fewer!.share}, and one on ${more!.week} ${more!.share}${where}. ${uncapped}`;

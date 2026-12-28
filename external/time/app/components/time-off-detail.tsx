@@ -9,7 +9,12 @@ import type { ApproverMay } from "../lib/approver-time-off";
 import { isIsoDate, shortDayText } from "../lib/days";
 import type { WorkerMay } from "../lib/own-time-off";
 import { countedText } from "../lib/units";
-import { countsEveryDay, daysText, type Unit } from "../lib/policies";
+import {
+  countsEveryDay,
+  daysText,
+  heldInMinutes,
+  type Unit,
+} from "../lib/policies";
 import { daysSentence, spanDaysOf } from "../lib/day-lengths";
 import {
   type CountedDay,
@@ -228,17 +233,18 @@ export function TimeOffDetail({
           {" · "}
           {timeOff.days !== null
             ? countedText(
-                timeOff.unit === "hours" && counted
+                heldInMinutes(timeOff.unit) && counted
                   ? counted.reduce((total, { minutes }) => total + minutes, 0)
                   : timeOff.days,
                 timeOff.unit,
               )
             : timeOff.open
-              ? `${
-                  timeOff.unit === "hours"
-                    ? countedText(timeOff.open.soFarMinutes, "hours")
-                    : countedText(timeOff.open.soFar, timeOff.unit)
-                } so far`
+              ? `${countedText(
+                  heldInMinutes(timeOff.unit)
+                    ? timeOff.open.soFarMinutes
+                    : timeOff.open.soFar,
+                  timeOff.unit,
+                )} so far`
               : "counting so far"}
         </span>
       </p>

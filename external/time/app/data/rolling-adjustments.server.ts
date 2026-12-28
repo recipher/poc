@@ -14,10 +14,11 @@ import {
   resolveType,
   stackOf,
 } from "../lib/effective-policy.ts";
-import type { DayUnit } from "../lib/policies.ts";
+import { type DayUnit, heldInMinutes, partsOfOne } from "../lib/policies.ts";
 import type { RollingAdjustment } from "../lib/rolling-adjustments.ts";
 import { ulid } from "../lib/ulid.ts";
 import type { PoliciesData } from "./policies-data.ts";
+import { amountFromColumns } from "./unit-columns.server.ts";
 
 /** An Adjustment to make to a Worker's Rolling periods of a Type. */
 export interface NewRollingAdjustment {
@@ -86,7 +87,7 @@ const rollingAdjustmentOf = (row: {
   typeId: row.typeId,
   date: row.date,
   unit: row.unit,
-  amount: row.unit === "hours" ? row.amountMinutes! : Number(row.amount),
+  amount: amountFromColumns(row.unit, row.amount, row.amountMinutes)!,
   reason: row.reason,
   madeAt: row.madeAt.toISOString(),
   madeBy: row.madeBy,
@@ -125,10 +126,7 @@ export async function addRollingAdjustment(
   input: NewRollingAdjustment,
 ): Promise<AddRollingAdjustmentResult> {
   const { workerId, typeId, date, unit, amount } = input;
-  if (
-    amount === 0 ||
-    !Number.isInteger(unit === "hours" ? amount : amount * 2)
-  ) {
+  if (amount === 0 || !Number.isInteger(amount * partsOfOne(unit))) {
     return { ok: false, failure: "notWhole" };
   }
   const reason = input.reason.trim();
@@ -181,7 +179,7 @@ export async function addRollingAdjustment(
       typeId,
       date,
       unit,
-      ...(unit === "hours"
+      ...(heldInMinutes(unit)
         ? { amountMinutes: amount }
         : { amount: String(amount) }),
       reason,

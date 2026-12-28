@@ -8,6 +8,7 @@
  */
 import {
   amountText,
+  byUnit,
   daysText,
   type DayUnit,
   type FullTimeWeek,
@@ -424,13 +425,10 @@ export function totalOverAllowanceOf(
   const { length } = total;
   const asked =
     length.amount *
-    (unit === "hours"
-      ? length.unit === "weeks"
-        ? week.minutes
-        : standardDay
-      : length.unit === "weeks"
-        ? week.days
-        : 1);
+    byUnit(unit, {
+      days: () => (length.unit === "weeks" ? week.days : 1),
+      hours: () => (length.unit === "weeks" ? week.minutes : standardDay),
+    });
   return asked > lowest + epsilon
     ? [
         `${ruleText(total)} is more than the ${steps ? "lowest " : ""}Allowance, ${amountText(lowest, unit)}.`,

@@ -82,7 +82,7 @@ export interface Adjustments {
   minutes: number | null;
   reason: string;
   typeId: string;
-  unit: Generated<string>;
+  unit: Generated<DayUnit>;
   workerId: string;
 }
 
@@ -96,7 +96,7 @@ export interface ArrivalAdjustments {
   madeBy: Author;
   reason: string;
   typeId: string;
-  unit: Generated<string>;
+  unit: Generated<DayUnit>;
 }
 
 export interface Arrivals {
@@ -157,7 +157,7 @@ export interface CarryOverProtectedDays {
   passing: boolean;
   protectorTypeId: string | null;
   remindedAt: Timestamp | null;
-  unit: Generated<string>;
+  unit: Generated<DayUnit>;
   useBy: string | null;
 }
 
@@ -185,7 +185,7 @@ export interface CarryOvers {
   protectedMinutes: number | null;
   stepsCountFrom: StepsCountFrom | null;
   typeId: string;
-  unit: Generated<string>;
+  unit: Generated<DayUnit>;
   version: Generated<number>;
   waitingPeriodLength: number | null;
   waitingPeriodUnit: WaitingPeriodUnit | null;
@@ -215,7 +215,7 @@ export interface CarryOverTierParts {
   proRatedCapMinutes: number | null;
   remindedAt: Timestamp | null;
   tier: TierNumber;
-  unit: Generated<string>;
+  unit: Generated<DayUnit>;
   useBy: string | null;
 }
 

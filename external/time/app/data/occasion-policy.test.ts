@@ -310,7 +310,7 @@ describe("setting a Type per Occasion", () => {
 });
 
 describe("what the form may send of a Type counted per Occasion", () => {
-  const sent = settingsValues(perOccasion({ proRate: true }));
+  const sent = settingsValues(perOccasion({ proRate: true }), "days");
   const errorsOf = (values: Record<string, string>) =>
     typeSettingsInput
       .safeParse(values)
@@ -332,7 +332,7 @@ describe("what the form may send of a Type counted per Occasion", () => {
         gives: { allowance: 15, deadline: null, mostBlocks: null },
       }),
     ]) {
-      expect(typeSettingsInput.parse(settingsValues(settings))).toEqual(
+      expect(typeSettingsInput.parse(settingsValues(settings, "days"))).toEqual(
         settings,
       );
     }
@@ -397,7 +397,7 @@ describe("a Deadline and most Blocks the form may send", () => {
     deadline: { by: "start", count: 4, unit: "weeks" },
     mostBlocks: 99,
   } as const;
-  const sent = settingsValues(perOccasion({ gives }));
+  const sent = settingsValues(perOccasion({ gives }), "days");
   const errorsOf = (values: Record<string, string>) =>
     typeSettingsInput
       .safeParse({ ...sent, ...values })
@@ -449,7 +449,7 @@ describe("calendar days", () => {
         proRate: false,
       },
     ] satisfies TypeSettings["counting"][]) {
-      const values = settingsValues({ ...annual, counting });
+      const values = settingsValues({ ...annual, counting }, "days");
       expect(
         typeSettingsInput
           .safeParse({ ...values, unit: "calendarDays" })
@@ -472,6 +472,7 @@ describe("calendar days", () => {
   it("are never pro-rated, even where a form says so", () => {
     const sent = settingsValues(
       perOccasion({ unit: "calendarDays", proRate: true }),
+      "days",
     );
     expect(typeSettingsInput.parse(sent).counting).toMatchObject({
       unit: "calendarDays",

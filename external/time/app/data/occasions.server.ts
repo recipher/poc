@@ -19,6 +19,7 @@ import { type DeadlineKind, deadlineFrom } from "../lib/deadlines.ts";
 import {
   type Counting,
   countsEveryDay,
+  heldInMinutes,
   type OccasionSetting,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
@@ -109,12 +110,11 @@ const settingOf = (row: {
   unit: row.unit,
   proRate: row.proRate,
   gives: {
-    allowance:
-      row.unit === "hours"
-        ? row.allowanceMinutes
-        : row.allowance === null
-          ? null
-          : Number(row.allowance),
+    allowance: heldInMinutes(row.unit)
+      ? row.allowanceMinutes
+      : row.allowance === null
+        ? null
+        : Number(row.allowance),
     deadline: deadlineFrom(row.deadlineBy, row.deadlineCount, row.deadlineUnit),
     mostBlocks: row.mostBlocks,
   },
@@ -260,10 +260,10 @@ const settingColumns = ({
 }: FixedOccasionSetting) => ({
   unit,
   allowance:
-    unit === "hours" || gives.allowance === null
+    heldInMinutes(unit) || gives.allowance === null
       ? null
       : String(gives.allowance),
-  allowanceMinutes: unit === "hours" ? gives.allowance : null,
+  allowanceMinutes: heldInMinutes(unit) ? gives.allowance : null,
   proRate,
   fullTimeWeekDays: fullTimeWeek.days,
   fullTimeWeekMinutes: fullTimeWeek.minutes,
@@ -441,7 +441,7 @@ export async function readOccasions(
             : date < today
               ? "taken"
               : "booked";
-        totals[as] += setting.unit === "hours" ? minutes : amount;
+        totals[as] += heldInMinutes(setting.unit) ? minutes : amount;
       }
     }
     return {

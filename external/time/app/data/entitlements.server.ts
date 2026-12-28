@@ -21,7 +21,13 @@ import {
   stackOf,
 } from "../lib/effective-policy.ts";
 import { leaveYearAfter, leaveYearHolding } from "../lib/leave-year.ts";
-import { byCounting, unitOf } from "../lib/policies.ts";
+import {
+  byCounting,
+  heldInMinutes,
+  isDayUnit,
+  partsOfOne,
+  unitOf,
+} from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
   type ArrivalAdjustment,
@@ -452,7 +458,8 @@ export function createEntitlementsData(
                     ? { leftOver: Number(was.leftOver) }
                     : {}),
                   ...(was.days != null ? { days: Number(was.days) } : {}),
-                  ...(was.unit === "hours" ? { unit: "hours" as const } : {}),
+                  ...(isDayUnit(was.unit) &&
+                    was.unit !== "days" && { unit: was.unit }),
                 },
                 ...(was.allowance != null &&
                   allowance != null && {
@@ -675,7 +682,7 @@ export function createEntitlementsData(
         if (!counted) {
           return { ok: false, failure: "typeNotCounted" };
         }
-        const inHours = unitOf(offered.settings) === "hours";
+        const inHours = heldInMinutes(unitOf(offered.settings));
         if (inHours !== (minutes !== undefined)) {
           return { ok: false, failure: "wrongUnit" };
         }
@@ -765,7 +772,7 @@ export function createEntitlementsData(
           if (fixed.allowance === null) {
             return { ok: false, failure: "noLimit" };
           }
-          if (fixed.unit !== "days" && !Number.isInteger(amount)) {
+          if (!Number.isInteger(amount * partsOfOne(fixed.unit))) {
             return { ok: false, failure: "notWhole" };
           }
         }
@@ -784,7 +791,7 @@ export function createEntitlementsData(
             arrivalId: input.arrivalId,
             typeId: input.typeId,
             // In minutes where the Arrival fixed hours.
-            ...(fixed.unit === "hours"
+            ...(heldInMinutes(fixed.unit)
               ? { unit: "hours", amount: null, amountMinutes: amount }
               : { amount: amount === null ? null : String(amount) }),
             extensionDays: extension,

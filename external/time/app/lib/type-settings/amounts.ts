@@ -3,7 +3,8 @@
  * what each says when it isn't one. Client-safe.
  */
 import {
-  countsEveryDay,
+  byUnit,
+  heldInMinutes,
   mostAllowance,
   policyMessages as messages,
   type Unit,
@@ -60,25 +61,25 @@ export const wholeIn = (
 
 /** Whether `value` is an Allowance in `unit`: whole weeks, calendar days or minutes, or half days. */
 export const isAmount = (value: number | undefined, unit: Unit | undefined) =>
-  countsEveryDay(unit)
-    ? wholeIn(value, 0, mostAllowance)
-    : unit === "hours"
-      ? inMinutes(value)
-      : inHalves(value);
+  byUnit(unit ?? "days", {
+    days: () => inHalves(value),
+    hours: () => inMinutes(value),
+    weeks: () => wholeIn(value, 0, mostAllowance),
+    calendarDays: () => wholeIn(value, 0, mostAllowance),
+  });
 
 /** What an Allowance in `unit` that isn't one says. */
 export const amountMessage = (unit: Unit | undefined) =>
-  unit === "weeks"
-    ? messages.wholeWeeks
-    : unit === "calendarDays"
-      ? messages.wholeCalendarDays
-      : unit === "hours"
-        ? messages.allowanceHours
-        : messages.allowance;
+  ({
+    days: messages.allowance,
+    hours: messages.allowanceHours,
+    weeks: messages.wholeWeeks,
+    calendarDays: messages.wholeCalendarDays,
+  })[unit ?? "days"];
 
 /** An amount as a pair of columns holds it: whole minutes in hours, else `numeric` days. */
 export const storedAmount = (unit: Unit, value: number | null) =>
-  unit === "hours"
+  heldInMinutes(unit)
     ? { days: null, minutes: value }
     : { days: value === null ? null : String(value), minutes: null };
 
@@ -87,7 +88,7 @@ export const amountRead = (
   unit: Unit,
   days: string | null,
   minutes: number | null,
-) => (unit === "hours" ? minutes : days === null ? null : Number(days));
+) => (heldInMinutes(unit) ? minutes : days === null ? null : Number(days));
 
 /** A number a Change holds, or `null`. */
 export const numberOrNull = (value: unknown) =>

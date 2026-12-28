@@ -383,7 +383,7 @@ async function giveBackToOpen(
     open,
     writtenTo,
     spansOf(others),
-    open.occasionUnit ?? undefined,
+    open.occasionUnit ?? "days",
   ).days.filter(
     ({ date, amount }) =>
       date >= from && date <= to && (counted.get(date) ?? 0) < amount,

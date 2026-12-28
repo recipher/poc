@@ -4,6 +4,7 @@ import {
   type ArrivalUnit,
   arrivalUnits,
   type Counting,
+  heldInMinutes,
   mostWindowClose,
   mostWindowOpensWeeks,
   policyMessages as messages,
@@ -174,7 +175,7 @@ export const arrival: Setting<PerArrival, ArrivalRow> = {
      * Changes have held it from before there were hours.
      */
     write({ allowance, allowanceForSeveral, window, mostBlocks }, unit) {
-      const inHours = unit === "hours";
+      const inHours = heldInMinutes(unit);
       const several = allowance === null ? null : allowanceForSeveral;
       return {
         arrivalUnit: unit === "weeks" ? "weeks" : "days",

@@ -390,7 +390,7 @@ export function carryOverIn<T extends CarryOver>(
   delete rest.unit;
   return {
     ...rest,
-    ...(unit === "hours" ? { unit } : {}),
+    ...(unit !== "days" && { unit }),
     rule: {
       ...carryOver.rule,
       tiers: withCaps(carryOver.rule.tiers, ({ cap }) =>

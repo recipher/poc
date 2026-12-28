@@ -19,8 +19,8 @@ import {
   type ArrivalUnit,
   type CountingPer,
   countsEveryDay,
-  countsInHours,
   type DayUnit,
+  dayUnitOf,
   entrySummary,
   familyDefaults,
   familyNames,
@@ -43,6 +43,7 @@ import {
   unitOf,
   unlimited,
   withCaps,
+  workingUnitOf,
 } from "../../lib/policies";
 import { type LeaveYear } from "../../lib/leave-year-setting";
 import type { RollingRuns, RollingSetting } from "../../lib/rolling-setting";
@@ -66,6 +67,7 @@ import {
 } from "./dialog-parts";
 import {
   amountOf,
+  arrivalUnitOf,
   countsPerYear,
   handBackLabel,
   type Listing,
@@ -278,8 +280,7 @@ function TypeSettingsForm({
   // its amounts then in the one they come to; one set up in one go says
   // its own.
   const inheritable = policy.country !== null && !check;
-  const inherited: DayUnit =
-    above && countsInHours(above.settings) ? "hours" : "days";
+  const inherited: DayUnit = above ? workingUnitOf(above.settings) : "days";
   const ownInherits =
     entry !== undefined && entry !== "withdrawn" && entry.counting.unit == null;
   /** The unit the Policy's own amounts, or the layer above's, are in. */
@@ -296,8 +297,8 @@ function TypeSettingsForm({
       ? ((values.inheritedUnit as DayUnit | undefined) ?? inherited)
       : ((values?.unit as Unit | undefined) ?? ownUnit),
   );
-  const dayUnit: DayUnit = unit === "hours" ? "hours" : "days";
-  const arrivalUnit: ArrivalUnit = unit === "calendarDays" ? "days" : unit;
+  const dayUnit: DayUnit = dayUnitOf(unit);
+  const arrivalUnit = arrivalUnitOf(unit);
   const abovePerYear = above && perYearOf(above.settings);
   const aboveRolling = above && perRollingOf(above.settings);
   const aboveOccasion = above && perOccasionOf(above.settings);
@@ -569,7 +570,7 @@ function TypeSettingsForm({
                   : referenceRolling && counts === "rolling"
                     ? rollingAmountText({
                         ...referenceRolling,
-                        unit: aboveUnit === "hours" ? "hours" : "days",
+                        unit: dayUnitOf(aboveUnit),
                       })
                     : referenceOccasion && counts === "occasion"
                       ? lowerFirst(occasionAmountText(referenceOccasion))

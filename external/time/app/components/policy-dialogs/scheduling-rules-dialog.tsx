@@ -13,10 +13,10 @@ import { type ReactNode, useId, useRef, useState } from "react";
 import type { Resolved } from "../../lib/effective-policy";
 import {
   byCounting,
-  countsInHours,
   type FullTimeWeek,
   type PolicyEntry,
   type Type,
+  workingUnitOf,
 } from "../../lib/policies";
 import { type LeaveYear, monthNames } from "../../lib/leave-year-setting";
 import {
@@ -199,7 +199,7 @@ export function SchedulingRulesDialog({
     (entry === undefined
       ? `Saving sets all of ${type.name}’s settings in ${titleName(policy)}, copied from ${above.from.name}: later changes there won’t reach it.`
       : `${type.name} is set in ${titleName(policy)}. To use ${above.from.name}’s Scheduling rules again, hand back all of its settings from its own cell.`);
-  const inherited = above && countsInHours(above.settings) ? "hours" : "days";
+  const inherited = above ? workingUnitOf(above.settings) : "days";
   return (
     <FormDialog
       open={open}

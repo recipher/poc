@@ -11,6 +11,7 @@ import {
   occasionAdjustmentText,
   whatForText,
 } from "../lib/occasions";
+import { heldInMinutes, partsOfOne } from "../lib/policies";
 import {
   countedText,
   hoursAndMinutesOf,
@@ -134,13 +135,12 @@ function OccasionAdjustmentForm({
     );
   }
 
-  const amount =
-    unit === "hours"
-      ? hoursAndMinutesOf(hours[0], minutes[0])
-      : weeksAndDaysOf(inWeeks ? weeks[0] : "", days[0], unit !== "days");
+  const amount = heldInMinutes(unit)
+    ? hoursAndMinutesOf(hours[0], minutes[0])
+    : weeksAndDaysOf(inWeeks ? weeks[0] : "", days[0], partsOfOne(unit) === 1);
   const counter = (adjustment: OccasionAdjustment) => {
     const opposite = -adjustment.amount;
-    if (unit === "hours") {
+    if (heldInMinutes(unit)) {
       const [h, m] = splitBy(opposite, 60);
       hours[1](h);
       minutes[1](m);
@@ -166,7 +166,7 @@ function OccasionAdjustmentForm({
       <input type="hidden" name="workerId" value={worker.id} />
       <input type="hidden" name="occasionId" value={occasion.occasionId} />
       <input type="hidden" name="unit" value={unit} />
-      {unit === "hours" ? (
+      {heldInMinutes(unit) ? (
         <HoursAndMinutes
           legend="Amount"
           name="amount"
@@ -181,13 +181,13 @@ function OccasionAdjustmentForm({
           name="amount"
           {...(inWeeks ? { weeks } : {})}
           days={days}
-          step={unit === "days" ? 0.5 : 1}
+          step={1 / partsOfOne(unit)}
           hint={
-            unit === "days"
-              ? "In half days, or negative to take away"
-              : unit === "calendarDays"
-                ? "In whole calendar days, or negative to take away"
-                : "Added, or negative to take away"
+            {
+              days: "In half days, or negative to take away",
+              weeks: "Added, or negative to take away",
+              calendarDays: "In whole calendar days, or negative to take away",
+            }[unit]
           }
           error={errors.amount}
         />

@@ -64,7 +64,7 @@ function RuleFields({
 }) {
   const id = useId();
   const inDays = (amount: number) =>
-    typedOf(unit === "days" ? amount : undefined, unit);
+    typedOf({ days: amount, hours: undefined }[unit], unit);
   const [more, setMore] = useState(() => inDays(1));
   const [every, setEvery] = useState("1");
   const [from, setFrom] = useState("1");
@@ -121,7 +121,7 @@ function RuleFields({
           typed={upTo}
           onChange={setUpTo}
         />
-        {unit === "days" && said("days")}
+        {{ days: said("days"), hours: null }[unit]}
       </div>
       <FormError>
         {refused

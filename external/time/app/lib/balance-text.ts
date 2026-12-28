@@ -8,16 +8,17 @@ import type { YearEnd } from "./carry-overs.ts";
 import { dayMonthText, shortDayText } from "./days.ts";
 import {
   amountText,
+  byUnit,
   daysText,
   type DayUnit,
+  figureText,
   hoursText,
-  shownDays,
 } from "./policies.ts";
 
 /** What's to come after "None yet": "10 days from 1 Apr 2027". */
 export const noneYetText = (
   { from, days, earnedMonthly, amountUntold }: NoneYet,
-  unit: DayUnit = "days",
+  unit: DayUnit,
 ) =>
   amountUntold
     ? `from ${shortDayText(from)}`
@@ -50,12 +51,11 @@ export const overText = (amount: number, unit: DayUnit) =>
  * A Balance's days left as the pages say them: "3 days left", "2 days
  * over"; in hours, minutes, "74h 19m left", "−3h 15m left" below nothing.
  */
-export const leftText = (left: number, unit: DayUnit = "days") =>
-  unit === "hours"
-    ? `${hoursText(left)} left`
-    : left < 0
-      ? overText(-left, "days")
-      : `${daysText(left)} left`;
+export const leftText = (left: number, unit: DayUnit) =>
+  byUnit(unit, {
+    days: () => (left < 0 ? overText(-left, unit) : `${daysText(left)} left`),
+    hours: () => `${hoursText(left)} left`,
+  });
 
 /**
  * A Leave year's end as its card's row says it: when (`when`), what
@@ -65,7 +65,7 @@ export const leftText = (left: number, unit: DayUnit = "days") =>
  */
 export function yearEndText(
   yearEnd: YearEnd,
-  unit: DayUnit = "days",
+  unit: DayUnit,
 ): {
   when: string;
   what: string;
@@ -149,5 +149,5 @@ export const allThatsLeft = (lapse: number) =>
   lapse > 0 ? "all that’s left of its own" : "all that’s left";
 
 /** An amount of a pot: a bare number of days, or in hours, "1h 30m". */
-export const potAmountText = (amount: number, unit: DayUnit = "days") =>
-  unit === "hours" ? hoursText(amount) : String(shownDays(amount));
+export const potAmountText = (amount: number, unit: DayUnit) =>
+  figureText(amount, unit);

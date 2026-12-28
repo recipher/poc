@@ -265,6 +265,7 @@ describe("the days a change of dates counts", () => {
       counted,
       span("2026-12-22", "2026-12-29"),
       calendar,
+      "days",
     );
 
     expect(corrected).toEqual({
@@ -287,6 +288,7 @@ describe("the days a change of dates counts", () => {
       ],
       span("2026-12-21", "2026-12-22", { endsMorning: true }),
       calendar,
+      "days",
     );
 
     expect(corrected).toEqual({
@@ -308,6 +310,7 @@ describe("counting Open Absence", () => {
         { firstDay: "2026-12-14", startsAfternoon: true },
         "2026-12-16",
         [],
+        "days",
       ),
     ).toEqual({
       days: [
@@ -328,6 +331,7 @@ describe("counting Open Absence", () => {
         span("2026-12-15", "2026-12-16", { endsMorning: true }),
         span("2026-12-18", "2026-12-18"),
       ],
+      "days",
     );
 
     expect(counted).toEqual({
@@ -347,6 +351,7 @@ describe("counting Open Absence", () => {
         { firstDay: "2026-12-14", startsAfternoon: false },
         "2026-12-13",
         [],
+        "days",
       ),
     ).toEqual({ days: [], total: 0 });
   });

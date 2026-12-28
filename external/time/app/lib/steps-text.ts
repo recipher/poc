@@ -6,8 +6,7 @@ import {
   allowanceText,
   amountText,
   type DayUnit,
-  shownDays,
-  hoursText,
+  figureText,
   type TypeSettings,
   type Unit,
 } from "./policies.ts";
@@ -54,8 +53,7 @@ export function allowanceInFullText(settings: Pick<TypeSettings, "counting">) {
     return allowanceText(settings);
   }
   const { allowance, steps, unit = "days" } = counting;
-  const figure = (amount: number) =>
-    unit === "hours" ? hoursText(amount) : String(shownDays(amount));
+  const figure = (amount: number) => figureText(amount, unit);
   const each = steps.list.map(
     (step) => `${figure(step.allowance)} at ${serviceText(step.months)}`,
   );
@@ -68,10 +66,14 @@ export function allowanceInFullText(settings: Pick<TypeSettings, "counting">) {
 
 /** The hint under a Type's Allowance per Leave year, in `unit`, with `steps`. */
 export function allowanceHintText(steps: Steps | undefined, unit: Unit) {
-  const amount =
-    unit === "hours"
-      ? "Hours and minutes a Leave year; 0 for none"
-      : "Days a Leave year, in half days; 0 for none";
+  const inHalves = "Days a Leave year, in half days; 0 for none";
+  const amount = {
+    days: inHalves,
+    hours: "Hours and minutes a Leave year; 0 for none",
+    // Said for a moment while the dialog turns to a unit it may be in.
+    weeks: inHalves,
+    calendarDays: inHalves,
+  }[unit];
   const count = steps?.list.length ?? 0;
   return `${amount}. ${
     count === 0

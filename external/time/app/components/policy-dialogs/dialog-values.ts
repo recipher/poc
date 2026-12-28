@@ -1,6 +1,8 @@
 import type { Resolved } from "../../lib/effective-policy";
 import type { OccasionCase } from "../../lib/cases";
 import {
+  type ArrivalUnit,
+  heldInMinutes,
   type OccasionUnit,
   perYearOf,
   type PolicyEntry,
@@ -16,6 +18,15 @@ export type NamedPolicy = GridLayer;
 /** A Policy's name as a dialog's title says it: "the Default Policy", "Netherlands". */
 export const titleName = (policy: NamedPolicy) =>
   policy.country === null ? "the Default Policy" : policy.name;
+
+/** `unit` where a Type counted per Arrival may be in it, else Working days. */
+export const arrivalUnitOf = (unit: Unit): ArrivalUnit =>
+  ({
+    days: "days" as const,
+    hours: "hours" as const,
+    weeks: "weeks" as const,
+    calendarDays: "days" as const,
+  })[unit];
 
 /** The protecting Types' fields among a form's `values`. */
 export const sentProtectors = (values: Record<string, string>) =>
@@ -38,13 +49,13 @@ export const typedOf = (
 ): Typed =>
   amount === null || amount === undefined
     ? { value: "", minutes: "" }
-    : unit === "hours"
+    : heldInMinutes(unit)
       ? { value: String(Math.floor(amount / 60)), minutes: String(amount % 60) }
       : { value: String(amount), minutes: "" };
 
 /** What `typed` comes to in `unit`, in minutes in hours; `NaN` if it isn't one. */
 export const amountOf = ({ value, minutes }: Typed, unit: Unit) =>
-  unit === "hours"
+  heldInMinutes(unit)
     ? Number(value || 0) * 60 + Number(minutes || 0)
     : value.trim() === ""
       ? Number.NaN

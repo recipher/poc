@@ -571,6 +571,7 @@ describe("An Entitlement's sum", () => {
           bounds: year2026,
           employment: { startDate: "2020-03-01" },
         }),
+        "days",
       ),
     ).toBeUndefined();
   });
@@ -585,6 +586,7 @@ describe("An Entitlement's sum", () => {
           employment: { startDate: "2026-04-01" },
           adjustments: [adjustment(3, "2026-01-01")],
         }),
+        "days",
       ),
     ).toBe("30 → 23 pro-rated +3");
     expect(
@@ -594,6 +596,7 @@ describe("An Entitlement's sum", () => {
           bounds: year2026,
           employment: { startDate: "2026-04-01" },
         }),
+        "days",
       ),
     ).toBe("30 → 23 pro-rated");
     expect(
@@ -607,29 +610,33 @@ describe("An Entitlement's sum", () => {
             adjustment(-2, "2026-01-01"),
           ],
         }),
+        "days",
       ),
     ).toBe("25 +2 −2");
   });
 
   it("shows Floating Holidays beside the Allowance, pro-rated or not", () => {
-    expect(sumText({ allowance: 25, days: 33, floatingHolidays: 8 })).toBe(
-      "25 +8 Holidays",
-    );
     expect(
-      sumText({
-        allowance: 30,
-        days: 30,
-        floatingHolidays: 2,
-        proRated: {
-          from: { day: "2026-04-01", reason: "startDate" },
-          days: 275,
-          of: 365,
+      sumText({ allowance: 25, days: 33, floatingHolidays: 8 }, "days"),
+    ).toBe("25 +8 Holidays");
+    expect(
+      sumText(
+        {
+          allowance: 30,
+          days: 30,
+          floatingHolidays: 2,
+          proRated: {
+            from: { day: "2026-04-01", reason: "startDate" },
+            days: 275,
+            of: 365,
+          },
+          adjustments: [adjustment(5, "2026-01-01")],
         },
-        adjustments: [adjustment(5, "2026-01-01")],
-      }),
+        "days",
+      ),
     ).toBe("30 → 23 pro-rated +2 Holidays +5");
     expect(
-      sumText({ allowance: 25, days: 25, floatingHolidays: 0 }),
+      sumText({ allowance: 25, days: 25, floatingHolidays: 0 }, "days"),
     ).toBeUndefined();
   });
 
@@ -671,6 +678,7 @@ describe("An Entitlement's sum", () => {
             today: "2026-06-15",
           },
         }),
+        "days",
       ),
     ).toBe("28 +3 carried from 2025 −2 lapsed");
     expect(
@@ -682,6 +690,7 @@ describe("An Entitlement's sum", () => {
           adjustments: [],
           carryOvers: [{ ...carried, leftOver: -2, days: -2 }],
         }),
+        "days",
       ),
     ).toBe("25 −2 carried from 2025");
   });
@@ -909,7 +918,7 @@ describe("Monthly Accrual", () => {
     expect(balanceRowsOf(before!, today)).not.toHaveProperty("accrual");
     expect(earnedBy(after!, "2026-01-01")).toBe(0.5);
     expect(balanceRowsOf(after!, today)).not.toHaveProperty("accrual");
-    expect(leftText(after!.left)).toBe("0.5 days over");
+    expect(leftText(after!.left, "days")).toBe("0.5 days over");
   });
 
   describe("pro-rated by Working pattern", () => {
@@ -1215,11 +1224,11 @@ describe("Monthly Accrual", () => {
         ],
       });
       // 11 of December's 31 days: 2 × 11/31 more off.
-      expect(madeUpText("Annual leave", balance!.entitlement)).toEqual([
+      expect(madeUpText("Annual leave", balance!.entitlement, "days")).toEqual([
         "The Policy gives 24 days of Annual leave a Leave year.",
         "Accrual pauses on 23 days, while on Unpaid leave from 2 Nov 2026 to 13 Nov 2026 and Parental leave from 21 Dec 2026 to 31 Dec 2026, so it earns 1.51 days less.",
       ]);
-      expect(sumText(balance!.entitlement)).toBe("24 −1.51 paused");
+      expect(sumText(balance!.entitlement, "days")).toBe("24 −1.51 paused");
     });
 
     it("sums to the Entitlement shown where both round up", () => {
@@ -1230,10 +1239,10 @@ describe("Monthly Accrual", () => {
       });
       // 22.5 less 1.875 is 20.625.
       expect(shownDays(balance!.entitlement.days)).toBe(20.63);
-      expect(sumText(balance!.entitlement)).toBe("22.5 −1.87 paused");
-      expect(madeUpText("Annual leave", balance!.entitlement)[1]).toMatch(
-        /, so it earns 1\.87 days less\.$/,
-      );
+      expect(sumText(balance!.entitlement, "days")).toBe("22.5 −1.87 paused");
+      expect(
+        madeUpText("Annual leave", balance!.entitlement, "days")[1],
+      ).toMatch(/, so it earns 1\.87 days less\.$/);
     });
 
     describe("in a closed Leave year", () => {
@@ -1273,11 +1282,13 @@ describe("Monthly Accrual", () => {
 
       it("names the paused days and the rounding in the Entitlement's explanation and sum", () => {
         const [closed] = balancesOf({ ...closedYear, carryOvers: [stored] });
-        expect(madeUpText("Annual leave", closed!.entitlement)).toEqual([
-          "The Policy gives 25 days of Annual leave a Leave year.",
-          "Accrual paused on 30 days, while on Parental leave from 1 Jun 2025 to 30 Jun 2025, so it earns 2.08 days less, rounded up to 23.",
-        ]);
-        expect(sumText(closed!.entitlement)).toBe("25 −2 paused");
+        expect(madeUpText("Annual leave", closed!.entitlement, "days")).toEqual(
+          [
+            "The Policy gives 25 days of Annual leave a Leave year.",
+            "Accrual paused on 30 days, while on Parental leave from 1 Jun 2025 to 30 Jun 2025, so it earns 2.08 days less, rounded up to 23.",
+          ],
+        );
+        expect(sumText(closed!.entitlement, "days")).toBe("25 −2 paused");
       });
 
       it("sums to the Allowance alone where rounding gives back all that a pause took off", () => {
@@ -1289,7 +1300,7 @@ describe("Monthly Accrual", () => {
         });
         expect(closed!.entitlement.days).toBe(25);
         expect(closed!.entitlement.paused!.cut).toBeCloseTo(0.0694, 4);
-        expect(sumText(closed!.entitlement)).toBeUndefined();
+        expect(sumText(closed!.entitlement, "days")).toBeUndefined();
       });
 
       it("cuts each of two Leave years a pause spans only by its own calendar days", () => {
@@ -1490,7 +1501,9 @@ describe("A Waiting period", () => {
         expect(balanceRowsOf(balance!, "2026-04-15")).not.toHaveProperty(
           "accrual",
         );
-        expect(madeUpText("Annual leave", balance!.entitlement)).toContain(
+        expect(
+          madeUpText("Annual leave", balance!.entitlement, "days"),
+        ).toContain(
           "The Leaving date, 30 Apr 2026, comes before the Waiting period is over on 30 Apr 2026, so none of it became theirs.",
         );
       }
@@ -1523,7 +1536,7 @@ describe("A Waiting period", () => {
     } as Parameters<typeof balancesOf>[0]);
     expect(balance!.entitlement.waitingPeriod).not.toHaveProperty("cutShortBy");
     expect(
-      madeUpText("Annual leave", balance!.entitlement).join(" "),
+      madeUpText("Annual leave", balance!.entitlement, "days").join(" "),
     ).not.toContain("none of it became theirs");
   });
 
@@ -1563,7 +1576,7 @@ describe("A Waiting period", () => {
         waitingPeriod: twoMonths("nothingUntilEnd"),
       }) as Parameters<typeof balancesOf>[0],
     );
-    expect(madeUpText("Annual leave", balance!.entitlement)).toEqual([
+    expect(madeUpText("Annual leave", balance!.entitlement, "days")).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",
       "The day after the Waiting period, 1 May 2026, leaves 245 of the Leave year’s 365 days, so it’s pro-rated to 17 days, rounded up to the nearest half day.",
     ]);
@@ -2532,11 +2545,11 @@ describe("The carried days a request awaiting a decision uses", () => {
 
 describe("A Balance in words", () => {
   it("says days left, or days over below nothing", () => {
-    expect(leftText(20.5)).toBe("20.5 days left");
-    expect(leftText(1)).toBe("1 day left");
-    expect(leftText(0)).toBe("0 days left");
-    expect(leftText(-2)).toBe("2 days over");
-    expect(leftText(-0.5)).toBe("0.5 days over");
+    expect(leftText(20.5, "days")).toBe("20.5 days left");
+    expect(leftText(1, "days")).toBe("1 day left");
+    expect(leftText(0, "days")).toBe("0 days left");
+    expect(leftText(-2, "days")).toBe("2 days over");
+    expect(leftText(-0.5, "days")).toBe("0.5 days over");
   });
 });
 
@@ -2550,6 +2563,7 @@ describe("How an Entitlement is made up", () => {
           bounds: year2026,
           employment: { startDate: "2020-03-01" },
         }),
+        "days",
       ),
     ).toEqual(["The Policy gives 25 days of Annual leave a Leave year."]);
     expect(
@@ -2560,43 +2574,56 @@ describe("How an Entitlement is made up", () => {
           bounds: year2026,
           employment: { startDate: "2026-04-13" },
         }),
+        "days",
       ),
     ).toEqual(["The Policy gives no Time off in lieu a Leave year."]);
   });
 
   it("says how many Floating Holidays it has", () => {
     expect(
-      madeUpText("Annual leave", {
-        allowance: 25,
-        days: 33,
-        floatingHolidays: 8,
-      }),
+      madeUpText(
+        "Annual leave",
+        {
+          allowance: 25,
+          days: 33,
+          floatingHolidays: 8,
+        },
+        "days",
+      ),
     ).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",
       "Holidays float: 8 fall on a Working day this Leave year, adding 8 days.",
     ]);
     expect(
-      madeUpText("Annual leave", {
-        allowance: 25,
-        days: 19.5,
-        floatingHolidays: 1,
-        proRated: {
-          from: { day: "2026-04-13", reason: "startDate" },
-          days: 263,
-          of: 365,
+      madeUpText(
+        "Annual leave",
+        {
+          allowance: 25,
+          days: 19.5,
+          floatingHolidays: 1,
+          proRated: {
+            from: { day: "2026-04-13", reason: "startDate" },
+            days: 263,
+            of: 365,
+          },
         },
-      }),
+        "days",
+      ),
     ).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",
       "The Start date, 13 Apr 2026, leaves 263 of the Leave year’s 365 days, so it’s pro-rated to 18.5 days, rounded up to the nearest half day.",
       "Holidays float: 1 falls on a Working day while employed this Leave year, adding 1 day.",
     ]);
     expect(
-      madeUpText("Annual leave", {
-        allowance: 25,
-        days: 25,
-        floatingHolidays: 0,
-      }),
+      madeUpText(
+        "Annual leave",
+        {
+          allowance: 25,
+          days: 25,
+          floatingHolidays: 0,
+        },
+        "days",
+      ),
     ).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",
       "Holidays float, but none falls on a Working day this Leave year.",
@@ -2620,6 +2647,7 @@ describe("How an Entitlement is made up", () => {
           employment: { startDate: "2020-03-01" },
           proRateBy: { patterns: [pattern], fullTimeWeek },
         }),
+        "days",
       ),
     ).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",
@@ -2634,6 +2662,7 @@ describe("How an Entitlement is made up", () => {
           employment: { startDate: "2026-07-01" },
           proRateBy: { patterns: [pattern], fullTimeWeek },
         }),
+        "days",
       ),
     ).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",
@@ -2650,6 +2679,7 @@ describe("How an Entitlement is made up", () => {
           bounds: year2026,
           employment: { startDate: "2026-04-13" },
         }),
+        "days",
       ),
     ).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",
@@ -2670,6 +2700,7 @@ describe("How an Entitlement is made up", () => {
             adjustment(-0.5, "2026-01-01", "Booked in error"),
           ],
         }),
+        "days",
       ),
     ).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",
@@ -2690,6 +2721,7 @@ describe("How an Entitlement is made up", () => {
             leavingDate: "2026-03-31",
           },
         }),
+        "days",
       ),
     ).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",
@@ -2706,6 +2738,7 @@ describe("How an Entitlement is made up", () => {
             leavingDate: "2026-08-31",
           },
         }),
+        "days",
       ),
     ).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",
@@ -2725,6 +2758,7 @@ describe("How an Entitlement is made up", () => {
             leavingDate: "2025-12-31",
           },
         }),
+        "days",
       ),
     ).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",
@@ -2741,6 +2775,7 @@ describe("How an Entitlement is made up", () => {
           bounds: year2026,
           employment: { startDate: "2027-02-01" },
         }),
+        "days",
       ),
     ).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",
@@ -3027,7 +3062,7 @@ describe("What a request leaves, in words", () => {
       expect(said({ from, days: 12, amountUntold: true })).toEqual([
         "No Annual leave until 1 Apr 2027.",
       ]);
-      expect(noneYetText({ from, days: 12, amountUntold: true })).toBe(
+      expect(noneYetText({ from, days: 12, amountUntold: true }, "days")).toBe(
         "from 1 Apr 2027",
       );
     });
@@ -3164,12 +3199,14 @@ describe("A Leave year's end in words", () => {
   });
 
   it("forecasts what will carry over and lapse, and until when carried days are usable, as the Policy stands", () => {
-    expect(yearEndText(forecast({}))).toEqual({
+    expect(yearEndText(forecast({}), "days")).toEqual({
       when: "On 31 Dec:",
       what: "5 days will carry over · 2.5 days will lapse",
       detail: "usable to 31 Mar, as the Policy stands",
     });
-    expect(yearEndText(forecast({ left: 3, carried: 3, lapse: 0 }))).toEqual({
+    expect(
+      yearEndText(forecast({ left: 3, carried: 3, lapse: 0 }), "days"),
+    ).toEqual({
       when: "On 31 Dec:",
       what: "3 days will carry over",
       detail: "usable to 31 Mar, as the Policy stands",
@@ -3177,6 +3214,7 @@ describe("A Leave year's end in words", () => {
     expect(
       yearEndText(
         forecast({ left: 1, carried: 1, lapse: 0, expiryDate: null }),
+        "days",
       ),
     ).toMatchObject({
       what: "1 day will carry over",
@@ -3186,7 +3224,10 @@ describe("A Leave year's end in words", () => {
 
   it("forecasts that nothing carries over where the Policy carries nothing", () => {
     expect(
-      yearEndText(forecast({ carried: 0, lapse: 7.5, expiryDate: null })),
+      yearEndText(
+        forecast({ carried: 0, lapse: 7.5, expiryDate: null }),
+        "days",
+      ),
     ).toEqual({
       when: "On 31 Dec:",
       what: "nothing will carry over · 7.5 days will lapse",
@@ -3197,13 +3238,16 @@ describe("A Leave year's end in words", () => {
   it("forecasts a deficit in one sentence: carried into next year, or written off", () => {
     const over = { left: -2, lapse: 0, expiryDate: null };
     expect(
-      yearEndText(forecast({ ...over, carried: -2, deficitCarries: true })),
+      yearEndText(
+        forecast({ ...over, carried: -2, deficitCarries: true }),
+        "days",
+      ),
     ).toEqual({
       when: "On 31 Dec:",
       what: "2 days over will carry into next year",
       detail: "as the Policy stands",
     });
-    expect(yearEndText(forecast({ ...over, carried: 0 }))).toEqual({
+    expect(yearEndText(forecast({ ...over, carried: 0 }), "days")).toEqual({
       when: "On 31 Dec:",
       what: "2 days over will be written off",
       detail: "as the Policy stands",
@@ -3212,7 +3256,7 @@ describe("A Leave year's end in words", () => {
 
   it("says, once the year has ended, what carried over and lapsed", () => {
     const ended = (figures: Partial<YearEnd>) =>
-      yearEndText(forecast({ ended: true, ...figures }));
+      yearEndText(forecast({ ended: true, ...figures }), "days");
     expect(ended({})).toEqual({
       when: "When the year ended:",
       what: "5 days carried over · 2.5 days lapsed",
@@ -3284,16 +3328,18 @@ describe("An Entitlement with Protected days", () => {
     });
 
   it("adds each part to the sum, and takes off what lapsed of them", () => {
-    expect(sumText(entitlement("2026-02-09"))).toBe(
+    expect(sumText(entitlement("2026-02-09"), "days")).toBe(
       "25 +5 carried from 2025 +3 carried from 2025 and protected +20 carried from 2025 and protected",
     );
-    expect(sumText(entitlement("2026-07-01"))).toBe(
+    expect(sumText(entitlement("2026-07-01"), "days")).toBe(
       "25 +5 carried from 2025 +3 carried from 2025 and protected +20 carried from 2025 and protected −7 lapsed",
     );
   });
 
   it("says how each part is made up and used, in sentences", () => {
-    expect(madeUpText("Annual leave", entitlement("2026-02-09"))).toEqual([
+    expect(
+      madeUpText("Annual leave", entitlement("2026-02-09"), "days"),
+    ).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",
       "5 days carried over from the Leave year to 31 Dec 2025: all that was left beside the Protected days.",
       "Carried-over days are used first, until 31 Mar 2026. Time off up to then uses 1 day of them, so 4 days will lapse unless more is taken by then.",

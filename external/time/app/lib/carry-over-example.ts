@@ -4,9 +4,12 @@
  */
 import {
   amountText,
+  byUnit,
   capAmount,
   type CarryOverRule,
+  daysText,
   type DayUnit,
+  figureText,
   fillingOrderOf,
   hoursText,
 } from "./policies.ts";
@@ -18,13 +21,15 @@ import { monthsText } from "./days.ts";
  * dialog says it, its caps in `unit`: with two Tiers, what each takes,
  * the longest-lasting first.
  */
-export function carryOverExample(rule: CarryOverRule, unit: DayUnit = "days") {
+export function carryOverExample(rule: CarryOverRule, unit: DayUnit) {
   const { deficitCarries } = rule;
   const [{ cap }] = rule.tiers;
-  const hours = unit === "hours";
-  const left = hours ? 7 * 60 : 7;
-  const over = hours ? 2 * 60 : 2;
-  const amount = (value: number) => (hours ? hoursText(value) : String(value));
+  /** Some of the unit it's told in: days, or hours. */
+  const some = (count: number) =>
+    byUnit(unit, { days: () => count, hours: () => count * 60 });
+  const left = some(7);
+  const over = some(2);
+  const amount = (value: number) => figureText(value, unit);
   const lasting = (months: number | null) =>
     months === null ? "" : `to use in its first ${monthsText(months)}`;
   let remaining = left;
@@ -47,6 +52,8 @@ export function carryOverExample(rule: CarryOverRule, unit: DayUnit = "days") {
           remaining > 0 ? `; ${amountText(remaining, unit)} lapse` : ""
         }.`;
   return `${unused} One who is ${amountText(over, unit)} over starts the next ${
-    deficitCarries ? `${amount(over)}${hours ? "" : " days"} down` : "afresh"
+    deficitCarries
+      ? `${byUnit(unit, { days: () => daysText(over), hours: () => hoursText(over) })} down`
+      : "afresh"
   }.`;
 }

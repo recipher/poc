@@ -14,10 +14,12 @@ import {
 import { blocksText } from "./deadlines.ts";
 import {
   arrivalAmountText,
+  type ArrivalSetting,
   type ArrivalUnit,
+  countedInOne,
+  countsEveryDay,
   windowClosesText,
   windowOpensText,
-  type ArrivalSetting,
   type WindowSetting,
 } from "./policies.ts";
 import type { TimeOffSpan } from "./time-off.ts";
@@ -337,7 +339,7 @@ export function allowanceOf(setting: ArrivalSetting, children: number) {
       ? setting.allowanceForSeveral
       : setting.allowance;
   if (amount === null) return null;
-  return setting.unit === "weeks" ? amount * 7 : amount;
+  return amount * countedInOne(setting.unit);
 }
 
 /** Which ends of new days fall outside a Window. */
@@ -599,10 +601,9 @@ export function arrivalEntitlementsOf(
         policyLast: arrivalWindowOf(arrival, fixed.setting).last,
         extension: adjustedOf(fixed.adjustments).extension,
         adjustments: fixed.adjustments,
-        holidays:
-          fixed.setting.unit === "weeks"
-            ? holidaysInside(fixed.standing, calendar)
-            : 0,
+        holidays: countsEveryDay(fixed.setting.unit)
+          ? holidaysInside(fixed.standing, calendar)
+          : 0,
       })),
     );
 }
@@ -682,7 +683,7 @@ function daysCounted(
   from: string,
   to: string,
 ) {
-  return unit === "weeks"
+  return countsEveryDay(unit)
     ? Math.max(0, dayNumber(to) - dayNumber(from) + 1)
     : workingDaysBetween(calendar, from, to).length;
 }

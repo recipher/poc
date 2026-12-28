@@ -5,7 +5,7 @@
  * and client-safe.
  */
 import { addDays, dayNumber, isoWeekdayOf, weekdayShortText } from "./days.ts";
-import { daysText, hoursText, type Unit } from "./policies.ts";
+import { byUnit, daysText, hoursText, type Unit } from "./policies.ts";
 import { halvesOn, type CountedDay, type TimeOffSpan } from "./time-off.ts";
 import { dayLengthOf, dayOf, type WorkingCalendar } from "./working-days.ts";
 
@@ -118,10 +118,17 @@ export function daysSentence(
   calendar: WorkingCalendar,
   days: readonly SpanDay[],
 ): string | undefined {
-  if (unit === "days") {
-    return `${typeName} counts in days: each Working day is one, however long.`;
-  }
-  if (unit !== "hours") return undefined;
+  return byUnit(unit, {
+    days: () =>
+      `${typeName} counts in days: each Working day is one, however long.`,
+    hours: () => hoursSentence(calendar, days),
+    weeks: () => undefined,
+    calendarDays: () => undefined,
+  });
+}
+
+/** What `daysSentence` says in hours. */
+function hoursSentence(calendar: WorkingCalendar, days: readonly SpanDay[]) {
   const counted = days.filter(({ notCounted }) => !notCounted);
   if (counted.length === 0) return undefined;
   const first = counted[0]!;
@@ -150,4 +157,9 @@ export function daysSentence(
 
 /** What a day costs in `unit`, as its column heads it: "8h", "0.5 days". */
 export const dayCostText = ({ amount, minutes }: SpanDay, unit: Unit) =>
-  unit === "hours" ? hoursText(minutes) : daysText(amount);
+  byUnit(unit, {
+    days: () => daysText(amount),
+    hours: () => hoursText(minutes),
+    weeks: () => daysText(amount),
+    calendarDays: () => daysText(amount),
+  });

@@ -7,6 +7,7 @@ import { amountValues } from "../amount-values.ts";
 import {
   type Cap,
   carryOverExpiryMonths,
+  heldInMinutes,
   lastsLonger,
   mostProtectedMonths,
   type PerLeaveYear,
@@ -134,7 +135,7 @@ function tierSent(
   unit: Unit | undefined,
   issue: Issue,
 ): Tier & { lasts: number | null | undefined } {
-  const hours = unit === "hours";
+  const hours = heldInMinutes(unit);
   const noLimit = ticked(sent, `${field}NoLimit`);
   const cap = typedAmount(sent, `${field}Cap`, unit);
   if (!noLimit && !(hours ? inMinutes(cap, 1) : inHalves(cap) && cap! >= 0.5)) {
@@ -186,7 +187,7 @@ const tierOf = (
 const changedCap = (cap: Cap, unit: Unit) =>
   cap === unlimited
     ? { days: unlimited, minutes: unlimited }
-    : unit === "hours"
+    : heldInMinutes(unit)
       ? { days: null, minutes: cap }
       : { days: cap, minutes: null };
 
@@ -283,7 +284,7 @@ export const carryOverSetting: Setting<CarryOverSlice, CarryOverRow> = {
       const secondCap = second && changedCap(second.cap, unit);
       return {
         carryOverCap: cap.days,
-        ...(unit === "hours" && { carryOverCapMinutes: cap.minutes }),
+        ...(heldInMinutes(unit) && { carryOverCapMinutes: cap.minutes }),
         carryOverExpiryMonths: first.expiryMonths,
         carryOverDeficit: deficitCarries,
         // Only a rule with two Tiers has it, so a Change of one with one
@@ -291,7 +292,7 @@ export const carryOverSetting: Setting<CarryOverSlice, CarryOverRow> = {
         ...(secondCap && {
           carryOverSecondTier: {
             cap: secondCap.days,
-            ...(unit === "hours" && { capMinutes: secondCap.minutes }),
+            ...(heldInMinutes(unit) && { capMinutes: secondCap.minutes }),
             expiryMonths: second.expiryMonths,
           },
         }),

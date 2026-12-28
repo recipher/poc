@@ -75,7 +75,7 @@ async function cardsOf(name: string, year: string) {
       carryOvers: entitlement.carryOvers,
       ...(entitlement.service &&
         serviceLineOf(entitlement.service, entitlement.allowance, "days")),
-      ...(noneYet && { noneYet: noneYetText(noneYet) }),
+      ...(noneYet && { noneYet: noneYetText(noneYet, "days") }),
     }));
 }
 

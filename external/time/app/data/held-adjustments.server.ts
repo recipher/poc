@@ -4,6 +4,8 @@ import type { Author } from "@poc/db";
 import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import type { DayUnit } from "../lib/policies.ts";
+import { amountFromColumns } from "./unit-columns.server.ts";
 
 /** The columns an Adjustment is read with. */
 export const adjustmentColumns = [
@@ -24,7 +26,7 @@ export const adjustmentOf = (row: {
   id: string;
   workerId: string;
   typeId: string;
-  unit: string;
+  unit: DayUnit;
   days: string | null;
   minutes: number | null;
   reason: string;
@@ -35,9 +37,8 @@ export const adjustmentOf = (row: {
   id: row.id,
   workerId: row.workerId,
   typeId: row.typeId,
-  ...(row.unit === "hours"
-    ? { unit: "hours" as const, days: row.minutes! }
-    : { days: Number(row.days) }),
+  ...(row.unit !== "days" && { unit: row.unit }),
+  days: amountFromColumns(row.unit, row.days, row.minutes)!,
   reason: row.reason,
   leaveYearStart: row.leaveYearStart,
   madeAt: row.madeAt.toISOString(),

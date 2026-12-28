@@ -153,13 +153,12 @@ export function OccasionFields({
             id={`${id}-allowance`}
             label="Allowance"
             hint={
-              unit === "weeks"
-                ? "Whole weeks an Occasion; 0 for none"
-                : unit === "calendarDays"
-                  ? "Whole calendar days an Occasion; 0 for none"
-                  : unit === "hours"
-                    ? "Hours and minutes an Occasion; 0 for none"
-                    : "Days an Occasion, in half days; 0 for none"
+              {
+                days: "Days an Occasion, in half days; 0 for none",
+                hours: "Hours and minutes an Occasion; 0 for none",
+                weeks: "Whole weeks an Occasion; 0 for none",
+                calendarDays: "Whole calendar days an Occasion; 0 for none",
+              }[unit]
             }
             error={errors.occasionAllowance}
           >

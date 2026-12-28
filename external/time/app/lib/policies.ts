@@ -198,14 +198,84 @@ export const units = ["days", "hours", "weeks", "calendarDays"] as const;
 export type Unit = (typeof units)[number];
 
 /**
+ * What `cases` makes of `unit`: one case for each it may be, so a new unit
+ * fails the typecheck wherever it isn't handled. Use it, or a fact below,
+ * rather than asking whether a unit is hours and taking any other for
+ * Working days.
+ */
+export const byUnit = <U extends Unit, R>(
+  unit: U,
+  cases: { [K in U]: () => R },
+): R => cases[unit]();
+
+/** Which units count every calendar day, Working day or not. */
+const everyDay = {
+  days: false,
+  hours: false,
+  weeks: true,
+  calendarDays: true,
+} as const satisfies Record<Unit, boolean>;
+
+/** The units that count every calendar day. */
+type EveryDayUnit = {
+  [U in Unit]: (typeof everyDay)[U] extends true ? U : never;
+}[Unit];
+
+/**
  * Whether every calendar day counts in `unit`, Working day or not: so it
  * has no Half days, is never pro-rated, no Recount touches it, and it's
  * never added to Working days.
  */
 export const countsEveryDay = (
   unit: Unit | null | undefined,
-): unit is "weeks" | "calendarDays" =>
-  unit === "weeks" || unit === "calendarDays";
+): unit is EveryDayUnit => unit != null && everyDay[unit];
+
+/** What an amount in each unit is held in, stored and summed: its own number, or minutes. */
+const heldIn = {
+  days: "number",
+  hours: "minutes",
+  weeks: "number",
+  calendarDays: "number",
+} as const satisfies Record<Unit, "number" | "minutes">;
+
+/** The units whose amounts are minutes. */
+type MinutesUnit = {
+  [U in Unit]: (typeof heldIn)[U] extends "minutes" ? U : never;
+}[Unit];
+
+/**
+ * Whether amounts in `unit` are whole minutes, stored in the minutes column
+ * of their pair and summed from the counted days' minutes, rather than a
+ * number of it.
+ */
+export const heldInMinutes = (
+  unit: Unit | null | undefined,
+): unit is MinutesUnit => unit != null && heldIn[unit] === "minutes";
+
+/**
+ * How many counted days one of `unit` is, by which an amount set in it is
+ * compared with what its leave counts: seven to a week. In hours, and in
+ * days of either kind, each is its own.
+ */
+export const countedInOne = (unit: Unit) =>
+  ({ days: 1, hours: 1, weeks: 7, calendarDays: 1 })[unit];
+
+/**
+ * How many parts one of `unit` divides into, an amount in it always a
+ * whole number of them: a Working day into halves, a minute, a week or a
+ * calendar day into none.
+ */
+export const partsOfOne = (unit: Unit) =>
+  ({ days: 2, hours: 1, weeks: 1, calendarDays: 1 })[unit];
+
+/**
+ * `amount` in `unit`, rounded up to the smallest part it's kept in, a hair
+ * under a part taken as it, so a ratio's float error never adds one.
+ */
+export const roundedUpIn = (unit: Unit, amount: number) => {
+  const parts = partsOfOne(unit);
+  return Math.ceil(amount * parts - 1e-9) / parts;
+};
 
 /** The units a Type that doesn't count per Arrival may count in. */
 export const dayUnits = ["days", "hours"] as const;
@@ -218,6 +288,10 @@ export const inheritUnit = "inherit";
 
 /** The unit a Type that doesn't count per Arrival counts in. */
 export type DayUnit = (typeof dayUnits)[number];
+
+/** Whether `unit`, as a form or a Change holds it, is one of `dayUnits`. */
+export const isDayUnit = (unit: unknown): unit is DayUnit =>
+  dayUnits.some((known) => known === unit);
 
 /** The units a Type counted per Arrival may count in, weeks first. */
 export const arrivalUnits = ["weeks", "days", "hours"] as const;
@@ -473,6 +547,15 @@ export type PolicyEntry = TypeSettings | "withdrawn";
 export const unitOf = ({ counting }: Pick<TypeSettings, "counting">): Unit =>
   counting.unit ?? "days";
 
+/** `unit` where a Type counting neither per Arrival nor per Occasion may be in it, else Working days. */
+export const dayUnitOf = (unit: Unit): DayUnit =>
+  ({
+    days: "days" as const,
+    hours: "hours" as const,
+    weeks: "days" as const,
+    calendarDays: "days" as const,
+  })[unit];
+
 /**
  * What Time off for no Arrival or Occasion counts in, where its Type has
  * resolved `settings`: hours or Working days. Entered before its Type came
@@ -480,14 +563,14 @@ export const unitOf = ({ counting }: Pick<TypeSettings, "counting">): Unit =>
  */
 export const workingUnitOf = (
   settings: Pick<TypeSettings, "counting">,
-): DayUnit => (unitOf(settings) === "hours" ? "hours" : "days");
+): DayUnit => dayUnitOf(unitOf(settings));
 
 /**
  * Whether a Type with `settings` counts in hours, each Working day costing
  * its length, as a Standard day change Recounts.
  */
 export const countsInHours = (settings: Pick<TypeSettings, "counting">) =>
-  unitOf(settings) === "hours";
+  heldInMinutes(unitOf(settings));
 
 /** A unit as the Type dialog names it. */
 export const unitNames = {
@@ -496,6 +579,9 @@ export const unitNames = {
   weeks: "Weeks",
   calendarDays: "Calendar days",
 } as const satisfies Record<Unit, string>;
+
+/** `unit` as a sentence says it: "hours". */
+export const unitWord = (unit: Unit) => unitNames[unit].toLowerCase();
 
 /** What each unit makes a day cost, as the Type dialog says it. */
 export const unitHints = {
@@ -614,7 +700,22 @@ export const shownDays = (days: number) => Math.round(days * 100) / 100;
  * ({@link shownDays}), minutes whole (ADR 0097).
  */
 export const shownIn = (unit: DayUnit) => (amount: number) =>
-  unit === "hours" ? Math.round(amount) : shownDays(amount);
+  byUnit(unit, {
+    days: () => shownDays(amount),
+    hours: () => Math.round(amount),
+  });
+
+/**
+ * An amount in `unit` as a figure beside others that say the unit: a bare
+ * number, or in hours, "187h 30m".
+ */
+export const figureText = (amount: number, unit: Unit) =>
+  byUnit(unit, {
+    days: () => String(shownDays(amount)),
+    hours: () => hoursText(amount),
+    weeks: () => String(amount),
+    calendarDays: () => String(amount),
+  });
 
 /**
  * Minutes as hours and minutes, everywhere Time writes hours: "74h 19m",
@@ -636,13 +737,12 @@ export function hoursText(minutes: number) {
  * weeks", "15 calendar days".
  */
 export const amountText = (amount: number, unit: Unit) =>
-  unit === "hours"
-    ? hoursText(amount)
-    : unit === "weeks"
-      ? weeksText(amount)
-      : unit === "calendarDays"
-        ? calendarDaysText(amount)
-        : daysText(amount);
+  byUnit(unit, {
+    days: () => daysText(amount),
+    hours: () => hoursText(amount),
+    weeks: () => weeksText(amount),
+    calendarDays: () => calendarDaysText(amount),
+  });
 
 /** Whether a Type needs approval, as a cell says it. */
 export const approvalText = ({ approval }: TypeSettings) =>
@@ -682,7 +782,7 @@ export function arrivalAllowanceText({
   const several =
     allowanceForSeveral === null
       ? ""
-      : `, ${unit === "hours" ? hoursText(allowanceForSeveral) : allowanceForSeveral} for two or more children`;
+      : `, ${figureText(allowanceForSeveral, unit)} for two or more children`;
   return `${arrivalAmountText(allowance, unit)} an Arrival${several}`;
 }
 
@@ -736,14 +836,18 @@ export const rollingAmountText = ({
 export const allowanceText = ({ counting }: Pick<TypeSettings, "counting">) =>
   byCounting(counting, {
     none: ({ unit }) =>
-      unit === "hours" ? "Doesn’t count, in hours" : "Doesn’t count",
+      byUnit(unit ?? "days", {
+        days: () => "Doesn’t count",
+        hours: () => "Doesn’t count, in hours",
+      }),
     leaveYear: ({ allowance, steps, unit = "days" }) =>
       steps
         ? `${amountText(allowance, unit)}, then by Step`
         : allowance === 0
-          ? unit === "hours"
-            ? "Counts in hours, no Allowance"
-            : "Counts, no Allowance"
+          ? byUnit(unit, {
+              days: () => "Counts, no Allowance",
+              hours: () => "Counts in hours, no Allowance",
+            })
           : `${amountText(allowance, unit)} a year`,
     rolling: rollingAmountText,
     occasion: occasionAmountText,
@@ -767,7 +871,7 @@ export const perYearOf = ({ counting }: Pick<TypeSettings, "counting">) =>
 export function carryOverText(
   rule: CarryOverRule,
   separator = " · ",
-  unit: Unit = "days",
+  unit: Unit,
 ) {
   const { deficitCarries } = rule;
   const [{ cap, expiryMonths }, secondTier] = rule.tiers;
@@ -843,7 +947,7 @@ export function entrySummary(
     none: () => settings,
     leaveYear: ({
       carryOver,
-      unit,
+      unit = "days",
       proRate,
       accrual,
       pausedBy = [],

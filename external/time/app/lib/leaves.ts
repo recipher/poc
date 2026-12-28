@@ -113,7 +113,7 @@ export function leavesOf(
     leaves.push({
       year: balance.year,
       bounds: balance.bounds,
-      ...(unit === "hours" ? { unit } : {}),
+      ...(unit !== "days" && { unit }),
       days,
       left,
       more: Math.min(days, Math.max(0, -left)),

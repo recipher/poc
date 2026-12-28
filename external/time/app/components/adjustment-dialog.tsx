@@ -28,7 +28,7 @@ import { shortDayText } from "../lib/days";
 import type { TypeEntitlement } from "../lib/entitlements";
 import type { LeaveYearBounds } from "../lib/leave-year";
 import { leaveYearDatesText } from "../lib/leave-year-names";
-import { amountText, hoursText } from "../lib/policies";
+import { amountText, figureText, heldInMinutes } from "../lib/policies";
 import {
   nextStepText,
   serviceDateText,
@@ -168,7 +168,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
         ]
       : []),
     made.proRated && made.allowance > 0
-      ? `${unit === "hours" ? hoursText(made.allowance) : made.allowance} a Leave year. ${proRatedText(made.proRated, base, unit)}`
+      ? `${figureText(made.allowance, unit)} a Leave year. ${proRatedText(made.proRated, base, unit)}`
       : undefined,
   ].filter((sentence) => sentence !== undefined);
   return (
@@ -330,7 +330,7 @@ function AdjustmentForm({
   const [days, setDays] = useState(
     values?.days ?? (cell.fix ? String(cell.fix.days) : ""),
   );
-  const inHours = cell.entitlement.unit === "hours";
+  const inHours = heldInMinutes(cell.entitlement.unit);
   // In hours, the fix's minutes split into hours and minutes, signed alike.
   const fixHours = cell.fix && inHours ? Math.trunc(cell.fix.days / 60) : 0;
   const [hours, setHours] = useState(

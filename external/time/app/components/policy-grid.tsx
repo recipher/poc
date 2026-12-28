@@ -146,7 +146,7 @@ function EntryCell({
                 setHere && "text-muted-foreground",
               )}
             >
-              {carryOverText(carryOver, " · ", unit)}
+              {carryOverText(carryOver, " · ", unit ?? "days")}
             </span>
           </>
         ),

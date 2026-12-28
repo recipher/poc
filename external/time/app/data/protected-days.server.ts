@@ -20,7 +20,12 @@ import { mondayToFriday } from "../lib/days.ts";
 import type { LeaveYearBounds, WorkerLeaveYear } from "../lib/leave-year.ts";
 import type { CoveringProtector, PassingPart } from "../lib/protected-days.ts";
 import { countTimeOff } from "../lib/time-off.ts";
-import { countsEveryDay, type DayUnit, type Unit } from "../lib/policies.ts";
+import {
+  countsEveryDay,
+  type DayUnit,
+  heldInMinutes,
+  type Unit,
+} from "../lib/policies.ts";
 import { type WorkingCalendar } from "../lib/working-days.ts";
 import { groupedBy } from "../lib/grouped.ts";
 import { calendarFor } from "./time-off-core.server.ts";
@@ -368,7 +373,7 @@ export function coveringOf(
     const found = covered.get(typeId);
     const count = !found
       ? { inDays: 0, inWeeks: 0 }
-      : unit === "hours"
+      : heldInMinutes(unit)
         ? found.minutes
         : found;
     const inWeeks = storedInWeeks ? storedInWeeks(typeId) : count.inWeeks;
@@ -462,7 +467,7 @@ export async function writeParts(
     if (part.days !== 0) {
       await trx
         .updateTable("carryOverProtectedDays")
-        .set(unit === "hours" ? { minutes: 0 } : { days: "0" })
+        .set(heldInMinutes(unit) ? { minutes: 0 } : { days: "0" })
         .where("id", "=", part.id)
         .execute();
     }

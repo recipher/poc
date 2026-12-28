@@ -9,18 +9,18 @@ import type { FloatingHolidaysTrouble } from "./floating-holidays.ts";
 import {
   byCounting,
   type Counting,
-  countsInHours,
   type DayUnit,
   fixedHolidays,
   type FullTimeWeek,
   type Holidays,
   type PolicyEntry,
   setsOwnUnit,
+  type Timesheet,
   timesheetLower,
   timesheetOff,
-  type Timesheet,
   type Type,
   type TypeSettings,
+  workingUnitOf,
 } from "./policies.ts";
 import { type LeaveYear } from "./leave-year-setting.ts";
 import type { IsoWeekday } from "./days.ts";
@@ -95,11 +95,12 @@ export function resolveType<L extends PolicyLayer>(
     // none: a Policy's amounts are in it, as writing it keeps them
     // (`setPolicyType` refuses to leave one in another).
     const { counting } = entry;
-    const inheritsHours =
-      !setsOwnUnit(counting.per) &&
-      counting.unit == null &&
-      resolved !== undefined &&
-      countsInHours(resolved.settings);
+    const unitAbove =
+      !setsOwnUnit(counting.per) && counting.unit == null && resolved
+        ? workingUnitOf(resolved.settings)
+        : "days";
+    // Days go unsaid, as they do where no layer sets a unit.
+    const inheritsUnit = unitAbove !== "days";
     // Leaving Pro-rate to the layer above takes only its "off": on is
     // what a Type that doesn't say does anyway.
     const offAbove =
@@ -121,12 +122,12 @@ export function resolveType<L extends PolicyLayer>(
         : undefined;
     resolved = {
       settings:
-        inheritsHours || offAbove || accrualAbove || waitingPeriodAbove
+        inheritsUnit || offAbove || accrualAbove || waitingPeriodAbove
           ? {
               ...entry,
               counting: {
                 ...counting,
-                ...(inheritsHours && { unit: "hours" }),
+                ...(inheritsUnit && { unit: unitAbove }),
                 ...(offAbove && { proRate: false }),
                 ...(accrualAbove && { accrual: accrualAbove }),
                 ...(waitingPeriodAbove && {
@@ -161,7 +162,7 @@ export const unitIn = (
   typeId: string,
 ): DayUnit => {
   const resolved = resolveType(stack, typeId);
-  return resolved && countsInHours(resolved.settings) ? "hours" : "days";
+  return resolved ? workingUnitOf(resolved.settings) : "days";
 };
 
 /**

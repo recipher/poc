@@ -180,7 +180,10 @@ function withOwnDialog(sent: Fields, standing: Standing): Fields | "changed" {
   if (!lists && unsaid(takes, sent.takes)) return "changed";
   if (sent.counts === "occasion" && sent.occasionGives === "cases" && !lists) {
     return listing
-      ? { ...sent, ...fieldsOf("cases", settingsValues(listing), true) }
+      ? {
+          ...sent,
+          ...fieldsOf("cases", settingsValues(listing, inherited), true),
+        }
       : "changed";
   }
   if (!perYear || !settings) return sent;

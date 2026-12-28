@@ -44,7 +44,12 @@ import type { OccasionShown } from "./occasions";
 import { uncountedText } from "./uncounted";
 import { countedText, dayInUnit } from "./units";
 import { columnDaysOf, spanDaysOf } from "./day-lengths";
-import { countsEveryDay, type Unit, workingUnitOf } from "./policies";
+import {
+  countsEveryDay,
+  heldInMinutes,
+  type Unit,
+  workingUnitOf,
+} from "./policies";
 import { todayContext } from "./today.server";
 import { withDaysGiven } from "./worker-year.server";
 import type { WorkingCalendar } from "./working-days";
@@ -159,7 +164,7 @@ export async function requestsToDecideOf(
       const fixedUnit = fixed?.setting.unit ?? occasion?.setting.unit;
       const amount = countedText(request.days ?? 0, request.unit);
       const inWords = (unit: Unit) =>
-        unit === "hours"
+        heldInMinutes(unit)
           ? countedText(
               counted.reduce((sum, { minutes }) => sum + minutes, 0),
               unit,

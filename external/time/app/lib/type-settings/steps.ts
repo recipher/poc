@@ -6,6 +6,8 @@
 import {
   amountText,
   type DayUnit,
+  dayUnitOf,
+  heldInMinutes,
   type PerLeaveYear,
   policyMessages as messages,
   type Unit,
@@ -153,7 +155,7 @@ export const stepsSetting: Setting<StepsSlice, StepsRow> = {
         issue("steps", messages.steps);
         return {};
       }
-      const dayUnit = unit === "hours" ? "hours" : "days";
+      const dayUnit = dayUnitOf(unit ?? "days");
       const steps = lines.map((line) => ({
         months: monthsTyped(line),
         allowance: typedAmount(line, "allowance", dayUnit) ?? Number.NaN,
@@ -217,7 +219,7 @@ export const stepsSetting: Setting<StepsSlice, StepsRow> = {
               list: inOrderOfService(steps.list).map(
                 ({ months, allowance }) => ({
                   months,
-                  ...(unit === "hours"
+                  ...(heldInMinutes(unit)
                     ? { allowanceMinutes: allowance }
                     : { allowance }),
                 }),

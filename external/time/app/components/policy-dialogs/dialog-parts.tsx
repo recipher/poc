@@ -12,7 +12,12 @@ import { Input } from "@poc/ui/components/input";
 import { cn } from "@poc/ui/lib/utils";
 import type { ReactNode } from "react";
 
-import { amountText, countsEveryDay, type Unit } from "../../lib/policies";
+import {
+  amountText,
+  heldInMinutes,
+  partsOfOne,
+  type Unit,
+} from "../../lib/policies";
 import type { Typed } from "./dialog-values";
 
 /** A refusal that belongs to no one field, above the form's buttons. */
@@ -132,7 +137,7 @@ export function AmountInput({
   typed: Typed;
   onChange: (typed: Typed) => void;
 }) {
-  if (unit !== "hours") {
+  if (!heldInMinutes(unit)) {
     return (
       <Input
         {...control}
@@ -140,7 +145,7 @@ export function AmountInput({
         type="number"
         {...(!control?.id && { "aria-label": label })}
         min={0}
-        step={countsEveryDay(unit) ? 1 : 0.5}
+        step={1 / partsOfOne(unit)}
         className="w-24"
         value={typed.value}
         onChange={(event) => onChange({ ...typed, value: event.target.value })}

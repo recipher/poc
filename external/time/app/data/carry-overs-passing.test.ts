@@ -233,7 +233,7 @@ describe("A Leave year's end", () => {
     const balance = await balanceIn(2029, "2029-10-01");
 
     expect(balance.yearEnd).toMatchObject({ left: 55, carried: 25, lapse: 5 });
-    expect(yearEndText(balance.yearEnd!).what).toBe(
+    expect(yearEndText(balance.yearEnd!, "days").what).toBe(
       "25 days carried will pass through · 25 days will carry over · 5 days will lapse",
     );
   });
@@ -241,7 +241,7 @@ describe("A Leave year's end", () => {
   it("once ended, says what passed through", async () => {
     const balance = await balanceIn(2027, "2028-02-01");
 
-    expect(yearEndText(balance.yearEnd!).what).toBe(
+    expect(yearEndText(balance.yearEnd!, "days").what).toBe(
       "15 days carried passed through · 5 days carried over",
     );
   });

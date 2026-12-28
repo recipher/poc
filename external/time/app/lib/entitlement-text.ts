@@ -30,19 +30,18 @@ import {
   capAmount,
   daysText,
   type DayUnit,
-  hoursText,
+  figureText,
   sentenceCase,
-  shownDays,
   shownIn,
 } from "./policies.ts";
 
 /** Signed days as a sum shows them: "+3", "−2" (a real minus sign). */
-export const signedText = (days: number, unit: DayUnit = "days") =>
-  unit === "hours"
-    ? `${days < 0 ? "−" : "+"}${hoursText(Math.abs(days))}`
-    : days < 0
-      ? `−${shownDays(-days)}`
-      : `+${shownDays(days)}`;
+export const signedText = (days: number, unit: DayUnit) =>
+  `${days < 0 ? "−" : "+"}${figureText(Math.abs(days), unit)}`;
+
+/** What an amount in `unit` is rounded up to, as a sentence says it. */
+const roundedToText = (unit: DayUnit) =>
+  ({ days: "half day", hours: "minute" })[unit];
 
 /**
  * What paused Accrual takes off `proRated`, what the Allowance came to, as
@@ -68,10 +67,9 @@ export function pausedOff(
  */
 export function sumText(
   entitlement: Entitlement,
-  unit: DayUnit = "days",
+  unit: DayUnit,
 ): string | undefined {
-  const figure = (amount: number) =>
-    unit === "hours" ? hoursText(amount) : String(shownDays(amount));
+  const figure = (amount: number) => figureText(amount, unit);
   const signed = (amount: number) => signedText(amount, unit);
   const {
     allowance,
@@ -141,7 +139,7 @@ const adjustmentText = (adjustment: Adjustment) =>
 export function madeUpText(
   typeName: string,
   entitlement: Entitlement,
-  unit: DayUnit = "days",
+  unit: DayUnit,
   leaveYear?: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
 ) {
   const {
@@ -216,7 +214,7 @@ export function pausedText(
   }
   const rounded = roundedUp > 1e-9;
   const figure = proRated - cut + roundedUp;
-  return `Accrual paused on ${daysText(days)}, while on ${listed}, so it earns ${amountText(cut, unit)} less${rounded ? `, rounded up to ${unit === "hours" ? hoursText(figure) : shownDays(figure)}` : ""}.`;
+  return `Accrual paused on ${daysText(days)}, while on ${listed}, so it earns ${amountText(cut, unit)} less${rounded ? `, rounded up to ${figureText(figure, unit)}` : ""}.`;
 }
 
 /**
@@ -358,7 +356,7 @@ export const cutDownYearText = (start: string, forApprover: boolean) =>
 export function proRatedText(
   { from, to, days: of_, of, periods }: ProRating,
   days: number,
-  unit: DayUnit = "days",
+  unit: DayUnit,
 ) {
   if (periods && periods.length > 0) {
     const rates = periods.map(
@@ -373,12 +371,12 @@ export function proRatedText(
         : `${rates.slice(0, -1).join(", ")} and ${rates.at(-1)!}`;
     const leaving =
       to === undefined ? "" : ` to the Leaving date, ${shortDayText(to)}`;
-    return `Pro-rated by Working pattern against the Full-time week, at ${listed}${leaving}, it comes to ${amountText(days, unit)}, rounded up once to the nearest ${unit === "hours" ? "minute" : "half day"}.`;
+    return `Pro-rated by Working pattern against the Full-time week, at ${listed}${leaving}, it comes to ${amountText(days, unit)}, rounded up once to the nearest ${roundedToText(unit)}.`;
   }
   if (of_ === 0) {
     return from
       ? `${sentenceCase(lateStartText(from))}, is after this Leave year, so there’s none of it.`
       : `The Leaving date, ${shortDayText(to!)}, is before this Leave year, so there’s none of it.`;
   }
-  return `${leavesOfYearText({ from, to, days: of_, of })} it’s pro-rated to ${amountText(days, unit)}, rounded up to the nearest ${unit === "hours" ? "minute" : "half day"}.`;
+  return `${leavesOfYearText({ from, to, days: of_, of })} it’s pro-rated to ${amountText(days, unit)}, rounded up to the nearest ${roundedToText(unit)}.`;
 }

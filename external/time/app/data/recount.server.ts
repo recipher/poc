@@ -310,6 +310,7 @@ export async function recountPatternSpan(
         before,
         through,
         spansOf(runsInto),
+        "days",
       ).days;
     } else {
       fresh = countTimeOff(calendar, {

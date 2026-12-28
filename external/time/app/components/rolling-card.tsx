@@ -9,7 +9,7 @@ import {
   rollingChangeText,
   rollingLeftText,
 } from "../lib/rolling-periods";
-import type { DayUnit } from "../lib/policies";
+import { type DayUnit, unitWord } from "../lib/policies";
 import { rollingLengthText } from "../lib/rolling-setting";
 import { typeColour } from "../lib/type-colours";
 import { countedText } from "../lib/units";
@@ -51,7 +51,7 @@ export function RollingCard({ card }: { card: ShownRollingCard }) {
           <span>{card.typeName}</span>
         </span>
         <span className="text-xs text-muted-foreground">
-          {unit === "hours" ? "in hours" : "in days"}
+          in {unitWord(unit)}
         </span>
       </span>
       <span className="tabular-nums">

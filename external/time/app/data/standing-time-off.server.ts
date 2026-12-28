@@ -182,7 +182,7 @@ export async function openSinceOf(
             open,
             through,
             spansOf(runsInto),
-            open.occasionUnit ?? undefined,
+            open.occasionUnit ?? "days",
           ).days.filter(({ date }) => date >= from)
         : [];
       return [open.workerId, { open, runsInto, days }] as const;

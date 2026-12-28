@@ -74,7 +74,7 @@ export function ArrivalFields({
       ? values.noLimit !== undefined
       : !blank && initial.allowance === null,
   );
-  const fresh = unit === "hours" ? null : 12;
+  const fresh = { weeks: 12, days: 12, hours: null }[unit];
   const [allowance, setAllowance] = useState<Typed>(
     typedValues("arrivalAllowance") ??
       typedOf(blank ? null : (initial.allowance ?? fresh), unit),
@@ -164,11 +164,11 @@ export function ArrivalFields({
               id={`${id}-allowance`}
               label="Allowance"
               hint={
-                unit === "weeks"
-                  ? "Whole weeks; 0 for none"
-                  : unit === "hours"
-                    ? "Hours and minutes; 0 for none"
-                    : "In half days; 0 for none"
+                {
+                  weeks: "Whole weeks; 0 for none",
+                  days: "In half days; 0 for none",
+                  hours: "Hours and minutes; 0 for none",
+                }[unit]
               }
               error={errors.arrivalAllowance}
             >

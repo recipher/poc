@@ -5,7 +5,7 @@
  * cycle's total length over its worked days; otherwise the Standard day.
  * Pure and client-safe.
  */
-import type { DayUnit } from "./policies.ts";
+import { byUnit, type DayUnit } from "./policies.ts";
 import { patternOn, type WorkingPattern } from "./working-patterns.ts";
 
 /** An average working day, held exactly: `minutes` over `days`. */
@@ -50,8 +50,8 @@ export function amountIn(
   { minutes, days }: AverageDay,
 ): number {
   if (from === to) return amount;
-  if (to === "hours") {
-    return Math.ceil((Math.round(amount * 2) * minutes) / (2 * days));
-  }
-  return Math.ceil((amount * 2 * days) / minutes) / 2;
+  return byUnit(to, {
+    days: () => Math.ceil((amount * 2 * days) / minutes) / 2,
+    hours: () => Math.ceil((Math.round(amount * 2) * minutes) / (2 * days)),
+  });
 }

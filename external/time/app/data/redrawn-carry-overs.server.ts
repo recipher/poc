@@ -16,7 +16,7 @@ import {
 } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
 import { leaveYearsWith, type WorkerLeaveYear } from "../lib/leave-year.ts";
-import type { CarryOverRule } from "../lib/policies.ts";
+import { type CarryOverRule, heldInMinutes } from "../lib/policies.ts";
 import {
   type RedrawnYears,
   redrawnYearsOf,
@@ -419,7 +419,7 @@ async function moveOwnParts(
   const anchor = addDays(is.bounds.end, 1);
   await trx
     .updateTable("carryOverTierParts")
-    .set(unit === "hours" ? { minutes: 0 } : { days: "0" })
+    .set(heldInMinutes(unit) ? { minutes: 0 } : { days: "0" })
     .where("carryOverId", "=", row.id)
     .execute();
   const written = await writeTierParts(trx, row.id, {
