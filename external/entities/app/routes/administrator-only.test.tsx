@@ -21,7 +21,7 @@ import { action as editMilestoneSet } from "./milestone-set-edit";
 import { action as addMilestoneSet } from "./milestone-set-new";
 import { action as revertMilestoneSet } from "./milestone-set-version";
 import { action as archiveOperationsTeam } from "./operations-team";
-import { action as editOperationsTeam } from "./operations-team-details";
+import { action as editOperationsTeam } from "./operations-team-edit";
 import { action as changeOperationsTeamMembers } from "./operations-team-members";
 import { action as addOperationsTeam } from "./operations-team-new";
 import { action as editPayGroup } from "./pay-group-edit";
@@ -139,21 +139,15 @@ describe("a User who isn't an Administrator", () => {
     ["a Milestone set's Changes", `/milestones/${milestoneSet}/changes`],
     ["Add milestone set", "/milestones/new"],
     ["a Milestone set's Edit", `/milestones/${milestoneSet}/edit`],
-    ["the Operations teams", "/settings"],
-    ["Add operations team", "/settings/operations-teams/new"],
-    ["an Operations team", `/settings/operations-teams/${ukPayrollTeam}`],
-    [
-      "an Operations team's Members",
-      `/settings/operations-teams/${ukPayrollTeam}/members`,
-    ],
-    [
-      "an Operations team's Used by",
-      `/settings/operations-teams/${ukPayrollTeam}/used-by`,
-    ],
-    [
-      "an Operations team's Changes",
-      `/settings/operations-teams/${ukPayrollTeam}/changes`,
-    ],
+    ["the Operations teams", "/teams"],
+    ["an Operations team's old address", "/settings/operations-teams/new"],
+    ["Settings", "/settings"],
+    ["Add operations team", "/teams/new"],
+    ["an Operations team", `/teams/${ukPayrollTeam}`],
+    ["an Operations team's Members", `/teams/${ukPayrollTeam}/members`],
+    ["Edit operations team", `/teams/${ukPayrollTeam}/edit`],
+    ["Used by's old address", `/teams/${ukPayrollTeam}/used-by`],
+    ["an Operations team's Changes", `/teams/${ukPayrollTeam}/changes`],
     ["the Working weeks", "/settings/working-weeks"],
     ["Settings' Changes", "/settings/changes"],
     ["a Legal Entity's History", `/entities/${recipherLtd}/changes`],
@@ -328,6 +322,7 @@ describe("the controls", () => {
       "Milestones",
       "Schedules",
       "Settings",
+      "Operations Teams",
     ]);
   });
 

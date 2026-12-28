@@ -30,7 +30,7 @@ async function teamOf(...members: string[]) {
   if (!added.ok) throw new Error(added.failure);
   const { id } = added.value;
   for (const email of members) await data.addOperationsTeamMember(id, email);
-  return { id, name, url: `/settings/operations-teams/${id}/members` };
+  return { id, name, url: `/teams/${id}/members` };
 }
 
 const field = () =>

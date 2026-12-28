@@ -5,21 +5,26 @@ import {
   requireAdministratorToWrite,
 } from "../lib/fga.server";
 import { OperationsTeamForm } from "../components/operations-team-form";
+import { OperationsTeamNotFound } from "../components/operations-team-not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { fieldErrors } from "../data/legal-entity-input.server";
 import { operationsTeamInput } from "../data/operations-team-input.server";
+import {
+  operationsTeamPageOf,
+  useOperationsTeamSearch,
+} from "../lib/operations-team-search";
 import {
   operationsTeamFields,
   operationsTeamNameTaken,
 } from "../lib/operations-teams";
 import { invalidIn, toastSubmission } from "../lib/submission-toast";
 
-import type { Route } from "./+types/operations-team-details";
+import type { Route } from "./+types/operations-team-edit";
 
 /**
  * The Operations team to edit, and how many Legal Entities it operates, for
- * the warning a new Country or Region shows: Not found for an unknown id,
- * as its page is.
+ * the warning a new Country or Region shows: Not found for an unknown or
+ * malformed id.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
@@ -33,11 +38,17 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 }
 
 /**
- * Saves the Operations team the form submitted, then shows its page again.
- * A form that doesn't validate, or whose name another team has, comes back
- * with each wrong field's error and what was typed.
+ * Saves the Operations team the form submitted, then goes to its page,
+ * keeping the list's search. A form that doesn't validate, or whose name
+ * another team has, comes back with each wrong field's error and what was
+ * typed.
  */
-export async function action({ request, params, context }: Route.ActionArgs) {
+export async function action({
+  request,
+  url,
+  params,
+  context,
+}: Route.ActionArgs) {
   await requireAdministratorToWrite(context);
   const values: Record<string, string> = {};
   for (const [field, value] of await request.formData()) {
@@ -59,7 +70,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       operationsTeamName: operationsTeamNameTaken(edited.holder),
     });
   }
-  return redirect(`/settings/operations-teams/${params.id}`);
+  return redirect(operationsTeamPageOf(url, params.id));
 }
 
 /**
@@ -73,25 +84,40 @@ export async function clientAction({
   return toastSubmission(serverAction, request, "operationsTeamName");
 }
 
+export function meta({ loaderData }: Route.MetaArgs) {
+  return [
+    {
+      title: loaderData
+        ? `Edit ${loaderData.operationsTeam.name}`
+        : "Operations Teams",
+    },
+  ];
+}
+
 /**
- * The Operations team's Details tab: its fields, filled in, to change,
+ * The Operations team's fields, filled in, to change, beside the list,
  * warning how many Legal Entities it operates once its Country or Region
- * changes. Cancel goes back to the list.
+ * changes. Cancel goes back to its page.
  */
-export default function OperationsTeamDetails({
+export default function OperationsTeamEdit({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
   const { operationsTeam, legalEntities } = loaderData;
+  const search = useOperationsTeamSearch();
 
   return (
     <OperationsTeamForm
-      // A save starts the form again from what was saved.
-      key={JSON.stringify(operationsTeam)}
+      title={`Edit ${operationsTeam.name}`}
       operationsTeam={operationsTeam}
       legalEntities={legalEntities}
       invalid={invalidIn(actionData)}
-      cancelTo="/settings"
+      cancelTo={{ pathname: `/teams/${operationsTeam.id}`, search }}
     />
   );
+}
+
+/** An unknown Operations team: not found, beside the list, as its page is. */
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <OperationsTeamNotFound error={error} />;
 }

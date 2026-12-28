@@ -101,13 +101,12 @@ function fieldsOf(change: HTMLElement) {
 }
 
 describe("/settings/changes", () => {
-  it("shows the Changes tab, current, after Operations teams and Working weeks", async () => {
+  it("shows the Changes tab, current, after Working weeks", async () => {
     renderAt("/settings/changes", data);
 
     expect(await changes()).not.toHaveLength(0);
     const tabs = within(screen.getByRole("navigation", { name: "Settings" }));
     expect(tabs.getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "Operations teams",
       "Working weeks",
       "Changes",
     ]);

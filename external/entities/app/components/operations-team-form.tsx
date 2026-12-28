@@ -29,8 +29,7 @@ export type OperationsTeamFormErrors = {
 };
 
 type OperationsTeamFormProps = {
-  /** The form's heading, if it has one of its own. */
-  title?: string;
+  title: string;
   /** The Operations team to edit, its fields filled in; none to add one. */
   operationsTeam?: OperationsTeam;
   /**
@@ -38,6 +37,8 @@ type OperationsTeamFormProps = {
    * new Country or Region warns of.
    */
   legalEntities?: number;
+  /** The Country to start with, for a new one, if any. */
+  initial?: { country?: Country };
   /** The last submission's errors and input, if it didn't validate. */
   invalid?: OperationsTeamFormErrors;
   cancelTo: To;
@@ -90,6 +91,7 @@ export function OperationsTeamForm({
   title,
   operationsTeam,
   legalEntities = 0,
+  initial,
   invalid,
   cancelTo,
 }: OperationsTeamFormProps) {
@@ -102,7 +104,9 @@ export function OperationsTeamForm({
   });
   const values = invalid?.values;
   const name = values ? values.operationsTeamName : operationsTeam?.name;
-  const country = values ? values.country : operationsTeam?.country;
+  const country = values
+    ? values.country
+    : (operationsTeam?.country ?? initial?.country);
   /** The Country chosen so far, whose Regions the Region field offers. */
   const [chosenCountry, setChosenCountry] = useState(() =>
     country && isCountry(country) ? country : undefined,
@@ -119,11 +123,11 @@ export function OperationsTeamForm({
   return (
     <Form
       method="post"
-      aria-label={title ?? "Operations team details"}
+      aria-label={title}
       className="flex max-w-2xl flex-col gap-6"
       {...checks.form}
     >
-      {title && <h2 className="text-xl font-semibold">{title}</h2>}
+      <h2 className="text-xl font-semibold">{title}</h2>
       {!operationsTeam && <input type="hidden" name="intent" value="add" />}
       <FormSection title="The operations team">
         <FormField

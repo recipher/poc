@@ -268,7 +268,7 @@ describe("Entities' routes", () => {
       [
         "routes/sections.tsx",
         "routes/settings.tsx",
-        "routes/settings-operations-teams.tsx",
+        "routes/settings-index.tsx",
       ],
     ],
     [
@@ -280,45 +280,66 @@ describe("Entities' routes", () => {
       ],
     ],
     [
-      "/settings/operations-teams/new",
+      "/teams",
       [
         "routes/sections.tsx",
-        "routes/settings.tsx",
+        "routes/operations-teams.tsx",
+        "routes/operations-teams-index.tsx",
+      ],
+    ],
+    ...["", "/new", "/x", "/x/used-by", "/x/members", "/x/changes"].map(
+      (old): [string, string[]] => [
+        `/settings/operations-teams${old}`,
+        ["routes/sections.tsx", "routes/operations-teams-redirect.tsx"],
+      ],
+    ),
+    [
+      "/teams/new",
+      [
+        "routes/sections.tsx",
+        "routes/operations-teams.tsx",
         "routes/operations-team-new.tsx",
       ],
     ],
     [
-      "/settings/operations-teams/01KJ4M8Z2B3W5Q6R7T8V9TM001",
+      "/teams/01KJ4M8Z2B3W5Q6R7T8V9TM001",
       [
         "routes/sections.tsx",
-        "routes/settings.tsx",
-        "routes/operations-team.tsx",
-        "routes/operations-team-details.tsx",
-      ],
-    ],
-    [
-      "/settings/operations-teams/01KJ4M8Z2B3W5Q6R7T8V9TM001/used-by",
-      [
-        "routes/sections.tsx",
-        "routes/settings.tsx",
+        "routes/operations-teams.tsx",
         "routes/operations-team.tsx",
         "routes/operations-team-used-by.tsx",
       ],
     ],
     [
-      "/settings/operations-teams/01KJ4M8Z2B3W5Q6R7T8V9TM001/members",
+      "/teams/01KJ4M8Z2B3W5Q6R7T8V9TM001/edit",
       [
         "routes/sections.tsx",
-        "routes/settings.tsx",
+        "routes/operations-teams.tsx",
+        "routes/operations-team-edit.tsx",
+      ],
+    ],
+    [
+      "/teams/01KJ4M8Z2B3W5Q6R7T8V9TM001/used-by",
+      [
+        "routes/sections.tsx",
+        "routes/operations-teams.tsx",
+        "routes/operations-team-used-by-redirect.tsx",
+      ],
+    ],
+    [
+      "/teams/01KJ4M8Z2B3W5Q6R7T8V9TM001/members",
+      [
+        "routes/sections.tsx",
+        "routes/operations-teams.tsx",
         "routes/operations-team.tsx",
         "routes/operations-team-members.tsx",
       ],
     ],
     [
-      "/settings/operations-teams/01KJ4M8Z2B3W5Q6R7T8V9TM001/changes",
+      "/teams/01KJ4M8Z2B3W5Q6R7T8V9TM001/changes",
       [
         "routes/sections.tsx",
-        "routes/settings.tsx",
+        "routes/operations-teams.tsx",
         "routes/operations-team.tsx",
         "routes/operations-team-changes.tsx",
       ],
@@ -341,9 +362,8 @@ describe("Entities' routes", () => {
     "/schedules/x/y",
     "/schedules/x/generations/y/z",
     "/settings/changes/2",
-    "/settings/operations-teams",
-    "/settings/operations-teams/x/edit",
-    "/settings/operations-teams/x/changes/2",
+    "/teams/x/details",
+    "/teams/x/changes/2",
     "/entities/x/details",
     "/entities/x/changes/2",
     "/entities/x/pay-groups",

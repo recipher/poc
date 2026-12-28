@@ -9,6 +9,11 @@ import { entitiesDataContext } from "../data/legal-entities.server";
 import { fieldErrors } from "../data/legal-entity-input.server";
 import { operationsTeamInput } from "../data/operations-team-input.server";
 import {
+  operationsTeamListSearchOf,
+  operationsTeamPageOf,
+  useOperationsTeamSearch,
+} from "../lib/operations-team-search";
+import {
   operationsTeamFields,
   operationsTeamNameTaken,
 } from "../lib/operations-teams";
@@ -16,18 +21,19 @@ import { invalidIn, toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/operations-team-new";
 
-/** Nothing, but only an Administrator may add an Operations team. */
-export async function loader({ context }: Route.LoaderArgs) {
+/** The Country to start with: the list's filter's, if set. */
+export async function loader({ url, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
-  return null;
+  return { country: operationsTeamListSearchOf(url.search).country };
 }
 
 /**
- * Adds the Operations team the form submitted, then goes to its page. A
- * form that doesn't validate, or whose name another team has, comes back
- * with each wrong field's error and what was typed.
+ * Adds the Operations team the form submitted, then goes to its page,
+ * keeping the list's search. A form that doesn't validate, or whose name
+ * another team has, comes back with each wrong field's error and what was
+ * typed.
  */
-export async function action({ request, context }: Route.ActionArgs) {
+export async function action({ request, url, context }: Route.ActionArgs) {
   await requireAdministratorToWrite(context);
   const values: Record<string, string> = {};
   for (const [field, value] of await request.formData()) {
@@ -48,7 +54,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       operationsTeamName: operationsTeamNameTaken(added.holder),
     });
   }
-  return redirect(`/settings/operations-teams/${added.value.id}`);
+  return redirect(operationsTeamPageOf(url, added.value.id));
 }
 
 /**
@@ -66,15 +72,22 @@ export function meta() {
   return [{ title: "Add an operations team" }];
 }
 
-/** A blank Operations team to add. Cancel goes back to the list. */
+/**
+ * A blank Operations team to add, beside the list, in the list's Country,
+ * if it's filtered to one. Cancel goes back to the list.
+ */
 export default function OperationsTeamNew({
+  loaderData,
   actionData,
 }: Route.ComponentProps) {
+  const search = useOperationsTeamSearch();
+
   return (
     <OperationsTeamForm
       title="Add an operations team"
+      initial={loaderData}
       invalid={invalidIn(actionData)}
-      cancelTo="/settings"
+      cancelTo={{ pathname: "/teams", search }}
     />
   );
 }

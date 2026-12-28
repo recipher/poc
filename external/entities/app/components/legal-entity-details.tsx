@@ -56,7 +56,7 @@ export function PayrollProvider({
 
 /**
  * The Operations team that operates a Legal Entity, by name, linked, for
- * an Administrator, to its page in Settings, or None for one from before
+ * an Administrator, to its page in Operations Teams, or None for one from before
  * Operations teams.
  */
 export function OperationsTeam({
@@ -68,10 +68,7 @@ export function OperationsTeam({
 }) {
   if (!operationsTeam) return "None";
   return (
-    <OptionalLink
-      to={`/settings/operations-teams/${operationsTeam.id}`}
-      linked={linked}
-    >
+    <OptionalLink to={`/teams/${operationsTeam.id}`} linked={linked}>
       {operationsTeam.name}
     </OptionalLink>
   );

@@ -1,22 +1,25 @@
+import { PencilIcon } from "@heroicons/react/16/solid";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { Button } from "@poc/ui/components/button";
 import { CountryAndRegion } from "@poc/ui/components/country-and-region";
 import { RecordHeader } from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
-import {
-  data,
-  isRouteErrorResponse,
-  Link,
-  Outlet,
-  redirect,
-  useLocation,
-} from "react-router";
+import { data, Link, Outlet, redirect, useLocation } from "react-router";
 
 import {
   requireAdministrator,
   requireAdministratorToWrite,
 } from "../lib/fga.server";
 import { ArchiveOperationsTeam } from "../components/archive-operations-team";
+import {
+  BackToOperationsTeams,
+  OperationsTeamNotFound,
+} from "../components/operations-team-not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
+import {
+  operationsTeamPageOf,
+  useOperationsTeamSearch,
+} from "../lib/operations-team-search";
 import { legalEntityCount } from "../lib/operations-teams";
 import {
   leaveUnsaved,
@@ -28,13 +31,12 @@ import type { Route } from "./+types/operations-team";
 
 /**
  * The Operations team's tabs, each a child route at its address plus
- * `path`: Details, its edit form, at the page's own address, then Members,
- * Used by and Changes.
+ * `path`: Used by, the index, at the page's own address, then Members and
+ * Changes.
  */
 const tabs = [
-  { label: "Details", path: "" },
+  { label: "Used by", path: "" },
   { label: "Members", path: "/members" },
-  { label: "Used by", path: "/used-by" },
   { label: "Changes", path: "/changes" },
 ];
 
@@ -55,19 +57,24 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 }
 
 /**
- * Archives the Operations team, then shows its page. Refused while it
- * operates any Legal Entity, which the page foresees but a Legal Entity
- * given it since can still bring about: the refusal, with the count, is
- * returned for the `clientAction` to say.
+ * Archives the Operations team, then shows its page, keeping only the
+ * list's search. Refused while it operates any Legal Entity, which the page
+ * foresees but a Legal Entity given it since can still bring about: the
+ * refusal, with the count, is returned for the `clientAction` to say.
  */
-export async function action({ request, params, context }: Route.ActionArgs) {
+export async function action({
+  request,
+  url,
+  params,
+  context,
+}: Route.ActionArgs) {
   await requireAdministratorToWrite(context);
   const intent = (await request.formData()).get("intent");
   if (intent !== "archive") throw data(null, { status: 400 });
   const archived = await context
     .get(entitiesDataContext)
     .archiveOperationsTeam(params.id);
-  const page = `/settings/operations-teams/${params.id}`;
+  const page = operationsTeamPageOf(url, params.id);
   if (!archived.ok) {
     if (archived.failure === "notFound") throw data(null, { status: 404 });
     return {
@@ -105,33 +112,42 @@ export async function clientAction({
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [{ title: loaderData?.operationsTeam.name ?? "Settings" }];
+  return [{ title: loaderData?.operationsTeam.name ?? "Operations Teams" }];
 }
 
 /**
- * An Operations team's page, under Settings' Operations teams tab: its
- * header, with its name, whether it's Archived as a badge, Archive, unless
- * it is, and its Country and Region, above its tabs, Details, Members, Used
- * by and Changes, and the tab below them.
+ * An Operations team's page, beside the list: its header, with its name,
+ * whether it's Archived as a badge, Edit and Archive, unless it is, and its
+ * Country and Region, above its tabs, and the tab below them.
  */
 export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
   const { operationsTeam, legalEntities } = loaderData;
   useLeaveUnsaved();
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
-  const base = `/settings/operations-teams/${operationsTeam.id}`;
+  const search = useOperationsTeamSearch();
+  const base = `/teams/${operationsTeam.id}`;
 
   return (
     <article className="flex flex-col gap-4">
       <RecordHeader
+        back={<BackToOperationsTeams />}
         title={operationsTeam.name}
         badges={operationsTeam.archived && <ArchivedBadge />}
         actions={
           !operationsTeam.archived && (
-            <ArchiveOperationsTeam
-              name={operationsTeam.name}
-              legalEntities={legalEntities}
-            />
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" asChild>
+                <Link to={{ pathname: `${base}/edit`, search }}>
+                  <PencilIcon aria-hidden className="size-4" />
+                  Edit
+                </Link>
+              </Button>
+              <ArchiveOperationsTeam
+                name={operationsTeam.name}
+                legalEntities={legalEntities}
+              />
+            </div>
           )
         }
         details={[
@@ -150,7 +166,7 @@ export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
         label="Operations team"
         tabs={tabs.map((tab) => ({
           label: tab.label,
-          href: `${base}${tab.path}`,
+          href: `${base}${tab.path}${search}`,
           current: path === `${base}${tab.path}`,
         }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
@@ -161,24 +177,9 @@ export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
 }
 
 /**
- * An unknown Operations team: not found, under the Operations teams tab.
- * Anything else goes to the root's.
+ * An unknown Operations team: not found, beside the list. Anything else
+ * goes to the root's.
  */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  if (!isRouteErrorResponse(error) || error.status !== 404) throw error;
-  return (
-    <section
-      aria-labelledby="operations-team-not-found"
-      className="flex flex-col gap-4"
-    >
-      <h2 id="operations-team-not-found" className="text-xl font-semibold">
-        Operations team not found
-      </h2>
-      <p className="text-sm text-muted-foreground">
-        <Link to="/settings" className="underline">
-          Pick an operations team from the list.
-        </Link>
-      </p>
-    </section>
-  );
+  return <OperationsTeamNotFound error={error} />;
 }

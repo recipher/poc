@@ -194,9 +194,16 @@ import Settings, { meta as settingsMeta } from "../routes/settings";
 import SettingsChanges, {
   loader as settingsChangesLoader,
 } from "../routes/settings-changes";
-import SettingsOperationsTeams, {
-  loader as settingsOperationsTeamsLoader,
-} from "../routes/settings-operations-teams";
+import SettingsIndex, {
+  loader as settingsIndexLoader,
+} from "../routes/settings-index";
+import OperationsTeams, {
+  loader as operationsTeamsLoader,
+} from "../routes/operations-teams";
+import OperationsTeamsIndex from "../routes/operations-teams-index";
+import OperationsTeamsRedirect, {
+  loader as operationsTeamsRedirectLoader,
+} from "../routes/operations-teams-redirect";
 import OperationsTeam, {
   action as operationsTeamAction,
   clientAction as operationsTeamClientAction,
@@ -209,11 +216,15 @@ import OperationsTeamUsedBy, {
 import OperationsTeamChanges, {
   loader as operationsTeamChangesLoader,
 } from "../routes/operations-team-changes";
-import OperationsTeamDetails, {
-  action as operationsTeamDetailsAction,
-  clientAction as operationsTeamDetailsClientAction,
-  loader as operationsTeamDetailsLoader,
-} from "../routes/operations-team-details";
+import OperationsTeamEdit, {
+  action as operationsTeamEditAction,
+  clientAction as operationsTeamEditClientAction,
+  ErrorBoundary as OperationsTeamEditError,
+  loader as operationsTeamEditLoader,
+} from "../routes/operations-team-edit";
+import OperationsTeamUsedByRedirect, {
+  loader as operationsTeamUsedByRedirectLoader,
+} from "../routes/operations-team-used-by-redirect";
 import OperationsTeamMembers, {
   action as operationsTeamMembersAction,
   clientAction as operationsTeamMembersClientAction,
@@ -594,57 +605,8 @@ export function renderAt(
                 children: [
                   {
                     index: true,
-                    Component: SettingsOperationsTeams,
-                    loader: settingsOperationsTeamsLoader,
-                  },
-                  {
-                    path: "operations-teams/new",
-                    Component: OperationsTeamNew,
-                    loader: operationsTeamNewLoader,
-                    action: withServer(
-                      operationsTeamNewClientAction,
-                      server ?? operationsTeamNewAction,
-                    ),
-                  },
-                  {
-                    path: "operations-teams/:id",
-                    Component: OperationsTeam,
-                    ErrorBoundary: OperationsTeamError,
-                    loader: overTheNetwork(operationsTeamLoader),
-                    action: withServer(
-                      operationsTeamClientAction,
-                      server ?? operationsTeamAction,
-                    ),
-                    children: [
-                      {
-                        index: true,
-                        Component: OperationsTeamDetails,
-                        loader: operationsTeamDetailsLoader,
-                        action: withServer(
-                          operationsTeamDetailsClientAction,
-                          server ?? operationsTeamDetailsAction,
-                        ),
-                      },
-                      {
-                        path: "members",
-                        Component: OperationsTeamMembers,
-                        loader: operationsTeamMembersLoader,
-                        action: withServer(
-                          operationsTeamMembersClientAction,
-                          server ?? operationsTeamMembersAction,
-                        ),
-                      },
-                      {
-                        path: "used-by",
-                        Component: OperationsTeamUsedBy,
-                        loader: operationsTeamUsedByLoader,
-                      },
-                      {
-                        path: "changes",
-                        Component: OperationsTeamChanges,
-                        loader: operationsTeamChangesLoader,
-                      },
-                    ],
+                    Component: SettingsIndex,
+                    loader: settingsIndexLoader,
                   },
                   {
                     path: "working-weeks",
@@ -659,6 +621,74 @@ export function renderAt(
                     path: "changes",
                     Component: SettingsChanges,
                     loader: settingsChangesLoader,
+                  },
+                ],
+              },
+              {
+                path: "/settings/operations-teams/*",
+                Component: OperationsTeamsRedirect,
+                loader: operationsTeamsRedirectLoader,
+              },
+              {
+                path: "/teams",
+                Component: OperationsTeams,
+                loader: operationsTeamsLoader,
+                children: [
+                  { index: true, Component: OperationsTeamsIndex },
+                  {
+                    path: "new",
+                    Component: OperationsTeamNew,
+                    loader: operationsTeamNewLoader,
+                    action: withServer(
+                      operationsTeamNewClientAction,
+                      server ?? operationsTeamNewAction,
+                    ),
+                  },
+                  {
+                    path: ":id",
+                    Component: OperationsTeam,
+                    ErrorBoundary: OperationsTeamError,
+                    loader: overTheNetwork(operationsTeamLoader),
+                    action: withServer(
+                      operationsTeamClientAction,
+                      server ?? operationsTeamAction,
+                    ),
+                    children: [
+                      {
+                        index: true,
+                        Component: OperationsTeamUsedBy,
+                        loader: operationsTeamUsedByLoader,
+                      },
+                      {
+                        path: "members",
+                        Component: OperationsTeamMembers,
+                        loader: operationsTeamMembersLoader,
+                        action: withServer(
+                          operationsTeamMembersClientAction,
+                          server ?? operationsTeamMembersAction,
+                        ),
+                      },
+                      {
+                        path: "changes",
+                        Component: OperationsTeamChanges,
+                        loader: operationsTeamChangesLoader,
+                      },
+                    ],
+                  },
+                  {
+                    path: ":id/edit",
+                    Component: OperationsTeamEdit,
+                    ErrorBoundary: OperationsTeamEditError,
+                    loader: operationsTeamEditLoader,
+                    action: withServer(
+                      operationsTeamEditClientAction,
+                      server ?? operationsTeamEditAction,
+                    ),
+                  },
+                  {
+                    path: ":id/used-by",
+                    Component: OperationsTeamUsedByRedirect,
+                    loader: operationsTeamUsedByRedirectLoader,
                   },
                 ],
               },

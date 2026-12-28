@@ -97,22 +97,32 @@ export default [
       // What the Schedules tab's Add off-cycle dialog offers, and adds.
       route(":payGroupId/off-cycle", "routes/schedules-off-cycle.tsx"),
     ]),
-    // Settings and its tabs: Operations teams at its own address, then
-    // Working weeks and Changes.
+    // Settings and its tabs: Working weeks, which it opens on, and Changes.
     route("settings", "routes/settings.tsx", [
-      index("routes/settings-operations-teams.tsx"),
+      index("routes/settings-index.tsx"),
       route("working-weeks", "routes/settings-working-weeks.tsx"),
       route("changes", "routes/settings-changes.tsx"),
-      // Add, from the list, and an Operations team's page and its tabs,
-      // under the Operations teams tab: Details, its edit form, at the
-      // page's own address, then Members, Used by and Changes.
-      route("operations-teams/new", "routes/operations-team-new.tsx"),
-      route("operations-teams/:id", "routes/operations-team.tsx", [
-        index("routes/operations-team-details.tsx"),
+    ]),
+    // An Operations team page's old address, sent on to its own under /teams.
+    route(
+      "settings/operations-teams/*",
+      "routes/operations-teams-redirect.tsx",
+    ),
+    // The Operations teams list, beside an Operations team or Add.
+    route("teams", "routes/operations-teams.tsx", [
+      index("routes/operations-teams-index.tsx"),
+      route("new", "routes/operations-team-new.tsx"),
+      // The Operations team's page and its tabs: Used by at the page's own
+      // address, then Members and Changes.
+      route(":id", "routes/operations-team.tsx", [
+        index("routes/operations-team-used-by.tsx"),
         route("members", "routes/operations-team-members.tsx"),
-        route("used-by", "routes/operations-team-used-by.tsx"),
         route("changes", "routes/operations-team-changes.tsx"),
       ]),
+      // Edit replaces the Operations team's page, its header and tab.
+      route(":id/edit", "routes/operations-team-edit.tsx"),
+      // The Used by tab's old address, sent on to the page.
+      route(":id/used-by", "routes/operations-team-used-by-redirect.tsx"),
     ]),
   ]),
   // The two tool endpoints, for the Shell's server with the credential.

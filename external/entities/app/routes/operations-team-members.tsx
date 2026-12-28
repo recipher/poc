@@ -35,18 +35,24 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 
 /**
  * Adds a member or removes one, as the form's `intent` says, then shows the
- * members again. An email that's refused comes back with its error and what
- * was typed. A team Archived since the form opened adds nobody, which the
- * `clientAction` says. Someone no longer a member is left alone.
+ * members again, keeping the list's search. An email that's refused comes
+ * back with its error and what was typed. A team Archived since the form
+ * opened adds nobody, which the `clientAction` says. Someone no longer a
+ * member is left alone.
  */
-export async function action({ request, params, context }: Route.ActionArgs) {
+export async function action({
+  request,
+  url,
+  params,
+  context,
+}: Route.ActionArgs) {
   await requireAdministratorToWrite(context);
   const form = await request.formData();
   const intent = form.get("intent");
   const typed = form.get("email");
   const values = { email: typeof typed === "string" ? typed : "" };
   const entities = context.get(entitiesDataContext);
-  const page = `/settings/operations-teams/${params.id}/members`;
+  const page = `/teams/${params.id}/members${url.search}`;
 
   if (intent === "remove") {
     const removed = await entities.removeOperationsTeamMember(
