@@ -501,6 +501,12 @@ export type Counting =
       carryOver: CarryOverRule;
       proRate?: boolean | null;
       /**
+       * Whether more than full-time scales the Allowance up, as less scales
+       * it down: `null` or missing leaves it to the layer above, and is off
+       * where none says. Only where it's pro-rated (`isScaledUp`).
+       */
+      scalesUp?: boolean | null;
+      /**
        * Whether a joiner has the whole Allowance in their first Leave year,
        * not cut down at their Start date: `null` or missing leaves it to the
        * layer above, and is off where none says. Only where the Allowance is
@@ -1061,6 +1067,7 @@ export function entrySummary(
       carryOver,
       unit = "days",
       proRate,
+      scalesUp,
       accrual,
       pausedBy = [],
       waitingPeriod,
@@ -1071,7 +1078,11 @@ export function entrySummary(
         carryOver.protectedBy.length === 0
           ? ""
           : `, its Protected days kept by ${protectedDaysText(carryOver.protectedBy, typeName)}`
-      }${proRate === false ? ", not pro-rated" : ""}${accrual ? `, earned ${accrual}` : ""}${
+      }${proRate === false ? ", not pro-rated" : ""}${
+        scalesUp == null || proRate === false || countsEveryDay(unit)
+          ? ""
+          : `, ${scaledUpText(scalesUp).toLowerCase()}`
+      }${accrual ? `, earned ${accrual}` : ""}${
         pausedBy.length === 0
           ? ""
           : `, paused by ${pausedBy.map((typeId) => typeName(typeId) ?? typeId).join(", ")}`
@@ -1167,6 +1178,23 @@ export const fullTimeWeekText = (
 /** Whether a Type's Allowance is pro-rated, as its cell says it. */
 export const proRateText = (proRate: boolean | null | undefined) =>
   proRate === false ? "Not pro-rated" : "Pro-rated by Working pattern";
+
+/**
+ * Whether a Type counted by `counting`, resolved, scales its Allowance up for
+ * more than full-time: only where it's pro-rated, so never in calendar days.
+ */
+export const isScaledUp = ({
+  scalesUp,
+  proRate,
+  unit = "days",
+}: Pick<PerLeaveYear, "scalesUp" | "proRate" | "unit">) =>
+  scalesUp === true && proRate !== false && !countsEveryDay(unit);
+
+/** Whether an Allowance scales up, as a cell and a Change say it. */
+export const scaledUpText = (scalesUp: boolean) =>
+  scalesUp
+    ? "More than the Allowance above full-time"
+    : "Never more than the Allowance";
 
 /**
  * Whether a Type counted by `counting`, resolved, gives joiners the whole

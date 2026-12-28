@@ -43,6 +43,7 @@ export function OccasionFields({
   suggestion,
   fullTimeWeek,
   standardDay,
+  yearsScaleUp,
 }: {
   unit: OccasionUnit;
   /** Whether it's given by Case, from a list, or one amount for all. */
@@ -63,6 +64,7 @@ export function OccasionFields({
   /** What the pro-rating example is worked against, as in the Type dialog. */
   fullTimeWeek: FullTimeWeek | null;
   standardDay: number;
+  yearsScaleUp: boolean;
 }) {
   const id = useId();
   const one = oneAmountOf(initial)?.gives;
@@ -225,6 +227,7 @@ export function OccasionFields({
               unit,
               fullTimeWeek,
               standardDay,
+              yearsScaleUp,
             })}
           </p>
         </div>
