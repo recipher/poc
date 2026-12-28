@@ -23,17 +23,9 @@ import { loader as legalEntity } from "./legal-entity";
 import { loader as holidays } from "./legal-entity-holidays";
 import { loader as payGroups } from "./legal-entity-pay-groups";
 import { loader as supplementaryCycles } from "./legal-entity-supplementary-cycles";
-import { action as archiveLegalEntity } from "./legal-entity";
-import { action as changeClosures } from "./legal-entity-holidays";
-import { action as archivePayGroup } from "./legal-entity-pay-groups";
-import { action as archiveSupplementaryCycle } from "./legal-entity-supplementary-cycles";
 import { loader as schedules } from "./schedules";
-import { action as offCycle } from "./schedules-off-cycle";
 import { loader as payGroup } from "./schedules-pay-group";
-import {
-  action as approve,
-  loader as payGroupSchedules,
-} from "./schedules-pay-group-schedules";
+import { loader as payGroupSchedules } from "./schedules-pay-group-schedules";
 
 // A Payroll provider's member sees what it runs now, read-only: its Pay
 // groups, their Live Schedules, and the Legal Entities that name it or have
@@ -478,40 +470,54 @@ describe("a Payroll provider's member, on a Pay group's Schedules", () => {
   });
 });
 
-describe("a Payroll provider's member, by an action's address", () => {
-  it.each([
-    ["archiving a Legal Entity", archiveLegalEntity, { intent: "archive" }],
-    [
-      "archiving a Pay group",
-      archivePayGroup,
-      { intent: "archive", payGroupId: world.monthly },
-    ],
-    [
-      "archiving a Supplementary cycle",
-      archiveSupplementaryCycle,
-      { intent: "archive", payGroupId: world.monthly, cycleId: world.bonus },
-    ],
-    [
-      "adding a Closure",
-      changeClosures,
-      { intent: "add", date: "2026-12-23", name: "" },
-    ],
-    ["approving Schedules", approve, { intent: "approve" }],
-    ["discarding Schedules", approve, { intent: "discard" }],
-    [
-      "adding an Off-cycle",
-      offCycle,
-      { intent: "add", name: "Theirs", payDate: "2027-01-15" },
-    ],
-  ] as const)("is refused %s", async (_, action, form) => {
-    await expect(
-      ask(
-        action,
-        { id: world.own, payGroupId: world.monthly },
-        { form: { ...form } },
-      ),
-    ).rejects.toMatchObject(refused);
+describe("a Payroll provider's member, by any route's address", () => {
+  /** Every route, so that a new one is checked with no line added here. */
+  const routes = Object.entries(
+    import.meta.glob<{
+      loader?: (args: never) => unknown;
+      action?: (args: never) => unknown;
+    }>(["./*.tsx", "!./*.test.tsx"], { eager: true }),
+  ).map(([file, route]) => ({ name: file.slice(2, -4), ...route }));
+  /** The loaders that give them something, each checked above. */
+  const seen = [
+    "home",
+    "legal-entities",
+    "legal-entity",
+    "legal-entity-holidays",
+    "legal-entity-pay-groups",
+    "legal-entity-supplementary-cycles",
+    "not-found",
+    "schedules",
+    "schedules-pay-group",
+    "schedules-pay-group-schedules",
+    "sections",
+  ];
+  /** What their provider runs, and is: the records nearest to being theirs. */
+  const idOf = (name: string) =>
+    name.startsWith("payroll-provider") ? world.ours : world.own;
+  const paramsOf = (name: string) => ({
+    id: idOf(name),
+    payGroupId: world.monthly,
+    cycleId: world.bonus,
   });
+
+  it.each(routes.filter(({ action }) => action))(
+    "is refused $name's action, whatever it's asked",
+    async ({ name, action }) => {
+      for (const intent of ["", "archive", "add", "approve", "remove"]) {
+        await expect(
+          ask(action!, paramsOf(name), { form: { intent } }),
+        ).rejects.toMatchObject(refused);
+      }
+    },
+  );
+
+  it.each(routes.filter(({ name, loader }) => loader && !seen.includes(name)))(
+    "is refused $name's loader",
+    async ({ name, loader }) => {
+      await expect(ask(loader!, paramsOf(name))).rejects.toMatchObject(refused);
+    },
+  );
 });
 
 describe("a Pay group that changes provider", () => {
