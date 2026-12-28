@@ -4,6 +4,7 @@ import {
   accountChangesPage,
   accountLegalEntitiesPage,
   accountPage,
+  filesToDoPage,
   legalEntityPage,
   newLegalEntityPage,
   newWorkerPage,
@@ -15,6 +16,7 @@ import {
   trackPayGroupPage,
   workerChangesPage,
   workerPage,
+  yourFilesPage,
 } from "./record-pages";
 
 describe("record pages", () => {
@@ -48,6 +50,8 @@ describe("record pages", () => {
     [payRunPage("R1"), { app: "track", to: "/pay-runs/R1" }],
     [trackPayGroupPage("P1"), { app: "track", to: "/pay-groups/P1" }],
     [scheduledPayRunPage("S1"), { app: "track", to: "/schedules/S1" }],
+    [filesToDoPage, { app: "files", to: "/" }],
+    [yourFilesPage, { app: "files", to: "/your-files" }],
   ])("addresses %o", (page, expected) => {
     expect(page).toEqual(expected);
   });

@@ -93,6 +93,12 @@ export const scheduledPayRunPage = (scheduleId: string): AppPage =>
 export const trackPayGroupPage = (id: string): AppPage =>
   page("track", `/pay-groups/${segment(id)}`);
 
+/** Where Files opens for our staff: their To do. */
+export const filesToDoPage: AppPage = page("files", "/");
+
+/** A Counterparty's one page, in Files. */
+export const yourFilesPage: AppPage = page("files", "/your-files");
+
 /**
  * The link a Tool gives for `page`: its Shell path, the address a page's
  * `ShellLink` to it opens. Only for a record the User may open.
