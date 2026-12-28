@@ -58,7 +58,7 @@ const maximumConcurrency = 2;
  * Entities' Copies of Accounts, Holidays and Workers as `entities_app`
  * (`db/subscriber.handler`). It hears Settings' `Email changed`
  * (`poc.settings`) too, which moves or ends the User's memberships of
- * Operations teams (ADR 0109), so it links `bus`, to publish those Changes,
+ * Operations teams and Payroll providers (ADRs 0109, 0110), so it links `bus`, to publish those Changes,
  * `writer`, to write their tuples, and is told our own email domains. In the platform's private
  * subnets on deployed stages, with a 30 s timeout. It takes `migration` as
  * `ENTITIES_DATABASE_MIGRATION`, so it updates only after Entities'

@@ -121,7 +121,7 @@ describe("archiving a Payroll provider", () => {
       name: "Archive Recipher Payroll?",
     });
     expect(dialog).toHaveTextContent(
-      "It stays on the legal entities and pay groups that already use it, but can’t be newly chosen. You can restore it from Show archived.",
+      /It has no members\. \d+ legal entities still use it: it stays on them and their pay groups\. It can’t be newly chosen\. You can restore it from Show archived, which brings back memberships that haven’t ended\./,
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() =>

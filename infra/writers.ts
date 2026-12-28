@@ -73,7 +73,7 @@ export const writers = {
   },
   entities: {
     subscribers: [{ name: "EntitiesSubscriber", buffered: true }],
-    jobs: ["EntitiesOutboxSweep"],
+    jobs: ["EntitiesOutboxSweep", "EntitiesDailyJob"],
     external: true,
   },
   time: {

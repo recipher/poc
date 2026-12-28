@@ -292,6 +292,7 @@ describe("/providers/:id", () => {
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Used by",
+      "Members",
       "Holidays",
       "Changes",
     ]);
@@ -300,7 +301,7 @@ describe("/providers/:id", () => {
       "href",
       `/providers/${lohnwerk}?kind=external`,
     );
-    expect(tabs[2]).toHaveAttribute(
+    expect(tabs[3]).toHaveAttribute(
       "href",
       `/providers/${lohnwerk}/changes?kind=external`,
     );
@@ -395,7 +396,7 @@ describe("/providers/:id/changes", () => {
     const tabs = within(
       within(page).getByRole("navigation", { name: "Payroll provider" }),
     ).getAllByRole("link");
-    expect(tabs[2]).toHaveAttribute("aria-current", "page");
+    expect(tabs[3]).toHaveAttribute("aria-current", "page");
     const changes = within(
       await within(page).findByRole("list", { name: "Changes" }),
     ).getAllByRole("listitem");

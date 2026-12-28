@@ -7,6 +7,7 @@ import {
   type ChangeField,
 } from "@poc/ui/components/changes-tab";
 import { regionValue } from "@poc/ui/components/country-and-region";
+import { formatDate } from "@poc/ui/lib/date";
 import { Link, useLocation } from "react-router";
 
 import { requireAdministrator } from "../lib/fga.server";
@@ -19,6 +20,7 @@ import {
   payrollProviderKindNames,
   payrollProviderKinds,
 } from "../lib/payroll-providers";
+import type { PayrollProviderMember } from "../lib/payroll-provider-members";
 import { closureChangeField, workedHolidayChangeField } from "../lib/closures";
 import { tabPageOf } from "../lib/list-search";
 
@@ -37,9 +39,35 @@ const fields = {
   country: { label: "Country", format: countryValue },
   region: { label: "Region", format: regionValue },
   archived: { label: "Archived", format: yesNo },
+  domains: { label: "Email domains", format: listValue },
+  members: { label: "Members", format: listValue },
   closure: closureChangeField,
   workedHoliday: workedHolidayChangeField,
 } satisfies Record<string, ChangeField>;
+
+/**
+ * A Payroll provider's domains, or its members, each with the day their
+ * membership ends, as a Change holds them: one to a line, or None.
+ */
+function listValue(value: unknown) {
+  if (!Array.isArray(value)) return rawValue(value);
+  if (value.length === 0) return "None";
+  return (
+    <ul className="flex flex-col gap-1">
+      {(value as (string | PayrollProviderMember)[]).map((each) => {
+        const text =
+          typeof each === "string"
+            ? each
+            : `${each.email}, until ${formatDate(each.endsOn)}`;
+        return (
+          <li key={text} className="break-all">
+            {text}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 /**
  * A page of the Payroll provider's History, `changes-page`. Its page 404s

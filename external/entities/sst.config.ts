@@ -44,6 +44,7 @@ export default $config({
       declareOutboxSweep,
       withRdsCertificates,
     } = await import("./infra/database");
+    const { declareDailyJob } = await import("./infra/daily-job");
     const { devUrl, domain, hostUrl } = await import("./infra/domain");
     const { declareSubscriber } = await import("./infra/subscriber");
 
@@ -76,6 +77,17 @@ export default $config({
     // sweep and the subscriber read, with `ssm:GetParameter` on it alone.
     const maintenance = platformMaintenance({ stage: $app.stage });
     declareOutboxSweep({ database, bus, writer, network, maintenance });
+
+    // Ends Payroll provider memberships on their day, and announces those
+    // about to end (ADR 0110). Deployed stages only.
+    declareDailyJob({
+      database,
+      bus,
+      writer,
+      network,
+      migration,
+      maintenance,
+    });
 
     // Hears Account's Events by a rule on the platform's Bus, through
     // `EntitiesEvents`, keeping Entities' Copy of Accounts (ADR 0043),

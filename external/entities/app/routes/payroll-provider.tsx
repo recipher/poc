@@ -31,26 +31,35 @@ import type { Route } from "./+types/payroll-provider";
 
 /**
  * The Payroll provider's tabs, each a child route at its address plus
- * `path`: Used by, the index, at the page's own address, then Holidays,
- * the current one at any year, and Changes.
+ * `path`: Used by, the index, at the page's own address, then Members,
+ * Holidays, the current one at any year, and Changes.
  */
 const tabs = [
   { label: "Used by", path: "" },
+  { label: "Members", path: "/members" },
   { label: "Holidays", path: "/holidays" },
   { label: "Changes", path: "/changes" },
 ];
 
 /**
  * The Payroll provider, Archived or not, whatever the list shows: Not found
- * for an unknown or malformed id.
+ * for an unknown or malformed id. With how many members it has, and open
+ * Legal Entities use it, for its Archive dialog.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
-  const payrollProvider = await context
-    .get(entitiesDataContext)
-    .findPayrollProvider(params.id);
+  const entities = context.get(entitiesDataContext);
+  const [payrollProvider, { members }, { legalEntities }] = await Promise.all([
+    entities.findPayrollProvider(params.id),
+    entities.findPayrollProviderMembership(params.id),
+    entities.listPayrollProviderUsedBy(params.id),
+  ]);
   if (!payrollProvider) throw data(null, { status: 404 });
-  return { payrollProvider };
+  return {
+    payrollProvider,
+    members: members.length,
+    legalEntities: legalEntities.length,
+  };
 }
 
 /**
@@ -98,10 +107,10 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * A Payroll provider's page, beside the list: its header, with its name,
  * its kind and whether it's Archived as badges, its actions (Edit and
  * Archive, or Restore) and its details, its Country, above
- * its tabs, Used by, Holidays and Changes, and the tab below them.
+ * its tabs, Used by, Members, Holidays and Changes, and the tab below them.
  */
 export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
-  const { payrollProvider } = loaderData;
+  const { payrollProvider, members, legalEntities } = loaderData;
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = usePayrollProviderSearch();
@@ -120,7 +129,14 @@ export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
             {payrollProvider.archived && <ArchivedBadge />}
           </>
         }
-        actions={<Actions payrollProvider={payrollProvider} search={search} />}
+        actions={
+          <Actions
+            payrollProvider={payrollProvider}
+            members={members}
+            legalEntities={legalEntities}
+            search={search}
+          />
+        }
         details={[
           {
             label: "Country",
@@ -156,9 +172,13 @@ export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
  */
 function Actions({
   payrollProvider,
+  members,
+  legalEntities,
   search,
 }: {
   payrollProvider: PayrollProviderRecord;
+  members: number;
+  legalEntities: number;
   search: string;
 }) {
   if (payrollProvider.archived) {
@@ -194,7 +214,11 @@ function Actions({
           Edit
         </Link>
       </Button>
-      <ArchivePayrollProvider name={payrollProvider.name} />
+      <ArchivePayrollProvider
+        name={payrollProvider.name}
+        members={members}
+        legalEntities={legalEntities}
+      />
     </div>
   );
 }

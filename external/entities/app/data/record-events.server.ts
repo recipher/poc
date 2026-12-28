@@ -71,10 +71,11 @@ const ownColumns = {
 
 /**
  * What an Event carries of a record beside its columns, by its table: an
- * Operations team's members.
+ * Operations team's and a Payroll provider's members.
  */
 const ownParts: Partial<Record<SupportingTable, readonly string[]>> = {
   operationsTeams: ["members"],
+  payrollProviders: ["members"],
 };
 
 /**
@@ -110,6 +111,18 @@ export async function supportingRecordsIn<Table extends SupportingTable>(
       db
         .selectFrom("payrollProviders")
         .select([...ownColumns.payrollProviders, ...audited])
+        // Its members (ADR 0110), by email, an Archived one's too, who have
+        // no access until it's restored.
+        .select((eb) =>
+          jsonArrayFrom(
+            eb
+              .selectFrom("payrollProviderMembers")
+              .select(["email", "endsOn"])
+              .whereRef("payrollProviderId", "=", "payrollProviders.id")
+              .where("removed", "=", false)
+              .orderBy("email"),
+          ).as("members"),
+        )
         .$if(ids !== undefined, (qb) => qb.where("id", "in", ids!))
         .orderBy("id")
         .execute(),
