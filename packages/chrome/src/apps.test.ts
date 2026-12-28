@@ -84,16 +84,16 @@ describe("apps", () => {
     expect(notifyingApps).toContain(time);
   });
 
-  it("shows Files after Account, gated, with the folder icon, and no Inbox folder or Tools yet", () => {
+  it("shows Files after Account, gated, with the folder icon, its Tools and no Inbox folder yet", () => {
     const files = findApp("files");
     expect(files).toEqual({
       slug: "files",
       label: "Files",
       icon: FolderArrowDownIcon,
       gated: true,
+      tools: true,
     });
     expect(notifyingApps).not.toContain(files);
-    expect(toolApps).not.toContain("files");
   });
 
   it("reaches Settings from the Shell header, with the user icon", () => {
@@ -132,6 +132,7 @@ describe("toolApps", () => {
       "worker",
       "time",
       "account",
+      "files",
       "holidays",
       "entities",
       "track",

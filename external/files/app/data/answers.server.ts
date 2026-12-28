@@ -14,6 +14,13 @@ import type { KeptEnds } from "./sending.server.ts";
 import { transferRows } from "./transfer-reads.server.ts";
 import { isHiddenFrom, isReported, seenBy } from "./visibility.server.ts";
 
+/** The statuses that leave us with nothing of what was sent. */
+const leftNothing = [
+  "refused",
+  "recalled",
+  "erased",
+] as const satisfies TransferStatus[];
+
 /**
  * Whether a Transfer sent in answer to a File request counts as one: the one
  * place that says so. One Refused, Recalled or Erased left us with nothing,
@@ -21,7 +28,7 @@ import { isHiddenFrom, isReported, seenBy } from "./visibility.server.ts";
  */
 const isAnswer = (eb: ExpressionBuilder<DB, "transfers">) =>
   eb.and([
-    eb("transfers.status", "not in", ["refused", "recalled", "erased"]),
+    eb("transfers.status", "not in", leftNothing),
     eb("transfers.misdeliveryAt", "is", null),
   ]);
 
@@ -119,6 +126,17 @@ export const answerState = (answers: readonly Answer[]): AnswerState => {
   if (answers.some(({ counts }) => counts)) return "answered";
   return answers.some(({ status }) => status === "refused") ? "refused" : null;
 };
+
+/**
+ * How many of `answers` still count, going by status alone. One marked a
+ * Misdelivery once it had Expired is among them, unlike in `answerState`:
+ * leaving it out would tell its receiving side, beside its status.
+ */
+export const answersLeft = (answers: readonly Answer[]): number =>
+  answers.filter(
+    ({ status }) =>
+      !(leftNothing as readonly TransferStatus[]).includes(status),
+  ).length;
 
 /**
  * Both ends of an answer to the File request `id`, which says them all, if

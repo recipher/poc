@@ -38,6 +38,8 @@ describe("Files' routes", () => {
     ["/misdeliveries", ["routes/sections.tsx", "routes/misdeliveries.tsx"]],
     ["/misdeliveries/01KX/timeline", ["routes/misdelivery-timeline.ts"]],
     ["/downloads", ["routes/sections.tsx", "routes/person-downloads.tsx"]],
+    ["/tools", ["routes/tools.ts"]],
+    ["/tools/find_transfers", ["routes/tool.ts"]],
     ["/auth/callback", ["routes/auth.ts"]],
     ["/workers", ["routes/not-found.tsx"]],
   ])("serve %s", (path, files) => {

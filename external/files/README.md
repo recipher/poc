@@ -2,7 +2,7 @@
 
 Files is the fifth **External App**: a React Router App the Shell frames at `/files`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)), as [Holidays](../holidays/README.md), [Entities](../entities/README.md), [Time](../time/README.md) and [Track](../track/README.md) are. It's where our **Operations teams** exchange files with **Payroll providers**, **Accounts** and **Workers** ([the glossary](../../docs/glossary/files.md), ADRs 0109 to 0118). It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks.
 
-**So far it sends, checks, downloads, recalls, puts mistakes right, erases, asks and lists**: an **Operations team member** sends a **Transfer** to a **Counterparty**, and once it's checked it becomes **Available**, when its files can be downloaded, or **Refused**. A Counterparty's people do the same the other way. For our staff, `/` is [To do](#to-do), `/everything` lists every Transfer and **File request** they may see, `/transfers/new` sends one, and each has a page of its own, as each [Counterparty](#a-counterpartys-page-for-our-staff) does. A Counterparty has one page, `/your-files`, and sends from `/your-files/send`. At `/misdeliveries` an **Administrator** sees every **Misdelivery** and downloads a timeline of each, and at `/downloads` looks up one person's **Downloads**. A team asks for files with a **File request**, at `/requests/new`. It has no Events, **Tools**, **Notifications** or Nudges.
+**So far it sends, checks, downloads, recalls, puts mistakes right, erases, asks and lists**: an **Operations team member** sends a **Transfer** to a **Counterparty**, and once it's checked it becomes **Available**, when its files can be downloaded, or **Refused**. A Counterparty's people do the same the other way. For our staff, `/` is [To do](#to-do), `/everything` lists every Transfer and **File request** they may see, `/transfers/new` sends one, and each has a page of its own, as each [Counterparty](#a-counterpartys-page-for-our-staff) does. A Counterparty has one page, `/your-files`, and sends from `/your-files/send`. At `/misdeliveries` an **Administrator** sees every **Misdelivery** and downloads a timeline of each, and at `/downloads` looks up one person's **Downloads**. A team asks for files with a **File request**, at `/requests/new`. It offers two read-only [Tools](#tools), and has no Events, **Notifications** or Nudges.
 
 What every External App shares, its setup, running it, its database, its checks and its vendored `@poc/*`, is in [docs/external-apps.md](../../docs/external-apps.md): this README holds what is Files' own.
 
@@ -25,6 +25,7 @@ What every External App shares, its setup, running it, its database, its checks 
   - `retention.server.ts`, deleting for good what's had its time ([When things end](#when-things-end)).
   - `transfer-reads.server.ts`, a Transfer's page for our staff.
   - `entries.server.ts`, Transfers and File requests as one list with what's hidden taken out, which `to-do.server.ts`, `everything.server.ts` and `counterparty-page.server.ts` read ([To do](#to-do), [Everything](#everything)).
+  - `finding.server.ts`, what the [Tools](#tools) find.
   - `own-side.server.ts`, which Counterparties someone is one of, `own-transfers.server.ts`, what those see, and `visibility.server.ts`, what of a Transfer each side sees ([A Counterparty's page](#a-counterpartys-page)).
   - `sending-to-us.server.ts`, what a Counterparty may send about, and whom it refuses, and `giving-team.server.ts`, an Administrator giving a Transfer to a team ([Sending to us](#sending-to-us)).
   - `file-requests.server.ts`, asking for files and a File request's page for our staff, `file-request-status.server.ts`, what's written to a File request, `own-file-requests.server.ts`, what a Counterparty sees of one, and `answers.server.ts`, the Transfers that answer it ([File requests](#file-requests)).
@@ -313,6 +314,25 @@ An Operations team member asks a Counterparty for certain File kinds, with a tit
 
 **Any number of Transfers may answer one, and none completes it.** `isAnswer` says which count: not one Refused, Recalled or Erased. Each side goes by the answers it may know of, so its team isn't told of one still Checking, though the Counterparty and an Administrator are.
 
+## Tools
+
+Files offers the Assistant and **External agents** two **Tools** that only look things up ([ADR 0117](../../docs/adr/0117-files-announces-what-happened-to-a-transfer-never-what-was-in-it.md), [The Assistant's Tools](../../docs/external-apps.md#the-assistants-tools)), in `app/tools/`, one file each, served by `endpoints.server.ts` at `/tools` and `/tools/<name>` behind the root's middleware. Whoever may view Files may use them.
+
+- **`find_transfers`** gives a Transfer's direction, both sides' names, Legal Entity, status, number of files, File kinds, when it was sent, its last day, when it was first Collected, whether this User can download it now and why not, and a link. It filters by the Counterparty's and the Legal Entity's names, direction, status, File kind, and when it was sent or ends.
+- **`find_file_requests`** gives a File request's Counterparty, Legal Entity, File kinds, status, due date, whether it's overdue, how many Transfers have answered it, and a link. It filters by the same names, status, File kind and due date.
+
+**Both find everything the User's own pages show them, and no more** (`finding.server.ts`): what `entriesOf` has for our staff, and what `/your-files` has for a Counterparty's people, once each for someone who is both. Received and sent are from the User's own side, a Counterparty's where they're one of its people. The link is to the record's page, or, for a Counterparty's person, to the page of their list that has it or to where they answer.
+
+**Never given**: a title, message, file name, reason or note, who sent, asked for or downloaded something, a download link, or that a Transfer is a **Misdelivery**, to anyone. Nor may anything else tell its receiving side of one:
+
+- **The Legal Entity** of what a Counterparty was sent goes once it's Recalled, Expired or Erased, and a filter by it no longer finds it. Its page hides it on a Misdelivery that had Expired, and not on any other, so the Tool leaves it out of both.
+- **How many have answered a File request** (`answersLeft`) goes by status alone, so an answer marked a Misdelivery after it Expired still counts, though `isAnswer` leaves it out.
+
+A filter or a field added to either has to pass `find-transfers.test.ts`, which compares everything a receiving side finds before and after one is marked.
+
+- **Committed for the platform's live checks**: `app/tools/tools.json` and `examples.json`, held true by `committed.test.ts`. After changing a Tool, run `npx vitest run app/tools/committed.test.ts -u` and add or correct its examples.
+- **By hand**: `npm run tool -- find_transfers '{"direction":"received"}' --as alice@example.com`, from this directory ([Running a Tool by hand](../../docs/development/local.md#running-a-tool-by-hand)).
+
 ## Storage
 
 `FilesStorage` links the bucket. Under `sst dev`, and so in Isolation, in `npm test` and in e2e, it's in [RustFS](https://rustfs.com), pinned in `storage/compose.yaml`, in a container of Files' own: Compose project `poc-files-storage`, on port 9186 of this machine alone. `npm run dev` starts it in its `Storage` pane.
@@ -378,7 +398,7 @@ It takes a few minutes, or up to an hour if scans don't come, and exits with 1 i
 
 `people` holds a row for each person who has used Files, by their Auth0 id, with their name and email now, and every email Files knows they've had (`known_emails`), so Files can reach someone whose record of a **Download**, say, holds an old email, and an Administrator can find them under one.
 
-- **As they use Files**: once the App gate lets a request in, its User's row is added, or updated if their name or email differs. Nobody the gate refuses is kept.
+- **As they use Files**: once the App gate lets a request in, its User's row is added, or updated if their name or email differs. Nobody the gate refuses is kept. Nor does a [Tool](#tools)'s call keep anyone: an **External agent**'s credential has the person's email but not their name.
 - **On Settings' `Email changed`**: the row moves to the new email, and both emails' cached lists are cleared. It applies by when the change was confirmed, so a repeat or an older one changes nothing but the emails they've had, and it adds nobody who hasn't used Files.
 - **A Session from before an Email change**, on another device, still carries the old email, so using Files with the email a person was last moved from doesn't put it back.
 
