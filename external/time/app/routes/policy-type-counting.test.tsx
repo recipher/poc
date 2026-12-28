@@ -444,7 +444,10 @@ describe("a Type's unit", () => {
     fireEvent.click(form.getByRole("radio", { name: /^Per Arrival/ }));
 
     expect(counted.getByRole("radio", { name: /^Weeks/ })).toBeChecked();
-    expect(counted.getAllByRole("radio")).toHaveLength(3);
+    expect(
+      counted.getByRole("radio", { name: /^Calendar days/ }),
+    ).toBeVisible();
+    expect(counted.getAllByRole("radio")).toHaveLength(4);
   });
 
   it("is left to the layers above unless chosen, and set where chosen, days included", async () => {

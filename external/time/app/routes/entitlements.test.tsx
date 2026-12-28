@@ -1344,6 +1344,7 @@ describe("Adjustments to an Arrival", () => {
   const daniel = worker("Daniel Okafor");
   let maternity: { id: string };
   let parental: { id: string };
+  let paternity: { id: string };
 
   /** Asks, as `who`, for leave of `typeId` for a new Birth due `due`. */
   async function asked(
@@ -1377,6 +1378,7 @@ describe("Adjustments to an Arrival", () => {
     const perArrival = async (
       name: string,
       allowance: number | null,
+      unit: "weeks" | "calendarDays" = "weeks",
     ): Promise<{ id: string }> => {
       const added = await policies.addType({ name, family: "leave" });
       if (!added.ok) throw new Error(`${name} was refused`);
@@ -1385,7 +1387,7 @@ describe("Adjustments to an Arrival", () => {
         backdating: "unlimited",
         counting: {
           per: "arrival",
-          unit: "weeks",
+          unit,
           allowance,
           allowanceForSeveral: null,
           window: { opensWeeksBefore: 11, closes: { count: 1, unit: "years" } },
@@ -1396,6 +1398,7 @@ describe("Adjustments to an Arrival", () => {
     };
     maternity = await perArrival("Maternity leave", 52);
     parental = await perArrival("Parental leave", null);
+    paternity = await perArrival("Paternity leave", 10, "calendarDays");
     // Over the Early May and Spring bank holidays; one ended in January
     // 2025; and one all Cancelled.
     await asked(emily, maternity.id, "2026-05-01", "2026-06-11");
@@ -1411,6 +1414,7 @@ describe("Adjustments to an Arrival", () => {
       "2026-06-15",
     );
     await asked(daniel, parental.id, "2026-05-01", "2026-05-14");
+    await asked(daniel, paternity.id, "2026-07-01", "2026-07-04");
   });
 
   /** The button that adjusts `name`'s `type` for `arrival`. */
@@ -1573,6 +1577,48 @@ describe("Adjustments to an Arrival", () => {
         /^–Daniel Okafor, Parental leave, Birth, due 1 May 2026, Window extended by 2 weeks“Back in hospital”, Alice, \d+ \w+ \d{4}$/,
       ),
     ]);
+  });
+
+  it("makes one in whole calendar days, none in halves", async () => {
+    const what = [
+      "Daniel Okafor",
+      "Paternity leave",
+      "Birth, due 1 Jul 2026",
+    ] as const;
+    open("/entitlements?q=daniel");
+    expect(await arrivalCell(...what)).toHaveTextContent(
+      /6 calendar days left/,
+    );
+
+    fireEvent.click(await arrivalCell(...what));
+    const dialog = within(await screen.findByRole("dialog"));
+    const amount = within(dialog.getByRole("group", { name: "Amount" }));
+    expect(amount.queryByRole("spinbutton", { name: "Weeks" })).toBeNull();
+    expect(
+      amount.getByText("In whole calendar days, or negative to take away"),
+    ).toBeVisible();
+    const days = amount.getByRole("spinbutton", { name: "Days" });
+    fireEvent.change(days, { target: { value: "1.5" } });
+    fireEvent.change(dialog.getByRole("textbox", { name: "Reason" }), {
+      target: { value: "Born early" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Adjust" }));
+    expect(
+      await dialog.findByText("Whole calendar days, added or taken away"),
+    ).toBeVisible();
+
+    fireEvent.change(days, { target: { value: "3" } });
+    expect(
+      dialog.getByText(/Paternity leave for this Arrival: 10 calendar days/),
+    ).toHaveTextContent("10 calendar days → 13 calendar days");
+    fireEvent.click(dialog.getByRole("button", { name: "Adjust" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(await arrivalCell(...what)).toHaveTextContent(
+      /9 calendar days left/,
+    );
   });
 });
 

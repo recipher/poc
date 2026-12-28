@@ -13,6 +13,7 @@ We have researched the statutory minimum leave of 114 **Countries** ([the report
 ## Consequences
 
 - A change in the law reaches nobody until an Administrator acts on it. A template's page can only say so.
-- A Policy keeps which template and version it was adopted from, to know what is newer.
+- A Policy keeps which template and version it was adopted from, to know what is newer. Every earlier version stays in the code, so the page can say what changed since, and a test holds each version to a record of it, so none changes without a new one.
+- An **Administrator** marks a newer version as dealt with, whether or not they changed the Policy for it, and nobody is told of that version again.
 - The report's tables are generated from the templates once they exist, so the two can't disagree.
 - Several templates are right only with something done for each Worker, such as an earlier **Service date** in Poland. Adopting one lists these; nothing checks that they're done.

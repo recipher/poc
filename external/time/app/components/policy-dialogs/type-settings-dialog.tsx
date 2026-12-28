@@ -61,7 +61,6 @@ import {
 } from "./dialog-parts";
 import {
   amountOf,
-  arrivalUnitOf,
   countsPerYear,
   handBackLabel,
   type Listing,
@@ -304,7 +303,6 @@ function TypeSettingsForm({
       : ((values?.unit as Unit | undefined) ?? ownUnit),
   );
   const dayUnit = dayUnitOf(unit);
-  const arrivalUnit = arrivalUnitOf(unit);
   const abovePerYear = above && perYearOf(above.settings);
   const aboveRolling = above && perRollingOf(above.settings);
   const aboveOccasion = above && perOccasionOf(above.settings);
@@ -766,10 +764,10 @@ function TypeSettingsForm({
             )}
             {counts === "arrival" && (
               <ArrivalFields
-                key={arrivalUnit}
-                unit={arrivalUnit}
-                initial={arrivalIn(arrivalUnit).setting}
-                blank={arrivalIn(arrivalUnit).blank}
+                key={unit}
+                unit={unit}
+                initial={arrivalIn(unit).setting}
+                blank={arrivalIn(unit).blank}
                 values={values}
                 errors={errors}
                 suggestion={allowanceSuggestion}

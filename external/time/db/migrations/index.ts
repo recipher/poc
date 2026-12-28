@@ -65,8 +65,10 @@ import * as addSchedulingRulesTotal from "./2026123580_add_scheduling_rules_tota
 import * as addWholeFirstYear from "./2026123600_add_whole_first_year.ts";
 import * as addDayCounts from "./2026123610_add_day_counts.ts";
 import * as countRollingPeriodsInCalendarDays from "./2026123620_count_rolling_periods_in_calendar_days.ts";
+import * as countArrivalsInCalendarDays from "./2026123630_count_arrivals_in_calendar_days.ts";
 import * as addScalesUp from "./2026123640_add_scales_up.ts";
 import * as addPoliciesTemplate from "./2026123650_add_policies_template.ts";
+import * as addPoliciesTemplateDealtWith from "./2026123660_add_policies_template_dealt_with.ts";
 import * as addPoliciesRegion from "./2026123670_add_policies_region.ts";
 import * as letAdjustmentsBeInCalendarDays from "./2026123680_let_adjustments_be_in_calendar_days.ts";
 import * as countLeaveYearsInCalendarDays from "./2026123590_count_leave_years_in_calendar_days.ts";
@@ -189,8 +191,10 @@ export const migrations: Migrations = {
   "2026123610_add_day_counts": addDayCounts,
   "2026123620_count_rolling_periods_in_calendar_days":
     countRollingPeriodsInCalendarDays,
+  "2026123630_count_arrivals_in_calendar_days": countArrivalsInCalendarDays,
   "2026123640_add_scales_up": addScalesUp,
   "2026123650_add_policies_template": addPoliciesTemplate,
+  "2026123660_add_policies_template_dealt_with": addPoliciesTemplateDealtWith,
   "2026123670_add_policies_region": addPoliciesRegion,
   "2026123680_let_adjustments_be_in_calendar_days":
     letAdjustmentsBeInCalendarDays,

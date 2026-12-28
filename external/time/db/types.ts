@@ -121,8 +121,10 @@ export interface ArrivalTypes {
   allowanceSeveral: Numeric | null;
   allowanceSeveralMinutes: number | null;
   arrivalId: string;
+  dayCount: StoredDayCount | null;
   fixedAt: Generated<Timestamp>;
   mostBlocks: number | null;
+  restDay: IsoWeekday | null;
   typeId: string;
   unit: ArrivalUnit;
   windowCloses: number;
@@ -282,6 +284,7 @@ export interface Occasions {
   createdAt: Generated<Timestamp>;
   createdBy: Author;
   date: string;
+  dayCount: StoredDayCount | null;
   deadlineBy: DeadlineKind | null;
   deadlineCount: number | null;
   deadlineUnit: WindowCloseUnit | null;
@@ -290,6 +293,7 @@ export interface Occasions {
   id: string;
   mostBlocks: number | null;
   proRate: boolean;
+  restDay: IsoWeekday | null;
   typeId: string;
   unit: OccasionUnit;
   updatedAt: Generated<Timestamp>;
@@ -331,6 +335,7 @@ export interface Policies {
   removed: Generated<boolean>;
   standardDayMinutes: number | null;
   templateCode: string | null;
+  templateDealtWith: number | null;
   templateVersion: number | null;
   timesheet: TimesheetState | null;
   timesheetFrom: string | null;
