@@ -431,7 +431,7 @@ describe("Policies set up in one go, their Holidays floating into a Type", () =>
   it("are both added, each floating into the Type that protects the other's", async () => {
     const first = await addedType("Leave protecting first");
     const second = await addedType("Leave protecting second");
-    // Set last by both, so each waits at it with its own Type written.
+    // The last both lock, so each waits at it with its own Type locked.
     const last = await addedType("Leave beside protecting");
 
     const [one, other] = await interleaved(

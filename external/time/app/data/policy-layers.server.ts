@@ -88,9 +88,9 @@ export const floatsInto = (policy: Pick<Policy, "holidays">, typeId: string) =>
  * in `trx`: there's no such Type, it's Archived, or it doesn't count
  * against an Entitlement in `policy`'s own stack (`ownStack`). Nothing
  * when they can. The Type is locked, so an Archive, or a write that
- * would stop it counting, waits for this write; but not `for update`, which
- * a row that only refers to the Type would wait for too: a Type's
- * protectors, or Time off, whose Worker's lock this write may wait for.
+ * would stop it counting, waits for this write. It's locked `for no key
+ * update`, as a write of a row that refers to it, a Type it protects or
+ * Time off, would wait for `for update`, and this may be waiting for that.
  */
 export async function floatingRefusal(
   trx: Transaction<DB>,
