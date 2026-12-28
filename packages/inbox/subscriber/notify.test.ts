@@ -1264,6 +1264,83 @@ const miasTeam = fga({
   [`account_approver worker:${workerId}`]: ["tom@example.com"],
 });
 
+describe("InboxSubscriber, on Entities' Events (ADR 0116)", () => {
+  const eventId = "01KH0000000000000000000EM1";
+  const teamId = "01KH00000000000000000000P1";
+
+  /** UK Operations, which `by` added Tom to. */
+  const tomAdded = (detailType: string, by = jane) =>
+    envelope(detailType, "poc.entities", {
+      id: eventId,
+      by,
+      operationsTeam: {
+        id: teamId,
+        name: "UK Operations",
+        country: "GB",
+        region: null,
+        members: [{ email: "tom@example.com" }],
+        archived: false,
+        version: 2,
+        updatedAt: "2026-12-05T10:00:00.000Z",
+        updatedBy: by,
+      },
+      before: { members: [] },
+    });
+
+  it("tells whoever was added by access-given, emailing a link into Files", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(tomAdded("Operations team changed"));
+
+    expect(fake.triggers).toEqual([
+      {
+        name: "access-given",
+        to: { subscriberId: "tom@example.com", email: "tom@example.com" },
+        transactionId: `${eventId}:tom@example.com`,
+        payload: {
+          subject: "You now have access to UK Operations’ files",
+          body: expect.stringContaining("added you to UK Operations"),
+          url: "https://platform.example/files",
+          data: { app: "files", path: "/" },
+        },
+      },
+    ]);
+  });
+
+  it("tells Administrators of a reminder by entities-changed", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler({
+      users: fga({ "administrator platform:poc": ["tom@example.com"] }),
+    })(
+      envelope("Overseas basis review due", "poc.entities", {
+        id: eventId,
+        by: system,
+        payrollProviderId: teamId,
+        payrollProviderName: "Liffey Payroll",
+        overseasBasis: { country: "IE", reviewDate: "2027-03-04" },
+      }),
+    );
+
+    expect(fake.triggers).toEqual([
+      expect.objectContaining({
+        name: "entities-changed",
+        transactionId: `${eventId}:tom@example.com`,
+      }),
+    ]);
+  });
+
+  it("tells nobody of a team announced again", async () => {
+    const fake = fakeNovu(novu);
+
+    await expect(
+      handler()(tomAdded("Operations team announced")),
+    ).resolves.toEqual(acknowledged);
+
+    expect(fake.triggers).toEqual([]);
+  });
+});
+
 describe("InboxSubscriber, on Files' Events (ADR 0116)", () => {
   const eventId = "01KH0000000000000000000EF1";
   const transferId = "01KH00000000000000000000X1";
@@ -2376,6 +2453,7 @@ describe("InboxSubscriber, on Settings' Email changed (ADR 0031)", () => {
       ["account-changed", { in_app: false, email: false }],
       ["time-off", { in_app: false, email: false }],
       ["files-changed", { in_app: false, email: true }],
+      ["entities-changed", { in_app: false, email: false }],
     ]);
   });
 
@@ -2552,6 +2630,7 @@ describe("InboxSubscriber, on Settings' Email changed (ADR 0031)", () => {
       ["account-changed", { in_app: true, email: false }],
       ["time-off", { in_app: true, email: false }],
       ["files-changed", { in_app: true, email: true }],
+      ["entities-changed", { in_app: true, email: false }],
     ]);
   });
 });

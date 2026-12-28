@@ -2251,7 +2251,7 @@ export function isRecordEvent(event: BusEvent): event is RecordEvent {
 
 /**
  * Whether `event` is about an owning App's record, an Account or a Worker:
- * a record Event but Entities', which tell nobody.
+ * a record Event but Entities', which tell no Owner.
  */
 export function isOwningAppRecordEvent(event: BusEvent): event is Event {
   return isRecordEvent(event) && event.source !== entitiesSource;

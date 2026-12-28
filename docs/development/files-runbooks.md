@@ -156,7 +156,7 @@ If either law applies and isn't covered, **record nothing** and go back to them.
 
 ### 3. Keep it in force
 
-- Administrators are reminded 30 and 7 days before the review date. After it, sending and downloading stop until someone records it again. Have step 1 done afresh: don't only move the date.
+- Administrators are reminded 30 and 7 days before the review date, in the **Inbox**. To get it by email too, turn on **Email** for **Legal Entities** in **Settings**, **Notifications**: it's off until you do. One recorded with less than 30 days to go is reminded the next day. After the review date, sending and downloading stop until someone records it again. Have step 1 done afresh: don't only move the date.
 - **Changing the provider's Country removes it.** Record another for the new one.
 - **The ground has gone** (an agreement ended, a list changed): press **Remove overseas basis**, then **Remove**. Downloads stop, but nothing is **Recalled**: recall what they shouldn't keep.
 - **A UK provider whose people work abroad** isn't caught by Files. **Ask** what its contract must say.

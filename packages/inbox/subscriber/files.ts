@@ -150,7 +150,7 @@ function finder(users: UserLister, by: Author) {
 type Finder = ReturnType<typeof finder>;
 
 /** "3 March 2027". */
-function day(date: string) {
+export function day(date: string) {
   const { day, month, year } = parts(date);
   return `${day} ${month} ${year}`;
 }

@@ -47,16 +47,17 @@ describe("apps", () => {
     expect(findApp("holidays")?.icon).toBe(GlobeEuropeAfricaIcon);
   });
 
-  it("shows Entities after Holidays, gated, with the calendar icon, its Tools and no Inbox folder", () => {
+  it("shows Entities after Holidays, gated, with the calendar icon, an Inbox folder and its Tools", () => {
     const entities = findApp("entities");
     expect(entities).toEqual({
       slug: "entities",
       label: "Legal Entities",
       icon: CalendarIcon,
       gated: true,
+      notifies: true,
       tools: true,
     });
-    expect(notifyingApps).not.toContain(entities);
+    expect(notifyingApps).toContain(entities);
   });
 
   it("shows Track after Legal Entities, gated, with the clipboard icon, its Tools and no Inbox folder", () => {
@@ -149,6 +150,7 @@ describe("notifyingApps", () => {
       "account",
       "files",
       "holidays",
+      "entities",
     ]);
   });
 
@@ -161,6 +163,7 @@ describe("notifyingApps", () => {
       ["account", "account-changed"],
       ["files", "files-changed"],
       ["holidays", "holidays-sync-finished"],
+      ["entities", "entities-changed"],
     ]);
   });
 });

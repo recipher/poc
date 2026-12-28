@@ -123,6 +123,22 @@ describe("the Notifications tab", () => {
     ]);
   });
 
+  it("has a row for Legal Entities, for whoever sees it", async () => {
+    novu.fake = fakeNotifications([], {
+      "entities-changed": { inApp: true, email: false },
+    });
+    renderPage(
+      "/notifications",
+      {},
+      { notifications, visibleApps: ["entities"], sendsEmail: true },
+    );
+    await waitFor(() => expect(inApp("Legal Entities")).toBeEnabled());
+
+    expect(rows()).toEqual(["Legal Entities"]);
+    expect(inApp("Legal Entities")).toBeChecked();
+    expect(email("Legal Entities")).not.toBeChecked();
+  });
+
   it("has a row only for each App the User sees: a Worker's, Worker", async () => {
     await renderLoaded(["worker"]);
 

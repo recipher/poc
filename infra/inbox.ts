@@ -2,10 +2,15 @@ import { impersonationEnvironment } from "@poc/auth/infra";
 import {
   accountSource,
   carryOverExpiringDetailType,
+  entitiesSource,
   fileRequestDetailTypes,
   filesSource,
   holidaysDetailTypes,
   holidaysSource,
+  operationsTeamDetailTypes,
+  overseasBasisReviewDueDetailType,
+  payrollProviderDetailTypes,
+  payrollProviderMembershipsEndingDetailType,
   requirementNotYetBookedDetailType,
   settingsSource,
   timeOffDetailTypes,
@@ -52,7 +57,9 @@ const shell = shellUrl();
  * else made to their Working pattern, so its
  * rule never takes Time off announced or a Type's Events; and, from Files'
  * Events, tells those on either side of a Transfer or File request, and
- * Administrators, found by ListUsers too (ADR 0116). Failures are kept in
+ * Administrators, found by ListUsers too, and, from Entities'
+ * `Operations team changed` and `Payroll provider changed`, whoever was
+ * added to one, and from its two reminders, Administrators (ADR 0116). Failures are kept in
  * `InboxFailedEvents` after its queue's retries (`infra/subscriber.ts`). Only on stages with the `Novu` link. One at a time,
  * so every stage sharing a Novu environment stays far below its 600
  * triggers a second, even when a reseed announces dozens of Changes.
@@ -67,6 +74,7 @@ if (novu.length > 0) {
       settingsSource,
       timeSource,
       filesSource,
+      entitiesSource,
     ],
     detailTypesOf: {
       [holidaysSource]: [holidaysDetailTypes.syncFinished],
@@ -87,6 +95,14 @@ if (novu.length > 0) {
           each !== transferDetailTypes.updated &&
           each !== fileRequestDetailTypes.updated,
       ),
+      // Members change only by a `changed`, and a record announced again
+      // tells nobody.
+      [entitiesSource]: [
+        operationsTeamDetailTypes.changed,
+        payrollProviderDetailTypes.changed,
+        payrollProviderMembershipsEndingDetailType,
+        overseasBasisReviewDueDetailType,
+      ],
     },
     handler: "packages/inbox/subscriber/handler.handler",
     link: [...novu, ...inboxFgaLinks()],

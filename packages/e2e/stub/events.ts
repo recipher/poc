@@ -13,7 +13,11 @@ import {
   filesSource,
   holidaysDetailTypes,
   holidaysSource,
+  operationsTeamDetailTypes,
+  overseasBasisReviewDueDetailType,
   owningAppDetailTypes,
+  payrollProviderDetailTypes,
+  payrollProviderMembershipsEndingDetailType,
   settingsSource,
   shellSource,
   trackSource,
@@ -41,7 +45,8 @@ import { forward } from "./nudges.ts";
  * the Inbox alone takes Holidays' `Sync finished` and Account its
  * Country-year snapshots (ADR 0063), Worker, Account and
  * the Inbox take Settings' (`Email changed`), Service alone takes the
- * Shell's (ADR 0037), Account and Home take Entities' (ADR 0044), and Home
+ * Shell's (ADR 0037), Account and Home take Entities' (ADR 0044), and the
+ * Inbox those that tell someone (ADR 0116), and Home
  * alone Track's (ADR 0108), and the Inbox alone Files' (ADR 0116). Access
  * takes Settings' too, to move an Administrator (ADR 0034), but not
  * Worker's, Account's and Entities' here: on a stage it makes their Owners
@@ -55,7 +60,7 @@ const subscriptions: Record<string, Receiver[]> = {
   [holidaysSource]: ["account", "inbox"],
   [settingsSource]: ["worker", "account", "inbox", "access"],
   [shellSource]: ["service"],
-  [entitiesSource]: ["account", "home"],
+  [entitiesSource]: ["account", "home", "inbox"],
   [trackSource]: ["home"],
   [filesSource]: ["inbox"],
 };
@@ -72,7 +77,15 @@ const detailTypesOf: Partial<
     [workerSource]: [owningAppDetailTypes.emailChangeRequested],
     [accountSource]: [owningAppDetailTypes.emailChangeRequested],
   },
-  inbox: { [holidaysSource]: [holidaysDetailTypes.syncFinished] },
+  inbox: {
+    [holidaysSource]: [holidaysDetailTypes.syncFinished],
+    [entitiesSource]: [
+      operationsTeamDetailTypes.changed,
+      payrollProviderDetailTypes.changed,
+      payrollProviderMembershipsEndingDetailType,
+      overseasBasisReviewDueDetailType,
+    ],
+  },
   account: {
     [holidaysSource]: [
       holidaysDetailTypes.holidaysChanged,
