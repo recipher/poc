@@ -498,6 +498,21 @@ export const payrollProviderMembershipsEndingDetail = z.object({
   members: z.array(payrollProviderMember).min(1),
 });
 
+/**
+ * An `Overseas basis review due` Event's `detail` (ADR 0118): its own id,
+ * its Author (always System), the Payroll provider's id and its name at the
+ * time, which the Inbox words its Notification with, and the Overseas basis
+ * whose review date is near. As in every Event, no reference or note. Not a
+ * record Event: nothing keeps a Copy of a reminder.
+ */
+export const overseasBasisReviewDueDetail = z.object({
+  id: ulid,
+  by: author,
+  payrollProviderId: ulid,
+  payrollProviderName: z.string(),
+  overseasBasis,
+});
+
 /** A Supplementary cycle Event's `detail`, as an Operations team's. */
 export const supplementaryCycleDetail = z.object({
   id: ulid,
@@ -1068,6 +1083,9 @@ export type PayrollProviderDetail = z.infer<typeof payrollProviderDetail>;
 export type PayrollProviderMembershipsEndingDetail = z.infer<
   typeof payrollProviderMembershipsEndingDetail
 >;
+export type OverseasBasisReviewDueDetail = z.infer<
+  typeof overseasBasisReviewDueDetail
+>;
 export type SupplementaryCycleRecord = z.infer<typeof supplementaryCycleRecord>;
 export type SupplementaryCycleDetail = z.infer<typeof supplementaryCycleDetail>;
 export type OffCycleRecord = z.infer<typeof offCycleRecord>;
@@ -1280,6 +1298,13 @@ export const payrollProviderAnnouncedDetailType = "Payroll provider announced";
  */
 export const payrollProviderMembershipsEndingDetailType =
   "Payroll provider memberships ending";
+
+/**
+ * Entities' daily job's reminder that a Payroll provider's Overseas basis is
+ * due for review, once within 30 days of its review date and again within 7
+ * (ADRs 0074, 0118), for the Inbox to tell Administrators.
+ */
+export const overseasBasisReviewDueDetailType = "Overseas basis review due";
 
 /** Entities' Events about a Supplementary cycle, by kind of Event. */
 export const supplementaryCycleDetailTypes = {
@@ -1569,6 +1594,13 @@ export type PayrollProviderMembershipsEndingEvent = {
   source: typeof entitiesSource;
   detailType: typeof payrollProviderMembershipsEndingDetailType;
   detail: PayrollProviderMembershipsEndingDetail;
+};
+
+/** The Event Entities' daily job announces of an Overseas basis due for review (ADR 0118). */
+export type OverseasBasisReviewDueEvent = {
+  source: typeof entitiesSource;
+  detailType: typeof overseasBasisReviewDueDetailType;
+  detail: OverseasBasisReviewDueDetail;
 };
 
 /** An Event Entities announces about a Supplementary cycle. */
@@ -1882,7 +1914,8 @@ export type RecordEvent =
 
 /**
  * Every Event Entities announces: about one of its records, or one
- * announced again, or a Payroll provider's memberships about to end.
+ * announced again, or a reminder about a Payroll provider: its memberships
+ * about to end, or its Overseas basis due for review.
  */
 export type EntitiesEvent =
   | LegalEntityEvent
@@ -1896,6 +1929,7 @@ export type EntitiesEvent =
   | PayrollProviderEvent
   | PayrollProviderAnnouncedEvent
   | PayrollProviderMembershipsEndingEvent
+  | OverseasBasisReviewDueEvent
   | SupplementaryCycleEvent
   | SupplementaryCycleAnnouncedEvent
   | OffCycleEvent
@@ -1925,6 +1959,7 @@ export type BusEvent =
   | PayrollProviderEvent
   | PayrollProviderAnnouncedEvent
   | PayrollProviderMembershipsEndingEvent
+  | OverseasBasisReviewDueEvent
   | SupplementaryCycleEvent
   | SupplementaryCycleAnnouncedEvent
   | OffCycleEvent
@@ -2200,6 +2235,10 @@ export const detailSchemas = {
     source: entitiesSource,
     schema: payrollProviderMembershipsEndingDetail,
   },
+  [overseasBasisReviewDueDetailType]: {
+    source: entitiesSource,
+    schema: overseasBasisReviewDueDetail,
+  },
   ...forEach(
     supplementaryCycleDetailTypes,
     entitiesSource,
@@ -2359,6 +2398,11 @@ export const detailSchemas = {
   [T in typeof payrollProviderMembershipsEndingDetailType]: {
     source: typeof entitiesSource;
     schema: typeof payrollProviderMembershipsEndingDetail;
+  };
+} & {
+  [T in typeof overseasBasisReviewDueDetailType]: {
+    source: typeof entitiesSource;
+    schema: typeof overseasBasisReviewDueDetail;
   };
 } & {
   [

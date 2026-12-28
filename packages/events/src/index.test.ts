@@ -68,6 +68,8 @@ import {
   payrollProviderDetail,
   payrollProviderDetailTypes,
   payrollProviderAnnouncedDetailType,
+  overseasBasisReviewDueDetail,
+  overseasBasisReviewDueDetailType,
   payrollProviderMembershipsEndingDetail,
   payrollProviderMembershipsEndingDetailType,
   isPayrollProviderEvent,
@@ -1955,7 +1957,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(76);
+    expect(Object.keys(detailSchemas)).toHaveLength(77);
   });
 });
 
@@ -2640,6 +2642,53 @@ describe("a Payroll provider memberships ending Event's detail (ADR 0110)", () =
     const event: BusEvent = {
       source: entitiesSource,
       detailType: payrollProviderMembershipsEndingDetailType,
+      detail,
+    };
+    expect(isRecordEvent(event)).toBe(false);
+    expect(isPayrollProviderEvent(event)).toBe(false);
+  });
+});
+
+describe("an Overseas basis review due Event's detail (ADR 0118)", () => {
+  const detail = {
+    id: "01KH00000000000000000000EC",
+    by: { id: "system", name: "System", email: "" },
+    payrollProviderId: "01KH00000000000000000000P1",
+    payrollProviderName: "Paytech GmbH",
+    overseasBasis: { country: "DE", reviewDate: "2027-09-30" },
+  };
+
+  it("accepts the Payroll provider and its basis, dropping any reference and note", () => {
+    expect(overseasBasisReviewDueDetail.parse(detail)).toEqual(detail);
+    expect(
+      overseasBasisReviewDueDetail.parse({
+        ...detail,
+        overseasBasis: {
+          ...detail.overseasBasis,
+          reference: "SharePoint/IDTA-14",
+          note: "Agreed by the DPO",
+        },
+      }),
+    ).toEqual(detail);
+  });
+
+  it("refuses none, or one without its review date", () => {
+    for (const overseasBasis of [null, { country: "DE" }]) {
+      expect(
+        overseasBasisReviewDueDetail.safeParse({ ...detail, overseasBasis })
+          .success,
+      ).toBe(false);
+    }
+  });
+
+  it("comes from Entities, and isn't a record Event a Copy is kept of", () => {
+    expect(detailSchemas["Overseas basis review due"]).toEqual({
+      source: "poc.entities",
+      schema: overseasBasisReviewDueDetail,
+    });
+    const event: BusEvent = {
+      source: entitiesSource,
+      detailType: overseasBasisReviewDueDetailType,
       detail,
     };
     expect(isRecordEvent(event)).toBe(false);
