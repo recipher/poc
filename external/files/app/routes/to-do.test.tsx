@@ -1,10 +1,18 @@
 import { testDb } from "@poc/db/testing";
 import { administratorGrants } from "@poc/fga/testing";
 import { screen, within } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import { filesDataOf, memberGrants, sent } from "../test/data";
+import { available } from "../test/checked";
+import {
+  counterparty,
+  filesDataOf,
+  legalEntityId,
+  memberGrants,
+  ownGrants,
+  person,
+} from "../test/data";
 import { renderAt } from "../test/render";
 import { testStorage } from "../test/storage";
 
@@ -15,16 +23,22 @@ vi.mock("sst", () => sst);
 const db = await testDb<DB>();
 const storage = await testStorage();
 
+// The seeded File requests, one of them overdue, would need doing.
+beforeAll(async () => {
+  const owner = await testDb<DB>({ owner: true });
+  await owner.deleteFrom("fileRequests").execute();
+});
+
 afterEach(() => {
   sst.Resource = {};
 });
 
 const warning = "This is a test system. Never send real files.";
 
-it("is headed Files, and says there are no transfers yet", async () => {
+it("is headed Files, and says when nothing needs them", async () => {
   renderAt("/", { db, storage });
 
-  expect(await screen.findByText("No transfers yet.")).toBeVisible();
+  expect(await screen.findByText("Nothing needs you now.")).toBeVisible();
   expect(
     screen.getByRole("heading", { level: 1, name: "Files" }),
   ).toBeVisible();
@@ -40,7 +54,7 @@ it("offers Send files to an Operations team member alone", async () => {
 it("offers an Administrator in no team nothing to send", async () => {
   renderAt("/", { db, storage, grants: administratorGrants() });
 
-  await screen.findByText("No transfers yet.");
+  await screen.findByText("Nothing needs you now.");
   expect(screen.queryByRole("link", { name: "Send files" })).toBeNull();
 });
 
@@ -58,21 +72,44 @@ it("doesn't warn on production", async () => {
   sst.Resource = { App: { name: "poc-files", stage: "production" } };
   renderAt("/", { db, storage });
 
-  await screen.findByText("No transfers yet.");
+  await screen.findByText("Nothing needs you now.");
   expect(screen.queryByText(warning)).toBeNull();
 });
 
-it("lists what the User's teams sent, each opening its page", async () => {
-  const id = await sent(filesDataOf(db, storage), { title: "November pay" });
+it("offers an Operations team member Ask for files too", async () => {
   renderAt("/", { db, storage });
 
-  const row = (await screen.findByText("November pay")).closest("tr")!;
-  expect(within(row).getByRole("link")).toHaveAttribute(
-    "href",
-    `/transfers/${id}`,
+  expect(
+    await screen.findByRole("link", { name: "Ask for files" }),
+  ).toHaveAttribute("href", "/requests/new");
+});
+
+it("lists what needs doing under its heading, each opening its page", async () => {
+  const oliver = counterparty("Oliver Bennett");
+  const { id } = await available(db, storage, {
+    as: filesDataOf(db, storage, {
+      user: person("Oliver"),
+      grants: ownGrants("Oliver Bennett"),
+    }),
+    recipient: {
+      from: oliver,
+      legalEntityId: legalEntityId("Acme Construction Ltd"),
+    },
+    title: "November hours",
+  });
+  renderAt("/", { db, storage });
+
+  const group = within(
+    await screen.findByRole("region", { name: "New files 1" }),
   );
-  expect(within(row).getByText("Checking")).toBeVisible();
-  expect(row).toHaveTextContent("To Oliver Bennett");
+  expect(group.getByText("November hours")).toBeVisible();
+  expect(
+    group.getByRole("link", { name: "Open: November hours" }),
+  ).toHaveAttribute("href", `/transfers/${id}`);
+  expect(group.getByRole("link", { name: "Oliver Bennett" })).toHaveAttribute(
+    "href",
+    `/counterparties/worker/${oliver.id}`,
+  );
 });
 
 it("lists nothing of another team's", async () => {
@@ -82,5 +119,5 @@ it("lists nothing of another team's", async () => {
     grants: memberGrants("Portugal Payroll Team"),
   });
 
-  expect(await screen.findByText("No transfers yet.")).toBeVisible();
+  expect(await screen.findByText("Nothing needs you now.")).toBeVisible();
 });

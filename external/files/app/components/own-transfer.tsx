@@ -90,7 +90,7 @@ export function OwnTransfer({
         <Alert>
           <AlertTitle>This transfer was erased</AlertTitle>
           <AlertDescription>
-            {`${us} removed its files, message, title and file names for good.`}
+            We removed its files, message, title and file names for good.
           </AlertDescription>
         </Alert>
       )}

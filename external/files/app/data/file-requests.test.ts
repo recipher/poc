@@ -89,8 +89,8 @@ describe("asking for files", () => {
       answers: [],
       changes: [{ kind: "added", by: testUser }],
     });
-    expect((await member.listFileRequests()).fileRequests).toContainEqual(
-      expect.objectContaining({ id, status: "open" }),
+    expect((await member.listEverything()).entries).toContainEqual(
+      expect.objectContaining({ id, shown: ["open"] }),
     );
   });
 
@@ -103,7 +103,7 @@ describe("asking for files", () => {
     });
     expect(await portugal.readFileRequest(id)).toBeUndefined();
     expect(
-      (await portugal.listFileRequests()).fileRequests.map(({ id }) => id),
+      (await portugal.listEverything()).entries.map(({ id }) => id),
     ).not.toContain(id);
     expect(await member.readFileRequest("nothing")).toBeUndefined();
   });
@@ -414,10 +414,11 @@ describe("answering one", () => {
       answer: null,
       answers: [],
     });
-    const listed = await member.listFileRequests();
-    expect(listed.fileRequests.find((each) => each.id === id)).toMatchObject({
-      answer: null,
-    });
+    const shown = async (files: typeof member) =>
+      (await files.listEverything()).entries.find((each) => each.id === id)
+        ?.shown;
+    expect(await shown(member)).toEqual(["open"]);
+    expect(await shown(administrator)).toEqual(["open", "answered"]);
     expect(await administrator.readFileRequest(id)).toMatchObject({
       answers: [{ status: "checking" }],
     });
@@ -560,7 +561,7 @@ it("hides what a recalled answer held from the team, but not from an Administrat
 });
 
 describe("a list of them", () => {
-  it("has the Open ones first, the soonest due before the rest", async () => {
+  it("has the Open ones alone, the soonest due before the rest", async () => {
     const make = async (title: string, dueOn: string | null) => {
       const id = await asked(member, {
         ...of("Acme Construction"),
@@ -577,15 +578,11 @@ describe("a list of them", () => {
 
     const titles = (requests: { title: string | null }[]) =>
       requests.map(({ title }) => title);
-    const mine = (await member.listFileRequests()).fileRequests.filter(
-      ({ counterparty }) => counterparty.name === "Acme Construction",
-    );
-    expect(titles(mine)).toEqual(["Sooner", "Later", "No date", "Closed"]);
     const theirs = await own("Acme Construction").listOwnFileRequests();
     expect(titles(theirs.fileRequests)).toEqual(["Sooner", "Later", "No date"]);
   });
 
-  it("holds ten to a page, each side's own", async () => {
+  it("holds ten to a page", async () => {
     for (let i = 0; i < 11; i++) {
       await asked(member, of("Acme Construction"));
     }
@@ -593,6 +590,5 @@ describe("a list of them", () => {
     const second = await own("Acme Construction").listOwnFileRequests(2);
     expect(second).toMatchObject({ page: 2, pages: 2 });
     expect(second.fileRequests).toHaveLength(1);
-    expect((await member.listFileRequests()).fileRequests).toHaveLength(10);
   });
 });

@@ -2,9 +2,7 @@
 // changes one while it's Open, and an Administrator only sees that they're
 // there (ADRs 0109 and 0111).
 import type { Author, Result } from "@poc/db";
-import { offsetOf, pageSize, pagesOf, shownPage } from "@poc/db";
 import { type Asker, platform } from "@poc/fga";
-import { listCache } from "@poc/fga/server";
 import { type Change, readHistory } from "@poc/history";
 import type { Kysely } from "kysely";
 
@@ -31,8 +29,8 @@ import { askingRefusal, type Sender } from "./recipient.server.ts";
 import { snapshot } from "./snapshot.server.ts";
 import type { Named } from "./transfer-reads.server.ts";
 
-/** A File request as our staff's list shows it. */
-export interface FileRequestListing {
+/** A File request as its page shows it. */
+export interface FileRequest {
   id: string;
   status: FileRequestStatus;
   overdue: boolean;
@@ -49,16 +47,6 @@ export interface FileRequestListing {
   operationsTeam: Named | null;
   askedBy: Author;
   askedAt: Date;
-}
-
-export interface FileRequestPage {
-  fileRequests: FileRequestListing[];
-  page: number;
-  pages: number;
-}
-
-/** A File request as its page shows it. */
-export interface FileRequest extends FileRequestListing {
   /** Whether the User is in its team, and so may change it while it's Open. */
   asks: boolean;
   /** Why its title was erased, if it was. */
@@ -115,90 +103,9 @@ export const fileRequestRows = (db: Kysely<DB>) =>
         .as("teamId"),
     ]);
 
-type FileRequestRow = Awaited<
-  ReturnType<ReturnType<typeof fileRequestRows>["executeTakeFirstOrThrow"]>
->;
-
 /** A Copy may not have arrived yet: its id stands in for its name. */
 const named = (id: string | null, name: string | null): Named | null =>
   id === null ? null : { id, name: name ?? id };
-
-/** `rows` as a list shows them, in their order. */
-async function listingsOf(
-  db: Kysely<DB>,
-  rows: readonly FileRequestRow[],
-  answers: ReadonlyMap<string, readonly Answer[]>,
-): Promise<FileRequestListing[]> {
-  const counterparties = await nameCounterparties(
-    db,
-    rows.map((row) => ({ type: row.counterpartyType, id: row.counterpartyId })),
-  );
-  return rows.map((row) => ({
-    id: row.id,
-    status: row.status,
-    overdue: isOverdue(row),
-    answer: answerState(answers.get(row.id)!),
-    title: row.title,
-    kinds: row.kinds,
-    dueOn: row.dueOn,
-    counterparty: {
-      type: row.counterpartyType,
-      id: row.counterpartyId,
-      name: counterparties.find(
-        ({ type, id }) =>
-          type === row.counterpartyType && id === row.counterpartyId,
-      )!.name,
-    },
-    legalEntity: named(row.legalEntityId, row.legalName),
-    operationsTeam: named(row.teamId, row.operationsTeamName),
-    askedBy: row.askedBy,
-    askedAt: row.askedAt,
-  }));
-}
-
-/**
- * Page `page` of the File requests `asker`'s User may see: those that are
- * Open first, the soonest due before the rest, then newest first.
- */
-export async function listFileRequests(
-  db: Kysely<DB>,
-  asker: Asker,
-  page: number,
-): Promise<FileRequestPage> {
-  const teams = await asker.listViewable("operations_team", listCache(db));
-  const seen = db
-    .selectFrom(fileRequestRows(db).as("request"))
-    .$if(teams !== "all", (q) =>
-      q.where("teamId", "in", teams.length ? [...teams] : [""]),
-    );
-  const { count } = await seen
-    .select((eb) => eb.fn.countAll<string>().as("count"))
-    .executeTakeFirstOrThrow();
-  const pages = pagesOf(Number(count), pageSize);
-  const shown = shownPage(page, pages);
-  const rows = await seen
-    .selectAll()
-    .orderBy((eb) => eb("status", "=", "open"), "desc")
-    .orderBy(
-      (eb) => eb.case().when("status", "=", "open").then(eb.ref("dueOn")).end(),
-      (order) => order.asc().nullsLast(),
-    )
-    .orderBy("askedAt", "desc")
-    .orderBy("id", "desc")
-    .limit(pageSize)
-    .offset(offsetOf(shown, pageSize))
-    .execute();
-  const answers = await answersTo(
-    db,
-    rows.map(({ id }) => id),
-    teams === "all" ? "administrator" : "operations_team",
-  );
-  return {
-    fileRequests: await listingsOf(db, rows, answers),
-    page: shown,
-    pages,
-  };
-}
 
 /** The Operations team that has the File request `id` now, if it exists. */
 const teamOf = (db: Kysely<DB>, id: string) =>
@@ -239,14 +146,31 @@ export async function readFileRequest(
       [id],
       administrator ? "administrator" : "operations_team",
     );
-    const [listing] = await listingsOf(trx, [row], answers);
+    const [counterparty] = await nameCounterparties(trx, [
+      { type: row.counterpartyType, id: row.counterpartyId },
+    ]);
     const { changes } = await readHistory(trx, {
       record: fileRequestRecord,
       id,
       size: 100,
     });
     return {
-      ...listing!,
+      id: row.id,
+      status: row.status,
+      overdue: isOverdue(row),
+      answer: answerState(answers.get(id)!),
+      title: row.title,
+      kinds: row.kinds,
+      dueOn: row.dueOn,
+      counterparty: {
+        type: row.counterpartyType,
+        id: row.counterpartyId,
+        name: counterparty!.name,
+      },
+      legalEntity: named(row.legalEntityId, row.legalName),
+      operationsTeam: named(row.teamId, row.operationsTeamName),
+      askedBy: row.askedBy,
+      askedAt: row.askedAt,
       asks,
       eraseReason: row.eraseReason,
       erasable: administrator && row.status !== "open" && row.title !== null,

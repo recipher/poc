@@ -4,6 +4,17 @@ import { pageOf } from "@poc/db/paging";
 export const askedPageOf = (search: URLSearchParams, param = "page") =>
   pageOf(search.get(param));
 
-/** The address of page `page` of the list at `path`: `path` for the first. */
-export const pageHref = (path: string, page: number) =>
-  page === 1 ? path : `${path}?page=${page}`;
+/**
+ * The address of page `page` of the list `param` pages on the page at `path`,
+ * with the rest of its `search` as it is.
+ */
+export function listPageHref(
+  path: string,
+  search: URLSearchParams,
+  param: string,
+  page: number,
+): string {
+  const next = new URLSearchParams(search);
+  next.set(param, String(page));
+  return `${path}?${next}`;
+}

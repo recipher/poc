@@ -588,10 +588,8 @@ describe("what each side sees of an Erased one", () => {
           ],
         });
         expect(
-          (await files.listTransfers()).transfers.find(
-            (each) => each.id === id,
-          ),
-        ).toMatchObject({ status: "erased", title: null });
+          (await files.listEverything()).entries.find((each) => each.id === id),
+        ).toMatchObject({ shown: ["erased"], title: null });
       }
 
       const theirs = await seenByWorker(direction, id);
@@ -610,7 +608,7 @@ describe("what each side sees of an Erased one", () => {
       const told = JSON.stringify([
         theirs,
         await worker.readTransfer(id),
-        await worker.listTransfers(),
+        await worker.listEverything(),
       ]);
       expect(told).not.toContain(why);
       expect(told).not.toContain("Alice");
@@ -646,7 +644,7 @@ describe("what each side sees of an Erased one", () => {
       eraseReason: why,
     });
     expect(
-      (await olivia.listTransfers()).transfers.map(({ id }) => id).sort(),
+      (await olivia.listEverything()).entries.map(({ id }) => id).sort(),
     ).toEqual([received, out].sort());
     expect(await seenByWorker("in", received)).toMatchObject({
       status: "erased",
@@ -673,9 +671,9 @@ describe("what each side sees of an Erased one", () => {
       expect(await olivia.readTransfer(id)).toBeUndefined();
       expect(await seenByWorker("in", id)).toMatchObject({ status: "erased" });
     }
-    expect(
-      (await olivia.listTransfers()).transfers.map(({ id }) => id),
-    ).toEqual([out]);
+    expect((await olivia.listEverything()).entries.map(({ id }) => id)).toEqual(
+      [out],
+    );
   });
 
   it("still keeps from our members why a Counterparty had recalled it", async () => {
@@ -789,8 +787,9 @@ describe("erasing a File request's title", () => {
         title: null,
       });
       expect(
-        (await files.listFileRequests()).fileRequests.map(({ title }) => title),
-      ).toEqual([null]);
+        (await files.listEverything()).entries.map(({ title }) => title),
+      ).toContain(null);
+      expect((await files.listEverything({ words: "secret" })).found).toBe(0);
     }
   });
 });

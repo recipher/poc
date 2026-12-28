@@ -6,7 +6,6 @@ import { Link, useFetcher } from "react-router";
 import {
   type FileRequestAnswer,
   fileRequestRefusals,
-  fileRequestsPath,
   isComplete,
   type Wanted,
 } from "../lib/file-requests";
@@ -78,7 +77,7 @@ export function AskForm({
       )}
       <div className="flex items-center justify-between gap-4 border-t pt-4">
         <Button variant="ghost" asChild>
-          <Link to={fileRequestsPath}>Cancel</Link>
+          <Link to="/">Cancel</Link>
         </Button>
         <Button
           type="submit"

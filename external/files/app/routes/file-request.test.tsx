@@ -20,6 +20,7 @@ import { testStorage } from "../test/storage";
 import { action, meta } from "./file-request";
 
 const db = await testDb<DB>();
+const erasure = await testDb<DB>({ role: "files_erasure" });
 const storage = await testStorage();
 const staff = { db, storage };
 const administrator = { ...staff, grants: administratorGrants() };
@@ -48,29 +49,6 @@ async function pick(label: string, option: string) {
 
 const titled = (value: string) =>
   fireEvent.change(screen.getByLabelText("Title"), { target: { value } });
-
-describe("our staff's File requests", () => {
-  it("are listed with their status, and lead to asking for more", async () => {
-    // Seeded, one of each.
-    renderAt("/requests", staff);
-
-    const table = await screen.findByRole("table", { name: "File requests" });
-    for (const status of ["Open", "Overdue", "Completed", "Cancelled"]) {
-      expect(within(table).getByText(status)).toBeVisible();
-    }
-    expect(screen.getByRole("link", { name: "Ask for files" })).toHaveAttribute(
-      "href",
-      "/requests/new",
-    );
-  });
-
-  it("are read by an Administrator, who can't ask", async () => {
-    renderAt("/requests", administrator);
-
-    await screen.findByRole("table", { name: "File requests" });
-    expect(screen.queryByRole("link", { name: "Ask for files" })).toBeNull();
-  });
-});
 
 describe("asking for files", () => {
   it("asks who, what and by when, warning against personal details, then opens it", async () => {
@@ -209,6 +187,34 @@ describe("a File request's page", () => {
     await screen.findByRole("heading", { name: "November hours" });
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("link", { name: "Send them files" })).toBeNull();
+  });
+
+  it("has its title erased by an Administrator, once it's closed", async () => {
+    const id = await asked(files, request);
+    const { kinds, dueOn } = request;
+    await files.editFileRequest(id, { title: "Hours again", kinds, dueOn });
+    await files.closeFileRequest(id, "completed");
+    renderAt(`/requests/${id}`, {
+      ...administrator,
+      erasure,
+      user: person("Alice"),
+    });
+
+    await press("Erase title");
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Reason"), {
+      target: { value: "It named someone" },
+    });
+    await press("Erase for good", dialog);
+
+    expect(
+      await screen.findByRole("heading", { name: "Payroll input" }),
+    ).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent("It named someone");
+    expect(screen.getByText("Title erased by Alice")).toBeVisible();
+    expect(screen.getByText("Completed")).toBeVisible();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(document.body).not.toHaveTextContent(/hours/i);
   });
 
   it("isn't there for the Counterparty it asks", async () => {

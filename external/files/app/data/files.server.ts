@@ -23,9 +23,14 @@ import type {
   SendRequest,
   UploadRequest,
 } from "../lib/sending.ts";
-import type { TransferDirection } from "../lib/transfers.ts";
+import type { ToDoGroup } from "../lib/to-do.ts";
+import type { CounterpartyRef, TransferDirection } from "../lib/transfers.ts";
 import type { Checks } from "./checks.server.ts";
 import type { Counterparty } from "./connected.server.ts";
+import {
+  type CounterpartyPage,
+  readCounterparty,
+} from "./counterparty-page.server.ts";
 import {
   eraseFileRequestTitle,
   eraseTransfer,
@@ -38,10 +43,13 @@ import {
   type RequestedFrom,
 } from "./downloads.server.ts";
 import {
+  type Everything,
+  type EverythingAsked,
+  listEverything,
+} from "./everything.server.ts";
+import {
   askForFiles,
   type FileRequest,
-  type FileRequestPage,
-  listFileRequests,
   readFileRequest,
   updateFileRequest,
 } from "./file-requests.server.ts";
@@ -81,20 +89,20 @@ import {
 import { listToUsChoices, type ToUsChoice } from "./sending-to-us.server.ts";
 import { sendTransfer, signUpload } from "./sending.server.ts";
 import type { StoredFiles } from "./stored-files.server.ts";
+import { readToDo, type ToDo } from "./to-do.server.ts";
 import {
   isStaff,
-  listTransfers,
   type Named,
   readTransfer,
   type Transfer,
-  type TransferPage,
 } from "./transfer-reads.server.ts";
 
 export type {
   Counterparty,
+  CounterpartyPage,
   Download,
+  Everything,
   FileRequest,
-  FileRequestPage,
   RequestedFrom,
   Named,
   OwnCounterparty,
@@ -105,12 +113,12 @@ export type {
   PersonDownloads,
   Review,
   SignedUpload,
+  ToDo,
   ToUsChoice,
   Transfer,
-  TransferPage,
 };
-export type { FileRequestListing } from "./file-requests.server.ts";
-export type { TransferListing } from "./transfer-reads.server.ts";
+export type { Entry } from "./entries.server.ts";
+export type { FilterOption } from "./everything.server.ts";
 
 export interface FilesData {
   /**
@@ -144,20 +152,28 @@ export interface FilesData {
   /** What each of those Counterparties may send us, and about what. */
   listToUsChoices(): Promise<ToUsChoice[]>;
   /**
-   * Page `page` of the Transfers the User may see, newest first: their
-   * Operations teams', or every one for an Administrator.
+   * What needs doing by the User, each group at the page asked for: their
+   * Operations teams' work, and what only an Administrator can do.
    */
-  listTransfers(page?: number): Promise<TransferPage>;
+  readToDo(pages?: Partial<Record<ToDoGroup, number>>): Promise<ToDo>;
+  /**
+   * A page of the Transfers and File requests the User may see, newest
+   * first: their Operations teams', or every one for an Administrator.
+   */
+  listEverything(asked?: EverythingAsked): Promise<Everything>;
+  /**
+   * One Counterparty and page `page` of everything exchanged with it, or
+   * `undefined` when the User may see nothing that was.
+   */
+  readCounterparty(
+    counterparty: CounterpartyRef,
+    page?: number,
+  ): Promise<CounterpartyPage | undefined>;
   /**
    * The Transfer `id`, or `undefined` when there's none or the User may not
    * see it. Its message is only for its team's members.
    */
   readTransfer(id: string): Promise<Transfer | undefined>;
-  /**
-   * Page `page` of the File requests the User may see: their Operations
-   * teams', or every one for an Administrator. The Open ones come first.
-   */
-  listFileRequests(page?: number): Promise<FileRequestPage>;
   /**
    * The File request `id`, or `undefined` when there's none or the User may
    * not see it.
@@ -321,9 +337,11 @@ export function createFilesData(
     readOwnFileRequest: async (id) =>
       readOwnFileRequest(db, await ownCounterparties(), id),
     listToUsChoices: async () => listToUsChoices(db, await ownCounterparties()),
-    listTransfers: (page = 1) => listTransfers(db, asker, page),
+    readToDo: (pages = {}) => readToDo(db, asker, pages),
+    listEverything: (asked = {}) => listEverything(db, asker, asked),
+    readCounterparty: (counterparty, page = 1) =>
+      readCounterparty(sender, counterparty, page),
     readTransfer: (id) => readTransfer(db, asker, id),
-    listFileRequests: (page = 1) => listFileRequests(db, asker, page),
     readFileRequest: (id) => readFileRequest(db, asker, id),
     askForFiles: (request) => askForFiles(sender, request),
     editFileRequest: (id, wanted) => updateFileRequest(sender, id, wanted),

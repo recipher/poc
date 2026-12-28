@@ -5,6 +5,7 @@ import { administratorGrants } from "@poc/fga/testing";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
+import { noFilters } from "../lib/everything.ts";
 import {
   filesDataOf,
   legalEntityId,
@@ -63,10 +64,17 @@ describe("a Transfer", () => {
   });
 });
 
+/** What someone's list has, but for the seeded File requests. */
+const listed = async (files: typeof member, page?: number) =>
+  files.listEverything({
+    filters: { ...noFilters, types: ["sent", "received"] },
+    page,
+  });
+
 describe("the Transfers listed", () => {
   it("are the User's teams', and every one for an Administrator", async () => {
     const names = async (files: typeof member) =>
-      (await files.listTransfers()).transfers.map(({ title }) => title);
+      (await listed(files)).entries.map(({ title }) => title);
 
     expect(await names(member)).toEqual(["November pay"]);
     expect(await names(administrator)).toEqual(["November pay"]);
@@ -76,15 +84,15 @@ describe("the Transfers listed", () => {
   it("come newest first, a page at a time, with no message", async () => {
     for (let i = 1; i <= 10; i++) await sent(member, { title: `No. ${i}` });
 
-    const first = await member.listTransfers();
+    const first = await listed(member);
     expect(first).toMatchObject({ page: 1, pages: 2 });
-    expect(first.transfers.map(({ title }) => title)).toEqual(
+    expect(first.entries.map(({ title }) => title)).toEqual(
       Array.from({ length: 10 }, (_, i) => `No. ${10 - i}`),
     );
     expect(JSON.stringify(first)).not.toContain("message");
-    expect(
-      (await member.listTransfers(9)).transfers.map(({ title }) => title),
-    ).toEqual(["November pay"]);
+    expect((await listed(member, 9)).entries.map(({ title }) => title)).toEqual(
+      ["November pay"],
+    );
   });
 });
 

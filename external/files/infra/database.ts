@@ -1,8 +1,8 @@
 // Files' database (ADR 0026), copied from Track's, and so from the
 // platform's `infra/database.ts` (`declareAppDatabase`,
 // `withRdsCertificates`), which is the reference: when the platform changes
-// how it declares an App's database, change this to match. Under `sst dev`, only `FilesDatabase`,
-// to Files' database in the platform's shared local container. On
+// how it declares an App's database, change this to match. Under `sst dev`, only
+// `FilesDatabase` and `FilesErasureDatabase`, to Files' database in the platform's shared local container. On
 // deployed stages, Files' own Aurora Serverless v2 cluster in the
 // platform's private subnets, behind Files' own security group, migrated
 // on every deploy (ADR 0012).
@@ -11,8 +11,13 @@ import {
   platformNetwork,
   type platformMaintenance,
 } from "@poc/auth/platform-links";
-import { appConnection, appRole } from "@poc/db/local/constants";
+import {
+  appConnection,
+  appRole,
+  roleConnection,
+} from "@poc/db/local/constants";
 
+import { erasureRole } from "../db/erasure-role";
 import { retentionRole } from "../db/retention-role";
 
 /**
@@ -120,8 +125,9 @@ export function declareNetwork(): FilesNetwork {
 
 /**
  * Files' database. Under `sst dev` (no `network`), only
- * `FilesDatabase`, as `files_app` on the local container. On a
- * deployed stage, `FilesCluster`, `FilesDatabase` as `files_app`,
+ * `FilesDatabase`, as `files_app` on the local container, and
+ * `FilesErasureDatabase`, as `files_erasure`, for the server alone, to Erase.
+ * On a deployed stage, `FilesCluster`, both of those,
  * `FilesRetentionDatabase` as `files_retention`, for `FilesHourlyJob` alone,
  * and `FilesMigrator`, run on every deploy by `FilesMigration`.
  *
@@ -141,7 +147,15 @@ export function declareDatabase(
     const database = new sst.Linkable("FilesDatabase", {
       properties: { ...appConnection(app), ssl: false },
     });
-    return { database, retentionDatabase: undefined, migration: undefined };
+    const erasureDatabase = new sst.Linkable("FilesErasureDatabase", {
+      properties: { ...roleConnection(erasureRole.role, app), ssl: false },
+    });
+    return {
+      database,
+      erasureDatabase,
+      retentionDatabase: undefined,
+      migration: undefined,
+    };
   }
 
   const cluster = new sst.aws.Aurora("FilesCluster", clusterArgs(network));
@@ -182,14 +196,31 @@ export function declareDatabase(
     },
   });
 
+  // To rotate `files_erasure`'s password, bump `rotation` and deploy.
+  const erasurePassword = new random.RandomPassword(
+    "FilesErasureDatabasePassword",
+    { length: 32, special: false, keepers: { rotation: "1" } },
+  );
+
+  const erasureDatabase = new sst.Linkable("FilesErasureDatabase", {
+    properties: {
+      host: cluster.host,
+      port: cluster.port,
+      database: cluster.database,
+      user: erasureRole.role,
+      password: erasurePassword.result,
+      ssl: true,
+    },
+  });
+
   const migrator = new sst.aws.Function("FilesMigrator", {
     handler: "db/migrator.handler",
     vpc: network,
     timeout: "5 minutes",
-    // The master user (the cluster), the passwords `files_app` and
-    // `files_retention` get, and the platform's Bus, for what's in the
+    // The master user (the cluster), the passwords `files_app`,
+    // `files_retention` and `files_erasure` get, and the platform's Bus, for what's in the
     // outbox.
-    link: [cluster, database, retentionDatabase, bus],
+    link: [cluster, database, retentionDatabase, erasureDatabase, bus],
     environment: migratorEnvironment,
   });
 
@@ -203,6 +234,7 @@ export function declareDatabase(
 
   return {
     database,
+    erasureDatabase,
     retentionDatabase,
     migration: latestMigration(invocation),
   };

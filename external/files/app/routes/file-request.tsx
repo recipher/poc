@@ -8,6 +8,11 @@ import { EditFileRequest } from "../components/edit-file-request";
 import { EraseFileRequestTitle } from "../components/erase";
 import { Fact } from "../components/fact";
 import { FileRequestBadges } from "../components/file-request-badges";
+import {
+  LegalEntityName,
+  OperationsTeamName,
+} from "../components/record-names";
+import { CounterpartyLink, RecordLink } from "../components/record-link";
 import { TransferStatusBadge } from "../components/transfer-status-badge";
 import type { FileRequest as FileRequestRecord } from "../data/files.server";
 import { type FileKind, kindsText } from "../lib/file-kinds";
@@ -99,7 +104,7 @@ export default function FileRequest({ loaderData }: Route.ComponentProps) {
         </div>
         <dl className="flex flex-col gap-4 text-sm lg:border-l lg:pl-6">
           <Fact label="Asked of">
-            {counterparty.name}
+            <CounterpartyLink counterparty={counterparty} />
             <span className="block text-muted-foreground">
               {counterpartyTypes[counterparty.type]}
             </span>
@@ -125,9 +130,11 @@ export default function FileRequest({ loaderData }: Route.ComponentProps) {
           <Fact label="Due">
             {fileRequest.dueOn ? formatDate(fileRequest.dueOn) : "No date"}
           </Fact>
-          <Fact label="Legal entity">{legalEntity?.name ?? "None"}</Fact>
+          <Fact label="Legal entity">
+            <LegalEntityName legalEntity={legalEntity} />
+          </Fact>
           <Fact label="Operations team">
-            {operationsTeam?.name ?? "None yet"}
+            <OperationsTeamName operationsTeam={operationsTeam} />
           </Fact>
         </dl>
       </div>
@@ -156,12 +163,9 @@ function Received({
               className="flex flex-wrap items-center gap-3 px-3 py-2.5"
             >
               <span className="min-w-0 flex-1 break-words">
-                <Link
-                  to={`/transfers/${answer.id}`}
-                  className="font-medium underline-offset-4 hover:underline"
-                >
+                <RecordLink to={`/transfers/${answer.id}`}>
                   {answer.title ?? kindsText(answer.kinds)}
-                </Link>
+                </RecordLink>
                 <span className="block text-muted-foreground">
                   {[
                     answer.title !== null && kindsText(answer.kinds),

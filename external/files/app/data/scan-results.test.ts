@@ -715,7 +715,7 @@ describe("who sees one that was Refused", () => {
       files: [{ refusal: "infected", malware: eicar }],
     });
     expect(await asOliver.readTransfer(id)).toBeUndefined();
-    expect((await asOliver.listTransfers()).transfers).toEqual([]);
+    expect((await asOliver.listEverything()).entries).toEqual([]);
   });
 
   it("is our staff, of one sent to us", async () => {

@@ -114,6 +114,13 @@ export const e2eConnection = {
   ssl: false,
 };
 
+/** The same as `files_erasure`: the `FilesErasureDatabase` link's properties. */
+export const e2eErasureConnection = {
+  ...e2eConnection,
+  user: "files_erasure",
+  password: "files_erasure",
+};
+
 /**
  * The stub's self-signed certificate, made before the suite starts, in a
  * git-ignored folder. The files are `@poc/stub/certificate`'s

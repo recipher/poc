@@ -54,8 +54,15 @@ export function expiryDateOf(
   kindsSent: readonly [FileKind, ...FileKind[]],
   sentAt: Date,
 ): string {
-  const last = new Date(`${ukDateOf(sentAt)}T00:00:00Z`);
-  const days = Math.min(...kindsSent.map((kind) => kinds[kind].days));
-  last.setUTCDate(last.getUTCDate() + days);
-  return last.toISOString().slice(0, 10);
+  return daysAfter(
+    ukDateOf(sentAt),
+    Math.min(...kindsSent.map((kind) => kinds[kind].days)),
+  );
+}
+
+/** The date `days` after `date`, each `YYYY-MM-DD`. */
+export function daysAfter(date: string, days: number): string {
+  const day = new Date(`${date}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
 }

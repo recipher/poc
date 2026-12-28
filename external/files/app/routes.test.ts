@@ -15,7 +15,12 @@ function filesAt(path: string) {
 
 describe("Files' routes", () => {
   it.each([
-    ["/", ["routes/sections.tsx", "routes/home.tsx"]],
+    ["/", ["routes/sections.tsx", "routes/to-do.tsx"]],
+    ["/everything", ["routes/sections.tsx", "routes/everything.tsx"]],
+    [
+      "/counterparties/worker/01KX",
+      ["routes/sections.tsx", "routes/counterparty.tsx"],
+    ],
     ["/transfers/new", ["routes/sections.tsx", "routes/new-transfer.tsx"]],
     ["/transfers/review", ["routes/transfer-review.ts"]],
     ["/transfers/uploads", ["routes/transfer-uploads.ts"]],
@@ -24,7 +29,7 @@ describe("Files' routes", () => {
     ["/transfers/01KX/erase", ["routes/transfer-erase.ts"]],
     ["/requests/01KX/erase", ["routes/file-request-erase.ts"]],
     ["/transfers/01KX", ["routes/sections.tsx", "routes/transfer.tsx"]],
-    ["/requests", ["routes/sections.tsx", "routes/file-requests.tsx"]],
+    ["/requests", ["routes/not-found.tsx"]],
     ["/requests/new", ["routes/sections.tsx", "routes/new-file-request.tsx"]],
     ["/requests/01KX", ["routes/sections.tsx", "routes/file-request.tsx"]],
     ["/your-files", ["routes/sections.tsx", "routes/your-files.tsx"]],

@@ -5,6 +5,7 @@ import { defineConfig, devices } from "@playwright/test";
 import {
   certificateFile,
   e2eConnection,
+  e2eErasureConnection,
   fgaFile,
   fgaStore,
   link,
@@ -69,6 +70,7 @@ export default defineConfig({
         SST_RESOURCE_FilesAuth: link(filesClient),
         SST_RESOURCE_SignOutRecord: link({ name: "poc-e2e-SignOutRecord" }),
         SST_RESOURCE_FilesDatabase: link(e2eConnection),
+        SST_RESOURCE_FilesErasureDatabase: link(e2eErasureConnection),
         // Its own bucket in Files' local storage, made by `e2e/storage.ts`.
         SST_RESOURCE_FilesStorage: link(localStorageLink(e2eBucket)),
         // The local OpenFGA's `files-e2e` store, with no credentials.

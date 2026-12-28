@@ -4,7 +4,14 @@ import { Link, Outlet, useLocation } from "react-router";
 
 import { RealFilesWarning } from "../components/real-files-warning";
 import { askFiles } from "../lib/files-data.server";
-import { fileRequestsPath, newFileRequestPath } from "../lib/file-requests";
+import {
+  everythingPath,
+  isFromEverything,
+  isRecordPage,
+  keptByEverything,
+} from "../lib/everything";
+import { newFileRequestPath } from "../lib/file-requests";
+import type { PageContext } from "../lib/staff-pages";
 import { takesRealFiles } from "../lib/stage.server";
 import { sendToUsPath, yourFilesPath } from "../lib/your-files";
 
@@ -12,8 +19,13 @@ import type { Route } from "./+types/sections";
 
 /** Each Section, and what the User has to be to have it. */
 const sections = [
-  { label: "Everything", path: "/", has: "staff" },
-  { label: "File requests", path: fileRequestsPath, has: "staff" },
+  { label: "To do", path: "/", has: "staff" },
+  {
+    label: "Everything",
+    path: everythingPath,
+    has: "staff",
+    keep: keptByEverything,
+  },
   { label: "Downloads", path: "/downloads", has: "administrator" },
   { label: "Your files", path: yourFilesPath, has: "counterparty" },
 ] as const;
@@ -42,18 +54,23 @@ export function loader({ context }: Route.LoaderArgs) {
 
 /**
  * Files' App header (ADR 0096) above every page: the Sections the User has,
- * when there's more than one, with Send files as the side whose page it is, or
- * Ask for files among the File requests, and the warning about real files off
- * production.
+ * when there's more than one, with what the User may start from the one the
+ * page is, and the warning about real files off production. A record's page is
+ * in the Section it was opened from, whose link goes back to it as it was.
  */
 export default function Sections({ loaderData }: Route.ComponentProps) {
   const { sends, counterparty, realFiles } = loaderData;
   const { pathname, search } = useLocation();
   const { sections: shown, current } = sectionsAt(
     sections.filter(({ has }) => loaderData[has]),
-    { pathname, search },
+    { pathname: sectionPath({ pathname, search }), search },
   );
-  const action = actionOf(current?.path, { sends, counterparty });
+  // A record's page has what may be started from it.
+  const actions = isRecordPage(pathname)
+    ? []
+    : actionsOf(current?.path, { sends, counterparty }).filter(
+        ({ path }) => path !== pathname,
+      );
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader
@@ -61,33 +78,59 @@ export default function Sections({ loaderData }: Route.ComponentProps) {
         sections={shown}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
         action={
-          action && pathname !== action.path ? (
-            <Button asChild>
-              <Link to={action.path}>{action.label}</Link>
-            </Button>
-          ) : undefined
+          actions.length > 0 && (
+            <div className="flex gap-2">
+              {actions.map(({ label, path }, i) => (
+                <Button
+                  key={path}
+                  variant={i < actions.length - 1 ? "outline" : undefined}
+                  asChild
+                >
+                  <Link to={path}>{label}</Link>
+                </Button>
+              ))}
+            </div>
+          )
         }
       />
       {!realFiles && <RealFilesWarning />}
       <main className="p-6">
-        <Outlet />
+        <Outlet
+          context={
+            { administrator: loaderData.administrator } satisfies PageContext
+          }
+        />
       </main>
     </div>
   );
 }
 
-/** What someone may start from the Section at `path`, if anything. */
-function actionOf(
+/** Where a page is, among the Sections. */
+const sectionPath = ({
+  pathname,
+  search,
+}: {
+  pathname: string;
+  search: string;
+}) =>
+  isRecordPage(pathname)
+    ? isFromEverything(search)
+      ? everythingPath
+      : "/"
+    : pathname;
+
+/** What someone may start from the Section at `path`, the main one last. */
+function actionsOf(
   path: string | undefined,
   { sends, counterparty }: { sends: boolean; counterparty: boolean },
-): { label: string; path: string } | undefined {
+): { label: string; path: string }[] {
   if (path === yourFilesPath) {
-    return counterparty
-      ? { label: "Send files", path: sendToUsPath }
-      : undefined;
+    return counterparty ? [{ label: "Send files", path: sendToUsPath }] : [];
   }
-  if (!sends) return undefined;
-  return path === fileRequestsPath
-    ? { label: "Ask for files", path: newFileRequestPath }
-    : { label: "Send files", path: "/transfers/new" };
+  return sends && path !== undefined
+    ? [
+        { label: "Ask for files", path: newFileRequestPath },
+        { label: "Send files", path: "/transfers/new" },
+      ]
+    : [];
 }

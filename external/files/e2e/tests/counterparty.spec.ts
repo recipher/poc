@@ -100,7 +100,7 @@ test("a Worker is told why what they sent was Refused, and the team sees that it
   );
 
   const olivia = await pageOf(browser, "olivia");
-  await open(olivia, filesUrl);
+  await open(olivia, `${filesUrl}/everything`);
   await olivia.getByRole("link", { name: title }).click();
   await expect(olivia.getByRole("alert")).toContainText(
     `Ask ${recipient.name} to send them all again`,

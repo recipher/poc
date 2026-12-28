@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { storageClient } from "../app/data/file-storage.server.ts";
 import { filesDataOf, oliver, upload } from "../app/test/data.ts";
 import { keysIn, testStorage } from "../app/test/storage.ts";
+import { localSeed } from "../db/seed.ts";
+import { seededTransfers, statusOf } from "../db/seeded-transfers.ts";
 import type { DB } from "../db/types.ts";
 import { answerFor, eicar } from "./answers.ts";
 import { startScanner } from "./scanner.ts";
@@ -73,6 +75,40 @@ describe("the stand-in scanner", () => {
       new GetObjectCommand({ Bucket: storage.link.bucket, Key }),
     );
     expect(await Body!.transformToString()).toBe("Ordinary, and not the first");
+  });
+
+  it("carries on past a seeded one whose file isn't there, which ends Refused", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    // As the owner, as every seed runs.
+    await localSeed(await testDb<DB>({ owner: true }));
+    start();
+    const id = await sentHolding("Ordinary, beside seeded ones");
+
+    expect(await ended(id)).toMatchObject({ status: "available" });
+    await vi.waitFor(
+      async () =>
+        expect(
+          await db
+            .selectFrom("transfers")
+            .select("id")
+            .where("status", "=", "checking")
+            .execute(),
+        ).toEqual([]),
+      { timeout: 8000, interval: 50 },
+    );
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining("The stand-in scanner: The specified key"),
+    );
+    const seeded = seededTransfers.find(
+      (each) => statusOf(each) === "checking",
+    )!;
+    expect(
+      await db
+        .selectFrom("transfers")
+        .select("status")
+        .where("id", "=", seeded.id)
+        .executeTakeFirst(),
+    ).toEqual({ status: "refused" });
   });
 
   it.each([
