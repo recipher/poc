@@ -27,11 +27,21 @@ const verbs = {
   restore: { failed: "restore", done: "Restored" },
 };
 
-function verbsFor(submitted: FormData) {
+/** What a form's toasts say: `failed` before why it failed. */
+export interface Said {
+  done: string;
+  failed: string;
+}
+
+/** What a Holiday's form says, naming it by its `name`. */
+function holidaySaid(submitted: FormData): Said {
   const intent = submitted.get("intent");
-  return intent === "add" || intent === "remove" || intent === "restore"
-    ? verbs[intent]
-    : verbs.save;
+  const { done, failed } =
+    intent === "add" || intent === "remove" || intent === "restore"
+      ? verbs[intent]
+      : verbs.save;
+  const name = submitted.get("name");
+  return { done: `${done} ${name}`, failed: `Couldn't ${failed} ${name}` };
 }
 
 /**
@@ -83,7 +93,7 @@ function isRedirect(value: unknown): value is Response {
 /**
  * Runs a route's server action for its `clientAction`, and says how the
  * submission went, naming what it did and the record its form's `name`
- * names.
+ * names, or as `saidOf` words it from the form.
  *
  * - **Saved**: every save redirects, so a redirect, returned or thrown (as
  *   React Router throws a server action's), shows a success toast, "Added
@@ -102,28 +112,25 @@ function isRedirect(value: unknown): value is Response {
 export async function toastSubmission<T>(
   serverAction: () => Promise<T>,
   request: Request,
+  saidOf: (submitted: FormData) => Said = holidaySaid,
 ) {
   // A clone, as the server action still has to read the body.
   const form = await request.clone().formData();
-  const verbs = verbsFor(form);
-  const done = `${verbs.done} ${form.get("name")}`;
-  return toastUnexpectedFailure(
-    async () => {
-      try {
-        const result = await serverAction();
-        if (isSavedWithNote(result)) {
-          toastSuccess(`${done}: ${result.saved.note}`);
-          return redirect(result.saved.to);
-        }
-        if (isRedirect(result)) toastSuccess(done);
-        return result as Exclude<T, SavedWithNote>;
-      } catch (error) {
-        if (isRedirect(error)) toastSuccess(done);
-        throw error;
+  const { done, failed } = saidOf(form);
+  return toastUnexpectedFailure(async () => {
+    try {
+      const result = await serverAction();
+      if (isSavedWithNote(result)) {
+        toastSuccess(`${done}: ${result.saved.note}`);
+        return redirect(result.saved.to);
       }
-    },
-    `Couldn't ${verbs.failed} ${form.get("name")}`,
-  );
+      if (isRedirect(result)) toastSuccess(done);
+      return result as Exclude<T, SavedWithNote>;
+    } catch (error) {
+      if (isRedirect(error)) toastSuccess(done);
+      throw error;
+    }
+  }, failed);
 }
 
 /**

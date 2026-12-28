@@ -10,6 +10,7 @@ import {
   type CountryYearSnapshotEvent,
   type HolidaysEvent,
   type SnapshotHoliday,
+  type WorkingWeekEvent,
 } from "@poc/events";
 import { addToOutbox } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
@@ -18,8 +19,12 @@ import type { Kysely, Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { snapshotRegions } from "../lib/snapshot-regions.ts";
 
-/** The Events Holidays' outbox holds: `Sync finished`, and the snapshots. */
-export type HolidaysOutboxEvent = HolidaysEvent | CountryYearSnapshotEvent;
+/**
+ * The Events Holidays' outbox holds: `Sync finished`, the snapshots, and
+ * the Working weeks' (`working-weeks.server.ts`).
+ */
+export type HolidaysOutboxEvent =
+  HolidaysEvent | CountryYearSnapshotEvent | WorkingWeekEvent;
 
 /**
  * Bumps `country`'s `year` to its next version, locking its row (and adding
