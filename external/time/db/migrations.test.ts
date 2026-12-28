@@ -2896,6 +2896,37 @@ describe("the template a Policy was adopted from, stored", () => {
   });
 });
 
+describe("the version of its template a Policy has dealt with, stored", () => {
+  const migration = migrations["2026123660_add_policies_template_dealt_with"]!;
+
+  it("leaves each Policy there is with none, lets the server before clear its template alone, and goes down again", async () => {
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    const set = (dealtWith: number | null) =>
+      sql`
+        update policies
+        set template_code = 'US', template_version = 1,
+          template_dealt_with = ${dealtWith}
+        where country is null
+      `.execute(owner);
+    expect(
+      await owner
+        .selectFrom("policies")
+        .select("id")
+        .where("templateDealtWith", "is not", null)
+        .execute(),
+    ).toEqual([]);
+    await expect(set(0)).rejects.toThrow(/template_dealt_with_check/);
+    await set(2);
+    await sql`
+      update policies set template_code = null, template_version = null
+      where country is null
+    `.execute(owner);
+    await sql`update policies set template_dealt_with = null`.execute(owner);
+  });
+});
+
 describe("scaling an Allowance up, stored", () => {
   const migration = migrations["2026123640_add_scales_up"]!;
 

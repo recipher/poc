@@ -425,6 +425,14 @@ const writes: Record<string, Write> = {
     if (!policyId) return policyGone;
     return answerOf(await policies.setFullTimeWeek(policyId, parsed.data));
   },
+  // The version its page showed, which may no longer be the newest.
+  async "deal-with-template"(policies, { version = "" }, policyId) {
+    if (!/^[1-9]\d{0,8}$/.test(version)) return undefined;
+    if (!policyId) return policyGone;
+    const marked = await policies.dealWithTemplate(policyId, Number(version));
+    if (marked.ok) return { ok: true };
+    return marked.failure === "notFound" ? policyGone : undefined;
+  },
   async "remove-policy"(policies, _values, policyId) {
     if (!policyId) return policyGone;
     return answerOf(await policies.removePolicy(policyId));

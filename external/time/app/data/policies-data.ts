@@ -246,6 +246,16 @@ export type AddPolicyWithResult =
  */
 export type RemovePolicyResult = Result<undefined, "notFound" | "notEmpty">;
 
+/**
+ * What marking a version of a Policy's template as dealt with did, or why it
+ * refused: there's no such Policy in use (`notFound`), or its template, if
+ * it's from one, has no such version (`noSuchVersion`).
+ */
+export type DealWithTemplateResult = Result<
+  Policy,
+  "notFound" | "noSuchVersion"
+>;
+
 /** A Policy as its page shows it: its layer, its Leave year and the Types it sets. */
 export interface Policy {
   id: string;
@@ -275,6 +285,11 @@ export interface Policy {
   fullTimeWeek: FullTimeWeek | null;
   /** The template it was adopted from, or `null` for one that wasn't. */
   template: TemplateOrigin | null;
+  /**
+   * The newest version of that template an Administrator has dealt with
+   * since, or `null` for none.
+   */
+  templateDealtWith: number | null;
 }
 
 /** A Policy as the list of Policies shows it. */
@@ -288,6 +303,8 @@ export interface ListedPolicy {
   accountArchived: boolean;
   /** How many Workers, Archived ones aside, it's a layer of. */
   workers: number;
+  /** Whether its template has a version newer than it was adopted from or has dealt with. */
+  newerTemplate: boolean;
 }
 
 /** A page of the Workers under a Policy, and how many there are. */
@@ -434,6 +451,16 @@ export interface PoliciesData {
    * no Account Policy in use under it. Adding it again revives it.
    */
   removePolicy(id: string): Promise<RemovePolicyResult>;
+  /**
+   * Marks `version` of the template the Policy with `id` was adopted from as
+   * dealt with, by the User, with an Edited Change, so nobody is told of it
+   * again until there's a newer one. It changes nothing else. A version no
+   * newer than it was adopted from or has dealt with writes nothing.
+   */
+  dealWithTemplate(
+    id: string,
+    version: number,
+  ): Promise<DealWithTemplateResult>;
   /**
    * Withdraws the Type with `typeId` in the Country Policy with `policyId`,
    * by the User, as `setPolicyType` sets one: its Workers aren't offered it

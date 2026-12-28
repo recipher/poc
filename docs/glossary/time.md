@@ -77,7 +77,7 @@ A **Policy** for one **Account**'s **Workers** in one **Country**, below that **
 _Avoid_: Client policy, company policy, custom policy
 
 **Country template**:
-The **Country Policy** we suggest for a **Country**, from its statutory minimum on a date, with its sources and what it can't hold. It is in force for nobody: an **Administrator** adopts it, which makes an ordinary **Country Policy** of their own that no later version changes. A newer version is shown beside that Policy, with what differs. No template has been legally reviewed unless it says so.
+The **Country Policy** we suggest for a **Country**, from its statutory minimum on a date, with its sources and what it can't hold. It is in force for nobody: an **Administrator** adopts it, which makes an ordinary **Country Policy** of their own that no later version changes. A newer version is shown beside that Policy, with what changed in it, until an **Administrator** marks it as dealt with. No template has been legally reviewed unless it says so.
 _Avoid_: Statutory policy, default policy, starter policy, preset, catalogue
 
 **Effective Policy**:

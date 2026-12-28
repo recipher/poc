@@ -31,6 +31,7 @@ import { allowanceInFullText } from "../lib/steps-text";
 import { sectionPaths } from "../lib/sections";
 import { durationText } from "../lib/timesheet";
 import { settingsOfChange } from "../lib/type-settings/index";
+import { NewerTemplateNote } from "./newer-template";
 import { PolicyGrid } from "./policy-grid";
 import { TemplateComparison } from "./template-comparison";
 
@@ -184,6 +185,15 @@ function fieldsOf({
       },
     },
     template: { label: "Adopted from", format: templateChangeValue },
+    templateDealtWith: {
+      label: "Newer template dealt with",
+      format: (value) =>
+        value === null || value === undefined
+          ? "None"
+          : typeof value === "number"
+            ? `Version ${value}`
+            : rawValue(value),
+    },
     name: { label: "Name" },
     family: {
       label: "Family",
@@ -230,7 +240,7 @@ function RemovePolicy({ name }: { name: string }) {
 
 /**
  * A Policy's page, at whichever layer: its heading, how many Workers it's
- * a layer of, then its grid, its Changes or how it differs from its
+ * a layer of, what's new in its template since, then its grid, its Changes or how it differs from its
  * Country's template, where it has one, and under the grid a Country
  * Policy's Account Policies and the Workers under it, a page at a time, with
  * the Leave year each is in and their Entitlements, each opening that Worker
@@ -249,6 +259,7 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
     changes,
     comparable,
     comparison,
+    newer,
   } = data;
   const policy = stack.at(-1)!;
   const { pathname } = useLocation();
@@ -273,6 +284,7 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
         </div>
         {removable && !comparison && <RemovePolicy name={policy.name} />}
       </header>
+      {newer && <NewerTemplateNote name={policy.name} {...newer} />}
       <div>
         <TabBar
           label="This Policy"
