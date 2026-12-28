@@ -4,7 +4,7 @@ Status: Proposed
 
 Most people on the other side of a **Transfer** rarely open the **Shell**, and its files go after 30 or 90 days ([0113](./0113-files-expire-in-30-or-90-days-an-administrator-may-erase-sooner-and-their-history-ends-after-six-years.md)). An **In-app** **Notification** alone could reach them too late. But an email can't be taken back when its Transfer is **Recalled**, and what it says may be about someone's pay. So **Files' Notifications go by email as well unless a User turns that off, never say what was sent, and can't be turned off at all when they are about a possible breach.**
 
-**No Notification carries a title, message, file name or File kind**, on either **Channel**. It says who sent or asked, how many files, the **Legal Entity** when it's for our staff, and any due date: "UK Operations sent you 2 files." It opens the record as it is now, so an old one may open a Recalled Transfer with no title. Our staff land on the record's own page, or, for an **Administrator** told of a **Misdelivery**, on it in the list of them. A **Counterparty** lands at the record on the one page that holds all of theirs.
+**No Notification carries a title, message, file name or File kind**, on either **Channel**. It says who sent or asked, how many files, the **Legal Entity** when it's for our staff, and any due date: "UK Operations sent you 2 files." It opens the record as it is now, so an old one may open a Recalled Transfer with no title. Our staff land on the record's own page, **Administrators** told of a **Misdelivery** included, as the list of them can open one only on the page of the list it's on. A **Counterparty** lands on the one page that holds all of theirs.
 
 **Email is on by default for Files**, where [0032](./0032-notification-preferences-live-in-novu-one-workflow-per-app.md) has it off for every other **App**. A User may still turn off either Channel.
 
@@ -26,6 +26,8 @@ Most people on the other side of a **Transfer** rarely open the **Shell**, and i
 | Becomes a Misdelivery                               | Administrators                                                                                                      |
 | Someone says they can't confirm they deleted copies | Administrators, without the note                                                                                    |
 | Asked to delete copies                              | Each person still on the receiving side who made a **Download** of it, in place of the message that it was Recalled |
+
+**Built so**: a sender who has left their side isn't told that someone else recalled what they sent, as they can't open it. Administrators told in place of a team are told why. An Administrator who is also on the receiving side is still told of a Misdelivery, as an Administrator: they can see every one. Someone on both of the lists told is told once, as one of their side.
 
 Nobody is told of a Transfer being **Collected**, **Expired** or Recalled while **Checking**, nor of a File request being **Completed**.
 

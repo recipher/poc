@@ -2,7 +2,7 @@
 
 Novu makes, stores and delivers Notifications ([ADR 0020](../adr/0020-notifications-go-through-novu-cloud-in-the-eu.md)). Deployed stages with Novu use Novu Cloud in the EU; `npm run dev` and e2e use a Novu running in Docker on your machine ([ADR 0022](../adr/0022-local-dev-and-e2e-run-novu-in-docker.md)). The Shell's server, the Inbox's, Settings' and `InboxSubscriber` reach it through the `Novu` link: an environment's secret key, its application identifier, its API and socket URLs, and `email`, whether it sends email (`infra/novu.ts`).
 
-Notifications reach a User in the app and, where their Notification preferences turn Email on, by email ([ADR 0032](../adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)). Novu sends the email too: to Mailpit, on your machine, locally and in e2e, and, on a stage that has [turned email on](#a-stages-novu), through Novu Cloud's demo email integration (`qa`, [ADR 0046](../adr/0046-qa-sends-email-by-novu-clouds-demo-email-integration.md)) or Amazon SES in `eu-west-2`. Email is opt-in per stage. Stages without Novu send no email.
+Notifications reach a User in the app and, where their Notification preferences turn Email on, by email ([ADR 0032](../adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)). For Files, Email is on until they turn it off, and what's about a possible breach always goes both ways ([ADR 0116](../adr/0116-files-tells-each-person-by-email-unless-they-turn-it-off-never-a-title-and-a-possible-breach-always.md)). Novu sends the email too: to Mailpit, on your machine, locally and in e2e, and, on a stage that has [turned email on](#a-stages-novu), through Novu Cloud's demo email integration (`qa`, [ADR 0046](../adr/0046-qa-sends-email-by-novu-clouds-demo-email-integration.md)) or Amazon SES in `eu-west-2`. Email is opt-in per stage. Stages without Novu send no email.
 
 ## The local Novu
 
@@ -22,6 +22,8 @@ Novu's community Docker Compose, without its dashboard, in `packages/inbox/compo
 | `novu:down` | stops the containers (`-- -v` deletes their data, and with it the keys) |
 
 ## A stage's Novu
+
+Novu Cloud is on its **Team plan**, for all its environments together: 100 workflows, 250,000 workflow runs a month (then $1.20 a thousand), 600 triggers a second, 10 environments, and Notifications kept for 90 days ([Novu's pricing](https://novu.co/pricing/)). We set up 10 workflows, and each User told is one run, whichever Channels it goes on.
 
 `qa` uses Novu Cloud's Dev environment (EU), and production its Prod environment once production has a Shell. Each gets the `Novu` link from two SST secrets, set by whoever sets the stage up, from the environment's API Keys page in Novu's dashboard (`https://eu.dashboard.novu.co`):
 
@@ -43,7 +45,7 @@ To turn email on for a stage, add it to `emailStages` (`{ qa: "novu-demo" }`, `"
 **Email by Novu's demo integration** (`"novu-demo"`, [ADR 0046](../adr/0046-qa-sends-email-by-novu-clouds-demo-email-integration.md)). Every Novu Cloud environment starts with a demo email integration (`novu-email`). The deploy makes it active and the email Channel's primary one, and fails if the environment has none. It creates no AWS resources and needs no domain. It has two limits, so treat it as a smoke test of email, not email testers can read:
 
 - **It emails only the Novu account's own address**, the one that owns the environment in Novu's dashboard. Novu logs email to anyone else as failed. To see an email on `qa`, sign in as a User with that email, turn Email on for an App in Settings, and make a Change that tells you. An Email change's confirmation arrives only if the new address is that one.
-- **At most 300 emails a month.** Past that, Novu fails the email steps. In-app Notifications carry on.
+- **At most 300 emails a month**, which Files' Notifications count towards from the start, as their Email is on by default. Past that, Novu fails the email steps. In-app Notifications carry on.
 
 Email comes from Novu's demo sender. Switching the stage to `"ses-existing"` or `"ses"` later makes our SES integration primary on its next deploy, and the demo one is left, unused.
 
@@ -64,6 +66,6 @@ Email is sent as `Pock <notifications@<domain>>`. Production has no domain yet, 
 
 **SES's production access.** The account's SES in `eu-west-2` has production access, out of SES's sandbox, so it sends to any address without verifying it first. Bounces and complaints aren't handled yet.
 
-**Every deploy of a stage with Novu sets its environment up**, on the deploying machine, before anything that links `Novu`: HMAC on for its in-app integration; on a stage that sends email, its email integration made active and the email Channel's primary one (the demo integration, or our SES integration created or updated with the IAM user's key); every workflow (`holidays-sync-finished`, `worker-changed`, `account-changed`, `time-off`, `email-changed` and `email-change-confirmation`) created or updated, and the retired `record-changed` deleted (`setUpNovu`, `packages/inbox/novu/setup.ts`). Novu's API can switch HMAC on but can't report it to an API key, so setting it on every deploy is the only guarantee. If Novu refuses, the deploy fails there. `sst diff` doesn't run it.
+**Every deploy of a stage with Novu sets its environment up**, on the deploying machine, before anything that links `Novu`: HMAC on for its in-app integration; on a stage that sends email, its email integration made active and the email Channel's primary one (the demo integration, or our SES integration created or updated with the IAM user's key); every workflow (`holidays-sync-finished`, `worker-changed`, `account-changed`, `time-off`, `files-changed`, `files-critical`, `email-changed`, `email-change-confirmation`, `email-change-started` and `email-change-refused`) created or updated, and the retired `record-changed` deleted (`setUpNovu`, `packages/inbox/novu/setup.ts`). Novu's API can switch HMAC on but can't report it to an API key, so setting it on every deploy is the only guarantee. If Novu refuses, the deploy fails there. `sst diff` doesn't run it.
 
 **Prod, unchecked.** Novu's docs say a Production environment is view-only for workflows: they're made in Development and published to Production. Novu's open-source API has no such guard on `/v2/workflows`, but Novu Cloud may. Whether Cloud lets the setup step create the workflows directly with Prod's key is untested until production gets a Shell. If it refuses, the production deploy fails at the setup step, and the fix is to publish from Dev instead: with Dev's secret key, `PUT /v2/workflows/<workflow>/sync` (for each workflow) with `{ "targetEnvironmentId": "<Prod's _id>" }` (Prod's `_id` is in `GET /v1/environments`). HMAC can be set directly with Prod's key either way, since integrations belong to each environment.

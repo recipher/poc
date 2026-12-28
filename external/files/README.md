@@ -408,7 +408,7 @@ It takes a few minutes, or up to an hour if scans don't come, and exits with 1 i
 
 ## Events and Nudges
 
-Files announces what happened to a **Transfer** or **File request**, and never what was in it ([ADR 0117](../../docs/adr/0117-files-announces-what-happened-to-a-transfer-never-what-was-in-it.md)). Each write adds its Event to the outbox in its own transaction, by `app/data/files-events.server.ts`, and publishes it once that commits. Their shapes, and who each is for, are in [`@poc/events`](../../packages/events/README.md#files-events).
+Files announces what happened to a **Transfer** or **File request**, and never what was in it ([ADR 0117](../../docs/adr/0117-files-announces-what-happened-to-a-transfer-never-what-was-in-it.md)). Each write adds its Event to the outbox in its own transaction, by `app/data/files-events.server.ts`, and publishes it once that commits. Their shapes are in [`@poc/events`](../../packages/events/README.md#files-events). The Inbox turns them into Notifications, and [its README](../../packages/inbox/README.md#a-transfer-or-file-request) says whom it tells.
 
 - **None carries** a title, message, file name, **File kind**, reason or note. `files-events.test.ts` has Files announce every one, and looks for all of those in each.
 - **Only `Transfer became a Misdelivery` and `Copies to delete` give away that it's a Misdelivery**. The first is for **Administrators**, and the second says so only by asking for copies to be deleted. `Transfer recalled` never says so.
