@@ -1778,7 +1778,7 @@ tests:
       - { user: app:worker, relation: viewer_app, object: app:files }
       - {
           user: user:opal@example.com,
-          relation: operations_team_member,
+          relation: operations_member,
           object: app:files,
         }
       - {

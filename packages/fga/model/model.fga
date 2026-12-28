@@ -34,7 +34,7 @@ type app
     define workforce_manager: [user]
     # On app:files, written by Entities while a User is a member of any
     # Operations team (ADR 0109).
-    define operations_team_member: [user]
+    define operations_member: [user]
     # On app:files and app:entities, written by Entities while a User is a
     # member of any Payroll provider (ADR 0110).
     define payroll_provider_member: [user]
@@ -46,7 +46,7 @@ type app
     define creator: member from account_app or workforce_manager
     # Everyone an App shares with the one that names it in viewers_of.
     define shared_view: member or member from viewer_app or account_member or payroll_manager or workforce_manager or shared_view from viewers_of or administrator from platform
-    define can_view: shared_view or operations_team_member or payroll_provider_member
+    define can_view: shared_view or operations_member or payroll_provider_member
     define can_create: creator or administrator from platform
     # Every User, and only every User, on an App whose Tools anyone may use.
     # It grants no viewing.
