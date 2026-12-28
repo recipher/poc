@@ -9,6 +9,7 @@ import {
   offCycleDetailTypes,
   operationsTeamAnnouncedDetailType,
   operationsTeamDetailTypes,
+  overseasBasis,
   payrollProviderAnnouncedDetailType,
   payrollProviderDetailTypes,
   supplementaryCycleAnnouncedDetailType,
@@ -29,7 +30,7 @@ import {
 } from "@poc/events";
 import type { ChangeFields } from "@poc/history";
 import type { Kysely } from "kysely";
-import { jsonArrayFrom } from "kysely/helpers/postgres";
+import { jsonArrayFrom, jsonBuildObject } from "kysely/helpers/postgres";
 
 import type { DB } from "../../db/types.ts";
 
@@ -71,11 +72,12 @@ const ownColumns = {
 
 /**
  * What an Event carries of a record beside its columns, by its table: an
- * Operations team's and a Payroll provider's members.
+ * Operations team's and a Payroll provider's members, and a Payroll
+ * provider's Overseas basis.
  */
 const ownParts: Partial<Record<SupportingTable, readonly string[]>> = {
   operationsTeams: ["members"],
-  payrollProviders: ["members"],
+  payrollProviders: ["members", "overseasBasis"],
 };
 
 /**
@@ -123,6 +125,23 @@ export async function supportingRecordsIn<Table extends SupportingTable>(
               .orderBy("email"),
           ).as("members"),
         )
+        // Its Overseas basis (ADR 0118), without the reference and note,
+        // which never leave Entities, or none for one judged for another
+        // Country.
+        .select((eb) =>
+          eb
+            .case()
+            .whenRef("overseasBasisCountry", "=", "country")
+            .then(
+              jsonBuildObject({
+                country: eb.ref("overseasBasisCountry"),
+                reviewDate: eb.ref("overseasBasisReviewDate"),
+              }),
+            )
+            .else(null)
+            .end()
+            .as("overseasBasis"),
+        )
         .$if(ids !== undefined, (qb) => qb.where("id", "in", ids!))
         .orderBy("id")
         .execute(),
@@ -154,7 +173,9 @@ export async function supportingRecordsIn<Table extends SupportingTable>(
 
 /**
  * Of a Change's `before`, only the fields of `table` its Events carry, or
- * none if that leaves none.
+ * none if that leaves none. Of an Overseas basis, only what `@poc/events`
+ * gives a field: a Change holds its reference and note, which `before`,
+ * having no schema of its own, would let out (ADR 0118).
  */
 function carriedBefore(table: SupportingTable, before: ChangeFields | null) {
   const carried: readonly string[] = [
@@ -163,7 +184,14 @@ function carriedBefore(table: SupportingTable, before: ChangeFields | null) {
     "archived",
   ];
   const kept = Object.fromEntries(
-    Object.entries(before ?? {}).filter(([field]) => carried.includes(field)),
+    Object.entries(before ?? {})
+      .filter(([field]) => carried.includes(field))
+      .map(([field, value]) => [
+        field,
+        field === "overseasBasis"
+          ? overseasBasis.nullable().parse(value)
+          : value,
+      ]),
   );
   return Object.keys(kept).length > 0 ? { before: kept } : {};
 }

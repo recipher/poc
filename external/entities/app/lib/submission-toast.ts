@@ -42,6 +42,15 @@ const verbs = {
     failed: "renew the members of",
     done: (name) => `Renewed every member of ${name}`,
   },
+  // Its Overseas basis, named by the Payroll provider.
+  "record-basis": {
+    failed: "save the overseas basis of",
+    done: (name) => `Saved the overseas basis of ${name}`,
+  },
+  "remove-basis": {
+    failed: "remove the overseas basis of",
+    done: (name) => `Removed the overseas basis of ${name}`,
+  },
   archive: { failed: "archive", done: (name) => `Archived ${name}` },
   restore: { failed: "restore", done: (name) => `Restored ${name}` },
   "make-default": {

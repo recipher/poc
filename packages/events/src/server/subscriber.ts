@@ -277,7 +277,8 @@ export interface SubscriberOptions<DB> extends BufferedOptions {
  * about a Pay run, Settings' `Email changed`, and Holidays' Country-year
  * snapshots.
  * Any other (Holidays' `Sync finished`, which no App with a database needs,
- * Entities' `Payroll provider memberships ending`, which is a reminder,
+ * Entities' `Payroll provider memberships ending` and `Overseas basis review
+ * due`, which are reminders,
  * Worker's and Account's `Email change requested`, which only Settings' own
  * handler takes, or Settings' `Email change refused`, which only the Inbox
  * tells anyone of) is logged and acknowledged. While `paused`, it hands

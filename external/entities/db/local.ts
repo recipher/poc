@@ -65,6 +65,8 @@ export const entities: LocalApp = {
       "pay_groups.updated_by": "Author",
       "payroll_providers.kind": "PayrollProviderKind",
       "payroll_providers.country": "Country",
+      "payroll_providers.overseas_basis_kind": "OverseasBasisKind | null",
+      "payroll_providers.overseas_basis_country": "Country | null",
       "payroll_providers.created_by": "Author",
       "payroll_providers.updated_by": "Author",
       "operations_teams.country": "Country",
@@ -101,6 +103,7 @@ export const entities: LocalApp = {
     },
     imports: {
       Author: "@poc/db#Author",
+      OverseasBasisKind: "../app/lib/overseas-basis.ts#OverseasBasisKind",
       Country: "@poc/ui/lib/countries#Country",
       PayFrequency: "../app/lib/pay-groups.ts#PayFrequency",
       PayDateRuleKind: "../app/lib/pay-groups.ts#PayDateRuleKind",

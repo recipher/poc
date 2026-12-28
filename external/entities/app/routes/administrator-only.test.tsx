@@ -28,6 +28,7 @@ import { action as editPayGroup } from "./pay-group-edit";
 import { action as addPayGroup } from "./pay-group-new";
 import { action as archivePayrollProvider } from "./payroll-provider";
 import { action as changePayrollProviderMembers } from "./payroll-provider-members";
+import { action as changeOverseasBasis } from "./payroll-provider-overseas-basis";
 import { action as addSupplementaryCycle } from "./supplementary-cycle-new";
 import { action as archiveSupplementaryCycle } from "./legal-entity-supplementary-cycles";
 import { action as editPayrollProvider } from "./payroll-provider-edit";
@@ -123,6 +124,10 @@ describe("a User who isn't an Administrator", () => {
     ["the Payroll providers list", "/providers"],
     ["a Payroll provider", `/providers/${recipherPayroll}`],
     ["a Payroll provider's Members", `/providers/${recipherPayroll}/members`],
+    [
+      "a Payroll provider's Overseas basis",
+      `/providers/${recipherPayroll}/overseas-basis`,
+    ],
     ["a Payroll provider's Holidays", `/providers/${recipherPayroll}/holidays`],
     ["a Payroll provider's Changes", `/providers/${recipherPayroll}/changes`],
     ["Add payroll provider", "/providers/new"],
@@ -215,6 +220,11 @@ describe("a User who isn't an Administrator", () => {
     [
       "changing a Payroll provider's members",
       changePayrollProviderMembers,
+      { id: recipherPayroll },
+    ],
+    [
+      "changing a Payroll provider's Overseas basis",
+      changeOverseasBasis,
       { id: recipherPayroll },
     ],
     [

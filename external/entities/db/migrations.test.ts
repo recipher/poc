@@ -215,6 +215,54 @@ describe("the Payroll provider members migration", () => {
   });
 });
 
+describe("the Overseas basis migration", () => {
+  const overseasBasis =
+    migrations["2026122802_add_payroll_provider_overseas_basis"]!;
+  /** Liffey Payroll Bureau, seeded, in Ireland. */
+  const liffey = "01KJ4M8Z2B3W5Q6R7T8V9PP004";
+  const basis = {
+    overseasBasisKind: "idta",
+    overseasBasisReference: "DPA-14",
+    overseasBasisCountry: "IE",
+    overseasBasisReviewDate: "2027-09-30",
+  } as const;
+
+  it("gives every Payroll provider none, and can be undone", async () => {
+    await rolledBack(async (trx) => {
+      await overseasBasis.down!(trx);
+      await overseasBasis.up(trx);
+
+      const kinds = await trx
+        .selectFrom("payrollProviders")
+        .select("overseasBasisKind as kind")
+        .execute();
+      expect(kinds.length).toBeGreaterThan(0);
+      expect(kinds.every(({ kind }) => kind === null)).toBe(true);
+    });
+  });
+
+  it.each([
+    ["no reference, but for adequacy", { overseasBasisReference: null }],
+    ["no note, for other", { overseasBasisKind: "other" }],
+    ["no review date", { overseasBasisReviewDate: null }],
+    ["the UK as its Country", { overseasBasisCountry: "GB" }],
+    ["a note and no kind", { overseasBasisKind: null }],
+  ] as const)("refuses one with %s", async (_, wrong) => {
+    await rolledBack(async (trx) => {
+      const set = (values: object) =>
+        trx
+          .updateTable("payrollProviders")
+          .set(values)
+          .where("id", "=", liffey)
+          .execute();
+      await set(basis);
+      await expect(set({ ...basis, ...wrong })).rejects.toThrow(
+        /payroll_providers_overseas_basis_check/,
+      );
+    });
+  });
+});
+
 describe("the default Milestone sets", () => {
   const payDate = {
     name: "Pay date",

@@ -22,6 +22,12 @@ import type {
 import { todayInUk } from "../lib/uk-days.ts";
 import { ulid } from "../lib/ulid.ts";
 import type { MemberOptions } from "./member-writes.server.ts";
+import {
+  createOverseasBasisData,
+  noOverseasBasis,
+  overseasBasisIn,
+  type OverseasBasisData,
+} from "./overseas-basis.server.ts";
 import type { PayrollProviderInput } from "./payroll-provider-input.server.ts";
 import {
   createPayrollProviderMembersData,
@@ -70,7 +76,8 @@ export type EditPayrollProviderResult =
  * What Entities' loaders read and its actions write of its Payroll
  * providers, for one request's User.
  */
-export interface PayrollProvidersData extends PayrollProviderMembersData {
+export interface PayrollProvidersData
+  extends PayrollProviderMembersData, OverseasBasisData {
   /**
    * Page `page` (1 by default) of the Payroll providers whose name
    * contains `query`, ignoring case, by name, Country and then id, `size`
@@ -124,7 +131,9 @@ export interface PayrollProvidersData extends PayrollProviderMembersData {
    * version check. Refused, as adding is, if another Payroll provider,
    * Archived or not, has its name in its Country. Its kind says which
    * domains its members must be at (ADR 0110), so that can't change while it
-   * has members, and one made Internal keeps none of its own domains.
+   * has members, and one made Internal keeps none of its own domains. A
+   * new Country ends its Overseas basis, which was judged for the old one
+   * (ADR 0118), in the same Change.
    */
   editPayrollProvider(
     id: string,
@@ -224,6 +233,7 @@ export function createPayrollProvidersData(
 
   return {
     ...createPayrollProviderMembersData(db, author, publisher, members),
+    ...createOverseasBasisData(db, author, publisher, members),
 
     async searchPayrollProviders(
       query,
@@ -356,11 +366,14 @@ export function createPayrollProvidersData(
                 };
               }
             }
+            const { overseasBasis } = await overseasBasisIn(trx, id);
+            const moved = current.country !== input.country;
             const row = await trx
               .updateTable("payrollProviders")
               .set({
                 ...input,
                 ...(input.kind === "internal" && { domains: [] }),
+                ...(moved && noOverseasBasis),
                 ...updatedByAuthor,
               })
               .where("id", "=", id)
@@ -373,10 +386,12 @@ export function createPayrollProvidersData(
               before: {
                 ...payrollProviderChangeFields(current),
                 domains: current.domains,
+                overseasBasis,
               },
               after: {
                 ...payrollProviderChangeFields(row),
                 domains: row.domains,
+                overseasBasis: moved ? null : overseasBasis,
               },
             });
             await announce("payrollProviders", "changed", id, before);

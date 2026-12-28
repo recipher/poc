@@ -28,19 +28,22 @@ import {
 import type { Route } from "./+types/payroll-provider-edit";
 
 /**
- * The Payroll provider to edit. An Archived one is read-only, so its edit
+ * The Payroll provider to edit, and whether it has an Overseas basis, which
+ * changing its Country removes. An Archived one is read-only, so its edit
  * URL shows its page. Not found for an unknown or malformed id.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
-  const payrollProvider = await context
-    .get(entitiesDataContext)
-    .findPayrollProvider(params.id);
+  const entities = context.get(entitiesDataContext);
+  const [payrollProvider, overseasBasis] = await Promise.all([
+    entities.findPayrollProvider(params.id),
+    entities.findOverseasBasis(params.id),
+  ]);
   if (!payrollProvider) throw data(null, { status: 404 });
   if (payrollProvider.archived) {
     throw redirect(payrollProviderPageOf(url, payrollProvider.id));
   }
-  return { payrollProvider };
+  return { payrollProvider, hasOverseasBasis: overseasBasis !== null };
 }
 
 /**
@@ -126,7 +129,7 @@ export default function PayrollProviderEdit({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { payrollProvider } = loaderData;
+  const { payrollProvider, hasOverseasBasis } = loaderData;
   const search = usePayrollProviderSearch();
   useLeaveUnsaved();
 
@@ -134,6 +137,7 @@ export default function PayrollProviderEdit({
     <PayrollProviderForm
       title={`Edit ${payrollProvider.name}`}
       payrollProvider={payrollProvider}
+      hasOverseasBasis={hasOverseasBasis}
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: `/providers/${payrollProvider.id}`, search }}
     />

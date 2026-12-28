@@ -8,6 +8,7 @@ import {
 } from "@poc/ui/components/changes-tab";
 import { regionValue } from "@poc/ui/components/country-and-region";
 import { formatDate } from "@poc/ui/lib/date";
+import { countryName } from "@poc/ui/lib/countries";
 import { Link, useLocation } from "react-router";
 
 import { requireAdministrator } from "../lib/fga.server";
@@ -20,6 +21,10 @@ import {
   payrollProviderKindNames,
   payrollProviderKinds,
 } from "../lib/payroll-providers";
+import {
+  overseasBasisKindNames,
+  type OverseasBasis,
+} from "../lib/overseas-basis";
 import type { PayrollProviderMember } from "../lib/payroll-provider-members";
 import { closureChangeField, workedHolidayChangeField } from "../lib/closures";
 import { tabPageOf } from "../lib/list-search";
@@ -41,6 +46,7 @@ const fields = {
   archived: { label: "Archived", format: yesNo },
   domains: { label: "Email domains", format: listValue },
   members: { label: "Members", format: listValue },
+  overseasBasis: { label: "Overseas basis", format: overseasBasisValue },
   closure: closureChangeField,
   workedHoliday: workedHolidayChangeField,
 } satisfies Record<string, ChangeField>;
@@ -66,6 +72,25 @@ function listValue(value: unknown) {
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * An Overseas basis as a Change holds it: its kind, the Country it was for
+ * and its review date, then its reference and note, a line each, or None.
+ */
+function overseasBasisValue(value: unknown) {
+  if (value == null) return "None";
+  const { kind, country, reviewDate, reference, note } = value as OverseasBasis;
+  return (
+    <span className="flex flex-col gap-1 break-words">
+      <span>
+        {overseasBasisKindNames[kind]}, for {countryName(country)}, until{" "}
+        {formatDate(reviewDate)}
+      </span>
+      {reference && <span>Reference: {reference}</span>}
+      {note && <span className="whitespace-pre-line">Note: {note}</span>}
+    </span>
   );
 }
 

@@ -42,7 +42,7 @@ beforeAll(async () => {
 describe("Entities' migrator", () => {
   it("migrates Entities' database, returning the latest migration's name", async () => {
     expect(await handler()).toEqual({
-      migration: "2026122801_create_payroll_provider_members",
+      migration: "2026122802_add_payroll_provider_overseas_basis",
     });
   });
 

@@ -45,11 +45,12 @@ export default [
       index("routes/payroll-providers-index.tsx"),
       route("new", "routes/payroll-provider-new.tsx"),
       // The Payroll provider's page and its tabs: Used by at the page's own
-      // address, then Holidays, at the current year or the one given, and
-      // Changes.
+      // address, then Members, Overseas basis, Holidays, at the current year
+      // or the one given, and Changes.
       route(":id", "routes/payroll-provider.tsx", [
         index("routes/payroll-provider-used-by.tsx"),
         route("members", "routes/payroll-provider-members.tsx"),
+        route("overseas-basis", "routes/payroll-provider-overseas-basis.tsx"),
         route("holidays/:year?", "routes/payroll-provider-holidays.tsx"),
         route("changes", "routes/payroll-provider-changes.tsx"),
       ]),
