@@ -189,7 +189,7 @@ An **Override** on Used by is an exception to ADR 0050's rule: a Pay group that 
 
 ### Working weeks
 
-Holidays keeps each Country's **Working week** ([ADR 0122](../../docs/adr/0122-holidays-keeps-each-countrys-working-week-and-entities-and-time-hold-copies.md), [its README](../holidays/README.md#working-weeks)). Schedules read Entities' [Copy of them](#accounts-events), and a Live Schedule never moves when one changes. Entities kept them before, in a Settings section. Its own table, `working_weeks`, and their Changes in `history` stay for now, as the server one deploy behind reads them ([ADR 0012](../../docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)), but nothing here reads or writes them. A later deploy drops the table.
+Holidays keeps each Country's **Working week** ([ADR 0122](../../docs/adr/0122-holidays-keeps-each-countrys-working-week-and-entities-and-time-hold-copies.md), [its README](../holidays/README.md#working-weeks)). Schedules read Entities' [Copy of them](#accounts-events), and a Live Schedule never moves when one changes. Entities kept them before, in a Settings section. Its own table, `working_weeks`, and their Changes in `history` are kept because the server one deploy behind reads them ([ADR 0012](../../docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)). Nothing here reads or writes them.
 
 ### Operations teams
 

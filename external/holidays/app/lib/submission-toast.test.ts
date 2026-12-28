@@ -74,7 +74,7 @@ describe("toastSubmission", () => {
       async () => ({
         saved: {
           to: page,
-          note: "HolidayAPI no longer lists it, so it's Dropped",
+          note: "HolidayAPI no longer lists it, so it’s Dropped",
         },
       }),
       submitted({ intent: "restore", name: "Platinum Jubilee" }),
@@ -83,7 +83,7 @@ describe("toastSubmission", () => {
     expect(result).toBeInstanceOf(Response);
     expect((result as Response).headers.get("Location")).toBe(page);
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Restored Platinum Jubilee: HolidayAPI no longer lists it, so it's Dropped",
+      "Restored Platinum Jubilee: HolidayAPI no longer lists it, so it’s Dropped",
     );
   });
 
@@ -117,7 +117,7 @@ describe("toastSubmission", () => {
 
     expect(result).toEqual(data({ unsaved: true }, { status: 500 }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't add Boxing Day: something went wrong. Try again.",
+      "Couldn’t add Boxing Day: something went wrong. Try again.",
     );
   });
 });

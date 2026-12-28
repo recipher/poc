@@ -21,7 +21,7 @@ test("an Administrator Syncs 2027 and watches it finish", async ({ page }) => {
   await expect(sync).toContainText("2027 has never been Synced.");
 
   await sync.getByRole("button", { name: "Sync" }).click();
-  await expect(page.getByText("2027's Sync started")).toBeVisible();
+  await expect(page.getByText("2027’s Sync started")).toBeVisible();
 
   // It runs: Sync is held back, and its card shows how far it's got.
   const running = sync.getByRole("region", { name: "Running Sync" });
@@ -36,7 +36,7 @@ test("an Administrator Syncs 2027 and watches it finish", async ({ page }) => {
 
   // It finishes, and the page stops reloading with its counts.
   await expect(running).toHaveCount(0, { timeout: 90_000 });
-  const latest = sync.getByRole("region", { name: "2027's latest Sync" });
+  const latest = sync.getByRole("region", { name: "2027’s latest Sync" });
   await expect(latest).toHaveText(
     /^2027 has \d+ Holidays\. 27 added, 0 updated, 0 dropped, 0 kept as changed by hand$/,
   );

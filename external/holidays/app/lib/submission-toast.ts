@@ -41,7 +41,7 @@ function holidaySaid(submitted: FormData): Said {
       ? verbs[intent]
       : verbs.save;
   const name = submitted.get("name");
-  return { done: `${done} ${name}`, failed: `Couldn't ${failed} ${name}` };
+  return { done: `${done} ${name}`, failed: `Couldn’t ${failed} ${name}` };
 }
 
 /**
@@ -101,9 +101,9 @@ function isRedirect(value: unknown): value is Response {
  *   where the outcome is known, rather than by the page watching itself
  *   load, which a fast load or a slow device can skip. A save whose toast
  *   needs more answers `SavedWithNote` instead, and goes where it says:
- *   "Restored Christmas Day: HolidayAPI no longer lists it, so it's
+ *   "Restored Christmas Day: HolidayAPI no longer lists it, so it’s
  *   Dropped".
- * - **Failed unexpectedly**: as `toastUnexpectedFailure`, "Couldn't add
+ * - **Failed unexpectedly**: as `toastUnexpectedFailure`, "Couldn’t add
  *   Christmas Day: something went wrong. Try again."
  * - **Anything else** goes on as it would, saying nothing: a refusal the
  *   page shows inline or its `clientAction` says, or an error response,
@@ -135,7 +135,7 @@ export async function toastSubmission<T>(
 
 /**
  * Why a write to a Holiday read-only since the page loaded wasn't made,
- * by what made it so, for after "Couldn't save Plough Monday: ".
+ * by what made it so, for after "Couldn’t save Plough Monday: ".
  */
 export const refusals = {
   removed: "it was removed by someone else",

@@ -378,7 +378,7 @@ describe("the form's Regions", () => {
     );
     expect(
       document.getElementById(regions.getAttribute("aria-describedby")!),
-    ).toHaveTextContent("Choose only this Country's Regions");
+    ).toHaveTextContent("Choose only this Country’s Regions");
     expect(location()).toBe("/countries/gb/2026/holidays/new");
     expect((await data.listHolidays("GB", 2026)).length).toBe(0);
 

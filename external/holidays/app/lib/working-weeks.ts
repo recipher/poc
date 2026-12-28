@@ -70,6 +70,16 @@ export const isIsoWeekdays = (value: unknown): value is IsoWeekday[] =>
   Array.isArray(value) &&
   value.every((day) => (isoWeekdays as readonly unknown[]).includes(day));
 
+/** What the Working weeks page's forms do, as each submits its `intent`. */
+const workingWeekIntents = ["add", "remove", "set-day"] as const;
+export type WorkingWeekIntent = (typeof workingWeekIntents)[number];
+
+/** A Working week form's `intent`, if it's one of the page's. */
+export function workingWeekIntentIn(form: FormData) {
+  const intent = form.get("intent");
+  return workingWeekIntents.find((each) => each === intent);
+}
+
 /** A Working week form's `country`, if it's a Country's code. */
 export function countryIn(form: FormData) {
   const country = form.get("country");

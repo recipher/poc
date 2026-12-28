@@ -15,7 +15,9 @@ import {
 import {
   countryIn,
   isoWeekdayIn,
+  workingWeekIntentIn,
   workingWeeksPath,
+  type WorkingWeekIntent,
 } from "../lib/working-weeks";
 
 import type { Route } from "./+types/working-weeks-grid";
@@ -37,7 +39,7 @@ type Write = (
 ) => Promise<Result<unknown, WorkingWeekRefusal>> | undefined;
 
 /** What each of the page's forms' `intent`s writes. */
-const writes: Record<string, Write> = {
+const writes: Record<WorkingWeekIntent, Write> = {
   add(holidays, form) {
     const country = countryIn(form);
     return country && holidays.addWorkingWeek(country);
@@ -67,12 +69,9 @@ const writes: Record<string, Write> = {
  */
 export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
-  const intent = form.get("intent");
-  const write =
-    typeof intent === "string" && Object.hasOwn(writes, intent)
-      ? writes[intent]
-      : undefined;
-  const written = await write?.(context.get(holidaysDataContext), form);
+  const intent = workingWeekIntentIn(form);
+  const written =
+    intent && (await writes[intent](context.get(holidaysDataContext), form));
   if (!written) throw data(null, { status: 400 });
   if (!written.ok) return { refused: written.failure };
   return redirect(workingWeeksPath);

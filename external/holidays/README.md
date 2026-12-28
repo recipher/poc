@@ -155,7 +155,7 @@ Entities keeps a Copy of Holidays by **Country-year**, and Account keeps one too
 
 Each write to a Working week adds its Change and its Event to the outbox in its own transaction, drained as the snapshots are: `Working week added` for an Add, one that brings a Country back included, and `Working week changed` for a day set or a Remove, in `@poc/events`' [shapes](../../packages/events/README.md#working-week-events). A refused write, or a day set as it already was, announces nothing. The seeded ones are announced only by `npm run announce`.
 
-**The order on each stage**: the platform, Entities and Time, whose Copies take Working weeks from `poc.holidays` and hold what they had before at version 0, then Holidays, then `npm run announce`. An App that doesn't accept the new source fails the Event.
+Holidays deploys after the Apps that hold Copies, and announces last: [the deploy order](../time/README.md#the-deploy-order) is in Time's README, with [the checks to make on the way](../time/README.md#moving-the-working-weeks-to-holidays).
 
 ### Refilling the Copies
 

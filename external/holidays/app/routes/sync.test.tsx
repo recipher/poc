@@ -224,7 +224,7 @@ describe("starting a Sync", () => {
     );
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "2027's Sync started",
+      "2027’s Sync started",
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(
@@ -281,7 +281,7 @@ describe("starting a Sync", () => {
     fireEvent.click(within(column).getByRole("button", { name: "Sync" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "2027's Sync started",
+      "2027’s Sync started",
     );
     await waitFor(() => expect(running()).toHaveTextContent(/^2027/));
   });
@@ -297,7 +297,7 @@ describe("starting a Sync", () => {
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't start 2027's Sync: something went wrong. Try again.",
+      "Couldn’t start 2027’s Sync: something went wrong. Try again.",
     );
   });
 });
@@ -567,7 +567,7 @@ describe("the Years table", () => {
   const row = (year: number) =>
     screen.getByRole("rowheader", { name: String(year) }).closest("tr")!;
   const latest = (year: number) =>
-    screen.getByRole("region", { name: `${year}'s latest Sync` });
+    screen.getByRole("region", { name: `${year}’s latest Sync` });
 
   it("shows each year's latest run, the newest year first, with its outcome, when, who started it and its counts", async () => {
     await addRun({ year: 2026, startedAt: ago(2 * day), added: 9 });
@@ -659,7 +659,7 @@ describe("the Years table", () => {
 
     await waitFor(() => expect(location()).toBe("/sync?q=uni&year=2026"));
     expect(
-      await screen.findByRole("region", { name: "2026's latest Sync" }),
+      await screen.findByRole("region", { name: "2026’s latest Sync" }),
     ).toBeInTheDocument();
   });
 
@@ -688,7 +688,7 @@ describe("the Years table", () => {
       within(failed)
         .getAllByRole("listitem")
         .map((item) => item.textContent),
-    ).toEqual(["Germanycouldn't save", "United Kingdomunknown Region gb-xyz"]);
+    ).toEqual(["Germanycouldn’t save", "United Kingdomunknown Region gb-xyz"]);
     expect(
       within(failed).getByRole("link", { name: /Germany/ }),
     ).toHaveAttribute("href", "/countries/de/2027?q=uni");

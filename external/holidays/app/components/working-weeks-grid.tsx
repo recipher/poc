@@ -10,6 +10,7 @@ import {
   isoWeekdayShortNames,
   type IsoWeekday,
   type WorkingWeek,
+  type WorkingWeekIntent,
 } from "../lib/working-weeks";
 
 /**
@@ -81,7 +82,11 @@ function RemoveWorkingWeek({ country }: { country: Country }) {
       method="post"
       className="opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
     >
-      <input type="hidden" name="intent" value="remove" />
+      <input
+        type="hidden"
+        name="intent"
+        value={"remove" satisfies WorkingWeekIntent}
+      />
       <input type="hidden" name="country" value={country} />
       <Button
         type="submit"
@@ -121,7 +126,11 @@ function DayToggle({
   const name = countryName(country);
   return (
     <fetcher.Form method="post">
-      <input type="hidden" name="intent" value="set-day" />
+      <input
+        type="hidden"
+        name="intent"
+        value={"set-day" satisfies WorkingWeekIntent}
+      />
       <input type="hidden" name="country" value={country} />
       <input type="hidden" name="day" value={day} />
       <input type="hidden" name="working" value={String(!pressed)} />
