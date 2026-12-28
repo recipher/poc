@@ -5,10 +5,12 @@
  * column of a stack with it, and later pages resolve a Worker's with it on
  * every read, as nothing stores it.
  */
+import type { CountedIn } from "./day-counts.ts";
 import type { FloatingHolidaysTrouble } from "./floating-holidays.ts";
 import {
   byCounting,
   type Counting,
+  countedInOf,
   countsEveryDay,
   dayUnitOf,
   fixedHolidays,
@@ -182,6 +184,18 @@ export const unitIn = (
 ): LeaveYearUnit => {
   const resolved = resolveType(stack, typeId);
   return resolved ? workingUnitOf(resolved.settings) : "days";
+};
+
+/**
+ * What Time off of the Type with `typeId`, for no Arrival or Occasion,
+ * counts in by `stack`: Working days where it offers it nowhere.
+ */
+export const countedInBy = (
+  stack: readonly PolicyLayer[],
+  typeId: string,
+): CountedIn => {
+  const resolved = resolveType(stack, typeId);
+  return resolved ? countedInOf(resolved.settings) : { unit: "days" };
 };
 
 /**

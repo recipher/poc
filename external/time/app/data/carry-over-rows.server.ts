@@ -12,6 +12,11 @@ import {
   withExtensions,
 } from "../lib/carry-overs.ts";
 import {
+  type DayCountColumns,
+  dayCountField,
+  dayCountFrom,
+} from "../lib/day-counts.ts";
+import {
   type CarryOverRule,
   type LeaveYearUnit,
   heldInMinutes,
@@ -55,6 +60,8 @@ export const carryOverColumns = [
   "waitingPeriodVariant",
   "pausedBy",
   "wholeFirstYear",
+  "dayCount",
+  "restDay",
   "stepsCountFrom",
   "ownAllowance",
   "ownAllowanceMinutes",
@@ -65,7 +72,7 @@ export const carryOverColumns = [
 ] as const;
 
 /** A Carry-over's row, as `carryOverColumns` reads it. */
-export interface CarryOverRow extends WaitingPeriodColumns {
+export interface CarryOverRow extends WaitingPeriodColumns, DayCountColumns {
   id: string;
   workerId: string;
   typeId: string;
@@ -378,7 +385,8 @@ const floatingHolidaysOf = ({
  * Leave year was cut from, the months after the Start date it started on,
  * its Steps, with the
  * Type's own Allowance as `ownAllowance`, its Waiting period, its Paused by
- * list and whether it gave joiners the whole first year, each only where it has them, with its `parts`
+ * list, whether it gave joiners the whole first year and its Day count, each
+ * only where it has them, with its `parts`
  * beyond its Tiers only where it has some (as `protectedDays`, the name
  * Changes from before use), and its second Tier's part only where its
  * rule has one (`tierParts`), so Changes from before keep their shape.
@@ -417,6 +425,7 @@ export const changeFieldsOf = (
     ...waitingPeriodFieldOf(row),
     ...pausedByOf(row),
     ...wholeFirstYearOf(row),
+    ...dayCountField(dayCountFrom(row)),
     ...floatingHolidaysOf(row),
     leftOver: amounts.leftOver,
     days: amounts.deficit < 0 ? amounts.deficit : first.days,

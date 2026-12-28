@@ -7,6 +7,7 @@ import {
   type ArrivalKind,
   mostChildren,
 } from "./arrivals.ts";
+import type { DayCount } from "./day-counts.ts";
 import { isIsoDate } from "./days.ts";
 import type { WorkerLeaveYears } from "./leave-year.ts";
 import type { FixedOccasionSetting } from "./occasions.ts";
@@ -132,6 +133,8 @@ export interface OfferedType {
   backdating: Backdating;
   /** The unit its Effective Policy counts it in. */
   unit: Unit;
+  /** Which days it counts, in calendar days: every day where missing. */
+  dayCount?: DayCount;
   /** Its place in the palette (`colourIndexes`), as its days are drawn. */
   colour?: number;
   /** How its Effective Policy counts it per Arrival, when it does. */

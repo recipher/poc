@@ -91,7 +91,7 @@ export async function beforeCalendarChange(
 /**
  * Recounts the Standing Time off of `workerIds` with days after `today`,
  * but leave for an Arrival or an Occasion in weeks or calendar days, by the
- * unit their Policies count it in now (`daysCountedIn`) and
+ * unit and Day count their Policies count it by now (`daysCountedIn`) and
  * by the calendar as it now stands in `trx`: rows of days up to today
  * stay, those after are rewritten. Time off whose total changes gets
  * its version bumped, an Edited Change by System with `cause`, and `Time
@@ -145,15 +145,16 @@ export async function recount(
     if (!calendar) continue;
     const counted = await countedOf(trx, before.id);
     const toCome = counted.filter(({ date }) => date > today);
-    const unit = countedIn(before);
-    const fresh = countTimeOffIn(unit, calendar, {
+    const counts = countedIn(before);
+    const fresh = countTimeOffIn(counts, calendar, {
       ...before,
       lastDay,
     }).days.filter(({ date }) => date > today);
-    // In calendar days only a Worker's move from a Policy counting it
-    // otherwise changes any: a day's length means nothing to them.
+    // In calendar days only a Holiday their Day count leaves out, or a
+    // Worker's move from a Policy counting it otherwise, changes any: a
+    // day's length means nothing to them.
     if (
-      countsEveryDay(unit)
+      countsEveryDay(counts.unit)
         ? sameDays(fresh, toCome)
         : JSON.stringify(fresh) === JSON.stringify(toCome)
     ) {
@@ -314,8 +315,8 @@ export async function recountPatternSpan(
   let announced = 0;
   let latest: string | undefined;
   for (const { typeName, leavingDate, ...before } of rows) {
-    // No pattern changes what counts every day.
-    if (countsEveryDay(countedIn(before))) continue;
+    // No pattern changes what counts in calendar days.
+    if (countsEveryDay(countedIn(before).unit)) continue;
     const through = before.lastDay ?? countedThrough(today, leavingDate);
     if (through < before.firstDay) continue;
     const calendar = await calendarFor(trx, workerId, before.firstDay, through);
@@ -331,13 +332,9 @@ export async function recountPatternSpan(
         through,
         before.id,
       );
-      fresh = countOpenAbsence(
-        calendar,
-        before,
-        through,
-        spansOf(runsInto),
-        "days",
-      ).days;
+      fresh = countOpenAbsence(calendar, before, through, spansOf(runsInto), {
+        unit: "days",
+      }).days;
     } else {
       fresh = countTimeOff(calendar, {
         ...before,

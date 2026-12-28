@@ -4,6 +4,7 @@
  */
 
 import type { ArrivalKind } from "../app/lib/arrivals.ts";
+import type { StoredDayCount } from "../app/lib/day-counts.ts";
 import type { IsoWeekday } from "../app/lib/days.ts";
 import type { DeadlineKind } from "../app/lib/deadlines.ts";
 import type {
@@ -169,6 +170,7 @@ export interface CarryOvers {
   capsProRatedPartYear: Generated<boolean>;
   cutFromFirstDay: string | null;
   cutFromLastDay: string | null;
+  dayCount: StoredDayCount | null;
   deficit: Numeric | null;
   deficitCarries: boolean;
   deficitMinutes: number | null;
@@ -184,6 +186,7 @@ export interface CarryOvers {
   pausedBy: Generated<string[]>;
   protectedDays: Generated<Numeric | null>;
   protectedMinutes: number | null;
+  restDay: IsoWeekday | null;
   stepsCountFrom: StepsCountFrom | null;
   typeId: string;
   unit: Generated<LeaveYearUnit>;
@@ -373,6 +376,7 @@ export interface PolicyTypes {
   backdatingDays: number | null;
   carryOverDeficit: Generated<boolean>;
   counts: boolean | null;
+  dayCount: StoredDayCount | null;
   mostBlocks: number | null;
   occasionAllowance: Numeric | null;
   occasionAllowanceMinutes: number | null;
@@ -385,6 +389,7 @@ export interface PolicyTypes {
   pausedBy: Generated<string[]>;
   policyId: string;
   proRate: boolean | null;
+  restDay: IsoWeekday | null;
   rollingAllowance: Numeric | null;
   rollingAllowanceMinutes: number | null;
   rollingLength: number | null;

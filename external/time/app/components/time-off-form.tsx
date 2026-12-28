@@ -16,6 +16,12 @@ import { useFetcher } from "react-router";
 import { Input } from "@poc/ui/components/input";
 
 import {
+  type CountedIn,
+  dayCountOf,
+  dayCountText,
+  everyDayCounts,
+} from "../lib/day-counts";
+import {
   allowanceOf,
   arrivalLeavesOf,
   type ArrivalShown,
@@ -225,10 +231,14 @@ export function TimeOffForm({
   );
   const occasion =
     type?.occasion && ofThisType.find(({ id }) => id === whichOccasion);
-  // What it counts in: the unit its Arrival or Occasion fixed, else its Type's.
-  const unit = setting?.unit ?? occasion?.setting.unit ?? type?.unit ?? "days";
+  // What it counts in: what its Arrival or Occasion fixed, else its Type's.
+  const counts: CountedIn = setting ??
+    occasion?.setting ??
+    type ?? { unit: "days" };
+  const { unit } = counts;
+  const dayCount = dayCountOf(counts) ?? everyDayCounts;
   const inWeeks = unit === "weeks";
-  // Counted so, every day counts and it has no Half days.
+  // Counted in weeks or calendar days, it has no Half days.
   const everyDay = countsEveryDay(unit);
   // One no longer shown shows its details, for whoever may to put right.
   const hidden = arrival && !arrival.shown ? arrival : undefined;
@@ -282,7 +292,7 @@ export function TimeOffForm({
           };
   const problem = span && spanProblem(span);
   const counted =
-    span && !problem ? countTimeOffIn(unit, calendar, span) : undefined;
+    span && !problem ? countTimeOffIn(counts, calendar, span) : undefined;
   const passedOver = counted && passedOverText(counted.passedOver);
   const leavesEach =
     counted && type && !perArrival
@@ -628,9 +638,11 @@ export function TimeOffForm({
             <p>
               Counts <strong>{countedWords(total ?? 0)}</strong>
               {everyDay && !open
-                ? ", weekends and Holidays included"
+                ? dayCount.days === "every"
+                  ? ", weekends and Holidays included"
+                  : `, ${dayCountText(dayCount)}`
                 : open
-                  ? ` so far, growing each ${everyDay ? "" : "Working "}day until ${recordingFor === undefined ? "you end it" : "it’s ended"}`
+                  ? ` so far, growing each ${everyDay ? (dayCount.days === "every" ? "" : "counted ") : "Working "}day until ${recordingFor === undefined ? "you end it" : "it’s ended"}`
                   : counted.total === 0 && ": it has no Working days"}
             </p>
             {columns && type && (

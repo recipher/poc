@@ -31,7 +31,7 @@ import {
   type WorkerLeaveYears,
   yearOf,
 } from "./leave-year";
-import { type Unit, unitOf, workingUnitOf } from "./policies";
+import { countedInOf, type Unit, unitOf, workingUnitOf } from "./policies";
 import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
 import { occasionCardsIn, whatForOf } from "./occasion-figures";
@@ -425,6 +425,8 @@ export async function readWorkerYear(
           family: type.family,
           approval: settings.approval,
           backdating: settings.backdating,
+          // Its Day count too, in calendar days.
+          ...countedInOf({ counting }),
           unit: unitOf({ counting }),
           colour: colours[type.id] ?? 0,
           ...(counting.per === "arrival"
