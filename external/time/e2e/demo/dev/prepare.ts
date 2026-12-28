@@ -63,7 +63,7 @@ if (step === "japan") {
   await become(process.argv[3]);
   await page.goto(`${shell}/inbox`);
   const inbox = app(page);
-  await inbox.getByText("The Inbox keeps the last 30 days.").waitFor();
+  await inbox.getByText("The Inbox keeps the last 90 days.").waitFor();
   await page.waitForTimeout(3000);
   for (let i = 0; i < 10; i++) {
     const all = inbox.getByRole("checkbox").first();
