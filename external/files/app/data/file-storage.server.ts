@@ -143,9 +143,14 @@ function attachmentNamed(name: string): string {
  * Files' storage in `link`'s bucket. `secret` seals the receipts, so what a
  * browser hands back is what was signed: the bucket's list says that a file
  * is there and how big it is, but not its type or checksum, and its details
- * can't be read until it's been found clean.
+ * can't be read until it's been found clean. `newKey` names each file, and
+ * is random unless given.
  */
-export function fileStorage(link: StorageLink, secret: string): FileStorage {
+export function fileStorage(
+  link: StorageLink,
+  secret: string,
+  newKey = newFileKey,
+): FileStorage {
   const client = storageClient(link);
   const sealKey = Buffer.from(
     hkdfSync("sha256", secret, "", "files upload receipt", 32),
@@ -174,7 +179,7 @@ export function fileStorage(link: StorageLink, secret: string): FileStorage {
 
   return {
     async signUpload({ format, size, sha256 }, userId) {
-      const key = newFileKey();
+      const key = newKey();
       const headers = {
         "content-type": contentTypeOf(format),
         "if-none-match": "*",

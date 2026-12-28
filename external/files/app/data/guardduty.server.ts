@@ -38,6 +38,39 @@ const detailSchema = z.object({
   }),
 });
 
+/**
+ * A scan result as one line of the log, which `npm run storage:check` reads
+ * back: the time GuardDuty gave it, the file's random key, and its answer.
+ */
+export function scanResultLine(message: { time?: string; detail: unknown }) {
+  const { s3ObjectDetails, scanResultDetails } = detailSchema.parse(
+    message.detail,
+  );
+  const { scanResultStatus, statusReasons } = scanResultDetails;
+  return [
+    scanLinePrefix,
+    message.time,
+    s3ObjectDetails.objectKey,
+    scanResultStatus,
+    ...(statusReasons ?? []),
+  ].join(" ");
+}
+
+/** What each such line starts with. */
+export const scanLinePrefix = "Scan result:";
+
+/** What a line of the log says of a scan, if it's a scan result's. */
+export function readScanResultLine(line: string) {
+  const at = line.indexOf(scanLinePrefix);
+  if (at === -1) return undefined;
+  const [time, key, status, ...reasons] = line
+    .slice(at + scanLinePrefix.length)
+    .trim()
+    .split(/\s+/);
+  if (!time || !key || !status) return undefined;
+  return { at: new Date(time), key, status, reasons };
+}
+
 /** What the scanner said of one file. */
 export interface ScanAnswer {
   bucket: string;

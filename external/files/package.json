@@ -31,6 +31,7 @@
     "db:types": "tsx db/scripts.ts types",
     "hourly-job": "tsx db/hourly-job-script.ts",
     "storage:up": "tsx storage/scripts.ts up",
+    "storage:check": "tsx storage/check-script.ts",
     "storage:down": "tsx storage/scripts.ts down"
   },
   "dependencies": {
@@ -60,6 +61,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@aws-sdk/client-cloudwatch-logs": "^3.1197.0",
+    "@aws-sdk/client-eventbridge": "^3.1197.0",
     "@electric-sql/pglite": "^0.6.3",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.2",

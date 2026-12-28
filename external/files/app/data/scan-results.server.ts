@@ -36,6 +36,7 @@ import {
   transferOpeners,
   type TransferOpener,
 } from "./openers.server.ts";
+import { isFileKey } from "./file-storage.server.ts";
 import type { StoredFiles } from "./stored-files.server.ts";
 import {
   lockTransfer,
@@ -164,6 +165,8 @@ export function scanResultsHandler({
       console.warn("Ignored a scan result about a file in another bucket");
       return;
     }
+    // The storage check's files, or GuardDuty's own: no Transfer has either.
+    if (!isFileKey(answer.key)) return;
     const { transfer, result } = await db.transaction().execute(async (trx) => {
       // Locked, so that an answer is either counted by the move that ends
       // Checking or too late.

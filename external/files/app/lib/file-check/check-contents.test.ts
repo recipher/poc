@@ -105,6 +105,11 @@ describe("a file with a password", () => {
     "protected.doc",
     "protected.zip",
     "protected-aes.zip",
+    "strong.pdf",
+    "strong.xlsx",
+    "strong.docx",
+    "strong.zip",
+    "strong-aes.zip",
     // Opens without it, but only decrypting it would show that.
     "restricted.pdf",
   ])("is refused: %s", async (name) => {

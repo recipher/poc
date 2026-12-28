@@ -5,6 +5,7 @@ import { sql } from "kysely";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 
 import { checkMessage } from "../app/data/checks.server.ts";
+import { readScanResultLine } from "../app/data/guardduty.server.ts";
 import { filesDataOf, sent } from "../app/test/data.ts";
 import { testStorage } from "../app/test/storage.ts";
 import {
@@ -171,4 +172,42 @@ it("puts a batch back on its queue under Maintenance, moving nothing", async () 
   expect(aws.queued).toMatchObject([{ DelaySeconds: 900 }]);
   expect(await transfer.status()).toBe("checking");
   vi.unstubAllEnvs();
+});
+
+it("logs each answer, and keeps none about a file that isn't Files' own", async () => {
+  const logged = vi.spyOn(console, "info").mockImplementation(() => {});
+  const { bucket } = storage.link;
+  const said = [
+    "storage-check/abc/def",
+    "malware-protection-resource-validation-object",
+  ].map((key) =>
+    guardDutyMessage(
+      { bucket, key },
+      { status: "UNSUPPORTED", reasons: ["PASSWORD_PROTECTED"] },
+    ),
+  );
+
+  await expect(handler(batch(...said))).resolves.toEqual({
+    batchItemFailures: [],
+  });
+
+  expect(logged.mock.calls.map(([line]) => readScanResultLine(line))).toEqual(
+    said.map(({ time, detail }) => ({
+      at: new Date(time),
+      key: detail.s3ObjectDetails.objectKey,
+      status: "UNSUPPORTED",
+      reasons: ["PASSWORD_PROTECTED"],
+    })),
+  );
+  expect(
+    await db
+      .selectFrom("fileScans")
+      .select("storageKey")
+      .where(
+        "storageKey",
+        "in",
+        said.map((each) => each.detail.s3ObjectDetails.objectKey),
+      )
+      .execute(),
+  ).toEqual([]);
 });

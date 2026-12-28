@@ -3,7 +3,8 @@
 // there, and the delayed checks Files puts there itself. As `files_app`. A
 // message that fails goes back on the queue to be tried again. While Files, or
 // the suite, is under Maintenance (ADR 0048), it hands each batch back.
-// It always takes a deployed stage's times.
+// It always takes a deployed stage's times, and logs each answer, which is
+// how `npm run storage:check` sees that it got here.
 import {
   GuardDutyClient,
   SendObjectMalwareScanCommand,
@@ -13,6 +14,10 @@ import { createDb } from "@poc/db";
 import { bufferedHandler } from "@poc/events/server";
 import { Resource } from "sst";
 
+import {
+  scanResultDetailType,
+  scanResultLine,
+} from "../app/data/guardduty.server.ts";
 import { queuedChecks } from "../app/data/queued-checks.server.ts";
 import {
   scanResultsHandler,
@@ -48,6 +53,11 @@ function deployed() {
 let handle: ((message: ScanMessage) => Promise<void>) | undefined;
 
 export const handler = bufferedHandler(
-  (message) => (handle ??= deployed())(message),
+  async (message) => {
+    if (message["detail-type"] === scanResultDetailType) {
+      console.info(scanResultLine(message));
+    }
+    await (handle ??= deployed())(message);
+  },
   { paused: writerPaused("files"), queueUrl },
 );
