@@ -7,12 +7,11 @@ import {
   type WorkingWeekRecord,
 } from "@poc/events";
 import {
-  addToOutbox,
-  drainAfterWrite,
+  recordAndAnnounce,
+  writeThenDrain,
   type Publisher,
 } from "@poc/events/server";
 import {
-  addChange,
   readHistory,
   type Change,
   type ChangeFields,
@@ -217,51 +216,30 @@ export function createWorkingWeeksData(
       .executeTakeFirst();
 
   /**
-   * Runs `write` in one transaction, handing it `record`, which records a
-   * write to a Working week, by the User, and adds its Event to the
-   * outbox: `Working week added` for an Added Change, else `Working week
-   * changed`, carrying the Change's `before`, so a Remove is a `changed`
-   * with `removed` true. Once it commits, it drains the outbox to
-   * `publisher` (`drainAfterWrite`, which never throws) if it recorded
-   * anything: a write that's refused or changes nothing announces nothing.
+   * Records a write to a Working week, by the User, in `trx`, and announces
+   * it: `Working week added` for an Added Change, else `Working week
+   * changed`, so a Remove is a `changed` with `removed` true.
    */
-  async function announcing<R>(
-    write: (
-      trx: Transaction<DB>,
-      record: (
-        kind: "added" | "edited",
-        before: ChangeFields | null,
-        after: WrittenWorkingWeek,
-      ) => Promise<void>,
-    ) => Promise<R>,
-  ): Promise<R> {
-    let announced = false;
-    const result = await db.transaction().execute((trx) =>
-      write(trx, async (kind, before, after) => {
-        const changed = await addChange(trx, {
-          record: "working-week",
-          kind,
+  const record = (
+    trx: Transaction<DB>,
+    kind: "added" | "edited",
+    before: ChangeFields | null,
+    after: WrittenWorkingWeek,
+  ) =>
+    recordAndAnnounce(
+      trx,
+      { record: "working-week", kind, by: author, before, after },
+      {
+        source: entitiesSource,
+        detailType:
+          workingWeekDetailTypes[kind === "added" ? "added" : "changed"],
+        detail: {
+          id: newId(),
           by: author,
-          before,
-          after,
-        });
-        await addToOutbox(trx, {
-          source: entitiesSource,
-          detailType:
-            workingWeekDetailTypes[kind === "added" ? "added" : "changed"],
-          detail: {
-            id: newId(),
-            by: author,
-            workingWeek: workingWeekRecordOf(after),
-            ...(changed && { before: changed }),
-          },
-        } satisfies WorkingWeekEvent);
-        announced = true;
-      }),
+          workingWeek: workingWeekRecordOf(after),
+        },
+      } satisfies WorkingWeekEvent,
     );
-    if (announced) await drainAfterWrite(db, publisher);
-    return result;
-  }
 
   /** Puts row `id` back at Monday to Friday, `removed` or not, in `trx`. */
   const resetRow = (trx: Transaction<DB>, id: string, removed: boolean) =>
@@ -287,8 +265,10 @@ export function createWorkingWeeksData(
 
     async addWorkingWeek(country) {
       try {
-        return await announcing(
-          async (trx, record): Promise<AddWorkingWeekResult> => {
+        return await writeThenDrain(
+          db,
+          publisher,
+          async (trx): Promise<AddWorkingWeekResult> => {
             const current = await lockedRow(trx, country);
             if (current && !current.removed) {
               return { ok: false, failure: "alreadyListed" };
@@ -309,7 +289,7 @@ export function createWorkingWeeksData(
             // No `before`, even for one brought back, so every Added
             // Change holds its Country, days and `removed`, as the seed's
             // do.
-            await record("added", null, row);
+            await record(trx, "added", null, row);
             return { ok: true, value: { country, days: row.days } };
           },
         );
@@ -321,8 +301,10 @@ export function createWorkingWeeksData(
     },
 
     removeWorkingWeek(country) {
-      return announcing(
-        async (trx, record): Promise<RemoveWorkingWeekResult> => {
+      return writeThenDrain(
+        db,
+        publisher,
+        async (trx): Promise<RemoveWorkingWeekResult> => {
           const current = await lockedRow(trx, country);
           if (!current || current.removed) {
             return { ok: false, failure: "notListed" };
@@ -330,33 +312,39 @@ export function createWorkingWeeksData(
           const row = await resetRow(trx, current.id, true);
           // `ChangeKind` has no Removed: `listWorkingWeekChanges` reads
           // `removed` as it.
-          await record("edited", current, row);
+          await record(trx, "edited", current, row);
           return { ok: true, value: { country, days: row.days } };
         },
       );
     },
 
     setWorkingDay(country, day, working) {
-      return announcing(async (trx, record): Promise<SetWorkingDayResult> => {
-        const current = await lockedRow(trx, country);
-        if (!current || current.removed) {
-          return { ok: false, failure: "notListed" };
-        }
-        const others = current.days.filter((other) => other !== day);
-        const days = working ? [...others, day].sort((a, b) => a - b) : others;
-        if (days.length === 0) return { ok: false, failure: "noWorkingDays" };
-        if (days.length === current.days.length) {
-          return { ok: true, value: { country, days: current.days } };
-        }
-        const row = await trx
-          .updateTable("workingWeeks")
-          .set({ days, ...updatedByAuthor })
-          .where("id", "=", current.id)
-          .returning(workingWeekChangeColumns)
-          .executeTakeFirstOrThrow();
-        await record("edited", current, row);
-        return { ok: true, value: { country, days: row.days } };
-      });
+      return writeThenDrain(
+        db,
+        publisher,
+        async (trx): Promise<SetWorkingDayResult> => {
+          const current = await lockedRow(trx, country);
+          if (!current || current.removed) {
+            return { ok: false, failure: "notListed" };
+          }
+          const others = current.days.filter((other) => other !== day);
+          const days = working
+            ? [...others, day].sort((a, b) => a - b)
+            : others;
+          if (days.length === 0) return { ok: false, failure: "noWorkingDays" };
+          if (days.length === current.days.length) {
+            return { ok: true, value: { country, days: current.days } };
+          }
+          const row = await trx
+            .updateTable("workingWeeks")
+            .set({ days, ...updatedByAuthor })
+            .where("id", "=", current.id)
+            .returning(workingWeekChangeColumns)
+            .executeTakeFirstOrThrow();
+          await record(trx, "edited", current, row);
+          return { ok: true, value: { country, days: row.days } };
+        },
+      );
     },
 
     async listWorkingWeekChanges({ page, size } = {}) {

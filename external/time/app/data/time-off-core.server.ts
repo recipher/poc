@@ -11,8 +11,7 @@ import {
   timeOffDetailTypes,
   timeSource,
 } from "@poc/events";
-import { addToOutbox } from "@poc/events/server";
-import { addChange } from "@poc/history";
+import { recordAndAnnounce } from "@poc/events/server";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -634,33 +633,35 @@ export async function announceChanged(
   // Its counted days are written by now: their minutes, while not Open.
   const afterMinutes =
     afterDays === null ? null : minutesOf(await countedOf(trx, after.id));
-  const changedBefore = await addChange(trx, {
-    record: "time-off",
-    kind: "edited",
-    by,
-    ...(reason ? { reason } : {}),
-    before: {
-      ...changeFields(before, beforeDays, unit),
-      ...(beforeMinutes === undefined ? {} : { minutes: beforeMinutes }),
-    },
-    after: {
-      ...changeFields(after, afterDays, unit),
-      ...(beforeMinutes === undefined ? {} : { minutes: afterMinutes }),
-    },
-  });
-  await addToOutbox(trx, {
-    source: timeSource,
-    detailType: timeOffDetailTypes.changed,
-    detail: {
-      id: newId(),
+  await recordAndAnnounce(
+    trx,
+    {
+      record: "time-off",
+      kind: "edited",
       by,
-      timeOff: timeOffRecordOf(after, afterDays, afterMinutes),
-      ...(changedBefore ? { before: changedBefore } : {}),
       ...(reason ? { reason } : {}),
-      typeName,
-      unit,
+      before: {
+        ...changeFields(before, beforeDays, unit),
+        ...(beforeMinutes === undefined ? {} : { minutes: beforeMinutes }),
+      },
+      after: {
+        ...changeFields(after, afterDays, unit),
+        ...(beforeMinutes === undefined ? {} : { minutes: afterMinutes }),
+      },
     },
-  } satisfies TimeOffEvent);
+    {
+      source: timeSource,
+      detailType: timeOffDetailTypes.changed,
+      detail: {
+        id: newId(),
+        by,
+        timeOff: timeOffRecordOf(after, afterDays, afterMinutes),
+        ...(reason ? { reason } : {}),
+        typeName,
+        unit,
+      },
+    } satisfies TimeOffEvent,
+  );
 }
 
 declare const taken: unique symbol;

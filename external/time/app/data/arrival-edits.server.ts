@@ -5,6 +5,7 @@
  * Nothing is announced: another open page shows it on its next load.
  */
 import { type Author, type Result } from "@poc/db";
+import { writeThenDrain } from "@poc/events/server";
 import { readHistory } from "@poc/history";
 import type { Kysely } from "kysely";
 
@@ -80,9 +81,10 @@ export function createArrivalEdits(
       if (found.worker.archived) {
         return { ok: false, failure: "workerArchived" };
       }
-      return db
-        .transaction()
-        .execute(async (trx): Promise<EditArrivalResult> => {
+      return writeThenDrain(
+        db,
+        undefined,
+        async (trx): Promise<EditArrivalResult> => {
           await lockWorker(trx, workerId);
           const current = await trx
             .selectFrom("arrivals")
@@ -109,7 +111,8 @@ export function createArrivalEdits(
             next,
           );
           return { ok: true, value };
-        });
+        },
+      );
     },
 
     async openedArrival(workerId, id, today) {

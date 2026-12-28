@@ -9,7 +9,9 @@ import {
   addToOutbox,
   drainOutbox,
   memoryPublisher,
+  recordAndAnnounce,
   writeAndAnnounce,
+  writeThenDrain,
 } from "./index.ts";
 
 const db = await testDb<FixtureDatabase>();
@@ -208,5 +210,132 @@ describe("a write that records its Change", () => {
       id: added.id,
     });
     expect(changes[0]).toMatchObject({ kind: "added", before: null });
+  });
+});
+
+describe("a write that adds its Events as it goes", () => {
+  const crane = (id: string) => ({
+    id,
+    name: "Crane",
+    archived: false,
+    version: 1,
+  });
+
+  it("commits the write, publishes every Event it added and gives back its result", async () => {
+    const events = [accountEvent(), accountEvent("Account changed")];
+    const publisher = memoryPublisher();
+
+    const result = await writeThenDrain(db, publisher, async (trx) => {
+      await trx.insertInto("thingCopies").values(crane("W4")).execute();
+      for (const event of events) await addToOutbox(trx, event);
+      return "added";
+    });
+
+    expect(result).toBe("added");
+    expect(await thing("W4")).toEqual({ name: "Crane" });
+    expect(publisher.published).toEqual(events);
+  });
+
+  it("doesn't drain for a write that added none", async () => {
+    await db.transaction().execute((trx) => addToOutbox(trx, accountEvent()));
+    const publisher = memoryPublisher();
+
+    await writeThenDrain(db, publisher, async () => "refused");
+
+    expect(publisher.published).toEqual([]);
+  });
+
+  it("leaves its Events in the outbox with no publisher", async () => {
+    const event = accountEvent();
+
+    await writeThenDrain(db, undefined, (trx) => addToOutbox(trx, event));
+
+    const publisher = memoryPublisher();
+    await drainOutbox(db, publisher);
+    expect(publisher.published).toEqual([event]);
+  });
+
+  it("joins a transaction already open, which publishes once it commits", async () => {
+    const event = accountEvent();
+    const inner = memoryPublisher();
+    const outer = memoryPublisher();
+    let publishing = false;
+
+    await writeThenDrain(db, outer, async (trx) => {
+      await writeThenDrain(
+        trx,
+        inner,
+        async (joined) => {
+          await joined.insertInto("thingCopies").values(crane("W5")).execute();
+          await addToOutbox(joined, event);
+        },
+        {
+          beforePublishing: async () => {
+            publishing = true;
+          },
+        },
+      );
+      expect(await thing("W5")).toBeUndefined();
+    });
+
+    expect(await thing("W5")).toEqual({ name: "Crane" });
+    expect(inner.published).toEqual([]);
+    expect(publishing).toBe(false);
+    expect(outer.published).toEqual([event]);
+  });
+
+  it("rolls back with the transaction it joined", async () => {
+    const publisher = memoryPublisher();
+
+    await expect(
+      db.transaction().execute(async (trx) => {
+        await writeThenDrain(trx, publisher, async (joined) => {
+          await joined.insertInto("thingCopies").values(crane("W6")).execute();
+          await addToOutbox(joined, accountEvent());
+        });
+        throw new Error("the rest failed");
+      }),
+    ).rejects.toThrow("the rest failed");
+
+    expect(await thing("W6")).toBeUndefined();
+    await drainOutbox(db, publisher);
+    expect(publisher.published).toEqual([]);
+  });
+
+  it("records any number of Changes, each Event carrying its own's before", async () => {
+    const added = accountEvent();
+    const changed = accountEvent("Account changed");
+    const publisher = memoryPublisher();
+    const first = { id: "01KH00000000000000000000A3", version: 1, seats: 3 };
+
+    await writeThenDrain(db, publisher, async (trx) => {
+      await recordAndAnnounce(
+        trx,
+        { record: "account", kind: "added", by, before: null, after: first },
+        added,
+      );
+      await recordAndAnnounce(
+        trx,
+        {
+          record: "account",
+          kind: "edited",
+          by,
+          before: first,
+          after: { ...first, version: 2, seats: 12 },
+        },
+        changed,
+      );
+    });
+
+    expect(publisher.published).toEqual([
+      added,
+      { ...changed, detail: { ...changed.detail, before: { seats: 3 } } },
+    ]);
+    expect(publisher.published[0]!.detail).not.toHaveProperty("before");
+    const { changes } = await readHistory(db, {
+      record: "account",
+      id: first.id,
+    });
+    expect(changes.map(({ kind }) => kind)).toEqual(["edited", "added"]);
   });
 });

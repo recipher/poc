@@ -12,8 +12,7 @@
  */
 import { newId, type Author } from "@poc/db";
 import { type TimeOffEvent, timeOffDetailTypes, timeSource } from "@poc/events";
-import { addToOutbox } from "@poc/events/server";
-import { addChange } from "@poc/history";
+import { recordAndAnnounce } from "@poc/events/server";
 import { sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -265,28 +264,31 @@ export async function addNewTimeOff(
   await giveNewDays(trx, row.id, row, today);
   await fixCarryOversOver(trx, lock, [row], today);
   const days = daysShown(row, counted);
-  await addChange(trx, {
-    record: "time-off",
-    kind: "added",
-    by,
-    before: null,
-    after: changeFields(row, days, unit),
-  });
-  await addToOutbox(trx, {
-    source: timeSource,
-    detailType: timeOffDetailTypes.added,
-    detail: {
-      id: newId(),
+  await recordAndAnnounce(
+    trx,
+    {
+      record: "time-off",
+      kind: "added",
       by,
-      timeOff: timeOffRecordOf(
-        row,
-        days,
-        days === null ? null : minutesOf(counted),
-      ),
-      typeName,
-      unit,
+      before: null,
+      after: changeFields(row, days, unit),
     },
-  } satisfies TimeOffEvent);
+    {
+      source: timeSource,
+      detailType: timeOffDetailTypes.added,
+      detail: {
+        id: newId(),
+        by,
+        timeOff: timeOffRecordOf(
+          row,
+          days,
+          days === null ? null : minutesOf(counted),
+        ),
+        typeName,
+        unit,
+      },
+    } satisfies TimeOffEvent,
+  );
   return { row, days };
 }
 

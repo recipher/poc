@@ -2,7 +2,7 @@ import type { Author, Result } from "@poc/db";
 import type { EntitiesEvent, EventKind } from "@poc/events";
 import {
   addToOutbox,
-  drainAfterWrite,
+  writeThenDrain,
   type Publisher,
 } from "@poc/events/server";
 import { drainTuplesAfterWrite, type TupleWriter } from "@poc/fga/server";
@@ -174,17 +174,14 @@ export type AnnounceRecord = (
 ) => Promise<void>;
 
 /**
- * Runs `write` in a transaction of `db`'s (`inTransaction`), handing it
- * `announce`, which adds the Event of a write by `author` to an Operations
- * team, Payroll provider, Supplementary cycle or Off-cycle to the outbox
- * in it (ADR 0044). Once it commits, it drains the outbox to `publisher`
- * if it announced anything (`drainAfterWrite`, which never throws): a
- * write that's refused or changes nothing announces nothing. With no
- * `publisher`, as the seed's writes have, `announce` adds nothing.
+ * Runs `write` as `writeThenDrain` does, handing it `announce`, which adds
+ * the Event of a write by `author` to an Operations team, Payroll
+ * provider, Supplementary cycle or Off-cycle to the outbox (ADR 0044).
+ * With no `publisher`, as the seed's writes have, `announce` adds nothing.
  *
  * With a `writer`, for a record that has tuples in FGA (ADR 0109), it first
- * drains the tuple outbox to it (`drainTuplesAfterWrite`, which never throws
- * either), so whoever hears the Event finds FGA up to date.
+ * drains the tuple outbox to it (`drainTuplesAfterWrite`, which never throws),
+ * so whoever hears the Event finds FGA up to date.
  */
 export async function announcingRecord<R>(
   db: Kysely<DB>,
@@ -193,23 +190,22 @@ export async function announcingRecord<R>(
   write: (trx: Transaction<DB>, announce: AnnounceRecord) => Promise<R>,
   { writer }: { writer?: TupleWriter } = {},
 ): Promise<R> {
-  let announced = false;
-  const result = await inTransaction(db, (trx) =>
-    write(trx, async (table, kind, id, before) => {
-      if (!publisher) return;
-      const [record] = await supportingRecordsIn(trx, table, [id]);
-      await addToOutbox(
-        trx,
-        supportingEventOf(table, kind, author, record!, before),
-      );
-      announced = true;
-    }),
+  return writeThenDrain(
+    db,
+    publisher,
+    (trx) =>
+      write(trx, async (table, kind, id, before) => {
+        if (!publisher) return;
+        const [record] = await supportingRecordsIn(trx, table, [id]);
+        await addToOutbox(
+          trx,
+          supportingEventOf(table, kind, author, record!, before),
+        );
+      }),
+    writer && {
+      beforePublishing: () => drainTuplesAfterWrite(db, writer, entitiesTuples),
+    },
   );
-  if (announced) {
-    if (writer) await drainTuplesAfterWrite(db, writer, entitiesTuples);
-    await drainAfterWrite(db, publisher!);
-  }
-  return result;
 }
 
 /**

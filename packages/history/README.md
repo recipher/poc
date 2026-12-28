@@ -19,7 +19,7 @@ An App adds `historyMigration`, then `historyReasonMigration`, to its own migrat
 
 ## Adding a Change
 
-Every write that changes a record adds exactly one Change, in its own transaction, so a rollback loses both. Worker and Account hand theirs to `writeAndAnnounce` (`@poc/events/server`), which calls `addChange` beside the Event it announces. An App with no Events calls `addChange(trx, { record, kind, by, before, after })` itself, inside the write's transaction, with `after` the row the write returned (`RETURNING`):
+Every write that changes a record adds exactly one Change, in its own transaction, so a rollback loses both. Worker and Account hand theirs to `writeAndAnnounce` (`@poc/events/server`), which calls `addChange` beside the Event it announces; a write with several Changes calls `recordAndAnnounce` for each. An App with no Events calls `addChange(trx, { record, kind, by, before, after })` itself, inside the write's transaction, with `after` the row the write returned (`RETURNING`):
 
 - `before` is the whole record as it was (`null` for one just added) and `after` the whole row, whose `id` and `version` say which record and version the Change is to.
 - `addChange` keeps only the fields whose values differ, never the bookkeeping ones (`id`, `version`, `created_*`, `updated_*`), and resolves to the Change's `before` for an Event to carry ([ADR 0019](../../docs/adr/0019-inbox-makes-notifications-from-events-that-carry-their-before-state.md)).

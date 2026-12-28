@@ -7,11 +7,10 @@ import {
   timeTypeDetailTypes,
 } from "@poc/events";
 import {
-  addToOutbox,
-  drainAfterWrite,
   type Publisher,
+  recordAndAnnounce,
+  writeThenDrain,
 } from "@poc/events/server";
-import { addChange } from "@poc/history";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -140,12 +139,9 @@ export function createTypesData(
       .executeTakeFirst();
 
   /**
-   * Runs `write` in one transaction, in which its `record` adds a Type's
-   * Change to the History and its Event to the outbox, carrying the whole
-   * Type and the Change's `before` (ADR 0044); then, if it recorded one,
-   * drains the outbox to `publisher` once it commits (`drainAfterWrite`,
-   * which never throws). A write that changes nothing, or is refused,
-   * records nothing, and one that rolls back takes its Event with it.
+   * `writeThenDrain` for a write of a Type, whose `record` adds its Change
+   * to the History and its Event, carrying the whole Type, to the outbox
+   * (ADR 0044). A write that changes nothing, or is refused, records nothing.
    */
   async function announcingType<R>(
     write: (
@@ -157,31 +153,25 @@ export function createTypesData(
       ) => Promise<void>,
     ) => Promise<R>,
   ): Promise<R> {
-    let announced = false;
-    const result = await db.transaction().execute((trx) =>
-      write(trx, async (kind, before, after) => {
-        const changed = await addChange(trx, {
-          record: "type",
-          kind,
-          by: author,
-          before: before && typeChangeFields(before),
-          after: typeChangeFields(after),
-        });
-        await addToOutbox(trx, {
-          source: timeSource,
-          detailType: timeTypeDetailTypes[typeEventKinds[kind]],
-          detail: {
-            id: newId(),
+    return writeThenDrain(db, publisher, (trx) =>
+      write(trx, (kind, before, after) =>
+        recordAndAnnounce(
+          trx,
+          {
+            record: "type",
+            kind,
             by: author,
-            type: typeRecordOf(after),
-            ...(changed && { before: changed }),
+            before: before && typeChangeFields(before),
+            after: typeChangeFields(after),
           },
-        } satisfies TimeTypeEvent);
-        announced = true;
-      }),
+          {
+            source: timeSource,
+            detailType: timeTypeDetailTypes[typeEventKinds[kind]],
+            detail: { id: newId(), by: author, type: typeRecordOf(after) },
+          } satisfies TimeTypeEvent,
+        ),
+      ),
     );
-    if (announced) await drainAfterWrite(db, publisher);
-    return result;
   }
 
   const typeOf = ({ id, name, family, archived }: Type): Type => ({

@@ -1,6 +1,7 @@
 import { SYSTEM } from "@poc/db";
 import type { Kysely } from "kysely";
 
+import { announcesNothing } from "../app/data/carry-overs.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { noCarryOver, type TypeSettings } from "../app/lib/policies.ts";
 import { type Steps, stepsFromRule } from "../app/lib/steps.ts";
@@ -27,8 +28,8 @@ import type { DB } from "./types.ts";
  * so the Leave year before the one it runs in closed without Steps.
  */
 export async function seedSteps(db: Kysely<DB>): Promise<void> {
-  await seedingInOne(db, noStepsYet, async (db, publisher) => {
-    const policies = createPoliciesData(db, SYSTEM, publisher);
+  await seedingInOne(db, noStepsYet, async (db) => {
+    const policies = createPoliciesData(db, SYSTEM, announcesNothing);
     const { annual } = await leaveTypesNamed(policies, {
       annual: "Annual leave",
     });

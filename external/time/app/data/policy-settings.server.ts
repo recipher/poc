@@ -1,6 +1,6 @@
 import type { Author } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
-import { drainAfterWrite, type Publisher } from "@poc/events/server";
+import { type Publisher, writeThenDrain } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -70,9 +70,9 @@ export function createPolicySettingsData(
     entry: PolicyEntry,
     today?: string,
   ): Promise<WithdrawPolicyTypeResult> {
-    return db
-      .transaction()
-      .execute((trx) => writeEntryIn(trx, policyId, typeId, entry, today));
+    return writeThenDrain(db, publisher, (trx) =>
+      writeEntryIn(trx, policyId, typeId, entry, today),
+    );
   }
 
   return {
@@ -87,7 +87,7 @@ export function createPolicySettingsData(
     },
 
     setPolicyTypePart(policyId, typeId, part, sent, today) {
-      return db.transaction().execute(async (trx) => {
+      return writeThenDrain(db, publisher, async (trx) => {
         const current = await lockedPolicy(trx, policyId);
         if (!current) return { ok: false, failure: "notFound" } as const;
         const standing = standingIn(
@@ -114,9 +114,10 @@ export function createPolicySettingsData(
     },
 
     clearPolicyType(policyId, typeId, today) {
-      return db
-        .transaction()
-        .execute(async (trx): Promise<SetPolicyTypeResult> => {
+      return writeThenDrain(
+        db,
+        publisher,
+        async (trx): Promise<SetPolicyTypeResult> => {
           const current = await lockedPolicy(trx, policyId);
           if (!current) return { ok: false, failure: "notFound" };
           if (!ulid.test(typeId)) return { ok: false, failure: "typeNotFound" };
@@ -167,27 +168,26 @@ export function createPolicySettingsData(
             }
           }
           return { ok: true, value: await readPolicy(trx, policyId) };
-        });
+        },
+      );
     },
 
     setLeaveYear(policyId, leaveYear) {
-      return db
-        .transaction()
-        .execute((trx) => setLeaveYearIn(trx, policyId, leaveYear));
+      return writeThenDrain(db, publisher, (trx) =>
+        setLeaveYearIn(trx, policyId, leaveYear),
+      );
     },
 
     async setHolidays(policyId, holidays, today) {
-      const [result, recounted] = await db
-        .transaction()
-        .execute((trx) => setHolidaysIn(trx, policyId, holidays, today));
-      if (recounted > 0) await drainAfterWrite(db, publisher);
-      return result;
+      return writeThenDrain(db, publisher, (trx) =>
+        setHolidaysIn(trx, policyId, holidays, today),
+      );
     },
 
     setTimesheet(policyId, timesheet) {
-      return db
-        .transaction()
-        .execute((trx) => setTimesheetIn(trx, policyId, timesheet));
+      return writeThenDrain(db, publisher, (trx) =>
+        setTimesheetIn(trx, policyId, timesheet),
+      );
     },
 
     async setFullTimeWeek(policyId, fullTimeWeek) {
@@ -195,7 +195,7 @@ export function createPolicySettingsData(
       if (fullTimeWeek !== null && !isFullTimeWeek(fullTimeWeek)) {
         return { ok: false, failure: "fullTimeWeekOutOfRange" };
       }
-      return db.transaction().execute(async (trx) => {
+      return writeThenDrain(db, publisher, async (trx) => {
         const current = await lockedPolicy(trx, policyId);
         if (!current) return { ok: false, failure: "notFound" } as const;
         const set = {
@@ -214,11 +214,9 @@ export function createPolicySettingsData(
 
     async setStandardDay(policyId, minutes, today) {
       if (!ulid.test(policyId)) return { ok: false, failure: "notFound" };
-      const [result, recounted] = await db
-        .transaction()
-        .execute((trx) => setStandardDayIn(trx, policyId, minutes, today));
-      if (recounted > 0) await drainAfterWrite(db, publisher);
-      return result;
+      return writeThenDrain(db, publisher, (trx) =>
+        setStandardDayIn(trx, policyId, minutes, today),
+      );
     },
   };
 }
