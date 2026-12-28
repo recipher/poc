@@ -18,6 +18,7 @@ import {
   resolveLeaveYear,
   resolveTimesheet,
   resolveType,
+  scalesUpIn,
 } from "../lib/effective-policy";
 import { previewedTypesIn } from "../lib/leave-year-preview";
 import { typedLeaveYearOf } from "../lib/leave-year-setting";
@@ -368,6 +369,7 @@ export function PolicySetupWizard({
             typeName={typeName}
             types={types}
             leaveYear={resolveLeaveYear(stack).leaveYear}
+            yearsScaleUp={scalesUpIn(stack, types)}
             open
             onOpenChange={closing}
             check={{

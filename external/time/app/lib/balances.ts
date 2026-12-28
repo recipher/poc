@@ -57,6 +57,7 @@ import {
   countsEveryDay,
   type FullTimeWeek,
   givesWholeFirstYear,
+  isScaledUp,
   type LeaveYearUnit,
   partsOfOne,
   roundedUpIn,
@@ -310,6 +311,9 @@ const carriedProtectedOf = (carryOvers: readonly CarryOver[]) =>
  * down: the year counts from its first day, and only a Leaving date, a Waiting
  * period in which nothing is earned and a year cut down still cut it. Its
  * Floating Holidays are still only those while employed.
+ *
+ * `proRateBy` takes it above the Allowance only where the Policy scales it up
+ * (`scalesUp`, a closed year's its Carry-over's).
  */
 export function entitlementOf({
   allowance,
@@ -319,6 +323,7 @@ export function entitlementOf({
   closes = false,
   waitingPeriod,
   wholeFirstYear = false,
+  scalesUp = false,
   bounds,
   cutFrom,
   employment,
@@ -350,6 +355,8 @@ export function entitlementOf({
   waitingPeriod?: WaitingPeriod | null;
   /** Whether a joiner has the whole Allowance in their first Leave year. */
   wholeFirstYear?: boolean;
+  /** Whether more than full-time takes it above the Allowance. */
+  scalesUp?: boolean | undefined;
   bounds: LeaveYearBounds;
   /** The twelve months a cut-down Leave year was cut from. */
   cutFrom?: CutFrom | undefined;
@@ -413,7 +420,10 @@ export function entitlementOf({
     counted,
     employment.leavingDate,
     unit,
-    proRateBy,
+    proRateBy && {
+      ...proRateBy,
+      scalesUp: closed ? closed.scalesUp : scalesUp,
+    },
   );
   if (yearHolding) {
     // A closed year by the Steps its Carry-over stored, with no next: that's
@@ -918,6 +928,7 @@ export function balancesOf({
         closes,
         waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
         wholeFirstYear: givesWholeFirstYear(counting),
+        scalesUp: isScaledUp(counting),
         bounds,
         cutFrom,
         employment: { startDate, leavingDate, serviceDate },

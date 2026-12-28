@@ -184,6 +184,7 @@ export interface CarryOvers {
   pausedBy: Generated<string[]>;
   protectedDays: Generated<Numeric | null>;
   protectedMinutes: number | null;
+  scalesUp: Generated<boolean>;
   stepsCountFrom: StepsCountFrom | null;
   typeId: string;
   unit: Generated<LeaveYearUnit>;
@@ -389,6 +390,7 @@ export interface PolicyTypes {
   rollingLength: number | null;
   rollingLengthUnit: RollingLengthUnit | null;
   rollingRuns: RollingRuns | null;
+  scalesUp: boolean | null;
   stepsCountFrom: StepsCountFrom | null;
   typeId: string;
   unit: Unit | null;

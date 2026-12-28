@@ -14,6 +14,7 @@ import {
   fixedHolidays,
   type FullTimeWeek,
   type Holidays,
+  isScaledUp,
   type LeaveYearUnit,
   type PolicyEntry,
   setsOwnUnit,
@@ -82,7 +83,8 @@ export interface Resolved<L extends PolicyLayer = PolicyLayer> {
  * the same way, upfront where none says, and the Waiting period, none
  * where none says. Whether joiners get the whole first Leave year does too,
  * off where none says: a layer that earns it monthly passes it on, though it
- * means nothing there (`givesWholeFirstYear`).
+ * means nothing there (`givesWholeFirstYear`). So does whether it scales up,
+ * past one that isn't pro-rated (`isScaledUp`).
  */
 export function resolveType<L extends PolicyLayer>(
   stack: readonly L[],
@@ -134,13 +136,19 @@ export function resolveType<L extends PolicyLayer>(
       counting.wholeFirstYear == null &&
       resolved?.settings.counting.per === "leaveYear" &&
       resolved.settings.counting.wholeFirstYear === true;
+    const scalesUpAbove =
+      counting.per === "leaveYear" &&
+      counting.scalesUp == null &&
+      resolved?.settings.counting.per === "leaveYear" &&
+      resolved.settings.counting.scalesUp === true;
     resolved = {
       settings:
         inheritsUnit ||
         offAbove ||
         accrualAbove ||
         waitingPeriodAbove ||
-        wholeAbove
+        wholeAbove ||
+        scalesUpAbove
           ? {
               ...entry,
               counting: {
@@ -152,6 +160,7 @@ export function resolveType<L extends PolicyLayer>(
                   waitingPeriod: waitingPeriodAbove,
                 }),
                 ...(wholeAbove && { wholeFirstYear: true }),
+                ...(scalesUpAbove && { scalesUp: true }),
               } as Counting,
             }
           : entry,
@@ -160,6 +169,16 @@ export function resolveType<L extends PolicyLayer>(
   }
   return resolved;
 }
+
+/** Whether `stack` scales any of `types` up per Leave year for more than full-time. */
+export const scalesUpIn = (
+  stack: readonly PolicyLayer[],
+  types: readonly Pick<Type, "id">[],
+) =>
+  types.some(({ id }) => {
+    const counting = resolveType(stack, id)?.settings.counting;
+    return counting?.per === "leaveYear" && isScaledUp(counting);
+  });
 
 /**
  * Whether `entry` counts per Leave year or per Rolling period with its

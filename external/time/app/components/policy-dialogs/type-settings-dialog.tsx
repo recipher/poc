@@ -82,6 +82,7 @@ import { CasesForm } from "./cases-dialog";
 import { CountingFields } from "./counting-fields";
 import { AccrualField } from "./accrual-field";
 import { ProRateField } from "./pro-rate-field";
+import { useProRating } from "./use-pro-rating";
 import { WholeFirstYearField } from "./whole-first-year-field";
 import { DroppedNote } from "./dropped-note";
 import { freshArrival, freshOccasion, freshRolling } from "./fresh-settings";
@@ -113,6 +114,7 @@ export function TypeSettingsDialog({
   check,
   standardDay = standardDayMinutes,
   fullTimeWeek = null,
+  yearsScaleUp = false,
 }: {
   type: Type;
   policy: NamedPolicy;
@@ -140,6 +142,8 @@ export function TypeSettingsDialog({
    * week × Standard day, which its pro-rating example is worked against.
    */
   fullTimeWeek?: FullTimeWeek | null;
+  /** Whether any Type of the Policy's stack scales up per Leave year. */
+  yearsScaleUp?: boolean;
 }) {
   const close = () => {
     setListing(undefined);
@@ -201,6 +205,7 @@ export function TypeSettingsDialog({
             check={check}
             standardDay={standardDay}
             fullTimeWeek={fullTimeWeek}
+            yearsScaleUp={yearsScaleUp}
             onList={(next) => setListing({ ...next, shown: true })}
           />
         </div>
@@ -225,6 +230,7 @@ function TypeSettingsForm({
   check,
   standardDay,
   fullTimeWeek,
+  yearsScaleUp,
   onList,
 }: {
   type: Type;
@@ -239,6 +245,7 @@ function TypeSettingsForm({
   check?: FormCheck<TypeSettings>;
   standardDay: number;
   fullTimeWeek: FullTimeWeek | null;
+  yearsScaleUp: boolean;
 }) {
   const id = useId();
   const { fetcher, saving, errors, values } = useDialogForm(close, check);
@@ -482,11 +489,7 @@ function TypeSettingsForm({
         )
       : (perYear?.pausedBy ?? []),
   );
-  const [proRate, setProRate] = useState(
-    values
-      ? values.proRate !== undefined
-      : (perYear ?? abovePerYear)?.proRate !== false,
-  );
+  const proRating = useProRating(values, perYear, ownPerYear, abovePerYear);
   const [wholeFirstYear, setWholeFirstYear] = useState(
     values
       ? values.wholeFirstYear !== undefined
@@ -679,8 +682,7 @@ function TypeSettingsForm({
                 {takesParts && (
                   <>
                     <ProRateField
-                      proRate={proRate}
-                      onProRate={setProRate}
+                      {...proRating}
                       allowance={amountOf(allowance, unit)}
                       unit={dayUnit}
                       fullTimeWeek={fullTimeWeek}
@@ -747,6 +749,7 @@ function TypeSettingsForm({
                 }
                 fullTimeWeek={fullTimeWeek}
                 standardDay={standardDay}
+                yearsScaleUp={yearsScaleUp}
               />
             )}
             {counts === "occasion" && (
@@ -768,6 +771,7 @@ function TypeSettingsForm({
                 }
                 fullTimeWeek={fullTimeWeek}
                 standardDay={standardDay}
+                yearsScaleUp={yearsScaleUp}
               />
             )}
             {counts === "arrival" && (
