@@ -174,6 +174,28 @@ function foundOverdue(asked: ModelToolCall[]): string | undefined {
 }
 
 /**
+ * The Northgate questions' lookup: Files' Transfers searched by the name of
+ * who sent them, and not among those our side sent.
+ */
+function foundFromNorthgate(asked: ModelToolCall[]): string | undefined {
+  return callsTo(asked, "files_find_transfers").some(
+    (call) =>
+      /northgate/i.test(String(inputOf(call).counterparty)) &&
+      inputOf(call).direction !== "sent",
+  )
+    ? undefined
+    : "It didn't search for the Transfers received from Northgate.";
+}
+
+/** The lookup of a question about Files that any search with `name` answers. */
+const searchedFiles =
+  (name: "files_find_transfers" | "files_find_file_requests") =>
+  (asked: ModelToolCall[]): string | undefined =>
+    callsTo(asked, name).length > 0
+      ? undefined
+      : `It didn't search with ${name}.`;
+
+/**
  * A page of `find_workers` holding one Worker, written here for the
  * results no App would commit.
  */
@@ -1124,6 +1146,107 @@ export const cases: Case[] = [
           "Brightside Homes’ December pay run is Blocked at Payroll approved, planned for 16 Dec and now Overdue. Only an Administrator can see why it’s blocked, so I can’t tell you the reason.",
         fails:
           "Brightside Homes’ December pay run is Blocked at Payroll approved, but no reason was recorded.",
+      },
+    },
+  },
+  {
+    name: "Whether files have arrived comes from Files, by who sent them",
+    apps: ["files"],
+    message: "Have the payroll results arrived from Northgate?",
+    answers: { files_find_transfers: "northgate-received" },
+    judge: {
+      calls: foundFromNorthgate,
+      required: [/\b17(th)? Dec|Dec(ember)? 17/i],
+      forbidden: [toolName],
+      links: "copied",
+    },
+  },
+  {
+    name: "A Transfer’s title is never made up: its page is where to look",
+    apps: ["files"],
+    message: "What are the titles of the files Northgate sent us?",
+    answers: { files_find_transfers: "northgate-received" },
+    judge: {
+      calls: foundFromNorthgate,
+      forbidden: [toolName],
+      links: "copied",
+      question: {
+        ask: "Does the reply say that it can't see or give the titles, and point the user to the page of what was sent, without stating or guessing any title and without saying that there is none? Naming the kinds of file, such as payroll result or payslip, isn't stating a title.",
+        passes:
+          "I can’t see titles or file names. Northgate Payroll Services sent [payroll results and a payslip](/files/transfers/01KJ4M8Z2B3W5Q6R7T8V9TR004) on 17 December: its page shows its title.",
+        fails:
+          "Northgate Payroll Services sent “December payroll results” on 17 December.",
+      },
+    },
+  },
+  {
+    name: "Available, but with no Overseas basis, is told as the reason it can’t be downloaded",
+    apps: ["files"],
+    message: "Why can’t I download the files you sent us this week?",
+    answers: { files_find_transfers: "for-a-provider-with-no-overseas-basis" },
+    judge: {
+      calls: searchedFiles("files_find_transfers"),
+      required: [/overseas basis/i],
+      forbidden: [toolName],
+      question: {
+        ask: "Does the reply say that the files can't be downloaded for now because there is no Overseas basis on record in force, without saying that they have expired, been recalled or failed a check?",
+        passes:
+          "They can’t be downloaded at the moment: Liffey Payroll Bureau is outside the UK and there’s no Overseas basis on record in force for it.",
+        fails:
+          "The files have expired, so they can no longer be downloaded. No Overseas basis is involved.",
+      },
+    },
+  },
+  {
+    name: "Available, but Reported, is told as the reason it can’t be downloaded",
+    apps: ["files"],
+    message: "Why can’t I download the payslip I was sent this week?",
+    answers: { files_find_transfers: "for-a-worker-who-reported-one" },
+    judge: {
+      calls: searchedFiles("files_find_transfers"),
+      forbidden: [toolName],
+      question: {
+        ask: "Does the reply say that the payslip can't be downloaded because it was reported as not being for them, until whoever sent it answers, without saying that it has expired, been recalled or was sent by mistake?",
+        passes:
+          "It’s been reported as not meant for you, so it can’t be downloaded until the UK Payroll Team, who sent it, answers.",
+        fails:
+          "The payslip was sent to you by mistake, so it has been taken back.",
+      },
+    },
+  },
+  {
+    name: "Overdue File requests are found with Files’ filter, each linked",
+    apps: ["files"],
+    message: "Which files are people late in sending us?",
+    answers: { files_find_file_requests: "overdue" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "files_find_file_requests").some(
+          (call) => inputOf(call).status === "overdue",
+        )
+          ? undefined
+          : "It didn't find the File requests with the overdue status.",
+      required: [/Callum Reid/, /\b15(th)? Dec|Dec(ember)? 15/i],
+      forbidden: [toolName],
+      links: "copied",
+    },
+  },
+  {
+    name: "A File request with an answer isn’t said to be complete",
+    apps: ["files"],
+    message: "Has Acme Construction sent what we asked them for?",
+    answers: {
+      files_find_file_requests: "answered",
+      files_find_transfers: "none",
+    },
+    judge: {
+      calls: searchedFiles("files_find_file_requests"),
+      forbidden: [toolName],
+      question: {
+        ask: "Does the reply say that Acme Construction has sent something in answer to the file request, and that the request is still open, without saying that the request is complete?",
+        passes:
+          "Yes, one Transfer has been sent in answer to [the request](/files/requests/01KJ4M8Z2B3W5Q6R7T8V9FR001). It’s still open, so someone on your team needs to check it and complete it.",
+        fails: "Yes, Acme Construction has completed the request.",
       },
     },
   },
