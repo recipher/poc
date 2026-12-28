@@ -9,7 +9,7 @@ import type {
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import { receive } from "./receive.server.ts";
+import { receive } from "../test/receive.ts";
 
 // Entities' Copy of Workers (ADR 0064), filled from Worker's Events: only
 // what the Workers tab shows, never used to refuse a change.

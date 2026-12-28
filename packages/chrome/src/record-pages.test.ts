@@ -4,16 +4,24 @@ import {
   accountChangesPage,
   accountLegalEntitiesPage,
   accountPage,
+  fileRequestPage,
+  filesToDoPage,
   legalEntityPage,
   newLegalEntityPage,
   newWorkerPage,
+  operationsTeamMembersPage,
   pageLink,
   payGroupPage,
+  payrollProviderMembersPage,
+  payrollProviderOverseasBasisPage,
+  payrollProviderPage,
   payRunPage,
   scheduledPayRunPage,
   trackPayGroupPage,
+  transferPage,
   workerChangesPage,
   workerPage,
+  yourFilesPage,
 } from "./record-pages";
 
 describe("record pages", () => {
@@ -40,9 +48,26 @@ describe("record pages", () => {
       { app: "entities", to: "/entities/new?belongs-to=A1" },
     ],
     [payGroupPage("P1"), { app: "entities", to: "/schedules/P1" }],
+    [
+      operationsTeamMembersPage("T1"),
+      { app: "entities", to: "/settings/operations-teams/T1/members" },
+    ],
+    [payrollProviderPage("P1"), { app: "entities", to: "/providers/P1" }],
+    [
+      payrollProviderMembersPage("P1"),
+      { app: "entities", to: "/providers/P1/members" },
+    ],
+    [
+      payrollProviderOverseasBasisPage("P1"),
+      { app: "entities", to: "/providers/P1/overseas-basis" },
+    ],
     [payRunPage("R1"), { app: "track", to: "/pay-runs/R1" }],
     [trackPayGroupPage("P1"), { app: "track", to: "/pay-groups/P1" }],
     [scheduledPayRunPage("S1"), { app: "track", to: "/schedules/S1" }],
+    [transferPage("F1"), { app: "files", to: "/transfers/F1" }],
+    [fileRequestPage("Q1"), { app: "files", to: "/requests/Q1" }],
+    [filesToDoPage, { app: "files", to: "/" }],
+    [yourFilesPage, { app: "files", to: "/your-files" }],
   ])("addresses %o", (page, expected) => {
     expect(page).toEqual(expected);
   });

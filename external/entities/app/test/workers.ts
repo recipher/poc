@@ -5,7 +5,7 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { payDateStructureColumnsOf } from "../data/pay-groups.server";
-import { receive } from "../data/receive.server";
+import { receive } from "./receive";
 import { recipherPayroll } from "./payroll-providers";
 
 // Legal Entities, Pay groups and Entities' Copy of Workers (ADR 0064), for

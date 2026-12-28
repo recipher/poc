@@ -15,11 +15,12 @@ export function e2eFga() {
 
 /**
  * Stands in for the `Fga` link, as `sst dev` gives it (the same
- * properties, from infra), but to the `e2e` store: `SST_RESOURCE_Fga`.
+ * properties, from infra), but to the `e2e` store: `SST_RESOURCE_Fga`. Or for
+ * a reader of its own, by its link's `name`, such as `InboxFga`.
  */
-export function fgaLink(): Record<string, string> {
+export function fgaLink(name = "Fga"): Record<string, string> {
   return {
-    SST_RESOURCE_Fga: JSON.stringify({
+    [`SST_RESOURCE_${name}`]: JSON.stringify({
       ...e2eFga(),
       type: "sst.sst.Linkable",
     }),

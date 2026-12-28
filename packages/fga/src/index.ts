@@ -44,6 +44,7 @@ export {
   gatedApps,
   type GatedUnmigratedApplication,
   gatedUnmigratedApplications,
+  knownUserObject,
   platform,
   type Tuple,
   userObject,

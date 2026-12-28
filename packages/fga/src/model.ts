@@ -17,7 +17,9 @@ export const platform = "platform:poc";
 /**
  * The relation on an `account` that lets a User see its Legal Entities in
  * Entities, read-only, and so their Pay runs in Track (ADRs 0062, 0065): an
- * Account's Owner and Payroll managers hold it.
+ * Account's Owner and Payroll managers hold it. On a `payroll_provider`, it
+ * lets its members see the Legal Entities it runs payroll for, in Entities
+ * alone (ADR 0110).
  */
 export const canViewLegalEntities = "can_view_legal_entities";
 
@@ -34,6 +36,7 @@ export const gatedApps = [
   "entities",
   "time",
   "track",
+  "files",
 ] as const;
 
 export type GatedApp = (typeof gatedApps)[number];
@@ -75,9 +78,11 @@ export const gated: readonly Gated[] = [
  * `viewers_of`, so whoever may view the Worker App views Time, and no one
  * else, with no tuples per User (ADR 0065), and Entities as Track's
  * `viewers_of` the same way, so Track's viewers, and the Users of its
- * Tools, are exactly Entities'. And every User as Holidays'
+ * Tools, are Entities' but for Payroll provider members (ADR 0110). And every User as Holidays'
  * `tool_user`, so anyone may ask the Assistant about Holidays while only
- * Administrators view the App (ADR 0093).
+ * Administrators view the App (ADR 0093). Files has its `platform` alone here:
+ * Entities writes the rest of who views it, a tuple for each member of an
+ * Operations team or a Payroll provider (ADRs 0109, 0110).
  */
 export const fixedTuples: Tuple[] = [
   ...gated.map((app) => ({
@@ -106,6 +111,15 @@ export function userObject(email: string): string {
     );
   }
   return `user:${normalised}`;
+}
+
+/** `userObject`, or `undefined` for an email FGA can't know. */
+export function knownUserObject(email: string): string | undefined {
+  try {
+    return userObject(email);
+  } catch {
+    return undefined;
+  }
 }
 
 /** The tuple that makes the User with `email` an Administrator. */

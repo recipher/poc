@@ -41,9 +41,11 @@ import {
 } from "./data/legal-entities.server";
 import { auth } from "./lib/auth.server";
 import { entitiesDb } from "./lib/db.server";
+import { entitiesWriter } from "./lib/fga-writer.server";
 import { fga, fgaContext } from "./lib/fga.server";
 import { home } from "./lib/home-endpoint.server";
 import { slug } from "./lib/pages";
+import { ownDomains } from "./lib/own-domains.server";
 import { publisher } from "./lib/publisher.server";
 import { tools } from "./tools/endpoints.server";
 
@@ -73,7 +75,10 @@ export const middleware: Route.MiddlewareFunction[] = [
   withUser((user, context) =>
     context.set(
       entitiesDataContext,
-      createEntitiesData(entitiesDb(), user, publisher),
+      createEntitiesData(entitiesDb(), user, publisher, {
+        writer: entitiesWriter,
+        ownDomains: ownDomains(),
+      }),
     ),
   ),
   // Asks FGA as the request's User: the Impersonated one, while an

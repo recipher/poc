@@ -2,7 +2,7 @@
 # Sets Entities' SST secrets from .env, each from its upper-case variable:
 # AUTH0_DOMAIN becomes the secret Auth0Domain. Every stage needs
 # poc-entities-deploy's (infra/auth.ts); qa and production need the
-# entities FGA client's too (infra/fga.ts). It fails, setting none, if any of them is
+# entities and entities-writer FGA clients' too (infra/fga.ts). It fails, setting none, if any of them is
 # missing or empty.
 #
 #   npm run secrets:set -- --fallback       every personal stage
@@ -58,12 +58,15 @@ secrets=(
   AUTH0_CLIENT_ID:Auth0ClientId
   AUTH0_CLIENT_SECRET:Auth0ClientSecret
 )
-# Only qa and production ask Auth0 FGA, as Entities' own `entities` client;
+# Only qa and production use Auth0 FGA, asked as Entities' own `entities`
+# client and written as its `entities-writer`;
 # sst dev asks the local OpenFGA, with no credentials (infra/fga.ts).
 if [[ "$stage" == qa || "$stage" == production ]]; then
   secrets+=(
     FGA_ENTITIES_CLIENT_ID:FgaEntitiesClientId
     FGA_ENTITIES_CLIENT_SECRET:FgaEntitiesClientSecret
+    FGA_ENTITIES_WRITER_CLIENT_ID:FgaEntitiesWriterClientId
+    FGA_ENTITIES_WRITER_CLIENT_SECRET:FgaEntitiesWriterClientSecret
   )
 fi
 

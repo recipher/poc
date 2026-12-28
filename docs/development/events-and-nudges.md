@@ -2,7 +2,7 @@
 
 ## Events
 
-Worker and Account announce each change to their records as an Event, Worker, Account and Home keep Copies from them, and Access makes Worker and Account Owners' Users from them ([ADR 0014](../adr/0014-apps-share-data-by-events-into-copies.md), [`@poc/events`](../../packages/events/README.md)).
+Worker and Account announce each change to their records as an Event, Worker, Account and Home keep Copies from them, and Access makes Users from them, of Worker and Account Owners and of Account, Operations team and Payroll provider members ([ADR 0014](../adr/0014-apps-share-data-by-events-into-copies.md), [`@poc/events`](../../packages/events/README.md)).
 
 - **Under `npm run dev`** Events go through your personal stage's real Bus. Account's and Worker's local servers publish to it, and its rules forward each Event back to `sst dev`, where Worker's, Account's and Home's subscribers run on your laptop against Docker Postgres, and Access's against the dev tenant. A Copy follows its owning App within a second or two.
 - **With `sst dev` off**, the Bus still takes Events (a reseed's, or an Isolated App's) but drops them as delivered, so local Copies drift from their owning Apps. Reseeding brings the seeded rows back: `db:seed`, which `npm run dev` runs on start, puts each owning App's changed rows back to the seed and announces them, and those Events go out with the next write's drain, or the sweep, while `sst dev` runs. A record added while `sst dev` was off stays missing from the Copies until it changes again.

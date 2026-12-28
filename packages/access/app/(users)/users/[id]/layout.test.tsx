@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { usersQuery } from "../../../lib/queries";
 import { pageSize, selfBlockRefusal } from "../../../lib/users";
-import { aUser, fakeApi } from "../../../../testing/api";
+import { aUser, fakeApi, somePermissions } from "../../../../testing/api";
 import { navigateTo } from "../../../../testing/next";
 import { renderPage, testQueryClient } from "../../../../testing/render";
 import SelectedUserLayout from "./layout";
@@ -264,6 +264,58 @@ describe("blocking a User", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(api.requests.map((r) => r.method)).not.toContain("PATCH");
     expect(blockedBadge()).toBeNull();
+  });
+
+  it("lists the Operations teams they're still in, saying a block doesn't remove them", async () => {
+    fakeApi([alice], {
+      permissions: {
+        [alice.id]: somePermissions({ operationsTeams: ["t1", "t2"] }),
+      },
+    });
+    renderAt("/users/auth0%7Calice");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Block" }));
+
+    const dialog = within(screen.getByRole("dialog"));
+    expect(
+      await dialog.findByText(/still in 2 Operations teams/),
+    ).toHaveTextContent("Blocking doesn’t remove them");
+    expect(
+      dialog.getByRole("link", { name: "Operations team 2" }),
+    ).toHaveAttribute(
+      "href",
+      "https://shell.test/entities/settings/operations-teams/t2/members",
+    );
+  });
+
+  it("says nothing of Operations teams to someone in none", async () => {
+    fakeApi([alice]);
+    renderAt("/users/auth0%7Calice");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Block" }));
+
+    const dialog = within(screen.getByRole("dialog"));
+    await waitFor(() =>
+      expect(dialog.queryByText(/Operations team/)).toBeNull(),
+    );
+  });
+
+  it("says when it couldn't tell which Operations teams they're in, still offering to block", async () => {
+    const api = fakeApi([alice]);
+    api.refuse(
+      409,
+      "This User has no email",
+      "/api/users/auth0%7Calice/permissions",
+    );
+    renderAt("/users/auth0%7Calice");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Block" }));
+
+    const dialog = within(screen.getByRole("dialog"));
+    expect(
+      await dialog.findByText(/Couldn’t check which Operations teams/),
+    ).toBeVisible();
+    expect(dialog.getByRole("button", { name: "Block" })).toBeEnabled();
   });
 
   it("no longer says when a block takes effect outside the confirmation", async () => {

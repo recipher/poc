@@ -1,5 +1,5 @@
 // `EntitiesSubscriber`: Entities hears Account's Events, Holidays'
-// snapshots and Worker's Events by a rule on the platform's Bus, in
+// snapshots, Worker's Events and Settings' `Email changed` by a rule on the platform's Bus, in
 // Entities' own SST app (ADR 0043), and applies them to its Copies of
 // Accounts, Holidays and Workers (ADR 0064). Copied from the platform's `declareBusSubscriber`
 // (`infra/subscriber.ts`) and `declareSubscriber` (`infra/database.ts`),
@@ -14,9 +14,15 @@ import {
   platformBusArn,
   type platformMaintenance,
 } from "@poc/auth/platform-links";
-import { accountSource, holidaysSource, workerSource } from "@poc/events";
+import {
+  accountSource,
+  holidaysSource,
+  settingsSource,
+  workerSource,
+} from "@poc/events";
 
 import { type EntitiesNetwork, rdsCertificates } from "./database";
+import { ownDomainsEnvironment } from "./own-domains";
 
 /** How long `EntitiesEvents` and `EntitiesFailedEvents` keep an Event: SQS's longest, 14 days. */
 const eventRetention = 14 * 24 * 60 * 60;
@@ -50,7 +56,10 @@ const maximumConcurrency = 2;
  * Holidays' Country-year snapshots (`poc.holidays`, ADR 0055) and Worker's
  * Events (`poc.worker`, ADR 0064) on the platform's Bus, applying them to
  * Entities' Copies of Accounts, Holidays and Workers as `entities_app`
- * (`db/subscriber.handler`). In the platform's private
+ * (`db/subscriber.handler`). It hears Settings' `Email changed`
+ * (`poc.settings`) too, which moves or ends the User's memberships of
+ * Operations teams and Payroll providers (ADRs 0109, 0110), so it links `bus`, to publish those Changes,
+ * `writer`, to write their tuples, and is told our own email domains. In the platform's private
  * subnets on deployed stages, with a 30 s timeout. It takes `migration` as
  * `ENTITIES_DATABASE_MIGRATION`, so it updates only after Entities'
  * migrations have run. It nudges nobody: Entities' pages refetch on
@@ -77,11 +86,16 @@ const maximumConcurrency = 2;
  */
 export function declareSubscriber({
   database,
+  bus,
+  writer,
   network,
   migration,
   maintenance,
 }: {
   database: sst.Linkable<object>;
+  bus: sst.Linkable<object>;
+  /** `EntitiesFgaWriter`, from `entitiesFgaWriter()`. */
+  writer: sst.Linkable<object>;
   network?: EntitiesNetwork;
   migration?: $util.Input<string>;
   /** The read grant on the Maintenance switch: `platformMaintenance()`'s. */
@@ -111,7 +125,9 @@ export function declareSubscriber({
     platformBusArn({ stage: $app.stage }),
     events,
     {
-      pattern: { source: [accountSource, holidaysSource, workerSource] },
+      pattern: {
+        source: [accountSource, holidaysSource, workerSource, settingsSource],
+      },
       transform: {
         target: (args) => {
           args.deadLetterConfig = { arn: failedEvents.arn };
@@ -123,12 +139,13 @@ export function declareSubscriber({
   const subscriber = new sst.aws.Function("EntitiesSubscriber", {
     handler: "db/subscriber.handler",
     vpc: network,
-    link: [database],
+    link: [database, bus, writer],
     // A paused cluster takes about 15 s to resume.
     timeout: "30 seconds",
     environment: {
       ...(network ? rdsCertificates : {}),
       ...(migration ? { ENTITIES_DATABASE_MIGRATION: migration } : {}),
+      ...ownDomainsEnvironment($app.stage),
       // Reads the Maintenance switch, to hand a batch back while Entities
       // is under Maintenance, putting a copy of each record back on its own
       // queue with `sqs:SendMessage`.

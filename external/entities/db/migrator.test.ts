@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { handler } from "./migrator.ts";
 import type { DB } from "./types.ts";
+import { ukPayrollTeam } from "../app/test/operations-teams.ts";
 
 const owner = await testDb<DB>({ owner: true });
 
@@ -30,12 +31,18 @@ beforeAll(async () => {
     ...appConnection("entities", database),
     ssl: false,
   });
+  // A store nothing answers at, so every drain of the tuple outbox fails.
+  process.env.SST_RESOURCE_EntitiesFgaWriter = JSON.stringify({
+    apiUrl: "http://127.0.0.1:9",
+    storeId: "01ARZ3NDEKTSV4RRFFQ69G5FAX",
+    modelId: "01ARZ3NDEKTSV4RRFFQ69G5FAX",
+  });
 });
 
 describe("Entities' migrator", () => {
   it("migrates Entities' database, returning the latest migration's name", async () => {
     expect(await handler()).toEqual({
-      migration: "2026121227_add_schedule_off_cycles",
+      migration: "2026122802_add_payroll_provider_overseas_basis",
     });
   });
 
@@ -53,6 +60,25 @@ describe("Entities' migrator", () => {
     } finally {
       await app.destroy();
     }
+  });
+
+  it("keeps the tuple outbox, and succeeds, when FGA doesn't answer", async () => {
+    // The team there was before the outbox, as the backfill left it.
+    await sql`insert into tuple_outbox (record_id, after) values (${ukPayrollTeam}, '{"type": "operations_team", "members": []}')`.execute(
+      owner,
+    );
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await handler();
+
+    expect(logged).toHaveBeenCalledWith(
+      "Couldn't drain what the migrations and seed left; the sweep will.",
+      expect.objectContaining({ name: "FgaWriteFailed" }),
+    );
+    logged.mockRestore();
+    expect(
+      await owner.selectFrom("tupleOutbox").select("recordId").execute(),
+    ).toEqual([{ recordId: ukPayrollTeam }]);
   });
 
   it("publishes what the reseed announced, and keeps it in the outbox, and succeeds, when it can't", async () => {

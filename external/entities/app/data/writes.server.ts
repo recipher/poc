@@ -5,11 +5,13 @@ import {
   drainAfterWrite,
   type Publisher,
 } from "@poc/events/server";
+import { drainTuplesAfterWrite, type TupleWriter } from "@poc/fga/server";
 import { addChange, type ChangeFields } from "@poc/history";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { ulid } from "../lib/ulid.ts";
+import { entitiesTuples } from "./entities-tuples.server.ts";
 import {
   supportingEventOf,
   supportingRecordsIn,
@@ -102,8 +104,8 @@ const archivable = {
  * whichever comes second sees the first. One that already is writes
  * nothing; otherwise `refuse`, if given, may refuse it. A malformed or
  * unknown `id` is `notFound`. A write announces it, `archived` or
- * `restored`, to `publisher` through the outbox, as `announcingRecord`
- * says.
+ * `restored`, to `publisher` through the outbox, and writes its tuples to
+ * `writer`, as `announcingRecord` says.
  */
 export async function setArchived<Row, Refusal = never>(
   db: Kysely<DB>,
@@ -115,15 +117,20 @@ export async function setArchived<Row, Refusal = never>(
     read,
     refuse,
     publisher,
+    writer,
   }: {
     archived: boolean;
     read: (trx: Kysely<DB>) => Promise<Row>;
     refuse?: (trx: Kysely<DB>) => Promise<Refusal | undefined>;
     publisher: Publisher<EntitiesEvent> | undefined;
+    writer?: TupleWriter;
   },
 ): Promise<Result<Row, "notFound"> | Refusal> {
   if (!ulid.test(id)) return { ok: false, failure: "notFound" };
-  return announcingRecord(db, author, publisher, async (trx, announce) => {
+  const write = async (
+    trx: Transaction<DB>,
+    announce: AnnounceRecord,
+  ): Promise<Result<Row, "notFound"> | Refusal> => {
     const current = await trx
       .selectFrom(table)
       .select(["version", "archived"])
@@ -150,7 +157,8 @@ export async function setArchived<Row, Refusal = never>(
       await announce(table, archived ? "archived" : "restored", id, before);
     }
     return { ok: true, value: await read(trx) };
-  });
+  };
+  return announcingRecord(db, author, publisher, write, { writer });
 }
 
 /**
@@ -173,12 +181,17 @@ export type AnnounceRecord = (
  * if it announced anything (`drainAfterWrite`, which never throws): a
  * write that's refused or changes nothing announces nothing. With no
  * `publisher`, as the seed's writes have, `announce` adds nothing.
+ *
+ * With a `writer`, for a record that has tuples in FGA (ADR 0109), it first
+ * drains the tuple outbox to it (`drainTuplesAfterWrite`, which never throws
+ * either), so whoever hears the Event finds FGA up to date.
  */
 export async function announcingRecord<R>(
   db: Kysely<DB>,
   author: Author,
   publisher: Publisher<EntitiesEvent> | undefined,
   write: (trx: Transaction<DB>, announce: AnnounceRecord) => Promise<R>,
+  { writer }: { writer?: TupleWriter } = {},
 ): Promise<R> {
   let announced = false;
   const result = await inTransaction(db, (trx) =>
@@ -192,7 +205,10 @@ export async function announcingRecord<R>(
       announced = true;
     }),
   );
-  if (announced) await drainAfterWrite(db, publisher!);
+  if (announced) {
+    if (writer) await drainTuplesAfterWrite(db, writer, entitiesTuples);
+    await drainAfterWrite(db, publisher!);
+  }
   return result;
 }
 

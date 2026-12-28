@@ -10,9 +10,14 @@ import { randomUUID } from "node:crypto";
 import {
   accountSource,
   entitiesSource,
+  filesSource,
   holidaysDetailTypes,
   holidaysSource,
+  operationsTeamDetailTypes,
+  overseasBasisReviewDueDetailType,
   owningAppDetailTypes,
+  payrollProviderDetailTypes,
+  payrollProviderMembershipsEndingDetailType,
   settingsSource,
   shellSource,
   trackSource,
@@ -40,10 +45,12 @@ import { forward } from "./nudges.ts";
  * the Inbox alone takes Holidays' `Sync finished` and Account its
  * Country-year snapshots (ADR 0063), Worker, Account and
  * the Inbox take Settings' (`Email changed`), Service alone takes the
- * Shell's (ADR 0037), Account and Home take Entities' (ADR 0044), and Home
- * alone Track's (ADR 0108). Access
- * takes Settings' too, to move an Administrator (ADR 0034), but not Worker's and Account's here: on a stage it makes their
- * Owners Users, which the stub's fake Management API doesn't keep. Settings
+ * Shell's (ADR 0037), Account and Home take Entities' (ADR 0044), and the
+ * Inbox those that tell someone (ADR 0116), and Home
+ * alone Track's (ADR 0108), and the Inbox alone Files' (ADR 0116). Access
+ * takes Settings' too, to move an Administrator (ADR 0034), but not
+ * Worker's, Account's and Entities' here: on a stage it makes their Owners
+ * and members Users, which the stub's fake Management API doesn't keep. Settings
  * takes Worker's and Account's `Email change requested` alone ({@link
  * detailTypesOf}).
  */
@@ -53,8 +60,9 @@ const subscriptions: Record<string, Receiver[]> = {
   [holidaysSource]: ["account", "inbox"],
   [settingsSource]: ["worker", "account", "inbox", "access"],
   [shellSource]: ["service"],
-  [entitiesSource]: ["account", "home"],
+  [entitiesSource]: ["account", "home", "inbox"],
   [trackSource]: ["home"],
+  [filesSource]: ["inbox"],
 };
 
 /**
@@ -69,7 +77,15 @@ const detailTypesOf: Partial<
     [workerSource]: [owningAppDetailTypes.emailChangeRequested],
     [accountSource]: [owningAppDetailTypes.emailChangeRequested],
   },
-  inbox: { [holidaysSource]: [holidaysDetailTypes.syncFinished] },
+  inbox: {
+    [holidaysSource]: [holidaysDetailTypes.syncFinished],
+    [entitiesSource]: [
+      operationsTeamDetailTypes.changed,
+      payrollProviderDetailTypes.changed,
+      payrollProviderMembershipsEndingDetailType,
+      overseasBasisReviewDueDetailType,
+    ],
+  },
   account: {
     [holidaysSource]: [
       holidaysDetailTypes.holidaysChanged,
@@ -86,7 +102,7 @@ const detailTypesOf: Partial<
  * store's links, to write their tuples; the Inbox gets the `Novu`
  * link to the local Novu's e2e organisation, read when its first Event
  * comes, after global setup has written the keys, and the suite's Shell
- * URL, which its emails link into, as `infra/inbox.ts` gives it; Service
+ * URL, which its emails link into, and `InboxFga`, to the e2e FGA store, as `infra/inbox.ts` gives it; Service
  * gets only its `ServiceDatabase`, as it nudges nothing and publishes
  * nothing; Access gets only `Fga` and `FgaWriter`, to the local OpenFGA's
  * e2e store. Settings gets its `SettingsDatabase`, its `SettingsManagement`
@@ -116,7 +132,13 @@ function links(app: Receiver): Record<string, string> {
       ...emailChangeFlag(),
     };
   }
-  if (app === "inbox") return { ...novuLink(), SHELL_URL: urls.shell };
+  if (app === "inbox") {
+    return {
+      ...novuLink(),
+      ...fgaLink("InboxFga"),
+      SHELL_URL: urls.shell,
+    };
+  }
   if (app === "service") return databaseLink(app);
   return {
     ...databaseLink(app),

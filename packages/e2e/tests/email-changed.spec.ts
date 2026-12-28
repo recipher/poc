@@ -1,11 +1,10 @@
-import { randomBytes } from "node:crypto";
-
 import type { APIRequestContext, FrameLocator, Page } from "@playwright/test";
 
 import { deleteSubscribers } from "../../inbox/novu/subscribers.ts";
 import { urls } from "../playwright.config";
 import { stubUrl } from "../stub/config.ts";
 import { e2eNovu } from "../stub/novu.ts";
+import { ulid } from "./bus.ts";
 import { canView, grantAdministrator, revokeAdministrator } from "./fga.ts";
 import { appIn } from "./frames";
 import { emailsTo } from "./mailpit.ts";
@@ -33,13 +32,6 @@ const robert = {
   accountId: "01KJRFX500SHZX7MWT5JRFK92V",
   email: "robertfugui@recipher.co.uk",
 };
-
-/** A ULID no other test's Event has. */
-function ulid() {
-  const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-  const random = [...randomBytes(22)].map((byte) => crockford[byte % 32]);
-  return `01KH${random.join("")}`;
-}
 
 /**
  * Puts Settings' `Email changed` on the stub's Bus, as Settings' sweep and

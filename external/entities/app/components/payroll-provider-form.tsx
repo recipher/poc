@@ -1,3 +1,5 @@
+import { ExclamationTriangleIcon } from "@heroicons/react/16/solid";
+import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { CountrySelect } from "@poc/ui/components/country-select";
 import { RegionSelect, regionField } from "@poc/ui/components/region-select";
@@ -5,7 +7,7 @@ import { FormField } from "@poc/ui/components/form-field";
 import { FormSection } from "@poc/ui/components/form-section";
 import { Input } from "@poc/ui/components/input";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
-import { isCountry, type Country } from "@poc/ui/lib/countries";
+import { countryName, isCountry, type Country } from "@poc/ui/lib/countries";
 import { cn } from "@poc/ui/lib/utils";
 import { useState } from "react";
 import { Form, Link, useNavigation, type To } from "react-router";
@@ -31,6 +33,11 @@ type PayrollProviderFormProps = {
   title: string;
   /** The Payroll provider to edit, its fields filled in; none to add one. */
   payrollProvider?: PayrollProvider;
+  /**
+   * Whether the one to edit has an Overseas basis, which a new Country
+   * removes (ADR 0118): the form says so once one is chosen.
+   */
+  hasOverseasBasis?: boolean;
   /** The Country and kind to start with, for a new one, if any. */
   initial?: { country?: Country; kind?: PayrollProviderKind };
   /** The last submission's errors and input, if it didn't validate. */
@@ -49,6 +56,7 @@ type PayrollProviderFormProps = {
 export function PayrollProviderForm({
   title,
   payrollProvider,
+  hasOverseasBasis = false,
   initial,
   invalid,
   cancelTo,
@@ -171,6 +179,17 @@ export function PayrollProviderForm({
             />
           )}
         </FormField>
+        {hasOverseasBasis &&
+          payrollProvider &&
+          chosenCountry !== payrollProvider.country && (
+            <Alert role="status">
+              <ExclamationTriangleIcon aria-hidden className="size-4" />
+              <AlertTitle>
+                Changing the country removes the overseas basis, which was
+                recorded for {countryName(payrollProvider.country)}.
+              </AlertTitle>
+            </Alert>
+          )}
       </FormSection>
       <div className="flex gap-2">
         <Button type="submit" disabled={saving}>

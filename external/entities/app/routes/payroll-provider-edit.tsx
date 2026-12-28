@@ -15,6 +15,7 @@ import {
 } from "../lib/payroll-provider-search";
 import {
   payrollProviderFields,
+  payrollProviderHasMembers,
   payrollProviderNameTaken,
 } from "../lib/payroll-providers";
 import {
@@ -27,25 +28,28 @@ import {
 import type { Route } from "./+types/payroll-provider-edit";
 
 /**
- * The Payroll provider to edit. An Archived one is read-only, so its edit
+ * The Payroll provider to edit, and whether it has an Overseas basis, which
+ * changing its Country removes. An Archived one is read-only, so its edit
  * URL shows its page. Not found for an unknown or malformed id.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
-  const payrollProvider = await context
-    .get(entitiesDataContext)
-    .findPayrollProvider(params.id);
+  const entities = context.get(entitiesDataContext);
+  const [payrollProvider, overseasBasis] = await Promise.all([
+    entities.findPayrollProvider(params.id),
+    entities.findOverseasBasis(params.id),
+  ]);
   if (!payrollProvider) throw data(null, { status: 404 });
   if (payrollProvider.archived) {
     throw redirect(payrollProviderPageOf(url, payrollProvider.id));
   }
-  return { payrollProvider };
+  return { payrollProvider, hasOverseasBasis: overseasBasis !== null };
 }
 
 /**
  * Saves the Payroll provider the form submitted, then goes to its page,
- * keeping the list's search. A form that doesn't validate, or whose name
- * its Country already has, comes back with each wrong field's error and
+ * keeping the list's search. A form that doesn't validate, whose name its
+ * Country already has, or whose kind can't change, comes back with each wrong field's error and
  * what was typed.
  */
 export async function action({
@@ -79,6 +83,8 @@ export async function action({
             parsed.data.country,
           ),
         });
+      case "hasMembers":
+        return invalid({ kind: payrollProviderHasMembers(edited.members) });
       case "archived": {
         // Archived since the form opened: it's read-only now, so the
         // `clientAction` shows it as it is, saying why the edit wasn't saved.
@@ -123,7 +129,7 @@ export default function PayrollProviderEdit({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { payrollProvider } = loaderData;
+  const { payrollProvider, hasOverseasBasis } = loaderData;
   const search = usePayrollProviderSearch();
   useLeaveUnsaved();
 
@@ -131,6 +137,7 @@ export default function PayrollProviderEdit({
     <PayrollProviderForm
       title={`Edit ${payrollProvider.name}`}
       payrollProvider={payrollProvider}
+      hasOverseasBasis={hasOverseasBasis}
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: `/providers/${payrollProvider.id}`, search }}
     />

@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 
 // The SST app declares resources as it loads, so this reads its source, as
 // `maintenance.test.ts` does: Entities' rule hears Account's Events,
-// Holidays' snapshots (ADR 0055) and Worker's Events (ADR 0064), and a first Sync or `npm run announce` in
+// Holidays' snapshots (ADR 0055), Worker's Events (ADR 0064) and Settings'
+// `Email changed` (ADR 0109), and a first Sync or `npm run announce` in
 // Holidays sends a burst of snapshots, so the mapping caps how many
 // `EntitiesSubscriber`s run at once.
 
@@ -48,12 +49,12 @@ function property(object: ts.ObjectLiteralExpression, name: string) {
 }
 
 describe("EntitiesSubscriber's rule and mapping", () => {
-  it("hears Account's Events, Holidays' snapshots and Worker's Events", () => {
+  it("hears Account's Events, Holidays' snapshots, Worker's Events and Settings' Email changes", () => {
     const [rule] = optionsOf("sst.aws.Bus.subscribeQueue", 3);
     const pattern = rule && property(rule, "pattern");
 
     expect(pattern?.getText(source).replace(/\s+/g, " ")).toBe(
-      "{ source: [accountSource, holidaysSource, workerSource] }",
+      "{ source: [accountSource, holidaysSource, workerSource, settingsSource], }",
     );
   });
 

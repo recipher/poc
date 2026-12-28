@@ -5,6 +5,7 @@ import { Button } from "@poc/ui/components/button";
 import { CountryAndRegion } from "@poc/ui/components/country-and-region";
 import { RecordHeader } from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
+import { formatDate } from "@poc/ui/lib/date";
 import { data, Form, Link, Outlet, redirect, useLocation } from "react-router";
 
 import {
@@ -21,36 +22,56 @@ import {
   payrollProviderPageOf,
   usePayrollProviderSearch,
 } from "../lib/payroll-provider-search";
+import { isInForce, needsOverseasBasis } from "../lib/overseas-basis";
 import {
   payrollProviderKindNames,
   type PayrollProvider as PayrollProviderRecord,
 } from "../lib/payroll-providers";
 import { toastSubmission } from "../lib/submission-toast";
+import { todayInUk } from "../lib/uk-days";
 
 import type { Route } from "./+types/payroll-provider";
 
 /**
  * The Payroll provider's tabs, each a child route at its address plus
- * `path`: Used by, the index, at the page's own address, then Holidays,
- * the current one at any year, and Changes.
+ * `path`: Used by, the index, at the page's own address, then Members,
+ * Overseas basis, for one outside the UK, Holidays, the current one at any
+ * year, and Changes.
  */
-const tabs = [
+const tabs: { label: string; path: string; abroad?: true }[] = [
   { label: "Used by", path: "" },
+  { label: "Members", path: "/members" },
+  { label: "Overseas basis", path: "/overseas-basis", abroad: true },
   { label: "Holidays", path: "/holidays" },
   { label: "Changes", path: "/changes" },
 ];
 
 /**
  * The Payroll provider, Archived or not, whatever the list shows: Not found
- * for an unknown or malformed id.
+ * for an unknown or malformed id. With how many members it has, and open
+ * Legal Entities use it, for its Archive dialog, and until when its
+ * Overseas basis lasts, if it has one, and whether that's over.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
-  const payrollProvider = await context
-    .get(entitiesDataContext)
-    .findPayrollProvider(params.id);
+  const entities = context.get(entitiesDataContext);
+  const [payrollProvider, { members }, { legalEntities }, overseasBasis] =
+    await Promise.all([
+      entities.findPayrollProvider(params.id),
+      entities.findPayrollProviderMembership(params.id),
+      entities.listPayrollProviderUsedBy(params.id),
+      entities.findOverseasBasis(params.id),
+    ]);
   if (!payrollProvider) throw data(null, { status: 404 });
-  return { payrollProvider };
+  return {
+    payrollProvider,
+    members: members.length,
+    legalEntities: legalEntities.length,
+    overseasBasis: overseasBasis && {
+      reviewDate: overseasBasis.reviewDate,
+      inForce: isInForce(overseasBasis, todayInUk()),
+    },
+  };
 }
 
 /**
@@ -97,11 +118,12 @@ export function meta({ loaderData }: Route.MetaArgs) {
 /**
  * A Payroll provider's page, beside the list: its header, with its name,
  * its kind and whether it's Archived as badges, its actions (Edit and
- * Archive, or Restore) and its details, its Country, above
- * its tabs, Used by, Holidays and Changes, and the tab below them.
+ * Archive, or Restore) and its details, its Country and, outside the UK,
+ * its Overseas basis, above its tabs, and the tab below them.
  */
 export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
-  const { payrollProvider } = loaderData;
+  const { payrollProvider, members, legalEntities, overseasBasis } = loaderData;
+  const abroad = needsOverseasBasis(payrollProvider.country);
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = usePayrollProviderSearch();
@@ -120,7 +142,14 @@ export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
             {payrollProvider.archived && <ArchivedBadge />}
           </>
         }
-        actions={<Actions payrollProvider={payrollProvider} search={search} />}
+        actions={
+          <Actions
+            payrollProvider={payrollProvider}
+            members={members}
+            legalEntities={legalEntities}
+            search={search}
+          />
+        }
         details={[
           {
             label: "Country",
@@ -131,18 +160,30 @@ export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
               />
             ),
           },
+          ...(abroad
+            ? [
+                {
+                  label: "Overseas basis",
+                  value: !overseasBasis
+                    ? "None"
+                    : `${overseasBasis.inForce ? "Until" : "Ended"} ${formatDate(overseasBasis.reviewDate)}`,
+                },
+              ]
+            : []),
         ]}
       />
       <TabBar
         label="Payroll provider"
-        tabs={tabs.map((tab) => ({
-          label: tab.label,
-          href: `${base}${tab.path}${search}`,
-          // Holidays at another year is still the Holidays tab.
-          current:
-            path === `${base}${tab.path}` ||
-            (tab.path !== "" && path.startsWith(`${base}${tab.path}/`)),
-        }))}
+        tabs={tabs
+          .filter((tab) => abroad || !tab.abroad)
+          .map((tab) => ({
+            label: tab.label,
+            href: `${base}${tab.path}${search}`,
+            // Holidays at another year is still the Holidays tab.
+            current:
+              path === `${base}${tab.path}` ||
+              (tab.path !== "" && path.startsWith(`${base}${tab.path}/`)),
+          }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />
       <Outlet />
@@ -156,9 +197,13 @@ export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
  */
 function Actions({
   payrollProvider,
+  members,
+  legalEntities,
   search,
 }: {
   payrollProvider: PayrollProviderRecord;
+  members: number;
+  legalEntities: number;
   search: string;
 }) {
   if (payrollProvider.archived) {
@@ -194,7 +239,11 @@ function Actions({
           Edit
         </Link>
       </Button>
-      <ArchivePayrollProvider name={payrollProvider.name} />
+      <ArchivePayrollProvider
+        name={payrollProvider.name}
+        members={members}
+        legalEntities={legalEntities}
+      />
     </div>
   );
 }

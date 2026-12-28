@@ -1,0 +1,35 @@
+# RustFS, standing in for S3 (ADR 0112) wherever Files runs off a deployed
+# stage: `sst dev`, Isolation, `npm test` and e2e, each in buckets of its own.
+# It's Files' alone, under a project, port and volume of its own, so nothing
+# done to it touches the platform's shared containers. Start it through
+# `npm run storage:up`, which passes what `storage/constants.ts` holds.
+name: poc-files-storage
+
+services:
+  rustfs:
+    image: rustfs/rustfs:1.0.0
+    environment:
+      RUSTFS_ACCESS_KEY: ${FILES_STORAGE_ACCESS_KEY:?run this through npm run storage:up}
+      RUSTFS_SECRET_KEY: ${FILES_STORAGE_SECRET_KEY:?run this through npm run storage:up}
+      RUSTFS_CONSOLE_ENABLE: "false"
+    ports:
+      # This machine only: its credentials are in the repo.
+      - "127.0.0.1:${FILES_STORAGE_PORT:?run this through npm run storage:up}:9000"
+    volumes:
+      - data:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "curl",
+          "-sf",
+          "-o",
+          "/dev/null",
+          "http://127.0.0.1:9000/health",
+        ]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+volumes:
+  data:

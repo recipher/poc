@@ -1,6 +1,7 @@
 // The shape of a Nudge (ADR 0016): what an App tells its open pages when a
-// Worker, Account, Legal Entity, Pay group or Pay run changes, so a page showing that
-// kind of record fetches its data again. Shapes only, safe to import anywhere; publishing is in
+// Worker, Account, Legal Entity, Pay group, Pay run, Transfer or File request
+// changes, so a page showing that kind of record fetches its data again.
+// Shapes only, safe to import anywhere; publishing is in
 // `@poc/nudge/server`, listening in `@poc/nudge/client`.
 
 import { accountSource, type Event, workerSource } from "@poc/events";
@@ -13,6 +14,8 @@ export const nudgeKinds = [
   "legal-entity",
   "pay-group",
   "pay-run",
+  "transfer",
+  "file-request",
 ] as const;
 
 export type NudgeKind = (typeof nudgeKinds)[number];
@@ -38,8 +41,8 @@ export const kindBySource = {
 } as const satisfies Record<Event["source"], NudgeKind & NudgingApp>;
 
 /**
- * The Apps whose pages hear Nudges, each on its own topic. Time and Track
- * are External Apps: the platform's forwarder nudges their pages from their
+ * The Apps whose pages hear Nudges, each on its own topic. Time, Track
+ * and Files are External Apps: the platform's forwarder nudges their pages from their
  * Events, and they only subscribe (ADR 0068).
  */
 export const nudgingApps = [
@@ -48,6 +51,7 @@ export const nudgingApps = [
   "home",
   "time",
   "track",
+  "files",
 ] as const;
 
 export type NudgingApp = (typeof nudgingApps)[number];

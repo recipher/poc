@@ -1,7 +1,5 @@
 # Files announces what happened to a Transfer, never what was in it
 
-Status: Proposed
-
 Every other **App** announces its whole record, as it is and as it was before, so that others can keep a **Copy** and the Inbox can work out what happened ([0014](./0014-apps-share-data-by-events-into-copies.md), [0019](./0019-inbox-makes-notifications-from-events-that-carry-their-before-state.md)). An **Event** passes through queues, and a failed one is kept in one. **Erasing** a **Transfer** can't reach there, and its title or file names may name someone ([0113](./0113-files-expire-in-30-or-90-days-an-administrator-may-erase-sooner-and-their-history-ends-after-six-years.md)). So **Files announces one named Event for each thing that happened, and none says what was sent.**
 
 **An Event carries** ids, both sides' names, the **Legal Entity**'s name, how many files, dates, status and who acted. **It never carries** a title, message, file name, **File kind**, or a reason or note someone typed. That is all a **Notification** may say anyway ([0116](./0116-files-tells-each-person-by-email-unless-they-turn-it-off-never-a-title-and-a-possible-breach-always.md)).
@@ -17,9 +15,11 @@ Everything else goes out as `Transfer updated` or `File request updated`, which 
 
 **An Event names the two sides, not people**, and the Inbox asks FGA who is on them ([0072](./0072-the-inbox-finds-an-apps-recipients-by-asking-fgas-listusers.md)). Three are for particular people and carry that person's current email: a Transfer's sender, when it's Refused, recalled by someone else or about to expire; each person asked to delete copies; and each reminded to. There is one Event for each person asked, so a failed message is retried without telling the others again.
 
-**Files keeps a row for each person who has used it**: their Auth0 id, name and email now. It is updated whenever they use Files, and by Settings' `Email changed` ([0031](./0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)). A **Download** keeps the name and email as they were ([0114](./0114-every-download-is-recorded-apart-from-history-or-refused-and-cloudtrail-watches-the-bucket.md)), and this row says where to reach the person today. Files is the first **External App** to hear Settings.
+**Built so**: a Transfer that arrives with no team goes out as that alone, and not as available too. One that nobody else could see yet goes out as `Transfer updated` when it's recalled or given a team, as does one Erased once it had ended. `Transfer recalled` also lists the emails of those asked to delete copies, so that the Inbox tells each of them once. The people asked are those still on its **receiving side**.
 
-**Open pages are nudged by id alone** ([0068](./0068-an-external-apps-pages-are-nudged-by-the-platforms-forwarder-from-its-events.md)), on the one topic everyone in Files can hear.
+**Files keeps a row for each person who has used it**: their Auth0 id, name and email now. It is updated whenever they use Files, and by Settings' `Email changed` ([0031](./0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)). A **Download** keeps the name and email as they were ([0114](./0114-every-download-is-recorded-apart-from-history-or-refused-and-cloudtrail-watches-the-bucket.md)), and this row says where to reach the person today. It also keeps each email they've had since they first used Files, so that an Administrator finds their Downloads under any of them. Files is the first **External App** to hear Settings.
+
+**Open pages are nudged by id alone** ([0068](./0068-an-external-apps-pages-are-nudged-by-the-platforms-forwarder-from-its-events.md)), on the one topic everyone in Files can hear. A reminder changes no record, so it nudges nobody.
 
 **The Assistant's Tools follow the same rule, but for File kinds.** What a **Tool** answers stays in a **Conversation** for up to 90 days after its last message, or goes to an **External agent**'s provider, and an Erase reaches neither. Outsiders write titles and messages too, so one could try to mislead the model. So Files offers two Tools, `find_transfers` and `find_file_requests`, to the **Assistant** and External agents alike:
 

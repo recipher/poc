@@ -10,10 +10,18 @@ import { OptionalLink } from "./optional-link";
 
 /**
  * Whom a Legal Entity belongs to: Internal, or the Account by name, linked
- * to its Legal Entities tab in the Account App through the Shell.
+ * to its Legal Entities tab in the Account App through the Shell, for a
+ * User who may open it there: not a Payroll provider's member (ADR 0110).
  */
-export function BelongsTo({ belongsTo }: { belongsTo: AccountListing | null }) {
+export function BelongsTo({
+  belongsTo,
+  linked,
+}: {
+  belongsTo: AccountListing | null;
+  linked: boolean;
+}) {
   if (!belongsTo) return "Internal";
+  if (!linked) return belongsTo.name;
   return (
     <ShellLink
       {...accountLegalEntitiesPage(belongsTo.id)}

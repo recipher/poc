@@ -1,5 +1,5 @@
-// The servers of the stand-ins for External Apps, Time (`time-app.ts`) and
-// Entities (`entities-app.ts`), each at its App's address in the suite. They
+// The servers of the stand-ins for External Apps, Time (`time-app.ts`),
+// Entities (`entities-app.ts`) and Files (`files-app.ts`), each at its App's address in the suite. They
 // use `@poc/tools` and `@poc/auth`, whose modules Node can't load itself
 // (they import without extensions, as the Apps' bundlers allow), so Vite
 // loads them, as it does for an App's dev server.
@@ -9,7 +9,14 @@ import { fileURLToPath } from "node:url";
 
 import { createServer } from "vite";
 
-import { entitiesPort, entitiesUrl, timePort, timeUrl } from "./config.ts";
+import {
+  entitiesPort,
+  entitiesUrl,
+  filesPort,
+  filesUrl,
+  timePort,
+  timeUrl,
+} from "./config.ts";
 
 const vite = await createServer({
   configFile: false,
@@ -57,4 +64,5 @@ async function serve(file: string, port: number, url: string) {
 
 // Time last: the suite waits for its port alone (`timeReadyUrl`).
 await serve("./entities-app.ts", entitiesPort, entitiesUrl);
+await serve("./files-app.ts", filesPort, filesUrl);
 await serve("./time-app.ts", timePort, timeUrl);

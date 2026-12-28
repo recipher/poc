@@ -21,7 +21,12 @@
  * else made the change (`working-pattern.ts`), and Time's `Timesheet day changed`, for which it
  * triggers `time-off` for the Worker when someone else saved the day
  * (`timesheet.ts`), and Time's `Timesheet missing`, for which it triggers
- * `time-off` for the Worker alone (ADR 0079, `timesheet.ts`).
+ * `time-off` for the Worker alone (ADR 0079, `timesheet.ts`); and Files'
+ * Events, for which it triggers `files-changed` or `files-critical` for those
+ * on either side of a Transfer or File request and Administrators (ADR 0116,
+ * `files.ts`); and Entities' about membership and an Overseas basis, for
+ * which it triggers `access-given` for whoever was added, and
+ * `entities-changed` for the rest (ADR 0116, `entities.ts`).
  */
 
 import { writerPaused } from "@poc/auth/maintenance";
@@ -29,7 +34,9 @@ import {
   accountSource,
   carryOverExpiringDetailType,
   type CarryOverExpiringEvent,
+  entitiesSource,
   type Event,
+  filesSource,
   holidaysDetailTypes,
   type HolidaysEvent,
   owningAppDetailTypes,
@@ -72,6 +79,8 @@ import { type Trigger, trigger } from "../novu/trigger.ts";
 import { carryOverNotifications } from "./carry-over.ts";
 import { emailChangedTrigger, moveSubscriber } from "./email-change.ts";
 import { emailChangeRefusedNotification } from "./email-change-refused.ts";
+import { entitiesNotifications } from "./entities.ts";
+import { filesNotifications } from "./files.ts";
 import { requirementNotifications } from "./requirement.ts";
 import { syncNotification } from "./sync.ts";
 import { timeOffNotifications } from "./time-off.ts";
@@ -98,7 +107,7 @@ export interface NotificationsHandlerOptions extends Partial<BufferedOptions> {
   sendsEmail: () => boolean;
   /**
    * FGA's ListUsers, through the Inbox's own read-only client, read when
-   * the first Time off Event arrives: who to tell of Time off (ADR 0072).
+   * the first of Time's, Files' or Entities' Events arrives: who to tell (ADR 0072).
    */
   users: () => UserLister;
 }
@@ -285,6 +294,23 @@ export function notificationsHandler({
         }
         return;
       }
+      // Files': to those on either side, or Administrators. Entities': to
+      // whoever was added, those they join, or Administrators (ADR 0116).
+      if (event.source === filesSource || event.source === entitiesSource) {
+        const notifications =
+          event.source === filesSource
+            ? await filesNotifications(event, users())
+            : await entitiesNotifications(event, users());
+        for (const { workflow, to, ...told } of notifications) {
+          await trigger(novu(), {
+            workflow,
+            to,
+            transactionId: `${event.detail.id}:${to}`,
+            payload: notificationPayload(shellUrl(), told),
+          });
+        }
+        return;
+      }
       if (event.source === settingsSource) {
         await moveSubscriber(novu(), event.detail);
         if (sendsEmail()) {
@@ -293,10 +319,9 @@ export function notificationsHandler({
         return;
       }
       // Nobody is told about an Account announced again, which only refills
-      // Copies (ADR 0045), nor about a Legal Entity's Events, nor about a
-      // Country-year's snapshot, which is Entities' to copy (ADR 0055) and
-      // which the Inbox's rule doesn't name, so only a misrouted one gets
-      // here.
+      // Copies (ADR 0045), nor about a Country-year's snapshot, which is
+      // Entities' to copy (ADR 0055) and which the Inbox's rule doesn't
+      // name, so only a misrouted one gets here.
       if (
         !isOwningAppRecordEvent(event) &&
         event.detailType !== holidaysDetailTypes.syncFinished

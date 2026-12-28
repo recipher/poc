@@ -213,8 +213,10 @@ export const followsLegalEntity = "legal-entity" as const;
 /**
  * The Payroll provider that runs a Pay group (ADR 0050): its own, if it
  * names one, else its Legal Entity's, `null` if neither has one. The one
- * place a Pay group's provider is worked out: Used by, and anything else
- * reading it, asks this, never the Pay group's own column alone.
+ * place a Pay group's provider is worked out, but for its twin in SQL,
+ * `effectiveId` in `payroll-provider-use.server.ts`:
+ * Used by, and anything else reading it, asks this, never the Pay group's
+ * own column alone.
  */
 export function effectivePayrollProviderId(
   payGroup: Pick<PayGroup, "payrollProviderId">,

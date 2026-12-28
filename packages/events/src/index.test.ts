@@ -54,7 +54,11 @@ import {
   timesheetDayRecord,
   requirementNotYetBookedDetail,
   scheduleDetail,
+  fileRequestDetailTypes,
+  filesReminderDetailTypes,
+  filesSource,
   trackSource,
+  transferDetailTypes,
   trackDetailTypes,
   payRunAnnouncedDetailType,
   payRunDetail,
@@ -68,6 +72,10 @@ import {
   payrollProviderDetail,
   payrollProviderDetailTypes,
   payrollProviderAnnouncedDetailType,
+  overseasBasisReviewDueDetail,
+  overseasBasisReviewDueDetailType,
+  payrollProviderMembershipsEndingDetail,
+  payrollProviderMembershipsEndingDetailType,
   isPayrollProviderEvent,
   supplementaryCycleDetail,
   supplementaryCycleDetailTypes,
@@ -1953,7 +1961,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(75);
+    expect(Object.keys(detailSchemas)).toHaveLength(98);
   });
 });
 
@@ -2498,6 +2506,200 @@ describe.each([
   },
 );
 
+describe("the members of an Operations team or Payroll provider, on its Events (ADRs 0109, 0110)", () => {
+  const id = "01KH00000000000000000000EB";
+  const team = {
+    id: "01KH00000000000000000000T1",
+    name: "UK & Ireland",
+    country: "GB",
+    region: null,
+    ...audit,
+  };
+  const provider = {
+    id: "01KH00000000000000000000P1",
+    name: "Paytech GmbH",
+    kind: "partner",
+    country: "DE",
+    region: null,
+    ...audit,
+  };
+  const opal = { email: "opal@example.com" };
+  const perry = { email: "perry@paytech.test", endsOn: "2027-06-27" };
+
+  it("are an Operations team's after the write, and before it when they changed", () => {
+    const detail = {
+      id,
+      by,
+      operationsTeam: { ...team, members: [opal] },
+      before: { members: [] },
+    };
+    expect(operationsTeamDetail.parse(detail)).toEqual(detail);
+  });
+
+  it("are a Payroll provider's, each with the day their membership ends", () => {
+    const detail = {
+      id,
+      by,
+      payrollProvider: { ...provider, members: [perry] },
+      before: { members: [{ ...perry, endsOn: "2027-01-10" }] },
+    };
+    expect(payrollProviderDetail.parse(detail)).toEqual(detail);
+  });
+
+  it("refuses a Payroll provider's without the day it ends, or with one that isn't a date", () => {
+    for (const member of [opal, { ...perry, endsOn: "June" }]) {
+      expect(
+        payrollProviderDetail.safeParse({
+          id,
+          by,
+          payrollProvider: { ...provider, members: [member] },
+        }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("may be missing, as from a publisher a deploy behind, and are left out", () => {
+    expect(
+      operationsTeamDetail.parse({ id, by, operationsTeam: team })
+        .operationsTeam,
+    ).not.toHaveProperty("members");
+    const parsed = payrollProviderDetail.parse({
+      id,
+      by,
+      payrollProvider: provider,
+    }).payrollProvider;
+    expect(parsed).not.toHaveProperty("members");
+    expect(parsed).not.toHaveProperty("overseasBasis");
+  });
+
+  it("come with a Payroll provider's Overseas basis, its Country and review date, or null for none (ADR 0118)", () => {
+    const overseasBasis = { country: "DE", reviewDate: "2027-09-30" };
+    for (const each of [overseasBasis, null]) {
+      const detail = {
+        id,
+        by,
+        payrollProvider: { ...provider, overseasBasis: each },
+      };
+      expect(payrollProviderDetail.parse(detail)).toEqual(detail);
+    }
+  });
+
+  it("keeps no reference or note of an Overseas basis", () => {
+    const parsed = payrollProviderDetail.parse({
+      id,
+      by,
+      payrollProvider: {
+        ...provider,
+        overseasBasis: {
+          country: "DE",
+          reviewDate: "2027-09-30",
+          reference: "SharePoint/IDTA-14",
+          note: "Agreed by the DPO",
+        },
+      },
+    });
+    expect(parsed.payrollProvider.overseasBasis).toEqual({
+      country: "DE",
+      reviewDate: "2027-09-30",
+    });
+  });
+});
+
+describe("a Payroll provider memberships ending Event's detail (ADR 0110)", () => {
+  const detail = {
+    id: "01KH00000000000000000000EC",
+    by: { id: "system", name: "System", email: "" },
+    payrollProviderId: "01KH00000000000000000000P1",
+    payrollProviderName: "Paytech GmbH",
+    members: [
+      { email: "perry@paytech.test", endsOn: "2027-01-10" },
+      { email: "greta@paytech.test", endsOn: "2027-01-11" },
+    ],
+  };
+
+  it("accepts the Payroll provider and each member whose membership is about to end, by System", () => {
+    expect(payrollProviderMembershipsEndingDetail.parse(detail)).toEqual(
+      detail,
+    );
+  });
+
+  it("refuses no members, or one without the day it ends", () => {
+    for (const members of [[], [{ email: "perry@paytech.test" }]]) {
+      expect(
+        payrollProviderMembershipsEndingDetail.safeParse({ ...detail, members })
+          .success,
+      ).toBe(false);
+    }
+  });
+
+  it("is named Payroll provider memberships ending, from Entities, with its own schema", () => {
+    expect(payrollProviderMembershipsEndingDetailType).toBe(
+      "Payroll provider memberships ending",
+    );
+    expect(detailSchemas["Payroll provider memberships ending"]).toEqual({
+      source: "poc.entities",
+      schema: payrollProviderMembershipsEndingDetail,
+    });
+  });
+
+  it("isn't a record Event a Copy is kept of, nor one about the Payroll provider", () => {
+    const event: BusEvent = {
+      source: entitiesSource,
+      detailType: payrollProviderMembershipsEndingDetailType,
+      detail,
+    };
+    expect(isRecordEvent(event)).toBe(false);
+    expect(isPayrollProviderEvent(event)).toBe(false);
+  });
+});
+
+describe("an Overseas basis review due Event's detail (ADR 0118)", () => {
+  const detail = {
+    id: "01KH00000000000000000000EC",
+    by: { id: "system", name: "System", email: "" },
+    payrollProviderId: "01KH00000000000000000000P1",
+    payrollProviderName: "Paytech GmbH",
+    overseasBasis: { country: "DE", reviewDate: "2027-09-30" },
+  };
+
+  it("accepts the Payroll provider and its basis, dropping any reference and note", () => {
+    expect(overseasBasisReviewDueDetail.parse(detail)).toEqual(detail);
+    expect(
+      overseasBasisReviewDueDetail.parse({
+        ...detail,
+        overseasBasis: {
+          ...detail.overseasBasis,
+          reference: "SharePoint/IDTA-14",
+          note: "Agreed by the DPO",
+        },
+      }),
+    ).toEqual(detail);
+  });
+
+  it("refuses none, or one without its review date", () => {
+    for (const overseasBasis of [null, { country: "DE" }]) {
+      expect(
+        overseasBasisReviewDueDetail.safeParse({ ...detail, overseasBasis })
+          .success,
+      ).toBe(false);
+    }
+  });
+
+  it("comes from Entities, and isn't a record Event a Copy is kept of", () => {
+    expect(detailSchemas["Overseas basis review due"]).toEqual({
+      source: "poc.entities",
+      schema: overseasBasisReviewDueDetail,
+    });
+    const event: BusEvent = {
+      source: entitiesSource,
+      detailType: overseasBasisReviewDueDetailType,
+      detail,
+    };
+    expect(isRecordEvent(event)).toBe(false);
+    expect(isPayrollProviderEvent(event)).toBe(false);
+  });
+});
+
 describe("Track's Events", () => {
   const system = { id: "system", name: "System", email: "" };
   const payRunId = "01KH00000000000000000000R9";
@@ -2660,4 +2862,111 @@ describe("Track's Events", () => {
       ).toBe(false);
     }
   });
+});
+
+describe("Files' Events", () => {
+  const id = "01KH00000000000000000000F1";
+  const transferId = "01KH00000000000000000000F2";
+  const fileRequestId = "01KH00000000000000000000F3";
+  const named = (name: string) => ({ id: "01KH00000000000000000000F4", name });
+  const sides = {
+    counterparty: { type: "worker", ...named("Oliver Bennett") },
+    operationsTeam: named("UK Payroll Team"),
+    legalEntity: null,
+  };
+  const transfer = {
+    direction: "out",
+    ...sides,
+    fileRequestId: null,
+    fileCount: 2,
+    status: "available",
+    sentAt: "2027-01-10T12:00:00.000Z",
+    expiresOn: "2027-04-10",
+  };
+  const fileRequest = {
+    ...sides,
+    status: "open",
+    dueOn: null,
+    askedAt: "2027-01-10T12:00:00.000Z",
+  };
+  const person = { id: "auth0|oliver", email: "oliver@example.com" };
+  const aboutTransfer = { id, by, transferId, transfer };
+  const aboutFileRequest = { id, by, fileRequestId, fileRequest };
+
+  /** Every Event Files announces, as it carries it. */
+  const details = {
+    "Transfer available": aboutTransfer,
+    "Transfer arrived with no team": {
+      ...aboutTransfer,
+      transfer: { ...transfer, operationsTeam: null },
+    },
+    "Transfer refused": { ...aboutTransfer, sender: person },
+    "Transfer recalled": {
+      ...aboutTransfer,
+      sender: null,
+      toldApart: [person.email],
+    },
+    "Transfer erased": aboutTransfer,
+    "Transfer reported": aboutTransfer,
+    "Transfer report answered": aboutTransfer,
+    "Transfer became a Misdelivery": aboutTransfer,
+    "Transfer given to a team": aboutTransfer,
+    "Copies to delete": { ...aboutTransfer, person },
+    "Copies not confirmed": aboutTransfer,
+    "Transfer updated": { id, by, transferId },
+    "File request made": aboutFileRequest,
+    "File request edited": { ...aboutFileRequest, dueOnMoved: true },
+    "File request cancelled": aboutFileRequest,
+    "File request updated": { id, by, fileRequestId },
+    "File request due soon": aboutFileRequest,
+    "File request overdue": { ...aboutFileRequest, answered: false },
+    "Transfer expiring": { ...aboutTransfer, sender: person },
+    "Transfer report unanswered": aboutTransfer,
+    "Copies unanswered": { ...aboutTransfer, person },
+  } as const;
+
+  it("are those ADR 0117 lists, from poc.files", () => {
+    expect(
+      [
+        ...Object.values(transferDetailTypes),
+        ...Object.values(fileRequestDetailTypes),
+        ...Object.values(filesReminderDetailTypes),
+      ].sort(),
+    ).toEqual(Object.keys(details).sort());
+    for (const detailType of Object.keys(details)) {
+      expect(
+        detailSchemas[detailType as keyof typeof detailSchemas].source,
+      ).toBe("poc.files");
+    }
+  });
+
+  it.each(Object.entries(details))(
+    "%s carries only what may be said, and no Copy is kept of it",
+    (detailType, detail) => {
+      const { schema } = detailSchemas[detailType as keyof typeof details];
+      expect(schema.parse(detail)).toEqual(detail);
+      // Whatever a publisher added by mistake goes no further.
+      const typed = {
+        title: "Secret",
+        message: "Secret",
+        kinds: ["payslip"],
+        files: ["secret.pdf"],
+        reason: "Secret",
+        note: "Secret",
+      };
+      expect(
+        JSON.stringify(
+          schema.parse({
+            ...detail,
+            ...typed,
+            transfer: { ...transfer, ...typed },
+            fileRequest: { ...fileRequest, ...typed },
+          }),
+        ),
+      ).not.toMatch(/secret|payslip/i);
+      expect(
+        isRecordEvent({ source: filesSource, detailType, detail } as BusEvent),
+      ).toBe(false);
+    },
+  );
 });

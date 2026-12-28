@@ -1,0 +1,161 @@
+{
+  "find_transfers": {
+    "northgate-received": {
+      "today": "2026-12-18",
+      "total": 2,
+      "page": 1,
+      "pages": 1,
+      "transfers": [
+        {
+          "link": "/files/transfers/01KJ4M8Z2B3W5Q6R7T8V9TR004",
+          "direction": "received",
+          "from": "Northgate Payroll Services",
+          "to": "UK Payroll Team",
+          "legalEntity": "Acme Construction Ltd",
+          "status": "available",
+          "fileCount": 3,
+          "fileKinds": ["payroll_result", "payslip"],
+          "sentAt": "2026-12-17T09:12:00.000Z",
+          "expiresOn": "2027-03-17",
+          "collectedAt": null,
+          "canDownload": true,
+          "whyNot": null
+        },
+        {
+          "link": "/files/transfers/01KJ4M8Z2B3W5Q6R7T8V9TR006",
+          "direction": "received",
+          "from": "Northgate Payroll Services",
+          "to": "UK Payroll Team",
+          "legalEntity": "Acme Construction Ltd",
+          "status": "refused",
+          "fileCount": 1,
+          "fileKinds": ["payroll_result"],
+          "sentAt": "2026-12-14T15:40:00.000Z",
+          "expiresOn": "2027-03-14",
+          "collectedAt": null,
+          "canDownload": false,
+          "whyNot": "It's still being checked, or has ended, as its status says."
+        }
+      ]
+    },
+    "none": {
+      "today": "2026-12-18",
+      "total": 0,
+      "page": 1,
+      "pages": 1,
+      "transfers": []
+    },
+    "for-a-provider-with-no-overseas-basis": {
+      "today": "2026-12-18",
+      "total": 1,
+      "page": 1,
+      "pages": 1,
+      "transfers": [
+        {
+          "link": "/files/your-files",
+          "direction": "received",
+          "from": "UK Payroll Team",
+          "to": "Liffey Payroll Bureau",
+          "legalEntity": "Acme Construction Ireland Ltd",
+          "status": "available",
+          "fileCount": 1,
+          "fileKinds": ["payroll_input"],
+          "sentAt": "2026-12-16T11:05:00.000Z",
+          "expiresOn": "2027-03-16",
+          "collectedAt": null,
+          "canDownload": false,
+          "whyNot": "The Payroll provider it was sent to is outside the UK, with no Overseas basis on record in force, so it can't download it until there is one."
+        }
+      ]
+    },
+    "for-a-worker-who-reported-one": {
+      "today": "2026-12-18",
+      "total": 1,
+      "page": 1,
+      "pages": 1,
+      "transfers": [
+        {
+          "link": "/files/your-files",
+          "direction": "received",
+          "from": "UK Payroll Team",
+          "to": "Callum Reid",
+          "legalEntity": "Recipher Ltd",
+          "status": "available",
+          "fileCount": 1,
+          "fileKinds": ["payslip"],
+          "sentAt": "2026-12-15T10:20:00.000Z",
+          "expiresOn": "2027-03-15",
+          "collectedAt": null,
+          "canDownload": false,
+          "whyNot": "Someone it was sent to said it isn't for them, so that side can't download it until its sender answers."
+        }
+      ]
+    }
+  },
+  "find_file_requests": {
+    "open": {
+      "today": "2026-12-18",
+      "total": 2,
+      "page": 1,
+      "pages": 1,
+      "fileRequests": [
+        {
+          "link": "/files/requests/01KJ4M8Z2B3W5Q6R7T8V9FR002",
+          "counterparty": "Callum Reid",
+          "legalEntity": "Recipher Ltd",
+          "fileKinds": ["identity_document", "bank_details"],
+          "status": "open",
+          "dueOn": "2026-12-15",
+          "overdue": true,
+          "answers": 0
+        },
+        {
+          "link": "/files/requests/01KJ4M8Z2B3W5Q6R7T8V9FR001",
+          "counterparty": "Acme Construction",
+          "legalEntity": "Acme Construction Ltd",
+          "fileKinds": ["payroll_input"],
+          "status": "open",
+          "dueOn": "2026-12-25",
+          "overdue": false,
+          "answers": 0
+        }
+      ]
+    },
+    "overdue": {
+      "today": "2026-12-18",
+      "total": 1,
+      "page": 1,
+      "pages": 1,
+      "fileRequests": [
+        {
+          "link": "/files/requests/01KJ4M8Z2B3W5Q6R7T8V9FR002",
+          "counterparty": "Callum Reid",
+          "legalEntity": "Recipher Ltd",
+          "fileKinds": ["identity_document", "bank_details"],
+          "status": "open",
+          "dueOn": "2026-12-15",
+          "overdue": true,
+          "answers": 0
+        }
+      ]
+    },
+    "answered": {
+      "today": "2026-12-18",
+      "total": 1,
+      "page": 1,
+      "pages": 1,
+      "fileRequests": [
+        {
+          "link": "/files/requests/01KJ4M8Z2B3W5Q6R7T8V9FR001",
+          "counterparty": "Acme Construction",
+          "legalEntity": "Acme Construction Ltd",
+          "fileKinds": ["payroll_input"],
+          "status": "open",
+          "dueOn": "2026-12-25",
+          "overdue": false,
+          "answers": 1
+        }
+      ]
+    }
+  }
+}

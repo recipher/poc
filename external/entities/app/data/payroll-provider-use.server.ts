@@ -1,10 +1,11 @@
-import { sql, type Kysely } from "kysely";
+import { expressionBuilder, sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { LegalEntityUser } from "../lib/legal-entity-users.ts";
 import { effectivePayrollProviderId } from "../lib/pay-groups.ts";
 import type { PayrollProviderRefusal } from "../lib/payroll-provider-refusals.ts";
 import { ulid } from "../lib/ulid.ts";
+import type { Within } from "./legal-entity-access.server.ts";
 
 import { refuseNewChoice } from "./writes.server.ts";
 
@@ -63,6 +64,82 @@ export interface PayrollProviderUseData {
     id: string | undefined,
     options?: { archived?: boolean },
   ): Promise<PayrollProviderUsedBy>;
+  /**
+   * The Payroll providers whose members see something of `within` now (ADR
+   * 0110): of a Pay group, the one that runs it; of a Legal Entity, its own
+   * and any that one of its Pay groups, Archived ones too, names. None for
+   * an unknown id.
+   */
+  payrollProvidersRunning(within: Within): Promise<string[]>;
+  /**
+   * The ids of the Legal Entity `legalEntityId`'s Pay groups, Archived ones
+   * too, that one of the Payroll providers `payrollProviderIds` runs now.
+   */
+  payGroupsRunBy(
+    legalEntityId: string,
+    payrollProviderIds: readonly string[],
+  ): Promise<string[]>;
+}
+
+/**
+ * The id of the Payroll provider that runs the outer query's `pay_groups`
+ * row, its `legal_entities` row beside it: `effectivePayrollProviderId`, in
+ * SQL (ADR 0050).
+ */
+const effectiveId = () => {
+  const eb = expressionBuilder<DB, "payGroups" | "legalEntities">();
+  return eb.fn.coalesce(
+    "payGroups.payrollProviderId",
+    "legalEntities.payrollProviderId",
+  );
+};
+
+/**
+ * Whether one of the Payroll providers `payrollProviderIds` runs the outer
+ * query's `pay_groups` row now, by `effectiveId`.
+ */
+export function payGroupRunBy(payrollProviderIds: readonly string[]) {
+  const eb = expressionBuilder<DB, "payGroups" | "legalEntities">();
+  if (payrollProviderIds.length === 0) return eb.lit(false);
+  return eb(
+    effectiveId(),
+    "=",
+    sql<string>`any(${payrollProviderIds}::text[])`,
+  );
+}
+
+/**
+ * Whether the outer query's `legal_entities` row has a Pay group, Archived
+ * ones too, that one of the Payroll providers `payrollProviderIds` runs now.
+ */
+export function hasPayGroupRunBy(payrollProviderIds: readonly string[]) {
+  const eb = expressionBuilder<DB, "legalEntities">();
+  if (payrollProviderIds.length === 0) return eb.lit(false);
+  return eb.exists(
+    eb
+      .selectFrom("payGroups")
+      .whereRef("payGroups.legalEntityId", "=", "legalEntities.id")
+      .where(payGroupRunBy(payrollProviderIds))
+      .select(sql`1`.as("one")),
+  );
+}
+
+/**
+ * Whether the outer query's `legal_entities` row is one that members of the
+ * Payroll providers `payrollProviderIds` see (ADR 0110): it names one of
+ * them, or has a Pay group one of them runs.
+ */
+export function legalEntityRunBy(payrollProviderIds: readonly string[]) {
+  const eb = expressionBuilder<DB, "legalEntities">();
+  if (payrollProviderIds.length === 0) return eb.lit(false);
+  return eb.or([
+    eb(
+      "legalEntities.payrollProviderId",
+      "=",
+      sql<string>`any(${payrollProviderIds}::text[])`,
+    ),
+    hasPayGroupRunBy(payrollProviderIds),
+  ]);
 }
 
 /** How Entities' Payroll providers are used, read from `db`. */
@@ -153,6 +230,51 @@ export function createPayrollProviderUseData(
             })),
         })),
       };
+    },
+
+    async payrollProvidersRunning(within) {
+      const rows =
+        within.by === "payGroup"
+          ? await db
+              .selectFrom("payGroups")
+              .innerJoin(
+                "legalEntities",
+                "legalEntities.id",
+                "payGroups.legalEntityId",
+              )
+              .select(effectiveId().as("id"))
+              .where("payGroups.id", "=", within.payGroupId)
+              .execute()
+          : await db
+              .selectFrom("legalEntities")
+              .select("payrollProviderId as id")
+              .where("id", "=", within.legalEntityId)
+              .union(
+                db
+                  .selectFrom("payGroups")
+                  .select((eb) =>
+                    eb.ref("payrollProviderId").$notNull().as("id"),
+                  )
+                  .where("legalEntityId", "=", within.legalEntityId)
+                  .where("payrollProviderId", "is not", null),
+              )
+              .execute();
+      return rows.map(({ id }) => id);
+    },
+
+    async payGroupsRunBy(legalEntityId, payrollProviderIds) {
+      const rows = await db
+        .selectFrom("payGroups")
+        .innerJoin(
+          "legalEntities",
+          "legalEntities.id",
+          "payGroups.legalEntityId",
+        )
+        .select("payGroups.id")
+        .where("legalEntities.id", "=", legalEntityId)
+        .where(payGroupRunBy(payrollProviderIds))
+        .execute();
+      return rows.map(({ id }) => id);
     },
   };
 }

@@ -18,4 +18,4 @@ An **External App** tells the platform something by putting an **Event** on the 
 ## Consequences
 
 - Holidays gets a folder in the Inbox (`notifies: true`), and the Inbox shows only the folders of Apps the User can see, so only Administrators see it.
-- `holidays-sync-finished` is the second of the Novu Free plan's 5 workflows.
+- `holidays-sync-finished` is a Novu workflow of its own.

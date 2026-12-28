@@ -29,14 +29,15 @@ export interface FakeAsker extends Asker {
 /**
  * An asker that answers from `grants`, the request's User's. `listViewable`
  * answers `"all"` with `administrator` on `platform:poc`, or else the ids of
- * the type's objects `grants` gives the relation, and leaves the cache alone.
+ * the type's objects `grants` gives the relation, and `listHeld` those ids for
+ * anyone. Both leave the cache alone.
  * With `unavailable`, every question throws `FgaUnavailable`, as when FGA
  * times out or throttles.
  *
  * `stale` is what FGA's lagging reads still grant, as just after an Owner
  * changed: a read (and the sidebar) answers yes from `stale` or `grants`, a
  * mutation's check, asked with `HIGHER_CONSISTENCY`, from `grants` alone, as
- * does `listViewable`'s ListObjects.
+ * do `listViewable` and `listHeld`.
  */
 export function fakeAsker(
   grants: Grants = {},
@@ -95,16 +96,25 @@ export function fakeAsker(
     async listViewable(type, _cache, { relation = "can_view" } = {}) {
       answerable();
       if (granted(platform, "administrator")) return "all";
-      const prefix = `${type}:`;
-      return Object.keys(grants)
-        .filter(
-          (object) =>
-            object.startsWith(prefix) &&
-            granted(object, relation, { mutation: true }),
-        )
-        .map((object) => object.slice(prefix.length));
+      return held(type, relation);
+    },
+    async listHeld(type, relation) {
+      answerable();
+      return held(type, relation);
     },
   };
+
+  /** The ids of `type`'s objects `grants` gives `relation` on. */
+  function held(type: string, relation: string) {
+    const prefix = `${type}:`;
+    return Object.keys(grants)
+      .filter(
+        (object) =>
+          object.startsWith(prefix) &&
+          granted(object, relation, { mutation: true }),
+      )
+      .map((object) => object.slice(prefix.length));
+  }
 
   function answerable() {
     if (fake.unavailable) {
@@ -223,7 +233,8 @@ const same = (a: Tuple, b: Tuple) =>
 /**
  * Every relation the model gives an Administrator on each kind of record, by
  * type: all but `account_approver` on a Worker, which they hold only as an
- * Account Owner or Workforce manager.
+ * Account Owner or Workforce manager, and `can_exchange_files` on any, which
+ * they hold only as one of its own people (ADRs 0109, 0111).
  */
 export const recordRelations = {
   worker: [
@@ -245,13 +256,15 @@ export const recordRelations = {
     "can_manage_members",
     canViewLegalEntities,
   ],
+  operations_team: ["can_view", "can_recall_files"],
+  payroll_provider: ["can_view", canViewLegalEntities],
 } as const satisfies Record<string, readonly string[]>;
 
 /**
  * An Administrator's grants, as the model gives them: `administrator` on
- * the platform (so lists are unfiltered), every relation on every Worker
- * and Account, added ones included, and viewing, creating and using the Tools in every
- * App.
+ * the platform (so lists are unfiltered), their `recordRelations` on every
+ * record, added ones included, and viewing, creating and using the Tools in
+ * every App.
  */
 export function administratorGrants(): Grants {
   const types = Object.keys(

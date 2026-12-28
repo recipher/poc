@@ -1,12 +1,13 @@
 "use client";
 
 import { accountPage, workerPage } from "@poc/chrome/record-pages";
-import { ShellLink } from "@poc/frame/next";
 import { useQuery } from "@tanstack/react-query";
 
 import { AdministratorSwitch } from "../../../components/administrator-switch";
-import { useShellOrigin } from "../../../components/signed-in";
+import { OperationsTeams } from "../../../components/operations-teams";
+import { RecordLinks } from "../../../components/record-links";
 import { permissionsQuery, useLoadedUser } from "../../../lib/queries";
+import { count, numbered } from "../../../lib/record-links";
 import { useUserId } from "../../../lib/search";
 import type { Permissions } from "../../../lib/users";
 
@@ -14,7 +15,7 @@ import type { Permissions } from "../../../lib/users";
  * A User's Permissions tab, the page at their own address, `/users/<id>`,
  * under the header their page's layout gives them: what FGA gives them,
  * read afresh each time it opens. Whether they're an Administrator, as a
- * switch, and what they own. Every Administrator can read it, on every
+ * switch, what they own, and their Operations teams. Every Administrator can read it, on every
  * User.
  */
 export default function PermissionsPage() {
@@ -40,13 +41,9 @@ export default function PermissionsPage() {
     <div className="flex max-w-xl flex-col gap-6">
       <AdministratorSwitch user={user} permissions={permissions} />
       <Owns permissions={permissions} />
+      <OperationsTeams ids={permissions.operationsTeams} />
     </div>
   );
-}
-
-/** "1 Worker", "2 Accounts": how many of `noun` there are. */
-function count(n: number, noun: string) {
-  return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
 /**
@@ -56,19 +53,10 @@ function count(n: number, noun: string) {
  * Administrator everything.
  */
 function Owns({ permissions }: { permissions: Permissions }) {
-  const shellOrigin = useShellOrigin();
   const { workers, accounts } = permissions.owns;
   const owned = [
-    ...workers.map((id, index) => ({
-      key: `worker:${id}`,
-      ...workerPage(id),
-      label: `Worker ${index + 1}`,
-    })),
-    ...accounts.map((id, index) => ({
-      key: `account:${id}`,
-      ...accountPage(id),
-      label: `Account ${index + 1}`,
-    })),
+    ...numbered("Worker", workers.map(workerPage)),
+    ...numbered("Account", accounts.map(accountPage)),
   ];
   const counts = [
     workers.length > 0 && count(workers.length, "Worker"),
@@ -97,20 +85,7 @@ function Owns({ permissions }: { permissions: Permissions }) {
             {counts.join(", ")}
             {accounts.length > 0 && ", and their Accounts’ Workers"}
           </p>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            {owned.map(({ key, app, to, label }) => (
-              <li key={key}>
-                <ShellLink
-                  shellOrigin={shellOrigin}
-                  app={app}
-                  to={to}
-                  className="underline underline-offset-2"
-                >
-                  {label}
-                </ShellLink>
-              </li>
-            ))}
-          </ul>
+          <RecordLinks links={owned} />
         </>
       )}
       <p className="text-xs text-muted-foreground">

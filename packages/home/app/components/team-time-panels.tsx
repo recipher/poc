@@ -9,7 +9,8 @@ import type { TimePart } from "../lib/time-part";
 import { amountText, spanText } from "../lib/time-text";
 import { BriefingPanel, PanelHeading } from "./briefing";
 import { QuickLink } from "./section";
-import { LoadingLines, TimeNotice, WakingUp } from "./time-notice";
+import { LoadingLines, WakingUp } from "./app-notice";
+import { TimeNotice } from "./time-notice";
 
 interface TeamPanelProps {
   team: TimePart<ManagerSummary>;
@@ -110,7 +111,7 @@ export function WhosOff({ team, account, scoped }: TeamPanelProps) {
       {team.kind === "waiting" ? (
         <>
           <LoadingLines lines={3} />
-          {team.slow && <WakingUp />}
+          {team.slow && <WakingUp app="Time" />}
         </>
       ) : (
         <Off whosOff={team.data.whosOff} teamPage={teamPage} scoped={scoped} />

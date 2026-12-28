@@ -537,6 +537,35 @@ describe("a subscriber's handler", () => {
     ]);
   });
 
+  it("acknowledges Entities' Payroll provider memberships ending without receiving it, since no Copy is kept of a reminder", async () => {
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { received, receive } = recording();
+    const handler = subscriberHandler({ ...open, connection, receive });
+
+    await expect(
+      handler(
+        batch(
+          envelope(
+            "Payroll provider memberships ending",
+            {
+              id: "01KH00000000000000000000EC",
+              by,
+              payrollProviderId: "01KH00000000000000000000P1",
+              payrollProviderName: "Paytech GmbH",
+              members: [{ email: "perry@paytech.test", endsOn: "2027-01-10" }],
+            },
+            "poc.entities",
+          ),
+        ),
+      ),
+    ).resolves.toEqual(acknowledged);
+
+    expect(received).toEqual([]);
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining("no Copy is kept of it"),
+    );
+  });
+
   it("acknowledges Track's Note added without receiving it, since no Copy is kept of a Note", async () => {
     const log = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { received, receive } = recording();

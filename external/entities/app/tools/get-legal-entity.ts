@@ -15,8 +15,8 @@ import {
 
 /**
  * One Legal Entity, as its page shows it to the User, with the Pay groups
- * they may see: by the rules its page and its tabs ask (ADRs 0062 and
- * 0064), so a User who couldn't open the page gets the one refusal. Its
+ * they may see: by the rules its page and its tabs ask (ADRs 0062, 0064
+ * and 0110), so a User who couldn't open the page gets the one refusal. Its
  * Archived Pay groups are listed, as its Pay groups tab lists them, but
  * counted apart, so that "how many" leaves them out unless asked. It
  * returns no Holidays, Closures or Worked Holidays, so it carries none of
@@ -58,7 +58,7 @@ export const getLegalEntity = defineTool({
     const payGroups = await listPayGroupsSeenAs(entities, view, legalEntity.id);
     const archivedTotal = payGroups.filter(({ archived }) => archived).length;
     return {
-      ...legalEntityFieldsOf(legalEntity),
+      ...legalEntityFieldsOf(legalEntity, { accountLinked: view.whole }),
       payGroups: {
         total: payGroups.length - archivedTotal,
         archivedTotal,

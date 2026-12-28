@@ -1,10 +1,8 @@
 # Files tells each person, by email unless they turn it off, never with a title, and always of a possible breach
 
-Status: Proposed
-
 Most people on the other side of a **Transfer** rarely open the **Shell**, and its files go after 30 or 90 days ([0113](./0113-files-expire-in-30-or-90-days-an-administrator-may-erase-sooner-and-their-history-ends-after-six-years.md)). An **In-app** **Notification** alone could reach them too late. But an email can't be taken back when its Transfer is **Recalled**, and what it says may be about someone's pay. So **Files' Notifications go by email as well unless a User turns that off, never say what was sent, and can't be turned off at all when they are about a possible breach.**
 
-**No Notification carries a title, message, file name or File kind**, on either **Channel**. It says who sent or asked, how many files, the **Legal Entity** when it's for our staff, and any due date: "UK Operations sent you 2 files." It opens the record as it is now, so an old one may open a Recalled Transfer with no title. Our staff land on the record's own page, or, for an **Administrator** told of a **Misdelivery**, on it in the list of them. A **Counterparty** lands at the record on the one page that holds all of theirs.
+**No Notification carries a title, message, file name or File kind**, on either **Channel**. It says who sent or asked, how many files, the **Legal Entity** when it's for our staff, and any due date: "UK Operations sent you 2 files." It opens the record as it is now, so an old one may open a Recalled Transfer with no title. Our staff land on the record's own page, **Administrators** told of a **Misdelivery** included, as the list of them can open one only on the page of the list it's on. A **Counterparty** lands on the one page that holds all of theirs.
 
 **Email is on by default for Files**, where [0032](./0032-notification-preferences-live-in-novu-one-workflow-per-app.md) has it off for every other **App**. A User may still turn off either Channel.
 
@@ -27,6 +25,8 @@ Most people on the other side of a **Transfer** rarely open the **Shell**, and i
 | Someone says they can't confirm they deleted copies | Administrators, without the note                                                                                    |
 | Asked to delete copies                              | Each person still on the receiving side who made a **Download** of it, in place of the message that it was Recalled |
 
+**Built so**: a sender who has left their side isn't told that someone else recalled what they sent, as they can't open it. Administrators told in place of a team are told why. An Administrator who is also on the receiving side is still told of a Misdelivery, as an Administrator: they can see every one. Someone on both of the lists told is told once, as one of their side.
+
 Nobody is told of a Transfer being **Collected**, **Expired** or Recalled while **Checking**, nor of a File request being **Completed**.
 
 **Reminders** are Events that Files' own job announces, each once ([0074](./0074-a-reminder-is-an-event-the-owning-apps-job-announces-once-marking-the-record-it-reminded.md)). They count calendar days, not **Working days**.
@@ -41,6 +41,14 @@ Nobody is told of a Transfer being **Collected**, **Expired** or Recalled while 
 
 A File request's two reminders are each sent once for each due date, so moving the date allows them again.
 
+**Built so**:
+
+- **A reminder that was missed goes at the next run**, after Maintenance or a failure. The first goes until the day the File request is due, and the one before a Transfer expires until its last day. The other three have no such end, so they go up to 7 days late and then never: the job doesn't tell everyone of what's long past when it first runs. **To do** still lists it.
+- **An answer still Checking counts** for a File request, as the Counterparty has done their part. One asked for with exactly 2 days to go is reminded within the hour.
+- **A Report is due its reminder 24 hours on**, and copies at the same time of day in the UK, 2 days on. One Reported again after an answer is reminded again.
+- **Saying that they can't confirm is an answer**, so that person isn't reminded: Administrators have been told.
+- **Files asks FGA who has left** as each Misdelivery's reminders go, all at once. Someone who comes back later isn't sent one.
+
 **Someone who made a Download and has since left that side isn't messaged**, as they can't open Files to confirm. Administrators see them on the Misdelivery, with the email kept on their Download, and contact them outside Files.
 
 **Entities tells people about membership**, under a **Notification preference** of its own:
@@ -54,6 +62,8 @@ Administrators are also reminded 30 and 7 days before a Payroll provider's **Ove
 Of the three about membership, the first two come from Entities' own Events for the team or provider, which carry its members before and after. The third is an Event of its own, one for each provider, saying how many end and when ([0074](./0074-a-reminder-is-an-event-the-owning-apps-job-announces-once-marking-the-record-it-reminded.md)).
 
 Someone whose membership ends isn't told by us.
+
+**Built so**: Email is off for Entities until a User turns it on, reminders included. A Notification opens what its reader can: someone added lands in Files, as does a team's member who isn't an Administrator, since they don't see the team in Entities. Those members don't see Entities' row in **Settings** either, so can't turn off being told that an Administrator has joined. Whoever acted isn't told, so an Administrator who adds themselves gets no message that they have access. A membership moved by an **Email change** tells nobody.
 
 ## Considered Options
 

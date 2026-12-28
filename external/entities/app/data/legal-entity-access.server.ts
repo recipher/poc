@@ -1,10 +1,12 @@
 // Who may see which Legal Entities (ADR 0062), asked as an asker's User, so
 // a page's loader and a Tool keep one rule. An Administrator sees every
-// one. Anyone else past the App gate, an Account's Owner or Payroll
-// manager, sees the Legal Entities of the Accounts they hold
-// `can_view_legal_entities` on, and an Internal one only as the Employer of
-// record of one of those Accounts' EOR workers (ADR 0064), while Entities'
-// Copy of Workers holds one there. Each throws `FgaUnavailable` when FGA
+// one. An Account's Owner or Payroll manager sees the Legal Entities of the
+// Accounts they hold `can_view_legal_entities` on, and an Internal one only
+// as the Employer of record of one of those Accounts' EOR workers (ADR
+// 0064), while Entities' Copy of Workers holds one there. A Payroll
+// provider's member sees part of the Legal Entities it runs, or runs a Pay
+// group of, now (ADR 0110). Someone who is several of these sees what any
+// of them lets them. Each throws `FgaUnavailable` when FGA
 // doesn't answer, never a "no".
 import { type AskOptions, type Asker, platform, type Viewable } from "@poc/fga";
 
@@ -41,35 +43,52 @@ export async function legalEntitiesViewableOf(
 }
 
 /**
- * How a User sees a Legal Entity: as anyone who may view it does, or as the
- * Employer of record of the Accounts `accounts`, whose Workers alone they
- * see.
+ * How a User sees a Legal Entity or a Pay group: whole, as anyone who may
+ * view it does, or the part one or both of these let them see: as its
+ * Employer of record, the Workers of the Accounts `accounts` (ADR 0064),
+ * and as a member of the Payroll providers `payrollProviders`, what they
+ * run (ADR 0110). At least one of the two has something in it.
  */
 export type LegalEntityView =
-  { employerOfRecord: false } | { employerOfRecord: true; accounts: string[] };
+  | { whole: true }
+  | { whole: false; accounts: string[]; payrollProviders: string[] };
+
+/** By which of their roles a User sees a Legal Entity or a Pay group. */
+export interface SeenAs {
+  /** As anyone who may view it: all of it, but what's an Administrator's. */
+  whole: boolean;
+  /** As someone whose Accounts' Workers it employs. */
+  employerOfRecord: boolean;
+  /** As a member of a Payroll provider that runs it, or a Pay group of it. */
+  payrollProvider: boolean;
+}
+
+/** `view`, as its page is told it: by which roles, with no ids. */
+export const seenAs = (view: LegalEntityView): SeenAs => ({
+  whole: view.whole,
+  employerOfRecord: !view.whole && view.accounts.length > 0,
+  payrollProvider: !view.whole && view.payrollProviders.length > 0,
+});
 
 /**
  * Where an Employer of record's Accounts have the Workers they're let in
- * by: a Legal Entity, or a Pay group, as a Tool is asked by them.
+ * by, or a Payroll provider's members what it runs: a Legal Entity, or a
+ * Pay group, as a Tool is asked by them.
  */
 export type Within = Exclude<PaidBy, { by: "account" }>;
 
-/**
- * How `asker`'s User sees a Legal Entity belonging to the Account
- * `accountId`, or Internal (`null`), or `undefined` if they may not: as
- * {@link legalEntitiesViewableOf} says, and, on an Internal one, anyone
- * else with `can_view_legal_entities` on an Account that Entities' Copy of
- * Workers, read live, shows has a Worker, not Archived, in `within`, as
- * those Accounts' Employer of record (ADR 0064). Their Accounts come from
- * the cached ListObjects filter (ADR 0035), each confirmed by a live Check,
- * so that access ends at the next request once the Copy, or FGA, says so.
- */
+/** What {@link legalEntityViewAs} reads. */
+type ViewReads = Pick<
+  EntitiesData,
+  "viewableAccounts" | "employingAccounts" | "payrollProvidersRunning"
+>;
+
 /**
  * {@link legalEntityViewAs} for `legalEntity`, as its page asks: by whom it
- * belongs to, and the Workers its Pay groups pay.
+ * belongs to, the Workers its Pay groups pay, and who runs them.
  */
 export const legalEntityViewOf = (
-  entities: Pick<EntitiesData, "viewableAccounts" | "employingAccounts">,
+  entities: ViewReads,
   asker: Asker,
   legalEntity: { id: string; belongsTo: { id: string } | null },
 ) =>
@@ -78,31 +97,94 @@ export const legalEntityViewOf = (
     legalEntityId: legalEntity.id,
   });
 
+/**
+ * How `asker`'s User sees `within`, of a Legal Entity belonging to the
+ * Account `accountId`, or Internal (`null`), or `undefined` if they may
+ * not: whole, as {@link legalEntitiesViewableOf} says; else as the
+ * Employer of record of their Accounts, or as a member of a Payroll
+ * provider that runs it, or both.
+ */
 export async function legalEntityViewAs(
-  entities: Pick<EntitiesData, "viewableAccounts" | "employingAccounts">,
+  entities: ViewReads,
   asker: Asker,
   accountId: string | null,
   within: Within,
 ): Promise<LegalEntityView | undefined> {
-  if (accountId !== null) {
-    return (await legalEntitiesViewableOf(asker, accountId))
-      ? { employerOfRecord: false }
-      : undefined;
-  }
-  if (await isAdministratorAs(asker)) return { employerOfRecord: false };
+  if (await legalEntitiesViewableOf(asker, accountId)) return { whole: true };
+  const [accounts, payrollProviders] = await Promise.all([
+    accountId === null ? accountsEmployedIn(entities, asker, within) : [],
+    entities
+      .payrollProvidersRunning(within)
+      .then((ids) => payrollProvidersConfirmed(asker, ids)),
+  ]);
+  return accounts.length === 0 && payrollProviders.length === 0
+    ? undefined
+    : { whole: false, accounts, payrollProviders };
+}
+
+/**
+ * The Accounts `asker`'s User has `can_view_legal_entities` on that
+ * Entities' Copy of Workers, read live, shows have a Worker, not Archived,
+ * in `within`, of an Internal Legal Entity: those it's the Employer of
+ * record of (ADR 0064). Their Accounts come from the cached ListObjects
+ * filter (ADR 0035), each confirmed by a live Check, so that access ends at
+ * the next request once the Copy, or FGA, says so.
+ */
+async function accountsEmployedIn(
+  entities: ViewReads,
+  asker: Asker,
+  within: Within,
+): Promise<string[]> {
   const viewable = await entities.viewableAccounts(asker);
   // Only an Administrator sees every Account, and they've been let in.
-  if (viewable === "all") return undefined;
+  if (viewable === "all") return [];
   const employing = await entities.employingAccounts(within, viewable);
   const confirmed = await Promise.all(
     employing.map((id) =>
       asker.check(`account:${id}`, "can_view_legal_entities"),
     ),
   );
-  const accounts = employing.filter((_, index) => confirmed[index]);
-  return accounts.length === 0
-    ? undefined
-    : { employerOfRecord: true, accounts };
+  return employing.filter((_, index) => confirmed[index]);
+}
+
+/**
+ * Of the Payroll providers `ids`, those `asker`'s User may see the Legal
+ * Entities of, as a member, each by a live Check: an Archived one's
+ * members hold nothing in FGA (ADR 0110).
+ */
+export async function payrollProvidersConfirmed(
+  asker: Asker,
+  ids: readonly string[],
+): Promise<string[]> {
+  const confirmed = await Promise.all(
+    ids.map((id) =>
+      asker.check(`payroll_provider:${id}`, "can_view_legal_entities"),
+    ),
+  );
+  return ids.filter((_, index) => confirmed[index]);
+}
+
+/**
+ * What the Legal Entities and Schedules lists show `asker`'s User, for
+ * their searches to filter by: the Accounts whose Legal Entities they may
+ * view (`all` for an Administrator), and the Payroll providers they're a
+ * member of, each adding to the other.
+ */
+export async function listFilterAs(
+  entities: Pick<EntitiesData, "viewableAccounts" | "memberPayrollProviders">,
+  asker: Asker,
+): Promise<ListFilter> {
+  const [viewable, payrollProviders] = await Promise.all([
+    entities.viewableAccounts(asker),
+    entities.memberPayrollProviders(asker),
+  ]);
+  return { viewable, payrollProviders };
+}
+
+/** What a list of Legal Entities is filtered by, as {@link listFilterAs} says. */
+export interface ListFilter {
+  viewable: Viewable;
+  payrollProviders: readonly string[];
 }
 
 /**
@@ -124,22 +206,30 @@ export function offersBelongsTo(
 /**
  * The Pay groups of the Legal Entity `legalEntityId` a User with `view` of
  * it may see, in `listPayGroups`' order: every one, Archived ones too, for
- * anyone who may view it; for its Employer of record's Accounts, only those
+ * anyone who sees it whole; for its Employer of record's Accounts, those
  * one of their Workers, not Archived, is in, the ones its Workers tab and
- * Schedules show them (ADR 0064).
+ * Schedules show them (ADR 0064); and for a Payroll provider's members,
+ * those it runs now, Archived ones too (ADR 0110).
  */
 export async function listPayGroupsSeenAs(
-  entities: Pick<EntitiesData, "listPayGroups" | "listLegalEntityWorkers">,
+  entities: Pick<
+    EntitiesData,
+    "listPayGroups" | "listLegalEntityWorkers" | "payGroupsRunBy"
+  >,
   view: LegalEntityView,
   legalEntityId: string,
 ): Promise<PayGroup[]> {
-  const payGroups = await entities.listPayGroups(legalEntityId);
-  if (!view.employerOfRecord) return payGroups;
-  const { payGroups: paying } = await entities.listLegalEntityWorkers(
-    legalEntityId,
-    { accounts: view.accounts },
-  );
-  const seen = new Set(paying.map(({ id }) => id));
+  if (view.whole) return entities.listPayGroups(legalEntityId);
+  const [payGroups, paying, run] = await Promise.all([
+    entities.listPayGroups(legalEntityId),
+    view.accounts.length === 0
+      ? []
+      : entities
+          .listLegalEntityWorkers(legalEntityId, { accounts: view.accounts })
+          .then(({ payGroups }) => payGroups.map(({ id }) => id)),
+    entities.payGroupsRunBy(legalEntityId, view.payrollProviders),
+  ]);
+  const seen = new Set([...paying, ...run]);
   return payGroups.filter(({ id }) => seen.has(id));
 }
 

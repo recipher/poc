@@ -28,6 +28,8 @@ export function appUrl(slug: AppSlug): string | undefined {
       return Resource.Time.url || undefined;
     case "track":
       return Resource.Track.url || undefined;
+    case "files":
+      return Resource.Files.url || undefined;
     case "access":
       return Resource.Access.url;
     case "service":

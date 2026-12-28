@@ -6,7 +6,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 // The SST app declares resources as it loads, so this reads its source
-// instead: Entities' server, sweep and subscriber each read the platform's
+// instead: Entities' server, sweep, daily job and subscriber each read the platform's
 // Maintenance switch (ADR 0048), so each spreads `platformMaintenance()`'s
 // environment and grants, as the platform's `infra/maintenance.test.ts`
 // holds its own to `maintenanceServer`.
@@ -36,12 +36,19 @@ function declared(file: string, kinds: string[]) {
 
 describe("what writes or serves for Entities", () => {
   const servers = declared("sst.config.ts", ["sst.aws.React"]);
-  const jobs = declared("infra/database.ts", ["sst.aws.CronV2"]);
+  const jobs = new Map(
+    ["infra/database.ts", "infra/daily-job.ts"].flatMap((file) => [
+      ...declared(file, ["sst.aws.CronV2"]),
+    ]),
+  );
   const subscribers = declared("infra/subscriber.ts", ["sst.aws.Function"]);
 
   it("is found", () => {
     expect([...servers.keys()]).toEqual(["Entities"]);
-    expect([...jobs.keys()]).toEqual(["EntitiesOutboxSweep"]);
+    expect([...jobs.keys()]).toEqual([
+      "EntitiesOutboxSweep",
+      "EntitiesDailyJob",
+    ]);
     expect([...subscribers.keys()]).toEqual(["EntitiesSubscriber"]);
   });
 

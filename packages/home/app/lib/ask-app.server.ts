@@ -35,6 +35,7 @@ export const limitAnswers: MiddlewareFunction<Response> = ({ context }) => {
  */
 const urls = {
   entities: () => ("Entities" in Resource ? Resource.Entities.url : ""),
+  files: () => ("Files" in Resource ? Resource.Files.url : ""),
   time: () => ("Time" in Resource ? Resource.Time.url : ""),
 } as const;
 

@@ -28,11 +28,12 @@ import type { Route } from "./+types/operations-team";
 
 /**
  * The Operations team's tabs, each a child route at its address plus
- * `path`: Details, its edit form, at the page's own address, then Used by
- * and Changes.
+ * `path`: Details, its edit form, at the page's own address, then Members,
+ * Used by and Changes.
  */
 const tabs = [
   { label: "Details", path: "" },
+  { label: "Members", path: "/members" },
   { label: "Used by", path: "/used-by" },
   { label: "Changes", path: "/changes" },
 ];
@@ -110,8 +111,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
 /**
  * An Operations team's page, under Settings' Operations teams tab: its
  * header, with its name, whether it's Archived as a badge, Archive, unless
- * it is, and its Country and Region, above its tabs, Details, Used by and
- * Changes, and the tab below them.
+ * it is, and its Country and Region, above its tabs, Details, Members, Used
+ * by and Changes, and the tab below them.
  */
 export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
   const { operationsTeam, legalEntities } = loaderData;

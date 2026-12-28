@@ -19,8 +19,22 @@ import type {
   PayrollProvider,
   PayrollProviderKind,
 } from "../lib/payroll-providers.ts";
+import { todayInUk } from "../lib/uk-days.ts";
 import { ulid } from "../lib/ulid.ts";
+import type { MemberOptions } from "./member-writes.server.ts";
+import {
+  createOverseasBasisData,
+  noOverseasBasis,
+  overseasBasisIn,
+  type OverseasBasisData,
+} from "./overseas-basis.server.ts";
 import type { PayrollProviderInput } from "./payroll-provider-input.server.ts";
+import {
+  createPayrollProviderMembersData,
+  endPayrollProviderMemberships,
+  membershipIn,
+  type PayrollProviderMembersData,
+} from "./payroll-provider-members.server.ts";
 import {
   announcingRecord,
   pickColumns,
@@ -49,17 +63,21 @@ export type AddPayrollProviderResult = Result<PayrollProvider> | NameTaken;
 /**
  * What editing a Payroll provider did: saved it, or refused it because
  * there's none with its id (`notFound`), because it's Archived
- * (`archived`), or because `holder` already has its name in its Country
- * (`nameTaken`).
+ * (`archived`), because its kind can't change while it has `members`
+ * members (`hasMembers`), or because `holder` already has its name in its
+ * Country (`nameTaken`).
  */
 export type EditPayrollProviderResult =
-  Result<PayrollProvider, "notFound" | "archived"> | NameTaken;
+  | Result<PayrollProvider, "notFound" | "archived">
+  | { ok: false; failure: "hasMembers"; members: number }
+  | NameTaken;
 
 /**
  * What Entities' loaders read and its actions write of its Payroll
- * providers, for one request's User. Payroll providers announce no Events.
+ * providers, for one request's User.
  */
-export interface PayrollProvidersData {
+export interface PayrollProvidersData
+  extends PayrollProviderMembersData, OverseasBasisData {
   /**
    * Page `page` (1 by default) of the Payroll providers whose name
    * contains `query`, ignoring case, by name, Country and then id, `size`
@@ -111,7 +129,11 @@ export interface PayrollProvidersData {
    * Edited Change, of only the fields that changed, commit together; a save
    * that changes nothing writes nothing. The last save wins: there's no
    * version check. Refused, as adding is, if another Payroll provider,
-   * Archived or not, has its name in its Country.
+   * Archived or not, has its name in its Country. Its kind says which
+   * domains its members must be at (ADR 0110), so that can't change while it
+   * has members, and one made Internal keeps none of its own domains. A
+   * new Country ends its Overseas basis, which was judged for the old one
+   * (ADR 0118), in the same Change.
    */
   editPayrollProvider(
     id: string,
@@ -122,7 +144,8 @@ export interface PayrollProvidersData {
    * list but still opens by its id, and stays on whatever already uses it.
    * Allowed whether or not anything uses it. Archiving an Archived one
    * writes nothing and adds no Change; otherwise it and its Archived Change
-   * commit together.
+   * commit together. Its members lose their access at once (ADR 0110), and
+   * can be removed, but not added or renewed.
    */
   archivePayrollProvider(
     id: string,
@@ -130,7 +153,8 @@ export interface PayrollProvidersData {
   /**
    * Restores the Archived Payroll provider with `id` to the list, by the
    * User, as `archivePayrollProvider` Archives one. It never clashes on
-   * name, which an Archived one still holds.
+   * name, which an Archived one still holds. Its members' access comes back,
+   * but for a membership whose day has come, which ends first.
    */
   restorePayrollProvider(
     id: string,
@@ -176,15 +200,18 @@ export function payrollProviderChangeFields({
 /**
  * Entities' Payroll providers, read and written as `author`, whom writes
  * record as their Author. Each write that changes one announces it to
- * `publisher`, through the outbox (`announcingRecord`). `createEntitiesData` gives them with the rest of
- * Entities' data.
+ * `publisher`, through the outbox (`announcingRecord`), and its tuples to
+ * the `members` option's `writer`. `createEntitiesData` gives them with the
+ * rest of Entities' data.
  */
 export function createPayrollProvidersData(
   db: Kysely<DB>,
   author: Author,
   publisher?: Publisher<EntitiesEvent>,
+  members: MemberOptions = { ownDomains: [] },
 ): PayrollProvidersData {
   const updatedByAuthor = updatedBy(author);
+  const { writer, today = todayInUk } = members;
 
   /**
    * Runs `write`, refusing it as `nameTaken`, naming the holder, if another
@@ -205,6 +232,9 @@ export function createPayrollProvidersData(
     );
 
   return {
+    ...createPayrollProviderMembersData(db, author, publisher, members),
+    ...createOverseasBasisData(db, author, publisher, members),
+
     async searchPayrollProviders(
       query,
       { country, kind, archived = false, page = 1, size = pageSize } = {},
@@ -265,30 +295,36 @@ export function createPayrollProvidersData(
 
     async addPayrollProvider(input) {
       return refusingTakenNameOf(input, () =>
-        announcingRecord(db, author, publisher, async (trx, announce) => {
-          const row = await trx
-            .insertInto("payrollProviders")
-            .values({
-              id: newId(),
-              ...input,
-              createdBy: author,
-              updatedBy: author,
-            })
-            .returning([...payrollProviderColumns, "version"])
-            .executeTakeFirstOrThrow();
-          await addChange(trx, {
-            record: "payroll-provider",
-            kind: "added",
-            by: author,
-            before: null,
-            after: payrollProviderChangeFields(row),
-          });
-          await announce("payrollProviders", "added", row.id, null);
-          return {
-            ok: true as const,
-            value: pickColumns(row, payrollProviderColumns),
-          };
-        }),
+        announcingRecord(
+          db,
+          author,
+          publisher,
+          async (trx, announce) => {
+            const row = await trx
+              .insertInto("payrollProviders")
+              .values({
+                id: newId(),
+                ...input,
+                createdBy: author,
+                updatedBy: author,
+              })
+              .returning([...payrollProviderColumns, "version"])
+              .executeTakeFirstOrThrow();
+            await addChange(trx, {
+              record: "payroll-provider",
+              kind: "added",
+              by: author,
+              before: null,
+              after: payrollProviderChangeFields(row),
+            });
+            await announce("payrollProviders", "added", row.id, null);
+            return {
+              ok: true as const,
+              value: pickColumns(row, payrollProviderColumns),
+            };
+          },
+          { writer },
+        ),
       );
     },
 
@@ -302,7 +338,7 @@ export function createPayrollProvidersData(
           async (trx, announce): Promise<EditPayrollProviderResult> => {
             const current = await trx
               .selectFrom("payrollProviders")
-              .select([...payrollProviderColumns, "version"])
+              .select([...payrollProviderColumns, "version", "domains"])
               .where("id", "=", id)
               // Locked, so an Archive waits for the save, and the save for it.
               .forUpdate()
@@ -320,18 +356,43 @@ export function createPayrollProvidersData(
                 value: pickColumns(current, payrollProviderColumns),
               };
             }
+            if (current.kind !== input.kind) {
+              const { members } = await membershipIn(trx, id);
+              if (members.length > 0) {
+                return {
+                  ok: false,
+                  failure: "hasMembers",
+                  members: members.length,
+                };
+              }
+            }
+            const { overseasBasis } = await overseasBasisIn(trx, id);
+            const moved = current.country !== input.country;
             const row = await trx
               .updateTable("payrollProviders")
-              .set({ ...input, ...updatedByAuthor })
+              .set({
+                ...input,
+                ...(input.kind === "internal" && { domains: [] }),
+                ...(moved && noOverseasBasis),
+                ...updatedByAuthor,
+              })
               .where("id", "=", id)
-              .returning([...payrollProviderColumns, "version"])
+              .returning([...payrollProviderColumns, "version", "domains"])
               .executeTakeFirstOrThrow();
             const before = await addChange(trx, {
               record: "payroll-provider",
               kind: "edited",
               by: author,
-              before: payrollProviderChangeFields(current),
-              after: payrollProviderChangeFields(row),
+              before: {
+                ...payrollProviderChangeFields(current),
+                domains: current.domains,
+                overseasBasis,
+              },
+              after: {
+                ...payrollProviderChangeFields(row),
+                domains: row.domains,
+                overseasBasis: moved ? null : overseasBasis,
+              },
             });
             await announce("payrollProviders", "changed", id, before);
             return {
@@ -356,6 +417,15 @@ export function createPayrollProvidersData(
     },
 
     async restorePayrollProvider(id) {
+      if (ulid.test(id)) {
+        // The daily job may not have reached them yet.
+        await endPayrollProviderMemberships(
+          db,
+          { publisher, writer },
+          today(),
+          id,
+        );
+      }
       return setArchivedTo(id, false);
     },
   };
@@ -368,6 +438,7 @@ export function createPayrollProvidersData(
     return setArchived(db, author, "payrollProviders", id, {
       archived,
       publisher,
+      writer,
       read: (trx) =>
         trx
           .selectFrom("payrollProviders")
