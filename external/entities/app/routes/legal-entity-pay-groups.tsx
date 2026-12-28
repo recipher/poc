@@ -9,12 +9,20 @@ import {
   isAdministrator,
   requireAdministratorToWrite,
 } from "../lib/fga.server";
+import {
+  listPayGroupsSeenAs,
+  seenAs,
+} from "../data/legal-entity-access.server";
 import { requireLegalEntityView } from "../lib/legal-entity-access.server";
 import { OptionalLink } from "../components/optional-link";
 import { PayGroupActions } from "../components/pay-group-actions";
 import { ShowArchived } from "../components/show-archived";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { payGroupAnchor, payDateStructureInWords } from "../lib/pay-groups";
+import {
+  payGroupAnchor,
+  payDateStructureInWords,
+  type PayGroup,
+} from "../lib/pay-groups";
 import { legalEntityPageOf, useListSearch } from "../lib/search";
 import {
   cyclesOfPayGroupAnchor,
@@ -36,20 +44,38 @@ import type { Route } from "./+types/legal-entity-pay-groups";
  * open Supplementary cycles it has, and whether they can be changed: only by an Administrator, and not while the
  * Legal Entity is Archived, which leaves them as they were.
  * Its page 404s for an unknown id first. Its Employer of record's Accounts
- * (ADR 0064) go to its Workers tab instead, keeping the search.
+ * (ADR 0064) go to its Workers tab instead, keeping the search. A Payroll
+ * provider's members see only the Pay groups it runs, with no Payroll
+ * provider, Milestone set or Drafts (ADR 0110).
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
   const legalEntity = await entities.findLegalEntity(params.id);
-  if (legalEntity) {
-    const { employerOfRecord } = await requireLegalEntityView(context, {
-      id: legalEntity.id,
-      accountId: legalEntity.belongsTo?.id ?? null,
-    });
-    // Its Pay groups aren't theirs to see, so they open at its Workers.
-    if (employerOfRecord) {
+  if (!legalEntity) throw data(null, { status: 404 });
+  const view = await requireLegalEntityView(context, {
+    id: legalEntity.id,
+    accountId: legalEntity.belongsTo?.id ?? null,
+  });
+  if (!view.whole) {
+    // Its Pay groups aren't its Employer of record's Accounts' to see, so
+    // they open at its Workers.
+    if (!seenAs(view).payrollProvider) {
       throw redirect(`/entities/${legalEntity.id}/workers${url.search}`);
     }
+    const [payGroups, cycles] = await Promise.all([
+      listPayGroupsSeenAs(entities, view, legalEntity.id),
+      entities.listSupplementaryCycles(legalEntity.id),
+    ]);
+    return {
+      editable: false,
+      administrator: false,
+      payGroups: payGroups.map((payGroup) => ({
+        ...shown(payGroup, cycles),
+        ownPayrollProvider: null,
+        drafts: { drafts: 0, cycles: 0 },
+        milestoneSet: undefined,
+      })),
+    };
   }
   const [payGroups, payrollProviders, drafts, cycles, administrator] =
     await Promise.all([
@@ -91,7 +117,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   return {
     // Its Pay groups can be changed: by an Administrator alone, and not
     // while the Legal Entity is Archived.
-    editable: administrator && !(legalEntity?.archived ?? false),
+    editable: administrator && !legalEntity.archived,
     // Milestone sets are an Administrator's alone, so only they get links.
     administrator,
     payGroups: payGroups.map((payGroup) => {
@@ -100,7 +126,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
           ? undefined
           : payrollProvidersById.get(payGroup.payrollProviderId);
       return {
-        ...payGroup,
+        ...shown(payGroup, cycles),
         ownPayrollProvider:
           payGroup.payrollProviderId === null
             ? null
@@ -111,24 +137,40 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
               : payGroup.payrollProviderId,
         // What Archiving it would discard, across how many Cycles.
         drafts: drafts[payGroup.id] ?? { drafts: 0, cycles: 0 },
-        // Its open Supplementary cycles, which its own tab lists.
-        supplementaryCycles: cycles.filter(
-          (cycle) => cycle.payGroupId === payGroup.id && !cycle.archived,
-        ).length,
-        // The default it follows now, if it names none.
-        defaultMilestoneSetId: defaultMilestoneSetIds.get(payGroup.id) ?? null,
-        ownMilestoneSet:
-          payGroup.milestoneSetId === null
-            ? null
-            : (milestoneSetsById.get(payGroup.milestoneSetId) ?? {
-                id: payGroup.milestoneSetId,
-                name: payGroup.milestoneSetId,
-                archived: false,
-              }),
+        milestoneSet: {
+          // The default it follows now, if it names none.
+          defaultId: defaultMilestoneSetIds.get(payGroup.id) ?? null,
+          own:
+            payGroup.milestoneSetId === null
+              ? null
+              : (milestoneSetsById.get(payGroup.milestoneSetId) ?? {
+                  id: payGroup.milestoneSetId,
+                  name: payGroup.milestoneSetId,
+                  archived: false,
+                }),
+        },
       };
     }),
   };
 }
+
+/**
+ * What everyone who sees a Pay group is shown of it: its name, how it's
+ * paid, in words, and how many of `cycles`, its Legal Entity's
+ * Supplementary cycles, are its own and open, which their own tab lists.
+ */
+const shown = (
+  payGroup: PayGroup,
+  cycles: readonly { payGroupId: string; archived: boolean }[],
+) => ({
+  id: payGroup.id,
+  name: payGroup.name,
+  archived: payGroup.archived,
+  payDates: payDateStructureInWords(payGroup),
+  supplementaryCycles: cycles.filter(
+    (cycle) => cycle.payGroupId === payGroup.id && !cycle.archived,
+  ).length,
+});
 
 /**
  * Archives or restores the Legal Entity's Pay group `payGroupId`, as the
@@ -197,7 +239,8 @@ export async function clientAction({
  * name, its Pay frequency and rule in words, and "Provider: <name>" for
  * one that names its own Payroll provider, but nothing for one that
  * follows its Legal Entity's (ADR 0050), its Milestone set, "Default" or
- * the name of the one it names, linking to the page of the set it uses,
+ * the name of the one it names, linking to the page of the set it uses
+ * (nothing for a Payroll provider's member, ADR 0110),
  * and "n supplementary cycles", should it have any, linking to it on the
  * Supplementary cycles tab, open ones first, then, with Show archived,
  * Archived ones with their badge, each with an actions menu, Edit, then
@@ -264,7 +307,7 @@ export default function LegalEntityPayGroups({
                   data-pay-date-structure
                   className="text-sm text-muted-foreground"
                 >
-                  {payDateStructureInWords(payGroup)}
+                  {payGroup.payDates}
                 </span>
                 {payGroup.ownPayrollProvider !== null && (
                   <span
@@ -274,32 +317,35 @@ export default function LegalEntityPayGroups({
                     Provider: {payGroup.ownPayrollProvider}
                   </span>
                 )}
-                <span
-                  data-pay-group-milestone-set
-                  className="text-sm text-muted-foreground"
-                >
-                  Milestone set:{" "}
-                  {payGroup.ownMilestoneSet === null ? (
-                    <OptionalLink
-                      to={`/milestones/${payGroup.defaultMilestoneSetId}`}
-                      linked={
-                        payGroup.defaultMilestoneSetId !== null && administrator
-                      }
-                    >
-                      Default
-                    </OptionalLink>
-                  ) : (
-                    <>
+                {payGroup.milestoneSet && (
+                  <span
+                    data-pay-group-milestone-set
+                    className="text-sm text-muted-foreground"
+                  >
+                    Milestone set:{" "}
+                    {payGroup.milestoneSet.own === null ? (
                       <OptionalLink
-                        to={`/milestones/${payGroup.ownMilestoneSet.id}`}
-                        linked={administrator}
+                        to={`/milestones/${payGroup.milestoneSet.defaultId}`}
+                        linked={
+                          payGroup.milestoneSet.defaultId !== null &&
+                          administrator
+                        }
                       >
-                        {payGroup.ownMilestoneSet.name}
+                        Default
                       </OptionalLink>
-                      {payGroup.ownMilestoneSet.archived && " (archived)"}
-                    </>
-                  )}
-                </span>
+                    ) : (
+                      <>
+                        <OptionalLink
+                          to={`/milestones/${payGroup.milestoneSet.own.id}`}
+                          linked={administrator}
+                        >
+                          {payGroup.milestoneSet.own.name}
+                        </OptionalLink>
+                        {payGroup.milestoneSet.own.archived && " (archived)"}
+                      </>
+                    )}
+                  </span>
+                )}
                 {payGroup.supplementaryCycles > 0 && (
                   <Link
                     data-pay-group-supplementary-cycles

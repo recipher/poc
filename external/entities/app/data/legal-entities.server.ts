@@ -81,8 +81,10 @@ import {
   refuseNewOperationsTeam,
   type OperationsTeamsData,
 } from "./operations-teams.server.ts";
+import { payrollProvidersConfirmed } from "./legal-entity-access.server.ts";
 import {
   createPayrollProviderUseData,
+  legalEntityRunBy,
   refuseNewPayrollProvider,
   type PayrollProviderListing,
   type PayrollProviderUseData,
@@ -162,10 +164,19 @@ export interface LegalEntity {
   operationsTeam: OperationsTeamListing | null;
 }
 
+/** A Legal Entity, as a list of those a User may view has it. */
+export interface ListedLegalEntity extends LegalEntity {
+  /**
+   * Whether it's an Internal one the User sees as the Employer of record of
+   * their Accounts' EOR workers (ADR 0064): never, for an Administrator.
+   */
+  employerOfRecord: boolean;
+}
+
 /** A page of the Legal Entities list. */
 export interface LegalEntitiesPage extends Paged {
   /** At most a page's size of Legal Entities, by legal name and then id. */
-  legalEntities: LegalEntity[];
+  legalEntities: ListedLegalEntity[];
 }
 
 /**
@@ -316,8 +327,10 @@ export interface EntitiesData
    * Leaves Archived Legal Entities out, or, with `archived`, lists only
    * them. Only those of the Accounts `viewable` names, if it names any (ADR 0062), and
    * the Internal ones employing those Accounts' EOR workers, by Entities'
-   * Copy of Workers, read live (ADR 0064): `all` by default. A page past
-   * the end is the last.
+   * Copy of Workers, read live (ADR 0064): `all` by default. And, whoever
+   * they belong to, those that name one of the Payroll providers
+   * `payrollProviders`, or have a Pay group one of them runs now (ADR
+   * 0110): none by default. A page past the end is the last.
    */
   searchLegalEntities(
     query: string,
@@ -328,6 +341,7 @@ export interface EntitiesData
       page?: number;
       size?: number;
       viewable?: Viewable;
+      payrollProviders?: readonly string[];
     },
   ): Promise<LegalEntitiesPage>;
   /**
@@ -342,6 +356,17 @@ export interface EntitiesData
    * Throws `FgaUnavailable` when FGA doesn't answer and nothing is cached.
    */
   viewableAccounts(asker: Asker): Promise<Viewable>;
+  /**
+   * The Payroll providers `asker`'s User is a member of, whose Legal
+   * Entities a list shows them (ADR 0110): `can_view_legal_entities` on
+   * `payroll_provider`, by ListObjects, cached as `viewableAccounts` is,
+   * each confirmed by a live Check, so that a removed member's list, or an
+   * Archived provider's, empties within FGA's lag for reads (ADR 0036),
+   * however long the cached answer has left. None for an
+   * Administrator, whom `viewableAccounts` shows every one. Throws
+   * `FgaUnavailable` when FGA doesn't answer.
+   */
+  memberPayrollProviders(asker: Asker): Promise<string[]>;
   /**
    * The Legal Entity with `id`, Archived or not, or `undefined` if there's
    * none, a malformed `id` included.
@@ -710,13 +735,19 @@ export function createEntitiesData(
         page = 1,
         size = pageSize,
         viewable = "all",
+        payrollProviders = [],
       } = {},
     ) {
       const pattern = contains(query);
       const spaceless = contains(query.replace(/\s+/g, ""));
       const matching = withAccounts(db)
         .where("legalEntities.archived", "=", archived)
-        .where(legalEntityViewable(viewable))
+        .where((eb) =>
+          eb.or([
+            legalEntityViewable(viewable),
+            legalEntityRunBy(payrollProviders),
+          ]),
+        )
         .$if(belongsTo === "internal", (qb) =>
           qb.where("legalEntities.accountId", "is", null),
         )
@@ -752,13 +783,25 @@ export function createEntitiesData(
         size,
       });
       const rows = await selectShown(matching)
+        .select((eb) =>
+          (viewable === "all"
+            ? eb.lit(false)
+            : eb.and([
+                eb("legalEntities.accountId", "is", null),
+                legalEntityViewable(viewable),
+              ])
+          ).as("employerOfRecord"),
+        )
         .orderBy("legalEntities.legalName")
         .orderBy("legalEntities.id")
         .limit(limit)
         .offset(offset)
         .execute();
       return {
-        legalEntities: rows.map(legalEntityOf),
+        legalEntities: rows.map(({ employerOfRecord, ...row }) => ({
+          ...legalEntityOf(row),
+          employerOfRecord: Boolean(employerOfRecord),
+        })),
         ...paged,
       };
     },
@@ -767,6 +810,15 @@ export function createEntitiesData(
       return asker.listViewable("account", listCache(db), {
         relation: "can_view_legal_entities",
       });
+    },
+
+    async memberPayrollProviders(asker) {
+      const listed = await asker.listViewable(
+        "payroll_provider",
+        listCache(db),
+        { relation: "can_view_legal_entities" },
+      );
+      return listed === "all" ? [] : payrollProvidersConfirmed(asker, listed);
     },
 
     async listAccounts(viewable = "all") {

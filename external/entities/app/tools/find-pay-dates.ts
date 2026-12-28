@@ -22,7 +22,7 @@ import {
 } from "./legal-entity-fields.ts";
 import { type PaidByView, paidByAs, paidByFields } from "./paid-by.ts";
 
-/** What every result says it is, then what an Employer of record's covers. */
+/** What every result says it is, then what one of part of a Legal Entity covers. */
 const liveOnlyNote =
   "These are the Pay dates of Live Schedules only, from today on: a Pay period with no Live Schedule, such as one whose Schedule is still a Draft, has no Pay date here.";
 const visibleOnlyNote =
@@ -65,7 +65,8 @@ function periodAndCycleOf(of: PayDateOf, frequency: PayFrequency) {
  * The Pay groups `paidBy` is paid through, as `searchPayDates` takes them:
  * an Account's, by its id; a Pay group, itself, Archived or not; a Legal
  * Entity's open Pay groups the User may see, so only those their Accounts'
- * Workers are in for its Employer of record's Accounts (ADR 0064).
+ * Workers are in for its Employer of record's Accounts (ADR 0064), and
+ * those it runs for a Payroll provider's members (ADR 0110).
  */
 async function payGroupsOf(
   paidBy: PaidByView,
@@ -94,7 +95,7 @@ async function payGroupsOf(
  * Regular cycle's named by its `cycle`, from Live Schedules alone, with why each moved, as a Pay group's Schedules
  * page shows them: by the rules that page and a Legal Entity's ask, so an
  * Employer of record's Accounts get only the Pay groups their Workers are
- * in, and never a Draft. Coming is on or after `from`, the User's own
+ * in, a Payroll provider's members only those it runs, and never a Draft. Coming is on or after `from`, the User's own
  * today, which the model passes from the date line of their message, as
  * the Tool is told nothing of their time zone: left out, today in UTC. An
  * Account's are the Schedules list's, so not those of every Worker
@@ -157,7 +158,7 @@ export const findPayDates = defineTool({
     );
     return {
       note:
-        paidBy.by === "legalEntity" && paidBy.view.employerOfRecord
+        paidBy.by === "legalEntity" && !paidBy.view.whole
           ? `${liveOnlyNote} ${visibleOnlyNote}`
           : liveOnlyNote,
       total: found.total,

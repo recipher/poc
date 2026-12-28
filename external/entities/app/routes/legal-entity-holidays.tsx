@@ -3,11 +3,13 @@ import { data, redirect } from "react-router";
 import { PartyHolidaysTab } from "../components/party-holidays";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import type { PartyRef } from "../data/party-holidays.server";
+import { seenAs } from "../data/legal-entity-access.server";
 import {
   isAdministrator,
+  notPermitted,
   requireAdministratorToWrite,
 } from "../lib/fga.server";
-import { requireLegalEntityViewable } from "../lib/legal-entity-access.server";
+import { requireLegalEntityView } from "../lib/legal-entity-access.server";
 import {
   toastPartyDay,
   writePartyDay,
@@ -27,14 +29,21 @@ const partyOf = (id: string): PartyRef => ({ party: "legalEntity", id });
  * this year, next year and the one shown), and whether they can be
  * changed: only by an Administrator, and not while it's Archived. Its page
  * 404s for an unknown id first, and is Not permitted to whoever may not
- * view the Legal Entity.
+ * view the Legal Entity, or sees it only as their Employer of record: a
+ * Payroll provider's members see them (ADR 0110).
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const year = yearOf(params.year);
   const entities = context.get(entitiesDataContext);
   const legalEntity = await entities.findLegalEntity(params.id);
   if (!legalEntity) throw data(null, { status: 404 });
-  await requireLegalEntityViewable(context, legalEntity.belongsTo?.id ?? null);
+  const { whole, payrollProvider } = seenAs(
+    await requireLegalEntityView(context, {
+      id: legalEntity.id,
+      accountId: legalEntity.belongsTo?.id ?? null,
+    }),
+  );
+  if (!whole && !payrollProvider) notPermitted();
   const [holidays, administrator] = await Promise.all([
     entities.findPartyHolidays(partyOf(params.id), year),
     isAdministrator(context),

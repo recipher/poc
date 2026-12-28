@@ -21,7 +21,12 @@ import type { TimelineCycle } from "./schedules-timeline";
  */
 export interface ShownCycle extends TimelineCycle {
   offCycle?: OffCyclePanelOf;
-  panel?: { pattern: string; milestoneSet: string; manage: string };
+  /** With no Milestone set for a Payroll provider's member (ADR 0110). */
+  panel?: {
+    pattern: string;
+    milestoneSet: string | undefined;
+    manage: string;
+  };
 }
 
 /**
@@ -141,9 +146,11 @@ function CyclePanel({
       >
         <span className="font-medium">{name}</span>
         <span>{panel.pattern}</span>
-        <span className="text-muted-foreground">
-          Milestone set: {panel.milestoneSet}
-        </span>
+        {panel.milestoneSet !== undefined && (
+          <span className="text-muted-foreground">
+            Milestone set: {panel.milestoneSet}
+          </span>
+        )}
         <Link to={panel.manage} className="self-start underline">
           Open on its legal entity
         </Link>

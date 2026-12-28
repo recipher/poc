@@ -1,18 +1,15 @@
-// Who may see which Legal Entities (ADR 0062). An Administrator sees every
-// one. Anyone else past the App gate, an Account's Owner or Payroll
-// manager, sees the Legal Entities of the Accounts they hold
-// `can_view_legal_entities` on, and an Internal one only as the Employer of
-// record of one of those Accounts' EOR workers (ADR 0064): its overview,
-// those Workers, and the Live Schedules of the Pay groups they're in, while
-// Entities' Copy of Workers holds one there.
+// Who may see which Legal Entities, for a loader: the data layer's rules
+// (`app/data/legal-entity-access.server.ts`), asked as the request's User,
+// with Not permitted for a page they may not see.
 import type { Viewable } from "@poc/fga";
 import { askFga } from "@poc/fga/react-router.server";
 import type { RouterContextProvider } from "react-router";
 
 import {
   type LegalEntityView,
-  legalEntitiesViewableOf,
   legalEntityViewAs,
+  type ListFilter,
+  listFilterAs,
   type Within,
   workersViewableOf,
 } from "../data/legal-entity-access.server";
@@ -32,36 +29,26 @@ export function viewableAccounts(
 }
 
 /**
- * Throws Not permitted, the 403 the root's error boundary shows as
- * `NotPermitted`, unless the request's User may view a Legal Entity
- * belonging to the Account `accountId`: an Administrator may view every
- * one, as everywhere, whatever FGA holds of the Account; anyone else needs
- * `can_view_legal_entities` on it, so never sees an Internal one (`null`).
- * For every page of a Legal Entity and its Pay groups, by its address
- * too, but its overview and Workers tab, and its Pay groups' Schedules,
- * which its Employer of record's Accounts see too (`requireLegalEntityView`,
- * `requirePayGroupView`).
+ * What a list of Legal Entities shows the request's User: the data layer's
+ * `listFilterAs`, for the search to filter by. Throws a 503 when FGA
+ * doesn't answer, never a "none".
  */
-export async function requireLegalEntityViewable(
+export function listFilter(
   context: Readonly<RouterContextProvider>,
-  accountId: string | null,
-): Promise<void> {
-  const viewable = await askFga(context, (asker) =>
-    legalEntitiesViewableOf(asker, accountId),
-  );
-  if (!viewable) notPermitted();
+): Promise<ListFilter> {
+  const entities = context.get(entitiesDataContext);
+  return askFga(context, (asker) => listFilterAs(entities, asker));
 }
 
 /**
  * How the request's User sees the Legal Entity `id`, belonging to the
- * Account `accountId`, or Internal (`null`): an Administrator, and anyone
- * with `can_view_legal_entities` on its Account, as anyone may view it; on
- * an Internal one, anyone else with `can_view_legal_entities` on an Account
- * that Entities' Copy of Workers, read live, shows has a Worker, not
- * Archived, in one of its Pay groups, as those Accounts' Employer of record
- * (ADR 0064). Throws Not permitted, as `requireLegalEntityViewable` does,
- * to anyone else. For its overview and its Workers tab, by its address
- * too; every other page of it stays `requireLegalEntityViewable`'s.
+ * Account `accountId`, or Internal (`null`): whole, for an Administrator
+ * and anyone with `can_view_legal_entities` on its Account; else the part
+ * their Accounts' Employer of record shows them (ADR 0064), or the Payroll
+ * providers they're a member of (ADR 0110). Throws Not permitted, the 403
+ * the root's error boundary shows as `NotPermitted`, to anyone else. For
+ * its page and each of its tabs, by its address too, which then leave out,
+ * or refuse, what that part doesn't have.
  */
 export function requireLegalEntityView(
   context: Readonly<RouterContextProvider>,
@@ -76,12 +63,13 @@ export function requireLegalEntityView(
 /**
  * How the request's User sees the Pay group `payGroupId`'s Schedules, its
  * Legal Entity belonging to the Account `accountId`, or Internal (`null`):
- * as `requireLegalEntityView` says of its Legal Entity, but on an Internal
- * one as the Employer of record only of the Accounts with a Worker, not
- * Archived, in this Pay group itself, so never of its Legal Entity's other
- * Pay groups (ADR 0064). Throws Not permitted to anyone else. For its
- * Schedules tab, by its address too, its Live Schedules alone: its other
- * tabs, and its Drafts, are an Administrator's.
+ * as `requireLegalEntityView` says of its Legal Entity, but as the Employer
+ * of record only of the Accounts with a Worker, not Archived, in this Pay
+ * group itself, and as a Payroll provider's member only while it runs this
+ * Pay group, so never of its Legal Entity's other Pay groups. Throws Not
+ * permitted to anyone else. For its Schedules tab, by its address too: its
+ * other tabs are an Administrator's, and its Drafts are for those who see
+ * it whole.
  */
 export function requirePayGroupView(
   context: Readonly<RouterContextProvider>,
@@ -90,12 +78,7 @@ export function requirePayGroupView(
   return requireView(context, accountId, { by: "payGroup", payGroupId });
 }
 
-/**
- * `requireLegalEntityView` and `requirePayGroupView`, for a Legal Entity
- * belonging to the Account `accountId`, or Internal (`null`), whose
- * Employer of record's Accounts are those with a Worker in `within`: the
- * data layer's `legalEntityViewAs`, with Not permitted for no view.
- */
+/** The data layer's `legalEntityViewAs`, with Not permitted for no view. */
 async function requireView(
   context: Readonly<RouterContextProvider>,
   accountId: string | null,
