@@ -32,6 +32,7 @@ import {
   byCounting,
   byUnit,
   givesWholeFirstYear,
+  isScaledUp,
   waitingPeriodIn,
 } from "../lib/policies.ts";
 import { fillCarryOver } from "../lib/protected-days.ts";
@@ -345,6 +346,7 @@ async function makeWorkerCarryOvers(
         ...dayCountColumns(
           dayCountOf({ unit: balance.unit, dayCount: counting.dayCount }),
         ),
+        scalesUp: isScaledUp(counting),
         // Only on monthly Accrual, the one way a Type is paused (ADR 0097).
         pausedBy:
           counting.accrual === "monthly" ? [...(counting.pausedBy ?? [])] : [],

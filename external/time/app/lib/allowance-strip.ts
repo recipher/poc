@@ -1,8 +1,8 @@
 /**
  * A Balance's Allowance drawn across its Leave year (ADR 0086): one part per
  * period its Working patterns split it into, as wide as its share of the
- * year and as tall as its share of the Full-time week, with the line that
- * sums it up. Pure and client-safe.
+ * year and as tall as its share of the Full-time week, or of the most above
+ * it, with the line that sums it up. Pure and client-safe.
  */
 import { type Balance, type Entitlement, proRatedDaysOf } from "./balances.ts";
 import { dayMonthText, dayNumber, type IsoWeekday } from "./days.ts";
@@ -36,7 +36,10 @@ export interface StripPart {
   /** Where it starts and how wide it is, as shares of the Leave year. */
   offset: number;
   width: number;
-  /** Its share of the Full-time week, 1 at most. */
+  /**
+   * Its share of the Full-time week, or, where the Allowance scales up, of
+   * the part most above it: 1 at most.
+   */
   height: number;
   /** The place of its pattern in the series, earliest first, or none. */
   tone: number | null;
@@ -94,37 +97,34 @@ export function allowanceStripOf(
         pattern.from <= to &&
         (pattern.from > from || patternOn(series, from) === pattern),
     );
-  const parts = periods
-    .filter(({ days }) => days > 0)
-    .map((period) => {
-      const index = series.findIndex(({ id }) => id === period.patternId);
-      const pattern = series[index];
-      const week = notProRated
-        ? "not pro-rated"
-        : pattern
-          ? weekText(
-              pattern.minutes.filter((minutes) => minutes > 0).length /
-                pattern.weeks,
-              totalOf(pattern.minutes) / pattern.weeks,
-              unit,
-            )
-          : weekText(
-              workingWeek.length,
-              workingWeek.length * standardDay,
-              unit,
-            );
-      const share = period.ratio < 1 ? ` · ${percentText(period.ratio)}` : "";
-      return {
-        from: period.from,
-        offset: (dayNumber(period.from) - dayNumber(bounds.start)) / of,
-        width: period.days / of,
-        height: period.ratio,
-        tone: pattern ? index : null,
-        label: `from ${dayMonthText(period.from)}: ${week}${share}`,
-      };
-    });
+  const shown = periods.filter(({ days }) => days > 0);
+  const tallest = Math.max(1, ...shown.map(({ ratio }) => ratio));
+  const parts = shown.map((period) => {
+    const index = series.findIndex(({ id }) => id === period.patternId);
+    const pattern = series[index];
+    const week = notProRated
+      ? "not pro-rated"
+      : pattern
+        ? weekText(
+            pattern.minutes.filter((minutes) => minutes > 0).length /
+              pattern.weeks,
+            totalOf(pattern.minutes) / pattern.weeks,
+            unit,
+          )
+        : weekText(workingWeek.length, workingWeek.length * standardDay, unit);
+    const share = period.ratio !== 1 ? ` · ${percentText(period.ratio)}` : "";
+    return {
+      from: period.from,
+      offset: (dayNumber(period.from) - dayNumber(bounds.start)) / of,
+      width: period.days / of,
+      height: period.ratio / tallest,
+      tone: pattern ? index : null,
+      label: `from ${dayMonthText(period.from)}: ${week}${share}`,
+    };
+  });
   const flat =
     !notProRated &&
+    tallest === 1 &&
     parts.length === 1 &&
     parts.every(
       ({ offset, width, height }) =>

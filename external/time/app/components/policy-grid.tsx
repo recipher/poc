@@ -28,6 +28,7 @@ import {
   resolveStandardDay,
   resolveTimesheet,
   resolveType,
+  scalesUpIn,
   type Resolved,
 } from "../lib/effective-policy";
 import { casesIn, listsCases } from "../lib/cases";
@@ -58,6 +59,8 @@ import {
   waitingPeriodLengthText,
   countsDaysText,
   givesWholeFirstYear,
+  isScaledUp,
+  scaledUpText,
   wholeFirstYearText,
   windowText,
 } from "../lib/policies";
@@ -135,6 +138,7 @@ function EntryCell({
           carryOver,
           unit = "days",
           proRate,
+          scalesUp,
           accrual,
           waitingPeriod,
           wholeFirstYear,
@@ -152,6 +156,9 @@ function EntryCell({
                   ? [upperFirst(countsDaysText({ unit, dayCount })!)]
                   : []),
                 ...(takesYearlyParts(unit) ? [proRateText(proRate)] : []),
+                ...(isScaledUp({ scalesUp, proRate, unit })
+                  ? [scaledUpText(true)]
+                  : []),
                 ...(accrual === "monthly" ? ["Earned monthly"] : []),
                 ...(waitingPeriod && waitingPeriod !== "none"
                   ? [
@@ -1103,6 +1110,7 @@ export function PolicyGrid({
             onOpenChange={closing}
             standardDay={resolveStandardDay(stack).minutes}
             fullTimeWeek={resolveFullTimeWeek(stack).fullTimeWeek}
+            yearsScaleUp={scalesUpIn(stack, types)}
           />
           <StepsDialog
             type={open.type}
