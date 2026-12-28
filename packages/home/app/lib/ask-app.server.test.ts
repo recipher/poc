@@ -8,6 +8,7 @@ import { auth } from "./auth.server.ts";
 
 const links = vi.hoisted(() => ({
   Entities: { url: "https://entities.poc.example" },
+  Files: { url: "https://files.poc.example" },
   Time: { url: "" },
 }));
 vi.mock("sst", () => ({ Resource: links }));
@@ -35,7 +36,7 @@ const readCount = (body: unknown) => {
 };
 
 function ask(
-  app: "entities" | "time" = "entities",
+  app: Parameters<typeof askApp>[1] = "entities",
   options?: Parameters<typeof askApp>[3],
 ) {
   const context = new RouterContextProvider();
@@ -56,6 +57,16 @@ it("asks the App's GET /home with a credential signed for it, and gives what it 
     headers: { "X-Poc-Credential": "for entities" },
   });
   expect(warn).not.toHaveBeenCalled();
+});
+
+it("asks Files at its own address, with a credential for it alone", async () => {
+  send.mockResolvedValue(Response.json({ count: 2 }));
+
+  expect(await ask("files")).toEqual({ kind: "data", data: 2 });
+
+  const [url, init] = send.mock.calls[0];
+  expect(String(url)).toBe("https://files.poc.example/home");
+  expect(init?.headers).toMatchObject({ "X-Poc-Credential": "for files" });
 });
 
 it("puts what it's given in the query, leaving out what's undefined", async () => {

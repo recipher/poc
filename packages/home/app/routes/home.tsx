@@ -29,7 +29,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     case "sections":
       return {
         view: home.view,
-        ...(await loadSectionsHome(context, home.sections)),
+        ...(await loadSectionsHome(context, home)),
       };
   }
 }
@@ -51,12 +51,18 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 }
 
 function View({ data }: { data: Route.ComponentProps["loaderData"] }) {
-  const { draftSchedules, time } = useOutletContext<Answers>();
+  const { draftSchedules, files, time } = useOutletContext<Answers>();
   if (data.view === "unavailable") {
     return <Unavailable what="which Apps you can use" />;
   }
   if (data.view === "administrator") {
-    return <AdministratorHome {...data} draftSchedules={draftSchedules} />;
+    return (
+      <AdministratorHome
+        {...data}
+        draftSchedules={draftSchedules}
+        files={files}
+      />
+    );
   }
-  return <SectionsHome {...data} time={time} />;
+  return <SectionsHome {...data} time={time} files={files} />;
 }

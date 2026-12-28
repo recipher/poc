@@ -7,10 +7,12 @@ import type { AppAnswer } from "../lib/app-answer";
 import {
   type DraftSchedules,
   draftSchedulesAttention,
+  filesAttention,
   maintenanceAttention,
   misassignedAttention,
   payRunAttention,
 } from "../lib/attention";
+import type { FilesAnswer } from "../lib/files-answer.server";
 import { counted, formatCount } from "../lib/counted";
 import { ActivePayRuns } from "./active-pay-runs";
 import { AttentionStrip } from "./attention-strip";
@@ -25,9 +27,12 @@ export function AdministratorHome({
   pulse,
   maintenance,
   draftSchedules,
+  files,
 }: AdministratorHomeData & {
   /** Entities' count of them. */
   draftSchedules: Promise<AppAnswer<DraftSchedules>>;
+  /** What waits for them in Files: left out when that can't be found out. */
+  files: Promise<FilesAnswer>;
 }) {
   // Each kind of record Home copies: the page changes without a reload once
   // its Copy has.
@@ -36,25 +41,32 @@ export function AdministratorHome({
   });
   return (
     <Briefing>
-      <Streamed from={draftSchedules}>
-        {({ answer, waiting }) => (
-          <AttentionStrip
-            items={[
-              ...maintenanceAttention(maintenance.map(appLabel)),
-              ...payRunAttention(pulse.payRuns),
-              ...(answer?.kind === "data"
-                ? draftSchedulesAttention(answer.data)
-                : []),
-              ...misassignedAttention(pulse.misassigned),
-            ]}
-            note={
-              answer?.kind === "failed" && (
-                <RetryNote waiting={waiting}>
-                  Home couldn’t count the Draft Schedules.
-                </RetryNote>
-              )
-            }
-          />
+      <Streamed from={files}>
+        {(inFiles) => (
+          <Streamed from={draftSchedules}>
+            {({ answer, waiting }) => (
+              <AttentionStrip
+                items={[
+                  ...maintenanceAttention(maintenance.map(appLabel)),
+                  ...payRunAttention(pulse.payRuns),
+                  ...(answer?.kind === "data"
+                    ? draftSchedulesAttention(answer.data)
+                    : []),
+                  ...misassignedAttention(pulse.misassigned),
+                  ...(inFiles.answer?.kind === "data"
+                    ? filesAttention(inFiles.answer.data)
+                    : []),
+                ]}
+                note={
+                  answer?.kind === "failed" && (
+                    <RetryNote waiting={waiting}>
+                      Home couldn’t count the Draft Schedules.
+                    </RetryNote>
+                  )
+                }
+              />
+            )}
+          </Streamed>
         )}
       </Streamed>
       <KeyFigures figures={figuresOf(pulse)} maintenance={maintenance} />

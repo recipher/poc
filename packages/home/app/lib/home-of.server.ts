@@ -10,7 +10,7 @@ export type HomeOf =
   /** FGA didn't say. */
   | { view: "unavailable" }
   | { view: "administrator" }
-  | { view: "sections"; sections: Sections };
+  | { view: "sections"; sections: Sections; usesFiles: boolean };
 
 const asked = createContext<Promise<HomeOf> | null>(null);
 
@@ -45,7 +45,7 @@ async function findOut(
   const sections = await context
     .get(dashboardDataContext)
     .getSections(asker, hats, account);
-  return { view: "sections", sections };
+  return { view: "sections", sections, usesFiles: hats.filesUser };
 }
 
 /** The Account the address asks for, whether or not it's one of theirs. */
