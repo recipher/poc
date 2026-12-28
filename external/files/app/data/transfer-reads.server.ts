@@ -5,12 +5,13 @@ import type { Author } from "@poc/db";
 import { offsetOf, pageSize, pagesOf, shownPage } from "@poc/db";
 import { type Asker, platform } from "@poc/fga";
 import { listCache } from "@poc/fga/server";
-import { type Change, readHistory } from "@poc/history";
+import { type Change, type ChangeFields, readHistory } from "@poc/history";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { receivingSide } from "../lib/downloads.ts";
 import type { FileKind } from "../lib/file-kinds.ts";
+import { isRecallable, type RecallReason } from "../lib/recalling.ts";
 import type {
   CounterpartyRef,
   FileRefusal,
@@ -26,7 +27,7 @@ import {
 import { openTeams } from "./giving-team.server.ts";
 import { snapshot } from "./snapshot.server.ts";
 import { transferRecord } from "./transfer-history.server.ts";
-import { isSeenBy, seenBy } from "./visibility.server.ts";
+import { isHiddenFrom, isSeenBy, seenBy } from "./visibility.server.ts";
 
 /** Another App's record a Transfer names, by its name in Files' Copy. */
 export interface Named {
@@ -39,7 +40,8 @@ export interface TransferListing {
   id: string;
   direction: TransferDirection;
   status: TransferStatus;
-  title: string;
+  /** `null` once it's hidden from the User, as `isHiddenFrom` says. */
+  title: string | null;
   /** Whether the side it's to has downloaded any of it. */
   collected: boolean;
   counterparty: CounterpartyRef & { name: string };
@@ -60,10 +62,10 @@ export interface TransferPage {
 /** One of a Transfer's files, as its page shows it. */
 export interface TransferFile {
   id: string;
-  name: string;
+  /** Its name and size in bytes: `null` once they're hidden. */
+  name: string | null;
+  size: number | null;
   kind: FileKind;
-  /** In bytes. */
-  size: number;
   /** Why it had its Transfer Refused, if it did. */
   refusal: FileRefusal | null;
   /** The malware's name, in an infected file. */
@@ -75,6 +77,12 @@ export interface TransferFile {
 /** A Change to a Transfer, with the name of the team it was given to, if any. */
 export interface TransferChange extends Change {
   givenTo?: string;
+}
+
+/** Why a sending side took a Transfer back. */
+export interface Recall {
+  reason: RecallReason;
+  note: string | null;
 }
 
 /** A Transfer as its page shows it. */
@@ -89,10 +97,14 @@ export interface Transfer extends TransferListing {
    * sees this Transfer sees too.
    */
   fileRequest: { id: string; title: string } | null;
+  /** Why it was recalled, if it was and the User may know. */
+  recall: Recall | null;
+  /** Whether the User may recall it now. */
+  recallable: boolean;
   files: TransferFile[];
   /** Whether the User may download them now. */
   downloadable: boolean;
-  /** Every Download of them, newest first. */
+  /** Every Download of them, newest first: only our side's once it's hidden. */
   downloads: Download[];
   /** Its History, newest first. */
   changes: TransferChange[];
@@ -145,6 +157,8 @@ export const transferRows = (db: Kysely<DB>) =>
       "transfers.expiresOn",
       "transfers.availableAt",
       "transfers.fileRequestId",
+      "transfers.recallReason",
+      "transfers.recallNote",
       "legalEntityCopies.legalName",
       "operationsTeamCopies.name as operationsTeamName",
       "payrollProviderCopies.country as providerCountry",
@@ -205,11 +219,19 @@ type TransferRow = Awaited<
 const named = (id: string | null, name: string | null): Named | null =>
   id === null ? null : { id, name: name ?? id };
 
-const listingOf = (row: TransferRow): TransferListing => ({
+/** Why `row` was recalled, if it was: for its sending side and Administrators. */
+export const recallOf = ({
+  recallReason: reason,
+  recallNote: note,
+}: Pick<TransferRow, "recallReason" | "recallNote">): Recall | null =>
+  reason && { reason, note };
+
+/** What a list shows of `row`, `hidden` when what it held is from the User. */
+const listingOf = (row: TransferRow, hidden: boolean): TransferListing => ({
   id: row.id,
   direction: row.direction,
   status: row.status,
-  title: row.title,
+  title: hidden ? null : row.title,
   collected: Boolean(row.collected),
   counterparty: {
     type: row.counterpartyType,
@@ -252,7 +274,14 @@ export async function listTransfers(
     .limit(pageSize)
     .offset(offsetOf(shown, pageSize))
     .execute();
-  return { transfers: rows.map(listingOf), page: shown, pages };
+  return {
+    transfers: rows.map((row) =>
+      // "all" is an Administrator's, who sees every one whole.
+      listingOf(row, teams !== "all" && isHiddenFrom(row, "operations_team")),
+    ),
+    page: shown,
+    pages,
+  };
 }
 
 /**
@@ -279,15 +308,29 @@ export async function readTransfer(
     .executeTakeFirst();
   if (!asked) return undefined;
   const administrator = await asker.check(platform, "administrator");
-  const { can_view: sees, can_exchange_files: opens } = asked.teamId
+  const {
+    can_view: sees,
+    can_exchange_files: opens,
+    can_recall_files: recalls,
+  } = asked.teamId
     ? await asker.can(`operations_team:${asked.teamId}`, [
         "can_view",
         "can_exchange_files",
+        "can_recall_files",
       ])
-    : { can_view: administrator, can_exchange_files: false };
+    : {
+        can_view: administrator,
+        can_exchange_files: false,
+        can_recall_files: administrator,
+      };
   if (!sees) return undefined;
   return snapshot(db, (trx) =>
-    readSeen(trx, id, { teamId: asked.teamId, administrator, opens }),
+    readSeen(trx, id, {
+      teamId: asked.teamId,
+      administrator,
+      opens,
+      recalls,
+    }),
   );
 }
 
@@ -302,13 +345,20 @@ async function readSeen(
     teamId,
     administrator,
     opens,
-  }: { teamId: string | null; administrator: boolean; opens: boolean },
+    recalls,
+  }: {
+    teamId: string | null;
+    administrator: boolean;
+    opens: boolean;
+    recalls: boolean;
+  },
 ): Promise<Transfer | undefined> {
   const row = await transferRows(db)
     .where("transfers.id", "=", id)
     .executeTakeFirst();
   if (!row || row.teamId !== teamId) return undefined;
   if (!administrator && !isSeenBy(row, "operations_team")) return undefined;
+  const hidden = !administrator && isHiddenFrom(row, "operations_team");
   const files = await db
     .selectFrom("transferFiles")
     .select(["id", "name", "kind", "size", "refusal", "malware"])
@@ -322,22 +372,29 @@ async function readSeen(
     // Every one: a Transfer moves only a few times.
     size: 100,
   });
+  const downloads = await readDownloads(db, id, {
+    side: "operations_team",
+    administrator,
+  });
+  const told = await withTeams(db, changes);
   return {
-    ...listingOf(row),
+    ...listingOf(row, hidden),
     sentBy: row.sentBy,
     opens,
-    message: opens ? row.message : null,
     fileRequest: await answeredBy(db, row, administrator),
+    message: opens && !hidden ? row.message : null,
+    recall: hidden ? null : recallOf(row),
+    recallable: recalls && row.direction === "out" && isRecallable(row.status),
     files: files.map((file) => ({
       ...file,
+      ...(hidden && { name: null, size: null, malware: null }),
       collectedAt: collected.get(file.id) ?? null,
     })),
     downloadable: !downloadRefusal(row, "operations_team", opens),
-    downloads: await readDownloads(db, id, {
-      side: "operations_team",
-      administrator,
-    }),
-    changes: await withTeams(db, changes),
+    downloads: hidden
+      ? downloads.filter(({ side }) => side === "operations_team")
+      : downloads,
+    changes: hidden ? told.map(withoutWhatItHeld) : told,
     teamChoices:
       administrator && row.legalEntityId === null ? await openTeams(db) : null,
   };
@@ -375,6 +432,29 @@ async function answeredBy(
   return request && (administrator || request.teamId === teamId)
     ? { id: request.id, title: request.title }
     : null;
+}
+
+/** What a Change still tells the side a Transfer is hidden from. */
+const toldWhenHidden = ["status", "direction", "operationsTeamId"];
+
+/**
+ * `change` without the title and file names it holds, or a reason. It keeps
+ * what's listed, so that nothing a Change holds later is told by mistake.
+ */
+function withoutWhatItHeld(change: TransferChange): TransferChange {
+  const { before, after } = change;
+  const left = (fields: ChangeFields) =>
+    Object.fromEntries(
+      Object.entries(fields).filter(([field]) =>
+        toldWhenHidden.includes(field),
+      ),
+    );
+  return {
+    ...change,
+    before: before && left(before),
+    after: left(after),
+    reason: undefined,
+  };
 }
 
 /** `changes`, each that gave it to a team with that team's name now. */

@@ -5,7 +5,11 @@ import type { UserLister } from "@poc/fga";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { CounterpartyRef, TransferSide } from "../lib/transfers.ts";
+import type {
+  CounterpartyRef,
+  TransferDirection,
+  TransferSide,
+} from "../lib/transfers.ts";
 
 /** Someone who can open a Counterparty's files. */
 export interface Opener {
@@ -69,6 +73,48 @@ export async function whoCanOpen(
   }));
 }
 
+/** A Transfer's two sides, and which of them sent it. */
+export interface TransferSides {
+  direction: TransferDirection;
+  /** The Operations team that sees it now, or `null` when it has none. */
+  teamId: string | null;
+  counterparty: CounterpartyRef;
+}
+
+/** The two sides of the Transfer `id`, or `undefined` when there's none. */
+export async function sidesOf(
+  db: Kysely<DB>,
+  id: string,
+): Promise<TransferSides | undefined> {
+  const row = await db
+    .selectFrom("transfers")
+    .leftJoin(
+      "legalEntityCopies",
+      "legalEntityCopies.id",
+      "transfers.legalEntityId",
+    )
+    .select((eb) => [
+      "direction",
+      "counterpartyType",
+      "counterpartyId",
+      eb.fn
+        .coalesce(
+          "legalEntityCopies.operationsTeamId",
+          "transfers.operationsTeamId",
+        )
+        .as("teamId"),
+    ])
+    .where("transfers.id", "=", id)
+    .executeTakeFirst();
+  return (
+    row && {
+      direction: row.direction,
+      teamId: row.teamId,
+      counterparty: { type: row.counterpartyType, id: row.counterpartyId },
+    }
+  );
+}
+
 /** Someone who can open a Transfer, and as which side. */
 export interface TransferOpener {
   side: TransferSide;
@@ -85,10 +131,7 @@ export interface TransferOpener {
 export async function transferOpeners(
   db: Kysely<DB>,
   lister: UserLister,
-  {
-    teamId,
-    counterparty,
-  }: { teamId: string | null; counterparty: CounterpartyRef },
+  { teamId, counterparty }: Omit<TransferSides, "direction">,
 ): Promise<TransferOpener[]> {
   const team = teamId
     ? await lister.usersOf(`operations_team:${teamId}`, "can_exchange_files")

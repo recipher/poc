@@ -15,6 +15,7 @@ import type {
   Wanted,
 } from "../lib/file-requests.ts";
 import type { GiveTeamRefusal } from "../lib/giving-team.ts";
+import type { RecallRefusal, RecallRequest } from "../lib/recalling.ts";
 import type {
   ReviewRequest,
   SendRefusal,
@@ -62,6 +63,7 @@ import {
   personDownloads,
   type PersonDownloadsRequest,
 } from "./person-downloads.server.ts";
+import { recallTransfer } from "./recalling.server.ts";
 import type { Sender } from "./recipient.server.ts";
 import { type Review, reviewTransfer } from "./review.server.ts";
 import {
@@ -72,6 +74,7 @@ import {
 } from "./send-choices.server.ts";
 import { listToUsChoices, type ToUsChoice } from "./sending-to-us.server.ts";
 import { sendTransfer, signUpload } from "./sending.server.ts";
+import type { StoredFiles } from "./stored-files.server.ts";
 import {
   isStaff,
   listTransfers,
@@ -210,6 +213,15 @@ export interface FilesData {
     operationsTeamId: string,
   ): Promise<Result<undefined, GiveTeamRefusal>>;
   /**
+   * Takes back the Transfer `id`, which is Checking or Available, as the side
+   * that sent it, for a reason: deletes its files and message at once. An
+   * Administrator may recall what our side sent.
+   */
+  recall(
+    id: string,
+    request: RecallRequest,
+  ): Promise<Result<undefined, RecallRefusal>>;
+  /**
    * Hands the User one file, as a side they're on: keeps the Download, asked
    * for `from` there, then resolves to a 60-second link that saves it. Never
    * log, keep or show the link. Throws when the Download can't be kept.
@@ -239,8 +251,8 @@ export const filesDataContext = createContext<FilesData>();
 
 /**
  * Files' data, read and written as `user` and asked of FGA through `asker`,
- * the request's User's (ADR 0036), with its files in `storage`, who holds a
- * relation asked of `lister`, and what's sent checked through `checks`. Each
+ * the request's User's (ADR 0036), with its files in `storage`, deleted
+ * through `stored`, who holds a relation asked of `lister`, and what's sent checked through `checks`. Each
  * throws `FgaUnavailable` when FGA doesn't answer, never a "no".
  */
 export function createFilesData(
@@ -250,12 +262,14 @@ export function createFilesData(
     asker,
     lister,
     storage,
+    stored,
     checks,
   }: {
     user: Author;
     asker: Asker;
     lister: UserLister;
     storage: FileStorage;
+    stored: Pick<StoredFiles, "delete">;
     checks: Checks;
   },
 ): FilesData {
@@ -298,6 +312,7 @@ export function createFilesData(
     send: (request) => sendTransfer(sender, request),
     giveTeam: (id, operationsTeamId) =>
       giveTransferTeam(sender, id, operationsTeamId),
+    recall: (id, request) => recallTransfer({ ...sender, stored }, id, request),
     download: (request, from) => downloadFile(sender, request, from),
     isAdministrator: () => isAdministrator(asker),
     findPeople: (email) => findPeople(db, asker, email),

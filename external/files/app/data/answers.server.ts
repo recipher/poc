@@ -28,7 +28,7 @@ export interface Answer {
   /** Whether it counts, by `isAnswer`. */
   counts: boolean;
   collected: boolean;
-  /** Its title, or `null` once that's hidden from our staff. */
+  /** Its title, or `null` once that's hidden from the User. */
   title: string | null;
   kinds: FileKind[];
   sentAt: Date;
@@ -72,7 +72,10 @@ export async function answersTo(
       status: row.status,
       counts: Boolean(row.counts),
       collected: Boolean(row.collected),
-      title: isHiddenFrom(row, "operations_team") ? null : row.title,
+      title:
+        side !== "administrator" && isHiddenFrom(row, "operations_team")
+          ? null
+          : row.title,
       kinds: files.flatMap(({ transferId, kind }) =>
         transferId === row.id ? [kind] : [],
       ),

@@ -42,7 +42,7 @@ import { fga, fgaContext, filesUserLister } from "./lib/fga.server";
 import { logsRefusedDownloads } from "./lib/logs-refused-downloads.server";
 import { recordsUse } from "./lib/records-use.server";
 import { slug } from "./lib/slug";
-import { filesStorage } from "./lib/storage.server";
+import { filesStorage, filesStored } from "./lib/storage.server";
 
 /** Why a User FGA refuses is turned away. */
 const notPermittedReason = "You don’t have access to this in Files.";
@@ -76,6 +76,7 @@ export const middleware: Route.MiddlewareFunction[] = [
         asker: context.get(fgaContext),
         lister: filesUserLister,
         storage: filesStorage,
+        stored: filesStored,
         checks: filesChecks,
       }),
     ),

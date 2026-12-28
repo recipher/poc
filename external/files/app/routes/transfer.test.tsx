@@ -1,11 +1,11 @@
 import { testDb } from "@poc/db/testing";
 import { administratorGrants } from "@poc/fga/testing";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import type { GuardDutyResult } from "../data/guardduty.server";
-import { end as checkingEnded } from "../test/checked";
+import { available, end as checkingEnded } from "../test/checked";
 import {
   counterparty,
   filesDataOf,
@@ -157,9 +157,8 @@ describe("once it's Refused", () => {
 });
 
 it("says when it became Available, by nobody", async () => {
-  const available = await sent(filesDataOf(db, storage));
-  await end(available, "NO_THREATS_FOUND", "payslip.pdf");
-  renderAt(`/transfers/${available}`, { db, storage });
+  const { id } = await available(db, storage);
+  renderAt(`/transfers/${id}`, { db, storage });
 
   const happened = await screen.findByRole("region", { name: "What happened" });
   expect(happened).toHaveTextContent(/Available$/);
@@ -194,4 +193,92 @@ it("has an Administrator give one with no Legal Entity to a team", async () => {
   ).toBeVisible();
   // Which it can still be moved from.
   expect(screen.getByRole("combobox", { name: "Move to" })).toBeVisible();
+});
+
+describe("recalling", () => {
+  const recallButton = () => screen.findByRole("button", { name: "Recall" });
+
+  it("needs a reason, and shows it once it's Recalled", async () => {
+    const { id } = await available(db, storage, { title: "To the wrong one" });
+    renderAt(`/transfers/${id}`, { db, storage });
+
+    fireEvent.click(await recallButton());
+    const dialog = within(await screen.findByRole("dialog"));
+    const submit = dialog.getByRole("button", { name: "Recall transfer" });
+    expect(submit).toBeDisabled();
+    for (const radio of dialog.getAllByRole("radio")) {
+      expect(radio).not.toBeChecked();
+    }
+    fireEvent.click(dialog.getByRole("radio", { name: "Wrong recipient" }));
+    fireEvent.change(dialog.getByLabelText("Note (optional)"), {
+      target: { value: "Meant for Hannah" },
+    });
+    fireEvent.click(submit);
+
+    const notice = await screen.findByRole("alert");
+    expect(notice).toHaveTextContent("This transfer was recalled");
+    expect(notice).toHaveTextContent("Wrong recipient");
+    expect(notice).toHaveTextContent("Meant for Hannah");
+    expect(notice).toHaveTextContent("Oliver Bennett can see that it was");
+    expect(screen.getByText(`Recalled by ${testUser.name}`)).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Recall" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Download/ })).toBeNull();
+  });
+
+  it("shows how it stands when it had already ended", async () => {
+    const id = await sent(filesDataOf(db, storage));
+    renderAt(`/transfers/${id}`, { db, storage });
+    fireEvent.click(await recallButton());
+    fireEvent.click(await screen.findByRole("radio", { name: "Wrong file" }));
+    await end(id, "THREATS_FOUND", "payslip.pdf");
+    fireEvent.click(screen.getByRole("button", { name: "Recall transfer" }));
+
+    expect(
+      await screen.findByText("These files weren’t accepted"),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Recall" })).toBeNull();
+  });
+
+  it("isn't offered for what a Counterparty sent, and hides what it held", async () => {
+    const theirs = filesDataOf(db, storage, {
+      user: person("Oliver"),
+      grants: ownGrants("Oliver Bennett"),
+    });
+    const { id } = await available(db, storage, {
+      as: theirs,
+      title: "Secret title",
+      holding: { "secret.pdf": "payslip" },
+      recipient: {
+        from: counterparty("Oliver Bennett"),
+        legalEntityId: oliver.legalEntityId,
+      },
+    });
+    renderAt(`/transfers/${id}`, { db, storage });
+    await screen.findByRole("heading", { name: "Secret title" });
+    expect(screen.queryByRole("button", { name: "Recall" })).toBeNull();
+    cleanup();
+
+    await theirs.recall(id, {
+      side: "counterparty",
+      reason: "wrong_file",
+      note: "Secret note",
+    });
+    renderAt(`/transfers/${id}`, { db, storage });
+
+    expect(
+      await screen.findByRole("heading", { name: "1 payslip" }),
+    ).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Oliver Bennett recalled this transfer",
+    );
+    expect(screen.getByText("File name hidden")).toBeVisible();
+    expect(document.body).not.toHaveTextContent(/secret|wrong file/i);
+    cleanup();
+
+    renderAt("/", { db, storage });
+    expect(
+      await screen.findByRole("link", { name: "Title hidden" }),
+    ).toHaveAttribute("href", `/transfers/${id}`);
+  });
 });

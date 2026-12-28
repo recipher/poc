@@ -1,47 +1,13 @@
-import type { Browser, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
-import {
-  filesUrl,
-  operationsTeam,
-  recipient,
-  type UserName,
-  users,
-} from "../config.ts";
+import { filesUrl, operationsTeam, recipient, users } from "../config.ts";
 import { eicar } from "../../scanner/answers.ts";
+import { pageOf, sendToUs, transfer } from "../counterparty.ts";
 import { becomes, sendTextFile } from "../send.ts";
-import { expect, open, signIn, test } from "../test.ts";
+import { expect, open, test } from "../test.ts";
 
 const contents = "Made up hours";
-
-/** A page of `user`'s own, beside the test's. */
-async function pageOf(browser: Browser, user: UserName): Promise<Page> {
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
-  await signIn(context, user);
-  return context.newPage();
-}
-
-/** Sends us `hours.txt`, as the Counterparty's person `page` is signed in as. */
-async function sendToUs(
-  page: Page,
-  { title, contents }: { title: string; contents: string },
-) {
-  await open(page, filesUrl);
-  await page.getByRole("link", { name: "Send files" }).click();
-  await page.getByLabel("Files", { exact: true }).setInputFiles({
-    name: "hours.txt",
-    mimeType: "text/plain",
-    buffer: Buffer.from(contents),
-  });
-  await page.getByRole("combobox", { name: "What hours.txt is" }).click();
-  await page.getByRole("option", { name: "Other" }).click();
-  await page.getByLabel("Title").fill(title);
-  await page.getByRole("button", { name: "Send", exact: true }).click();
-  await page.waitForURL(/\/your-files$/);
-}
-
-const transfer = (page: Page, name: string) =>
-  page.getByRole("article", { name });
 
 /** Reloads a Counterparty's page until the Transfer `title` says `status`. */
 const says = (page: Page, title: string, status: string) =>

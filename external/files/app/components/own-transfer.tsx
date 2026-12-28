@@ -5,10 +5,12 @@ import { useId } from "react";
 
 import type { OwnTransfer as OwnTransferRecord } from "../data/files.server";
 import { fileKindLabel, kindsText } from "../lib/file-kinds";
+import { recallReasons } from "../lib/recalling";
 import { fileRefusals, sizeText, transferStatuses } from "../lib/transfers";
 import { ukTimeText } from "../lib/uk-time";
 import { ourName } from "../lib/your-files";
 import { FileDownload } from "./file-download";
+import { RecallTransfer } from "./recall-transfer";
 import { TransferStatusBadge } from "./transfer-status-badge";
 
 /**
@@ -84,6 +86,19 @@ export function OwnTransfer({
           </AlertDescription>
         </Alert>
       )}
+      {transfer.recall && (
+        <Alert>
+          <AlertTitle>This transfer was recalled</AlertTitle>
+          <AlertDescription>
+            <p>{recallReasons[transfer.recall.reason]}</p>
+            {transfer.recall.note && (
+              <p className="break-words whitespace-pre-wrap">
+                {transfer.recall.note}
+              </p>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
       {transfer.needsOverseasBasis && (
         <Alert>
           <AlertTitle>You can’t download these files for now</AlertTitle>
@@ -145,6 +160,11 @@ export function OwnTransfer({
           <p>Available until {formatDate(transfer.expiresOn)}</p>
         )}
       </div>
+      {transfer.recallable && (
+        <div>
+          <RecallTransfer id={transfer.id} side="counterparty" to={us} />
+        </div>
+      )}
     </article>
   );
 }

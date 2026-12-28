@@ -20,6 +20,7 @@ describe("Files' routes", () => {
     ["/transfers/review", ["routes/transfer-review.ts"]],
     ["/transfers/uploads", ["routes/transfer-uploads.ts"]],
     ["/transfers/files/01KX/download", ["routes/file-download.ts"]],
+    ["/transfers/01KX/recall", ["routes/transfer-recall.ts"]],
     ["/transfers/01KX", ["routes/sections.tsx", "routes/transfer.tsx"]],
     ["/requests", ["routes/sections.tsx", "routes/file-requests.tsx"]],
     ["/requests/new", ["routes/sections.tsx", "routes/new-file-request.tsx"]],

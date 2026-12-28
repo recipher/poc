@@ -1,8 +1,10 @@
 import { Resource } from "sst";
 
 import { type FileStorage, fileStorage } from "../data/file-storage.server";
+import { type StoredFiles, storedFiles } from "../data/stored-files.server";
 
 let made: FileStorage | undefined;
+let stored: StoredFiles | undefined;
 
 /**
  * The bucket `FilesStorage` links, its receipts sealed with a key derived
@@ -10,11 +12,15 @@ let made: FileStorage | undefined;
  * another sealed.
  */
 function storage(): FileStorage {
+  made ??= fileStorage(link(), Resource.FilesAuth.cookieSecret);
+  return made;
+}
+
+function link() {
   if (!("FilesStorage" in Resource)) {
     throw new Error("Files has no storage on this stage: FilesStorage");
   }
-  made ??= fileStorage(Resource.FilesStorage, Resource.FilesAuth.cookieSecret);
-  return made;
+  return Resource.FilesStorage;
 }
 
 /**
@@ -25,4 +31,12 @@ export const filesStorage: FileStorage = {
   signUpload: async (...asked) => storage().signUpload(...asked),
   arrived: async (...asked) => storage().arrived(...asked),
   signDownload: async (...asked) => storage().signDownload(...asked),
+};
+
+/** The files already there, for Files' server, which may only delete them. */
+export const filesStored: Pick<StoredFiles, "delete"> = {
+  async delete(keys) {
+    stored ??= storedFiles(link());
+    return stored.delete(keys);
+  },
 };

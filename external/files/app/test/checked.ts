@@ -3,16 +3,12 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { guardDutyMessage } from "../../scanner/guardduty-message.ts";
-import type { FileStorage, StorageLink } from "../data/file-storage.server.ts";
 import type { GuardDutyResult } from "../data/guardduty.server.ts";
 import { scanResultsHandler } from "../data/scan-results.server.ts";
 import { storedFiles } from "../data/stored-files.server.ts";
 import type { FilesData } from "../data/files.server.ts";
 import { filesDataOf, sent } from "./data.ts";
-import { tagClean } from "./storage.ts";
-
-/** A test file's own bucket, as `testStorage` makes it. */
-type TestStorage = FileStorage & { link: StorageLink };
+import { tagClean, type TestStorage } from "./storage.ts";
 
 const filesOf = (db: Kysely<DB>, transferId: string) =>
   db

@@ -534,6 +534,31 @@ const setLegalEntity = (set: {
 }) =>
   db.updateTable("legalEntityCopies").set(set).where("id", "=", acme).execute();
 
+it("hides what a recalled answer held from the team, but not from an Administrator", async () => {
+  const id = await asked(member, of("Oliver Bennett"));
+  const oliver = own("Oliver Bennett");
+  const answer = await available(db, storage, {
+    as: oliver,
+    recipient: { fileRequestId: id },
+    title: "Secret",
+  });
+  expect(
+    await oliver.recall(answer.id, {
+      side: "counterparty",
+      reason: "wrong_file",
+      note: "",
+    }),
+  ).toMatchObject({ ok: true });
+
+  expect(await member.readFileRequest(id)).toMatchObject({
+    answer: null,
+    answers: [{ status: "recalled", title: null, kinds: ["payslip"] }],
+  });
+  expect(await administrator.readFileRequest(id)).toMatchObject({
+    answers: [{ title: "Secret" }],
+  });
+});
+
 describe("a list of them", () => {
   it("has the Open ones first, the soonest due before the rest", async () => {
     const make = async (title: string, dueOn: string | null) => {

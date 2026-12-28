@@ -10,18 +10,25 @@ import { afterAll } from "vitest";
 
 import { localStorageLink, testBucketPrefix } from "../../storage/constants.ts";
 import { dropBucket, ensureBucket, localClient } from "../../storage/local.ts";
-import { fileStorage, type StorageLink } from "../data/file-storage.server.ts";
+import {
+  type FileStorage,
+  fileStorage,
+  type StorageLink,
+} from "../data/file-storage.server.ts";
 import { scanTag } from "../data/guardduty.server.ts";
 import type { FileFormat } from "../lib/file-formats.ts";
 
 /** The origin the test bucket takes uploads from: jsdom's. */
 export const testOrigin = "http://localhost:3000";
 
+/** A test file's own bucket, and the link to it. */
+export type TestStorage = FileStorage & { link: StorageLink };
+
 /**
  * Files' storage in a bucket of the test file's own, dropped after its
  * tests, with its `link`. Call it at the top of the file.
  */
-export async function testStorage() {
+export async function testStorage(): Promise<TestStorage> {
   const bucket = `${testBucketPrefix}${Date.now()}-${randomBytes(4).toString("hex")}`;
   await ensureBucket(bucket, testOrigin);
   afterAll(() => dropBucket(bucket));

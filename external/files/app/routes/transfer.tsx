@@ -1,4 +1,5 @@
 import {
+  ArrowUturnLeftIcon,
   ClockIcon,
   DocumentIcon,
   ExclamationTriangleIcon,
@@ -10,13 +11,15 @@ import { data, Link } from "react-router";
 import { Fact } from "../components/fact";
 import { FileDownload } from "../components/file-download";
 import { GiveTeam } from "../components/give-team";
+import { RecallTransfer } from "../components/recall-transfer";
 import { TransferStatusBadge } from "../components/transfer-status-badge";
 import type { Transfer as TransferRecord } from "../data/files.server";
-import { fileKindLabel } from "../lib/file-kinds";
+import { fileKindLabel, kindsText } from "../lib/file-kinds";
 import { fileRequestPath } from "../lib/file-requests";
 import { askFiles } from "../lib/files-data.server";
 import { type GiveTeamAnswer, giveTeamSchema } from "../lib/giving-team";
 import { jsonOf } from "../lib/json-request.server";
+import { recallReasons } from "../lib/recalling";
 import {
   counterpartyTypes,
   fileRefusals,
@@ -66,11 +69,22 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
   return (
     <article className="flex flex-col gap-6">
       <header className="flex flex-wrap items-center gap-2">
-        <h2 className="text-xl font-semibold">{transfer.title}</h2>
+        <h2 className="text-xl font-semibold">
+          {transfer.title ?? kindsText(transfer.files.map(({ kind }) => kind))}
+        </h2>
         <TransferStatusBadge
           status={transfer.status}
           collected={transfer.collected}
         />
+        {transfer.recallable && (
+          <div className="ml-auto">
+            <RecallTransfer
+              id={transfer.id}
+              side="operations_team"
+              to={counterparty.name}
+            />
+          </div>
+        )}
       </header>
       <div className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-w-0 flex-col gap-6">
@@ -144,9 +158,52 @@ function Notice({ transfer }: { transfer: TransferRecord }) {
       );
     case "refused":
       return <Refused transfer={transfer} />;
+    case "recalled":
+      return <Recalled transfer={transfer} />;
     default:
       return null;
   }
+}
+
+/** Why it was taken back, or, to those it was to, what is left to see. */
+function Recalled({
+  transfer: { direction, counterparty, recall, changes },
+}: {
+  transfer: TransferRecord;
+}) {
+  const wasAvailable = changes.some(
+    ({ after }) => after.status === "available",
+  );
+  return (
+    <Alert>
+      <ArrowUturnLeftIcon aria-hidden className="size-4" />
+      <AlertTitle>
+        {direction === "out"
+          ? "This transfer was recalled"
+          : `${counterparty.name} recalled this transfer`}
+      </AlertTitle>
+      <AlertDescription>
+        {recall && (
+          <>
+            <p>{recallReasons[recall.reason]}</p>
+            {recall.note && (
+              <p className="break-words whitespace-pre-wrap">{recall.note}</p>
+            )}
+          </>
+        )}
+        <p>
+          We deleted its files and message.{" "}
+          {!recall
+            ? "Its title and file names are hidden."
+            : direction === "in"
+              ? "Only Administrators can still see its title, file names and why."
+              : wasAvailable
+                ? `${counterparty.name} can see that it was recalled, but not its title, file names or why.`
+                : `${counterparty.name} never saw it.`}
+        </p>
+      </AlertDescription>
+    </Alert>
+  );
 }
 
 /** Which files had it Refused, why, and what to do about it. */
@@ -199,23 +256,26 @@ function FileList({ transfer }: { transfer: TransferRecord }) {
               className="size-4 shrink-0 text-muted-foreground"
             />
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium">{file.name}</span>
+              <span className="block truncate font-medium">
+                {file.name ?? "File name hidden"}
+              </span>
               <span className="text-muted-foreground">
-                {fileKindLabel(file.kind)} · {sizeText(file.size)}
+                {fileKindLabel(file.kind)}
+                {file.size !== null && ` · ${sizeText(file.size)}`}
                 {collectedText(transfer, file)}
               </span>
             </span>
             {/* This page is our staff's: they act as the team, whoever else
                 they are. */}
             <FileDownload
-              file={file}
+              file={{ id: file.id, name: file.name ?? "this file" }}
               side="operations_team"
               offered={transfer.downloadable}
             />
           </li>
         ))}
       </ul>
-      {!transfer.opens && (
+      {!transfer.opens && transfer.status !== "recalled" && (
         <p className="text-sm text-muted-foreground">
           {transfer.operationsTeam
             ? `Only members of ${transfer.operationsTeam.name} can read the message or download the files.`
@@ -255,7 +315,7 @@ function Downloads({ transfer }: { transfer: TransferRecord }) {
             <li key={id} className="px-3 py-2.5">
               <span className="flex flex-wrap justify-between gap-x-3">
                 <span className="min-w-0 break-words">
-                  {by.name} downloaded {names.get(fileId)}
+                  {by.name} downloaded {names.get(fileId) ?? "a file"}
                 </span>
                 <span className="text-muted-foreground">{ukTimeText(at)}</span>
               </span>

@@ -6,6 +6,7 @@
 import type { FileFormat } from "../app/lib/file-formats.ts";
 import type { FileKind } from "../app/lib/file-kinds.ts";
 import type { FileRequestStatus } from "../app/lib/file-requests.ts";
+import type { RecallReason } from "../app/lib/recalling.ts";
 import type {
   CounterpartyType,
   FileRefusal,
@@ -192,6 +193,8 @@ export interface Transfers {
   legalEntityId: string | null;
   message: string | null;
   operationsTeamId: string | null;
+  recallNote: string | null;
+  recallReason: RecallReason | null;
   sentAt: Timestamp;
   sentBy: Author;
   status: TransferStatus;

@@ -11,6 +11,7 @@ import type { UserLister } from "@poc/fga";
 import type { Kysely } from "kysely";
 
 import { checkMessage, type CheckingTimes } from "../app/data/checks.server.ts";
+import { deletedAtOnce } from "../app/data/deleting-files.server.ts";
 import type { StorageLink } from "../app/data/file-storage.server.ts";
 import { scanTag } from "../app/data/guardduty.server.ts";
 import { scanResultsHandler } from "../app/data/scan-results.server.ts";
@@ -154,12 +155,27 @@ export function startScanner({
     }
   }
 
+  /**
+   * Has the files deleted of each Transfer that ended with them left, as the
+   * check that a recall asks for does on a deployed stage.
+   */
+  async function deleteLeft(): Promise<void> {
+    const left = await db
+      .selectFrom("transfers")
+      .select("id")
+      .where("status", "in", deletedAtOnce)
+      .where("filesDeletedAt", "is", null)
+      .execute();
+    for (const { id } of left) await handle(checkMessage(id));
+  }
+
   function lookAgain() {
     later(
       every,
       async () => {
         try {
           await look();
+          await deleteLeft();
         } finally {
           lookAgain();
         }

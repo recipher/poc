@@ -25,6 +25,8 @@ export default [
   route("transfers/uploads", "routes/transfer-uploads.ts"),
   // What a Transfer's page asks for each file it downloads.
   route("transfers/files/:fileId/download", "routes/file-download.ts"),
+  // What either side's page asks to take a Transfer back.
+  route("transfers/:transferId/recall", "routes/transfer-recall.ts"),
   route("auth/*", "routes/auth.ts"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

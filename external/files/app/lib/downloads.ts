@@ -15,10 +15,10 @@ export const downloadPath = (fileId: string) =>
 /** A file's id, as whoever asks gives it. */
 export const fileIdSchema = z.ulid();
 
+export const transferSideSchema = z.enum(["operations_team", "counterparty"]);
+
 /** Which side the User is acting as: someone may be on both. */
-export const downloadRequestSchema = z.object({
-  side: z.enum(["operations_team", "counterparty"]),
-});
+export const downloadRequestSchema = z.object({ side: transferSideSchema });
 
 /** Why Files won't hand a file over. */
 export type DownloadRefusal =
