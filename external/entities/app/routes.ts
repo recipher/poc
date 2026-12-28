@@ -112,14 +112,17 @@ export default [
     route("teams", "routes/operations-teams.tsx", [
       index("routes/operations-teams-index.tsx"),
       route("new", "routes/operations-team-new.tsx"),
-      // The Operations team's page and its tabs: Details, its edit form, at
-      // the page's own address, then Members, Used by and Changes.
+      // The Operations team's page and its tabs: Used by at the page's own
+      // address, then Members and Changes.
       route(":id", "routes/operations-team.tsx", [
-        index("routes/operations-team-details.tsx"),
+        index("routes/operations-team-used-by.tsx"),
         route("members", "routes/operations-team-members.tsx"),
-        route("used-by", "routes/operations-team-used-by.tsx"),
         route("changes", "routes/operations-team-changes.tsx"),
       ]),
+      // Edit replaces the Operations team's page, its header and tab.
+      route(":id/edit", "routes/operations-team-edit.tsx"),
+      // The Used by tab's old address, sent on to the page.
+      route(":id/used-by", "routes/operations-team-used-by-redirect.tsx"),
     ]),
   ]),
   // The two tool endpoints, for the Shell's server with the credential.

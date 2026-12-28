@@ -29,8 +29,7 @@ export type OperationsTeamFormErrors = {
 };
 
 type OperationsTeamFormProps = {
-  /** The form's heading, if it has one of its own. */
-  title?: string;
+  title: string;
   /** The Operations team to edit, its fields filled in; none to add one. */
   operationsTeam?: OperationsTeam;
   /**
@@ -124,11 +123,11 @@ export function OperationsTeamForm({
   return (
     <Form
       method="post"
-      aria-label={title ?? "Operations team details"}
+      aria-label={title}
       className="flex max-w-2xl flex-col gap-6"
       {...checks.form}
     >
-      {title && <h2 className="text-xl font-semibold">{title}</h2>}
+      <h2 className="text-xl font-semibold">{title}</h2>
       {!operationsTeam && <input type="hidden" name="intent" value="add" />}
       <FormSection title="The operations team">
         <FormField
