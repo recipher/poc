@@ -1,26 +1,32 @@
 // @vitest-environment node
+import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
 import { describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
+import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import {
   type DayUnit,
   doesNotCount,
   noCarryOver,
+  type PolicyEntry,
   type TypeSettings,
 } from "../lib/policies.ts";
 import { settingsValues } from "../lib/type-settings/index.ts";
 import { waitingForLocks } from "../test/lock-waits.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
+import { lockWorker } from "./time-off-core.server.ts";
+import { createTimeOffData } from "./time-off.server.ts";
 
 // Two saves at once, one of a Type whose unit is left to the layers above,
 // the other of its unit up there: whichever is second sees what the first
-// did, so its amounts are never read in another unit (ADR 0086). Each case
-// uses its own Countries and Types.
+// did, so its amounts are never read in another unit (ADR 0086). And two at
+// once that lock the same Policies or Types: neither deadlocks the other. Each
+// case uses its own Countries and Types.
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -343,5 +349,160 @@ describe("two saves that lock the same Policies", () => {
 
     expect(added).toMatchObject({ ok: true });
     expect(saved).toMatchObject({ ok: true });
+  });
+});
+
+describe("Policies set up in one go, their Holidays floating into a Type", () => {
+  /** Sets up `country`'s Policy, its Holidays floating into the Type with `typeId`. */
+  const setUp = (
+    country: Country,
+    typeId: string,
+    entries: Record<string, PolicyEntry>,
+  ) =>
+    data.addPolicyWith(
+      country,
+      null,
+      {
+        leaveYear: null,
+        holidays: { kind: "floating", typeId },
+        timesheet: null,
+        entries,
+        inheritedUnits: {},
+      },
+      today,
+    );
+
+  /** Counting in days, its unused days protected by the Type with `typeId`. */
+  const protectedBy = (typeId: string): TypeSettings => ({
+    approval: true,
+    backdating: "none",
+    counting: {
+      per: "leaveYear",
+      unit: "days",
+      allowance: 20,
+      carryOver: {
+        ...noCarryOver,
+        protectedBy: [{ typeId, expiryMonths: null }],
+      },
+    },
+  });
+
+  const workerIn = (country: Country) =>
+    seededWorkers.find((worker) => worker.country === country)!.id;
+
+  /** What `begin` comes to, the Workers' locks held until it does. */
+  const atWorkers = <R>(
+    workerIds: string[],
+    begin: () => Promise<R>,
+  ): Promise<R> =>
+    owner.transaction().execute(async (trx) => {
+      for (const id of workerIds) await lockWorker(trx, id);
+      return begin();
+    });
+
+  it("are both added, setting the same Type and floating into it", async () => {
+    const typeId = await addedType("Leave floated into by both");
+
+    const [one, other] = await interleaved(
+      typeId,
+      () => setUp("RW", typeId, { [typeId]: inDays }),
+      () => setUp("SB", typeId, { [typeId]: inDays }),
+    );
+
+    expect(one).toMatchObject({ ok: true });
+    expect(other).toMatchObject({ ok: true });
+  });
+
+  it("are both added, each floating into a Type the other sets too", async () => {
+    const first = await addedType("Leave crossed first");
+    const second = await addedType("Leave crossed second");
+    const entries = { [first]: inDays, [second]: inDays };
+
+    const [one, other] = await interleaved(
+      first,
+      () => setUp("SL", first, entries),
+      () => setUp("SR", second, entries),
+    );
+
+    expect(one).toMatchObject({ ok: true });
+    expect(other).toMatchObject({ ok: true });
+  });
+
+  it("are both added, each floating into the Type that protects the other's", async () => {
+    const first = await addedType("Leave protecting first");
+    const second = await addedType("Leave protecting second");
+    // Set last by both, so each waits at it with its own Type written.
+    const last = await addedType("Leave beside protecting");
+
+    const [one, other] = await interleaved(
+      last,
+      () =>
+        setUp("ST", first, { [first]: protectedBy(second), [last]: inDays }),
+      () =>
+        setUp("SZ", second, { [second]: protectedBy(first), [last]: inDays }),
+    );
+
+    expect(one).toMatchObject({ ok: true });
+    expect(other).toMatchObject({ ok: true });
+  });
+
+  it("are both added, each Recounting Time off of a Type both set", async () => {
+    const shared = await addedType("Leave recounted by both");
+    const first = await addedType("Leave floated into by one");
+    const second = await addedType("Leave floated into by the other");
+    const workerIds = [workerIn("NL"), workerIn("HR")];
+    await owner
+      .insertInto("timeOff")
+      .values(
+        workerIds.map((workerId) => ({
+          id: newId(),
+          workerId,
+          typeId: shared,
+          state: "approved",
+          firstDay: "2027-02-01",
+          lastDay: "2027-02-02",
+          createdBy: alice,
+          updatedBy: alice,
+        })),
+      )
+      .execute();
+
+    const both = await atWorkers(workerIds, async () => {
+      const one = setUp("NL", first, { [shared]: inDays, [first]: inDays });
+      const other = setUp("HR", second, { [shared]: inDays, [second]: inDays });
+      await waiting(2);
+      return { one, other };
+    });
+
+    expect(await both.one).toMatchObject({ ok: true });
+    expect(await both.other).toMatchObject({ ok: true });
+  });
+
+  it("are added beside Time off of that Type, which locks its Worker first", async () => {
+    const typeId = await addedType("Leave floated into as it's taken");
+    await set((await data.defaultPolicy()).id, typeId, inDays);
+    const workerId = workerIn("BE");
+    const timeOff = createTimeOffData(db, alice, memoryPublisher());
+
+    const both = await atWorkers([workerId], async () => {
+      const taking = timeOff.addTimeOff(
+        {
+          workerId,
+          typeId,
+          firstDay: "2027-02-01",
+          lastDay: "2027-02-02",
+          startsAfternoon: false,
+          endsMorning: false,
+        },
+        today,
+      );
+      await waiting(1);
+      const adding = setUp("BE", typeId, {});
+      await waiting(2);
+      return { taking, adding };
+    });
+
+    expect(await both.taking).toMatchObject({ ok: true });
+    expect(await both.adding).toMatchObject({ ok: true });
   });
 });
