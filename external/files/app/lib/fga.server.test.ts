@@ -1,0 +1,101 @@
+import type { CheckClient, FgaLink } from "@poc/fga";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const sst = vi.hoisted(() => ({ Resource: {} as Record<string, unknown> }));
+vi.mock("sst", () => sst);
+
+const fga = vi.hoisted(() => ({
+  links: [] as unknown[],
+  checks: [] as { body: unknown; consistency: unknown }[],
+  administrators: new Set<string>(),
+}));
+vi.mock("@poc/fga", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@poc/fga")>();
+  return {
+    ...actual,
+    // Files' own client, as `fgaReader` builds it from `FilesFga`,
+    // answering from `fga.administrators`.
+    fgaReader: (link: FgaLink): CheckClient => {
+      fga.links.push(link);
+      return {
+        check: async (body, options) => {
+          fga.checks.push({ body, consistency: options?.consistency });
+          return {
+            allowed:
+              body.relation === "administrator" &&
+              body.object === "platform:poc" &&
+              fga.administrators.has(body.user),
+          };
+        },
+        batchCheck: async () => ({ result: [] }),
+        listObjects: async () => ({ objects: [] }),
+      };
+    },
+  };
+});
+
+/** The module as a server with `resource`'s links loads it. */
+async function loadWith(resource: Record<string, unknown>) {
+  sst.Resource = resource;
+  vi.resetModules();
+  return import("./fga.server");
+}
+
+const link = { apiUrl: "http://fga.test", storeId: "s", modelId: "m" };
+
+beforeEach(() => {
+  fga.links = [];
+  fga.checks = [];
+  fga.administrators = new Set(["user:alice@example.com"]);
+});
+
+describe("fga", () => {
+  it("reads as unavailable without Files' FGA link, never as a no", async () => {
+    // Before the module loads, which takes console.error as it is then.
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { fga: filesFga } = await loadWith({});
+
+    await expect(
+      filesFga.asker("alice@example.com").check("app:files", "can_view"),
+    ).rejects.toThrow(/isn't configured/);
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
+  });
+
+  it("asks Files' own FGA client as the User", async () => {
+    const { fga: filesFga } = await loadWith({ FilesFga: link });
+
+    await filesFga.asker("bob@example.com").check("app:files", "can_view");
+    expect(fga.links).toEqual([link]);
+    expect(fga.checks[0]?.body).toEqual({
+      user: "user:bob@example.com",
+      relation: "can_view",
+      object: "app:files",
+    });
+  });
+});
+
+describe("filesAdministratorCheck", () => {
+  it("is missing without Files' FGA link, so Files starts no Impersonation", async () => {
+    const { filesAdministratorCheck } = await loadWith({});
+    expect(filesAdministratorCheck).toBeUndefined();
+  });
+
+  it("asks Files' own FGA client whether the User is an Administrator, with HIGHER_CONSISTENCY", async () => {
+    const { filesAdministratorCheck: isAdministrator } = await loadWith({
+      FilesFga: link,
+    });
+
+    expect(await isAdministrator?.("alice@example.com")).toBe(true);
+    expect(await isAdministrator?.("bob@example.com")).toBe(false);
+    expect(fga.links).toEqual([link]);
+    expect(fga.checks[0]).toEqual({
+      body: {
+        user: "user:alice@example.com",
+        relation: "administrator",
+        object: "platform:poc",
+      },
+      consistency: "HIGHER_CONSISTENCY",
+    });
+  });
+});
