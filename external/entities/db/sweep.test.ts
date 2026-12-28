@@ -89,6 +89,39 @@ afterAll(() => {
   server.close();
 });
 
+let fga: Server;
+/** Each tuple request the fake FGA was given, and whether it answers. */
+let writes: { writes?: { tuple_keys: object[] } }[] = [];
+let down = false;
+
+beforeAll(async () => {
+  fga = createServer((request, response) => {
+    let body = "";
+    request.on("data", (chunk) => (body += chunk));
+    request.on("end", () => {
+      if (!down) writes.push(JSON.parse(body));
+      response.writeHead(down ? 500 : 200, {
+        "content-type": "application/json",
+      });
+      response.end("{}");
+    });
+  });
+  await new Promise<void>((resolve) => fga.listen(0, resolve));
+  const { port } = fga.address() as AddressInfo;
+  process.env.SST_RESOURCE_EntitiesFgaWriter = JSON.stringify({
+    apiUrl: `http://localhost:${port}`,
+    storeId: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+    modelId: "01ARZ3NDEKTSV4RRFFQ69G5FAW",
+  });
+});
+afterAll(() => {
+  fga.close();
+});
+beforeEach(() => {
+  writes = [];
+  down = false;
+});
+
 beforeEach(() => {
   entries = [];
   refusing = false;
@@ -199,6 +232,48 @@ describe("EntitiesOutboxSweep", () => {
     await handler();
     expect(entries).toHaveLength(3);
     expect(await db.selectFrom("outbox").select("id").execute()).toEqual([]);
+  });
+});
+
+describe("EntitiesOutboxSweep's tuple outbox", () => {
+  /** Adds pam to the UK Payroll Team, leaving her tuples to the sweep. */
+  async function addPam() {
+    // No writer, as when the write's own drain fails.
+    const added = await createEntitiesData(
+      db,
+      alice,
+      memoryPublisher<EntitiesEvent>(),
+      { ownDomains: ["example.com"] },
+    ).addOperationsTeamMember(ukPayrollTeam, "pam@example.com");
+    if (!added.ok) throw new Error(added.failure);
+  }
+  const queued = () => db.selectFrom("tupleOutbox").select("id").execute();
+
+  it("writes what the drains left to FGA, and keeps it, failing the run, while FGA doesn't answer", async () => {
+    await addPam();
+    down = true;
+
+    await expect(handler()).rejects.toThrow(/FGA didn't take the tuples/);
+    expect(await queued()).toHaveLength(1);
+
+    down = false;
+    await handler();
+
+    expect(writes.flatMap(({ writes }) => writes?.tuple_keys ?? [])).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          user: "user:pam@example.com",
+          relation: "member",
+          object: `operations_team:${ukPayrollTeam}`,
+        }),
+        expect.objectContaining({
+          user: "user:pam@example.com",
+          relation: "operations_member",
+          object: "app:files",
+        }),
+      ]),
+    );
+    expect(await queued()).toEqual([]);
   });
 });
 

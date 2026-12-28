@@ -151,6 +151,36 @@ async function rolledBack(body: (trx: Kysely<DB>) => Promise<void>) {
     });
 }
 
+describe("the Operations team members migration", () => {
+  const members = migrations["2026122800_create_operations_team_members"]!;
+
+  it("enqueues every team there is already, Archived ones too, and can be undone", async () => {
+    await rolledBack(async (trx) => {
+      await members.down!(trx);
+      const teams = await trx
+        .selectFrom("operationsTeams")
+        .select("id")
+        .orderBy("id")
+        .execute();
+
+      await members.up(trx);
+
+      const queued = await trx
+        .selectFrom("tupleOutbox")
+        .select(["recordId", "after"])
+        .orderBy("id")
+        .execute();
+      expect(teams.length).toBeGreaterThan(0);
+      expect(queued).toEqual(
+        teams.map(({ id }) => ({
+          recordId: id,
+          after: { type: "operations_team", members: [] },
+        })),
+      );
+    });
+  });
+});
+
 describe("the default Milestone sets", () => {
   const payDate = {
     name: "Pay date",

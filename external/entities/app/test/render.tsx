@@ -204,6 +204,11 @@ import OperationsTeamDetails, {
   clientAction as operationsTeamDetailsClientAction,
   loader as operationsTeamDetailsLoader,
 } from "../routes/operations-team-details";
+import OperationsTeamMembers, {
+  action as operationsTeamMembersAction,
+  clientAction as operationsTeamMembersClientAction,
+  loader as operationsTeamMembersLoader,
+} from "../routes/operations-team-members";
 import OperationsTeamNew, {
   action as operationsTeamNewAction,
   clientAction as operationsTeamNewClientAction,
@@ -590,6 +595,15 @@ export function renderAt(
                         action: withServer(
                           operationsTeamDetailsClientAction,
                           server ?? operationsTeamDetailsAction,
+                        ),
+                      },
+                      {
+                        path: "members",
+                        Component: OperationsTeamMembers,
+                        loader: operationsTeamMembersLoader,
+                        action: withServer(
+                          operationsTeamMembersClientAction,
+                          server ?? operationsTeamMembersAction,
                         ),
                       },
                       {

@@ -75,6 +75,7 @@ import {
   refuseNewMilestoneSet,
   type PayGroupMilestoneSetData,
 } from "./pay-group-milestone-sets.server.ts";
+import type { MemberOptions } from "./member-writes.server.ts";
 import {
   createOperationsTeamsData,
   refuseNewOperationsTeam,
@@ -588,12 +589,15 @@ function legalEntityOf(row: {
  * Author (`authorOf`: only their id, name and email). Each write adds its
  * Event to the outbox in its own transaction, and drains the outbox to
  * `publisher` once it commits (ADR 0044): an Event it can't publish stays
- * for the next drain or `EntitiesOutboxSweep`.
+ * for the next drain or `EntitiesOutboxSweep`. `members` says where the
+ * writes that change an Operations team's members put their tuples, and
+ * which domains are ours: with none, nobody can be added.
  */
 export function createEntitiesData(
   db: Kysely<DB>,
   user: Author,
   publisher: Publisher<EntitiesEvent>,
+  members?: MemberOptions,
 ): EntitiesData {
   const author = authorOf(user);
   const updatedByAuthor = updatedBy(author);
@@ -667,7 +671,7 @@ export function createEntitiesData(
     ...milestoneSets,
     ...payGroupMilestoneSets,
     ...createWorkingWeeksData(db, author, publisher),
-    ...createOperationsTeamsData(db, author, publisher),
+    ...createOperationsTeamsData(db, author, publisher, members),
     ...createPartyHolidaysData(db, author, {
       /**
        * A Legal Entity's day write announces it, whole, as `Legal Entity

@@ -35,6 +35,12 @@ export type Generated<T> =
     ? ColumnType<S, I | undefined, U>
     : ColumnType<T, T | undefined, T>;
 
+export type Int8 = ColumnType<
+  string,
+  bigint | number | string,
+  bigint | number | string
+>;
+
 export type Json = JsonValue;
 
 export type JsonArray = JsonValue[];
@@ -176,6 +182,12 @@ export interface OffCycles {
   version: Generated<number>;
 }
 
+export interface OperationsTeamMembers {
+  email: string;
+  operationsTeamId: string;
+  removed: Generated<boolean>;
+}
+
 export interface OperationsTeams {
   archived: Generated<boolean>;
   country: Country;
@@ -280,6 +292,14 @@ export interface SupplementaryCycles {
   version: Generated<number>;
 }
 
+export interface TupleOutbox {
+  after: Json;
+  before: Json | null;
+  createdAt: Generated<Timestamp>;
+  id: Generated<Int8>;
+  recordId: string;
+}
+
 export interface WorkedHolidays {
   createdAt: Generated<Timestamp>;
   createdBy: Author;
@@ -322,6 +342,7 @@ export interface DB {
   milestoneSets: MilestoneSets;
   milestoneSetVersions: MilestoneSetVersions;
   offCycles: OffCycles;
+  operationsTeamMembers: OperationsTeamMembers;
   operationsTeams: OperationsTeams;
   outbox: Outbox;
   payGroups: PayGroups;
@@ -329,6 +350,7 @@ export interface DB {
   scheduleDates: ScheduleDates;
   schedules: Schedules;
   supplementaryCycles: SupplementaryCycles;
+  tupleOutbox: TupleOutbox;
   workedHolidays: WorkedHolidays;
   workerCopies: WorkerCopies;
   workingWeeks: WorkingWeeks;

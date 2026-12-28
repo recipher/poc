@@ -11,7 +11,7 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { applyCountryYears } from "../data/holiday-country-years.server.ts";
 import type { EntitiesData } from "../data/legal-entities.server.ts";
-import { receive } from "../data/receive.server.ts";
+import { receive } from "./receive.ts";
 import type { SupplementaryCycleInput } from "../data/supplementary-cycles.server.ts";
 import { supplementaryCycleKeyOf } from "../lib/schedules/schedule-keys.ts";
 import { payDateMilestone, type Milestone } from "../lib/milestone-sets.ts";

@@ -11,7 +11,12 @@ import type {
   OperationsTeamRefusal,
 } from "../lib/operations-teams.ts";
 import { ulid } from "../lib/ulid.ts";
+import type { MemberOptions } from "./member-writes.server.ts";
 import type { OperationsTeamInput } from "./operations-team-input.server.ts";
+import {
+  createOperationsTeamMembersData,
+  type OperationsTeamMembersData,
+} from "./operations-team-members.server.ts";
 import {
   announcingRecord,
   pickColumns,
@@ -48,9 +53,9 @@ export type ArchiveOperationsTeamResult =
 
 /**
  * What Entities' loaders read and its actions write of its Operations
- * teams, for one request's User. Operations teams announce no Events.
+ * teams, for one request's User.
  */
-export interface OperationsTeamsData {
+export interface OperationsTeamsData extends OperationsTeamMembersData {
   /**
    * Every Operations team, Archived ones too, by name, ignoring case, then
    * id.
@@ -107,7 +112,8 @@ export interface OperationsTeamsData {
    * Legal Entity, Archived or not, giving how many: its row is locked
    * first, and a Legal Entity's write that newly chooses it waits for the
    * lock, so of the two, whichever comes second sees the first. Archiving an
-   * Archived one writes nothing.
+   * Archived one writes nothing. Its members stay, and can be removed, but
+   * nobody can be added.
    */
   archiveOperationsTeam(id: string): Promise<ArchiveOperationsTeamResult>;
 }
@@ -141,14 +147,17 @@ export function operationsTeamChangeFields({
  * Entities' Operations teams, read and written as `author`, whom writes
  * record as their Author. Each write that changes one announces it to
  * `publisher`, through the outbox (`announcingRecord`); the seed's, with
- * none, announce nothing. `createEntitiesData` gives them with the rest of
- * Entities' data.
+ * none, announce nothing. A new team's tuples, and its members', are
+ * written to the `members` option's `writer`. `createEntitiesData` gives
+ * them with the rest of Entities' data.
  */
 export function createOperationsTeamsData(
   db: Kysely<DB>,
   author: Author,
   publisher?: Publisher<EntitiesEvent>,
+  members: MemberOptions = { ownDomains: [] },
 ): OperationsTeamsData {
+  const { writer } = members;
   /**
    * Runs `write`, refusing it as `nameTaken`, naming the holder, if another
    * Operations team has the name `input` gives, ignoring case.
@@ -166,6 +175,8 @@ export function createOperationsTeamsData(
     );
 
   return {
+    ...createOperationsTeamMembersData(db, author, publisher, members),
+
     async listOperationsTeams() {
       return db
         .selectFrom("operationsTeams")
@@ -186,30 +197,36 @@ export function createOperationsTeamsData(
 
     async addOperationsTeam(input) {
       return refusingTakenNameOf(input, () =>
-        announcingRecord(db, author, publisher, async (trx, announce) => {
-          const row = await trx
-            .insertInto("operationsTeams")
-            .values({
-              id: newId(),
-              ...input,
-              createdBy: author,
-              updatedBy: author,
-            })
-            .returning([...operationsTeamColumns, "version"])
-            .executeTakeFirstOrThrow();
-          await addChange(trx, {
-            record: "operations-team",
-            kind: "added",
-            by: author,
-            before: null,
-            after: operationsTeamChangeFields(row),
-          });
-          await announce("operationsTeams", "added", row.id, null);
-          return {
-            ok: true as const,
-            value: pickColumns(row, operationsTeamColumns),
-          };
-        }),
+        announcingRecord(
+          db,
+          author,
+          publisher,
+          async (trx, announce) => {
+            const row = await trx
+              .insertInto("operationsTeams")
+              .values({
+                id: newId(),
+                ...input,
+                createdBy: author,
+                updatedBy: author,
+              })
+              .returning([...operationsTeamColumns, "version"])
+              .executeTakeFirstOrThrow();
+            await addChange(trx, {
+              record: "operations-team",
+              kind: "added",
+              by: author,
+              before: null,
+              after: operationsTeamChangeFields(row),
+            });
+            await announce("operationsTeams", "added", row.id, null);
+            return {
+              ok: true as const,
+              value: pickColumns(row, operationsTeamColumns),
+            };
+          },
+          { writer },
+        ),
       );
     },
 
@@ -281,6 +298,7 @@ export function createOperationsTeamsData(
       return setArchived(db, author, "operationsTeams", id, {
         archived: true,
         publisher,
+        writer,
         read: (trx) =>
           trx
             .selectFrom("operationsTeams")

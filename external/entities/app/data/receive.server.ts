@@ -2,13 +2,15 @@
 // Account's Events to Entities' read-only Copy of Accounts, which Belongs
 // to, the list's filter and a Legal Entity's page read, and Holidays'
 // Country-year snapshots to its Copy of Holidays, which Schedules read
-// (ADR 0055). `EntitiesSubscriber`'s handler (`db/subscriber.ts`) calls it,
+// (ADR 0055), and moves members' emails on Settings' `Email changed` (ADR
+// 0109). `EntitiesSubscriber`'s handler (`db/subscriber.ts`) calls it,
 // as `entities_app`, and the e2e setup calls it with a hand-made Event.
 import {
   type AccountDetail,
   accountMemberEmails,
   accountSource,
   holidaysSource,
+  settingsSource,
   toEmailKey,
   workerSource,
 } from "@poc/events";
@@ -18,6 +20,8 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { applyCountryYears } from "./holiday-country-years.server.ts";
+import type { MemberWrites } from "./member-writes.server.ts";
+import { moveOperationsTeamMember } from "./operations-team-members.server.ts";
 import { applyWorker } from "./worker-copies.server.ts";
 
 /**
@@ -38,6 +42,10 @@ import { applyWorker } from "./worker-copies.server.ts";
  * `restored` and `announced` (ADR 0045) alike, to `worker_copies` (`applyWorker`, ADR 0064), by
  * `version` as Accounts are. Every other App's Events are ignored.
  *
+ * On Settings' `Email changed` it moves the User's memberships to their new
+ * email, or ends them (`moveOperationsTeamMember`, ADR 0109), as Changes by
+ * System, writing to `members`.
+ *
  * It clears the cached Legal Entities lists (ADRs 0035, 0062) of the
  * Account's Owner and members before and after, whose Accounts the Event
  * may have changed, and so which Legal Entities they may view.
@@ -48,7 +56,12 @@ import { applyWorker } from "./worker-copies.server.ts";
 export async function receive(
   db: Kysely<DB>,
   event: ReceivedEvent,
+  members: MemberWrites,
 ): Promise<void> {
+  if (event.source === settingsSource) {
+    await moveOperationsTeamMember(db, members, event.detail);
+    return;
+  }
   if (event.source === holidaysSource) {
     const { country, year, version, holidays } = event.detail;
     await applyCountryYears(db, [{ country, year, version, holidays }]);

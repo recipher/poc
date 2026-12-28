@@ -29,6 +29,7 @@ import {
 } from "@poc/events";
 import type { ChangeFields } from "@poc/history";
 import type { Kysely } from "kysely";
+import { jsonArrayFrom } from "kysely/helpers/postgres";
 
 import type { DB } from "../../db/types.ts";
 
@@ -69,6 +70,14 @@ const ownColumns = {
 } as const;
 
 /**
+ * What an Event carries of a record beside its columns, by its table: an
+ * Operations team's members.
+ */
+const ownParts: Partial<Record<SupportingTable, readonly string[]>> = {
+  operationsTeams: ["members"],
+};
+
+/**
  * The records of `table` in `db`, each as its Events carry it, in id
  * order: those `ids`, if given, else all of them, Archived ones included.
  */
@@ -83,6 +92,17 @@ export async function supportingRecordsIn<Table extends SupportingTable>(
       db
         .selectFrom("operationsTeams")
         .select([...ownColumns.operationsTeams, ...audited])
+        // Its members (ADR 0109), by email.
+        .select((eb) =>
+          jsonArrayFrom(
+            eb
+              .selectFrom("operationsTeamMembers")
+              .select("email")
+              .whereRef("operationsTeamId", "=", "operationsTeams.id")
+              .where("removed", "=", false)
+              .orderBy("email"),
+          ).as("members"),
+        )
         .$if(ids !== undefined, (qb) => qb.where("id", "in", ids!))
         .orderBy("id")
         .execute(),
@@ -124,7 +144,11 @@ export async function supportingRecordsIn<Table extends SupportingTable>(
  * none if that leaves none.
  */
 function carriedBefore(table: SupportingTable, before: ChangeFields | null) {
-  const carried: readonly string[] = [...ownColumns[table], "archived"];
+  const carried: readonly string[] = [
+    ...ownColumns[table],
+    ...(ownParts[table] ?? []),
+    "archived",
+  ];
   const kept = Object.fromEntries(
     Object.entries(before ?? {}).filter(([field]) => carried.includes(field)),
   );

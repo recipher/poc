@@ -74,6 +74,8 @@ Personal stages need neither.
 
 **The tool gate.** An App that offers the Assistant Tools serves the two tool endpoints from the vendored `@poc/tools`, whose [README](../packages/tools/README.md) says what they accept and what they ask FGA. An External App checks the credential against the platform's `Credential` link, which `platformLinks()` rebuilds from SSM, and asks FGA through the same `<App>Fga` client as the gate above. `npm run tool` runs one Tool as a given User without the Shell ([Running a Tool by hand](development/local.md#running-a-tool-by-hand)), through `tsx`, on the App's local database and the local OpenFGA's `dev` store, from the platform's keys file.
 
+**An App that writes tuples** has a second client, `<slug>-writer`, with only the permission to write and delete tuples, linked as `<App>FgaWriter` with its own two secrets, and writes them from a tuple outbox ([ADR 0034](adr/0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md)). Only Entities has one ([its README](../external/entities/README.md#fga-tuples)).
+
 Who is an Administrator, and so may start an Impersonation in Isolation, FGA says too: `app/lib/auth.server.ts` passes `@poc/auth` an `isAdministrator` that asks `administrator` on `platform:poc` through `<App>Fga` (`<slug>AdministratorCheck` in `app/lib/fga.server.ts`).
 
 ### Setting them from `.env`

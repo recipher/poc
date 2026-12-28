@@ -22,6 +22,7 @@ import { action as addMilestoneSet } from "./milestone-set-new";
 import { action as revertMilestoneSet } from "./milestone-set-version";
 import { action as archiveOperationsTeam } from "./operations-team";
 import { action as editOperationsTeam } from "./operations-team-details";
+import { action as changeOperationsTeamMembers } from "./operations-team-members";
 import { action as addOperationsTeam } from "./operations-team-new";
 import { action as editPayGroup } from "./pay-group-edit";
 import { action as addPayGroup } from "./pay-group-new";
@@ -135,6 +136,10 @@ describe("a User who isn't an Administrator", () => {
     ["Add operations team", "/settings/operations-teams/new"],
     ["an Operations team", `/settings/operations-teams/${ukPayrollTeam}`],
     [
+      "an Operations team's Members",
+      `/settings/operations-teams/${ukPayrollTeam}/members`,
+    ],
+    [
       "an Operations team's Used by",
       `/settings/operations-teams/${ukPayrollTeam}/used-by`,
     ],
@@ -220,6 +225,11 @@ describe("a User who isn't an Administrator", () => {
     ],
     ["adding an Operations team", addOperationsTeam, {}],
     ["editing an Operations team", editOperationsTeam, { id: ukPayrollTeam }],
+    [
+      "changing an Operations team's members",
+      changeOperationsTeamMembers,
+      { id: ukPayrollTeam },
+    ],
     [
       "archiving an Operations team",
       archiveOperationsTeam,

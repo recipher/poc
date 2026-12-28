@@ -79,6 +79,7 @@ describe("announcing Operations teams", () => {
         name,
         country: "GB",
         region,
+        members: [],
         archived,
         version,
         updatedAt: iso,

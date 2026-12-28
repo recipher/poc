@@ -13,7 +13,7 @@ import { listCache } from "@poc/fga/server";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import { receive } from "./receive.server.ts";
+import { receive } from "../test/receive.ts";
 
 const db = await testDb<DB>();
 
