@@ -203,7 +203,7 @@ export const vietnam: CountryTemplate = {
     "Is under 18 or has a disability, or does hazardous work: add 2 days of Annual leave each Leave year with an Adjustment, or 4 for very hazardous work. Hazardous work also brings 10 more days of Sickness.",
     "Has paid social insurance for 15 years or more, but joined later: add 10 days of Sickness each Leave year with an Adjustment, or 30 from 30 years.",
     "Has her second child: add 31 calendar days to her Maternity leave with an Adjustment.",
-    "Has triplets or more: add 31 calendar days to her Maternity leave with an Adjustment for each child after the second. For the father, add 3 days of Paternity leave for each.",
+    "Has triplets or more: add 31 calendar days to her Maternity leave for each child after the second, with an Adjustment that also makes its Window close later. For the father, add 3 days of Paternity leave for each.",
     "Is the father of a second child: add 5 days to his Paternity leave with an Adjustment.",
     "Is the father of a baby born by caesarean, or before 32 weeks: add 2 days to his Paternity leave with an Adjustment, or 4 for twins by caesarean.",
     "Agrees to save annual leave up: add those days to the next Leave year with an Adjustment.",

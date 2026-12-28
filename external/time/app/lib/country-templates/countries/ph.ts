@@ -126,7 +126,7 @@ export const philippines: CountryTemplate = {
     "Leave for solo parents, for victims of violence and after gynaecological surgery wasn’t checked, so it isn’t here.",
   ],
   forEachWorker: [
-    "Is a solo parent: add 15 calendar days to her Maternity leave with an Adjustment.",
+    "Is a solo parent: add 15 calendar days to her Maternity leave with an Adjustment that also makes its Window close later.",
     "Passes up to 7 days of maternity leave to the father: subtract them from hers and add them to his Paternity leave, each with an Adjustment.",
     "Loses the pregnancy: put in that day as the Arrival’s date, so that the Window runs from it. She has 60 days.",
   ],
