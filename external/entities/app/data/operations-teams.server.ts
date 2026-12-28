@@ -55,11 +55,11 @@ export type AddOperationsTeamResult = Result<OperationsTeam> | NameTaken;
 
 /**
  * What editing an Operations team did: saved it, or refused it because
- * there's none with its id (`notFound`), or because `holder` already has
- * its name (`nameTaken`).
+ * there's none with its id (`notFound`), because it's Archived
+ * (`archived`), or because `holder` already has its name (`nameTaken`).
  */
 export type EditOperationsTeamResult =
-  Result<OperationsTeam, "notFound"> | NameTaken;
+  Result<OperationsTeam, "notFound" | "archived"> | NameTaken;
 
 /**
  * What Archiving an Operations team did: Archived it, or refused it because
@@ -70,6 +70,12 @@ export type EditOperationsTeamResult =
 export type ArchiveOperationsTeamResult =
   | Result<OperationsTeam, "notFound">
   | { ok: false; failure: "operatesLegalEntities"; legalEntities: number };
+
+/**
+ * What restoring an Operations team did: restored it, or refused it because
+ * there's none with its id (`notFound`).
+ */
+export type RestoreOperationsTeamResult = Result<OperationsTeam, "notFound">;
 
 /**
  * What Entities' loaders read and its actions write of its Operations
@@ -122,9 +128,9 @@ export interface OperationsTeamsData extends OperationsTeamMembersData {
   ): Promise<AddOperationsTeamResult>;
   /**
    * Saves the Operations team with `id`'s name, Country and Region as
-   * `input` gives them, by the User. It and its Edited Change, of only the
-   * fields that changed, commit together; a save that changes nothing
-   * writes nothing. The last save wins: there's no version check. Refused,
+   * `input` gives them, by the User, unless it's Archived. It and its
+   * Edited Change, of only the fields that changed, commit together; a save
+   * that changes nothing writes nothing. The last save wins: there's no version check. Refused,
    * as adding is, if another Operations team has its name.
    */
   editOperationsTeam(
@@ -158,6 +164,14 @@ export interface OperationsTeamsData extends OperationsTeamMembersData {
    * nobody can be added.
    */
   archiveOperationsTeam(id: string): Promise<ArchiveOperationsTeamResult>;
+  /**
+   * Restores the Archived Operations team with `id` to the list, by the
+   * User, so a Legal Entity can newly choose it and it can be given members
+   * again. It and its Restored Change commit together. It never clashes on
+   * name, which an Archived one still holds. Restoring one that isn't
+   * Archived writes nothing.
+   */
+  restoreOperationsTeam(id: string): Promise<RestoreOperationsTeamResult>;
 }
 
 /** An Operations team's columns, as the pages show them. */
@@ -215,6 +229,14 @@ export function createOperationsTeamsData(
         .where(sql`lower(name)`, "=", sql`lower(${input.name})`)
         .executeTakeFirstOrThrow(),
     );
+
+  /** Reads the Operations team with `id`, for `setArchived` to give. */
+  const readTeam = (id: string) => (trx: Kysely<DB>) =>
+    trx
+      .selectFrom("operationsTeams")
+      .select(operationsTeamColumns)
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
 
   return {
     ...createOperationsTeamMembersData(db, author, publisher, members),
@@ -321,9 +343,11 @@ export function createOperationsTeamsData(
               .selectFrom("operationsTeams")
               .select([...operationsTeamColumns, "version"])
               .where("id", "=", id)
+              // Locked, so an Archive waits for the save, and the save for it.
               .forUpdate()
               .executeTakeFirst();
             if (!current) return { ok: false, failure: "notFound" };
+            if (current.archived) return { ok: false, failure: "archived" };
             if (
               current.name === input.name &&
               current.country === input.country &&
@@ -378,12 +402,7 @@ export function createOperationsTeamsData(
         archived: true,
         publisher,
         writer,
-        read: (trx) =>
-          trx
-            .selectFrom("operationsTeams")
-            .select(operationsTeamColumns)
-            .where("id", "=", id)
-            .executeTakeFirstOrThrow(),
+        read: readTeam(id),
         refuse: async (trx) => {
           const { count } = await trx
             .selectFrom("legalEntities")
@@ -398,6 +417,15 @@ export function createOperationsTeamsData(
               }
             : undefined;
         },
+      });
+    },
+
+    async restoreOperationsTeam(id) {
+      return setArchived(db, author, "operationsTeams", id, {
+        archived: false,
+        publisher,
+        writer,
+        read: readTeam(id),
       });
     },
   };

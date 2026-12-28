@@ -172,10 +172,10 @@ export function leaveUnsaved(message: string, to: string) {
 }
 
 /**
- * What a server action returns for a save refused because its Legal Entity
- * or Payroll provider was Archived since the form opened: the Legal
- * Entity's legal name or the Payroll provider's name, and its page, to
- * leave for, as it's read-only now.
+ * What a server action returns for a save refused because its Legal Entity,
+ * Payroll provider or Operations team was Archived since the form opened:
+ * the Legal Entity's legal name or the other's name, and its page, to leave
+ * for, as it's read-only now.
  */
 export interface ArchivedMeanwhile {
   archivedName: string;
@@ -188,8 +188,8 @@ function isArchivedMeanwhile(value: unknown): value is ArchivedMeanwhile {
 
 /**
  * `toastSubmission` for a form that edits a Legal Entity or its Pay group,
- * which its Legal Entity's Archive can overtake, or a Payroll provider,
- * which its own Archive can, or that generates a Pay group's Schedules: if
+ * which its Legal Entity's Archive can overtake, or a Payroll provider or
+ * an Operations team, which its own Archive can, or that generates a Pay group's Schedules: if
  * the server action says it was Archived since the form opened
  * (`ArchivedMeanwhile`), shows its page, with an error toast
  * (`leaveUnsaved`) naming what the form did ("Couldn’t save …",
