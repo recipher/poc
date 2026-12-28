@@ -22,8 +22,8 @@ test("an Administrator adds an Operations team, gives it a Legal Entity and a Mi
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // 1. A team in Ireland, which keeps Saint Patrick's Day, as GB doesn't.
-  await open(page, `${entitiesUrl}/settings`);
-  await page.getByRole("link", { name: "Add", exact: true }).click();
+  await open(page, `${entitiesUrl}/teams`);
+  await page.getByRole("link", { name: "Add operations team" }).click();
   const team = page.getByRole("form", { name: "Add an operations team" });
   await team.getByLabel("Name").fill("Dublin Journey Payroll Team");
   await team.getByRole("combobox", { name: "Country" }).click();
@@ -136,15 +136,33 @@ test("an Administrator adds themselves and a colleague to an Operations team and
   page,
   browser,
 }) => {
-  await open(page, `${entitiesUrl}/settings/operations-teams/new`);
+  await open(page, `${entitiesUrl}/teams/new`);
   const form = page.getByRole("form", { name: "Add an operations team" });
   await form.getByLabel("Name").fill("Members Journey Team");
   await form.getByRole("combobox", { name: "Country" }).click();
   await page.getByRole("option", { name: "Ireland" }).click();
   await form.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Added Members Journey Team")).toBeVisible();
-  await expect(page).toHaveURL(/\/operations-teams\/[0-9A-Z]{26}$/);
-  const team = `operations_team:${/operations-teams\/([0-9A-Z]{26})/.exec(page.url())![1]}`;
+  await expect(page).toHaveURL(/\/teams\/[0-9A-Z]{26}$/);
+  const team = `operations_team:${/\/teams\/([0-9A-Z]{26})/.exec(page.url())![1]}`;
+
+  // Its page opens on Used by, and Edit in its place, back to it once saved.
+  const tabs = page.getByRole("navigation", { name: "Operations team" });
+  await expect(tabs.getByRole("link")).toHaveText([
+    "Used by",
+    "Members",
+    "Changes",
+  ]);
+  await expect(
+    page.getByText("This operations team operates no legal entity yet."),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Edit", exact: true }).click();
+  await expect(page).toHaveURL(/\/teams\/[0-9A-Z]{26}\/edit$/);
+  const edit = page.getByRole("form", { name: "Edit Members Journey Team" });
+  await edit.getByLabel("Name").fill("Members Journey Team Two");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved Members Journey Team Two")).toBeVisible();
+  await expect(page).toHaveURL(/\/teams\/[0-9A-Z]{26}$/);
 
   // An Administrator views the team's records, but opens no file yet.
   const { alice, bob } = users;
@@ -192,4 +210,26 @@ test("an Administrator adds themselves and a colleague to an Operations team and
 
   await page.getByRole("link", { name: "Changes" }).last().click();
   await expect(page.getByText(bob.email).first()).toBeVisible();
+
+  // Archived, it offers only Restore, which opens it to change again, its
+  // members kept.
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Archive", exact: true })
+    .click();
+  await expect(
+    page.getByText("Archived Members Journey Team Two"),
+  ).toBeVisible();
+  const restore = page.getByRole("button", { name: "Restore", exact: true });
+  const editLink = page.getByRole("link", { name: "Edit", exact: true });
+  await expect(restore).toBeVisible();
+  await expect(editLink).toHaveCount(0);
+  await restore.click();
+  await expect(
+    page.getByText("Restored Members Journey Team Two"),
+  ).toBeVisible();
+  await expect(editLink).toBeVisible();
+  await expect(restore).toHaveCount(0);
+  expect(await may(alice.email, "can_exchange_files", team)).toBe(true);
 });

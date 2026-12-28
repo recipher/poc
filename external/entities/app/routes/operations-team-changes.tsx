@@ -6,13 +6,16 @@ import {
   type ChangeField,
 } from "@poc/ui/components/changes-tab";
 import { regionValue } from "@poc/ui/components/country-and-region";
-import { searchOf } from "@poc/ui/lib/search-string";
 import { Link, useLocation } from "react-router";
 
 import { requireAdministrator } from "../lib/fga.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { tabPageOf } from "../lib/list-search";
 import type { Member } from "../lib/members";
+import {
+  operationsTeamListSearchOf,
+  operationsTeamTabSearchFor,
+} from "../lib/operations-team-search";
 
 import type { Route } from "./+types/operations-team-changes";
 
@@ -56,7 +59,7 @@ export default function OperationsTeamChanges({
   loaderData,
 }: Route.ComponentProps) {
   const { changes, page, pages } = loaderData;
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
 
   return (
     <ChangesTab
@@ -67,8 +70,10 @@ export default function OperationsTeamChanges({
       showArchiveFields
       href={(to) =>
         pathname +
-        searchOf(
-          new URLSearchParams(to > 1 ? { "changes-page": String(to) } : {}),
+        operationsTeamTabSearchFor(
+          operationsTeamListSearchOf(search),
+          "changes-page",
+          to,
         )
       }
       renderLink={({ href, ...props }) => (

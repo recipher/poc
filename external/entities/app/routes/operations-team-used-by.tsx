@@ -23,8 +23,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 }
 
 /**
- * An Operations team's Used by tab: a row per Legal Entity it operates
- * now, by legal name, its flag and name linking to its page, Archived ones
+ * An Operations team's Used by tab, at its page's own address: a row per
+ * Legal Entity it operates now, by legal name, its flag and name linking to its page, Archived ones
  * badged. Every Pay group of each follows it. A note says so when it
  * operates none.
  */

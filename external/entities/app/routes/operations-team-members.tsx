@@ -12,6 +12,8 @@ import {
   requireAdministratorToWrite,
 } from "../lib/fga.server";
 import { memberFields, memberRefusals } from "../lib/members";
+import { operationsTeamOf } from "../lib/operations-team.server";
+import { operationsTeamsPath } from "../lib/operations-team-search";
 import {
   invalidIn,
   leaveUnsaved,
@@ -24,29 +26,33 @@ import type { Route } from "./+types/operations-team-members";
 /** The Operations team and its members: Not found for an unknown id. */
 export async function loader({ params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
-  const entities = context.get(entitiesDataContext);
   const [operationsTeam, members] = await Promise.all([
-    entities.findOperationsTeam(params.id),
-    entities.listOperationsTeamMembers(params.id),
+    operationsTeamOf(context, params.id),
+    context.get(entitiesDataContext).listOperationsTeamMembers(params.id),
   ]);
-  if (!operationsTeam) throw data(null, { status: 404 });
   return { operationsTeam, members };
 }
 
 /**
  * Adds a member or removes one, as the form's `intent` says, then shows the
- * members again. An email that's refused comes back with its error and what
- * was typed. A team Archived since the form opened adds nobody, which the
- * `clientAction` says. Someone no longer a member is left alone.
+ * members again, keeping the list's search. An email that's refused comes
+ * back with its error and what was typed. A team Archived since the form
+ * opened adds nobody, which the `clientAction` says. Someone no longer a
+ * member is left alone.
  */
-export async function action({ request, params, context }: Route.ActionArgs) {
+export async function action({
+  request,
+  url,
+  params,
+  context,
+}: Route.ActionArgs) {
   await requireAdministratorToWrite(context);
   const form = await request.formData();
   const intent = form.get("intent");
   const typed = form.get("email");
   const values = { email: typeof typed === "string" ? typed : "" };
   const entities = context.get(entitiesDataContext);
-  const page = `/settings/operations-teams/${params.id}/members`;
+  const page = `${operationsTeamsPath}/${params.id}/members${url.search}`;
 
   if (intent === "remove") {
     const removed = await entities.removeOperationsTeamMember(

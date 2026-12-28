@@ -152,6 +152,20 @@ describe("addOperationsTeamMember", () => {
     }
   });
 
+  it("adds to a restored team, which kept the members it had", async () => {
+    const id = await teamOf();
+    await data.addOperationsTeamMember(id, "pam@ours.test");
+    await data.archiveOperationsTeam(id);
+    await data.restoreOperationsTeam(id);
+
+    expect(
+      await data.addOperationsTeamMember(id, "quin@ours.test"),
+    ).toMatchObject({ ok: true });
+    expect(await membersOf(id)).toEqual(
+      emails("pam@ours.test", "quin@ours.test"),
+    );
+  });
+
   it("adds everyone, whoever else is being added at the same moment", async () => {
     const id = await teamOf();
 

@@ -367,6 +367,7 @@ describe("a Payroll provider's member, on a Legal Entity", () => {
     ],
     ["the Milestones", "/milestones"],
     ["the Settings", "/settings"],
+    ["the Operations teams", "/teams"],
     ["the Working weeks", "/settings/working-weeks"],
   ])("is Not permitted %s, by its address", async (_, url) => {
     renderAt(url, data, { grants: member });

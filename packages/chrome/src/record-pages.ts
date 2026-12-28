@@ -75,7 +75,7 @@ export const payGroupPage = (id: string): AppPage =>
 
 /** An Operations team's Members tab, in Entities. */
 export const operationsTeamMembersPage = (id: string): AppPage =>
-  page("entities", `/settings/operations-teams/${segment(id)}/members`);
+  page("entities", `/teams/${segment(id)}/members`);
 
 /** A Payroll provider's page, in Entities. */
 export const payrollProviderPage = (id: string): AppPage =>
