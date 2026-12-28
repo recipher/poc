@@ -1548,6 +1548,7 @@ function carryOverExpiring({
   carriedFromYear,
   carriedFrom,
   hours,
+  unit,
 }: {
   unusedDays?: number;
   lastDay?: string;
@@ -1558,6 +1559,8 @@ function carryOverExpiring({
   carriedFrom?: { firstDay: string; lastDay: string };
   /** In a Type counted in hours, the minutes unused, in place of days. */
   hours?: number;
+  /** What `unusedDays` are in, where Time says. */
+  unit?: string;
 } = {}) {
   return envelope("Carry-over expiring", "poc.time", {
     id: carryOverEventId,
@@ -1567,7 +1570,7 @@ function carryOverExpiring({
     typeId: "01KH00000000000000000000T1",
     typeName: "Annual leave",
     ...(hours === undefined
-      ? { unusedDays }
+      ? { unusedDays, ...(unit === undefined ? {} : { unit }) }
       : { unit: "hours", unusedMinutes: hours }),
     lastDay,
     ...(protectedBy ? { protectedBy } : {}),
@@ -1652,6 +1655,53 @@ describe("InboxSubscriber, on Time's Carry-over expiring (ADR 0074)", () => {
       expect.objectContaining({ payload: expect.objectContaining({ body }) }),
     ]);
   });
+
+  it.each([
+    [
+      10,
+      "10 calendar days of Annual leave carried over lapse after 5 January.",
+    ],
+    [1, "1 calendar day of Annual leave carried over lapses after 5 January."],
+  ])("names %d unused calendar days as such", async (unusedDays, body) => {
+    const fake = fakeNovu(novu);
+    const { users } = miasTeamAsked();
+
+    await handler({ users })(
+      carryOverExpiring({
+        unusedDays,
+        unit: "calendarDays",
+        lastDay: "2028-01-05",
+      }),
+    );
+
+    expect(fake.triggers).toEqual([
+      expect.objectContaining({ payload: expect.objectContaining({ body }) }),
+    ]);
+  });
+
+  it.each([
+    [{}, "Some Annual leave carried over lapses after 31 March."],
+    [
+      { carriedFromYear: 2026 },
+      "Some Annual leave carried from 2026 must be used by 31 March.",
+    ],
+  ])(
+    "still tells the Worker, giving no figure, in a unit it doesn't know: %o",
+    async (from, body) => {
+      const fake = fakeNovu(novu);
+      const { users } = miasTeamAsked();
+
+      expect(
+        await handler({ users })(
+          carryOverExpiring({ ...from, unit: "fortnights" }),
+        ),
+      ).toEqual(acknowledged);
+
+      expect(fake.triggers).toEqual([
+        expect.objectContaining({ payload: expect.objectContaining({ body }) }),
+      ]);
+    },
+  );
 
   it("words unused hours protected by another Type", async () => {
     const fake = fakeNovu(novu);

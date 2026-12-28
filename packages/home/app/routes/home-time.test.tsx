@@ -376,6 +376,36 @@ describe("a Worker's panels from Time", () => {
     expect(links(timesheet)).toEqual([shell("/time/my-timesheet")]);
   });
 
+  it("names calendar days in a Balance, beside one in Working days and never added to it", async () => {
+    says({
+      worker: {
+        ...workerBody,
+        balances: [
+          workerBody.balances[0],
+          {
+            typeId: "vacation",
+            typeName: "Vacation",
+            unit: "calendarDays",
+            remaining: 18,
+            booked: 12,
+            // A part of a day, as leave cut while it's paused leaves.
+            requested: 1.335,
+          },
+        ],
+      },
+    });
+    await renderHome(sanne);
+
+    expect(
+      within(region("Balances"))
+        .getAllByRole("listitem")
+        .map(({ textContent }) => textContent),
+    ).toEqual([
+      "Annual leave5 days booked · 2.5 days Requested15 days left",
+      "Vacation12 calendar days booked · 1.34 calendar days Requested18 calendar days left",
+    ]);
+  });
+
   it("are calm with nothing in them, and have no Timesheet while it's Off", async () => {
     says({
       worker: {

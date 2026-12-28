@@ -41,7 +41,7 @@ export function amountText(amount: number, unit: Unit): string {
     case "days":
       return daysText(size);
     case "calendarDays":
-      return counted(size, "calendar day", "calendar days");
+      return counted(shownDays(size), "calendar day", "calendar days");
     case "hours":
       return hoursText(Math.round(size));
     case "weeks": {
@@ -54,9 +54,11 @@ export function amountText(amount: number, unit: Unit): string {
   }
 }
 
+/** To two places, as Time shows them. */
+const shownDays = (days: number) => Math.round(days * 100) / 100;
+
 function daysText(days: number) {
-  // To two places, as Time shows them.
-  return counted(Math.round(days * 100) / 100, "day", "days");
+  return counted(shownDays(days), "day", "days");
 }
 
 function hoursText(minutes: number) {

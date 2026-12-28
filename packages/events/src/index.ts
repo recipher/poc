@@ -575,7 +575,9 @@ export const timeTypeDetail = z.object({
  * calendar days, seven to a week; `calendarDays` (ADR 0103), where they're
  * calendar days, each counting one; `days`, Working days; or `hours` (ADR
  * 0086), where its `minutes` are the count. Missing means Working days, as
- * every Event before it. It names no Arrival and no Occasion, not even by
+ * every Event before it; one a receiver doesn't know yet
+ * reads as `other`, so that it can word the Event without the figure,
+ * never as Working days. It names no Arrival and no Occasion, not even by
  * id, nor does any Event.
  */
 export const timeOffDetail = z.object({
@@ -585,7 +587,10 @@ export const timeOffDetail = z.object({
   before: before.optional(),
   reason: z.string().optional(),
   typeName: z.string().optional(),
-  unit: z.enum(["weeks", "days", "hours", "calendarDays"]).optional(),
+  unit: z
+    .enum(["weeks", "days", "hours", "calendarDays", "other"])
+    .catch("other")
+    .optional(),
 });
 
 /** A span of days, its first and last, as ISO dates. */
@@ -602,8 +607,10 @@ const daySpan = z.object({ firstDay: z.iso.date(), lastDay: z.iso.date() });
  * it; missing for days carried over as usual. Not a record Event: nothing
  * keeps a Copy of a Carry-over. In a Type counted in hours (ADR 0086),
  * `unit` is `hours` and `unusedMinutes` the minutes that would lapse in
- * place of `unusedDays`; a missing `unit` means days, as in every Event
- * before it, both added additively. `carriedFromYear` names the Leave
+ * place of `unusedDays`; in one counted in calendar days (ADR 0119), it's
+ * `calendarDays` and `unusedDays` are those; a missing `unit` means Working
+ * days, as in every Event before it, all added additively; `other` is one
+ * this receiver doesn't know, whose figure it may not have. `carriedFromYear` names the Leave
  * year the days were left in (ADR 0088), by the calendar year it begins
  * in, as Time names it ("carried from 2026"), for every part, Protected
  * or not; missing in every Event before it, added additively (ADR 0024).
@@ -619,7 +626,10 @@ export const carryOverExpiringDetail = z
     typeId: ulid,
     typeName: z.string(),
     unusedDays: z.number().positive().multipleOf(0.5).optional(),
-    unit: z.enum(["days", "hours"]).optional(),
+    unit: z
+      .enum(["days", "hours", "calendarDays", "other"])
+      .catch("other")
+      .optional(),
     unusedMinutes: z.int().positive().optional(),
     lastDay: z.iso.date(),
     protectedBy: z.string().optional(),
@@ -628,7 +638,8 @@ export const carryOverExpiringDetail = z
   })
   .refine(
     ({ unit, unusedDays, unusedMinutes }) =>
-      unit === "hours" ? unusedMinutes !== undefined : unusedDays !== undefined,
+      unit === "other" ||
+      (unit === "hours" ? unusedMinutes : unusedDays) !== undefined,
     { message: "The figure unused in its unit" },
   );
 
