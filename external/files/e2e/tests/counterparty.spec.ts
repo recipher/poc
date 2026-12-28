@@ -33,9 +33,12 @@ test("an Account's Payroll manager downloads what the team sent, and the team se
   const title = "Hours for Acme";
   const olivia = await pageOf(browser, "olivia");
   const paula = await pageOf(browser, "paula");
-  await sendTextFile(olivia, { title, contents });
+  // Loaded once already, so that it's served again well within Checking. What
+  // it's served is looked at, as the page itself shows what comes later.
   await open(paula, filesUrl);
-  await expect(transfer(paula, title)).toHaveCount(0);
+  await sendTextFile(olivia, { title, contents });
+  const served = await paula.goto(filesUrl);
+  expect(await served!.text()).not.toContain(title);
 
   await becomes(olivia, "Available");
   await open(paula, filesUrl);

@@ -72,8 +72,10 @@ test("one that isn't for them is Reported, agreed to be a mistake, and its copie
   const row = alice
     .getByRole("row")
     .filter({ hasText: otherRecipient.name })
+    // Other specs mark some of theirs too, whose copies nobody has.
+    .filter({ hasText: "All settled" })
     .first();
-  await expect(row).toContainText("All settled");
+  await expect(row).toBeVisible();
   await row.getByRole("link", { name: /^Details/ }).click();
   await expect(alice.getByRole("region", { name: "Timeline" })).toContainText(
     `Reported as not for them by ${users.paula.name}`,
