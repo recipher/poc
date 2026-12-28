@@ -53,8 +53,8 @@ import { countedText } from "../lib/units";
 import {
   amountText,
   byUnit,
+  countsEveryDay,
   type LeaveYearUnit,
-  takesYearlyParts,
 } from "../lib/policies";
 
 import type { Route } from "./+types/entitlements";
@@ -504,9 +504,9 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                               <span className="block font-medium tabular-nums">
                                 {noneYet
                                   ? "None yet"
-                                  : (takesYearlyParts(entitlement.unit)
-                                      ? potAmountText
-                                      : amountText)(
+                                  : (countsEveryDay(entitlement.unit)
+                                      ? amountText
+                                      : potAmountText)(
                                       entitlement.current.days,
                                       entitlement.unit,
                                     )}
@@ -538,26 +538,22 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                               key={type.id}
                               className="h-px p-0.5 pr-4 align-top"
                             >
-                              {takesYearlyParts(entitlement.unit) ? (
-                                <button
-                                  type="button"
-                                  aria-label={`Adjust ${row.name}’s ${type.name}`}
-                                  className="block h-full w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                  onClick={() =>
-                                    setCell({
-                                      worker: { id: row.id, name: row.name },
-                                      entitlement,
-                                      current: row.current,
-                                      next: row.next,
-                                      histories: row.histories,
-                                    })
-                                  }
-                                >
-                                  {figures}
-                                </button>
-                              ) : (
-                                <div className="px-2 py-1.5">{figures}</div>
-                              )}
+                              <button
+                                type="button"
+                                aria-label={`Adjust ${row.name}’s ${type.name}`}
+                                className="block h-full w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                onClick={() =>
+                                  setCell({
+                                    worker: { id: row.id, name: row.name },
+                                    entitlement,
+                                    current: row.current,
+                                    next: row.next,
+                                    histories: row.histories,
+                                  })
+                                }
+                              >
+                                {figures}
+                              </button>
                             </td>
                           );
                         })}
@@ -624,7 +620,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
           <p className="text-xs text-muted-foreground">
             Each Worker’s Entitlement for the Leave year they’re in, with what
             carried over into it. Click one to see how it’s made up, and adjust
-            it, unless it’s in calendar days, which take no Adjustments.
+            it.
           </p>
           <section
             aria-labelledby="adjustments-made"

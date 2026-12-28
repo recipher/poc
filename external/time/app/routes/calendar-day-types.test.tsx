@@ -8,6 +8,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { noCarryOver, type TypeSettings } from "../lib/policies";
 import { dialog, grid, policyPages } from "../test/policy-page";
 import { renderAt } from "../test/render";
+import { chooseOption } from "../test/select";
 
 // A Type counted per Leave year in calendar days (ADR 0119), wherever it's
 // set, asked for and read.
@@ -41,36 +42,71 @@ describe("in a Policy", async () => {
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   };
 
-  it("is chosen per Leave year, asking for nothing it doesn't take, and its cell and rows say only what it has", async () => {
+  it("is chosen per Leave year, earned monthly and carried over, and its cell and rows say only what it has", async () => {
     const { id } = await offered("Congés");
     const form = await opened("Congés");
 
     fireEvent.click(form.getByRole("radio", { name: /^Calendar days/ }));
 
-    expect(form.queryByLabelText("Accrual")).toBeNull();
+    // Days off count too, so a Working pattern pro-rates nothing.
     expect(form.queryByRole("checkbox", { name: /^Pro-rate/ })).toBeNull();
-    expect(form.queryByRole("checkbox", { name: /carry over/ })).toBeNull();
     expect(
-      form.getByText("Whole calendar days a Leave year; 0 for none"),
+      form.getByText(/^Whole calendar days a Leave year; 0 for none/),
     ).toBeVisible();
     fireEvent.change(form.getByLabelText("Allowance"), {
       target: { value: "30" },
     });
+    await chooseOption(form, "Accrual", "Monthly");
+    fireEvent.click(form.getByRole("checkbox", { name: /carry over/ }));
+    fireEvent.change(form.getByLabelText("Most days carried over"), {
+      target: { value: "10" },
+    });
     await saved();
 
     expect((await policies.defaultPolicy()).entries[id]).toMatchObject({
-      counting: calendarDays(30).counting,
+      counting: {
+        per: "leaveYear",
+        unit: "calendarDays",
+        allowance: 30,
+        accrual: "monthly",
+        carryOver: { tiers: [{ cap: 10 }] },
+      },
     });
     const table = await grid("Default");
     const cell = await table.findByRole("button", { name: /^Congés: / });
     expect(cell).toHaveTextContent("30 calendar days");
-    expect(cell).not.toHaveTextContent(/carr|ro-rated/);
-    expect(cell).not.toHaveAccessibleName(/carr/);
-    for (const row of ["Steps", "Protected days", "Scheduling rules"]) {
+    expect(cell).toHaveTextContent("10 calendar days");
+    expect(cell).not.toHaveTextContent(/ro-rated/);
+    for (const row of ["Steps", "Protected days"]) {
       expect(
-        table.queryByRole("button", { name: new RegExp(`^Congés’s ${row}`) }),
-      ).toBeNull();
+        table.getByRole("button", { name: new RegExp(`^Congés’s ${row}`) }),
+      ).toBeVisible();
     }
+    expect(
+      table.queryByRole("button", { name: /^Congés’s Scheduling rules/ }),
+    ).toBeNull();
+    cleanup();
+  });
+
+  it("warns that Floating Holidays named to join it add nothing", async () => {
+    const { id } = await offered("Congés flottants");
+    await policies.setPolicyType(policyId, id, calendarDays(30));
+    expect(
+      await policies.setHolidays(
+        policyId,
+        { kind: "floating", typeId: id },
+        "2026-06-15",
+      ),
+    ).toMatchObject({ ok: true });
+
+    open("/policies/default");
+
+    expect(
+      await screen.findByText(
+        "Holidays float into Congés flottants, which counts in calendar days here, so they add nothing.",
+      ),
+    ).toBeVisible();
+    await policies.setHolidays(policyId, { kind: "fixed" }, "2026-06-15");
     cleanup();
   });
 
@@ -177,7 +213,7 @@ describe("in a Policy", async () => {
     cleanup();
   });
 
-  it("says the Steps and Scheduling rules it drops", async () => {
+  it("says the Steps and Scheduling rules it drops, keeping its Protected days", async () => {
     const { id } = await offered("Congés échelonnés");
     await policies.setPolicyType(policyId, id, {
       ...calendarDays(20),
@@ -300,7 +336,7 @@ describe("for a Worker", () => {
     cleanup();
   });
 
-  it("shows in Entitlements in calendar days, with nothing to adjust", async () => {
+  it("shows in Entitlements in calendar days, adjusted by a whole number of them", async () => {
     renderAt(`/entitlements?q=Oliver`, data, {
       email: alice.email,
       policies,
@@ -310,8 +346,36 @@ describe("for a Worker", () => {
     const table = within(
       await screen.findByRole("table", { name: "Entitlements" }),
     );
-    expect(table.getByText(/^12 calendar days$/)).toBeVisible();
-    expect(table.queryByRole("button", { name: /Congés payés/ })).toBeNull();
+    fireEvent.click(
+      table.getByRole("button", {
+        name: "Adjust Oliver Bennett’s Congés payés",
+      }),
+    );
+    const form = await dialog();
+    const adjust = async (days: string) => {
+      fireEvent.change(form.getByLabelText("Calendar days"), {
+        target: { value: days },
+      });
+      fireEvent.click(form.getByRole("button", { name: "Adjust" }));
+    };
+    fireEvent.change(form.getByLabelText("Reason"), {
+      target: { value: "Agreed" },
+    });
+    await adjust("1.5");
+    expect(
+      await form.findByText(
+        "Whole calendar days, added or taken away, never 0",
+      ),
+    ).toBeVisible();
+    await adjust("2");
+
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(
+      await screen.findByRole("button", {
+        name: "Adjust Oliver Bennett’s Congés payés",
+      }),
+    ).toHaveTextContent("14 calendar days");
+    expect(await screen.findByText(/^\+2 calendar days$/)).toBeVisible();
     cleanup();
   });
 });

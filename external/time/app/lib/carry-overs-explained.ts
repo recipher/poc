@@ -26,7 +26,6 @@ import { leaveYearDatesText } from "./leave-year-names.ts";
 import {
   amountText,
   carryOverText,
-  daysText,
   type LeaveYearUnit,
   protectedDaysText,
   type CarryOverRule,
@@ -392,8 +391,10 @@ export function carryOverEntryText(
  */
 function partText(
   part: CarryOverPart,
-  carryOver: Pick<CarryOver, "yearFirstDay" | "yearLastDay">,
+  carryOver: Pick<CarryOver, "yearFirstDay" | "yearLastDay" | "unit">,
 ) {
+  // Its amounts in its Carry-over's unit: in hours, minutes.
+  const daysText = amountsTextOf(carryOver);
   const useBy =
     part.useBy === null
       ? "kept for good"
@@ -404,7 +405,13 @@ function partText(
   if (part.passing) {
     return `${partLabelOf(carryOver, part)}, passed through: ${daysText(part.days)}, ${useBy}.`;
   }
-  return `Protected by ${part.protectorName}: ${daysText(part.days)} of the ${daysText(part.covered ?? 0).replace(/days?$/, (unit) => `Working ${unit}`)} it covered, ${useBy}.`;
+  const covered = daysText(part.covered ?? 0);
+  // Of these units, only days are Working days.
+  const coveredText =
+    (carryOver.unit ?? "days") === "days"
+      ? covered.replace(/days?$/, (unit) => `Working ${unit}`)
+      : covered;
+  return `Protected by ${part.protectorName}: ${daysText(part.days)} of the ${coveredText} it covered, ${useBy}.`;
 }
 
 /**

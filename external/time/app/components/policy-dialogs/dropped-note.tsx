@@ -1,7 +1,7 @@
 import {
   type CountingPer,
   type PerLeaveYear,
-  takesYearlyParts,
+  takesSchedulingRules,
   type Type,
   type Unit,
   unitNames,
@@ -13,9 +13,9 @@ const listed = new Intl.ListFormat("en-GB");
 /**
  * What `type`'s dialog drops of the settings set in their own dialogs, as
  * chosen, before it's saved: its Steps and Scheduling rules where it stops
- * counting per Leave year, those and its Protected days where it comes into
- * calendar days, or its Steps alone in another unit, as an amount
- * is never carried across units. In a unit the layer above uses, its amounts
+ * counting per Leave year; in another unit, its Steps, as an amount is
+ * never carried across units, and its Scheduling rules where that unit
+ * takes none. In a unit the layer above uses, its amounts
  * start as that layer's, so it says whose Steps it takes in their place.
  */
 export function DroppedNote({
@@ -35,10 +35,10 @@ export function DroppedNote({
   /** The Policy above whose Steps it takes in `unit`, if it does. */
   takesFrom: string | undefined;
 }) {
-  const { steps, carryOver, schedulingRules = [] } = perYear;
+  const { steps, schedulingRules = [] } = perYear;
   const className = "text-xs font-medium text-amber-700";
-  const takesParts = takesYearlyParts(unit);
-  if (counts === "leaveYear" && takesParts) {
+  const dropsRules = schedulingRules.length > 0 && !takesSchedulingRules(unit);
+  if (counts === "leaveYear" && (takesFrom || !dropsRules)) {
     if (takesFrom) {
       return (
         <p className={className}>
@@ -47,6 +47,7 @@ export function DroppedNote({
             ? `drops its Steps here and takes ${takesFrom}’s`
             : `takes ${takesFrom}’s Steps here`}
           : change them in their own row.
+          {dropsRules && " It drops its Scheduling rules here."}
         </p>
       );
     }
@@ -58,10 +59,7 @@ export function DroppedNote({
     ) : null;
   }
   const dropped = [
-    ...(steps ? ["Steps"] : []),
-    ...(counts === "leaveYear" && carryOver.protectedBy.length > 0
-      ? ["Protected days"]
-      : []),
+    ...(steps && !(counts === "leaveYear" && keepsSteps) ? ["Steps"] : []),
     ...(schedulingRules.length > 0 ? ["Scheduling rules"] : []),
   ];
   return dropped.length > 0 ? (

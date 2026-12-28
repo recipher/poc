@@ -315,7 +315,7 @@ export const leaveYearUnits = ["days", "hours", "calendarDays"] as const;
 /** One of `leaveYearUnits`, and so what a Balance is in. */
 export type LeaveYearUnit = (typeof leaveYearUnits)[number];
 
-/** Whether `unit`, as a form holds it, is one of `leaveYearUnits`. */
+/** Whether `unit`, as a form or a Change holds it, is one of `leaveYearUnits`. */
 export const isLeaveYearUnit = (unit: unknown): unit is LeaveYearUnit =>
   leaveYearUnits.some((known) => known === unit);
 
@@ -788,7 +788,7 @@ export const figureText = (amount: number, unit: Unit) =>
     days: () => String(shownDays(amount)),
     hours: () => hoursText(amount),
     weeks: () => String(amount),
-    calendarDays: () => String(amount),
+    calendarDays: () => String(shownDays(amount)),
   });
 
 /**
@@ -841,8 +841,10 @@ export const weeksText = (weeks: number) =>
   `${weeks} ${weeks === 1 ? "week" : "weeks"}`;
 
 /** Calendar days as the pages say them: "1 calendar day", "15 calendar days". */
-export const calendarDaysText = (days: number) =>
-  `${days} calendar ${days === 1 ? "day" : "days"}`;
+export const calendarDaysText = (days: number) => {
+  const shown = shownDays(days);
+  return `${shown} calendar ${shown === 1 ? "day" : "days"}`;
+};
 
 /** An amount in a per-Arrival unit: "52 weeks", "10 days", "75h". */
 export const arrivalAmountText = (amount: number, unit: ArrivalUnit) =>
@@ -944,12 +946,10 @@ export const perYearOf = ({ counting }: Pick<TypeSettings, "counting">) =>
   counting.per === "leaveYear" ? counting : undefined;
 
 /**
- * Whether a Type counted per Leave year in `unit` may be earned monthly,
- * and have Steps, a Carry-over, Protected days, Scheduling rules and
- * Adjustments: in calendar days it's given upfront, with nothing beside
- * it.
+ * Whether a Type counted per Leave year in `unit` may have Scheduling
+ * rules: not in calendar days, which a Block isn't measured in yet.
  */
-export const takesYearlyParts = (unit: Unit) =>
+export const takesSchedulingRules = (unit: Unit) =>
   byUnit(unit, {
     days: () => true,
     hours: () => true,
@@ -958,27 +958,13 @@ export const takesYearlyParts = (unit: Unit) =>
   });
 
 /**
- * Whether `perYear`, its amounts in `unit`, has any of what that unit
- * doesn't take (`takesYearlyParts`).
+ * Whether `perYear`, its amounts in `unit`, has Scheduling rules that unit
+ * doesn't take (`takesSchedulingRules`).
  */
-export const hasPartsNotTaken = (
-  {
-    accrual,
-    pausedBy = [],
-    steps,
-    carryOver,
-    schedulingRules = [],
-  }: PerLeaveYear,
+export const hasRulesNotTaken = (
+  { schedulingRules = [] }: Pick<PerLeaveYear, "schedulingRules">,
   unit: Unit,
-) =>
-  !takesYearlyParts(unit) &&
-  (accrual === "monthly" ||
-    pausedBy.length > 0 ||
-    steps !== undefined ||
-    carryOver.tiers.some(({ cap }) => cap !== null) ||
-    carryOver.deficitCarries ||
-    carryOver.protectedBy.length > 0 ||
-    schedulingRules.length > 0);
+) => !takesSchedulingRules(unit) && schedulingRules.length > 0;
 
 /**
  * What a Leave year's Time off and Balance of a Type counted in `unit` today
@@ -993,14 +979,6 @@ export const unitOfYear = <Of extends Unit>(
   closed === undefined || countsEveryDay(closed) === countsEveryDay(unit)
     ? unit
     : closed;
-
-/** `resolved`'s way of counting per Leave year, where it may have Steps and the like. */
-export const partsTakerOf = (
-  settings: Pick<TypeSettings, "counting"> | undefined,
-) =>
-  settings && takesYearlyParts(workingUnitOf(settings))
-    ? perYearOf(settings)
-    : undefined;
 
 /**
  * A carry-over rule as a cell says it: "Up to 5 days carry over, for 3
@@ -1102,7 +1080,7 @@ export function entrySummary(
       wholeFirstYear,
       schedulingRules = [],
     }) =>
-      `${settings}${countedText}${takesYearlyParts(unit) ? `, ${carryOverText(carryOver, ", ", unit).toLowerCase()}` : ""}${
+      `${settings}${countedText}, ${carryOverText(carryOver, ", ", unit).toLowerCase()}${
         carryOver.protectedBy.length === 0
           ? ""
           : `, its Protected days kept by ${protectedDaysText(carryOver.protectedBy, typeName)}`
@@ -1259,6 +1237,7 @@ export const policyMessages = {
   allowanceHours: `Give an Allowance in whole hours and minutes, from 0 to ${mostAllowance * 24}h`,
   carryOverCap: `Give the most days carried over in whole or half days, from 0.5 to ${mostAllowance}`,
   carryOverCapHours: `Give the most carried over in whole hours and minutes, from 1m to ${mostAllowance * 24}h`,
+  carryOverCapCalendarDays: `Give the most days carried over in whole calendar days, from 1 to ${mostAllowance}`,
   carryOverExpiry: `Choose how long carried days last: 1 to ${mostCarriedMonths} months, or for good`,
   secondTierLonger:
     "Make the second Tier last longer than the first: its days are filled first",
@@ -1281,7 +1260,7 @@ export const policyMessages = {
   unit: "Choose days or hours",
   leaveYearUnit: "Choose days, hours or calendar days",
   notInCalendarDays:
-    "A Type counted per Leave year in calendar days is given upfront, with no Steps, Carry-over, Protected days or Scheduling rules",
+    "A Type counted per Leave year in calendar days takes no Scheduling rules",
   dayCount: "Choose which days count",
   restDay: "Choose the weekly rest day",
   wholeFirstYearMonthly:

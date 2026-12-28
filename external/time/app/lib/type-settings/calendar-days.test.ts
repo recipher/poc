@@ -125,19 +125,85 @@ describe("a Type per Leave year in calendar days", () => {
   });
 
   it.each<[string, Partial<PerLeaveYear>]>([
-    ["monthly Accrual", { accrual: "monthly" }],
     [
-      "Carry-over",
+      "monthly Accrual, and what pauses it",
+      { accrual: "monthly", pausedBy: ["unpaid"] },
+    ],
+    [
+      "Steps",
       {
-        carryOver: { ...noCarryOver, tiers: [{ cap: 5, expiryMonths: null }] },
+        allowance: 15,
+        steps: {
+          countFrom: "reachedIn",
+          list: [{ months: 72, allowance: 16 }],
+        },
       },
     ],
     [
-      "a deficit carried",
-      { carryOver: { ...noCarryOver, deficitCarries: true } },
+      "Tiers, a deficit carried and Protected days",
+      {
+        carryOver: {
+          tiers: [
+            { cap: 5, expiryMonths: 3 },
+            { cap: 10, expiryMonths: 12 },
+          ],
+          deficitCarries: true,
+          protectedBy: [{ typeId: "sickness", expiryMonths: 18 }],
+        },
+      },
     ],
-  ])("is refused %s", (_, of) => {
-    expect(read(of)).toMatchObject({
+  ])("comes back with %s", (_, of) => {
+    const whole = { ...settings, counting: { ...counting, ...of } };
+
+    expect(read(of)).toEqual({ ok: true, settings: whole });
+    expect(entryOfRows(rowsOfEntry(whole, "days"))).toEqual(whole);
+    expect(settingsOfChange(changeValueOf(whole, "days"))).toEqual(whole);
+  });
+
+  it("carries over whole days alone, in either Tier", () => {
+    const tiers = (first: number, second: number) => ({
+      carryOver: {
+        ...noCarryOver,
+        tiers: [
+          { cap: first, expiryMonths: 3 },
+          { cap: second, expiryMonths: 12 },
+        ] as const,
+      },
+    });
+    const inWholeDays = expect.stringContaining(
+      "whole calendar days",
+    ) as string;
+
+    expect(read(tiers(2.5, 5))).toMatchObject({
+      ok: false,
+      errors: { carryOverCap: inWholeDays },
+    });
+    expect(read(tiers(5, 0))).toMatchObject({
+      ok: false,
+      errors: { secondTierCap: inWholeDays },
+    });
+  });
+
+  it("is refused a Step in half days", () => {
+    expect(
+      read({
+        allowance: 15,
+        steps: {
+          countFrom: "reachedIn",
+          list: [{ months: 72, allowance: 16.5 }],
+        },
+      }),
+    ).toMatchObject({ ok: false });
+  });
+
+  it("is refused Scheduling rules", () => {
+    expect(
+      read({
+        schedulingRules: [
+          { kind: "mostInOneBlock", length: { amount: 10, unit: "days" } },
+        ],
+      }),
+    ).toMatchObject({
       ok: false,
       errors: { unit: expect.stringContaining("calendar days") as string },
     });
