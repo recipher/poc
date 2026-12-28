@@ -931,6 +931,22 @@ export const copiesToDeleteDetail = transferDetail.extend({
   person: filesPerson,
 });
 
+/**
+ * A `Transfer expiring` Event's `detail`: with who sent it, to be reminded
+ * beside its receiving side.
+ */
+export const transferExpiringDetail = transferDetail.extend({
+  sender: filesPerson,
+});
+
+/**
+ * A `Copies unanswered` Event's `detail`: with the one person it reminds, who
+ * is still on the Transfer's receiving side.
+ */
+export const copiesUnansweredDetail = transferDetail.extend({
+  person: filesPerson,
+});
+
 /** A `Transfer updated` Event's `detail`: which Transfer, and no more. */
 export const transferUpdatedDetail = z.object({
   id: ulid,
@@ -949,6 +965,14 @@ export const fileRequestDetail = z.object({
 /** A `File request edited` Event's `detail`: with whether its date moved. */
 export const fileRequestEditedDetail = fileRequestDetail.extend({
   dueOnMoved: z.boolean(),
+});
+
+/**
+ * A `File request overdue` Event's `detail`: with whether anything its
+ * Counterparty sent answers it, in which case they aren't reminded.
+ */
+export const fileRequestOverdueDetail = fileRequestDetail.extend({
+  answered: z.boolean(),
 });
 
 /** A `File request updated` Event's `detail`: which one, and no more. */
@@ -1242,6 +1266,9 @@ export type TransferDetail = z.infer<typeof transferDetail>;
 export type TransferRefusedDetail = z.infer<typeof transferRefusedDetail>;
 export type TransferRecalledDetail = z.infer<typeof transferRecalledDetail>;
 export type CopiesToDeleteDetail = z.infer<typeof copiesToDeleteDetail>;
+export type TransferExpiringDetail = z.infer<typeof transferExpiringDetail>;
+export type CopiesUnansweredDetail = z.infer<typeof copiesUnansweredDetail>;
+export type FileRequestOverdueDetail = z.infer<typeof fileRequestOverdueDetail>;
 export type TransferUpdatedDetail = z.infer<typeof transferUpdatedDetail>;
 export type FileRequestDetail = z.infer<typeof fileRequestDetail>;
 export type FileRequestEditedDetail = z.infer<typeof fileRequestEditedDetail>;
@@ -1619,6 +1646,24 @@ export const fileRequestDetailTypes = {
    * erased, or a change to a Transfer that answers it.
    */
   updated: "File request updated",
+} as const;
+
+/**
+ * Files' hourly job's reminders, each announced once (ADRs 0074, 0116), for
+ * the Inbox to tell someone of. Apart from the two above, as a reminder
+ * changes no record, so no page is nudged.
+ */
+export const filesReminderDetailTypes = {
+  /** Nothing has answered it, and it's due within 2 days. */
+  fileRequestDueSoon: "File request due soon",
+  /** Still Open after its due date. */
+  fileRequestOverdue: "File request overdue",
+  /** Not Collected, and within 7 days of its last. */
+  transferExpiring: "Transfer expiring",
+  /** Reported 24 hours ago. */
+  reportUnanswered: "Transfer report unanswered",
+  /** One for each person asked 2 days ago who hasn't answered. */
+  copiesUnanswered: "Copies unanswered",
 } as const;
 
 /**
@@ -2024,11 +2069,35 @@ export type FileRequestEvent = { source: typeof filesSource } & (
     }
 );
 
+/** An Event Files' hourly job announces to remind someone (ADR 0074). */
+export type FilesReminderEvent = { source: typeof filesSource } & (
+  | {
+      detailType: typeof filesReminderDetailTypes.fileRequestDueSoon;
+      detail: FileRequestDetail;
+    }
+  | {
+      detailType: typeof filesReminderDetailTypes.fileRequestOverdue;
+      detail: FileRequestOverdueDetail;
+    }
+  | {
+      detailType: typeof filesReminderDetailTypes.transferExpiring;
+      detail: TransferExpiringDetail;
+    }
+  | {
+      detailType: typeof filesReminderDetailTypes.reportUnanswered;
+      detail: TransferDetail;
+    }
+  | {
+      detailType: typeof filesReminderDetailTypes.copiesUnanswered;
+      detail: CopiesUnansweredDetail;
+    }
+);
+
 /**
  * Every Event Files announces. None is a record Event (`isRecordEvent`), and
  * none carries enough for a Copy (ADR 0117).
  */
-export type FilesEvent = TransferEvent | FileRequestEvent;
+export type FilesEvent = TransferEvent | FileRequestEvent | FilesReminderEvent;
 
 /** An Event about a Note added to a Worker or an Account. */
 export type NoteAddedEvent = WorkerNoteAddedEvent | AccountNoteAddedEvent;
@@ -2434,6 +2503,13 @@ const filesSchemas = {
   [fileRequestDetailTypes.edited]: ofFiles(fileRequestEditedDetail),
   [fileRequestDetailTypes.cancelled]: ofFiles(fileRequestDetail),
   [fileRequestDetailTypes.updated]: ofFiles(fileRequestUpdatedDetail),
+  [filesReminderDetailTypes.fileRequestDueSoon]: ofFiles(fileRequestDetail),
+  [filesReminderDetailTypes.fileRequestOverdue]: ofFiles(
+    fileRequestOverdueDetail,
+  ),
+  [filesReminderDetailTypes.transferExpiring]: ofFiles(transferExpiringDetail),
+  [filesReminderDetailTypes.reportUnanswered]: ofFiles(transferDetail),
+  [filesReminderDetailTypes.copiesUnanswered]: ofFiles(copiesUnansweredDetail),
 };
 
 function ofFiles<Schema extends z.ZodType>(schema: Schema) {

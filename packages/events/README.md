@@ -106,13 +106,20 @@ Every `detail` has its own `id`, `by` (who acted, or System), and `transferId` o
 | `Copies not confirmed`                        | `by` can't confirm that they deleted theirs                                                             |                               |
 | `File request made`, `File request cancelled` |                                                                                                         |                               |
 | `File request edited`                         |                                                                                                         | `dueOnMoved`                  |
+| `File request due soon`                       | A reminder: due within 2 days, and nothing has answered it                                              |                               |
+| `File request overdue`                        | A reminder: still Open after its due date                                                               | `answered`                    |
+| `Transfer expiring`                           | A reminder: within 7 days of its last, neither Collected nor Reported                                   | `sender`                      |
+| `Transfer report unanswered`                  | A reminder: Reported 24 hours ago                                                                       |                               |
+| `Copies unanswered`                           | A reminder: one Event for each person asked 2 days ago who hasn't answered and is still on that side    | `person`                      |
 | `Transfer updated`, `File request updated`    | Anything else, for Files' own open pages alone                                                          | (no summary)                  |
 
 - **`sender` and `person`** (`filesPerson`) are the one person the Event is for: their Auth0 `id`, and their `email` now. A recall's `sender` is null when they recalled it themselves.
 - **`toldApart`** is the emails on the receiving side that a `Copies to delete` of their own tells in place of the recall. Leave them out of whom `Transfer recalled` tells.
+- **The reminders** (`filesReminderDetailTypes`) are announced by Files' hourly job, by System, each once ([ADR 0116](../../docs/adr/0116-files-tells-each-person-by-email-unless-they-turn-it-off-never-a-title-and-a-possible-breach-always.md)). They change no record, so they nudge no page.
+- **`answered`** says whether anything the Counterparty sent answers it, so that they aren't chased for it.
 - A change to a Transfer that answers a File request sends `File request updated` too, as that one's page shows it.
 
-They're part of the Shell–App contract, so they change only by adding fields. None is a record Event, as nothing can keep a Copy from them: `subscriberHandler` acknowledges them without calling `receive`. `NudgeForwarder` turns each into a Nudge for Files' pages, by its Transfer's or File request's id alone.
+They're part of the Shell–App contract, so they change only by adding fields. None is a record Event, as nothing can keep a Copy from them: `subscriberHandler` acknowledges them without calling `receive`. `NudgeForwarder` turns each but the reminders into a Nudge for Files' pages, by its Transfer's or File request's id alone.
 
 ## Time Events
 

@@ -1,6 +1,10 @@
 // @vitest-environment node
 import { maintenanceReader, writerPaused } from "@poc/auth/maintenance";
-import { fileRequestDetailTypes, transferDetailTypes } from "@poc/events";
+import {
+  fileRequestDetailTypes,
+  filesReminderDetailTypes,
+  transferDetailTypes,
+} from "@poc/events";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { forwardedNudge, forwarderHandler } from "./forwarder.ts";
@@ -326,15 +330,22 @@ describe("forwardedNudge", () => {
     },
   );
 
-  it("nudges nobody about an Event Files' pages needn't hear", () => {
-    expect(
-      forwardedNudge({
-        source: "poc.files",
-        "detail-type": "Transfer expiring",
-        detail: { id: "01JEVENT000000000000000012", transferId: filesId },
-      }),
-    ).toBeUndefined();
-  });
+  it.each(Object.values(filesReminderDetailTypes))(
+    "nudges nobody about a reminder, %s, which changes no record",
+    (detailType) => {
+      expect(
+        forwardedNudge({
+          source: "poc.files",
+          "detail-type": detailType,
+          detail: {
+            id: "01JEVENT000000000000000012",
+            transferId: filesId,
+            fileRequestId: filesId,
+          },
+        }),
+      ).toBeUndefined();
+    },
+  );
 
   it("nudges nobody about an Event from elsewhere", () => {
     expect(

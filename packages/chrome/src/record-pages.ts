@@ -97,6 +97,10 @@ export const trackPayGroupPage = (id: string): AppPage =>
 export const transferPage = (id: string): AppPage =>
   page("files", `/transfers/${segment(id)}`);
 
+/** A File request's page, in Files, for our staff alone. */
+export const fileRequestPage = (id: string): AppPage =>
+  page("files", `/requests/${segment(id)}`);
+
 /** Where Files opens for our staff: their To do. */
 export const filesToDoPage: AppPage = page("files", "/");
 

@@ -4,6 +4,7 @@ import {
   accountChangesPage,
   accountLegalEntitiesPage,
   accountPage,
+  fileRequestPage,
   filesToDoPage,
   legalEntityPage,
   newLegalEntityPage,
@@ -52,6 +53,7 @@ describe("record pages", () => {
     [trackPayGroupPage("P1"), { app: "track", to: "/pay-groups/P1" }],
     [scheduledPayRunPage("S1"), { app: "track", to: "/schedules/S1" }],
     [transferPage("F1"), { app: "files", to: "/transfers/F1" }],
+    [fileRequestPage("Q1"), { app: "files", to: "/requests/Q1" }],
     [filesToDoPage, { app: "files", to: "/" }],
     [yourFilesPage, { app: "files", to: "/your-files" }],
   ])("addresses %o", (page, expected) => {

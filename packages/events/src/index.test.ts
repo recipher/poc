@@ -55,6 +55,7 @@ import {
   requirementNotYetBookedDetail,
   scheduleDetail,
   fileRequestDetailTypes,
+  filesReminderDetailTypes,
   filesSource,
   trackSource,
   transferDetailTypes,
@@ -1960,7 +1961,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(93);
+    expect(Object.keys(detailSchemas)).toHaveLength(98);
   });
 });
 
@@ -2917,6 +2918,11 @@ describe("Files' Events", () => {
     "File request edited": { ...aboutFileRequest, dueOnMoved: true },
     "File request cancelled": aboutFileRequest,
     "File request updated": { id, by, fileRequestId },
+    "File request due soon": aboutFileRequest,
+    "File request overdue": { ...aboutFileRequest, answered: false },
+    "Transfer expiring": { ...aboutTransfer, sender: person },
+    "Transfer report unanswered": aboutTransfer,
+    "Copies unanswered": { ...aboutTransfer, person },
   } as const;
 
   it("are those ADR 0117 lists, from poc.files", () => {
@@ -2924,6 +2930,7 @@ describe("Files' Events", () => {
       [
         ...Object.values(transferDetailTypes),
         ...Object.values(fileRequestDetailTypes),
+        ...Object.values(filesReminderDetailTypes),
       ].sort(),
     ).toEqual(Object.keys(details).sort());
     for (const detailType of Object.keys(details)) {
