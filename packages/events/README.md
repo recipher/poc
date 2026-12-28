@@ -1,6 +1,6 @@
 # @poc/events
 
-Events: what Worker and Account announce over EventBridge when one of their records changes, so other Apps can keep Copies of them without reading their databases ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md), [ADR 0014](../../docs/adr/0014-apps-share-data-by-events-into-copies.md)), what Holidays, an External App, announces when a Sync finishes ([ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)) and of each Country-year it holds ([ADR 0055](../../docs/adr/0055-holidays-announces-each-country-year-as-a-snapshot-that-replaces-entities-copy-of-it.md)), what Entities, another, announces when a Legal Entity, a Pay group or a Working week changes ([ADR 0044](../../docs/adr/0044-an-external-app-whose-records-others-copy-announces-them-through-an-outbox.md)), what Time, another, announces when a Type or Time off changes (ADR 0044), what Settings announces when a User's Email change is confirmed ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)), and what the Shell announces for each Page view and ended Session ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)). The shapes, the outbox that makes a committed write's Event certain to go out, the publishers and the subscriber handlers.
+Events: what Worker and Account announce over EventBridge when one of their records changes, so other Apps can keep Copies of them without reading their databases ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md), [ADR 0014](../../docs/adr/0014-apps-share-data-by-events-into-copies.md)), what Holidays, an External App, announces when a Sync finishes ([ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)) and of each Country-year it holds ([ADR 0055](../../docs/adr/0055-holidays-announces-each-country-year-as-a-snapshot-that-replaces-entities-copy-of-it.md)), what Entities, another, announces when a Legal Entity, a Pay group or a Working week changes ([ADR 0044](../../docs/adr/0044-an-external-app-whose-records-others-copy-announces-them-through-an-outbox.md)), what Time, another, announces when a Type or Time off changes (ADR 0044), what Files, another, announces of what happened to a Transfer or File request ([ADR 0117](../../docs/adr/0117-files-announces-what-happened-to-a-transfer-never-what-was-in-it.md)), what Settings announces when a User's Email change is confirmed ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)), and what the Shell announces for each Page view and ended Session ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)). The shapes, the outbox that makes a committed write's Event certain to go out, the publishers and the subscriber handlers.
 
 ## Exports
 
@@ -79,6 +79,40 @@ Track, an External App, announces from its own outbox under `poc.track` (`trackS
 `Pay run announced` (`payRunAnnouncedDetailType`, `payRunAnnouncedDetail`) carries the same `detail`, `payRun` always included, for Track's `npm run announce` to fill a Copy ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)). It changes no Pay run, so `NudgeForwarder` nudges no page.
 
 `subscriberHandler` hands `receive` all of these but `Note added` (`isPayRunEvent`). Home keeps a Copy of Pay runs from them, and ignores one without `payRun`.
+
+## Files Events
+
+Files, an External App, announces from its own outbox under `poc.files` (`filesSource`), one named Event for each thing that happened to a **Transfer** or a **File request**, and never what was sent ([ADR 0117](../../docs/adr/0117-files-announces-what-happened-to-a-transfer-never-what-was-in-it.md)). **None carries a title, message, file name, File kind, or a reason or note someone typed**, and only `Transfer became a Misdelivery` says that anything is one: it's for Administrators alone.
+
+Every `detail` has its own `id`, `by` (who acted, or System), and `transferId` or `fileRequestId`. All but the two `… updated` carry a summary too, as things stood once it had happened, and with the names there were then:
+
+- `transfer` (`transferSummary`): `direction` (`out` from our team, `in` from the Counterparty), `counterparty` (`type`, `id`, `name`), `operationsTeam` and `legalEntity` (`id`, `name`, or null), `fileRequestId` (the one it answers, or null), `fileCount`, `status`, `sentAt` and `expiresOn`.
+- `fileRequest` (`fileRequestSummary`): the same three sides, `status`, `dueOn` (or null) and `askedAt`.
+
+`type`, `direction` and `status` are plain strings.
+
+| `detail-type`                                 | When                                                                                                    | Also carries                  |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `Transfer available`                          | Its files can be downloaded                                                                             |                               |
+| `Transfer arrived with no team`               | The same, in place of it, for a Counterparty's that no Operations team has                              |                               |
+| `Transfer refused`                            | Checking refused it                                                                                     | `sender`                      |
+| `Transfer recalled`                           | Recalled once it had been Available                                                                     | `sender` or null, `toldApart` |
+| `Transfer erased`                             | Erased while Available                                                                                  |                               |
+| `Transfer reported`                           | Its receiving side says it isn't for them                                                               |                               |
+| `Transfer report answered`                    | Its sending side says it was right. One that agrees shows as a recall, or as a Misdelivery              |                               |
+| `Transfer became a Misdelivery`               | By its recall, or marked later                                                                          |                               |
+| `Transfer given to a team`                    | Given to the `operationsTeam` it carries, which may see it                                              |                               |
+| `Copies to delete`                            | It became a Misdelivery: one Event for each person who downloaded it and is still on its receiving side | `person`                      |
+| `Copies not confirmed`                        | `by` can't confirm that they deleted theirs                                                             |                               |
+| `File request made`, `File request cancelled` |                                                                                                         |                               |
+| `File request edited`                         |                                                                                                         | `dueOnMoved`                  |
+| `Transfer updated`, `File request updated`    | Anything else, for Files' own open pages alone                                                          | (no summary)                  |
+
+- **`sender` and `person`** (`filesPerson`) are the one person the Event is for: their Auth0 `id`, and their `email` now. A recall's `sender` is null when they recalled it themselves.
+- **`toldApart`** is the emails on the receiving side that a `Copies to delete` of their own tells in place of the recall. Leave them out of whom `Transfer recalled` tells.
+- A change to a Transfer that answers a File request sends `File request updated` too, as that one's page shows it.
+
+They're part of the Shell–App contract, so they change only by adding fields. None is a record Event, as nothing can keep a Copy from them: `subscriberHandler` acknowledges them without calling `receive`. `NudgeForwarder` turns each into a Nudge for Files' pages, by its Transfer's or File request's id alone.
 
 ## Time Events
 

@@ -74,5 +74,5 @@ What an **App** announces so that other **Apps**, or its own open pages, can act
 _Avoid_: Message, notification
 
 **Nudge**:
-An **App** telling its open pages that a **Worker**, **Account** or **Legal Entity** they may show has changed, or, in Time, that a **Worker**'s **Time off** or **Timesheet** has, or, in Track and Home, that a **Pay run** has, or, in Home, that a **Pay group** has, so that they fetch it again. It carries no data. Unlike an **Event**, it goes from an **App** to its own pages, not between **Apps**, and one can be lost.
+An **App** telling its open pages that a **Worker**, **Account** or **Legal Entity** they may show has changed, or, in Time, that a **Worker**'s **Time off** or **Timesheet** has, or, in Track and Home, that a **Pay run** has, or, in Files, that a **Transfer** or **File request** has, or, in Home, that a **Pay group** has, so that they fetch it again. It carries no data. Unlike an **Event**, it goes from an **App** to its own pages, not between **Apps**, and one can be lost.
 _Avoid_: Notification, push, live update, message

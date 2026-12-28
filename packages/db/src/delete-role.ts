@@ -18,9 +18,10 @@ export interface DeleteRole {
 interface TableGrants {
   /**
    * The columns it may read. Postgres lets a role filter what it deletes or
-   * updates only on columns it may `SELECT`, so list those, and no others.
+   * updates only on columns it may `SELECT`, so list those, and no others:
+   * none for a table it only adds to, such as an `outbox`.
    */
-  select: string[];
+  select?: string[];
   /** Whether it may delete rows. */
   delete?: true;
   /**
@@ -90,7 +91,7 @@ function privileges({ select, update, insert, delete: deletes }: TableGrants) {
   const columns = (names: string[]) =>
     sql.join(names.map((name) => sql.id(name)));
   return [
-    sql`select (${columns(select)})`,
+    ...(select ? [sql`select (${columns(select)})`] : []),
     ...(update ? [sql`update (${columns(update)})`] : []),
     ...(insert ? [sql`insert`] : []),
     ...(deletes ? [sql`delete`] : []),

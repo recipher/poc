@@ -143,6 +143,7 @@ describe("a delete role's step", () => {
       .addColumn("words", "text")
       .addColumn("secret", "text")
       .execute();
+    await owner.schema.createTable("posted").addColumn("id", "text").execute();
     await grantDeleteRole(
       owner,
       {
@@ -159,6 +160,7 @@ describe("a delete role's step", () => {
         tables: {
           things: { select: ["id"], delete: true },
           notes: { select: ["id"], update: ["words"], insert: true },
+          posted: { insert: true },
           not_yet: { select: ["id"], delete: true },
         },
       },
@@ -166,12 +168,14 @@ describe("a delete role's step", () => {
     );
     const job = (await testDb<FixtureDatabase>({ role })).withTables<{
       notes: { id: string; words: string; secret: string };
+      posted: { id: string };
     }>();
 
     await job
       .insertInto("notes")
       .values({ id: "1", words: "a", secret: "b" })
       .execute();
+    await job.insertInto("posted").values({ id: "1" }).execute();
     await job
       .updateTable("notes")
       .set({ words: "c" })
@@ -182,6 +186,7 @@ describe("a delete role's step", () => {
 
     for (const refused of [
       job.selectFrom("notes").select("secret"),
+      job.selectFrom("posted").select("id"),
       job.updateTable("notes").set({ secret: "d" }),
       job.deleteFrom("notes"),
       job.selectFrom("things").select("name"),

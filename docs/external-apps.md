@@ -152,7 +152,7 @@ Under `sst dev` there's no cluster: `<App>Database` points at the local containe
 
 ## Announcing through an outbox
 
-An App whose records others copy announces them on the platform's Bus through an outbox, as a Platform App does, since a lost Event would leave a Copy stale for good ([ADR 0044](adr/0044-an-external-app-whose-records-others-copy-announces-them-through-an-outbox.md)), in `@poc/events`' shapes ([ADR 0028](adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), with the outbox, drain and sweep from the vendored `@poc/events/server`:
+An App whose records others copy, or, as Files, whose people have to be told what happened, announces them on the platform's Bus through an outbox, as a Platform App does, since a lost Event would leave a Copy stale for good ([ADR 0044](adr/0044-an-external-app-whose-records-others-copy-announces-them-through-an-outbox.md)), in `@poc/events`' shapes ([ADR 0028](adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), with the outbox, drain and sweep from the vendored `@poc/events/server`:
 
 - **Each write** adds its Change and its Event to the `outbox` in the transaction that writes the row, so a refused or failed write announces nothing, and one that changes nothing records and announces nothing. Once it commits, the request drains the outbox to `publisher` (`app/lib/publisher.server.ts`, `eventBridgePublisher` on the linked `Bus`), waiting about 2 s at most and never failing the write: what it couldn't publish stays in the outbox.
 - **`<App>OutboxSweep`** (`db/sweep.ts`, declared in `infra/database.ts`) drains what's left, as `<slug>_app`, daily while the cluster's `minCapacity` is `0 ACU` and every minute once it's raised. A run that can't publish fails, and its Events wait for the next.
@@ -254,7 +254,7 @@ npm run e2e
 
 ## The vendored `@poc/*` packages
 
-Each App depends on the `@poc/*` packages it needs (`@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`, `@poc/history`, `@poc/events`, `@poc/fga`, for Time `@poc/nudge`, and `@poc/tools` once it offers the Assistant Tools), and, as a dev dependency, `@poc/stub`, as `npm pack` tarballs in `vendor/`, referenced as `file:vendor/poc-<name>-0.1.0-<sha>.tgz`, all from one platform commit (`PACKAGES` in the platform's `scripts/pack-poc.ts` lists them), whose full sha is in their names ([Packing](development/apps.md#packing)). They hold raw `.ts` and `.tsx` source with no build step: Vite inlines them, and the lockfile's integrity hashes pin them.
+Each App depends on the `@poc/*` packages it needs (`@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`, `@poc/history`, `@poc/events`, `@poc/fga`, `@poc/nudge` where its pages hear Nudges, and `@poc/tools` once it offers the Assistant Tools), and, as a dev dependency, `@poc/stub`, as `npm pack` tarballs in `vendor/`, referenced as `file:vendor/poc-<name>-0.1.0-<sha>.tgz`, all from one platform commit (`PACKAGES` in the platform's `scripts/pack-poc.ts` lists them), whose full sha is in their names ([Packing](development/apps.md#packing)). They hold raw `.ts` and `.tsx` source with no build step: Vite inlines them, and the lockfile's integrity hashes pin them.
 
 - **`vendor/` changes only by re-vendoring**, and a `@poc/*` package is installed no other way.
 - **Styles:** the root imports `@poc/ui/globals.css`. Its `@source` lines are relative, so Tailwind finds the classes in the vendored `@poc/ui` and `@poc/chrome` under `node_modules/@poc/`, as well as the App's own.

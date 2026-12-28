@@ -1,6 +1,8 @@
 import {
   accountNoteAddedDetail,
   accountRecord,
+  fileRequestDetailTypes,
+  filesSource,
   isNoteAddedEvent,
   isOwningAppAnnouncedEvent,
   timeOffDetailTypes,
@@ -10,6 +12,7 @@ import {
   timeSource,
   trackDetailTypes,
   trackSource,
+  transferDetailTypes,
   workerNoteAddedDetail,
   workerRecord,
   workingPatternDetailTypes,
@@ -139,12 +142,45 @@ function trackNudge(detailType: string, detail: unknown): Nudged | undefined {
 }
 
 /**
+ * What each kind of record Files announces is nudged as, and where an Event
+ * names it. Only the id is checked.
+ */
+const filesNudges = [
+  {
+    kind: "transfer",
+    detailTypes: new Set<string>(Object.values(transferDetailTypes)),
+    ids: z
+      .object({ transferId: z.string() })
+      .transform(({ transferId }) => transferId),
+  },
+  {
+    kind: "file-request",
+    detailTypes: new Set<string>(Object.values(fileRequestDetailTypes)),
+    ids: z
+      .object({ fileRequestId: z.string() })
+      .transform(({ fileRequestId }) => fileRequestId),
+  },
+] as const;
+
+/**
+ * The Nudge for Files' pages about a Files Event (ADRs 0068, 0117), by the
+ * id of its Transfer or File request alone.
+ */
+function filesNudge(detailType: string, detail: unknown): Nudged | undefined {
+  const named = filesNudges.find((each) => each.detailTypes.has(detailType));
+  const id = named?.ids.safeParse(detail);
+  if (!named || !id?.success) return undefined;
+  return { app: "files", nudge: { kind: named.kind, id: id.data } };
+}
+
+/**
  * The Nudge for the owning App's pages about the record an Event announces,
  * or a Note was added to, or `undefined` for an Event from no owning App,
  * one with no record id, or `Account announced` or `Worker announced`, which
  * change no record (ADR 0045), so no page need refetch. Time's Time off
  * Events and Timesheet day saves nudge Time's pages about their Worker,
- * and Track's Events Track's pages about their Pay run (ADR 0068).
+ * Track's Events Track's pages about their Pay run, and Files' Events Files'
+ * pages about their Transfer or File request (ADR 0068).
  */
 export function forwardedNudge({
   source,
@@ -153,6 +189,7 @@ export function forwardedNudge({
 }: ForwardedEnvelope): Nudged | undefined {
   if (source === timeSource) return timeNudge(detailType, detail);
   if (source === trackSource) return trackNudge(detailType, detail);
+  if (source === filesSource) return filesNudge(detailType, detail);
   if (!Object.hasOwn(kindBySource, source)) return undefined;
   if (isOwningAppAnnouncedEvent({ source, detailType })) return undefined;
   const kind = kindBySource[source as keyof typeof kindBySource];
@@ -167,7 +204,7 @@ export function forwardedNudge({
 
 /**
  * The forwarder's Lambda handler, on the Bus filtered on the owning Apps'
- * sources, Time's and Track's: publishes each Event as a Nudge on the topic of the
+ * sources, Time's, Track's and Files': publishes each Event as a Nudge on the topic of the
  * App whose pages show its record. An Event
  * goes out only after its write commits, so the owning App's pages refetch
  * committed data. A failed publish is logged and swallowed, so EventBridge

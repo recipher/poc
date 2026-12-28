@@ -54,7 +54,10 @@ import {
   timesheetDayRecord,
   requirementNotYetBookedDetail,
   scheduleDetail,
+  fileRequestDetailTypes,
+  filesSource,
   trackSource,
+  transferDetailTypes,
   trackDetailTypes,
   payRunAnnouncedDetailType,
   payRunDetail,
@@ -1957,7 +1960,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(77);
+    expect(Object.keys(detailSchemas)).toHaveLength(93);
   });
 });
 
@@ -2858,4 +2861,105 @@ describe("Track's Events", () => {
       ).toBe(false);
     }
   });
+});
+
+describe("Files' Events", () => {
+  const id = "01KH00000000000000000000F1";
+  const transferId = "01KH00000000000000000000F2";
+  const fileRequestId = "01KH00000000000000000000F3";
+  const named = (name: string) => ({ id: "01KH00000000000000000000F4", name });
+  const sides = {
+    counterparty: { type: "worker", ...named("Oliver Bennett") },
+    operationsTeam: named("UK Payroll Team"),
+    legalEntity: null,
+  };
+  const transfer = {
+    direction: "out",
+    ...sides,
+    fileRequestId: null,
+    fileCount: 2,
+    status: "available",
+    sentAt: "2027-01-10T12:00:00.000Z",
+    expiresOn: "2027-04-10",
+  };
+  const fileRequest = {
+    ...sides,
+    status: "open",
+    dueOn: null,
+    askedAt: "2027-01-10T12:00:00.000Z",
+  };
+  const person = { id: "auth0|oliver", email: "oliver@example.com" };
+  const aboutTransfer = { id, by, transferId, transfer };
+  const aboutFileRequest = { id, by, fileRequestId, fileRequest };
+
+  /** Every Event Files announces, as it carries it. */
+  const details = {
+    "Transfer available": aboutTransfer,
+    "Transfer arrived with no team": {
+      ...aboutTransfer,
+      transfer: { ...transfer, operationsTeam: null },
+    },
+    "Transfer refused": { ...aboutTransfer, sender: person },
+    "Transfer recalled": {
+      ...aboutTransfer,
+      sender: null,
+      toldApart: [person.email],
+    },
+    "Transfer erased": aboutTransfer,
+    "Transfer reported": aboutTransfer,
+    "Transfer report answered": aboutTransfer,
+    "Transfer became a Misdelivery": aboutTransfer,
+    "Transfer given to a team": aboutTransfer,
+    "Copies to delete": { ...aboutTransfer, person },
+    "Copies not confirmed": aboutTransfer,
+    "Transfer updated": { id, by, transferId },
+    "File request made": aboutFileRequest,
+    "File request edited": { ...aboutFileRequest, dueOnMoved: true },
+    "File request cancelled": aboutFileRequest,
+    "File request updated": { id, by, fileRequestId },
+  } as const;
+
+  it("are those ADR 0117 lists, from poc.files", () => {
+    expect(
+      [
+        ...Object.values(transferDetailTypes),
+        ...Object.values(fileRequestDetailTypes),
+      ].sort(),
+    ).toEqual(Object.keys(details).sort());
+    for (const detailType of Object.keys(details)) {
+      expect(
+        detailSchemas[detailType as keyof typeof detailSchemas].source,
+      ).toBe("poc.files");
+    }
+  });
+
+  it.each(Object.entries(details))(
+    "%s carries only what may be said, and no Copy is kept of it",
+    (detailType, detail) => {
+      const { schema } = detailSchemas[detailType as keyof typeof details];
+      expect(schema.parse(detail)).toEqual(detail);
+      // Whatever a publisher added by mistake goes no further.
+      const typed = {
+        title: "Secret",
+        message: "Secret",
+        kinds: ["payslip"],
+        files: ["secret.pdf"],
+        reason: "Secret",
+        note: "Secret",
+      };
+      expect(
+        JSON.stringify(
+          schema.parse({
+            ...detail,
+            ...typed,
+            transfer: { ...transfer, ...typed },
+            fileRequest: { ...fileRequest, ...typed },
+          }),
+        ),
+      ).not.toMatch(/secret|payslip/i);
+      expect(
+        isRecordEvent({ source: filesSource, detailType, detail } as BusEvent),
+      ).toBe(false);
+    },
+  );
 });

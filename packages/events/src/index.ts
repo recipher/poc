@@ -11,8 +11,9 @@
 // can't start one it was asked for (ADR 0042), what Time, another
 // External App, announces when a Type, Time off or a Timesheet day changes
 // (ADR 0044), a Carry-over is about to expire (ADR 0074) or a
-// Requirement is still not booked, and
-// what the Shell announces for each Page view (ADR 0037). Shapes only, safe to import anywhere;
+// Requirement is still not booked, what Files, another, announces of what
+// happened to a Transfer or a File request, never what was in it (ADR
+// 0117), and what the Shell announces for each Page view (ADR 0037). Shapes only, safe to import anywhere;
 // publishing is in `@poc/events/server`.
 //
 // A shape changes only by adding fields, which receivers treat as optional;
@@ -842,6 +843,121 @@ export const payRunNoteAddedDetail = z.object({
   payRunId: ulid,
 });
 
+/** Something a Files Event names: its id, and its name at the time. */
+const named = z.object({ id: ulid, name: z.string() });
+
+/**
+ * The two sides of a Transfer or a File request, by the names they had: the
+ * Counterparty (`type` is a plain string: `worker`, `account` or
+ * `payroll_provider`), the Operations team that has it now, null for none,
+ * and the Legal Entity it's about, null for none. Never who's on them: the
+ * Inbox asks FGA.
+ */
+const sides = {
+  counterparty: named.extend({ type: z.string() }),
+  operationsTeam: named.nullable(),
+  legalEntity: named.nullable(),
+};
+
+/**
+ * What a Files Event says of a Transfer (ADR 0117), once what it's about has
+ * happened. Never a title, message, file name, File kind, reason or note,
+ * nor that it's a Misdelivery: a receiving side is told from this.
+ */
+export const transferSummary = z.object({
+  /** `out` from our Operations team, `in` from the Counterparty. */
+  direction: z.string(),
+  ...sides,
+  /** The File request it answers, or null. */
+  fileRequestId: ulid.nullable(),
+  /** How many files it has. */
+  fileCount: z.int().positive(),
+  /** Its Transfer status, a plain string, such as `available`. */
+  status: z.string(),
+  sentAt: z.iso.datetime(),
+  /** The last day it can be downloaded, in UK time. */
+  expiresOn: z.iso.date(),
+});
+
+/**
+ * What a Files Event says of a File request (ADR 0117), once what it's about
+ * has happened. Never its title or the File kinds it asks for.
+ */
+export const fileRequestSummary = z.object({
+  ...sides,
+  /** Its status, a plain string: `open`, `completed` or `cancelled`. */
+  status: z.string(),
+  /** The day it's due, or null for none. */
+  dueOn: z.iso.date().nullable(),
+  askedAt: z.iso.datetime(),
+});
+
+/** One person a Files Event is for: their Auth0 id, and their email now. */
+export const filesPerson = z.object({ id: z.string(), email: z.string() });
+
+/**
+ * The `detail` of an Event about a Transfer for a whole side, or for
+ * Administrators: its own id, who acted (System when nobody did), the
+ * Transfer's id, and what may be said of it.
+ */
+export const transferDetail = z.object({
+  id: ulid,
+  by: author,
+  transferId: ulid,
+  transfer: transferSummary,
+});
+
+/** A `Transfer refused` Event's `detail`: with who sent it, to be told. */
+export const transferRefusedDetail = transferDetail.extend({
+  sender: filesPerson,
+});
+
+/**
+ * A `Transfer recalled` Event's `detail`. `sender` is who sent it, when
+ * someone else recalled it, and null otherwise. `toldApart` is the emails
+ * on its receiving side who get an Event of their own in place of this one,
+ * `Copies to delete`: leave them out.
+ */
+export const transferRecalledDetail = transferDetail.extend({
+  sender: filesPerson.nullable(),
+  toldApart: z.array(z.string()),
+});
+
+/**
+ * A `Copies to delete` Event's `detail`: with the one person on the
+ * Transfer's receiving side it asks to delete the copies they downloaded.
+ */
+export const copiesToDeleteDetail = transferDetail.extend({
+  person: filesPerson,
+});
+
+/** A `Transfer updated` Event's `detail`: which Transfer, and no more. */
+export const transferUpdatedDetail = z.object({
+  id: ulid,
+  by: author,
+  transferId: ulid,
+});
+
+/** The `detail` of an Event about a File request, for its Counterparty. */
+export const fileRequestDetail = z.object({
+  id: ulid,
+  by: author,
+  fileRequestId: ulid,
+  fileRequest: fileRequestSummary,
+});
+
+/** A `File request edited` Event's `detail`: with whether its date moved. */
+export const fileRequestEditedDetail = fileRequestDetail.extend({
+  dueOnMoved: z.boolean(),
+});
+
+/** A `File request updated` Event's `detail`: which one, and no more. */
+export const fileRequestUpdatedDetail = z.object({
+  id: ulid,
+  by: author,
+  fileRequestId: ulid,
+});
+
 /**
  * How a Sync ended: every Country done, some failed, or stopped. A new
  * outcome can't be added to a receiver one deploy behind, so it's a new
@@ -1119,6 +1235,17 @@ export type PayRunDetail = z.infer<typeof payRunDetail>;
 export type PayRunAnnouncedDetail = z.infer<typeof payRunAnnouncedDetail>;
 export type MilestoneChangedDetail = z.infer<typeof milestoneChangedDetail>;
 export type PayRunNoteAddedDetail = z.infer<typeof payRunNoteAddedDetail>;
+export type TransferSummary = z.infer<typeof transferSummary>;
+export type FileRequestSummary = z.infer<typeof fileRequestSummary>;
+export type FilesPerson = z.infer<typeof filesPerson>;
+export type TransferDetail = z.infer<typeof transferDetail>;
+export type TransferRefusedDetail = z.infer<typeof transferRefusedDetail>;
+export type TransferRecalledDetail = z.infer<typeof transferRecalledDetail>;
+export type CopiesToDeleteDetail = z.infer<typeof copiesToDeleteDetail>;
+export type TransferUpdatedDetail = z.infer<typeof transferUpdatedDetail>;
+export type FileRequestDetail = z.infer<typeof fileRequestDetail>;
+export type FileRequestEditedDetail = z.infer<typeof fileRequestEditedDetail>;
+export type FileRequestUpdatedDetail = z.infer<typeof fileRequestUpdatedDetail>;
 export type SyncOutcome = (typeof syncOutcomes)[number];
 export type SyncFailureReason = (typeof syncFailureReasons)[number];
 export type SyncFinishedDetail = z.infer<typeof syncFinishedDetail>;
@@ -1197,6 +1324,8 @@ export const entitiesSource = "poc.entities";
 export const timeSource = "poc.time";
 /** Track's Events' `source` (ADR 0044). */
 export const trackSource = "poc.track";
+/** Files' Events' `source` (ADR 0117). */
+export const filesSource = "poc.files";
 /** Settings' Events' `source`. */
 export const settingsSource = "poc.settings";
 /** The Shell's Events' `source`, which Service's subscriber hears (ADR 0037). */
@@ -1449,6 +1578,48 @@ export const trackDetailTypes = {
  * as it changes no Pay run, so no page is nudged.
  */
 export const payRunAnnouncedDetailType = "Pay run announced";
+
+/**
+ * Files' Events about a Transfer or its copies, from its outbox, each named
+ * for what happened (ADR 0117). All but `Transfer updated` are for the Inbox
+ * to tell someone of, and every one nudges Files' own pages. Who hears each
+ * is ADR 0116's.
+ */
+export const transferDetailTypes = {
+  /** Its receiving side can download it. */
+  available: "Transfer available",
+  /** Instead, for one of a Counterparty's that no Operations team has. */
+  arrivedWithNoTeam: "Transfer arrived with no team",
+  refused: "Transfer refused",
+  /** Recalled once it had been Available. */
+  recalled: "Transfer recalled",
+  /** Erased while it was Available. */
+  erased: "Transfer erased",
+  reported: "Transfer reported",
+  /** Its sending side says it was right. One that agrees isn't announced so. */
+  reportAnswered: "Transfer report answered",
+  /** For Administrators alone: its receiving side is never told so. */
+  misdelivered: "Transfer became a Misdelivery",
+  givenToTeam: "Transfer given to a team",
+  /** One for each person who downloaded it and is still on that side. */
+  copiesToDelete: "Copies to delete",
+  /** Someone can't confirm that they deleted theirs, by whom it's `by`. */
+  copiesNotConfirmed: "Copies not confirmed",
+  /** Anything else, for Files' own open pages alone. */
+  updated: "Transfer updated",
+} as const;
+
+/** Files' Events about a File request, as `transferDetailTypes`. */
+export const fileRequestDetailTypes = {
+  made: "File request made",
+  edited: "File request edited",
+  cancelled: "File request cancelled",
+  /**
+   * Anything else, for Files' own open pages alone: Completed, its title
+   * erased, or a change to a Transfer that answers it.
+   */
+  updated: "File request updated",
+} as const;
 
 /**
  * Worker's and Account's Events about a record's Notes, not the record
@@ -1805,6 +1976,60 @@ export type TrackEvent =
   | MilestoneChangedEvent
   | PayRunNoteAddedEvent;
 
+/** The names of `transferDetailTypes` whose Events carry `transferDetail`. */
+export type TransferHappening = Exclude<
+  keyof typeof transferDetailTypes,
+  "refused" | "recalled" | "copiesToDelete" | "updated"
+>;
+
+/** An Event Files announces about a Transfer or its copies. */
+export type TransferEvent = { source: typeof filesSource } & (
+  | {
+      detailType: (typeof transferDetailTypes)[TransferHappening];
+      detail: TransferDetail;
+    }
+  | {
+      detailType: typeof transferDetailTypes.refused;
+      detail: TransferRefusedDetail;
+    }
+  | {
+      detailType: typeof transferDetailTypes.recalled;
+      detail: TransferRecalledDetail;
+    }
+  | {
+      detailType: typeof transferDetailTypes.copiesToDelete;
+      detail: CopiesToDeleteDetail;
+    }
+  | {
+      detailType: typeof transferDetailTypes.updated;
+      detail: TransferUpdatedDetail;
+    }
+);
+
+/** An Event Files announces about a File request. */
+export type FileRequestEvent = { source: typeof filesSource } & (
+  | {
+      detailType:
+        | typeof fileRequestDetailTypes.made
+        | typeof fileRequestDetailTypes.cancelled;
+      detail: FileRequestDetail;
+    }
+  | {
+      detailType: typeof fileRequestDetailTypes.edited;
+      detail: FileRequestEditedDetail;
+    }
+  | {
+      detailType: typeof fileRequestDetailTypes.updated;
+      detail: FileRequestUpdatedDetail;
+    }
+);
+
+/**
+ * Every Event Files announces. None is a record Event (`isRecordEvent`), and
+ * none carries enough for a Copy (ADR 0117).
+ */
+export type FilesEvent = TransferEvent | FileRequestEvent;
+
 /** An Event about a Note added to a Worker or an Account. */
 export type NoteAddedEvent = WorkerNoteAddedEvent | AccountNoteAddedEvent;
 
@@ -1967,6 +2192,7 @@ export type BusEvent =
   | ScheduleEvent
   | TimeEvent
   | TrackEvent
+  | FilesEvent
   | NoteAddedEvent
   | HolidaysEvent
   | CountryYearSnapshotEvent
@@ -2190,6 +2416,30 @@ export function isNoteAddedEvent(event: {
   );
 }
 
+/** Files' part of `detailSchemas`. */
+const filesSchemas = {
+  [transferDetailTypes.available]: ofFiles(transferDetail),
+  [transferDetailTypes.arrivedWithNoTeam]: ofFiles(transferDetail),
+  [transferDetailTypes.refused]: ofFiles(transferRefusedDetail),
+  [transferDetailTypes.recalled]: ofFiles(transferRecalledDetail),
+  [transferDetailTypes.erased]: ofFiles(transferDetail),
+  [transferDetailTypes.reported]: ofFiles(transferDetail),
+  [transferDetailTypes.reportAnswered]: ofFiles(transferDetail),
+  [transferDetailTypes.misdelivered]: ofFiles(transferDetail),
+  [transferDetailTypes.givenToTeam]: ofFiles(transferDetail),
+  [transferDetailTypes.copiesToDelete]: ofFiles(copiesToDeleteDetail),
+  [transferDetailTypes.copiesNotConfirmed]: ofFiles(transferDetail),
+  [transferDetailTypes.updated]: ofFiles(transferUpdatedDetail),
+  [fileRequestDetailTypes.made]: ofFiles(fileRequestDetail),
+  [fileRequestDetailTypes.edited]: ofFiles(fileRequestEditedDetail),
+  [fileRequestDetailTypes.cancelled]: ofFiles(fileRequestDetail),
+  [fileRequestDetailTypes.updated]: ofFiles(fileRequestUpdatedDetail),
+};
+
+function ofFiles<Schema extends z.ZodType>(schema: Schema) {
+  return { source: filesSource, schema };
+}
+
 /**
  * Each known `detail-type`'s `source`, or `source`s for one more than one
  * App announces, and the schema its `detail` must pass, for a receiver to
@@ -2311,6 +2561,7 @@ export const detailSchemas = {
     source: trackSource,
     schema: payRunNoteAddedDetail,
   },
+  ...filesSchemas,
   [noteDetailTypes.workerNoteAdded]: {
     source: workerSource,
     schema: workerNoteAddedDetail,
@@ -2351,7 +2602,7 @@ export const detailSchemas = {
     source: shellSource,
     schema: sessionEndedDetail,
   },
-} as {
+} as typeof filesSchemas & {
   [T in typeof accountAnnouncedDetailType]: {
     source: typeof accountSource;
     schema: typeof accountDetail;
