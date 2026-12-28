@@ -7,6 +7,12 @@
 import type { Author } from "@poc/db";
 
 import { isSameCase, type OneAmountSetting } from "./cases.ts";
+import {
+  type CountedIn,
+  countsAlike,
+  dayCountOf,
+  dayCountText,
+} from "./day-counts.ts";
 import { lastDayWithin, shortDayText } from "./days.ts";
 import { blocksText, type Deadline, deadlineText } from "./deadlines.ts";
 import {
@@ -179,7 +185,8 @@ export const caseKeptStart = "What it’s for can’t be changed now";
 /**
  * Why an Occasion's Case can't be changed: its Type doesn't count per
  * Occasion today (`notPerOccasion`), or lists no Cases (`noCases`), or
- * counts in another unit than the one it fixed (`unitDiffers`).
+ * counts in another unit than the one it fixed, or by another Day count
+ * (`unitDiffers`).
  */
 export type CaseKept = "notPerOccasion" | "noCases" | "unitDiffers";
 
@@ -190,13 +197,20 @@ export type CaseKept = "notPerOccasion" | "noCases" | "unitDiffers";
  * Policy's order, or why there are none.
  */
 export function casesToChangeTo(
-  { unit, caseName }: FixedOccasionSetting,
+  setting: FixedOccasionSetting,
   fresh: readonly FixedOccasionSetting[] | undefined,
 ): { others: FixedOccasionSetting[] } | { kept: CaseKept } {
   if (fresh === undefined) return { kept: "notPerOccasion" };
   const listed = fresh.filter((one) => one.caseName !== undefined);
   if (listed.length === 0) return { kept: "noCases" };
-  if (listed.some((one) => one.unit !== unit)) return { kept: "unitDiffers" };
+  if (
+    listed.some(
+      (one) => one.unit !== setting.unit || !countsAlike(one, setting),
+    )
+  ) {
+    return { kept: "unitDiffers" };
+  }
+  const { caseName } = setting;
   return {
     others: listed.filter(
       (one) => caseName === undefined || !isSameCase(one.caseName!, caseName),
@@ -206,13 +220,13 @@ export function casesToChangeTo(
 
 /**
  * Why an Occasion's Case can't be changed, in words, where someone may look
- * for how: `unit` is what it fixed, `fresh` what its Type, `typeName`, would
- * fix today.
+ * for how: `counts` is what it fixed, `fresh` what its Type, `typeName`,
+ * would fix today.
  */
 export function caseKeptText(
   kept: CaseKept,
   typeName: string,
-  unit: OccasionUnit,
+  counts: CountedIn & { unit: OccasionUnit },
   fresh: readonly FixedOccasionSetting[] = [],
 ) {
   switch (kept) {
@@ -221,8 +235,13 @@ export function caseKeptText(
     case "noCases":
       return `${caseKeptStart}: ${typeName} no longer has a choice of what it’s for.`;
     case "unitDiffers": {
-      const today = fresh[0]?.unit;
-      return `${caseKeptStart}: it counts in ${countedIn[unit]}, and ${typeName} now counts in ${today ? countedIn[today] : "something else"}. To correct it, cancel its Time off and enter it again for something new.`;
+      const [today] = fresh;
+      const [was, now] = [dayCountOf(counts), dayCountOf(today ?? {})];
+      const why =
+        was && now
+          ? `it counts ${dayCountText(was)}, and ${typeName} now counts ${dayCountText(now)}`
+          : `it counts in ${countedIn[counts.unit]}, and ${typeName} now counts in ${today ? countedIn[today.unit] : "something else"}`;
+      return `${caseKeptStart}: ${why}. To correct it, cancel its Time off and enter it again for something new.`;
     }
   }
 }

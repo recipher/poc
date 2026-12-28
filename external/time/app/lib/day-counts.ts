@@ -172,3 +172,12 @@ export const dayCountFrom = ({
     : dayCount === "exceptHolidays"
       ? { days: dayCount }
       : { days: dayCount, restDay: restDay ?? usualRestDay };
+
+/** What a row counts in, by the `unit` and Day count its columns hold. */
+export const countedInFrom = <U extends Unit>({
+  unit,
+  ...columns
+}: { unit: U } & DayCountColumns): { unit: U; dayCount?: DayCount } => ({
+  unit,
+  ...dayCountField(dayCountOf({ unit, dayCount: dayCountFrom(columns) })),
+});

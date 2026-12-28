@@ -1,7 +1,6 @@
 import type { Resolved } from "../../lib/effective-policy";
 import type { OccasionCase } from "../../lib/cases";
 import {
-  type ArrivalUnit,
   heldInMinutes,
   type OccasionUnit,
   perYearOf,
@@ -18,15 +17,6 @@ export type NamedPolicy = GridLayer;
 /** A Policy's name as a dialog's title says it: "the Default Policy", "Netherlands". */
 export const titleName = (policy: NamedPolicy) =>
   policy.country === null ? "the Default Policy" : policy.name;
-
-/** `unit` where a Type counted per Arrival may be in it, else Working days. */
-export const arrivalUnitOf = (unit: Unit): ArrivalUnit =>
-  ({
-    days: "days" as const,
-    hours: "hours" as const,
-    weeks: "weeks" as const,
-    calendarDays: "days" as const,
-  })[unit];
 
 /** The protecting Types' fields among a form's `values`. */
 export const sentProtectors = (values: Record<string, string>) =>

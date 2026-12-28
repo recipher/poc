@@ -272,6 +272,7 @@ const perOccasion: SaysOf<"occasion"> = {
     ];
   },
   unit: unitLine,
+  dayCount: saidElsewhere,
   proRate: ({ proRate, unit }) =>
     line("Pro-rating", !countsEveryDay(unit) && proRateText(proRate)),
 };
@@ -280,6 +281,7 @@ const perArrival: SaysOf<"arrival"> = {
   allowance: allowanceLine,
   allowanceForSeveral: saidElsewhere,
   unit: unitLine,
+  dayCount: saidElsewhere,
   window: ({ window }) => line("Window", windowText(window)),
   mostBlocks: blocksLine,
 };

@@ -36,10 +36,10 @@ const countingChoices = [
 
 /**
  * How a Type counts and what it's counted in, as the Type dialog asks
- * them: days, hours, but per Arrival calendar days, or, per Occasion or per
- * Arrival, weeks; or, counted per neither of those two, below the Default, as
- * the layers above have it. Leaving its unit to them or not, one of the
- * others in calendar days says which of them count too.
+ * them: days, hours, calendar days, or, per Occasion or per Arrival, weeks;
+ * or, counted per neither of those two, below the Default, as the layers
+ * above have it. Leaving its unit to them or not, one in calendar days says
+ * which of them count too.
  */
 export function CountingFields({
   counts,
@@ -73,7 +73,7 @@ export function CountingFields({
     leaveYear: leaveYearUnits,
     rolling: leaveYearUnits,
     occasion: occasionUnits,
-    arrival: ["days", "hours", "weeks"] as const,
+    arrival: occasionUnits,
   }[counts] satisfies readonly Unit[];
   // Never a unit it couldn't set itself.
   const inheritable =
@@ -161,7 +161,7 @@ export function CountingFields({
           <p className="text-xs font-medium text-destructive">{errors.unit}</p>
         )}
       </fieldset>
-      {!setsOwnUnit(counts) && unit === "calendarDays" && (
+      {unit === "calendarDays" && (
         <DayCountField initial={dayCount} values={values} errors={errors} />
       )}
     </>
