@@ -1,0 +1,18 @@
+# A Country template is adopted by an Administrator, and never changes a Policy
+
+Status: Proposed
+
+We have researched the statutory minimum leave of 114 **Countries** ([the report](../research/country-leave.md)) so that an **Administrator** needn't start each **Country Policy** from nothing. A Country Policy changes its **Workers'** **Entitlements** the moment it exists, and none of this has been legally reviewed. **So each Country's figures are a Country template, kept in Time's code, one file a Country, with its sources, the date checked and what it can't hold. In production a template is in force for nobody until an Administrator adopts it, which copies it into an ordinary Country Policy that is theirs to change. A newer template never reaches that Policy: its page says there is one and shows what differs.** Off production, the seed adopts a template for every Country with no Policy.
+
+## Considered Options
+
+- **A migration that makes every Country Policy in production**: ready at once, but Workers' Entitlements would change without anyone deciding to, on figures nobody had checked.
+- **Following the template**, so that a Policy updates when the law does: the same fault each time a law changes, and it would overwrite what the Administrator had changed.
+- **Templates in the database, edited in the App**: they could change without a deploy, but would lose review by pull request, which is where a source is checked.
+
+## Consequences
+
+- A change in the law reaches nobody until an Administrator acts on it. A template's page can only say so.
+- A Policy keeps which template and version it was adopted from, to know what is newer.
+- The report's tables are generated from the templates once they exist, so the two can't disagree.
+- Several templates are right only with something done for each Worker, such as an earlier **Service date** in Poland. Adopting one lists these; nothing checks that they're done.
