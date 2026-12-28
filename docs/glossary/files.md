@@ -55,7 +55,7 @@ The **Transfer status** of one whose time has run out, so that nobody can downlo
 _Avoid_: Deleted, archived, lapsed
 
 **Erased**:
-The **Transfer status** of one an **Administrator** has removed for good, whichever side sent it and whatever its status was, because it should never have been sent or someone has the right to have it gone. Its files, message, title and file names are deleted at once, and what is left shows who exchanged and downloaded what kinds of file, and when. Both sides see that it was Erased, but only our staff see the reason. An Administrator may also erase the title of a **Completed** or **Cancelled** **File request**, whose status doesn't change.
+The **Transfer status** of one an **Administrator** has removed for good, whichever side sent it and whatever its status was, because it should never have been sent or someone has the right to have it gone. Its files, message, title and file names are deleted at once, and what is left shows who exchanged and downloaded what kinds of file, and when. Both sides see that it was Erased, unless they had never been told of it, but only our staff see the reason. An Administrator may also erase the title of a **Completed** or **Cancelled** **File request**, whose status doesn't change.
 _Avoid_: Deleted, purged, removed, redacted, **Recalled** (which its sending side does)
 
 **Download**:
