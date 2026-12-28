@@ -87,7 +87,11 @@ export const writers = {
     external: true,
   },
   files: {
-    subscribers: [{ name: "FilesSubscriber", buffered: true }],
+    subscribers: [
+      { name: "FilesSubscriber", buffered: true },
+      // Hears the scanner and Files' own delayed checks, not the Bus.
+      { name: "FilesScanResultsSubscriber", buffered: true },
+    ],
     jobs: ["FilesOutboxSweep", "FilesHourlyJob"],
     external: true,
   },

@@ -46,6 +46,7 @@ export default $config({
     const { devUrl, domain, hostUrl } = await import("./infra/domain");
     const { setViewerAddress } = await import("./app/lib/viewer-address");
     const { declareHourlyJob } = await import("./infra/hourly-job");
+    const { declareScanResults } = await import("./infra/scan-results");
     const { declareStorage } = await import("./infra/storage");
     const { declareSubscriber } = await import("./infra/subscriber");
 
@@ -84,7 +85,24 @@ export default $config({
     // `FilesFailedEvents`, and paused by Maintenance (ADR 0048).
     declareSubscriber({ database, network, migration, maintenance });
 
-    const storage = declareStorage();
+    // Where its files go (ADR 0112): under `sst dev`, the local container, and
+    // on a deployed stage a bucket of its own, which GuardDuty scans, with a
+    // trail of who reads it on production.
+    const storage = declareStorage(url);
+
+    // Where it asks FGA who may see it, as its own read-only client.
+    const fga = filesFga();
+
+    // Ends each Transfer's Checking, by GuardDuty's answers and Files' own
+    // delayed checks, paused by Maintenance. Deployed stages only.
+    const scanResults = declareScanResults({
+      storage,
+      database,
+      fga,
+      network,
+      migration,
+      maintenance,
+    });
 
     // Expires Transfers and deletes for good whatever has had its time, as
     // `files_retention` (ADR 0113). Deployed stages only.
@@ -105,10 +123,8 @@ export default $config({
         filesAuth(url),
         // Its Copies, cached lists and own records, as `files_app`.
         database,
-        // Where its files go: under `sst dev` alone, in the local container.
-        ...storage,
-        // Where it asks FGA who may see it, as its own read-only client.
-        filesFga(),
+        storage.link,
+        fga,
         // `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and
         // `ImpersonationLookup`: the platform's, rebuilt from SSM, reading
         // only. Files grants itself nothing else on the platform's tables.
@@ -126,8 +142,14 @@ export default $config({
         ...(migration ? { FILES_DATABASE_MIGRATION: migration } : {}),
         // Where the maintenance page's switch is (ADR 0048).
         ...maintenance.environment,
+        // The queue it asks for a Transfer to be checked through.
+        ...scanResults?.environment,
       },
-      permissions: maintenance.permissions,
+      permissions: $output(storage.deployed?.access).apply((access) => [
+        ...maintenance.permissions,
+        ...(access?.server ?? []),
+        ...(scanResults?.permissions ?? []),
+      ]),
       // In the platform's private subnets, to reach the cluster; out to Auth0
       // and FGA through the platform's NAT instance. None under `sst dev`.
       vpc: network,

@@ -40,19 +40,26 @@ describe("what writes or serves for Files", () => {
     ...declared("infra/database.ts", ["sst.aws.CronV2"]),
     ...declared("infra/hourly-job.ts", ["sst.aws.CronV2"]),
   ]);
-  const subscribers = declared("infra/subscriber.ts", ["sst.aws.Function"]);
+  const subscribers = new Map([
+    ...declared("infra/subscriber.ts", ["sst.aws.Function"]),
+    ...declared("infra/scan-results.ts", ["sst.aws.Function"]),
+  ]);
 
-  it("is found: the server, the subscriber, the outbox sweep and the hourly job", () => {
+  it("is found: the server, both subscribers, the outbox sweep and the hourly job", () => {
     expect([...servers.keys()]).toEqual(["Files"]);
     expect([...jobs.keys()]).toEqual(["FilesOutboxSweep", "FilesHourlyJob"]);
-    expect([...subscribers.keys()]).toEqual(["FilesSubscriber"]);
+    expect([...subscribers.keys()]).toEqual([
+      "FilesSubscriber",
+      "FilesScanResultsSubscriber",
+    ]);
   });
 
   it.each([...servers, ...jobs, ...subscribers])(
     "%s can read the switch",
     (_, options) => {
+      // Alone, or first among others, which may wait on another resource.
       expect(options).toMatch(
-        /permissions: (\[\s*\.\.\.)?maintenance\.permissions/,
+        /permissions: ([^[\]]*\[\s*\.\.\.)?maintenance\.permissions/,
       );
       expect(options).toContain("...maintenance.environment");
     },

@@ -7,6 +7,7 @@
 import type { platformMaintenance } from "@poc/auth/platform-links";
 
 import { type FilesNetwork, rdsCertificates } from "./database";
+import type { FilesStorage } from "./storage";
 
 /** Five past every hour, so just after midnight in the UK all year round. */
 const schedule = "cron(5 * * * ? *)";
@@ -15,13 +16,12 @@ const schedule = "cron(5 * * * ? *)";
  * `FilesHourlyJob`: a `CronV2` that runs `db/hourly-job.handler` as
  * `files_retention`, the one role that may delete a record, through
  * `retentionDatabase`, which nothing else but the migrator is linked to. In
- * Files' network, out to S3 through the platform's NAT. It skips its runs
+ * Files' network, out to S3 through the platform's gateway endpoint. It skips its runs
  * while Files, or the suite, is under Maintenance (ADR 0048). It takes
  * `migration` as `FILES_DATABASE_MIGRATION`, so it updates only after the
  * migrator has granted `files_retention` its role.
  *
- * It needs `FilesStorage`, to list and delete the bucket's files, and its
- * runs fail while a stage has none.
+ * It lists and deletes the bucket's files, and may not read one.
  *
  * Deployed stages only: under `sst dev` (no `network`) there's none, and
  * `npm run hourly-job` runs it when asked.
@@ -36,25 +36,28 @@ export function declareHourlyJob({
   /** `FilesRetentionDatabase`: none under `sst dev`. */
   retentionDatabase?: sst.Linkable<object>;
   /** `FilesStorage`, from `declareStorage()`. */
-  storage: sst.Linkable<object>[];
+  storage: FilesStorage;
   network?: FilesNetwork;
   migration?: $util.Input<string>;
   /** The read grant on the Maintenance switch: `platformMaintenance()`'s. */
   maintenance: ReturnType<typeof platformMaintenance>;
 }) {
-  if (!network || !retentionDatabase) return undefined;
+  if (!network || !retentionDatabase || !storage.deployed) return undefined;
   return new sst.aws.CronV2("FilesHourlyJob", {
     schedule,
     function: {
       handler: "db/hourly-job.handler",
       vpc: network,
-      link: [retentionDatabase, ...storage],
+      link: [retentionDatabase, storage.link],
       // Each record in its own transaction, after a paused cluster's 15 s to
       // resume. What a run leaves, the next does.
       timeout: "5 minutes",
       // Reads the Maintenance switch, to skip its runs while Files is under
       // Maintenance (ADR 0048).
-      permissions: maintenance.permissions,
+      permissions: $output(storage.deployed.access).apply(({ hourlyJob }) => [
+        ...maintenance.permissions,
+        ...hourlyJob,
+      ]),
       environment: {
         ...rdsCertificates,
         ...maintenance.environment,

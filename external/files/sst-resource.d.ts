@@ -77,6 +77,13 @@ declare module "sst" {
       region: string;
       type: "sst.sst.Linkable";
     };
+    FilesStorageCheck: {
+      keyArn: string;
+      logGroup: string;
+      planId: string;
+      ruleName: string;
+      type: "sst.sst.Linkable";
+    };
     GatewayCredential: {
       audience: string;
       clientId: string;
