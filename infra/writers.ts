@@ -88,7 +88,7 @@ export const writers = {
   },
   files: {
     subscribers: [{ name: "FilesSubscriber", buffered: true }],
-    jobs: ["FilesOutboxSweep"],
+    jobs: ["FilesOutboxSweep", "FilesHourlyJob"],
     external: true,
   },
 } as const satisfies Record<WriterOwner, Writers>;

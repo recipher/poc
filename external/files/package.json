@@ -29,6 +29,7 @@
     "db:seed": "tsx db/scripts.ts seed",
     "db:reset": "tsx db/scripts.ts reset",
     "db:types": "tsx db/scripts.ts types",
+    "hourly-job": "tsx db/hourly-job-script.ts",
     "storage:up": "tsx storage/scripts.ts up",
     "storage:down": "tsx storage/scripts.ts down"
   },

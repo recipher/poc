@@ -12,11 +12,12 @@ import {
 } from "@poc/db";
 import { toEmailKey } from "@poc/events";
 import { type Asker, platform } from "@poc/fga";
-import { type Kysely, sql } from "kysely";
+import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { CounterpartyType, TransferSide } from "../lib/transfers.ts";
 import type { RequestedFrom } from "./downloads.server.ts";
+import { ukDayStart } from "./uk-days.server.ts";
 
 /** One of a person's Downloads. */
 export interface PersonDownload {
@@ -117,10 +118,6 @@ async function personNow(
       .executeTakeFirst())
   );
 }
-
-/** When the UK's day `date` starts, or the day after it, `days` being 1. */
-const ukDayStart = (date: string, days = 0) =>
-  sql<Date>`(${date}::date + ${days}::int)::timestamp at time zone 'Europe/London'`;
 
 /** A page of the Downloads of the person `personId`, newest first. */
 export async function personDownloads(

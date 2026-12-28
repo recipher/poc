@@ -12,11 +12,12 @@ let stored: StoredFiles | undefined;
  * another sealed.
  */
 function storage(): FileStorage {
-  made ??= fileStorage(link(), Resource.FilesAuth.cookieSecret);
+  made ??= fileStorage(storageLink(), Resource.FilesAuth.cookieSecret);
   return made;
 }
 
-function link() {
+/** The `FilesStorage` link. Throws on a stage without one. */
+export function storageLink() {
   if (!("FilesStorage" in Resource)) {
     throw new Error("Files has no storage on this stage: FilesStorage");
   }
@@ -36,7 +37,7 @@ export const filesStorage: FileStorage = {
 /** The files already there, for Files' server, which may only delete them. */
 export const filesStored: Pick<StoredFiles, "delete"> = {
   async delete(keys) {
-    stored ??= storedFiles(link());
+    stored ??= storedFiles(storageLink());
     return stored.delete(keys);
   },
 };

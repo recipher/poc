@@ -8,6 +8,7 @@ import type { DB } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });
 const app = await testDb<DB>();
+const retention = await testDb<DB>({ role: "files_retention" });
 
 describe("files_app", () => {
   // As on every deploy, once the tables exist.
@@ -65,5 +66,75 @@ describe("files_app", () => {
     `.execute(owner);
 
     expect(rows).toEqual([{ inserts: true, updates: false, deletes: false }]);
+    await expect(
+      sql`delete from ${sql.table(table)}`.execute(app),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      sql`update ${sql.table(table)} set at = now()`.execute(app),
+    ).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("files_retention", () => {
+  it("may do what ends a record, column by column, and nothing else", async () => {
+    // Every privilege it holds on any table or column of Files'.
+    const { rows } = await sql<{ table: string; may: string }>`
+      select relname as table, privilege || case
+        when has_table_privilege('files_retention', c.oid, privilege) then ''
+        else ' ' || (
+          select string_agg(attname, ', ' order by attname) from pg_attribute
+          where attrelid = c.oid and attnum > 0 and not attisdropped
+            and has_column_privilege('files_retention', c.oid, attnum, privilege)
+        ) end as may
+      from pg_class c
+        cross join unnest(array['select', 'insert', 'update']) as privilege
+      where relnamespace = 'public'::regnamespace and relkind = 'r'
+        and has_any_column_privilege('files_retention', c.oid, privilege)
+      union all
+      select relname, privilege from pg_class c
+        cross join unnest(array['delete', 'truncate']) as privilege
+      where relnamespace = 'public'::regnamespace and relkind = 'r'
+        and has_table_privilege('files_retention', c.oid, privilege)
+      order by 1, 2
+    `.execute(owner);
+    const held: Record<string, string[]> = {};
+    for (const { table, may } of rows) (held[table] ??= []).push(may);
+
+    expect(held).toEqual({
+      downloads: [
+        "delete",
+        "select at, browser, file_id, network_address",
+        "update browser, network_address",
+      ],
+      file_requests: ["delete", "select closed_at, id"],
+      file_scans: ["delete", "select storage_key"],
+      history: ["delete", "insert", "select record_id, record_kind"],
+      transfer_files: ["delete", "select id, storage_key, transfer_id"],
+      transfer_openers: ["delete", "select transfer_id"],
+      transfers: [
+        "delete",
+        "select expires_on, file_request_id, files_deleted_at, id, sent_at, status, version",
+        "update files_deleted_at, message, status, version",
+      ],
+    });
+  });
+
+  it("can't read what was sent, change a Change, or say who downloaded what", async () => {
+    for (const refused of [
+      retention.selectFrom("transfers").select("title"),
+      retention.selectFrom("transfers").select("message"),
+      retention.selectFrom("transferFiles").select("name"),
+      retention.selectFrom("downloads").select("userId"),
+      retention.selectFrom("history").select("after"),
+      retention.selectFrom("people").select("id"),
+      retention.updateTable("history").set({ after: "{}" }),
+      retention.updateTable("downloads").set({ userName: "Nobody" }),
+      retention.updateTable("downloads").set({ at: new Date() }),
+      retention.updateTable("transfers").set({ expiresOn: "2099-01-01" }),
+      retention.deleteFrom("people"),
+      retention.deleteFrom("outbox"),
+    ]) {
+      await expect(refused.execute()).rejects.toThrow(/permission denied/);
+    }
   });
 });

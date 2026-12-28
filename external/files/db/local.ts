@@ -2,17 +2,19 @@ import type { LocalApp } from "@poc/db/local";
 import { fileURLToPath } from "node:url";
 
 import { migrations } from "./migrations/index.ts";
+import { retentionRole } from "./retention-role.ts";
 import { localSeed } from "./seed.ts";
 
 /**
  * Files' database in the platform's shared `poc` container, for the `db:*`
  * scripts and the test harness: `files`, owned by the `files` role, which
- * Files connects to as `files_app`.
+ * Files connects to as `files_app`, and its hourly job as `files_retention`.
  */
 export const files: LocalApp = {
   app: "files",
   migrations,
   seed: localSeed,
+  deleteRoles: [retentionRole],
   types: {
     outFile: fileURLToPath(new URL("./types.ts", import.meta.url)),
     columns: {

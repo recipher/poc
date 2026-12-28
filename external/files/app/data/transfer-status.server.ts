@@ -238,6 +238,42 @@ export async function refuse(
 }
 
 /**
+ * Available to Expired, if the Transfer `id` still is and its last day was
+ * before `today`, taking its message away: whether it was. Its files are for
+ * the caller to delete, once this commits. It reads and writes only what
+ * `files_retention` may, which is nothing of what was sent.
+ */
+export async function expire(
+  trx: Transaction<DB>,
+  id: string,
+  today: string,
+): Promise<boolean> {
+  const row = await trx
+    .selectFrom("transfers")
+    .select(["version", "status"])
+    .where("id", "=", id)
+    .where("status", "=", "available")
+    .where("expiresOn", "<", today)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!row) return false;
+  const after = { status: "expired", version: row.version + 1 } as const;
+  await trx
+    .updateTable("transfers")
+    .set({ ...after, message: null })
+    .where("id", "=", id)
+    .execute();
+  await addChange(trx, {
+    record: transferRecord,
+    kind: "edited",
+    by: SYSTEM,
+    before: { id, ...row },
+    after: { id, ...after },
+  });
+  return true;
+}
+
+/**
  * Checking or Available to Recalled by `by`, for a reason, taking its
  * message away and keeping `openers`, who could open it until now. Its files
  * are for the caller to delete, once this commits.

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import type { GuardDutyResult } from "../data/guardduty.server";
+import { expireTransfers } from "../data/retention.server";
 import { available, end as checkingEnded } from "../test/checked";
 import {
   counterparty,
@@ -193,6 +194,22 @@ it("has an Administrator give one with no Legal Entity to a team", async () => {
   ).toBeVisible();
   // Which it can still be moved from.
   expect(screen.getByRole("combobox", { name: "Move to" })).toBeVisible();
+});
+
+it("says that it Expired, by nobody", async () => {
+  const { id } = await available(db, storage, { title: "Last year's" });
+  await db
+    .updateTable("transfers")
+    .set({ expiresOn: "2026-01-10" })
+    .where("id", "=", id)
+    .execute();
+  await expireTransfers(db, new Date("2026-01-11T00:05:00Z"));
+  renderAt(`/transfers/${id}`, { db, storage });
+
+  expect(
+    await screen.findByRole("region", { name: "What happened" }),
+  ).toHaveTextContent(/Expired$/);
+  expect(screen.queryByRole("button", { name: /^Download/ })).toBeNull();
 });
 
 describe("recalling", () => {

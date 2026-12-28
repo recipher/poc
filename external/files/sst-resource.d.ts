@@ -61,6 +61,15 @@ declare module "sst" {
       storeId: string;
       type: "sst.sst.Linkable";
     };
+    FilesRetentionDatabase: {
+      database: string;
+      host: string;
+      password: string;
+      port: number;
+      ssl: boolean;
+      type: "sst.sst.Linkable";
+      user: string;
+    };
     FilesStorage: {
       bucket: string;
       credentials?: { accessKeyId: string; secretAccessKey: string };

@@ -1,8 +1,16 @@
 // The files Files holds in its bucket, by their keys. `file-storage.server.ts`
 // is how they get there.
-import { DeleteObjectsCommand, GetObjectCommand } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  paginateListObjectsV2,
+} from "@aws-sdk/client-s3";
 
-import { storageClient, type StorageLink } from "./file-storage.server.ts";
+import {
+  isFileKey,
+  storageClient,
+  type StorageLink,
+} from "./file-storage.server.ts";
 
 export interface StoredFiles {
   /** The bucket they're in. */
@@ -14,6 +22,11 @@ export interface StoredFiles {
   read(key: string, start: number, end: number): Promise<Uint8Array>;
   /** Deletes each of `keys`, for good. One that isn't there is no error. */
   delete(keys: readonly string[]): Promise<void>;
+  /**
+   * The key of each file that arrived before `at`, up to 1,000 at a time. It
+   * leaves out anything Files didn't put there, such as what GuardDuty does.
+   */
+  uploadedBefore(at: Date): AsyncIterable<string[]>;
 }
 
 /** The files in `link`'s bucket. */
@@ -43,6 +56,16 @@ export function storedFiles(link: StorageLink): StoredFiles {
       if (first) {
         throw new Error(
           `Couldn't delete ${Errors.length} of ${keys.length} files: ${first.Code}`,
+        );
+      }
+    },
+    async *uploadedBefore(at) {
+      const pages = paginateListObjectsV2({ client }, { Bucket: link.bucket });
+      for await (const { Contents = [] } of pages) {
+        yield Contents.flatMap(({ Key, LastModified }) =>
+          Key && isFileKey(Key) && LastModified && LastModified < at
+            ? [Key]
+            : [],
         );
       }
     },
