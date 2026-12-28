@@ -10,6 +10,7 @@ import {
   seededWorkers,
 } from "../../db/seeded-copies.ts";
 import type { DB } from "../../db/types.ts";
+import type { Checks } from "../data/checks.server.ts";
 import type { FileStorage } from "../data/file-storage.server.ts";
 import { createFilesData, type FilesData } from "../data/files.server.ts";
 import type { FileKind } from "../lib/file-kinds.ts";
@@ -62,7 +63,11 @@ export interface FilesDataOptions {
   /** Whether FGA doesn't answer. */
   unavailable?: boolean;
   asker?: Asker;
+  checks?: Checks;
 }
+
+/** Checks nothing: a Transfer sent with it stays Checking. */
+const noChecks: Checks = { schedule: async () => {} };
 
 /** Files' data over `db` and `storage`, for a User. */
 export function filesDataOf(
@@ -73,9 +78,10 @@ export function filesDataOf(
     grants = memberGrants("UK Payroll Team"),
     unavailable = false,
     asker = fakeAsker(grants, { unavailable }),
+    checks = noChecks,
   }: FilesDataOptions = {},
 ) {
-  return createFilesData(db, { user, asker, storage });
+  return createFilesData(db, { user, asker, storage, checks });
 }
 
 /** Oliver Bennett, about the Legal Entity that employs him: the UK team's. */

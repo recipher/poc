@@ -101,6 +101,14 @@ const fixedHeaders = [
   "x-amz-checksum-sha256",
 ];
 
+/** S3's client for `link`'s bucket. */
+export const storageClient = (link: StorageLink) =>
+  new S3Client({
+    region: link.region,
+    credentials: link.credentials,
+    ...(link.endpoint ? { endpoint: link.endpoint, forcePathStyle: true } : {}),
+  });
+
 /**
  * Files' storage in `link`'s bucket. `secret` seals the receipts, so what a
  * browser hands back is what was signed: the bucket's list says that a file
@@ -108,11 +116,7 @@ const fixedHeaders = [
  * can't be read until it's been found clean.
  */
 export function fileStorage(link: StorageLink, secret: string): FileStorage {
-  const client = new S3Client({
-    region: link.region,
-    credentials: link.credentials,
-    ...(link.endpoint ? { endpoint: link.endpoint, forcePathStyle: true } : {}),
-  });
+  const client = storageClient(link);
   const sealKey = Buffer.from(
     hkdfSync("sha256", secret, "", "files upload receipt", 32),
   );

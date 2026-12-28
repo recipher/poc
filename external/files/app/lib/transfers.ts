@@ -42,6 +42,34 @@ export type TransferStatus = keyof typeof transferStatuses;
 /** Which side sent it: `out` is from our Operations team, `in` is to it. */
 export type TransferDirection = "out" | "in";
 
+/** A Transfer's two sides. */
+export type TransferSide = "operations_team" | "counterparty";
+
+/**
+ * What the scanner has said of a file, each worse than the one before it.
+ * `failed` is no answer: it asks for one more scan. `password` and
+ * `unreadable` are files it can't look inside.
+ */
+export const scanResults = [
+  "failed",
+  "clean",
+  "unreadable",
+  "password",
+  "infected",
+] as const;
+
+export type ScanResult = (typeof scanResults)[number];
+
+/** Why a file had its Transfer Refused, and what to say of it. */
+export const fileRefusals = {
+  infected: "It contains malware.",
+  password: "It has a password. Remove it first.",
+  unreadable: "We couldn’t look inside it.",
+  unanswered: "We couldn’t check this file. Please send it again.",
+} as const;
+
+export type FileRefusal = keyof typeof fileRefusals;
+
 /** `size` bytes, as a page shows it. */
 export const sizeText = (size: number) =>
   size >= 1024 * 1024

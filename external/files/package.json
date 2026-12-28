@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "sst dev",
-    "dev:isolated": "sst shell --target Files -- env POC_ISOLATED=1 APP_URL=http://files.poc.localhost:5186 react-router dev",
+    "dev:isolated": "sst shell --target Files -- env POC_ISOLATED=1 APP_URL=http://files.poc.localhost:5186 tsx scanner/run.ts react-router dev",
     "deploy": "sst deploy",
     "deploy:qa": "sst deploy --stage qa",
     "secrets:set": "bash scripts/set-secrets.sh",
@@ -33,7 +33,9 @@
     "storage:down": "tsx storage/scripts.ts down"
   },
   "dependencies": {
+    "@aws-sdk/client-guardduty": "^3.1197.0",
     "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/client-sqs": "^3.1197.0",
     "@aws-sdk/s3-request-presigner": "^3.1197.0",
     "@heroicons/react": "^2.2.0",
     "@poc/auth": "file:vendor/poc-auth-0.1.0-3a18fa9908ee0ddab27ff43bd40e6831526c85d1.tgz",

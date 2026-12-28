@@ -14,16 +14,21 @@ import type {
   UploadRequest,
 } from "../lib/sending.ts";
 import { fileProblem, maxFiles } from "../lib/transfers.ts";
+import { type Checks, deployedTimes } from "./checks.server.ts";
 import { isConnected } from "./connected.server.ts";
 import type { FileStorage, SignedUpload } from "./file-storage.server.ts";
 import { type NewFile, startChecking } from "./transfer-status.server.ts";
 
-/** What sending needs: the request's User, FGA and Files' storage. */
+/**
+ * What sending needs: the request's User, FGA, Files' storage, and what has a
+ * Transfer checked.
+ */
 export interface Sender {
   db: Kysely<DB>;
   author: Author;
   asker: Asker;
   storage: FileStorage;
+  checks: Checks;
 }
 
 /**
@@ -84,7 +89,7 @@ export async function sendTransfer(
   sender: Sender,
   { title, message, files, ...recipient }: SendRequest,
 ): Promise<Result<string, SendRefusal>> {
-  const { db, author, storage } = sender;
+  const { db, author, storage, checks } = sender;
   const failure = await recipientRefusal(sender, recipient);
   if (failure) return { ok: false, failure };
 
@@ -109,15 +114,18 @@ export async function sendTransfer(
   }
 
   try {
-    const id = await db.transaction().execute((trx) =>
-      startChecking(trx, author, {
+    const id = await db.transaction().execute(async (trx) => {
+      const id = await startChecking(trx, author, {
         ...recipient,
         direction: "out",
         title,
         message: message || null,
         files: [first, ...rest],
-      }),
-    );
+      });
+      // Before it's kept, as nothing would end Checking without it.
+      await checks.schedule(id, deployedTimes.minimum);
+      return id;
+    });
     return { ok: true, value: id };
   } catch (error) {
     // Pressed twice, or tried again after an answer that never came back:

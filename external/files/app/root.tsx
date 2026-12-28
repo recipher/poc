@@ -36,6 +36,7 @@ import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
 import { createFilesData, filesDataContext } from "./data/files.server";
 import { auth } from "./lib/auth.server";
+import { filesChecks } from "./lib/checks.server";
 import { filesDb } from "./lib/db.server";
 import { fga, fgaContext } from "./lib/fga.server";
 import { recordsUse } from "./lib/records-use.server";
@@ -73,6 +74,7 @@ export const middleware: Route.MiddlewareFunction[] = [
         user,
         asker: context.get(fgaContext),
         storage: filesStorage,
+        checks: filesChecks,
       }),
     ),
   ),
