@@ -9,8 +9,8 @@ import type { OwnFileRequest, ToUsChoice } from "../data/files.server";
 import { fileKinds } from "../lib/file-kinds";
 import { wantedText } from "../lib/file-requests";
 import { type AnswerTo, sendRefusals, type ToUs } from "../lib/sending";
-import { counterpartyTypes, maxFiles } from "../lib/transfers";
-import { useSend } from "../lib/use-send";
+import { counterpartyTypes } from "../lib/transfers";
+import { isReadyToSend, sendingText, useSend } from "../lib/use-send";
 import { ourName, yourFilesPath } from "../lib/your-files";
 import { FilesField } from "./files-field";
 import { WordsFields } from "./words-fields";
@@ -55,13 +55,7 @@ export function SendToUsForm({
         team: legalEntity?.operationsTeam ?? null,
         name: legalEntity?.name ?? null,
       };
-  const ready =
-    ends !== undefined &&
-    title.trim() !== "" &&
-    files.length > 0 &&
-    files.length <= maxFiles &&
-    files.every((each) => each.kind && !each.problem && !each.checking);
-  const uploaded = files.filter(({ receipt }) => receipt).length;
+  const ready = ends !== undefined && isReadyToSend(title, files);
 
   return (
     <form
@@ -173,10 +167,7 @@ export function SendToUsForm({
           <Link to={yourFilesPath}>Cancel</Link>
         </Button>
         <p role="status" className="text-sm text-muted-foreground">
-          {sending &&
-            (uploaded < files.length
-              ? `Uploading file ${uploaded + 1} of ${files.length}. Keep this page open.`
-              : "Sending…")}
+          {sending && sendingText(files)}
         </p>
         <Button type="submit" disabled={!ready || sending}>
           Send

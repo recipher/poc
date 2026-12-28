@@ -17,6 +17,7 @@ import { useFetcher } from "react-router";
 import {
   maxRecallNoteLength,
   type RecallAnswer,
+  recallNoteReaders,
   recallPath,
   type RecallReason,
   recallReasons,
@@ -93,11 +94,7 @@ function RecallForm({ id, side }: { id: string; side: TransferSide }) {
         name="note"
         id={`${field}-note`}
         label="Note (optional)"
-        hint={
-          side === "operations_team"
-            ? "Only our side sees it."
-            : "Only your side and our Administrators see it."
-        }
+        hint={recallNoteReaders[side]}
       >
         {(control) => (
           <Textarea

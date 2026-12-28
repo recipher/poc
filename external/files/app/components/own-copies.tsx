@@ -23,9 +23,22 @@ export function OwnCopies({
       </h2>
       <ul className="flex flex-col gap-3">
         {copies.map(
-          ({ id, counterparty, operationsTeam, sentAt, files, answer }) => (
+          ({
+            id,
+            counterparty,
+            operationsTeam,
+            sentAt,
+            files,
+            answer,
+            erased,
+          }) => (
             <li key={id}>
-              <DeleteCopies id={id} side="counterparty" answer={answer}>
+              <DeleteCopies
+                id={id}
+                side="counterparty"
+                answer={answer}
+                erased={erased}
+              >
                 <p>
                   From {ourName(operationsTeam)} · {ukTimeText(sentAt)}
                   {named && ` · For ${counterparty.name}`}

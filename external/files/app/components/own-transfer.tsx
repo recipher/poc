@@ -190,7 +190,12 @@ export function OwnTransfer({
             <ReportTransfer id={transfer.id} side="counterparty" from={us} />
           )}
           {transfer.markable && (
-            <MarkMisdelivery id={transfer.id} side="counterparty" to={us} />
+            <MarkMisdelivery
+              id={transfer.id}
+              side="counterparty"
+              to={us}
+              erased={status === "erased"}
+            />
           )}
         </div>
       )}

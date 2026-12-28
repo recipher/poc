@@ -22,6 +22,7 @@ import {
 import { Fact } from "../components/fact";
 import { FileDownload } from "../components/file-download";
 import { GiveTeam } from "../components/give-team";
+import { RecordBasisLink } from "../components/record-basis-link";
 import { RecallTransfer } from "../components/recall-transfer";
 import {
   LegalEntityName,
@@ -36,6 +37,7 @@ import { askFiles } from "../lib/files-data.server";
 import { type GiveTeamAnswer, giveTeamSchema } from "../lib/giving-team";
 import { jsonOf } from "../lib/json-request.server";
 import { recallReasons } from "../lib/recalling";
+import { useAdministrator } from "../lib/staff-pages";
 import {
   counterpartyTypes,
   fileRefusals,
@@ -123,6 +125,7 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
               id={transfer.id}
               side="operations_team"
               to={counterparty.name}
+              erased={transfer.status === "erased"}
             />
           )}
         </div>
@@ -134,6 +137,7 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
               id={transfer.id}
               side="operations_team"
               answer={transfer.ownCopies.answer}
+              erased={transfer.status === "erased"}
             />
           )}
           <Reported transfer={transfer} />
@@ -192,6 +196,7 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
 /** What the Transfer's status means for whoever is reading, if anything. */
 function Notice({ transfer }: { transfer: TransferRecord }) {
   const { status, direction, counterparty } = transfer;
+  const administrator = useAdministrator();
   switch (status) {
     case "checking":
       return (
@@ -203,6 +208,27 @@ function Notice({ transfer }: { transfer: TransferRecord }) {
             {direction === "out" && ` ${counterparty.name} can’t see them yet.`}
           </AlertDescription>
         </Alert>
+      );
+    case "available":
+      return (
+        transfer.needsOverseasBasis && (
+          <Alert>
+            <ExclamationTriangleIcon aria-hidden className="size-4" />
+            <AlertTitle>
+              {counterparty.name} can’t download these files for now
+            </AlertTitle>
+            <AlertDescription>
+              <p>
+                It’s outside the UK and has no overseas basis in force. An
+                Administrator can record one, and it can download them again
+                until they expire.
+              </p>
+              {administrator && (
+                <RecordBasisLink payrollProviderId={counterparty.id} />
+              )}
+            </AlertDescription>
+          </Alert>
+        )
       );
     case "refused":
       return <Refused transfer={transfer} />;
@@ -314,7 +340,7 @@ const Written = ({ note }: { note: string | null }) =>
 
 /** Who downloaded a Misdelivery, and what they've said of their copies. */
 function CopiesToDelete({
-  transfer: { id, copies, settles },
+  transfer: { id, status, copies, settles },
 }: {
   transfer: TransferRecord;
 }) {
@@ -324,7 +350,12 @@ function CopiesToDelete({
       <h3 id="copies" className="font-medium">
         Copies to be deleted
       </h3>
-      <CopiesList id={id} copies={copies} settles={settles} />
+      <CopiesList
+        id={id}
+        copies={copies}
+        settles={settles}
+        erased={status === "erased"}
+      />
     </section>
   );
 }

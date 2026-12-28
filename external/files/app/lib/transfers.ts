@@ -45,6 +45,10 @@ export const transferStatuses = {
 
 export type TransferStatus = keyof typeof transferStatuses;
 
+/** Where our staff send one, and the page of one. */
+export const newTransferPath = "/transfers/new";
+export const transferPath = (id: string) => `/transfers/${id}`;
+
 /** Which side sent it: `out` is from our Operations team, `in` is to it. */
 export type TransferDirection = "out" | "in";
 

@@ -3,7 +3,7 @@
 import { z } from "zod";
 
 import { transferSideSchema } from "./downloads.ts";
-import type { TransferStatus } from "./transfers.ts";
+import type { TransferSide, TransferStatus } from "./transfers.ts";
 
 /** Why a sending side takes one back, as it chooses. */
 export const recallReasons = {
@@ -16,6 +16,12 @@ export type RecallReason = keyof typeof recallReasons;
 
 /** The most characters a note holds. */
 export const maxRecallNoteLength = 1000;
+
+/** Who reads the note, for those on `side`, which writes it. */
+export const recallNoteReaders: Record<TransferSide, string> = {
+  operations_team: "Only our side sees it.",
+  counterparty: "Only your side and our Administrators see it.",
+};
 
 /** Files' own path for recalling the Transfer `id`: POST to it. */
 export const recallPath = (id: string) => `/transfers/${id}/recall`;

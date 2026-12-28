@@ -7,9 +7,9 @@ import { detailOf } from "../lib/counterparties";
 import { fileKinds } from "../lib/file-kinds";
 import { recipientOf } from "../lib/recipient-address";
 import { sendRefusals } from "../lib/sending";
-import { maxFiles, maySend } from "../lib/transfers";
+import { maySend } from "../lib/transfers";
 import { useReview } from "../lib/use-review";
-import { useSend } from "../lib/use-send";
+import { isReadyToSend, sendingText, useSend } from "../lib/use-send";
 import { FilesField } from "./files-field";
 import { type RecipientChoices, RecipientFields } from "./recipient-fields";
 import { RecordBasisLink } from "./record-basis-link";
@@ -74,11 +74,6 @@ export function SendForm({
       ? { ...each, kind: undefined }
       : each,
   );
-  const filesReady =
-    title.trim() !== "" &&
-    files.length > 0 &&
-    files.length <= maxFiles &&
-    files.every((each) => each.kind && !each.problem && !each.checking);
   const { answer, tryAgain } = useReview(
     recipient && step.name !== "files"
       ? {
@@ -88,11 +83,11 @@ export function SendForm({
         }
       : undefined,
   );
-  const ready = step.name === "files" ? filesReady : answer?.ok === true;
+  const ready =
+    step.name === "files" ? isReadyToSend(title, files) : answer?.ok === true;
 
   const legalEntity = legalEntities.find(({ id }) => id === legalEntityId);
   const team = operationsTeams.find(({ id }) => id === operationsTeamId);
-  const uploaded = files.filter(({ receipt }) => receipt).length;
   const goTo = (next: number) => {
     sender.forget();
     setAt(next);
@@ -217,9 +212,7 @@ export function SendForm({
         )}
         <p role="status" className="text-sm text-muted-foreground">
           {sending
-            ? uploaded < files.length
-              ? `Uploading file ${uploaded + 1} of ${files.length}. Keep this page open.`
-              : "Sending…"
+            ? sendingText(files)
             : recipient && step.name !== "files" && !answer && "Checking…"}
         </p>
         <Button

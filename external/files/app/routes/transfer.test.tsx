@@ -301,6 +301,32 @@ describe("recalling", () => {
   });
 });
 
+describe("a Payroll provider with no Overseas basis in force", () => {
+  it("is said not to be able to download, with where an Administrator records one", async () => {
+    const provider = counterparty("Recipher Payroll NL");
+    const { id } = await available(db, storage);
+    // Sent while its basis was in force.
+    await db
+      .updateTable("transfers")
+      .set({ counterpartyType: provider.type, counterpartyId: provider.id })
+      .where("id", "=", id)
+      .execute();
+    const says = "Recipher Payroll NL can’t download these files for now";
+    const record = { name: "Record an overseas basis" };
+    renderAt(`/transfers/${id}`, { db, storage });
+    expect(await screen.findByText(says)).toBeVisible();
+    expect(screen.queryByRole("link", record)).toBeNull();
+    cleanup();
+
+    renderAt(`/transfers/${id}`, {
+      db,
+      storage,
+      grants: administratorGrants(),
+    });
+    expect(await screen.findByRole("link", record)).toBeVisible();
+  });
+});
+
 describe("erasing", () => {
   const administrator = {
     db,
@@ -344,6 +370,14 @@ describe("erasing", () => {
     expect(
       screen.getAllByRole("button").map(({ textContent }) => textContent),
     ).toEqual(["It was a mistake"]);
+    // Nothing would clear what's written of it now.
+    fireEvent.click(screen.getByRole("button", { name: "It was a mistake" }));
+    expect(
+      await screen.findByLabelText("Note (optional)"),
+    ).toHaveAccessibleDescription(
+      /This transfer was erased, and what you write now can’t be/,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(document.body).not.toHaveTextContent(/secret/i);
     cleanup();
 

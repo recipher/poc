@@ -13,7 +13,11 @@ import { newFileRequestPath } from "../lib/file-requests";
 import { askFiles } from "../lib/files-data.server";
 import { askedPageOf, listPageHref } from "../lib/list-page";
 import { counterpartyPage } from "../lib/other-apps";
-import { type CounterpartyType, counterpartyTypes } from "../lib/transfers";
+import {
+  type CounterpartyType,
+  counterpartyTypes,
+  newTransferPath,
+} from "../lib/transfers";
 
 import type { Route } from "./+types/counterparty";
 
@@ -78,7 +82,7 @@ export default function Counterparty({ loaderData }: Route.ComponentProps) {
             />
             <NewWith
               label="Send files"
-              path="/transfers/new"
+              path={newTransferPath}
               newWith={newWith}
             />
           </div>

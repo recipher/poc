@@ -166,7 +166,7 @@ function Copies({ row: { people, done, toContact } }: { row: Row }) {
 
 /** What's known of one: its people on the left, what happened on the right. */
 function Details({
-  misdelivery: { id, copies, openers, moments },
+  misdelivery: { id, title, copies, openers, moments },
 }: {
   misdelivery: Misdelivery;
 }) {
@@ -177,7 +177,13 @@ function Details({
           <h2 id="copies" className="font-medium">
             Who downloaded it
           </h2>
-          <CopiesList id={id} copies={copies} settles />
+          <CopiesList
+            id={id}
+            copies={copies}
+            settles
+            // An Administrator sees its title until then.
+            erased={title === null}
+          />
         </section>
         <section aria-labelledby="openers" className="flex flex-col gap-2">
           <h2 id="openers" className="font-medium">

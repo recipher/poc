@@ -12,7 +12,11 @@ import {
   legalEntityParam,
   noLegalEntity,
 } from "./recipient-address.ts";
-import { type CounterpartyRef, counterpartyTypes } from "./transfers.ts";
+import {
+  type CounterpartyRef,
+  counterpartyTypes,
+  transferPath,
+} from "./transfers.ts";
 
 export const everythingPath = "/everything";
 
@@ -189,7 +193,7 @@ export const entryPath = ({
 }: {
   kind: "transfer" | "request";
   id: string;
-}) => (kind === "transfer" ? `/transfers/${id}` : fileRequestPath(id));
+}) => (kind === "transfer" ? transferPath(id) : fileRequestPath(id));
 
 /** Whether `pathname` is a record's page, which the table or To do opens. */
 export const isRecordPage = (pathname: string) =>

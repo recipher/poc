@@ -24,7 +24,7 @@ import {
   personDownloadsHref,
   type PersonDownloadsAsked,
 } from "../lib/person-downloads";
-import { counterpartyTypes } from "../lib/transfers";
+import { counterpartyTypes, transferPath } from "../lib/transfers";
 import { ukTimeText } from "../lib/uk-time";
 
 import type { Route } from "./+types/person-downloads";
@@ -220,7 +220,7 @@ function Row({
       </TableCell>
       <TableCell className="break-words whitespace-normal">
         <Link
-          to={`/transfers/${transfer.id}`}
+          to={transferPath(transfer.id)}
           className="font-medium underline-offset-4 hover:underline"
         >
           {transfer.title ?? "Erased transfer"}

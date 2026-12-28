@@ -28,6 +28,8 @@ export interface OwnCopies {
   files: { id: string; kind: FileKind; downloadedAt: Date }[];
   /** That they can't confirm, and why, if they've said so. */
   answer: CopiesAnswer | null;
+  /** Whether it was Erased, so that nothing clears what they write now. */
+  erased: boolean;
 }
 
 /**
@@ -80,6 +82,7 @@ export async function listOwnCopies(
         .map(({ id, kind, downloadedAt }) => ({ id, kind, downloadedAt })),
       answer: holders.get(row.id)!.find(({ person }) => person.id === userId)!
         .answer,
+      erased: row.status === "erased",
     }));
   });
 }

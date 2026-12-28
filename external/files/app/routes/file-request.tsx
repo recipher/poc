@@ -27,7 +27,11 @@ import {
 import { askFiles } from "../lib/files-data.server";
 import { jsonOf } from "../lib/json-request.server";
 import { withRecipient } from "../lib/recipient-address";
-import { counterpartyTypes } from "../lib/transfers";
+import {
+  counterpartyTypes,
+  newTransferPath,
+  transferPath,
+} from "../lib/transfers";
 import { ukTimeText } from "../lib/uk-time";
 
 import type { Route } from "./+types/file-request";
@@ -114,7 +118,7 @@ export default function FileRequest({ loaderData }: Route.ComponentProps) {
             {asks && operationsTeam && (
               <Button size="sm" variant="outline" className="mt-2" asChild>
                 <Link
-                  to={withRecipient("/transfers/new", {
+                  to={withRecipient(newTransferPath, {
                     counterparty,
                     ...(legalEntity
                       ? { legalEntityId: legalEntity.id }
@@ -166,7 +170,7 @@ function Received({
               className="flex flex-wrap items-center gap-3 px-3 py-2.5"
             >
               <span className="min-w-0 flex-1 break-words">
-                <RecordLink to={`/transfers/${answer.id}`}>
+                <RecordLink to={transferPath(answer.id)}>
                   {answer.title ?? kindsText(answer.kinds)}
                 </RecordLink>
                 <span className="block text-muted-foreground">

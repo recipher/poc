@@ -14,6 +14,7 @@ import { newFileRequestPath } from "../lib/file-requests";
 import { misdeliveriesPath } from "../lib/misdeliveries";
 import type { PageContext } from "../lib/staff-pages";
 import { takesRealFiles } from "../lib/stage.server";
+import { newTransferPath } from "../lib/transfers";
 import { sendToUsPath, yourFilesPath } from "../lib/your-files";
 
 import type { Route } from "./+types/sections";
@@ -132,7 +133,7 @@ function actionsOf(
   return sends && path !== undefined
     ? [
         { label: "Ask for files", path: newFileRequestPath },
-        { label: "Send files", path: "/transfers/new" },
+        { label: "Send files", path: newTransferPath },
       ]
     : [];
 }

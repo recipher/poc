@@ -257,3 +257,21 @@ it("never sends the page a Legal Entity or team that isn't theirs", async () => 
     },
   ]);
 });
+
+it("takes no Transfer another site's form could send", async () => {
+  const { action } = await import("./send-to-us");
+  const posted = action({
+    request: new Request("http://localhost:3000/your-files/send", {
+      method: "POST",
+      body: new URLSearchParams({ title: "Your hours" }),
+    }),
+    context: contextOf({
+      db,
+      storage,
+      user: person("Sam"),
+      grants: ownGrants("Oliver Bennett"),
+    }),
+  } as never);
+
+  await expect(posted).rejects.toMatchObject({ init: { status: 415 } });
+});

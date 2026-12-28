@@ -216,6 +216,11 @@ describe("downloading what we sent a Payroll provider", () => {
       needsOverseasBasis: true,
       downloads: [{ fileId }],
     });
+    // Our staff are told why nobody there can.
+    const ours = filesDataOf(db, storage);
+    expect(await ours.readTransfer(id)).toMatchObject({
+      needsOverseasBasis: true,
+    });
 
     await change({ overseasBasis: inForce });
     expect(await download(member, fileId, "counterparty")).toMatchObject({
@@ -225,6 +230,9 @@ describe("downloading what we sent a Payroll provider", () => {
       status: "available",
       expiresOn,
       downloadable: true,
+      needsOverseasBasis: false,
+    });
+    expect(await ours.readTransfer(id)).toMatchObject({
       needsOverseasBasis: false,
     });
   });

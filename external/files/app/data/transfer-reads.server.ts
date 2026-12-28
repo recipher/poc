@@ -136,6 +136,11 @@ export interface Transfer {
   files: TransferFile[];
   /** Whether the User may download them now. */
   downloadable: boolean;
+  /**
+   * Whether the Payroll provider it's to can't download it now, only for want
+   * of an Overseas basis in force.
+   */
+  needsOverseasBasis: boolean;
   /** Every Download of them, newest first: only our side's once it's hidden. */
   downloads: Download[];
   /** Its History, newest first. */
@@ -438,6 +443,8 @@ async function readSeen(
       collectedAt: collected.get(file.id) ?? null,
     })),
     downloadable: !downloadRefusal(row, "operations_team", opens),
+    needsOverseasBasis:
+      downloadRefusal(row, "counterparty", true) === "noOverseasBasis",
     downloads: hidden
       ? downloads.filter(({ side }) => side === "operations_team")
       : downloads,

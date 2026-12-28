@@ -561,6 +561,19 @@ describe("sending", () => {
   });
 });
 
+it("takes no Transfer another site's form could send", async () => {
+  const { action } = await import("./new-transfer");
+  const posted = action({
+    request: new Request("http://localhost:3000/transfers/new", {
+      method: "POST",
+      body: new URLSearchParams({ title: "Payslips" }),
+    }),
+    context: contextOf({ db, storage: bucket }),
+  } as never);
+
+  await expect(posted).rejects.toMatchObject({ init: { status: 415 } });
+});
+
 describe("asking for a link", () => {
   const ask = (body: string, type = "application/json") =>
     uploadsAction({

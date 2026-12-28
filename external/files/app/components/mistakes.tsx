@@ -27,7 +27,7 @@ import {
   mistakeRefusals,
   type MistakeRequest,
 } from "../lib/mistakes";
-import { maxRecallNoteLength } from "../lib/recalling";
+import { maxRecallNoteLength, recallNoteReaders } from "../lib/recalling";
 import type { TransferSide } from "../lib/transfers";
 import { Reasons } from "./reasons";
 
@@ -86,6 +86,15 @@ function Ask({
     </Dialog>
   );
 }
+
+/**
+ * Who reads a note, and, on a Transfer that was `erased`, that nothing clears
+ * it: an Erase takes away only what was written before it (ADR 0113).
+ */
+const noteHint = (readers: string, erased: boolean) =>
+  erased
+    ? `${readers} This transfer was erased, and what you write now can’t be. Leave out personal details, such as someone’s name.`
+    : readers;
 
 /** What someone writes, whatever it's asked beside, and how it's sent. */
 function NoteForm({
@@ -181,11 +190,6 @@ export function ReportTransfer({
   );
 }
 
-const onlySendingSide: Record<TransferSide, string> = {
-  operations_team: "Only our side sees it.",
-  counterparty: "Only your side and our Administrators see it.",
-};
-
 const answers = {
   right: "Yes, it’s right",
   wrong_recipient: "No, it went to the wrong recipient",
@@ -225,7 +229,7 @@ export function AnswerReport({
             answer === "right"
               ? `${to} will see it.`
               : mistake
-                ? onlySendingSide[side]
+                ? recallNoteReaders[side]
                 : undefined,
         }}
         submit={
@@ -264,10 +268,12 @@ export function MarkMisdelivery({
   id,
   side,
   to,
+  erased,
 }: {
   id: string;
   side: TransferSide;
   to: string;
+  erased: boolean;
 }) {
   const saying = useMistake(id);
   const [reason, setReason] = useState<MistakeReason>();
@@ -280,7 +286,10 @@ export function MarkMisdelivery({
     >
       <NoteForm
         name="Mark as a misdelivery"
-        note={{ label: "Note (optional)", hint: onlySendingSide[side] }}
+        note={{
+          label: "Note (optional)",
+          hint: noteHint(recallNoteReaders[side], erased),
+        }}
         submit={{ label: "Mark as a misdelivery", destructive: true }}
         ready={reason !== undefined}
         saying={saying}
@@ -309,11 +318,14 @@ export function DeleteCopies({
   id,
   side,
   answer,
+  erased,
   children,
 }: {
   id: string;
   side: TransferSide;
   answer: CopiesAnswer | null;
+  /** Whether the Transfer was Erased. */
+  erased: boolean;
   children?: ReactNode;
 }) {
   const deleted = useMistake(id);
@@ -371,7 +383,7 @@ export function DeleteCopies({
                 name="I can’t confirm this"
                 note={{
                   label: "What happened to the copies?",
-                  hint: "Only Administrators will read it.",
+                  hint: noteHint("Only Administrators will read it.", erased),
                   required: true,
                 }}
                 submit={{ label: "Tell the Administrators" }}
@@ -393,8 +405,10 @@ export function DeleteCopies({
 export function SettleCopies({
   id,
   person,
+  erased,
 }: {
   id: string;
+  erased: boolean;
   person: { id: string; name: string };
 }) {
   const saying = useMistake(id);
@@ -410,7 +424,10 @@ export function SettleCopies({
         name="Mark settled"
         note={{
           label: "What was agreed?",
-          hint: "It goes in the timeline. Only Administrators will read it.",
+          hint: noteHint(
+            "It goes in the timeline. Only Administrators will read it.",
+            erased,
+          ),
           required: true,
         }}
         submit={{ label: "Mark settled" }}

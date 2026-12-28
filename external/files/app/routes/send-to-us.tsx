@@ -2,6 +2,7 @@ import { Link, redirect } from "react-router";
 
 import { SendToUsForm } from "../components/send-to-us-form";
 import { askFiles } from "../lib/files-data.server";
+import { postedJson } from "../lib/json-request.server";
 import { sendToUsRequestSchema } from "../lib/sending";
 import type { SendAnswer } from "../lib/use-send";
 import { answerParam, sendToUsPath, yourFilesPath } from "../lib/your-files";
@@ -26,9 +27,7 @@ export async function action({
   request,
   context,
 }: Route.ActionArgs): Promise<Response | SendAnswer> {
-  const asked = sendToUsRequestSchema.safeParse(
-    await request.json().catch(() => undefined),
-  );
+  const asked = sendToUsRequestSchema.safeParse(await postedJson(request));
   if (!asked.success) return { failure: "invalid" };
   const sent = await askFiles(context, (files) => files.send(asked.data));
   return sent.ok ? redirect(yourFilesPath) : { failure: sent.failure };

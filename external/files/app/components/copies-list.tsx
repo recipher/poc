@@ -22,8 +22,11 @@ export function CopiesList({
   id,
   copies,
   settles,
+  erased,
 }: {
   id: string;
+  /** Whether the Transfer was Erased. */
+  erased: boolean;
   copies: readonly ReachableHolder[];
   settles: boolean;
 }) {
@@ -42,6 +45,7 @@ export function CopiesList({
           id={id}
           holder={holder}
           settles={settles}
+          erased={erased}
         />
       ))}
     </ul>
@@ -52,8 +56,10 @@ function Holder({
   id,
   holder,
   settles,
+  erased,
 }: {
   id: string;
+  erased: boolean;
   holder: ReachableHolder;
   settles: boolean;
 }) {
@@ -90,7 +96,7 @@ function Holder({
       {at && <span className="text-muted-foreground">{ukTimeText(at)}</span>}
       <Badge variant={variants[state]}>{copiesStates[state]}</Badge>
       {settles && state !== "deleted" && state !== "settled" && (
-        <SettleCopies id={id} person={person} />
+        <SettleCopies id={id} person={person} erased={erased} />
       )}
     </li>
   );

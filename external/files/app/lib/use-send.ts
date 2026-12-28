@@ -4,7 +4,7 @@ import { useFetcher } from "react-router";
 import type { FileKind } from "./file-kinds";
 import { type Ends, sendRefusals, type SendRefusal } from "./sending";
 import { problemInside } from "./problem-inside";
-import { fileProblem } from "./transfers";
+import { fileProblem, maxFiles } from "./transfers";
 import { uploadFile, UploadFailed } from "./upload";
 
 /** A file someone has added to the send form. */
@@ -21,6 +21,21 @@ export interface ChosenFile {
   sent: number;
   /** Its upload's receipt, once it has arrived. */
   receipt?: string;
+}
+
+/** Whether a form's title and files are all there, and each can be sent. */
+export const isReadyToSend = (title: string, files: readonly ChosenFile[]) =>
+  title.trim() !== "" &&
+  files.length > 0 &&
+  files.length <= maxFiles &&
+  files.every((each) => each.kind && !each.problem && !each.checking);
+
+/** How far a send of `files` has got, in words. */
+export function sendingText(files: readonly ChosenFile[]): string {
+  const uploaded = files.filter(({ receipt }) => receipt).length;
+  return uploaded < files.length
+    ? `Uploading file ${uploaded + 1} of ${files.length}. Keep this page open.`
+    : "Sending…";
 }
 
 /** What Send's action answers when it refuses. */

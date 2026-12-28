@@ -758,6 +758,7 @@ describe("deleting copies", () => {
           },
         ],
         answer: null,
+        erased: false,
       },
     ]);
     // Not of someone there who downloaded none.
