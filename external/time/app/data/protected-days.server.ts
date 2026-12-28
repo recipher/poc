@@ -16,6 +16,8 @@ import {
   isKeptForGood,
   type CarryOverPart,
 } from "../lib/carry-overs.ts";
+import type { AmountUnit } from "../lib/average-working-day.ts";
+import type { DayCount } from "../lib/day-counts.ts";
 import { mondayToFriday } from "../lib/days.ts";
 import type { LeaveYearBounds, WorkerLeaveYear } from "../lib/leave-year.ts";
 import {
@@ -237,8 +239,11 @@ export interface Covered {
   inWeeks: number;
   /** The minutes those days stored: what it covered in hours. */
   minutes: { inDays: number; inWeeks: number };
-  /** Every day of it by its dates: what it covered of a Type in calendar days. */
-  calendarDays: number;
+  /**
+   * The days of it by its dates that a Day count counts, every day where
+   * missing: what it covered of a Type in calendar days by it.
+   */
+  calendarDays: (dayCount: DayCount | undefined) => number;
 }
 
 /**
@@ -250,8 +255,9 @@ export interface Covered {
  * and that in weeks or calendar days, counted now by the Worker's Working days, Monday to
  * Friday where Time holds none (`inWeeks`, ADR 0084). An Occasion's comes
  * in `occasionDays`, Open Absence's days so far among them. And, for a Type
- * in calendar days, every day of all of it by its dates (`calendarDays`), to
- * the year's end while it's Open, as the year has closed.
+ * in calendar days, all of it by its dates (`calendarDays`), less what that
+ * Type's Day count leaves out by the Worker's calendar now, to the year's end
+ * while it's Open, as the year has closed.
  */
 export async function coveredBy(
   trx: Transaction<DB>,
@@ -275,6 +281,11 @@ export async function coveredBy(
     [{ workerId, from: bounds.start, to: bounds.end }],
     standingStates,
   );
+  const pieces = touching.get(workerId) ?? [];
+  const calendar =
+    (pieces.some(({ typeId }) => typeIds.includes(typeId))
+      ? await calendarFor(trx, workerId, bounds.start, bounds.end)
+      : undefined) ?? plainWeek;
   const covered = new Map(
     typeIds.map((typeId): [string, Covered] => [
       typeId,
@@ -282,12 +293,11 @@ export async function coveredBy(
         inDays: 0,
         inWeeks: 0,
         minutes: { inDays: 0, inWeeks: 0 },
-        calendarDays: calendarDaysCovered(
-          typeId,
-          bounds,
-          touching.get(workerId) ?? [],
-          bounds.end,
-        ),
+        calendarDays: (dayCount) =>
+          calendarDaysCovered(typeId, bounds, pieces, bounds.end, {
+            dayCount,
+            calendar,
+          }),
       },
     ]),
   );
@@ -350,8 +360,6 @@ export async function coveredBy(
   }
   const inWeeks = arrivalLeave.filter(({ unit }) => countsEveryDay(unit));
   if (inWeeks.length > 0 || itsInWeeks.length > 0) {
-    const calendar =
-      (await calendarFor(trx, workerId, bounds.start, bounds.end)) ?? plainWeek;
     const spans = [
       ...inWeeks.map(({ typeId, firstDay, lastDay }) => ({
         typeId,
@@ -382,19 +390,20 @@ export async function coveredBy(
 }
 
 /**
- * The protecting Types of a rule, each with what it covered in `unit`:
+ * The protecting Types of a rule, each with what it covered in `counts`:
  * `covered`'s count, or in hours its minutes, where given, else, for a
  * Carry-over fixed again for another cause, what its `stored` parts
- * counted inside leave in weeks or calendar days. In calendar days, every
- * day it covered, which no calendar counts.
+ * counted inside leave in weeks or calendar days. In calendar days, by its
+ * dates and the protected Type's Day count.
  */
 export function coveringOf(
   protectors: readonly { typeId: string; expiryMonths: number | null }[],
   names: (typeId: string) => string,
   covered: Map<string, Covered>,
-  unit: LeaveYearUnit,
+  counts: AmountUnit,
   storedInWeeks?: (typeId: string) => number,
 ): CoveringProtector[] {
+  const { unit, dayCount } = counts;
   return protectors.map(({ typeId, expiryMonths }) => {
     const found = covered.get(typeId);
     if (countsEveryDay(unit)) {
@@ -402,7 +411,7 @@ export function coveringOf(
         typeId,
         name: names(typeId),
         expiryMonths,
-        covered: found?.calendarDays ?? 0,
+        covered: found?.calendarDays(dayCount) ?? 0,
         coveredInWeeks: 0,
       };
     }

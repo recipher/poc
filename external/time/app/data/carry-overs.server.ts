@@ -121,7 +121,11 @@ export async function averageDaysOf(
   const standardDay = calendar?.standardDay ?? standardDayMinutes;
   return {
     standardDay,
-    averageOn: averageWorkingDays(calendar?.patterns ?? [], standardDay),
+    averageOn: averageWorkingDays(
+      calendar?.patterns ?? [],
+      standardDay,
+      calendar?.workingWeek.length,
+    ),
   };
 }
 
@@ -317,7 +321,10 @@ async function makeWorkerCarryOvers(
         balance.entitlement,
         leaveYear,
       ),
-      protectors: coveringOf(rule.protectedBy, nameOf, covered, balance.unit),
+      protectors: coveringOf(rule.protectedBy, nameOf, covered, {
+        unit: balance.unit,
+        dayCount: counting.dayCount,
+      }),
     });
     const { parts: filledParts, second } = tiersApart(filled.parts);
     const closedSteps = counting.steps && {

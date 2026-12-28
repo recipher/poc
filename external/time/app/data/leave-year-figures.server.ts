@@ -147,6 +147,13 @@ export async function leaveYearFigures(
     asked.map(({ facts, leaveYears }) => {
       const { worker, policy, adjustments, carryOvers, holidays } = facts;
       const theirs = days.get(worker.id) ?? [];
+      const holidaysOn = protectsCalendarDays(policy.types)
+        ? workingCalendarOf({
+            ...holidays,
+            legalEntity: null,
+            holidaysFloat: false,
+          })
+        : undefined;
       return [
         worker.id,
         {
@@ -169,6 +176,8 @@ export async function leaveYearFigures(
               carryOvers,
               floatingInto: floatingOf(policy, holidays),
               standardDay: policy.standardDay.minutes,
+              daysAWeek: holidays.workingWeek.length,
+              holidaysOn,
               ...proRateByOf(policy, holidays),
             }),
             days: theirs.filter(

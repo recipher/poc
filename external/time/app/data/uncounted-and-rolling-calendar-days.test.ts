@@ -209,30 +209,6 @@ describe("a Type per Rolling period in calendar days", () => {
       ],
     });
   });
-
-  it("isn't switched into or out of them while a period may hold Time off already counted, whatever its Leave year", async () => {
-    const typeId = await offered(perRolling({ unit: "days", allowance: 90 }));
-    const worker = await team.aWorker();
-    // In the Leave year before, and in reach until August.
-    await team.added(
-      worker,
-      { typeId, firstDay: "2025-08-07", lastDay: "2025-08-08" },
-      today,
-    );
-    const refused = { ok: false, failure: "countsInOpenYear", workers: 1 };
-
-    expect(await setTo(typeId, perRolling(), today)).toEqual(refused);
-    expect(
-      await setTo(
-        typeId,
-        perRolling({ length: { count: 6, unit: "months" } }),
-        today,
-      ),
-    ).toEqual(refused);
-    expect(await setTo(typeId, perRolling(), "2026-08-09")).toMatchObject({
-      ok: true,
-    });
-  });
 });
 
 describe("a Type that doesn't count, in calendar days", () => {

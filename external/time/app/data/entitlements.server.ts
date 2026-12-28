@@ -15,10 +15,12 @@ import type { DB } from "../../db/types.ts";
 import type { Adjustment, StandingDay } from "../lib/balances.ts";
 import { carryOverRecord } from "../lib/carry-overs.ts";
 import type { CarryOverHistory } from "../lib/carry-overs-explained.ts";
+import { dayCountColumns } from "../lib/day-counts.ts";
 import { countsPerLeaveYearIn, stackOf } from "../lib/effective-policy.ts";
 import { leaveYearAfter, leaveYearHolding } from "../lib/leave-year.ts";
 import {
   byCounting,
+  countedInOf,
   heldInMinutes,
   isLeaveYearUnit,
   partsOfOne,
@@ -718,6 +720,7 @@ export function createEntitlementsData(
             workerId: input.workerId,
             typeId: input.typeId,
             unit: madeIn,
+            ...dayCountColumns(countedInOf(offered.settings).dayCount),
             days: days ?? null,
             minutes: minutes ?? null,
             reason,

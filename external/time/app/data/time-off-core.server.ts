@@ -17,19 +17,25 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   type CountedIn,
+  type CountsOn,
   type DayCount,
+  type DayCountColumns,
   dayCountField,
   dayCountFrom,
 } from "../lib/day-counts.ts";
 import { dayNumber, partsOf } from "../lib/days.ts";
 import {
   countedInBy,
+  countsRollingIn,
   type EffectivePolicy,
+  type PolicyLayer,
   stackOf,
+  type StackWorker,
 } from "../lib/effective-policy.ts";
 import {
   countsEveryDay,
   type Family,
+  type LeaveYearUnit,
   leaveYearUnits,
   type Unit,
   unitOfYear,
@@ -37,6 +43,7 @@ import {
 } from "../lib/policies.ts";
 import {
   type CountedDay,
+  countsAsItsType,
   type OutsideEmployment,
   standingStates,
   type TimeOffSpan,
@@ -223,14 +230,63 @@ export async function policyCountedIn(
   on: Kysely<DB>,
   timeOff: PlainTimeOff,
 ): Promise<CountedIn> {
-  return (await policiesCountedIn(on, [timeOff.workerId]))(timeOff);
+  return (await policyCountsOn(on, timeOff))(timeOff.firstDay);
 }
 
-/** `policyCountedIn` for each of `workerIds`' Time off, in as many queries for many as for one. */
-async function policiesCountedIn(
+/**
+ * What each date of `timeOff` counts in: as `policyCountedIn`, but by the
+ * Leave year the date is in, as Time off may run from a closed one into one
+ * counted otherwise since.
+ */
+export async function policyCountsOn(
+  on: Kysely<DB>,
+  timeOff: Pick<PlainTimeOff, "workerId" | "typeId">,
+): Promise<(date: string) => CountedIn> {
+  const countedOn = countedOnBy(
+    await readPoliciesInUse(on),
+    await readCountedYears(on, [timeOff.workerId]),
+  );
+  return (date) => countedOn(timeOff, date);
+}
+
+/**
+ * What each date of `timeOff`, already entered, counts in under its Worker's
+ * lock: for an Arrival or an Occasion, `fixed`, what that fixed for good.
+ */
+export async function countsOf(
+  trx: Transaction<DB>,
+  timeOff: Pick<
+    WrittenTimeOff,
+    "workerId" | "typeId" | "arrivalId" | "occasionId"
+  >,
+  fixed: CountedIn,
+): Promise<CountsOn> {
+  return countsAsItsType(timeOff) ? policyCountsOn(trx, timeOff) : fixed;
+}
+
+/** Workers, with the Leave years closed for them, as `readCountedYears` reads them. */
+export interface CountedYears {
+  workers: readonly (StackWorker & { id: string })[];
+  closed: readonly ({
+    workerId: string;
+    typeId: string;
+    yearFirstDay: string;
+    yearLastDay: string;
+    unit: LeaveYearUnit;
+  } & DayCountColumns)[];
+}
+
+/** What Time off for no Arrival or Occasion counts in on `date`. */
+export type CountedOn = (
+  timeOff: Pick<PlainTimeOff, "workerId" | "typeId">,
+  date: string,
+) => CountedIn;
+
+/** Each of `workerIds`, with every Leave year closed for them, by Type. */
+export async function readCountedYears(
   on: Kysely<DB>,
   workerIds: readonly string[],
-): Promise<(timeOff: PlainTimeOff) => CountedIn> {
+): Promise<CountedYears> {
   const ids = [...new Set(workerIds)];
   const workers = await on
     .selectFrom("workerCopies")
@@ -251,18 +307,33 @@ async function policiesCountedIn(
     ])
     .where("workerId", "=", sql<string>`any(${ids}::text[])`)
     .execute();
-  const policies = await readPoliciesInUse(on);
+  return { workers, closed };
+}
+
+/**
+ * What the Time off of `years`' Workers counts in on each date by `policies`,
+ * those in use: as each one's own stack of them says, or in a Leave year
+ * closed for its Type, as that closed. Per Rolling period, which today's
+ * Policy judges whatever Leave year it holds (ADR 0103), always as their
+ * stack says.
+ */
+export function countedOnBy(
+  policies: readonly PolicyLayer[],
+  { workers, closed }: CountedYears,
+): CountedOn {
   const stacks = new Map(
     workers.map((worker) => [worker.id, stackOf(policies, worker)]),
   );
-  return ({ workerId, typeId, firstDay }) => {
-    const now = countedInBy(stacks.get(workerId) ?? [], typeId);
+  return ({ workerId, typeId }, date) => {
+    const stack = stacks.get(workerId) ?? [];
+    const now = countedInBy(stack, typeId);
+    if (countsRollingIn(stack, typeId)) return now;
     const year = closed.find(
       (year) =>
         year.workerId === workerId &&
         year.typeId === typeId &&
-        year.yearFirstDay <= firstDay &&
-        year.yearLastDay >= firstDay,
+        year.yearFirstDay <= date &&
+        year.yearLastDay >= date,
     );
     if (!year) return now;
     const unit = unitOfYear<Unit>(now.unit, year.unit);
@@ -274,10 +345,12 @@ async function policiesCountedIn(
 
 /**
  * What a piece of Time off is read in, in hours too: calendar days, with
- * their Day count, or Working days.
+ * their Day count, or Working days; or what a `date` of it is, its first day
+ * unless said.
  */
 export type DaysCountedIn = (
   timeOff: PlainTimeOff,
+  date?: string,
 ) => CountedIn & { unit: "days" | "calendarDays" };
 
 /**
@@ -315,9 +388,12 @@ export async function daysCountedIn(
     )
     .executeTakeFirstOrThrow();
   if (!some) return () => ({ unit: "days" });
-  const countedIn = await policiesCountedIn(on, workerIds);
-  return (timeOff) => {
-    const { unit, dayCount } = countedIn(timeOff);
+  const countedOn = countedOnBy(
+    await readPoliciesInUse(on),
+    await readCountedYears(on, workerIds),
+  );
+  return (timeOff, date = timeOff.firstDay) => {
+    const { unit, dayCount } = countedOn(timeOff, date);
     return countsEveryDay(unit)
       ? { unit: "calendarDays", ...dayCountField(dayCount) }
       : { unit: "days" };
@@ -752,4 +828,20 @@ export async function lockWorker(
     trx,
   );
   return { workerId } as WorkerLock;
+}
+
+/** `lockWorker` for each of `workerIds`, in id order, in one query. */
+export async function lockWorkers(
+  trx: Transaction<DB>,
+  workerIds: readonly string[],
+): Promise<void> {
+  const ids = [...new Set(workerIds)].sort();
+  if (ids.length === 0) return;
+  await sql`
+    select pg_advisory_xact_lock(hashtext('time_off:' || ordered.id))
+    from (
+      select id from unnest(${ids}::text[]) with ordinality as listed (id, at)
+      order by at
+    ) ordered
+  `.execute(trx);
 }

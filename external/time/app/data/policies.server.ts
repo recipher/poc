@@ -33,6 +33,7 @@ import { holdDefault, holdTypes, lockedPolicy } from "./policy-rows.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { createTypesData, createTypeWrites } from "./types-data.server.ts";
 import { createPolicyReads } from "./policy-reads.server.ts";
+import { switchEffect } from "./switch-effects.server.ts";
 import { createPolicySettingsData } from "./policy-settings.server.ts";
 
 /** Each route's `PoliciesData`, which the root middleware sets for the request. */
@@ -103,6 +104,10 @@ export function createPoliciesData(
   return {
     ...createTypesData(db, author, publisher),
     ...createPolicyReads(db),
+
+    switchEffect(layer, change, today) {
+      return switchEffect(db, author, layer, change, today);
+    },
     async addPolicy(country, accountId) {
       if (!(await accountKnown(accountId))) {
         return { ok: false, failure: "accountNotFound" };
