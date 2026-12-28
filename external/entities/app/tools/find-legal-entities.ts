@@ -12,7 +12,10 @@ import {
 import { isCountry } from "@poc/ui/lib/countries";
 import { z } from "zod";
 
-import { offersBelongsTo } from "../data/legal-entity-access.server.ts";
+import {
+  listFilterAs,
+  offersBelongsTo,
+} from "../data/legal-entity-access.server.ts";
 import type { EntitiesToolContext } from "./context.server.ts";
 import { coverage } from "./coverage.ts";
 import {
@@ -38,7 +41,8 @@ const employersOfRecord =
  * Searches and counts the Legal Entities the User may see, as Entities'
  * list does: by the same data function, the same FGA list (ADRs 0035 and
  * 0062) and the same rule for what Belongs to offers, so it finds no Legal
- * Entity the list wouldn't. A legal name is matched here and nowhere else:
+ * Entity the list wouldn't, and for a Payroll provider's member those the
+ * provider runs, or runs a Pay group of (ADR 0110). A legal name is matched here and nowhere else:
  * every other Tool and filter takes the id this returns.
  */
 export const findLegalEntities = defineTool({
@@ -85,7 +89,8 @@ export const findLegalEntities = defineTool({
     { query = "", account, ...filters },
     { entities, asker }: EntitiesToolContext,
   ) {
-    const viewable = await entities.viewableAccounts(asker);
+    const filter = await listFilterAs(entities, asker);
+    const { viewable } = filter;
     if (
       account !== undefined &&
       !offersBelongsTo(account, viewable, await entities.listAccounts(viewable))
@@ -99,7 +104,7 @@ export const findLegalEntities = defineTool({
     const found = await entities.searchLegalEntities(query, {
       ...filters,
       belongsTo: account,
-      viewable,
+      ...filter,
       size: listSize,
     });
     return {
@@ -115,7 +120,13 @@ export const findLegalEntities = defineTool({
       page: found.page,
       pages: found.pages,
       // Every Legal Entity found is one the User may view, so may open.
-      legalEntities: found.legalEntities.map(legalEntityFieldsOf),
+      legalEntities: found.legalEntities.map((legalEntity) =>
+        legalEntityFieldsOf(legalEntity, {
+          accountLinked:
+            viewable === "all" ||
+            viewable.includes(legalEntity.belongsTo?.id ?? ""),
+        }),
+      ),
     };
   },
 });

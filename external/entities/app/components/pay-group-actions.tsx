@@ -48,7 +48,7 @@ export function PayGroupActions({
   drafts = 0,
   cycles = 1,
 }: {
-  payGroup: PayGroup;
+  payGroup: Pick<PayGroup, "id" | "name" | "archived">;
   editTo: To;
   last: boolean;
   drafts?: number;

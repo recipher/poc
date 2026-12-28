@@ -8,6 +8,10 @@ import {
   isAdministrator,
   requireAdministratorToWrite,
 } from "../lib/fga.server";
+import {
+  listPayGroupsSeenAs,
+  seenAs,
+} from "../data/legal-entity-access.server";
 import { requireLegalEntityView } from "../lib/legal-entity-access.server";
 import { OptionalLink } from "../components/optional-link";
 import { ShowArchived } from "../components/show-archived";
@@ -36,30 +40,33 @@ import type { Route } from "./+types/legal-entity-supplementary-cycles";
  * cycles can be added, Archived and Restored: only by an Administrator,
  * and not while the Legal Entity is Archived. Whoever sees its Pay groups tab sees this; its
  * Employer of record's Accounts (ADR 0064) go to its Workers tab instead,
- * keeping the search. Its page 404s for an unknown id first.
+ * keeping the search, and a Payroll provider's members see only the Pay
+ * groups it runs, with no Milestone set or Drafts (ADR 0110). Its page
+ * 404s for an unknown id first.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
   const legalEntity = await entities.findLegalEntity(params.id);
-  if (legalEntity) {
-    const { employerOfRecord } = await requireLegalEntityView(context, {
-      id: legalEntity.id,
-      accountId: legalEntity.belongsTo?.id ?? null,
-    });
-    if (employerOfRecord) {
-      throw redirect(`/entities/${legalEntity.id}/workers${url.search}`);
-    }
+  if (!legalEntity) throw data(null, { status: 404 });
+  const view = await requireLegalEntityView(context, {
+    id: legalEntity.id,
+    accountId: legalEntity.belongsTo?.id ?? null,
+  });
+  if (!view.whole && !seenAs(view).payrollProvider) {
+    throw redirect(`/entities/${legalEntity.id}/workers${url.search}`);
   }
   const [payGroups, cycles, drafts, administrator] = await Promise.all([
-    entities.listPayGroups(params.id),
+    listPayGroupsSeenAs(entities, view, legalEntity.id),
     entities.listSupplementaryCycles(params.id),
-    entities.countCycleDrafts(params.id),
+    view.whole
+      ? entities.countCycleDrafts(params.id)
+      : ({} as Record<string, number>),
     isAdministrator(context),
   ]);
   return {
     // Cycles are added and edited by an Administrator alone, and not while the Legal
     // Entity is Archived.
-    editable: administrator && !(legalEntity?.archived ?? false),
+    editable: administrator && !legalEntity.archived,
     // Milestone sets are an Administrator's alone, so only they get links.
     administrator,
     payGroups: payGroups.map(({ id, name, archived }) => ({
@@ -76,7 +83,8 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
           // What Archiving it would discard.
           drafts: drafts[cycle.id] ?? 0,
           pattern: payDateStructureInWords(cycle),
-          milestoneSet: cycle.milestoneSet,
+          // `null` for a Payroll provider's member, who's shown none.
+          milestoneSet: view.whole ? cycle.milestoneSet : null,
         })),
     })),
   };
@@ -219,25 +227,27 @@ export default function LegalEntitySupplementaryCycles({
                         >
                           {cycle.pattern}
                         </span>
-                        <span
-                          data-line
-                          className="text-sm text-muted-foreground"
-                        >
-                          Milestone set:{" "}
-                          {cycle.milestoneSet ? (
-                            <>
-                              <OptionalLink
-                                to={`/milestones/${cycle.milestoneSet.id}`}
-                                linked={administrator}
-                              >
-                                {cycle.milestoneSet.name}
-                              </OptionalLink>
-                              {cycle.milestoneSet.archived && " (archived)"}
-                            </>
-                          ) : (
-                            "None"
-                          )}
-                        </span>
+                        {cycle.milestoneSet !== null && (
+                          <span
+                            data-line
+                            className="text-sm text-muted-foreground"
+                          >
+                            Milestone set:{" "}
+                            {cycle.milestoneSet ? (
+                              <>
+                                <OptionalLink
+                                  to={`/milestones/${cycle.milestoneSet.id}`}
+                                  linked={administrator}
+                                >
+                                  {cycle.milestoneSet.name}
+                                </OptionalLink>
+                                {cycle.milestoneSet.archived && " (archived)"}
+                              </>
+                            ) : (
+                              "None"
+                            )}
+                          </span>
+                        )}
                       </div>
                       <span className="flex shrink-0 items-center gap-1">
                         {cycle.archived && <ArchivedBadge />}

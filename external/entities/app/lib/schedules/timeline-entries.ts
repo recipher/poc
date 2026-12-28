@@ -82,12 +82,15 @@ type ShownVersion = ComparedSchedule & {
  * holds beside those a Draft changes), its Draft reviewed against Live
  * (New, or Replaces version n, with its changed dates and inputs) and its
  * versions, newest first, each Milestone's moves as `moves` says, by
- * Schedule id.
+ * Schedule id. `toPayrollProvider`, for a member of a Payroll provider
+ * alone, who's given only Live versions, it names no approver, one of our
+ * staff, and links to no Pay run, as Track isn't theirs (ADR 0110).
  */
 export function rowOf(
   draft: ShownDraft | undefined,
   versions: readonly ShownVersion[],
   moves: ReadonlyMap<string, MoveReason[][]>,
+  { toPayrollProvider = false }: { toPayrollProvider?: boolean } = {},
 ) {
   const live = versions[0]?.state === "live" ? versions[0] : undefined;
   const replacement = draft && live && replacementOf(live, draft);
@@ -114,7 +117,7 @@ export function rowOf(
     cells,
     // The Live Schedule, shown, by id, which its Pay run in Track is
     // found by: none for a Draft, shown in its place.
-    payRun: draft ? undefined : live?.id,
+    payRun: draft || toPayrollProvider ? undefined : live?.id,
     draft: draft && {
       ...draftReviewOf(draft, live),
       outOfDate: draft.outOfDate,
@@ -122,9 +125,10 @@ export function rowOf(
     versions: versions.map((version) => ({
       number: version.number,
       // Only the Live version has a Pay run that tracks it.
-      payRun: version.state === "live" ? version.id : undefined,
+      payRun:
+        version.state === "live" && !toPayrollProvider ? version.id : undefined,
       state: version.state === "live" ? "Live" : "Superseded",
-      approved: `Approved by ${version.approvedBy.name}, ${formatDate(version.approvedAt.toISOString().slice(0, 10))}`,
+      approved: `Approved ${toPayrollProvider ? "" : `by ${version.approvedBy.name}, `}${formatDate(version.approvedAt.toISOString().slice(0, 10))}`,
       cells: cellsOf(version.dates, moves.get(version.id)),
     })),
   };
