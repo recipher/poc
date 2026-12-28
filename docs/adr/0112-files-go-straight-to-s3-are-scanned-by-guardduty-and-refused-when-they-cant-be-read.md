@@ -40,6 +40,7 @@ An App's server takes about 4.5 MB per upload, and the files in a **Transfer** m
 ## Consequences
 
 - Senders must remove passwords first. The send form says so, and spots what it can before uploading.
+- S3 counts asking for a file's details as reading it, so the policy refuses that too until the file is tagged clean. The server finds what has arrived in the bucket's list, which gives a file's size but not its type or checksum. So each link comes with a receipt of what it was signed for, sealed by Files, which the page hands back on Send.
 - The sender keeps the page open while files upload, but not while they're Checking.
 - A Transfer stays Checking for at least 2 minutes, however fast its scan ([0115](./0115-a-misdelivery-hides-the-transfer-from-whoever-got-it-and-files-supplies-only-the-evidence-of-a-breach.md)).
 - A download link leaked within its 60 seconds works for whoever holds it.

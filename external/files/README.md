@@ -1,14 +1,22 @@
 # Files
 
-Files is the fifth **External App**: a React Router App the Shell frames at `/files`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)), as [Holidays](../holidays/README.md), [Entities](../entities/README.md), [Time](../time/README.md) and [Track](../track/README.md) are. It's where our **Operations teams** will exchange files with **Payroll providers**, **Accounts** and **Workers** ([the glossary](../../docs/glossary/files.md), ADRs 0109 to 0118). It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks.
+Files is the fifth **External App**: a React Router App the Shell frames at `/files`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)), as [Holidays](../holidays/README.md), [Entities](../entities/README.md), [Time](../time/README.md) and [Track](../track/README.md) are. It's where our **Operations teams** exchange files with **Payroll providers**, **Accounts** and **Workers** ([the glossary](../../docs/glossary/files.md), ADRs 0109 to 0118). It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks.
 
-**So far it's empty**: one page, at `/`, headed “Files”, that says “No transfers yet.” Behind it, Files keeps its Copies and the people who have used it. It holds no files, and has no storage, **Transfers**, **Tools**, **Notifications** or Nudges.
+**So far it only sends**: an **Operations team member** sends a **Transfer** to a **Counterparty**, and it stays **Checking**. `/` lists the Transfers the User may see, `/transfers/new` sends one, and each has a page of its own. It has no scanning, downloads, **File requests**, Events, **Tools**, **Notifications** or Nudges, and no storage on a deployed stage.
 
 What every External App shares, its setup, running it, its database, its checks and its vendored `@poc/*`, is in [docs/external-apps.md](../../docs/external-apps.md): this README holds what is Files' own.
 
 ## Where things are
 
 - **Routes**: `app/routes.ts`, each a module in `app/routes/`.
+- **Files' data**: `app/data/files.server.ts`, `createFilesData` for one request's User, which every loader and action reads and writes through (`askFiles`). Each area's work is a module beside it:
+  - `transfer-status.server.ts`, the moves from one **Transfer status** to the next, each with its **Change**, and `transfer-history.server.ts`, what a Change holds.
+  - `sending.server.ts`, what Send checks, and `send-choices.server.ts`, what its form offers.
+  - `connected.server.ts`, who is **Connected** to a **Legal Entity**.
+  - `file-storage.server.ts`, the storage client.
+  - `transfer-reads.server.ts`, the list and the page.
+- **The send form**: `app/components/send-form.tsx`, its recipient (`recipient-fields.tsx`) and files (`files-field.tsx`), and what Send does (`app/lib/use-send.ts`, `app/lib/upload.ts`).
+- **The local storage**: `storage/`, its container, bucket rules and scripts.
 - **The receiver**: `app/data/receive.server.ts` hands each Event on by its `source`, and does nothing else.
 - **Copies**: `app/data/copies.server.ts`, and whose cached lists a change clears, `app/data/cached-lists.server.ts`.
 - **People**: `app/data/people.server.ts`, called by the receiver and, through `app/lib/records-use.server.ts`, by the root's middleware.
@@ -17,6 +25,36 @@ What every External App shares, its setup, running it, its database, its checks 
 ## Who may use it
 
 The vendored `appGate`, in the root's middleware, checks `can_view` on `app:files`, asked through Files' own read-only client, `FilesFga` (`app/lib/fga.server.ts`). Only an **Administrator** may view it yet. Anyone else sees Not permitted with “You don’t have access to this in Files.”, and when FGA doesn't answer, Files answers 503 with “Files couldn’t check your access” and Try again, never a refusal. `/auth/*` goes through without asking.
+
+**Each Transfer** is seen by the members of the Operations team that operates its Legal Entity now, and by every Administrator. Reading its message, and sending, need `can_exchange_files` on that team, which an Administrator doesn't have unless they're a member ([ADR 0109](../../docs/adr/0109-operations-team-members-are-kept-by-entities-and-only-they-open-its-files.md)). To anyone else it's Not found.
+
+## Sending
+
+A file goes straight from the browser to storage, and nothing is kept until every one has arrived ([ADR 0112](../../docs/adr/0112-files-go-straight-to-s3-are-scanned-by-guardduty-and-refused-when-they-cant-be-read.md)). On Send, for each file in turn, the page:
+
+1. works out its SHA-256, and asks `POST /transfers/uploads` for a link. Files checks the sender, the recipient and the file first, so nobody uploads for nothing.
+2. PUTs it to the link, which lasts 15 minutes and fixes its size, type and SHA-256, and writes once under a random key.
+3. keeps the **receipt** that came with the link: which file it was, sealed by Files with a key derived from its sign-in secret, for that User alone, for 12 hours.
+
+Then it hands Files every receipt. Files checks everything again, asks the bucket's list whether each file is there, and makes the Transfer, Checking, with its History, in one transaction. It asks the list, and not for the file's own details, because the bucket's policy refuses those to everyone until a file is tagged clean. That is also why it needs the receipts: the list has no type or checksum.
+
+- **Limits**: 20 files a Transfer and 100 MB a file, in the formats of `app/lib/file-formats.ts`, by the name's extension.
+- **The expiry date** is set as it's sent, from its **File kinds** (`app/lib/file-kinds.ts`), in UK time.
+- **History** never holds the message, since an Administrator who can't read it reads History.
+- **Page titles** are “Transfer” and “Send files”, never a Transfer's own, as the Shell passes them on.
+- **On every stage but production**, each page warns never to send real files (`app/lib/stage.server.ts`).
+
+## Storage
+
+`FilesStorage` links the bucket. Under `sst dev`, and so in Isolation, in `npm test` and in e2e, it's in [RustFS](https://rustfs.com), pinned in `storage/compose.yaml`, in a container of Files' own: Compose project `poc-files-storage`, on port 9186 of this machine alone. `npm run dev` starts it in its `Storage` pane. A deployed stage has no `FilesStorage`, so sending there fails.
+
+| Bucket         | For                     | Made by                                         |
+| -------------- | ----------------------- | ----------------------------------------------- |
+| `files`        | `sst dev` and Isolation | `npm run storage:up`                            |
+| `files-e2e`    | e2e                     | `e2e/storage.ts`, afresh each run               |
+| `files-test-…` | one test file           | `testStorage()`, which drops it after the tests |
+
+`storage/bucket.ts` holds each one's rules: CORS for Files' own pages, and the policy that nobody reads a file not tagged clean. `npm run storage:down` stops the container, and with `-- -v` deletes its files too. Neither touches the platform's containers.
 
 ## Copies
 
@@ -56,7 +94,7 @@ The migrator and the sweep link the platform's Bus (`platformBus()`, `events:Put
 
 ## Running it
 
-[Shell mode](../../docs/external-apps.md#shell-mode) and [Isolation](../../docs/external-apps.md#isolation) run as for every External App (`npm run dev:isolated`, at `http://files.poc.localhost:5186`). Sign in as one of the `dev` store's Administrators.
+[Shell mode](../../docs/external-apps.md#shell-mode) and [Isolation](../../docs/external-apps.md#isolation) run as for every External App (`npm run dev:isolated`, at `http://files.poc.localhost:5186`). After Docker restarts, run `npm run storage:up` as well as `npm run db:up`. Sign in as one of the `dev` store's Administrators. To send, be a member of an Operations team too: add yourself on its page in Entities.
 
 ## Per stage
 
@@ -70,7 +108,7 @@ Every step is by hand: nothing deploys for you.
 
 ## The database
 
-Files' database is laid out as [every External App's](../../docs/external-apps.md#the-database): its six Copies, its `list_cache`, `people` and its `outbox`. Files connects as `files_app`, which reads, inserts and updates, and deletes only from the outbox (`db/roles.test.ts`).
+Files' database is laid out as [every External App's](../../docs/external-apps.md#the-database): its six Copies, its `list_cache`, `people`, its `outbox`, `transfers` and `transfer_files`, and its `history`. Files connects as `files_app`, which reads, inserts and updates, deletes only from the outbox, and only adds to its History (`db/roles.test.ts`).
 
 **Its seed** fills the Copies on a local database, and so for the tests, Isolation and e2e (`localSeed`). They're the Accounts, Legal Entities, Pay groups, Payroll providers and Operations teams the platform seeds, and seven of its Workers, so every kind of **Counterparty** is there:
 
@@ -86,13 +124,13 @@ Files honours Maintenance [as every External App does](../../docs/external-apps.
 
 ## Checks
 
-Run [every External App's checks](../../docs/external-apps.md#checks) from `external/files/`. A data or receiver test fills Files through `receive` with the hand-made Events of `app/test/events.ts`.
+Run [every External App's checks](../../docs/external-apps.md#checks) from `external/files/`. A data or receiver test fills Files through `receive` with the hand-made Events of `app/test/events.ts`. One that sends uses `app/test/data.ts`, over the test file's own database and bucket.
 
 ### e2e
 
 Files' suite runs as [every External App's](../../docs/external-apps.md#e2e) does, one run per machine: `npm run e2e` (`e2e/run.ts`) takes the lock the platform's `npm run e2e` takes, and stops at once, saying whose run holds it, while another run does. Arguments after `--` go to Playwright.
 
 - **Its servers**: the stub at `https://localhost:5389`, and Files at `http://files.poc.localhost:5388`.
-- **Its database** is `files_e2e`, seeded with `localSeed`, and **its FGA store** `files-e2e`.
-- **Its Users**: `alice`, an Administrator, signs in by default, and `will`, a Worker, is refused.
-- **Its spec**: `e2e/tests/sign-in.spec.ts`, where alice signs in, sees Files empty, with Files in the Isolated sidebar, and signs out, and will sees Not permitted.
+- **Its database** is `files_e2e`, seeded with `localSeed`, and **its bucket and FGA store** are both `files-e2e`.
+- **Its Users**: `alice`, an Administrator in no Operations team, signs in by default, `olivia` is a member of the UK Payroll Team, and `will`, a Worker, is refused.
+- **Its specs**, in `e2e/tests/`: `sign-in.spec.ts`, where alice signs in and out, and will sees Not permitted, and `send.spec.ts`, where olivia sends a Transfer, and alice sees that it exists but not its message.
