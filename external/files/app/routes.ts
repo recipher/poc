@@ -11,6 +11,9 @@ export default [
     index("routes/home.tsx"),
     route("transfers/new", "routes/new-transfer.tsx"),
     route("transfers/:transferId", "routes/transfer.tsx"),
+    route("requests", "routes/file-requests.tsx"),
+    route("requests/new", "routes/new-file-request.tsx"),
+    route("requests/:fileRequestId", "routes/file-request.tsx"),
     // A Counterparty's own: everything with it, and sending us files.
     route("your-files", "routes/your-files.tsx"),
     route("your-files/send", "routes/send-to-us.tsx"),

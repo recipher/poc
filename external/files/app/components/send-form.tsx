@@ -3,10 +3,10 @@ import { Button } from "@poc/ui/components/button";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
-import type { Counterparty } from "../data/files.server";
 import { detailOf } from "../lib/counterparties";
 import { fileKinds } from "../lib/file-kinds";
-import { type Recipient, sendRefusals } from "../lib/sending";
+import { recipientOf } from "../lib/recipient-address";
+import { sendRefusals } from "../lib/sending";
 import { maxFiles, maySend } from "../lib/transfers";
 import { useReview } from "../lib/use-review";
 import { useSend } from "../lib/use-send";
@@ -40,8 +40,12 @@ export function SendForm({
 }) {
   const { legalEntities, operationsTeams, legalEntityId } = choices;
   const [at, setAt] = useState(0);
-  const [counterparty, setCounterparty] = useState<Counterparty>();
-  const [operationsTeamId, setOperationsTeam] = useState<string>();
+  const [counterparty, setCounterparty] = useState(
+    choices.filledIn?.counterparty,
+  );
+  const [operationsTeamId, setOperationsTeam] = useState(
+    choices.filledIn?.operationsTeamId,
+  );
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
   const sender = useSend();
@@ -230,22 +234,4 @@ export function SendForm({
       </div>
     </form>
   );
-}
-
-/** Whom it's to, once everything that says so has been chosen. */
-function recipientOf({
-  counterparty,
-  legalEntityId,
-  operationsTeamId,
-}: {
-  counterparty?: Counterparty;
-  legalEntityId?: string | null;
-  operationsTeamId?: string;
-}): Recipient | undefined {
-  if (!counterparty) return undefined;
-  const { type, id } = counterparty;
-  if (legalEntityId) return { legalEntityId, counterparty: { type, id } };
-  return legalEntityId === null && operationsTeamId
-    ? { operationsTeamId, counterparty: { type, id } }
-    : undefined;
 }

@@ -8,7 +8,21 @@ import { createRoutesStub, RouterContextProvider } from "react-router";
 import type { DB } from "../../db/types.ts";
 import type { FileStorage } from "../data/file-storage.server";
 import { filesDataContext } from "../data/files.server";
+import FileRequest, {
+  action as fileRequestAction,
+  loader as fileRequestLoader,
+  meta as fileRequestMeta,
+} from "../routes/file-request";
+import FileRequests, {
+  loader as fileRequestsLoader,
+  meta as fileRequestsMeta,
+} from "../routes/file-requests";
 import Home, { loader as homeLoader, meta as homeMeta } from "../routes/home";
+import NewFileRequest, {
+  action as newFileRequestAction,
+  loader as newFileRequestLoader,
+  meta as newFileRequestMeta,
+} from "../routes/new-file-request";
 import NewTransfer, {
   action as newTransferAction,
   loader as newTransferLoader,
@@ -105,6 +119,26 @@ export function renderAt(
                 loader: newTransferLoader,
                 action: newTransferAction,
                 meta: newTransferMeta,
+              },
+              {
+                path: "requests",
+                Component: FileRequests,
+                loader: fileRequestsLoader,
+                meta: fileRequestsMeta,
+              },
+              {
+                path: "requests/new",
+                Component: NewFileRequest,
+                loader: newFileRequestLoader,
+                action: newFileRequestAction,
+                meta: newFileRequestMeta,
+              },
+              {
+                path: "requests/:fileRequestId",
+                Component: FileRequest,
+                loader: fileRequestLoader,
+                action: fileRequestAction,
+                meta: fileRequestMeta,
               },
               {
                 path: "your-files",

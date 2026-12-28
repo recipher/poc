@@ -14,15 +14,34 @@ export interface RecipientChoices {
   legalEntityId?: string | null;
   /** Whom that leaves to choose from, or none until it's loaded. */
   counterparties?: readonly Counterparty[];
+  /** Whom the address had chosen beforehand, and as which team. */
+  filledIn?: { counterparty?: Counterparty; operationsTeamId?: string };
 }
 
+/** What these fields say, for sending and for asking. */
+const wordsFor = {
+  send: {
+    team: "Choose which team is sending",
+    teamHint: "Its members will see this transfer.",
+    without: "Send to a worker or account with no legal entity",
+    who: "Who to",
+  },
+  ask: {
+    team: "Choose which team is asking",
+    teamHint: "Its members will see this file request.",
+    without: "Ask a worker or account with no legal entity",
+    who: "Who from",
+  },
+} as const;
+
 /**
- * Whom a Transfer is to: the Legal Entity it's about, then one of the
+ * Whom a Transfer is to, or a File request asks: the Legal Entity it's about, then one of the
  * Counterparties Connected to it. Someone with no Legal Entity is found
  * another way, by the User's own Operations team. Nothing is chosen
- * beforehand.
+ * beforehand, unless the address names them.
  */
 export function RecipientFields({
+  to = "send",
   legalEntities,
   operationsTeams,
   legalEntityId,
@@ -33,6 +52,8 @@ export function RecipientFields({
   counterparty,
   onCounterparty,
 }: RecipientChoices & {
+  /** Whether the form sends to them or asks them. */
+  to?: keyof typeof wordsFor;
   onLegalEntity: (id: string | null | undefined) => void;
   operationsTeamId?: string;
   onOperationsTeam: (id: string) => void;
@@ -41,6 +62,7 @@ export function RecipientFields({
 }) {
   const id = useId();
   const without = legalEntityId === null;
+  const words = wordsFor[to];
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -49,7 +71,7 @@ export function RecipientFields({
             name="operations-team"
             id={`${id}-operations-team`}
             label="Your operations team"
-            hint="Its members will see this transfer."
+            hint={words.teamHint}
           >
             {(control) => (
               <Combobox
@@ -60,7 +82,7 @@ export function RecipientFields({
                   value: id,
                   label: name,
                 }))}
-                placeholder="Choose which team is sending"
+                placeholder={words.team}
                 searchPlaceholder="Search your teams"
                 defaultValue={operationsTeamId}
                 onValueChange={onOperationsTeam}
@@ -96,9 +118,7 @@ export function RecipientFields({
           className="h-auto self-start p-0 underline"
           onClick={() => onLegalEntity(without ? undefined : null)}
         >
-          {without
-            ? "Choose a legal entity instead"
-            : "Send to a worker or account with no legal entity"}
+          {without ? "Choose a legal entity instead" : words.without}
         </Button>
       </div>
       {legalEntityId === undefined ? (
@@ -111,6 +131,7 @@ export function RecipientFields({
             // Another Legal Entity's are other choices.
             key={legalEntityId}
             counterparties={counterparties}
+            label={words.who}
             chosen={counterparty}
             onChoose={onCounterparty}
             nobody={

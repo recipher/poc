@@ -16,11 +16,14 @@ const shownAtOnce = 50;
  * is searched for, so it's never out of sight.
  */
 export function CounterpartyPicker({
+  label,
   counterparties,
   chosen,
   onChoose,
   nobody,
 }: {
+  /** What choosing one says, as "Who to". */
+  label: string;
   counterparties: readonly Counterparty[];
   chosen?: Counterparty;
   onChoose: (counterparty: Counterparty) => void;
@@ -43,7 +46,7 @@ export function CounterpartyPicker({
   }
   return (
     <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>Who to</Label>
+      <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
         type="search"
@@ -55,7 +58,7 @@ export function CounterpartyPicker({
       />
       <div
         role="radiogroup"
-        aria-label="Who to"
+        aria-label={label}
         className="max-h-96 divide-y overflow-y-auto rounded-md border"
       >
         {shown.map((each) => (

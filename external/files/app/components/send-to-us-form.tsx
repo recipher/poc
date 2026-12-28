@@ -5,9 +5,10 @@ import { FormField } from "@poc/ui/components/form-field";
 import { useId, useState } from "react";
 import { Link } from "react-router";
 
-import type { ToUsChoice } from "../data/files.server";
+import type { OwnFileRequest, ToUsChoice } from "../data/files.server";
 import { fileKinds } from "../lib/file-kinds";
-import { sendRefusals } from "../lib/sending";
+import { wantedText } from "../lib/file-requests";
+import { type AnswerTo, sendRefusals, type ToUs } from "../lib/sending";
 import { counterpartyTypes, maxFiles } from "../lib/transfers";
 import { useSend } from "../lib/use-send";
 import { ourName, yourFilesPath } from "../lib/your-files";
@@ -19,17 +20,27 @@ const keyOf = ({ counterparty: { type, id } }: ToUsChoice) => `${type}:${id}`;
 /**
  * Sends us files, as one of a Counterparty's people, in one step and with no
  * review, as they can only send to us (ADR 0115). It asks whom they send for,
- * and which Legal Entity it's about, only of someone with several.
+ * and which Legal Entity it's about, only of someone with several, and
+ * neither in answer to `request`, which says both and which File kinds.
  */
-export function SendToUsForm({ choices }: { choices: readonly ToUsChoice[] }) {
+export function SendToUsForm({
+  choices = [],
+  request,
+}: {
+  choices?: readonly ToUsChoice[];
+  request?: OwnFileRequest;
+}) {
   const id = useId();
   const [forKey, setFor] = useState(
     choices.length === 1 ? keyOf(choices[0]!) : "",
   );
   const [picked, setLegalEntity] = useState("");
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(request?.title ?? "");
   const [message, setMessage] = useState("");
-  const { files, add, remove, setKind, send, sending, problem } = useSend();
+  const kinds = request?.kinds ?? fileKinds;
+  const { files, add, remove, setKind, send, sending, problem } = useSend(
+    kinds.length === 1 ? kinds[0] : undefined,
+  );
 
   const choice = choices.find((each) => keyOf(each) === forKey);
   const legalEntities = choice?.legalEntities ?? [];
@@ -37,10 +48,15 @@ export function SendToUsForm({ choices }: { choices: readonly ToUsChoice[] }) {
     legalEntities.length === 1
       ? legalEntities[0]
       : legalEntities.find((each) => each.id === picked);
-  const allowed = choice !== undefined && choice.refusal === null;
+  const ends = endsOf({ request, choice, legalEntity });
+  const about = request
+    ? { team: request.operationsTeam, name: request.legalEntity }
+    : {
+        team: legalEntity?.operationsTeam ?? null,
+        name: legalEntity?.name ?? null,
+      };
   const ready =
-    allowed &&
-    (legalEntity !== undefined || legalEntities.length === 0) &&
+    ends !== undefined &&
     title.trim() !== "" &&
     files.length > 0 &&
     files.length <= maxFiles &&
@@ -54,26 +70,22 @@ export function SendToUsForm({ choices }: { choices: readonly ToUsChoice[] }) {
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready || sending) return;
-        const { type, id } = choice.counterparty;
-        void send({
-          ends: {
-            from: { type, id },
-            legalEntityId: legalEntity?.id ?? null,
-          },
-          title,
-          message,
-        });
+        void send({ ends, title, message });
       }}
     >
       <div>
-        <h2 className="text-xl font-semibold">What are you sending?</h2>
-        {allowed && (legalEntity || legalEntities.length === 0) && (
+        <h2 className="text-xl font-semibold break-words">
+          {request ? request.title : "What are you sending?"}
+        </h2>
+        {ends && (
           <p className="mt-1 text-sm">
-            To{" "}
-            <span className="font-medium">
-              {ourName(legalEntity?.operationsTeam ?? null)}
-            </span>
-            {legalEntity && `, about ${legalEntity.name}`}
+            To <span className="font-medium">{ourName(about.team)}</span>
+            {about.name && `, about ${about.name}`}
+          </p>
+        )}
+        {request && (
+          <p className="text-sm text-muted-foreground">
+            We need: {wantedText(request.kinds)}
           </p>
         )}
       </div>
@@ -107,7 +119,7 @@ export function SendToUsForm({ choices }: { choices: readonly ToUsChoice[] }) {
           <AlertDescription>{sendRefusals[choice.refusal]}</AlertDescription>
         </Alert>
       )}
-      {allowed && (
+      {(request || choice?.refusal === null) && (
         <>
           {legalEntities.length > 1 && (
             <FormField
@@ -135,7 +147,7 @@ export function SendToUsForm({ choices }: { choices: readonly ToUsChoice[] }) {
           )}
           <FilesField
             files={files}
-            kinds={fileKinds}
+            kinds={kinds}
             onAdd={add}
             onRemove={remove}
             onKind={setKind}
@@ -172,4 +184,21 @@ export function SendToUsForm({ choices }: { choices: readonly ToUsChoice[] }) {
       </div>
     </form>
   );
+}
+
+/** What it's between, once everything that says so has been chosen. */
+function endsOf({
+  request,
+  choice,
+  legalEntity,
+}: {
+  request?: OwnFileRequest;
+  choice?: ToUsChoice;
+  legalEntity?: ToUsChoice["legalEntities"][number];
+}): ToUs | AnswerTo | undefined {
+  if (request) return { fileRequestId: request.id };
+  if (!choice || choice.refusal !== null) return undefined;
+  if (!legalEntity && choice.legalEntities.length > 0) return undefined;
+  const { type, id } = choice.counterparty;
+  return { from: { type, id }, legalEntityId: legalEntity?.id ?? null };
 }

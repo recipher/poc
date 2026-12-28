@@ -5,14 +5,15 @@ import {
 } from "@heroicons/react/16/solid";
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { formatDate } from "@poc/ui/lib/date";
-import type { ReactNode } from "react";
-import { data } from "react-router";
+import { data, Link } from "react-router";
 
+import { Fact } from "../components/fact";
 import { FileDownload } from "../components/file-download";
 import { GiveTeam } from "../components/give-team";
 import { TransferStatusBadge } from "../components/transfer-status-badge";
 import type { Transfer as TransferRecord } from "../data/files.server";
 import { fileKindLabel } from "../lib/file-kinds";
+import { fileRequestPath } from "../lib/file-requests";
 import { askFiles } from "../lib/files-data.server";
 import { type GiveTeamAnswer, giveTeamSchema } from "../lib/giving-team";
 import { jsonOf } from "../lib/json-request.server";
@@ -93,6 +94,16 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
           <Fact label="Sent">
             {ukTimeText(transfer.sentAt)} by {transfer.sentBy.name}
           </Fact>
+          {transfer.fileRequest && (
+            <Fact label="Answers">
+              <Link
+                to={fileRequestPath(transfer.fileRequest.id)}
+                className="font-medium underline-offset-4 hover:underline"
+              >
+                {transfer.fileRequest.title}
+              </Link>
+            </Fact>
+          )}
           <Fact label="Legal entity">
             {transfer.legalEntity?.name ?? "None"}
           </Fact>
@@ -113,15 +124,6 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
         </dl>
       </div>
     </article>
-  );
-}
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd>{children}</dd>
-    </div>
   );
 }
 

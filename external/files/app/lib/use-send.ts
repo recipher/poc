@@ -39,9 +39,10 @@ export interface Details {
  * The send form's files, and Send: it uploads each file in turn, straight to
  * storage, then asks the page's action to make a Transfer of them, which
  * opens it. A file that has arrived isn't uploaded again if a later step
- * fails. Leaving the page stops it, and nothing is kept.
+ * fails. Leaving the page stops it, and nothing is kept. Each file added starts
+ * as `kind`, if one is given.
  */
-export function useSend() {
+export function useSend(kind?: FileKind) {
   const [files, setFiles] = useState<ChosenFile[]>([]);
   const [uploading, setUploading] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -111,7 +112,7 @@ export function useSend() {
       const chosen = Array.from(added, (file) => {
         const problem = fileProblem(file);
         const id = nextId.current++;
-        return { id, file, problem, checking: !problem, sent: 0 };
+        return { id, file, kind, problem, checking: !problem, sent: 0 };
       });
       setFiles((all) => [...all, ...chosen]);
       for (const { id, file, checking } of chosen) {

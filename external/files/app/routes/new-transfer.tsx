@@ -2,50 +2,22 @@ import { redirect, useNavigation, useSearchParams } from "react-router";
 
 import { SendForm } from "../components/send-form";
 import { askFiles } from "../lib/files-data.server";
+import { legalEntityParam, noLegalEntity } from "../lib/recipient-address";
+import { recipientChoices } from "../lib/recipient-choices.server";
 import { sendRequestSchema } from "../lib/sending";
 import type { SendAnswer } from "../lib/use-send";
 
 import type { Route } from "./+types/new-transfer";
 
 /**
- * The address's search parameter for the Legal Entity chosen, and what it
- * holds for someone who has none.
- */
-const legalEntityParam = "legal-entity";
-const noLegalEntity = "none";
-
-/**
- * What the User may send about and as, whether they're an Administrator, and, once the address says which
- * Legal Entity, or none, whom they may send to.
+ * Whom the User may send to, with whoever the address names filled in, and
+ * whether they're an Administrator.
  */
 export function loader({ url, context }: Route.LoaderArgs) {
-  const asked = url.searchParams.get(legalEntityParam);
-  return askFiles(context, async (files) => {
-    const operationsTeams = await files.listOperationsTeams();
-    const legalEntities = await files.listLegalEntities();
-    const choices = {
-      administrator: await files.isAdministrator(),
-      operationsTeams,
-      legalEntities,
-      legalEntityId: undefined,
-      counterparties: undefined,
-    };
-    if (asked === noLegalEntity) {
-      return {
-        ...choices,
-        legalEntityId: null,
-        counterparties: await files.listWithoutLegalEntity(),
-      };
-    }
-    const chosen = legalEntities.find(({ id }) => id === asked)?.id;
-    return chosen === undefined
-      ? choices
-      : {
-          ...choices,
-          legalEntityId: chosen,
-          counterparties: await files.listCounterparties(chosen),
-        };
-  });
+  return askFiles(context, async (files) => ({
+    administrator: await files.isAdministrator(),
+    ...(await recipientChoices(files, url.searchParams)),
+  }));
 }
 
 /** Sends the files the form uploaded, and opens the Transfer it made. */

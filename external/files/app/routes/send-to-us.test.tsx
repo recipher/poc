@@ -3,7 +3,9 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
+import type { AskRequest } from "../lib/file-requests";
 import {
+  asked,
   counterparty,
   filesDataOf,
   legalEntityId,
@@ -25,6 +27,11 @@ const storage = await testStorage();
 
 /** Opens the form as one of the seeded Counterparties `names`' own people. */
 function openAs(...names: string[]): RenderOptions {
+  return openAt("/your-files/send", ...names);
+}
+
+/** The same, at `url`. */
+function openAt(url: string, ...names: string[]): RenderOptions {
   const options = {
     db,
     storage,
@@ -37,7 +44,7 @@ function openAs(...names: string[]): RenderOptions {
       context: contextOf(options),
     } as never),
   );
-  renderAt("/your-files/send", options);
+  renderAt(url, options);
   return options;
 }
 
@@ -161,9 +168,79 @@ describe("sending to us", () => {
   });
 });
 
+describe("answering a File request", () => {
+  const staff = filesDataOf(db, storage);
+  const request = (parts: Partial<AskRequest> = {}) =>
+    asked(staff, {
+      legalEntityId: legalEntityId("Acme Construction Ltd"),
+      counterparty: counterparty("Oliver Bennett"),
+      title: "Your hours",
+      kinds: ["payroll_input"],
+      dueOn: null,
+      ...parts,
+    } as AskRequest);
+
+  it("asks for nothing the request says, its File kind included", async () => {
+    const id = await request();
+    const options = openAt(`/your-files/send?request=${id}`, "Oliver Bennett");
+
+    expect(
+      await screen.findByRole("heading", { name: "Your hours" }),
+    ).toBeVisible();
+    expect(screen.getByText("UK Payroll Team")).toBeVisible();
+    expect(screen.getByText("We need: Payroll input")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Files"), {
+      target: { files: [new File([madeUp("hours.csv")], "hours.csv")] },
+    });
+    expect(
+      screen.getByRole("combobox", { name: "What hours.csv is" }),
+    ).toHaveTextContent("Payroll input");
+    await pressSend();
+
+    expect(
+      await screen.findByRole("link", { name: "Send more" }),
+    ).toHaveAttribute("href", `/your-files/send?request=${id}`);
+    expect(location()).toBe("/your-files");
+    expect(
+      await filesDataOf(db, storage, options).readOwnFileRequest(id),
+    ).toMatchObject({ answer: "answered" });
+  });
+
+  it("offers only the File kinds wanted, when there are several", async () => {
+    const id = await request({ kinds: ["contract", "bank_details"] });
+    openAt(`/your-files/send?request=${id}`, "Oliver Bennett");
+
+    fireEvent.change(await screen.findByLabelText("Files"), {
+      target: { files: [new File([madeUp("a.csv")], "a.csv")] },
+    });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "What a.csv is" }), {
+      key: "Enter",
+    });
+    await screen.findByRole("option", { name: "Contract" });
+    expect(
+      screen.getAllByRole("option").map(({ textContent }) => textContent),
+    ).toEqual(["Contract", "Bank details"]);
+  });
+
+  it("says so once it's closed, or when it's somebody else's", async () => {
+    const id = await request();
+    openAt(`/your-files/send?request=${id}`, "Hannah Price");
+
+    expect(
+      await screen.findByText(/closed, or isn’t yours to answer/),
+    ).toBeVisible();
+    expect(screen.queryByText("Your hours")).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: /without one/ }));
+    expect(
+      await screen.findByRole("heading", { name: "What are you sending?" }),
+    ).toBeVisible();
+  });
+});
+
 it("never sends the page a Legal Entity or team that isn't theirs", async () => {
   const { loader } = await import("./send-to-us");
   const told = await loader({
+    url: new URL("http://localhost:3000/your-files/send"),
     context: contextOf({
       db,
       storage,
@@ -172,7 +249,7 @@ it("never sends the page a Legal Entity or team that isn't theirs", async () => 
     }),
   } as never);
 
-  expect(told.choices.flatMap(({ legalEntities }) => legalEntities)).toEqual([
+  expect(told.choices?.flatMap(({ legalEntities }) => legalEntities)).toEqual([
     {
       id: legalEntityId("Acme Construction Ltd"),
       name: "Acme Construction Ltd",

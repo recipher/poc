@@ -20,6 +20,11 @@ export const fileRequestStatuses = {
 
 export type FileRequestStatus = keyof typeof fileRequestStatuses;
 
+/** Our staff's list of them, where they ask, and the page of one. */
+export const fileRequestsPath = "/requests";
+export const newFileRequestPath = "/requests/new";
+export const fileRequestPath = (id: string) => `${fileRequestsPath}/${id}`;
+
 /** Whether one is overdue: still Open after its due date, in UK time. */
 export const isOverdue = (
   { status, dueOn }: { status: FileRequestStatus; dueOn: string | null },
@@ -39,6 +44,10 @@ const wantedSchema = z.object({
 });
 
 export type Wanted = z.infer<typeof wantedSchema>;
+
+/** Whether a form's `wanted` says enough to ask for. */
+export const isComplete = ({ title, kinds }: Wanted) =>
+  title.trim() !== "" && kinds.length > 0;
 
 /** Asks a Counterparty for files, about a Legal Entity or as a team. */
 export const askSchema = recipientSchema.and(wantedSchema);

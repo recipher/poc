@@ -100,6 +100,7 @@ export type {
   Transfer,
   TransferPage,
 };
+export type { FileRequestListing } from "./file-requests.server.ts";
 export type { TransferListing } from "./transfer-reads.server.ts";
 
 export interface FilesData {

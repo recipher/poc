@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { available, end } from "../test/checked";
 import {
+  asked,
   counterparty,
   filesDataOf,
   legalEntityId,
@@ -37,8 +38,12 @@ const fromOliver = {
 const list = (name: string) => screen.findByRole("region", { name });
 
 beforeEach(async () => {
-  // Each test's Transfers alone.
+  // Each test's Transfers and File requests alone.
   await db.updateTable("transfers").set({ counterpartyId: "nobody" }).execute();
+  await db
+    .updateTable("fileRequests")
+    .set({ counterpartyId: "nobody" })
+    .execute();
 });
 
 describe("a Counterparty's page", () => {
@@ -186,6 +191,66 @@ describe("a Counterparty's page", () => {
       "href",
       "/your-files/send",
     );
+  });
+});
+
+describe("We need from you", () => {
+  const staff = filesDataOf(db, storage);
+  const request = {
+    legalEntityId: oliver.legalEntityId,
+    counterparty: counterparty("Oliver Bennett"),
+    title: "Proof of identity",
+    kinds: ["identity_document" as const, "bank_details" as const],
+    dueOn: "2099-01-31",
+  };
+
+  it("comes first, with what's wanted, from whom and by when", async () => {
+    const id = await asked(staff, request);
+    renderAt("/your-files", own);
+
+    const item = within(
+      await screen.findByRole("article", { name: "Proof of identity" }),
+    );
+    expect(
+      item.getByText("Identity document, Bank details · due 31 Jan 2099"),
+    ).toBeVisible();
+    expect(
+      item.getByText("From UK Payroll Team · About Acme Construction Ltd"),
+    ).toBeVisible();
+    expect(
+      item.getByRole("link", { name: "Send these files" }),
+    ).toHaveAttribute("href", `/your-files/send?request=${id}`);
+    expect(
+      screen
+        .getAllByRole("heading", { level: 2 })
+        .map(({ textContent }) => textContent),
+    ).toEqual(["We need from you", "For you", "You sent"]);
+    expect(screen.queryByText(testUser.name)).toBeNull();
+  });
+
+  it("says one is overdue, and that what they sent was Refused", async () => {
+    const id = await asked(staff, request);
+    await db
+      .updateTable("fileRequests")
+      .set({ dueOn: "2020-01-31" })
+      .where("id", "=", id)
+      .execute();
+    const answer = await sent(asOliver, { recipient: { fileRequestId: id } });
+    await end(db, storage, answer, "THREATS_FOUND", "payslip.pdf");
+    renderAt("/your-files", own);
+
+    const item = within(
+      await screen.findByRole("article", { name: "Proof of identity" }),
+    );
+    expect(item.getByText("Overdue")).toBeVisible();
+    expect(item.getByText(/was due 31 Jan 2020/)).toBeVisible();
+    expect(item.getByText(/wasn’t accepted/)).toBeVisible();
+  });
+
+  it("says when there's nothing", async () => {
+    renderAt("/your-files", own);
+
+    expect(await screen.findByText("Nothing at the moment.")).toBeVisible();
   });
 });
 
