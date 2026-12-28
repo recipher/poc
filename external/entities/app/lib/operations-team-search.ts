@@ -17,6 +17,12 @@ export interface OperationsTeamListSearch {
 }
 
 /**
+ * Where the Operations teams list is, each team's page below it, as
+ * `app/routes.ts` serves them.
+ */
+export const operationsTeamsPath = "/teams";
+
+/**
  * The Operations teams list's search: `?q=…` for a query, `country=GB` for
  * a Country, `archived` for the Archived ones, `page=N` for a page after
  * the first, and `size=N` for other than `pageSize` to a page. Nothing for
@@ -31,7 +37,7 @@ export const {
   useKeptSearch: useOperationsTeamSearch,
   useListNavigate: useOperationsTeamListNavigate,
 } = listSearchIn<OperationsTeamListSearch>({
-  path: "/teams",
+  path: operationsTeamsPath,
   paramsOf({ query, country, archived, page, size }) {
     const params = new URLSearchParams();
     const q = query.trim();
