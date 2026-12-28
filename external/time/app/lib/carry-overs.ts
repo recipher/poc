@@ -136,6 +136,12 @@ export interface CarryOver {
    */
   wholeFirstYear?: true;
   /**
+   * Whether its year was closed by a Policy that scales its Allowance up for
+   * more than full-time: none where it didn't, or it was made before that
+   * was stored.
+   */
+  scalesUp?: true;
+  /**
    * The Floating Holidays its year's Entitlement gained beside the
    * Allowance (ADR 0078), where its Type's Holidays were Floating when it
    * was made: none where they were Fixed, or it was made before they could
