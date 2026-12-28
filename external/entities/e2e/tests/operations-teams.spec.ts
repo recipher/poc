@@ -210,4 +210,26 @@ test("an Administrator adds themselves and a colleague to an Operations team and
 
   await page.getByRole("link", { name: "Changes" }).last().click();
   await expect(page.getByText(bob.email).first()).toBeVisible();
+
+  // Archived, it offers only Restore, which opens it to change again, its
+  // members kept.
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Archive", exact: true })
+    .click();
+  await expect(
+    page.getByText("Archived Members Journey Team Two"),
+  ).toBeVisible();
+  const restore = page.getByRole("button", { name: "Restore", exact: true });
+  const editLink = page.getByRole("link", { name: "Edit", exact: true });
+  await expect(restore).toBeVisible();
+  await expect(editLink).toHaveCount(0);
+  await restore.click();
+  await expect(
+    page.getByText("Restored Members Journey Team Two"),
+  ).toBeVisible();
+  await expect(editLink).toBeVisible();
+  await expect(restore).toHaveCount(0);
+  expect(await may(alice.email, "can_exchange_files", team)).toBe(true);
 });
