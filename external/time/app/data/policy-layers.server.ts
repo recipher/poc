@@ -13,7 +13,10 @@ import {
 import {
   policyName,
   type LeaveYearUnit,
+  type PerLeaveYear,
+  perYearOf,
   type PolicyEntry,
+  takesYearlyParts,
 } from "../lib/policies.ts";
 import type { Standing } from "../lib/type-settings/parts.ts";
 import { ulid } from "../lib/ulid.ts";
@@ -61,6 +64,28 @@ export const unitAbove = (
   policy: Pick<PolicyLayer, "country" | "accountId">,
   typeId: string,
 ): LeaveYearUnit => unitIn(layersAbove(policies, policy), typeId);
+
+/**
+ * Whether the Type with `typeId`, counted by `perYear` in `policy` among the
+ * Policies in use `policies`, is earned monthly: as it says, or where it
+ * leaves it to the layers above, as they come to. Never in calendar days,
+ * which are always given upfront.
+ */
+export function earnedMonthlyIn(
+  policies: readonly PolicyLayer[],
+  policy: Pick<PolicyLayer, "country" | "accountId">,
+  typeId: string,
+  { accrual, unit }: Pick<PerLeaveYear, "accrual" | "unit">,
+) {
+  if (accrual) return accrual === "monthly";
+  const layers = layersAbove(policies, policy);
+  const above = resolveType(layers, typeId)?.settings;
+  return (
+    takesYearlyParts(unit ?? unitIn(layers, typeId)) &&
+    above !== undefined &&
+    perYearOf(above)?.accrual === "monthly"
+  );
+}
 
 /**
  * What a part of a Type's settings is put into in `policy`, among the

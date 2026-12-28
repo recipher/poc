@@ -48,6 +48,7 @@ import {
   updatedByOf,
 } from "./policy-rows.server.ts";
 import {
+  earnedMonthlyIn,
   entryRefusal,
   floatingRefusal,
   unitAbove,
@@ -204,6 +205,12 @@ export function createPolicyEdits(author: Author) {
     const inherited = unitAbove(before, current, typeId);
     if (perYear && hasPartsNotTaken(perYear, perYear.unit ?? inherited)) {
       return { ok: false, failure: "notInCalendarDays" };
+    }
+    if (
+      perYear?.wholeFirstYear &&
+      earnedMonthlyIn(before, current, typeId, perYear)
+    ) {
+      return { ok: false, failure: "wholeFirstYearMonthly" };
     }
     const was = changeValueOf(await entryIn(trx, policyId, typeId), inherited);
     const now = changeValueOf(entry, inherited);

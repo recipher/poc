@@ -36,7 +36,7 @@ beforeAll(async () => {
 describe("Time's migrator", { timeout: 30_000 }, () => {
   it("migrates Time's database, returning the latest migration's name", async () => {
     expect(await handler()).toEqual({
-      migration: "2026123590_count_leave_years_in_calendar_days",
+      migration: "2026123600_add_whole_first_year",
     });
   });
 

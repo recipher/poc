@@ -145,6 +145,7 @@ export function madeUpText(
   const {
     allowance,
     proRated,
+    wholeFrom,
     paused,
     floatingHolidays,
     adjustments = [],
@@ -163,12 +164,13 @@ export function madeUpText(
     sentences.push(
       `The Leaving date, ${shortDayText(waitingPeriod.cutShortBy)}, comes before the Waiting period is over on ${shortDayText(addDays(waitingPeriod.yoursFrom, -1))}, so none of it became theirs.`,
     );
-  } else if (proRated && allowance > 0) {
-    sentences.push(proRatedText(proRated, days, unit));
+  } else if (allowance > 0) {
+    if (wholeFrom !== undefined) sentences.push(wholeFromText(wholeFrom));
+    if (proRated) sentences.push(proRatedText(proRated, days, unit));
   }
   if (paused) sentences.push(pausedText(paused, unit, days));
   if (floatingHolidays !== undefined) {
-    sentences.push(floatingText(floatingHolidays, cutWhileEmployed(proRated)));
+    sentences.push(floatingText(floatingHolidays, employedInPart(entitlement)));
   }
   carryOvers.forEach((carryOver, index) => {
     sentences.push(...carriedText(carryOver, uses?.[index]));
@@ -218,13 +220,22 @@ export function pausedText(
 }
 
 /**
- * Whether the Start date or the Leaving date cut a Leave year short, by how
- * it's `proRated`: not where it's only cut down to start later (ADR 0106).
+ * Whether the Start date or the Leaving date falls in the Leave year, by how
+ * its Entitlement came out, even where a joiner has the whole of it: not
+ * where it's only cut down to start later (ADR 0106).
  */
-export const cutWhileEmployed = (proRated: ProRating | undefined) =>
-  proRated !== undefined &&
-  ((proRated.from !== undefined && proRated.from.reason !== "cutDown") ||
-    proRated.to !== undefined);
+export const employedInPart = ({
+  proRated,
+  wholeFrom,
+}: Pick<Entitlement, "proRated" | "wholeFrom">) =>
+  wholeFrom !== undefined ||
+  (proRated !== undefined &&
+    ((proRated.from !== undefined && proRated.from.reason !== "cutDown") ||
+      proRated.to !== undefined));
+
+/** Why a joiner's Leave year isn't cut down at their Start date, `startDate`. */
+export const wholeFromText = (startDate: string) =>
+  `The Policy gives joiners the whole first Leave year, so the Start date, ${shortDayText(startDate)}, doesn’t cut it down.`;
 
 /**
  * An Entitlement's Floating Holidays in a sentence: how many Holidays fall

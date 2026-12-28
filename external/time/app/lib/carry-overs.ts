@@ -130,6 +130,12 @@ export interface CarryOver {
    */
   pausedBy?: readonly string[];
   /**
+   * Whether its year was closed by a Policy that gives joiners the whole
+   * first Leave year, so the Start date never cuts it: none where it didn't,
+   * or it was made before that was stored.
+   */
+  wholeFirstYear?: true;
+  /**
    * The Floating Holidays its year's Entitlement gained beside the
    * Allowance (ADR 0078), where its Type's Holidays were Floating when it
    * was made: none where they were Fixed, or it was made before they could

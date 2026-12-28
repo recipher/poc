@@ -2646,3 +2646,26 @@ describe("counting Leave years in calendar days", () => {
     await migration.up(owner);
   });
 });
+
+describe("the whole first Leave year, stored", () => {
+  const migration = migrations["2026123600_add_whole_first_year"]!;
+
+  it("leaves each Type there is to the layer above and each closed year cut down, and goes down again", async () => {
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    const {
+      rows: [types],
+    } = await sql<{ said: number; types: number }>`
+      select count(whole_first_year)::int as said, count(*)::int as types
+      from policy_types
+    `.execute(owner);
+    expect(types!.types).toBeGreaterThan(0);
+    expect(types!.said).toBe(0);
+    const { rows } = await sql<{ columnDefault: string; isNullable: string }>`
+      select column_default, is_nullable from information_schema.columns
+      where table_name = 'carry_overs' and column_name = 'whole_first_year'
+    `.execute(owner);
+    expect(rows).toEqual([{ columnDefault: "false", isNullable: "NO" }]);
+  });
+});

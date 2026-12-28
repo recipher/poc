@@ -125,6 +125,22 @@ export function periodsOf(
   });
 }
 
+/** `periods` with the first of them running from `from`, on or before it does. */
+export const periodsBackTo = (
+  from: string,
+  [first, ...later]: readonly ProRatedPeriod[],
+): ProRatedPeriod[] =>
+  first
+    ? [
+        {
+          ...first,
+          from,
+          days: dayNumber(first.to) - dayNumber(from) + 1,
+        },
+        ...later,
+      ]
+    : [];
+
 /**
  * The ratio `periods` pro-rate by together: each period's ratio weighted
  * by its days, 1 with none. What a closed Leave year pro-rates its

@@ -56,6 +56,7 @@ import {
   timesheetText,
   type Type,
   waitingPeriodLengthText,
+  wholeFirstYearText,
   windowText,
 } from "../lib/policies";
 import { leaveYearText } from "../lib/leave-year-setting";
@@ -133,6 +134,7 @@ function EntryCell({
           proRate,
           accrual,
           waitingPeriod,
+          wholeFirstYear,
         }) => (
           <>
             <ApprovalLine resolved={resolved} setHere={setHere} />
@@ -150,6 +152,7 @@ function EntryCell({
                       `Waiting period of ${waitingPeriodLengthText(waitingPeriod)}`,
                     ]
                   : []),
+                ...(wholeFirstYear ? [wholeFirstYearText(true)] : []),
               ].join(" · ")}
             </span>
             {takesYearlyParts(unit) && (

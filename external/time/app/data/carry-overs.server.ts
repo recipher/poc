@@ -335,6 +335,7 @@ async function makeWorkerCarryOvers(
         capsProRatedPartYear: true,
         // Its Policy's, whether or not it reached into the year (ADR 0098).
         ...waitingPeriodColumns(waitingPeriodIn(counting.waitingPeriod)),
+        wholeFirstYear: counting.wholeFirstYear === true,
         // Only on monthly Accrual, the one way a Type is paused (ADR 0097).
         pausedBy:
           counting.accrual === "monthly" ? [...(counting.pausedBy ?? [])] : [],

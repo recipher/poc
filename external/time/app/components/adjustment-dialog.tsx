@@ -9,8 +9,9 @@ import { useId, useState } from "react";
 import {
   floatingText,
   proRatedText,
+  wholeFromText,
   cutDownYearText,
-  cutWhileEmployed,
+  employedInPart,
   pausedOff,
   pausedText,
   signedText,
@@ -167,6 +168,11 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
           nextStepText(service, unit),
         ]
       : []),
+    made.wholeFrom !== undefined &&
+    !made.waitingPeriod?.cutShortBy &&
+    made.allowance > 0
+      ? wholeFromText(made.wholeFrom)
+      : undefined,
     made.proRated && made.allowance > 0
       ? `${figureText(made.allowance, unit)} a Leave year. ${proRatedText(made.proRated, base, unit)}`
       : undefined,
@@ -199,10 +205,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
         )}
         {made.floatingHolidays !== undefined && (
           <Entry label="Floating Holidays" days={signed(made.floatingHolidays)}>
-            {floatingText(
-              made.floatingHolidays,
-              cutWhileEmployed(made.proRated),
-            )}
+            {floatingText(made.floatingHolidays, employedInPart(made))}
           </Entry>
         )}
         {carryOvers.length === 0 ? (

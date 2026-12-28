@@ -43,7 +43,6 @@ import { type LeaveYear } from "../../lib/leave-year-setting";
 import type { RollingRuns, RollingSetting } from "../../lib/rolling-setting";
 import { allowanceHintText } from "../../lib/steps-text";
 import { ownDialogParts, partFields } from "../../lib/type-settings/parts";
-import { proRateExample } from "../../lib/pro-rating";
 import { waitingPeriodNoteOf } from "../../lib/waiting-period-note";
 import { cn } from "@poc/ui/lib/utils";
 import {
@@ -82,6 +81,8 @@ import { casesDescription, casesTitle } from "./case-values";
 import { CasesForm } from "./cases-dialog";
 import { CountingFields } from "./counting-fields";
 import { AccrualField } from "./accrual-field";
+import { ProRateField } from "./pro-rate-field";
+import { WholeFirstYearField } from "./whole-first-year-field";
 import { DroppedNote } from "./dropped-note";
 import { freshArrival, freshOccasion, freshRolling } from "./fresh-settings";
 import { OccasionFields } from "./occasion-fields";
@@ -657,32 +658,26 @@ function TypeSettingsForm({
                     })
                   }
                 />
+                {!(takesParts && monthly) && (
+                  <WholeFirstYearField
+                    own={ownPerYear?.wholeFirstYear}
+                    above={abovePerYear?.wholeFirstYear}
+                    values={values}
+                    allowance={amountOf(allowance, unit)}
+                    unit={unit}
+                    error={errors.wholeFirstYear}
+                  />
+                )}
                 {takesParts && (
                   <>
-                    <div className="flex flex-col gap-1">
-                      <input type="hidden" name="proRateShown" value="on" />
-                      <label className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          name="proRate"
-                          className={tickClass}
-                          checked={proRate}
-                          onChange={(event) => setProRate(event.target.checked)}
-                        />
-                        Pro-rate by Working pattern
-                      </label>
-                      <p className="pl-6 text-xs text-muted-foreground">
-                        {proRateExample({
-                          proRate,
-                          allowance: Number.isFinite(amountOf(allowance, unit))
-                            ? amountOf(allowance, unit)
-                            : undefined,
-                          unit: dayUnit,
-                          fullTimeWeek,
-                          standardDay,
-                        })}
-                      </p>
-                    </div>
+                    <ProRateField
+                      proRate={proRate}
+                      onProRate={setProRate}
+                      allowance={amountOf(allowance, unit)}
+                      unit={dayUnit}
+                      fullTimeWeek={fullTimeWeek}
+                      standardDay={standardDay}
+                    />
                     <CarryOverFields
                       key={unit}
                       initial={

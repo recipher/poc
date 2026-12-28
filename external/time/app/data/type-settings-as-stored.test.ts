@@ -112,6 +112,42 @@ interface Stored {
 
 const cases: Stored[] = [
   {
+    name: "per Leave year, the whole first for joiners",
+    set: {
+      approval: false,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: noCarryOver,
+        wholeFirstYear: true,
+      },
+    },
+    rows: {
+      policyTypes: [
+        {
+          approval: false,
+          backdating: "none",
+          counts: true,
+          allowance: "25.0",
+          wholeFirstYear: true,
+        },
+      ],
+      policyTypeTiers: [{ tier: 1 }],
+    },
+    change: {
+      counts: true,
+      approval: false,
+      allowance: 25,
+      backdating: "none",
+      wholeFirstYear: true,
+      carryOverCap: null,
+      backdatingDays: null,
+      carryOverDeficit: false,
+      carryOverExpiryMonths: null,
+    },
+  },
+  {
     name: "per Leave year with nothing but an Allowance",
     set: {
       approval: false,

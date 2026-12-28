@@ -4,6 +4,7 @@
  * own use-by date. How what's left fills a Carry-over. Pure and
  * client-safe.
  */
+import type { StandingDay } from "./balances.ts";
 import {
   type CarriedUse,
   carriedOf,
@@ -300,3 +301,25 @@ const nothingUsed: CarriedUse = {
   expired: false,
   lapse: 0,
 };
+
+/**
+ * The Working days that `rule`'s protecting Types covered in the Leave
+ * year `bounds`, of the Standing `days` given, what its end would newly
+ * protect at most (ADR 0085).
+ */
+export function coveredOf(
+  rule: CarryOverRule,
+  bounds: LeaveYearBounds,
+  days: readonly StandingDay[],
+) {
+  const protectors = new Set(rule.protectedBy.map(({ typeId }) => typeId));
+  let covered = 0;
+  for (const day of days) {
+    if (!protectors.has(day.typeId)) continue;
+    if (day.date < bounds.start || day.date > bounds.end) continue;
+    // In calendar days, one that isn't a Working day has no length.
+    if (day.minutes === 0) continue;
+    covered += day.amount;
+  }
+  return covered;
+}

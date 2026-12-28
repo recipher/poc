@@ -191,6 +191,7 @@ export interface CarryOvers {
   waitingPeriodLength: number | null;
   waitingPeriodUnit: WaitingPeriodUnit | null;
   waitingPeriodVariant: WaitingPeriodVariant | null;
+  wholeFirstYear: Generated<boolean>;
   wholeRule: ColumnType<CarryOverRule | null, string | null, string | null>;
   workerId: string;
   yearFirstDay: string;
@@ -394,6 +395,7 @@ export interface PolicyTypes {
   waitingPeriodLength: number | null;
   waitingPeriodUnit: WaitingPeriodUnit | null;
   waitingPeriodVariant: WaitingPeriodVariant | null;
+  wholeFirstYear: boolean | null;
   windowCloses: number | null;
   windowClosesUnit: WindowCloseUnit | null;
   windowOpensWeeks: number | null;

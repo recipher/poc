@@ -66,7 +66,9 @@ export type PartRefused =
  * of a kind or a malformed length (`schedulingRulesRefused`), or its
  * Steps aren't each more than the one before (`stepsRefused`, as
  * `stepsProblem` says), or it has what a Type in calendar days doesn't
- * take (`notInCalendarDays`, as `hasPartsNotTaken` says), or it would come
+ * take (`notInCalendarDays`, as `hasPartsNotTaken` says), or it gives
+ * joiners the whole first Leave year while it's earned monthly
+ * (`wholeFirstYearMonthly`), or it would come
  * into or out of calendar days for Workers with some of it counted in a
  * Leave year still open (`countsInOpenYear`).
  */
@@ -79,6 +81,7 @@ export type SetPolicyTypeResult =
       | "schedulingRulesRefused"
       | "stepsRefused"
       | "notInCalendarDays"
+      | "wholeFirstYearMonthly"
     >
   | HolidaysFloatInto
   | UnitInherited

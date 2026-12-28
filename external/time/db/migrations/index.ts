@@ -62,6 +62,7 @@ import * as createPolicyTypeSchedulingRules from "./2026123300_create_policy_typ
 import * as addSchedulingRulesRequirements from "./2026123340_add_scheduling_rules_requirements.ts";
 import * as addSchedulingRulesSeasons from "./2026123350_add_scheduling_rules_seasons.ts";
 import * as addSchedulingRulesTotal from "./2026123580_add_scheduling_rules_total.ts";
+import * as addWholeFirstYear from "./2026123600_add_whole_first_year.ts";
 import * as countLeaveYearsInCalendarDays from "./2026123590_count_leave_years_in_calendar_days.ts";
 import * as addSchedulingRulesTiedNotice from "./2026123360_add_scheduling_rules_tied_notice.ts";
 import * as createRequirementReminders from "./2026123370_create_requirement_reminders.ts";
@@ -178,4 +179,5 @@ export const migrations: Migrations = {
   "2026123580_add_scheduling_rules_total": addSchedulingRulesTotal,
   "2026123590_count_leave_years_in_calendar_days":
     countLeaveYearsInCalendarDays,
+  "2026123600_add_whole_first_year": addWholeFirstYear,
 };

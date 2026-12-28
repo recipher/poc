@@ -80,7 +80,8 @@ export interface Resolved<L extends PolicyLayer = PolicyLayer> {
  * counts per Leave year and leaves `proRate` to the layer above takes what
  * the layers above come to, pro-rating where none says. Accrual inherits
  * the same way, upfront where none says, and the Waiting period, none
- * where none says.
+ * where none says. Whether joiners get the whole first Leave year does too,
+ * off where none says, and never while it's earned monthly.
  */
 export function resolveType<L extends PolicyLayer>(
   stack: readonly L[],
@@ -127,9 +128,28 @@ export function resolveType<L extends PolicyLayer>(
       resolved?.settings.counting.per === "leaveYear"
         ? resolved.settings.counting.waitingPeriod
         : undefined;
+    const monthly =
+      counting.per === "leaveYear" &&
+      (counting.accrual ?? accrualAbove) === "monthly";
+    const wholeAbove =
+      counting.per === "leaveYear" &&
+      !monthly &&
+      counting.wholeFirstYear == null &&
+      resolved?.settings.counting.per === "leaveYear" &&
+      resolved.settings.counting.wholeFirstYear === true;
+    // Only for one given upfront: made monthly above since, it's ignored.
+    const wholeIgnored =
+      counting.per === "leaveYear" &&
+      monthly &&
+      counting.wholeFirstYear === true;
     resolved = {
       settings:
-        inheritsUnit || offAbove || accrualAbove || waitingPeriodAbove
+        inheritsUnit ||
+        offAbove ||
+        accrualAbove ||
+        waitingPeriodAbove ||
+        wholeAbove ||
+        wholeIgnored
           ? {
               ...entry,
               counting: {
@@ -140,6 +160,8 @@ export function resolveType<L extends PolicyLayer>(
                 ...(waitingPeriodAbove && {
                   waitingPeriod: waitingPeriodAbove,
                 }),
+                ...(wholeAbove && { wholeFirstYear: true }),
+                ...(wholeIgnored && { wholeFirstYear: null }),
               } as Counting,
             }
           : entry,

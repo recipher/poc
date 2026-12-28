@@ -57,8 +57,13 @@ import {
   waitingPeriodSetting,
   type WaitingPeriodRow,
 } from "./waiting-period.ts";
+import {
+  type WholeFirstYearRow,
+  wholeFirstYearSetting,
+} from "./whole-first-year.ts";
 
-type YearlyRow = AllowanceRow &
+type YearlyRow = WholeFirstYearRow &
+  AllowanceRow &
   StepsRow &
   CarryOverRow &
   AccrualRow &
@@ -100,6 +105,7 @@ const yearlySettings = [
   accrualSetting,
   schedulingRulesSetting,
   waitingPeriodSetting,
+  wholeFirstYearSetting,
   carryOverSetting,
 ] as unknown as readonly Setting<PerLeaveYear, YearlyRow>[];
 
@@ -153,9 +159,13 @@ const saysAny = (list: string | undefined) =>
 
 /** Whether any of a Leave year's settings was sent. */
 const sendsYearly = (sent: Fields) =>
-  ["accrual", "waitingPeriod", "carriesOver", "deficitCarries"].some(
-    (field) => sent[field] !== undefined,
-  ) ||
+  [
+    "accrual",
+    "waitingPeriod",
+    "wholeFirstYear",
+    "carriesOver",
+    "deficitCarries",
+  ].some((field) => sent[field] !== undefined) ||
   Object.keys(sent).some((field) => /^(protectedBy|pausedBy)\./.test(field)) ||
   saysAny(sent.steps) ||
   saysAny(sent.schedulingRules);

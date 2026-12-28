@@ -54,6 +54,7 @@ export const carryOverColumns = [
   "waitingPeriodUnit",
   "waitingPeriodVariant",
   "pausedBy",
+  "wholeFirstYear",
   "stepsCountFrom",
   "ownAllowance",
   "ownAllowanceMinutes",
@@ -83,6 +84,7 @@ export interface CarryOverRow extends WaitingPeriodColumns {
   deficitMinutes: number | null;
   protectedMinutes: number | null;
   pausedBy: string[];
+  wholeFirstYear: boolean;
   stepsCountFrom: StepsCountFrom | null;
   ownAllowance: string | null;
   ownAllowanceMinutes: number | null;
@@ -220,6 +222,7 @@ export const carryOverOf = (
       ...stepsFieldOf(row, steps),
       ...waitingPeriodFieldOf(row),
       ...pausedByOf(row),
+      ...wholeFirstYearOf(row),
       ...floatingHolidaysOf(row),
       leftOver: amounts.leftOver,
       days: amounts.deficit < 0 ? amounts.deficit : tier.days,
@@ -352,6 +355,16 @@ const pausedByOf = ({ pausedBy }: Pick<CarryOverRow, "pausedBy">) =>
   pausedBy.length > 0 ? { pausedBy } : {};
 
 /**
+ * Whether a Carry-over's year gave joiners the whole of their first, as a
+ * field, from its row: none where it didn't, or it was made before that was
+ * stored.
+ */
+const wholeFirstYearOf = ({
+  wholeFirstYear,
+}: Pick<CarryOverRow, "wholeFirstYear">) =>
+  wholeFirstYear ? { wholeFirstYear } : {};
+
+/**
  * A Carry-over's Floating Holidays, from its row: none where it holds
  * null, its Type's Holidays Fixed or it was made before they could float.
  */
@@ -364,8 +377,8 @@ const floatingHolidaysOf = ({
  * A Carry-over's fields as its History holds them, the twelve months its
  * Leave year was cut from, the months after the Start date it started on,
  * its Steps, with the
- * Type's own Allowance as `ownAllowance`, its Waiting period and its
- * Paused by list only where it has them, with its `parts`
+ * Type's own Allowance as `ownAllowance`, its Waiting period, its Paused by
+ * list and that it gave joiners the whole first year only where it has them, with its `parts`
  * beyond its Tiers only where it has some (as `protectedDays`, the name
  * Changes from before use), and its second Tier's part only where its
  * rule has one (`tierParts`), so Changes from before keep their shape.
@@ -403,6 +416,7 @@ export const changeFieldsOf = (
     // Only with one, so Changes from before keep their shape.
     ...waitingPeriodFieldOf(row),
     ...pausedByOf(row),
+    ...wholeFirstYearOf(row),
     ...floatingHolidaysOf(row),
     leftOver: amounts.leftOver,
     days: amounts.deficit < 0 ? amounts.deficit : first.days,

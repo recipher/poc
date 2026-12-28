@@ -489,6 +489,13 @@ export type Counting =
       steps?: Steps;
       carryOver: CarryOverRule;
       proRate?: boolean | null;
+      /**
+       * Whether a joiner has the whole Allowance in their first Leave year,
+       * not cut down at their Start date: `null` or missing leaves it to the
+       * layer above, and is off where none says. Only where the Allowance is
+       * given upfront (`resolveType`).
+       */
+      wholeFirstYear?: boolean | null;
       /** Missing or null inherits the layer above, upfront where none says. */
       accrual?: Accrual | null;
       /**
@@ -1032,6 +1039,7 @@ export function entrySummary(
       accrual,
       pausedBy = [],
       waitingPeriod,
+      wholeFirstYear,
       schedulingRules = [],
     }) =>
       `${settings}${takesYearlyParts(unit) ? `, ${carryOverText(carryOver, ", ", unit).toLowerCase()}` : ""}${
@@ -1043,6 +1051,10 @@ export function entrySummary(
           ? ""
           : `, paused by ${pausedBy.map((typeId) => typeName(typeId) ?? typeId).join(", ")}`
       }${waitingPeriod ? `, ${waitingPeriodText(waitingPeriod)}` : ""}${
+        wholeFirstYear == null
+          ? ""
+          : `, ${wholeFirstYearText(wholeFirstYear).toLowerCase()}`
+      }${
         schedulingRules.length === 0
           ? ""
           : `, ${schedulingRules.length} ${schedulingRules.length === 1 ? "Scheduling rule" : "Scheduling rules"}`
@@ -1131,6 +1143,12 @@ export const fullTimeWeekText = (
 export const proRateText = (proRate: boolean | null | undefined) =>
   proRate === false ? "Not pro-rated" : "Pro-rated by Working pattern";
 
+/** Whether joiners get the whole first Leave year, as a cell and a Change say it. */
+export const wholeFirstYearText = (wholeFirstYear: boolean) =>
+  wholeFirstYear
+    ? "Joiners get the whole first Leave year"
+    : "Joiners get a share of the first Leave year";
+
 /** The fields of the form that sets a Policy's Timesheet. */
 export const timesheetFields = ["timesheet", "timesheetFrom"] as const;
 
@@ -1172,6 +1190,8 @@ export const policyMessages = {
   leaveYearUnit: "Choose days, hours or calendar days",
   notInCalendarDays:
     "A Type counted per Leave year in calendar days is given upfront, with no Steps, Carry-over, Protected days or Scheduling rules",
+  wholeFirstYearMonthly:
+    "Joiners get the whole first Leave year only where the Allowance is given upfront, not monthly",
   occasionUnit: "Choose days, hours, weeks or calendar days",
   cases: `List 1 to ${mostCases} Cases`,
   caseName: "Give the Case a name",

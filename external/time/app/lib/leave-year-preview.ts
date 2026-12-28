@@ -88,6 +88,7 @@ export function previewedYearsOf({
         steps: counting.steps,
         accrual: counting.accrual ?? null,
         waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
+        wholeFirstYear: counting.wholeFirstYear === true,
         unit: counting.unit ?? "days",
         bounds,
         employment: { startDate },
@@ -124,7 +125,7 @@ function whyOf(
   newly: { months: number; reachedOn: string } | undefined,
   partway: boolean,
 ): { why?: string } {
-  const { days, allowance, proRated, waitingPeriod } = entitlement;
+  const { days, allowance, proRated, waitingPeriod, wholeFrom } = entitlement;
   if (days === 0 && allowance > 0 && waitingPeriod) {
     return { why: "in the Waiting period" };
   }
@@ -135,6 +136,7 @@ function whyOf(
           `of ${amountText(allowance, unit)}, ${partYearText(proRated.from, partway)}`,
         ]
       : []),
+    ...(wholeFrom !== undefined ? ["a part year, given whole"] : []),
     ...(newly
       ? [`${serviceText(newly.months)} on ${shortDayText(newly.reachedOn)}`]
       : []),
