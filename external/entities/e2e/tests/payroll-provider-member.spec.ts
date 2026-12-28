@@ -68,7 +68,7 @@ test("a Payroll provider's member sees only what it runs, from being added until
     `/providers/${northgate}/overseas-basis`,
     `/providers/${northgate}/changes`,
     "/milestones",
-    "/settings",
+    "/teams",
   ]) {
     await noras.goto(`${entitiesUrl}${path}`);
     await expect(notPermitted).toBeVisible();

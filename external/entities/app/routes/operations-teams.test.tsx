@@ -329,6 +329,18 @@ describe("/settings/operations-teams, the old addresses", () => {
   });
 });
 
+describe("/settings, which Entities no longer has", () => {
+  it.each(["", "/working-weeks", "/changes", "/changes?changes-page=2"])(
+    "sends /settings%s to /teams",
+    async (from) => {
+      renderAt(`/settings${from}`, data);
+
+      await list();
+      expect(location()).toBe("/teams");
+    },
+  );
+});
+
 describe("/teams/new", () => {
   /** Opens Add from the App header, once its form shows. */
   async function openAdd(search = "") {

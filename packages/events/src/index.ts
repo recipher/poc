@@ -4,7 +4,7 @@
 // announces when a Sync finishes (ADR 0028), of each Country-year it
 // holds, as a snapshot (ADR 0055), and when a Working week changes, as
 // Entities did before it (ADR 0122), what Entities, another,
-// announces when a Legal Entity, a Pay group or a Working week changes
+// announces when a Legal Entity or a Pay group changes
 // (ADR 0044) or again to refill a Copy (ADR 0045), or a Payroll provider's
 // memberships are about to end (ADR 0110), what Worker and Account
 // announce to ask Settings for an Email change (ADR 0042), what Settings
@@ -334,7 +334,7 @@ export const scheduleRecord = z.object({
 /**
  * A Country's Working week after the write (ADR 0122): its days, by ISO
  * weekday (Monday 1 to Sunday 7), and whether it's been removed from
- * Entities' list, when its days are Monday to Friday. It has no
+ * Holidays' list, when its days are Monday to Friday. It has no
  * `archived`: a removed one is `removed`.
  */
 export const workingWeekRecord = z.object({
@@ -1413,10 +1413,10 @@ export const payGroupDetailTypes = {
 export const payGroupAnnouncedDetailType = "Pay group announced";
 
 /**
- * Events about a Country's Working week, by kind of Event, from Holidays
- * or, until it stops, Entities (ADR 0122). A
- * Working week is never Archived: removing one is a change that sets
- * `removed`, and adding it back another.
+ * Events about a Country's Working week, by kind of Event, from Holidays,
+ * or from Entities, which kept them before (ADR 0122). A Working week is
+ * never Archived: removing one is a change that sets `removed`, and adding
+ * it back another.
  */
 export const workingWeekDetailTypes = {
   added: "Working week added",

@@ -264,22 +264,6 @@ describe("Entities' routes", () => {
       ],
     ],
     [
-      "/settings",
-      [
-        "routes/sections.tsx",
-        "routes/settings.tsx",
-        "routes/settings-index.tsx",
-      ],
-    ],
-    [
-      "/settings/working-weeks",
-      [
-        "routes/sections.tsx",
-        "routes/settings.tsx",
-        "routes/settings-working-weeks.tsx",
-      ],
-    ],
-    [
       "/teams",
       [
         "routes/sections.tsx",
@@ -287,6 +271,10 @@ describe("Entities' routes", () => {
         "routes/operations-teams-index.tsx",
       ],
     ],
+    ...["", "/working-weeks", "/changes"].map((old): [string, string[]] => [
+      `/settings${old}`,
+      ["routes/sections.tsx", "routes/settings-redirect.tsx"],
+    ]),
     ...["", "/new", "/x", "/x/used-by", "/x/members", "/x/changes"].map(
       (old): [string, string[]] => [
         `/settings/operations-teams${old}`,
@@ -334,14 +322,6 @@ describe("Entities' routes", () => {
         "routes/operations-teams.tsx",
         "routes/operations-team.tsx",
         "routes/operations-team-changes.tsx",
-      ],
-    ],
-    [
-      "/settings/changes",
-      [
-        "routes/sections.tsx",
-        "routes/settings.tsx",
-        "routes/settings-changes.tsx",
       ],
     ],
     ["/home", ["routes/home-summary.ts"]],

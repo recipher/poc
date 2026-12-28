@@ -17,7 +17,6 @@ test("an Administrator, as FGA says, signs in and sees the Legal Entities", asyn
     "Payroll Providers",
     "Milestones",
     "Schedules",
-    "Settings",
     "Operations Teams",
   ]);
   await expect(page.getByText("Select a legal entity")).toBeVisible();

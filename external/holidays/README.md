@@ -34,7 +34,7 @@ In the Holidays Section, below the header's line, are three columns, each a nest
 
 ### Working Weeks
 
-A **Working week** is the days of the week a Country works, at least one of them. Administrators set them by hand and undated, and a Country not listed works Monday to Friday ([ADR 0122](../../docs/adr/0122-holidays-keeps-each-countrys-working-week-and-entities-and-time-hold-copies.md)). Sync never touches them, and the purge leaves them.
+A **Working week** is the days of the week a Country works, at least one of them. Holidays keeps them, and Entities and Time each count from a Copy ([Announcing Working weeks](#announcing-working-weeks)). Administrators set them by hand and undated, and a Country not listed works Monday to Friday ([ADR 0122](../../docs/adr/0122-holidays-keeps-each-countrys-working-week-and-entities-and-time-hold-copies.md)). Sync never touches them, and the purge leaves them.
 
 - **The grid** lists the Countries set, by name, a column for each day. It starts with the 13 Countries timeanddate.com lists with other weeks, which a migration seeds on every stage, each with an Added Change by System. The UAE, which it lists as Monday to Friday, isn't seeded.
 - **Add**, above the grid, offers the Countries not listed and lists the one chosen at Monday to Friday. One removed before comes back as the same record, so its History continues.

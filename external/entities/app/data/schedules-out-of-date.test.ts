@@ -187,18 +187,6 @@ describe("Out of date Drafts", () => {
     });
   });
 
-  it("aren't those of a Country whose Working week is changed in Entities, as only Holidays' count", async () => {
-    const { payGroupId } = await threeDrafts("BH");
-
-    expect((await data.setWorkingDay("BH", 7, false)).ok).toBe(true);
-
-    expect(Object.values(await outOfDate(payGroupId))).toEqual([
-      false,
-      false,
-      false,
-    ]);
-  });
-
   it("include a Draft whose Country-year is no longer held", async () => {
     const { payGroupId } = await threeDrafts("IT");
     await owner
