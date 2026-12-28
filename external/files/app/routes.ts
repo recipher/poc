@@ -34,6 +34,10 @@ export default [
   // What an Administrator's page asks to erase one, or a File request's title.
   route("transfers/:transferId/erase", "routes/transfer-erase.ts"),
   route("requests/:fileRequestId/erase", "routes/file-request-erase.ts"),
+  // Files' Tools, for the Shell's server and the MCP gateway alone: listed,
+  // and run by name (ADRs 0091 and 0101).
+  route("tools", "routes/tools.ts"),
+  route("tools/:name", "routes/tool.ts"),
   route("auth/*", "routes/auth.ts"),
   // A token for a page to hear Files' Nudges: outside `/auth/`, so only a
   // live Session reaches it.

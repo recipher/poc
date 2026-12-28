@@ -1,0 +1,154 @@
+{
+  "tools": [
+    {
+      "name": "find_transfers",
+      "description": "Finds and counts Transfers, each one sending of files between one of our Operations teams and a Counterparty (a Payroll provider, an Account or a Worker), among those the User can see, newest first. Use it for whether files have arrived, were sent or were collected. `received` and `sent` are from the User's own side: for one of our staff that's our Operations teams, and for a Counterparty's own person it's that Counterparty. `status` is `checking` (being scanned just after it was sent, for some minutes), `available`, or how it ended: `refused` (a file failed the checks), `recalled` (its sender took it back), `expired` or `erased`. `collectedAt` is when the side it was sent to first downloaded any of it, and null if they haven't. `canDownload` is whether this User can download it now. If not, `whyNot` is `reported` (someone it was sent to said it isn't for them, so they can't download it until its sender answers), `no_overseas_basis` (the Payroll provider it was sent to is outside the UK, with no Overseas basis on record in force, so it can't download it until there is one), `not_available` (it's still being checked or has ended) or `not_on_either_side` (only the two sides can, whoever else sees it). An `available` one may still be `reported` or `no_overseas_basis`: say so, never just that it's available. No title, message or file name is ever given, nor who sent, asked for or downloaded anything: say that the page at its `link` is where to look. `legalEntity` is null where it has none or the User is no longer shown it, as a Counterparty isn't for what it was sent once that has ended: never say it had none, and don't filter by it to find those. Returns at most 10 a page: `total` is the exact number that match. For files somebody still has to send, use files_find_file_requests.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "counterparty": {
+            "description": "Words in the name of the Counterparty: the Payroll provider, Account or Worker on the other side from our Operations team. Never an Operations team's name.",
+            "type": "string",
+            "maxLength": 200
+          },
+          "legalEntity": {
+            "description": "Words in the legal name of the Legal Entity it's about.",
+            "type": "string",
+            "maxLength": 200
+          },
+          "page": {
+            "description": "The page of matches, from 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "direction": {
+            "description": "`received` for those the User's side was sent, or `sent` for those it sent.",
+            "type": "string",
+            "enum": [
+              "received",
+              "sent"
+            ]
+          },
+          "status": {
+            "description": "For those with this status only.",
+            "type": "string",
+            "enum": [
+              "checking",
+              "available",
+              "refused",
+              "recalled",
+              "expired",
+              "erased"
+            ]
+          },
+          "fileKind": {
+            "description": "For those with a file of this kind only.",
+            "type": "string",
+            "enum": [
+              "payroll_input",
+              "payroll_result",
+              "payslip",
+              "contract",
+              "identity_document",
+              "bank_details",
+              "other"
+            ]
+          },
+          "sentFrom": {
+            "description": "The first day it was sent, as an ISO date.",
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "sentTo": {
+            "description": "The last day it was sent, as an ISO date.",
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "expiresFrom": {
+            "description": "The first `expiresOn` to include, as an ISO date.",
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "expiresTo": {
+            "description": "The last `expiresOn` to include, as an ISO date. For what's about to expire, give `status: available` with it.",
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        }
+      },
+      "kind": "reads",
+      "carriesHolidays": false,
+      "holidays": false
+    },
+    {
+      "name": "find_file_requests",
+      "description": "Finds and counts File requests, each one asking a Counterparty (a Payroll provider, an Account or a Worker) to send one of our Operations teams some kinds of file, among those the User can see: the open ones first, then the soonest due. Use it for which files are still due, from whom and by when. `status` is `open` until our staff make it `completed` or `cancelled`. A Counterparty's own person sees only the open ones asked of it. `overdue` is whether it's open after its due date, `dueOn`, which is null where none was set. `answers` is how many Transfers have been sent in answer to it, leaving out any that was refused, recalled or erased. An open one may have some: our staff still have to check them and complete it, so never say it's complete. No title, message or file name is ever given, nor who sent, asked for or downloaded anything: say that the page at its `link` is where to look. Returns at most 10 a page: `total` is the exact number that match. For files already sent, use files_find_transfers.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "counterparty": {
+            "description": "Words in the name of the Counterparty: the Payroll provider, Account or Worker on the other side from our Operations team. Never an Operations team's name.",
+            "type": "string",
+            "maxLength": 200
+          },
+          "legalEntity": {
+            "description": "Words in the legal name of the Legal Entity it's about.",
+            "type": "string",
+            "maxLength": 200
+          },
+          "page": {
+            "description": "The page of matches, from 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "status": {
+            "description": "For those with this status only: `open` has the overdue ones too, and `overdue` has them alone.",
+            "type": "string",
+            "enum": [
+              "open",
+              "completed",
+              "cancelled",
+              "overdue"
+            ]
+          },
+          "fileKind": {
+            "description": "For those asking for this kind of file only.",
+            "type": "string",
+            "enum": [
+              "payroll_input",
+              "payroll_result",
+              "payslip",
+              "contract",
+              "identity_document",
+              "bank_details",
+              "other"
+            ]
+          },
+          "dueFrom": {
+            "description": "The first due date to include, as an ISO date.",
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "dueTo": {
+            "description": "The last due date to include, as an ISO date.",
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        }
+      },
+      "kind": "reads",
+      "carriesHolidays": false,
+      "holidays": false
+    }
+  ]
+}
