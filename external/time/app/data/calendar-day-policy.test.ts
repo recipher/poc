@@ -6,11 +6,20 @@ import type { Country } from "@poc/ui/lib/countries";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
+import { earnedBy } from "../lib/balances.ts";
+import {
+  noCarryOver,
+  type PerLeaveYear,
+  type TypeSettings,
+} from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
+import { remindCarryOvers } from "./carry-over-reminders.server.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
-import { createEntitlementsData } from "./entitlements.server.ts";
+import {
+  createEntitlementsData,
+  type NewAdjustment,
+} from "./entitlements.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
@@ -408,7 +417,7 @@ describe("a Policy below one in calendar days", () => {
     });
   });
 
-  it("isn't earned monthly in calendar days, though the layer above's Working days are", async () => {
+  it("is earned monthly where the layer above is, in calendar days though that's in Working days", async () => {
     const typeId = await addedType("Leave below monthly");
     const { id: base } = await policies.defaultPolicy();
     const { id: brazil } = await policyOf("BR");
@@ -419,11 +428,11 @@ describe("a Policy below one in calendar days", () => {
     const balance = await balanceOf(id, typeId);
 
     expect(balance?.entitlement.days).toBe(30);
-    expect(balance?.entitlement.shares).toBeUndefined();
+    expect(earnedBy(balance!, "2027-01-31")).toBe(2.5);
   });
 
-  it("is refused what calendar days don't take yet, even in the unit it inherits", async () => {
-    const typeId = await addedType("Leave with Carry-over");
+  it("is refused Scheduling rules, even in the unit it inherits", async () => {
+    const typeId = await addedType("Leave with rules");
     const { id: base } = await policies.defaultPolicy();
     const { id: brazil } = await policyOf("BR");
     await policies.setPolicyType(base, typeId, thirtyDays, today);
@@ -437,10 +446,10 @@ describe("a Policy below one in calendar days", () => {
           counting: {
             per: "leaveYear",
             allowance: 28,
-            carryOver: {
-              ...noCarryOver,
-              tiers: [{ cap: 5, expiryMonths: null }],
-            },
+            carryOver: noCarryOver,
+            schedulingRules: [
+              { kind: "mostInOneBlock", length: { amount: 10, unit: "days" } },
+            ],
           },
         },
         today,
@@ -449,17 +458,372 @@ describe("a Policy below one in calendar days", () => {
   });
 });
 
-describe("a Type in calendar days beside what it doesn't take yet", () => {
-  it("takes no Adjustment", async () => {
-    const { typeId } = await offered("Leave never adjusted");
-    const { id: workerId } = await received();
+describe("an Adjustment of a Type in calendar days", () => {
+  const adjusted = (
+    workerId: string,
+    typeId: string,
+    amount: Pick<NewAdjustment, "unit" | "days" | "minutes">,
+  ) =>
+    entitlements.addAdjustment(
+      { workerId, typeId, ...amount, reason: "Because", leaveYear: "this" },
+      today,
+    );
+
+  it("adds a whole number of calendar days, and says it was made in them", async () => {
+    const { typeId } = await offered("Leave adjusted in calendar days");
+    const { id } = await received();
 
     expect(
-      await entitlements.addAdjustment(
-        { workerId, typeId, days: 2, reason: "Because", leaveYear: "this" },
-        today,
-      ),
-    ).toEqual({ ok: false, failure: "inCalendarDays" });
+      await adjusted(id, typeId, { unit: "calendarDays", days: 3 }),
+    ).toMatchObject({ ok: true, value: { unit: "calendarDays", days: 3 } });
+    expect(
+      await adjusted(id, typeId, { unit: "calendarDays", days: -1 }),
+    ).toMatchObject({ ok: true });
+
+    expect(await balanceOf(id, typeId, "2026")).toMatchObject({
+      unit: "calendarDays",
+      entitlement: { days: 32 },
+    });
+  });
+
+  it("is refused a Half day", async () => {
+    const { typeId } = await offered("Leave adjusted by half");
+    const { id } = await received();
+
+    expect(
+      await adjusted(id, typeId, { unit: "calendarDays", days: 1.5 }),
+    ).toEqual({ ok: false, failure: "notWholeDays" });
+  });
+
+  it("is refused in another unit than its Type counts in now", async () => {
+    const { typeId } = await offered("Leave adjusted in Working days");
+    const { typeId: working } = await offered("Leave in days", inDays());
+    const { id } = await received();
+    const wrongUnit = { ok: false, failure: "wrongUnit" };
+
+    expect(await adjusted(id, typeId, { days: 2 })).toEqual(wrongUnit);
+    expect(await adjusted(id, typeId, { minutes: 60 })).toEqual(wrongUnit);
+    expect(
+      await adjusted(id, working, { unit: "calendarDays", days: 2 }),
+    ).toEqual(wrongUnit);
+  });
+});
+
+/** `thirtyDays` with `parts` of a Leave year beside it, or in place of its own. */
+const withParts = (parts: Partial<PerLeaveYear>): TypeSettings => ({
+  ...thirtyDays,
+  counting: { ...thirtyDays.counting, ...parts },
+});
+
+describe("a Type in calendar days earned monthly", () => {
+  it("earns fractions, and only the year's total rounds up to a whole day", async () => {
+    const { typeId } = await offered(
+      "Leave earned monthly",
+      withParts({ allowance: 20, accrual: "monthly" }),
+    );
+    const { id } = await received();
+    // 184 of 2027's 365 days: 10.08 of 20.
+    const joiner = await received({ startDate: "2027-07-01" });
+
+    const balance = await balanceOf(id, typeId);
+    expect(balance?.entitlement.days).toBe(20);
+    expect(balance?.entitlement.shares).toHaveLength(12);
+    expect(earnedBy(balance!, "2027-01-31")).toBeCloseTo(1.6667, 3);
+    expect(earnedBy(balance!, "2027-02-28")).toBeCloseTo(3.3333, 3);
+
+    const cut = await balanceOf(joiner.id, typeId);
+    expect(cut?.entitlement.days).toBe(11);
+    expect(earnedBy(cut!, "2027-07-31")).toBeCloseTo(1.6667, 3);
+    expect(earnedBy(cut!, "2027-12-31")).toBeCloseTo(11, 9);
+  });
+
+  it("is in calendar days as it closes, what pauses it rounded up to a whole day", async () => {
+    const { typeId: unpaid } = await offered("Unpaid leave", {
+      ...thirtyDays,
+      counting: { per: "none" },
+    });
+    const { typeId } = await offered(
+      "Leave paused",
+      withParts({ allowance: 20, accrual: "monthly", pausedBy: [unpaid] }),
+    );
+    const { id } = await received();
+    // Ten of June's 30 days: 0.56 of its 1.67.
+    await added(id, unpaid, "2026-06-01", "2026-06-10");
+    await makeCarryOvers(db, "2027-01-05");
+
+    expect(await balanceOf(id, typeId, "2026", "2027-01-05")).toMatchObject({
+      unit: "calendarDays",
+      entitlement: { days: 20 },
+      left: 20,
+    });
+  });
+});
+
+describe("a Type in calendar days that grows by Steps", () => {
+  // Ecuador's: 15 days, and one more for each year after the fifth, to 30.
+  const ecuador = withParts({
+    allowance: 15,
+    steps: {
+      countFrom: "reachedIn",
+      list: Array.from({ length: 15 }, (_, index) => ({
+        months: (6 + index) * 12,
+        allowance: 16 + index,
+      })),
+    },
+  });
+
+  it("gives Ecuador's 15 days, growing to 30", async () => {
+    const { typeId } = await offered("Vacaciones", ecuador);
+    const daysOf = async (startDate: string) => {
+      const { id } = await received({ startDate });
+      return balanceOf(id, typeId);
+    };
+
+    expect(await daysOf("2024-01-08")).toMatchObject({
+      unit: "calendarDays",
+      entitlement: { days: 15 },
+    });
+    // Seven years' service in 2027, then 22.
+    expect(await daysOf("2020-01-06")).toMatchObject({
+      entitlement: { days: 17, service: { step: { allowance: 17 } } },
+    });
+    expect(await daysOf("2005-01-10")).toMatchObject({
+      entitlement: { days: 30 },
+    });
+  });
+
+  it("closes a year by them, in calendar days", async () => {
+    const { typeId } = await offered("Vacaciones cerradas", ecuador);
+    const { id } = await received();
+    await makeCarryOvers(db, "2027-01-05");
+
+    // Six years' service in 2026.
+    expect(await balanceOf(id, typeId, "2026", "2027-01-05")).toMatchObject({
+      unit: "calendarDays",
+      entitlement: { allowance: 16, days: 16 },
+    });
+  });
+});
+
+describe("a Type in calendar days with a Waiting period", () => {
+  it("gives none of it until it ends, then what's left of the year, rounded up", async () => {
+    const { typeId } = await offered(
+      "Leave waited for",
+      withParts({
+        waitingPeriod: {
+          length: 3,
+          unit: "months",
+          variant: "nothingUntilEnd",
+        },
+      }),
+    );
+    // Theirs from 1 June: 214 of 2027's 365 days, 17.59 of 30.
+    const { id } = await received({ startDate: "2027-03-01" });
+
+    const balance = await balanceOf(id, typeId);
+
+    expect(balance?.entitlement.days).toBe(18);
+    expect(earnedBy(balance!, "2027-05-31")).toBe(0);
+    expect(earnedBy(balance!, "2027-06-01")).toBe(18);
+  });
+});
+
+describe("a Type in calendar days that carries over", () => {
+  const nextYear = "2027-01-05";
+  const twoTiers = withParts({
+    carryOver: {
+      ...noCarryOver,
+      tiers: [
+        { cap: 10, expiryMonths: 3 },
+        { cap: 5, expiryMonths: 12 },
+      ],
+    },
+  });
+
+  it("fills its Tiers in calendar days, and stores that it's in them", async () => {
+    const { typeId } = await offered("Leave carried", twoTiers);
+    const { id } = await received();
+    // Friday 31 July to Tuesday 4 August 2026: 25 left of 30.
+    await added(id, typeId, "2026-07-31", "2026-08-04");
+    await makeCarryOvers(db, nextYear);
+
+    const next = await balanceOf(id, typeId, "2027", nextYear);
+
+    expect(next).toMatchObject({
+      unit: "calendarDays",
+      entitlement: {
+        days: 45,
+        carryOvers: [
+          {
+            unit: "calendarDays",
+            allowance: 30,
+            leftOver: 25,
+            days: 10,
+            parts: [{ tier: 2, days: 5 }],
+          },
+        ],
+      },
+    });
+  });
+
+  it("cuts a joiner's caps down to whole days", async () => {
+    const { typeId } = await offered("Leave carried by a joiner", twoTiers);
+    // 184 of 2026's 365 days: 15.12 of 30, and caps of 5.04 and 2.52.
+    const { id } = await received({ startDate: "2026-07-01" });
+    await makeCarryOvers(db, nextYear);
+
+    expect(await balanceOf(id, typeId, "2027", nextYear)).toMatchObject({
+      entitlement: {
+        carryOvers: [{ leftOver: 16, days: 6, parts: [{ days: 3 }] }],
+      },
+    });
+  });
+
+  it("carries a deficit", async () => {
+    const { typeId } = await offered(
+      "Leave overdrawn",
+      withParts({
+        allowance: 3,
+        carryOver: { ...noCarryOver, deficitCarries: true },
+      }),
+    );
+    const { id } = await received();
+    await added(id, typeId, "2026-07-31", "2026-08-04");
+    await makeCarryOvers(db, nextYear);
+
+    expect(await balanceOf(id, typeId, "2027", nextYear)).toMatchObject({
+      entitlement: { days: 1, carryOvers: [{ days: -2 }] },
+    });
+  });
+});
+
+describe("Carried days in calendar days about to lapse", () => {
+  it("aren't announced, as the Event can't name them yet, and wait for it", async () => {
+    const { typeId } = await offered(
+      "Leave about to lapse",
+      withParts({
+        carryOver: { ...noCarryOver, tiers: [{ cap: 5, expiryMonths: 3 }] },
+      }),
+    );
+    const { id } = await received();
+    await makeCarryOvers(db, "2027-01-05");
+
+    expect(await remindCarryOvers(db, "2027-03-10")).toBe(0);
+
+    expect(
+      await db
+        .selectFrom("outbox")
+        .select("detailType")
+        .where("detailType", "=", "Carry-over expiring")
+        .execute(),
+    ).toEqual([]);
+    expect(
+      await db
+        .selectFrom("carryOverTierParts")
+        .innerJoin(
+          "carryOvers",
+          "carryOvers.id",
+          "carryOverTierParts.carryOverId",
+        )
+        .select(["carryOverTierParts.days", "carryOverTierParts.remindedAt"])
+        .where("carryOvers.workerId", "=", id)
+        .where("carryOvers.typeId", "=", typeId)
+        .execute(),
+    ).toEqual([{ days: "5.0", remindedAt: null }]);
+  });
+});
+
+describe("Floating Holidays named to join a Type in calendar days", () => {
+  it("add nothing, in an open year or a closed one, and nothing is refused", async () => {
+    const { typeId, policyId } = await offered("Leave Holidays float into");
+    const { id } = await received();
+    await heldHolidays(2, "2027-09-07", "2027-10-12");
+
+    expect(
+      await policies.setHolidays(policyId, { kind: "floating", typeId }, today),
+    ).toMatchObject({ ok: true });
+
+    const open = await balanceOf(id, typeId);
+    await makeCarryOvers(db, "2028-01-05");
+    const closed = await balanceOf(id, typeId, "2027", "2028-01-05");
+    await policies.setHolidays(policyId, null, today);
+    for (const balance of [open, closed]) {
+      expect(balance).toMatchObject({
+        unit: "calendarDays",
+        entitlement: { days: 30 },
+      });
+      expect(balance?.entitlement.floatingHolidays).toBeUndefined();
+    }
+  });
+});
+
+describe("Protected days of a Type in calendar days", () => {
+  const nextYear = "2027-01-05";
+  const sickness: TypeSettings = {
+    ...thirtyDays,
+    counting: { per: "none" },
+  };
+  /** 30 calendar days, those `protector` covers kept for good. */
+  const protectedBy = (protector: string) =>
+    withParts({
+      carryOver: {
+        ...noCarryOver,
+        protectedBy: [{ typeId: protector, expiryMonths: null }],
+      },
+    });
+  /** What the Carry-over into 2027 holds of them. */
+  const partsOf = async (workerId: string, typeId: string) =>
+    (
+      await balanceOf(workerId, typeId, "2027", nextYear)
+    )?.entitlement.carryOvers?.flatMap(({ unit, parts = [] }) =>
+      parts.map(({ days, covered }) => ({ unit, days, covered })),
+    );
+
+  it("are every day of the Time off that protects them, though that counts Working days", async () => {
+    const { typeId: ill } = await offered("Illness in Working days", sickness);
+    const { typeId } = await offered("Leave it protects", protectedBy(ill));
+    const { id } = await received();
+    // Friday 31 July to Tuesday 4 August 2026: 5 days, 3 of them Working days.
+    const off = await added(id, ill, "2026-07-31", "2026-08-04");
+
+    const forecast = await balanceOf(id, typeId, "2026", "2026-12-01");
+    expect(forecast?.yearEnd).toMatchObject({ protected: 5, lapse: 25 });
+    await makeCarryOvers(db, nextYear);
+    const unit = "calendarDays";
+    expect(await partsOf(id, typeId)).toEqual([{ unit, days: 5, covered: 5 }]);
+
+    // To Sunday 9 August.
+    await timeOff.changeOwnTimeOff(
+      {
+        workerId: id,
+        id: off.id,
+        firstDay: "2026-07-31",
+        lastDay: "2026-08-09",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      nextYear,
+    );
+    expect(await partsOf(id, typeId)).toEqual([
+      { unit, days: 10, covered: 10 },
+    ]);
+  });
+
+  it("count only the days in the year that closes, a Half day among them rounded up", async () => {
+    const { typeId: ill } = await offered("Illness by the half", sickness);
+    const { typeId } = await offered("Leave for a half", protectedBy(ill));
+    const { id } = await received();
+    // From midday on Monday 3 to Wednesday 5 August 2026: 2.5 days.
+    await added(id, ill, "2026-08-03", "2026-08-05", {
+      startsAfternoon: true,
+    });
+    // Wednesday 30 December 2026 to Sunday 3 January 2027: 2 of them.
+    await added(id, ill, "2026-12-30", "2027-01-03");
+
+    const forecast = await balanceOf(id, typeId, "2026", "2026-12-01");
+    expect(forecast?.yearEnd).toMatchObject({ protected: 5 });
+    await makeCarryOvers(db, nextYear);
+    expect(await partsOf(id, typeId)).toMatchObject([{ days: 5, covered: 5 }]);
   });
 });
 

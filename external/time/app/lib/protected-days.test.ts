@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 
 import type { CarryOver } from "./carry-overs.ts";
 import type { CarryOverRule } from "./policies.ts";
-import { fillCarryOver, yearUsesOf } from "./protected-days.ts";
+import {
+  calendarDaysCovered,
+  fillCarryOver,
+  yearUsesOf,
+} from "./protected-days.ts";
 
 // Protected days (ADR 0085): what's left when a Leave year ends is filled
 // in order, Protected days passing through, then newly Protected days,
@@ -350,5 +354,44 @@ describe("Using days carried from several years", () => {
       { used: 0, lapse: 0 },
     ]);
     expect(uses[0]).toMatchObject({ used: 0, unused: 4, lapse: 0 });
+  });
+});
+
+describe("the calendar days a protecting Type covered", () => {
+  const bounds = { start: "2026-01-01", end: "2026-12-31" };
+  const off = (typeId: string, firstDay: string, lastDay: string | null) => ({
+    typeId,
+    firstDay,
+    lastDay,
+    startsAfternoon: false,
+    endsMorning: false,
+  });
+
+  it("are Open Absence's so far, less the Time off it runs into", () => {
+    const pieces = [
+      off("sickness", "2026-06-01", null),
+      // A Friday to a Monday of it.
+      off("annual", "2026-06-12", "2026-06-15"),
+    ];
+
+    expect(calendarDaysCovered("sickness", bounds, pieces, "2026-06-20")).toBe(
+      16,
+    );
+  });
+
+  it("add Half days up before rounding up to a whole day", () => {
+    const half = (day: string) => ({
+      ...off("sickness", day, day),
+      endsMorning: true,
+    });
+
+    expect(
+      calendarDaysCovered(
+        "sickness",
+        bounds,
+        [half("2026-06-01"), half("2026-06-02"), half("2026-06-03")],
+        "2026-12-31",
+      ),
+    ).toBe(2);
   });
 });

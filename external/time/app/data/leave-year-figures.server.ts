@@ -26,6 +26,7 @@ import {
   type WorkerLeaveYears,
 } from "../lib/leave-year.ts";
 import { waitingPeriodIn } from "../lib/policies.ts";
+import { protectsCalendarDays } from "../lib/protected-days.ts";
 import { standingStates } from "../lib/time-off.ts";
 import { workingDaysOf } from "../lib/units.ts";
 import { dayLengthOf, workingCalendarOf } from "../lib/working-days.ts";
@@ -136,7 +137,9 @@ export async function leaveYearFigures(
     readTimeOffTouching(
       db,
       reading.flatMap(({ facts: { policy, carryOvers }, span }) =>
-        mayPause(policy, carryOvers) ? [span] : [],
+        mayPause(policy, carryOvers) || protectsCalendarDays(policy.types)
+          ? [span]
+          : [],
       ),
       standingStates,
     ),

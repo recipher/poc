@@ -132,7 +132,8 @@ export async function recount(
     // Leave that counts every day has nothing to count again (ADR 0084).
     .where(mayRecount)
     .orderBy("timeOff.id")
-    .forUpdate()
+    // Not the Types', which would be locked in no order others share.
+    .forUpdate("timeOff")
     .execute();
   const countedIn = await daysCountedIn(trx, workerIds);
   const tomorrow = addDays(today, 1);

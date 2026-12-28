@@ -295,7 +295,8 @@ export interface CarryOverPart {
   /**
    * Newly Protected only: the Working days the protecting Type's Standing
    * Time off covered in the closed year, Half days as halves, and of them
-   * those counted inside leave in weeks or calendar days when it was made (ADR 0084).
+   * those counted inside leave in weeks or calendar days when it was made (ADR 0084);
+   * or, in calendar days, every day it covered, and none counted apart.
    */
   covered?: number;
   coveredInWeeks?: number;
@@ -672,7 +673,7 @@ function yearEndOf(
 /**
  * What a Leave year's Protected days come to at its end: the days unused
  * of the parts that lapse by then (`lapsing`) and of those that outlast it
- * (`outlasting`), which pass through, and the Working days the rule's
+ * (`outlasting`), which pass through, and the days the rule's
  * protecting Types covered in it (`covered`), which its end would newly
  * protect. Of the days carried by the ordinary rule, those that outlast
  * it (`carried`, ADR 0088) pass through too; `lapsing` and `outlasting`

@@ -40,6 +40,7 @@ import {
   backdatingText,
   byCounting,
   carryOverText,
+  countsEveryDay,
   countsInHours,
   entrySummary,
   families,
@@ -47,18 +48,17 @@ import {
   fullTimeWeekText,
   holidaysText,
   type OccasionAmount,
-  partsTakerOf,
+  perYearOf,
   policyHref,
   proRateText,
   protectedDaysText,
   type Protector,
   protectorText,
-  takesYearlyParts,
+  takesSchedulingRules,
   timesheetText,
   type Type,
   waitingPeriodLengthText,
   countsDaysText,
-  countsEveryDay,
   dayCountSetBy,
   unitOf,
   givesWholeFirstYear,
@@ -163,7 +163,7 @@ function EntryCell({
                 ...(unit === "calendarDays"
                   ? [upperFirst(countsDaysText({ unit, dayCount })!)]
                   : []),
-                ...(takesYearlyParts(unit) ? [proRateText(proRate)] : []),
+                ...(countsEveryDay(unit) ? [] : [proRateText(proRate)]),
                 ...(isScaledUp({ scalesUp, proRate, unit })
                   ? [scaledUpText(true)]
                   : []),
@@ -178,16 +178,14 @@ function EntryCell({
                   : []),
               ].join(" · ")}
             </span>
-            {takesYearlyParts(unit) && (
-              <span
-                className={cn(
-                  "block text-xs",
-                  setHere && "text-muted-foreground",
-                )}
-              >
-                {carryOverText(carryOver, " · ", unit)}
-              </span>
-            )}
+            <span
+              className={cn(
+                "block text-xs",
+                setHere && "text-muted-foreground",
+              )}
+            >
+              {carryOverText(carryOver, " · ", unit)}
+            </span>
           </>
         ),
         rolling: ({ unit, proRate }) => (
@@ -464,7 +462,7 @@ function ProtectedDaysCell({
 
 /** What protects a resolved Type's days: none where it can't have any. */
 const protectedByIn = (resolved: Resolved | undefined) =>
-  partsTakerOf(resolved?.settings)?.carryOver.protectedBy;
+  resolved && perYearOf(resolved.settings)?.carryOver.protectedBy;
 
 /** Which of the grid's dialogs is open, and for which Type. */
 type Open =
@@ -554,12 +552,14 @@ function ProtectedDaysRow({
   );
 }
 
-/** A resolved Type's Scheduling rules: none where it can't have any. */
+/** A resolved Type's Scheduling rules: nothing where it can't have any, as in calendar days. */
 const schedulingRulesIn = (
   resolved: Resolved | undefined,
 ): readonly SchedulingRule[] | undefined => {
-  const counting = partsTakerOf(resolved?.settings);
-  return counting && (counting.schedulingRules ?? []);
+  const counting = resolved && perYearOf(resolved.settings);
+  return counting && takesSchedulingRules(counting.unit ?? "days")
+    ? (counting.schedulingRules ?? [])
+    : undefined;
 };
 
 /** A rule's key among a Type's Scheduling rules: there's one of each. */
@@ -1037,7 +1037,7 @@ export function PolicyGrid({
                       );
                     })}
                   </tr>,
-                  ...(partsTakerOf(resolveType(stack, type.id)?.settings)
+                  ...(protectedByIn(resolveType(stack, type.id))
                     ? [
                         <StepsRow
                           key={`${type.id}-steps`}
@@ -1054,6 +1054,10 @@ export function PolicyGrid({
                             setOpen({ dialog: "protected-days", type })
                           }
                         />,
+                      ]
+                    : []),
+                  ...(schedulingRulesIn(resolveType(stack, type.id))
+                    ? [
                         <SchedulingRulesRow
                           key={`${type.id}-scheduling`}
                           type={type}

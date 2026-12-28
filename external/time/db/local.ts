@@ -97,7 +97,7 @@ export const time: LocalApp = {
       "time_off.state": "TimeOffState",
       "time_off.created_by": "Author",
       "time_off.updated_by": "Author",
-      "adjustments.unit": "Generated<DayUnit>",
+      "adjustments.unit": "Generated<LeaveYearUnit>",
       "adjustments.made_by": "Author",
       "timesheet_days.stretches":
         "ColumnType<Stretch[], string | undefined, string>",

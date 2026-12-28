@@ -4,7 +4,7 @@ import { z } from "zod";
 import { inheritsAmountsUnit } from "../lib/effective-policy";
 import {
   type LeaveYearUnit,
-  dayUnits,
+  leaveYearUnits,
   families,
   type Holidays,
   mostTypeNameCharacters,
@@ -169,7 +169,7 @@ export const policySetupInput = z.preprocess(
         )
         .nullable(),
       entries: z.record(z.string(), z.unknown()),
-      inheritedUnits: z.record(z.string(), z.enum(dayUnits)).default({}),
+      inheritedUnits: z.record(z.string(), z.enum(leaveYearUnits)).default({}),
       newTypes: newTypesInput.optional(),
       template: templateInput.optional(),
     })
