@@ -372,4 +372,36 @@ describe("the law, as a Worker has it", () => {
     );
     expect(await theirs(worker, "Annual leave", "2028-09-01")).toBe(25);
   });
+
+  it("Kuwait: all 30 days after 6 months, and two years' at most", async () => {
+    const worker = await received("KW", "2027-01-04");
+
+    expect(await theirs(worker, "Annual leave", "2027-07-03")).toBe(0);
+    expect(await theirs(worker, "Annual leave", "2027-07-04")).toBe(30);
+    expect(await theirs(worker, "Annual leave", "2028-01-04")).toBe(60);
+  });
+
+  it("Iraq: 21 calendar days after a year, 2 more after 5 years' service", async () => {
+    const joiner = await received("IQ", "2027-01-04");
+    const experienced = await received("IQ", "2027-01-04", "2022-01-04");
+
+    expect(await theirs(joiner, "Annual leave", "2028-01-03")).toBe(0);
+    expect(await theirs(joiner, "Annual leave", "2028-01-04")).toBe(21);
+    expect(await theirs(experienced, "Annual leave", "2028-01-04")).toBe(23);
+  });
+
+  it("Lebanon: a month's sick leave after 3 months, two after 2 years", async () => {
+    const worker = await received("LB", "2027-01-04");
+
+    expect(await theirs(worker, "Sickness", "2027-04-03")).toBe(0);
+    expect(await theirs(worker, "Sickness", "2027-04-04")).toBe(31);
+    expect(await theirs(worker, "Sickness", "2029-01-04")).toBe(62);
+  });
+
+  it("Iran: 26 days over the Iranian year, at most 9 kept", async () => {
+    const worker = await received("IR", "2027-03-21");
+
+    expect(await theirs(worker, "Annual leave", "2028-03-20")).toBe(26);
+    expect(await theirs(worker, "Annual leave", "2028-03-21")).toBe(9);
+  });
 });
