@@ -14,6 +14,7 @@ import { uploadsPath } from "../lib/upload";
 import { reviewPath } from "../lib/use-review";
 import { oliver } from "../test/data";
 import { workerEvent, workerRecord } from "../test/events";
+import { madeUp, sample } from "../test/made-up";
 import {
   contextOf,
   location,
@@ -56,8 +57,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const file = (name: string, contents = `Made up: ${name}`) =>
-  new File([contents], name);
+const file = (
+  name: string,
+  contents: string | Uint8Array<ArrayBuffer> = madeUp(name),
+) => new File([contents], name);
 
 const add = (...files: File[]) =>
   fireEvent.change(screen.getByLabelText("Files"), { target: { files } });
@@ -275,6 +278,47 @@ describe("the files step", () => {
 
     fireEvent.click(button("Remove macro.xlsm"));
     expect(button("Next")).toBeEnabled();
+  });
+
+  it("says to remove passwords, and which files have one, before uploading", async () => {
+    const asked = serve();
+    await choosingFiles();
+    expect(button(/^Choose files/)).toHaveAccessibleDescription(
+      /^Remove any passwords first/,
+    );
+    add(
+      file("payslip.pdf", sample("protected.pdf")),
+      file("rates.xlsx", sample("protected.xlsx")),
+      file("photo.jpg", sample("valid.png")),
+      file("good.xlsx", sample("valid.xlsx")),
+    );
+
+    const row = (name: string) => screen.getByText(name).closest("li")!;
+    for (const name of ["payslip.pdf", "rates.xlsx"]) {
+      expect(
+        await within(row(name)).findByText(/^It has a password/),
+      ).toBeVisible();
+    }
+    expect(
+      await within(row("photo.jpg")).findByText(
+        /^It isn’t the kind of file its name says/,
+      ),
+    ).toBeVisible();
+    expect(await within(row("good.xlsx")).findByText("5 KB")).toBeVisible();
+    expect(button("Next")).toBeDisabled();
+    expect(asked[uploadsPath]).toBe(0);
+  });
+
+  it("lets through a file it can't read, for Files to check", async () => {
+    await choosingFiles();
+    const moved = file("payslip.pdf");
+    vi.spyOn(moved, "slice").mockImplementation(() => {
+      throw new Error("Moved");
+    });
+    add(moved);
+    await kind("payslip.pdf", "Payslip");
+
+    await waitFor(() => expect(button("Next")).toBeEnabled());
   });
 
   it("takes no more than 20 files", async () => {

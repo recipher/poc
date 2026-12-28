@@ -14,7 +14,7 @@ An App's server takes about 4.5 MB per upload, and the files in a **Transfer** m
 
 **Two locks keep a file unread until it's clean.** The bucket's policy denies reading any file GuardDuty hasn't tagged `NO_THREATS_FOUND`, to everyone but GuardDuty, and only GuardDuty may set that tag. The App signs a link only while the Transfer is **Available**.
 
-**A clean scan isn't enough.** GuardDuty says it can't detect a password on every format, so Files then reads each file itself. It refuses one with a password, one whose contents don't match its type, and a ZIP that lists a program, script or macro-enabled file.
+**A clean scan isn't enough.** GuardDuty says it can't detect a password on every format, so Files then reads each file itself. It refuses one with a password, one whose contents don't match its type, and a ZIP that lists a program, script or macro-enabled file. It reads only the headers that say so, within limits, and refuses a file it can't parse safely.
 
 **No answer is a refusal.** AWS publishes no scan time, and a result may never come. A failed scan, or 15 minutes' silence, asks for one more. A Transfer still Checking 30 minutes after it was sent is Refused, and a later answer is ignored. Delayed messages on the queue of scan results do the timing, so nothing polls the database and it can still pause.
 
@@ -41,6 +41,7 @@ An App's server takes about 4.5 MB per upload, and the files in a **Transfer** m
 
 - A scan starts as a file arrives, so it often ends before its Transfer is made. Files keeps each answer by the file's key, whether or not a Transfer has it.
 - Making a Transfer **Available** needs FGA to say who can open it ([0115](./0115-a-misdelivery-hides-the-transfer-from-whoever-got-it-and-files-supplies-only-the-evidence-of-a-breach.md)). If FGA is silent until the 30 minutes are up, the Transfer is Refused though its files were clean.
+- A PDF that opens without its password, but limits printing or editing with one, is refused too: telling the two apart would mean decrypting it.
 - Senders must remove passwords first. The send form says so, and spots what it can before uploading.
 - S3 counts asking for a file's details as reading it, so the policy refuses that too until the file is tagged clean. The server finds what has arrived in the bucket's list, which gives a file's size but not its type or checksum. So each link comes with a receipt of what it was signed for, sealed by Files, which the page hands back on Send.
 - The sender keeps the page open while files upload, but not while they're Checking.

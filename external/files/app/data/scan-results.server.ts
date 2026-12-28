@@ -7,6 +7,7 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { FileFormat } from "../lib/file-formats.ts";
+import { checkContents } from "../lib/file-check/check-contents.ts";
 import type { FileRefusal } from "../lib/transfers.ts";
 import {
   type CheckingTimes,
@@ -59,9 +60,20 @@ export interface CleanFile {
  * Files' own check of a file (ADR 0112): why it's refused, or undefined when
  * it isn't. Asked only once the scanner has found every file of a Transfer
  * clean, which is when storage lets a file be read, and just before it would
- * become Available. It may be asked of the same file twice.
+ * become Available. It may be asked of the same file twice. It throws when it
+ * can't say, which it has to by the time `signal` aborts, to be tried again.
  */
-export type OwnCheck = (file: CleanFile) => Promise<FileRefusal | undefined>;
+export type OwnCheck = (
+  file: CleanFile,
+  signal: AbortSignal,
+) => Promise<FileRefusal | undefined>;
+
+/**
+ * How long Files' own check of all of a Transfer's files may take, in
+ * milliseconds. A run of the handler has to outlast it, or a Transfer that
+ * takes longer would never be Refused.
+ */
+export const ownCheckLimit = 2 * 60 * 1000;
 
 export interface ScanResultsOptions {
   db: Kysely<DB>;
@@ -71,7 +83,7 @@ export interface ScanResultsOptions {
   checks: Checks;
   /** Asks the scanner to scan the file `key` once more. */
   scanAgain: (key: string) => Promise<void>;
-  /** None unless given. */
+  /** Reads each file's contents, unless given. */
   ownCheck?: OwnCheck;
   /** A deployed stage's unless given. */
   times?: CheckingTimes;
@@ -95,7 +107,12 @@ export function scanResultsHandler({
   lister,
   checks,
   scanAgain,
-  ownCheck,
+  ownCheck = ({ storageKey, size, format }, signal) =>
+    checkContents(
+      { size, read: (start, end) => files.read(storageKey, start, end) },
+      format,
+      signal,
+    ),
   times = deployedTimes,
   now = () => new Date(),
 }: ScanResultsOptions): (message: ScanMessage) => Promise<void> {
@@ -198,7 +215,7 @@ export function scanResultsHandler({
 
   /** Makes a Transfer whose files are all clean Available, if each passes. */
   async function accept(transferId: string): Promise<void> {
-    const refused = ownCheck ? await ownRefusals(transferId, ownCheck) : [];
+    const refused = await ownRefusals(transferId);
     if (refused.length > 0) return end(transferId, refused);
     // Asked before the row is locked, as FGA may take a while.
     const openers = await openersOf(transferId);
@@ -213,19 +230,17 @@ export function scanResultsHandler({
     // A worse answer that came meanwhile settles it itself.
   }
 
-  async function ownRefusals(
-    transferId: string,
-    ownCheck: OwnCheck,
-  ): Promise<RefusedFile[]> {
+  async function ownRefusals(transferId: string): Promise<RefusedFile[]> {
     const clean = await db
       .selectFrom("transferFiles")
       .select(["id", "name", "format", "size", "storageKey"])
       .where("transferId", "=", transferId)
       .orderBy("position")
       .execute();
+    const signal = AbortSignal.timeout(ownCheckLimit);
     const refused: RefusedFile[] = [];
     for (const file of clean) {
-      const refusal = await ownCheck(file);
+      const refusal = await ownCheck(file, signal);
       if (refusal) refused.push({ id: file.id, refusal, malware: null });
     }
     return refused;

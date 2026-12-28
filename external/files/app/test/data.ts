@@ -16,6 +16,7 @@ import type { FileStorage } from "../data/file-storage.server.ts";
 import { createFilesData, type FilesData } from "../data/files.server.ts";
 import type { FileKind } from "../lib/file-kinds.ts";
 import type { Recipient, SendRequest } from "../lib/sending.ts";
+import { madeUp } from "./made-up.ts";
 import { declared, put } from "./storage.ts";
 
 /** The User a test's data reads and writes as. */
@@ -133,7 +134,7 @@ export async function upload(
   files: FilesData,
   name: string,
   recipient: Recipient = oliver,
-  contents = `Made up: ${name}`,
+  contents: string | Uint8Array<ArrayBuffer> = madeUp(name),
 ) {
   const { size, sha256 } = declared(contents);
   const signed = await files.signUpload({
@@ -153,12 +154,15 @@ export async function sendRequest(
     title = "November payslip",
     message = "",
     holding = { "payslip.pdf": "payslip" },
+    contents = {},
   }: {
     recipient?: Recipient;
     title?: string;
     message?: string;
     /** Each file's kind, by its name. */
     holding?: Record<string, FileKind>;
+    /** What some of them hold, by name: the rest are made up. */
+    contents?: Record<string, Uint8Array<ArrayBuffer>>;
   } = {},
 ): Promise<SendRequest> {
   return {
@@ -169,7 +173,7 @@ export async function sendRequest(
       Object.entries(holding).map(async ([name, kind]) => ({
         name,
         kind,
-        receipt: await upload(files, name, recipient),
+        receipt: await upload(files, name, recipient, contents[name]),
       })),
     ),
   };

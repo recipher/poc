@@ -3,6 +3,7 @@ import { useFetcher } from "react-router";
 
 import type { FileKind } from "./file-kinds";
 import { type Recipient, sendRefusals, type SendRefusal } from "./sending";
+import { problemInside } from "./problem-inside";
 import { fileProblem } from "./transfers";
 import { uploadFile, UploadFailed } from "./upload";
 
@@ -14,6 +15,8 @@ export interface ChosenFile {
   kind?: FileKind;
   /** Why it can't be sent, if it can't. */
   problem?: string;
+  /** Whether what's in it is still being looked at. */
+  checking?: boolean;
   /** How much of it has been uploaded, from 0 to 1. */
   sent: number;
   /** Its upload's receipt, once it has arrived. */
@@ -103,16 +106,21 @@ export function useSend() {
   const sending = uploading || fetcher.state !== "idle";
   return {
     files,
-    add: (added: Iterable<File>) =>
-      setFiles((all) => [
-        ...all,
-        ...Array.from(added, (file) => ({
-          id: nextId.current++,
-          file,
-          problem: fileProblem(file),
-          sent: 0,
-        })),
-      ]),
+    /** Adds files, saying of each at once, or very soon, if it can't go. */
+    add: (added: Iterable<File>) => {
+      const chosen = Array.from(added, (file) => {
+        const problem = fileProblem(file);
+        const id = nextId.current++;
+        return { id, file, problem, checking: !problem, sent: 0 };
+      });
+      setFiles((all) => [...all, ...chosen]);
+      for (const { id, file, checking } of chosen) {
+        if (!checking) continue;
+        void problemInside(file).then((problem) =>
+          change(id, { problem, checking: false }),
+        );
+      }
+    },
     remove: (id: number) =>
       setFiles((all) => all.filter((each) => each.id !== id)),
     setKind: (id: number, kind: FileKind) => change(id, { kind }),

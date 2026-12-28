@@ -15,8 +15,9 @@ import {
   sent,
   testUser,
 } from "../test/data";
+import { sample, zip } from "../test/made-up";
 import { renderAt } from "../test/render";
-import { testStorage } from "../test/storage";
+import { tagClean, testStorage } from "../test/storage";
 import { meta } from "./transfer";
 
 const db = await testDb<DB>();
@@ -36,6 +37,7 @@ async function end(transferId: string, status: GuardDutyResult, name: string) {
     .where("name", "=", name)
     .executeTakeFirstOrThrow();
   const { bucket } = storage.link;
+  if (status === "NO_THREATS_FOUND") await tagClean(storage.link, key);
   await scanResultsHandler({
     db,
     files: storedFiles(storage.link),
@@ -124,6 +126,40 @@ describe("once it's Refused", () => {
     expect(
       screen.getByRole("region", { name: "What happened" }),
     ).toHaveTextContent(/Refused$/);
+  });
+
+  it.each([
+    [
+      "payslip.pdf",
+      sample("protected.pdf"),
+      "It has a password, or is a PDF that limits printing or editing. Save it without that first.",
+    ],
+    [
+      "contract.docx",
+      sample("valid.doc"),
+      "It isn’t the kind of file its name says. Save it again in the right format: renaming it isn’t enough.",
+    ],
+    [
+      "payslips.zip",
+      zip({ name: "payslip.pdf.exe" }),
+      "It holds a program, a script or a file that can have macros. Take that out first.",
+    ],
+    [
+      "inputs.zip",
+      zip({ name: "a.csv" }).subarray(0, -1),
+      "We couldn’t look inside it. It may be damaged, so try saving it again.",
+    ],
+  ])("says what Files' own check found in %s", async (name, held, why) => {
+    const refused = await sent(filesDataOf(db, storage), {
+      holding: { [name]: "other" },
+      contents: { [name]: held },
+    });
+    await end(refused, "NO_THREATS_FOUND", name);
+    renderAt(`/transfers/${refused}`, { db, storage });
+
+    expect(
+      within(await screen.findByRole("alert")).getByRole("listitem"),
+    ).toHaveTextContent(`${name}: ${why}`);
   });
 
   it("isn't found for the Worker it was to", async () => {

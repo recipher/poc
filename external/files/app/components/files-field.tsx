@@ -63,6 +63,7 @@ export function FilesField({
       />
       <button
         type="button"
+        aria-describedby={`${id}-passwords`}
         disabled={sending}
         onClick={() => input.current?.click()}
         onDragOver={(event) => event.preventDefault()}
@@ -76,6 +77,10 @@ export function FilesField({
         drop them here
         <span className="block">Up to {maxFiles}, each 100 MB at most</span>
       </button>
+      <p id={`${id}-passwords`} className="text-sm text-muted-foreground">
+        Remove any passwords first. We refuse files we can’t look inside, and
+        ZIPs that hold programs, scripts or files that can have macros.
+      </p>
       {files.length > 0 && (
         <ul aria-label="Files to send" className="divide-y rounded-md border">
           {files.map((each) => (
@@ -119,7 +124,7 @@ function FileRow({
   onRemove: () => void;
   onKind: (kind: FileKind) => void;
 }) {
-  const { file, kind, problem } = chosen;
+  const { file, kind, problem, checking } = chosen;
   return (
     <li className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
       <span className="min-w-40 flex-1">
@@ -127,7 +132,9 @@ function FileRow({
         {problem ? (
           <span className="text-destructive">{problem}</span>
         ) : (
-          <span className="text-muted-foreground">{sizeText(file.size)}</span>
+          <span className="text-muted-foreground">
+            {checking ? "Checking…" : sizeText(file.size)}
+          </span>
         )}
       </span>
       {sending ? (

@@ -1,3 +1,4 @@
+import { pdf, sample } from "../../app/test/made-up.ts";
 import { filesUrl, operationsTeam, recipient } from "../config.ts";
 import { expect, open, signIn, test } from "../test.ts";
 
@@ -27,7 +28,7 @@ test.describe("an Operations team member", () => {
         name: "payslip.pdf",
         mimeType: "application/pdf",
         // Large enough to take a moment.
-        buffer: Buffer.alloc(5 * 1024 * 1024, "made up "),
+        buffer: Buffer.from(pdf("", "% made up ".repeat(500_000))),
       },
       {
         name: "hours.csv",
@@ -79,5 +80,33 @@ test.describe("an Operations team member", () => {
     ).toBeVisible();
     await expect(theirs.getByText("Made up, for a test.")).toHaveCount(0);
     await context.close();
+  });
+
+  test("hears which files can't be sent before uploading any", async ({
+    page,
+  }) => {
+    await open(page, `${filesUrl}/transfers/new`);
+    await page.getByRole("combobox", { name: "Legal entity" }).click();
+    await page.getByRole("option", { name: "Acme Construction Ltd" }).click();
+    await page.getByRole("radio", { name: recipient.name }).check();
+    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByText(/^Remove any passwords first/)).toBeVisible();
+
+    await page.getByLabel("Files", { exact: true }).setInputFiles(
+      ["protected.pdf", "protected.xls", "valid.xlsx"].map((name) => ({
+        name,
+        mimeType: "application/octet-stream",
+        buffer: Buffer.from(sample(name)),
+      })),
+    );
+
+    const row = (name: string) =>
+      page
+        .getByRole("list", { name: "Files to send" })
+        .getByRole("listitem")
+        .filter({ hasText: name });
+    await expect(row("protected.pdf")).toContainText("It has a password");
+    await expect(row("protected.xls")).toContainText("It has a password");
+    await expect(row("valid.xlsx")).toContainText("5 KB");
   });
 });

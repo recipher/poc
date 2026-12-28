@@ -18,6 +18,7 @@ What every External App shares, its setup, running it, its database, its checks 
   - `scan-results.server.ts`, what ends **Checking** ([Checking](#checking)), with `guardduty.server.ts`, the scanner's message, `file-scans.server.ts`, what it has said of each file, and `checks.server.ts`, the delayed checks and their times.
   - `transfer-reads.server.ts`, the list and the page.
 - **The send form**: `app/components/send-form.tsx`, its three steps: the recipient (`recipient-fields.tsx`, `counterparty-picker.tsx`), the files and words (`files-field.tsx`, `words-fields.tsx`) and the review (`send-review.tsx`, `review-warnings.tsx`), what it asks as it goes (`app/lib/use-review.ts`), and what Send does (`app/lib/use-send.ts`, `app/lib/upload.ts`).
+- **Files' own check** of what's in a file: `app/lib/file-check/`, in the browser (`app/lib/problem-inside.ts`) and on the server alike ([Files' own check](#files-own-check)).
 - **The local storage**: `storage/`, its container, bucket rules and scripts, and `scanner/`, the stand-in for GuardDuty.
 - **The receiver**: `app/data/receive.server.ts` hands each Event on by its `source`, and does nothing else.
 - **Copies**: `app/data/copies.server.ts`, and whose cached lists a change clears, `app/data/cached-lists.server.ts`.
@@ -77,7 +78,23 @@ Then it hands Files every receipt. Files checks everything again, asks the bucke
 - **`file_scans`** keeps the worst answer about each file, by its key in the bucket and not by its Transfer: a scan starts as a file arrives, and often ends before anyone presses Send.
 - **Available** needs FGA: `transfer_openers` keeps everyone who could open the Transfer, on both sides, by email, and by name if Files knows it. While FGA doesn't answer, the message is tried again, until 30 minutes.
 - **Refused** keeps why on each file that caused it (`fileRefusals`, in `app/lib/transfers.ts`), then deletes every file, clean ones too. `files_deleted_at` says that it did. If deleting fails, the next message does it.
-- **Files' own check** of a file goes in as `ownCheck`, asked once every file is clean. There is none.
+- **Files' own check** then reads each file itself, as [below](#files-own-check).
+
+### Files' own check
+
+A clean scan isn't enough: the scanner can't say that every protected file has a password, or that a file is what its name says. So `checkContents` (`app/lib/file-check/`) reads the few headers that do, once every file of a Transfer is clean and tagged so, since storage refuses to let it read one before. The send form asks the same of each file as it's added, and says why it can't go before uploading it.
+
+| Refused as   | When                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `password`   | A PDF, Office file or ZIP is encrypted, even in part                                                                           |
+| `mismatch`   | Its contents aren't its extension's format: a renamed file, a web page called `xls`, or a macro-enabled document called `docx` |
+| `program`    | A ZIP lists a program, a script or a file that can have macros (`programs.ts`)                                                 |
+| `unreadable` | It can't be parsed safely: cut short, damaged, over a limit, or a ZIP holding what its list leaves out                         |
+
+- **Files are hostile**, so it reads up to 1 MB at a time and 128 MB in all of each, trusts no offset or length, and takes at most 10,000 entries in a ZIP, or in an old Office file. Nothing is unpacked but the list of parts in a `docx` or `xlsx`, in memory and up to 1 MB.
+- **No answer is never a pass**: if a read fails, or the files of one Transfer take over 2 minutes (`ownCheckLimit`), it throws, and the message is tried again until 30 minutes. In the browser, such a file goes on to be checked by Files.
+- **A PDF that opens freely but limits printing or editing** is encrypted too, and is refused: only decrypting it would tell the two apart.
+- **What it lets through**: a ZIP inside a ZIP, which it doesn't open, and old macros in an `xls` or `doc`, which are the scanner's to judge. Of a CSV, text or XML file over 2 MB it reads eight pieces, from the first to the last.
 
 `db/scan-results.ts` is the Lambda handler for a deployed stage's queue, named by `FILES_SCAN_RESULTS_QUEUE_URL`. `infra/` declares neither.
 
@@ -181,7 +198,7 @@ Files honours Maintenance [as every External App does](../../docs/external-apps.
 
 ## Checks
 
-Run [every External App's checks](../../docs/external-apps.md#checks) from `external/files/`. A data or receiver test fills Files through `receive` with the hand-made Events of `app/test/events.ts`. One that sends uses `app/test/data.ts`, over the test file's own database and bucket.
+Run [every External App's checks](../../docs/external-apps.md#checks) from `external/files/`. A data or receiver test fills Files through `receive` with the hand-made Events of `app/test/events.ts`. One that sends uses `app/test/data.ts`, over the test file's own database and bucket. A file it sends has to be what its name says: `app/test/made-up.ts` makes them up, and `app/test/files/` holds real ones.
 
 ### e2e
 
@@ -190,4 +207,4 @@ Files' suite runs as [every External App's](../../docs/external-apps.md#e2e) doe
 - **Its servers**: the stub at `https://localhost:5389`, and Files at `http://files.poc.localhost:5388`.
 - **Its database** is `files_e2e`, seeded with `localSeed`, and **its bucket and FGA store** are both `files-e2e`.
 - **Its Users**: `alice`, an Administrator in no Operations team, signs in by default, `olivia` is a member of the UK Payroll Team and sends to Oliver Bennett, a seeded Worker, and `will`, a Worker, is refused.
-- **Its specs**, in `e2e/tests/`: `sign-in.spec.ts`, where alice signs in and out, and will sees Not permitted, `send.spec.ts`, where olivia sends a Transfer, and alice sees that it exists but not its message, and `checking.spec.ts`, where the stand-in scanner makes one Available and has others Refused.
+- **Its specs**, in `e2e/tests/`: `sign-in.spec.ts`, where alice signs in and out, and will sees Not permitted, `send.spec.ts`, where olivia sends a Transfer, alice sees that it exists but not its message, and olivia hears which files have a password before uploading them, and `checking.spec.ts`, where the stand-in scanner makes one Available and has others Refused.

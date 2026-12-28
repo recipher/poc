@@ -70,7 +70,7 @@ export function SendForm({
     title.trim() !== "" &&
     files.length > 0 &&
     files.length <= maxFiles &&
-    files.every((each) => each.kind && !each.problem);
+    files.every((each) => each.kind && !each.problem && !each.checking);
   const { answer, tryAgain } = useReview(
     recipient && step.name !== "files"
       ? {

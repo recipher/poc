@@ -19,7 +19,14 @@ import {
   teamId,
   testUser,
 } from "../test/data.ts";
-import { declared, keysIn, put, testStorage } from "../test/storage.ts";
+import { sample, zip } from "../test/made-up.ts";
+import {
+  declared,
+  keysIn,
+  put,
+  tagClean,
+  testStorage,
+} from "../test/storage.ts";
 import { checkMessage } from "./checks.server.ts";
 import { readScanResult } from "./guardduty.server.ts";
 import {
@@ -92,13 +99,15 @@ async function checking(id: string, options: Partial<ScanResultsOptions> = {}) {
       now = new Date(sentAt.getTime() + age);
     },
     check: () => handle(checkMessage(id)),
-    answer: (name: string, answer: GuardDutyAnswer) =>
-      handle(
-        guardDutyMessage(
-          { bucket: storage.link.bucket, key: keyOf(name) },
-          answer,
-        ),
-      ),
+    /** The scanner's answer about a file, which it tags first if it's clean. */
+    async answer(name: string, answer: GuardDutyAnswer) {
+      const key = keyOf(name);
+      const kept = (await keysIn(storage.link)).includes(key);
+      if (answer === clean && kept) await tagClean(storage.link, key);
+      await handle(
+        guardDutyMessage({ bucket: storage.link.bucket, key }, answer),
+      );
+    },
     status: async () => (await files.readTransfer(id))!.status,
     /** Which of its files are in the bucket. */
     kept: async () => {
@@ -191,6 +200,7 @@ describe("a Transfer whose files are all clean", () => {
       [request.files[0]!.receipt],
       testUser.id,
     );
+    await tagClean(storage.link, stored!.key);
     const handle = handlerOf();
     await handle(
       guardDutyMessage(
@@ -616,6 +626,64 @@ describe("Files' own check", () => {
       "b.pdf": { refusal: "password", malware: null },
     });
     expect(await run.kept()).toEqual([]);
+  });
+
+  it("reads each file, and says which had it Refused and why", async () => {
+    const id = await sent(files, {
+      holding: { "a.pdf": "payslip", "b.zip": "other", "c.csv": "other" },
+      contents: {
+        "a.pdf": sample("protected.pdf"),
+        "b.zip": zip({ name: "setup.exe" }),
+      },
+    });
+    const run = await checking(id);
+    run.at(minutes(2));
+    for (const name of ["a.pdf", "b.zip", "c.csv"]) {
+      await run.answer(name, clean);
+    }
+
+    expect(await run.status()).toBe("refused");
+    expect(await refusals(id)).toEqual({
+      "a.pdf": { refusal: "password", malware: null },
+      "b.zip": { refusal: "program", malware: null },
+    });
+    expect(await run.kept()).toEqual([]);
+  });
+
+  it("never passes a file it can't read, and is tried again until 30 minutes", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const id = await sent(files);
+    const run = await checking(id, {
+      files: {
+        ...storedFiles(storage.link),
+        read: () => Promise.reject(new Error("Storage is down")),
+      },
+    });
+    run.at(minutes(2));
+    await expect(run.answer("payslip.pdf", clean)).rejects.toThrow(
+      "Storage is down",
+    );
+    expect(await run.status()).toBe("checking");
+
+    run.at(minutes(30));
+    await run.check();
+    expect(await refusals(id)).toEqual({
+      "payslip.pdf": { refusal: "unanswered", malware: null },
+    });
+    expect(error).toHaveBeenCalledOnce();
+  });
+
+  it("can't read a file that isn't tagged clean", async () => {
+    const id = await sent(files);
+    const { storageKey } = await db
+      .selectFrom("transferFiles")
+      .select("storageKey")
+      .where("transferId", "=", id)
+      .executeTakeFirstOrThrow();
+
+    await expect(
+      storedFiles(storage.link).read(storageKey, 0, 10),
+    ).rejects.toMatchObject({ $metadata: { httpStatusCode: 403 } });
   });
 });
 

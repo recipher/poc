@@ -66,11 +66,20 @@ export const scanResults = [
 
 export type ScanResult = (typeof scanResults)[number];
 
-/** Why a file had its Transfer Refused, and what to say of it. */
+/**
+ * Why a file had its Transfer Refused, and what to say of it. The send form
+ * says it too, of what it finds before uploading.
+ */
 export const fileRefusals = {
   infected: "It contains malware.",
-  password: "It has a password. Remove it first.",
-  unreadable: "We couldn’t look inside it.",
+  password:
+    "It has a password, or is a PDF that limits printing or editing. Save it without that first.",
+  mismatch:
+    "It isn’t the kind of file its name says. Save it again in the right format: renaming it isn’t enough.",
+  program:
+    "It holds a program, a script or a file that can have macros. Take that out first.",
+  unreadable:
+    "We couldn’t look inside it. It may be damaged, so try saving it again.",
   unanswered: "We couldn’t check this file. Please send it again.",
 } as const;
 
