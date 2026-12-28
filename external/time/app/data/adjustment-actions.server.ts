@@ -3,12 +3,12 @@ import { data, type RouterContextProvider } from "react-router";
 import {
   arrivalUnits,
   byUnit,
-  type DayUnit,
   heldInMinutes,
-  isDayUnit,
+  isLeaveYearUnit,
   type OccasionUnit,
   occasionUnits,
   partsOfOne,
+  type Unit,
 } from "../lib/policies";
 import { isIsoDate } from "../lib/days";
 import type { PolicyFormResult } from "../lib/policy-forms";
@@ -22,6 +22,7 @@ import { formValues } from "./policy-actions.server";
 /** What the Adjustment dialog says of each field it refuses. */
 export const adjustmentMessages = {
   days: "Days in halves, added or taken away, never 0",
+  calendarDays: "Whole calendar days, added or taken away, never 0",
   hours: "Whole hours and minutes, both added or both taken away, never 0",
   notWholeMinutes:
     "Whole hours and minutes, both added or both taken away, never 0",
@@ -29,8 +30,6 @@ export const adjustmentMessages = {
   reason: "Say why: the Worker reads it",
   workerNotFound: "That Worker isn’t there any more",
   typeNotCounted: "That Type no longer counts against their Entitlement",
-  inCalendarDays:
-    "That Type counts in calendar days, which take no Adjustments",
   yearClosed:
     "That Leave year has ended and its Carry-over is fixed: it takes no Adjustments",
 } as const;
@@ -52,7 +51,7 @@ export const arrivalAdjustmentMessages = {
 /** What the Adjustment dialog for an Occasion says of each field it refuses. */
 export const occasionAdjustmentMessages = {
   weeks: "Whole weeks and days, both added or both taken away, never 0",
-  calendarDays: "Whole calendar days, added or taken away, never 0",
+  calendarDays: adjustmentMessages.calendarDays,
   days: adjustmentMessages.days,
   hours: adjustmentMessages.hours,
   reason: adjustmentMessages.reason,
@@ -65,6 +64,7 @@ export const occasionAdjustmentMessages = {
 export const rollingAdjustmentMessages = {
   days: adjustmentMessages.days,
   hours: adjustmentMessages.hours,
+  calendarDays: occasionAdjustmentMessages.calendarDays,
   reason: adjustmentMessages.reason,
   notADate: "Give the date it counts by",
   beforeStartDate: "That’s before their Start date",
@@ -274,7 +274,7 @@ async function rollingAdjustmentAction(
     date = "",
     reason = "",
   } = values;
-  if (!workerId || !typeId || !isDayUnit(unit)) {
+  if (!workerId || !typeId || !isLeaveYearUnit(unit)) {
     throw data(null, { status: 400 });
   }
   const refused = (errors: Partial<Record<string, string>>) =>
@@ -284,6 +284,7 @@ async function rollingAdjustmentAction(
   const amount = byUnit(unit, {
     days: () => daysOf(values.amountDays),
     hours: () => minutesOf(values.amountHours, values.amountMinutes),
+    calendarDays: () => daysOf(values.amountDays, "calendarDays"),
   });
   const errors: Partial<Record<string, string>> = {};
   if (amount === undefined) errors.amount = rollingAdjustmentMessages[unit];
@@ -316,11 +317,11 @@ async function rollingAdjustmentAction(
   }
 }
 
-/** Signed days in halves, never 0, as typed, or nothing. */
-function daysOf(value: string | undefined) {
+/** Signed days, in halves, or whole in calendar days, never 0, as typed, or nothing. */
+function daysOf(value: string | undefined, unit: Unit = "days") {
   if (value === undefined || value.trim() === "") return undefined;
   const days = Number(value);
-  return Number.isFinite(days) && days !== 0 && Number.isInteger(days * 2)
+  return days !== 0 && Number.isInteger(days * partsOfOne(unit))
     ? days
     : undefined;
 }
@@ -372,13 +373,14 @@ export async function adjustmentAction(
       status: 400,
     });
   // In hours and minutes for a Type counted in hours, else in days.
-  const unit = isDayUnit(values.unit) ? values.unit : "days";
-  const amount = byUnit(unit, {
-    days: () => daysOf(values.days),
-    hours: () => minutesOf(values.hours, values.minutes),
-  });
+  const unit = isLeaveYearUnit(values.unit) ? values.unit : "days";
+  const amount = heldInMinutes(unit)
+    ? minutesOf(values.hours, values.minutes)
+    : daysOf(values.days, unit);
   const errors: Partial<Record<string, string>> = {};
-  if (amount === undefined) errors[unit] = adjustmentMessages[unit];
+  if (amount === undefined) {
+    errors[heldInMinutes(unit) ? "hours" : "days"] = adjustmentMessages[unit];
+  }
   if (reason.trim() === "") errors.reason = adjustmentMessages.reason;
   if (amount === undefined || errors.reason) return refused(errors);
 
@@ -386,10 +388,7 @@ export async function adjustmentAction(
     {
       workerId,
       typeId,
-      ...byUnit<DayUnit, { minutes: number } | { days: number }>(unit, {
-        days: () => ({ days: amount }),
-        hours: () => ({ minutes: amount }),
-      }),
+      ...(heldInMinutes(unit) ? { minutes: amount } : { unit, days: amount }),
       reason,
       leaveYear,
     },
@@ -398,6 +397,9 @@ export async function adjustmentAction(
   if (made.ok) return { intent, ok: true } satisfies PolicyFormResult;
   if (made.failure === "notHalves") {
     return refused({ days: adjustmentMessages.days });
+  }
+  if (made.failure === "notWholeDays") {
+    return refused({ days: adjustmentMessages.calendarDays });
   }
   if (made.failure === "notWholeMinutes") {
     return refused({ hours: adjustmentMessages.hours });

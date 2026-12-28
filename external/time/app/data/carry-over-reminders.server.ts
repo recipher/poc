@@ -31,6 +31,7 @@ import {
 import { carriedYearOf } from "../lib/leave-year-names.ts";
 import {
   byCounting,
+  countsEveryDay,
   type LeaveYearUnit,
   heldInMinutes,
   roundedUpIn,
@@ -124,7 +125,7 @@ interface PartRow {
  * every Carry-over they have passed into, the Tier part they began in
  * among them. Marking is no Change. A deficit, nothing carried and days
  * that never expire are never reminded; one reminded is never reminded
- * again, even fixed again. Resolves to how many it reminded. A failure is
+ * again, even fixed again, and days in calendar days aren't yet. Resolves to how many it reminded. A failure is
  * logged and the rest carry on; then it rejects, so that the run shows,
  * and the next run reminds it.
  */
@@ -419,6 +420,9 @@ async function remindCarryOver(
   });
   const { unit, unused } = unusedOf(figures.get(workerId), candidate, today);
   if (unused <= 0) return false;
+  // The Event has no name for calendar days yet, and without one reads as
+  // Working days: left unmarked, so it's reminded once there is.
+  if (countsEveryDay(unit)) return false;
   await addToOutbox(trx, {
     source: timeSource,
     detailType: carryOverExpiringDetailType,

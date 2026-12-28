@@ -40,6 +40,7 @@ import {
   backdatingText,
   byCounting,
   carryOverText,
+  countsEveryDay,
   countsInHours,
   entrySummary,
   families,
@@ -47,17 +48,19 @@ import {
   fullTimeWeekText,
   holidaysText,
   type OccasionAmount,
-  partsTakerOf,
+  perYearOf,
   policyHref,
   proRateText,
   protectedDaysText,
   type Protector,
   protectorText,
-  takesYearlyParts,
+  takesSchedulingRules,
   timesheetText,
   type Type,
   waitingPeriodLengthText,
   countsDaysText,
+  dayCountSetBy,
+  unitOf,
   givesWholeFirstYear,
   isScaledUp,
   scaledUpText,
@@ -104,7 +107,7 @@ export type GridLayer = Policy & { name: string };
  * What a cell shows: what its Type comes to once its layer has had its
  * say, its Allowance, approval and backdating, and, for a Type that
  * counts per Leave year, its carry-over rule, or per Rolling period or per
- * Occasion, whether it's pro-rated, an Occasion's Deadline and most Blocks, and per Rolling period what it changes
+ * Occasion, whether it's pro-rated, in calendar days which count, an Occasion's Deadline and most Blocks, and per Rolling period what it changes
  * of the layer above, bold where the layer sets it and faint
  * where it comes from the left; "Withdrawn" struck through where the layer withdraws it; a dash
  * where it isn't offered.
@@ -133,7 +136,12 @@ function EntryCell({
         {allowanceText(resolved.settings)}
       </span>
       {byCounting<ReactNode>(resolved.settings.counting, {
-        none: () => <ApprovalLine resolved={resolved} setHere={setHere} />,
+        none: () => (
+          <>
+            <ApprovalLine resolved={resolved} setHere={setHere} />
+            <DaysCountedLine resolved={resolved} setHere={setHere} />
+          </>
+        ),
         leaveYear: ({
           dayCount,
           carryOver,
@@ -156,7 +164,7 @@ function EntryCell({
                 ...(unit === "calendarDays"
                   ? [upperFirst(countsDaysText({ unit, dayCount })!)]
                   : []),
-                ...(takesYearlyParts(unit) ? [proRateText(proRate)] : []),
+                ...(countsEveryDay(unit) ? [] : [proRateText(proRate)]),
                 ...(isScaledUp({ scalesUp, proRate, unit })
                   ? [scaledUpText(true)]
                   : []),
@@ -171,22 +179,24 @@ function EntryCell({
                   : []),
               ].join(" · ")}
             </span>
-            {takesYearlyParts(unit) && (
-              <span
-                className={cn(
-                  "block text-xs",
-                  setHere && "text-muted-foreground",
-                )}
-              >
-                {carryOverText(carryOver, " · ", unit)}
-              </span>
-            )}
+            <span
+              className={cn(
+                "block text-xs",
+                setHere && "text-muted-foreground",
+              )}
+            >
+              {carryOverText(carryOver, " · ", unit)}
+            </span>
           </>
         ),
-        rolling: ({ proRate }) => (
+        rolling: ({ unit, proRate }) => (
           <>
             <ApprovalLine resolved={resolved} setHere={setHere} />
-            <ProRateLine proRate={proRate} setHere={setHere} />
+            {countsEveryDay(unit) ? (
+              <DaysCountedLine resolved={resolved} setHere={setHere} />
+            ) : (
+              <ProRateLine proRate={proRate} setHere={setHere} />
+            )}
             {changes.map((change) => (
               <span
                 key={change}
@@ -265,6 +275,27 @@ const ProRateLine = ({
     {proRateText(proRate)}
   </span>
 );
+
+/** Which days a Type in calendar days counts, nothing in any other unit. */
+function DaysCountedLine({
+  resolved: { settings },
+  setHere,
+}: {
+  resolved: Resolved;
+  setHere: boolean;
+}) {
+  const counted = countsDaysText({
+    unit: unitOf(settings),
+    dayCount: dayCountSetBy(settings),
+  });
+  return (
+    counted && (
+      <span className={cn("block text-xs", setHere && "text-muted-foreground")}>
+        {upperFirst(counted)}
+      </span>
+    )
+  );
+}
 
 /**
  * What the last of `stack` changes of what the layers above it come to for
@@ -423,7 +454,7 @@ function ProtectedDaysCell({
 
 /** What protects a resolved Type's days: none where it can't have any. */
 const protectedByIn = (resolved: Resolved | undefined) =>
-  partsTakerOf(resolved?.settings)?.carryOver.protectedBy;
+  resolved && perYearOf(resolved.settings)?.carryOver.protectedBy;
 
 /** Which of the grid's dialogs is open, and for which Type. */
 type Open =
@@ -513,12 +544,14 @@ function ProtectedDaysRow({
   );
 }
 
-/** A resolved Type's Scheduling rules: none where it can't have any. */
+/** A resolved Type's Scheduling rules: nothing where it can't have any, as in calendar days. */
 const schedulingRulesIn = (
   resolved: Resolved | undefined,
 ): readonly SchedulingRule[] | undefined => {
-  const counting = partsTakerOf(resolved?.settings);
-  return counting && (counting.schedulingRules ?? []);
+  const counting = resolved && perYearOf(resolved.settings);
+  return counting && takesSchedulingRules(counting.unit ?? "days")
+    ? (counting.schedulingRules ?? [])
+    : undefined;
 };
 
 /** A rule's key among a Type's Scheduling rules: there's one of each. */
@@ -1000,7 +1033,7 @@ export function PolicyGrid({
                       );
                     })}
                   </tr>,
-                  ...(partsTakerOf(resolveType(stack, type.id)?.settings)
+                  ...(protectedByIn(resolveType(stack, type.id))
                     ? [
                         <StepsRow
                           key={`${type.id}-steps`}
@@ -1017,6 +1050,10 @@ export function PolicyGrid({
                             setOpen({ dialog: "protected-days", type })
                           }
                         />,
+                      ]
+                    : []),
+                  ...(schedulingRulesIn(resolveType(stack, type.id))
+                    ? [
                         <SchedulingRulesRow
                           key={`${type.id}-scheduling`}
                           type={type}

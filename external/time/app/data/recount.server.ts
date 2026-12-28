@@ -129,7 +129,8 @@ export async function recount(
     // touches it (ADR 0084).
     .where(countsWorkingDays)
     .orderBy("timeOff.id")
-    .forUpdate()
+    // Not the Types', which would be locked in no order others share.
+    .forUpdate("timeOff")
     .execute();
   const countedIn = await daysCountedIn(trx, workerIds);
   const tomorrow = addDays(today, 1);
@@ -309,7 +310,9 @@ export async function recountPatternSpan(
     // touches it (ADR 0084).
     .where(countsWorkingDays)
     .orderBy("timeOff.id")
-    .forUpdate()
+    // Not the Types' or the Copy's, which a write waiting for the Worker's
+    // lock may hold: a Worker's Leaving date only changes under it.
+    .forUpdate("timeOff")
     .execute();
   const countedIn = await daysCountedIn(trx, [workerId]);
   let announced = 0;

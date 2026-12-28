@@ -272,7 +272,7 @@ describe("what the form may send of a Type counted per Rolling period", () => {
   it("is refused in weeks, with a length out of bounds, or running neither way", () => {
     expect(errorsOf({ ...sent, unit: "weeks" })).toContainEqual([
       "unit",
-      "Choose days or hours",
+      "Choose days, hours or calendar days",
     ]);
     expect(errorsOf({ ...sent, rollingAllowance: "" })).toEqual([
       [

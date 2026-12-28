@@ -37,6 +37,7 @@ import { unitAbove } from "./policy-layers.server.ts";
 import {
   holdBetween,
   holdDefault,
+  holdTypes,
   lockedPolicy,
 } from "./policy-rows.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
@@ -188,6 +189,13 @@ export function createPoliciesData(
               trx,
               layer,
               accountId === null ? setup.template : undefined,
+            );
+            await holdTypes(
+              trx,
+              Object.keys(setup.entries),
+              setup.holidays?.kind === "floating"
+                ? setup.holidays.typeId
+                : undefined,
             );
             const refuse = (part: SetupPart, refusal: SetupRefusal) => {
               throw new SetupRefused({

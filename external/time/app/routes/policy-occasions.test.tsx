@@ -164,7 +164,7 @@ describe("a Type counted per Occasion", () => {
     ).toHaveTextContent(/^No fixed amount, per Occasion.*Not pro-rated$/);
   });
 
-  it("counts in calendar days, offered besides only per Leave year, and never pro-rated", async () => {
+  it("counts in calendar days, offered besides any way but per Arrival, and never pro-rated", async () => {
     await offered("Marriage leave");
     await addedPolicy("ES");
     open("/policies/ES");
@@ -183,7 +183,7 @@ describe("a Type counted per Occasion", () => {
         "Never pro-rated: every calendar day counts, so a part-timer’s days off are in it already.",
       ),
     ).toBeVisible();
-    // Any other way goes back to a unit it may count in.
+    // Any other way goes back to a unit of its own.
     for (const name of [
       /^Per Leave year/,
       /^Per Arrival/,
@@ -193,14 +193,14 @@ describe("a Type counted per Occasion", () => {
       fireEvent.click(form.getByRole("radio", { name: /^Per Occasion/ }));
       fireEvent.click(form.getByRole("radio", { name: /^Calendar days/ }));
       fireEvent.click(form.getByRole("radio", { name }));
-      if (String(name) === String(/^Per Leave year/)) {
-        expect(
-          form.getByRole("radio", { name: /^Calendar days/ }),
-        ).not.toBeChecked();
-      } else {
+      if (String(name) === String(/^Per Arrival/)) {
         expect(
           form.queryByRole("radio", { name: /^Calendar days/ }),
         ).toBeNull();
+      } else {
+        expect(
+          form.getByRole("radio", { name: /^Calendar days/ }),
+        ).not.toBeChecked();
       }
       const units = form.getByRole("group", { name: "Counted in" });
       expect(

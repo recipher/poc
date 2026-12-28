@@ -165,6 +165,27 @@ export async function lockedUnderAbove(trx: Transaction<DB>, id: string) {
   return lockedPolicy(trx, id);
 }
 
+/**
+ * Locks the Types a Policy setup sets, `typeIds`, and the one its Holidays
+ * float into, `floatedInto`, until `trx` ends, each as strongly as its own
+ * write does (`writeEntryIn`, `floatingRefusal`). Taken in id order, after
+ * the Policies' locks and before any of those writes, so no two setups wait
+ * for each other. An id no Type has is left for its write to refuse.
+ */
+export async function holdTypes(
+  trx: Transaction<DB>,
+  typeIds: readonly string[],
+  floatedInto: string | undefined,
+) {
+  const ids = new Set(floatedInto ? [...typeIds, floatedInto] : typeIds);
+  for (const id of [...ids].filter((id) => ulid.test(id)).sort()) {
+    const type = trx.selectFrom("types").select("id").where("id", "=", id);
+    await (
+      id === floatedInto ? type.forNoKeyUpdate() : type.forShare()
+    ).execute();
+  }
+}
+
 /** Whether each of `ids` is a Type's, Archived or not, read in `trx`. */
 export async function allTypes(trx: Transaction<DB>, ids: readonly string[]) {
   if (ids.length === 0) return true;

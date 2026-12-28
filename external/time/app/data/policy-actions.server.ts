@@ -133,7 +133,7 @@ const unitInherited = ([first, ...more]: string[]) =>
  * them, while `workers` have some of it counted.
  */
 const countsInOpenYear = (workers: number) =>
-  `${workers === 1 ? "1 Worker has" : `${workers} Workers have`} Time off, an Adjustment or a Carry-over of that Type in a Leave year still open, so it can’t change into or out of calendar days, or which of them it counts`;
+  `${workers === 1 ? "1 Worker has" : `${workers} Workers have`} Time off, an Adjustment or a Carry-over of that Type in a Leave year still open, or that a Rolling period may still hold, so it can’t change into or out of calendar days, or which of them it counts`;
 
 /** Why a setup's amounts can't be added, the layers above now counting in `unit`. */
 const unitChanged = (unit: UnitChanged["unit"]) =>

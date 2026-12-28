@@ -14,7 +14,11 @@ import {
   resolveType,
   stackOf,
 } from "../lib/effective-policy.ts";
-import { type DayUnit, heldInMinutes, partsOfOne } from "../lib/policies.ts";
+import {
+  type LeaveYearUnit,
+  heldInMinutes,
+  partsOfOne,
+} from "../lib/policies.ts";
 import type { RollingAdjustment } from "../lib/rolling-adjustments.ts";
 import { ulid } from "../lib/ulid.ts";
 import type { PoliciesData } from "./policies-data.ts";
@@ -27,8 +31,8 @@ export interface NewRollingAdjustment {
   /** The day it counts by, from the Start date to the Leaving date. */
   date: string;
   /** What `amount` is in, which must be what the Type counts in. */
-  unit: DayUnit;
-  /** Signed, never 0: halves of Working days, or whole minutes for hours. */
+  unit: LeaveYearUnit;
+  /** Signed, never 0: halves of Working days, whole calendar days, or whole minutes for hours. */
   amount: number;
   reason: string;
 }
@@ -39,7 +43,7 @@ export interface NewRollingAdjustment {
  * has no reason (`noReason`), its date isn't one (`notADate`), Time holds no
  * such Worker in use, not Archived (`workerNotFound`), the Type doesn't
  * count per Rolling period in their Effective Policy (`typeNotCounted`), or
- * counts in the other unit (`wrongUnit`), or its date is before their Start
+ * counts in another unit (`wrongUnit`), or its date is before their Start
  * date (`beforeStartDate`) or after their Leaving date
  * (`afterLeavingDate`). Never because a Leave year is closed.
  */
@@ -75,7 +79,7 @@ const rollingAdjustmentOf = (row: {
   workerId: string;
   typeId: string;
   date: string;
-  unit: DayUnit;
+  unit: LeaveYearUnit;
   amount: string | null;
   amountMinutes: number | null;
   reason: string;
