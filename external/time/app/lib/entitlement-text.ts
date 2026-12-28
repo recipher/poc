@@ -280,9 +280,10 @@ function carriedText(carryOver: CarryOver, use: CarriedUse | undefined) {
   const kept = partsTotalOfCarryOver(carryOver);
   const rest = leftOver - kept;
   const beside = kept > 0 ? " beside the Protected days" : "";
+  // A cap scaled up with the Allowance is what it carried (ADR 0088).
   const why =
     rest > days
-      ? `${daysText(rest)} ${rest === 1 ? "was" : "were"} left${beside}, and the Policy carried over up to ${daysText(capAmount(rule.tiers[0].cap))}.`
+      ? `${daysText(rest)} ${rest === 1 ? "was" : "were"} left${beside}, and the Policy carried over up to ${daysText(Math.max(capAmount(rule.tiers[0].cap), days))}.`
       : `all that was left${beside}.`;
   const sentences = [`${daysText(days)} carried over from ${from}: ${why}`];
   if (!use) return sentences;

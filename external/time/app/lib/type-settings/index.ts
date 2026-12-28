@@ -55,6 +55,7 @@ import {
   waitingPeriodSetting,
   type WaitingPeriodRow,
 } from "./waiting-period.ts";
+import { type ScalingUpRow, scalingUpSetting } from "./scaling-up.ts";
 import {
   type WholeFirstYearRow,
   wholeFirstYearSetting,
@@ -62,6 +63,7 @@ import {
 
 type YearlyRow = WholeFirstYearRow &
   DayCountRow &
+  ScalingUpRow &
   AllowanceRow &
   StepsRow &
   CarryOverRow &
@@ -103,6 +105,7 @@ const yearlySettings = [
   allowanceSetting,
   stepsSetting,
   proRatingSetting,
+  scalingUpSetting,
   accrualSetting,
   schedulingRulesSetting,
   waitingPeriodSetting,
@@ -164,6 +167,7 @@ const sendsYearly = (sent: Fields) =>
     "accrual",
     "waitingPeriod",
     "wholeFirstYear",
+    "scalesUp",
     "carriesOver",
     "deficitCarries",
   ].some((field) => sent[field] !== undefined) ||

@@ -2895,3 +2895,40 @@ describe("the template a Policy was adopted from, stored", () => {
     await setTo(null, null);
   });
 });
+
+describe("scaling an Allowance up, stored", () => {
+  const migration = migrations["2026123640_add_scales_up"]!;
+
+  it("leaves each Type there is to the layer above and each closed year as it closed, and goes down again", async () => {
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    const {
+      rows: [types],
+    } = await sql<{ said: number; types: number }>`
+      select count(scales_up)::int as said, count(*)::int as types
+      from policy_types
+    `.execute(owner);
+    expect(types!.types).toBeGreaterThan(0);
+    expect(types!.said).toBe(0);
+    const { rows } = await sql<{ columnDefault: string; isNullable: string }>`
+      select column_default, is_nullable from information_schema.columns
+      where table_name = 'carry_overs' and column_name = 'scales_up'
+    `.execute(owner);
+    expect(rows).toEqual([{ columnDefault: "false", isNullable: "NO" }]);
+    // A cap pro-rated past the Policy's own is taken only once it's up.
+    const checks = () =>
+      sql<{ says: string }>`
+        select pg_get_constraintdef(oid) as says from pg_constraint
+        where conname in
+          ('carry_over_tier_parts_check', 'carry_over_tier_parts_check1')
+      `
+        .execute(owner)
+        .then(({ rows }) => rows.map(({ says }) => says).join());
+    expect(await checks()).not.toContain("<=");
+    await migration.down!(owner);
+    expect(await checks()).toContain("pro_rated_cap <= cap");
+    expect(await checks()).toContain("pro_rated_cap_minutes <= cap_minutes");
+    await migration.up(owner);
+  });
+});

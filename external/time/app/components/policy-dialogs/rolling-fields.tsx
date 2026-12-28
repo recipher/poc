@@ -52,6 +52,7 @@ export function RollingFields({
   suggestion,
   fullTimeWeek,
   standardDay,
+  yearsScaleUp,
 }: {
   unit: LeaveYearUnit;
   initial: RollingSetting;
@@ -70,6 +71,7 @@ export function RollingFields({
   /** What the pro-rating example is worked against, as in the Type dialog. */
   fullTimeWeek: FullTimeWeek | null;
   standardDay: number;
+  yearsScaleUp: boolean;
 }) {
   const id = useId();
   const [allowance, setAllowance] = useState<Typed>(
@@ -226,6 +228,7 @@ export function RollingFields({
               unit,
               fullTimeWeek,
               standardDay,
+              yearsScaleUp,
             })}
           </p>
         </div>

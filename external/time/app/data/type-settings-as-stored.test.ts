@@ -238,6 +238,45 @@ const cases: Stored[] = [
     },
   },
   {
+    name: "per Leave year, scaled up above full-time",
+    set: {
+      approval: false,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 20,
+        carryOver: noCarryOver,
+        proRate: true,
+        scalesUp: true,
+      },
+    },
+    rows: {
+      policyTypes: [
+        {
+          approval: false,
+          backdating: "none",
+          counts: true,
+          allowance: "20.0",
+          proRate: true,
+          scalesUp: true,
+        },
+      ],
+      policyTypeTiers: [{ tier: 1 }],
+    },
+    change: {
+      counts: true,
+      approval: false,
+      allowance: 20,
+      backdating: "none",
+      proRate: true,
+      scalesUp: true,
+      carryOverCap: null,
+      backdatingDays: null,
+      carryOverDeficit: false,
+      carryOverExpiryMonths: null,
+    },
+  },
+  {
     name: "per Leave year, the whole first for joiners",
     set: {
       approval: false,
