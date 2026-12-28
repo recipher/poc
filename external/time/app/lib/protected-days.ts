@@ -25,6 +25,7 @@ import {
   type Counting,
   countsEveryDay,
   fillingOrderOf,
+  type LeaveYearUnit,
   roundedUpIn,
 } from "./policies.ts";
 
@@ -316,7 +317,7 @@ const nothingUsed: CarriedUse = {
  * year `bounds`, of the Standing `days` given, what its end would newly
  * protect at most (ADR 0085).
  */
-export function coveredOf(
+function coveredOf(
   rule: CarryOverRule,
   bounds: LeaveYearBounds,
   days: readonly StandingDay[],
@@ -394,7 +395,7 @@ export function calendarDaysCovered(
 }
 
 /** What all of `rule`'s protecting Types so covered ({@link calendarDaysCovered}). */
-export const calendarDaysProtected = (
+const calendarDaysProtected = (
   rule: CarryOverRule,
   bounds: LeaveYearBounds,
   pieces: readonly CoveringTimeOff[],
@@ -405,6 +406,25 @@ export const calendarDaysProtected = (
       total + calendarDaysCovered(typeId, bounds, pieces, openTo),
     0,
   );
+
+/**
+ * What `rule`'s protecting Types covered in the Leave year `bounds`, in the
+ * protected Type's `unit`: in calendar days by the dates of the Time off's
+ * `pieces`, Open Absence to `openTo`, else by its counted `days`.
+ */
+export const coveredIn = (
+  unit: LeaveYearUnit,
+  rule: CarryOverRule,
+  bounds: LeaveYearBounds,
+  openTo: string,
+  {
+    days,
+    pieces,
+  }: { days: readonly StandingDay[]; pieces: readonly CoveringTimeOff[] },
+) =>
+  countsEveryDay(unit)
+    ? calendarDaysProtected(rule, bounds, pieces, openTo)
+    : coveredOf(rule, bounds, days);
 
 /**
  * Whether one of `types` in calendar days has Protected days, which the

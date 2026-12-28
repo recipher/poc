@@ -77,11 +77,7 @@ import {
   type ProRatedPeriod,
   ratioOver,
 } from "./pro-rating.ts";
-import {
-  calendarDaysProtected,
-  coveredOf,
-  yearUsesOf,
-} from "./protected-days.ts";
+import { coveredIn, yearUsesOf } from "./protected-days.ts";
 import {
   allowanceBySteps,
   lastStepTold,
@@ -1023,13 +1019,10 @@ export function balancesOf({
             protectedAtEndOf(
               entitlement,
               { bounds, cutFrom },
-              countsEveryDay(unit)
-                ? calendarDaysProtected(rule, bounds, pausing, today)
-                : coveredOf(
-                    rule,
-                    bounds,
-                    [...days, ...protectingDays].map(counted),
-                  ),
+              coveredIn(unit, rule, bounds, today, {
+                days: [...days, ...protectingDays].map(counted),
+                pieces: pausing,
+              }),
             ),
           )
         : undefined;
