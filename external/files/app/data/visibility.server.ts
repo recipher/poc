@@ -10,20 +10,25 @@ import type { TransferSide } from "../lib/transfers.ts";
 
 /**
  * Whether `side`'s people may know that `transfer` exists. Our staff also
- * see that one sent to them was Refused, to help its sender, but a
- * Counterparty never does.
+ * see that one sent to them was Refused, to help its sender, and that it was
+ * Erased after that, but a Counterparty never does.
  */
 export const isSeenBy = (
   {
     direction,
     status,
     availableAt,
-  }: Pick<Selectable<Transfers>, "direction" | "status" | "availableAt">,
+    erasedFrom,
+  }: Pick<
+    Selectable<Transfers>,
+    "direction" | "status" | "availableAt" | "erasedFrom"
+  >,
   side: TransferSide,
 ): boolean =>
   receivingSide(direction) !== side ||
   availableAt !== null ||
-  (side === "operations_team" && status === "refused");
+  (side === "operations_team" &&
+    (status === "refused" || erasedFrom === "refused"));
 
 /** `isSeenBy`, for a query of `transfers`: change the two together. */
 export const seenBy =
@@ -32,7 +37,10 @@ export const seenBy =
       eb("transfers.direction", "=", side === "operations_team" ? "out" : "in"),
       eb("transfers.availableAt", "is not", null),
       ...(side === "operations_team"
-        ? [eb("transfers.status", "=", "refused")]
+        ? [
+            eb("transfers.status", "=", "refused"),
+            eb("transfers.erasedFrom", "=", "refused"),
+          ]
         : []),
     ]);
 

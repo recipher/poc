@@ -52,7 +52,12 @@ function EditForm({
   onDone: () => void;
 }) {
   const fetcher = useFetcher<FileRequestAnswer>();
-  const [wanted, setWanted] = useState<Wanted>({ title, kinds, dueOn });
+  const [wanted, setWanted] = useState<Wanted>({
+    // Only a closed one's can be erased.
+    title: title!,
+    kinds,
+    dueOn,
+  });
   const saving = fetcher.state !== "idle";
   const answer = saving ? undefined : fetcher.data;
   const saved = answer !== undefined && !answer.failure;

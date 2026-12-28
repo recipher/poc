@@ -14,6 +14,7 @@ import * as addKnownEmails from "./2026122814_1352_add_known_emails.ts";
 import * as createFileRequests from "./2026122815_1347_create_file_requests.ts";
 import * as addRecall from "./2026122816_1349_add_recall.ts";
 import * as indexEnds from "./2026122818_1353_index_ends.ts";
+import * as erase from "./2026122820_1354_erase.ts";
 
 /** Files' migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -32,4 +33,5 @@ export const migrations: Migrations = {
   "2026122815_1347_create_file_requests": createFileRequests,
   "2026122816_1349_add_recall": addRecall,
   "2026122818_1353_index_ends": indexEnds,
+  "2026122820_1354_erase": erase,
 };

@@ -38,7 +38,8 @@ export interface FileRequestListing {
   overdue: boolean;
   /** Going by the answers the User may know of. */
   answer: AnswerState;
-  title: string;
+  /** `null` once it's erased. */
+  title: string | null;
   kinds: FileKind[];
   /** `YYYY-MM-DD`, or `null` for none. */
   dueOn: string | null;
@@ -60,6 +61,10 @@ export interface FileRequestPage {
 export interface FileRequest extends FileRequestListing {
   /** Whether the User is in its team, and so may change it while it's Open. */
   asks: boolean;
+  /** Why its title was erased, if it was. */
+  eraseReason: string | null;
+  /** Whether the User may erase its title: an Administrator, once it's closed. */
+  erasable: boolean;
   /** What has been sent in answer that the User may know of, newest first. */
   answers: Answer[];
   /** Its History, newest first. */
@@ -99,6 +104,7 @@ export const fileRequestRows = (db: Kysely<DB>) =>
       "fileRequests.legalEntityId",
       "fileRequests.askedBy",
       "fileRequests.askedAt",
+      "fileRequests.eraseReason",
       "legalEntityCopies.legalName",
       "operationsTeamCopies.name as operationsTeamName",
       eb.fn
@@ -242,6 +248,8 @@ export async function readFileRequest(
     return {
       ...listing!,
       asks,
+      eraseReason: row.eraseReason,
+      erasable: administrator && row.status !== "open" && row.title !== null,
       answers: answers
         .get(id)!
         // One with no Legal Entity may have been given to another team since.

@@ -59,7 +59,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                   to={`/transfers/${transfer.id}`}
                   className="font-medium underline-offset-4 hover:underline"
                 >
-                  {transfer.title ?? "Title hidden"}
+                  {transfer.title ??
+                    (transfer.status === "erased"
+                      ? "Title erased"
+                      : "Title hidden")}
                 </Link>
               </TableCell>
               <TableCell>

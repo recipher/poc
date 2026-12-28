@@ -50,6 +50,15 @@ declare module "sst" {
       type: "sst.sst.Linkable";
       user: string;
     };
+    FilesErasureDatabase: {
+      database: string;
+      host: string;
+      password: string;
+      port: number;
+      ssl: boolean;
+      type: "sst.sst.Linkable";
+      user: string;
+    };
     FilesFga: {
       apiUrl: string;
       credentials?: {

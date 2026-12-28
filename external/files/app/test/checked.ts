@@ -68,10 +68,10 @@ export async function available(
   }
   const files = await filesOf(db, id);
   for (const { name } of files) {
-    await end(db, storage, id, "NO_THREATS_FOUND", name);
+    await end(db, storage, id, "NO_THREATS_FOUND", name!);
   }
   return {
     id,
-    files: Object.fromEntries(files.map((file) => [file.name, file.id])),
+    files: Object.fromEntries(files.map((file) => [file.name!, file.id])),
   };
 }

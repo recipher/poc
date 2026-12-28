@@ -575,7 +575,7 @@ describe("a list of them", () => {
     await make("Later", "2099-02-01");
     await make("Sooner", "2099-01-01");
 
-    const titles = (requests: { title: string }[]) =>
+    const titles = (requests: { title: string | null }[]) =>
       requests.map(({ title }) => title);
     const mine = (await member.listFileRequests()).fileRequests.filter(
       ({ counterparty }) => counterparty.name === "Acme Construction",

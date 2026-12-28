@@ -8,6 +8,7 @@ import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 import type { DownloadRefusal } from "../lib/downloads.ts";
+import type { EraseRefusal } from "../lib/erasing.ts";
 import type {
   AskRequest,
   FileRequestRefusal,
@@ -25,6 +26,11 @@ import type {
 import type { TransferDirection } from "../lib/transfers.ts";
 import type { Checks } from "./checks.server.ts";
 import type { Counterparty } from "./connected.server.ts";
+import {
+  eraseFileRequestTitle,
+  eraseTransfer,
+  type Eraser,
+} from "./erasing.server.ts";
 import {
   type Download,
   downloadFile,
@@ -222,6 +228,23 @@ export interface FilesData {
     request: RecallRequest,
   ): Promise<Result<undefined, RecallRefusal>>;
   /**
+   * Erases the Transfer `id` for good, whichever side sent it and whatever
+   * its status, as an Administrator, for a reason only our staff see: its
+   * files, message, title and file names go at once, from History too.
+   */
+  eraseTransfer(
+    id: string,
+    reason: string,
+  ): Promise<Result<undefined, EraseRefusal>>;
+  /**
+   * Erases the title of the File request `id`, once it's Completed or
+   * Cancelled, from its History too, as an Administrator, for a reason.
+   */
+  eraseFileRequestTitle(
+    id: string,
+    reason: string,
+  ): Promise<Result<undefined, EraseRefusal>>;
+  /**
    * Hands the User one file, as a side they're on: keeps the Download, asked
    * for `from` there, then resolves to a 60-second link that saves it. Never
    * log, keep or show the link. Throws when the Download can't be kept.
@@ -252,8 +275,9 @@ export const filesDataContext = createContext<FilesData>();
 /**
  * Files' data, read and written as `user` and asked of FGA through `asker`,
  * the request's User's (ADR 0036), with its files in `storage`, deleted
- * through `stored`, who holds a relation asked of `lister`, and what's sent checked through `checks`. Each
- * throws `FgaUnavailable` when FGA doesn't answer, never a "no".
+ * through `stored`, who holds a relation asked of `lister`, and what's sent
+ * checked through `checks`. Only erasing connects to `erasureDb`. Each throws
+ * `FgaUnavailable` when FGA doesn't answer, never a "no".
  */
 export function createFilesData(
   db: Kysely<DB>,
@@ -264,6 +288,7 @@ export function createFilesData(
     storage,
     stored,
     checks,
+    erasureDb,
   }: {
     user: Author;
     asker: Asker;
@@ -271,6 +296,8 @@ export function createFilesData(
     storage: FileStorage;
     stored: Pick<StoredFiles, "delete">;
     checks: Checks;
+    /** The database as `files_erasure`. */
+    erasureDb: Eraser["erasureDb"];
   },
 ): FilesData {
   const sender: Sender = {
@@ -313,6 +340,10 @@ export function createFilesData(
     giveTeam: (id, operationsTeamId) =>
       giveTransferTeam(sender, id, operationsTeamId),
     recall: (id, request) => recallTransfer({ ...sender, stored }, id, request),
+    eraseTransfer: (id, reason) =>
+      eraseTransfer({ ...sender, erasureDb, stored }, id, reason),
+    eraseFileRequestTitle: (id, reason) =>
+      eraseFileRequestTitle({ ...sender, erasureDb }, id, reason),
     download: (request, from) => downloadFile(sender, request, from),
     isAdministrator: () => isAdministrator(asker),
     findPeople: (email) => findPeople(db, asker, email),

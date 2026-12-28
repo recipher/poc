@@ -37,7 +37,7 @@ import "@poc/ui/globals.css";
 import { createFilesData, filesDataContext } from "./data/files.server";
 import { auth } from "./lib/auth.server";
 import { filesChecks } from "./lib/checks.server";
-import { filesDb } from "./lib/db.server";
+import { filesDb, filesErasureDb } from "./lib/db.server";
 import { fga, fgaContext, filesUserLister } from "./lib/fga.server";
 import { logsRefusedDownloads } from "./lib/logs-refused-downloads.server";
 import { recordsUse } from "./lib/records-use.server";
@@ -78,6 +78,7 @@ export const middleware: Route.MiddlewareFunction[] = [
         storage: filesStorage,
         stored: filesStored,
         checks: filesChecks,
+        erasureDb: filesErasureDb,
       }),
     ),
   ),

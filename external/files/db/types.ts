@@ -66,12 +66,13 @@ export interface FileRequests {
   counterpartyId: string;
   counterpartyType: CounterpartyType;
   dueOn: string | null;
+  eraseReason: string | null;
   id: string;
   kinds: FileKind[];
   legalEntityId: string | null;
   operationsTeamId: string | null;
   status: FileRequestStatus;
-  title: string;
+  title: string | null;
   version: number;
 }
 
@@ -164,10 +165,10 @@ export interface TransferFiles {
   id: string;
   kind: FileKind;
   malware: string | null;
-  name: string;
+  name: string | null;
   position: number;
   refusal: FileRefusal | null;
-  sha256: string;
+  sha256: string | null;
   size: number;
   storageKey: string;
   transferId: string;
@@ -186,6 +187,8 @@ export interface Transfers {
   counterpartyId: string;
   counterpartyType: CounterpartyType;
   direction: TransferDirection;
+  erasedFrom: TransferStatus | null;
+  eraseReason: string | null;
   expiresOn: string;
   fileRequestId: string | null;
   filesDeletedAt: Timestamp | null;
@@ -198,7 +201,7 @@ export interface Transfers {
   sentAt: Timestamp;
   sentBy: Author;
   status: TransferStatus;
-  title: string;
+  title: string | null;
   version: number;
 }
 

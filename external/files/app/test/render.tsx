@@ -12,6 +12,7 @@ import FileRequest, {
   loader as fileRequestLoader,
   meta as fileRequestMeta,
 } from "../routes/file-request";
+import { action as eraseFileRequestAction } from "../routes/file-request-erase";
 import FileRequests, {
   loader as fileRequestsLoader,
   meta as fileRequestsMeta,
@@ -43,6 +44,7 @@ import Transfer, {
   loader as transferLoader,
   meta as transferMeta,
 } from "../routes/transfer";
+import { action as eraseTransferAction } from "../routes/transfer-erase";
 import { action as recallAction } from "../routes/transfer-recall";
 import YourFiles, {
   loader as yourFilesLoader,
@@ -75,6 +77,7 @@ export function contextOf({
   grants = memberGrants("UK Payroll Team"),
   unavailable = false,
   openers,
+  erasure,
 }: RenderOptions) {
   const context = new RouterContextProvider();
   const asker = fakeAsker(grants, { unavailable });
@@ -82,7 +85,7 @@ export function contextOf({
   context.set(fgaContext, asker);
   context.set(
     filesDataContext,
-    filesDataOf(db, storage, { user, asker, unavailable, openers }),
+    filesDataOf(db, storage, { user, asker, unavailable, openers, erasure }),
   );
   return context;
 }
@@ -164,6 +167,14 @@ export function renderAt(
               {
                 path: "transfers/:transferId/recall",
                 action: recallAction,
+              },
+              {
+                path: "transfers/:transferId/erase",
+                action: eraseTransferAction,
+              },
+              {
+                path: "requests/:fileRequestId/erase",
+                action: eraseFileRequestAction,
               },
               {
                 path: "downloads",

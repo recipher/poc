@@ -61,7 +61,7 @@ export default function FileRequests({ loaderData }: Route.ComponentProps) {
                   to={fileRequestPath(each.id)}
                   className="font-medium underline-offset-4 hover:underline"
                 >
-                  {each.title}
+                  {each.title ?? "Title erased"}
                 </Link>
                 <span className="block text-muted-foreground">
                   {wantedText(each.kinds)}

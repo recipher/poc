@@ -1,9 +1,11 @@
+import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { formatDate } from "@poc/ui/lib/date";
 import { data, Link } from "react-router";
 
 import { CloseFileRequest } from "../components/close-file-request";
 import { EditFileRequest } from "../components/edit-file-request";
+import { EraseFileRequestTitle } from "../components/erase";
 import { Fact } from "../components/fact";
 import { FileRequestBadges } from "../components/file-request-badges";
 import { TransferStatusBadge } from "../components/transfer-status-badge";
@@ -67,7 +69,7 @@ export default function FileRequest({ loaderData }: Route.ComponentProps) {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h2 className="min-w-0 text-xl font-semibold break-words">
-            {fileRequest.title}
+            {fileRequest.title ?? wantedText(fileRequest.kinds)}
           </h2>
           <FileRequestBadges fileRequest={fileRequest} />
         </div>
@@ -78,9 +80,20 @@ export default function FileRequest({ loaderData }: Route.ComponentProps) {
             <CloseFileRequest as="completed" />
           </div>
         )}
+        {fileRequest.erasable && <EraseFileRequestTitle id={fileRequest.id} />}
       </header>
       <div className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-w-0 flex-col gap-6">
+          {fileRequest.title === null && (
+            <Alert>
+              <AlertTitle>This file request’s title was erased</AlertTitle>
+              <AlertDescription>
+                <p className="break-words whitespace-pre-wrap">
+                  {fileRequest.eraseReason}
+                </p>
+              </AlertDescription>
+            </Alert>
+          )}
           <Received fileRequest={fileRequest} />
           <WhatHappened fileRequest={fileRequest} />
         </div>
@@ -204,11 +217,15 @@ function whatChanged({
   after,
 }: FileRequestRecord["changes"][number]) {
   if (kind === "added") return `Asked by ${by.name}`;
+  if (after.titleErased) return `Title erased by ${by.name}`;
   if (after.status) {
     return `${fileRequestStatuses[after.status as FileRequestStatus]} by ${by.name}`;
   }
   const edits = [
-    "title" in after && `title now “${after.title as string}”`,
+    "title" in after &&
+      (after.title === null
+        ? "a new title, since erased"
+        : `title now “${after.title as string}”`),
     "kinds" in after && `now wants ${wantedText(after.kinds as FileKind[])}`,
     "dueOn" in after &&
       (after.dueOn

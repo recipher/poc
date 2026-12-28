@@ -5,6 +5,7 @@ import { addChange } from "@poc/history";
 import type { Selectable, Transaction, Updateable } from "kysely";
 
 import type { DB, FileRequests } from "../../db/types.ts";
+import type { EraseRefusal } from "../lib/erasing.ts";
 import type { AskRequest } from "../lib/file-requests.ts";
 
 /** The record kind of a File request's Changes. Never rename it. */
@@ -94,4 +95,42 @@ export async function changeFileRequest(
     before: fileRequestFields(before),
     after: fileRequestFields(after),
   });
+}
+
+/**
+ * Takes away the title of the File request `id`, which is Completed or
+ * Cancelled, for a reason, but not from its History, which is the caller's to
+ * clear: why not, if it wasn't. It reads and writes only what `files_erasure`
+ * may.
+ */
+export async function eraseFileRequest(
+  trx: Transaction<DB>,
+  by: Author,
+  id: string,
+  reason: string,
+): Promise<EraseRefusal | undefined> {
+  const row = await trx
+    .selectFrom("fileRequests")
+    .select(["version", "status", "title"])
+    .where("id", "=", id)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!row) return "notPermitted";
+  if (row.status === "open") return "stillOpen";
+  if (row.title === null) return "alreadyErased";
+  const version = row.version + 1;
+  await trx
+    .updateTable("fileRequests")
+    .set({ version, title: null, eraseReason: reason })
+    .where("id", "=", id)
+    .execute();
+  await addChange(trx, {
+    record: fileRequestRecord,
+    kind: "edited",
+    by,
+    // Not as its title, which this would keep in `before`.
+    before: { titleErased: false },
+    after: { id, version, titleErased: true },
+  });
+  return undefined;
 }

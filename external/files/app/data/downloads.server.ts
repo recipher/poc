@@ -120,6 +120,7 @@ export async function downloadFile(
         "transfers.status",
         "transfers.expiresOn",
         "transfers.availableAt",
+        "transfers.erasedFrom",
         "transfers.counterpartyType",
         "payrollProviderCopies.country as providerCountry",
         "payrollProviderCopies.overseasBasisCountry",
@@ -148,7 +149,8 @@ export async function downloadFile(
   });
   if (refusal) return refuse(refusal);
   const { storageKey: key, name } = file;
-  return { ok: true, value: await storage.signDownload({ key, name }) };
+  // Had it been Erased before its name was read, it was refused above.
+  return { ok: true, value: await storage.signDownload({ key, name: name! }) };
 }
 
 /**
