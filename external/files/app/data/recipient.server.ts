@@ -5,6 +5,7 @@ import type { Asker, UserLister } from "@poc/fga";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { lacksOverseasBasis } from "../lib/overseas-basis.ts";
 import type { Recipient, SendRefusal } from "../lib/sending.ts";
 import type { Checks } from "./checks.server.ts";
 import {
@@ -30,15 +31,31 @@ export type NewRefusal =
   ConnectionProblem | "notPermitted" | "teamArchived" | "nobodyToOpen";
 
 /** Why the User can't send to `recipient` now, or `undefined` if they can. */
-export const recipientRefusal = (
+export async function recipientRefusal(
   sender: Sender,
   recipient: Recipient,
-): Promise<SendRefusal | undefined> => newRefusal(sender, recipient);
+): Promise<SendRefusal | undefined> {
+  const failure = await newRefusal(sender, recipient);
+  if (failure) return failure;
+  // Accounts and Workers abroad need no Overseas basis (ADR 0118).
+  const { type, id } = recipient.counterparty;
+  if (type !== "payroll_provider") return undefined;
+  const provider = await sender.db
+    .selectFrom("payrollProviderCopies")
+    .select([
+      "country as providerCountry",
+      "overseasBasisCountry",
+      "overseasBasisReviewDate",
+    ])
+    .where("id", "=", id)
+    .executeTakeFirstOrThrow();
+  return lacksOverseasBasis(provider) ? "noOverseasBasis" : undefined;
+}
 
 /**
  * Why the User can't start anything new with `recipient` now, a Transfer or a
- * File request, or `undefined` if they can. What only sending is refused for
- * is `recipientRefusal`'s.
+ * File request, or `undefined` if they can. What only sending is refused for,
+ * such as no Overseas basis, is `recipientRefusal`'s.
  */
 export async function newRefusal(
   { db, asker, lister }: Pick<Sender, "db" | "asker" | "lister">,
@@ -58,8 +75,8 @@ export async function newRefusal(
   const problem = await connectionProblem(db, recipient, counterparty);
   if (problem) return problem;
   // A Worker and an Account's Owner are always there to open one.
-  return counterparty.type === "payroll_provider" &&
-    (await whoCanOpen(db, lister, counterparty)).length === 0
+  if (counterparty.type !== "payroll_provider") return undefined;
+  return (await whoCanOpen(db, lister, counterparty)).length === 0
     ? "nobodyToOpen"
     : undefined;
 }

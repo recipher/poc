@@ -5,8 +5,12 @@ import type { Asker, AskOptions } from "@poc/fga";
 import type { Selectable } from "kysely";
 
 import type { Transfers } from "../../db/types.ts";
-import type { DownloadRefusal } from "../lib/downloads.ts";
+import { type DownloadRefusal, receivingSide } from "../lib/downloads.ts";
 import { ukDateOf } from "../lib/file-kinds.ts";
+import {
+  lacksOverseasBasis,
+  type ProviderBasis,
+} from "../lib/overseas-basis.ts";
 import type { CounterpartyRef, TransferSide } from "../lib/transfers.ts";
 import { isSeenBy } from "./visibility.server.ts";
 
@@ -36,13 +40,15 @@ export async function isOnSide(
 
 /**
  * Why someone acting as `side` can't download `transfer`'s files now, or
- * `undefined` if they can. `onSide` is `isOnSide`'s answer about them.
+ * `undefined` if they can. `onSide` is `isOnSide`'s answer about them, and a
+ * Payroll provider's Overseas basis comes from its Copy.
  */
 export function downloadRefusal(
   transfer: Pick<
     Selectable<Transfers>,
-    "direction" | "status" | "expiresOn" | "availableAt"
-  >,
+    "direction" | "status" | "expiresOn" | "availableAt" | "counterpartyType"
+  > &
+    ProviderBasis,
   side: TransferSide,
   onSide: boolean,
   now = new Date(),
@@ -50,9 +56,14 @@ export function downloadRefusal(
   if (!onSide) return "notPermitted";
   // Someone who may not know of it is told what someone with no access is.
   if (!isSeenBy(transfer, side)) return "notPermitted";
-  const { status, expiresOn } = transfer;
+  const { direction, status, expiresOn, counterpartyType } = transfer;
   // Its last day ends downloads, whether or not it's been made Expired since.
-  return status === "available" && ukDateOf(now) <= expiresOn
-    ? undefined
-    : "unavailable";
+  if (status !== "available" || ukDateOf(now) > expiresOn) return "unavailable";
+  // Only what we sent goes abroad: a provider keeps what it sent us itself.
+  return counterpartyType === "payroll_provider" &&
+    side === "counterparty" &&
+    receivingSide(direction) === side &&
+    lacksOverseasBasis(transfer, now)
+    ? "noOverseasBasis"
+    : undefined;
 }

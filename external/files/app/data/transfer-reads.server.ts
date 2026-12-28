@@ -126,6 +126,11 @@ export const transferRows = (db: Kysely<DB>) =>
         ),
       ),
     )
+    .leftJoin("payrollProviderCopies", (join) =>
+      join
+        .onRef("payrollProviderCopies.id", "=", "transfers.counterpartyId")
+        .on("transfers.counterpartyType", "=", "payroll_provider"),
+    )
     .select((eb) => [
       "transfers.id",
       "transfers.direction",
@@ -142,6 +147,9 @@ export const transferRows = (db: Kysely<DB>) =>
       "transfers.fileRequestId",
       "legalEntityCopies.legalName",
       "operationsTeamCopies.name as operationsTeamName",
+      "payrollProviderCopies.country as providerCountry",
+      "payrollProviderCopies.overseasBasisCountry",
+      "payrollProviderCopies.overseasBasisReviewDate",
       eb.fn
         .coalesce(
           "legalEntityCopies.operationsTeamId",
@@ -151,12 +159,7 @@ export const transferRows = (db: Kysely<DB>) =>
       eb
         .case("transfers.counterpartyType")
         .when("payroll_provider")
-        .then(
-          eb
-            .selectFrom("payrollProviderCopies")
-            .select("name")
-            .whereRef("id", "=", "transfers.counterpartyId"),
-        )
+        .then(eb.ref("payrollProviderCopies.name"))
         .when("account")
         .then(
           eb

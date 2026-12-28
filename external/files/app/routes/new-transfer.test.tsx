@@ -1,5 +1,5 @@
 import { testDb } from "@poc/db/testing";
-import { administratorGrants } from "@poc/fga/testing";
+import { administratorGrants, type Grants } from "@poc/fga/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,7 +12,7 @@ import type { FileStorage } from "../data/file-storage.server";
 import { receive } from "../data/receive.server";
 import { uploadsPath } from "../lib/upload";
 import { reviewPath } from "../lib/use-review";
-import { oliver } from "../test/data";
+import { administratorIn, memberGrants, oliver } from "../test/data";
 import { workerEvent, workerRecord } from "../test/events";
 import { madeUp, sample } from "../test/made-up";
 import {
@@ -227,6 +227,47 @@ describe("checking whom it's to", () => {
     expect(await screen.findByText("You can’t send to them")).toBeVisible();
     expect(screen.getByText(/^Nobody there can open files yet/)).toBeVisible();
     expect(button("Next")).toBeDisabled();
+  });
+
+  describe("a Payroll provider with no Overseas basis", () => {
+    /** Chooses the seeded one that has none, as someone with `grants`. */
+    async function choosing(grants: Grants) {
+      const options = { grants, openers: {} };
+      serve(options);
+      renderAt("/transfers/new", {
+        db,
+        storage: bucket,
+        shellOrigin: "https://shell.example",
+        ...options,
+      });
+      await screen.findByRole("form", { name: "Send files" });
+      await pick("Legal entity", "Recipher B.V.");
+      fireEvent.click(await person(/^Recipher Payroll NL/));
+      expect(await screen.findByText("You can’t send to them")).toBeVisible();
+      expect(
+        screen.getByText(/no overseas basis.*An Administrator can record one/),
+      ).toBeVisible();
+      expect(button("Next")).toBeDisabled();
+    }
+    const record = { name: "Record an overseas basis" };
+
+    it("is refused, saying an Administrator can record one", async () => {
+      await choosing(memberGrants("Netherlands Payroll Team"));
+
+      expect(screen.queryByRole("link", record)).toBeNull();
+    });
+
+    it("has a link to do so for an Administrator", async () => {
+      await choosing(administratorIn("Netherlands Payroll Team"));
+
+      const { id } = seededPayrollProviders.find(
+        ({ name }) => name === "Recipher Payroll NL",
+      )!;
+      expect(screen.getByRole("link", record)).toHaveAttribute(
+        "href",
+        `https://shell.example/entities/providers/${id}/overseas-basis`,
+      );
+    });
   });
 
   it("warns of a first send", async () => {

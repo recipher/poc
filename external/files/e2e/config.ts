@@ -42,8 +42,8 @@ export const shellClientId = "poc-e2e-shell";
 /**
  * The stub's Users, who sign in without a password: alice is an
  * Administrator, in the suite's FGA store, in no Operations team, olivia a
- * member of `operationsTeam`, oliver the Worker she sends to, paula a Payroll
- * manager of `otherRecipient`, and will in nobody's records, so he may not
+ * member of `operationsTeam` and `otherTeam`, oliver the Worker she sends to, paula a Payroll
+ * manager of `otherRecipient`, pat a member of `overseasProvider`, and will in nobody's records, so he may not
  * use Files. Keyed by id, their ID tokens' `sub`. FGA alone decides who
  * may use Files, and the Isolated navigation.
  */
@@ -52,6 +52,7 @@ export const users = {
   olivia: { name: "Olivia Marsh", email: "olivia@example.com" },
   oliver: { name: "Oliver Bennett", email: "oliverbennett@recipher.co.uk" },
   paula: { name: "Paula Grant", email: "paulagrant@recipher.co.uk" },
+  pat: { name: "Pat Nolan", email: "pat@liffey.example" },
   will: { name: "Will Turner", email: "will@example.com" },
 } as const;
 
@@ -60,6 +61,9 @@ export const operationsTeam = {
   id: "01KJ4M8Z2B3W5Q6R7T8V9TM001",
   name: "UK Payroll Team",
 };
+
+/** Her other one, whose only Legal Entity's payroll `refusedProvider` runs. */
+export const otherTeam = { id: "01KJ4M8Z2B3W5Q6R7T8V9TM003" };
 
 /** Whom olivia sends to: a Worker Files seeds, whose own files FGA says they open. */
 export const recipient = {
@@ -75,6 +79,20 @@ export const recipient = {
 export const otherRecipient = {
   id: "01KH2DJ200SHCYE5YWRWCEN6CD",
   name: "Acme Construction",
+};
+
+/**
+ * A Payroll provider abroad that Files seeds with an Overseas basis in force,
+ * and one with none, each with a Legal Entity it's Connected to.
+ */
+export const overseasProvider = {
+  id: "01KJ4M8Z2B3W5Q6R7T8V9PP004",
+  name: "Liffey Payroll Bureau",
+  legalEntity: "Acme Construction Ireland Ltd",
+};
+export const refusedProvider = {
+  name: "Recipher Payroll NL",
+  legalEntity: "Recipher B.V.",
 };
 
 export type UserName = keyof typeof users;

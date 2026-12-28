@@ -63,13 +63,21 @@ The form has three steps, so that the wrong recipient is hard to pick ([ADR 0115
 
 `POST /transfers/review` says who can open it, asking FGA's ListUsers through `FilesFga`, and warns of a first send to them, and of a file whose name holds the full name of another Worker of the same Legal Entity, Archived ones included. One of ours that was Refused, Recalled or Erased doesn't count as sent. Warnings never stop a send. The form asks as soon as someone is chosen, and again for the review.
 
-**Refused**, there, for each upload's link and on Send (`recipientRefusal`): a sender who isn't in the team, an Archived team, an Archived Counterparty or Legal Entity, a Counterparty no longer Connected, one with a Legal Entity sent to by team, and a Payroll provider with no members. Send also refuses a payroll input or result to a Worker.
+**Refused**, there, for each upload's link and on Send (`recipientRefusal`): a sender who isn't in the team, an Archived team, an Archived Counterparty or Legal Entity, a Counterparty no longer Connected, one with a Legal Entity sent to by team, a Payroll provider outside the UK with no **Overseas basis** in force ([below](#overseas-basis)), and one with no members. Send also refuses a payroll input or result to a Worker.
 
 ### Sending to us
 
 `/your-files/send` is one step, with no review. It asks which Counterparty they're sending for, and which Legal Entity it's about, only when there are several, and shows the team it goes to. `toUsRefusal` checks each upload's link and Send: someone who isn't one of the Counterparty's people, an Archived Counterparty or Legal Entity, one they aren't Connected to, which covers a Payroll provider that no longer runs its payroll, and no Legal Entity chosen when they have one. What they already have stays.
 
 A Worker or Account Connected to no Legal Entity sends without one, so it goes to no team. It waits for an **Administrator**, who gives it to a team on its page, and may move it later (`giveTeam`). Each is a **Change**. One with a Legal Entity can't be moved: it goes with whichever team operates that now, its past ones included.
+
+### Overseas basis
+
+A Payroll provider whose Country isn't the UK, Internal or External, is sent files, and its members download what we sent, only while it has an **Overseas basis** in force ([ADR 0118](../../docs/adr/0118-files-go-to-a-payroll-provider-outside-the-uk-only-while-its-overseas-basis-is-in-force.md)). `lacksOverseasBasis` (`app/lib/overseas-basis.ts`) decides, from the provider's Copy: a basis lasts to the end of its review date in UK time, and counts only for the Country it was judged for. `recipientRefusal` and `downloadRefusal` ask it each time, as nothing is announced when a review date passes.
+
+- **Our staff** are told that an Administrator can record one, and an Administrator gets a link to its page in Entities.
+- **Its members** still see each Transfer, and are told to ask the team. Its status and expiry date stay as they are, so recording a basis opens the downloads again.
+- **Not checked**: what a provider sends us, which it may also download, and an Account or Worker abroad.
 
 ### The files
 
@@ -156,13 +164,14 @@ A file is handed over by a link that storage honours for 60 seconds, and never b
 
 The page opens the link in a hidden frame. A file never loads as a page, so a frame that loads one holds storage's error:
 
-| Case                                                     | What it says                                                  |
-| -------------------------------------------------------- | ------------------------------------------------------------- |
-| It works                                                 | “Your download should have started. If it hasn’t, try again.” |
-| Storage refuses, or the Download couldn’t be kept        | “The file couldn’t be downloaded. Try again.”                 |
-| The Transfer is Recalled, Expired or Erased              | “This Transfer is no longer available.”                       |
-| They’re not on that side, or can’t use Files at all, now | “You no longer have access to this file.”                     |
-| Their Session has ended                                  | “Your session has ended. Sign in again to download this.”     |
+| Case                                                       | What it says                                                                                                                                            |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| It works                                                   | “Your download should have started. If it hasn’t, try again.”                                                                                           |
+| Storage refuses, or the Download couldn’t be kept          | “The file couldn’t be downloaded. Try again.”                                                                                                           |
+| The Transfer is Recalled, Expired or Erased                | “This Transfer is no longer available.”                                                                                                                 |
+| They’re not on that side, or can’t use Files at all, now   | “You no longer have access to this file.”                                                                                                               |
+| It’s to a Payroll provider with no Overseas basis in force | “You can’t download this for now, as we have no current legal basis on record for sending files to your country. Ask the operations team that sent it.” |
+| Their Session has ended                                    | “Your session has ended. Sign in again to download this.”                                                                                               |
 
 - **The link** works for whoever holds it, so it's never shown, logged or kept.
 - **`downloads`** holds the file, the time, the side, the User's id, name and email as they were, and their network address and browser. `files_app` may add one and never change or delete it. CloudFront gives the server the address (`app/lib/viewer-address.ts`), so none is known locally.
@@ -248,7 +257,7 @@ Files' database is laid out as [every External App's](../../docs/external-apps.m
 
 - **Workers** in their Account's own Legal Entity, **EOR workers** in an Internal one, and Workers in none, with and without an Account.
 - **Accounts** with a Legal Entity, and Cobalt Facilities, with none.
-- **Payroll providers**, Internal and External, in the UK and outside it, named by a Legal Entity, by a Pay group alone or by neither.
+- **Payroll providers**, Internal and External, in the UK and outside it, named by a Legal Entity, by a Pay group alone or by neither. Those outside the UK have an Overseas basis in force, which each run of the seed renews for 180 days, except Recipher Payroll NL, which has none and so is refused. The bases are Files' own: Entities seeds none, so once its Events reach Files, record one there to send to such a provider.
 
 They go in at `version` 0, so any Event replaces one. The Workers' Pay groups are Files' own, as Worker seeds none. No Operations team or Payroll provider has members, as Entities seeds none. On a deployed stage the seed writes nothing: the announces above fill the Copies.
 
@@ -266,5 +275,5 @@ Files' suite runs as [every External App's](../../docs/external-apps.md#e2e) doe
 
 - **Its servers**: the stub at `https://localhost:5389`, and Files at `http://files.poc.localhost:5388`.
 - **Its database** is `files_e2e`, seeded with `localSeed`, and **its bucket and FGA store** are both `files-e2e`.
-- **Its Users**: `alice`, an Administrator in no Operations team, signs in by default, `olivia` is a member of the UK Payroll Team and sends to `oliver`, Oliver Bennett, a seeded Worker, `paula` is a Payroll manager of Acme Construction, and `will`, in nobody's records, is refused. `e2e/fga.ts` lets oliver and paula in.
-- **Its specs**, in `e2e/tests/`: `sign-in.spec.ts`, where alice signs in and out, and will sees Not permitted, `send.spec.ts`, where olivia sends a Transfer, alice sees that it exists but not its message, and olivia hears which files have a password before uploading them, `checking.spec.ts`, where the stand-in scanner makes one Available and has others Refused, `download.spec.ts`, where olivia downloads a file, storage refuses one, and one is asked for once her Session has ended, `person-downloads.spec.ts`, where alice looks up what olivia downloaded, and olivia can't, and `counterparty.spec.ts`, where paula downloads what olivia sent, and oliver sends us files, one lot of them Refused, which paula never sees. All but the first two send to an Account (`e2e/send.ts`), so that olivia has never sent Oliver Bennett anything in `send.spec.ts`.
+- **Its Users**: `alice`, an Administrator in no Operations team, signs in by default, `olivia` is a member of the UK and Netherlands Payroll Teams and sends to `oliver`, Oliver Bennett, a seeded Worker, `paula` is a Payroll manager of Acme Construction, `pat` is a member of Liffey Payroll Bureau, and `will`, in nobody's records, is refused. `e2e/fga.ts` lets oliver, paula and pat in.
+- **Its specs**, in `e2e/tests/`: `sign-in.spec.ts`, where alice signs in and out, and will sees Not permitted, `send.spec.ts`, where olivia sends a Transfer, alice sees that it exists but not its message, and olivia hears which files have a password before uploading them, `checking.spec.ts`, where the stand-in scanner makes one Available and has others Refused, `download.spec.ts`, where olivia downloads a file, storage refuses one, and one is asked for once her Session has ended, `person-downloads.spec.ts`, where alice looks up what olivia downloaded, and olivia can't, `counterparty.spec.ts`, where paula downloads what olivia sent, and oliver sends us files, one lot of them Refused, which paula never sees, and `overseas-basis.spec.ts`, where pat downloads what olivia sent abroad, and olivia is refused a Payroll provider with no Overseas basis. Those that send, but for `send.spec.ts`, never send to a Worker (`e2e/send.ts`), so that olivia has never sent Oliver Bennett anything in `send.spec.ts`.

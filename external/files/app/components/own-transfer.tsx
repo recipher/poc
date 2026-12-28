@@ -84,6 +84,14 @@ export function OwnTransfer({
           </AlertDescription>
         </Alert>
       )}
+      {transfer.needsOverseasBasis && (
+        <Alert>
+          <AlertTitle>You can’t download these files for now</AlertTitle>
+          <AlertDescription>
+            {`We have no current legal basis on record for sending files to ${transfer.counterparty.name}, as it’s outside the UK. Ask ${us} about it.`}
+          </AlertDescription>
+        </Alert>
+      )}
       {transfer.message && (
         <blockquote className="border-l-2 pl-3 text-sm whitespace-pre-wrap">
           {transfer.message}

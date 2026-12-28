@@ -121,6 +121,8 @@ export const sendRefusals = {
     "They’re no longer connected to this legal entity. Choose who to send to again.",
   hasLegalEntity:
     "They have a legal entity. Choose it first, then who to send to.",
+  noOverseasBasis:
+    "This payroll provider is outside the UK and has no overseas basis in force, so nothing can be sent to it. An Administrator can record one.",
   nobodyToOpen:
     "Nobody there can open files yet. Ask an Administrator to add its people.",
   // The next five are for a Counterparty's own people.

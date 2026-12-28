@@ -92,7 +92,7 @@ export const seededAccounts = [
 /**
  * The 5 seeded Payroll providers: our own two, Internal, and three External,
  * two of them outside the UK. Entities seeds none with members or an
- * Overseas basis.
+ * Overseas basis: `providersWithBasis` are Files' own.
  */
 export const seededPayrollProviders = [
   {
@@ -126,6 +126,15 @@ export const seededPayrollProviders = [
     country: "DE",
   },
 ] satisfies Seeded<PayrollProviderCopies>[];
+
+/**
+ * Those with an Overseas basis in force, so that Files can send to them
+ * locally. Recipher Payroll NL has none, so it's the one that's refused.
+ */
+export const providersWithBasis: readonly string[] = [
+  "Liffey Payroll Bureau",
+  "Lohnwerk GmbH",
+];
 
 /** The 4 seeded Operations teams. Entities seeds none with members. */
 export const seededOperationsTeams = [
