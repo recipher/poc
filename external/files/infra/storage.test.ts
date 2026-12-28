@@ -166,6 +166,7 @@ const statement = (policy: Policy, sid: string) =>
 
 beforeEach(() => {
   vi.unstubAllGlobals();
+  vi.stubEnv("FILES_SCANNER", "");
 });
 
 const bucketArn = (stage: string) => `arn:aws:s3:::${stage}-FilesBucket`;
@@ -412,6 +413,30 @@ describe("the scanner", () => {
       "s3:PutObject",
       "s3:PutObjectTagging",
     ]);
+  });
+});
+
+describe("with FILES_SCANNER=off", () => {
+  beforeEach(() => {
+    vi.stubEnv("FILES_SCANNER", "off");
+  });
+
+  it("leaves out GuardDuty's plan alone, and still refuses an untagged file to everyone", async () => {
+    const off = await declareOn("qa");
+    vi.stubEnv("FILES_SCANNER", "");
+    const on = await declareOn("qa");
+
+    expect(on.names.filter((name) => !off.names.includes(name))).toEqual([
+      "FilesMalwareProtection",
+    ]);
+    expect(off.policy("FilesBucketPolicy")).toEqual(
+      on.policy("FilesBucketPolicy"),
+    );
+    expect(off.args("FilesStorageCheck").properties.planId).toBe("");
+  });
+
+  it("stops production's deploy", async () => {
+    await expect(declareOn("production")).rejects.toThrow(/FILES_SCANNER/);
   });
 });
 

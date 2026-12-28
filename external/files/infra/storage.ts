@@ -60,6 +60,12 @@ function declareLocalStorage() {
  */
 function declareBucket(origin: string) {
   const production = $app.stage === "production";
+  const scanned = process.env.FILES_SCANNER !== "off";
+  if (production && !scanned) {
+    throw new Error(
+      "Production's files are always scanned: unset FILES_SCANNER",
+    );
+  }
   const kept = { retainOnDelete: production };
   const prefix = `${$app.name}-${$app.stage}`;
 
@@ -172,16 +178,19 @@ function declareBucket(origin: string) {
     { ...kept, dependsOn: [publicAccess] },
   );
 
-  // GuardDuty tries the role on the bucket as the plan is made.
-  const plan = new aws.guardduty.MalwareProtectionPlan(
-    "FilesMalwareProtection",
-    {
-      role: scannerRole.arn,
-      protectedResource: { s3Bucket: { bucketName: bucket.bucket } },
-      actions: [{ taggings: [{ status: "ENABLED" }] }],
-    },
-    { dependsOn: [scannerRolePolicy, policy, encryption] },
-  );
+  // GuardDuty tries the role on the bucket as the plan is made. Without one,
+  // nothing is tagged clean, so the policy refuses every file to everyone.
+  const plan = scanned
+    ? new aws.guardduty.MalwareProtectionPlan(
+        "FilesMalwareProtection",
+        {
+          role: scannerRole.arn,
+          protectedResource: { s3Bucket: { bucketName: bucket.bucket } },
+          actions: [{ taggings: [{ status: "ENABLED" }] }],
+        },
+        { dependsOn: [scannerRolePolicy, policy, encryption] },
+      )
+    : undefined;
 
   if (production) declareTrail(bucket.arn);
 
@@ -193,10 +202,11 @@ function declareBucket(origin: string) {
       encryption.id,
       cors.id,
       lifecycle.id,
-      plan.id,
+      plan?.id,
     ]).apply(([name]) => name),
     keyArn: key.arn,
-    planId: plan.id,
+    /** Empty when `FILES_SCANNER` is off. */
+    planId: plan?.id ?? "",
     access: $resolve([bucket.arn, key.arn]).apply(([bucketArn, keyArn]) =>
       storageAccess({ bucketArn, keyArn }),
     ),

@@ -115,6 +115,11 @@ async function main() {
     "FilesStorage" in Resource ? Resource.FilesStorage : undefined,
   );
   if (refusal) throw new Error(refusal);
+  if (!Resource.FilesStorageCheck.planId) {
+    throw new Error(
+      "This stage was deployed with FILES_SCANNER=off, so nothing scans its files. Remove it from its .env file and deploy Files first.",
+    );
+  }
 
   const checked = deployedStage();
   console.log(plan(checked, stage));
