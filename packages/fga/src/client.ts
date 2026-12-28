@@ -58,9 +58,16 @@ export function fgaReaderLink(
   return linked(resource, name) as FgaReaderLink | undefined;
 }
 
-/** The writer's link (`FgaWriter`) from `resource`, or undefined without it. */
-export function fgaWriterLink(resource: object): FgaWriterLink | undefined {
-  return linked(resource, fgaLinkNames.writer) as FgaWriterLink | undefined;
+/**
+ * The writer's link from `resource`, or undefined without it. An External
+ * App's that writes its own records' tuples has a name of its own ending in
+ * `FgaWriter`, as `EntitiesFgaWriter` (ADR 0109).
+ */
+export function fgaWriterLink(
+  resource: object,
+  name: typeof fgaLinkNames.writer | `${string}FgaWriter` = fgaLinkNames.writer,
+): FgaWriterLink | undefined {
+  return linked(resource, name) as FgaWriterLink | undefined;
 }
 
 /**
