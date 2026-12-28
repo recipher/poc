@@ -1,3 +1,4 @@
+import { useNudges } from "@poc/nudge/react-router";
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { formatDate } from "@poc/ui/lib/date";
@@ -67,6 +68,8 @@ export const meta = () => [{ title: "File request" }];
  */
 export default function FileRequest({ loaderData }: Route.ComponentProps) {
   const { fileRequest } = loaderData;
+  // What answers it nudges it too.
+  useNudges({ kinds: ["file-request"], id: fileRequest.id });
   const { counterparty, legalEntity, operationsTeam, status, asks } =
     fileRequest;
   return (

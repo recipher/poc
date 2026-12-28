@@ -1,3 +1,4 @@
+import { useNudges } from "@poc/nudge/react-router";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Pager } from "@poc/ui/components/pager";
 import { data, Link, useLocation } from "react-router";
@@ -42,6 +43,8 @@ export const meta = () => [{ title: "Counterparty" }];
  * with it, and everything exchanged, newest first.
  */
 export default function Counterparty({ loaderData }: Route.ComponentProps) {
+  // A Nudge never says whose it is (ADR 0117).
+  useNudges({ kinds: ["transfer", "file-request"] });
   const { counterparty, openers, newWith, exchanged } = loaderData;
   const { pathname, search } = useLocation();
   // A Payroll provider with nobody can be neither sent to nor asked.

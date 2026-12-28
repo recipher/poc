@@ -6,6 +6,7 @@ import {
   ExclamationTriangleIcon,
   TrashIcon,
 } from "@heroicons/react/16/solid";
+import { useNudges } from "@poc/nudge/react-router";
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { Badge } from "@poc/ui/components/badge";
 import { formatDate } from "@poc/ui/lib/date";
@@ -80,6 +81,8 @@ export const meta = () => [{ title: "Transfer" }];
  */
 export default function Transfer({ loaderData }: Route.ComponentProps) {
   const { transfer } = loaderData;
+  // What anyone else does to it, or the scanner says, shows as it happens.
+  useNudges({ kinds: ["transfer"], id: transfer.id });
   const { counterparty, operationsTeam } = transfer;
   return (
     <article className="flex flex-col gap-6">

@@ -37,6 +37,7 @@ describe("Files' routes", () => {
     ["/your-files/send", ["routes/sections.tsx", "routes/send-to-us.tsx"]],
     ["/downloads", ["routes/sections.tsx", "routes/person-downloads.tsx"]],
     ["/auth/callback", ["routes/auth.ts"]],
+    ["/nudges/token", ["routes/nudge-token.ts"]],
     ["/workers", ["routes/not-found.tsx"]],
   ])("serve %s", (path, files) => {
     expect(filesAt(path)).toEqual(files);

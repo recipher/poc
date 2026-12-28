@@ -1,4 +1,5 @@
 import { CheckCircleIcon } from "@heroicons/react/20/solid";
+import { useNudges } from "@poc/nudge/react-router";
 import { Button } from "@poc/ui/components/button";
 import { EmptyState } from "@poc/ui/components/empty-state";
 import { Pager } from "@poc/ui/components/pager";
@@ -42,6 +43,8 @@ export const meta = () => [{ title: "Files" }];
 
 /** Where Files opens for our staff: what needs doing, the most urgent first. */
 export default function ToDo({ loaderData }: Route.ComponentProps) {
+  // Any may bring something to do, or take it away.
+  useNudges({ kinds: ["transfer", "file-request"] });
   const shown = groups.filter((group) => loaderData[group].found > 0);
   if (shown.length === 0) {
     return (

@@ -35,5 +35,8 @@ export default [
   route("transfers/:transferId/erase", "routes/transfer-erase.ts"),
   route("requests/:fileRequestId/erase", "routes/file-request-erase.ts"),
   route("auth/*", "routes/auth.ts"),
+  // A token for a page to hear Files' Nudges: outside `/auth/`, so only a
+  // live Session reaches it.
+  route("nudges/token", "routes/nudge-token.ts"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

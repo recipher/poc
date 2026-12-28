@@ -1,4 +1,5 @@
 import { DocumentIcon } from "@heroicons/react/20/solid";
+import { useNudges } from "@poc/nudge/react-router";
 import { Button } from "@poc/ui/components/button";
 import { EmptyState } from "@poc/ui/components/empty-state";
 import { Pager } from "@poc/ui/components/pager";
@@ -78,6 +79,8 @@ export default function Everything({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
+  // Any may be one it lists.
+  useNudges({ kinds: ["transfer", "file-request"] });
   const { filters } = loaderData;
   const navigate = useNavigate();
   // What's ticked, before the server answers: the next box adds to it.
@@ -98,7 +101,9 @@ export default function Everything({
       { words, page: String(page) },
       { method: "post", action: at, defaultShouldRevalidate: false },
     );
-  }, [submit, words, page, at]);
+    // `loaderData` is new whenever a Nudge has it read again, which may have
+    // changed what the search finds.
+  }, [submit, words, page, at, loaderData]);
 
   const listed =
     (words !== "" && (data ?? actionData)?.listed) || loaderData.listed;

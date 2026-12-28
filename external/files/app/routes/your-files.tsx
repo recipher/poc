@@ -1,3 +1,4 @@
+import { useNudges } from "@poc/nudge/react-router";
 import { Pager } from "@poc/ui/components/pager";
 import { Link, useSearchParams } from "react-router";
 
@@ -33,6 +34,8 @@ export const meta = () => [{ title: "Your files" }];
  * need from them, what's for them, then what they sent.
  */
 export default function YourFiles({ loaderData }: Route.ComponentProps) {
+  // A Nudge never says whose it is (ADR 0117).
+  useNudges({ kinds: ["transfer", "file-request"] });
   const [search] = useSearchParams();
   const { copies, counterparties, weNeed, forYou, youSent } = loaderData;
   if (counterparties.length === 0) {
