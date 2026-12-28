@@ -5,7 +5,11 @@
  * cycle's total length over its worked days; otherwise the Standard day.
  * Pure and client-safe.
  */
-import { type DayCount, daysOfWeekIn } from "./day-counts.ts";
+import {
+  type DayCount,
+  daysCountedAWeek,
+  everyDayCounts,
+} from "./day-counts.ts";
 import {
   byUnit,
   heldInMinutes,
@@ -58,11 +62,14 @@ export interface AmountUnit {
   dayCount?: DayCount | undefined;
 }
 
+/** How many calendar days a week of `amount`'s unit counts. */
+const daysOfWeekIn = ({ dayCount = everyDayCounts }: AmountUnit) =>
+  daysCountedAWeek(dayCount);
+
 /** Whether an amount means the same in `one` as in `other`, so is never converted. */
 export const amountsAlike = (one: AmountUnit, other: AmountUnit) =>
   one.unit === other.unit &&
-  (one.unit !== "calendarDays" ||
-    daysOfWeekIn(one.dayCount) === daysOfWeekIn(other.dayCount));
+  (one.unit !== "calendarDays" || daysOfWeekIn(one) === daysOfWeekIn(other));
 
 /**
  * `amount` in `from` restated in `to` at the average working day
@@ -85,9 +92,7 @@ export function amountIn(
   if (amountsAlike(was, is)) return amount;
   const { unit: from } = was;
   const { unit: to } = is;
-  const [weekWas, weekIs] = [was, is].map(({ dayCount }) =>
-    daysOfWeekIn(dayCount),
-  ) as [number, number];
+  const [weekWas, weekIs] = [was, is].map(daysOfWeekIn) as [number, number];
   if (from === "calendarDays") {
     if (to === "calendarDays") {
       return roundedUpIn(to, (amount * weekIs) / weekWas);

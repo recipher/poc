@@ -69,8 +69,7 @@ export type PartRefused =
  * (`unitInherited`), named, or its Scheduling rules hold a second Limit
  * of a kind or a malformed length (`schedulingRulesRefused`), or its
  * Steps aren't each more than the one before (`stepsRefused`, as
- * `stepsProblem` says), or it has what a Type in calendar days doesn't
- * take (`notInCalendarDays`, as `hasRulesNotTaken` says), or it gives
+ * `stepsProblem` says), or it gives
  * joiners the whole first Leave year while it's earned monthly
  * (`wholeFirstYearMonthly`). Where it comes into or out of calendar days, or
  * counts others of them, its Time off is counted again (`countingAgain`).
@@ -83,7 +82,6 @@ export type SetPolicyTypeResult =
       | "typeArchived"
       | "schedulingRulesRefused"
       | "stepsRefused"
-      | "notInCalendarDays"
       | "wholeFirstYearMonthly"
     >
   | HolidaysFloatInto

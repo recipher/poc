@@ -15,10 +15,9 @@ import {
   type Share,
   waitingPeriodYoursFrom,
 } from "./accrual.ts";
+import { adjustmentIn } from "./adjustment-units.ts";
 import {
   amountIn,
-  type AmountUnit,
-  amountsAlike,
   type AverageDayOn,
   averageWorkingDays,
 } from "./average-working-day.ts";
@@ -35,7 +34,7 @@ import {
   type YearEnd,
   yearEndedOf,
 } from "./carry-overs.ts";
-import { type DayCount, dayCountField, dayCountOf } from "./day-counts.ts";
+import { type DayCount, dayCountOf } from "./day-counts.ts";
 import { addDays, dayNumber } from "./days.ts";
 import {
   floatingHolidaysCount,
@@ -153,37 +152,6 @@ export interface Adjustment {
   madeAt: string;
   /** The Administrator who made it. */
   madeBy: { name: string };
-}
-
-/**
- * `adjustment` in `counts`' unit, converted from the unit and Day count it was
- * made in at the average working day on the day it was made.
- */
-export function adjustmentIn<T extends Adjustment>(
-  adjustment: T,
-  counts: AmountUnit,
-  averageOn: AverageDayOn,
-): T {
-  const from = {
-    unit: adjustment.unit ?? "days",
-    dayCount: adjustment.dayCount,
-  };
-  if (amountsAlike(from, counts)) return adjustment;
-  const { unit } = counts;
-  const rest = { ...adjustment };
-  delete rest.unit;
-  delete rest.dayCount;
-  return {
-    ...rest,
-    ...(unit !== "days" && { unit }),
-    ...dayCountField(counts.dayCount),
-    days: amountIn(
-      adjustment.days,
-      from,
-      counts,
-      averageOn(adjustment.madeAt.slice(0, 10)),
-    ),
-  } as T;
 }
 
 /**

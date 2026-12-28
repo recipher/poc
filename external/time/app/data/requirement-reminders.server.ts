@@ -216,6 +216,7 @@ async function requirementsDueOf(
             calendar,
             leaveYears,
             employed: type.employed,
+            dayCount: type.dayCount,
             today,
           }).map((reminder) => ({ ...reminder, type })),
         ),

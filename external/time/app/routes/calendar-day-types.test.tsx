@@ -83,8 +83,8 @@ describe("in a Policy", async () => {
       ).toBeVisible();
     }
     expect(
-      table.queryByRole("button", { name: /^Congés’s Scheduling rules/ }),
-    ).toBeNull();
+      table.getByRole("button", { name: "Congés’s Scheduling rules: None" }),
+    ).toBeVisible();
     cleanup();
   });
 
@@ -260,7 +260,7 @@ describe("in a Policy", async () => {
     cleanup();
   });
 
-  it("says the Steps and Scheduling rules it drops, keeping its Protected days", async () => {
+  it("says the Steps it drops, and keeps its Scheduling rules", async () => {
     const { id } = await offered("Congés échelonnés");
     await policies.setPolicyType(policyId, id, {
       ...calendarDays(20),
@@ -284,9 +284,21 @@ describe("in a Policy", async () => {
 
     expect(
       form.getByText(
-        "Counted in calendar days now, Congés échelonnés drops its Steps and Scheduling rules here.",
+        "Counted in calendar days now, Congés échelonnés drops its Steps here: set them again in their own row.",
       ),
     ).toBeVisible();
+    fireEvent.change(form.getByLabelText("Allowance"), {
+      target: { value: "28" },
+    });
+    await saved();
+    expect((await policies.defaultPolicy()).entries[id]).toMatchObject({
+      counting: {
+        unit: "calendarDays",
+        schedulingRules: [
+          { kind: "mostInOneBlock", length: { amount: 10, unit: "days" } },
+        ],
+      },
+    });
     cleanup();
   });
 });

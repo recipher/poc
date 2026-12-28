@@ -32,6 +32,7 @@ import { sectionPaths } from "../lib/sections";
 import { durationText } from "../lib/timesheet";
 import { settingsOfChange } from "../lib/type-settings/index";
 import { PolicyGrid } from "./policy-grid";
+import { TemplateComparison } from "./template-comparison";
 
 /** Below `md`, a way back from a Policy to the list of them. */
 export function BackToPolicies() {
@@ -229,7 +230,8 @@ function RemovePolicy({ name }: { name: string }) {
 
 /**
  * A Policy's page, at whichever layer: its heading, how many Workers it's
- * a layer of, then its grid, or its Changes, and under the grid a Country
+ * a layer of, then its grid, its Changes or how it differs from its
+ * Country's template, where it has one, and under the grid a Country
  * Policy's Account Policies and the Workers under it, a page at a time, with
  * the Leave year each is in and their Entitlements, each opening that Worker
  * in Entitlements. An empty one can be removed.
@@ -245,6 +247,8 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
     today,
     view,
     changes,
+    comparable,
+    comparison,
   } = data;
   const policy = stack.at(-1)!;
   const { pathname } = useLocation();
@@ -267,7 +271,7 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
             Allowance and Accrual changes apply to the whole open Leave year.
           </p>
         </div>
-        {removable && <RemovePolicy name={policy.name} />}
+        {removable && !comparison && <RemovePolicy name={policy.name} />}
       </header>
       <div>
         <TabBar
@@ -279,14 +283,27 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
               href: `${pathname}?view=changes`,
               current: view === "changes",
             },
+            ...(comparable
+              ? [
+                  {
+                    label: "Template",
+                    href: `${pathname}?view=template`,
+                    current: view === "template",
+                  },
+                ]
+              : []),
           ]}
           renderLink={({ href, ...props }) => (
             <Link to={href} preventScrollReset {...props} />
           )}
         />
-        {!changes && <PolicyGrid stack={stack} types={types} today={today} />}
+        {!changes && !comparison && (
+          <PolicyGrid stack={stack} types={types} today={today} />
+        )}
       </div>
-      {changes ? (
+      {comparison ? (
+        <TemplateComparison name={policy.name} {...comparison} />
+      ) : changes ? (
         <ChangesTab
           changes={changes.changes}
           page={changes.page}

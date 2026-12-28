@@ -117,7 +117,7 @@ const settled = 400;
  * as saving would (`preview-switch`), once its fields have settled, and it's
  * asked only where calendar days are on either side.
  */
-export function SwitchEffectsNote({
+function SwitchEffectsNote({
   type,
   policy,
   entry,
@@ -203,7 +203,7 @@ export function SwitchEffectsNote({
  * asked only where per Occasion is on either side, or Rolling periods
  * start, stop or turn the other way.
  */
-export function CountingEffectsNote({
+function CountingEffectsNote({
   type,
   policy,
   entry,
@@ -262,3 +262,16 @@ export function CountingEffectsNote({
     countingEffectLines(effects[how], type.family),
   );
 }
+
+/**
+ * What the dialog's buttons would each do to what's already there of `type`:
+ * as it counts another way, and as it comes into or out of calendar days.
+ */
+export const EffectsNotes = (
+  props: React.ComponentProps<typeof CountingEffectsNote>,
+) => (
+  <>
+    <CountingEffectsNote {...props} />
+    <SwitchEffectsNote {...props} />
+  </>
+);
