@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
+import type { NewPolicyData } from "../../data/new-policy.server";
 import type { ListedPolicy, PolicySetup } from "../../data/policies-data";
 import type { PolicyPageData } from "../../data/policy-page.server";
 import { inheritsAmountsUnit, unitIn } from "../../lib/effective-policy";
@@ -23,18 +24,38 @@ const nothing: SetupDraft = {
 };
 
 /** A Policy page's data, from the Default's loader or a layer's. */
-type Loaded = PolicyPageData | { name: string; page?: PolicyPageData };
+type Loaded =
+  | PolicyPageData
+  | { name: string; page?: PolicyPageData; fresh?: NewPolicyData };
 
-/** The page data of the Policy at `href`, once loaded, or none for no `href`. */
-function usePolicyPage(href: string | undefined) {
+/** What the loader at `href` gives, once loaded, or none for no `href`. */
+function useLoaded(href: string | undefined) {
   const fetcher = useFetcher<Loaded>();
   const { load } = fetcher;
   useEffect(() => {
     if (href) void load(href);
   }, [href, load]);
-  const loaded = href ? fetcher.data : undefined;
+  return href ? fetcher.data : undefined;
+}
+
+/** The page data of the Policy at `href`, once loaded, or none for no `href`. */
+function usePolicyPage(href: string | undefined) {
+  const loaded = useLoaded(href);
   if (!loaded) return undefined;
   return "stack" in loaded ? loaded : loaded.page;
+}
+
+/**
+ * What a new Policy at `href` starts from, as first loaded: checking a
+ * dialog's fields loads it again, with other ids for the Types it would add.
+ */
+function useFresh(href: string): NewPolicyData | undefined {
+  const loaded = useLoaded(href);
+  const [fresh, setFresh] = useState<NewPolicyData>();
+  if (!fresh && loaded && "fresh" in loaded && loaded.fresh) {
+    setFresh(loaded.fresh);
+  }
+  return fresh;
 }
 
 /**
@@ -81,8 +102,8 @@ export const changeCount = (setup: SetupDraft) =>
 /**
  * The state of a Policy at `country`'s layer, or `accountId`'s in it, set
  * up in one go: the page of the Policy it sits under, the setup so far,
- * which setting's dialog is open, the Policy it was copied from, and the
- * submit that adds it, calling `onClose` once the action has added it.
+ * which setting's dialog is open, the template or the Policy it was started
+ * from, and the submit that adds it, calling `onClose` once the action has added it.
  */
 export function usePolicySetup({
   country,
@@ -104,6 +125,10 @@ export function usePolicySetup({
   const [copiedUnits, setCopiedUnits] = useState<CopiedUnits>();
   const [editing, setEditing] = useState<string>();
   const [sourceId, setSourceId] = useState<string>();
+  const [adopting, setAdopting] = useState(false);
+  const action = policyHref({ country, accountId });
+  const fresh = useFresh(action);
+  const template = adopting ? fresh?.template : undefined;
   const source = listed.find((policy) => policy.id === sourceId);
   const sourcePage = usePolicyPage(source && policyHref(source));
   // Until another Policy chosen has loaded, the page is still the last one's.
@@ -137,7 +162,13 @@ export function usePolicySetup({
     else if (submitted.current && refusal === undefined) onClose();
   }, [adding, refusal, onClose]);
 
-  const action = policyHref({ country, accountId });
+  /** Starts from `draft`, dropping any copy. */
+  const startFrom = (draft: SetupDraft) => {
+    setSourceId(undefined);
+    copiedFrom.current = undefined;
+    setSetup(draft);
+    setCopiedUnits(undefined);
+  };
 
   return {
     page,
@@ -148,16 +179,30 @@ export function usePolicySetup({
     /** Opens the dialog of `part`, a setting, a Type's id or its Steps (`stepsPart`). */
     edit: (part: string) => () => setEditing(part),
     stopEditing: () => setEditing(undefined),
+    /** What it starts from, once loaded. */
+    fresh,
+    /** The template it was started from, if it was. */
+    template,
+    /** Starts from the Country's template, its settings copied, dropping any copy. */
+    startFromTemplate: () => {
+      if (!fresh?.template) return;
+      const { leaveYear, holidays, timesheet, entries } = fresh.template.setup;
+      startFrom({ leaveYear, holidays, timesheet, entries });
+      setAdopting(true);
+    },
     sourceId,
-    setSourceId,
+    /** Starts from a copy of what the Policy with `id` sets, once loaded. */
+    copyFrom: (id: string | undefined) => {
+      if (adopting) startFrom(nothing);
+      setAdopting(false);
+      setSourceId(id);
+    },
     source,
     sourceLayer,
-    /** Starts from nothing again, dropping any copy. */
+    /** Starts from nothing again, dropping any copy or template. */
     startFromNothing: () => {
-      setSourceId(undefined);
-      copiedFrom.current = undefined;
-      setSetup(nothing);
-      setCopiedUnits(undefined);
+      startFrom(nothing);
+      setAdopting(false);
     },
     /** Sets `patch` and closes the dialog that set it. */
     set: (patch: Partial<SetupDraft>) => {
@@ -193,6 +238,10 @@ export function usePolicySetup({
           setup: JSON.stringify({
             ...setup,
             inheritedUnits: inheritedUnitsOf(setup, page?.stack ?? []),
+            ...(template && {
+              newTypes: template.setup.newTypes,
+              template: template.setup.template,
+            }),
           } satisfies PolicySetup),
         },
         { method: "post", action },

@@ -59,8 +59,8 @@ const stepFamilies: Partial<Record<number, Family>> = {
 
 /**
  * Adds the Policy at `country`'s layer, or `accountId`'s in it, set up in
- * one go: a wizard that starts from nothing or from what another Policy
- * sets itself, then takes its Leave year, Holidays and Timesheet, then its
+ * one go: a wizard that starts from nothing, from the Country's template or
+ * from what another Policy sets itself, then takes its Leave year, Holidays and Timesheet, then its
  * Leave and Absence Types, each Kept from the Policy above, Changed in
  * the real dialog's fields, which the action checks as each is done, or,
  * in a Country Policy, Withdrawn; then reviews the changes and adds it,
@@ -87,8 +87,11 @@ export function PolicySetupWizard({
     editing,
     edit,
     stopEditing,
+    fresh,
+    template,
+    startFromTemplate,
     sourceId,
-    setSourceId,
+    copyFrom,
     source,
     sourceLayer,
     startFromNothing,
@@ -105,9 +108,17 @@ export function PolicySetupWizard({
 
   const parentStack = page?.stack ?? [];
   const parentName = parentStack.at(-1)?.name ?? "Default";
-  const types = (page?.types ?? []).filter((type) => !type.archived);
+  // With those a template adds, in their places by name.
+  const everyType = [
+    ...(page?.types ?? []),
+    ...(template?.setup.newTypes ?? []).map((type) => ({
+      ...type,
+      archived: false,
+    })),
+  ].sort((a, b) => a.name.localeCompare(b.name));
+  const types = everyType.filter((type) => !type.archived);
   const typeName = (typeId: string) =>
-    page?.types.find((type) => type.id === typeId)?.name;
+    everyType.find((type) => type.id === typeId)?.name;
   const unitNote = (typeId: string) =>
     copiedUnitNote(copiedUnits, typeId, parentStack, parentName);
   const policy: GridLayer = {
@@ -118,6 +129,7 @@ export function PolicySetupWizard({
     name: title,
     standardDay: null,
     fullTimeWeek: null,
+    template: null,
     ...setup,
   };
   const stack = [...parentStack, policy];
@@ -219,12 +231,16 @@ export function PolicySetupWizard({
             {step === 0 && (
               <StartStep
                 parentName={parentName}
+                title={title}
+                template={fresh?.template}
+                adopting={template !== undefined}
+                onTemplate={startFromTemplate}
                 sources={sources}
                 sourceId={sourceId}
                 source={source}
                 sourceLayer={sourceLayer}
                 setup={setup}
-                onSource={setSourceId}
+                onSource={copyFrom}
                 onNothing={startFromNothing}
               />
             )}
@@ -262,6 +278,7 @@ export function PolicySetupWizard({
               <ReviewStep
                 title={title}
                 setup={setup}
+                reaches={fresh?.reaches}
                 inherited={{
                   leaveYear: inheritedLeaveYear,
                   holidays: inheritedHolidays,

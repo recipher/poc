@@ -22,9 +22,12 @@ import type { GridLayer } from "../policy-grid";
 
 /**
  * A setup as the wizard holds it: the units its Types leave to the layers
- * above are said only as it's added.
+ * above, and what comes with a template, are said only as it's added.
  */
-export type SetupDraft = Omit<PolicySetup, "inheritedUnits">;
+export type SetupDraft = Omit<
+  PolicySetup,
+  "inheritedUnits" | "newTypes" | "template"
+>;
 
 /**
  * The Types whose unit a copy set itself, by id, each with the unit, as the

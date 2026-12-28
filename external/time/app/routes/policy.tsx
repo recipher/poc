@@ -8,6 +8,7 @@ import {
   formValues,
   policyAction,
 } from "../data/policy-actions.server";
+import { newPolicyData } from "../data/new-policy.server";
 import { policiesDataContext } from "../data/policies.server";
 import type { PoliciesData } from "../data/policies-data";
 import { policyPageData, viewOf } from "../data/policy-page.server";
@@ -49,7 +50,9 @@ async function layerOf(
 
 /**
  * A Country Policy's or an Account Policy's page, by its layer, in the
- * view its address asks for, or that there's none there yet. A Country's
+ * view its address asks for, or that there's none there yet, with what
+ * setting one up starts from: how many Workers it would reach, and its
+ * Country's template, if there is one and it's a Country Policy. A Country's
  * code in lower case goes to its address in capitals.
  */
 export async function loader({ request, context, params }: Route.LoaderArgs) {
@@ -62,7 +65,13 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
   }
   const policy = await policies.policyAt(layer.country, layer.accountId);
   const name = policyName(layer, layer.accountName);
-  if (!policy) return { name, page: undefined };
+  if (!policy) {
+    return {
+      name,
+      page: undefined,
+      fresh: await newPolicyData(policies, layer),
+    };
+  }
   return {
     name,
     page: await policyPageData(
