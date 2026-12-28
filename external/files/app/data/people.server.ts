@@ -4,10 +4,16 @@
 // were instead.
 import type { Author } from "@poc/db";
 import { type EmailChangedDetail, toEmailKey } from "@poc/events";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { clearCachedLists } from "./cached-lists.server.ts";
+
+/** `people.known_emails` with `emails` added, each held once. */
+const knownWith = (...emails: string[]) =>
+  sql<string[]>`array(
+    select distinct unnest(people.known_emails || people.email || ${emails}::text[])
+  )`;
 
 /**
  * Keeps `user`'s row, as they use Files: adds it the first time, and
@@ -32,10 +38,11 @@ export async function recordUse(db: Kysely<DB>, user: Author): Promise<void> {
   }
   await db
     .insertInto("people")
-    .values({ id, name, email })
+    .values({ id, name, email, knownEmails: [email] })
     .onConflict((oc) =>
       oc.column("id").doUpdateSet((eb) => ({
         name,
+        knownEmails: knownWith(email),
         email: eb
           .case()
           .when("people.previousEmail", "=", email)
@@ -50,7 +57,8 @@ export async function recordUse(db: Kysely<DB>, user: Author): Promise<void> {
 /**
  * Applies Settings' `Email changed`: moves the row of the person, if they
  * have used Files, to their new email, unless a later change already has,
- * and clears the cached lists of both emails.
+ * keeps both as emails they've had, whichever came last, and clears the
+ * cached lists of both.
  */
 export async function receiveEmailChanged(
   db: Kysely<DB>,
@@ -58,6 +66,11 @@ export async function receiveEmailChanged(
 ): Promise<void> {
   const changedAt = new Date(at);
   await db.transaction().execute(async (trx) => {
+    await trx
+      .updateTable("people")
+      .set({ knownEmails: knownWith(toEmailKey(from), toEmailKey(to)) })
+      .where("id", "=", userId)
+      .execute();
     await trx
       .updateTable("people")
       .set({ email: to, previousEmail: from, emailChangedAt: changedAt })

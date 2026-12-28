@@ -1,15 +1,18 @@
 import { testDb } from "@poc/db/testing";
 import { administratorGrants } from "@poc/fga/testing";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import type { GuardDutyResult } from "../data/guardduty.server";
 import { end as checkingEnded } from "../test/checked";
 import {
+  counterparty,
   filesDataOf,
   memberGrants,
   oliver,
+  ownGrants,
+  person,
   sent,
   testUser,
 } from "../test/data";
@@ -161,4 +164,34 @@ it("says when it became Available, by nobody", async () => {
   const happened = await screen.findByRole("region", { name: "What happened" });
   expect(happened).toHaveTextContent(/Available$/);
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("has an Administrator give one with no Legal Entity to a team", async () => {
+  const arrived = await sent(
+    filesDataOf(db, storage, {
+      user: person("Hannah"),
+      grants: ownGrants("Hannah Price"),
+    }),
+    { recipient: { from: counterparty("Hannah Price"), legalEntityId: null } },
+  );
+  renderAt(`/transfers/${arrived}`, {
+    db,
+    storage,
+    grants: administratorGrants(),
+  });
+
+  expect(
+    await screen.findByText(/^Nobody on our side can read the message/),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("combobox", { name: "Give to" }));
+  fireEvent.click(
+    await screen.findByRole("option", { name: "UK Payroll Team" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Give to this team" }));
+
+  expect(
+    await screen.findByText(`Given to UK Payroll Team by ${testUser.name}`),
+  ).toBeVisible();
+  // Which it can still be moved from.
+  expect(screen.getByRole("combobox", { name: "Move to" })).toBeVisible();
 });

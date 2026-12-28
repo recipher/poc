@@ -39,7 +39,7 @@ test("an Administrator signs out, back to the stub's sign-in", async ({
   ).toBeVisible();
 });
 
-test.describe("a Worker, who may not use Files yet", () => {
+test.describe("someone on neither side", () => {
   test.use({ user: "will" });
 
   test("is refused", async ({ page }) => {

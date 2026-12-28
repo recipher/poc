@@ -3,8 +3,9 @@
 // they aren't running, makes the `files-e2e` store up to date with the
 // platform's model, empties it and seeds it, with alice its only
 // Administrator and olivia a member of an Operations team, as Entities would
-// write her (ADR 0109), and the Worker she sends to the owner of his own
-// record, as Worker would, then writes its ids for Playwright's config. Playwright
+// write her (ADR 0109), the Worker she sends to the owner of his own
+// record, as Worker would, and paula a Payroll manager, as Account would, with
+// Files shown to both (ADR 0111), then writes its ids for Playwright's config. Playwright
 // starts its web servers before any global setup, and Files needs the
 // store's id when it starts. Runs under `tsx`.
 //
@@ -18,6 +19,7 @@ import {
   fgaFile,
   fgaStore,
   operationsTeam,
+  otherRecipient,
   recipient,
   users,
 } from "./config.ts";
@@ -25,9 +27,10 @@ import {
 await up();
 const link = await resetLocalStore(fgaStore, [users.alice.email]);
 
-// olivia's membership, Files for her, and the Worker's own record, written through the local
+// Who is on each side, and Files for them, written through the local
 // OpenFGA's API, which takes no credentials.
 const olivia = `user:${users.olivia.email}`;
+const paula = `user:${users.paula.email}`;
 const team = `operations_team:${operationsTeam.id}`;
 const written = await fetch(`${link.apiUrl}/stores/${link.storeId}/write`, {
   method: "POST",
@@ -44,6 +47,19 @@ const written = await fetch(`${link.apiUrl}/stores/${link.storeId}/write`, {
           relation: "owner",
           object: `worker:${recipient.id}`,
         },
+        // Files for every Worker and Account Owner, as one tuple.
+        {
+          user: `user:${recipient.email}`,
+          relation: "member",
+          object: "app:worker",
+        },
+        { user: "app:worker", relation: "viewer_app", object: "app:files" },
+        {
+          user: paula,
+          relation: "payroll_manager",
+          object: `account:${otherRecipient.id}`,
+        },
+        { user: paula, relation: "payroll_manager", object: "app:files" },
       ],
     },
   }),

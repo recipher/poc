@@ -136,6 +136,7 @@ export interface People {
   email: string;
   emailChangedAt: Timestamp | null;
   id: string;
+  knownEmails: Generated<string[]>;
   name: string;
   previousEmail: string | null;
 }

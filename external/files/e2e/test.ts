@@ -16,7 +16,7 @@ export async function signIn(context: BrowserContext, user: UserName) {
 
 /**
  * Playwright's `test`, signed in at the stub as `alice`, an Administrator,
- * by default; `test.use({ user: "will" })` signs in as Will, a Worker.
+ * by default; `test.use({ user: "will" })` signs in as Will, whom Files refuses.
  * Each test's browser context gets its own stub session, and Files then
  * signs in through the real redirects, with no form.
  */

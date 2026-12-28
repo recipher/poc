@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "sst dev",
-    "dev:isolated": "sst shell --target Files -- env POC_ISOLATED=1 APP_URL=http://files.poc.localhost:5186 tsx scanner/run.ts react-router dev",
+    "dev:isolated": "sst shell --target Files -- env POC_ISOLATED=1 APP_URL=http://files.poc.localhost:5186 sh -c 'tsx scripts/let-outsiders-in.ts && exec tsx scanner/run.ts react-router dev'",
     "deploy": "sst deploy",
     "deploy:qa": "sst deploy --stage qa",
     "secrets:set": "bash scripts/set-secrets.sh",

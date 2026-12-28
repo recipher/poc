@@ -116,7 +116,7 @@ export const sendRefusals = {
   senderArchived:
     "Your record here is archived, so nothing new can be sent. You keep what you already have.",
   senderNotConnected:
-    "You’re no longer connected to this legal entity, so nothing new can be sent about it.",
+    "You’re not connected to a legal entity these files could be about, so nothing new can be sent.",
   legalEntityNeeded: "Choose which legal entity these files are about.",
   payrollToWorker:
     "A payroll input or payroll result can’t go to a worker, as it usually covers many people.",

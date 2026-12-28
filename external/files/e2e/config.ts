@@ -42,12 +42,16 @@ export const shellClientId = "poc-e2e-shell";
 /**
  * The stub's Users, who sign in without a password: alice is an
  * Administrator, in the suite's FGA store, in no Operations team, olivia a
- * member of `operationsTeam`, and will a Worker, who may not use Files. Keyed by id, their ID tokens' `sub`. FGA alone decides who
+ * member of `operationsTeam`, oliver the Worker she sends to, paula a Payroll
+ * manager of `otherRecipient`, and will in nobody's records, so he may not
+ * use Files. Keyed by id, their ID tokens' `sub`. FGA alone decides who
  * may use Files, and the Isolated navigation.
  */
 export const users = {
   alice: { name: "Alice Martin", email: "alice@example.com" },
   olivia: { name: "Olivia Marsh", email: "olivia@example.com" },
+  oliver: { name: "Oliver Bennett", email: "oliverbennett@recipher.co.uk" },
+  paula: { name: "Paula Grant", email: "paulagrant@recipher.co.uk" },
   will: { name: "Will Turner", email: "will@example.com" },
 } as const;
 
@@ -68,7 +72,10 @@ export const recipient = {
  * Whom `sendTextFile` sends to instead, an Account Files seeds: `send.spec.ts`
  * is warned that nothing was ever sent to `recipient`, whatever runs beside it.
  */
-export const otherRecipient = { name: "Acme Construction" };
+export const otherRecipient = {
+  id: "01KH2DJ200SHCYE5YWRWCEN6CD",
+  name: "Acme Construction",
+};
 
 export type UserName = keyof typeof users;
 

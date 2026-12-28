@@ -1,0 +1,182 @@
+import { testDb } from "@poc/db/testing";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { DB } from "../../db/types.ts";
+import {
+  counterparty,
+  filesDataOf,
+  legalEntityId,
+  ownGrants,
+  person,
+} from "../test/data";
+import { madeUp } from "../test/made-up";
+import {
+  contextOf,
+  location,
+  renderAt,
+  type RenderOptions,
+} from "../test/render";
+import { testStorage } from "../test/storage";
+import { action as uploadsAction } from "./transfer-uploads";
+
+const db = await testDb<DB>();
+const storage = await testStorage();
+
+/** Opens the form as one of the seeded Counterparties `names`' own people. */
+function openAs(...names: string[]): RenderOptions {
+  const options = {
+    db,
+    storage,
+    user: person("Sam"),
+    grants: ownGrants(...names),
+  };
+  vi.stubGlobal("fetch", (path: string, init: RequestInit) =>
+    uploadsAction({
+      request: new Request(`http://localhost:3000${path}`, init),
+      context: contextOf(options),
+    } as never),
+  );
+  renderAt("/your-files/send", options);
+  return options;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const send = () => screen.getByRole("button", { name: "Send" });
+
+async function pick(label: string, option: string) {
+  fireEvent.click(await screen.findByRole("combobox", { name: label }));
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+}
+
+/** Fills in what every send needs. */
+async function fill(title: string) {
+  fireEvent.change(await screen.findByLabelText("Files"), {
+    target: { files: [new File([madeUp("hours.csv")], "hours.csv")] },
+  });
+  fireEvent.keyDown(
+    screen.getByRole("combobox", { name: "What hours.csv is" }),
+    { key: "Enter" },
+  );
+  fireEvent.click(await screen.findByRole("option", { name: "Payroll input" }));
+  fireEvent.change(screen.getByLabelText("Title"), {
+    target: { value: title },
+  });
+}
+
+async function pressSend() {
+  await waitFor(() => expect(send()).toBeEnabled());
+  fireEvent.click(send());
+}
+
+describe("sending to us", () => {
+  it("takes one step, and shows it on their page being checked", async () => {
+    const options = openAs("Oliver Bennett");
+
+    // Their only Legal Entity, so there's nothing to choose.
+    expect(await screen.findByText("UK Payroll Team")).toBeVisible();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    await fill("My hours");
+    await pressSend();
+
+    const mine = await screen.findByRole("article", { name: "My hours" });
+    expect(location()).toBe("/your-files");
+    expect(within(mine).getByText("Checking")).toBeVisible();
+    const { transfers } = await filesDataOf(
+      db,
+      storage,
+      options,
+    ).listOwnTransfers("in");
+    expect(transfers).toMatchObject([
+      { title: "My hours", legalEntity: "Acme Construction Ltd" },
+    ]);
+  });
+
+  it("asks which Legal Entity of someone with several", async () => {
+    const options = openAs("Harbour Property Group");
+    await fill("Two companies");
+    await waitFor(() => expect(screen.queryByText("Checking…")).toBeNull());
+    expect(send()).toBeDisabled();
+
+    await pick("Legal entity", "Harbour Property Group Ltda.");
+    expect(screen.getByText("Portugal Payroll Team")).toBeVisible();
+    await pressSend();
+
+    await screen.findByRole("article", { name: "Two companies" });
+    const { transfers } = await filesDataOf(
+      db,
+      storage,
+      options,
+    ).listOwnTransfers("in");
+    expect(transfers).toMatchObject([
+      { legalEntity: "Harbour Property Group Ltda." },
+    ]);
+  });
+
+  it("asks whom it's for of someone with several Counterparties", async () => {
+    openAs("Hannah Price", "Lohnwerk GmbH");
+
+    await pick("Who are you sending for?", "Lohnwerk GmbH (Payroll provider)");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "You’re not connected to a legal entity",
+    );
+    expect(send()).toBeDisabled();
+
+    // Connected to none, so it waits for an Administrator.
+    await pick("Who are you sending for?", "Hannah Price (Worker)");
+    expect(screen.getByText("our operations team")).toBeVisible();
+    await fill("My contract");
+    await pressSend();
+    await screen.findByRole("article", { name: "My contract" });
+  });
+
+  it("says why when it's refused on Send", async () => {
+    openAs("Callum Reid");
+    await fill("Too late");
+    await db
+      .updateTable("workerCopies")
+      .set({ archived: true })
+      .where("id", "=", counterparty("Callum Reid").id)
+      .execute();
+    await pressSend();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Your record here is archived",
+    );
+    expect(location()).toBe("/your-files/send");
+  });
+
+  it("offers nothing to someone who's nobody's", async () => {
+    openAs();
+
+    expect(
+      await screen.findByText(
+        "You don’t exchange files with our operations teams.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole("form")).toBeNull();
+  });
+});
+
+it("never sends the page a Legal Entity or team that isn't theirs", async () => {
+  const { loader } = await import("./send-to-us");
+  const told = await loader({
+    context: contextOf({
+      db,
+      storage,
+      user: person("Sam"),
+      grants: ownGrants("Oliver Bennett"),
+    }),
+  } as never);
+
+  expect(told.choices.flatMap(({ legalEntities }) => legalEntities)).toEqual([
+    {
+      id: legalEntityId("Acme Construction Ltd"),
+      name: "Acme Construction Ltd",
+      operationsTeam: "UK Payroll Team",
+    },
+  ]);
+});

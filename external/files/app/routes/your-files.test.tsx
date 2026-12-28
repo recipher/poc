@@ -1,0 +1,242 @@
+import { testDb } from "@poc/db/testing";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { DB } from "../../db/types.ts";
+import { available, end } from "../test/checked";
+import {
+  counterparty,
+  filesDataOf,
+  memberGrants,
+  oliver,
+  ownGrants,
+  person,
+  sent,
+  testUser,
+} from "../test/data";
+import { contextOf, location, renderAt } from "../test/render";
+import { testStorage } from "../test/storage";
+import { loader as sectionsLoader } from "./sections";
+import { loader, meta } from "./your-files";
+
+const db = await testDb<DB>();
+const storage = await testStorage();
+const own = {
+  db,
+  storage,
+  user: person("Oliver"),
+  grants: ownGrants("Oliver Bennett"),
+};
+const asOliver = filesDataOf(db, storage, own);
+const fromOliver = {
+  from: counterparty("Oliver Bennett"),
+  legalEntityId: oliver.legalEntityId,
+};
+
+const list = (name: string) => screen.findByRole("region", { name });
+
+beforeEach(async () => {
+  // Each test's Transfers alone.
+  await db.updateTable("transfers").set({ counterpartyId: "nobody" }).execute();
+});
+
+describe("a Counterparty's page", () => {
+  it("is where Files opens for them, with what's for them and what they sent", async () => {
+    await available(db, storage, { title: "November pay", message: "Yours" });
+    await sent(asOliver, { recipient: fromOliver, title: "My passport" });
+    renderAt("/", own);
+
+    const forYou = within(await list("For you"));
+    expect(location()).toBe("/your-files");
+    expect(forYou.getByRole("article", { name: "November pay" })).toBeVisible();
+    expect(forYou.getByText(/^From UK Payroll Team ·/)).toBeVisible();
+    expect(forYou.getByText("Yours")).toBeVisible();
+    expect(
+      forYou.getByRole("button", { name: "Download payslip.pdf" }),
+    ).toBeVisible();
+
+    const youSent = within(await list("You sent"));
+    expect(youSent.getByRole("article", { name: "My passport" })).toBeVisible();
+    expect(
+      youSent.getByText(/^To UK Payroll Team, sent by Oliver ·/),
+    ).toBeVisible();
+    expect(youSent.getByText("We’re checking these files")).toBeVisible();
+    expect(youSent.queryByRole("button", { name: /^Download/ })).toBeNull();
+
+    // Nothing else to go to but sending.
+    expect(screen.queryByRole("navigation", { name: "Sections" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Send files" })).toHaveAttribute(
+      "href",
+      "/your-files/send",
+    );
+    expect(screen.queryByText(testUser.name)).toBeNull();
+  });
+
+  it("is never titled by a Transfer", () => {
+    expect(meta()).toEqual([{ title: "Your files" }]);
+  });
+
+  it("says why what they sent was Refused, and to send it again", async () => {
+    const id = await sent(asOliver, { recipient: fromOliver });
+    await end(db, storage, id, "THREATS_FOUND", "payslip.pdf");
+    renderAt("/your-files", own);
+
+    const notice = await screen.findByRole("alert");
+    expect(notice).toHaveTextContent("payslip.pdf: It contains malware.");
+    expect(notice).toHaveTextContent("send them all again");
+  });
+
+  it("goes by File kinds for one Recalled, whose name is hidden", async () => {
+    const { id } = await available(db, storage, {
+      title: "Someone else’s",
+      holding: { "a.pdf": "payslip", "b.pdf": "payslip", "c.pdf": "other" },
+    });
+    await db
+      .updateTable("transfers")
+      .set({ status: "recalled" })
+      .where("id", "=", id)
+      .execute();
+    renderAt("/your-files", own);
+
+    const recalled = await screen.findByRole("article", {
+      name: "2 payslips, 1 other file",
+    });
+    expect(within(recalled).getAllByText("File name hidden")).toHaveLength(3);
+    expect(within(recalled).queryByRole("button")).toBeNull();
+    expect(screen.queryByText("Someone else’s")).toBeNull();
+  });
+
+  it("pages each list on its own", async () => {
+    for (let i = 1; i <= 11; i++) {
+      await sent(asOliver, { recipient: fromOliver, title: `No. ${i}` });
+    }
+    renderAt("/your-files", own);
+
+    const pages = within(
+      await screen.findByRole("navigation", { name: "Pages of You sent" }),
+    );
+    expect(screen.queryByRole("article", { name: "No. 1" })).toBeNull();
+    fireEvent.click(pages.getByRole("link", { name: "Next page" }));
+
+    expect(await screen.findByRole("article", { name: "No. 1" })).toBeVisible();
+    expect(location()).toBe("/your-files?you-sent=2");
+  });
+
+  it("says whose each is, for someone with several Counterparties", async () => {
+    await available(db, storage, { title: "November pay" });
+    renderAt("/your-files", {
+      ...own,
+      grants: ownGrants("Oliver Bennett", "Brightside Homes"),
+    });
+
+    expect(
+      await screen.findByText(
+        "For Oliver Bennett · About Acme Construction Ltd",
+      ),
+    ).toBeVisible();
+  });
+
+  it("is a Section beside our staff's for someone on both sides", async () => {
+    renderAt("/", {
+      ...own,
+      grants: { ...own.grants, ...memberGrants("UK Payroll Team") },
+    });
+
+    const sections = within(
+      await screen.findByRole("navigation", { name: "Sections" }),
+    );
+    expect(screen.getByRole("link", { name: "Send files" })).toHaveAttribute(
+      "href",
+      "/transfers/new",
+    );
+    fireEvent.click(sections.getByRole("link", { name: "Your files" }));
+
+    await list("For you");
+    expect(screen.getByRole("link", { name: "Send files" })).toHaveAttribute(
+      "href",
+      "/your-files/send",
+    );
+  });
+});
+
+describe("what the server sends", () => {
+  /** Every loader the page runs, as its answer goes to the browser. */
+  const sentTo = async (options: Parameters<typeof contextOf>[0]) => {
+    const args = {
+      url: new URL("http://localhost:3000/your-files"),
+      context: contextOf(options),
+    } as never;
+    return JSON.stringify([await sectionsLoader(args), await loader(args)]);
+  };
+
+  it("holds none of our people's names or emails, nor one that's Checking", async () => {
+    const { files } = await available(db, storage, { title: "November pay" });
+    await filesDataOf(db, storage).download(
+      { fileId: files["payslip.pdf"]!, side: "operations_team" },
+      { networkAddress: "203.0.113.7", browser: "Ours" },
+    );
+    const checking = await sent(filesDataOf(db, storage), { title: "Secret" });
+
+    const told = await sentTo(own);
+
+    expect(told).toContain("November pay");
+    for (const ours of [
+      testUser.name,
+      testUser.email,
+      testUser.id,
+      "203.0.113.7",
+      "Secret",
+      checking,
+    ]) {
+      expect(told).not.toContain(ours);
+    }
+  });
+
+  it("holds nothing for someone who has left, nor for an Account of its Workers", async () => {
+    await available(db, storage, { title: "November pay" });
+    await sent(asOliver, { recipient: fromOliver, title: "My passport" });
+
+    for (const grants of [{}, ownGrants("Acme Construction")]) {
+      expect(await sentTo({ ...own, grants })).not.toMatch(
+        /November pay|passport|payslip/,
+      );
+    }
+  });
+});
+
+describe("our staff's pages, to a Counterparty", () => {
+  it("don't hold a Transfer that's for them, which has no page", async () => {
+    const { id } = await available(db, storage);
+    renderAt(`/transfers/${id}`, own);
+
+    expect(await screen.findByRole("heading", { name: "404" })).toBeVisible();
+  });
+
+  it("don't let them send to anyone", async () => {
+    renderAt("/transfers/new", own);
+
+    expect(
+      await screen.findByText(
+        "Only members of an operations team can send files.",
+      ),
+    ).toBeVisible();
+  });
+});
+
+it("says so to someone who exchanges files with nobody", async () => {
+  renderAt("/", { ...own, grants: {} });
+
+  expect(
+    await screen.findByText(
+      "You don’t exchange files with our operations teams.",
+    ),
+  ).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Send files" })).toBeNull();
+});
+
+it("says it couldn't check when FGA doesn't answer", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  renderAt("/your-files", { ...own, unavailable: true });
+
+  expect(await screen.findByRole("heading", { name: "503" })).toBeVisible();
+});
