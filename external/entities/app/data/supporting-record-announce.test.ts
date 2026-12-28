@@ -166,6 +166,7 @@ describe("announcing Payroll providers", () => {
           country: "IE",
           region: null,
           members: [],
+          overseasBasis: null,
           archived: false,
           version: 1,
           updatedAt: iso,

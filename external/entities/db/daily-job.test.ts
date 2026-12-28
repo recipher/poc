@@ -10,6 +10,7 @@ import { sql } from "kysely";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createEntitiesData } from "../app/data/legal-entities.server.ts";
+import { noOverseasBasis } from "../app/data/overseas-basis.server.ts";
 import { dailyJob } from "./daily-job.ts";
 import type { DB } from "./types.ts";
 
@@ -36,6 +37,7 @@ const data = createEntitiesData(db, alice, publisher, {
 beforeEach(async () => {
   vi.spyOn(console, "log").mockImplementation(() => {});
   await owner.deleteFrom("payrollProviderMembers").execute();
+  await owner.updateTable("payrollProviders").set(noOverseasBasis).execute();
   await owner.deleteFrom("outbox").execute();
   publisher.published.length = 0;
   writer.failing = false;
@@ -259,6 +261,121 @@ describe("EntitiesDailyJob announces memberships ending", () => {
     await run("2027-07-02");
 
     expect(reminders()).toHaveLength(1);
+  });
+});
+
+describe("EntitiesDailyJob announces Overseas bases due for review", () => {
+  const reviewDate = "2027-12-01";
+  const due = () =>
+    publisher.published
+      .splice(0)
+      .filter(({ detailType }) => detailType === "Overseas basis review due");
+
+  /** Records one on the provider with `id`, on `recordedOn`. */
+  async function record(id: string, reviewDate: string, recordedOn: string) {
+    day = recordedOn;
+    const recorded = await data.recordOverseasBasis(id, {
+      kind: "idta",
+      reference: "SECRET-REFERENCE",
+      note: "SECRET-NOTE",
+      country: "IE",
+      reviewDate,
+    });
+    if (!recorded.ok) throw new Error(recorded.failure);
+    publisher.published.length = 0;
+  }
+
+  it("30 and 7 days before, each once, without its reference or note", async () => {
+    const { id, name } = await providerOf({});
+    await record(id, reviewDate, "2027-01-01");
+
+    await run("2027-10-31");
+    expect(due()).toEqual([]);
+
+    await run("2027-11-01");
+    const sent = due();
+    expect(sent).toEqual([
+      {
+        source: "poc.entities",
+        detailType: "Overseas basis review due",
+        detail: {
+          id: expect.any(String),
+          by: SYSTEM,
+          payrollProviderId: id,
+          payrollProviderName: name,
+          overseasBasis: { country: "IE", reviewDate },
+        },
+      },
+    ]);
+    detailSchemas["Overseas basis review due"].schema.parse(sent[0]!.detail);
+
+    for (const quiet of ["2027-11-01", "2027-11-02", "2027-11-23"]) {
+      await run(quiet);
+      expect(due()).toEqual([]);
+    }
+    await run("2027-11-24");
+    expect(due()).toHaveLength(1);
+    await run("2027-11-25");
+    await run(reviewDate);
+    expect(due()).toEqual([]);
+    // No Change: only the one that recorded it.
+    const { changes } = await data.listPayrollProviderChanges(id);
+    expect(changes[0]!.by).toMatchObject({ name: "Alice" });
+  });
+
+  it("late, if it missed the day, but only the last once within 7 days, and none once it's over", async () => {
+    const { id } = await providerOf({});
+    await record(id, reviewDate, "2027-01-01");
+
+    await run("2027-11-28");
+    expect(due()).toHaveLength(1);
+    await run("2027-11-29");
+    expect(due()).toEqual([]);
+
+    const other = await providerOf({});
+    await record(other.id, reviewDate, "2027-01-01");
+    await run("2027-12-02");
+    expect(due()).toEqual([]);
+  });
+
+  it("again for a new review date, but not for a corrected note", async () => {
+    const { id } = await providerOf({});
+    await record(id, reviewDate, "2027-01-01");
+    await run("2027-11-01");
+    expect(due()).toHaveLength(1);
+
+    day = "2027-11-01";
+    await data.recordOverseasBasis(id, {
+      kind: "idta",
+      reference: "SECRET-REFERENCE",
+      note: "Corrected",
+      country: "IE",
+      reviewDate,
+    });
+    await run("2027-11-02");
+    expect(due()).toEqual([]);
+
+    await record(id, "2028-10-01", "2027-11-02");
+    await run("2027-11-24");
+    expect(due()).toEqual([]);
+    await run("2028-09-01");
+    expect(due()).toHaveLength(1);
+  });
+
+  it("not for an Archived provider until it's restored, nor one that was removed", async () => {
+    const { id } = await providerOf({});
+    await record(id, reviewDate, "2027-01-01");
+    await data.archivePayrollProvider(id);
+    await run("2027-11-01");
+    expect(due()).toEqual([]);
+
+    await data.restorePayrollProvider(id);
+    await run("2027-11-02");
+    expect(due()).toHaveLength(1);
+
+    await data.removeOverseasBasis(id);
+    await run("2027-11-24");
+    expect(due()).toEqual([]);
   });
 });
 

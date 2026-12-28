@@ -180,3 +180,46 @@ test("an Administrator lists a Payroll provider's domain and adds a member, whos
   ).toBeVisible();
   await expectAccess(false);
 });
+
+test("an Administrator records a Payroll provider's Overseas basis, and a new Country removes it, saying so first", async ({
+  page,
+}) => {
+  await open(page, `${entitiesUrl}/providers/new`);
+  const providerForm = page.getByRole("region", {
+    name: "Selected payroll provider",
+  });
+  await providerForm.getByLabel("Name").fill("Overseas Journey Payroll");
+  await providerForm.getByRole("radio", { name: "External" }).check();
+  await providerForm.getByRole("combobox", { name: "Country" }).click();
+  await page.getByRole("option", { name: "Ireland" }).click();
+  await providerForm.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Added Overseas Journey Payroll")).toBeVisible();
+
+  await page.getByRole("link", { name: "Overseas basis" }).click();
+  await expect(page.getByText("None is recorded, so files")).toBeVisible();
+  const form = page.getByRole("form", { name: "Overseas basis" });
+  await form.getByRole("combobox", { name: "Legal ground" }).click();
+  await page
+    .getByRole("option", { name: "UK international data transfer agreement" })
+    .click();
+  await form.getByLabel("Reference").fill("DPA-14");
+  await form.getByLabel("Review date").click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Today/ })
+    .click();
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved the overseas basis of")).toBeVisible();
+  await expect(page.getByText("In force until the end of")).toBeVisible();
+
+  await page.getByRole("link", { name: "Edit", exact: true }).click();
+  await providerForm.getByRole("combobox", { name: "Country" }).click();
+  await page.getByRole("option", { name: "Germany" }).click();
+  await expect(
+    page.getByText("Changing the country removes the overseas basis"),
+  ).toBeVisible();
+  await providerForm.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved Overseas Journey Payroll")).toBeVisible();
+  await page.getByRole("link", { name: "Overseas basis" }).click();
+  await expect(page.getByText("None is recorded, so files")).toBeVisible();
+});

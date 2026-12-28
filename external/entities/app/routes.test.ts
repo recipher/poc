@@ -126,6 +126,15 @@ describe("Entities' routes", () => {
       ],
     ],
     [
+      "/providers/01KJ4M8Z2B3W5Q6R7T8V9PP004/overseas-basis",
+      [
+        "routes/sections.tsx",
+        "routes/payroll-providers.tsx",
+        "routes/payroll-provider.tsx",
+        "routes/payroll-provider-overseas-basis.tsx",
+      ],
+    ],
+    [
       "/providers/01KJ4M8Z2B3W5Q6R7T8V9PP001/changes",
       [
         "routes/sections.tsx",

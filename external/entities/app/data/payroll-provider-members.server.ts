@@ -128,7 +128,7 @@ export function createPayrollProviderMembersData(
   { writer, ownDomains, today = todayInUk }: MemberOptions,
 ): PayrollProviderMembersData {
   const writes = { author, publisher, writer };
-  const changing = <Refusal>(
+  const changing = <Refusal extends { ok: false }>(
     id: string,
     change: Parameters<typeof changingProvider<Refusal>>[3],
   ) => changingProvider<Refusal>(db, id, writes, change);
@@ -403,7 +403,7 @@ interface ProviderState extends PayrollProviderMembership {
 }
 
 /** `changingMembers`, for the Payroll provider with `id`. */
-function changingProvider<Refusal = never>(
+function changingProvider<Refusal extends { ok: false } = never>(
   db: Kysely<DB>,
   id: string,
   how: MembersChange,

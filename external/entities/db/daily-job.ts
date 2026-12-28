@@ -1,8 +1,9 @@
 // `EntitiesDailyJob`'s Lambda handler, as `entities_app`, at ten past
 // midnight UTC every day (`infra/daily-job.ts`), once the day has begun in
 // the UK too: ends the Payroll provider memberships whose day has come and
-// announces those ending within 14 days (ADR 0110), then drains the tuple
-// outbox to FGA and the outbox to the platform's Bus. While Entities, or
+// announces those ending within 14 days (ADR 0110), announces the Overseas
+// bases due for review (ADR 0118), then drains the tuple outbox to FGA and
+// the outbox to the platform's Bus. While Entities, or
 // the suite, is under Maintenance (ADR 0048), it skips its run, and the
 // next day's makes it up.
 import { writerPaused } from "@poc/auth/maintenance";
@@ -14,6 +15,7 @@ import type { Kysely } from "kysely";
 import { Resource } from "sst";
 
 import { entitiesTuples } from "../app/data/entities-tuples.server.ts";
+import { announceOverseasBasisReviews } from "../app/data/overseas-basis.server.ts";
 import {
   announceMembershipsEnding,
   endPayrollProviderMemberships,
@@ -50,6 +52,8 @@ const steps: ((run: Run) => Promise<string>)[] = [
     `ended ${await endPayrollProviderMemberships(db, { publisher, writer }, today)} Payroll provider memberships`,
   async ({ db, today }) =>
     `announced memberships ending at ${await announceMembershipsEnding(db, today)} Payroll providers`,
+  async ({ db, today }) =>
+    `announced ${await announceOverseasBasisReviews(db, today)} Overseas bases due for review`,
 ];
 
 /**

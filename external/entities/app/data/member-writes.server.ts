@@ -1,5 +1,5 @@
-// What every write to a record's members needs, whichever kind of record
-// keeps them (ADRs 0109, 0110).
+// What every write to part of a record needs, such as its members, whichever
+// kind of record it is (ADRs 0109, 0110, 0118).
 import type { Author } from "@poc/db";
 import { type EntitiesEvent, toEmailKey } from "@poc/events";
 import type { Publisher } from "@poc/events/server";
@@ -45,17 +45,20 @@ export function requireOwnDomains(ownDomains: readonly string[]) {
   }
 }
 
-/** The tables whose records keep members, and each one's kind in History. */
+/** The tables of those records, and each one's kind in History. */
 const recordKinds = {
   operationsTeams: "operations-team",
   payrollProviders: "payroll-provider",
 } as const;
 
-/** What a change to a record's members did: them after, or why it's refused. */
-export type MembersResult<Each, Refusal> =
-  { ok: true; value: Each[] } | { ok: false; failure: "notFound" } | Refusal;
+/** What a change to a record left, or why it's refused. */
+export type ChangeResult<State, Refusal> =
+  { ok: true; value: State } | { ok: false; failure: "notFound" } | Refusal;
 
-/** Who changes members, why, and where it goes. */
+/** What a change to a record's members did: them after, or why it's refused. */
+export type MembersResult<Each, Refusal> = ChangeResult<Each[], Refusal>;
+
+/** Who changes a record, why, and where it goes. */
 export interface MembersChange extends Pick<MemberOptions, "writer"> {
   author: Author;
   publisher: Publisher<EntitiesEvent> | undefined;
@@ -68,30 +71,29 @@ export interface MembersChange extends Pick<MemberOptions, "writer"> {
  * Archive or another change waits, as one write. `read` gives what of it may
  * change, as its Changes hold it, such as its `members`: if `change` leaves
  * any of that different, the record goes a version on, with an `edited`
- * Change of it, and is announced. Resolves to the members it leaves.
- * `change` may refuse, having written nothing.
+ * Change of it, and is announced. Resolves to what it leaves. `change` may
+ * refuse, having written nothing.
  */
-export async function changingMembers<
-  Each extends Member,
-  State extends { members: Each[] },
-  Refusal = never,
+export async function changingRecord<
+  State extends object,
+  Refusal extends { ok: false } = never,
 >(
   db: Kysely<DB>,
   table: keyof typeof recordKinds,
   id: string,
-  read: (db: Kysely<DB>, id: string) => Promise<State & { members: Each[] }>,
+  read: (db: Kysely<DB>, id: string) => Promise<State>,
   { author, publisher, writer, reason }: MembersChange,
   change: (
     trx: Transaction<DB>,
     current: State & { archived: boolean },
   ) => Promise<Refusal | void>,
-): Promise<MembersResult<Each, Refusal>> {
+): Promise<ChangeResult<State, Refusal>> {
   if (!ulid.test(id)) return { ok: false, failure: "notFound" };
   return announcingRecord(
     db,
     author,
     publisher,
-    async (trx, announce): Promise<MembersResult<Each, Refusal>> => {
+    async (trx, announce): Promise<ChangeResult<State, Refusal>> => {
       const record = await trx
         .selectFrom(table)
         .select(["version", "archived"])
@@ -107,7 +109,7 @@ export async function changingMembers<
       if (refusal) return refusal;
       const after = await read(trx, id);
       if (JSON.stringify(after) === JSON.stringify(current)) {
-        return { ok: true, value: after.members };
+        return { ok: true, value: after };
       }
       const { version } = await trx
         .updateTable(table)
@@ -124,8 +126,20 @@ export async function changingMembers<
         ...(reason && { reason }),
       });
       await announce(table, "changed", id, before);
-      return { ok: true, value: after.members };
+      return { ok: true, value: after };
     },
     { writer },
   );
+}
+
+/** `changingRecord`, for a change to its members: resolves to them. */
+export async function changingMembers<
+  Each extends Member,
+  State extends { members: Each[] },
+  Refusal extends { ok: false } = never,
+>(
+  ...change: Parameters<typeof changingRecord<State, Refusal>>
+): Promise<MembersResult<Each, Refusal>> {
+  const changed = await changingRecord<State, Refusal>(...change);
+  return changed.ok ? { ok: true, value: changed.value.members } : changed;
 }

@@ -8,6 +8,7 @@ import type {
   MilestoneSetKind,
   MilestoneSide,
 } from "../app/lib/milestone-sets.ts";
+import type { OverseasBasisKind } from "../app/lib/overseas-basis.ts";
 import type {
   MonthPlacement,
   PayDateRuleKind,
@@ -248,6 +249,12 @@ export interface PayrollProviders {
   id: string;
   kind: PayrollProviderKind;
   name: string;
+  overseasBasisCountry: Country | null;
+  overseasBasisKind: OverseasBasisKind | null;
+  overseasBasisNote: string | null;
+  overseasBasisReference: string | null;
+  overseasBasisRemindedDays: number | null;
+  overseasBasisReviewDate: string | null;
   region: string | null;
   updatedAt: Generated<Timestamp>;
   updatedBy: Author;

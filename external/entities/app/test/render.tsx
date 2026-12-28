@@ -143,6 +143,11 @@ import PayrollProviderMembers, {
   clientAction as payrollProviderMembersClientAction,
   loader as payrollProviderMembersLoader,
 } from "../routes/payroll-provider-members";
+import PayrollProviderOverseasBasis, {
+  action as payrollProviderOverseasBasisAction,
+  clientAction as payrollProviderOverseasBasisClientAction,
+  loader as payrollProviderOverseasBasisLoader,
+} from "../routes/payroll-provider-overseas-basis";
 import PayrollProviderNew, {
   action as payrollProviderNewAction,
   clientAction as payrollProviderNewClientAction,
@@ -417,6 +422,15 @@ export function renderAt(
                         action: withServer(
                           payrollProviderMembersClientAction,
                           server ?? payrollProviderMembersAction,
+                        ),
+                      },
+                      {
+                        path: "overseas-basis",
+                        Component: PayrollProviderOverseasBasis,
+                        loader: payrollProviderOverseasBasisLoader,
+                        action: withServer(
+                          payrollProviderOverseasBasisClientAction,
+                          server ?? payrollProviderOverseasBasisAction,
                         ),
                       },
                       {
