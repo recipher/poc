@@ -57,6 +57,13 @@ export const operationsTeam = {
   name: "UK Payroll Team",
 };
 
+/** Whom olivia sends to: a Worker Files seeds, whose own files FGA says they open. */
+export const recipient = {
+  id: "01KT5CF9004YBANAWJE00T6GBK",
+  name: "Oliver Bennett",
+  email: "oliverbennett@recipher.co.uk",
+};
+
 export type UserName = keyof typeof users;
 
 /** The suite's own database, beside Files' dev one. */

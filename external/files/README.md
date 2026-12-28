@@ -11,11 +11,12 @@ What every External App shares, its setup, running it, its database, its checks 
 - **Routes**: `app/routes.ts`, each a module in `app/routes/`.
 - **Files' data**: `app/data/files.server.ts`, `createFilesData` for one request's User, which every loader and action reads and writes through (`askFiles`). Each area's work is a module beside it:
   - `transfer-status.server.ts`, the moves from one **Transfer status** to the next, each with its **Change**, and `transfer-history.server.ts`, what a Change holds.
-  - `sending.server.ts`, what Send checks, and `send-choices.server.ts`, what its form offers.
-  - `connected.server.ts`, who is **Connected** to a **Legal Entity**.
+  - `sending.server.ts`, what Send checks, `recipient.server.ts`, whom it refuses, and `send-choices.server.ts`, what its form offers.
+  - `connected.server.ts`, who is **Connected** to a **Legal Entity**, and who is to none.
+  - `review.server.ts`, what to look at before sending, and `openers.server.ts`, who can open a Counterparty's files.
   - `file-storage.server.ts`, the storage client.
   - `transfer-reads.server.ts`, the list and the page.
-- **The send form**: `app/components/send-form.tsx`, its recipient (`recipient-fields.tsx`) and files (`files-field.tsx`), and what Send does (`app/lib/use-send.ts`, `app/lib/upload.ts`).
+- **The send form**: `app/components/send-form.tsx`, its three steps: the recipient (`recipient-fields.tsx`, `counterparty-picker.tsx`), the files and words (`files-field.tsx`, `words-fields.tsx`) and the review (`send-review.tsx`, `review-warnings.tsx`), what it asks as it goes (`app/lib/use-review.ts`), and what Send does (`app/lib/use-send.ts`, `app/lib/upload.ts`).
 - **The local storage**: `storage/`, its container, bucket rules and scripts.
 - **The receiver**: `app/data/receive.server.ts` hands each Event on by its `source`, and does nothing else.
 - **Copies**: `app/data/copies.server.ts`, and whose cached lists a change clears, `app/data/cached-lists.server.ts`.
@@ -29,6 +30,20 @@ The vendored `appGate`, in the root's middleware, checks `can_view` on `app:file
 **Each Transfer** is seen by the members of the Operations team that operates its Legal Entity now, and by every Administrator. Reading its message, and sending, need `can_exchange_files` on that team, which an Administrator doesn't have unless they're a member ([ADR 0109](../../docs/adr/0109-operations-team-members-are-kept-by-entities-and-only-they-open-its-files.md)). To anyone else it's Not found.
 
 ## Sending
+
+### Whom to
+
+The form has three steps, so that the wrong recipient is hard to pick ([ADR 0115](../../docs/adr/0115-a-misdelivery-hides-the-transfer-from-whoever-got-it-and-files-supplies-only-the-evidence-of-a-breach.md)). Nothing is chosen beforehand.
+
+1. **Who**: a Legal Entity one of the sender's teams operates, then one of the Counterparties **Connected** to it, each with its email, Account and Country. A Worker or Account Connected to none is found by “Send to a worker or account with no legal entity”, which has the sender choose one of their own teams instead (`?legal-entity=none`). One whose Legal Entity is Archived isn't offered there: nothing new goes to them until it's restored or they're moved.
+2. **Files**, each with its **File kind**, and the title and message. A Worker isn't offered a payroll input or result.
+3. **The review**: the recipient, who can open it, and each file, with a button that names the recipient.
+
+`POST /transfers/review` says who can open it, asking FGA's ListUsers through `FilesFga`, and warns of a first send to them, and of a file whose name holds the full name of another Worker of the same Legal Entity, Archived ones included. One of ours that was Refused, Recalled or Erased doesn't count as sent. Warnings never stop a send. The form asks as soon as someone is chosen, and again for the review.
+
+**Refused**, there, for each upload's link and on Send (`recipientRefusal`): a sender who isn't in the team, an Archived team, an Archived Counterparty or Legal Entity, a Counterparty no longer Connected, one with a Legal Entity sent to by team, and a Payroll provider with no members. Send also refuses a payroll input or result to a Worker.
+
+### The files
 
 A file goes straight from the browser to storage, and nothing is kept until every one has arrived ([ADR 0112](../../docs/adr/0112-files-go-straight-to-s3-are-scanned-by-guardduty-and-refused-when-they-cant-be-read.md)). On Send, for each file in turn, the page:
 
@@ -132,5 +147,5 @@ Files' suite runs as [every External App's](../../docs/external-apps.md#e2e) doe
 
 - **Its servers**: the stub at `https://localhost:5389`, and Files at `http://files.poc.localhost:5388`.
 - **Its database** is `files_e2e`, seeded with `localSeed`, and **its bucket and FGA store** are both `files-e2e`.
-- **Its Users**: `alice`, an Administrator in no Operations team, signs in by default, `olivia` is a member of the UK Payroll Team, and `will`, a Worker, is refused.
+- **Its Users**: `alice`, an Administrator in no Operations team, signs in by default, `olivia` is a member of the UK Payroll Team and sends to Oliver Bennett, a seeded Worker, and `will`, a Worker, is refused.
 - **Its specs**, in `e2e/tests/`: `sign-in.spec.ts`, where alice signs in and out, and will sees Not permitted, and `send.spec.ts`, where olivia sends a Transfer, and alice sees that it exists but not its message.
