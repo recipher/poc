@@ -1,14 +1,12 @@
 # Files go to a Payroll provider outside the UK only while its Overseas basis is in force
 
-Status: Proposed
-
 Letting a **Payroll provider** outside the UK open a file is a transfer abroad under UK GDPR, though the file never leaves `eu-west-2`. It needs a legal ground: adequacy regulations for its **Country**, or a signed agreement with a risk assessment. No law makes software check for one. But whoever sends the payroll that day can't be expected to know, and a rule kept on paper leaves no evidence. So **an Administrator records each such provider's Overseas basis in Entities, and without one in force Files refuses to send to it and stops its members downloading what they were sent.**
 
 **Every provider whose Country isn't the UK needs one**, those in the EEA and **Internal payroll providers** included. Another company of ours abroad is a separate recipient in law.
 
 **It holds** its kind (adequacy, the UK's international data transfer agreement, the EU's standard clauses with the UK Addendum, or other), a reference to where the agreement and risk assessment are kept, a note and a review date. The reference may be left out only for adequacy, and the note only when the kind isn't other. The documents themselves aren't uploaded. An Administrator records what whoever handles data protection decided: Entities doesn't judge it.
 
-**It lasts to the end of its review date**, in UK time, at most 12 months ahead. Entities reminds **Administrators** 30 and 7 days before ([0074](./0074-a-reminder-is-an-event-the-owning-apps-job-announces-once-marking-the-record-it-reminded.md)). An Administrator may remove it sooner. Changing the provider's Country removes it too, as it was judged for the old one, and the form says so first. Each is a **Change** in the provider's **History**.
+**It lasts to the end of its review date**, in UK time, at most 12 months ahead. Entities reminds **Administrators** 30 and 7 days before ([0074](./0074-a-reminder-is-an-event-the-owning-apps-job-announces-once-marking-the-record-it-reminded.md)), with an `Overseas basis review due` Event that carries its Country and review date alone. An Administrator may remove it sooner. Changing the provider's Country removes it too, as it was judged for the old one, and the form says so first. Each is a **Change** in the provider's **History**. An **Archived** provider's can't change until it is restored.
 
 **Files checks it on Send and at every download**, from its **Copy** of the provider, which holds the Country and the review date but not the reference or note. While none is in force:
 

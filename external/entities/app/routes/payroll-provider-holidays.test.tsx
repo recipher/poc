@@ -87,7 +87,7 @@ function fieldsOf(change: HTMLElement) {
 }
 
 describe("/providers/:id/holidays, the Holidays tab", () => {
-  it("is the page's second tab, at the current year, keeping the list's search", async () => {
+  it("is the page's third tab, at the current year, keeping the list's search", async () => {
     const id = await addPayrollProvider("Tab Payroll");
     renderAt(`/providers/${id}/holidays?kind=external`, data);
 
@@ -97,14 +97,15 @@ describe("/providers/:id/holidays, the Holidays tab", () => {
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Used by",
+      "Members",
       "Holidays",
       "Changes",
     ]);
-    expect(tabs[1]).toHaveAttribute(
+    expect(tabs[2]).toHaveAttribute(
       "href",
       `/providers/${id}/holidays?kind=external`,
     );
-    expect(tabs[1]).toHaveAttribute("aria-current", "page");
+    expect(tabs[2]).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("combobox", { name: "Year" })).toHaveTextContent(
       "2026",
     );

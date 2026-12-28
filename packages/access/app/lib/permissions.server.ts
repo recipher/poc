@@ -1,6 +1,6 @@
 /**
  * A User's Permissions, from FGA's tuples (ADR 0033): whether they're an
- * Administrator, and what they own. And making them one, or removing them,
+ * Administrator, what they own, and their Operations teams. And making them one, or removing them,
  * which Access alone writes (ADR 0034). All read with higher consistency,
  * so a change just made shows.
  */
@@ -34,19 +34,25 @@ async function againstFga<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The ids of the records of `type` the User with `email` owns. */
-async function owned(reader: TupleReadClient, email: string, type: string) {
+/** The ids of the records of `type` the User with `email` is `relation` of. */
+async function recordsOf(
+  reader: TupleReadClient,
+  email: string,
+  relation: "owner" | "member",
+  type: string,
+) {
   const tuples = await readEveryTuple(reader, {
     user: userObject(email),
-    relation: "owner",
+    relation,
     object: `${type}:`,
   });
   return tuples.map(({ object }) => object.slice(type.length + 1));
 }
 
 /**
- * Whether the User with `email` is an Administrator, and the Workers and
- * Accounts they own: three Reads at once. Throws `FgaUnavailable` if FGA
+ * Whether the User with `email` is an Administrator, the Workers and
+ * Accounts they own, and the Operations teams they're a member of, whose
+ * tuples Entities writes (ADR 0109): four Reads at once. Throws `FgaUnavailable` if FGA
  * doesn't answer.
  */
 export function readHeld(
@@ -54,14 +60,16 @@ export function readHeld(
   email: string,
 ): Promise<Held> {
   return againstFga(async () => {
-    const [{ tuples }, workers, accounts] = await Promise.all([
+    const [{ tuples }, workers, accounts, operationsTeams] = await Promise.all([
       reader.read(administratorTuple(email), higherConsistency),
-      owned(reader, email, "worker"),
-      owned(reader, email, "account"),
+      recordsOf(reader, email, "owner", "worker"),
+      recordsOf(reader, email, "owner", "account"),
+      recordsOf(reader, email, "member", "operations_team"),
     ]);
     return {
       administrator: tuples.length > 0,
       owns: { workers, accounts },
+      operationsTeams,
     };
   });
 }

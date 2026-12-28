@@ -1,7 +1,5 @@
 # A Misdelivery hides the Transfer from whoever got it, and Files supplies only the evidence of a breach
 
-Status: Proposed
-
 A file sent to the wrong person is a personal data breach. Every one must be documented, and one that must be reported has a 72-hour limit. A **Transfer** sent by mistake may also have been downloaded, and even its title and file names can disclose something. So **Files makes the wrong recipient hard to choose, lets either side raise a mistake, hides a Misdelivery from its receiving side, and gives Administrators the evidence. It doesn't assess or report the breach.**
 
 **Before it's sent**, our staff:

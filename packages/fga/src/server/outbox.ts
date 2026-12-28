@@ -7,7 +7,7 @@
 import { createDb, type Connection } from "@poc/db";
 import { sql, type ColumnType, type Kysely } from "kysely";
 
-import { platform, type Tuple, userObject } from "../model.ts";
+import { knownUserObject, platform, type Tuple } from "../model.ts";
 import type { TupleWriter } from "./writer.ts";
 
 /**
@@ -35,14 +35,24 @@ interface OutboxDatabase {
  */
 export interface TupleSource<DB, State> {
   /**
-   * The kind of record: its objects are `<type>:<id>`, and its Owners are
-   * `member` of `app:<type>`.
+   * The kind of record: its objects are `<type>:<id>`, unless `object` says
+   * otherwise, its Owners are `member` of `app:<type>`, and its emails'
+   * locks are its own.
    */
   type: string;
+  /**
+   * The record's object in `state`, `<type>:<id>` by default: for an outbox
+   * that several kinds of record share, each state saying which it is, as
+   * Entities' Operations teams and Payroll providers do (ADR 0109).
+   */
+  object?(id: string, state: State): string;
   /** The current state of each record in `ids` there is, by id. */
   read(db: Kysely<DB>, ids: string[]): Promise<Map<string, State>>;
-  /** The Owner's email in `state`. */
-  owner(state: State): string;
+  /**
+   * The Owner's email in `state`. Left out, with `owning`, for records that
+   * have no Owner: they get no `owner` tuple, and `app:<type>` no `member`.
+   */
+  owner?(state: State): string;
   /**
    * The record's tuples in `state` beyond its `platform` and `owner`, such
    * as a Worker's `account`. None by default.
@@ -50,9 +60,9 @@ export interface TupleSource<DB, State> {
   related?(id: string, state: State): Tuple[];
   /**
    * Which of `emails` (each trimmed and lowercased) Own any record of the
-   * type, Archived ones included.
+   * type, Archived ones included. Given with `owner`.
    */
-  owning(db: Kysely<DB>, emails: string[]): Promise<string[]>;
+  owning?(db: Kysely<DB>, emails: string[]): Promise<string[]>;
   /**
    * The memberships of Apps the records grant beyond their Owners'
    * `app:<type>#member`, such as an Account member's
@@ -98,19 +108,25 @@ export interface AppGrant<DB, State> {
 
 /**
  * Every membership of an App `source`'s records keep, for the drain and
- * the reconcile alike: its Owners' `app:<type>#member`, with no `emails`,
- * as the drain takes those from the Owners it touched, then its `grants`.
+ * the reconcile alike: its Owners' `app:<type>#member`, where they have
+ * Owners, with no `emails`, as the drain takes those from the Owners it
+ * touched, then its `grants`.
  */
 export function membershipsOf<DB, State>(
   source: TupleSource<DB, State>,
 ): (Omit<AppGrant<DB, State>, "emails"> &
   Partial<Pick<AppGrant<DB, State>, "emails">>)[] {
   return [
-    {
-      object: `app:${source.type}`,
-      relation: "member",
-      holding: (db, emails) => source.owning(db, emails),
-    },
+    ...(source.owning
+      ? [
+          {
+            object: `app:${source.type}`,
+            relation: "member",
+            holding: (db: Kysely<DB>, emails: string[]) =>
+              source.owning!(db, emails),
+          },
+        ]
+      : []),
     ...(source.grants ?? []),
   ];
 }
@@ -205,7 +221,7 @@ export async function drainTupleOutbox<DB, State>(
             .filter((state): state is State => state != null);
           for (const state of [...named, ...(now ? [now] : [])]) {
             states.push(state);
-            const email = normalised(source.owner(state));
+            const email = source.owner && normalised(source.owner(state));
             if (email) emails.add(email);
           }
           const keep = new Set(wanted.map(key));
@@ -330,20 +346,15 @@ const key = ({ user, relation, object }: Tuple) =>
   `${object}#${relation}@${user}`;
 
 /** `email` trimmed and lowercased, or undefined if FGA can't know it. */
-function normalised(email: string): string | undefined {
-  try {
-    return userObject(email).slice("user:".length);
-  } catch {
-    return undefined;
-  }
-}
+const normalised = (email: string) =>
+  knownUserObject(email)?.slice("user:".length);
 
-/** A record's tuples in a state: `platform`, `owner` and `related`. */
+/** A record's tuples in a state: `platform`, any `owner`, and `related`. */
 function tuplesOf<DB, State>(source: TupleSource<DB, State>) {
   return (id: string, state: State, { quiet = false } = {}): Tuple[] => {
-    const object = `${source.type}:${id}`;
-    const email = normalised(source.owner(state));
-    if (!email && !quiet) {
+    const object = source.object?.(id, state) ?? `${source.type}:${id}`;
+    const email = source.owner && normalised(source.owner(state));
+    if (source.owner && !email && !quiet) {
       console.error(
         `FGA can't know ${object}'s Owner by their email: it has no owner tuple.`,
       );

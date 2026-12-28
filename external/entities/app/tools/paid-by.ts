@@ -44,7 +44,7 @@ export type PaidByView = { viewable: Viewable } & (
  * answer: for anything but exactly one of the three; for an Account that
  * isn't one whose Legal Entities they may view; for a Legal Entity its
  * page, and for a Pay group its Schedules, wouldn't open for them (ADRs
- * 0062 and 0064). One they may not see answers as one that doesn't exist.
+ * 0062, 0064 and 0110). One they may not see answers as one that doesn't exist.
  */
 export async function paidByAs(
   { account, legalEntity, payGroup }: PaidByInput,
@@ -84,9 +84,15 @@ export async function paidByAs(
 /**
  * The Accounts whose Workers a User asking `paidBy` sees there: as its
  * Employer of record's Accounts, only theirs, else those whose Legal
- * Entities they may view, as a Legal Entity's Workers tab lists them.
+ * Entities they may view, as a Legal Entity's Workers tab lists them. Or
+ * the refusal, for a Payroll provider's member who sees it only as one, as
+ * that tab is Not permitted them: they never see Workers (ADR 0110).
  */
-export const workersSeenIn = (paidBy: PaidByView): Viewable =>
-  paidBy.by !== "account" && paidBy.view.employerOfRecord
+export function workersSeenIn(paidBy: PaidByView): Viewable | ToolRefusal {
+  if (paidBy.by === "account" || paidBy.view.whole) return paidBy.viewable;
+  return paidBy.view.accounts.length > 0
     ? paidBy.view.accounts
-    : paidBy.viewable;
+    : refuse(
+        `The User can see this ${paidBy.by === "legalEntity" ? "Legal Entity" : "Pay group"} as a member of its Payroll provider, but may not see its Workers or how many it pays.`,
+      );
+}

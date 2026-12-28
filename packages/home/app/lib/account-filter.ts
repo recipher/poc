@@ -13,6 +13,17 @@ export const accountFilter = ({
   scoped && active.length + archived.length > 1 ? scoped.id : null;
 
 /**
+ * The one Account chosen on Home of several, or `null` for them all. Unlike
+ * `accountFilter`, `null` for someone whose others are all Archived, who had
+ * no choice to make: what waits for those still counts.
+ */
+export const chosenAccount = ({
+  active,
+  scoped,
+}: ManagedAccounts): string | null =>
+  scoped && active.length > 1 ? scoped.id : null;
+
+/**
  * `path`, a list in another App, narrowed to `account` when there is one, by
  * the filter `name` as that App has it in its address.
  */

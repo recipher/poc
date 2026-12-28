@@ -139,6 +139,16 @@ function declare() {
     tags: { Name: `${prefix}-dynamodb` },
   });
 
+  // Files' traffic to its bucket (ADR 0112) stays off the NAT too, at no
+  // charge, as does all else sent to S3 in this region.
+  new aws.ec2.VpcEndpoint("S3Endpoint", {
+    vpcId: defaultVpcId,
+    serviceName: $interpolate`com.amazonaws.${aws.getRegionOutput().region}.s3`,
+    vpcEndpointType: "Gateway",
+    routeTableIds: [routeTable.id],
+    tags: { Name: `${prefix}-s3` },
+  });
+
   // The clusters, migrators and App servers: Postgres from each other, and
   // from the NAT instance for Session Manager port forwarding.
   const securityGroup = new aws.ec2.SecurityGroup("StageSecurityGroup", {

@@ -69,6 +69,17 @@ declare module "sst" {
       storeId: string;
       type: "sst.sst.Linkable";
     };
+    EntitiesFgaWriter: {
+      apiUrl: string;
+      credentials?: {
+        clientId: string;
+        clientSecret: string;
+        issuer: string;
+      };
+      modelId: string;
+      storeId: string;
+      type: "sst.sst.Linkable";
+    };
     EntitiesSubscriber: {
       name: string;
       type: "sst.aws.Function";

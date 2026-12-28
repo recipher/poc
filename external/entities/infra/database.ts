@@ -119,10 +119,12 @@ export function declareNetwork(): EntitiesNetwork {
  * updates only when the schema changes.
  *
  * The migrator links `bus`, the platform's from `platformBus()`, to publish
- * what the reseed announced (ADR 0044).
+ * what the reseed announced (ADR 0044), and `writer`, to write what the
+ * migrations and seed left in the tuple outbox (ADR 0109).
  */
 export function declareDatabase(
   bus: sst.Linkable<object>,
+  writer: sst.Linkable<object>,
   network?: EntitiesNetwork,
 ) {
   if (!network) {
@@ -157,9 +159,9 @@ export function declareDatabase(
     handler: "db/migrator.handler",
     vpc: network,
     timeout: "5 minutes",
-    // The master user (the cluster), the password `entities_app` gets, and
-    // the platform's Bus, for the reseed's Events.
-    link: [cluster, database, bus],
+    // The master user (the cluster), the password `entities_app` gets, the
+    // platform's Bus, for the reseed's Events, and FGA, for its tuples.
+    link: [cluster, database, bus, writer],
     environment: migratorEnvironment,
   });
 
@@ -177,7 +179,8 @@ export function declareDatabase(
 /**
  * `EntitiesOutboxSweep`, as the platform's `declareOutboxSweep`: a `CronV2`
  * on `outboxSweepSchedule` that publishes whatever Entities' writes left in
- * its outbox to the platform's Bus, as `entities_app`
+ * its outbox to the platform's Bus, and writes what its tuple outbox holds
+ * to FGA through `writer` (ADR 0109), as `entities_app`
  * (`db/sweep.handler`), linked to `bus` with only `events:PutEvents` (ADR
  * 0044). In Entities' network on deployed stages, out to the Bus through
  * the platform's NAT; under `sst dev` (no `network`) it runs on the laptop
@@ -187,11 +190,14 @@ export function declareDatabase(
 export function declareOutboxSweep({
   database,
   bus,
+  writer,
   network,
   maintenance,
 }: {
   database: sst.Linkable<object>;
   bus: sst.Linkable<object>;
+  /** `EntitiesFgaWriter`, from `entitiesFgaWriter()`. */
+  writer: sst.Linkable<object>;
   network?: EntitiesNetwork;
   /** The read grant on the Maintenance switch: `platformMaintenance()`'s. */
   maintenance: ReturnType<typeof platformMaintenance>;
@@ -201,7 +207,7 @@ export function declareOutboxSweep({
     function: {
       handler: "db/sweep.handler",
       vpc: network,
-      link: [database, bus],
+      link: [database, bus, writer],
       // A paused cluster takes about 15 s to resume.
       timeout: "30 seconds",
       // Reads the Maintenance switch, to skip its runs while Entities is

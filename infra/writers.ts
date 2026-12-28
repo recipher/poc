@@ -73,7 +73,7 @@ export const writers = {
   },
   entities: {
     subscribers: [{ name: "EntitiesSubscriber", buffered: true }],
-    jobs: ["EntitiesOutboxSweep"],
+    jobs: ["EntitiesOutboxSweep", "EntitiesDailyJob"],
     external: true,
   },
   time: {
@@ -84,6 +84,15 @@ export const writers = {
   track: {
     subscribers: [{ name: "TrackSubscriber", buffered: true }],
     jobs: ["TrackOutboxSweep"],
+    external: true,
+  },
+  files: {
+    subscribers: [
+      { name: "FilesSubscriber", buffered: true },
+      // Hears the scanner and Files' own delayed checks, not the Bus.
+      { name: "FilesScanResultsSubscriber", buffered: true },
+    ],
+    jobs: ["FilesOutboxSweep", "FilesHourlyJob"],
     external: true,
   },
 } as const satisfies Record<WriterOwner, Writers>;

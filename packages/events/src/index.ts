@@ -4,14 +4,16 @@
 // announces when a Sync finishes (ADR 0028) and of each Country-year it
 // holds, as a snapshot (ADR 0055), what Entities, another,
 // announces when a Legal Entity, a Pay group or a Working week changes
-// (ADR 0044) or again to refill a Copy (ADR 0045), what Worker and Account
+// (ADR 0044) or again to refill a Copy (ADR 0045), or a Payroll provider's
+// memberships are about to end (ADR 0110), what Worker and Account
 // announce to ask Settings for an Email change (ADR 0042), what Settings
 // announces when a User's Email change is confirmed (ADR 0031) or when it
 // can't start one it was asked for (ADR 0042), what Time, another
 // External App, announces when a Type, Time off or a Timesheet day changes
 // (ADR 0044), a Carry-over is about to expire (ADR 0074) or a
-// Requirement is still not booked, and
-// what the Shell announces for each Page view (ADR 0037). Shapes only, safe to import anywhere;
+// Requirement is still not booked, what Files, another, announces of what
+// happened to a Transfer or a File request, never what was in it (ADR
+// 0117), and what the Shell announces for each Page view (ADR 0037). Shapes only, safe to import anywhere;
 // publishing is in `@poc/events/server`.
 //
 // A shape changes only by adding fields, which receivers treat as optional;
@@ -199,15 +201,44 @@ export const payGroupRecord = z.object({
   ...audited,
 });
 
+/** An Operations team member (ADR 0109): their email, trimmed and lowercased. */
+export const operationsTeamMember = z.object({ email: z.string() });
+
 /**
- * An Operations team after the write: the team of Administrators that
- * operates a Legal Entity's payroll, with its Country and Region.
+ * A Payroll provider member (ADR 0110): their email, trimmed and
+ * lowercased, and the day their membership ends unless it's renewed.
+ */
+export const payrollProviderMember = z.object({
+  email: z.string(),
+  endsOn: z.iso.date(),
+});
+
+/**
+ * A Payroll provider's Overseas basis (ADR 0118), as other Apps may know
+ * it: the Country it was judged for, and its review date, the last day, in
+ * UK time, it's in force. Its reference and note stay in Entities: give
+ * them no field here, nor in an Event's `before`.
+ */
+export const overseasBasis = z.object({
+  country: z.string(),
+  reviewDate: z.iso.date(),
+});
+
+/**
+ * An Operations team after the write: one of our own teams that operates
+ * Legal Entities, with its Country and Region.
  */
 export const operationsTeamRecord = z.object({
   id: ulid,
   name: z.string(),
   country: z.string(),
   region,
+  /**
+   * Its members, by email, as the write left them; those before a change to
+   * them are the Event's `before.members`. Added additively (ADR 0024), so
+   * a publisher a deploy behind leaves it out.
+   */
+  members: z.array(operationsTeamMember).optional(),
   ...audited,
 });
 
@@ -222,6 +253,14 @@ export const payrollProviderRecord = z.object({
   kind: z.string(),
   country: z.string(),
   region,
+  /** Its members, added additively as an Operations team's are. */
+  members: z.array(payrollProviderMember).optional(),
+  /**
+   * Its Overseas basis, in force or past its review date, null for none.
+   * Added additively: missing from a publisher a deploy behind, which
+   * receivers read as none.
+   */
+  overseasBasis: overseasBasis.nullish(),
   ...audited,
 });
 
@@ -443,6 +482,36 @@ export const payrollProviderDetail = z.object({
   by: author,
   payrollProvider: payrollProviderRecord,
   before: before.optional(),
+});
+
+/**
+ * A `Payroll provider memberships ending` Event's `detail` (ADR 0110): its
+ * own id, its Author (always System), the Payroll provider's id and its
+ * name at the time, which the Inbox words its Notification with, and each
+ * member whose membership is about to end, with the day it does, at least
+ * one. Not a record Event: nothing keeps a Copy of a reminder.
+ */
+export const payrollProviderMembershipsEndingDetail = z.object({
+  id: ulid,
+  by: author,
+  payrollProviderId: ulid,
+  payrollProviderName: z.string(),
+  members: z.array(payrollProviderMember).min(1),
+});
+
+/**
+ * An `Overseas basis review due` Event's `detail` (ADR 0118): its own id,
+ * its Author (always System), the Payroll provider's id and its name at the
+ * time, which the Inbox words its Notification with, and the Overseas basis
+ * whose review date is near. As in every Event, no reference or note. Not a
+ * record Event: nothing keeps a Copy of a reminder.
+ */
+export const overseasBasisReviewDueDetail = z.object({
+  id: ulid,
+  by: author,
+  payrollProviderId: ulid,
+  payrollProviderName: z.string(),
+  overseasBasis,
 });
 
 /** A Supplementary cycle Event's `detail`, as an Operations team's. */
@@ -774,6 +843,145 @@ export const payRunNoteAddedDetail = z.object({
   payRunId: ulid,
 });
 
+/** Something a Files Event names: its id, and its name at the time. */
+const named = z.object({ id: ulid, name: z.string() });
+
+/**
+ * The two sides of a Transfer or a File request, by the names they had: the
+ * Counterparty (`type` is a plain string: `worker`, `account` or
+ * `payroll_provider`), the Operations team that has it now, null for none,
+ * and the Legal Entity it's about, null for none. Never who's on them: the
+ * Inbox asks FGA.
+ */
+const sides = {
+  counterparty: named.extend({ type: z.string() }),
+  operationsTeam: named.nullable(),
+  legalEntity: named.nullable(),
+};
+
+/**
+ * What a Files Event says of a Transfer (ADR 0117), once what it's about has
+ * happened. Never a title, message, file name, File kind, reason or note,
+ * nor that it's a Misdelivery: a receiving side is told from this.
+ */
+export const transferSummary = z.object({
+  /** `out` from our Operations team, `in` from the Counterparty. */
+  direction: z.string(),
+  ...sides,
+  /** The File request it answers, or null. */
+  fileRequestId: ulid.nullable(),
+  /** How many files it has. */
+  fileCount: z.int().positive(),
+  /** Its Transfer status, a plain string, such as `available`. */
+  status: z.string(),
+  sentAt: z.iso.datetime(),
+  /** The last day it can be downloaded, in UK time. */
+  expiresOn: z.iso.date(),
+});
+
+/**
+ * What a Files Event says of a File request (ADR 0117), once what it's about
+ * has happened. Never its title or the File kinds it asks for.
+ */
+export const fileRequestSummary = z.object({
+  ...sides,
+  /** Its status, a plain string: `open`, `completed` or `cancelled`. */
+  status: z.string(),
+  /** The day it's due, or null for none. */
+  dueOn: z.iso.date().nullable(),
+  askedAt: z.iso.datetime(),
+});
+
+/** One person a Files Event is for: their Auth0 id, and their email now. */
+export const filesPerson = z.object({ id: z.string(), email: z.string() });
+
+/**
+ * The `detail` of an Event about a Transfer for a whole side, or for
+ * Administrators: its own id, who acted (System when nobody did), the
+ * Transfer's id, and what may be said of it.
+ */
+export const transferDetail = z.object({
+  id: ulid,
+  by: author,
+  transferId: ulid,
+  transfer: transferSummary,
+});
+
+/** A `Transfer refused` Event's `detail`: with who sent it, to be told. */
+export const transferRefusedDetail = transferDetail.extend({
+  sender: filesPerson,
+});
+
+/**
+ * A `Transfer recalled` Event's `detail`. `sender` is who sent it, when
+ * someone else recalled it, and null otherwise. `toldApart` is the emails
+ * on its receiving side who get an Event of their own in place of this one,
+ * `Copies to delete`: leave them out.
+ */
+export const transferRecalledDetail = transferDetail.extend({
+  sender: filesPerson.nullable(),
+  toldApart: z.array(z.string()),
+});
+
+/**
+ * A `Copies to delete` Event's `detail`: with the one person on the
+ * Transfer's receiving side it asks to delete the copies they downloaded.
+ */
+export const copiesToDeleteDetail = transferDetail.extend({
+  person: filesPerson,
+});
+
+/**
+ * A `Transfer expiring` Event's `detail`: with who sent it, to be reminded
+ * beside its receiving side.
+ */
+export const transferExpiringDetail = transferDetail.extend({
+  sender: filesPerson,
+});
+
+/**
+ * A `Copies unanswered` Event's `detail`: with the one person it reminds, who
+ * is still on the Transfer's receiving side.
+ */
+export const copiesUnansweredDetail = transferDetail.extend({
+  person: filesPerson,
+});
+
+/** A `Transfer updated` Event's `detail`: which Transfer, and no more. */
+export const transferUpdatedDetail = z.object({
+  id: ulid,
+  by: author,
+  transferId: ulid,
+});
+
+/** The `detail` of an Event about a File request, for its Counterparty. */
+export const fileRequestDetail = z.object({
+  id: ulid,
+  by: author,
+  fileRequestId: ulid,
+  fileRequest: fileRequestSummary,
+});
+
+/** A `File request edited` Event's `detail`: with whether its date moved. */
+export const fileRequestEditedDetail = fileRequestDetail.extend({
+  dueOnMoved: z.boolean(),
+});
+
+/**
+ * A `File request overdue` Event's `detail`: with whether anything its
+ * Counterparty sent answers it, in which case they aren't reminded.
+ */
+export const fileRequestOverdueDetail = fileRequestDetail.extend({
+  answered: z.boolean(),
+});
+
+/** A `File request updated` Event's `detail`: which one, and no more. */
+export const fileRequestUpdatedDetail = z.object({
+  id: ulid,
+  by: author,
+  fileRequestId: ulid,
+});
+
 /**
  * How a Sync ended: every Country done, some failed, or stopped. A new
  * outcome can't be added to a receiver one deploy behind, so it's a new
@@ -1005,10 +1213,19 @@ export type AccountDetail = z.infer<typeof accountDetail>;
 export type WorkerDetail = z.infer<typeof workerDetail>;
 export type LegalEntityDetail = z.infer<typeof legalEntityDetail>;
 export type PayGroupDetail = z.infer<typeof payGroupDetail>;
+export type OperationsTeamMember = z.infer<typeof operationsTeamMember>;
+export type PayrollProviderMember = z.infer<typeof payrollProviderMember>;
+export type OverseasBasis = z.infer<typeof overseasBasis>;
 export type OperationsTeamRecord = z.infer<typeof operationsTeamRecord>;
 export type OperationsTeamDetail = z.infer<typeof operationsTeamDetail>;
 export type PayrollProviderRecord = z.infer<typeof payrollProviderRecord>;
 export type PayrollProviderDetail = z.infer<typeof payrollProviderDetail>;
+export type PayrollProviderMembershipsEndingDetail = z.infer<
+  typeof payrollProviderMembershipsEndingDetail
+>;
+export type OverseasBasisReviewDueDetail = z.infer<
+  typeof overseasBasisReviewDueDetail
+>;
 export type SupplementaryCycleRecord = z.infer<typeof supplementaryCycleRecord>;
 export type SupplementaryCycleDetail = z.infer<typeof supplementaryCycleDetail>;
 export type OffCycleRecord = z.infer<typeof offCycleRecord>;
@@ -1042,6 +1259,20 @@ export type PayRunDetail = z.infer<typeof payRunDetail>;
 export type PayRunAnnouncedDetail = z.infer<typeof payRunAnnouncedDetail>;
 export type MilestoneChangedDetail = z.infer<typeof milestoneChangedDetail>;
 export type PayRunNoteAddedDetail = z.infer<typeof payRunNoteAddedDetail>;
+export type TransferSummary = z.infer<typeof transferSummary>;
+export type FileRequestSummary = z.infer<typeof fileRequestSummary>;
+export type FilesPerson = z.infer<typeof filesPerson>;
+export type TransferDetail = z.infer<typeof transferDetail>;
+export type TransferRefusedDetail = z.infer<typeof transferRefusedDetail>;
+export type TransferRecalledDetail = z.infer<typeof transferRecalledDetail>;
+export type CopiesToDeleteDetail = z.infer<typeof copiesToDeleteDetail>;
+export type TransferExpiringDetail = z.infer<typeof transferExpiringDetail>;
+export type CopiesUnansweredDetail = z.infer<typeof copiesUnansweredDetail>;
+export type FileRequestOverdueDetail = z.infer<typeof fileRequestOverdueDetail>;
+export type TransferUpdatedDetail = z.infer<typeof transferUpdatedDetail>;
+export type FileRequestDetail = z.infer<typeof fileRequestDetail>;
+export type FileRequestEditedDetail = z.infer<typeof fileRequestEditedDetail>;
+export type FileRequestUpdatedDetail = z.infer<typeof fileRequestUpdatedDetail>;
 export type SyncOutcome = (typeof syncOutcomes)[number];
 export type SyncFailureReason = (typeof syncFailureReasons)[number];
 export type SyncFinishedDetail = z.infer<typeof syncFinishedDetail>;
@@ -1120,6 +1351,8 @@ export const entitiesSource = "poc.entities";
 export const timeSource = "poc.time";
 /** Track's Events' `source` (ADR 0044). */
 export const trackSource = "poc.track";
+/** Files' Events' `source` (ADR 0117). */
+export const filesSource = "poc.files";
 /** Settings' Events' `source`. */
 export const settingsSource = "poc.settings";
 /** The Shell's Events' `source`, which Service's subscriber hears (ADR 0037). */
@@ -1213,6 +1446,21 @@ export const payrollProviderDetailTypes = {
 
 /** A Payroll provider announced again, as an Operations team is. */
 export const payrollProviderAnnouncedDetailType = "Payroll provider announced";
+
+/**
+ * Entities' daily job's reminder that some of a Payroll provider's
+ * memberships are about to end, one per Payroll provider, each membership
+ * reminded once (ADRs 0074, 0110), for the Inbox to tell Administrators.
+ */
+export const payrollProviderMembershipsEndingDetailType =
+  "Payroll provider memberships ending";
+
+/**
+ * Entities' daily job's reminder that a Payroll provider's Overseas basis is
+ * due for review, once within 30 days of its review date and again within 7
+ * (ADRs 0074, 0118), for the Inbox to tell Administrators.
+ */
+export const overseasBasisReviewDueDetailType = "Overseas basis review due";
 
 /** Entities' Events about a Supplementary cycle, by kind of Event. */
 export const supplementaryCycleDetailTypes = {
@@ -1359,6 +1607,66 @@ export const trackDetailTypes = {
 export const payRunAnnouncedDetailType = "Pay run announced";
 
 /**
+ * Files' Events about a Transfer or its copies, from its outbox, each named
+ * for what happened (ADR 0117). All but `Transfer updated` are for the Inbox
+ * to tell someone of, and every one nudges Files' own pages. Who hears each
+ * is ADR 0116's.
+ */
+export const transferDetailTypes = {
+  /** Its receiving side can download it. */
+  available: "Transfer available",
+  /** Instead, for one of a Counterparty's that no Operations team has. */
+  arrivedWithNoTeam: "Transfer arrived with no team",
+  refused: "Transfer refused",
+  /** Recalled once it had been Available. */
+  recalled: "Transfer recalled",
+  /** Erased while it was Available. */
+  erased: "Transfer erased",
+  reported: "Transfer reported",
+  /** Its sending side says it was right. One that agrees isn't announced so. */
+  reportAnswered: "Transfer report answered",
+  /** For Administrators alone: its receiving side is never told so. */
+  misdelivered: "Transfer became a Misdelivery",
+  givenToTeam: "Transfer given to a team",
+  /** One for each person who downloaded it and is still on that side. */
+  copiesToDelete: "Copies to delete",
+  /** Someone can't confirm that they deleted theirs, by whom it's `by`. */
+  copiesNotConfirmed: "Copies not confirmed",
+  /** Anything else, for Files' own open pages alone. */
+  updated: "Transfer updated",
+} as const;
+
+/** Files' Events about a File request, as `transferDetailTypes`. */
+export const fileRequestDetailTypes = {
+  made: "File request made",
+  edited: "File request edited",
+  cancelled: "File request cancelled",
+  /**
+   * Anything else, for Files' own open pages alone: Completed, its title
+   * erased, or a change to a Transfer that answers it.
+   */
+  updated: "File request updated",
+} as const;
+
+/**
+ * Files' hourly job's reminders, each announced once (ADRs 0074, 0116), for
+ * the Inbox to tell someone of. Apart from the two above, as a reminder
+ * changes no record, so no page is nudged.
+ */
+export const filesReminderDetailTypes = {
+  /** Nothing has answered it, and it's due within 2 days. */
+  fileRequestDueSoon: "File request due soon",
+  /** Still Open after its due date. */
+  fileRequestOverdue: "File request overdue",
+  /** Not Collected, and within 7 days of its last. */
+  transferExpiring: "Transfer expiring",
+  /** Reported 24 hours ago. */
+  reportUnanswered: "Transfer report unanswered",
+  /** One for each person asked 2 days ago who hasn't answered. */
+  copiesUnanswered: "Copies unanswered",
+} as const;
+
+/**
  * Worker's and Account's Events about a record's Notes, not the record
  * itself: no Copy, Change or Notification comes of them, only a Nudge for
  * the record's open pages.
@@ -1495,6 +1803,20 @@ export type PayrollProviderAnnouncedEvent = {
   source: typeof entitiesSource;
   detailType: typeof payrollProviderAnnouncedDetailType;
   detail: PayrollProviderDetail;
+};
+
+/** The Event Entities' daily job announces of memberships about to end (ADR 0110). */
+export type PayrollProviderMembershipsEndingEvent = {
+  source: typeof entitiesSource;
+  detailType: typeof payrollProviderMembershipsEndingDetailType;
+  detail: PayrollProviderMembershipsEndingDetail;
+};
+
+/** The Event Entities' daily job announces of an Overseas basis due for review (ADR 0118). */
+export type OverseasBasisReviewDueEvent = {
+  source: typeof entitiesSource;
+  detailType: typeof overseasBasisReviewDueDetailType;
+  detail: OverseasBasisReviewDueDetail;
 };
 
 /** An Event Entities announces about a Supplementary cycle. */
@@ -1699,6 +2021,84 @@ export type TrackEvent =
   | MilestoneChangedEvent
   | PayRunNoteAddedEvent;
 
+/** The names of `transferDetailTypes` whose Events carry `transferDetail`. */
+export type TransferHappening = Exclude<
+  keyof typeof transferDetailTypes,
+  "refused" | "recalled" | "copiesToDelete" | "updated"
+>;
+
+/** An Event Files announces about a Transfer or its copies. */
+export type TransferEvent = { source: typeof filesSource } & (
+  | {
+      detailType: (typeof transferDetailTypes)[TransferHappening];
+      detail: TransferDetail;
+    }
+  | {
+      detailType: typeof transferDetailTypes.refused;
+      detail: TransferRefusedDetail;
+    }
+  | {
+      detailType: typeof transferDetailTypes.recalled;
+      detail: TransferRecalledDetail;
+    }
+  | {
+      detailType: typeof transferDetailTypes.copiesToDelete;
+      detail: CopiesToDeleteDetail;
+    }
+  | {
+      detailType: typeof transferDetailTypes.updated;
+      detail: TransferUpdatedDetail;
+    }
+);
+
+/** An Event Files announces about a File request. */
+export type FileRequestEvent = { source: typeof filesSource } & (
+  | {
+      detailType:
+        | typeof fileRequestDetailTypes.made
+        | typeof fileRequestDetailTypes.cancelled;
+      detail: FileRequestDetail;
+    }
+  | {
+      detailType: typeof fileRequestDetailTypes.edited;
+      detail: FileRequestEditedDetail;
+    }
+  | {
+      detailType: typeof fileRequestDetailTypes.updated;
+      detail: FileRequestUpdatedDetail;
+    }
+);
+
+/** An Event Files' hourly job announces to remind someone (ADR 0074). */
+export type FilesReminderEvent = { source: typeof filesSource } & (
+  | {
+      detailType: typeof filesReminderDetailTypes.fileRequestDueSoon;
+      detail: FileRequestDetail;
+    }
+  | {
+      detailType: typeof filesReminderDetailTypes.fileRequestOverdue;
+      detail: FileRequestOverdueDetail;
+    }
+  | {
+      detailType: typeof filesReminderDetailTypes.transferExpiring;
+      detail: TransferExpiringDetail;
+    }
+  | {
+      detailType: typeof filesReminderDetailTypes.reportUnanswered;
+      detail: TransferDetail;
+    }
+  | {
+      detailType: typeof filesReminderDetailTypes.copiesUnanswered;
+      detail: CopiesUnansweredDetail;
+    }
+);
+
+/**
+ * Every Event Files announces. None is a record Event (`isRecordEvent`), and
+ * none carries enough for a Copy (ADR 0117).
+ */
+export type FilesEvent = TransferEvent | FileRequestEvent | FilesReminderEvent;
+
 /** An Event about a Note added to a Worker or an Account. */
 export type NoteAddedEvent = WorkerNoteAddedEvent | AccountNoteAddedEvent;
 
@@ -1807,8 +2207,9 @@ export type RecordEvent =
   | OffCycleEvent;
 
 /**
- * Every Event Entities announces: about a Legal Entity, a Pay group or a
- * Working week, or one announced again.
+ * Every Event Entities announces: about one of its records, or one
+ * announced again, or a reminder about a Payroll provider: its memberships
+ * about to end, or its Overseas basis due for review.
  */
 export type EntitiesEvent =
   | LegalEntityEvent
@@ -1821,6 +2222,8 @@ export type EntitiesEvent =
   | OperationsTeamAnnouncedEvent
   | PayrollProviderEvent
   | PayrollProviderAnnouncedEvent
+  | PayrollProviderMembershipsEndingEvent
+  | OverseasBasisReviewDueEvent
   | SupplementaryCycleEvent
   | SupplementaryCycleAnnouncedEvent
   | OffCycleEvent
@@ -1849,6 +2252,8 @@ export type BusEvent =
   | OperationsTeamAnnouncedEvent
   | PayrollProviderEvent
   | PayrollProviderAnnouncedEvent
+  | PayrollProviderMembershipsEndingEvent
+  | OverseasBasisReviewDueEvent
   | SupplementaryCycleEvent
   | SupplementaryCycleAnnouncedEvent
   | OffCycleEvent
@@ -1856,6 +2261,7 @@ export type BusEvent =
   | ScheduleEvent
   | TimeEvent
   | TrackEvent
+  | FilesEvent
   | NoteAddedEvent
   | HolidaysEvent
   | CountryYearSnapshotEvent
@@ -1914,7 +2320,7 @@ export function isRecordEvent(event: BusEvent): event is RecordEvent {
 
 /**
  * Whether `event` is about an owning App's record, an Account or a Worker:
- * a record Event but Entities', which tell nobody.
+ * a record Event but Entities', which tell no Owner.
  */
 export function isOwningAppRecordEvent(event: BusEvent): event is Event {
   return isRecordEvent(event) && event.source !== entitiesSource;
@@ -2079,6 +2485,37 @@ export function isNoteAddedEvent(event: {
   );
 }
 
+/** Files' part of `detailSchemas`. */
+const filesSchemas = {
+  [transferDetailTypes.available]: ofFiles(transferDetail),
+  [transferDetailTypes.arrivedWithNoTeam]: ofFiles(transferDetail),
+  [transferDetailTypes.refused]: ofFiles(transferRefusedDetail),
+  [transferDetailTypes.recalled]: ofFiles(transferRecalledDetail),
+  [transferDetailTypes.erased]: ofFiles(transferDetail),
+  [transferDetailTypes.reported]: ofFiles(transferDetail),
+  [transferDetailTypes.reportAnswered]: ofFiles(transferDetail),
+  [transferDetailTypes.misdelivered]: ofFiles(transferDetail),
+  [transferDetailTypes.givenToTeam]: ofFiles(transferDetail),
+  [transferDetailTypes.copiesToDelete]: ofFiles(copiesToDeleteDetail),
+  [transferDetailTypes.copiesNotConfirmed]: ofFiles(transferDetail),
+  [transferDetailTypes.updated]: ofFiles(transferUpdatedDetail),
+  [fileRequestDetailTypes.made]: ofFiles(fileRequestDetail),
+  [fileRequestDetailTypes.edited]: ofFiles(fileRequestEditedDetail),
+  [fileRequestDetailTypes.cancelled]: ofFiles(fileRequestDetail),
+  [fileRequestDetailTypes.updated]: ofFiles(fileRequestUpdatedDetail),
+  [filesReminderDetailTypes.fileRequestDueSoon]: ofFiles(fileRequestDetail),
+  [filesReminderDetailTypes.fileRequestOverdue]: ofFiles(
+    fileRequestOverdueDetail,
+  ),
+  [filesReminderDetailTypes.transferExpiring]: ofFiles(transferExpiringDetail),
+  [filesReminderDetailTypes.reportUnanswered]: ofFiles(transferDetail),
+  [filesReminderDetailTypes.copiesUnanswered]: ofFiles(copiesUnansweredDetail),
+};
+
+function ofFiles<Schema extends z.ZodType>(schema: Schema) {
+  return { source: filesSource, schema };
+}
+
 /**
  * Each known `detail-type`'s `source`, or `source`s for one more than one
  * App announces, and the schema its `detail` must pass, for a receiver to
@@ -2119,6 +2556,14 @@ export const detailSchemas = {
   [payrollProviderAnnouncedDetailType]: {
     source: entitiesSource,
     schema: payrollProviderDetail,
+  },
+  [payrollProviderMembershipsEndingDetailType]: {
+    source: entitiesSource,
+    schema: payrollProviderMembershipsEndingDetail,
+  },
+  [overseasBasisReviewDueDetailType]: {
+    source: entitiesSource,
+    schema: overseasBasisReviewDueDetail,
   },
   ...forEach(
     supplementaryCycleDetailTypes,
@@ -2192,6 +2637,7 @@ export const detailSchemas = {
     source: trackSource,
     schema: payRunNoteAddedDetail,
   },
+  ...filesSchemas,
   [noteDetailTypes.workerNoteAdded]: {
     source: workerSource,
     schema: workerNoteAddedDetail,
@@ -2232,7 +2678,7 @@ export const detailSchemas = {
     source: shellSource,
     schema: sessionEndedDetail,
   },
-} as {
+} as typeof filesSchemas & {
   [T in typeof accountAnnouncedDetailType]: {
     source: typeof accountSource;
     schema: typeof accountDetail;
@@ -2274,6 +2720,16 @@ export const detailSchemas = {
   ]: {
     source: typeof entitiesSource;
     schema: typeof payrollProviderDetail;
+  };
+} & {
+  [T in typeof payrollProviderMembershipsEndingDetailType]: {
+    source: typeof entitiesSource;
+    schema: typeof payrollProviderMembershipsEndingDetail;
+  };
+} & {
+  [T in typeof overseasBasisReviewDueDetailType]: {
+    source: typeof entitiesSource;
+    schema: typeof overseasBasisReviewDueDetail;
   };
 } & {
   [

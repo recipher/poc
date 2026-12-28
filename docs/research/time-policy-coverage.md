@@ -1,5 +1,7 @@
 # Which annual leave Policy changes would help the most countries?
 
+_Superseded on 28 December 2026 by [Which Countries' statutory leave can Time's Policies hold?](country-leave.md): most of the gaps below have since been built._
+
 **18 December 2026.** Start with **when a Worker earns leave**. Eight countries in the [ten-country study](annual-leave-rules-hard-countries.md#summary) need more than a pro-rated annual Allowance. Seven have rules about how leave is taken. These are overlapping counts of product gaps in a deliberately difficult sample. They neither measure worldwide demand nor establish legal compliance. The study's [source limitations](annual-leave-rules-hard-countries.md#claims-i-could-not-verify) still apply.
 
 Together, earning and scheduling address at least one core gap in **nine of ten** countries. Six need both. Japan and South Korea add earning rules, Italy adds scheduling, and the Netherlands has only edge cases in those two categories.

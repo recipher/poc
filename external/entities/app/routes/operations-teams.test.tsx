@@ -338,7 +338,7 @@ describe("/settings/operations-teams/new", () => {
 });
 
 describe("/settings/operations-teams/:id", () => {
-  it("shows the team's name, Country and Region above its Details, Used by and Changes tabs, Details current, its fields filled in", async () => {
+  it("shows the team's name, Country and Region above its Details, Members, Used by and Changes tabs, Details current, its fields filled in", async () => {
     renderAt("/settings/operations-teams/01KJ4M8Z2B3W5Q6R7T8V9TM002", data);
 
     const page = await teamPage("Scotland Payroll Team");
@@ -348,7 +348,7 @@ describe("/settings/operations-teams/:id", () => {
     );
     expect(
       teamTabs.getAllByRole("link").map((link) => link.textContent),
-    ).toEqual(["Details", "Used by", "Changes"]);
+    ).toEqual(["Details", "Members", "Used by", "Changes"]);
     expect(teamTabs.getByRole("link", { name: "Details" })).toHaveAttribute(
       "aria-current",
       "page",

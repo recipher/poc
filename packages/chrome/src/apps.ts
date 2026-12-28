@@ -4,6 +4,7 @@ import {
   ClockIcon,
   Cog6ToothIcon,
   CurrencyDollarIcon,
+  FolderArrowDownIcon,
   GlobeEuropeAfricaIcon,
   HomeIcon,
   IdentificationIcon,
@@ -29,7 +30,7 @@ import type { ComponentType } from "react";
  * An App with `tools` offers the Assistant Tools: the Shell asks it for them
  * at the start of each reply (ADR 0092), and one that serves none
  * counts as offering none.
- * An External App (Holidays, Entities, Time, Track) is listed like any other: only the infra
+ * An External App (Holidays, Entities, Time, Track, Files) is listed like any other: only the infra
  * differs, and adding it is its Admission (ADR 0023).
  */
 export const apps = [
@@ -59,6 +60,14 @@ export const apps = [
     tools: true,
   },
   {
+    slug: "files",
+    label: "Files",
+    icon: FolderArrowDownIcon,
+    gated: true,
+    notifies: true,
+    tools: true,
+  },
+  {
     slug: "holidays",
     label: "Holidays",
     icon: GlobeEuropeAfricaIcon,
@@ -72,6 +81,7 @@ export const apps = [
     label: "Legal Entities",
     icon: CalendarIcon,
     gated: true,
+    notifies: true,
     tools: true,
   },
   {
@@ -164,7 +174,8 @@ export const notifyingApps: readonly NotifyingApp[] = apps.filter(
 
 /**
  * The Novu workflow each App's Notifications are triggered on (ADR 0032):
- * Novu keeps a Notification preference per workflow, so one per App.
+ * Novu keeps a Notification preference per workflow, so one per App. A
+ * workflow nobody can turn off, such as `files-critical` or `access-given`, isn't here.
  * `@poc/inbox`'s `setUpNovu` makes them, and `InboxSubscriber` triggers them,
  * by its own constants: its `novu/setup.test.ts` checks they agree.
  */
@@ -173,6 +184,8 @@ export const notificationWorkflows = {
   account: "account-changed",
   holidays: "holidays-sync-finished",
   time: "time-off",
+  files: "files-changed",
+  entities: "entities-changed",
 } as const satisfies Record<NotifyingAppSlug, string>;
 
 /**

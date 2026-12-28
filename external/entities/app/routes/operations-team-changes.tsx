@@ -1,6 +1,7 @@
 import {
   ChangesTab,
   countryValue,
+  rawValue,
   yesNo,
   type ChangeField,
 } from "@poc/ui/components/changes-tab";
@@ -11,6 +12,7 @@ import { Link, useLocation } from "react-router";
 import { requireAdministrator } from "../lib/fga.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { tabPageOf } from "../lib/list-search";
+import type { Member } from "../lib/members";
 
 import type { Route } from "./+types/operations-team-changes";
 
@@ -20,7 +22,23 @@ const fields = {
   country: { label: "Country", format: countryValue },
   region: { label: "Region", format: regionValue },
   archived: { label: "Archived", format: yesNo },
+  members: { label: "Members", format: membersValue },
 } satisfies Record<string, ChangeField>;
+
+/** A team's members as a Change holds them: an email to a line, or None. */
+function membersValue(value: unknown) {
+  if (!Array.isArray(value)) return rawValue(value);
+  if (value.length === 0) return "None";
+  return (
+    <ul className="flex flex-col gap-1">
+      {(value as Member[]).map(({ email }) => (
+        <li key={email} className="break-all">
+          {email}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /** A page of the Operations team's History, `changes-page`. */
 export async function loader({ url, params, context }: Route.LoaderArgs) {

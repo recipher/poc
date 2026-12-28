@@ -1,6 +1,7 @@
 /**
  * `AccessSubscriber`'s Lambda handler: what Access does with the Events it
- * hears. It makes each Worker's and Account's Owner a User (ADR 0017), and
+ * hears. It makes each Worker's and Account's Owner, and each member of an
+ * Account, Operations team or Payroll provider, a User (ADR 0017), and
  * on Settings' `Email changed` moves an Administrator to their new email
  * (ADR 0034).
  */

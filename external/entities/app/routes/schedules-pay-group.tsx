@@ -20,6 +20,7 @@ import {
   type EntitiesData,
 } from "../data/legal-entities.server";
 import { isAdministrator } from "../lib/fga.server";
+import { seenAs } from "../data/legal-entity-access.server";
 import { requirePayGroupView } from "../lib/legal-entity-access.server";
 import { payDateStructureInWords, payGroupAnchor } from "../lib/pay-groups";
 import { useScheduleSearch } from "../lib/schedule-search";
@@ -43,31 +44,47 @@ const tabs: { label: string; path: string; administrator?: true }[] = [
  * The Pay group, Archived or not, with its Legal Entity, whom that belongs
  * to, the Payroll provider that runs the Pay group, its Legal Entity's
  * Operations team and its Milestone set's latest version: Not found for an
- * unknown or malformed id.
+ * unknown or malformed id. Its Employer of record's Accounts see none of
+ * its parties (ADR 0064). A Payroll provider's members see whom it belongs
+ * to and its Operations team, with no Milestone set, Payroll provider or
+ * link to Track, which isn't theirs (ADR 0110).
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
   const { payGroup, legalEntity, milestoneSet } = found;
-  const { employerOfRecord } = await requirePayGroupView(context, {
-    payGroupId: payGroup.id,
-    accountId: legalEntity.accountId,
-  });
+  const { whole, employerOfRecord, payrollProvider } = seenAs(
+    await requirePayGroupView(context, {
+      payGroupId: payGroup.id,
+      accountId: legalEntity.accountId,
+    }),
+  );
   const administrator = await isAdministrator(context);
-  // Its Employer of record's Accounts see none of whom its Legal Entity
-  // belongs to, who runs it or who operates it (ADR 0064).
-  const parties = employerOfRecord
-    ? undefined
-    : await partiesOf(entities, payGroup.payrollProviderId, legalEntity.id);
+  const parties =
+    whole || payrollProvider
+      ? await partiesOf(entities, payGroup.payrollProviderId, legalEntity.id)
+      : undefined;
   // Restoring and generating are an Administrator's alone.
   const restore = administrator ? " Restore it to generate." : "";
   return {
     payGroup: { id: payGroup.id, name: payGroup.name },
-    legalEntity,
-    parties,
+    legalEntity: {
+      id: legalEntity.id,
+      legalName: legalEntity.legalName,
+      country: legalEntity.country,
+    },
+    parties: parties && {
+      ...parties,
+      payrollProvider: whole ? parties.payrollProvider : undefined,
+    },
     administrator,
-    employerOfRecord,
+    // Its Account's page in Account, and its row on its Legal Entity's Pay
+    // groups tab, for those who may open them.
+    accountLinked: whole,
+    payGroupsLinked: whole || payrollProvider,
+    // Track's viewers are Entities', but for Payroll providers' members.
+    tracked: whole || employerOfRecord,
     // Nothing new is made for an Archived Pay group or Legal Entity: its
     // page is read-only, saying why, and the App header's Generate
     // schedules opens the form on none.
@@ -78,11 +95,15 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         ? `Its legal entity is archived: its live schedules stay readable.${restore}`
         : undefined,
     payDates: payDateStructureInWords(payGroup),
-    milestoneSet: milestoneSet && {
-      id: milestoneSet.id,
-      name: milestoneSet.name,
-      version: milestoneSet.version.number,
-    },
+    // `null` for a Payroll provider's member, who's shown none.
+    milestoneSet:
+      whole || employerOfRecord
+        ? milestoneSet && {
+            id: milestoneSet.id,
+            name: milestoneSet.name,
+            version: milestoneSet.version.number,
+          }
+        : null,
   };
 }
 
@@ -133,7 +154,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * A Pay group's page, beside the Schedules list: its header, titled by its
  * Legal Entity and its name, with its Legal Entity, whom that belongs to,
  * its Payroll provider and Operations team (none of which its Employer of
- * record's Accounts see), how its Pay dates are worked out, and its
+ * record's Accounts see, and no Payroll provider for a member of it), how
+ * its Pay dates are worked out, and its
  * Milestone set at its latest version, and a link to its Pay runs in
  * Track, a line beneath saying why it's read-only when it or its Legal
  * Entity is Archived, above its tabs and the tab below them.
@@ -147,7 +169,9 @@ export default function SchedulesPayGroup({
     legalEntity,
     parties,
     administrator,
-    employerOfRecord,
+    accountLinked,
+    payGroupsLinked,
+    tracked,
     readOnly,
     payDates,
     milestoneSet,
@@ -164,12 +188,14 @@ export default function SchedulesPayGroup({
         title={titleOf(legalEntity.legalName, payGroup.name)}
         // How its Schedules' Pay runs are going, in Track.
         actions={
-          <ShellLink
-            {...trackPayGroupPage(payGroup.id)}
-            className="text-sm underline"
-          >
-            Pay runs in Track
-          </ShellLink>
+          tracked && (
+            <ShellLink
+              {...trackPayGroupPage(payGroup.id)}
+              className="text-sm underline"
+            >
+              Pay runs in Track
+            </ShellLink>
+          )
         }
         details={[
           {
@@ -192,17 +218,26 @@ export default function SchedulesPayGroup({
             ? [
                 {
                   label: "Belongs to",
-                  value: <BelongsTo belongsTo={parties.belongsTo} />,
-                },
-                {
-                  label: "Payroll provider",
                   value: (
-                    <PayrollProvider
-                      payrollProvider={parties.payrollProvider}
-                      linked={administrator}
+                    <BelongsTo
+                      belongsTo={parties.belongsTo}
+                      linked={accountLinked}
                     />
                   ),
                 },
+                ...(parties.payrollProvider
+                  ? [
+                      {
+                        label: "Payroll provider",
+                        value: (
+                          <PayrollProvider
+                            payrollProvider={parties.payrollProvider}
+                            linked={administrator}
+                          />
+                        ),
+                      },
+                    ]
+                  : []),
                 {
                   label: "Operations team",
                   value: (
@@ -221,27 +256,31 @@ export default function SchedulesPayGroup({
             value: (
               <OptionalLink
                 to={`/entities/${legalEntity.id}#${payGroupAnchor(payGroup.id)}`}
-                linked={!employerOfRecord}
+                linked={payGroupsLinked}
               >
                 {payDates}
               </OptionalLink>
             ),
           },
-          {
-            label: "Milestone set",
-            // Milestone sets are an Administrator's alone, so only they
-            // get a link.
-            value: !milestoneSet ? (
-              "None"
-            ) : (
-              <OptionalLink
-                to={`/milestones/${milestoneSet.id}`}
-                linked={administrator}
-              >
-                {milestoneSet.name}, version {milestoneSet.version}
-              </OptionalLink>
-            ),
-          },
+          ...(milestoneSet === null
+            ? []
+            : [
+                {
+                  label: "Milestone set",
+                  // Milestone sets are an Administrator's alone, so only
+                  // they get a link.
+                  value: !milestoneSet ? (
+                    "None"
+                  ) : (
+                    <OptionalLink
+                      to={`/milestones/${milestoneSet.id}`}
+                      linked={administrator}
+                    >
+                      {milestoneSet.name}, version {milestoneSet.version}
+                    </OptionalLink>
+                  ),
+                },
+              ]),
         ]}
       />
       {readOnly && <p className="text-sm text-muted-foreground">{readOnly}</p>}

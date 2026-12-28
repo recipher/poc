@@ -73,6 +73,10 @@ export default defineConfig({
         SST_RESOURCE_EntitiesDatabase: link(e2eConnection),
         // The local OpenFGA's `entities-e2e` store, with no credentials.
         SST_RESOURCE_EntitiesFga: link(fgaLink()),
+        // Where it writes its members' tuples: the same store.
+        SST_RESOURCE_EntitiesFgaWriter: link(fgaLink()),
+        // Our own domains, as `infra/own-domains.ts` gives a stage.
+        OWN_EMAIL_DOMAINS: "example.com",
         // The sign-out record's DynamoDB client, at the stub, which ignores
         // the dummy credentials' signature.
         AWS_ENDPOINT_URL_DYNAMODB: stubUrl,

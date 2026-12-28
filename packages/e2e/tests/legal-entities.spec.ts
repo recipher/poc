@@ -5,6 +5,7 @@ import type { LegalEntityDetail, LegalEntityDetailType } from "@poc/events";
 
 import { urls } from "../playwright.config";
 import { stubUrl } from "../stub/config.ts";
+import { ulid } from "./bus.ts";
 import { appIn } from "./frames";
 import { expect, test } from "./test";
 import { delivery } from "./timeouts.ts";
@@ -17,13 +18,6 @@ import { delivery } from "./timeouts.ts";
 
 /** Brightside Homes, a seeded Account (Account's `db/seeded-accounts.ts`), which tom Owns. */
 const brightside = "01KHA4R700G65WGGBC6TEJW7C0";
-
-/** A ULID no other test's record or Event has. */
-function ulid() {
-  const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-  const random = [...randomBytes(22)].map((byte) => crockford[byte % 32]);
-  return `01KH${random.join("")}`;
-}
 
 /** A Legal Entity of Brightside's no seeded or other test's has. */
 function newLegalEntity(): LegalEntityDetail["legalEntity"] {

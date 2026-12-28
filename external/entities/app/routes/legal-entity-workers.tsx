@@ -12,6 +12,8 @@ import { searchOf } from "@poc/ui/lib/search-string";
 import { data, useLocation, useNavigate } from "react-router";
 
 import { entitiesDataContext } from "../data/legal-entities.server";
+import { seenAs } from "../data/legal-entity-access.server";
+import { notPermitted } from "../lib/fga.server";
 import {
   requireLegalEntityView,
   viewableAccounts,
@@ -40,6 +42,8 @@ const all = "all";
  * Workers of the Accounts whose Legal Entities they may view, from the
  * cached list filter (ADR 0035), and those Workers' Pay groups: its
  * Employer of record's Accounts' users only those Accounts' (ADR 0064).
+ * Not permitted to a Payroll provider's member who sees it only as one:
+ * they never see Workers (ADR 0110).
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
@@ -49,13 +53,12 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
     id: legalEntity.id,
     accountId: legalEntity.belongsTo?.id ?? null,
   });
+  if (!view.whole && !seenAs(view).employerOfRecord) notPermitted();
   const asked = new URLSearchParams(url.search).get(payGroupParam);
   const { workers, payGroups } = await entities.listLegalEntityWorkers(
     legalEntity.id,
     {
-      accounts: view.employerOfRecord
-        ? view.accounts
-        : await viewableAccounts(context),
+      accounts: view.whole ? await viewableAccounts(context) : view.accounts,
     },
   );
   const payGroup = payGroups.some(({ id }) => id === asked)

@@ -12,11 +12,13 @@ import { type PayRunRecord, payRunDetail } from "@poc/events";
 import { urls } from "../playwright.config";
 import {
   maintenance,
+  filesTestUrl,
   maintenanceUrls,
   stubUrl,
   timeTestUrl,
   users,
 } from "../stub/config.ts";
+import { letUseFiles } from "./fga";
 import { choose, chooseCountry, pickDate } from "./forms";
 import { appIn, apps } from "./frames";
 import { expect, signInAtStub, test } from "./test";
@@ -24,7 +26,7 @@ import { within } from "./timeouts.ts";
 
 // Home (ADR 0108) for each kind of User, in the Shell's frame: from its
 // Copies, as its local seed and Events leave them, and from what the
-// stand-ins for Time and Entities answer the credential it signs (ADR 0107).
+// stand-ins for Time, Entities and Files answer the credential it signs (ADR 0107).
 // Who sees which part is `who-sees-what.spec.ts`' too, and its figures
 // changing without a reload `nudges.spec.ts`'.
 
@@ -57,8 +59,10 @@ test.describe("an Administrator's Home", () => {
     await expect(attentionIn(home)).toHaveText([
       /^[34] Overdue Pay runs$/,
       "2 Blocked Pay runs",
+      "1 possible mistake in Files",
       "4 Draft Schedules awaiting approval (1 Out of date)",
       /^\d+ Misassigned Workers?$/,
+      "2 things to do in Files",
     ]);
 
     const figures = partOf(home, "Key figures").getByRole("link");
@@ -432,6 +436,48 @@ test.describe("the Home of a User who owns nothing", () => {
   });
 });
 
+test.describe("the Home of a User with only Files", () => {
+  test.use({ user: "nora" });
+
+  test("says when Files can't be reached, and Try again brings what's waiting there", async ({
+    page,
+    request,
+  }) => {
+    /** Has the stand-in Files fail for her, or answer again. */
+    const filesFails = async (fails: boolean) => {
+      const response = await request.post(filesTestUrl, {
+        data: { email: users.nora.email, fails },
+      });
+      expect(response.ok()).toBe(true);
+    };
+    await letUseFiles(users.nora.email);
+    await filesFails(true);
+
+    const home = await openHome(page);
+
+    await expect(home.getByText("Hello, Nora Lind.")).toBeVisible();
+    await expect(home.getByRole("alert")).toContainText(
+      "Home couldn’t check what’s waiting for you in Files.",
+    );
+    await expect(home.getByText(/You don’t have access/)).toHaveCount(0);
+
+    await filesFails(false);
+    await home.getByRole("button", { name: "Try again" }).click();
+
+    await expect(attentionIn(home)).toHaveText([
+      "Confirm you deleted your copies (1)",
+      "2 files to download",
+      "1 File request to answer (1 overdue)",
+    ]);
+    await expect(home.getByRole("alert")).toHaveCount(0);
+    await attentionIn(home)
+      .getByRole("link", { name: "2 files to download" })
+      .click();
+    // Files doesn't run in this suite, so only where it would open.
+    await expect(page).toHaveURL(`${urls.shell}/files/your-files`);
+  });
+});
+
 // The Home with a switch of its own, on which every App it shows anything of
 // is under Maintenance (`maintenance.home`), framed by the Shell whose Worker
 // is.
@@ -470,9 +516,9 @@ test.describe("Home while other Apps are under Maintenance", () => {
   }) => {
     const home = await openShut(page);
 
-    // Entities' Drafts are left out, as it isn't asked for them.
+    // Entities' Drafts and Files' lines are left out, as neither is asked.
     await expect(attentionIn(home)).toHaveText([
-      "Maintenance active: Worker, Time, Account, Legal Entities, Track",
+      "Maintenance active: Worker, Time, Account, Files, Legal Entities, Track",
       /^[34] Overdue Pay runs$/,
       "2 Blocked Pay runs",
       /^\d+ Misassigned Workers?$/,

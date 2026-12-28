@@ -1,5 +1,8 @@
 // What the Needs attention strip shows, and in what order.
+import { filesToDoPage, yourFilesPage } from "@poc/chrome/record-pages";
+import type { FilesSummary } from "@poc/tools/files-home";
 import type { ManagerSummary, WorkerSummary } from "@poc/tools/time-home";
+
 import { ofAccount } from "./account-filter.ts";
 import { counted, formatCount } from "./counted.ts";
 
@@ -12,8 +15,13 @@ export const attentionKinds = [
   "maintenance",
   "overduePayRuns",
   "blockedPayRuns",
+  "copiesToDelete",
+  "possibleMistakes",
   "draftSchedules",
   "misassignedWorkers",
+  "filesToDownload",
+  "fileRequests",
+  "filesToDo",
   "requestedLeave",
   "teamMissingDays",
   "teamOpenAbsences",
@@ -219,6 +227,62 @@ export function ownAttention({
       severity: "warning",
       label: `${counted(unbookedRequirements, "Requirement", "Requirements")} you haven’t booked yet`,
       link: myTimeOff,
+    },
+  ]);
+}
+
+/**
+ * The items for what waits in Files, on either side of it, as Files counts
+ * it, each opening the page there that lists it: none for none.
+ */
+export function filesAttention({
+  counterparty,
+  staff,
+}: FilesSummary): AttentionItem[] {
+  const theirCopies = counterparty?.copiesToDelete ?? 0;
+  const copies = theirCopies + (staff?.copiesToDelete ?? 0);
+  const { filesToDownload = 0, fileRequests = { count: 0, overdue: 0 } } =
+    counterparty ?? {};
+  const { possibleMistakes = 0, toDo = 0 } = staff ?? {};
+  const overdue =
+    fileRequests.overdue > 0
+      ? ` (${formatCount(fileRequests.overdue)} overdue)`
+      : "";
+  return some([
+    {
+      kind: "copiesToDelete",
+      count: copies,
+      severity: "critical",
+      label: `Confirm you deleted your copies (${formatCount(copies)})`,
+      link: theirCopies > 0 ? yourFilesPage : filesToDoPage,
+    },
+    {
+      kind: "possibleMistakes",
+      count: possibleMistakes,
+      severity: "critical",
+      label: `${counted(possibleMistakes, "possible mistake", "possible mistakes")} in Files`,
+      link: filesToDoPage,
+    },
+    {
+      kind: "filesToDownload",
+      count: filesToDownload,
+      severity: "warning",
+      label: counted(filesToDownload, "file to download", "files to download"),
+      link: yourFilesPage,
+    },
+    {
+      kind: "fileRequests",
+      count: fileRequests.count,
+      severity: "warning",
+      label: `${counted(fileRequests.count, "File request to answer", "File requests to answer")}${overdue}`,
+      link: yourFilesPage,
+    },
+    {
+      kind: "filesToDo",
+      count: toDo,
+      severity: "warning",
+      label: `${counted(toDo, "thing to do", "things to do")} in Files`,
+      link: filesToDoPage,
     },
   ]);
 }

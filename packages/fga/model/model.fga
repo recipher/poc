@@ -13,8 +13,8 @@ type platform
     # Asked by the MCP gateway on every call.
     define can_use_external_agents: external_agent_user
 
-# The gated Apps (Account, Worker, Access, Service, Holidays, Entities, Time and Track) and the gated
-# Unmigrated Applications (Payroll) only.
+# The gated Apps (Account, Worker, Access, Service, Holidays, Entities, Time,
+# Track and Files) and the gated Unmigrated Applications (Payroll) only.
 type app
   relations
     define platform: [platform]
@@ -32,12 +32,21 @@ type app
     # On app:worker, written by the Account App while a User is a Workforce
     # manager of any Account (ADR 0062).
     define workforce_manager: [user]
+    # On app:files, written by Entities while a User is a member of any
+    # Operations team (ADR 0109).
+    define operations_member: [user]
+    # On app:files and app:entities, written by Entities while a User is a
+    # member of any Payroll provider (ADR 0110).
+    define payroll_provider_member: [user]
     # An App whose viewers view this one: the Worker App on app:time, so
     # Time's viewers are always Worker's, and Entities on app:track, so
-    # Track's are Entities', with no tuples per User (ADR 0065).
+    # Track's are Entities', with no tuples per User (ADR 0065). It passes on
+    # shared_view, so not the members Entities keeps (ADR 0110).
     define viewers_of: [app]
     define creator: member from account_app or workforce_manager
-    define can_view: member or member from viewer_app or account_member or payroll_manager or workforce_manager or can_view from viewers_of or administrator from platform
+    # Everyone an App shares with the one that names it in viewers_of.
+    define shared_view: member or member from viewer_app or account_member or payroll_manager or workforce_manager or shared_view from viewers_of or administrator from platform
+    define can_view: shared_view or operations_member or payroll_provider_member
     define can_create: creator or administrator from platform
     # Every User, and only every User, on an App whose Tools anyone may use.
     # It grants no viewing.
@@ -60,6 +69,8 @@ type account
     define can_add_worker: owner or workforce_manager or administrator from platform
     define can_view_workers: owner or workforce_manager or administrator from platform
     define can_view_legal_entities: owner or payroll_manager or administrator from platform
+    # Never an Administrator for being one, nor a Workforce manager (ADR 0111).
+    define can_exchange_files: owner or payroll_manager
 
 type worker
   relations
@@ -77,3 +88,26 @@ type worker
     define account_approver: owner from account or workforce_manager from account
     define can_manage_time: account_approver or administrator from platform
     define can_decide_time: can_manage_time but not owner
+    # The Worker's alone: whoever else views them doesn't see their files
+    # (ADR 0111).
+    define can_exchange_files: owner
+
+# The two kinds of record whose members Entities keeps (ADRs 0109, 0110).
+# Only a member exchanges files: an Administrator sees that they exist.
+type operations_team
+  relations
+    define platform: [platform]
+    define member: [user]
+    define can_view: member or administrator from platform
+    define can_exchange_files: member
+    # Recalling what our staff sent discloses nothing (ADR 0111).
+    define can_recall_files: member or administrator from platform
+
+type payroll_provider
+  relations
+    define platform: [platform]
+    define member: [user]
+    define can_view: member or administrator from platform
+    define can_exchange_files: member
+    # The Legal Entities whose payroll it runs, in Entities (ADR 0110).
+    define can_view_legal_entities: member or administrator from platform

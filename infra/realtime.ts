@@ -6,6 +6,7 @@
 
 import {
   accountSource,
+  filesSource,
   timeSource,
   trackSource,
   workerSource,
@@ -77,7 +78,8 @@ export const nudgeServerLinkProperties = {
  * `NudgeForwarder`: publishes each Worker and Account Event as a Nudge on
  * its owning App's topic, each of Time's Time off Events as a Nudge
  * about its Worker on Time's, and each of Track's Events as a Nudge about
- * its Pay run on Track's (ADR 0068). A failed publish is logged and dropped, never retried.
+ * its Pay run on Track's, and each of Files' but its reminders as one about
+ * its Transfer or File request on Files' (ADR 0068). A failed publish is logged and dropped, never retried.
  * Outside the VPC: it needs no database. While the whole suite is under
  * Maintenance (ADR 0048), it drops every Event, reading the switch.
  */
@@ -94,7 +96,13 @@ bus.subscribe(
   },
   {
     pattern: {
-      source: [accountSource, workerSource, timeSource, trackSource],
+      source: [
+        accountSource,
+        workerSource,
+        timeSource,
+        trackSource,
+        filesSource,
+      ],
     },
   },
 );

@@ -35,6 +35,9 @@ import * as createSupplementaryCycles from "./2026121224_create_supplementary_cy
 import * as addScheduleSupplementaryCycles from "./2026121225_add_schedule_supplementary_cycles.ts";
 import * as createOffCycles from "./2026121226_create_off_cycles.ts";
 import * as addScheduleOffCycles from "./2026121227_add_schedule_off_cycles.ts";
+import * as createOperationsTeamMembers from "./2026122800_create_operations_team_members.ts";
+import * as createPayrollProviderMembers from "./2026122801_create_payroll_provider_members.ts";
+import * as addPayrollProviderOverseasBasis from "./2026122802_add_payroll_provider_overseas_basis.ts";
 
 /**
  * Entities' migrations, by their timestamp-prefixed names, run in order on
@@ -82,4 +85,8 @@ export const migrations: Migrations = {
     addScheduleSupplementaryCycles,
   "2026121226_create_off_cycles": createOffCycles,
   "2026121227_add_schedule_off_cycles": addScheduleOffCycles,
+  "2026122800_create_operations_team_members": createOperationsTeamMembers,
+  "2026122801_create_payroll_provider_members": createPayrollProviderMembers,
+  "2026122802_add_payroll_provider_overseas_basis":
+    addPayrollProviderOverseasBasis,
 };

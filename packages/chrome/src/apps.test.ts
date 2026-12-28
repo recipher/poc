@@ -3,6 +3,7 @@ import {
   ClipboardDocumentCheckIcon,
   ClockIcon,
   CurrencyDollarIcon,
+  FolderArrowDownIcon,
   GlobeEuropeAfricaIcon,
   UserCircleIcon,
 } from "@heroicons/react/20/solid";
@@ -31,6 +32,7 @@ describe("apps", () => {
       "Worker",
       "Time",
       "Account",
+      "Files",
       "Holidays",
       "Legal Entities",
       "Track",
@@ -45,16 +47,17 @@ describe("apps", () => {
     expect(findApp("holidays")?.icon).toBe(GlobeEuropeAfricaIcon);
   });
 
-  it("shows Entities after Holidays, gated, with the calendar icon, its Tools and no Inbox folder", () => {
+  it("shows Entities after Holidays, gated, with the calendar icon, an Inbox folder and its Tools", () => {
     const entities = findApp("entities");
     expect(entities).toEqual({
       slug: "entities",
       label: "Legal Entities",
       icon: CalendarIcon,
       gated: true,
+      notifies: true,
       tools: true,
     });
-    expect(notifyingApps).not.toContain(entities);
+    expect(notifyingApps).toContain(entities);
   });
 
   it("shows Track after Legal Entities, gated, with the clipboard icon, its Tools and no Inbox folder", () => {
@@ -82,6 +85,19 @@ describe("apps", () => {
     expect(notifyingApps).toContain(time);
   });
 
+  it("shows Files after Account, gated, with the folder icon, an Inbox folder and its Tools", () => {
+    const files = findApp("files");
+    expect(files).toEqual({
+      slug: "files",
+      label: "Files",
+      icon: FolderArrowDownIcon,
+      gated: true,
+      notifies: true,
+      tools: true,
+    });
+    expect(notifyingApps).toContain(files);
+  });
+
   it("reaches Settings from the Shell header, with the user icon", () => {
     const settings = findApp("settings");
     expect(settings).toMatchObject({
@@ -100,6 +116,7 @@ describe("appSlugs", () => {
       "worker",
       "time",
       "account",
+      "files",
       "holidays",
       "entities",
       "track",
@@ -117,6 +134,7 @@ describe("toolApps", () => {
       "worker",
       "time",
       "account",
+      "files",
       "holidays",
       "entities",
       "track",
@@ -130,7 +148,9 @@ describe("notifyingApps", () => {
       "worker",
       "time",
       "account",
+      "files",
       "holidays",
+      "entities",
     ]);
   });
 
@@ -141,7 +161,9 @@ describe("notifyingApps", () => {
       ["worker", "worker-changed"],
       ["time", "time-off"],
       ["account", "account-changed"],
+      ["files", "files-changed"],
       ["holidays", "holidays-sync-finished"],
+      ["entities", "entities-changed"],
     ]);
   });
 });
@@ -216,13 +238,14 @@ describe("unmigratedApplications", () => {
 });
 
 describe("gated Apps", () => {
-  it("are those FGA decides: Worker, Time, Account, Holidays, Entities, Track, Access and Service", () => {
+  it("are those FGA decides: Worker, Time, Account, Files, Holidays, Entities, Track, Access and Service", () => {
     expect(
       apps.filter((app) => "gated" in app && app.gated).map((app) => app.slug),
     ).toEqual([
       "worker",
       "time",
       "account",
+      "files",
       "holidays",
       "entities",
       "track",

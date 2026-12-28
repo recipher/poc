@@ -330,13 +330,16 @@ describe("npm run announce", () => {
   });
 
   it("puts one announced per Operations team, Payroll provider, Supplementary cycle and Off-cycle on the Bus, Archived ones included, whole and at its current version", async () => {
-    const data = createEntitiesData(db, alice, memoryPublisher());
+    const data = createEntitiesData(db, alice, memoryPublisher(), {
+      ownDomains: ["example.com"],
+    });
     const team = await data.addOperationsTeam({
       name: `Team ${Date.now()}`,
       country: "GB",
       region: null,
     });
     if (!team.ok) throw new Error(team.failure);
+    await data.addOperationsTeamMember(team.value.id, "pam@example.com");
     await data.archiveOperationsTeam(team.value.id);
     const bus = memoryPublisher<EntitiesEvent>();
 
@@ -379,8 +382,9 @@ describe("npm run announce", () => {
         name: team.value.name,
         country: "GB",
         region: null,
+        members: [{ email: "pam@example.com" }],
         archived: true,
-        version: 2,
+        version: 3,
         updatedAt: iso,
         updatedBy: alice,
       },

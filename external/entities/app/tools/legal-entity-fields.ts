@@ -21,7 +21,7 @@ export const legalEntityFields = {
   registrationNumber: z.string().nullable(),
   archived: z.boolean(),
   account: z
-    .object({ id: z.string(), name: z.string(), link: z.string() })
+    .object({ id: z.string(), name: z.string(), link: z.string().optional() })
     .nullable(),
   link: z.string(),
 };
@@ -30,11 +30,15 @@ export const legalEntityFields = {
  * A Legal Entity as {@link legalEntityFields} declare it, for a User who
  * may view it, so may open its page, and its Account's Legal Entities tab,
  * where its page links whom it belongs to. `account` is `null` for an
- * Internal one. The Account's link is given unasked: the FGA model lets
- * everyone who sees an Account's Legal Entities view the Account, which
- * `@poc/fga`'s model test holds it to.
+ * Internal one, and has a link only should it be `accountLinked`: for a
+ * User who sees the Account's Legal Entities, whom the FGA model lets view
+ * the Account, which `@poc/fga`'s model test holds it to, and not for a
+ * Payroll provider's member, whom it doesn't (ADR 0110).
  */
-export function legalEntityFieldsOf(legalEntity: LegalEntity) {
+export function legalEntityFieldsOf(
+  legalEntity: LegalEntity,
+  { accountLinked }: { accountLinked: boolean },
+) {
   const { belongsTo } = legalEntity;
   return {
     id: legalEntity.id,
@@ -46,7 +50,7 @@ export function legalEntityFieldsOf(legalEntity: LegalEntity) {
     account: belongsTo && {
       id: belongsTo.id,
       name: belongsTo.name,
-      link: accountLegalEntitiesLink(belongsTo.id),
+      ...(accountLinked && { link: accountLegalEntitiesLink(belongsTo.id) }),
     },
     link: legalEntityLink(legalEntity.id),
   };

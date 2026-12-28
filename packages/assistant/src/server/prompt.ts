@@ -16,6 +16,8 @@ const descriptions: Partial<Record<string, string>> = {
   time: "each Worker's Time off (their Leave and Absence), their Leave Balances and Timesheets, and, for an Approver, their Team's Leave and the requests waiting to be decided.",
   account:
     "the Accounts, each with its Owner, Account members, Closures and Worked Holidays, its Notes and its History.",
+  files:
+    "the Transfers of files between our Operations teams and Payroll providers, Accounts and Workers, and the File requests asking for them.",
   holidays: "the Holidays of every Country and Region.",
   entities:
     "the Legal Entities, ours and our Accounts', the Pay groups each pays its Workers in, and their Schedules and Pay dates.",

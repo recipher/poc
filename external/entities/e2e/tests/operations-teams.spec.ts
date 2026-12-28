@@ -1,4 +1,5 @@
-import { entitiesUrl } from "../config.ts";
+import { entitiesUrl, stubUrl, users } from "../config.ts";
+import { may } from "../fga-check.ts";
 import { expect, open, test } from "../test.ts";
 
 /** Next year, whose Country-years the seeded Copy holds for GB and IE. */
@@ -123,8 +124,72 @@ test("an Administrator adds an Operations team, gives it a Legal Entity and a Mi
   const moved = march.locator('[data-milestone="Team sign-off"]');
   const stPatricks = dayOf(3, 17);
   await expect(moved).toContainText(dayOf(3, 16));
+  // By the keyboard: a tooltip ignores a focus that follows a click.
+  await page.keyboard.press("Tab");
   await moved.locator("[data-slot=tooltip-trigger]").focus();
   await expect(page.getByRole("tooltip")).toHaveText(
     `Moved from ${stPatricks} (Saint Patrick's Day: Dublin Journey Payroll Team, IE)`,
   );
+});
+
+test("an Administrator adds themselves and a colleague to an Operations team and removes one, and FGA follows, giving nothing in Entities", async ({
+  page,
+  browser,
+}) => {
+  await open(page, `${entitiesUrl}/settings/operations-teams/new`);
+  const form = page.getByRole("form", { name: "Add an operations team" });
+  await form.getByLabel("Name").fill("Members Journey Team");
+  await form.getByRole("combobox", { name: "Country" }).click();
+  await page.getByRole("option", { name: "Ireland" }).click();
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Added Members Journey Team")).toBeVisible();
+  await expect(page).toHaveURL(/\/operations-teams\/[0-9A-Z]{26}$/);
+  const team = `operations_team:${/operations-teams\/([0-9A-Z]{26})/.exec(page.url())![1]}`;
+
+  // An Administrator views the team's records, but opens no file yet.
+  const { alice, bob } = users;
+  expect(await may(alice.email, "can_view", team)).toBe(true);
+  expect(await may(alice.email, "can_exchange_files", team)).toBe(false);
+
+  await page.getByRole("link", { name: "Members", exact: true }).click();
+  const add = page.getByRole("form", { name: "Add a member" });
+  const members = page.getByRole("list", { name: "Members" });
+  await add.getByLabel("Add a member").fill("bob@elsewhere.test");
+  await add.getByRole("button", { name: "Add member" }).click();
+  await expect(
+    page.getByText("Enter an email at one of our own domains: example.com"),
+  ).toBeVisible();
+  for (const { email } of [alice, bob]) {
+    await add.getByLabel("Add a member").fill(email);
+    await add.getByRole("button", { name: "Add member" }).click();
+    await expect(members.getByText(email)).toBeVisible();
+    expect(await may(email, "can_exchange_files", team)).toBe(true);
+    expect(await may(email, "can_view", "app:files")).toBe(true);
+  }
+
+  // Bob, a member and nothing else, still can't open Entities.
+  expect(await may(bob.email, "can_view", "app:entities")).toBe(false);
+  const asBob = await browser.newContext({ ignoreHTTPSErrors: true });
+  await asBob.request.post(`${stubUrl}/__test/session`, {
+    data: { user: "bob" },
+  });
+  const bobs = await asBob.newPage();
+  await bobs.goto(`${entitiesUrl}/entities`);
+  await expect(
+    bobs.getByText("You don’t have access to this in Entities."),
+  ).toBeVisible();
+  await asBob.close();
+
+  await members.getByRole("button", { name: `Remove ${bob.email}` }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Remove", exact: true })
+    .click();
+  await expect(page.getByText(`Removed ${bob.email}`)).toBeVisible();
+  await expect(members.getByRole("listitem")).toHaveCount(1);
+  expect(await may(bob.email, "can_exchange_files", team)).toBe(false);
+  expect(await may(bob.email, "can_view", "app:files")).toBe(false);
+
+  await page.getByRole("link", { name: "Changes" }).last().click();
+  await expect(page.getByText(bob.email).first()).toBeVisible();
 });

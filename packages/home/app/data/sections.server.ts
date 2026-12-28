@@ -22,6 +22,8 @@ export interface Hats {
   workforceManager: boolean;
   payrollManager: boolean;
   accountMember: boolean;
+  /** Not a hat: whether they may use Files at all, on either side. */
+  filesUser: boolean;
 }
 
 const hatQuestions = [
@@ -30,6 +32,7 @@ const hatQuestions = [
   ["workforceManager", "app:worker", "workforce_manager"],
   ["payrollManager", "app:entities", "payroll_manager"],
   ["accountMember", "app:account", "account_member"],
+  ["filesUser", "app:files", "can_view"],
 ] as const satisfies [keyof Hats, string, string][];
 
 /**

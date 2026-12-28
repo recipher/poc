@@ -64,11 +64,8 @@ export async function migrate<DB>(
 /**
  * The role step: creates `<app>_app`, or resets its password, and lets it
  * read, insert into and update every table, today's and those the owner
- * creates later, but never delete from one, with two exceptions
- * (`@poc/events`): it may delete from the App's `outbox`, whose drain
- * deletes the Events it published, and may never update its `history`,
- * which is insert-only (ADR 0018), or its `tool_keys`. Safe to run any
- * number of times.
+ * creates later, but never delete from one, but for `deletable`, nor update
+ * one of `addOnly` (ADR 0018). Safe to run any number of times.
  */
 export async function grantAppRole<DB>(
   db: Kysely<DB>,
@@ -112,40 +109,38 @@ async function roleStep<DB>(
   });
 }
 
+/** The only tables an App deletes from: what it published goes. */
+const deletable = ["outbox", "tuple_outbox"];
+
 /**
- * The exceptions to `role`'s grants, for the tables the App has: it may
- * delete from its `outbox` and its `tuple_outbox`, the only tables an App
- * deletes from, and may never update its `history`, which only grows, or
- * its `tool_keys` (`@poc/tools/keys`), where a changed row would change
- * what a repeated call answers.
- * `migrate` runs it again after the migrations, in case one of them just
- * created any of them.
+ * The tables an App only adds to: its History, what `@poc/tools/keys` keeps,
+ * where a changed row would change what a repeated call answers, and Files'
+ * evidence of who was handed which file, who could open one, and what became
+ * of people's copies (ADRs 0114, 0115).
+ */
+const addOnly = [
+  "history",
+  "tool_keys",
+  "downloads",
+  "transfer_openers",
+  "transfer_copy_answers",
+  "transfer_copy_settlements",
+];
+
+/**
+ * The exceptions to `role`'s grants, for the tables of `deletable` and
+ * `addOnly` the App has. `migrate` runs it again after the migrations, in
+ * case one of them just created any of them.
  */
 async function grantExceptions<DB>(db: Kysely<DB>, role: string) {
-  const {
-    rows: [{ outbox, tupleOutbox, history, toolKeys }],
-  } = await sql<{
-    outbox: string | null;
-    tupleOutbox: string | null;
-    history: string | null;
-    toolKeys: string | null;
-  }>`select to_regclass('public.outbox')::text as outbox, to_regclass('public.tuple_outbox')::text as tuple_outbox, to_regclass('public.history')::text as history, to_regclass('public.tool_keys')::text as tool_keys`.execute(
-    db,
-  );
-  if (outbox !== null) {
-    await sql`grant delete on outbox to ${sql.id(role)}`.execute(db);
-  }
-  if (tupleOutbox !== null) {
-    await sql`grant delete on tuple_outbox to ${sql.id(role)}`.execute(db);
-  }
-  if (history !== null) {
-    await sql`revoke update, delete on history from ${sql.id(role)}`.execute(
-      db,
-    );
-  }
-  if (toolKeys !== null) {
-    await sql`revoke update, delete on tool_keys from ${sql.id(role)}`.execute(
-      db,
-    );
+  const { rows } = await sql<{ name: string }>`
+    select name from unnest(${[...deletable, ...addOnly]}::text[]) as name
+    where to_regclass('public.' || name) is not null
+  `.execute(db);
+  for (const { name } of rows) {
+    const statement = deletable.includes(name)
+      ? sql`grant delete on ${sql.id(name)} to ${sql.id(role)}`
+      : sql`revoke update, delete on ${sql.id(name)} from ${sql.id(role)}`;
+    await statement.execute(db);
   }
 }

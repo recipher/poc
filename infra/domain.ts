@@ -30,7 +30,7 @@ export type Package =
  * The admitted External Apps (ADR 0023). Each deploys from its own SST app,
  * in `external/<slug>/`, and computes its URLs by the same convention.
  */
-export type ExternalApp = "holidays" | "entities" | "time" | "track";
+export type ExternalApp = "holidays" | "entities" | "time" | "track" | "files";
 
 /** What has a hostname: the Shell, the Platform Apps and the External Apps. */
 export type Host = Package | ExternalApp;
@@ -53,6 +53,8 @@ const hosts: Record<Host, { label: string; port: number }> = {
   entities: { label: "entities", port: 5182 },
   time: { label: "time", port: 5183 },
   track: { label: "track", port: 5184 },
+  // 5185 is the local gateway's stub (packages/gateway/src/local.ts).
+  files: { label: "files", port: 5186 },
 };
 
 /**

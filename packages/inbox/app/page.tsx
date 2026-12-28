@@ -264,7 +264,7 @@ export default function InboxPage() {
           className="flex min-w-0 flex-1 flex-col gap-4 pb-6 md:pt-6"
         >
           <p className="text-sm text-muted-foreground">
-            The Inbox keeps the last 30 days.
+            The Inbox keeps the last 90 days.
           </p>
           {settings && (
             <div

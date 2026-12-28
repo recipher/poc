@@ -25,6 +25,7 @@ export function somePermissions(
     administrator: false,
     canManageAdministrators: true,
     owns: { workers: [], accounts: [] },
+    operationsTeams: [],
     ...overrides,
   };
 }

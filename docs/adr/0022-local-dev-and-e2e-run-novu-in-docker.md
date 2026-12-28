@@ -6,7 +6,7 @@ Under `npm run dev` everything else is your personal stage's real AWS, but **Not
 
 ## Considered Options
 
-- **Novu Cloud's Dev environment for every personal stage**: nothing to run locally, but developers would notify each other's Users, and every laptop would spend the Free plan's 10,000 runs a month.
+- **Novu Cloud's Dev environment for every personal stage**: nothing to run locally, but developers would notify each other's Users, and every laptop would spend the plan's monthly runs.
 - **A stub of Novu in the e2e stub server**, as it fakes Realtime ([0016](./0016-pages-hear-nudges-over-realtime-each-app-nudging-its-own.md)): no extra containers, but a reimplementation of Novu's Inbox API and live events that would drift from the real thing.
 
 ## Consequences

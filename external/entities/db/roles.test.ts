@@ -52,13 +52,15 @@ describe("entities_app", () => {
     expect(await app.selectFrom("outbox").select("id").execute()).toEqual([]);
   });
 
-  it("can't delete Legal Entities, Payroll providers, Operations teams, Working weeks, its Copies of Accounts, Holidays and Workers or its History", async () => {
+  it("can't delete Legal Entities, Payroll providers, Operations teams, either's members, Working weeks, its Copies of Accounts, Holidays and Workers or its History", async () => {
     await grantAppRole(owner, "entities", "entities_app");
 
     for (const table of [
       "legalEntities",
       "payrollProviders",
       "operationsTeams",
+      "operationsTeamMembers",
+      "payrollProviderMembers",
       "workingWeeks",
       "accountCopies",
       "holidayCountryYears",

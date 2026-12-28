@@ -87,6 +87,23 @@ describe("fakeAsker", () => {
     ).toBe("all");
   });
 
+  it("answers listHeld with the ids it grants, an Administrator's too", async () => {
+    const fga = fakeAsker({
+      "platform:poc": ["administrator"],
+      "worker:7": ["can_exchange_files"],
+      "worker:8": ["can_view"],
+      "account:7": ["can_exchange_files"],
+    });
+
+    expect(
+      await fga.listHeld("worker", "can_exchange_files", memoryListCache()),
+    ).toEqual(["7"]);
+    fga.unavailable = true;
+    await expect(
+      fga.listHeld("worker", "can_exchange_files", memoryListCache()),
+    ).rejects.toBeInstanceOf(FgaUnavailable);
+  });
+
   it("can be made unavailable, and available again", async () => {
     const fga = fakeAsker(grants, { unavailable: true });
     await expect(
@@ -143,5 +160,33 @@ describe("administratorGrants", () => {
       can_decide_time: true,
       account_approver: false,
     });
+  });
+
+  it("views every Operations team and Payroll provider, and recalls a team's files, but exchanges nobody's", async () => {
+    const fga = fakeAsker(administratorGrants());
+    expect(
+      await fga.can("operations_team:1", [
+        "can_view",
+        "can_recall_files",
+        "can_exchange_files",
+      ]),
+    ).toEqual({
+      can_view: true,
+      can_recall_files: true,
+      can_exchange_files: false,
+    });
+    expect(
+      await fga.can("payroll_provider:1", [
+        "can_view",
+        "can_view_legal_entities",
+        "can_exchange_files",
+      ]),
+    ).toEqual({
+      can_view: true,
+      can_view_legal_entities: true,
+      can_exchange_files: false,
+    });
+    expect(await fga.check("account:1", "can_exchange_files")).toBe(false);
+    expect(await fga.check("worker:1", "can_exchange_files")).toBe(false);
   });
 });

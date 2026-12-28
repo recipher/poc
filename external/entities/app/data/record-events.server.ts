@@ -9,6 +9,7 @@ import {
   offCycleDetailTypes,
   operationsTeamAnnouncedDetailType,
   operationsTeamDetailTypes,
+  overseasBasis,
   payrollProviderAnnouncedDetailType,
   payrollProviderDetailTypes,
   supplementaryCycleAnnouncedDetailType,
@@ -29,6 +30,7 @@ import {
 } from "@poc/events";
 import type { ChangeFields } from "@poc/history";
 import type { Kysely } from "kysely";
+import { jsonArrayFrom, jsonBuildObject } from "kysely/helpers/postgres";
 
 import type { DB } from "../../db/types.ts";
 
@@ -69,6 +71,16 @@ const ownColumns = {
 } as const;
 
 /**
+ * What an Event carries of a record beside its columns, by its table: an
+ * Operations team's and a Payroll provider's members, and a Payroll
+ * provider's Overseas basis.
+ */
+const ownParts: Partial<Record<SupportingTable, readonly string[]>> = {
+  operationsTeams: ["members"],
+  payrollProviders: ["members", "overseasBasis"],
+};
+
+/**
  * The records of `table` in `db`, each as its Events carry it, in id
  * order: those `ids`, if given, else all of them, Archived ones included.
  */
@@ -83,6 +95,17 @@ export async function supportingRecordsIn<Table extends SupportingTable>(
       db
         .selectFrom("operationsTeams")
         .select([...ownColumns.operationsTeams, ...audited])
+        // Its members (ADR 0109), by email.
+        .select((eb) =>
+          jsonArrayFrom(
+            eb
+              .selectFrom("operationsTeamMembers")
+              .select("email")
+              .whereRef("operationsTeamId", "=", "operationsTeams.id")
+              .where("removed", "=", false)
+              .orderBy("email"),
+          ).as("members"),
+        )
         .$if(ids !== undefined, (qb) => qb.where("id", "in", ids!))
         .orderBy("id")
         .execute(),
@@ -90,6 +113,35 @@ export async function supportingRecordsIn<Table extends SupportingTable>(
       db
         .selectFrom("payrollProviders")
         .select([...ownColumns.payrollProviders, ...audited])
+        // Its members (ADR 0110), by email, an Archived one's too, who have
+        // no access until it's restored.
+        .select((eb) =>
+          jsonArrayFrom(
+            eb
+              .selectFrom("payrollProviderMembers")
+              .select(["email", "endsOn"])
+              .whereRef("payrollProviderId", "=", "payrollProviders.id")
+              .where("removed", "=", false)
+              .orderBy("email"),
+          ).as("members"),
+        )
+        // Its Overseas basis (ADR 0118), without the reference and note,
+        // which never leave Entities, or none for one judged for another
+        // Country.
+        .select((eb) =>
+          eb
+            .case()
+            .whenRef("overseasBasisCountry", "=", "country")
+            .then(
+              jsonBuildObject({
+                country: eb.ref("overseasBasisCountry"),
+                reviewDate: eb.ref("overseasBasisReviewDate"),
+              }),
+            )
+            .else(null)
+            .end()
+            .as("overseasBasis"),
+        )
         .$if(ids !== undefined, (qb) => qb.where("id", "in", ids!))
         .orderBy("id")
         .execute(),
@@ -121,12 +173,25 @@ export async function supportingRecordsIn<Table extends SupportingTable>(
 
 /**
  * Of a Change's `before`, only the fields of `table` its Events carry, or
- * none if that leaves none.
+ * none if that leaves none. Of an Overseas basis, only what `@poc/events`
+ * gives a field: a Change holds its reference and note, which `before`,
+ * having no schema of its own, would let out (ADR 0118).
  */
 function carriedBefore(table: SupportingTable, before: ChangeFields | null) {
-  const carried: readonly string[] = [...ownColumns[table], "archived"];
+  const carried: readonly string[] = [
+    ...ownColumns[table],
+    ...(ownParts[table] ?? []),
+    "archived",
+  ];
   const kept = Object.fromEntries(
-    Object.entries(before ?? {}).filter(([field]) => carried.includes(field)),
+    Object.entries(before ?? {})
+      .filter(([field]) => carried.includes(field))
+      .map(([field, value]) => [
+        field,
+        field === "overseasBasis"
+          ? overseasBasis.nullable().parse(value)
+          : value,
+      ]),
   );
   return Object.keys(kept).length > 0 ? { before: kept } : {};
 }

@@ -37,8 +37,11 @@ export interface OffCyclePanelOf extends EditedOffCycle {
   archived: boolean;
   /** Its Pay date as its Schedule lands it, should that differ. */
   landed: string | undefined;
-  /** Its Milestone set, "Default (<name>)" should it follow the default. */
-  milestoneSet: string;
+  /**
+   * Its Milestone set, "Default (<name>)" should it follow the default:
+   * none for a Payroll provider's member (ADR 0110).
+   */
+  milestoneSet: string | undefined;
   /** Whether it has a Draft, which Archiving discards. */
   drafted: boolean;
 }
@@ -103,9 +106,11 @@ export function OffCyclePanel({
           <span>
             {`Pay date: ${dayInWords(offCycle.payDate)}${offCycle.landed ? `, moved to ${dayInWords(offCycle.landed)}` : ""}`}
           </span>
-          <span className="text-muted-foreground">
-            {`Milestone set: ${offCycle.milestoneSet}`}
-          </span>
+          {offCycle.milestoneSet !== undefined && (
+            <span className="text-muted-foreground">
+              {`Milestone set: ${offCycle.milestoneSet}`}
+            </span>
+          )}
           {manages &&
             (offCycle.archived ? (
               <div className="flex gap-2">

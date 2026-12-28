@@ -1,4 +1,4 @@
-// The `EntitiesFga` link's properties, in `@poc/fga`'s `FgaLink` shape:
+// The `EntitiesFga` and `EntitiesFgaWriter` links' properties, in `@poc/fga`'s `FgaLink` shape:
 // where Entities asks FGA, and as whom (ADR 0036). Free of SST's globals, so
 // its test can import it.
 
@@ -30,7 +30,7 @@ export function localFgaLink(platform: string): FgaLink {
 /**
  * On a deployed stage: the platform's Auth0 FGA store and the model its
  * deploy pinned, as published under `/poc/<stage>/platform/fga/…`, asked
- * as Entities' own read-only `entities` client.
+ * or written, as the client of Entities' own whose credentials these are.
  */
 export function deployedFgaLink({
   platform,

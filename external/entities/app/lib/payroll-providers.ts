@@ -63,6 +63,14 @@ export function payrollProviderNameTaken(
 }
 
 /**
+ * Why a Payroll provider's kind can't change: it has `members` members, whose
+ * emails are at the domains that kind asks for (ADR 0110).
+ */
+export function payrollProviderHasMembers(members: number) {
+  return `Remove its ${members === 1 ? "member" : `${members} members`} before changing its kind`;
+}
+
+/**
  * The fields the Payroll provider form submits, in its order. Its name is
  * `payrollProviderName`, which the toasts name it by.
  */

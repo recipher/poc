@@ -35,7 +35,8 @@ export default $config({
     const { platformBus, platformLinks, platformMaintenance } =
       await import("@poc/auth/platform-links");
     const { entitiesAuth } = await import("./infra/auth");
-    const { entitiesFga } = await import("./infra/fga");
+    const { entitiesFga, entitiesFgaWriter } = await import("./infra/fga");
+    const { ownDomainsEnvironment } = await import("./infra/own-domains");
     const {
       declareDatabase,
       declareLocalDatabase,
@@ -43,6 +44,7 @@ export default $config({
       declareOutboxSweep,
       withRdsCertificates,
     } = await import("./infra/database");
+    const { declareDailyJob } = await import("./infra/daily-job");
     const { devUrl, domain, hostUrl } = await import("./infra/domain");
     const { declareSubscriber } = await import("./infra/subscriber");
 
@@ -64,17 +66,41 @@ export default $config({
     // what drains Entities' outbox and nothing else: the site, after each
     // write; the migrator, after the reseed; and the sweep (ADR 0044).
     const bus = platformBus({ stage: $app.stage });
-    const { database, migration } = declareDatabase(bus, network);
+
+    // Where Entities writes its members' tuples, as its own client that may
+    // do nothing else, linked to the same as `bus`, and to the subscriber,
+    // which writes when a member's email changes (ADR 0109).
+    const writer = entitiesFgaWriter();
+    const { database, migration } = declareDatabase(bus, writer, network);
 
     // The platform's Maintenance switch (ADR 0048), which the server, the
     // sweep and the subscriber read, with `ssm:GetParameter` on it alone.
     const maintenance = platformMaintenance({ stage: $app.stage });
-    declareOutboxSweep({ database, bus, network, maintenance });
+    declareOutboxSweep({ database, bus, writer, network, maintenance });
+
+    // Ends Payroll provider memberships on their day, and announces those
+    // about to end (ADR 0110). Deployed stages only.
+    declareDailyJob({
+      database,
+      bus,
+      writer,
+      network,
+      migration,
+      maintenance,
+    });
 
     // Hears Account's Events by a rule on the platform's Bus, through
     // `EntitiesEvents`, keeping Entities' Copy of Accounts (ADR 0043),
-    // retrying into `EntitiesFailedEvents`.
-    declareSubscriber({ database, network, migration, maintenance });
+    // retrying into `EntitiesFailedEvents`, and Settings' `Email changed`,
+    // which moves or ends a member's memberships (ADR 0109).
+    declareSubscriber({
+      database,
+      bus,
+      writer,
+      network,
+      migration,
+      maintenance,
+    });
 
     const entities = new sst.aws.React("Entities", {
       path: ".",
@@ -89,6 +115,8 @@ export default $config({
         bus,
         // Where it asks FGA who may see it, as its own read-only client.
         entitiesFga(),
+        // Where it writes its members' tuples after each write.
+        writer,
         // `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and
         // `ImpersonationLookup`: the platform's, rebuilt from SSM, reading
         // only. Entities grants itself nothing else on the platform's tables.
@@ -104,6 +132,8 @@ export default $config({
         // Waits for the migrator, and changes only with the schema, so the
         // server updates after its migrations and only when they change.
         ...(migration ? { ENTITIES_DATABASE_MIGRATION: migration } : {}),
+        // Our own email domains, one of which a member's must be at.
+        ...ownDomainsEnvironment($app.stage),
         // Where the maintenance page's switch is (ADR 0048).
         ...maintenance.environment,
       },

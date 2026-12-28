@@ -278,6 +278,7 @@ describe("fgaAsker", () => {
             "entities",
             "time",
             "track",
+            "files",
             "payroll",
           ].map((app) => ({
             user: "user:alice@example.com",
@@ -304,6 +305,7 @@ describe("fgaAsker", () => {
         "app:entities",
         "app:time",
         "app:track",
+        "app:files",
         "app:payroll",
       ]);
     });
@@ -409,6 +411,7 @@ describe("fgaAsker", () => {
         "app:entities",
         "app:time",
         "app:track",
+        "app:files",
         "app:payroll",
       ]);
     });
@@ -697,6 +700,43 @@ describe("listViewable", () => {
     expect(cache.rows[0]?.fetchedAt).toEqual(new Date(0));
 
     expect(await asker().listViewable("account", cache)).toEqual(["1", "2"]);
+  });
+
+  describe("listHeld", () => {
+    const held = () => asker().listHeld("worker", "can_exchange_files", cache);
+
+    it("answers an Administrator with only the ids they hold, cached", async () => {
+      fga.grant("administrator", "platform:poc");
+      fga.list("can_exchange_files", "worker", ["7"]);
+
+      expect(await held()).toEqual(["7"]);
+      expect(await held()).toEqual(["7"]);
+      expect(calls()).toEqual([
+        {
+          call: "listObjects",
+          relation: "can_exchange_files",
+          object: "worker:",
+          consistency: "HIGHER_CONSISTENCY",
+        },
+      ]);
+    });
+
+    it("serves the cached answer when FGA doesn't answer, and otherwise throws", async () => {
+      fga.fail(throttle());
+      await expect(held()).rejects.toBeInstanceOf(FgaUnavailable);
+
+      await cache.put(
+        {
+          email: "alice@example.com",
+          relation: "can_exchange_files",
+          type: "worker",
+        },
+        { ids: ["7"], fetchedAt: new Date(0) },
+      );
+      fga.fail(throttle());
+      expect(await held()).toEqual(["7"]);
+      expect(JSON.stringify(log.mock.calls)).not.toMatch(/alice/i);
+    });
   });
 
   describe("when FGA doesn't answer", () => {

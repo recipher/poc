@@ -5,7 +5,6 @@ import type {
   AccountDetailType,
   AccountEvent,
   AccountRecord,
-  EntitiesEvent,
   LegalEntityRecord,
   PayGroupRecord,
   PayRunRecord,
@@ -670,7 +669,7 @@ const entitiesEvent = (detailType: string, record: object) =>
     source: "poc.entities",
     detailType,
     detail: { id: nextId(), by, ...record },
-  }) as EntitiesEvent;
+  }) as ReceivedEvent;
 const trackEvent = (detailType: string, run?: PayRunRecord) =>
   ({
     source: "poc.track",

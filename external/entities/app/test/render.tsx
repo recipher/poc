@@ -138,6 +138,16 @@ import PayrollProviderHolidays, {
   clientAction as payrollProviderHolidaysClientAction,
   loader as payrollProviderHolidaysLoader,
 } from "../routes/payroll-provider-holidays";
+import PayrollProviderMembers, {
+  action as payrollProviderMembersAction,
+  clientAction as payrollProviderMembersClientAction,
+  loader as payrollProviderMembersLoader,
+} from "../routes/payroll-provider-members";
+import PayrollProviderOverseasBasis, {
+  action as payrollProviderOverseasBasisAction,
+  clientAction as payrollProviderOverseasBasisClientAction,
+  loader as payrollProviderOverseasBasisLoader,
+} from "../routes/payroll-provider-overseas-basis";
 import PayrollProviderNew, {
   action as payrollProviderNewAction,
   clientAction as payrollProviderNewClientAction,
@@ -204,6 +214,11 @@ import OperationsTeamDetails, {
   clientAction as operationsTeamDetailsClientAction,
   loader as operationsTeamDetailsLoader,
 } from "../routes/operations-team-details";
+import OperationsTeamMembers, {
+  action as operationsTeamMembersAction,
+  clientAction as operationsTeamMembersClientAction,
+  loader as operationsTeamMembersLoader,
+} from "../routes/operations-team-members";
 import OperationsTeamNew, {
   action as operationsTeamNewAction,
   clientAction as operationsTeamNewClientAction,
@@ -401,6 +416,24 @@ export function renderAt(
                         loader: payrollProviderUsedByLoader,
                       },
                       {
+                        path: "members",
+                        Component: PayrollProviderMembers,
+                        loader: payrollProviderMembersLoader,
+                        action: withServer(
+                          payrollProviderMembersClientAction,
+                          server ?? payrollProviderMembersAction,
+                        ),
+                      },
+                      {
+                        path: "overseas-basis",
+                        Component: PayrollProviderOverseasBasis,
+                        loader: payrollProviderOverseasBasisLoader,
+                        action: withServer(
+                          payrollProviderOverseasBasisClientAction,
+                          server ?? payrollProviderOverseasBasisAction,
+                        ),
+                      },
+                      {
                         path: "holidays/:year?",
                         Component: PayrollProviderHolidays,
                         loader: payrollProviderHolidaysLoader,
@@ -590,6 +623,15 @@ export function renderAt(
                         action: withServer(
                           operationsTeamDetailsClientAction,
                           server ?? operationsTeamDetailsAction,
+                        ),
+                      },
+                      {
+                        path: "members",
+                        Component: OperationsTeamMembers,
+                        loader: operationsTeamMembersLoader,
+                        action: withServer(
+                          operationsTeamMembersClientAction,
+                          server ?? operationsTeamMembersAction,
                         ),
                       },
                       {

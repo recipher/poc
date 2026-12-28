@@ -73,6 +73,22 @@ export const newLegalEntityPage = ({
 export const payGroupPage = (id: string): AppPage =>
   page("entities", `/schedules/${segment(id)}`);
 
+/** An Operations team's Members tab, in Entities. */
+export const operationsTeamMembersPage = (id: string): AppPage =>
+  page("entities", `/settings/operations-teams/${segment(id)}/members`);
+
+/** A Payroll provider's page, in Entities. */
+export const payrollProviderPage = (id: string): AppPage =>
+  page("entities", `/providers/${segment(id)}`);
+
+/** A Payroll provider's Members tab, in Entities, for Administrators alone. */
+export const payrollProviderMembersPage = (id: string): AppPage =>
+  page("entities", `/providers/${segment(id)}/members`);
+
+/** A Payroll provider's Overseas basis tab, in Entities, for Administrators alone. */
+export const payrollProviderOverseasBasisPage = (id: string): AppPage =>
+  page("entities", `/providers/${segment(id)}/overseas-basis`);
+
 /** A Pay run's page, in Track: its Milestones. */
 export const payRunPage = (id: string): AppPage =>
   page("track", `/pay-runs/${segment(id)}`);
@@ -88,6 +104,20 @@ export const scheduledPayRunPage = (scheduleId: string): AppPage =>
 /** A Pay group's page, in Track: its Pay runs. */
 export const trackPayGroupPage = (id: string): AppPage =>
   page("track", `/pay-groups/${segment(id)}`);
+
+/** A Transfer's page, in Files, for our staff alone. */
+export const transferPage = (id: string): AppPage =>
+  page("files", `/transfers/${segment(id)}`);
+
+/** A File request's page, in Files, for our staff alone. */
+export const fileRequestPage = (id: string): AppPage =>
+  page("files", `/requests/${segment(id)}`);
+
+/** Where Files opens for our staff: their To do. */
+export const filesToDoPage: AppPage = page("files", "/");
+
+/** A Counterparty's one page, in Files. */
+export const yourFilesPage: AppPage = page("files", "/your-files");
 
 /**
  * The link a Tool gives for `page`: its Shell path, the address a page's

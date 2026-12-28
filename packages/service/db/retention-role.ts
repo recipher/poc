@@ -8,6 +8,10 @@ import type { DeleteRole } from "@poc/db";
  */
 export const retentionRole: DeleteRole = {
   role: "service_retention",
-  table: "page_views",
-  columns: ["received", "user_sub", "impersonator_sub"],
+  tables: {
+    page_views: {
+      select: ["received", "user_sub", "impersonator_sub"],
+      delete: true,
+    },
+  },
 };

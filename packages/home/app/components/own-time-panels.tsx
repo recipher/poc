@@ -6,7 +6,8 @@ import { formatDate } from "@poc/ui/lib/date";
 import type { TimePart } from "../lib/time-part";
 import { amountText, spanText } from "../lib/time-text";
 import { BriefingColumns, BriefingPanel } from "./briefing";
-import { LoadingLines, TimeNotice, WakingUp } from "./time-notice";
+import { LoadingLines, WakingUp } from "./app-notice";
+import { TimeNotice } from "./time-notice";
 
 /**
  * The User's time off to come, their Balances and this week's Timesheet; or,
@@ -67,7 +68,7 @@ export function OwnTimePanels({ own }: { own: TimePart<WorkerSummary> }) {
         ) : (
           <>
             <LoadingLines lines={3} />
-            {own.kind === "waiting" && own.slow && <WakingUp />}
+            {own.kind === "waiting" && own.slow && <WakingUp app="Time" />}
           </>
         )}
       </BriefingPanel>

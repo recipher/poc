@@ -55,7 +55,7 @@ const isFga = (fga: TestFga | Grants): fga is TestFga => "calls" in fga;
 
 describe("asking FGA what a User wears", () => {
   const batchCheck =
-    "batchCheck platform:poc#administrator, app:account#member, app:worker#workforce_manager, app:entities#payroll_manager, app:account#account_member";
+    "batchCheck platform:poc#administrator, app:account#member, app:worker#workforce_manager, app:entities#payroll_manager, app:account#account_member, app:files#can_view";
 
   it.each([
     [

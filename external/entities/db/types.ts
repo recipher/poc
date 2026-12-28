@@ -8,6 +8,7 @@ import type {
   MilestoneSetKind,
   MilestoneSide,
 } from "../app/lib/milestone-sets.ts";
+import type { OverseasBasisKind } from "../app/lib/overseas-basis.ts";
 import type {
   MonthPlacement,
   PayDateRuleKind,
@@ -34,6 +35,12 @@ export type Generated<T> =
   T extends ColumnType<infer S, infer I, infer U>
     ? ColumnType<S, I | undefined, U>
     : ColumnType<T, T | undefined, T>;
+
+export type Int8 = ColumnType<
+  string,
+  bigint | number | string,
+  bigint | number | string
+>;
 
 export type Json = JsonValue;
 
@@ -176,6 +183,12 @@ export interface OffCycles {
   version: Generated<number>;
 }
 
+export interface OperationsTeamMembers {
+  email: string;
+  operationsTeamId: string;
+  removed: Generated<boolean>;
+}
+
 export interface OperationsTeams {
   archived: Generated<boolean>;
   country: Country;
@@ -219,14 +232,29 @@ export interface PayGroups {
   version: Generated<number>;
 }
 
+export interface PayrollProviderMembers {
+  email: string;
+  endsOn: string;
+  payrollProviderId: string;
+  remindedFor: string | null;
+  removed: Generated<boolean>;
+}
+
 export interface PayrollProviders {
   archived: Generated<boolean>;
   country: Country;
   createdAt: Generated<Timestamp>;
   createdBy: Author;
+  domains: Generated<string[]>;
   id: string;
   kind: PayrollProviderKind;
   name: string;
+  overseasBasisCountry: Country | null;
+  overseasBasisKind: OverseasBasisKind | null;
+  overseasBasisNote: string | null;
+  overseasBasisReference: string | null;
+  overseasBasisRemindedDays: number | null;
+  overseasBasisReviewDate: string | null;
   region: string | null;
   updatedAt: Generated<Timestamp>;
   updatedBy: Author;
@@ -280,6 +308,14 @@ export interface SupplementaryCycles {
   version: Generated<number>;
 }
 
+export interface TupleOutbox {
+  after: Json;
+  before: Json | null;
+  createdAt: Generated<Timestamp>;
+  id: Generated<Int8>;
+  recordId: string;
+}
+
 export interface WorkedHolidays {
   createdAt: Generated<Timestamp>;
   createdBy: Author;
@@ -322,13 +358,16 @@ export interface DB {
   milestoneSets: MilestoneSets;
   milestoneSetVersions: MilestoneSetVersions;
   offCycles: OffCycles;
+  operationsTeamMembers: OperationsTeamMembers;
   operationsTeams: OperationsTeams;
   outbox: Outbox;
   payGroups: PayGroups;
+  payrollProviderMembers: PayrollProviderMembers;
   payrollProviders: PayrollProviders;
   scheduleDates: ScheduleDates;
   schedules: Schedules;
   supplementaryCycles: SupplementaryCycles;
+  tupleOutbox: TupleOutbox;
   workedHolidays: WorkedHolidays;
   workerCopies: WorkerCopies;
   workingWeeks: WorkingWeeks;

@@ -20,12 +20,14 @@ import {
   useSetBlocked,
 } from "../lib/queries";
 import { displayName, selfBlockRefusal, type UserDetails } from "../lib/users";
+import { StillInOperationsTeams } from "./operations-teams";
 import { useSignedInId } from "./signed-in";
 
 /**
  * A User's page's Block button. It asks to confirm in a dialog, as Worker's
  * Archive does, saying a block takes effect at the User's next sign-in,
- * within a Session's hour. The dialog stays open while Access blocks them,
+ * within a Session's hour, and which Operations teams they're still in, which
+ * it doesn't remove them from. The dialog stays open while Access blocks them,
  * so can't be dismissed meanwhile. A toast says how it went: on success the
  * dialog closes, and on failure it stays open, to try again. An
  * Administrator can't block themselves, so on their own page the dialog says
@@ -65,6 +67,7 @@ export function Block({ user }: { user: UserDetails }) {
             </DialogDescription>
           </DialogHeader>
         )}
+        {!yourself && <StillInOperationsTeams id={user.id} />}
         <DialogFooter>
           <DialogClose asChild>
             <Button

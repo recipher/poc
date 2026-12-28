@@ -330,13 +330,15 @@ describe("the map of each App's writers", () => {
     expect([...row!.jobs].sort()).toEqual([...own.jobs].sort());
   });
 
+  // By `packages/`, not `external/`, where an App has no directory between
+  // being admitted and being built.
   it("marks only the External Apps' rows external", () => {
     const rows: Record<string, Writers> = writers;
-    const external = Object.entries(rows)
-      .filter(([, row]) => row.external)
-      .map(([slug]) => slug);
+    const packages = readdirSync(join(import.meta.dirname, "..", "packages"));
 
-    expect(external.sort()).toEqual([...externalApps].sort());
+    for (const [slug, row] of Object.entries(rows)) {
+      expect(row.external ?? false, slug).toBe(!packages.includes(slug));
+    }
   });
 
   it("names each writer once", () => {

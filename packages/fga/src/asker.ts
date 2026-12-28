@@ -123,6 +123,13 @@ export interface Asker {
     cache: ListCache,
     options?: { relation?: string },
   ): Promise<Viewable>;
+  /**
+   * The ids of the records of `type` the User is `relation` of, whoever they
+   * are: for a relation an Administrator doesn't hold for being one, such as
+   * `can_exchange_files`, which `listViewable` can't answer for them (ADR
+   * 0111). Cached, and failing closed, as `listViewable` is.
+   */
+  listHeld(type: string, relation: string, cache: ListCache): Promise<string[]>;
 }
 
 /** Why a request got no answer, safe to log: no tuple, so no email. */
@@ -179,6 +186,9 @@ export async function withRetry<T>(request: () => Promise<T>): Promise<T> {
     throw noAnswer(error);
   }
 }
+
+/** The calls that list, by name, for the log. */
+type ListCall = "listViewable" | "listHeld";
 
 /**
  * The asker for the User with `email`, through `client`. Make one per
@@ -317,9 +327,13 @@ export function fgaAsker({
    * ListObjects asked with `HIGHER_CONSISTENCY`. An answer as long as the
    * cap is no answer: it may have been cut short.
    */
-  function listObjects(type: string, relation: string): Promise<string[]> {
+  function listObjects(
+    call: ListCall,
+    type: string,
+    relation: string,
+  ): Promise<string[]> {
     const cap = client.listObjectsCap ?? localListObjectsCap;
-    return guard("listViewable", [{ relation, object: type }], async () => {
+    return guard(call, [{ relation, object: type }], async () => {
       const { objects } = await withRetry(() =>
         client.listObjects(
           { user, relation, type },
@@ -337,6 +351,50 @@ export function fgaAsker({
         .filter((object) => object.startsWith(prefix))
         .map((object) => object.slice(prefix.length));
     });
+  }
+
+  const listKey = (type: string, relation: string) => ({
+    email: user.slice("user:".length),
+    relation,
+    type,
+  });
+
+  /** The answer cached, however stale, or else `error`, FGA's silence. */
+  async function staleList(
+    call: ListCall,
+    type: string,
+    relation: string,
+    cache: ListCache,
+    error: FgaUnavailable,
+  ): Promise<string[]> {
+    const cached = await cache.get(listKey(type, relation));
+    if (!cached) throw error;
+    log(
+      `FGA ${call}: served ${relation} on ${type} cached at ${cached.fetchedAt.toISOString()}.`,
+    );
+    return cached.ids;
+  }
+
+  /** `listObjects`' answer, from `cache` while it's fresh. */
+  async function cachedList(
+    call: ListCall,
+    type: string,
+    relation: string,
+    cache: ListCache,
+  ): Promise<string[]> {
+    const key = listKey(type, relation);
+    const cached = await cache.get(key);
+    if (cached && Date.now() - cached.fetchedAt.getTime() < listExpiryMs) {
+      return cached.ids;
+    }
+    try {
+      const ids = await listObjects(call, type, relation);
+      await cache.put(key, { ids, fetchedAt: new Date() });
+      return ids;
+    } catch (error) {
+      if (!(error instanceof FgaUnavailable)) throw error;
+      return staleList(call, type, relation, cache, error);
+    }
   }
 
   return {
@@ -381,8 +439,6 @@ export function fgaAsker({
       return answer("checkEach", questions, "sidebar");
     },
     async listViewable(type, cache, { relation = "can_view" } = {}) {
-      const key = { email: user.slice("user:".length), relation, type };
-      let cached;
       try {
         const [administrator] = await answer(
           "listViewable",
@@ -390,23 +446,14 @@ export function fgaAsker({
           "sidebar",
         );
         if (administrator) return "all";
-        cached = await cache.get(key);
-        if (cached && Date.now() - cached.fetchedAt.getTime() < listExpiryMs) {
-          return cached.ids;
-        }
-        const ids = await listObjects(type, relation);
-        await cache.put(key, { ids, fetchedAt: new Date() });
-        return ids;
       } catch (error) {
         if (!(error instanceof FgaUnavailable)) throw error;
-        cached ??= await cache.get(key);
-        if (!cached) throw error;
-        log(
-          `FGA listViewable: served ${relation} on ${type} cached at ${cached.fetchedAt.toISOString()}.`,
-        );
-        return cached.ids;
+        return staleList("listViewable", type, relation, cache, error);
       }
+      return cachedList("listViewable", type, relation, cache);
     },
+    listHeld: (type, relation, cache) =>
+      cachedList("listHeld", type, relation, cache),
   };
 }
 
@@ -427,6 +474,7 @@ export function unavailableAsker(
     visibleApps: () => unavailable("visibleApps"),
     checkEach: () => unavailable("checkEach"),
     listViewable: () => unavailable("listViewable"),
+    listHeld: () => unavailable("listHeld"),
   };
 }
 

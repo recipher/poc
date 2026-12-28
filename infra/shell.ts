@@ -11,6 +11,7 @@ import { authLinks } from "./auth";
 import { bus } from "./bus";
 import { devUrl, domain, shellUrl } from "./domain";
 import { fgaLinks } from "./fga";
+import { files } from "./files";
 import { maintenanceServer } from "./maintenance";
 import { entities } from "./entities";
 import { holidays } from "./holidays";
@@ -42,6 +43,7 @@ export const shell = new sst.aws.React("Shell", {
     entities,
     time,
     track,
+    files,
     payroll,
     access,
     service,

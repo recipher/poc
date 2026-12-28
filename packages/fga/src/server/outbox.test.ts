@@ -319,6 +319,38 @@ describe("drainTupleOutbox", () => {
     expect(await pending()).toEqual([]);
   });
 
+  it("writes no owner and no membership for a source whose records have no Owner, under the objects it names", async () => {
+    // One outbox for two kinds of record, as Entities' members are: the
+    // state says which.
+    await addThing("t1", "alice@x.test", { helperEmail: "bob@x.test" });
+    await addThing("t2", "alice@x.test", { groupId: "g1" });
+    const { read, ids, grants } = thingSource;
+    const kindOf = ({ groupId }: ThingState) => (groupId ? "crate" : "box");
+    const ownerless: TupleSource<FixtureDatabase, ThingState> = {
+      type: "things",
+      object: (id, state) => `${kindOf(state)}:${id}`,
+      read,
+      ids,
+      grants,
+    };
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const writer = fakeWriter();
+
+    await drainTupleOutbox(db, writer, ownerless);
+
+    expect(writer.written).toEqual(
+      expect.arrayContaining([
+        { user: platform, relation: "platform", object: "box:t1" },
+        { user: platform, relation: "platform", object: "crate:t2" },
+        helper("bob@x.test"),
+      ]),
+    );
+    expect(writer.written).toHaveLength(3);
+    expect(writer.deleted).toEqual([]);
+    expect(error).not.toHaveBeenCalled();
+    expect(await pending()).toEqual([]);
+  });
+
   it("goes 10 rows a transaction, oldest first, until the outbox is empty", async () => {
     for (let i = 10; i < 35; i++) await addThing(`t${i}`, `u${i}@x.test`);
     const writer = fakeWriter();

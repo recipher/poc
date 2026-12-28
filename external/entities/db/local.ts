@@ -1,18 +1,46 @@
 import type { LocalApp } from "@poc/db/local";
+import { fgaWriterLink } from "@poc/fga";
+import { drainTupleOutbox, fgaWriter } from "@poc/fga/server";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import { entitiesTuples } from "../app/data/entities-tuples.server.ts";
+import { e2eDatabase, fgaFile } from "../e2e/config.ts";
+import { localFgaLink } from "../infra/fga-link.ts";
 import { migrations } from "./migrations/index.ts";
 import { seed } from "./seed.ts";
+
+/** The platform's checkout, two levels up, where its FGA keys file is. */
+const platform = fileURLToPath(new URL("../../..", import.meta.url));
+
+/** The local OpenFGA's store for `database`: the suite's own for its own. */
+const storeOf = (database: string) =>
+  database === e2eDatabase
+    ? (JSON.parse(readFileSync(fgaFile, "utf8")) as object)
+    : localFgaLink(platform);
 
 /**
  * Entities' database in the platform's shared `poc` container, for the
  * `db:*` scripts and the test harness: `entities`, owned by the `entities`
- * role, which Entities connects to as `entities_app`.
+ * role, which Entities connects to as `entities_app`. `db:migrate`,
+ * `db:seed` and e2e's rebuild drain its tuple outbox to the local OpenFGA at
+ * once (ADR 0109). The test harness's templates never drain.
  */
 export const entities: LocalApp = {
   app: "entities",
   migrations,
   seed,
+  drain: (db, database) =>
+    drainTupleOutbox(
+      db,
+      fgaWriter(() =>
+        fgaWriterLink(
+          { EntitiesFgaWriter: storeOf(database) },
+          "EntitiesFgaWriter",
+        ),
+      ),
+      entitiesTuples,
+    ),
   types: {
     outFile: fileURLToPath(new URL("./types.ts", import.meta.url)),
     columns: {
@@ -37,6 +65,8 @@ export const entities: LocalApp = {
       "pay_groups.updated_by": "Author",
       "payroll_providers.kind": "PayrollProviderKind",
       "payroll_providers.country": "Country",
+      "payroll_providers.overseas_basis_kind": "OverseasBasisKind | null",
+      "payroll_providers.overseas_basis_country": "Country | null",
       "payroll_providers.created_by": "Author",
       "payroll_providers.updated_by": "Author",
       "operations_teams.country": "Country",
@@ -73,6 +103,7 @@ export const entities: LocalApp = {
     },
     imports: {
       Author: "@poc/db#Author",
+      OverseasBasisKind: "../app/lib/overseas-basis.ts#OverseasBasisKind",
       Country: "@poc/ui/lib/countries#Country",
       PayFrequency: "../app/lib/pay-groups.ts#PayFrequency",
       PayDateRuleKind: "../app/lib/pay-groups.ts#PayDateRuleKind",

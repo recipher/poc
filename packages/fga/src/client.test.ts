@@ -55,6 +55,16 @@ describe("the links", () => {
     fgaReaderLink({ FgaWriter: link }, "FgaWriter");
   });
 
+  it("reads an External App's writer under its own name", () => {
+    expect(
+      fgaWriterLink({ EntitiesFgaWriter: link }, "EntitiesFgaWriter"),
+    ).toEqual(link);
+    // @ts-expect-error: a reader's link is never the writer's.
+    fgaWriterLink({ EntitiesFga: link }, "EntitiesFga");
+    // @ts-expect-error: nor the writer's a reader's.
+    fgaReaderLink({ EntitiesFgaWriter: link }, "EntitiesFgaWriter");
+  });
+
   it("aren't interchangeable", () => {
     const reader = fgaReaderLink({ Fga: link })!;
     const writer = fgaWriterLink({ FgaWriter: link })!;
