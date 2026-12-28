@@ -361,7 +361,8 @@ export interface EntitiesData
    * Entities a list shows them (ADR 0110): `can_view_legal_entities` on
    * `payroll_provider`, by ListObjects, cached as `viewableAccounts` is,
    * each confirmed by a live Check, so that a removed member's list, or an
-   * Archived provider's, empties at their next request. None for an
+   * Archived provider's, empties within FGA's lag for reads (ADR 0036),
+   * however long the cached answer has left. None for an
    * Administrator, whom `viewableAccounts` shows every one. Throws
    * `FgaUnavailable` when FGA doesn't answer.
    */
