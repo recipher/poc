@@ -222,9 +222,6 @@ import OperationsTeamEdit, {
   ErrorBoundary as OperationsTeamEditError,
   loader as operationsTeamEditLoader,
 } from "../routes/operations-team-edit";
-import OperationsTeamUsedByRedirect, {
-  loader as operationsTeamUsedByRedirectLoader,
-} from "../routes/operations-team-used-by-redirect";
 import OperationsTeamMembers, {
   action as operationsTeamMembersAction,
   clientAction as operationsTeamMembersClientAction,
@@ -684,11 +681,6 @@ export function renderAt(
                       operationsTeamEditClientAction,
                       server ?? operationsTeamEditAction,
                     ),
-                  },
-                  {
-                    path: ":id/used-by",
-                    Component: OperationsTeamUsedByRedirect,
-                    loader: operationsTeamUsedByRedirectLoader,
                   },
                 ],
               },
