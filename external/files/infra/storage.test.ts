@@ -120,6 +120,7 @@ async function declareOn(stage: string, dev = false) {
   declareHourlyJob({
     retentionDatabase: dev ? undefined : linked,
     database: linked,
+    fga: linked,
     bus: linked,
     storage,
     network,
