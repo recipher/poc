@@ -75,6 +75,7 @@ describe("how two Policies differ", () => {
       parts(
         yearly({ allowance: 25, wholeFirstYear: true }),
         yearly({
+          scalesUp: true,
           waitingPeriod: {
             length: 6,
             unit: "months",
@@ -88,6 +89,11 @@ describe("how two Policies differ", () => {
         kind: "different",
         own: "25 days a year",
         other: "20 days a year",
+      },
+      {
+        part: "Above full-time",
+        kind: "leftOut",
+        other: "More than the Allowance above full-time",
       },
       {
         part: "First Leave year",
@@ -250,7 +256,11 @@ describe("how two Policies differ", () => {
 
   it("compares what each comes to with the layers above, leaving Archived Types out", () => {
     const above = { ...base, entries: { annual: yearly() } };
-    const { unit: _, ...inherits } = yearly().counting as PerLeaveYear;
+    const inherits: PerLeaveYear = {
+      per: "leaveYear",
+      allowance: 20,
+      carryOver: noCarryOver,
+    };
 
     expect(
       policyDifferences(

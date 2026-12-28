@@ -30,8 +30,10 @@ import {
   fullTimeWeekText,
   givesWholeFirstYear,
   holidaysText,
+  isScaledUp,
   proRateText,
   protectorText,
+  scaledUpText,
   sentenceCase,
   timesheetText,
   type Type,
@@ -97,6 +99,7 @@ const partsInOrder = [
   "Steps",
   "Counts in",
   "Pro-rating",
+  "Above full-time",
   "Accrual",
   "Paused by",
   "First Leave year",
@@ -159,7 +162,8 @@ const ruleKey = (rule: SchedulingRule, rules: readonly SchedulingRule[]) => {
 
 const perLeaveYear: SaysOf<"leaveYear"> = {
   // Its Steps have lines of their own.
-  allowance: ({ steps: _, ...counting }) => allowanceLine(counting),
+  allowance: ({ per, allowance, unit, carryOver }) =>
+    allowanceLine({ per, allowance, carryOver, ...(unit && { unit }) }),
   steps: ({ steps, unit = "days" }) =>
     steps
       ? [
@@ -187,6 +191,8 @@ const perLeaveYear: SaysOf<"leaveYear"> = {
   dayCount: saidElsewhere,
   proRate: ({ proRate, unit }) =>
     line("Pro-rating", !countsEveryDay(unit) && proRateText(proRate)),
+  scalesUp: (counting) =>
+    line("Above full-time", isScaledUp(counting) && scaledUpText(true)),
   accrual: ({ accrual }) =>
     line("Accrual", accrual === "monthly" ? "Earned monthly" : "Upfront"),
   // Ignored while it's given upfront.
