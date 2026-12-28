@@ -252,3 +252,18 @@ export async function connectionProblem(
   }
   return party.archived ? "counterpartyArchived" : undefined;
 }
+
+/** Every Worker of the Legal Entity `legalEntityId`, Archived ones included. */
+export function workersOf(
+  db: Kysely<DB>,
+  legalEntityId: string,
+): Promise<{ id: string; name: string }[]> {
+  return db
+    .selectFrom("workerCopies as worker")
+    .innerJoin("payGroupCopies as group", "group.id", "worker.payGroupId")
+    .select(["worker.id", "worker.name"])
+    .where("group.legalEntityId", "=", legalEntityId)
+    .orderBy("worker.name")
+    .orderBy("worker.id")
+    .execute();
+}

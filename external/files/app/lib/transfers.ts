@@ -1,6 +1,7 @@
 // What a Transfer is made of (docs/glossary/files.md), and the limits on one
 // (ADR 0112), for its pages, its send form and its data alike.
 import { allowedFormatsText, formatOf } from "./file-formats.ts";
+import type { FileKind } from "./file-kinds.ts";
 
 /** The most files a Transfer holds. */
 export const maxFiles = 20;
@@ -21,6 +22,11 @@ export const counterpartyTypes = {
 } as const;
 
 export type CounterpartyType = keyof typeof counterpartyTypes;
+
+/** Whether a file of this kind may go to that kind of Counterparty. */
+export const maySend = (kind: FileKind, to: CounterpartyType): boolean =>
+  // They usually cover many people's pay (ADR 0115).
+  !(to === "worker" && (kind === "payroll_input" || kind === "payroll_result"));
 
 /** Which Counterparty: its type, and its id in the App that keeps it. */
 export interface CounterpartyRef {

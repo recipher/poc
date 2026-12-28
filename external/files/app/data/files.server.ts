@@ -2,21 +2,26 @@
 // `createFilesData`, for one request's User, set on `filesDataContext` by the
 // root's middleware. Each area's own module does the work.
 import { type Author, authorOf, type Result } from "@poc/db";
-import type { Asker } from "@poc/fga";
+import type { Asker, UserLister } from "@poc/fga";
 import type { Kysely } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 import type {
+  ReviewRequest,
   SendRefusal,
   SendRequest,
   UploadRequest,
 } from "../lib/sending.ts";
 import type { Counterparty } from "./connected.server.ts";
 import type { FileStorage, SignedUpload } from "./file-storage.server.ts";
+import type { Sender } from "./recipient.server.ts";
+import { type Review, reviewTransfer } from "./review.server.ts";
 import {
   listCounterparties,
   listLegalEntities,
+  listOperationsTeams,
+  listWithoutLegalEntity,
 } from "./send-choices.server.ts";
 import { sendTransfer, signUpload } from "./sending.server.ts";
 import {
@@ -27,7 +32,14 @@ import {
   type TransferPage,
 } from "./transfer-reads.server.ts";
 
-export type { Counterparty, Named, SignedUpload, Transfer, TransferPage };
+export type {
+  Counterparty,
+  Named,
+  Review,
+  SignedUpload,
+  Transfer,
+  TransferPage,
+};
 export type { TransferListing } from "./transfer-reads.server.ts";
 
 export interface FilesData {
@@ -48,6 +60,21 @@ export interface FilesData {
   listLegalEntities(): Promise<Named[]>;
   /** Whom the User may send to about a Legal Entity, by name. */
   listCounterparties(legalEntityId: string): Promise<Counterparty[]>;
+  /**
+   * The Operations teams the User may send as, by name: those they're a
+   * member of, none Archived.
+   */
+  listOperationsTeams(): Promise<Named[]>;
+  /**
+   * The Workers and Accounts Connected to no Legal Entity, by name, whom a
+   * member of any Operations team may send to as that team.
+   */
+  listWithoutLegalEntity(): Promise<Counterparty[]>;
+  /**
+   * What to look at before sending: who could open it, and what to be
+   * warned of. Refuses whom Send would.
+   */
+  review(request: ReviewRequest): Promise<Result<Review, SendRefusal>>;
   /** A link to upload one file by, if it and its recipient are allowed. */
   signUpload(
     request: UploadRequest,
@@ -64,24 +91,34 @@ export const filesDataContext = createContext<FilesData>();
 
 /**
  * Files' data, read and written as `user` and asked of FGA through `asker`,
- * the request's User's (ADR 0036), with its files in `storage`. Each throws
- * `FgaUnavailable` when FGA doesn't answer, never a "no".
+ * the request's User's (ADR 0036), with its files in `storage`, and who holds
+ * a relation asked of `lister`. Each throws `FgaUnavailable` when FGA doesn't answer, never a "no".
  */
 export function createFilesData(
   db: Kysely<DB>,
   {
     user,
     asker,
+    lister,
     storage,
-  }: { user: Author; asker: Asker; storage: FileStorage },
+  }: { user: Author; asker: Asker; lister: UserLister; storage: FileStorage },
 ): FilesData {
-  const sender = { db, author: authorOf(user), asker, storage };
+  const sender: Sender = {
+    db,
+    author: authorOf(user),
+    asker,
+    lister,
+    storage,
+  };
   return {
     listTransfers: (page = 1) => listTransfers(db, asker, page),
     readTransfer: (id) => readTransfer(db, asker, id),
     listLegalEntities: () => listLegalEntities(db, asker),
     listCounterparties: (legalEntityId) =>
       listCounterparties(db, asker, legalEntityId),
+    listOperationsTeams: () => listOperationsTeams(db, asker),
+    listWithoutLegalEntity: () => listWithoutLegalEntity(db, asker),
+    review: (request) => reviewTransfer(sender, request),
     signUpload: (request) => signUpload(sender, request),
     send: (request) => sendTransfer(sender, request),
   };
