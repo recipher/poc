@@ -80,6 +80,10 @@ import {
   type DraftListing,
   type ListedSchedule,
 } from "./schedule-records.server.ts";
+import {
+  hasPayGroupRunBy,
+  payGroupRunBy,
+} from "./payroll-provider-use.server.ts";
 import { legalEntityViewable, paysWorkersOf } from "./workers.server.ts";
 
 /** A Legal Entity, as the Schedules section names it. */
@@ -163,7 +167,10 @@ export interface SchedulesData {
    * the Internal ones whose Pay groups Entities' Copy of Workers shows have
    * one of those Accounts' Workers, not Archived: their EOR workers'
    * Employer of record, with only those Pay groups, counting no Drafts (ADR
-   * 0064). `all` by default. A page past the end is the last.
+   * 0064). `all` by default. And, whoever they belong to, those with a Pay
+   * group one of the Payroll providers `payrollProviders` runs now, with
+   * only those Pay groups, counting no Drafts (ADR 0110): none by default.
+   * A page past the end is the last.
    */
   searchSchedules(
     query: string,
@@ -172,6 +179,7 @@ export interface SchedulesData {
       page?: number;
       size?: number;
       viewable?: Viewable;
+      payrollProviders?: readonly string[];
     },
   ): Promise<SchedulesPage>;
   /**
@@ -488,13 +496,24 @@ export function createSchedulesData(
 
     async searchSchedules(
       query,
-      { archived = false, page = 1, size = pageSize, viewable = "all" } = {},
+      {
+        archived = false,
+        page = 1,
+        size = pageSize,
+        viewable = "all",
+        payrollProviders = [],
+      } = {},
     ) {
       const pattern = contains(query);
       const matching = db
         .selectFrom("legalEntities")
         .where("archived", "=", archived)
-        .where(legalEntityViewable(viewable))
+        .where((eb) =>
+          eb.or([
+            legalEntityViewable(viewable),
+            hasPayGroupRunBy(payrollProviders),
+          ]),
+        )
         .$if(pattern !== undefined, (qb) =>
           qb.where("legalName", "ilike", pattern!),
         );
@@ -511,12 +530,31 @@ export function createSchedulesData(
         .limit(size)
         .offset(offsetOf(shownAt, size))
         .execute();
+      // Those they see whole: the others' Pay groups are only the ones their
+      // EOR workers are in, or their Payroll providers run, and those
+      // Drafts are never theirs (ADRs 0064, 0110).
+      const whole = legalEntities.flatMap(({ id, accountId }) =>
+        viewable === "all" ||
+        (accountId !== null && viewable.includes(accountId))
+          ? [id]
+          : [],
+      );
       const payGroups =
         legalEntities.length === 0
           ? []
           : await db
               .selectFrom("payGroups")
-              .select(["id", "name", "archived", "legalEntityId"])
+              .innerJoin(
+                "legalEntities",
+                "legalEntities.id",
+                "payGroups.legalEntityId",
+              )
+              .select([
+                "payGroups.id",
+                "payGroups.name",
+                "payGroups.archived",
+                "payGroups.legalEntityId",
+              ])
               .select((eb) =>
                 eb
                   .selectFrom("schedules")
@@ -531,42 +569,35 @@ export function createSchedulesData(
                   .as("liveTo"),
               )
               .where(
-                "legalEntityId",
+                "payGroups.legalEntityId",
                 "in",
                 legalEntities.map(({ id }) => id),
               )
-              // Of an Internal one, only those paying their EOR workers,
-              // unless they see every one.
               .where((eb) =>
                 eb.or([
                   eb(
-                    "legalEntityId",
+                    "payGroups.legalEntityId",
                     "=",
-                    sql<string>`any(${legalEntities.flatMap(
-                      ({ id, accountId }) => (accountId === null ? [] : [id]),
-                    )}::text[])`,
+                    sql<string>`any(${whole}::text[])`,
                   ),
-                  paysWorkersOf(viewable),
+                  // Only an Internal one is an Employer of record: another
+                  // Account's isn't theirs to see for a Misassigned Worker.
+                  eb.and([
+                    eb("legalEntities.accountId", "is", null),
+                    paysWorkersOf(viewable),
+                  ]),
+                  payGroupRunBy(payrollProviders),
                 ]),
               )
-              .orderBy("archived")
-              .orderBy(sql`lower(name)`)
-              .orderBy("id")
+              .orderBy("payGroups.archived")
+              .orderBy(sql`lower(pay_groups.name)`)
+              .orderBy("payGroups.id")
               .execute();
-      // An Employer of record's Drafts are its own (ADR 0064): its EOR
-      // workers' Accounts count none.
-      const seenAsEmployerOfRecord = new Set(
-        viewable === "all"
-          ? []
-          : legalEntities.flatMap(({ id, accountId }) =>
-              accountId === null ? [id] : [],
-            ),
-      );
       const counts = await Promise.all(
         payGroups.map(({ id, legalEntityId }) =>
-          seenAsEmployerOfRecord.has(legalEntityId)
-            ? { drafts: 0, outOfDate: 0 }
-            : awaitingApprovalCounts(db, id),
+          whole.includes(legalEntityId)
+            ? awaitingApprovalCounts(db, id)
+            : { drafts: 0, outOfDate: 0 },
         ),
       );
       return {

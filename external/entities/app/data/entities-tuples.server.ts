@@ -6,7 +6,7 @@
 // and an Archived provider's don't. One outbox and this source serve both: a
 // state says which kind it is.
 import { userObject } from "@poc/fga";
-import type { AppGrant, TupleSource } from "@poc/fga/server";
+import { listCache, type AppGrant, type TupleSource } from "@poc/fga/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -173,4 +173,8 @@ export const entitiesTuples: TupleSource<DB, MemberedState> = {
       .execute();
     return rows.map(({ id }) => id);
   },
+
+  // Which Payroll providers' Legal Entities a User's lists show goes by
+  // their memberships, which only these changes move.
+  clearLists: (db, emails) => listCache(db).clear(emails),
 };

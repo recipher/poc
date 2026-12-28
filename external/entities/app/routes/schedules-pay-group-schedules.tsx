@@ -7,6 +7,7 @@ import {
   isAdministrator,
   requireAdministratorToWrite,
 } from "../lib/fga.server";
+import { seenAs } from "../data/legal-entity-access.server";
 import { requirePayGroupView } from "../lib/legal-entity-access.server";
 import { AddOffCycle } from "../components/add-off-cycle";
 import { SchedulesApprovalBar } from "../components/schedules-approval-bar";
@@ -77,18 +78,56 @@ import type { Route } from "./+types/schedules-pay-group-schedules";
  * Cycle's Milestone set's latest version's Milestones, the Pay date alone
  * should it have no set. Drafts, of every Cycle, are approved only while
  * neither the Pay group nor its Legal Entity is Archived.
- * Its Employer of record's Accounts see none of its Drafts. Not found for
- * an unknown or malformed id.
+ * Its Employer of record's Accounts see none of its Drafts. Nor do a
+ * Payroll provider's members, who see its Live Schedules alone, no
+ * Superseded one, with the Milestones those have and no Milestone set (ADR
+ * 0110). Not found for an unknown or malformed id.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
   const { payGroup, legalEntity, milestoneSet } = found;
-  const { employerOfRecord } = await requirePayGroupView(context, {
-    payGroupId: payGroup.id,
-    accountId: legalEntity.accountId,
+  const { whole, employerOfRecord } = seenAs(
+    await requirePayGroupView(context, {
+      payGroupId: payGroup.id,
+      accountId: legalEntity.accountId,
+    }),
+  );
+  const toPayrollProvider = !whole && !employerOfRecord;
+  /** The Draft and versions the User sees of `schedules`. */
+  const seen = <Draft, Version extends { state: "live" | "superseded" }>({
+    draft,
+    versions,
+  }: {
+    draft: Draft | undefined;
+    versions: Version[];
+  }) => ({
+    // An Employer of record's Drafts are its own: its EOR workers' Accounts
+    // see only what it has approved (ADR 0064).
+    draft: whole ? draft : undefined,
+    versions: toPayrollProvider
+      ? versions.filter(({ state }) => state === "live")
+      : versions,
   });
+  /**
+   * The Milestones of a set to show, those of `milestones`, its latest
+   * version's, but for a Payroll provider's member only the ones
+   * `versions` have dates for, as the set itself isn't theirs to see.
+   */
+  function columnsOf(
+    milestones: readonly { name: string; side: string }[] | undefined,
+    versions: readonly { dates: readonly { milestone: string }[] }[],
+  ) {
+    const dated = new Set(
+      versions.flatMap(({ dates }) => dates.map(({ milestone }) => milestone)),
+    );
+    return (milestones ?? [payDateMilestone])
+      .map(({ name, side }) => ({ name, payDate: side === "pay-date" }))
+      .filter(
+        ({ name, payDate }) => !toPayrollProvider || payDate || dated.has(name),
+      );
+  }
   const today = todayInUtc();
   const [supplementary, offCycles] = await Promise.all([
     entities.listPayGroupCycles(payGroup.id),
@@ -132,7 +171,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
           archived: cycle.archived,
           panel: {
             pattern: payDateStructureInWords(cycle),
-            milestoneSet: cycle.milestoneSet?.name ?? "None",
+            milestoneSet: toPayrollProvider
+              ? undefined
+              : (cycle.milestoneSet?.name ?? "None"),
             manage: `${supplementaryCyclesTabOf(legalEntity.id)}#${supplementaryCycleAnchor(cycle.id)}`,
           },
         } satisfies ShownCycle,
@@ -143,21 +184,17 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   ]);
   const listedOf = await Promise.all(
     cycles.map(async ({ key }) =>
-      // An Employer of record's Drafts are its own: its EOR workers'
-      // Accounts see only the periods it has approved (ADR 0064).
-      (await entities.listCycleSchedules(key)).flatMap((period) =>
-        !employerOfRecord
-          ? [period]
-          : period.versions.length > 0
-            ? [{ ...period, draft: undefined }]
-            : [],
-      ),
+      (await entities.listCycleSchedules(key))
+        .map((period) => ({ ...period, ...seen(period) }))
+        .filter(({ draft, versions }) => draft || versions.length > 0),
     ),
   );
   const offCyclesListed = await Promise.all(
     offCycles.map(async (offCycle) => {
-      const { draft, versions } = await entities.listOffCycleSchedules(
-        offCycleKeyOf(payGroup.id, offCycle.id),
+      const { draft, versions } = seen(
+        await entities.listOffCycleSchedules(
+          offCycleKeyOf(payGroup.id, offCycle.id),
+        ),
       );
       const set =
         offCycle.milestoneSet &&
@@ -168,8 +205,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
           payGroup.id,
           offCycle.id,
         ),
-        // As for a Cycle's period (ADR 0064).
-        draft: employerOfRecord ? undefined : draft,
+        draft,
         versions,
         milestones: set?.version.milestones,
       };
@@ -214,10 +250,10 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     ].sort()[0]!;
     return {
       cycle: shown,
-      columns: (milestones ?? [payDateMilestone]).map(({ name, side }) => ({
-        name,
-        payDate: side === "pay-date",
-      })),
+      columns: columnsOf(
+        milestones,
+        listed.flatMap(({ versions }) => versions),
+      ),
       periods: payPeriodsFromTo(structure, shownFrom, schedulable.at(-1)!.first)
         // Nothing more is made for an Archived cycle: only its Schedules show.
         .filter((period) => !shown.archived || schedules.has(period.first))
@@ -229,7 +265,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
             label: payPeriodLabel(period, structure.frequency),
             // Wholly past: its Drafts can no longer be approved.
             past: period.first < schedulable[0]!.first,
-            ...rowOf(draft, versions, moves),
+            ...rowOf(draft, versions, moves, { toPayrollProvider }),
           };
         }),
     };
@@ -238,10 +274,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   // or, with neither, its picked Pay date alone, as a period without one.
   const offCycleEntries = offCyclesListed.map(
     ({ offCycle, draft, versions, milestones }) => {
-      const row = rowOf(draft, versions, moves);
-      const columns = (milestones ?? [payDateMilestone]).map(
-        ({ name, side }) => ({ name, payDate: side === "pay-date" }),
-      );
+      const row = rowOf(draft, versions, moves, { toPayrollProvider });
+      const columns = columnsOf(milestones, versions);
       const payOn =
         row.cells?.[columns.find(({ payDate }) => payDate)!.name]?.on ??
         offCycle.payDate;
@@ -272,7 +306,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       ...offCycles.map((offCycle, index): ShownCycle => {
         const { draft } = offCycleEntries[index]!;
         const { landing } = offCyclesListed[index]!;
-        const shownSet = offCycle.milestoneSet?.name;
+        const shownSet = toPayrollProvider
+          ? undefined
+          : offCycle.milestoneSet?.name;
         return {
           id: offCycle.id,
           name: offCycle.name,
@@ -282,12 +318,13 @@ export async function loader({ params, context }: Route.LoaderArgs) {
             id: offCycle.id,
             name: offCycle.name,
             payDate: offCycle.payDate,
-            milestoneSetId: offCycle.milestoneSetId,
+            milestoneSetId: toPayrollProvider ? null : offCycle.milestoneSetId,
             milestoneSetName: shownSet,
             archived: offCycle.archived,
             landed: landing === offCycle.payDate ? undefined : landing,
-            milestoneSet:
-              offCycle.milestoneSetId === null
+            milestoneSet: toPayrollProvider
+              ? undefined
+              : offCycle.milestoneSetId === null
                 ? shownSet
                   ? `Default (${shownSet})`
                   : "Default"
