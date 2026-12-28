@@ -1,4 +1,6 @@
 // Transfers whose Checking has ended, as the scanner's answers end it.
+import type { FilesEvent } from "@poc/events";
+import { memoryPublisher, type Publisher } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -25,6 +27,7 @@ export async function end(
   transferId: string,
   status: GuardDutyResult,
   name: string,
+  publisher: Publisher<FilesEvent> = memoryPublisher(),
 ) {
   const { storageKey: key } = (await filesOf(db, transferId)).find(
     (file) => file.name === name,
@@ -36,6 +39,7 @@ export async function end(
     lister: { usersOf: async () => [] },
     checks: { schedule: async () => {} },
     scanAgain: async () => {},
+    publisher,
     now: () => new Date(Date.now() + 5 * 60 * 1000),
   })(
     guardDutyMessage(
@@ -55,8 +59,13 @@ export async function available(
   {
     received = false,
     as = filesDataOf(db, storage),
+    publisher,
     ...parts
-  }: Parameters<typeof sent>[1] & { received?: boolean; as?: FilesData } = {},
+  }: Parameters<typeof sent>[1] & {
+    received?: boolean;
+    as?: FilesData;
+    publisher?: Publisher<FilesEvent>;
+  } = {},
 ) {
   const id = await sent(as, parts);
   if (received) {
@@ -68,7 +77,7 @@ export async function available(
   }
   const files = await filesOf(db, id);
   for (const { name } of files) {
-    await end(db, storage, id, "NO_THREATS_FOUND", name!);
+    await end(db, storage, id, "NO_THREATS_FOUND", name!, publisher);
   }
   return {
     id,

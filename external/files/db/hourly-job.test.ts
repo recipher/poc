@@ -2,6 +2,8 @@
 import { writerPaused } from "@poc/auth/maintenance";
 import { roleConnection } from "@poc/db/local/constants";
 import { testDb } from "@poc/db/testing";
+import type { FilesEvent } from "@poc/events";
+import { drainOutbox, memoryPublisher } from "@poc/events/server";
 import { sql } from "kysely";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -37,11 +39,13 @@ async function run(
   now: string,
   switchedTo: object = {},
   files: HourlyJobOptions["files"] = () => stored,
+  publish?: HourlyJobOptions["publish"],
 ) {
   vi.stubEnv("POC_MAINTENANCE", JSON.stringify(switchedTo));
   await hourlyJob({
     connection: () => roleConnection("files_retention", database),
     files,
+    publish,
     paused: writerPaused("files"),
     now: () => new Date(now),
   })();
@@ -125,6 +129,25 @@ describe("FilesHourlyJob", () => {
       "Cleared the network address and browser of 0 Downloads.",
       "Deleted the records of 0 Transfers.",
       "Deleted the records of 0 File requests.",
+      "Left the outbox for Files' next write.",
+    ]);
+  });
+
+  it("publishes what it left in the outbox, for open pages to hear", async () => {
+    const { id } = await available(db, storage);
+    await db
+      .updateTable("transfers")
+      .set({ expiresOn: "2087-04-10" })
+      .where("id", "=", id)
+      .execute();
+    const publisher = memoryPublisher<FilesEvent>();
+
+    await run("2087-04-10T23:05:00Z", {}, undefined, async () => {
+      await drainOutbox(db, publisher);
+    });
+
+    expect(publisher.published).toMatchObject([
+      { detailType: "Transfer updated", detail: { transferId: id } },
     ]);
   });
 

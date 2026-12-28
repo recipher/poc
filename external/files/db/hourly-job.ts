@@ -1,10 +1,12 @@
 // `FilesHourlyJob`'s Lambda handler, as `files_retention`, at five past every
 // hour (`infra/hourly-job.ts`), so just after each day ends in the UK, summer
 // or winter: expires Transfers and deletes for good whatever has had its time
-// (ADR 0113). While Files, or the suite, is under Maintenance (ADR 0048), it
+// (ADR 0113), then publishes, as `files_app`, what's in the outbox. While Files, or the suite, is under Maintenance (ADR 0048), it
 // skips its run, and the first after Files reopens makes it up.
 import { writerPaused } from "@poc/auth/maintenance";
 import { type Connection, createDb } from "@poc/db";
+import type { FilesEvent } from "@poc/events";
+import { sweepHandler } from "@poc/events/server";
 import type { Kysely } from "kysely";
 import { Resource } from "sst";
 
@@ -20,6 +22,7 @@ import {
   storedFiles,
   type StoredFiles,
 } from "../app/data/stored-files.server.ts";
+import { publisher } from "../app/lib/publisher.server.ts";
 import { storageLink } from "../app/lib/storage.server.ts";
 import type { DB } from "./types.ts";
 
@@ -28,6 +31,11 @@ export interface HourlyJobOptions {
   connection: () => Connection;
   /** The files in its bucket. */
   files: () => Pick<StoredFiles, "delete" | "uploadedBefore">;
+  /**
+   * Publishes what's in the outbox, which `files_retention` can't read. With
+   * none, that waits for Files' next write.
+   */
+  publish?: () => Promise<void>;
   /** Whether Files' writers are paused: `writerPaused("files")`. */
   paused: () => Promise<boolean>;
   /** The clock. */
@@ -35,7 +43,7 @@ export interface HourlyJobOptions {
 }
 
 /** What a step of the run is given. */
-interface Run extends Pick<HourlyJobOptions, "files"> {
+interface Run extends Pick<HourlyJobOptions, "files" | "publish"> {
   db: Kysely<DB>;
   now: Date;
 }
@@ -57,6 +65,12 @@ const steps: ((run: Run) => Promise<string>)[] = [
   // After their answers.
   async ({ db, now }) =>
     `Deleted the records of ${await deleteFileRequestRecords(db, now)} File requests`,
+  // Last, so that a page never waits a day for what the run did.
+  async ({ publish }) => {
+    if (!publish) return "Left the outbox for Files' next write";
+    await publish();
+    return "Published the outbox";
+  },
 ];
 
 /**
@@ -66,6 +80,7 @@ const steps: ((run: Run) => Promise<string>)[] = [
 export function hourlyJob({
   connection,
   files,
+  publish,
   paused,
   now = () => new Date(),
 }: HourlyJobOptions): () => Promise<void> {
@@ -81,7 +96,7 @@ export function hourlyJob({
     });
     const failures: unknown[] = [];
     try {
-      const run = { db, files, now: now() };
+      const run = { db, files, publish, now: now() };
       for (const step of steps) {
         try {
           console.log(`${await step(run)}.`);
@@ -100,6 +115,10 @@ export function hourlyJob({
 export const handler = hourlyJob({
   connection: () => Resource.FilesRetentionDatabase,
   files: () => storedFiles(storageLink()),
+  publish: sweepHandler<FilesEvent>({
+    connection: () => Resource.FilesDatabase,
+    publisher,
+  }),
   // Made once per container, so it keeps the switch's 30 s cache.
   paused: writerPaused("files"),
 });

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
 import { FgaUnavailable, type UserLister } from "@poc/fga";
 import { administratorGrants } from "@poc/fga/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -93,6 +94,7 @@ async function checking(id: string, options: Partial<ScanResultsOptions> = {}) {
     scanAgain: async (key) => {
       scannedAgain.push(rows.find((row) => row.storageKey === key)!.name!);
     },
+    publisher: memoryPublisher(),
     now: () => now,
     ...options,
   });
@@ -131,6 +133,7 @@ const handlerOf = (options: Partial<ScanResultsOptions> = {}) =>
     lister,
     checks: { schedule: async () => {} },
     scanAgain: async () => {},
+    publisher: memoryPublisher(),
     ...options,
   });
 

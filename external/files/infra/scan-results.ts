@@ -46,6 +46,8 @@ const maximumConcurrency = 10;
  * as `files_app` in Files' network (`db/scan-results.handler`). It's a
  * standard queue, as a FIFO one takes no delay for each message.
  *
+ * It's linked to `bus` to announce what it did to each Transfer (ADR 0117).
+ *
  * What fails for good goes to `FilesFailedScanResults`, as does an answer the
  * rule couldn't deliver. `npm run maintenance` pauses the Lambda by its
  * mapping, as it does `FilesSubscriber`.
@@ -56,6 +58,7 @@ export function declareScanResults({
   storage: { link, deployed },
   database,
   fga,
+  bus,
   network,
   migration,
   maintenance,
@@ -64,6 +67,8 @@ export function declareScanResults({
   database: sst.Linkable<object>;
   /** `FilesFga`, to say who can open a Transfer. */
   fga: sst.Linkable<object>;
+  /** The platform's, with only `events:PutEvents`: `platformBus()`'s. */
+  bus: sst.Linkable<object>;
   network?: FilesNetwork;
   migration?: $util.Input<string>;
   /** The read grant on the Maintenance switch: `platformMaintenance()`'s. */
@@ -141,7 +146,7 @@ export function declareScanResults({
   const subscriber = new sst.aws.Function("FilesScanResultsSubscriber", {
     handler: "db/scan-results.handler",
     vpc: network,
-    link: [database, link, fga],
+    link: [database, link, fga, bus],
     timeout,
     environment: {
       ...rdsCertificates,

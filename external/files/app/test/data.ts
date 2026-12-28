@@ -1,5 +1,7 @@
 // Files' data seam for tests: `createFilesData` over a test database and
 // bucket, as a User FGA grants `grants`.
+import type { FilesEvent } from "@poc/events";
+import { memoryPublisher, type Publisher } from "@poc/events/server";
 import { type Asker, FgaUnavailable, type UserLister } from "@poc/fga";
 import { administratorGrants, fakeAsker, type Grants } from "@poc/fga/testing";
 import type { Kysely } from "kysely";
@@ -107,6 +109,8 @@ export interface FilesDataOptions {
    * it's `db`, whose role Postgres refuses to let change History.
    */
   erasure?: Kysely<DB>;
+  /** Where its writes' Events go: nowhere to be seen unless given. */
+  publisher?: Publisher<FilesEvent>;
 }
 
 /** Checks nothing: a Transfer sent with it stays Checking. */
@@ -125,6 +129,7 @@ export function filesDataOf(
     checks = noChecks,
     stored = storedFiles(storage.link),
     erasure = db,
+    publisher = memoryPublisher<FilesEvent>(),
   }: FilesDataOptions = {},
 ) {
   return createFilesData(db, {
@@ -135,6 +140,7 @@ export function filesDataOf(
     stored,
     checks,
     erasureDb: () => erasure,
+    publisher,
   });
 }
 

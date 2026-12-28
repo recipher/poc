@@ -19,6 +19,7 @@ import {
   fileRequestRecord,
 } from "./file-request-status.server.ts";
 import type { StoredFiles } from "./stored-files.server.ts";
+import { transferSummary } from "./files-events.server.ts";
 import { transferRecord } from "./transfer-history.server.ts";
 import { erase } from "./transfer-status.server.ts";
 
@@ -57,10 +58,12 @@ export async function eraseTransfer(
   reason: string,
 ): Promise<Result<undefined, EraseRefusal>> {
   if (!(await mayErase(asker))) return refused("notPermitted");
+  const about = await transferSummary(db, id);
+  if (!about) return refused("notPermitted");
   const failure = await erasureDb()
     .transaction()
     .execute(async (trx) => {
-      const failure = await erase(trx, author, id, reason);
+      const failure = await erase(trx, author, id, reason, about);
       if (failure) return failure;
       await clearHistory(trx, transferRecord, id);
       await askForFilesLeft(checks, id);

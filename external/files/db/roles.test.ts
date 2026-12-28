@@ -115,6 +115,7 @@ describe("files_retention", () => {
       file_requests: ["delete", "select closed_at, id"],
       file_scans: ["delete", "select storage_key"],
       history: ["delete", "insert", "select record_id, record_kind"],
+      outbox: ["insert"],
       transfer_copy_answers: ["delete", "select transfer_id"],
       transfer_files: ["delete", "select id, storage_key, transfer_id"],
       transfer_openers: ["delete", "select transfer_id"],
@@ -140,6 +141,7 @@ describe("files_retention", () => {
       retention.updateTable("downloads").set({ at: new Date() }),
       retention.updateTable("transfers").set({ expiresOn: "2099-01-01" }),
       retention.deleteFrom("people"),
+      retention.selectFrom("outbox").select("detail"),
       retention.deleteFrom("outbox"),
     ]) {
       await expect(refused.execute()).rejects.toThrow(/permission denied/);
@@ -159,6 +161,7 @@ describe("files_erasure", () => {
         "select after, before, id, record_id, record_kind",
         "update after, before",
       ],
+      outbox: ["insert"],
       transfer_copy_answers: ["select transfer_id", "update note"],
       transfer_files: ["select transfer_id", "update name, sha256"],
       transfer_reports: ["select transfer_id", "update answer_note, note"],
@@ -183,6 +186,7 @@ describe("files_erasure", () => {
       erasure.selectFrom("transferFiles").select("name"),
       erasure.selectFrom("downloads").select("userId"),
       erasure.selectFrom("people").select("id"),
+      erasure.selectFrom("outbox").select("detail"),
     ]) {
       await expect(refused.execute()).rejects.toThrow(/permission denied/);
     }

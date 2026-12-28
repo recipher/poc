@@ -2,6 +2,8 @@
 // `createFilesData`, for one request's User, set on `filesDataContext` by the
 // root's middleware. Each area's own module does the work.
 import { type Author, authorOf, type Result } from "@poc/db";
+import type { FilesEvent } from "@poc/events";
+import { drainAfterWrite, type Publisher } from "@poc/events/server";
 import type { Asker, UserLister } from "@poc/fga";
 import type { Kysely } from "kysely";
 import { createContext } from "react-router";
@@ -313,7 +315,8 @@ export const filesDataContext = createContext<FilesData>();
  * Files' data, read and written as `user` and asked of FGA through `asker`,
  * the request's User's (ADR 0036), with its files in `storage`, deleted
  * through `stored`, who holds a relation asked of `lister`, and what's sent
- * checked through `checks`. Only erasing connects to `erasureDb`. Each throws
+ * checked through `checks`. Only erasing connects to `erasureDb`. Each write's
+ * Events go to `publisher` once it commits (ADR 0117). Each throws
  * `FgaUnavailable` when FGA doesn't answer, never a "no".
  */
 export function createFilesData(
@@ -326,6 +329,7 @@ export function createFilesData(
     stored,
     checks,
     erasureDb,
+    publisher,
   }: {
     user: Author;
     asker: Asker;
@@ -335,6 +339,7 @@ export function createFilesData(
     checks: Checks;
     /** The database as `files_erasure`. */
     erasureDb: Eraser["erasureDb"];
+    publisher: Publisher<FilesEvent>;
   },
 ): FilesData {
   const sender: Sender = {
@@ -348,6 +353,14 @@ export function createFilesData(
   // Asked of FGA once a request, however many loaders need it.
   let own: Promise<OwnCounterparty[]> | undefined;
   const ownCounterparties = () => (own ??= listOwnCounterparties(db, asker));
+  /** `write`'s answer, once the Events it left in the outbox have gone. */
+  const announced = async <T, F extends string>(
+    write: Promise<Result<T, F>>,
+  ) => {
+    const written = await write;
+    if (written.ok) await drainAfterWrite(db, publisher);
+    return written;
+  };
   return {
     isStaff: () => isStaff(db, asker),
     listOwnCounterparties: ownCounterparties,
@@ -366,10 +379,11 @@ export function createFilesData(
       readCounterparty(sender, counterparty, page),
     readTransfer: (id) => readTransfer(db, asker, user.id, id),
     readFileRequest: (id) => readFileRequest(db, asker, id),
-    askForFiles: (request) => askForFiles(sender, request),
-    editFileRequest: (id, wanted) => updateFileRequest(sender, id, wanted),
+    askForFiles: (request) => announced(askForFiles(sender, request)),
+    editFileRequest: (id, wanted) =>
+      announced(updateFileRequest(sender, id, wanted)),
     closeFileRequest: (id, closeAs) =>
-      updateFileRequest(sender, id, { closeAs }),
+      announced(updateFileRequest(sender, id, { closeAs })),
     listLegalEntities: () => listLegalEntities(db, asker),
     listCounterparties: (legalEntityId) =>
       listCounterparties(db, asker, legalEntityId),
@@ -377,16 +391,19 @@ export function createFilesData(
     listWithoutLegalEntity: () => listWithoutLegalEntity(db, asker),
     review: (request) => reviewTransfer(sender, request),
     signUpload: (request) => signUpload(sender, request),
-    send: (request) => sendTransfer(sender, request),
+    send: (request) => announced(sendTransfer(sender, request)),
     giveTeam: (id, operationsTeamId) =>
-      giveTransferTeam(sender, id, operationsTeamId),
-    recall: (id, request) => recallTransfer({ ...sender, stored }, id, request),
+      announced(giveTransferTeam(sender, id, operationsTeamId)),
+    recall: (id, request) =>
+      announced(recallTransfer({ ...sender, stored }, id, request)),
     eraseTransfer: (id, reason) =>
-      eraseTransfer({ ...sender, erasureDb, stored }, id, reason),
+      announced(eraseTransfer({ ...sender, erasureDb, stored }, id, reason)),
     eraseFileRequestTitle: (id, reason) =>
-      eraseFileRequestTitle({ ...sender, erasureDb }, id, reason),
-    sayOf: (id, request) => sayOf({ ...sender, stored }, id, request),
-    download: (request, from) => downloadFile(sender, request, from),
+      announced(eraseFileRequestTitle({ ...sender, erasureDb }, id, reason)),
+    sayOf: (id, request) =>
+      announced(sayOf({ ...sender, stored }, id, request)),
+    download: (request, from) =>
+      downloadFile({ ...sender, publisher }, request, from),
     isAdministrator: () => isAdministrator(asker),
     findPeople: (email) => findPeople(db, asker, email),
     personDownloads: (request) => personDownloads(db, asker, request),

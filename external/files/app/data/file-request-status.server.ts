@@ -1,5 +1,6 @@
 // What's written to a File request, each in a transaction that writes its
-// Change too (ADR 0114). Answering one writes nothing to it.
+// Change too (ADR 0114). Answering one writes nothing to it. Whoever asks for
+// one, edits or closes it announces that: the seed, which does too, mustn't.
 import { type Author, newId } from "@poc/db";
 import { addChange } from "@poc/history";
 import type { Selectable, Transaction, Updateable } from "kysely";
@@ -7,6 +8,7 @@ import type { Selectable, Transaction, Updateable } from "kysely";
 import type { DB, FileRequests } from "../../db/types.ts";
 import type { EraseRefusal } from "../lib/erasing.ts";
 import type { AskRequest } from "../lib/file-requests.ts";
+import { announceFileRequestUpdated } from "./files-events.server.ts";
 
 /** The record kind of a File request's Changes. Never rename it. */
 export const fileRequestRecord = "file_request";
@@ -132,5 +134,6 @@ export async function eraseFileRequest(
     before: { titleErased: false },
     after: { id, version, titleErased: true },
   });
+  await announceFileRequestUpdated(trx, by, id);
   return undefined;
 }

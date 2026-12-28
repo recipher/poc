@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
 import type { UserLister } from "@poc/fga";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -31,6 +32,7 @@ function start() {
     db,
     storage: storage.link,
     lister,
+    publisher: memoryPublisher(),
     times,
     every: 20,
   }));

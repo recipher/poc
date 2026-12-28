@@ -25,6 +25,7 @@ import {
 } from "../app/data/scan-results.server.ts";
 import { storedFiles } from "../app/data/stored-files.server.ts";
 import { filesUserLister } from "../app/lib/fga.server.ts";
+import { publisher } from "../app/lib/publisher.server.ts";
 import type { DB } from "./types.ts";
 
 /** The queue itself, which delayed checks and handed-back messages go to. */
@@ -40,6 +41,7 @@ function deployed() {
     files,
     lister: filesUserLister,
     checks: queuedChecks(queueUrl),
+    publisher,
     async scanAgain(key) {
       await guardDuty.send(
         new SendObjectMalwareScanCommand({

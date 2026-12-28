@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
 import { FgaUnavailable } from "@poc/fga";
 import { administratorGrants, type Grants } from "@poc/fga/testing";
 import { sql } from "kysely";
@@ -608,6 +609,7 @@ describe("deleting an Erased one's files", () => {
       lister: { usersOf: async () => [] },
       checks: { schedule: async () => {} },
       scanAgain: async () => {},
+      publisher: memoryPublisher(),
     })(checkMessage(id));
     expect(await keysIn(storage.link)).toEqual([]);
   });

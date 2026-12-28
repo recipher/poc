@@ -1,7 +1,9 @@
 // The moves a Transfer makes from one Transfer status to the next, each in a
-// transaction that writes its Change too (ADR 0114). A move from one that
-// exists must lock its row first, so that two can't both win.
+// transaction that writes its Change too (ADR 0114), and its Event (ADR 0117).
+// A move from one that exists must lock its row first, so that two can't both
+// win.
 import { type Author, newId, SYSTEM } from "@poc/db";
+import type { TransferSummary } from "@poc/events";
 import { addChange } from "@poc/history";
 import type { Selectable, Transaction, Updateable } from "kysely";
 
@@ -21,8 +23,18 @@ import type {
   TransferStatus,
 } from "../lib/transfers.ts";
 import type { StoredFile } from "./file-storage.server.ts";
+import {
+  announceAvailable,
+  announceErased,
+  announceMisdelivery,
+  announceRecalled,
+  announceRefused,
+  announceTransfer,
+  announceTransferUpdated,
+} from "./files-events.server.ts";
 import type { TransferOpener } from "./openers.server.ts";
 import { transferFields, transferRecord } from "./transfer-history.server.ts";
+import { isSeenBy } from "./visibility.server.ts";
 
 /** A Transfer about to be sent, with its files, which have all arrived. */
 export interface NewTransfer {
@@ -102,6 +114,7 @@ export async function startChecking(
     before: null,
     after: transferFields(row, [...files]),
   });
+  await announceTransferUpdated(trx, author, row);
   return row.id;
 }
 
@@ -185,6 +198,7 @@ export async function makeAvailable(
     availableAt: new Date(),
   });
   await keepOpeners(trx, after, openers);
+  await announceAvailable(trx, after.id);
 }
 
 /** Keeps who could open a Transfer as of the Change that made it `version`. */
@@ -202,7 +216,8 @@ async function keepOpeners(
 
 /**
  * Gives a Transfer with no Legal Entity to the Operations team `teamId`,
- * which sees it from now on in place of any it had. Its status stays.
+ * which sees it from now on in place of any it had. Its status stays. The team
+ * isn't told of one it can't see yet: that comes once it's Available.
  */
 export async function giveTeam(
   trx: Transaction<DB>,
@@ -210,7 +225,10 @@ export async function giveTeam(
   transfer: LockedTransfer,
   teamId: string,
 ): Promise<void> {
-  await change(trx, by, transfer, { operationsTeamId: teamId });
+  const after = await change(trx, by, transfer, { operationsTeamId: teamId });
+  await (isSeenBy(after, "operations_team")
+    ? announceTransfer(trx, by, after.id, "givenToTeam")
+    : announceTransferUpdated(trx, by, after));
 }
 
 /** Why one file has its Transfer Refused. */
@@ -246,6 +264,7 @@ export async function refuse(
     { status: "refused", message: null },
     transfer.files.map((file) => ({ ...file, ...reasons.get(file.id) })),
   );
+  await announceRefused(trx, transfer.row);
 }
 
 /**
@@ -261,13 +280,14 @@ export async function expire(
 ): Promise<boolean> {
   const row = await trx
     .selectFrom("transfers")
-    .select(["version", "status"])
+    .select(["version", "status", "fileRequestId"])
     .where("id", "=", id)
     .where("status", "=", "available")
     .where("expiresOn", "<", today)
     .forUpdate()
     .executeTakeFirst();
   if (!row) return false;
+  const { fileRequestId, ...before } = row;
   const after = { status: "expired", version: row.version + 1 } as const;
   await trx
     .updateTable("transfers")
@@ -278,9 +298,10 @@ export async function expire(
     record: transferRecord,
     kind: "edited",
     by: SYSTEM,
-    before: { id, ...row },
+    before: { id, ...before },
     after: { id, ...after },
   });
+  await announceTransferUpdated(trx, SYSTEM, { id, fileRequestId });
   return true;
 }
 
@@ -298,19 +319,30 @@ export async function recall(
   { reason, note }: { reason: RecallReason; note: string | null },
   openers: readonly TransferOpener[],
 ): Promise<void> {
+  const { availableAt } = transfer.row;
   const after = await change(trx, by, transfer, {
     status: "recalled",
     message: null,
     recallReason: reason,
     recallNote: note,
     ...(isMistake(reason) &&
-      transfer.row.availableAt && {
+      availableAt && {
         reportedAt: null,
         ...misdeliveredBy(by, reason),
       }),
   });
   await answerReport(trx, by, transfer, "mistake");
   await keepOpeners(trx, after, openers);
+  // Its receiving side never learns of one recalled before that.
+  if (!availableAt) return announceTransferUpdated(trx, by, after);
+  await announceRecalled(
+    trx,
+    by,
+    after,
+    after.misdeliveryAt
+      ? await announceMisdelivery(trx, by, after, openers)
+      : [],
+  );
 }
 
 const misdeliveredBy = (by: Author, reason: MistakeReason) => ({
@@ -344,6 +376,7 @@ export async function report(
     })
     .execute();
   await keepOpeners(trx, after, openers);
+  await announceTransfer(trx, by, after.id, "reported");
 }
 
 /** No longer Reported, as `by`, on its sending side, says it was right. */
@@ -355,6 +388,7 @@ export async function sayRight(
 ): Promise<void> {
   await change(trx, by, transfer, { reportedAt: null });
   await answerReport(trx, by, transfer, "right", note);
+  await announceTransfer(trx, by, transfer.row.id, "reportAnswered");
 }
 
 /** Answers what's unanswered of what its receiving side has said, if any. */
@@ -392,19 +426,22 @@ export async function markMisdelivery(
   });
   await answerReport(trx, by, transfer, "mistake");
   await keepOpeners(trx, after, openers);
+  await announceMisdelivery(trx, by, after, openers);
 }
 
 /**
  * Any status to Erased by `by`, for a reason, taking away everything of what
  * was sent but in its History, which is the caller's to clear: why not, if it
  * wasn't. Its files are for the caller to delete, once this commits. It reads
- * and writes only what `files_erasure` may.
+ * and writes only what `files_erasure` may, so what its Event says of it,
+ * `about`, is the caller's to read first.
  */
 export async function erase(
   trx: Transaction<DB>,
   by: Author,
   id: string,
   reason: string,
+  about: TransferSummary,
 ): Promise<EraseRefusal | undefined> {
   const row = await trx
     .selectFrom("transfers")
@@ -452,5 +489,11 @@ export async function erase(
     before: { id, ...row },
     after: { id, ...after },
   });
+  await (row.status === "available"
+    ? announceErased(trx, by, id, about)
+    : announceTransferUpdated(trx, by, {
+        id,
+        fileRequestId: about.fileRequestId,
+      }));
   return undefined;
 }

@@ -40,6 +40,7 @@ import { filesChecks } from "./lib/checks.server";
 import { filesDb, filesErasureDb } from "./lib/db.server";
 import { fga, fgaContext, filesUserLister } from "./lib/fga.server";
 import { logsRefusedDownloads } from "./lib/logs-refused-downloads.server";
+import { publisher } from "./lib/publisher.server";
 import { recordsUse } from "./lib/records-use.server";
 import { slug } from "./lib/slug";
 import { filesStorage, filesStored } from "./lib/storage.server";
@@ -79,6 +80,7 @@ export const middleware: Route.MiddlewareFunction[] = [
         stored: filesStored,
         checks: filesChecks,
         erasureDb: filesErasureDb,
+        publisher,
       }),
     ),
   ),

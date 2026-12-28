@@ -11,6 +11,10 @@ import { receivingSide } from "../lib/downloads.ts";
 import type { MistakeRefusal } from "../lib/mistakes.ts";
 import type { TransferSide } from "../lib/transfers.ts";
 import { isOnSide } from "./download-access.server.ts";
+import {
+  announceTransfer,
+  announceTransferUpdated,
+} from "./files-events.server.ts";
 import { sidesOf } from "./openers.server.ts";
 import { lockTransfer } from "./transfer-status.server.ts";
 
@@ -156,6 +160,9 @@ export async function answerOfCopies(
         ...said,
       })
       .execute();
+    await (said.confirmed
+      ? announceTransferUpdated(trx, author, locked.row)
+      : announceTransfer(trx, author, id, "copiesNotConfirmed"));
     return { ok: true, value: undefined } as const;
   });
 }

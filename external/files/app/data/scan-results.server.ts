@@ -2,6 +2,8 @@
 // checked does. The scanner's answers and the delayed checks come through
 // one queue, more than once and in any order, so each is worked out afresh
 // from what's kept, and the Transfer's row is locked to move it.
+import type { FilesEvent } from "@poc/events";
+import { drainAfterWrite, type Publisher } from "@poc/events/server";
 import type { UserLister } from "@poc/fga";
 import type { Kysely } from "kysely";
 
@@ -90,6 +92,8 @@ export interface ScanResultsOptions {
   checks: Checks;
   /** Asks the scanner to scan the file `key` once more. */
   scanAgain: (key: string) => Promise<void>;
+  /** Where what it did to a Transfer is announced. */
+  publisher: Publisher<FilesEvent>;
   /** Reads each file's contents, unless given. */
   ownCheck?: OwnCheck;
   /** A deployed stage's unless given. */
@@ -114,6 +118,7 @@ export function scanResultsHandler({
   lister,
   checks,
   scanAgain,
+  publisher,
   ownCheck = ({ storageKey, size, format }, signal) =>
     checkContents(
       { size, read: (start, end) => files.read(storageKey, start, end) },
@@ -236,6 +241,7 @@ export function scanResultsHandler({
       if (scans.some(({ result }) => result !== "clean")) return;
       await makeAvailable(trx, locked, openers);
     });
+    await drainAfterWrite(db, publisher);
     // A worse answer that came meanwhile settles it itself.
   }
 
@@ -277,6 +283,7 @@ export function scanResultsHandler({
       ].find((each) => each.length > 0);
       if (refused) await refuse(trx, locked, refused);
     });
+    await drainAfterWrite(db, publisher);
     await deleteFiles(transferId);
   }
 

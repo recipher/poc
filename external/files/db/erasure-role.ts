@@ -43,5 +43,7 @@ export const erasureRole: DeleteRole = {
       // The Change that says it was Erased.
       insert: true,
     },
+    // The Event that says so (ADR 0117), which `files_app` publishes.
+    outbox: { insert: true },
   },
 };

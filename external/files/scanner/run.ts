@@ -9,6 +9,7 @@ import { createDb } from "@poc/db";
 import { Resource } from "sst";
 
 import { filesUserLister } from "../app/lib/fga.server.ts";
+import { publisher } from "../app/lib/publisher.server.ts";
 import type { DB } from "../db/types.ts";
 import { devTimes, e2eTimes, startScanner } from "./scanner.ts";
 
@@ -28,6 +29,7 @@ startScanner({
   db: createDb<DB>(Resource.FilesDatabase),
   storage,
   lister: filesUserLister,
+  publisher,
   times: e2e ? e2eTimes : devTimes,
 });
 

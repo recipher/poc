@@ -109,6 +109,19 @@ declare module "sst" {
       name: string;
       type: "sst.sst.Linkable";
     };
+    Nudges: {
+      topicPrefix: string;
+      type: "sst.sst.Linkable";
+    };
+    NudgesSecret: {
+      secret: string;
+      type: "sst.sst.Linkable";
+    };
+    Realtime: {
+      authorizer: string;
+      endpoint: string;
+      type: "sst.sst.Linkable";
+    };
     SignOutRecord: {
       name: string;
       type: "sst.sst.Linkable";

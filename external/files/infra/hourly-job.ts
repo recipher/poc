@@ -19,7 +19,9 @@ const schedule = "cron(5 * * * ? *)";
  * Files' network, out to S3 through the platform's gateway endpoint. It skips its runs
  * while Files, or the suite, is under Maintenance (ADR 0048). It takes
  * `migration` as `FILES_DATABASE_MIGRATION`, so it updates only after the
- * migrator has granted `files_retention` its role.
+ * migrator has granted `files_retention` its role. It has `database` and `bus`
+ * for one thing: to publish the Events it leaves in the outbox (ADR 0117), as
+ * `files_app`.
  *
  * It lists and deletes the bucket's files, and may not read one.
  *
@@ -28,6 +30,8 @@ const schedule = "cron(5 * * * ? *)";
  */
 export function declareHourlyJob({
   retentionDatabase,
+  database,
+  bus,
   storage,
   network,
   migration,
@@ -35,6 +39,9 @@ export function declareHourlyJob({
 }: {
   /** `FilesRetentionDatabase`: none under `sst dev`. */
   retentionDatabase?: sst.Linkable<object>;
+  database: sst.Linkable<object>;
+  /** The platform's, with only `events:PutEvents`: `platformBus()`'s. */
+  bus: sst.Linkable<object>;
   /** `FilesStorage`, from `declareStorage()`. */
   storage: FilesStorage;
   network?: FilesNetwork;
@@ -48,7 +55,7 @@ export function declareHourlyJob({
     function: {
       handler: "db/hourly-job.handler",
       vpc: network,
-      link: [retentionDatabase, storage.link],
+      link: [retentionDatabase, database, bus, storage.link],
       // Each record in its own transaction, after a paused cluster's 15 s to
       // resume. What a run leaves, the next does.
       timeout: "5 minutes",

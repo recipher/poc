@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
 import { FgaUnavailable } from "@poc/fga";
 import { administratorGrants, type Grants } from "@poc/fga/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -102,6 +103,7 @@ const handler = (stored = storedFiles(storage.link)) =>
     lister: fakeLister(),
     checks: { schedule: async () => {} },
     scanAgain: async () => {},
+    publisher: memoryPublisher(),
     now: () => new Date(Date.now() + 5 * 60 * 1000),
   });
 

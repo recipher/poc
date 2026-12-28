@@ -25,6 +25,10 @@ import {
   lockFileRequest,
   openFileRequest,
 } from "./file-request-status.server.ts";
+import {
+  announceFileRequest,
+  announceFileRequestUpdated,
+} from "./files-events.server.ts";
 import { askingRefusal, type Sender } from "./recipient.server.ts";
 import { snapshot } from "./snapshot.server.ts";
 import type { Named } from "./transfer-reads.server.ts";
@@ -193,9 +197,11 @@ export async function askForFiles(
   const failure = await askingRefusal(sender, request);
   if (failure) return { ok: false, failure };
   if (isPast(request.dueOn)) return { ok: false, failure: "duePast" };
-  const id = await sender.db
-    .transaction()
-    .execute((trx) => openFileRequest(trx, sender.author, request));
+  const id = await sender.db.transaction().execute(async (trx) => {
+    const id = await openFileRequest(trx, sender.author, request);
+    await announceFileRequest(trx, sender.author, id, "made");
+    return id;
+  });
   return { ok: true, value: id };
 }
 
@@ -230,6 +236,9 @@ export async function updateFileRequest(
         status: change.closeAs,
         closedAt: new Date(),
       });
+      await (change.closeAs === "cancelled"
+        ? announceFileRequest(trx, author, id, "cancelled")
+        : announceFileRequestUpdated(trx, author, id));
       return { ok: true, value: undefined } as const;
     }
     const { title, kinds, dueOn } = change;
@@ -243,6 +252,9 @@ export async function updateFileRequest(
       kinds.join() !== locked.kinds.join()
     ) {
       await changeFileRequest(trx, author, locked, { title, kinds, dueOn });
+      await announceFileRequest(trx, author, id, {
+        edited: { dueOnMoved: dueOn !== locked.dueOn },
+      });
     }
     return { ok: true, value: undefined } as const;
   });

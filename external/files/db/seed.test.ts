@@ -229,6 +229,8 @@ describe("Files' local seed", () => {
     );
     expect(rows).toHaveLength(each.length);
     expect(rows).toEqual(expect.arrayContaining(each));
+    // It tells nobody of any of them.
+    expect(await db.selectFrom("outbox").selectAll().execute()).toEqual([]);
   });
 
   it("leaves of an Erased one only what erasing it would", async () => {

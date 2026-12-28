@@ -7,6 +7,8 @@ import {
   PutObjectTaggingCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
+import type { FilesEvent } from "@poc/events";
+import type { Publisher } from "@poc/events/server";
 import type { UserLister } from "@poc/fga";
 import type { Kysely } from "kysely";
 
@@ -42,6 +44,8 @@ export interface ScannerOptions {
   /** The local container's bucket. */
   storage: StorageLink;
   lister: UserLister;
+  /** Where what it does to a Transfer is announced. */
+  publisher: Publisher<FilesEvent>;
   times: CheckingTimes;
   /** How often it looks for Transfers, in milliseconds. */
   every?: number;
@@ -54,6 +58,7 @@ export function startScanner({
   db,
   storage,
   lister,
+  publisher,
   times,
   every = 500,
   log = console.error,
@@ -114,6 +119,7 @@ export function startScanner({
         laterFor(id, delay, () => handle(checkMessage(id))),
     },
     scanAgain: async (key) => later(0, () => scan(key, 1), complain),
+    publisher,
     times,
   });
 

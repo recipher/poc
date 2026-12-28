@@ -113,11 +113,14 @@ async function declareOn(stage: string, dev = false) {
     storage,
     database: linked,
     fga: linked,
+    bus: linked,
     network,
     maintenance,
   });
   declareHourlyJob({
     retentionDatabase: dev ? undefined : linked,
+    database: linked,
+    bus: linked,
     storage,
     network,
     maintenance,

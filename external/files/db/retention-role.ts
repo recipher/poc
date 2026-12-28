@@ -43,5 +43,7 @@ export const retentionRole: DeleteRole = {
       insert: true,
       delete: true,
     },
+    // The Event that has open pages show it (ADR 0117).
+    outbox: { insert: true },
   },
 };

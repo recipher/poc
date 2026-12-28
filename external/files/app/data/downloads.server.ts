@@ -1,6 +1,8 @@
 // Downloads (ADR 0114): handing a file over, which is always kept first, and
 // what's kept of it. `files_app` may add a Download and never change one.
 import { type Author, newId, type Result } from "@poc/db";
+import type { FilesEvent } from "@poc/events";
+import { drainAfterWrite, type Publisher } from "@poc/events/server";
 import type { Asker } from "@poc/fga";
 import type { Kysely } from "kysely";
 
@@ -9,6 +11,7 @@ import { type DownloadRefusal, receivingSide } from "../lib/downloads.ts";
 import type { TransferDirection, TransferSide } from "../lib/transfers.ts";
 import { downloadRefusal, isOnSide } from "./download-access.server.ts";
 import type { FileStorage } from "./file-storage.server.ts";
+import { announceTransferUpdated } from "./files-events.server.ts";
 
 /** Which file someone asks for, and as which side of its Transfer. */
 export interface DownloadRequest {
@@ -62,7 +65,14 @@ export async function downloadFile(
     author,
     asker,
     storage,
-  }: { db: Kysely<DB>; author: Author; asker: Asker; storage: FileStorage },
+    publisher,
+  }: {
+    db: Kysely<DB>;
+    author: Author;
+    asker: Asker;
+    storage: FileStorage;
+    publisher: Publisher<FilesEvent>;
+  },
   { fileId, side }: DownloadRequest,
   { networkAddress, browser }: RequestedFrom,
 ): Promise<Result<string, DownloadRefusal>> {
@@ -82,6 +92,7 @@ export async function downloadFile(
       "transferFiles.name",
       "transferFiles.storageKey",
       "transferFiles.transferId",
+      "transfers.fileRequestId",
       "transfers.counterpartyType",
       "transfers.counterpartyId",
       eb.fn
@@ -105,6 +116,7 @@ export async function downloadFile(
     side,
     { mutation: true },
   );
+  let collected = false;
   const refusal = await db.transaction().execute(async (trx) => {
     // Held until the Download commits, so it's either before a recall or
     // refused by it, and two people can still download at once.
@@ -132,6 +144,15 @@ export async function downloadFile(
       .executeTakeFirstOrThrow();
     const refusal = downloadRefusal(transfer, side, onSide);
     if (refusal) return refusal;
+    collected =
+      receivingSide(transfer.direction) === side &&
+      !(await trx
+        .selectFrom("downloads")
+        .select("id")
+        .where("fileId", "=", fileId)
+        .where("side", "=", side)
+        .limit(1)
+        .executeTakeFirst());
     await trx
       .insertInto("downloads")
       .values({
@@ -146,9 +167,17 @@ export async function downloadFile(
         browser,
       })
       .execute();
+    if (collected) {
+      await announceTransferUpdated(trx, author, {
+        id: file.transferId,
+        fileRequestId: file.fileRequestId,
+      });
+    }
     return undefined;
   });
   if (refusal) return refuse(refusal);
+  // Only then, so that no other Download waits for the Bus.
+  if (collected) await drainAfterWrite(db, publisher);
   const { storageKey: key, name } = file;
   // Had it been Erased before its name was read, it was refused above.
   return { ok: true, value: await storage.signDownload({ key, name: name! }) };

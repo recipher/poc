@@ -14,6 +14,16 @@ import {
 } from "../scanner/guardduty-message.ts";
 import type { DB } from "./types.ts";
 
+// The platform's Bus, which isn't here either.
+const announced = vi.hoisted(() => [] as { detailType: string }[]);
+vi.mock("../app/lib/publisher.server.ts", () => ({
+  publisher: {
+    publish: async (events: { detailType: string }[]) => {
+      announced.push(...events);
+    },
+  },
+}));
+
 // Neither SQS nor GuardDuty is here: clients that record what they're sent
 // stand in.
 const aws = vi.hoisted(() => {
@@ -68,6 +78,7 @@ beforeAll(async () => {
 afterEach(() => {
   aws.queued.length = 0;
   aws.scans.length = 0;
+  announced.length = 0;
 });
 
 const batch = (...messages: unknown[]) => ({
@@ -142,6 +153,9 @@ it("Refuses at 30 minutes, needing nothing but its database and bucket", async (
 
   expect(await transfer.status()).toBe("refused");
   expect(aws.queued).toEqual([]);
+  expect(announced.map(({ detailType }) => detailType)).toContain(
+    "Transfer refused",
+  );
 });
 
 it("hands back only the message it fails on, to be tried again", async () => {

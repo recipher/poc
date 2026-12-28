@@ -66,8 +66,10 @@ export default $config({
     const network = $dev ? undefined : declareNetwork();
 
     // The platform's Bus, with only `events:PutEvents` on it, linked to
-    // what drains Files' outbox and nothing else: the migrator and the
-    // sweep (ADR 0044).
+    // what drains Files' outbox and nothing else: the site, after each write;
+    // the scan results' Lambda and the hourly job, after what they do to a
+    // Transfer; the migrator; and the sweep (ADR 0044). Files' Events nudge
+    // its pages through the platform's forwarder (ADRs 0068, 0117).
     const bus = platformBus({ stage: $app.stage });
     const { database, erasureDatabase, retentionDatabase, migration } =
       declareDatabase(bus, network);
@@ -97,6 +99,7 @@ export default $config({
       storage,
       database,
       fga,
+      bus,
       network,
       migration,
       maintenance,
@@ -106,6 +109,8 @@ export default $config({
     // `files_retention` (ADR 0113). Deployed stages only.
     declareHourlyJob({
       retentionDatabase,
+      database,
+      bus,
       storage,
       network,
       migration,
@@ -125,10 +130,16 @@ export default $config({
         erasureDatabase,
         storage.link,
         fga,
+        // Where its writes announce their Events, through the platform's NAT
+        // on deployed stages.
+        bus,
         // `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and
         // `ImpersonationLookup`: the platform's, rebuilt from SSM, reading
         // only. Files grants itself nothing else on the platform's tables.
-        ...platformLinks({ stage: $app.stage, slug: "files" }),
+        // With `nudges`, `Realtime`, `Nudges` and `NudgesSecret`, for its
+        // token route to hand pages a token to hear Files' Nudges, granting
+        // nothing: the platform's forwarder publishes them (ADR 0068).
+        ...platformLinks({ stage: $app.stage, slug: "files", nudges: true }),
       ],
       environment: {
         // Impersonation (ADR 0015), honoured under `sst dev` only.
