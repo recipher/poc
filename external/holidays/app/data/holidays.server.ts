@@ -13,7 +13,7 @@ import {
   type ChangeKind,
   type ChangesPage,
 } from "@poc/history";
-import { drainAfterWrite, type Publisher } from "@poc/events/server";
+import { writeThenDrain, type Publisher } from "@poc/events/server";
 import type { Asker } from "@poc/fga";
 import { countries, countryName, type Country } from "@poc/ui/lib/countries";
 import {
@@ -363,22 +363,8 @@ export function createHolidaysData(
 ): HolidaysData {
   const author = authorOf(user);
 
-  /**
-   * Runs `run` in one transaction, then, if it wrote (calling `wrote`),
-   * drains the outbox, which never throws.
-   */
-  async function writing<R>(
-    run: (trx: Transaction<DB>, wrote: () => void) => Promise<R>,
-  ): Promise<R> {
-    let written = false;
-    const result = await db.transaction().execute((trx) =>
-      run(trx, () => {
-        written = true;
-      }),
-    );
-    if (written && publisher) await drainAfterWrite(db, publisher);
-    return result;
-  }
+  const writing = <R>(write: (trx: Transaction<DB>) => Promise<R>) =>
+    writeThenDrain(db, publisher, write);
 
   return {
     ...createSyncsData(db, author, launch),
@@ -518,7 +504,7 @@ export function createHolidaysData(
     },
 
     async addHoliday(country, year, input) {
-      return writing(async (trx, wrote) => {
+      return writing(async (trx) => {
         const holiday = await trx
           .insertInto("holidays")
           .values({
@@ -543,13 +529,12 @@ export function createHolidaysData(
           ),
         });
         await announceCountryYear(trx, country, year);
-        wrote();
         return { ...shown, added: true };
       });
     },
 
     async editHoliday(id, fields) {
-      return writing(async (trx, wrote) => {
+      return writing(async (trx) => {
         const current = await forUpdate(trx, id);
         if (!current) return { ok: false, failure: "notFound" } as const;
         if (current.removed || current.dropped) {
@@ -566,28 +551,23 @@ export function createHolidaysData(
           return { ok: true, holiday: shownOf(current) } as const;
         }
         // Sync leaves an edited Synced Holiday alone from now on.
-        return write(
-          trx,
-          current,
-          { ...input, corrected: !current.added },
-          wrote,
-        );
+        return write(trx, current, { ...input, corrected: !current.added });
       });
     },
 
     async removeHoliday(id) {
-      return writing(async (trx, wrote) => {
+      return writing(async (trx) => {
         const current = await forUpdate(trx, id);
         if (!current) return { ok: false, failure: "notFound" } as const;
         if (current.removed) {
           return { ok: true, holiday: shownOf(current) } as const;
         }
-        return write(trx, current, { removed: true }, wrote);
+        return write(trx, current, { removed: true });
       });
     },
 
     async restoreHoliday(id) {
-      return writing(async (trx, wrote) => {
+      return writing(async (trx) => {
         const current = await forUpdate(trx, id);
         if (!current) return { ok: false, failure: "notFound" } as const;
         if (current.dropped) {
@@ -601,7 +581,7 @@ export function createHolidaysData(
           return { ok: true, holiday: shownOf(current) } as const;
         }
         if (current.added) {
-          return write(trx, current, { removed: false }, wrote);
+          return write(trx, current, { removed: false });
         }
         // Handed back to Sync: what it last said, Dropped if it's gone.
         const said = await trx
@@ -609,20 +589,15 @@ export function createHolidaysData(
           .select(syncedColumns)
           .where("id", "=", id)
           .executeTakeFirstOrThrow();
-        return write(
-          trx,
-          current,
-          {
-            removed: false,
-            corrected: false,
-            name: said.syncedName ?? current.name,
-            date: said.syncedDate ?? current.date,
-            observed: said.syncedObserved,
-            regions: said.syncedRegions ?? [],
-            dropped: said.syncedListed === false,
-          },
-          wrote,
-        );
+        return write(trx, current, {
+          removed: false,
+          corrected: false,
+          name: said.syncedName ?? current.name,
+          date: said.syncedDate ?? current.date,
+          observed: said.syncedObserved,
+          regions: said.syncedRegions ?? [],
+          dropped: said.syncedListed === false,
+        });
       });
     },
 
@@ -633,7 +608,7 @@ export function createHolidaysData(
 
   /**
    * Writes `changes` to `current`, by the User, with the one Change it
-   * makes, in `trx`, and announces its Country-year, telling `wrote`.
+   * makes, in `trx`, and announces its Country-year.
    * Remove and restore are Changes of kind `edited` too, so the Changes tab
    * shows the fields they change.
    */
@@ -641,7 +616,6 @@ export function createHolidaysData(
     trx: Transaction<DB>,
     current: Stored,
     changes: Updateable<Holidays>,
-    wrote: () => void,
   ): Promise<Written> {
     const holiday = await trx
       .updateTable("holidays")
@@ -667,7 +641,6 @@ export function createHolidaysData(
       after: changeFields(holiday, names),
     });
     await announceCountryYear(trx, current.country, current.year);
-    wrote();
     return { ok: true, holiday: shownOf(holiday) };
   }
 }

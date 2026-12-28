@@ -3,7 +3,7 @@
 // `createTrackData`'s to decide: these only read and write.
 import { type Author, newId } from "@poc/db";
 import type { TrackEvent } from "@poc/events";
-import { drainAfterWrite, type Publisher } from "@poc/events/server";
+import { writeThenDrain, type Publisher } from "@poc/events/server";
 import type { Kysely, Selectable } from "kysely";
 
 import type { DB, PayRunNotes } from "../../db/types.ts";
@@ -52,7 +52,7 @@ export async function addNote(
   text: string,
 ): Promise<AddedNote> {
   if (!(await holdsPayRun(db, id))) return { ok: false, failure: "notFound" };
-  const note = await db.transaction().execute(async (trx) => {
+  const note = await writeThenDrain(db, publisher, async (trx) => {
     const note = await trx
       .insertInto("payRunNotes")
       .values({ id: newId(), payRunId: id, text, author })
@@ -61,7 +61,6 @@ export async function addNote(
     await announceNoteAdded(trx, { id: note.id, by: author, payRunId: id });
     return note;
   });
-  await drainAfterWrite(db, publisher);
   return { ok: true, note: toNote(note) };
 }
 

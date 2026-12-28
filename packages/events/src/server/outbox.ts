@@ -38,6 +38,14 @@ const BATCH = 10;
  */
 const DRAIN_IDLE_LIMIT = "10s";
 
+/** The transactions `addToOutbox` has added an Event in. */
+const announcing = new WeakSet<WithOutbox>();
+
+/** Whether `addToOutbox` has added an Event in `trx`, this very object. */
+export function announcedIn(trx: WithOutbox): boolean {
+  return announcing.has(trx);
+}
+
 /**
  * Adds `event` to the outbox, in the write's own transaction `trx`, so it
  * commits with the write or not at all. Usually an Event about a record, but
@@ -56,6 +64,7 @@ export async function addToOutbox(
       detail: JSON.stringify(event.detail),
     })
     .execute();
+  announcing.add(trx);
 }
 
 /**

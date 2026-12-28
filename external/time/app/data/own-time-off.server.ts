@@ -5,7 +5,7 @@
  */
 import type { Author, Result } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
-import { drainAfterWrite, type Publisher } from "@poc/events/server";
+import { type Publisher, writeThenDrain } from "@poc/events/server";
 import { storeKey } from "@poc/tools/keys";
 import type { Kysely, Transaction } from "kysely";
 
@@ -423,7 +423,6 @@ export function createOwnTimeOffWrites(
         };
       };
 
-      let announced = false;
       /** Whether the transaction is rolled back once it has run. */
       let dry = false;
       /** Adds it in `trx`, or says why it's refused. */
@@ -538,7 +537,6 @@ export function createOwnTimeOffWrites(
             recordId: row.id,
           });
         }
-        announced = true;
         return {
           ok: true,
           value: {
@@ -560,15 +558,16 @@ export function createOwnTimeOffWrites(
         };
       };
 
-      let result: AddTimeOffResult;
       try {
-        result = await db
-          .transaction()
-          .execute(async (trx): Promise<AddTimeOffResult> => {
+        return await writeThenDrain(
+          db,
+          publisher,
+          async (trx): Promise<AddTimeOffResult> => {
             const written = await write(trx);
             if (dry) throw new RolledBack(written);
             return written;
-          });
+          },
+        );
       } catch (error) {
         if (error instanceof RolledBack) return error.result;
         // The constraint backs up the check above: name what it clashed with.
@@ -577,8 +576,6 @@ export function createOwnTimeOffWrites(
         if (!overlap) throw error;
         return overlap;
       }
-      if (announced) await drainAfterWrite(db, publisher);
-      return result;
     },
 
     async changeOwnTimeOff(input, today) {

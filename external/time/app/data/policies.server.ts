@@ -1,6 +1,6 @@
 import type { Author } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
-import { drainAfterWrite, type Publisher } from "@poc/events/server";
+import { type Publisher, writeThenDrain } from "@poc/events/server";
 import type { Kysely } from "kysely";
 import { createContext } from "react-router";
 
@@ -79,26 +79,30 @@ export function createPoliciesData(
       if (!(await accountKnown(accountId))) {
         return { ok: false, failure: "accountNotFound" };
       }
-      return db.transaction().execute(async (trx): Promise<AddPolicyResult> => {
-        // An Account Policy sits under its Country's, added if need be.
-        const countryId = await policyInUse(trx, country, null);
-        const id =
-          accountId === null
-            ? countryId
-            : await policyInUse(trx, country, accountId);
-        return { ok: true, value: await readPolicy(trx, id) };
-      });
+      return writeThenDrain(
+        db,
+        publisher,
+        async (trx): Promise<AddPolicyResult> => {
+          // An Account Policy sits under its Country's, added if need be.
+          const countryId = await policyInUse(trx, country, null);
+          const id =
+            accountId === null
+              ? countryId
+              : await policyInUse(trx, country, accountId);
+          return { ok: true, value: await readPolicy(trx, id) };
+        },
+      );
     },
 
     async addPolicyWith(country, accountId, setup, today) {
       if (!(await accountKnown(accountId))) {
         return { ok: false, failure: "accountNotFound" };
       }
-      let recounted = 0;
       try {
-        const added = await db
-          .transaction()
-          .execute(async (trx): Promise<AddPolicyWithResult> => {
+        return await writeThenDrain(
+          db,
+          publisher,
+          async (trx): Promise<AddPolicyWithResult> => {
             const inUse = await trx
               .selectFrom("policies")
               .select("id")
@@ -146,19 +150,12 @@ export function createPoliciesData(
               if (!set.ok) refuse("timesheet", set);
             }
             if (setup.holidays) {
-              const [set, workers] = await setHolidaysIn(
-                trx,
-                id,
-                setup.holidays,
-                today,
-              );
+              const set = await setHolidaysIn(trx, id, setup.holidays, today);
               if (!set.ok) refuse("holidays", set);
-              recounted = workers;
             }
             return { ok: true, value: await readPolicy(trx, id) };
-          });
-        if (recounted > 0) await drainAfterWrite(db, publisher);
-        return added;
+          },
+        );
       } catch (error) {
         if (error instanceof SetupRefused) return error.result;
         throw error;
@@ -166,9 +163,10 @@ export function createPoliciesData(
     },
 
     removePolicy(id) {
-      return db
-        .transaction()
-        .execute(async (trx): Promise<RemovePolicyResult> => {
+      return writeThenDrain(
+        db,
+        publisher,
+        async (trx): Promise<RemovePolicyResult> => {
           const current = await lockedPolicy(trx, id);
           if (!current) return { ok: false, failure: "notFound" };
           const setsType = await trx
@@ -200,7 +198,8 @@ export function createPoliciesData(
           }
           await recordPolicyEdit(trx, current, {}, {}, { removed: true });
           return { ok: true, value: undefined };
-        });
+        },
+      );
     },
     ...createPolicySettingsData(db, author, publisher),
   };

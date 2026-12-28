@@ -1,9 +1,10 @@
 import { SYSTEM, type Author } from "@poc/db";
-import type { TimeEvent } from "@poc/events";
-import type { Publisher } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
-import { makeCarryOvers } from "../app/data/carry-overs.server.ts";
+import {
+  announcesNothing,
+  makeCarryOvers,
+} from "../app/data/carry-overs.server.ts";
 import { createEntitlementsData } from "../app/data/entitlements.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { addDays, addMonths, partsOf } from "../app/lib/days.ts";
@@ -63,17 +64,17 @@ export async function seedRecords(
     db,
     async (trx) =>
       !(await trx.selectFrom("types").select("id").limit(1).executeTakeFirst()),
-    async (db, publisher) => {
-      const types = await seedTypesAndPolicies(db, publisher);
+    async (db) => {
+      const types = await seedTypesAndPolicies(db);
       await goLiveAYearBack(db, today);
       // Parental leave's Policies and the closed year's leave that
       // Protected days are kept for go first, as a Carry-over made
       // without them never gains any (ADR 0085).
-      await writeParentalLeave(db, publisher, today, () =>
-        seedCarryOvers(db, publisher, types, today),
+      await writeParentalLeave(db, today, () =>
+        seedCarryOvers(db, types, today),
       );
-      await seedAdjustments(db, publisher, types, today);
-      await seedTimeOff(db, publisher, types, today);
+      await seedAdjustments(db, types, today);
+      await seedTimeOff(db, types, today);
       await dateCarryOverChanges(db, today);
     },
   );
@@ -147,11 +148,8 @@ const fromJanuary: LeaveYear = { day: 1, month: 1 };
  * carrying nothing, and the Country and Account Policies over it, with
  * the carry-over rules of the seed's shapes, by `administrator`.
  */
-async function seedTypesAndPolicies(
-  db: Kysely<DB>,
-  publisher: Publisher<TimeEvent>,
-): Promise<SeededTypes> {
-  const policies = createPoliciesData(db, administrator, publisher);
+async function seedTypesAndPolicies(db: Kysely<DB>): Promise<SeededTypes> {
+  const policies = createPoliciesData(db, administrator, announcesNothing);
   const type = async (name: string, family: Family) => {
     const added = await policies.addType({ name, family });
     if (!added.ok) throw new Error(`Time's seed couldn't add ${name}`);
@@ -264,11 +262,10 @@ async function seedTypesAndPolicies(
  */
 async function seedCarryOvers(
   db: Kysely<DB>,
-  publisher: Publisher<TimeEvent>,
   types: SeededTypes,
   today: string,
 ) {
-  const { as, story, request } = timeOffWriting(db, publisher, types, today);
+  const { as, story, request } = timeOffWriting(db, types, today);
   /** The Leave year from `leaveYear` that ended last, by today. */
   const lastYear = (leaveYear: LeaveYear): LeaveYearBounds => {
     // No one Worker's, as several take theirs by it, and none is closed yet.
@@ -397,11 +394,14 @@ async function goLiveAYearBack(db: Kysely<DB>, today: string) {
 /** The Adjustments, for this Leave year, by `administrator`. */
 async function seedAdjustments(
   db: Kysely<DB>,
-  publisher: Publisher<TimeEvent>,
   types: SeededTypes,
   today: string,
 ) {
-  const entitlements = createEntitlementsData(db, administrator, publisher);
+  const entitlements = createEntitlementsData(
+    db,
+    administrator,
+    announcesNothing,
+  );
   const adjust = async (
     worker: string,
     typeId: string,
@@ -445,18 +445,8 @@ async function seedAdjustments(
  * Worker, in every state: each asked for on an earlier day where it was
  * decided later, so it reads as it would have happened.
  */
-async function seedTimeOff(
-  db: Kysely<DB>,
-  publisher: Publisher<TimeEvent>,
-  types: SeededTypes,
-  today: string,
-) {
-  const { as, day, story, request } = timeOffWriting(
-    db,
-    publisher,
-    types,
-    today,
-  );
+async function seedTimeOff(db: Kysely<DB>, types: SeededTypes, today: string) {
+  const { as, day, story, request } = timeOffWriting(db, types, today);
 
   // Acme Construction, whose Owner Priya decides.
   await story("Sanne Visser", async (sanne, { span }) => {

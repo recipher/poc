@@ -265,22 +265,18 @@ export function createPolicyEdits(author: Author) {
     return { ok: true, value: await readPolicy(trx, policyId) };
   }
 
-  /**
-   * What `setHolidays` writes, in `trx`, and how many Workers' Time off it
-   * Recounted, so the outbox is drained once it commits.
-   */
+  /** What `setHolidays` writes, in `trx`. */
   async function setHolidaysIn(
     trx: Transaction<DB>,
     policyId: string,
     holidays: Holidays | null,
     today: string,
-  ): Promise<[SetHolidaysResult, number]> {
-    let recounted = 0;
+  ): Promise<SetHolidaysResult> {
     const current = await lockedPolicy(trx, policyId);
-    if (!current) return [{ ok: false, failure: "notFound" }, 0];
+    if (!current) return { ok: false, failure: "notFound" };
     if (holidays?.kind === "floating") {
       const refused = await floatingRefusal(trx, current, holidays.typeId);
-      if (refused) return [{ ok: false, failure: refused }, 0];
+      if (refused) return { ok: false, failure: refused };
     }
     const set = {
       holidays: holidays?.kind ?? null,
@@ -293,14 +289,9 @@ export function createPolicyEdits(author: Author) {
       const switched = await workersSwitched(trx, current, set);
       await beforeCalendarChange(trx, switched, today);
       await recordPolicyEdit(trx, current, {}, {}, set);
-      recounted = await recount(
-        trx,
-        switched,
-        today,
-        systemCauses.holidaysSwitched,
-      );
+      await recount(trx, switched, today, systemCauses.holidaysSwitched);
     }
-    return [{ ok: true, value: await readPolicy(trx, policyId) }, recounted];
+    return { ok: true, value: await readPolicy(trx, policyId) };
   }
 
   /** What `setTimesheet` writes, in `trx`. */
@@ -336,26 +327,23 @@ export function createPolicyEdits(author: Author) {
     return { ok: true, value: await readPolicy(trx, policyId) };
   }
 
-  /**
-   * What `setStandardDay` writes, in `trx`, and how many Workers' Time off
-   * it Recounted, so the outbox is drained once it commits.
-   */
+  /** What `setStandardDay` writes, in `trx`. */
   async function setStandardDayIn(
     trx: Transaction<DB>,
     policyId: string,
     minutes: number | null,
     today: string,
-  ): Promise<[SetStandardDayResult, number]> {
+  ): Promise<SetStandardDayResult> {
     const current = await lockedPolicy(trx, policyId);
-    if (!current) return [{ ok: false, failure: "notFound" }, 0];
+    if (!current) return { ok: false, failure: "notFound" };
     if (minutes === null && current.country === null) {
-      return [{ ok: false, failure: "standardDayRequired" }, 0];
+      return { ok: false, failure: "standardDayRequired" };
     }
     if (minutes !== null && !isStandardDay(minutes)) {
-      return [{ ok: false, failure: "standardDayOutOfRange" }, 0];
+      return { ok: false, failure: "standardDayOutOfRange" };
     }
     if (minutes === current.standardDayMinutes) {
-      return [{ ok: true, value: await readPolicy(trx, policyId) }, 0];
+      return { ok: true, value: await readPolicy(trx, policyId) };
     }
     const changed = await workersWhoseStandardDayChanges(trx, current, minutes);
     await beforeCalendarChange(
@@ -370,9 +358,8 @@ export function createPolicyEdits(author: Author) {
       {},
       { standardDayMinutes: minutes },
     );
-    let recounted = 0;
     for (const { id, hourlyTypeIds } of changed) {
-      recounted += await recount(
+      await recount(
         trx,
         [id],
         today,
@@ -380,7 +367,7 @@ export function createPolicyEdits(author: Author) {
         hourlyTypeIds,
       );
     }
-    return [{ ok: true, value: await readPolicy(trx, policyId) }, recounted];
+    return { ok: true, value: await readPolicy(trx, policyId) };
   }
 
   return {
