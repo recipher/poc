@@ -357,6 +357,22 @@ describe("taking one back", () => {
     ]);
   });
 
+  it("asks them however their email was typed when they downloaded it", async () => {
+    const transfer = await made("out");
+    const typed = as({
+      user: { ...person("Olga"), email: "OLGA@Outside.example" },
+      grants: ownGrants("Oliver Bennett"),
+    });
+    await download(typed, transfer, theirs);
+    announced();
+    await olivia.recall(transfer.id, { side: ours, ...why });
+
+    expect(announced()[1]).toMatchObject({
+      detailType: "Copies to delete",
+      detail: { person: { email: person("Olga").email } },
+    });
+  });
+
   it("asks one Event a person, when one that has ended is marked", async () => {
     const transfer = await made("in");
     for (const each of [olivia, noah]) await download(each, transfer, ours);

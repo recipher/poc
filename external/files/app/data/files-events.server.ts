@@ -12,6 +12,7 @@ import {
   type FileRequestSummary,
   type FilesPerson,
   filesSource,
+  toEmailKey,
   transferDetailTypes,
   type TransferEvent,
   type TransferHappening,
@@ -100,7 +101,7 @@ export async function transferSummary(
   };
 }
 
-/** Someone as they were at the time, by the email Files reaches them by now. */
+/** Someone as they were at the time, by the email that reaches them now. */
 async function personNow(
   db: Kysely<DB>,
   { id, email }: Pick<Author, "id" | "email">,
@@ -110,7 +111,7 @@ async function personNow(
     .select("email")
     .where("id", "=", id)
     .executeTakeFirst();
-  return { id, email: held?.email ?? email };
+  return { id, email: toEmailKey(held?.email ?? email) };
 }
 
 /**
