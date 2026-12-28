@@ -17,6 +17,10 @@ export const files: LocalApp = {
     outFile: fileURLToPath(new URL("./types.ts", import.meta.url)),
     columns: {
       "downloads.side": "TransferSide",
+      "file_requests.asked_by": "Author",
+      "file_requests.counterparty_type": "CounterpartyType",
+      "file_requests.kinds": "FileKind[]",
+      "file_requests.status": "FileRequestStatus",
       "file_scans.result": "ScanResult | null",
       "transfers.direction": "TransferDirection",
       "transfers.counterparty_type": "CounterpartyType",
@@ -33,6 +37,7 @@ export const files: LocalApp = {
       FileFormat: "../app/lib/file-formats.ts#FileFormat",
       FileKind: "../app/lib/file-kinds.ts#FileKind",
       FileRefusal: "../app/lib/transfers.ts#FileRefusal",
+      FileRequestStatus: "../app/lib/file-requests.ts#FileRequestStatus",
       ScanResult: "../app/lib/transfers.ts#ScanResult",
       TransferDirection: "../app/lib/transfers.ts#TransferDirection",
       TransferSide: "../app/lib/transfers.ts#TransferSide",

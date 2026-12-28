@@ -37,6 +37,7 @@ describe("files_app", () => {
 
     expect(rows).toEqual([
       { table: "account_copies", deletes: false },
+      { table: "file_requests", deletes: false },
       { table: "file_scans", deletes: false },
       { table: "legal_entity_copies", deletes: false },
       { table: "list_cache", deletes: false },

@@ -37,5 +37,7 @@ export function transferFields(
       ...(refusal ? { refusal, malware } : {}),
     })),
     expiresOn: row.expiresOn,
+    // Only on one that answers a File request.
+    ...(row.fileRequestId ? { fileRequestId: row.fileRequestId } : {}),
   };
 }

@@ -16,6 +16,7 @@ import type { Checks } from "../data/checks.server.ts";
 import type { FileStorage } from "../data/file-storage.server.ts";
 import { createFilesData, type FilesData } from "../data/files.server.ts";
 import type { FileKind } from "../lib/file-kinds.ts";
+import type { AskRequest } from "../lib/file-requests.ts";
 import type { Ends, Recipient, SendRequest } from "../lib/sending.ts";
 import type { CounterpartyRef } from "../lib/transfers.ts";
 import { madeUp } from "./made-up.ts";
@@ -165,6 +166,16 @@ export const person = (name: string): typeof testUser => ({
   name,
   email: `${name.toLowerCase()}@outside.example`,
 });
+
+/** Makes the File request `request` asks for: its id. */
+export async function asked(
+  files: FilesData,
+  request: AskRequest,
+): Promise<string> {
+  const result = await files.askForFiles(request);
+  if (!result.ok) throw new Error(`Not asked: ${result.failure}`);
+  return result.value;
+}
 
 /** Uploads a made-up file named `name` for `ends`: its receipt. */
 export async function upload(

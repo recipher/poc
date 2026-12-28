@@ -1,7 +1,8 @@
 // Sending, from either side: the link for each file, and the Transfer once
 // every file has arrived. Nothing is kept until then (ADR 0112). Whether
 // someone may send is `recipient.server.ts`'s for our staff, and
-// `sending-to-us.server.ts`'s for a Counterparty.
+// `sending-to-us.server.ts`'s for a Counterparty, which `answers.server.ts`
+// stands in for when they answer a File request.
 import type { Result } from "@poc/db";
 
 import { formatOf } from "../lib/file-formats.ts";
@@ -12,6 +13,7 @@ import type {
   UploadRequest,
 } from "../lib/sending.ts";
 import { fileProblem, maxFiles, maySend } from "../lib/transfers.ts";
+import { answerEnds, isStillOpen } from "./answers.server.ts";
 import { deployedTimes } from "./checks.server.ts";
 import type { SignedUpload } from "./file-storage.server.ts";
 import { recipientRefusal, type Sender } from "./recipient.server.ts";
@@ -22,27 +24,32 @@ import {
   startChecking,
 } from "./transfer-status.server.ts";
 
-/** Why the User can't send between these `ends` now, if they can't. */
-const refusalOf = (
+/** Both ends of a Transfer, as it keeps them, with which way it goes. */
+export type KeptEnds = Omit<NewTransfer, "title" | "message" | "files">;
+
+/** `ends` as a Transfer would keep them, if the User may send between them. */
+async function allowedEnds(
   sender: Sender,
   ends: Ends,
-): Promise<SendRefusal | undefined> =>
-  "from" in ends ? toUsRefusal(sender, ends) : recipientRefusal(sender, ends);
-
-/** `ends`, as a Transfer keeps them, with which way it goes. */
-const kept = (
-  ends: Ends,
-): Pick<
-  NewTransfer,
-  "direction" | "counterparty" | "legalEntityId" | "operationsTeamId"
-> =>
-  "from" in ends
-    ? {
-        direction: "in",
-        counterparty: ends.from,
-        legalEntityId: ends.legalEntityId ?? undefined,
-      }
-    : { direction: "out", ...ends };
+): Promise<Result<KeptEnds, SendRefusal>> {
+  if ("fileRequestId" in ends) return answerEnds(sender, ends.fileRequestId);
+  const failure =
+    "from" in ends
+      ? await toUsRefusal(sender, ends)
+      : await recipientRefusal(sender, ends);
+  if (failure) return { ok: false, failure };
+  return {
+    ok: true,
+    value:
+      "from" in ends
+        ? {
+            direction: "in",
+            counterparty: ends.from,
+            legalEntityId: ends.legalEntityId ?? undefined,
+          }
+        : { direction: "out", ...ends },
+  };
+}
 
 /** A link to upload `file` by, once its ends and the file are allowed. */
 export async function signUpload(
@@ -53,8 +60,8 @@ export async function signUpload(
   if (!format || fileProblem({ name, size })) {
     return { ok: false, failure: "fileNotAllowed" };
   }
-  const failure = await refusalOf(sender, ends);
-  if (failure) return { ok: false, failure };
+  const allowed = await allowedEnds(sender, ends);
+  if (!allowed.ok) return allowed;
   return {
     ok: true,
     value: await sender.storage.signUpload(
@@ -74,11 +81,12 @@ export async function sendTransfer(
   { title, message, files, ...ends }: SendRequest,
 ): Promise<Result<string, SendRefusal>> {
   const { db, author, storage, checks } = sender;
-  const failure = await refusalOf(sender, ends);
-  if (failure) return { ok: false, failure };
+  const allowed = await allowedEnds(sender, ends);
+  if (!allowed.ok) return allowed;
+  const { direction, counterparty, fileRequestId } = allowed.value;
   if (
-    !("from" in ends) &&
-    files.some(({ kind }) => !maySend(kind, ends.counterparty.type))
+    direction === "out" &&
+    files.some(({ kind }) => !maySend(kind, counterparty.type))
   ) {
     return { ok: false, failure: "payrollToWorker" };
   }
@@ -104,18 +112,20 @@ export async function sendTransfer(
   }
 
   try {
-    const id = await db.transaction().execute(async (trx) => {
+    return await db.transaction().execute(async (trx) => {
+      if (fileRequestId && !(await isStillOpen(trx, fileRequestId))) {
+        return { ok: false, failure: "requestClosed" } as const;
+      }
       const id = await startChecking(trx, author, {
-        ...kept(ends),
+        ...allowed.value,
         title,
         message: message || null,
         files: [first, ...rest],
       });
       // Before it's kept, as nothing would end Checking without it.
       await checks.schedule(id, deployedTimes.minimum);
-      return id;
+      return { ok: true, value: id } as const;
     });
-    return { ok: true, value: id };
   } catch (error) {
     // Pressed twice, or tried again after an answer that never came back:
     // a file is only ever in one Transfer.

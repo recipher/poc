@@ -10,6 +10,7 @@ import type { DB } from "../../db/types.ts";
 import type { TransferStatus } from "../lib/transfers.ts";
 import { available, end } from "../test/checked.ts";
 import {
+  asked as askedFor,
   counterparty,
   filesDataOf,
   legalEntityId,
@@ -79,6 +80,10 @@ async function everything(files: Files, id: string) {
     await files.listOwnCounterparties(),
     await both(files),
     await files.listToUsChoices(),
+    await files.listOwnFileRequests(),
+    await files.readOwnFileRequest(id),
+    await files.listFileRequests(),
+    await files.readFileRequest(id),
     await files.listTransfers(),
     await files.readTransfer(id),
     await files.listLegalEntities(),
@@ -88,6 +93,31 @@ async function everything(files: Files, id: string) {
   ]);
 }
 
+const wanted = {
+  title: "Secret request",
+  kinds: ["payslip" as const],
+  dueOn: null,
+};
+
+/** Asks the Counterparty `name` for files, as our staff: the request's id. */
+const requestOf = (name: string) =>
+  askedFor(staff, { ...about(name), ...wanted });
+
+/** Checks that someone can neither upload nor send an answer to one. */
+async function answersNothing(files: Files, fileRequestId: string) {
+  const no = { ok: false, failure: "notOnSide" };
+  const file = { name: "a.pdf", ...declared("a") };
+  expect(await files.signUpload({ fileRequestId, file })).toEqual(no);
+  expect(
+    await files.send({
+      fileRequestId,
+      title: "Answer",
+      message: "",
+      files: [{ name: "a.pdf", kind: "payslip", receipt: "none" }],
+    }),
+  ).toEqual(no);
+}
+
 /** Moves a Transfer to `status`, as the ticket that ends it so will. */
 const move = (id: string, status: TransferStatus) =>
   db.updateTable("transfers").set({ status }).where("id", "=", id).execute();
@@ -95,6 +125,10 @@ const move = (id: string, status: TransferStatus) =>
 beforeEach(async () => {
   // Each test's Transfers alone. None is ever deleted, so they go to nobody.
   await db.updateTable("transfers").set({ counterpartyId: "nobody" }).execute();
+  await db
+    .updateTable("fileRequests")
+    .set({ counterpartyId: "nobody" })
+    .execute();
 });
 
 describe("each Counterparty's people", () => {
@@ -182,11 +216,14 @@ describe("nothing at all is told", () => {
       recipient: about("Acme Construction"),
       title: "Secret to Acme",
     });
+    const request = await requestOf("Oliver Bennett");
 
     const files = asked();
     expect(await files.listOwnCounterparties()).toEqual([]);
     expect(await both(files)).toEqual(nothing);
     expect(await files.listToUsChoices()).toEqual([]);
+    expect((await files.listOwnFileRequests()).fileRequests).toEqual([]);
+    expect(await files.readOwnFileRequest(request)).toBeUndefined();
   });
 
   function administrator() {
@@ -204,9 +241,10 @@ describe("nothing at all is told", () => {
       title: "Secret passport",
       holding: { "secret-passport.pdf": "identity_document" },
     });
+    const request = await requestOf("Oliver Bennett");
 
     for (const asked of [accountOwner(), payrollManager()]) {
-      for (const each of [id, fromOliver]) {
+      for (const each of [id, fromOliver, request]) {
         const told = await everything(asked, each);
         expect(told).not.toMatch(/secret/i);
         expect(told).not.toContain(each);
@@ -217,6 +255,7 @@ describe("nothing at all is told", () => {
           { networkAddress: null, browser: null },
         ),
       ).toEqual({ ok: false, failure: "notPermitted" });
+      await answersNothing(asked, request);
     }
     expect(refused).toHaveBeenCalled();
   });
@@ -233,6 +272,7 @@ describe("nothing at all is told", () => {
       title: "Secret, from Oliver",
     });
     const received = await available(db, storage, { title: "Secret, to him" });
+    const request = await requestOf("Oliver Bennett");
     // As the list was cached before they left, and FGA's own reads lag.
     const asker = {
       ...fakeAsker({}, { stale: ownGrants("Oliver Bennett") }),
@@ -260,6 +300,8 @@ describe("nothing at all is told", () => {
         files: [{ name: "a.pdf", kind: "other", receipt: "none" }],
       }),
     ).toEqual({ ok: false, failure: "notOnSide" });
+    expect(await everything(files, request)).not.toMatch(/secret/i);
+    await answersNothing(files, request);
   });
 
   it("when FGA doesn't answer, which is never a no", async () => {
@@ -268,6 +310,8 @@ describe("nothing at all is told", () => {
     await expect(files.listOwnCounterparties()).rejects.toThrow(FgaUnavailable);
     await expect(files.listOwnTransfers("in")).rejects.toThrow(FgaUnavailable);
     await expect(files.listToUsChoices()).rejects.toThrow(FgaUnavailable);
+    await expect(files.listOwnFileRequests()).rejects.toThrow(FgaUnavailable);
+    await expect(files.listFileRequests()).rejects.toThrow(FgaUnavailable);
   });
 });
 
@@ -283,6 +327,12 @@ describe("our staff's own data", () => {
     const files = asked();
     const { id } = await available(db, storage);
     const file = { name: "a.pdf", ...declared("a") };
+    // Asked of each of them, so none is kept from it by being someone else's.
+    const requests = [
+      await requestOf("Oliver Bennett"),
+      await requestOf("Acme Construction"),
+      await requestOf("Northgate Payroll Services"),
+    ];
 
     expect(await files.isStaff()).toBe(false);
     expect((await files.listTransfers()).transfers).toEqual([]);
@@ -296,6 +346,14 @@ describe("our staff's own data", () => {
     expect(await files.signUpload({ ...oliver, file })).toEqual(no);
     expect(await files.send(await sendRequest(staff))).toEqual(no);
     expect(await files.giveTeam(id, teamId("UK Payroll Team"))).toEqual(no);
+    expect((await files.listFileRequests()).fileRequests).toEqual([]);
+    expect(await files.askForFiles({ ...oliver, ...wanted })).toEqual(no);
+    for (const request of requests) {
+      expect(await files.readFileRequest(request)).toBeUndefined();
+      expect(await files.editFileRequest(request, wanted)).toEqual(no);
+      expect(await files.closeFileRequest(request, "completed")).toEqual(no);
+      expect(await files.closeFileRequest(request, "cancelled")).toEqual(no);
+    }
     expect(await files.isAdministrator()).toBe(false);
     expect(await files.findPeople(testUser.email)).toEqual(no);
     expect(await files.personDownloads({ personId: testUser.id })).toEqual(no);
@@ -402,6 +460,59 @@ describe("one of ours", () => {
       expect(await everything(worker(), id)).not.toMatch(/secret/i);
     },
   );
+});
+
+describe("what they're asked for", () => {
+  it.each([
+    ["Worker", "Oliver Bennett", worker],
+    ["Payroll manager", "Acme Construction", payrollManager],
+    ["Account Owner", "Acme Construction", accountOwner],
+    ["Payroll provider member", "Northgate Payroll Services", member],
+  ])("is their own side's alone: a %s", async (_kind, name, asked) => {
+    const requests = new Map<string, string>();
+    for (const each of [
+      "Oliver Bennett",
+      "Acme Construction",
+      "Northgate Payroll Services",
+    ]) {
+      requests.set(each, await requestOf(each));
+    }
+
+    const files = asked();
+    const { fileRequests } = await files.listOwnFileRequests();
+    expect(fileRequests).toMatchObject([
+      { id: requests.get(name), counterparty: { name } },
+    ]);
+    for (const [each, id] of requests) {
+      if (each === name) {
+        expect(await files.readOwnFileRequest(id)).toMatchObject({ id });
+      } else {
+        expect(await files.readOwnFileRequest(id)).toBeUndefined();
+        await answersNothing(files, id);
+      }
+    }
+  });
+
+  it("comes from the team, never from any of our people", async () => {
+    const id = await requestOf("Oliver Bennett");
+
+    const told = await everything(worker(), id);
+
+    expect(told).toContain("Secret request");
+    expect(told).toContain("UK Payroll Team");
+    for (const ours of [testUser.id, testUser.name, testUser.email]) {
+      expect(told).not.toContain(ours);
+    }
+  });
+
+  it("goes once it's Completed or Cancelled", async () => {
+    for (const closeAs of ["completed", "cancelled"] as const) {
+      const id = await requestOf("Oliver Bennett");
+      await staff.closeFileRequest(id, closeAs);
+
+      expect(await everything(worker(), id)).not.toMatch(/secret/i);
+    }
+  });
 });
 
 describe("what they sent us", () => {

@@ -24,6 +24,8 @@ export interface NewTransfer {
   /** The Legal Entity it's about, or the Operations team it's given instead. */
   legalEntityId?: string;
   operationsTeamId?: string;
+  /** The File request it answers, if any. */
+  fileRequestId?: string;
   title: string;
   message: string | null;
   files: readonly [NewFile, ...NewFile[]];
@@ -57,6 +59,7 @@ export async function startChecking(
       counterpartyId: counterparty.id,
       legalEntityId: transfer.legalEntityId,
       operationsTeamId: transfer.operationsTeamId,
+      fileRequestId: transfer.fileRequestId,
       title: transfer.title,
       message: transfer.message,
       status: "checking",

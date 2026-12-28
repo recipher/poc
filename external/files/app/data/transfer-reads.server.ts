@@ -84,6 +84,11 @@ export interface Transfer extends TransferListing {
   opens: boolean;
   /** Its message, if it has one and the User may open it. */
   message: string | null;
+  /**
+   * The File request it answers, by its title, if there is one that whoever
+   * sees this Transfer sees too.
+   */
+  fileRequest: { id: string; title: string } | null;
   files: TransferFile[];
   /** Whether the User may download them now. */
   downloadable: boolean;
@@ -134,6 +139,7 @@ export const transferRows = (db: Kysely<DB>) =>
       "transfers.sentAt",
       "transfers.expiresOn",
       "transfers.availableAt",
+      "transfers.fileRequestId",
       "legalEntityCopies.legalName",
       "operationsTeamCopies.name as operationsTeamName",
       eb.fn
@@ -318,6 +324,7 @@ async function readSeen(
     sentBy: row.sentBy,
     opens,
     message: opens ? row.message : null,
+    fileRequest: await answeredBy(db, row, administrator),
     files: files.map((file) => ({
       ...file,
       collectedAt: collected.get(file.id) ?? null,
@@ -331,6 +338,40 @@ async function readSeen(
     teamChoices:
       administrator && row.legalEntityId === null ? await openTeams(db) : null,
   };
+}
+
+/**
+ * The File request `transfer` answers, unless it's another team's: one with
+ * no Legal Entity stays where it was asked when its answer is given away.
+ */
+async function answeredBy(
+  db: Kysely<DB>,
+  { fileRequestId, teamId }: TransferRow,
+  administrator: boolean,
+): Promise<Transfer["fileRequest"]> {
+  if (fileRequestId === null) return null;
+  const request = await db
+    .selectFrom("fileRequests")
+    .leftJoin(
+      "legalEntityCopies",
+      "legalEntityCopies.id",
+      "fileRequests.legalEntityId",
+    )
+    .select((eb) => [
+      "fileRequests.id",
+      "fileRequests.title",
+      eb.fn
+        .coalesce(
+          "legalEntityCopies.operationsTeamId",
+          "fileRequests.operationsTeamId",
+        )
+        .as("teamId"),
+    ])
+    .where("fileRequests.id", "=", fileRequestId)
+    .executeTakeFirst();
+  return request && (administrator || request.teamId === teamId)
+    ? { id: request.id, title: request.title }
+    : null;
 }
 
 /** `changes`, each that gave it to a team with that team's name now. */

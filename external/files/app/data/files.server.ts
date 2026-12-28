@@ -8,6 +8,12 @@ import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 import type { DownloadRefusal } from "../lib/downloads.ts";
+import type {
+  AskRequest,
+  FileRequestRefusal,
+  FileRequestStatus,
+  Wanted,
+} from "../lib/file-requests.ts";
 import type { GiveTeamRefusal } from "../lib/giving-team.ts";
 import type {
   ReviewRequest,
@@ -24,8 +30,22 @@ import {
   type DownloadRequest,
   type RequestedFrom,
 } from "./downloads.server.ts";
+import {
+  askForFiles,
+  type FileRequest,
+  type FileRequestPage,
+  listFileRequests,
+  readFileRequest,
+  updateFileRequest,
+} from "./file-requests.server.ts";
 import type { FileStorage, SignedUpload } from "./file-storage.server.ts";
 import { giveTransferTeam } from "./giving-team.server.ts";
+import {
+  listOwnFileRequests,
+  type OwnFileRequest,
+  type OwnFileRequestPage,
+  readOwnFileRequest,
+} from "./own-file-requests.server.ts";
 import {
   listOwnCounterparties,
   type OwnCounterparty,
@@ -64,9 +84,13 @@ import {
 export type {
   Counterparty,
   Download,
+  FileRequest,
+  FileRequestPage,
   RequestedFrom,
   Named,
   OwnCounterparty,
+  OwnFileRequest,
+  OwnFileRequestPage,
   OwnTransfer,
   OwnTransferPage,
   PersonDownloads,
@@ -97,6 +121,16 @@ export interface FilesData {
     direction: TransferDirection,
     page?: number,
   ): Promise<OwnTransferPage>;
+  /**
+   * Page `page` of the Open File requests asked of those Counterparties, the
+   * soonest due first.
+   */
+  listOwnFileRequests(page?: number): Promise<OwnFileRequestPage>;
+  /**
+   * One of them, to be answered, or `undefined` when it's closed, or isn't
+   * asked of any of those Counterparties.
+   */
+  readOwnFileRequest(id: string): Promise<OwnFileRequest | undefined>;
   /** What each of those Counterparties may send us, and about what. */
   listToUsChoices(): Promise<ToUsChoice[]>;
   /**
@@ -109,6 +143,31 @@ export interface FilesData {
    * see it. Its message is only for its team's members.
    */
   readTransfer(id: string): Promise<Transfer | undefined>;
+  /**
+   * Page `page` of the File requests the User may see: their Operations
+   * teams', or every one for an Administrator. The Open ones come first.
+   */
+  listFileRequests(page?: number): Promise<FileRequestPage>;
+  /**
+   * The File request `id`, or `undefined` when there's none or the User may
+   * not see it.
+   */
+  readFileRequest(id: string): Promise<FileRequest | undefined>;
+  /**
+   * Asks a Counterparty for files, as a member of the Operations team, and
+   * resolves to the File request's id.
+   */
+  askForFiles(request: AskRequest): Promise<Result<string, FileRequestRefusal>>;
+  /** Corrects what an Open File request asks for, as one of its team. */
+  editFileRequest(
+    id: string,
+    wanted: Wanted,
+  ): Promise<Result<undefined, FileRequestRefusal>>;
+  /** Completes or cancels an Open File request, as one of its team. */
+  closeFileRequest(
+    id: string,
+    closeAs: Exclude<FileRequestStatus, "open">,
+  ): Promise<Result<undefined, FileRequestRefusal>>;
   /**
    * The Legal Entities the User may send about, by name: none unless they're
    * a member of an Operations team, whoever else they are.
@@ -137,7 +196,7 @@ export interface FilesData {
   ): Promise<Result<SignedUpload, SendRefusal>>;
   /**
    * Sends a Transfer of files already uploaded, as our staff, or, `from` a
-   * Counterparty, as one of its people: checks everything again, makes it,
+   * Counterparty, or in answer to a File request, as one of its people: checks everything again, makes it,
    * Checking, and resolves to its id.
    */
   send(request: SendRequest): Promise<Result<string, SendRefusal>>;
@@ -215,9 +274,19 @@ export function createFilesData(
     listOwnCounterparties: ownCounterparties,
     listOwnTransfers: async (direction, page = 1) =>
       listOwnTransfers(db, await ownCounterparties(), direction, page),
+    listOwnFileRequests: async (page = 1) =>
+      listOwnFileRequests(db, await ownCounterparties(), page),
+    readOwnFileRequest: async (id) =>
+      readOwnFileRequest(db, await ownCounterparties(), id),
     listToUsChoices: async () => listToUsChoices(db, await ownCounterparties()),
     listTransfers: (page = 1) => listTransfers(db, asker, page),
     readTransfer: (id) => readTransfer(db, asker, id),
+    listFileRequests: (page = 1) => listFileRequests(db, asker, page),
+    readFileRequest: (id) => readFileRequest(db, asker, id),
+    askForFiles: (request) => askForFiles(sender, request),
+    editFileRequest: (id, wanted) => updateFileRequest(sender, id, wanted),
+    closeFileRequest: (id, closeAs) =>
+      updateFileRequest(sender, id, { closeAs }),
     listLegalEntities: () => listLegalEntities(db, asker),
     listCounterparties: (legalEntityId) =>
       listCounterparties(db, asker, legalEntityId),

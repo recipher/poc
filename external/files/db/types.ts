@@ -5,6 +5,7 @@
 
 import type { FileFormat } from "../app/lib/file-formats.ts";
 import type { FileKind } from "../app/lib/file-kinds.ts";
+import type { FileRequestStatus } from "../app/lib/file-requests.ts";
 import type {
   CounterpartyType,
   FileRefusal,
@@ -55,6 +56,22 @@ export interface Downloads {
   userEmail: string;
   userId: string;
   userName: string;
+}
+
+export interface FileRequests {
+  askedAt: Timestamp;
+  askedBy: Author;
+  closedAt: Timestamp | null;
+  counterpartyId: string;
+  counterpartyType: CounterpartyType;
+  dueOn: string | null;
+  id: string;
+  kinds: FileKind[];
+  legalEntityId: string | null;
+  operationsTeamId: string | null;
+  status: FileRequestStatus;
+  title: string;
+  version: number;
 }
 
 export interface FileScans {
@@ -169,6 +186,7 @@ export interface Transfers {
   counterpartyType: CounterpartyType;
   direction: TransferDirection;
   expiresOn: string;
+  fileRequestId: string | null;
   filesDeletedAt: Timestamp | null;
   id: string;
   legalEntityId: string | null;
@@ -195,6 +213,7 @@ export interface WorkerCopies {
 export interface DB {
   accountCopies: AccountCopies;
   downloads: Downloads;
+  fileRequests: FileRequests;
   fileScans: FileScans;
   history: History;
   legalEntityCopies: LegalEntityCopies;

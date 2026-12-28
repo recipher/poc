@@ -12,7 +12,7 @@ import {
   maxTitleLength,
 } from "./transfers.ts";
 
-const counterpartySchema = z.object({
+export const counterpartySchema = z.object({
   type: z.enum(Object.keys(counterpartyTypes) as CounterpartyType[]),
   id: z.string().min(1),
 });
@@ -21,7 +21,7 @@ const counterpartySchema = z.object({
  * Whom a Transfer is to, and the Legal Entity it's about, or, for someone
  * with none, the Operations team that sends it. Never both.
  */
-const recipientSchema = z.union([
+export const recipientSchema = z.union([
   z.object({
     legalEntityId: z.string().min(1),
     operationsTeamId: z.undefined().optional(),
@@ -47,20 +47,30 @@ const toUsSchema = z.object({
 
 export type ToUs = z.infer<typeof toUsSchema>;
 
+/**
+ * What one of a Counterparty's people sends us in answer to a File request,
+ * which says the rest: whom it's from, and what it's about.
+ */
+const answerSchema = z.object({ fileRequestId: z.string().min(1) });
+
+export type AnswerTo = z.infer<typeof answerSchema>;
+
 /** The two ends of a Transfer about to be sent, whichever side sends it. */
-export type Ends = Recipient | ToUs;
+export type Ends = Recipient | ToUs | AnswerTo;
 
 /** Asks for a link to upload one file, before Send makes a Transfer of it. */
-export const uploadRequestSchema = z.union([recipientSchema, toUsSchema]).and(
-  z.object({
-    file: z.object({
-      name: z.string(),
-      size: z.int().nonnegative(),
-      /** 32 bytes, in base64. */
-      sha256: z.string().regex(/^[A-Za-z0-9+/]{43}=$/),
+export const uploadRequestSchema = z
+  .union([recipientSchema, toUsSchema, answerSchema])
+  .and(
+    z.object({
+      file: z.object({
+        name: z.string(),
+        size: z.int().nonnegative(),
+        /** 32 bytes, in base64. */
+        sha256: z.string().regex(/^[A-Za-z0-9+/]{43}=$/),
+      }),
     }),
-  }),
-);
+  );
 
 export type UploadRequest = z.infer<typeof uploadRequestSchema>;
 
@@ -91,7 +101,9 @@ const contentsSchema = z.object({
 export const sendRequestSchema = recipientSchema.and(contentsSchema);
 
 /** The same, as a Counterparty. */
-export const sendToUsRequestSchema = toUsSchema.and(contentsSchema);
+export const sendToUsRequestSchema = z
+  .union([toUsSchema, answerSchema])
+  .and(contentsSchema);
 
 export type SendRequest = z.infer<
   typeof sendRequestSchema | typeof sendToUsRequestSchema
@@ -111,13 +123,15 @@ export const sendRefusals = {
     "They have a legal entity. Choose it first, then who to send to.",
   nobodyToOpen:
     "Nobody there can open files yet. Ask an Administrator to add its people.",
-  // The next four are for a Counterparty's own people.
+  // The next five are for a Counterparty's own people.
   notOnSide: "You no longer have access to send these files.",
   senderArchived:
     "Your record here is archived, so nothing new can be sent. You keep what you already have.",
   senderNotConnected:
     "You’re not connected to a legal entity these files could be about, so nothing new can be sent.",
   legalEntityNeeded: "Choose which legal entity these files are about.",
+  requestClosed:
+    "Our team has closed this request, so it can’t be answered now. You can still send these files without it.",
   payrollToWorker:
     "A payroll input or payroll result can’t go to a worker, as it usually covers many people.",
   fileNotAllowed: "One of these files can’t be sent. Remove it and try again.",

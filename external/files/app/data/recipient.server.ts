@@ -7,7 +7,10 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import type { Recipient, SendRefusal } from "../lib/sending.ts";
 import type { Checks } from "./checks.server.ts";
-import { connectionProblem } from "./connected.server.ts";
+import {
+  type ConnectionProblem,
+  connectionProblem,
+} from "./connected.server.ts";
 import type { FileStorage } from "./file-storage.server.ts";
 import { whoCanOpen } from "./openers.server.ts";
 
@@ -22,11 +25,25 @@ export interface Sender {
   checks: Checks;
 }
 
+/** Why our staff can't start something new with a Counterparty. */
+export type NewRefusal =
+  ConnectionProblem | "notPermitted" | "teamArchived" | "nobodyToOpen";
+
 /** Why the User can't send to `recipient` now, or `undefined` if they can. */
-export async function recipientRefusal(
-  { db, asker, lister }: Sender,
+export const recipientRefusal = (
+  sender: Sender,
   recipient: Recipient,
-): Promise<SendRefusal | undefined> {
+): Promise<SendRefusal | undefined> => newRefusal(sender, recipient);
+
+/**
+ * Why the User can't start anything new with `recipient` now, a Transfer or a
+ * File request, or `undefined` if they can. What only sending is refused for
+ * is `recipientRefusal`'s.
+ */
+export async function newRefusal(
+  { db, asker, lister }: Pick<Sender, "db" | "asker" | "lister">,
+  recipient: Recipient,
+): Promise<NewRefusal | undefined> {
   const { counterparty } = recipient;
   const team = await sendingTeam(db, recipient);
   if (
