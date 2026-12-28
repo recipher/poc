@@ -23,6 +23,8 @@ test("one the team recalls while it's Checking is never seen, and one recalled l
 }) => {
   const olivia = await pageOf(browser, "olivia");
   const paula = await pageOf(browser, "paula");
+  // A page that hears no Nudges still offers what's gone.
+  await paula.route("**/nudges/token*", (route) => route.abort());
   const unseen = "Recalled at once";
   // Checking for the scanner's longest, so there's time to recall it.
   await sendTextFile(olivia, { title: unseen, contents: "Scan: no answer" });

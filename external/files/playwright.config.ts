@@ -3,7 +3,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
 
 import {
-  certificateFile,
   e2eConnection,
   e2eErasureConnection,
   fgaFile,
@@ -13,7 +12,9 @@ import {
   filesPort,
   filesReadyUrl,
   filesUrl,
+  nudgesTopicPrefix,
   shellClientId,
+  stubBusEnv,
   stubHost,
   stubUrl,
 } from "./e2e/config.ts";
@@ -75,14 +76,21 @@ export default defineConfig({
         SST_RESOURCE_FilesStorage: link(localStorageLink(e2eBucket)),
         // The local OpenFGA's `files-e2e` store, with no credentials.
         SST_RESOURCE_FilesFga: link(fgaLink()),
+        // The platform's Bus, at the stub, which forwards Files' Events as
+        // Nudges, as `NudgeForwarder` does. With the dummy credentials and
+        // the trust in the stub's self-signed certificate.
+        ...stubBusEnv,
+        // The server-side Nudge links, at the stub's broker, for the token
+        // route to hand pages. The broker checks no token.
+        SST_RESOURCE_Realtime: link({
+          endpoint: stubHost,
+          authorizer: "poc-files-e2e-RealtimeAuthorizer",
+        }),
+        SST_RESOURCE_Nudges: link({ topicPrefix: nudgesTopicPrefix }),
+        SST_RESOURCE_NudgesSecret: link({ secret: "files-e2e-nudges-secret" }),
         // The sign-out record's DynamoDB client, at the stub, which ignores
         // the dummy credentials' signature.
         AWS_ENDPOINT_URL_DYNAMODB: stubUrl,
-        AWS_REGION: "eu-west-2",
-        AWS_ACCESS_KEY_ID: "e2e",
-        AWS_SECRET_ACCESS_KEY: "e2e",
-        // Trusts the stub's self-signed certificate.
-        NODE_EXTRA_CA_CERTS: certificateFile,
       },
     },
   ],
