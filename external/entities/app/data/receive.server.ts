@@ -2,7 +2,8 @@
 // Account's Events to Entities' read-only Copy of Accounts, which Belongs
 // to, the list's filter and a Legal Entity's page read, and Holidays'
 // Country-year snapshots to its Copy of Holidays, which Schedules read
-// (ADR 0055), and moves members' emails on Settings' `Email changed` (ADRs
+// (ADR 0055), and its Working weeks to its Copy of those, which Schedules
+// read too (ADR 0122), and moves members' emails on Settings' `Email changed` (ADRs
 // 0109, 0110). `EntitiesSubscriber`'s handler (`db/subscriber.ts`) calls it,
 // as `entities_app`, and the e2e setup calls it with a hand-made Event.
 import {
@@ -10,6 +11,7 @@ import {
   accountMemberEmails,
   accountSource,
   holidaysSource,
+  isWorkingWeekEvent,
   settingsSource,
   toEmailKey,
   workerSource,
@@ -24,6 +26,7 @@ import type { MemberWrites } from "./member-writes.server.ts";
 import { moveOperationsTeamMember } from "./operations-team-members.server.ts";
 import { movePayrollProviderMember } from "./payroll-provider-members.server.ts";
 import { applyWorker } from "./worker-copies.server.ts";
+import { applyWorkingWeek } from "./working-week-copies.server.ts";
 
 /**
  * Applies an Account Event to `account_copies` with `applyToCopy`: a higher
@@ -38,6 +41,11 @@ import { applyWorker } from "./worker-copies.server.ts";
  * alike, to `holiday_country_years` (`applyCountryYears`): it replaces the
  * Country-year whole when its `version` is higher, and holds one with no
  * Holidays as it holds any other.
+ *
+ * Applies Holidays' Working week Events, `Working week added`, `changed`
+ * and `announced` alike, to `working_week_copies` (`applyWorkingWeek`), by
+ * Country and `version`. Entities' own (`poc.entities`) are ignored, as
+ * their versions aren't Holidays'.
  *
  * Applies a Worker Event, `Worker added`, `changed`, `archived`,
  * `restored` and `announced` (ADR 0045) alike, to `worker_copies` (`applyWorker`, ADR 0064), by
@@ -67,6 +75,10 @@ export async function receive(
     return;
   }
   if (event.source === holidaysSource) {
+    if (isWorkingWeekEvent(event)) {
+      await applyWorkingWeek(db, event.detail.workingWeek);
+      return;
+    }
     const { country, year, version, holidays } = event.detail;
     await applyCountryYears(db, [{ country, year, version, holidays }]);
     return;

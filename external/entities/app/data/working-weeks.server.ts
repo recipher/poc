@@ -54,7 +54,8 @@ export type SetWorkingDayResult = Result<
 /**
  * What Entities' loaders read and its actions write of its Working weeks
  * (ADR 0053), for one request's User: the Countries an Administrator has
- * set, and any Country's, for Schedules. Each write that changes a Working
+ * set, and any Country's. Schedules read the Copy of Holidays' instead
+ * (`working-week-copies.server.ts`, ADR 0122), so no write here moves them. Each write that changes a Working
  * week announces it, `Working week added` or `Working week changed`,
  * through the outbox, for Time's Copy.
  */
@@ -67,7 +68,6 @@ export interface WorkingWeeksData {
   /**
    * `country`'s Working week: its own if it's listed, else Monday to
    * Friday, as for every Country nobody has set, a removed one included.
-   * The one place that rule is kept.
    */
   workingWeekOf(country: Country): Promise<WorkingWeek>;
   /**
