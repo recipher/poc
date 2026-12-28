@@ -43,7 +43,7 @@ export function RecipientFields({
   const without = legalEntityId === null;
   return (
     <>
-      <div className="flex flex-col items-start gap-2 *:data-[slot=form-field]:w-full">
+      <div className="flex flex-col gap-2">
         {without ? (
           <FormField
             name="operations-team"
@@ -93,7 +93,7 @@ export function RecipientFields({
         <Button
           type="button"
           variant="link"
-          className="h-auto p-0"
+          className="h-auto self-start p-0 underline"
           onClick={() => onLegalEntity(without ? undefined : null)}
         >
           {without
