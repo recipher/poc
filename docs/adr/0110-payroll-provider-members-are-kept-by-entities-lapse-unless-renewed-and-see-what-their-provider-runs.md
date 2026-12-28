@@ -25,7 +25,7 @@ type app
 
 **Only Administrators add, renew and remove members**, on the provider's page, each time as a **Change** in its **History**. The end is a Change by **System**, made by a job that also takes the tuples away.
 
-**A member's email must be at one of the provider's domains.** An Administrator lists them on each **External payroll provider**, and they can't include ours. An **Internal payroll provider**'s members must be at one of ours. An **Email change** to any other domain ends the membership.
+**A member's email must be at one of the provider's domains.** An Administrator lists them on each **External payroll provider**, and they can't include ours. An **Internal payroll provider**'s members must be at one of ours. An **Email change** to any other domain ends the membership, and so does taking the domain off the list. A provider's kind can't change while it has members.
 
 **Entities filters by effective provider** ([0050](./0050-a-pay-group-follows-its-legal-entitys-payroll-provider-unless-it-names-its-own.md)). A member sees the Pay groups their provider runs, with their Live Schedules, and each Legal Entity that names their provider or has such a Pay group. They don't see that Legal Entity's other Pay groups, its **Workers**, its Changes or any Draft. Entities asks FGA which providers the User may see Legal Entities for, then finds the rest in its own database, so no Legal Entity or Pay group goes into FGA ([0062](./0062-account-roles-are-relations-on-the-account-and-entities-filters-by-account.md)). When a Pay group changes provider, no tuple moves.
 

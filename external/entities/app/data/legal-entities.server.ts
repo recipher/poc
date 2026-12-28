@@ -590,8 +590,9 @@ function legalEntityOf(row: {
  * Event to the outbox in its own transaction, and drains the outbox to
  * `publisher` once it commits (ADR 0044): an Event it can't publish stays
  * for the next drain or `EntitiesOutboxSweep`. `members` says where the
- * writes that change an Operations team's members put their tuples, and
- * which domains are ours: with none, nobody can be added.
+ * writes that change an Operations team's or a Payroll provider's members
+ * put their tuples, which domains are ours, with none of which nobody can be
+ * added to a team or an Internal provider, and which day it is.
  */
 export function createEntitiesData(
   db: Kysely<DB>,
@@ -666,7 +667,7 @@ export function createEntitiesData(
   const payGroupMilestoneSets = createPayGroupMilestoneSetData(db);
 
   return {
-    ...createPayrollProvidersData(db, author, publisher),
+    ...createPayrollProvidersData(db, author, publisher, members),
     ...createPayrollProviderUseData(db),
     ...milestoneSets,
     ...payGroupMilestoneSets,

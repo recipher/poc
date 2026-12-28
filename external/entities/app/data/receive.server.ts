@@ -2,8 +2,8 @@
 // Account's Events to Entities' read-only Copy of Accounts, which Belongs
 // to, the list's filter and a Legal Entity's page read, and Holidays'
 // Country-year snapshots to its Copy of Holidays, which Schedules read
-// (ADR 0055), and moves members' emails on Settings' `Email changed` (ADR
-// 0109). `EntitiesSubscriber`'s handler (`db/subscriber.ts`) calls it,
+// (ADR 0055), and moves members' emails on Settings' `Email changed` (ADRs
+// 0109, 0110). `EntitiesSubscriber`'s handler (`db/subscriber.ts`) calls it,
 // as `entities_app`, and the e2e setup calls it with a hand-made Event.
 import {
   type AccountDetail,
@@ -22,6 +22,7 @@ import type { DB } from "../../db/types.ts";
 import { applyCountryYears } from "./holiday-country-years.server.ts";
 import type { MemberWrites } from "./member-writes.server.ts";
 import { moveOperationsTeamMember } from "./operations-team-members.server.ts";
+import { movePayrollProviderMember } from "./payroll-provider-members.server.ts";
 import { applyWorker } from "./worker-copies.server.ts";
 
 /**
@@ -43,8 +44,9 @@ import { applyWorker } from "./worker-copies.server.ts";
  * `version` as Accounts are. Every other App's Events are ignored.
  *
  * On Settings' `Email changed` it moves the User's memberships to their new
- * email, or ends them (`moveOperationsTeamMember`, ADR 0109), as Changes by
- * System, writing to `members`.
+ * email, or ends them (`moveOperationsTeamMember`, ADR 0109, and
+ * `movePayrollProviderMember`, ADR 0110), as Changes by System, writing to
+ * `members`.
  *
  * It clears the cached Legal Entities lists (ADRs 0035, 0062) of the
  * Account's Owner and members before and after, whose Accounts the Event
@@ -59,7 +61,9 @@ export async function receive(
   members: MemberWrites,
 ): Promise<void> {
   if (event.source === settingsSource) {
+    // One User may be in both.
     await moveOperationsTeamMember(db, members, event.detail);
+    await movePayrollProviderMember(db, members, event.detail);
     return;
   }
   if (event.source === holidaysSource) {

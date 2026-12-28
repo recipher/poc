@@ -156,6 +156,10 @@ describe("the Operations team members migration", () => {
 
   it("enqueues every team there is already, Archived ones too, and can be undone", async () => {
     await rolledBack(async (trx) => {
+      // The one after it uses its trigger functions.
+      await migrations["2026122801_create_payroll_provider_members"]!.down!(
+        trx,
+      );
       await members.down!(trx);
       const teams = await trx
         .selectFrom("operationsTeams")
@@ -175,6 +179,36 @@ describe("the Operations team members migration", () => {
         teams.map(({ id }) => ({
           recordId: id,
           after: { type: "operations_team", members: [] },
+        })),
+      );
+    });
+  });
+});
+
+describe("the Payroll provider members migration", () => {
+  const members = migrations["2026122801_create_payroll_provider_members"]!;
+
+  it("enqueues every Payroll provider there is already, and can be undone", async () => {
+    await rolledBack(async (trx) => {
+      await members.down!(trx);
+      const queued = trx
+        .selectFrom("tupleOutbox")
+        .select(["recordId", "after"])
+        .orderBy("id");
+      const others = await queued.execute();
+      const providers = await trx
+        .selectFrom("payrollProviders")
+        .select("id")
+        .orderBy("id")
+        .execute();
+
+      await members.up(trx);
+
+      expect(providers.length).toBeGreaterThan(0);
+      expect((await queued.execute()).slice(others.length)).toEqual(
+        providers.map(({ id }) => ({
+          recordId: id,
+          after: { type: "payroll_provider", members: [] },
         })),
       );
     });
