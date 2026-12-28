@@ -52,6 +52,7 @@ const sectionPages = [
   "/milestones",
   "/schedules",
   "/settings",
+  "/teams",
 ];
 
 /** The App header, once its heading shows. */
@@ -100,6 +101,7 @@ describe("the App header", () => {
       "Milestones",
       "Schedules",
       "Settings",
+      "Operations Teams",
     ]);
     expect(
       links
@@ -140,6 +142,7 @@ describe("the App header", () => {
     ["/entities?q=acme", "Add legal entity", "/entities/new?q=acme"],
     ["/providers?q=acme", "Add payroll provider", "/providers/new?q=acme"],
     ["/milestones?q=acme", "Add milestone set", "/milestones/new?q=acme"],
+    ["/teams?q=acme", "Add operations team", "/teams/new?q=acme"],
   ])(
     "offers an Administrator on %s its Section's action, %s, keeping the search",
     async (path, label, href) => {
@@ -191,6 +194,7 @@ describe("the App header", () => {
     ["/providers", "Payroll Providers"],
     ["/milestones", "Milestone Sets"],
     ["/schedules", "Schedules"],
+    ["/teams", "Operations Teams"],
   ])("still labels %s's column %s", async (path, name) => {
     renderAt(path, data);
 

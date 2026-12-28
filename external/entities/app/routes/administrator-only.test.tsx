@@ -139,21 +139,14 @@ describe("a User who isn't an Administrator", () => {
     ["a Milestone set's Changes", `/milestones/${milestoneSet}/changes`],
     ["Add milestone set", "/milestones/new"],
     ["a Milestone set's Edit", `/milestones/${milestoneSet}/edit`],
-    ["the Operations teams", "/settings"],
-    ["Add operations team", "/settings/operations-teams/new"],
-    ["an Operations team", `/settings/operations-teams/${ukPayrollTeam}`],
-    [
-      "an Operations team's Members",
-      `/settings/operations-teams/${ukPayrollTeam}/members`,
-    ],
-    [
-      "an Operations team's Used by",
-      `/settings/operations-teams/${ukPayrollTeam}/used-by`,
-    ],
-    [
-      "an Operations team's Changes",
-      `/settings/operations-teams/${ukPayrollTeam}/changes`,
-    ],
+    ["the Operations teams", "/teams"],
+    ["an Operations team's old address", "/settings/operations-teams/new"],
+    ["Settings", "/settings"],
+    ["Add operations team", "/teams/new"],
+    ["an Operations team", `/teams/${ukPayrollTeam}`],
+    ["an Operations team's Members", `/teams/${ukPayrollTeam}/members`],
+    ["an Operations team's Used by", `/teams/${ukPayrollTeam}/used-by`],
+    ["an Operations team's Changes", `/teams/${ukPayrollTeam}/changes`],
     ["the Working weeks", "/settings/working-weeks"],
     ["Settings' Changes", "/settings/changes"],
     ["a Legal Entity's History", `/entities/${recipherLtd}/changes`],
@@ -328,6 +321,7 @@ describe("the controls", () => {
       "Milestones",
       "Schedules",
       "Settings",
+      "Operations Teams",
     ]);
   });
 
