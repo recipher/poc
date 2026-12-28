@@ -1,6 +1,7 @@
 /**
  * Whom an Event that names nobody is told to, found live by FGA's ListUsers
- * (ADR 0072): Time's about a Worker here, and Files' in `files.ts`.
+ * (ADR 0072): Time's about a Worker here, Files' in `files.ts`, and
+ * Entities' in `entities.ts`.
  */
 
 import { platform, type UserLister } from "@poc/fga";

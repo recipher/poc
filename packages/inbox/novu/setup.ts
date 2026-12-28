@@ -2,9 +2,10 @@
 // on for its in-app integration, its email integration (SES on a stage
 // that sends email, SMTP to Mailpit locally), the
 // `holidays-sync-finished`, `worker-changed`, `account-changed`,
-// `time-off` and `files-changed` workflows, and the critical `email-changed`
+// `time-off`, `files-changed` and `entities-changed` workflows, and the critical `email-changed`
 // and `email-change-confirmation` (ADR 0031), `email-change-started` and
-// `email-change-refused` (ADR 0042), and `files-critical` (ADR 0116). It deletes `record-changed`,
+// `email-change-refused` (ADR 0042), and `files-critical` and
+// `access-given` (ADR 0116). It deletes `record-changed`,
 // which they replaced (ADR 0032). Idempotent,
 // so `novu:dev` runs it on every start and each deploy of a stage with Novu
 // runs it too: Novu's API can switch HMAC on but, with an API key, can't
@@ -335,10 +336,22 @@ export const filesChanged = "files-changed";
 export const filesCritical = "files-critical";
 
 /**
- * Files' in-app step: as a record Event's, but its `data` is only `app` and
+ * The workflow Entities' Events are triggered on (ADR 0116), but for "You now
+ * have access".
+ */
+export const entitiesChanged = "entities-changed";
+
+/**
+ * The workflow someone is told on that they've been added to an Operations
+ * team or Payroll provider (ADR 0116).
+ */
+export const accessGiven = "access-given";
+
+/**
+ * Files' and Entities' in-app step: as a record Event's, but its `data` is only `app` and
  * `path`, where it opens.
  */
-const filesInAppStep = {
+const pageInAppStep = {
   stepId: "in-app",
   name: "In-app",
   type: "in_app",
@@ -368,7 +381,17 @@ const filesChangedWorkflow = {
       channels: { in_app: { enabled: true }, email: { enabled: true } },
     },
   },
-  steps: [filesInAppStep, emailStep],
+  steps: [pageInAppStep, emailStep],
+};
+
+/** `entities-changed`: Email off until a User chooses, as most Apps' is. */
+const entitiesChangedWorkflow = {
+  workflowId: entitiesChanged,
+  name: "Legal Entities",
+  active: true,
+  validatePayload: false,
+  preferences: defaultPreferences,
+  steps: [pageInAppStep, emailStep],
 };
 
 /** The workflow Time's Time off Events are triggered on (ADR 0072). */
@@ -586,7 +609,20 @@ const filesCriticalWorkflow = {
   active: true,
   validatePayload: false,
   preferences: alwaysInAppAndEmail,
-  steps: [filesInAppStep, emailStep],
+  steps: [pageInAppStep, emailStep],
+};
+
+/**
+ * `access-given`: always on both Channels, as someone new may never have
+ * opened the Shell.
+ */
+const accessGivenWorkflow = {
+  workflowId: accessGiven,
+  name: "Access given",
+  active: true,
+  validatePayload: false,
+  preferences: alwaysInAppAndEmail,
+  steps: [pageInAppStep, emailStep],
 };
 
 /**
@@ -641,6 +677,8 @@ export async function setUpNovu({
   await putWorkflow(environment, timeOffWorkflow);
   await putWorkflow(environment, filesChangedWorkflow);
   await putWorkflow(environment, filesCriticalWorkflow);
+  await putWorkflow(environment, entitiesChangedWorkflow);
+  await putWorkflow(environment, accessGivenWorkflow);
   await putWorkflow(environment, emailChangedWorkflow);
   await putWorkflow(environment, emailChangeConfirmationWorkflow);
   await putWorkflow(environment, emailChangeStartedWorkflow);

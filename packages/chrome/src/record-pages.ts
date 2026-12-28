@@ -77,6 +77,14 @@ export const payGroupPage = (id: string): AppPage =>
 export const operationsTeamMembersPage = (id: string): AppPage =>
   page("entities", `/settings/operations-teams/${segment(id)}/members`);
 
+/** A Payroll provider's Members tab, in Entities, for Administrators alone. */
+export const payrollProviderMembersPage = (id: string): AppPage =>
+  page("entities", `/providers/${segment(id)}/members`);
+
+/** A Payroll provider's Overseas basis tab, in Entities, for Administrators alone. */
+export const payrollProviderOverseasBasisPage = (id: string): AppPage =>
+  page("entities", `/providers/${segment(id)}/overseas-basis`);
+
 /** A Pay run's page, in Track: its Milestones. */
 export const payRunPage = (id: string): AppPage =>
   page("track", `/pay-runs/${segment(id)}`);

@@ -1,11 +1,9 @@
-import { randomBytes } from "node:crypto";
-
 import type { APIRequestContext } from "@playwright/test";
 
 import { deleteSubscribers } from "../../inbox/novu/subscribers.ts";
 import { urls } from "../playwright.config";
-import { stubUrl } from "../stub/config.ts";
 import { e2eNovu } from "../stub/novu.ts";
+import { announceEvent, ulid } from "./bus.ts";
 import { joinPayrollProvider } from "./fga.ts";
 import { emailsTo } from "./mailpit.ts";
 import {
@@ -21,13 +19,6 @@ import { novuDelivery } from "./timeouts.ts";
 // OpenFGA and the local Novu (ADR 0116). Files, an External App, doesn't run
 // in this suite, so the test announces them itself, for a Payroll provider
 // and people no other test has.
-
-/** A ULID no other test's Event has. */
-function ulid() {
-  const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-  const random = [...randomBytes(22)].map((byte) => crockford[byte % 32]);
-  return `01KH${random.join("")}`;
-}
 
 /** Puts an Event about two files sent to `provider` on the stub's Bus. */
 async function announce(
@@ -53,23 +44,7 @@ async function announce(
     },
     ...more,
   };
-  const response = await request.post(stubUrl, {
-    headers: {
-      "X-Amz-Target": "AWSEvents.PutEvents",
-      "Content-Type": "application/x-amz-json-1.1",
-    },
-    data: JSON.stringify({
-      Entries: [
-        {
-          EventBusName: "poc-e2e-Bus",
-          Source: "poc.files",
-          DetailType: detailType,
-          Detail: JSON.stringify(detail),
-        },
-      ],
-    }),
-  });
-  expect(response.ok()).toBe(true);
+  await announceEvent(request, "poc.files", detailType, detail);
 }
 
 test("Files tells a side in the app and by email until someone turns that off, and asks for copies to be deleted whatever they chose", async ({

@@ -179,17 +179,15 @@ describe("choosing an App", () => {
     );
   });
 
-  it("offers whoever sees Files a Files folder", () => {
-    renderPage(<InboxPage />, {
-      settings,
-      shellOrigin,
-      visibleApps: ["files"],
-    });
+  it.each([
+    ["files", "Files"],
+    ["entities", "Legal Entities"],
+  ] as const)("offers whoever sees %s a %s folder", (app, name) => {
+    renderPage(<InboxPage />, { settings, shellOrigin, visibleApps: [app] });
 
-    expect(rail().getByRole("link", { name: /^Files/ })).toHaveAttribute(
-      "href",
-      "/?app=files",
-    );
+    expect(
+      rail().getByRole("link", { name: new RegExp(`^${name}`) }),
+    ).toHaveAttribute("href", `/?app=${app}`);
   });
 
   it("offers anyone else no Holidays folder", () => {

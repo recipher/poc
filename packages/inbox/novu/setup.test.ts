@@ -6,6 +6,7 @@ import { fakeNovu } from "../testing/novu.ts";
 import {
   accountChanged,
   type EmailIntegration,
+  entitiesChanged,
   filesChanged,
   holidaysSyncFinished,
   setUpNovu,
@@ -190,6 +191,7 @@ describe("setUpNovu", () => {
     "account-changed",
     "holidays-sync-finished",
     "time-off",
+    "entities-changed",
   ])(
     "makes in-app on, and email off, %s's default preference",
     async (workflowId) => {
@@ -246,6 +248,45 @@ describe("setUpNovu", () => {
         }),
         emailStep,
       ]);
+    },
+  );
+
+  // Entities' two workflows (ADR 0116): its own preference, with Email off
+  // until chosen, and "You now have access", which nobody can turn off.
+  it.each([
+    ["entities-changed", false, false],
+    ["access-given", true, true],
+  ])(
+    "creates %s, active, readOnly %s, with Email on %s, handing the browser only where it opens",
+    async (workflowId, readOnly, email) => {
+      const novu = fakeNovu({ apiUrl, secretKey });
+
+      await setUp();
+
+      const workflow = novu.workflows.find(
+        (each) => each.workflowId === workflowId,
+      );
+      expect(workflow).toMatchObject({
+        active: true,
+        preferences: {
+          user: {
+            all: { enabled: true, readOnly },
+            channels: { in_app: { enabled: true }, email: { enabled: email } },
+          },
+        },
+        steps: [
+          {
+            type: "in_app",
+            controlValues: {
+              data: {
+                app: "{{payload.data.app}}",
+                path: "{{payload.data.path}}",
+              },
+            },
+          },
+          emailStep,
+        ],
+      });
     },
   );
 
@@ -558,11 +599,13 @@ describe("setUpNovu", () => {
       novu.requests.filter((request) => request.includes("/v1/integrations")),
     ).toEqual(["GET /v1/integrations", expect.stringMatching(/^PUT /)]);
     expect(novu.workflows.map(({ workflowId }) => workflowId).sort()).toEqual([
+      "access-given",
       "account-changed",
       "email-change-confirmation",
       "email-change-refused",
       "email-change-started",
       "email-changed",
+      "entities-changed",
       "files-changed",
       "files-critical",
       "holidays-sync-finished",
@@ -595,29 +638,33 @@ describe("setUpNovu", () => {
 
     expect(novu.workflows).toEqual(first);
     expect(novu.workflows.map(({ workflowId }) => workflowId).sort()).toEqual([
+      "access-given",
       "account-changed",
       "email-change-confirmation",
       "email-change-refused",
       "email-change-started",
       "email-changed",
+      "entities-changed",
       "files-changed",
       "files-critical",
       "holidays-sync-finished",
       "time-off",
       "worker-changed",
     ]);
-    // The first run makes each of the ten (PUT, a 404, then POST), and
+    // The first run makes each of the twelve (PUT, a 404, then POST), and
     // finds no record-changed to delete.
     const secondRun = novu.requests
       .filter((request) => request.includes("/v2/workflows"))
-      .slice(21);
+      .slice(25);
     expect(secondRun.sort()).toEqual([
       "DELETE /v2/workflows/record-changed",
+      "PUT /v2/workflows/access-given",
       "PUT /v2/workflows/account-changed",
       "PUT /v2/workflows/email-change-confirmation",
       "PUT /v2/workflows/email-change-refused",
       "PUT /v2/workflows/email-change-started",
       "PUT /v2/workflows/email-changed",
+      "PUT /v2/workflows/entities-changed",
       "PUT /v2/workflows/files-changed",
       "PUT /v2/workflows/files-critical",
       "PUT /v2/workflows/holidays-sync-finished",
@@ -688,6 +735,7 @@ describe("the workflows, one per App", () => {
       holidays: holidaysSyncFinished,
       time: timeOff,
       files: filesChanged,
+      entities: entitiesChanged,
     });
   });
 });

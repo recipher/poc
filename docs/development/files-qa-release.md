@@ -57,6 +57,7 @@ So where the ticket says "Files is deployed first", it means before the announce
 10. - [ ] **Add the members**, in **Legal Entities**. This comes after the platform's deploy in step 2, or they'd get no User and no way to sign in.
       - **Operations teams**: **Settings**, **Operations teams**, the team, **Members**. Only our own domains are taken.
       - **Payroll providers**: **Payroll Providers**, the provider, **Members**. An External one needs its domain under **Email domains** first.
+      - Each is told in the **Inbox**, and by email, that they now have access, and the message opens Files. Add yourself to a team that has a member: they and the other Administrators are told instead of you.
       - One provider outside the UK too, with [an Overseas basis](files-runbooks.md#recording-an-overseas-basis), marked as made up.
 
 ## Check it, from both sides
