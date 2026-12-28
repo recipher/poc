@@ -16,13 +16,6 @@ export function todayInUk(at: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-/** The day `days` after `iso`. */
-export function daysAfter(iso: string, days: number): string {
-  const date = new Date(`${iso}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
-
 /**
  * The same day of the month `months` after `iso`, or that month's last day
  * if it has none: 6 months after 31 August is 28 or 29 February.

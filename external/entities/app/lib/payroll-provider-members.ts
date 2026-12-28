@@ -1,7 +1,8 @@
 import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
 
 import type { Member } from "./members";
-import { daysAfter, monthsAfter } from "./uk-days";
+import { addDays } from "./schedules/days";
+import { monthsAfter } from "./uk-days";
 
 /**
  * A Payroll provider member as the pages show one (ADR 0110): their email,
@@ -23,7 +24,7 @@ export const membershipEndFrom = (today: string) =>
 
 /** The last day a membership may end on and count, on `today`, as ending soon. */
 export const endingSoonUntil = (today: string) =>
-  daysAfter(today, endingSoonDays);
+  addDays(today, endingSoonDays);
 
 /** The domain part of `email`, lowercased. */
 export const domainOf = (email: string) =>

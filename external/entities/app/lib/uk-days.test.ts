@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { daysAfter, monthsAfter, todayInUk } from "./uk-days";
+import { monthsAfter, todayInUk } from "./uk-days";
 
 describe("todayInUk", () => {
   it.each([
@@ -21,11 +21,5 @@ describe("monthsAfter", () => {
     ["2026-07-01", "2027-01-01"],
   ])("6 months after %s is %s", (from, to) => {
     expect(monthsAfter(from, 6)).toBe(to);
-  });
-});
-
-describe("daysAfter", () => {
-  it("goes into the next month and year", () => {
-    expect(daysAfter("2026-12-28", 14)).toBe("2027-01-11");
   });
 });

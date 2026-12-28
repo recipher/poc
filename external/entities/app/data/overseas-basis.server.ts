@@ -18,7 +18,8 @@ import {
   needsOverseasBasis,
   type OverseasBasis,
 } from "../lib/overseas-basis.ts";
-import { daysAfter, todayInUk } from "../lib/uk-days.ts";
+import { addDays } from "../lib/schedules/days.ts";
+import { todayInUk } from "../lib/uk-days.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
   changingRecord,
@@ -196,14 +197,14 @@ export async function announceOverseasBasisReviews(
   db: Kysely<DB>,
   today: string,
 ): Promise<number> {
-  const lastFrom = daysAfter(today, lastReminder);
+  const lastFrom = addDays(today, lastReminder);
   const due = (trx: Kysely<DB>) =>
     trx
       .selectFrom("payrollProviders")
       .where("archived", "=", false)
       .whereRef("overseasBasisCountry", "=", "country")
       .where("overseasBasisReviewDate", ">=", today)
-      .where("overseasBasisReviewDate", "<=", daysAfter(today, firstReminder))
+      .where("overseasBasisReviewDate", "<=", addDays(today, firstReminder))
       .where((eb) =>
         eb.or([
           eb("overseasBasisRemindedDays", "is", null),

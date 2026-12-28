@@ -135,6 +135,15 @@ describe("Entities' routes", () => {
       ],
     ],
     [
+      "/providers/01KJ4M8Z2B3W5Q6R7T8V9PP004/members",
+      [
+        "routes/sections.tsx",
+        "routes/payroll-providers.tsx",
+        "routes/payroll-provider.tsx",
+        "routes/payroll-provider-members.tsx",
+      ],
+    ],
+    [
       "/providers/01KJ4M8Z2B3W5Q6R7T8V9PP001/changes",
       [
         "routes/sections.tsx",
@@ -294,6 +303,15 @@ describe("Entities' routes", () => {
         "routes/settings.tsx",
         "routes/operations-team.tsx",
         "routes/operations-team-used-by.tsx",
+      ],
+    ],
+    [
+      "/settings/operations-teams/01KJ4M8Z2B3W5Q6R7T8V9TM001/members",
+      [
+        "routes/sections.tsx",
+        "routes/settings.tsx",
+        "routes/operations-team.tsx",
+        "routes/operations-team-members.tsx",
       ],
     ],
     [

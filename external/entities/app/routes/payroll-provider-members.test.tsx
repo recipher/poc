@@ -9,7 +9,8 @@ import { describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { membershipEndFrom } from "../lib/payroll-provider-members";
-import { daysAfter, monthsAfter, todayInUk } from "../lib/uk-days";
+import { addDays } from "../lib/schedules/days";
+import { monthsAfter, todayInUk } from "../lib/uk-days";
 import { renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
 
@@ -189,7 +190,7 @@ describe("a Payroll provider's Members tab", () => {
   it("marks memberships ending within 14 days, and renews one, or all", async () => {
     const { id, name, url } = await providerOf(
       ["greta@paytech.test", "perry@paytech.test"],
-      { since: monthsAfter(daysAfter(today, 7), -6) },
+      { since: monthsAfter(addDays(today, 7), -6) },
     );
     renderAt(url, data);
     for (const row of await rows("Members")) {

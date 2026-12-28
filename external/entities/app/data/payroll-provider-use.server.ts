@@ -82,18 +82,27 @@ export interface PayrollProviderUseData {
 }
 
 /**
- * Whether the outer query's `pay_groups` row, its `legal_entities` row
- * beside it, is run now by one of the Payroll providers
- * `payrollProviderIds`: `effectivePayrollProviderId`, in SQL (ADR 0050).
+ * The id of the Payroll provider that runs the outer query's `pay_groups`
+ * row, its `legal_entities` row beside it: `effectivePayrollProviderId`, in
+ * SQL (ADR 0050).
+ */
+const effectiveId = () => {
+  const eb = expressionBuilder<DB, "payGroups" | "legalEntities">();
+  return eb.fn.coalesce(
+    "payGroups.payrollProviderId",
+    "legalEntities.payrollProviderId",
+  );
+};
+
+/**
+ * Whether one of the Payroll providers `payrollProviderIds` runs the outer
+ * query's `pay_groups` row now, by `effectiveId`.
  */
 export function payGroupRunBy(payrollProviderIds: readonly string[]) {
   const eb = expressionBuilder<DB, "payGroups" | "legalEntities">();
   if (payrollProviderIds.length === 0) return eb.lit(false);
   return eb(
-    eb.fn.coalesce(
-      "payGroups.payrollProviderId",
-      "legalEntities.payrollProviderId",
-    ),
+    effectiveId(),
     "=",
     sql<string>`any(${payrollProviderIds}::text[])`,
   );
@@ -233,14 +242,7 @@ export function createPayrollProviderUseData(
                 "legalEntities.id",
                 "payGroups.legalEntityId",
               )
-              .select((eb) =>
-                eb.fn
-                  .coalesce(
-                    "payGroups.payrollProviderId",
-                    "legalEntities.payrollProviderId",
-                  )
-                  .as("id"),
-              )
+              .select(effectiveId().as("id"))
               .where("payGroups.id", "=", within.payGroupId)
               .execute()
           : await db

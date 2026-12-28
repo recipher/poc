@@ -10,7 +10,8 @@ import { describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { overseasBasisMessages as messages } from "../lib/overseas-basis";
-import { daysAfter, monthsAfter, todayInUk } from "../lib/uk-days";
+import { addDays } from "../lib/schedules/days";
+import { monthsAfter, todayInUk } from "../lib/uk-days";
 import { renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
 
@@ -44,7 +45,7 @@ async function providerIn(country: Country = "IE") {
   };
 }
 
-const reviewDate = daysAfter(today, 100);
+const reviewDate = addDays(today, 100);
 const basis = {
   kind: "idta",
   reference: "DPA-14",
@@ -147,7 +148,7 @@ describe("a Payroll provider's Overseas basis tab", () => {
   it("says when it ended, keeping it to record again with a new date", async () => {
     const { id, url } = await providerIn();
     const then = monthsAfter(today, -6);
-    const ended = daysAfter(today, -1);
+    const ended = addDays(today, -1);
     await dataOn(then).recordOverseasBasis(id, { ...basis, reviewDate: ended });
     renderAt(url, data);
 
