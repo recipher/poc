@@ -49,7 +49,7 @@ const published = () =>
   }));
 
 describe("announcing Operations teams", () => {
-  it("announces an add, an edit with the changed fields' before, and an Archive, each a version on", async () => {
+  it("announces an add, an edit with the changed fields' before, an Archive and a restore, each a version on", async () => {
     const name = `Team ${newId()}`;
 
     const added = await data.addOperationsTeam({
@@ -72,6 +72,8 @@ describe("announcing Operations teams", () => {
     });
     await data.archiveOperationsTeam(id);
     await data.archiveOperationsTeam(id);
+    await data.restoreOperationsTeam(id);
+    await data.restoreOperationsTeam(id);
 
     const team = (version: number, region: string | null, archived = false) =>
       ({
@@ -109,6 +111,16 @@ describe("announcing Operations teams", () => {
           by: alice,
           operationsTeam: team(3, "GB-SCT", true),
           before: { archived: false },
+        },
+      },
+      {
+        source: "poc.entities",
+        detailType: "Operations team restored",
+        detail: {
+          id: ulid,
+          by: alice,
+          operationsTeam: team(4, "GB-SCT"),
+          before: { archived: true },
         },
       },
     ]);

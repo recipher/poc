@@ -23,6 +23,7 @@ import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   operationsTeamListSearchOf,
   operationsTeamSearchFor,
+  operationsTeamsPath,
   useOperationsTeamListNavigate,
   useOperationsTeamSearch,
 } from "../lib/operations-team-search";
@@ -94,7 +95,7 @@ export default function OperationsTeams({ loaderData }: Route.ComponentProps) {
   const { pathname } = useLocation();
   const search = useOperationsTeamSearch();
   const navigateList = useOperationsTeamListNavigate();
-  const selected = pathname.replace(/\/$/, "") !== "/teams";
+  const selected = pathname.replace(/\/$/, "") !== operationsTeamsPath;
   const listSearch = { query, country, archived, page, size };
 
   return (
@@ -139,7 +140,7 @@ export default function OperationsTeams({ loaderData }: Route.ComponentProps) {
             {operationsTeams.map((team) => (
               <li key={team.id}>
                 <NavLink
-                  to={{ pathname: `/teams/${team.id}`, search }}
+                  to={{ pathname: `${operationsTeamsPath}/${team.id}`, search }}
                   className={({ isActive }) =>
                     cn(
                       "flex items-center gap-3 rounded-md px-3 py-2 hover:bg-muted",
@@ -183,7 +184,7 @@ export default function OperationsTeams({ loaderData }: Route.ComponentProps) {
         />
         <Link
           to={{
-            pathname: "/teams",
+            pathname: operationsTeamsPath,
             search: operationsTeamSearchFor({
               ...listSearch,
               archived: !archived,

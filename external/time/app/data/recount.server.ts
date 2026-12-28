@@ -125,7 +125,8 @@ export async function recount(
     // touches it (ADR 0084).
     .where(countsWorkingDays)
     .orderBy("timeOff.id")
-    .forUpdate()
+    // Not the Types', which would be locked in no order others share.
+    .forUpdate("timeOff")
     .execute();
   const tomorrow = addDays(today, 1);
   let announced = 0;

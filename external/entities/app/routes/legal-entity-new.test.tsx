@@ -812,6 +812,14 @@ describe("/entities/new's Operations team", () => {
     expect(options).not.toContain("Archived Add Team");
   });
 
+  it("offers a restored team again", async () => {
+    const team = await addTeam("Restored Add Team", true);
+    await data.restoreOperationsTeam(team);
+    await openAdd();
+
+    expect(await optionsOf("Operations team")).toContain("Restored Add Team");
+  });
+
   it("adds a Legal Entity operated by it, showing it in its header, linked to its page", async () => {
     await openAdd("/entities/new?belongs-to=internal");
     type("Legal name", "Betrieben GmbH");

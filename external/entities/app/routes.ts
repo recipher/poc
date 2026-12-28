@@ -121,8 +121,6 @@ export default [
       ]),
       // Edit replaces the Operations team's page, its header and tab.
       route(":id/edit", "routes/operations-team-edit.tsx"),
-      // The Used by tab's old address, sent on to the page.
-      route(":id/used-by", "routes/operations-team-used-by-redirect.tsx"),
     ]),
   ]),
   // The two tool endpoints, for the Shell's server with the credential.

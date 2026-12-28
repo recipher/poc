@@ -11,30 +11,38 @@ import { fieldErrors } from "../data/legal-entity-input.server";
 import { operationsTeamInput } from "../data/operations-team-input.server";
 import {
   operationsTeamPageOf,
+  operationsTeamsPath,
   useOperationsTeamSearch,
 } from "../lib/operations-team-search";
+import { operationsTeamInUseOf } from "../lib/operations-team.server";
 import {
   operationsTeamFields,
   operationsTeamNameTaken,
 } from "../lib/operations-teams";
-import { invalidIn, toastSubmission } from "../lib/submission-toast";
+import {
+  invalidIn,
+  toastSaveUnlessArchived,
+  useLeaveUnsaved,
+  type ArchivedMeanwhile,
+} from "../lib/submission-toast";
 
 import type { Route } from "./+types/operations-team-edit";
 
 /**
  * The Operations team to edit, and how many Legal Entities it operates, for
- * the warning a new Country or Region shows: Not found for an unknown or
- * malformed id.
+ * the warning a new Country or Region shows. An Archived one is read-only,
+ * so its edit URL shows its page. Not found for an unknown or malformed id.
  */
-export async function loader({ params, context }: Route.LoaderArgs) {
+export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
-  const entities = context.get(entitiesDataContext);
-  const [operationsTeam, usedBy] = await Promise.all([
-    entities.findOperationsTeam(params.id),
-    entities.listOperationsTeamUsedBy(params.id),
-  ]);
-  if (!operationsTeam) throw data(null, { status: 404 });
-  return { operationsTeam, legalEntities: usedBy.length };
+  const { operationsTeam, legalEntities } = await operationsTeamInUseOf(
+    context,
+    params.id,
+  );
+  if (operationsTeam.archived) {
+    throw redirect(operationsTeamPageOf(url, operationsTeam.id));
+  }
+  return { operationsTeam, legalEntities };
 }
 
 /**
@@ -61,27 +69,40 @@ export async function action({
   if (!parsed.success) {
     return invalid(fieldErrors(parsed.error, operationsTeamFields));
   }
-  const edited = await context
-    .get(entitiesDataContext)
-    .editOperationsTeam(params.id, parsed.data);
+  const entities = context.get(entitiesDataContext);
+  const edited = await entities.editOperationsTeam(params.id, parsed.data);
   if (!edited.ok) {
-    if (edited.failure === "notFound") throw data(null, { status: 404 });
-    return invalid({
-      operationsTeamName: operationsTeamNameTaken(edited.holder),
-    });
+    switch (edited.failure) {
+      case "notFound":
+        throw data(null, { status: 404 });
+      case "nameTaken":
+        return invalid({
+          operationsTeamName: operationsTeamNameTaken(edited.holder),
+        });
+      case "archived": {
+        // Archived since the form opened: it's read-only now, so the
+        // `clientAction` shows it as it is, saying why the edit wasn't saved.
+        const operationsTeam = await entities.findOperationsTeam(params.id);
+        return {
+          archivedName: operationsTeam?.name ?? parsed.data.name,
+          page: operationsTeamPageOf(url, params.id),
+        } satisfies ArchivedMeanwhile;
+      }
+    }
   }
   return redirect(operationsTeamPageOf(url, params.id));
 }
 
 /**
  * Says it saved the Operations team once it's saved, or keeps the form as
- * it was, with an error toast, if the save fails.
+ * it was, with an error toast, if the save fails unexpectedly
+ * (`toastSaveUnlessArchived`).
  */
 export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSubmission(serverAction, request, "operationsTeamName");
+  return toastSaveUnlessArchived(serverAction, request, "operationsTeamName");
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -105,6 +126,7 @@ export default function OperationsTeamEdit({
 }: Route.ComponentProps) {
   const { operationsTeam, legalEntities } = loaderData;
   const search = useOperationsTeamSearch();
+  useLeaveUnsaved();
 
   return (
     <OperationsTeamForm
@@ -112,7 +134,10 @@ export default function OperationsTeamEdit({
       operationsTeam={operationsTeam}
       legalEntities={legalEntities}
       invalid={invalidIn(actionData)}
-      cancelTo={{ pathname: `/teams/${operationsTeam.id}`, search }}
+      cancelTo={{
+        pathname: `${operationsTeamsPath}/${operationsTeam.id}`,
+        search,
+      }}
     />
   );
 }

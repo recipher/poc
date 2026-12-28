@@ -8,8 +8,12 @@ import type {
   CountryYearSnapshotDetail,
   CountryYearSnapshotEvent,
   LegalEntityEvent,
+  WorkingWeekAnnouncedEvent,
+  WorkingWeekEvent,
+  WorkingWeekRecord,
 } from "@poc/events";
 import { listCache } from "@poc/fga/server";
+import type { Country } from "@poc/ui/lib/countries";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -549,5 +553,151 @@ describe("receiving Holidays' snapshots into Entities' Copy of Holidays", () => 
       holidays: [christmas],
     });
     expect(await countryYear("JP", 2032)).toMatchObject({ holidays: [] });
+  });
+});
+
+/** A hand-made Working week Event, as Holidays announces it (ADR 0122). */
+function workingWeekEvent(
+  detailType: (WorkingWeekEvent | WorkingWeekAnnouncedEvent)["detailType"],
+  workingWeek: Pick<WorkingWeekRecord, "country" | "days" | "version"> &
+    Partial<WorkingWeekRecord>,
+  source: WorkingWeekEvent["source"] = "poc.holidays",
+): WorkingWeekEvent | WorkingWeekAnnouncedEvent {
+  events += 1;
+  return {
+    source,
+    detailType,
+    detail: {
+      id: `01KH0000000000000000000W${String(events).padStart(2, "0")}`,
+      by,
+      workingWeek: {
+        id: "01KH00000000000000000000WW",
+        removed: false,
+        updatedAt: "2026-12-28T10:00:00.000Z",
+        updatedBy: by,
+        ...workingWeek,
+      },
+    },
+  };
+}
+
+const workingWeekOf = (country: string) =>
+  db
+    .selectFrom("workingWeekCopies")
+    .select(["days", "removed", "version"])
+    .where("country", "=", country as Country)
+    .executeTakeFirst();
+
+describe("receiving Holidays' Working weeks into Entities' Copy of them", () => {
+  it("replaces a Country held at version 0 with Holidays' version 1", async () => {
+    expect(await workingWeekOf("SA")).toEqual({
+      days: [1, 2, 3, 4, 7],
+      removed: false,
+      version: 0,
+    });
+
+    await receive(
+      db,
+      workingWeekEvent("Working week announced", {
+        country: "SA",
+        days: [1, 2, 3, 4, 5],
+        version: 1,
+      }),
+    );
+
+    expect(await workingWeekOf("SA")).toEqual({
+      days: [1, 2, 3, 4, 5],
+      removed: false,
+      version: 1,
+    });
+    // One not yet announced keeps its own.
+    expect(await workingWeekOf("NP")).toEqual({
+      days: [1, 2, 3, 4, 5, 7],
+      removed: false,
+      version: 0,
+    });
+  });
+
+  it("holds a Country it hasn't seen, then its changes and its removal", async () => {
+    await receive(
+      db,
+      workingWeekEvent("Working week added", {
+        country: "FR",
+        days: [1, 2, 3, 4, 5],
+        version: 1,
+      }),
+    );
+    await receive(
+      db,
+      workingWeekEvent("Working week changed", {
+        country: "FR",
+        days: [1, 2, 3, 4],
+        version: 2,
+      }),
+    );
+    expect(await workingWeekOf("FR")).toEqual({
+      days: [1, 2, 3, 4],
+      removed: false,
+      version: 2,
+    });
+
+    await receive(
+      db,
+      workingWeekEvent("Working week changed", {
+        country: "FR",
+        days: [1, 2, 3, 4, 5],
+        removed: true,
+        version: 3,
+      }),
+    );
+    expect(await workingWeekOf("FR")).toMatchObject({
+      removed: true,
+      version: 3,
+    });
+  });
+
+  it("ignores an older Event arriving late, or a repeat of the one it holds", async () => {
+    await receive(
+      db,
+      workingWeekEvent("Working week changed", {
+        country: "QA",
+        days: [1, 2, 3],
+        version: 3,
+      }),
+    );
+
+    for (const version of [2, 3]) {
+      await receive(
+        db,
+        workingWeekEvent("Working week changed", {
+          country: "QA",
+          days: [6, 7],
+          version,
+        }),
+      );
+    }
+
+    expect(await workingWeekOf("QA")).toEqual({
+      days: [1, 2, 3],
+      removed: false,
+      version: 3,
+    });
+  });
+
+  it("ignores Entities' own, whose versions aren't Holidays'", async () => {
+    await receive(
+      db,
+      workingWeekEvent(
+        "Working week changed",
+        { country: "OM", days: [6, 7], version: 9 },
+        "poc.entities",
+      ),
+    );
+
+    expect(await workingWeekOf("OM")).toEqual({
+      days: [1, 2, 3, 4, 7],
+      removed: false,
+      version: 0,
+    });
   });
 });

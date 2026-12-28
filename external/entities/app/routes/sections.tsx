@@ -15,7 +15,10 @@ import {
 
 import { isAdministrator } from "../lib/fga.server";
 import { keepMilestoneSetSearch } from "../lib/milestone-set-search";
-import { keepOperationsTeamSearch } from "../lib/operations-team-search";
+import {
+  keepOperationsTeamSearch,
+  operationsTeamsPath,
+} from "../lib/operations-team-search";
 import { keepPayrollProviderSearch } from "../lib/payroll-provider-search";
 import {
   generateFormAt,
@@ -91,10 +94,10 @@ const sectionsFor = (
   { label: "Settings", path: "/settings", administrator: true },
   {
     label: "Operations Teams",
-    path: "/teams",
+    path: operationsTeamsPath,
     keep: keepOperationsTeamSearch,
     administrator: true,
-    action: add("Add operations team", "/teams/new"),
+    action: add("Add operations team", `${operationsTeamsPath}/new`),
   },
 ];
 

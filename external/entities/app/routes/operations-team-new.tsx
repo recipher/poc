@@ -11,6 +11,7 @@ import { operationsTeamInput } from "../data/operations-team-input.server";
 import {
   operationsTeamListSearchOf,
   operationsTeamPageOf,
+  operationsTeamsPath,
   useOperationsTeamSearch,
 } from "../lib/operations-team-search";
 import {
@@ -87,7 +88,7 @@ export default function OperationsTeamNew({
       title="Add an operations team"
       initial={loaderData}
       invalid={invalidIn(actionData)}
-      cancelTo={{ pathname: "/teams", search }}
+      cancelTo={{ pathname: operationsTeamsPath, search }}
     />
   );
 }
