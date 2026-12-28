@@ -361,7 +361,7 @@ describe("a Policy's Timesheet", () => {
 
     expect(
       await form.findByText(
-        "An Account Policy may raise its Country’s Timesheet, never lower it",
+        "An Account Policy may raise the Timesheet its Country or Region gives, never lower it",
       ),
     ).toBeVisible();
     expect((await policies.policyAt("BS", acme))?.timesheet).toBeNull();
