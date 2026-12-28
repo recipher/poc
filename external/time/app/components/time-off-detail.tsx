@@ -1,12 +1,12 @@
 import { Button } from "@poc/ui/components/button";
 import { DatePicker } from "@poc/ui/components/date-picker";
-import { Textarea } from "@poc/ui/components/textarea";
 import { cn } from "@poc/ui/lib/utils";
 import { useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 
 import type { ApproverMay } from "../lib/approver-time-off";
 import { isIsoDate, shortDayText } from "../lib/days";
+import { daysOffBesideText } from "../lib/days-off-beside";
 import type { WorkerMay } from "../lib/own-time-off";
 import { countedText } from "../lib/units";
 import {
@@ -19,6 +19,7 @@ import { daysSentence, spanDaysOf } from "../lib/day-lengths";
 import {
   type CountedDay,
   countTimeOffIn,
+  type EmployedDays,
   spanProblem,
   spanText,
   stateNames,
@@ -27,7 +28,6 @@ import {
 } from "../lib/time-off";
 import type { HistoryLine } from "../lib/time-off-history";
 import {
-  mostReasonCharacters,
   type OfferedType,
   type TimeOffField,
   type TimeOffFormResult,
@@ -38,6 +38,7 @@ import type { WorkingCalendar } from "../lib/working-days";
 import { proposedLimitsOf } from "../lib/limits";
 import { requirementChangesOf } from "../lib/requirements";
 import { BrokenLimits } from "./broken-limits";
+import { CancelButton, CancelWithReason } from "./cancel-time-off";
 import { StateBadge } from "./state-badge";
 import { type OpenedWhatFor, WhatForDetail } from "./what-for-detail";
 import { Choice, Field } from "./time-off-form";
@@ -161,11 +162,13 @@ const datesText = (timeOff: OpenedTimeOff) =>
  * `arrival.onOpen`, and `onChangeWhatFor`, where the User may, what any
  * other is for, to change it. Standing Time off whose Block breaks a Limit of its
  * Type's Scheduling rules says so, as its Balance card does, and to an
- * Approver deciding it, that approving it agrees to it.
+ * Approver deciding it, that approving it agrees to it. A request in
+ * calendar days says the days off it stops just short of.
  */
 export function TimeOffDetail({
   timeOff,
   calendar,
+  employed,
   today,
   onClose,
   approver,
@@ -176,6 +179,8 @@ export function TimeOffDetail({
   timeOff: OpenedTimeOff;
   /** The Worker's Working days, to count changed dates before they're sent. */
   calendar: WorkingCalendar;
+  /** The Worker's Start date and Leaving date. */
+  employed: EmployedDays;
   today: string;
   onClose: () => void;
   /** On a Worker's page in Team: what the Approver may do, and to whom. */
@@ -204,6 +209,17 @@ export function TimeOffDetail({
   const sentence =
     spanDays &&
     daysSentence(timeOff.typeName, timeOff.unit, calendar, spanDays);
+  // While it's still to be decided, as its card in Team says.
+  const daysOffBeside =
+    timeOff.state === "requested" && !changing
+      ? daysOffBesideText({
+          unit: timeOff.unit,
+          calendar,
+          span: timeOff,
+          employed,
+          forApprover: approver !== undefined,
+        })
+      : undefined;
   // What cancelling it would undo, said before the one click that does.
   const cancelling =
     standing && !changing && !ending && (may?.cancel || approver?.may.cancel)
@@ -249,6 +265,7 @@ export function TimeOffDetail({
         </span>
       </p>
       {sentence && <p className="text-xs text-muted-foreground">{sentence}</p>}
+      {daysOffBeside && <p>{daysOffBeside}</p>}
       {timeOff.countsAgainstNothing && <p>{countsAgainstNothingText}</p>}
       {standing && (
         <BrokenLimits
@@ -418,108 +435,6 @@ export function TimeOffDetail({
         </Button>
       </div>
     </section>
-  );
-}
-
-/** Withdraws a request, or cancels what stands, in one click. */
-function CancelButton({
-  id,
-  how,
-}: {
-  id: string;
-  how: NonNullable<WorkerMay["cancel"]>;
-}) {
-  const fetcher = useFetcher<TimeOffFormResult>();
-  const result = fetcher.state === "idle" ? fetcher.data : undefined;
-  const error = result && "errors" in result ? result.errors.form : undefined;
-  return (
-    <fetcher.Form method="post" className="contents">
-      <input type="hidden" name="intent" value="cancel-time-off" />
-      <input type="hidden" name="id" value={id} />
-      <Button
-        size="sm"
-        variant="destructive"
-        type="submit"
-        disabled={fetcher.state !== "idle"}
-      >
-        {how === "withdraw" ? "Withdraw" : "Cancel time off"}
-      </Button>
-      {error && (
-        <p role="alert" className="w-full text-sm text-destructive">
-          {error}
-        </p>
-      )}
-    </fetcher.Form>
-  );
-}
-
-/**
- * An Approver's cancelling, with an optional reason for the Worker, kept
- * in the History: one click to ask why, one to cancel.
- */
-function CancelWithReason({
-  id,
-  workerName,
-}: {
-  id: string;
-  workerName: string;
-}) {
-  const fieldId = useId();
-  const fetcher = useFetcher<TimeOffFormResult>();
-  const [asking, setAsking] = useState(false);
-  const result = fetcher.state === "idle" ? fetcher.data : undefined;
-  const error = result && "errors" in result ? result.errors.form : undefined;
-  if (!asking) {
-    return (
-      <Button size="sm" variant="destructive" onClick={() => setAsking(true)}>
-        Cancel time off
-      </Button>
-    );
-  }
-  return (
-    <fetcher.Form
-      method="post"
-      className="flex w-full flex-col gap-2 rounded-md border bg-muted/40 p-3"
-    >
-      <input type="hidden" name="intent" value="cancel-time-off" />
-      <input type="hidden" name="id" value={id} />
-      <label htmlFor={fieldId} className="text-sm font-medium">
-        Why, for {workerName} to read
-      </label>
-      <p className="text-xs text-muted-foreground">
-        Optional. It shows in the History.
-      </p>
-      <Textarea
-        id={fieldId}
-        name="reason"
-        rows={2}
-        maxLength={mostReasonCharacters}
-        autoFocus
-      />
-      <div className="flex gap-2">
-        <Button
-          size="sm"
-          variant="destructive"
-          type="submit"
-          disabled={fetcher.state !== "idle"}
-        >
-          Cancel it
-        </Button>
-        <Button
-          size="sm"
-          type="button"
-          variant="ghost"
-          onClick={() => setAsking(false)}
-        >
-          Never mind
-        </Button>
-      </div>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-    </fetcher.Form>
   );
 }
 

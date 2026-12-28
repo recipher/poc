@@ -391,6 +391,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
               key={opened.id}
               timeOff={opened}
               calendar={calendar}
+              employed={employed}
               today={today}
               arrival={openingArrival(
                 arrivals,

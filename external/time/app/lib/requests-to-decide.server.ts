@@ -1,7 +1,12 @@
 import type { RouterContextProvider } from "react-router";
 
-import type { TimeOff, TimeOffWorker } from "../data/time-off-core.server";
+import {
+  type TimeOff,
+  type TimeOffWorker,
+  yearsTouching,
+} from "../data/time-off-core.server";
 import { timeOffDataContext } from "../data/time-off.server";
+import { timeDataContext } from "../data/workers.server";
 import { leavesOf } from "./leaves";
 import { carriedUsedText } from "./leaves-text";
 import {
@@ -16,6 +21,8 @@ import {
   overRollingText,
 } from "./rolling-asking";
 import { clashOf, type Clash } from "./clash";
+import { addDays } from "./days";
+import { daysOffBesideText } from "./days-off-beside";
 import type { EffectivePolicy } from "./effective-policy";
 import {
   leaveYearHolding,
@@ -52,7 +59,7 @@ import {
 } from "./policies";
 import { todayContext } from "./today.server";
 import { withDaysGiven } from "./worker-year.server";
-import type { WorkingCalendar } from "./working-days";
+import { type WorkingCalendar, workingCalendarOf } from "./working-days";
 
 /**
  * What a request is flagged for where there's no room for its card: it's
@@ -148,6 +155,27 @@ export async function requestsToDecideOf(
       ),
     };
   };
+  /**
+   * The days off a request counted in `unit` stops just short of, by the
+   * Holidays of its own years, whichever Leave year is shown.
+   */
+  const daysOffBesideOf = async (unit: Unit, request: TimeOff) => {
+    if (unit !== "calendarDays") return undefined;
+    const { firstDay, lastDay } = request;
+    const input = await context
+      .get(timeDataContext)
+      .workingCalendarInput(
+        worker.id,
+        yearsTouching(addDays(firstDay, -31), addDays(lastDay ?? firstDay, 31)),
+      );
+    return daysOffBesideText({
+      unit,
+      calendar: input ? workingCalendarOf(input) : calendar,
+      span: request,
+      employed: worker,
+      forApprover: true,
+    });
+  };
   return Promise.all(
     requests.map(async ({ counted, ...request }) => {
       const dates = counted.map(({ date }) => date);
@@ -208,6 +236,7 @@ export async function requestsToDecideOf(
           colour: colours[request.typeId] ?? 0,
           daysText: amount,
           columns: columnsOf(fixed.setting.unit),
+          daysOffBeside: await daysOffBesideOf(fixed.setting.unit, request),
           // Its own days are among the Arrival's Standing Time off already.
           approving: approvingForArrival({
             typeName: request.typeName,
@@ -277,6 +306,7 @@ export async function requestsToDecideOf(
           colour: colours[request.typeId] ?? 0,
           daysText: inWords(request.unit),
           columns: columnsOf(request.unit),
+          daysOffBeside: await daysOffBesideOf(request.unit, request),
           approving: approvingForOccasion({
             ...without,
             worker: by,
@@ -335,6 +365,7 @@ export async function requestsToDecideOf(
         colour: colours[request.typeId] ?? 0,
         daysText: inWords(unit),
         columns: columnsOf(unit),
+        daysOffBeside: await daysOffBesideOf(unit, request),
         approving: asking
           ? approvingInRolling({ asking, family: request.family, outside })
           : approvingOf({
